@@ -253,6 +253,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 - The registrar hero's bar is five stages, each live request once by its Stage: Needs an offer, Pending approval, Waiting on the family, On hold and Accepted. The strip's four flags (Not reconciled, Duplicates, Session unclear, To reverse) can sit on top of any stage, so they are amber `StatusPill` chips under the keys, each with the strip's own count and opening its list. A flag is never a bar segment, and On hold is never a chip. A segment matches its strip list for requests moving through the normal stages; On hold opens Holds, which can list more.
 - Compact money ("$116k") is `formatMoneyCompact` (`kit/money.ts`): the hero's labels and keys, the pool chips and the chart's point labels. Thousands round toward zero, so a figure never shows more than there is, and no surface writes its own k-formatter. Two kit helpers build on it: `formatMoneyFigure` for the week card's figures and changes (exact whole dollars under $10,000, "$2,080", "▲ $60"; compact from there), and `formatMoneyScale` for `BurnUp`'s budget label and axis ticks (millions from $1,000,000, two places toward zero, "$1.11M"). `formatMoneyCompact` itself stays as it is: Rounds & budget's Remaining line relies on it.
 - Captured, provisional (C1): `StatTile`, `IconTile`, `ScorePanel`, `ScoreFigure`, `StatStrip`, `StatItem`, `StatDivider`, `BandFigure`, `TierHeroCard` (`kit/Tiles.tsx`), and `ChartFrame`, `ChartEmpty` (`kit/ChartFrame.tsx`), each exactly as it looked; new code uses `FoldCard`, `FigureCards` and `HeroCard` where they fit, and these exports rather than drawing its own.
+- Captured, provisional (C1): `Card`, `CardHead`, `FoldSection`, `PanelBand`, `PanelFold`, `AlertFold`, `AlertFoldDone` (`kit/CardSurface.tsx`), each exactly as it looked; a card or panel surface is a `Card` (its `surface`, `pad` and `tint` name the look), never a raw `card-lodge`. Popovers, dialogs and state boxes keep their own kit pieces.
 
 ## 14. Sessions and programs
 
@@ -375,6 +376,7 @@ Owner rulings, 2026-12-10 (they replace the earlier "three futures" for other mo
 | `rawDl` | each `<dl>` | `KeyValueList` |
 | `chartColor` | a string literal that opens with a colour (hex, `hsl(`, `rgb(`) in a file that imports Recharts or `kit/charts/` | `kit/charts/chartLook.ts` |
 | `rawSpinner` | each `animate-spin` / `spinner-lodge` | `Spinner`, `SpinnerRing`, `LoadingBlock` |
+| `rawCard` | each `card-lodge` class token | `Card` (popovers, dialogs and states use their own pieces) |
 | `provisional` | provisional registry entries, per registry file and family | a final kit piece (C2); a family's count only falls once it is captured |
 
 Raw type sizes, raw colours themselves (only their missing dark partner counts today), spacing, corners and pixel-exact values join after the look-setting pass; checkboxes, radios, toggles, confirms, toasts and charts join once the kit has them.

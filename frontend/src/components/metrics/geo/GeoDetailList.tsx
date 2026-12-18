@@ -13,6 +13,7 @@ import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TableExportButtons } from '../TableExportButtons'
 import { csvFilename } from '../exportFilename'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { Card } from '../../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.reportSticky
 
@@ -71,7 +72,7 @@ export function GeoDetailList({
   const hasMore = data.length > initialLimit
 
   return (
-    <div className="card-lodge overflow-hidden">
+    <Card className="overflow-hidden">
       {/* Header */}
       <DisclosureButton
         variant="band"
@@ -199,7 +200,7 @@ export function GeoDetailList({
           )}
         </div>
       )}
-    </div>
+    </Card>
   )
 }
 

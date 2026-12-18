@@ -96,6 +96,7 @@ import {
   withHousehold,
   withoutHousehold,
 } from './friendGroups'
+import { Card } from '../../kit/CardSurface'
 
 /**
  * Sentinel target for the CREATE path's conflict check, straight from
@@ -200,9 +201,10 @@ function FriendGroupCard({
   }
 
   return (
-    <div
-      data-testid={`friend-group-${group.group_id}`}
-      className="card-lodge border-l-4 p-3"
+    <Card
+      pad="3"
+      testId={`friend-group-${group.group_id}`}
+      className="border-l-4"
       style={{ borderLeftColor: group.color }}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -407,7 +409,7 @@ function FriendGroupCard({
           </button>
         </div>
       )}
-    </div>
+    </Card>
   )
 }
 

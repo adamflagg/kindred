@@ -8,6 +8,7 @@ import { TimelineGrid, type TimelineGridVariant } from '../../kit/Timeline'
 import { journeyDisplayState, journeyRowsFromHistory } from './journeyRowModel'
 import type { HistoricalRecord, JourneyCounts } from '../../hooks/camper/types'
 import { LoadingBlock } from '../../kit/States'
+import { Card, PanelBand } from '../../kit/CardSurface'
 
 interface CampJourneyTimelineProps {
   history: HistoricalRecord[]
@@ -43,19 +44,14 @@ export function CampJourneyTimeline({
   const countLabel = journeyCountLabel(counts)
   const displayState = journeyDisplayState(history.length, isLoading, error)
   return (
-    <div className="bg-card border-border overflow-hidden rounded-2xl border shadow-sm">
-      {/* Header - original styling */}
-      <div className="from-forest-600 to-forest-700 bg-gradient-to-r px-5 py-4">
-        <h2 className="font-display flex items-center gap-2 text-lg font-bold text-white">
-          <TreePine className="h-5 w-5" />
-          Camp Journey
-        </h2>
+    <Card surface="panel" className="overflow-hidden">
+      <PanelBand tone="forest" icon={<TreePine className="h-5 w-5" />} title="Camp Journey">
         {/* The shared count line, the same on every journey surface: summers are
             CampMinder's own years_at_camp (summer + teen); family and adult
             weekends are counted from enrollments. Zero parts are hidden, and
             so is the whole line when nothing counts. */}
         {countLabel.length > 0 && <p className="text-forest-200 mt-1 text-sm">{countLabel}</p>}
-      </div>
+      </PanelBand>
 
       <div className="p-5">
         {displayState === 'rows' ? (
@@ -90,7 +86,7 @@ export function CampJourneyTimeline({
           </div>
         )}
       </div>
-    </div>
+    </Card>
   )
 }
 

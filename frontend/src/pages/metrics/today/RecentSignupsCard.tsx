@@ -8,11 +8,12 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { formatShortDate } from '../../../kit/dates'
-import { KIT_CARD_HEADING, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
+import { KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { PILL } from '../../../kit/kitStyles'
 import { formatCount } from '../../../utils/numberFormat'
 import { DELTA_INK } from '../../../utils/deltaTokens'
 import type { ApiRecentSignupLine, ApiRecentSignups } from '../../../types/api-types'
+import { Card, CardHead } from '../../../kit/CardSurface'
 
 function displayName(line: ApiRecentSignupLine): string {
   // An empty preferred name falls back to the first name, so `||`, not `??`
@@ -41,18 +42,19 @@ export function RecentSignupsCard({
   const hasLines = data.lines.length > 0
 
   return (
-    <section
-      data-testid="today-recent"
-      className="border-border bg-card overflow-hidden rounded-xl border"
-    >
-      <div className="flex items-baseline gap-2 px-3.5 pt-[9px]">
-        <h2 className={KIT_CARD_HEADING}>
-          Recent sign-ups
-          {note !== undefined && <DefRef n={note} />}
-        </h2>
-        <span className={KIT_SMALL}>last 7 days</span>
-        {hasLines && <span className={`${KIT_SMALL} ml-auto whitespace-nowrap`}>Enrolled on</span>}
-      </div>
+    <Card as="section" surface="flat" className="overflow-hidden" testId="today-recent">
+      <CardHead
+        title={
+          <>
+            Recent sign-ups
+            {note !== undefined && <DefRef n={note} />}
+          </>
+        }
+        meta="last 7 days"
+        right={
+          hasLines && <span className={`${KIT_SMALL} ml-auto whitespace-nowrap`}>Enrolled on</span>
+        }
+      />
       {!hasLines && (
         <p className={`${KIT_SMALL} px-3.5 pt-1 pb-1.5`}>No new enrollments in the last 7 days</p>
       )}
@@ -141,6 +143,6 @@ export function RecentSignupsCard({
           </button>
         )}
       </div>
-    </section>
+    </Card>
   )
 }

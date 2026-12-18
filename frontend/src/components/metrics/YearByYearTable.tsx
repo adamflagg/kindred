@@ -26,6 +26,7 @@ import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { Card } from '../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.reportTight
 
@@ -212,7 +213,7 @@ export function YearByYearTable({
 
   return (
     <>
-      <div data-tour="trends-table" className="card-lodge overflow-hidden">
+      <Card className="overflow-hidden" tour="trends-table">
         <div className={LOOK.headBarSplit}>
           <h3 className="text-foreground text-base font-semibold">Year-by-Year Summary</h3>
           <TableExportButtons
@@ -332,7 +333,7 @@ export function YearByYearTable({
             <GenderFallbackSeasonsLine n={genderN} seasons={fallbackSeasons} />
           )}
         </div>
-      </div>
+      </Card>
       <DefinitionNotes notes={yearNotes(live, fallbackSeasons, retention)} boldTerm />
     </>
   )

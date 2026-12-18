@@ -1,3 +1,4 @@
+import { Card } from '../../../kit/CardSurface'
 import { useMemo, useState } from 'react'
 import { ChevronRight, Lock, Search, X } from 'lucide-react'
 import { format, formatDistanceToNow } from 'date-fns'
@@ -161,7 +162,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
           Users will appear here after signing in via Pocket ID
         </div>
       ) : (
-        <div className="bg-card border-border overflow-hidden rounded-xl border">
+        <Card surface="flat" className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className={LOOK.table}>
               <thead>
@@ -292,7 +293,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       )}
 
       {openUser && (

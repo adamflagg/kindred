@@ -4,6 +4,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
+import { RecentSignupsCard } from '../../pages/metrics/today/RecentSignupsCard'
 import { PaceCard } from '../../pages/metrics/today/PaceCard'
 import TodayPage from '../../pages/metrics/today/TodayPage'
 import { useComparisonRegistrationData } from '../../hooks/useComparisonRegistrationData'
@@ -277,5 +278,73 @@ describe('chart and legend capture: Analytics Today', () => {
     )
     const key = container.querySelector('i.inline-block')!.parentElement!.parentElement!
     expectFixture('legend', 'pace-card-key', normalisedOuterHtml(key))
+  })
+})
+
+describe('card surfaces: Analytics Today', () => {
+  it('card-today-page-pace', () => {
+    renderPage()
+    expectFixture('card', 'today-page-476', normalisedOuterHtml(screen.getByTestId('today-pace')))
+  })
+
+  it('card-today-page-recent-error', () => {
+    vi.mocked(useTodayRecent).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: new Error('timeout'),
+      refetch: vi.fn(),
+      isPlaceholderData: false,
+    } as unknown as ReturnType<typeof useTodayRecent>)
+    const { container } = renderPage()
+    const card = Array.from(container.querySelectorAll('section')).find(
+      (s) => !s.hasAttribute('data-testid') && /recent sign-ups/i.test(s.textContent)
+    )
+    if (!card) throw new Error('recent sign-ups error card not found')
+    expectFixture('card', 'today-page-511', normalisedOuterHtml(card))
+  })
+
+  it('card-recent-signups', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <RecentSignupsCard
+          data={{
+            year: 2027,
+            since: '2027-02-03',
+            today: '2027-02-09',
+            enrollments: 2,
+            waitlist_joins: 1,
+            lines: [
+              {
+                person_id: 1,
+                first_name: 'Avery',
+                last_name: 'Stone',
+                preferred_name: null,
+                day: '2027-02-09',
+                sessions: ['Session 2', 'Session 3'],
+                is_new: true,
+                is_second: false,
+              },
+              {
+                person_id: 2,
+                first_name: 'Blake',
+                last_name: 'Reed',
+                preferred_name: 'Bee',
+                day: '2027-02-07',
+                sessions: ['Session 2'],
+                is_new: false,
+                is_second: true,
+              },
+            ],
+          }}
+          note={3}
+          onViewAll={() => undefined}
+        />
+      </MemoryRouter>
+    )
+    expectFixture(
+      'card',
+      'recent-signups-card-44',
+      normalisedOuterHtml(container.firstElementChild!)
+    )
   })
 })

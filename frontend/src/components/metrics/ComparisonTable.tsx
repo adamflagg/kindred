@@ -6,6 +6,7 @@ import { TrendingUp, TrendingDown, Minus } from 'lucide-react'
 import { formatCount, formatSignedCount, formatSignedPercent } from '../../utils/numberFormat'
 import { DELTA_INK, deltaInk } from '../../utils/deltaTokens'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { Card } from '../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.report
 
@@ -57,7 +58,7 @@ export function ComparisonTable({
   }
 
   return (
-    <div className={`card-lodge overflow-hidden ${className}`}>
+    <Card className={`overflow-hidden ${className}`}>
       <div className={LOOK.headBar}>
         <h3 className="text-foreground text-base font-semibold">{title}</h3>
       </div>
@@ -88,6 +89,6 @@ export function ComparisonTable({
           </tbody>
         </table>
       </div>
-    </div>
+    </Card>
   )
 }

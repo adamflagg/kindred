@@ -40,6 +40,7 @@ import { QueryGuard } from '../../../kit/QueryGuard'
 import { Spinner } from '../../../kit/States'
 import { ACTION_LINK, MUTED_PILL, PILL } from './lodgingStyles'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { Card } from '../../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.lodgingStatus
 
@@ -109,7 +110,7 @@ export function WeekendStatusPanel() {
             )
           }
           return (
-            <div className="card-lodge overflow-x-auto p-4">
+            <Card pad="4" className="overflow-x-auto">
               <table className={LOOK.table}>
                 <thead>
                   <tr className={LOOK.headRow}>
@@ -190,7 +191,7 @@ export function WeekendStatusPanel() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </Card>
           )
         }}
       </QueryGuard>

@@ -109,5 +109,7 @@ describe('plan 13 capture: summer list', () => {
     const box = view.container.querySelector('div.overflow-hidden.rounded-xl.border-stone-200')
     if (!box) throw new Error('lander box not found')
     expectFixture('lander', 'session-list', normalisedOuterHtml(box))
+    // Kit capture 02b: the same element is also the stone-xl card surface.
+    expectFixture('card', 'session-list-691', normalisedOuterHtml(box))
   })
 })

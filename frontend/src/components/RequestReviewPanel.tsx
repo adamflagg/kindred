@@ -71,6 +71,7 @@ import { Chip } from '../kit/Chip'
 import { LoadingBlock } from '../kit/States'
 import { SwitchButton } from '../kit/SwitchButton'
 import { TABLE_LOOK } from '../kit/tableLooks'
+import { Card } from '../kit/CardSurface'
 
 export default function RequestReviewPanel({
   sessionId,
@@ -976,7 +977,7 @@ export default function RequestReviewPanel({
 
   return (
     <>
-      <div className="card-lodge overflow-hidden">
+      <Card className="overflow-hidden">
         {/* Compact Header Bar - Always visible */}
         <div className="border-border border-b p-3 sm:p-4">
           <div className="flex items-center gap-3">
@@ -1620,7 +1621,7 @@ export default function RequestReviewPanel({
             </div>
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Sticky Bottom Bulk Action Bar - Fixed position, slides up when requests selected */}
       <div

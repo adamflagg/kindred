@@ -22,6 +22,7 @@ export type SourceMeasure =
   | 'rawSpinner'
   | 'rawNavLink'
   | 'rawPageBand'
+  | 'rawCard'
 export type Measure = SourceMeasure | 'provisional'
 
 export const SOURCE_MEASURES: readonly SourceMeasure[] = [
@@ -37,6 +38,7 @@ export const SOURCE_MEASURES: readonly SourceMeasure[] = [
   'rawSpinner',
   'rawNavLink',
   'rawPageBand',
+  'rawCard',
 ]
 
 export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
@@ -55,6 +57,7 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   rawSpinner: 'Spinner / SpinnerRing / LoadingBlock (kit/States.tsx)',
   rawNavLink: 'NavLinkItem (kit/AppNav.tsx)',
   rawPageBand: 'PageBand / PageBandFrame (kit/PageBand.tsx)',
+  rawCard: 'Card (kit/CardSurface.tsx); a popover, dialog or state box uses its own kit piece',
   provisional: 'a final kit piece (C2 merges it or marks it final)',
 }
 
@@ -90,14 +93,18 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/NativeSelect.tsx': { nativeSelect: 1 },
   // a captured raw Listbox: counted at each import of it instead
   'kit/ListPicker.tsx': { listboxImport: 1 },
-  'kit/States.tsx': { rawSpinner: 1 },
-  'kit/stateStyles.ts': { rawSpinner: 7 },
   'kit/TitleSwitcher.tsx': { listboxImport: 1 },
   'kit/Disclosure.tsx': { nativeDetails: 3 },
   'kit/Keycap.tsx': { rawKbd: 1 },
   'kit/KeyValue.tsx': { rawDl: 1 },
   'kit/AppNav.tsx': { rawNavLink: 1 },
   'kit/PageBand.tsx': { rawPageBand: 4 },
+  // rawCard: Card itself, and the kit tiles, chart frames and state boxes whose lodge card is their own look.
+  'kit/CardSurface.tsx': { rawCard: 1 },
+  'kit/Tiles.tsx': { rawCard: 5 },
+  'kit/ChartFrame.tsx': { rawCard: 2 },
+  'kit/States.tsx': { rawSpinner: 1, rawCard: 2 },
+  'kit/stateStyles.ts': { rawSpinner: 7, rawCard: 4 },
 }
 
 /** INDEX 2026-12-17: final pieces' plan-00 debt; C2 pays it down. Total capped, shrink-only. */
@@ -140,6 +147,8 @@ const RAW_DL = /<dl[\s>]/g
 const RAW_NAV_LINK = /\bnav-link-lodge\b/g
 /** A forest page band's outer string: the rounded-xl (lander, aid, frame) or flex (bar) form. */
 const RAW_PAGE_BAND = /\bfrom-forest-700 to-forest-800 (?:rounded-xl|flex)\b/g
+/** The lodge card class (index.css), drawn by kit Card. */
+const RAW_CARD = /\bcard-lodge\b/g
 /** downloadCsv imported from utils/csvExport, under its own name or another (`downloadCsv as save`). */
 const IMPORTS_DOWNLOAD_CSV =
   /import\s*\{[^}]*\bdownloadCsv\b[^}]*\}\s*from\s*['"][^'"]*\butils\/csvExport['"]/
@@ -480,6 +489,8 @@ export function countHits(measure: SourceMeasure, source: string, path: string):
       return code.match(RAW_NAV_LINK)?.length ?? 0
     case 'rawPageBand':
       return code.match(RAW_PAGE_BAND)?.length ?? 0
+    case 'rawCard':
+      return code.match(RAW_CARD)?.length ?? 0
   }
 }
 

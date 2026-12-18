@@ -1,3 +1,4 @@
+import { Card } from '../../../kit/CardSurface'
 import { useState } from 'react'
 import { Check, Plus } from 'lucide-react'
 import { usePermissions } from '../../../hooks/usePermissions'
@@ -84,7 +85,7 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
           </button>
         )}
       </div>
-      <div className="border-border bg-card overflow-hidden rounded-xl border">
+      <Card surface="flat" className="overflow-hidden">
         <div
           data-testid="matrix-scroll"
           data-scrolled={scrolled}
@@ -154,7 +155,7 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
             </tbody>
           </table>
         </div>
-      </div>
+      </Card>
       {open !== undefined && (
         <RoleDrawer
           roleId={

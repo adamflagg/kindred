@@ -23,6 +23,7 @@ import { SortableColumnHeader } from '../../kit/SortableColumnHeader'
 import { LoadingBlock } from '../../kit/States'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { NativeSelect } from '../../kit/NativeSelect'
+import { Card } from '../../kit/CardSurface'
 
 /** Fixed height for the virtualized scroll viewport. */
 const VIRTUAL_VIEWPORT_HEIGHT = 696
@@ -172,7 +173,7 @@ export function PipelineBatchList({
   return (
     <div className="space-y-3">
       {/* Filter bar */}
-      <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 p-3">
+      <Card tint="parchment" pad="3">
         <div className="flex flex-wrap items-center gap-3">
           {/* Name search */}
           <div className="relative">
@@ -323,7 +324,7 @@ export function PipelineBatchList({
             )}
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Grid-based virtualized list (not HTML table — avoids table/tbody
           display-mode foot-guns when combined with absolute-positioned rows). */}
@@ -333,7 +334,7 @@ export function PipelineBatchList({
           <p className="text-muted-foreground text-sm">No results found. Try adjusting filters.</p>
         </div>
       ) : (
-        <div className="card-lodge overflow-hidden">
+        <Card className="overflow-hidden">
           <div
             ref={parentRef}
             className="overflow-auto"
@@ -457,7 +458,7 @@ export function PipelineBatchList({
               })}
             </div>
           </div>
-        </div>
+        </Card>
       )}
     </div>
   )

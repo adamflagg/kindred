@@ -48,6 +48,7 @@ import {
   type FillBasis,
   type PriorBasis,
 } from './todayModel'
+import { Card } from '../../../kit/CardSurface'
 
 interface StatusRow {
   label: 'Waitlisted' | 'Cancelled' | 'Applied' | 'Incomplete'
@@ -460,10 +461,7 @@ export default function TodayPage() {
         </section>
 
         <div className="flex min-w-0 flex-col gap-2.5">
-          <section
-            data-testid="today-pace"
-            className="border-border bg-card overflow-hidden rounded-xl border"
-          >
+          <Card as="section" surface="flat" className="overflow-hidden" testId="today-pace">
             <PaceHead sessionsNote={n.sessions} />
             <div className="pt-1.5 pr-2.5 pb-2 pl-3.5">
               <CardState
@@ -492,10 +490,10 @@ export default function TodayPage() {
                 )}
               </CardState>
             </div>
-          </section>
+          </Card>
 
           {recentError ? (
-            <section className="border-border bg-card rounded-xl border">
+            <Card as="section" surface="flat">
               <CardState
                 label="recent sign-ups"
                 query={recent}
@@ -504,7 +502,7 @@ export default function TodayPage() {
               >
                 {() => null}
               </CardState>
-            </section>
+            </Card>
           ) : (
             recentData &&
             recentShown && (

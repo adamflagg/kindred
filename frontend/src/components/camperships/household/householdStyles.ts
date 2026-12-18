@@ -31,10 +31,6 @@ export const FAMILY_SHARE_INK = 'text-amber-300 dark:text-amber-300'
 
 // ── Cards (D1, D2) ────────────────────────────────────────────────────────────
 
-/** A household card (the mock's .hhcard): 13px; pair it with stripeOf(chip) for the inset stripe and the shadow. */
-export const HH_HOUSEHOLD_CARD =
-  'bg-card border-border rounded-xl border px-3 py-2.5 text-[13px] leading-normal'
-
 // ── Words: notes and links (D1, D22, D29) ─────────────────────────────────────
 
 /**

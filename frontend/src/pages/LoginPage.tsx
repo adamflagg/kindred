@@ -6,6 +6,7 @@ import { LogIn, Trees, Mountain, AlertCircle } from 'lucide-react'
 import { Spinner } from '../kit/States'
 import { BrandedLogo } from '../components/BrandedLogo'
 import { getCampName, getPageDescription, getSsoDisplayName } from '../config/branding'
+import { Card } from '../kit/CardSurface'
 
 interface OAuth2Provider {
   name: string
@@ -133,7 +134,7 @@ const LoginPage = () => {
 
       {/* Main content */}
       <div className="animate-fade-in relative z-10 w-full max-w-md px-4">
-        <div className="card-lodge p-8 sm:p-10">
+        <Card pad="8-10">
           {/* Logo */}
           <div className="mb-6 flex justify-center">
             <div className="relative">
@@ -214,7 +215,7 @@ const LoginPage = () => {
               </div>
             )}
           </div>
-        </div>
+        </Card>
 
         {/* Footer hint */}
         <p className="text-muted-foreground/70 mt-6 text-center text-sm">

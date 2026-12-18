@@ -7,16 +7,7 @@
  * its value, opening a drill-down modal of session peers sharing that field.
  */
 import { useMemo, useState } from 'react'
-import {
-  User,
-  ChevronDown,
-  ChevronRight,
-  Cake,
-  School,
-  MapPin,
-  Building2,
-  Users,
-} from 'lucide-react'
+import { User, Cake, School, MapPin, Building2, Users } from 'lucide-react'
 import { formatAge } from '../../utils/age'
 import { formatGenderFull } from '../../utils/genderUtils'
 import { formatGradeName } from '../../utils/gradeUtils'
@@ -29,6 +20,7 @@ import { useRetainedDialog } from '../../hooks/useRetainedDialog'
 import { CohortDrillDownModal, type CohortKind } from '../CohortDrillDownModal'
 import type { Camper } from '../../types/app-types'
 import { ChipButton } from '../../kit/Chip'
+import { Card, PanelFold } from '../../kit/CardSurface'
 
 interface CohortContext {
   personCmId: number
@@ -103,23 +95,14 @@ export function IdentityPanel({
   const openEntry = openKind && cohorts ? cohorts[openKind] : null
 
   return (
-    <div className="bg-card border-border overflow-hidden rounded-2xl border shadow-sm">
-      <button
-        onClick={() => setIsExpanded(!isExpanded)}
-        className="bg-muted/30 hover:bg-muted/50 flex w-full items-center justify-between px-6 py-4 transition-colors"
-      >
-        <div className="flex items-center gap-3">
-          <div className="rounded-lg bg-sky-100 p-2 dark:bg-sky-900/30">
-            <User className="h-5 w-5 text-sky-600 dark:text-sky-400" />
-          </div>
-          <h2 className="font-display text-foreground text-lg font-bold">Identity & Details</h2>
-        </div>
-        {isExpanded ? (
-          <ChevronDown className="text-muted-foreground h-5 w-5" />
-        ) : (
-          <ChevronRight className="text-muted-foreground h-5 w-5" />
-        )}
-      </button>
+    <Card surface="panel" className="overflow-hidden">
+      <PanelFold
+        tone="muted"
+        chip={{ tint: 'sky', icon: User }}
+        title="Identity & Details"
+        open={isExpanded}
+        onToggle={() => setIsExpanded(!isExpanded)}
+      />
 
       {isExpanded && (
         <div className="p-6 pt-4">
@@ -223,7 +206,7 @@ export function IdentityPanel({
           afterLeave={drill.afterLeave}
         />
       )}
-    </div>
+    </Card>
   )
 }
 

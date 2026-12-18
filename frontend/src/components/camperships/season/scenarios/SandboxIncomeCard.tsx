@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { Picker } from '../../../../kit/Picker'
+import { Card } from '../../../../kit/CardSurface'
 import { KIT_AMBER_NOTE, KIT_CARD_HEADING, KIT_SMALL } from '../../../../kit/tokens'
 import { CHOICE_WORDS } from '../rules/rulesCards'
 import { SandboxBox } from './SandboxBox'
@@ -14,7 +15,6 @@ import {
   fixFirstWords,
   type SandboxBinding,
 } from './sandboxModel'
-import { CARD_SHELL } from './scenarioStyles'
 
 const MODES = ['tier_shift', 'income_reduction', 'none'] as const
 
@@ -50,7 +50,7 @@ export function SandboxIncomeCard({ binding }: { binding: SandboxBinding }) {
     </Kv>
   )
   return (
-    <section data-card="sandbox-income" className={CARD_SHELL}>
+    <Card as="section" surface="sandbox" data={{ 'data-card': 'sandbox-income' }}>
       <h3 className={KIT_CARD_HEADING}>Income counting</h3>
       {fixFirst !== null && <p className={KIT_AMBER_NOTE}>{fixFirst}</p>}
       <div className={KV_GROUP}>Which years count</div>
@@ -94,6 +94,6 @@ export function SandboxIncomeCard({ binding }: { binding: SandboxBinding }) {
         'income.per_dependent_reduction',
         !lowers && <span className={KIT_SMALL}>not used now</span>
       )}
-    </section>
+    </Card>
   )
 }

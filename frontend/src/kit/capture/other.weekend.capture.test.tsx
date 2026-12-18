@@ -118,6 +118,8 @@ describe('plan 13 capture: weekend', () => {
     const box = view.container.querySelector('div.overflow-hidden.rounded-xl.border-stone-200')
     if (!box) throw new Error('lander box not found')
     expectFixture('lander', 'weekend-session-list', normalisedOuterHtml(box))
+    // Kit capture 02b: the same element is also the stone-xl card surface.
+    expectFixture('card', 'weekend-session-list-375', normalisedOuterHtml(box))
   })
 
   it('timeline: the household journey rail and dots', () => {
@@ -156,6 +158,12 @@ describe('plan 13 capture: weekend', () => {
       </MemoryRouter>
     )
     expectFixture('timeline', 'household-journey', normalisedHtml(view.container))
+    // Kit capture 02b: the card surface and its band, as drawn at the root.
+    expectFixture(
+      'card',
+      'household-journey-card-426',
+      normalisedOuterHtml(view.container.firstElementChild as Element)
+    )
   })
 
   it('keyvalue: the map popover unit and building lists', () => {

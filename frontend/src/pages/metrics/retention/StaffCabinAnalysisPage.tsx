@@ -27,6 +27,7 @@ import { RetiredMark } from '../../../kit/RetiredMark'
 import { HEAT_TONE } from '../../../kit/charts/chartLook'
 import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { Card } from '../../../kit/CardSurface'
 
 type SortField = 'name' | 'overall'
 type SortDir = 'asc' | 'desc'
@@ -175,7 +176,7 @@ export default function StaffCabinAnalysisPage() {
         emptyMessage="No staff retention data available"
       >
         {() => (
-          <div className="card-lodge p-4" data-tour="retention-staff-table">
+          <Card pad="4" tour="retention-staff-table">
             <div className="mb-3 flex justify-end">
               <TableExportButtons
                 filename={csvFilename(currentYear, 'Staff cabin analysis')}
@@ -321,7 +322,7 @@ export default function StaffCabinAnalysisPage() {
               isVisible={!!tooltipData}
               position={tooltipPos}
             />
-          </div>
+          </Card>
         )}
       </QueryGuard>
     </div>

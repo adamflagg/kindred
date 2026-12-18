@@ -1,3 +1,4 @@
+import { Card } from '../../../kit/CardSurface'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, ChevronUp, Pencil, RotateCcw, ShieldAlert } from 'lucide-react'
 import type { RecordModel } from 'pocketbase'
@@ -170,7 +171,7 @@ function PermissionsBody({
             <h3 className="bg-background text-muted-foreground sticky top-0 z-[2] py-1 text-[11px] font-bold tracking-wider uppercase">
               {area}
             </h3>
-            <div className="bg-card divide-border divide-y rounded-xl border">
+            <Card surface="flat-bare" className="divide-border divide-y">
               {rows.map((m) => {
                 const code = m.entry.codename
                 const focused = focus === code
@@ -325,7 +326,7 @@ function PermissionsBody({
                   </div>
                 )
               })}
-            </div>
+            </Card>
           </div>
         ))}
       </div>

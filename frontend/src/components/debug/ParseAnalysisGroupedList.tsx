@@ -13,6 +13,7 @@ import type { CamperGroupedRequests, FieldParseResult } from './types'
 import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
 import { LoadingBlock, Spinner } from '../../kit/States'
+import { Card } from '../../kit/CardSurface'
 
 interface ParseAnalysisGroupedListProps {
   items: CamperGroupedRequests[]
@@ -99,7 +100,7 @@ export function ParseAnalysisGroupedList({
   }
 
   return (
-    <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 p-2">
+    <Card tint="parchment" pad="2">
       <div className="custom-scrollbar max-h-[700px] space-y-2 overflow-y-auto pr-1">
         {filteredItems.map((camper) => {
           const isSelected = selectedCamperCmId === camper.requester_cm_id
@@ -166,6 +167,6 @@ export function ParseAnalysisGroupedList({
           )
         })}
       </div>
-    </div>
+    </Card>
   )
 }

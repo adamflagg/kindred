@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
-  ArrowLeft,
   ArrowRight,
   GitCompare,
   ArrowLeftRight,
@@ -68,6 +67,7 @@ import { buildMovedRows, MOVED_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { SpinnerRing } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Chip } from '../kit/Chip'
+import { Card, MovePill } from '../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.scenarioChanges
 
@@ -1090,7 +1090,7 @@ export default function ScenarioComparisonPage() {
 
             {/* Changes Table View */}
             {viewMode === 'changes' && (
-              <div className="card-lodge overflow-hidden">
+              <Card className="overflow-hidden">
                 <table className={LOOK.table}>
                   <thead className={LOOK.thead}>
                     <tr>
@@ -1162,7 +1162,7 @@ export default function ScenarioComparisonPage() {
                       No changes to display
                     </div>
                   )}
-              </div>
+              </Card>
             )}
           </>
         )}
@@ -1205,7 +1205,7 @@ export function ValidationSection({
       emptyMessage="No validation data available"
     >
       {() => (
-        <div className="card-lodge mb-6 overflow-hidden">
+        <Card className="mb-6 overflow-hidden">
           {/* Tinted header band — matches SolverProgressModal pattern */}
           <div className="border-border bg-forest-50 dark:bg-forest-900/20 flex items-center gap-2 border-b px-4 py-3">
             <CheckCircle2 className="text-forest-600 dark:text-forest-400 h-5 w-5" />
@@ -1229,7 +1229,7 @@ export function ValidationSection({
               isProduction={rightScenarioId === 'production'}
             />
           </div>
-        </div>
+        </Card>
       )}
     </QueryGuard>
   )
@@ -1358,11 +1358,8 @@ function BunkComparisonCard({
   const movedInOrigins = new Map(comparison.movedIn.map((c) => [c.camper.personCmId, c.fromBunk]))
 
   return (
-    <div
-      className={clsx(
-        'card-lodge overflow-hidden transition-all',
-        hasChanges && 'ring-2 ring-amber-400/50'
-      )}
+    <Card
+      className={clsx('overflow-hidden transition-all', hasChanges && 'ring-2 ring-amber-400/50')}
     >
       {/* Bunk Header */}
       <div
@@ -1433,7 +1430,7 @@ function BunkComparisonCard({
           </div>
         </div>
       </div>
-    </div>
+    </Card>
   )
 }
 
@@ -1527,48 +1524,28 @@ export function CamperPill({
   }
 
   return (
-    <div
+    <MovePill
+      tone={status}
       ref={pillRef}
-      data-testid="camper-pill"
-      className={clsx(
-        'relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-all',
-        status === 'unchanged' && 'bg-muted/50',
-        status === 'moved-in' &&
-          'bg-forest-100 dark:bg-forest-900/30 ring-forest-300 dark:ring-forest-700 ring-1',
-        status === 'moved-out' &&
-          'bg-red-50 opacity-75 ring-1 ring-red-200 dark:bg-red-900/20 dark:ring-red-800'
-      )}
+      testId="camper-pill"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={() => setAnchorRect(null)}
+      mark={
+        group?.color && (
+          <span
+            className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full"
+            style={{ backgroundColor: group.color }}
+            aria-label={group.name ? `Friend group: ${group.name}` : 'Friend group'}
+          />
+        )
+      }
+      name={camper.name}
+      grade={formatGradeOrdinal(camper.grade)}
+      direction={status === 'moved-in' ? origin : status === 'moved-out' ? destination : undefined}
     >
-      {group?.color && (
-        <span
-          className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full"
-          style={{ backgroundColor: group.color }}
-          aria-label={group.name ? `Friend group: ${group.name}` : 'Friend group'}
-        />
-      )}
-      <span className={clsx('font-medium', status === 'moved-out' && 'line-through')}>
-        {camper.name}
-      </span>
-      <span className="text-muted-foreground text-xs">{formatGradeOrdinal(camper.grade)}</span>
-      {/* Show origin for moved-in campers */}
-      {status === 'moved-in' && origin && (
-        <span className="text-forest-600 dark:text-forest-400 ml-auto flex items-center gap-1 text-xs">
-          <ArrowLeft className="h-3 w-3" />
-          <span className="opacity-80">{origin}</span>
-        </span>
-      )}
-      {/* Show destination for moved-out campers */}
-      {status === 'moved-out' && destination && (
-        <span className="ml-auto flex items-center gap-1 text-xs text-red-600 dark:text-red-400">
-          <ArrowRight className="h-3 w-3" />
-          <span className="opacity-80">{destination}</span>
-        </span>
-      )}
       {showPopover && (
         <FriendGroupPopover group={group} camperById={camperById} anchorRect={anchorRect} />
       )}
-    </div>
+    </MovePill>
   )
 }

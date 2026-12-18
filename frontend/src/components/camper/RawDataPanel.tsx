@@ -3,10 +3,11 @@
  * Shows raw bunking data before AI parsing
  */
 import { useState } from 'react'
-import { GraduationCap, ChevronDown, ChevronRight, User } from 'lucide-react'
+import { GraduationCap, User } from 'lucide-react'
 import type { OriginalBunkData } from '../../hooks/camper/types'
 import { formatSyncDates } from '../../utils/rawDataDates'
 import { KeyValueBlock } from '../../kit/KeyValue'
+import { Card, PanelFold } from '../../kit/CardSurface'
 
 interface RawDataPanelProps {
   data: OriginalBunkData
@@ -142,26 +143,15 @@ export function RawDataPanel({ data, year, defaultExpanded = false }: RawDataPan
   const [isExpanded, setIsExpanded] = useState(defaultExpanded)
 
   return (
-    <div className="bg-card border-border overflow-hidden rounded-2xl border shadow-sm">
-      <button
-        onClick={() => setIsExpanded(!isExpanded)}
-        className="bg-bark-50 dark:bg-bark-900/60 hover:bg-bark-100 dark:hover:bg-bark-900/80 flex w-full items-center justify-between px-6 py-4 transition-colors"
-      >
-        <div className="flex items-center gap-3">
-          <div className="bg-bark-100 dark:bg-bark-800 rounded-lg p-2">
-            <GraduationCap className="text-bark-600 dark:text-bark-300 h-5 w-5" />
-          </div>
-          <div className="text-left">
-            <h2 className="font-display text-foreground text-lg font-bold">Raw Bunking Data</h2>
-            <p className="text-muted-foreground text-xs">Original CSV Import - {year}</p>
-          </div>
-        </div>
-        {isExpanded ? (
-          <ChevronDown className="text-muted-foreground h-5 w-5" />
-        ) : (
-          <ChevronRight className="text-muted-foreground h-5 w-5" />
-        )}
-      </button>
+    <Card surface="panel" className="overflow-hidden">
+      <PanelFold
+        tone="bark"
+        chip={{ tint: 'bark', icon: GraduationCap }}
+        title="Raw Bunking Data"
+        sub={<>Original CSV Import - {year}</>}
+        open={isExpanded}
+        onToggle={() => setIsExpanded(!isExpanded)}
+      />
 
       {isExpanded && (
         <div className="space-y-4 p-6">
@@ -209,7 +199,7 @@ export function RawDataPanel({ data, year, defaultExpanded = false }: RawDataPan
           </div>
         </div>
       )}
-    </div>
+    </Card>
   )
 }
 

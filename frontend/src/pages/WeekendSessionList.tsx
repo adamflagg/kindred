@@ -51,6 +51,7 @@ import { useWeekendSummary } from '../hooks/useWeekendRoster'
 import type { RosterCountSummary, WeekendSession } from '../types/lodging'
 import { sessionName } from '../utils/sessionName'
 import { Chip } from '../kit/Chip'
+import { Card } from '../kit/CardSurface'
 
 interface WeekendStats {
   parties: number
@@ -367,7 +368,7 @@ export default function WeekendSessionList() {
               </p>
             </div>
           ) : (
-            <div className="dark:bg-card overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm dark:border-stone-700">
+            <Card surface="stone-xl" className="overflow-hidden">
               {ordered.map(([status, group]) =>
                 group.length === 0 ? null : (
                   <div key={status}>
@@ -385,7 +386,7 @@ export default function WeekendSessionList() {
                   </div>
                 )
               )}
-            </div>
+            </Card>
           )
         }
       </QueryGuard>

@@ -10,6 +10,7 @@ import { SOURCE_FIELD_LABELS } from './types'
 import type { SourceFieldType } from './types'
 import { Spinner } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
+import { Card } from '../../kit/CardSurface'
 
 interface Session {
   id: string
@@ -47,7 +48,7 @@ export function ParseAnalysisFilters({
   selectedCount,
 }: ParseAnalysisFiltersProps) {
   return (
-    <div className="card-lodge bg-parchment-100/50 dark:bg-bark-900/30 flex flex-wrap items-center gap-4 p-4">
+    <Card tint="parchment-strong" pad="4" className="flex flex-wrap items-center gap-4">
       {/* Filter icon */}
       <div className="text-forest-600 dark:text-forest-400 flex items-center gap-2">
         <Filter className="h-4 w-4" />
@@ -151,6 +152,6 @@ export function ParseAnalysisFilters({
           )}
         </button>
       </div>
-    </div>
+    </Card>
   )
 }

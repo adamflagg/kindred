@@ -17,6 +17,7 @@ import { BatchSignalsDetail } from './panels/BatchSignalsDetail'
 import { ConflictDetail } from './panels/ConflictDetail'
 import { DispositionDetail } from './panels/DispositionDetail'
 import { DedupDetail } from './panels/DedupDetail'
+import { Card } from '../../kit/CardSurface'
 
 interface PipelineDetailPanelProps {
   selectedStage: PipelineStage
@@ -111,5 +112,5 @@ export function PipelineDetailPanel({
     }
   }
 
-  return <div className="card-lodge p-6">{renderPanel()}</div>
+  return <Card pad="6">{renderPanel()}</Card>
 }

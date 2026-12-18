@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { FoldSection } from '../../kit/CardSurface'
 import { type ConfigSection, type ConfigWithMetadata } from '../../hooks/useSolverConfig'
 import { inferScaleType } from '../../utils/scaleContext'
 import {
@@ -141,36 +141,14 @@ export function SectionCard({
   }
 
   return (
-    <div className="bg-card border-border overflow-hidden rounded-xl border">
-      {/* Header */}
-      <button
-        className="bg-muted/30 dark:bg-muted/50 hover:bg-muted/50 dark:hover:bg-muted/70 flex w-full items-center justify-between px-5 py-4 transition-colors"
-        onClick={() => setIsExpanded(!isExpanded)}
-      >
-        <div className="text-left">
-          <h3 className="text-foreground text-base font-semibold">{section.title}</h3>
-          {section.description && (
-            <p className="text-muted-foreground mt-1 text-sm">{section.description}</p>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-muted-foreground text-sm font-medium">
-            {displayedConfigs.length}
-          </span>
-          {isExpanded ? (
-            <ChevronDown className="text-muted-foreground h-5 w-5" />
-          ) : (
-            <ChevronRight className="text-muted-foreground h-5 w-5" />
-          )}
-        </div>
-      </button>
-
-      {/* Content */}
-      {isExpanded && (
-        <div className="divide-border divide-y">
-          {section.configs.map((config) => renderConfigRow(config))}
-        </div>
-      )}
-    </div>
+    <FoldSection
+      title={section.title}
+      description={section.description}
+      count={displayedConfigs.length}
+      open={isExpanded}
+      onToggle={() => setIsExpanded(!isExpanded)}
+    >
+      {section.configs.map((config) => renderConfigRow(config))}
+    </FoldSection>
   )
 }

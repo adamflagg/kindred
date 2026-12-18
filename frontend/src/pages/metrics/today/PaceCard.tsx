@@ -30,7 +30,7 @@ import {
 } from '../../../kit/BurnUp'
 import { FOREST_FILL } from '../../../kit/charts/chartLook'
 import { KeyRow, KeySwatch } from '../../../kit/Legend'
-import { KIT_CARD_HEADING, KIT_EMPTY, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
+import { KIT_EMPTY, KIT_LINK_SM } from '../../../kit/tokens'
 import { formatCount } from '../../../utils/numberFormat'
 import type { VelocityResponse } from '../../../types/velocity'
 import { LiveDots, LiveLabelText } from '../../../kit/charts/LiveMark'
@@ -41,6 +41,7 @@ import {
 } from '../../../components/velocity/velocityLive'
 import { analyticsHref, type PacePrior } from './todayModel'
 import { FoldedFigure } from './todayParts'
+import { CardHead } from '../../../kit/CardSurface'
 
 const LABEL_W = 110
 
@@ -304,19 +305,23 @@ export function PaceCard({
 export function PaceHead({ sessionsNote }: { sessionsNote: number | undefined }) {
   const location = useLocation()
   return (
-    <div className="flex items-baseline gap-2 px-3.5 pt-[9px]">
-      <h2 className={KIT_CARD_HEADING}>Pace</h2>
-      <span className={KIT_SMALL}>
-        camper-sessions
-        {sessionsNote !== undefined && <DefRef n={sessionsNote} />} · by registration day
-      </span>
-      <Link
-        data-app-chrome
-        className={`${KIT_LINK_SM} ml-auto whitespace-nowrap`}
-        to={analyticsHref('/analytics/trends/velocity', location.search)}
-      >
-        Velocity ›
-      </Link>
-    </div>
+    <CardHead
+      title="Pace"
+      meta={
+        <>
+          camper-sessions
+          {sessionsNote !== undefined && <DefRef n={sessionsNote} />} · by registration day
+        </>
+      }
+      right={
+        <Link
+          data-app-chrome
+          className={`${KIT_LINK_SM} ml-auto whitespace-nowrap`}
+          to={analyticsHref('/analytics/trends/velocity', location.search)}
+        >
+          Velocity ›
+        </Link>
+      }
+    />
   )
 }

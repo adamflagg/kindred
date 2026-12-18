@@ -22,6 +22,7 @@ import { csvFilename } from '../../../components/metrics/exportFilename'
 import type { SortValue } from '../../../utils/tableSort'
 import { AVAIL_TONE } from '../../../kit/charts/chartLook'
 import { KeyRow, KeySwatch } from '../../../kit/Legend'
+import { Card } from '../../../kit/CardSurface'
 
 const GRADES = [2, 3, 4, 5, 6, 7, 8, 9, 10]
 // Teen programs only serve rising-11th (TLI) and rising-12th (SCIT) graders,
@@ -700,7 +701,7 @@ export default function SessionAvailability() {
               />
             </div>
 
-            <div className="card-lodge p-4" data-tour="reg-availability-heatmap">
+            <Card pad="4" tour="reg-availability-heatmap">
               <div className="space-y-6">
                 {/* Camp sessions matrix (main + embedded) */}
                 {campSessions.length > 0 && (
@@ -800,7 +801,7 @@ export default function SessionAvailability() {
               </div>
 
               <Legend />
-            </div>
+            </Card>
 
             <WaitlistTooltip
               isVisible={tooltipData !== null}

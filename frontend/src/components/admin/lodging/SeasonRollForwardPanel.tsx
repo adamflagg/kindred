@@ -28,6 +28,7 @@ import { invalidateLodgingRegistryQueries, queryKeys } from '../../../utils/quer
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Spinner } from '../../../kit/States'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from './lodgingStyles'
+import { Card } from '../../../kit/CardSurface'
 
 type FetchWithAuth = (url: string, options?: RequestInit) => Promise<Response>
 
@@ -179,7 +180,7 @@ export function SeasonRollForwardPanel() {
         emptyMessage={`Could not read what would carry forward from ${String(fromYear)}.`}
       >
         {(plan) => (
-          <div className="card-lodge flex flex-col gap-3 p-4">
+          <Card pad="4" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm">
                 {plan.areas_to_create} areas and {plan.units_to_create} units will be created in{' '}
@@ -245,7 +246,7 @@ export function SeasonRollForwardPanel() {
                 )}
               </button>
             </div>
-          </div>
+          </Card>
         )}
       </QueryGuard>
     </div>

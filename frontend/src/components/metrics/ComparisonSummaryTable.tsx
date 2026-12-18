@@ -16,6 +16,7 @@ import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { Card } from '../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.report
 
@@ -88,17 +89,17 @@ export function ComparisonSummaryTable({
 
   if (merged.length === 0) {
     return (
-      <div className={`card-lodge overflow-hidden ${className}`}>
+      <Card className={`overflow-hidden ${className}`}>
         <div className={LOOK.headBar}>
           <h3 className="text-foreground text-base font-semibold">{title}</h3>
         </div>
         <div className="text-muted-foreground p-8 text-center text-sm">No data to compare</div>
-      </div>
+      </Card>
     )
   }
 
   return (
-    <div className={`card-lodge overflow-hidden ${className}`}>
+    <Card className={`overflow-hidden ${className}`}>
       <div className={LOOK.headBarSplit}>
         <h3 className="text-foreground text-base font-semibold">{title}</h3>
         {sortable && (
@@ -219,6 +220,6 @@ export function ComparisonSummaryTable({
         </table>
       </div>
       {footer && <div className="px-4 pb-3">{footer}</div>}
-    </div>
+    </Card>
   )
 }

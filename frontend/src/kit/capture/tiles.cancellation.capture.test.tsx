@@ -1,6 +1,6 @@
 // Kit capture 02a (tiles, chart frames): CancellationAnalysis's timing tiles and flat chart frames,
 // under the page test's hook mocks. Fixtures generated on the unmigrated code (commit A).
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, it, vi } from 'vitest'
 
 import CancellationAnalysis from '../../pages/metrics/registration/CancellationAnalysis'
@@ -77,5 +77,27 @@ describe('cancellation analysis capture', () => {
     const grid = frame?.parentElement?.parentElement
     if (!grid) throw new Error('distribution grid not found')
     expectFixture('chart-frame', 'cancel-distribution', normalisedOuterHtml(grid))
+  })
+
+  it('card surfaces: cancellation analysis session details', () => {
+    Object.assign(mockData, {
+      by_session: [
+        {
+          session_cm_id: 1,
+          session_name: 'Session 1',
+          total_cancelled: 15,
+          was_enrolled: 10,
+          was_waitlisted: 4,
+          was_applied: 1,
+          other_prior_status: 0,
+          has_other_sessions: 12,
+          no_other_sessions: 3,
+        },
+      ],
+    })
+    render(<CancellationAnalysis />)
+    const card = screen.getByText('Session Details').closest('.card-lodge')
+    if (!card) throw new Error('session details card not found')
+    expectFixture('card', 'cancellation-analysis-659', normalisedOuterHtml(card))
   })
 })

@@ -49,6 +49,7 @@ import { Tooltip } from '../../kit/Tooltip'
 import { isAttendingAdultName } from './householdIdentity'
 import { HouseholdYearMembersModal } from './HouseholdYearMembersModal'
 import { sessionName } from '../../utils/sessionName'
+import { Card, PanelBand } from '../../kit/CardSurface'
 
 export interface HouseholdJourneyCardProps {
   /**
@@ -420,22 +421,17 @@ export function HouseholdJourneyCard({ householdCmId, currentYear }: HouseholdJo
   const familyLabel = data?.family_name ?? ''
 
   return (
-    <div
-      data-testid="household-journey"
-      className="bg-card border-border overflow-hidden rounded-2xl border shadow-sm"
-    >
-      <div className="from-forest-600 to-forest-700 bg-gradient-to-r px-5 py-4">
+    <Card surface="panel" testId="household-journey" className="overflow-hidden">
+      <PanelBand
+        tone="forest"
+        icon={<TreePine className="h-5 w-5 flex-shrink-0" />}
+        title={familyLabel.length > 0 ? familyLabel : NO_NAME_HEADING}
+        titleTestId="household-journey-title"
+      >
         {/* Wraps rather than truncates, same reasoning as the housing name
             below (kindred#2253): a multi-surname household is exactly as
             likely to overflow this heading as a long unit name is to
             overflow a year row, and the card has room to grow. */}
-        <h2
-          data-testid="household-journey-title"
-          className="font-display flex items-center gap-2 text-lg font-bold text-white"
-        >
-          <TreePine className="h-5 w-5 flex-shrink-0" />
-          {familyLabel.length > 0 ? familyLabel : NO_NAME_HEADING}
-        </h2>
         {/* "Years on file", NOT "years at camp". A row can be a registration
             with no enrollment behind it (2020, 2021), so claiming attendance
             would overstate what the record supports — the same correction
@@ -451,7 +447,7 @@ export function HouseholdJourneyCard({ householdCmId, currentYear }: HouseholdJo
             {`${String(years.length)} ${years.length === 1 ? 'year' : 'years'} on file`}
           </p>
         )}
-      </div>
+      </PanelBand>
 
       <div className="p-5">
         {/* The shared guard, so this surface reports a slow or failed read the
@@ -483,7 +479,7 @@ export function HouseholdJourneyCard({ householdCmId, currentYear }: HouseholdJo
         row={openRow}
         familyLabel={familyLabel}
       />
-    </div>
+    </Card>
   )
 }
 

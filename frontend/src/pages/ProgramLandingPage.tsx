@@ -8,6 +8,7 @@ import { getCampName } from '../config/branding'
 import { Users, Trees, Mountain, Sun, ArrowRight, Tent, BarChart3, HandHeart } from 'lucide-react'
 import { canOpenProgram } from '../config/programAccess'
 import { usePermissions } from '../hooks/usePermissions'
+import { Card } from '../kit/CardSurface'
 
 interface ProgramCardSpec {
   program: Program
@@ -116,10 +117,7 @@ function ProgramCard({
       className={`group animate-slide-up stagger-${stagger} relative`}
       style={{ animationFillMode: 'both' }}
     >
-      <div
-        data-glow-card=""
-        className={`card-lodge glow-card flex h-full flex-col p-5 text-left lg:p-6 ${tone.glow}`}
-      >
+      <Card glow pad="5-6" className={`flex h-full flex-col text-left ${tone.glow}`}>
         {/* Icon */}
         <div className="relative mb-5 h-14 w-14">
           <div
@@ -160,7 +158,7 @@ function ProgramCard({
           <span>{cta}</span>
           <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
         </div>
-      </div>
+      </Card>
     </button>
   )
 }

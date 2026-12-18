@@ -122,4 +122,21 @@ describe('waitlist analysis capture', () => {
     if (!grid) throw new Error('duration tiles not found')
     expectFixture('tile', 'waitlist-duration', normalisedOuterHtml(grid))
   })
+
+  it('card surfaces: waitlist analysis session details', () => {
+    mockUseWaitlistMetrics.mockReturnValue({
+      data: mockWaitlistData,
+      isLoading: false,
+      error: null,
+    })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <WaitlistAnalysis />
+      </QueryClientProvider>
+    )
+    const card = screen.getByText('Session Details').closest('.card-lodge')
+    if (!card) throw new Error('session details card not found')
+    expectFixture('card', 'waitlist-analysis-535', normalisedOuterHtml(card))
+  })
 })

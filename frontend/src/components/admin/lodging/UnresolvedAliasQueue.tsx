@@ -55,6 +55,7 @@ import {
   freeWindowAround,
 } from './aliasRules'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, FIELD_INLINE, LABEL } from './lodgingStyles'
+import { Card } from '../../../kit/CardSurface'
 
 /** Recorded on the queue row so an ignored entry says why, not just that. */
 const NOT_A_CABIN_NOTE = 'Marked by an admin as not a cabin name.'
@@ -125,7 +126,7 @@ export function UnresolvedAliasQueue() {
         ) : (
           <div className="flex flex-col gap-4">
             {rows.map((row) => (
-              <div key={row.id} className="card-lodge flex flex-col gap-3 p-4">
+              <Card key={row.id} pad="4" className="flex flex-col gap-3">
                 <div>
                   <p className="text-foreground font-mono text-sm font-semibold">{row.raw_value}</p>
                   <p className="text-muted-foreground text-xs">{row.source_field}</p>
@@ -164,7 +165,7 @@ export function UnresolvedAliasQueue() {
                     secondaryAction={notACabin(row)}
                   />
                 )}
-              </div>
+              </Card>
             ))}
           </div>
         )

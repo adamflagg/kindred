@@ -15,6 +15,7 @@ import type { RetentionCompareView } from '../../utils/retentionCompare'
 import { RetentionChange } from './RetentionChange'
 import { DefRef } from '../../kit/DefinitionNotes'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { Card } from '../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.retentionGender
 
@@ -42,7 +43,7 @@ export function RetentionGenderTable({
   const rows = sortByIdentityOrder(data.by_gender, (g) => g.gender)
   const priorRate = new Map((prior?.by_gender ?? []).map((g) => [g.gender, g.retention_rate]))
   return (
-    <div className="card-lodge overflow-hidden">
+    <Card className="overflow-hidden">
       <div className={LOOK.headBar}>
         <h3 className="text-foreground text-base font-semibold">Retention by Gender</h3>
       </div>
@@ -122,6 +123,6 @@ export function RetentionGenderTable({
           fallbackReturned={data.gender_fallback_returned_count ?? 0}
         />
       </div>
-    </div>
+    </Card>
   )
 }

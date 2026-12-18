@@ -22,6 +22,7 @@ import { csvFilename } from './exportFilename'
 import { HEAT_TONE } from '../../kit/charts/chartLook'
 import { KeyRow, KeySwatch } from '../../kit/Legend'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { Card } from '../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.heatmap
 
@@ -265,7 +266,7 @@ export function SessionBunkHeatmap({
   )
 
   return (
-    <div className="card-lodge p-4">
+    <Card pad="4">
       {year !== undefined && (
         <div className="mb-3 flex justify-end">
           <TableExportButtons
@@ -311,6 +312,6 @@ export function SessionBunkHeatmap({
           },
         ]}
       />
-    </div>
+    </Card>
   )
 }

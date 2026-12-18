@@ -45,6 +45,7 @@ import type {
 import { LoadingBlock, SpinnerRing } from '../kit/States'
 import { BandFigure } from '../kit/Tiles'
 import { Chip } from '../kit/Chip'
+import { Card } from '../kit/CardSurface'
 
 interface SessionStatistics {
   totalCampers: number
@@ -687,7 +688,7 @@ export default function SessionList() {
       />
 
       {/* Session List */}
-      <div className="dark:bg-card overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm dark:border-stone-700">
+      <Card surface="stone-xl" className="overflow-hidden">
         {/* Upcoming Sessions - Primary Work Zone */}
         {hasUpcoming && (
           <div>
@@ -744,7 +745,7 @@ export default function SessionList() {
             ))}
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Legend */}
       <KeyRow

@@ -100,6 +100,7 @@ import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
 import { LoadingBlock } from '../../../kit/States'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { Card } from '../../../kit/CardSurface'
 
 type VelocityViewMode = 'gross' | 'net' | 'delta'
 
@@ -1276,7 +1277,7 @@ export default function VelocityPage() {
 
         {/* Per-Session Breakdown */}
         {chartData.sortedBySession.length > 1 && (
-          <div className="card-lodge p-4">
+          <Card pad="4">
             <h3 className="text-foreground mb-4 text-base font-semibold">By Session</h3>
             <SessionBreakdownTable
               sortedBySession={chartData.sortedBySession}
@@ -1284,11 +1285,11 @@ export default function VelocityPage() {
               columns={sessionColumns}
               exportFile={csvFilename(currentYear, 'Trends velocity by session')}
             />
-          </div>
+          </Card>
         )}
 
         {/* Week-over-Week Delta Table */}
-        <div className="card-lodge overflow-hidden">
+        <Card className="overflow-hidden">
           <div className={TABLE_LOOK.report.headBar}>
             <h3 className="text-foreground text-base font-semibold">
               Week-over-Week Enrollment Changes
@@ -1301,7 +1302,7 @@ export default function VelocityPage() {
             exportFile={csvFilename(currentYear, 'Trends velocity weekly')}
             phaseByWeek={phaseByWeek}
           />
-        </div>
+        </Card>
       </div>
     </Busy>
   )
