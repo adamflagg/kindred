@@ -8,13 +8,15 @@
  * is disabled with the reason written inside (metricsControls.ts). On an empty season (board 9 A)
  * every working control reads "no {year} enrollments yet", and the picker stays live.
  */
-import { Link, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
 import { BarChart3, Sunrise, Users, TrendingUp, type LucideIcon } from 'lucide-react'
 import { MetricsSessionSelector } from './MetricsSessionSelector'
 import { CompareYearSelector } from './CompareYearSelector'
 import { useMetricsSession } from '../../hooks/useMetricsSession'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
 import { useSeasonHasRows } from '../../hooks/useSeasonHasRows'
+import { KIT_TABBAR } from '../../kit/tokens'
+import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
 import { metricsControls, type ControlState } from './metricsControls'
 
 interface MetricTypeTab {
@@ -110,26 +112,23 @@ export default function MetricsTypeTabs() {
   })
 
   return (
-    <nav className="border-border/50 border-b py-2">
+    <nav className={KIT_TABBAR}>
       <div className="flex items-center justify-between">
         {/* Tab Pills - Left side */}
-        <div className="flex flex-wrap gap-1.5" data-tour="metrics-section-tabs">
+        <div className={PAGE_TAB_BAR['row-top']} data-tour="metrics-section-tabs">
           {METRIC_TYPES.map((tab) => {
             const Icon = tab.icon
             const isActive = activeTab === tab.id
             return (
-              <Link
+              <PageTab
                 key={tab.id}
+                look="pill-session"
                 to={tab.path + location.search}
-                className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 ${
-                  isActive
-                    ? 'bg-primary text-primary-foreground shadow-lodge-sm'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-forest-50/50 dark:hover:bg-forest-950/30'
-                } `}
+                active={isActive}
+                icon={Icon}
               >
-                <Icon className="h-4 w-4" />
-                <span>{tab.label}</span>
-              </Link>
+                {tab.label}
+              </PageTab>
             )
           })}
         </div>

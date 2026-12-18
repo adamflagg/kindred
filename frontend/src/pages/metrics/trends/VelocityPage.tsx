@@ -93,6 +93,7 @@ import {
   storedCountWhen,
 } from '../../../components/velocity/velocityLive'
 import { velocityLiveDot } from '../../../components/velocity/velocityLiveDot'
+import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
 import { LoadingBlock } from '../../../kit/States'
 
@@ -350,24 +351,21 @@ export default function VelocityPage() {
 
   // View mode toggle (passed as extraControls to VelocityControls)
   const viewModeToggle = (
-    <div className="border-border flex overflow-hidden rounded-lg border">
+    <div className={SWITCH_WELL.joined}>
       {(['gross', 'net', 'delta'] as VelocityViewMode[]).map((mode) => (
-        <button
+        <SwitchButton
           key={mode}
+          look="joined"
+          on={viewMode === mode}
           data-tour={`velocity-mode-${mode}`}
           onClick={() => {
             setViewMode(mode)
             weeklyZoom.resetZoom()
             dailyZoom.resetZoom()
           }}
-          className={`px-3 py-1.5 text-xs font-medium transition-colors ${
-            viewMode === mode
-              ? 'bg-primary text-primary-foreground'
-              : 'bg-card text-muted-foreground hover:bg-muted/50'
-          }`}
         >
           {VIEW_MODE_LABELS[mode]}
-        </button>
+        </SwitchButton>
       ))}
     </div>
   )

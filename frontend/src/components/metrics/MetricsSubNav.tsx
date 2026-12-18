@@ -2,10 +2,11 @@
  * MetricsSubNav - Secondary navigation for metrics sub-pages
  * Pattern: AreaFilterBar.tsx - segmented control inside container
  */
-import { Link, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
 import type { LucideIcon } from 'lucide-react'
 import { usePermissions } from '../../hooks/usePermissions'
 import type { PermissionValue } from '../../constants/permissions'
+import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
 
 export interface SubNavItem {
   id: string
@@ -39,24 +40,21 @@ export default function MetricsSubNav({ items }: MetricsSubNavProps) {
   const activeId = getActiveId()
 
   return (
-    <nav className="border-border/50 border-b py-2.5">
-      <div className="bg-muted/50 dark:bg-muted/30 border-border/50 flex w-fit items-center gap-1 rounded-xl border p-1">
+    <nav className={PAGE_TAB_BAR['sub-rule']}>
+      <div className={PAGE_TAB_BAR['sub-well']}>
         {visibleItems.map((item) => {
           const Icon = item.icon
           const isActive = activeId === item.id
           return (
-            <Link
+            <PageTab
               key={item.id}
+              look="sub"
               to={item.path + location.search}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200 ${
-                isActive
-                  ? 'bg-primary text-primary-foreground shadow-lodge-sm'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-muted/80'
-              }`}
+              active={isActive}
+              icon={Icon}
             >
-              <Icon className="h-3.5 w-3.5" />
-              <span>{item.label}</span>
-            </Link>
+              {item.label}
+            </PageTab>
           )
         })}
       </div>

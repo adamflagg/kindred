@@ -109,6 +109,22 @@ const CALL_SITES: CallSite[] = [
     uses: ['SwitchButton'],
     gone: ['shadow-lodge-sm', 'disabled:hover:bg-transparent'],
   },
+  // Analytics
+  {
+    file: 'components/metrics/MetricsTypeTabs.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR', 'KIT_TABBAR'],
+    gone: ['hover:bg-forest-50/50', 'border-border/50 border-b py-2'],
+  },
+  {
+    file: 'components/metrics/MetricsSubNav.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['shadow-lodge-sm', 'bg-muted/50 dark:bg-muted/30'],
+  },
+  {
+    file: 'pages/metrics/trends/VelocityPage.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ["'bg-primary text-primary-foreground'", 'border-border flex overflow-hidden'],
+  },
 ]
 
 function importsFromKit(source: string, name: string): boolean {
