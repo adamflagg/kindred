@@ -15,7 +15,8 @@ import { StackedHorizontalBarChart } from '../charts/StackedHorizontalBarChart'
 import { VerticalBarChart } from '../charts/VerticalBarChart'
 import { VerticalGroupedBarChart } from '../charts/VerticalGroupedBarChart'
 import { VerticalStackedBarChart } from '../charts/VerticalStackedBarChart'
-import { Lock } from 'lucide-react'
+import { Lock, Users } from 'lucide-react'
+import { LegendGuideButton, LegendGuideEntry } from '../LegendGuide'
 import {
   ChartLegend,
   HeroKeyButton,
@@ -247,6 +248,44 @@ const keyEntries: KitEntry[] = [
     note: 'clickable hero key: swatch, label, bold figure',
     specimen: () => (
       <HeroKeyButton tone="progress" label="In progress" figure="7" onClick={() => undefined} />
+    ),
+  },
+  {
+    id: 'legend.guide',
+    family: 'legend',
+    export: 'LegendGuideButton',
+    status: 'provisional',
+    origin: ['frontend/src/components/BunkingLegend.tsx'],
+    nearest: [],
+    note: 'help button + Visual Guide modal',
+    specimen: () => (
+      <LegendGuideButton
+        sections={[
+          {
+            icon: <Users />,
+            title: 'Indicators',
+            content: (
+              <LegendGuideEntry icon={<Lock />} title="Locked">
+                <p>Cannot be moved.</p>
+              </LegendGuideEntry>
+            ),
+          },
+        ]}
+      />
+    ),
+  },
+  {
+    id: 'legend.guide-entry',
+    family: 'legend',
+    export: 'LegendGuideEntry',
+    status: 'provisional',
+    origin: ['frontend/src/components/BunkingLegend.tsx'],
+    nearest: ['legend.guide'],
+    note: '12-wide icon column + title',
+    specimen: () => (
+      <LegendGuideEntry icon={<Lock />} title="Locked">
+        <p>Cannot be moved.</p>
+      </LegendGuideEntry>
     ),
   },
 ]
