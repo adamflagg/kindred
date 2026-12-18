@@ -43,6 +43,7 @@ interface PriceRow {
   not_running: boolean
   placeholder: boolean
   cancelled: boolean
+  inherits_from?: number | null
 }
 const priceRow = (
   cm_id: number,
@@ -1287,5 +1288,92 @@ describe('SessionConfigTable prices', () => {
       screen.queryByRole('spinbutton', { name: /Family Weekend.*Participant Goal/ })
     ).toBeNull()
     expect(screen.getByRole('spinbutton', { name: /^Family Weekend Fee$/ })).toBeInTheDocument()
+  })
+
+  // ── An AG session's fee is its parent's (owner, 2026-12-18): read-only, shown from the parent, never saved ──
+
+  /** The facts as the server serves them: the AG row (2001, under Session 2) carries Session 2's fee and names it. */
+  const agFacts = () =>
+    serveFacts({
+      locked: false,
+      prices: [
+        priceRow(1001, 3500),
+        priceRow(1002, 7000),
+        { ...priceRow(2001, 7000), inherits_from: 1002 },
+      ],
+    })
+
+  it("shows an AG row's fee read-only, from its parent, with a note naming the parent", async () => {
+    agFacts()
+    loadTable()
+    const agFee = await screen.findByRole('spinbutton', { name: /^AG Session 2 Fee$/ })
+    await waitFor(() => expect(agFee).toHaveValue(7000))
+    expect(agFee).toBeDisabled()
+    expect(screen.getByText(/fee from Session 2/i)).toBeInTheDocument()
+    // Its grades, cap and goal still edit.
+    expect(screen.getByRole('combobox', { name: /AG Session 2.*Min Grade/ })).toBeEnabled()
+    expect(screen.getByRole('spinbutton', { name: /AG Session 2.*Participant Goal/ })).toBeEnabled()
+  })
+
+  it("follows the parent's fee as it is typed", async () => {
+    const user = userEvent.setup()
+    agFacts()
+    loadTable()
+    const parentFee = await screen.findByRole('spinbutton', { name: /^Session 2 Fee$/ })
+    await waitFor(() => expect(parentFee).toHaveValue(7000))
+    await user.clear(parentFee)
+    await user.type(parentFee, '7400')
+    expect(screen.getByRole('spinbutton', { name: /^AG Session 2 Fee$/ })).toHaveValue(7400)
+  })
+
+  it('a save never writes an AG fee', async () => {
+    const user = userEvent.setup()
+    agFacts()
+    mockUpdate.mockResolvedValue({})
+    mockCreate.mockResolvedValue({})
+    loadTable()
+    const parentFee = await screen.findByRole('spinbutton', { name: /^Session 2 Fee$/ })
+    await waitFor(() => expect(parentFee).toHaveValue(7000))
+    await user.clear(parentFee)
+    await user.type(parentFee, '7400')
+    const agGoal = screen.getByRole('spinbutton', { name: /AG Session 2.*Participant Goal/ })
+    await user.type(agGoal, '12')
+    await user.click(screen.getByRole('button', { name: /save config/i }))
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
+      prices: PriceRow[]
+    }
+    expect(body.prices.map((p) => p.cm_id)).toEqual([1002])
+    // The AG goal still saves.
+    await waitFor(() =>
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ config_key: 'session_2001', value: { participant_goal: 12 } })
+      )
+    )
+  })
+
+  it('an AG row whose stored fee differs from its parent still saves nothing for it', async () => {
+    // A fee stored on the AG row before the ruling is never read: the server serves the parent's.
+    agFacts()
+    loadTable()
+    await screen.findByRole('spinbutton', { name: /^AG Session 2 Fee$/ })
+    expect(screen.queryByRole('button', { name: /save config/i })).toBeNull()
+  })
+
+  it("a save refreshes Import from last year's cached config, so Apply never creates a duplicate", async () => {
+    const user = userEvent.setup()
+    mockUpdate.mockResolvedValue({})
+    mockCreate.mockResolvedValue({})
+    const client = createTestQueryClient()
+    const invalidateSpy = vi.spyOn(client, 'invalidateQueries')
+    loadTable(client)
+    const goal = await screen.findByRole('spinbutton', { name: /Starter Camp.*Participant Goal/ })
+    await user.clear(goal)
+    await user.type(goal, '175')
+    await user.click(screen.getByRole('button', { name: /save config/i }))
+    await waitFor(() => {
+      const keys = invalidateSpy.mock.calls.map((c) => (c[0] as { queryKey: unknown }).queryKey)
+      expect(keys).toContainEqual(queryKeys.populateConfigRoot())
+    })
   })
 })

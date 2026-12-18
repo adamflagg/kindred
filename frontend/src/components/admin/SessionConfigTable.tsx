@@ -9,7 +9,11 @@ import { formatGradeOrdinal } from '../../utils/gradeUtils'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
 import { useAdminSessions } from '../../hooks/useAdminSessions'
 import { useSeasonFacts, useSetSessionPrices } from '../../hooks/useSeasonFacts'
-import { queryKeys, userDataOptions } from '../../utils/queryKeys'
+import {
+  invalidateRegistrationConfigQueries,
+  queryKeys,
+  userDataOptions,
+} from '../../utils/queryKeys'
 import { invalidateServerCaches } from '../../utils/queryClient'
 import type { ConfigRecord } from '../../types/pocketbase-types'
 import { StatusPill } from '../../kit/Pills'
@@ -56,6 +60,11 @@ interface SessionRow {
   readOnly: ReadOnlyReason | null
   /** A locked season (Round 1 has posted) and the row already holds a fee: its fees are read-only. */
   feesLocked: boolean
+  /**
+   * An AG session's fee is its parent's (owner, 2026-12-18): the box is read-only, shows the parent's fee, and Save
+   * never writes it. Null on every other row; `rowKey` is the parent's row (null when the AG session has none).
+   */
+  feeFrom: { rowKey: string | null; name: string | null } | null
 }
 
 type ReadOnlyReason = 'cancelled' | 'notRunning'
@@ -256,6 +265,7 @@ export function SessionConfigTable() {
             pricesDiffer,
             readOnly: writable.length > 0 ? null : readOnlyOf(members[0] ?? cmId),
             feesLocked: locked && members.some((m) => holdsAFee(priceOf(m))),
+            feeFrom: null,
           })
           continue
         }
@@ -269,6 +279,13 @@ export function SessionConfigTable() {
         // (the server refuses the other shapes).
         const own = priceOf(cmId)
         const isFamily = section === 'family'
+        // The server serves an AG row with its parent's fee and names the parent (`inherits_from`); the session's own
+        // `parent_id` stands in until it does.
+        const ownParent =
+          typeof s['parent_id'] === 'number' && s['parent_id'] > 0 ? s['parent_id'] : null
+        const parentId = sType === 'ag' ? (own?.inherits_from ?? ownParent) : null
+        const parentName =
+          parentId === null ? null : (sessionData.find((x) => x.cm_id === parentId)?.name ?? null)
         result.push({
           rowKey: `session_${cmId}`,
           cm_id: cmId,
@@ -286,6 +303,10 @@ export function SessionConfigTable() {
           pricesDiffer: false,
           readOnly: readOnlyOf(cmId),
           feesLocked: locked && holdsAFee(own),
+          feeFrom:
+            sType === 'ag'
+              ? { rowKey: parentId === null ? null : `session_${parentId}`, name: parentName }
+              : null,
         })
       }
 
@@ -320,7 +341,8 @@ export function SessionConfigTable() {
     if (!pricesEditable) return []
     const origRows = buildRows(sessions, gradeRecords, budgetRecords, facts)
     return rows.flatMap((r) => {
-      if (r.readOnly !== null) return []
+      // An AG fee is its parent's: never written (the server refuses one).
+      if (r.readOnly !== null || r.feeFrom !== null) return []
       // A locked row keeps the fee already set; a member with no fee yet takes the row's shown fee (a teen row's
       // CIT/SIT share one fee), which the server accepts as a first fee after Round 1.
       if (r.feesLocked) {
@@ -471,15 +493,8 @@ export function SessionConfigTable() {
       // a saved config into a reported failure.
       await invalidateServerCaches()
       await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.gradeEligibilityConfig(currentYear),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.gradeEligibilityThreshold(currentYear),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.sessionBudgetConfig(currentYear),
-        }),
+        // This table's own reads, and Import from last year's copy of the same rows.
+        invalidateRegistrationConfigQueries(queryClient, currentYear),
         // Metrics views read this config server-side; refetch them so edits show
         // without a hard refresh (prefix-match across all years/params).
         queryClient.invalidateQueries({ queryKey: queryKeys.forecastRoot() }),
@@ -518,6 +533,13 @@ export function SessionConfigTable() {
   const adultRows = inSection('adult')
   const dtmRows = inSection('downTheMountain')
 
+  /** The fee a row shows: its own, or for an AG row its parent row's as it stands (typed edits included). */
+  const shownFee = (row: SessionRow, field: PriceField): number | null => {
+    if (row.feeFrom === null) return row[field]
+    const parent = rows.find((r) => r.rowKey === row.feeFrom?.rowKey)
+    return parent === undefined ? row[field] : parent[field]
+  }
+
   const priceInput = (row: SessionRow, field: PriceField, idBase: string, column: string) => (
     <div className="flex items-center justify-center gap-1">
       <span className="text-muted-foreground text-sm">$</span>
@@ -525,8 +547,10 @@ export function SessionConfigTable() {
         type="number"
         min={0}
         step={1}
-        value={row[field] ?? ''}
-        disabled={!pricesEditable || row.readOnly !== null || row.feesLocked}
+        value={shownFee(row, field) ?? ''}
+        disabled={
+          !pricesEditable || row.readOnly !== null || row.feesLocked || row.feeFrom !== null
+        }
         onChange={(e) => handleChange(row.rowKey, field, e.target.value)}
         aria-labelledby={`${idBase} ${column}`}
         className={`${KIT_FIELD_LOOKS.adminCell} w-24`}
@@ -545,6 +569,14 @@ export function SessionConfigTable() {
             {READ_ONLY_WORDS[row.readOnly][0]}
           </StatusPill>
         </span>
+      )}
+      {row.feeFrom !== null && (
+        <div
+          className="text-muted-foreground text-xs font-normal"
+          title="An AG session's fee is always its parent session's: it is shown here and never saved."
+        >
+          {row.feeFrom.name === null ? 'fee from its parent: none' : `fee from ${row.feeFrom.name}`}
+        </div>
       )}
       {row.pricesDiffer && (
         <div>

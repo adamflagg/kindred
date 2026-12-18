@@ -910,3 +910,172 @@ describe('buildPreview prices are shaped by the current session type', () => {
     expect(run('adult', price(7001, null, 440, 110))).toEqual([])
   })
 })
+
+// ── Import-from-last-year follow-ups (registration follow-ups, 2026-12-18) ─────────────────────────
+
+describe('buildPreview skips a half-filled Family Camp row and says why (a)', () => {
+  const price = (
+    cm_id: number,
+    std: number | null = null,
+    infant: number | null = null
+  ): SessionPriceRow => ({
+    cm_id,
+    price: null,
+    family_rate_standard: std,
+    family_rate_infant: infant,
+  })
+  const family = (cm_id: number): SessionMatch => ({
+    currentSession: makeSession(cm_id, `Family Weekend ${cm_id}`, 'family', 2026),
+    previousSession: makeSession(cm_id, `Family Weekend ${cm_id}`, 'family', 2025),
+    matchType: 'cm_id',
+  })
+
+  it('carries the whole rows and skips the one holding only a fee or only an infant fee', () => {
+    const result = buildPreview(
+      [family(4001), family(4002), family(4003)],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      2026,
+      {
+        previous: [price(4001, 440, 110), price(4002, 440, null), price(4003, null, 110)],
+        current: [price(4001), price(4002), price(4003)],
+        locked: false,
+      }
+    )
+    expect(result.priceItems.map((i) => i.targetCmId)).toEqual([4001])
+    expect(result.priceSkipped).toEqual([
+      {
+        sessionName: 'Family Weekend 4002',
+        reason: 'last year had a fee but no infant fee; Family Camp needs both',
+      },
+      {
+        sessionName: 'Family Weekend 4003',
+        reason: 'last year had an infant fee but no fee; Family Camp needs both',
+      },
+    ])
+    expect(result.summary.toCreate).toBe(1)
+  })
+
+  it('skips nothing when every row is whole', () => {
+    const result = buildPreview([family(4001)], [], [], [], [], [], [], 2026, {
+      previous: [price(4001, 440, 110)],
+      current: [price(4001)],
+      locked: false,
+    })
+    expect(result.priceSkipped).toEqual([])
+  })
+})
+
+describe('buildPreview counts a budget row as set only for the goal it holds (c)', () => {
+  const matches: SessionMatch[] = [
+    {
+      currentSession: makeSession(1001, 'Session 1', 'main', 2026),
+      previousSession: makeSession(1001, 'Session 1', 'main', 2025),
+      matchType: 'cm_id',
+    },
+  ]
+
+  it("carries the goal into a row that holds only the old session_fee, keeping the row's other keys", () => {
+    const prev = [makeConfig('budget', '2025', 'session_1001', { participant_goal: 150 })]
+    const cur = [
+      makeConfig('budget', '2026', 'session_1001', { session_fee: 3500 }, 'budget_rec_fee'),
+    ]
+    const result = buildPreview(matches, [], [], prev, [], [], cur, 2026)
+    const item = result.budgetItems[0]!
+    expect(item.existingValue).toBeNull() // not set: it holds no goal
+    expect(item.existingRecordId).toBe('budget_rec_fee') // updated in place, never a second row
+    expect(item.writeValue).toEqual({ session_fee: 3500, participant_goal: 150 })
+    expect(result.summary.toCreate).toBe(1)
+  })
+
+  it('the same for a teen program row', () => {
+    const prev = [makeConfig('budget', '2025', 'type_scit', { participant_goal: 50 })]
+    const cur = [
+      makeConfig('budget', '2026', 'type_scit', { session_fee: 1500 }, 'budget_rec_scit'),
+    ]
+    const item = buildPreview(matches, [], [], prev, [], [], cur, 2026).budgetItems[0]!
+    expect(item.existingValue).toBeNull()
+    expect(item.existingRecordId).toBe('budget_rec_scit')
+    expect(item.writeValue).toEqual({ session_fee: 1500, participant_goal: 50 })
+  })
+
+  it('a row that holds a goal is already set', () => {
+    const prev = [makeConfig('budget', '2025', 'session_1001', { participant_goal: 150 })]
+    const cur = [
+      makeConfig('budget', '2026', 'session_1001', { participant_goal: 0, session_fee: 3500 }),
+    ]
+    const item = buildPreview(matches, [], [], prev, [], [], cur, 2026).budgetItems[0]!
+    expect(item.existingValue).toEqual({ participant_goal: 0, session_fee: 3500 })
+  })
+
+  it('a new row writes the goal alone', () => {
+    const prev = [
+      makeConfig('budget', '2025', 'session_1001', { participant_goal: 150, session_fee: 9 }),
+    ]
+    const item = buildPreview(matches, [], [], prev, [], [], [], 2026).budgetItems[0]!
+    expect(item.existingRecordId).toBeNull()
+    expect(item.writeValue).toEqual({ participant_goal: 150 })
+  })
+})
+
+describe('buildPreview carries SCIT and TLI grade ranges (d)', () => {
+  const grades = { min_grade: 11, max_grade: 12, capacity_override: null }
+
+  it('carries a teen program grade row to the same key', () => {
+    const prev = [
+      makeConfig('session_availability', '2025', 'type_scit', grades),
+      makeConfig('session_availability', '2025', 'type_tli', { ...grades, min_grade: 10 }),
+    ]
+    const result = buildPreview([], [], prev, [], [], [], [], 2026)
+    expect(result.gradeItems.map((i) => [i.sessionName, i.newConfigKey, i.writeValue])).toEqual([
+      ['SCIT', 'type_scit', grades],
+      ['TLI', 'type_tli', { ...grades, min_grade: 10 }],
+    ])
+    expect(result.gradeItems.every((i) => i.existingValue === null)).toBe(true)
+    expect(result.summary.toCreate).toBe(2)
+  })
+
+  it('leaves a teen grade row already set this year', () => {
+    const prev = [makeConfig('session_availability', '2025', 'type_scit', grades)]
+    const cur = [
+      makeConfig('session_availability', '2026', 'type_scit', {
+        min_grade: 12,
+        max_grade: 12,
+        capacity_override: null,
+      }),
+    ]
+    const item = buildPreview([], [], prev, [], [], cur, [], 2026).gradeItems[0]!
+    expect(item.existingValue).toEqual({ min_grade: 12, max_grade: 12, capacity_override: null })
+  })
+
+  it('fills an empty teen grade row in place', () => {
+    const prev = [makeConfig('session_availability', '2025', 'type_tli', grades)]
+    const cur = [
+      makeConfig(
+        'session_availability',
+        '2026',
+        'type_tli',
+        { min_grade: null, max_grade: null, capacity_override: null },
+        'grade_rec_tli'
+      ),
+    ]
+    const item = buildPreview([], [], prev, [], [], cur, [], 2026).gradeItems[0]!
+    expect(item.existingValue).toBeNull()
+    expect(item.existingRecordId).toBe('grade_rec_tli')
+  })
+
+  it('skips an empty teen grade row from last year', () => {
+    const prev = [
+      makeConfig('session_availability', '2025', 'type_scit', {
+        min_grade: null,
+        max_grade: null,
+        capacity_override: null,
+      }),
+    ]
+    expect(buildPreview([], [], prev, [], [], [], [], 2026).gradeItems).toEqual([])
+  })
+})

@@ -47,6 +47,11 @@ export interface PreviewSessionItem {
   newConfigKey: string
   existingValue: unknown | null
   existingRecordId: string | null
+  /**
+   * The whole value Apply writes, created or updated in place: last year's carried value, merged over the keys the
+   * existing row already holds (a budget row keeps its old `session_fee` until the season carry drops it).
+   */
+  writeValue: unknown
 }
 
 /** One session's prices as the season-facts read sends them (dollars; null is blank). */
@@ -67,6 +72,12 @@ export interface PreviewPriceItem {
   targetCmId: number
   /** True when this year's session already has a price: import never overwrites one. */
   existing: boolean
+}
+
+/** A session whose fee import leaves out, and why in staff's words. */
+export interface PreviewSkippedPrice {
+  sessionName: string
+  reason: string
 }
 
 /** What the price half of the preview reads: both years' season facts, and whether this year's lock holds. */
@@ -97,6 +108,11 @@ export interface PopulatePreview {
   budgetItems: PreviewSessionItem[]
   /** Last year's session prices to carry; empty when this year's prices are locked. */
   priceItems: PreviewPriceItem[]
+  /**
+   * Last year's fees import cannot carry, listed for staff: a Family Camp row holding only one of the fee and the
+   * infant fee (the server refuses one alone, and a refused row would fail the whole import).
+   */
+  priceSkipped: PreviewSkippedPrice[]
   /** This year's Round 1 has posted, so its prices are refused: import carries none. */
   pricesLocked: boolean
   threshold?: PreviewThreshold | undefined
@@ -119,14 +135,59 @@ export function isEmptyValue(value: unknown): boolean {
   return false
 }
 
+/** A budget value's goal, when it holds one. */
+function goalOf(value: unknown): number | null {
+  if (value === null || typeof value !== 'object') return null
+  const goal = (value as Record<string, unknown>)['participant_goal']
+  return typeof goal === 'number' ? goal : null
+}
+
+/** A stored value's keys, to merge a carried value over (none for a value that is not an object). */
+function keysOf(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+}
+
+/**
+ * How a carried budget goal meets this year's row: a row counts as set only when it holds a goal. A row holding only
+ * other keys (the old `session_fee`) takes the goal in place, keeping those keys, so Apply never adds a second row.
+ */
+function budgetTarget(
+  existing: ConfigRecordLike | undefined,
+  carried: { participant_goal: number }
+): Pick<PreviewSessionItem, 'existingValue' | 'existingRecordId' | 'writeValue'> {
+  if (existing !== undefined && goalOf(existing.value) !== null)
+    return { existingValue: existing.value, existingRecordId: null, writeValue: carried }
+  return {
+    existingValue: null,
+    existingRecordId: existing?.id ?? null,
+    writeValue: { ...keysOf(existing?.value), ...carried },
+  }
+}
+
+/** How a carried grade row meets this year's: set when it holds any value; an empty row is filled in place. */
+function gradeTarget(
+  existing: ConfigRecordLike | undefined,
+  carried: unknown
+): Pick<PreviewSessionItem, 'existingValue' | 'existingRecordId' | 'writeValue'> {
+  const isEmpty = existing !== undefined && isEmptyValue(existing.value)
+  return {
+    existingValue: existing && !isEmpty ? existing.value : null,
+    existingRecordId: isEmpty ? existing.id : null,
+    writeValue: carried,
+  }
+}
+
+const TEEN_KEY_PREFIX = 'type_'
+
 /**
  * The goal alone: a budget row's old `session_fee` is a retired copy of the price (prices live on the sessions, and
  * import carries those instead), so it is never carried forward. A row with no goal carries nothing.
  */
 function carriedBudgetValue(value: unknown): { participant_goal: number } | null {
-  if (value === null || typeof value !== 'object') return null
-  const goal = (value as Record<string, unknown>)['participant_goal']
-  return typeof goal === 'number' ? { participant_goal: goal } : null
+  const goal = goalOf(value)
+  return goal === null ? null : { participant_goal: goal }
 }
 
 const hasPrice = (r: Omit<SessionPriceRow, 'cm_id'> | undefined): boolean =>
@@ -149,6 +210,15 @@ function shapedFor(
       family_rate_infant: r?.family_rate_infant ?? null,
     }
   return { price: r?.price ?? null, family_rate_standard: null, family_rate_infant: null }
+}
+
+/** Why a Family Camp row holding one rate alone cannot be carried; null for a whole (or rate-free) row. */
+function halfFilledReason(r: Omit<SessionPriceRow, 'cm_id'>): string | null {
+  if (r.family_rate_standard !== null && r.family_rate_infant === null)
+    return 'last year had a fee but no infant fee; Family Camp needs both'
+  if (r.family_rate_standard === null && r.family_rate_infant !== null)
+    return 'last year had an infant fee but no fee; Family Camp needs both'
+  return null
 }
 
 // ── Registration date field labels ───────────────────────────────────
@@ -325,18 +395,32 @@ export function buildPreview(
     if (isEmptyValue(prev.value)) continue
 
     const newKey = String(match.currentSession.cm_id)
-    const existing = curGradeConfig.find((c) => c.config_key === newKey)
-
-    const isEmpty = existing && isEmptyValue(existing.value)
-
     gradeItems.push({
       sessionName: match.currentSession.name,
       matchType: match.matchType,
       previousSessionName: match.matchType === 'alias' ? match.previousSession.name : null,
       previousValue: prev.value,
       newConfigKey: newKey,
-      existingValue: existing && !isEmpty ? existing.value : null,
-      existingRecordId: isEmpty ? existing.id : null,
+      ...gradeTarget(
+        curGradeConfig.find((c) => c.config_key === newKey),
+        prev.value
+      ),
+    })
+  }
+
+  // Teen grade ranges (per session_type, keyed `type_<name>` like the teen goals below: no cm_id remap).
+  for (const prev of prevGradeConfig) {
+    if (!prev.config_key.startsWith(TEEN_KEY_PREFIX) || isEmptyValue(prev.value)) continue
+    gradeItems.push({
+      sessionName: prev.config_key.slice(TEEN_KEY_PREFIX.length).toUpperCase(),
+      matchType: 'cm_id',
+      previousSessionName: null,
+      previousValue: prev.value,
+      newConfigKey: prev.config_key, // same key; the target year lives in subcategory
+      ...gradeTarget(
+        curGradeConfig.find((c) => c.config_key === prev.config_key),
+        prev.value
+      ),
     })
   }
 
@@ -356,44 +440,42 @@ export function buildPreview(
     if (carried === null) continue
 
     const newKey = `session_${match.currentSession.cm_id}`
-    const existing = curBudgetConfig.find((c) => c.config_key === newKey)
-
-    const isEmpty = existing && isEmptyValue(existing.value)
-
     budgetItems.push({
       sessionName: match.currentSession.name,
       matchType: match.matchType,
       previousSessionName: match.matchType === 'alias' ? match.previousSession.name : null,
       previousValue: carried,
       newConfigKey: newKey,
-      existingValue: existing && !isEmpty ? existing.value : null,
-      existingRecordId: isEmpty ? existing.id : null,
+      ...budgetTarget(
+        curBudgetConfig.find((c) => c.config_key === newKey),
+        carried
+      ),
     })
   }
 
   // Teen budget config (per session_type, keyed `type_<name>` — no cm_id remap).
   for (const prev of prevBudgetConfig) {
-    if (!prev.config_key.startsWith('type_')) continue
+    if (!prev.config_key.startsWith(TEEN_KEY_PREFIX)) continue
     const carried = carriedBudgetValue(prev.value)
     if (carried === null) continue
 
     const newKey = prev.config_key // same key; target year lives in subcategory
-    const existing = curBudgetConfig.find((c) => c.config_key === newKey)
-    const isEmpty = existing && isEmptyValue(existing.value)
-
     budgetItems.push({
-      sessionName: prev.config_key.replace('type_', '').toUpperCase(),
+      sessionName: prev.config_key.slice(TEEN_KEY_PREFIX.length).toUpperCase(),
       matchType: 'cm_id',
       previousSessionName: null,
       previousValue: carried,
       newConfigKey: newKey,
-      existingValue: existing && !isEmpty ? existing.value : null,
-      existingRecordId: isEmpty ? existing.id : null,
+      ...budgetTarget(
+        curBudgetConfig.find((c) => c.config_key === newKey),
+        carried
+      ),
     })
   }
 
   // Prices (per-session, matched like the rest; read from the season facts, not the budget config)
   const priceItems: PreviewPriceItem[] = []
+  const priceSkipped: PreviewSkippedPrice[] = []
   const pricesLocked = prices?.locked ?? false
   if (prices !== undefined && !pricesLocked) {
     const prevByCmId = new Map(prices.previous.map((r) => [r.cm_id, r]))
@@ -403,6 +485,13 @@ export function buildPreview(
       const targetType = m.currentSession.session_type
       const previous = shapedFor(targetType, prevByCmId.get(m.previousSession.cm_id))
       if (!hasPrice(previous)) continue
+      // A half-filled Family Camp row is refused by the server, and one refused row fails the whole import: leave it
+      // out and say so, and carry the rest.
+      const halfFilled = halfFilledReason(previous)
+      if (halfFilled !== null) {
+        priceSkipped.push({ sessionName: m.currentSession.name, reason: halfFilled })
+        continue
+      }
       priceItems.push({
         sessionName: m.currentSession.name,
         matchType: m.matchType,
@@ -434,6 +523,7 @@ export function buildPreview(
     gradeItems,
     budgetItems,
     priceItems,
+    priceSkipped,
     pricesLocked,
     threshold,
     summary: { toCreate, alreadySet, unmatchedSessions, unmatchedSessionNames },

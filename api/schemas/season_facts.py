@@ -21,6 +21,9 @@ class SessionPriceOut(BaseModel):
     placeholder: bool
     # The lodging board marked the weekend cancelled (`lodging_session_status`). Shown read-only.
     cancelled: bool
+    # An AG session's fee is its parent's (owner, 2026-12-18): the prices above are the parent's, and this names the
+    # parent's cm_id. None on every other session, and on an AG session with no parent (which has no fee).
+    inherits_from: int | None = None
 
 
 class SessionPriceIn(BaseModel):
