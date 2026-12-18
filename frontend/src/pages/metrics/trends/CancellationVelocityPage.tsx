@@ -84,6 +84,7 @@ import { LoadingBlock } from '../../../kit/States'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
+import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 
 /** Inverted delta color: more cancellations = red (bad), fewer = green (good). */
 function invertedDeltaColorClass(value: number | null): string {
@@ -580,13 +581,10 @@ export default function CancellationVelocityPage() {
           {/* Zoom range selectors */}
           {useDailyChart
             ? chartData.dailyZoomMilestones.length > 0 && (
-                <div data-app-chrome className="mb-3 flex flex-wrap items-center gap-3 text-sm">
-                  <label
-                    htmlFor="cancellation-daily-zoom-start"
-                    className="text-muted-foreground text-xs font-medium"
-                  >
+                <ToolbarRow variant="zoom" data-app-chrome>
+                  <ToolbarText variant="controlLabelXs" htmlFor="cancellation-daily-zoom-start">
                     Zoom:
-                  </label>
+                  </ToolbarText>
                   <NativeSelect
                     id="cancellation-daily-zoom-start"
                     look="chartZoom"
@@ -603,7 +601,7 @@ export default function CancellationVelocityPage() {
                       </option>
                     ))}
                   </NativeSelect>
-                  <span className="text-muted-foreground">to</span>
+                  <ToolbarText variant="muted">to</ToolbarText>
                   <NativeSelect
                     look="chartZoom"
                     value={dailyZoom.zoomRange?.[1] ?? chartData.dailyChartData.length - 1}
@@ -627,16 +625,13 @@ export default function CancellationVelocityPage() {
                       Reset
                     </button>
                   )}
-                </div>
+                </ToolbarRow>
               )
             : chartData.weeklyChartData.length > 0 && (
-                <div data-app-chrome className="mb-3 flex flex-wrap items-center gap-3 text-sm">
-                  <label
-                    htmlFor="cancellation-weekly-zoom-start"
-                    className="text-muted-foreground text-xs font-medium"
-                  >
+                <ToolbarRow variant="zoom" data-app-chrome>
+                  <ToolbarText variant="controlLabelXs" htmlFor="cancellation-weekly-zoom-start">
                     Zoom:
-                  </label>
+                  </ToolbarText>
                   <NativeSelect
                     id="cancellation-weekly-zoom-start"
                     look="chartZoom"
@@ -653,7 +648,7 @@ export default function CancellationVelocityPage() {
                       </option>
                     ))}
                   </NativeSelect>
-                  <span className="text-muted-foreground">to</span>
+                  <ToolbarText variant="muted">to</ToolbarText>
                   <NativeSelect
                     look="chartZoom"
                     value={weeklyZoom.zoomRange?.[1] ?? chartData.weeklyChartData.length - 1}
@@ -677,7 +672,7 @@ export default function CancellationVelocityPage() {
                       Reset
                     </button>
                   )}
-                </div>
+                </ToolbarRow>
               )}
 
           <ResponsiveContainer width="100%" height={380}>
