@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { KIT_CAPTION_LOOKS } from '../captionLooks'
 import { KIT_FIELD_LOOKS, KIT_FIELD_MARKS } from '../fieldLooks'
 import { captured, entries } from './forms'
 import { CAPTURED_FAMILIES } from './index'
@@ -130,6 +131,45 @@ describe('forms registry (field)', () => {
     for (const e of mine) {
       const html = renderToStaticMarkup(<>{e.specimen()}</>)
       expect(html, e.id).toMatch(/<(input|textarea)\b/)
+    }
+  })
+})
+
+describe('forms registry (editor)', () => {
+  const mine = entries.filter((e) => e.family === 'editor' && e.export !== undefined)
+  const captions = entries.filter((e) => e.export === 'KIT_CAPTION_LOOKS')
+
+  it('registers every caption look and the form section heading as provisional', () => {
+    const want = [
+      ...Object.keys(KIT_CAPTION_LOOKS).map((k) => `editor.caption-${kebab(k)}`),
+      'editor.section',
+    ]
+    const got = mine
+      .filter((e) => e.export === 'KIT_CAPTION_LOOKS' || e.export === 'KIT_FORM_SECTION')
+      .map((e) => e.id)
+    expect(got.sort()).toEqual(want.sort())
+    expect(captions).toHaveLength(14)
+    expect(mine.filter((e) => want.includes(e.id)).every((e) => e.status === 'provisional')).toBe(
+      true
+    )
+  })
+
+  it('names a real origin and a neighbour for every caption entry', () => {
+    const ids = new Set(entries.map((e) => e.id))
+    for (const e of mine.filter(
+      (m) => m.id.startsWith('editor.caption-') || m.id === 'editor.section'
+    )) {
+      expect(e.origin.length, e.id).toBeGreaterThan(0)
+      expect(e.nearest.length, e.id).toBeGreaterThan(0)
+      for (const n of e.nearest) expect(ids.has(n), `${e.id} -> ${n}`).toBe(true)
+    }
+  })
+
+  it('renders every caption specimen with its kit face', () => {
+    for (const e of captions) {
+      const look = e.variant as keyof typeof KIT_CAPTION_LOOKS
+      const html = renderToStaticMarkup(<>{e.specimen()}</>)
+      expect(html, e.id).toContain(KIT_CAPTION_LOOKS[look])
     }
   })
 })
