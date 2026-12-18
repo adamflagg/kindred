@@ -19,6 +19,7 @@ const empty = (): Baseline => ({
   rawKbd: {},
   rawDl: {},
   chartColor: {},
+  rawSpinner: {},
   provisional: {},
 })
 
@@ -333,6 +334,37 @@ describe('countHits darkUnpaired', () => {
 
   it('counts each light class once, even when its unit holds several literals', () => {
     expect(dark("cn('bg-red-100', 'text-red-700', 'bg-red-100')")).toBe(3)
+  })
+})
+
+describe('countHits rawSpinner', () => {
+  const spin = (source: string, path = 'x.tsx') => countHits('rawSpinner', source, path)
+
+  it('counts each animate-spin and spinner-lodge', () => {
+    expect(
+      spin(
+        '<>\n<Loader2 className="h-4 w-4 animate-spin" />\n<div className="spinner-lodge h-4 w-4" />\n</>'
+      )
+    ).toBe(2)
+  })
+
+  it('ignores comments', () => {
+    expect(spin('// animate-spin\nconst a = 1', 'x.ts')).toBe(0)
+  })
+
+  it('counts a conditional spin', () => {
+    expect(spin("const c = `h-3 w-3 ${busy ? 'animate-spin' : ''}`", 'x.ts')).toBe(1)
+  })
+
+  it('names the kit replacement', () => {
+    expect(KIT_REPLACEMENT.rawSpinner).toContain('Spinner')
+    const problems = compare(empty(), { ...empty(), rawSpinner: { 'a.tsx': 1 } })
+    expect(problems).toEqual([expect.stringContaining('Spinner')])
+  })
+
+  it("does not count the kit's own spinner pieces", () => {
+    expect(exemptHits('rawSpinner', 'kit/States.tsx', 1)).toBe(0)
+    expect(exemptHits('rawSpinner', 'kit/stateStyles.ts', 7)).toBe(0)
   })
 })
 

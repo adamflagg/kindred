@@ -8,6 +8,7 @@ may change (owner ruling 2026-12-10: a rename or split that keeps the total is
 fine), and the vitest guard keeps every file exact.
 """
 
+import importlib.util
 import json
 import subprocess
 import sys
@@ -28,6 +29,7 @@ def _baseline(captured: list[str] | None = None, **measures: dict[str, int]) -> 
         "rawKbd": {},
         "rawDl": {},
         "chartColor": {},
+        "rawSpinner": {},
         "provisional": {},
         "capturedFamilies": captured if captured is not None else [],
     }
@@ -89,7 +91,7 @@ def test_a_boolean_count_fails(tmp_path: Path) -> None:
             "head",
             _baseline(),
             '{"nativeSelect": {"a.tsx": true}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}, '
-            '"darkUnpaired": {}, "nativeDetails": {}, "rawKbd": {}, "rawDl": {}, "chartColor": {}, '
+            '"darkUnpaired": {}, "nativeDetails": {}, "rawKbd": {}, "rawDl": {}, "chartColor": {}, "rawSpinner": {}, '
             '"provisional": {}, "capturedFamilies": []}',
         ),
         ("base", '{"nativeSelect": {"a.tsx": true}}', _baseline()),
@@ -153,6 +155,26 @@ def test_a_head_without_chart_color_fails(tmp_path: Path) -> None:
     result = _run(tmp_path, _baseline(), head)
     assert result.returncode == 1
     assert "chartColor" in result.stdout
+
+
+def test_measures_include_raw_spinner() -> None:
+    spec = importlib.util.spec_from_file_location("check_kit_ratchet_baseline", SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert "rawSpinner" in module.MEASURES
+
+
+def test_raw_spinner_joins_against_a_base_that_predates_it(tmp_path: Path) -> None:
+    # The PR that adds rawSpinner: main's baseline has the older measures only, and the head lands empty.
+    base = _baseline(rawTable={"a.tsx": 1})
+    del base["rawSpinner"]
+    head = _baseline(rawTable={"a.tsx": 1})
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "::notice::kit ratchet: rawSpinner is new" in result.stdout
+    assert "rawSpinner=0" in result.stdout
 
 
 def test_a_head_that_drops_a_base_measure_fails(tmp_path: Path) -> None:
