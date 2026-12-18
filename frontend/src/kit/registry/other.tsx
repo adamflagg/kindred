@@ -1,5 +1,6 @@
-import { Tent, User } from 'lucide-react'
+import { Globe, Tent, User } from 'lucide-react'
 
+import { DisclosureButton, DisclosureDetails, DisclosureSection } from '../Disclosure'
 import { Avatar, AvatarMini, InitialTile, type InitialTileSize } from '../Avatar'
 import { KeyValueBlock, KeyValueGroup, KeyValueList, KeyValueRow } from '../KeyValue'
 import { LanderGroup, LanderRow, LanderStatusHead, type LanderTone } from '../Lander'
@@ -419,6 +420,153 @@ export const entries: KitEntry[] = [
           Cabin with Olivia Chen
         </KeyValueBlock>
       </dl>
+    ),
+  },
+  {
+    id: 'disclosure.section',
+    family: 'disclosure',
+    export: 'DisclosureSection',
+    status: 'provisional',
+    origin: ['frontend/src/components/pipeline-debug/panels/CollapsibleSection.tsx'],
+    nearest: ['table.fold-toggle', 'disclosure.row-end'],
+    note: 'owns its open state',
+    specimen: () => (
+      <DisclosureSection title="Raw" defaultOpen>
+        <span>Emma Johnson</span>
+      </DisclosureSection>
+    ),
+  },
+  {
+    id: 'disclosure.accent',
+    family: 'disclosure',
+    export: 'DisclosureButton',
+    variant: 'accent',
+    status: 'provisional',
+    origin: ['frontend/src/components/CamperDetailsPanel.tsx'],
+    nearest: ['disclosure.band'],
+    note: 'tinted pill, hover scale',
+    specimen: () => (
+      <DisclosureButton
+        variant="accent"
+        open={false}
+        onToggle={() => {}}
+        title="Notes"
+        icon={Globe}
+        note={2}
+        toneClass="bg-forest-50 dark:bg-forest-900/60 text-forest-700 dark:text-forest-100"
+      />
+    ),
+  },
+  {
+    id: 'disclosure.band',
+    family: 'disclosure',
+    export: 'DisclosureButton',
+    variant: 'band',
+    status: 'provisional',
+    origin: [
+      'frontend/src/components/metrics/geo/GeoDetailList.tsx',
+      'frontend/src/components/metrics/geo/GeoComparisonDetailList.tsx',
+    ],
+    nearest: ['card.fold-card', 'disclosure.section'],
+    note: 'muted band, caret first',
+    specimen: () => (
+      <DisclosureButton variant="band" open={false} onToggle={() => {}} title="Cedar" note={3} />
+    ),
+  },
+  {
+    id: 'disclosure.phase',
+    family: 'disclosure',
+    export: 'DisclosureButton',
+    variant: 'phase',
+    status: 'provisional',
+    origin: ['frontend/src/components/admin/SyncTab.tsx'],
+    nearest: ['disclosure.row-end'],
+    note: '-rotate-90 caret',
+    specimen: () => (
+      <DisclosureButton
+        variant="phase"
+        open={false}
+        onToggle={() => {}}
+        title="Phase 1"
+        icon={Globe}
+        note="3 jobs"
+      />
+    ),
+  },
+  {
+    id: 'disclosure.row-end',
+    family: 'disclosure',
+    export: 'DisclosureButton',
+    variant: 'rowEnd',
+    status: 'provisional',
+    origin: ['frontend/src/components/admin/SyncTab.tsx'],
+    nearest: ['disclosure.phase'],
+    note: 'caret at the end, rotate-180',
+    specimen: () => (
+      <DisclosureButton
+        variant="rowEnd"
+        open
+        onToggle={() => {}}
+        title="Global"
+        icon={Globe}
+        note="auto-synced"
+      />
+    ),
+  },
+  {
+    id: 'disclosure.icon-only',
+    family: 'disclosure',
+    export: 'DisclosureButton',
+    variant: 'iconOnly',
+    status: 'provisional',
+    origin: ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
+    nearest: ['table.fold-toggle'],
+    note: 'gray caret, aria-label',
+    specimen: () => <DisclosureButton variant="iconOnly" open={false} onToggle={() => {}} />,
+  },
+  {
+    id: 'disclosure.details-danger',
+    family: 'disclosure',
+    export: 'DisclosureDetails',
+    variant: 'danger',
+    status: 'provisional',
+    origin: ['frontend/src/components/PreValidationResultsModal.tsx'],
+    nearest: ['disclosure.details-warn'],
+    note: 'red box, count pill',
+    specimen: () => (
+      <DisclosureDetails variant="danger" summary="Olivia Chen" count={1} open>
+        <span>Detail</span>
+      </DisclosureDetails>
+    ),
+  },
+  {
+    id: 'disclosure.details-warn',
+    family: 'disclosure',
+    export: 'DisclosureDetails',
+    variant: 'warn',
+    status: 'provisional',
+    origin: ['frontend/src/components/PreValidationResultsModal.tsx'],
+    nearest: ['disclosure.details-danger'],
+    note: 'amber twin',
+    specimen: () => (
+      <DisclosureDetails variant="warn" summary="Liam Garcia" count={1} open>
+        <span>Detail</span>
+      </DisclosureDetails>
+    ),
+  },
+  {
+    id: 'disclosure.details-plain',
+    family: 'disclosure',
+    export: 'DisclosureDetails',
+    variant: 'plain',
+    status: 'provisional',
+    origin: ['frontend/src/pages/summer/SolverDebugPage/DrillDownDrawer.tsx'],
+    nearest: ['disclosure.section'],
+    note: 'gray box, uppercase summary',
+    specimen: () => (
+      <DisclosureDetails variant="plain" summary="Config snapshot">
+        <span>Detail</span>
+      </DisclosureDetails>
     ),
   },
 ]
