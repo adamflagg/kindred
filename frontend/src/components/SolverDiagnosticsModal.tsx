@@ -6,6 +6,7 @@ import { CamperNameButton } from './impossibility/CamperNameButton'
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import { ErrorBoundary } from './ErrorBoundary'
+import { Chip } from '../kit/Chip'
 
 const LOOK = TABLE_LOOK.diagnostics
 
@@ -129,9 +130,9 @@ export default function SolverDiagnosticsModal({
                 {impossibilityReport.flat.map((item: ImpossibilityReportItem) => (
                   <tr key={`${item.request_id}-${item.reason_code}`} className={LOOK.row}>
                     <td className={LOOK.td}>
-                      <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-700">
+                      <Chip shape="full-2x0.5-10-sb" tone="stone-100.stone-700.nodark">
                         {item.reason_code}
-                      </span>
+                      </Chip>
                     </td>
                     <td className={LOOK.td}>
                       <CamperNameButton

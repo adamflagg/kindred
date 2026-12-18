@@ -27,6 +27,7 @@ import {
   type ViewAsPersona,
 } from '../auth/viewAs'
 import { recordViewAsSwitch } from '../auth/viewAsAudit'
+import { Chip } from '../kit/Chip'
 
 function switchTo(persona: ViewAsPersona | null) {
   // Every start, persona change and exit goes through here: tell the admin
@@ -155,9 +156,9 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
               >
                 <NavMenuCheck on={viewAs === null} />
                 <span className="font-semibold">Admin</span>
-                <span className="bg-primary/15 text-primary rounded-md px-1.5 py-0.5 text-[10px] font-extrabold uppercase">
+                <Chip shape="md-1.5x0.5-10-xb+upper" tone="primary_15.primary.nodark">
                   you
-                </span>
+                </Chip>
                 {viewAs !== null && (
                   <span className="text-muted-foreground ml-auto text-xs">exit preview</span>
                 )}

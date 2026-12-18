@@ -9,6 +9,7 @@ import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { ErrorBoundary } from './ErrorBoundary'
+import { Chip } from '../kit/Chip'
 
 type Bucket = 'material_parent' | 'immaterial_parent' | 'staff'
 type BucketFilter = 'all' | Bucket
@@ -99,12 +100,9 @@ interface Props {
 function BucketChip({ bucket }: { bucket: Bucket }) {
   const style = BUCKET_CHIP_STYLE[bucket]
   return (
-    <span
-      className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
-      style={{ background: style.bg, color: style.text }}
-    >
+    <Chip shape="full-2x0.5-10-sb" style={{ background: style.bg, color: style.text }}>
       {BUCKET_ROW_LABEL[bucket]}
-    </span>
+    </Chip>
   )
 }
 
@@ -314,13 +312,13 @@ export default function SolverDebugImpossibilityModal({
                     {c.reason_codes.map((code) => {
                       const chip = reasonChipStyle(code)
                       return (
-                        <span
+                        <Chip
                           key={code}
-                          className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                          shape="full-2x0.5-10-sb"
                           style={{ background: chip.bg, color: chip.text }}
                         >
                           {code}
-                        </span>
+                        </Chip>
                       )
                     })}
                   </div>
@@ -420,12 +418,12 @@ export default function SolverDebugImpossibilityModal({
                         )}
                       </td>
                       <td className={LOOK.td}>
-                        <span
-                          className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                        <Chip
+                          shape="full-2x0.5-10-sb"
                           style={{ background: chip.bg, color: chip.text }}
                         >
                           {item.reason_code}
-                        </span>
+                        </Chip>
                       </td>
                       <td className={LOOK.td}>
                         <CamperNameButton

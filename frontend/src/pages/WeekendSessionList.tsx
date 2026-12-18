@@ -50,6 +50,7 @@ import { BandFigure } from '../kit/Tiles'
 import { useWeekendSummary } from '../hooks/useWeekendRoster'
 import type { RosterCountSummary, WeekendSession } from '../types/lodging'
 import { sessionName } from '../utils/sessionName'
+import { Chip } from '../kit/Chip'
 
 interface WeekendStats {
   parties: number
@@ -212,10 +213,13 @@ function WeekendRow({
 
             <LanderFigure column="needCabin">
               {stats.unplaced > 0 && !isMuted && (
-                <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+                <Chip
+                  shape="lg-2x1-xs-sb+f+gap-1"
+                  tone="amber-100.amber-700.d-amber-900_50.amber-300"
+                >
                   <AlertCircle className="h-3 w-3" />
                   {stats.unplaced} need a cabin
-                </span>
+                </Chip>
               )}
             </LanderFigure>
           </>

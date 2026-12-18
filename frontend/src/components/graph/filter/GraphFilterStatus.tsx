@@ -1,3 +1,5 @@
+import { ChipButton } from '../../../kit/Chip'
+
 interface GraphFilterStatusProps {
   unitCount: number
   bunkCount: number
@@ -18,12 +20,13 @@ export default function GraphFilterStatus({
   const text = `Filtered: ${parts.join(', ')}`
 
   return (
-    <button
-      type="button"
+    <ChipButton
       onClick={onClick}
-      className="bg-primary text-primary-foreground absolute top-2 left-1/2 z-20 -translate-x-1/2 rounded-full px-3 py-1 text-xs font-semibold shadow-md transition hover:opacity-90"
+      shape="full-3x1-xs-sb+hover-opacity-90+shadow-md+transition"
+      tone="primary.primary-foreground.nodark"
+      className="absolute top-2 left-1/2 z-20 -translate-x-1/2"
     >
       {text}
-    </button>
+    </ChipButton>
   )
 }

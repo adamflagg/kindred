@@ -19,6 +19,7 @@ import { ChevronRight, X } from 'lucide-react'
 import clsx from 'clsx'
 import { UNIT_NAMES, getUnitForBunk } from '../../../utils/unitMapping'
 import { bunkToCode, type BunkSummary } from '../graphFilter'
+import { Chip } from '../../../kit/Chip'
 
 export interface GraphFilterTreeProps {
   selectedUnits: string[]
@@ -135,10 +136,7 @@ export default function GraphFilterTree({
       {(selectedUnits.length > 0 || selectedBunks.length > 0) && (
         <div className="border-border flex flex-wrap gap-1 border-b p-2">
           {selectedUnits.map((unit) => (
-            <span
-              key={`u-${unit}`}
-              className="bg-primary/10 text-primary inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium"
-            >
+            <Chip key={`u-${unit}`} shape="full-2x1-xs-m+f+gap-1" tone="primary_10.primary.nodark">
               <span className="bg-primary inline-block h-1.5 w-1.5 rounded-full" />
               {unit}
               <button
@@ -149,16 +147,17 @@ export default function GraphFilterTree({
               >
                 <X className="h-3 w-3" />
               </button>
-            </span>
+            </Chip>
           ))}
           {selectedBunks.map((code) => {
             const bunk = bunkByCode.get(code.toLowerCase())
             const parentUnit = bunk ? getUnitForBunk(bunk.name) : null
             const display = bunk?.name ?? code
             return (
-              <span
+              <Chip
                 key={`b-${code}`}
-                className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700"
+                shape="full-2x1-xs-m+f+gap-1"
+                tone="emerald-50.emerald-700.nodark"
               >
                 <span className="inline-block h-1.5 w-1.5 rounded-sm bg-emerald-500" />
                 {display}
@@ -171,7 +170,7 @@ export default function GraphFilterTree({
                 >
                   <X className="h-3 w-3" />
                 </button>
-              </span>
+              </Chip>
             )
           })}
         </div>
@@ -227,9 +226,9 @@ export default function GraphFilterTree({
                     />
                     <span className="text-foreground flex-1 font-medium">{group.name}</span>
                     {isUnitSelected ? (
-                      <span className="bg-primary/20 text-primary rounded px-1.5 py-0.5 text-xs font-medium">
+                      <Chip shape="r-1.5x0.5-xs-m" tone="primary_20.primary.nodark">
                         Selected
-                      </span>
+                      </Chip>
                     ) : (
                       <span className="text-muted-foreground text-xs font-normal">
                         {group.bunks.length} {group.bunks.length === 1 ? 'bunk' : 'bunks'}
@@ -288,13 +287,16 @@ export default function GraphFilterTree({
                               {bunk.name}
                             </span>
                             {isIncluded ? (
-                              <span className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-xs">
+                              <Chip shape="r-1.5x0.5-xs" tone="muted.muted-foreground.nodark">
                                 Included
-                              </span>
+                              </Chip>
                             ) : isBunkSelected ? (
-                              <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-700 dark:bg-emerald-900 dark:text-emerald-200">
+                              <Chip
+                                shape="r-1.5x0.5-xs"
+                                tone="emerald-100.emerald-700.d-emerald-900.emerald-200"
+                              >
                                 Selected
-                              </span>
+                              </Chip>
                             ) : null}
                           </label>
                         </div>

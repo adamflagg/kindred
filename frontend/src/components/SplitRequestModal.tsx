@@ -9,6 +9,7 @@ import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { invalidateRequestQueries } from '../utils/queryKeys'
 import { LoadingBlock, Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
+import { Chip } from '../kit/Chip'
 
 interface SourceLinkData {
   original_request_id: string
@@ -364,10 +365,13 @@ function SplitRequestForm({
                           )}
                         </label>
                         {isPrimary && (
-                          <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-1.5 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">
+                          <Chip
+                            shape="r-1.5x0.5-xs-m+f+gap-1"
+                            tone="amber-500_10.amber-600.d-nobg.amber-400"
+                          >
                             <Star className="h-3 w-3" />
                             Primary (cannot split)
-                          </span>
+                          </Chip>
                         )}
                       </div>
                       {link.original_content && (

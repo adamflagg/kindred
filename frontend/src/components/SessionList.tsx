@@ -44,6 +44,7 @@ import type {
 } from '../types/pocketbase-types'
 import { LoadingBlock, SpinnerRing } from '../kit/States'
 import { BandFigure } from '../kit/Tiles'
+import { Chip } from '../kit/Chip'
 
 interface SessionStatistics {
   totalCampers: number
@@ -327,15 +328,18 @@ function SessionRow({
           {/* Badges - Fixed width container for alignment */}
           <LanderFigure column="badges">
             {stats && stats.unassignedCampers > 0 && status === 'upcoming' && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+              <Chip
+                shape="lg-2x1-xs-sb+f+gap-1"
+                tone="amber-100.amber-700.d-amber-900_50.amber-300"
+              >
                 <AlertCircle className="h-3 w-3" />
                 {stats.unassignedCampers}
-              </span>
+              </Chip>
             )}
             {stats && stats.pendingReviewCount > 0 && status === 'upcoming' && (
-              <span className="inline-flex rounded-lg bg-purple-100 px-2 py-1 text-xs font-semibold text-purple-700 dark:bg-purple-900/50 dark:text-purple-300">
+              <Chip shape="lg-2x1-xs-sb+f" tone="purple-100.purple-700.d-purple-900_50.purple-300">
                 {stats.pendingReviewCount} review
-              </span>
+              </Chip>
             )}
           </LanderFigure>
         </>
@@ -352,9 +356,12 @@ function SessionRow({
             {getFormattedSessionName(session, allSessions)}
           </h3>
           {status === 'in-progress' && !isEmbedded && (
-            <span className="rounded-full bg-green-100 px-1.5 py-0.5 text-[10px] font-semibold text-green-700 sm:px-2 sm:text-xs dark:bg-green-900/50 dark:text-green-300">
+            <Chip
+              shape="full-1.5x0.5-10-sb+sm-px-2+sm-text-xs"
+              tone="green-100.green-700.d-green-900_50.green-300"
+            >
               LIVE
-            </span>
+            </Chip>
           )}
         </div>
         <div className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-[11px] sm:text-xs">

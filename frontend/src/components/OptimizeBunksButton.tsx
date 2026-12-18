@@ -10,6 +10,8 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { Wand2, ChevronDown, Zap, Flame, TreePine, Mountain } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { SpinnerRing } from '../kit/States'
+import { Chip } from '../kit/Chip'
+import type { ChipTone } from '../kit/chipLooks'
 
 // Optimization levels with their configurations
 export interface OptimizationLevel {
@@ -117,6 +119,14 @@ const warmthStyles = {
     dot: 'animate-pulse bg-red-500',
   },
 }
+
+// The time chip's pick by warmth; `warmthStyles` stays because the level card reads it too.
+const WARMTH_CHIP_TONE = {
+  cool: 'blue-50.blue-600.d-blue-950_30.blue-400',
+  warm: 'green-50.green-600.d-green-950_30.green-400',
+  hot: 'orange-50.orange-600.d-orange-950_30.orange-400',
+  blazing: 'red-50.red-600.d-red-950_30.red-400',
+} as const satisfies Record<keyof typeof warmthStyles, ChipTone>
 
 function formatTime(seconds: number): string {
   if (seconds < 60) return `${seconds}s`
@@ -347,11 +357,16 @@ export default function OptimizeBunksButton({
                           >
                             {level.name}
                           </span>
-                          <span
-                            className={`rounded px-1.5 py-0.5 font-mono text-xs ${isSelected ? levelWarmth.bg + ' ' + levelWarmth.text : 'bg-muted text-muted-foreground'} `}
+                          <Chip
+                            shape="r-1.5x0.5-xs+mono"
+                            tone={
+                              isSelected
+                                ? WARMTH_CHIP_TONE[level.warmth]
+                                : 'muted.muted-foreground.nodark'
+                            }
                           >
                             {formatTime(level.timeLimit)}
-                          </span>
+                          </Chip>
                         </div>
                         <p className="text-muted-foreground mt-0.5 text-xs">{level.description}</p>
                       </div>

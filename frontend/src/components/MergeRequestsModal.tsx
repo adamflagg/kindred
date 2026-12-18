@@ -10,6 +10,7 @@ import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { invalidateRequestQueries } from '../utils/queryKeys'
 import { Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
+import { Chip } from '../kit/Chip'
 
 interface MergeRequestsModalProps {
   isOpen: boolean
@@ -257,9 +258,9 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
                       Request {index + 1}
                     </span>
                     {selectedTargetId === request.id && (
-                      <span className="bg-primary text-primary-foreground rounded px-2 py-0.5 text-xs">
+                      <Chip shape="r-2x0.5-xs" tone="primary.primary-foreground.nodark">
                         Selected
-                      </span>
+                      </Chip>
                     )}
                   </div>
                   <div className="text-sm">
@@ -323,12 +324,9 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
             {combinedSourceFields.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {combinedSourceFields.map((field) => (
-                  <span
-                    key={field}
-                    className="bg-primary/10 text-primary rounded px-2 py-1 text-xs"
-                  >
+                  <Chip key={field} shape="r-2x1-xs" tone="primary_10.primary.nodark">
                     {field}
-                  </span>
+                  </Chip>
                 ))}
               </div>
             ) : (
