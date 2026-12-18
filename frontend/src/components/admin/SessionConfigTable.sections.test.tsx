@@ -144,6 +144,20 @@ describe('SessionConfigTable lists every running session, by section', () => {
     expect(screen.queryByText(/family rate/i)).toBeNull()
   })
 
+  it('renders the section heading rows without a missing-key warning', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      load()
+      await screen.findByText('Adult Weekend')
+      const keyWarnings = consoleError.mock.calls.filter((args) =>
+        args.some((a) => typeof a === 'string' && a.includes('unique "key" prop'))
+      )
+      expect(keyWarnings).toEqual([])
+    } finally {
+      consoleError.mockRestore()
+    }
+  })
+
   it('omits a not-running session and a retired one', async () => {
     load()
     await screen.findByText('Adult Weekend')

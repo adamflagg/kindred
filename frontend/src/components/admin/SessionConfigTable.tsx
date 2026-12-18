@@ -580,7 +580,7 @@ export function SessionConfigTable() {
     </td>
   )
   const feeHeader = (id: string, label: string) => (
-    <th id={id} className="px-2 pt-4 pb-2 text-center font-medium">
+    <th key={id} id={id} className="px-2 pt-4 pb-2 text-center font-medium">
       {label}
     </th>
   )
