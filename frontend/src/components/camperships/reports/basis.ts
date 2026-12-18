@@ -9,3 +9,10 @@ export const BASIS_WORDS = {
   r: 'r (as reported, typed once)',
   mixed: "P = the dashboard's Posted · r = as reported, typed once",
 } as const
+
+/** The basis badge's hover: what P or r means for the table it sits on. The kit ReportTable takes it as `basisTitle`. */
+export function basisTitle(table: string, basis: 'P' | 'r'): string {
+  return basis === 'P'
+    ? `${table}: awarded figures are Posted (P), from the dashboard's Posted amounts.`
+    : `${table}: every figure is as reported (r), typed once.`
+}
