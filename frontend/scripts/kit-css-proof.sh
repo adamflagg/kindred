@@ -49,11 +49,13 @@ build_side() {
   mkdir -p "$work/$side"
   git archive "$sha" frontend config | tar -x -C "$work/$side"
   ln -s "$root/frontend/node_modules" "$work/$side/frontend/node_modules"
+  # Chained with &&: bash suspends set -e inside a subshell whose status `if !` tests, so a failed
+  # vite build would otherwise run on and the subshell would report fix-css-infinity's status.
   if ! (
-    cd "$work/$side/frontend"
-    USE_DEFAULT_BRANDING=true VITE_APP_VERSION=proof VITE_APP_BUILD_DATE=1970-01-01T00:00:00Z \
-      npx vite build --logLevel error
-    node scripts/fix-css-infinity.js
+    cd "$work/$side/frontend" &&
+      USE_DEFAULT_BRANDING=true VITE_APP_VERSION=proof VITE_APP_BUILD_DATE=1970-01-01T00:00:00Z \
+        npx vite build --logLevel error &&
+      node scripts/fix-css-infinity.js
   ) >"$work/$side.log" 2>&1; then
     echo "kit-css-proof: $side build failed; log tail:" >&2
     tail -n 30 "$work/$side.log" >&2

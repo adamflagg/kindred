@@ -61,8 +61,13 @@ function srcRelative(key: string): string {
   return key.replace(/^\.\.\//, '')
 }
 
-/** Type-only statements: `verbatimModuleSyntax` erases them, so they cannot enter the bundle. */
-const TYPE_ONLY = /\b(?:import|export)\s+type\b[^'"]*?from\s*['"][^'"]+['"]/g
+/**
+ * Type-only statements: `verbatimModuleSyntax` erases them, so they cannot enter the bundle. Anchored
+ * to a line start and limited to a `{…}` list, `* as X`, `*` or one name, so prose or a type alias
+ * that says "export type" never swallows the value import after it.
+ */
+const TYPE_ONLY =
+  /^[ \t]*(?:import|export)[ \t]+type\b\s*(?:\{[^}]*\}|\*\s*as\s+\w+|\*|\w+)\s*from\s*['"][^'"]+['"]/gm
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g
 
 function specifiersOf(source: string): string[] {
@@ -93,6 +98,23 @@ describe('dev-only kit folders', () => {
     expect(
       specifiersOf(`import { type KitEntry, entries } from './registry'`).length
     ).toBeGreaterThan(0)
+    expect(
+      specifiersOf(`import type {\n  KitEntry,\n  KitFamily,\n} from './registry/types'`)
+    ).toEqual([])
+    expect(specifiersOf(`import type KitEntry from './registry/types'`)).toEqual([])
+  })
+
+  it('strips only whole type-only statements, never a value import after them', () => {
+    // Prose that reads "export type" must not swallow the value import that follows it.
+    expect(
+      specifiersOf(
+        `/** we export type guards below */\nimport { KIT_REGISTRY } from '@/kit/registry'`
+      )
+    ).toEqual(['@/kit/registry'])
+    // Nor may a quote-free type alias.
+    expect(specifiersOf(`export type X = { a: number }\nimport { y } from './registry'`)).toEqual([
+      './registry',
+    ])
   })
 
   it('imports nothing from the registry, capture or gallery in any app source', () => {

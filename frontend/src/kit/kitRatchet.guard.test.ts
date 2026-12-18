@@ -108,6 +108,27 @@ describe('the kit ratchet', () => {
     expect(total).toBeLessThanOrEqual(31)
   })
 
+  it('never raises any one KIT_EXEMPT_DEBT entry above its plan-00 value', () => {
+    // The total cap alone would let debt move between files (HeroBar up 2, Modal down 2). Each entry
+    // only falls; lower the number here when C2 pays a file down, never raise it.
+    const PLAN_00_DEBT: Readonly<Record<string, Partial<Record<SourceMeasure, number>>>> = {
+      'kit/Pagination.tsx': { nativeSelect: 1 },
+      'kit/Effects.tsx': { darkUnpaired: 2 },
+      'kit/HeroBar.tsx': { darkUnpaired: 19 },
+      'kit/Modal.tsx': { darkUnpaired: 4 },
+      'kit/kitStyles.ts': { darkUnpaired: 2 },
+      'kit/regStatus.ts': { darkUnpaired: 1 },
+      'kit/tokens.ts': { darkUnpaired: 2 },
+    }
+    const raised: string[] = []
+    for (const [path, byMeasure] of Object.entries(KIT_EXEMPT_DEBT))
+      for (const [measure, n] of Object.entries(byMeasure)) {
+        const ceiling = PLAN_00_DEBT[path]?.[measure as SourceMeasure] ?? 0
+        if (n > ceiling) raised.push(`${path} ${measure}: ${String(n)} > ${String(ceiling)}`)
+      }
+    expect(raised).toEqual([])
+  })
+
   it('never lists one path and measure in both exemption groups', () => {
     const both: string[] = []
     for (const [path, byMeasure] of Object.entries(KIT_EXEMPT_REPLACEMENT))
