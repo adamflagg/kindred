@@ -288,6 +288,8 @@ export function SessionConfigTable() {
       const orig = origRows.find((o) => o.rowKey === r.rowKey)
       const edited = PRICE_FIELDS.some((f) => r[f] !== orig?.[f])
       if (!edited && !r.pricesDiffer) return []
+      // Auto-unify only writes a price the row actually shows; a blank one must never wipe a stored price.
+      if (!edited && PRICE_FIELDS.every((f) => r[f] === null)) return []
       return r.priceCmIds
         .filter((cmId) => {
           if (edited) return true

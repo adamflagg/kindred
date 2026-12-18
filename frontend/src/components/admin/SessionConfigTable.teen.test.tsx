@@ -165,7 +165,7 @@ describe('SessionConfigTable — teen rows', () => {
   })
 
   describe('a teen row whose member prices differ', () => {
-    const mockPrices = (citPrice: number, sitPrice: number, locked: boolean) => {
+    const mockPrices = (citPrice: number | null, sitPrice: number | null, locked: boolean) => {
       const price = (cm_id: number, p: number | null) => ({
         cm_id,
         price: p,
@@ -211,6 +211,22 @@ describe('SessionConfigTable — teen rows', () => {
         }
         expect(body.prices.map((r) => [r.cm_id, r.price])).toEqual([[1236368, 1500]])
       })
+    })
+
+    it('never wipes a stored price when the shown (first) price is blank', async () => {
+      const user = userEvent.setup()
+      mockPrices(null, 1500, false)
+      renderWithProviders(<SessionConfigTable />)
+      await screen.findByText(/prices differ/i)
+      expect(screen.queryByText(/save config/i)).toBeNull()
+      const goal = await screen.findByRole('spinbutton', { name: /SCIT.*Goal/ })
+      await user.clear(goal)
+      await user.type(goal, '40')
+      await user.click(screen.getByText(/save config/i))
+      await waitFor(() =>
+        expect(mockCreate.mock.calls.length + mockUpdate.mock.calls.length).toBeGreaterThan(0)
+      )
+      expect(priceGets()).toHaveLength(0)
     })
 
     it('leaves Save hidden when the members agree and nothing is edited', async () => {
