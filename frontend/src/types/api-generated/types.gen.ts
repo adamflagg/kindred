@@ -18602,11 +18602,11 @@ export type SessionForecast = {
    */
   participant_goal?: number | null
   /**
-   * Session Fee
+   * Price
    *
-   * Per-participant fee from budget config
+   * Per-participant price from the session record
    */
-  session_fee?: number | null
+  price?: number | null
   /**
    * Enrolled
    *

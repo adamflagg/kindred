@@ -62,7 +62,7 @@ function session(overrides: Partial<SessionForecast> = {}): SessionForecast {
     session_name: 'Session 1',
     session_type: 'main',
     participant_goal: 100,
-    session_fee: 5000,
+    price: 5000,
     enrolled: 80,
     waitlisted: 3,
     pct_of_goal: 80.0,
@@ -85,7 +85,7 @@ function grandTotal(overrides: Partial<SessionForecast> = {}): SessionForecast {
     session_cm_id: 0,
     session_name: 'Grand Total',
     session_type: 'total',
-    session_fee: null,
+    price: null,
     ...overrides,
   })
 }
@@ -443,12 +443,12 @@ describe('ForecastPage', () => {
     expect(screen.queryByText('Fee')).not.toBeInTheDocument()
   })
 
-  it('does not render session_fee values in rows', async () => {
+  it('does not render the price in rows (no price column)', async () => {
     const s1 = session({
       session_cm_id: 1001,
       session_name: 'Session 1',
       session_type: 'main',
-      session_fee: 5000,
+      price: 5000,
     })
     setupMockFetch(mockResponse([s1]))
 
@@ -458,7 +458,7 @@ describe('ForecastPage', () => {
       expect(screen.getByText('Session 1')).toBeInTheDocument()
     })
 
-    // $5,000 should not appear as a standalone cell (fee column removed)
+    // $5,000 should not appear as a standalone cell (no price column)
     expect(screen.queryByText('$5,000')).not.toBeInTheDocument()
   })
 

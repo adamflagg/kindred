@@ -4,7 +4,7 @@ export interface SessionForecast {
   session_name: string
   session_type: string
   participant_goal: number | null
-  session_fee: number | null
+  price: number | null
   enrolled: number
   /** null in week mode: a past waitlist cannot be rebuilt. */
   waitlisted: number | null
