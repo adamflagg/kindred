@@ -13,7 +13,7 @@
 
 import type { ReactNode } from 'react'
 import { AlertCircle } from 'lucide-react'
-import { LoadingBlock, Spinner } from './States'
+import { LoadingBlock, Spinner, StateLine } from './States'
 import { KIT_BTN } from './tokens'
 
 /** The red error line, with "Try again" when the page can refetch. */
@@ -103,9 +103,9 @@ export function QueryGuard<T>({
 
   if (!data) {
     return (
-      <div className="text-muted-foreground flex items-center justify-center py-12">
+      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
         {emptyMessage ?? 'No data available'}
-      </div>
+      </StateLine>
     )
   }
 

@@ -44,7 +44,7 @@ import { groupCounts } from '../../../components/metrics/genderNotes'
 import { genderGroupSegments } from '../../../components/metrics/genderColors'
 import { CHART_GREY, YEAR_PALETTE } from '../../../kit/charts/chartLook'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
-import { LoadingBlock } from '../../../kit/States'
+import { LoadingBlock, StateLine } from '../../../kit/States'
 import { Checkbox } from '@/kit/Checkbox'
 
 interface GroupedChartItem {
@@ -254,9 +254,9 @@ export default function TrendsOverview() {
 
   if (!data || data.years.length === 0) {
     return (
-      <div className="text-muted-foreground flex items-center justify-center py-12">
+      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
         No historical data available for previous years.
-      </div>
+      </StateLine>
     )
   }
 

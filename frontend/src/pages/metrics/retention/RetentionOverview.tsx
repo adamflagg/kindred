@@ -61,7 +61,7 @@ import {
   withPriorRates,
   type RetentionBasis,
 } from '../../../utils/retentionCompare'
-import { LoadingBlock } from '../../../kit/States'
+import { LoadingBlock, StateLine } from '../../../kit/States'
 
 // P-20 option B (owner, 2026-10-15): the session, school and synagogue charts write
 // shorter names on the axis; a session name the angled axis would still cut off
@@ -166,9 +166,9 @@ export default function RetentionOverview() {
 
   if (!data) {
     return (
-      <div className="text-muted-foreground flex items-center justify-center py-12">
+      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
         No retention data available
-      </div>
+      </StateLine>
     )
   }
 

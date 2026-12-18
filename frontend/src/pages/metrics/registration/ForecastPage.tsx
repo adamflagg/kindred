@@ -38,7 +38,7 @@ import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import type { SortValue } from '../../../utils/tableSort'
-import { LoadingBlock } from '../../../kit/States'
+import { LoadingBlock, StateLine } from '../../../kit/States'
 
 type ForecastField =
   | 'name'
@@ -384,9 +384,9 @@ export default function ForecastPage() {
 
   if (data.sessions.length === 0) {
     return (
-      <div className="text-muted-foreground flex items-center justify-center py-12">
+      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
         No forecast data available for the selected filters
-      </div>
+      </StateLine>
     )
   }
 
