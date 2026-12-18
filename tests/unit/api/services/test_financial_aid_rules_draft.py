@@ -1424,7 +1424,7 @@ async def test_approved_view_with_milestones_approved_still_reads_the_season_fac
 
 
 @pytest.mark.asyncio
-async def test_draft_view_never_sees_the_season_facts() -> None:
+async def test_draft_views_diff_never_sees_the_season_facts() -> None:
     """The Rules tab diffs the draft against the STORED approved document: hydrating it would show a milestones
     change nobody made."""
     facts = FakeFacts({2031: FACT_DEADLINE})

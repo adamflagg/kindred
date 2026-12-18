@@ -95,11 +95,23 @@ async def test_sql_repo_ignores_malformed_keys():
 async def test_pb_repo_fetch_session_prices_skips_blank_zero():
     pb = MagicMock()
     pb.collection.return_value.get_full_list.return_value = [
-        SimpleNamespace(cm_id=1001, price=6695),
+        SimpleNamespace(cm_id=1001, price=4100),
         SimpleNamespace(cm_id=1002, price=0),
         SimpleNamespace(cm_id=1003, price=None),
         SimpleNamespace(cm_id=1004),
     ]
     result = await MetricsRepository(pb).fetch_session_prices(2026)
 
-    assert result == {1001: Decimal(6695)}
+    assert result == {1001: Decimal(4100)}
+
+
+@pytest.mark.asyncio
+async def test_pb_repo_fetch_session_prices_failure_is_no_prices_not_a_failed_forecast(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """As fetch_budget_config: a PocketBase failure is logged and reads as no prices (no revenue), never a 500."""
+    pb = MagicMock()
+    pb.collection.return_value.get_full_list.side_effect = RuntimeError("PocketBase went away")
+    with caplog.at_level("WARNING"):
+        assert await MetricsRepository(pb).fetch_session_prices(2026) == {}
+    assert "session prices" in caplog.text

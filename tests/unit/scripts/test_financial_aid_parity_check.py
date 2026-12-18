@@ -375,3 +375,17 @@ def test_the_prices_file_keeps_the_documents_own_deadline(tmp_path: Path) -> Non
     assert [(r.session_cm_id, r.standard, r.infant) for r in hydrated.cost.family_rates] == [
         (1000201, Decimal("600.0"), Decimal("300.0"))
     ]
+
+
+def test_a_zero_in_the_prices_file_is_no_price_as_the_record_stores_it(tmp_path: Path) -> None:
+    """Stored 0 is no price (the repository reads it as None): a 0 in a hand-made or raw-row file never prices at $0,
+    and a Family Camp rate with a 0 half is no rate."""
+    rules = AidRules.model_validate(fictional_rules_json())
+    prices = [
+        {"cm_id": 1000102, "price": 0, "family_rate_standard": None, "family_rate_infant": None},
+        {"cm_id": 1000201, "price": None, "family_rate_standard": 600.0, "family_rate_infant": 0},
+    ]
+    (tmp_path / "prices.json").write_text(json.dumps(prices))
+    hydrated = with_prices(rules, tmp_path / "prices.json")
+    assert hydrated.cost.tuition == {}
+    assert hydrated.cost.family_rates == []

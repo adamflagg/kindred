@@ -524,6 +524,12 @@ class _PriceRow(BaseModel):
     family_rate_standard: Decimal | None
     family_rate_infant: Decimal | None
 
+    @field_validator("price", "family_rate_standard", "family_rate_infant")
+    @classmethod
+    def _zero_is_no_price(cls, value: Decimal | None) -> Decimal | None:
+        """Stored 0 is no price, as the season facts repository reads it: never a $0 price."""
+        return None if value == 0 else value
+
 
 def with_prices(rules: AidRules, path: Path) -> AidRules:
     """`rules` with the prices file's session prices written over its tuition and Family Camp rates, wholesale, and

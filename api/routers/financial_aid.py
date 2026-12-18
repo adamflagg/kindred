@@ -456,8 +456,9 @@ def _http(exc: Exception) -> HTTPException:
 def _rules() -> FinancialAidRulesService:
     # The strict reader, never `current_season_year`: that one guesses the calendar year, which would read a done
     # season as open (spec §11.1). An unreadable season is a 503 on the draft and approved reads and every guarded write.
-    # The rules editor's service: its reads are the STORED documents, but for D76's approved read, which shows the
-    # season's facts (#3236).
+    # The rules editor's service: D76's approved read shows the season's facts (#3236), and validation reads them too
+    # (so a price missing from the season record is warned, #3048); the draft diff and approval's section comparisons
+    # stay on the STORED documents.
     return FinancialAidRulesService(
         AidRulesRepository(pb), configured_year=lambda: configured_season_year(pb), facts=SeasonFactsRepository(pb)
     )

@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from api.routers.season_facts import _service as _production_service  # bound before the autouse stub patches it
 from api.schemas.season_facts import SeasonFactsOut
 from api.services.season_facts_service import PriceValidationError, SeasonLockedError
 from bunking.rbac.permissions import Permission
@@ -184,3 +185,12 @@ def test_put_prices_is_422_for_a_lone_family_rate(stub_service: Any) -> None:
     stub_service.set_prices.side_effect = PriceValidationError("A Family Camp rate needs both values")
     body = {"prices": [{"cm_id": 1002, "price": None, "family_rate_standard": 900, "family_rate_infant": None}]}
     assert persona_client(_router(), PERSONA_REGISTRAR).put(PRICES_URL, json=body).status_code == 422
+
+
+def test_the_production_service_clears_every_server_cache_on_a_price_write() -> None:
+    """A price write clears what reads camp_sessions: the router's service carries invalidate_server_caches(None)."""
+    with patch("api.routers.season_facts.invalidate_server_caches") as clear:
+        service = _production_service()
+        assert service._invalidate is not None
+        service._invalidate()
+    clear.assert_called_once_with(None)

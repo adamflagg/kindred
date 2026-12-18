@@ -133,7 +133,11 @@ class SeasonFactsService:
         if await self._repo.round_one_posted(year):
             raise SeasonLockedError(year)
         _check(prices, {p.cm_id for p in await self._repo.fetch_prices(year)})
-        await self._repo.write_prices(year, prices)
-        if self._invalidate is not None:
-            self._invalidate()
+        try:
+            await self._repo.write_prices(year, prices)
+        finally:
+            # One PATCH per row: a failure partway (or a session vanishing mid-write) may leave earlier rows written,
+            # so the caches that read camp_sessions clear whenever a write was attempted.
+            if self._invalidate is not None:
+                self._invalidate()
         return await self.read(year)

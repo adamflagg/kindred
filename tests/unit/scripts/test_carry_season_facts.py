@@ -473,6 +473,84 @@ async def test_drop_fee_refuses_an_uncarried_year(monkeypatch: pytest.MonkeyPatc
     assert "500" in carry.format_report(report)
 
 
+@pytest.mark.asyncio
+async def test_drop_fee_skips_a_blank_teen_fee_with_no_session_this_year(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A type_<x> row whose fee is blank or 0 has nothing to carry: no session of that type is no reason to refuse."""
+    config = FakePrices({2031: {500: _priced(500, "4000")}}, types={2031: {500: "main"}})
+    budget = FakeBudget(
+        {
+            2031: {
+                "session_500": {"participant_goal": 90, "session_fee": 4000},
+                "type_tli": {"participant_goal": 10, "session_fee": 0},
+            }
+        }
+    )
+    _wire_prices(monkeypatch, {}, config, budget)
+    report = await carry.drop_session_fee(object(), [2031], write=True)
+    assert report.refused == ()
+    assert "session_fee" not in budget.rows[2031]["session_500"]
+    assert budget.rows[2031]["type_tli"] == {"participant_goal": 10}
+
+
+@pytest.mark.asyncio
+async def test_drop_fee_a_session_fee_with_no_session_that_year_does_not_block(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ruling B7b: a session_<id> fee whose session has no camp_sessions row that year never refuses the drop; it is
+    dropped and listed as "dropped, no session"."""
+    config = FakePrices({2031: {500: _priced(500, "4000")}})
+    budget = FakeBudget(
+        {
+            2031: {
+                "session_500": {"participant_goal": 90, "session_fee": 4000},
+                "session_777": {"participant_goal": 5, "session_fee": 2500},
+            }
+        }
+    )
+    _wire_prices(monkeypatch, {}, config, budget)
+    report = await carry.drop_session_fee(object(), [2031], write=True)
+    assert report.refused == ()
+    assert budget.rows[2031]["session_777"] == {"participant_goal": 5}
+    assert sorted(e.label for e in report.dropped) == ["session_500", "session_777"]
+    lines = carry.format_report(report).splitlines()
+    assert any("session_777" in line and "dropped, no session" in line for line in lines)
+    assert not any("session_500" in line and "no session" in line for line in lines)
+
+
+@pytest.mark.asyncio
+async def test_a_budget_only_fee_with_no_session_is_called_a_budget_fee(monkeypatch: pytest.MonkeyPatch) -> None:
+    stores: dict[int, FakeStore] = {}
+    await _cost_season(stores, 2031, {})
+    config = FakePrices({2031: {500: _blank(500)}})
+    budget = FakeBudget({2031: {"session_777": {"participant_goal": 5, "session_fee": 2500}}})
+    _wire_prices(monkeypatch, stores, config, budget)
+    report = await carry.carry_prices(object(), [2031], write=True)
+    (entry,) = report.no_session
+    assert entry.subject == "budget fee"
+    assert "for the budget fee 2500" in carry.format_report(report)
+
+
+@pytest.mark.asyncio
+async def test_a_copied_fee_that_conflicts_names_the_budget_fee_not_the_rules(monkeypatch: pytest.MonkeyPatch) -> None:
+    stores: dict[int, FakeStore] = {}
+    await _cost_season(stores, 2031, {})
+    config = FakePrices({2031: {500: _priced(500, "4200")}})
+    budget = FakeBudget({2031: {"session_500": {"participant_goal": 90, "session_fee": 3500}}})
+    _wire_prices(monkeypatch, stores, config, budget)
+    report = await carry.carry_prices(object(), [2031], write=True)
+    printed = carry.format_report(report)
+    assert "the budget fee had 3500" in printed
+    assert "the approved rules had" not in printed
+
+
+@pytest.mark.asyncio
+async def test_a_rules_price_that_conflicts_still_names_the_approved_rules(monkeypatch: pytest.MonkeyPatch) -> None:
+    stores: dict[int, FakeStore] = {}
+    await _cost_season(stores, 2031, {"500": "4000"})
+    config = FakePrices({2031: {500: _priced(500, "4200")}})
+    _wire_prices(monkeypatch, stores, config, FakeBudget({}))
+    report = await carry.carry_prices(object(), [2031], write=True)
+    assert "the approved rules had 4000" in carry.format_report(report)
+
+
 def test_main_drop_session_fee_is_a_mode_of_its_own(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

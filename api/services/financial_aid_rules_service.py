@@ -1858,7 +1858,8 @@ class FinancialAidRulesService:
         are keyed by CampMinder session id, and CampMinder reuses session ids across years,
         so a carried price would silently price this year's session of the same id at last
         year's rate. Prices live on the season record (camp_sessions, #3048) and are set on
-        Manage › Registration; the document's own tuition and family rates are inert. Approvals are not carried: a new season's rules go to the board again.
+        Manage › Registration; the document's own tuition and family rates are inert. Approvals are
+        not carried: a new season's rules go to the board again.
         Programs are written by equity class (§14.3), and a fixed top-up starts on Round 3 (owner 2026-12-06).
         """
         done = await self._done_reason(year, past_season_reason)

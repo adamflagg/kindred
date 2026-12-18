@@ -34,7 +34,9 @@ when both rates exist, together) go onto the matching camp_sessions row (cm_id +
     uv run python -m scripts.financial_aid.carry_season_facts (--year N | --all) --drop-session-fee [--write]
 
 removes the stale `session_fee` key from each budget config value (every other key, `participant_goal` included,
-stays). A year whose prices have not been carried is refused and nothing in it is written. Dry run by default.
+stays). A year whose prices have not been carried is refused and nothing in it is written. A blank or 0 fee never
+refuses; nor does a `session_<id>` fee whose session has no camp_sessions row that year: it is dropped and listed as
+"dropped, no session". Dry run by default.
 `--all` covers every year with aid rules plus every year with budget rows.
 
 Run it as a module from the repository root (`-m`).
@@ -90,6 +92,9 @@ class CarryEntry:
     existing_value: str = ""
     check: str = ""
     label: str = ""
+    # Where a price's figure came from, for a conflict's wording: the approved rules, or a budget fee it was copied from.
+    source: str = "the approved rules"
+    no_session: bool = False  # a dropped session_fee whose session has no camp_sessions row that year
 
 
 @dataclass(frozen=True)
@@ -264,6 +269,7 @@ def _price_entry(
     value: str = "",
     existing: str = "",
     check: str = "",
+    source: str = "the approved rules",
 ) -> None:
     into.append(
         CarryEntry(
@@ -275,6 +281,7 @@ def _price_entry(
             existing_value=existing,
             check=check,
             locked=locked,
+            source=source,
         )
     )
 
@@ -304,12 +311,13 @@ async def carry_prices(pb: Any, years: Iterable[int], *, write: bool) -> CarryRe
         for cm_id in sorted(set(tuition) | set(rates) | set(fees)):
             current = updates.get(cm_id) or sessions.get(cm_id)
             if current is None:
-                what = "price" if cm_id in tuition or cm_id in fees else "family rates"
+                what = "price" if cm_id in tuition else "budget fee" if cm_id in fees else "family rates"
                 add("no_session", what, cm_id, _show(tuition.get(cm_id) or (fees.get(cm_id) or (None,))[0]))
                 continue
-            new_price, check = tuition.get(cm_id), ""
+            new_price, check, source = tuition.get(cm_id), "", "the approved rules"
             if new_price is None and cm_id in fees:
                 new_price, check = fees[cm_id][0], f"copied from the {fees[cm_id][1]}, not from Camperships"
+                source = f"the {fees[cm_id][1]}"
             elif new_price is not None and cm_id in fees and fees[cm_id][0] != new_price:
                 add("conflict", "budget fee", cm_id, _show(new_price), _show(fees[cm_id][0]))  # informational
             merged = current
@@ -320,7 +328,7 @@ async def carry_prices(pb: Any, years: Iterable[int], *, write: bool) -> CarryRe
                 elif current.price == new_price:
                     add("unchanged", "price", cm_id, _show(new_price), _show(current.price))
                 else:
-                    add("conflict", "price", cm_id, _show(new_price), _show(current.price))
+                    add("conflict", "price", cm_id, _show(new_price), _show(current.price), source=source)
             if cm_id in rates:
                 standard, infant = rates[cm_id]
                 shown = f"standard {_show(standard)}, infant {_show(infant)}"
@@ -350,21 +358,28 @@ async def drop_session_fee(pb: Any, years: Iterable[int], *, write: bool) -> Car
         if not rows:
             entries.append(CarryEntry(year, "unchanged", subject="session fee", label="no session_fee left"))
             continue
-        priced = {p.cm_id for p in await facts.fetch_prices(year) if p.price is not None}
+        prices = await facts.fetch_prices(year)
+        sessions = {p.cm_id for p in prices}
+        priced = {p.cm_id for p in prices if p.price is not None}
         types = await facts.fetch_session_types(year)
         missing: set[int] = set()
+        orphans: set[str] = set()  # session_<id> rows whose session has no camp_sessions row that year
         for row in rows:
+            if _money(row.value[SESSION_FEE]) is None:
+                continue  # a blank fee has nothing to carry, whatever its key names
             key = str(row.config_key)
             if key.startswith(_SESSION_PREFIX) and key[len(_SESSION_PREFIX) :].isdigit():
-                needed = {int(key[len(_SESSION_PREFIX) :])}
+                cm_id = int(key[len(_SESSION_PREFIX) :])
+                if cm_id not in sessions:
+                    orphans.add(key)  # ruling B7b: no session to carry to never blocks the drop
+                    continue
+                needed = {cm_id}
             elif key.startswith(_TEEN_PREFIX):
                 needed = {cm_id for cm_id, t in types.items() if t == key[len(_TEEN_PREFIX) :]}
                 if not needed:
                     missing.add(-1)  # a program with no session this year has nothing carried to
             else:
                 needed = set()
-            if _money(row.value[SESSION_FEE]) is None:
-                continue  # a blank fee has nothing to carry
             missing |= needed - priced
         if missing:
             ids = ", ".join(str(m) for m in sorted(missing) if m != -1)
@@ -382,7 +397,15 @@ async def drop_session_fee(pb: Any, years: Iterable[int], *, write: bool) -> Car
                 await budget.write_value(
                     year, str(row.config_key), {k: v for k, v in row.value.items() if k != SESSION_FEE}
                 )
-            entries.append(CarryEntry(year, "dropped", subject="session fee", label=str(row.config_key)))
+            entries.append(
+                CarryEntry(
+                    year,
+                    "dropped",
+                    subject="session fee",
+                    label=str(row.config_key),
+                    no_session=str(row.config_key) in orphans,
+                )
+            )
     return CarryReport(tuple(entries), wrote=write)
 
 
@@ -402,12 +425,13 @@ def _price_line(entry: CarryEntry, wrote: bool) -> str:
         return f"{entry.year}: REFUSED, {entry.label}; nothing was dropped"
     if entry.outcome == "dropped":
         verb = "dropped" if wrote else "would drop"
-        return f"{entry.year}: {verb} session_fee from {entry.label}"
+        orphan = " (dropped, no session: none in camp_sessions that year)" if entry.no_session else ""
+        return f"{entry.year}: {verb} session_fee from {entry.label}{orphan}"
     if entry.subject == "budget fee":
         return f"{entry.year}: CONFLICT, {where} budget fee {entry.existing_value} differs from the Camperships price {entry.value}; the price was used"
     return (
         f"{entry.year}: CONFLICT, {where} kept {entry.subject} {entry.existing_value} (already on the session); "
-        f"the approved rules had {entry.value}"
+        f"{entry.source} had {entry.value}"
     )
 
 

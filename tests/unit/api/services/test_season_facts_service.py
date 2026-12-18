@@ -363,6 +363,24 @@ async def test_a_price_write_clears_the_aid_caches() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("error", [RuntimeError("PocketBase went away"), KeyError(1002)])
+async def test_a_write_that_fails_partway_still_clears_the_caches(error: Exception) -> None:
+    """The writes are one PATCH per row: one failing after an earlier row landed (or a session vanishing mid-write, a
+    KeyError) leaves a price written, so the caches that read camp_sessions still clear before the error goes on."""
+    repo = FakeRepo(prices=SESSIONS)
+
+    async def half_written(year: int, prices: Any) -> None:
+        repo.price_writes.append((year, list(prices)[:1]))
+        raise error
+
+    repo.write_prices = half_written  # type: ignore[method-assign]
+    invalidate = MagicMock()
+    with pytest.raises(type(error)):
+        await _service(repo, invalidate).set_prices(YEAR, [_sp(1001, "4500"), _sp(1002, "4600")])
+    invalidate.assert_called_once_with()
+
+
+@pytest.mark.asyncio
 async def test_a_blank_price_is_stored_as_zero_and_a_stored_zero_reads_blank() -> None:
     """PocketBase number columns are NOT NULL DEFAULT 0, so blank and 0 are the same stored value."""
     pb = MagicMock()

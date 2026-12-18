@@ -538,12 +538,17 @@ class MetricsRepository:
         """The price of each priced session of the year, keyed by cm_id (#3048).
 
         PocketBase stores a blank number as 0, so a 0 (or no value) is "no price entered" and the session is
-        absent: the forecast shows no revenue for it rather than a revenue of 0.
+        absent: the forecast shows no revenue for it rather than a revenue of 0. A failed read is logged and reads
+        as no prices (no revenue), as ``fetch_budget_config`` does, so the forecast still answers.
         """
-        records = await asyncio.to_thread(
-            self.pb.collection(CAMP_SESSIONS).get_full_list,
-            query_params={"filter": f"year = {int(year)}", "fields": "cm_id,price"},
-        )
+        try:
+            records = await asyncio.to_thread(
+                self.pb.collection(CAMP_SESSIONS).get_full_list,
+                query_params={"filter": f"year = {int(year)}", "fields": "cm_id,price"},
+            )
+        except Exception as e:
+            logger.warning(f"Could not fetch session prices for year {year}: {e}")
+            return {}
         prices: dict[int, Decimal] = {}
         for r in records:
             price = Decimal(str(getattr(r, "price", 0) or 0))
