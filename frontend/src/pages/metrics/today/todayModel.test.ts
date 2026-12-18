@@ -307,9 +307,9 @@ describe('todayNotes', () => {
 const S2_FOLDED = row({
   prior: 392,
   prior_parts: [
-    { name: 'Session 2', prior: 268 },
-    { name: 'Starter Camp 2', prior: 58 },
-    { name: 'Session 2b', prior: 66 },
+    { name: 'Session 2', prior: 268, folded: false },
+    { name: 'Starter Camp 2', prior: 58, folded: true },
+    { name: 'Session 2b', prior: 66, folded: true },
   ],
   parts: [
     {
@@ -319,9 +319,9 @@ const S2_FOLDED = row({
       beds: 138,
       prior: 193,
       prior_parts: [
-        { name: 'Session 2', prior: 130 },
-        { name: 'Starter Camp 2', prior: 30 },
-        { name: 'Session 2b', prior: 33 },
+        { name: 'Session 2', prior: 130, folded: false },
+        { name: 'Starter Camp 2', prior: 30, folded: true },
+        { name: 'Session 2b', prior: 33, folded: true },
       ],
     },
     {
@@ -331,9 +331,9 @@ const S2_FOLDED = row({
       beds: 138,
       prior: 187,
       prior_parts: [
-        { name: 'Session 2', prior: 126 },
-        { name: 'Starter Camp 2', prior: 28 },
-        { name: 'Session 2b', prior: 33 },
+        { name: 'Session 2', prior: 126, folded: false },
+        { name: 'Starter Camp 2', prior: 28, folded: true },
+        { name: 'Session 2b', prior: 33, folded: true },
       ],
     },
     { label: 'AG', enrolled: 12, waitlisted: 2, beds: 12, prior: 12 },
@@ -351,9 +351,9 @@ describe('the embedded add (#15, #50)', () => {
     const total = fillTotal(scopeRows([TOC, S2_FOLDED, NEW_SESSION], false))
     expect(total.prior).toBe(104 + 392)
     expect(total.priorParts).toEqual([
-      { name: '2 matched sessions', prior: 104 + 268 },
-      { name: 'Starter Camp 2', prior: 58 },
-      { name: 'Session 2b', prior: 66 },
+      { name: '2 matched sessions', prior: 104 + 268, folded: false },
+      { name: 'Starter Camp 2', prior: 58, folded: true },
+      { name: 'Session 2b', prior: 66, folded: true },
     ])
   })
 
@@ -361,9 +361,9 @@ describe('the embedded add (#15, #50)', () => {
     const total = fillTotal(scopeRows([S2_FOLDED], true))
     expect(total.prior).toBe(193 + 187 + 12)
     expect(total.priorParts).toEqual([
-      { name: 'Session 2', prior: 130 + 126 + 12 },
-      { name: 'Starter Camp 2', prior: 58 },
-      { name: 'Session 2b', prior: 66 },
+      { name: 'Session 2', prior: 130 + 126 + 12, folded: false },
+      { name: 'Starter Camp 2', prior: 58, folded: true },
+      { name: 'Session 2b', prior: 66, folded: true },
     ])
   })
 
@@ -386,6 +386,94 @@ describe('the embedded add (#15, #50)', () => {
   })
 })
 
+// Last year's match in two parts (Session 2 and Session 4, both matched), plus Session 2b folded in.
+const S2_PARTS = row({
+  prior: 355,
+  prior_parts: [
+    { name: 'Session 2', prior: 268, folded: false },
+    { name: 'Session 4', prior: 21, folded: false },
+    { name: 'Session 2b', prior: 66, folded: true },
+  ],
+  parts: [
+    {
+      label: 'Girls',
+      enrolled: 134,
+      waitlisted: 10,
+      beds: 138,
+      prior: 173,
+      prior_parts: [
+        { name: 'Session 2', prior: 130, folded: false },
+        { name: 'Session 4', prior: 10, folded: false },
+        { name: 'Session 2b', prior: 33, folded: true },
+      ],
+    },
+    {
+      label: 'Boys',
+      enrolled: 131,
+      waitlisted: 16,
+      beds: 138,
+      prior: 170,
+      prior_parts: [
+        { name: 'Session 2', prior: 126, folded: false },
+        { name: 'Session 4', prior: 11, folded: false },
+        { name: 'Session 2b', prior: 33, folded: true },
+      ],
+    },
+    {
+      label: 'AG',
+      enrolled: 12,
+      waitlisted: 2,
+      beds: 12,
+      prior: 12,
+      prior_parts: [
+        { name: 'Session 2', prior: 12, folded: false },
+        { name: 'Session 4', prior: 0, folded: false },
+      ],
+    },
+  ],
+})
+// The same two matched parts with nothing folded in.
+const S2_PARTS_ONLY = row({
+  prior: 289,
+  prior_parts: [
+    { name: 'Session 2', prior: 268, folded: false },
+    { name: 'Session 4', prior: 21, folded: false },
+  ],
+})
+
+describe("last year's session in parts (a matched part is not a folded one)", () => {
+  it('the tooltip names every matched part in full and shortens only a folded one', () => {
+    expect(foldedLine(S2_PARTS.prior_parts ?? [])).toEqual([
+      ['Session 2', 268],
+      ['Session 4', 21],
+      ['2b', 66],
+    ])
+  })
+
+  it('the total counts a second matched part with the matched sessions, not as folded', () => {
+    const total = fillTotal(scopeRows([TOC, S2_PARTS], false))
+    expect(total.prior).toBe(104 + 355)
+    expect(total.priorParts).toEqual([
+      { name: '2 matched sessions', prior: 104 + 289, folded: false },
+      { name: 'Session 2b', prior: 66, folded: true },
+    ])
+  })
+
+  it("one session's total names each matched part, then what folded in", () => {
+    const total = fillTotal(scopeRows([S2_PARTS], true))
+    expect(total.prior).toBe(173 + 170 + 12)
+    expect(total.priorParts).toEqual([
+      { name: 'Session 2', prior: 130 + 126 + 12, folded: false },
+      { name: 'Session 4', prior: 21, folded: false },
+      { name: 'Session 2b', prior: 66, folded: true },
+    ])
+  })
+
+  it('a total with matched parts but nothing folded has no breakdown', () => {
+    expect(fillTotal(scopeRows([TOC, S2_PARTS_ONLY], false)).priorParts).toBeNull()
+  })
+})
+
 describe('pacePrior (Pace compares what the fill total compares)', () => {
   const data: ApiTodaySessions = {
     year: 2027,
@@ -404,7 +492,11 @@ describe('pacePrior (Pace compares what the fill total compares)', () => {
     const pace = pacePrior(data, false)
     expect(pace?.curve.map((p) => p.enrolled)).toEqual([300, 495, 540])
     expect(pace?.now).toBe(104 + 392)
-    expect(pace?.parts?.[0]).toEqual({ name: '2 matched sessions', prior: 104 + 268 })
+    expect(pace?.parts?.[0]).toEqual({
+      name: '2 matched sessions',
+      prior: 104 + 268,
+      folded: false,
+    })
   })
 
   it("is null without a curve, so Pace keeps Velocity's own prior", () => {

@@ -903,8 +903,8 @@ export const queryKeys = {
     report: 'statistics' | 'programs',
     params: Readonly<Record<string, string>>
   ) => ['financial-aid', 'reports', year, 'requests', report, params] as const,
-  /** The newest camp_sessions name for a cm_id, any year (stale ?session= mapping, #3208). */
-  sessionNameByCmId: (cmId: number) => ['metrics', 'session-name', cmId] as const,
+  /** Every scope session's lineage, every season (GET /api/metrics/session-lineages). */
+  sessionLineages: () => ['metrics', 'session-lineages'] as const,
 }
 
 /** The Reports reads that are per season (slice 4). */

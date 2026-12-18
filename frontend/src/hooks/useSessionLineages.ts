@@ -1,0 +1,35 @@
+/**
+ * The session lineage map every season-to-season pairing on the frontend reads
+ * (`utils/sessionLineage.ts`; `docs/reference/session-lineages.md`).
+ *
+ * Inherits the queryClient defaults: the lineage table changes only when PocketBase boots, and the
+ * sessions it resolves change only on a sync, so a long staleTime costs nothing. Callers treat a
+ * loading map as loading data, never as "no lineage": pairing without it would read every renamed
+ * session as new.
+ */
+import { useQuery } from '@tanstack/react-query'
+import { useApiWithAuth } from './useApiWithAuth'
+import { queryKeys } from '../utils/queryKeys'
+import {
+  buildSessionLineageMap,
+  type SessionLineageEntry,
+  type SessionLineageMap,
+} from '../utils/sessionLineage'
+
+export function useSessionLineages() {
+  const { fetchWithAuth, isAuthLoading } = useApiWithAuth()
+
+  return useQuery({
+    queryKey: queryKeys.sessionLineages(),
+    queryFn: async (): Promise<SessionLineageMap> => {
+      const response = await fetchWithAuth('/api/metrics/session-lineages')
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}))
+        throw new Error(error.detail ?? 'Failed to fetch session lineages')
+      }
+      const body: { entries: SessionLineageEntry[] } = await response.json()
+      return buildSessionLineageMap(body.entries)
+    },
+    enabled: !isAuthLoading,
+  })
+}

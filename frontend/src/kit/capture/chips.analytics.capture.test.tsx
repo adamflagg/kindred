@@ -14,6 +14,7 @@ import { PhaseBadge } from '../../pages/metrics/trends/PhaseBadge'
 import { PHASE_COLORS } from '../../pages/metrics/trends/phaseColors'
 import type { SessionBreakdown } from '../../types/metrics'
 import type { RetentionOutlier } from '../../utils/retentionTransforms'
+import { lineageMap } from '../../test/lineageFixtures'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
 
@@ -136,8 +137,15 @@ describe('chip capture 03b: analytics', () => {
     afterEach(() => vi.useRealTimers())
 
     it('components/metrics/SessionDetailsTable.tsx:159 a retired row', () => {
+      // Each session keeps one id across both seasons, so the lineage map pairs it by its kept id.
+      const ids: Record<string, number> = { 'Session A': 1001, 'Session B': 1002 }
+      const lineages = lineageMap([
+        { year: 2025, cm_id: 1001 },
+        { year: 2025, cm_id: 1002 },
+        { year: 2026, cm_id: 1001 },
+      ])
       const s = (session_name: string, count: number): SessionBreakdown => ({
-        session_cm_id: 0,
+        session_cm_id: ids[session_name] ?? 0,
         session_name,
         count,
         capacity: 40,
@@ -150,6 +158,7 @@ describe('chip capture 03b: analytics', () => {
           isComparing
           currentYear={2026}
           compareYear={2025}
+          lineages={lineages}
         />
       )
       expectFixture('chip', 'session-details-table-retired-row', normalisedHtml(container))

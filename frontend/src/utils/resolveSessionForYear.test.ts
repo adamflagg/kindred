@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { matchSessionInYear } from './resolveSessionForYear'
-import { getAliasGroup, resolveSessionAlias } from './sessionAliases'
+import { matchSessionInYear, matchStaleSession } from './resolveSessionForYear'
+import { lineageMap } from '../test/lineageFixtures'
 import type { MetricsSession } from '../hooks/useMetricsSessions'
 
 const s = (cm_id: number, name: string): MetricsSession => ({
@@ -11,48 +11,47 @@ const s = (cm_id: number, name: string): MetricsSession => ({
   end_date: '2026-06-20',
 })
 
-const y2026 = [s(1000802, 'Taste of Camp 1'), s(1000803, 'Taste of Camp 2'), s(11, 'Session 3')]
-const y2025 = [s(1000103, 'Taste of Camp'), s(1000534, 'Session 2b'), s(12, 'Session 3')]
-
-describe('getAliasGroup', () => {
-  it('returns canonical first, then alternates', () => {
-    expect(getAliasGroup('Taste of Camp')).toEqual(['Taste of Camp 1', 'Taste of Camp'])
-    expect(getAliasGroup('Taste of Camp 2')).toEqual(['Taste of Camp 2', 'Session 2b'])
-    expect(getAliasGroup('Session 3')).toEqual(['Session 3'])
-  })
-})
+// Session A (9100001, 2025) renamed Session B (9100002, 2026) and back to Session A (9100001)
+// in 2027: one lineage. Session C keeps its id. Session D 2025 and a new Session D 2026 share a
+// name and nothing else.
+const LINEAGES = lineageMap([
+  { year: 2025, cm_id: 9100001, type: 'embedded', key: 'SUM:ALPHA' },
+  { year: 2026, cm_id: 9100002, type: 'embedded', key: 'SUM:ALPHA' },
+  { year: 2027, cm_id: 9100001, type: 'embedded', key: 'SUM:ALPHA' },
+  { year: 2025, cm_id: 9100003, type: 'embedded' },
+  { year: 2026, cm_id: 9100003, type: 'embedded' },
+  { year: 2025, cm_id: 9100004, type: 'embedded' },
+  { year: 2026, cm_id: 9100005, type: 'embedded' },
+])
+const y2026 = [s(9100002, 'Session B'), s(9100003, 'Session C'), s(9100005, 'Session D')]
+const y2025 = [s(9100001, 'Session A'), s(9100003, 'Session C'), s(9100004, 'Session D')]
 
 describe('matchSessionInYear', () => {
-  it('uses the cm_id when the year has it', () => {
-    expect(matchSessionInYear(y2026, 11, 'Whatever')).toBe(11)
+  it('keeps a kept id', () => {
+    expect(matchSessionInYear(y2026, LINEAGES, 2025, 9100003, 2026)).toBe(9100003)
   })
-  it('maps an old name forward through the alias group', () => {
-    expect(matchSessionInYear(y2026, 1000103, 'Taste of Camp')).toBe(1000802)
-    expect(matchSessionInYear(y2026, 1000534, 'Session 2b')).toBe(1000803)
+  it('maps a renamed session forward and back through its lineage', () => {
+    expect(matchSessionInYear(y2026, LINEAGES, 2025, 9100001, 2026)).toBe(9100002)
+    expect(matchSessionInYear(y2025, LINEAGES, 2026, 9100002, 2025)).toBe(9100001)
   })
-  it('maps a canonical name backward', () => {
-    expect(matchSessionInYear(y2025, 1000802, 'Taste of Camp 1')).toBe(1000103)
-    expect(matchSessionInYear(y2025, 1000803, 'Taste of Camp 2')).toBe(1000534)
+  // Changed in session lineages PR3: same name, new id and no lineage row is no match.
+  it('does not match by name', () => {
+    expect(matchSessionInYear(y2026, LINEAGES, 2025, 9100004, 2026)).toBeNull()
   })
-  it('falls back to an exact name', () => {
-    expect(matchSessionInYear(y2026, 12, 'Session 3')).toBe(11)
-  })
-  it('returns null with no match or no name', () => {
-    expect(matchSessionInYear(y2026, 999, 'Nope')).toBeNull()
-    expect(matchSessionInYear(y2026, 999, null)).toBeNull()
+  it('returns null for a session the map does not hold, or one the year list lacks', () => {
+    expect(matchSessionInYear(y2026, LINEAGES, 2025, 9199999, 2026)).toBeNull()
+    expect(matchSessionInYear([], LINEAGES, 2025, 9100003, 2026)).toBeNull()
   })
 })
 
-// Pins (owner, 2026-10-14): 2027 returns to "Taste of Camp", which is 2026's "Taste of Camp 1".
-// An alias group is an equivalence class, so the match holds in both directions.
-describe('2027 Taste of Camp and 2026 Taste of Camp 1 are the same session', () => {
-  it('maps 2027 "Taste of Camp" onto 2026 "Taste of Camp 1"', () => {
-    expect(matchSessionInYear([s(900261, 'Taste of Camp 1')], 900271, 'Taste of Camp')).toBe(900261)
+describe('matchStaleSession (a ?session= id the viewed year lacks)', () => {
+  it('maps the id from the nearest season that holds it', () => {
+    // 9100001 is filed in 2025 and 2027; viewing 2026, either neighbour maps to Session B.
+    expect(matchStaleSession(y2026, LINEAGES, 9100001, 2026)).toBe(9100002)
+    expect(matchStaleSession(y2025, LINEAGES, 9100002, 2025)).toBe(9100001)
   })
-  it('maps 2026 "Taste of Camp 1" onto 2027 "Taste of Camp"', () => {
-    expect(matchSessionInYear([s(900271, 'Taste of Camp')], 900261, 'Taste of Camp 1')).toBe(900271)
-  })
-  it('gives both names one alias key', () => {
-    expect(resolveSessionAlias('Taste of Camp')).toBe(resolveSessionAlias('Taste of Camp 1'))
+  it('returns null when the id is unknown or its lineage has nothing in the year', () => {
+    expect(matchStaleSession(y2026, LINEAGES, 9199999, 2026)).toBeNull()
+    expect(matchStaleSession(y2026, LINEAGES, 9100004, 2026)).toBeNull()
   })
 })

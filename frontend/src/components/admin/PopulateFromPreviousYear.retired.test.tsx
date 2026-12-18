@@ -56,6 +56,10 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
     isAuthLoading: false,
   }),
 }))
+vi.mock('../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../test/lineageFixtures')
+  return { useSessionLineages: () => loadedLineages() }
+})
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 
 import { PopulateFromPreviousYear } from './PopulateFromPreviousYear'

@@ -35,7 +35,8 @@ import {
 import { genderNote, shownFallbackSeasons } from '../../../components/metrics/genderNotes'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
-import { SESSION_NAME_ALIASES, resolveSessionAlias } from '../../../utils/sessionAliases'
+import { useSessionLineages } from '../../../hooks/useSessionLineages'
+import { pairSessions, pairedSummaryItems } from '../../../utils/sessionPairing'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import {
   buildSessionDateLookup,
@@ -43,7 +44,7 @@ import {
   sortSessionDataByCampThenQuest,
 } from '../../../utils/sessionUtils'
 import type { WaitlistSessionBreakdown } from '../../../types/metrics'
-import { QueryGuard } from '../../../kit/QueryGuard'
+import { LoadError, QueryGuard } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { CHART_HUE } from '../../../kit/charts/chartLook'
 import { Card } from '../../../kit/CardSurface'
@@ -199,6 +200,36 @@ export default function WaitlistAnalysis() {
     [compData, sessionDateLookup, sessionTypeLookup]
   )
 
+  // The session lineage map pairs this season's sessions with the compare year's, never by name;
+  // a comparison waits for it (`docs/reference/session-lineages.md`).
+  const lineages = useSessionLineages()
+  const lineagesNeeded = compareYear !== null
+  const seasons = useMemo(
+    () =>
+      lineages.data && compareYear !== null
+        ? { lineages: lineages.data, year: currentYear, priorYear: compareYear }
+        : null,
+    [lineages.data, currentYear, compareYear]
+  )
+  // The compare-year rows each session pairs with (several parts of one program sum).
+  const comparedRows = useMemo(() => {
+    if (!seasons || !primarySession || !compSession) return null
+    const { pairs } = pairSessions(primarySession.sorted, compSession.sorted, seasons)
+    return new Map(primarySession.sorted.map((row, i) => [row, pairs[i] ?? []]))
+  }, [seasons, primarySession, compSession])
+  const sessionSummary = useMemo(
+    () =>
+      seasons && primarySession && compSession
+        ? pairedSummaryItems(
+            primarySession.sorted,
+            compSession.sorted,
+            seasons,
+            (s) => s.waitlisted
+          )
+        : null,
+    [seasons, primarySession, compSession]
+  )
+
   const primaryGrade = useMemo(
     () => (data ? transformWaitlistGradeData(data.by_grade) : []),
     [data]
@@ -208,12 +239,22 @@ export default function WaitlistAnalysis() {
     [compData]
   )
 
+  if (lineagesNeeded && lineages.error && !isLoading && !error) {
+    return (
+      <LoadError
+        label="session pairing"
+        error={lineages.error}
+        onRetry={() => void lineages.refetch()}
+      />
+    )
+  }
+
   return (
     <QueryGuard
       onRetry={() => void refetch()}
       isPlaceholderData={busy}
       loadingLabel={String(busyYear)}
-      isLoading={isLoading}
+      isLoading={isLoading || (lineagesNeeded && lineages.isLoading)}
       error={error}
       data={data}
       label="waitlist"
@@ -388,22 +429,16 @@ export default function WaitlistAnalysis() {
                     />
                   )}
                 </div>
-                {compareYear !== null && compSession && (
+                {compareYear !== null && sessionSummary && (
                   <ComparisonSummaryTable
                     title="Waitlist by Session Comparison"
                     sortable
                     sentiment="neutral"
                     primaryYear={currentYear}
                     compareYear={compareYear}
-                    primaryData={primarySession.sorted.map((s) => ({
-                      name: s.session_name,
-                      value: s.waitlisted,
-                    }))}
-                    compareData={compSession.sorted.map((s) => ({
-                      name: s.session_name,
-                      value: s.waitlisted,
-                    }))}
-                    aliasMap={SESSION_NAME_ALIASES}
+                    primaryData={sessionSummary.primaryData}
+                    compareData={sessionSummary.compareData}
+                    matchKey="pairKey"
                     categoryLabel="Session"
                   />
                 )}
@@ -587,15 +622,12 @@ export default function WaitlistAnalysis() {
                             {isComparing &&
                               compData &&
                               (() => {
-                                const compSession = compData.by_session.find(
-                                  (s) =>
-                                    resolveSessionAlias(s.session_name) ===
-                                    resolveSessionAlias(session.session_name)
-                                )
-                                return compSession &&
-                                  compSession.session_name !== session.session_name ? (
+                                // "was" only for one match under another name; parts sum unnamed.
+                                const matched = comparedRows?.get(session) ?? []
+                                const only = matched.length === 1 ? matched[0] : undefined
+                                return only && only.session_name !== session.session_name ? (
                                   <span className="text-muted-foreground ml-1 text-xs">
-                                    (was: {compSession.session_name})
+                                    (was: {only.session_name})
                                   </span>
                                 ) : null
                               })()}
@@ -624,19 +656,16 @@ export default function WaitlistAnalysis() {
                           {isComparing &&
                             compData &&
                             (() => {
-                              const compSession = compData.by_session.find(
-                                (s) =>
-                                  resolveSessionAlias(s.session_name) ===
-                                  resolveSessionAlias(session.session_name)
-                              )
-                              const delta = compSession
-                                ? session.waitlisted - compSession.waitlisted
-                                : null
+                              const matched = comparedRows?.get(session) ?? []
+                              const compTotal =
+                                matched.length > 0
+                                  ? matched.reduce((sum, s) => sum + s.waitlisted, 0)
+                                  : null
+                              const delta =
+                                compTotal !== null ? session.waitlisted - compTotal : null
                               return (
                                 <>
-                                  <td className={LOOK.tdNum}>
-                                    {formatCount(compSession?.waitlisted)}
-                                  </td>
+                                  <td className={LOOK.tdNum}>{formatCount(compTotal)}</td>
                                   <td
                                     className={`${LOOK.tdNum} ${deltaInk(delta ?? 0, 'neutral')}`}
                                   >

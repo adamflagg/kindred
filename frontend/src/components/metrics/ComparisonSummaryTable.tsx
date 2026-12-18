@@ -40,8 +40,6 @@ interface ComparisonSummaryTableProps {
   matchKey?: string
   /** Color semantics for change direction */
   sentiment?: 'default' | 'inverse' | 'neutral' | undefined
-  /** Alias map for resolving renamed items across years */
-  aliasMap?: Record<string, string>
   /** Label for the first column header (default: 'Category') */
   categoryLabel?: string
   /** Sort by any column, with Copy and Download CSV in the heading (#3207 PR 10: the long per-session lists). */
@@ -62,19 +60,12 @@ export function ComparisonSummaryTable({
   nameKey = 'name',
   matchKey,
   sentiment,
-  aliasMap,
   categoryLabel = 'Category',
   sortable = false,
   colorMap,
   footer,
 }: ComparisonSummaryTableProps) {
-  const mergedNatural = mergeDataForComparison(
-    primaryData,
-    compareData,
-    nameKey,
-    matchKey,
-    aliasMap
-  )
+  const mergedNatural = mergeDataForComparison(primaryData, compareData, nameKey, matchKey)
   const sort = useTableSort<'name' | 'primary' | 'compare' | 'change'>('name')
   const merged = sortable
     ? sort.apply(mergedNatural, (row, field) =>

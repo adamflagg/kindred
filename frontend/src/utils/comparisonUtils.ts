@@ -27,17 +27,12 @@ export interface DeltaResult {
  *
  * Items in primary but not compare get compareValue=0 (NEW items).
  * Items in compare but not primary get primaryValue=0 (GONE items).
- *
- * `aliasMap` resolves both years' keys to their alias group, so a group matches in either
- * direction: two years both under an old name stay one row, as does a year back on the old
- * name against a prior year under the group key.
  */
 export function mergeDataForComparison<T extends Record<string, unknown>>(
   primaryData: T[],
   compareData: T[],
   nameKey: string = 'name',
-  matchKey?: string,
-  aliasMap?: Record<string, string>
+  matchKey?: string
 ): ComparisonMergedItem[] {
   const mk = matchKey ?? nameKey
 
@@ -45,10 +40,7 @@ export function mergeDataForComparison<T extends Record<string, unknown>>(
   const primaryMap = new Map<string, { displayName: string; value: number }>()
   const compareMap = new Map<string, { displayName: string; value: number }>()
 
-  const groupKey = (item: T): string => {
-    const key = String(item[mk] ?? '')
-    return aliasMap?.[key] ?? key
-  }
+  const groupKey = (item: T): string => String(item[mk] ?? '')
 
   for (const item of primaryData) {
     const key = groupKey(item)

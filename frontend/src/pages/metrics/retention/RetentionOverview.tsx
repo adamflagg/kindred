@@ -47,6 +47,7 @@ import { genderNote } from '../../../components/metrics/genderNotes'
 import { GENDER_DISPLAY_COLORS } from '../../../components/metrics/genderColors'
 import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
 import { useCompareYearFilter } from '../../../hooks/useCompareYearFilter'
+import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import { formatSignedCount } from '../../../utils/numberFormat'
 import { RetentionChange } from '../../../components/metrics/RetentionChange'
 import {
@@ -55,7 +56,7 @@ import {
   regionPriorBars,
   retentionCompareView,
   retentionUnavailableText,
-  sessionPairKey,
+  sessionPairKeys,
   withPriorCityRates,
   withPriorRates,
   type RetentionBasis,
@@ -117,10 +118,15 @@ export default function RetentionOverview() {
   )
 
   // #3207 PR 11 (decision 7): last year's retention, read at this season's registration day while
-  // it is live and final after. A picked session maps onto last year's list by name.
-  const priorFilter = useCompareYearFilter(currentYear, priorYear, filterOptions)
+  // it is live and final after. A picked session maps onto last year's list through the session
+  // lineage; the read is held (year 0) while the lineage map loads.
+  const { options: priorFilter, ready: priorReady } = useCompareYearFilter(
+    currentYear,
+    priorYear,
+    filterOptions
+  )
   const { data: prior, isPlaceholderData: priorPlaceholder } = useRetentionMetrics(
-    priorYear - 1,
+    priorReady ? priorYear - 1 : 0,
     priorYear,
     priorFilter,
     effectiveTeenPipeline,
@@ -136,12 +142,26 @@ export default function RetentionOverview() {
     return lookup
   }, [data?.by_prior_session])
 
-  if (isLoading) {
+  // The session lineage map pairs each season's sessions with last year's. Retention always reads
+  // against last year, so the page waits for the map rather than pair by name.
+  const lineages = useSessionLineages()
+
+  if (isLoading || lineages.isLoading) {
     return <LoadingBlock variant="page">Loading retention data...</LoadingBlock>
   }
 
   if (error) {
     return <LoadError label="retention" error={error} onRetry={() => void refetch()} />
+  }
+
+  if (lineages.error || !lineages.data) {
+    return (
+      <LoadError
+        label="session pairing"
+        error={lineages.error ?? new Error('The session lineage map is not loaded')}
+        onRetry={() => void lineages.refetch()}
+      />
+    )
   }
 
   if (!data) {
@@ -177,7 +197,10 @@ export default function RetentionOverview() {
     keyPrior?: (b: RetentionRateBarItem) => string
   ): RetentionRateBarItem[] =>
     compare ? withPriorRates(bars, priorBars, keyCurrent, keyPrior) : bars
-  const bySession = (b: RetentionRateBarItem) => sessionPairKey(b.name)
+  // This year's sessions against last year's (by_session), and last year's base-season sessions
+  // against the season before (by_prior_session): each side's bars belong to its own season.
+  const bySession = sessionPairKeys(lineages.data, currentYear, priorYear)
+  const byPriorSession = sessionPairKeys(lineages.data, priorYear, priorYear - 1)
 
   // Pre-sort session data chronologically before converting to bar data
   const genderPieData = genderToPieData(data.by_gender)
@@ -189,14 +212,16 @@ export default function RetentionOverview() {
   const sessionBars = pair(
     sessionToBarData(sortSessionDataByDate(data.by_session, sessionDateLookup)),
     sessionToBarData(prior?.by_session),
-    bySession
+    bySession.current,
+    bySession.prior
   )
   const priorSessionBars = pair(
     priorSessionToBarData(
       sortPriorSessionDataByDate(data.by_prior_session ?? [], priorSessionDateLookup)
     ),
     priorSessionToBarData(prior?.by_prior_session),
-    bySession
+    byPriorSession.current,
+    byPriorSession.prior
   )
   const summerYearsBars = pair(
     summerYearsToBarData(data.by_summer_years),

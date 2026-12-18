@@ -72,20 +72,11 @@ describe('buildPriorSessionMap', () => {
     expect(map.get(9100011)).toEqual(only)
   })
 
-  it('still keys by the canonical name when there is no match id', () => {
+  it('skips a summary with no match id: a session is never paired by its name', () => {
     const map = buildPriorSessionMap(
       [sum({ current_session_cm_id: null, session_name: 'Session B', final_enrolled: 9 })],
       2025
     )
-    expect(map.get('Session B')?.final_enrolled).toBe(9)
-  })
-
-  it('merges only by match id: a name-keyed summary stays the object it was, the last one winning', () => {
-    // The pace card claims summaries by object identity, so a merged copy would leave both name-keyed
-    // originals unclaimed and list them again under "not offered" (or fold them twice).
-    const first = sum({ current_session_cm_id: null, session_name: 'Session B', final_enrolled: 9 })
-    const last = sum({ current_session_cm_id: null, session_name: 'Session B', final_enrolled: 4 })
-    const map = buildPriorSessionMap([first, last], 2025)
-    expect(map.get('Session B')).toBe(last)
+    expect(map.size).toBe(0)
   })
 })

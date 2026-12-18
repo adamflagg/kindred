@@ -5,10 +5,13 @@
  * for the waitlist analysis tab before implementation.
  */
 import { render, screen, fireEvent, within } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import WaitlistAnalysis from './WaitlistAnalysis'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { useSessionLineages } from '../../../hooks/useSessionLineages'
+import type { WaitlistSessionBreakdown } from '../../../types/metrics'
+import { lineageMap, loadedLineages, type LineageSpec } from '../../../test/lineageFixtures'
 import { SESSION_LABEL_WIDTH } from '../../../kit/charts/chartUtils'
 
 // Mock data matching the WaitlistMetrics interface
@@ -21,24 +24,24 @@ const mockWaitlistData = {
   total_declined: 1,
   by_session: [
     {
-      session_cm_id: 1001,
+      session_cm_id: 9100001,
       session_name: 'Session 1',
       waitlisted: 3,
       no_enrollment: 1,
       has_enrollment: 2,
       accepted: 2,
       declined: 0,
-      enrolled_in: [{ session_cm_id: 1002, session_name: 'Session 2', count: 2 }],
+      enrolled_in: [{ session_cm_id: 9100002, session_name: 'Session 2', count: 2 }],
     },
     {
-      session_cm_id: 1002,
+      session_cm_id: 9100002,
       session_name: 'Session 2',
       waitlisted: 2,
       no_enrollment: 1,
       has_enrollment: 1,
       accepted: 2,
       declined: 1,
-      enrolled_in: [{ session_cm_id: 1001, session_name: 'Session 1', count: 1 }],
+      enrolled_in: [{ session_cm_id: 9100001, session_name: 'Session 1', count: 1 }],
     },
   ],
   by_grade: [
@@ -62,6 +65,13 @@ vi.mock('../../../hooks/useMetrics', async (importOriginal) => {
     useHistoricalTrends: vi.fn(() => ({ data: null, isLoading: false, error: null })),
     useWaitlistMetrics: (...args: unknown[]) => mockUseWaitlistMetrics(...args),
   }
+})
+
+// Sessions pair across seasons through the lineage map (and the compare hook maps a picked
+// session through it)
+vi.mock('../../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../../test/lineageFixtures')
+  return { useSessionLineages: vi.fn(() => loadedLineages()) }
 })
 
 // The compare hook maps the picked session through each year's session list
@@ -215,7 +225,7 @@ describe('WaitlistAnalysis', () => {
           by_session: [
             ...mockWaitlistData.by_session,
             {
-              session_cm_id: 1003,
+              session_cm_id: 9100003,
               session_name: 'Northwest Trail Quest',
               waitlisted: 1,
               no_enrollment: 1,
@@ -393,7 +403,7 @@ describe('WaitlistAnalysis', () => {
 
 describe('WaitlistAnalysis number format', () => {
   const bigSession = {
-    session_cm_id: 1001,
+    session_cm_id: 9100001,
     session_name: 'Session 1',
     waitlisted: 1500,
     no_enrollment: 1000,
@@ -423,6 +433,15 @@ describe('WaitlistAnalysis number format', () => {
       durationParam: undefined,
       filterOptions: {},
     } as unknown as ReturnType<typeof useMetricsSession>)
+    // The session kept its id: the id lineage pairs it with last year's.
+    vi.mocked(useSessionLineages).mockReturnValue(
+      loadedLineages(
+        lineageMap([
+          { year: 2026, cm_id: 9100001 },
+          { year: 2025, cm_id: 9100001 },
+        ])
+      ) as unknown as ReturnType<typeof useSessionLineages>
+    )
 
     renderWithClient()
     const table = screen.getByText('Session Details').closest('.card-lodge') as HTMLElement
@@ -533,5 +552,175 @@ describe('WaitlistAnalysis — no comparison while registration is live (PM-8 A)
     renderWithClient()
     expect(screen.queryByText(/No comparison/)).toBeNull()
     expect(screen.getAllByText(/2025/).length).toBeGreaterThan(0)
+  })
+})
+
+// Session lineages PR3: a session pairs with last year's through the lineage map, never by name.
+describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
+  afterEach(() => {
+    vi.mocked(useSessionLineages).mockReturnValue(
+      loadedLineages() as unknown as ReturnType<typeof useSessionLineages>
+    )
+  })
+  const session = (
+    session_cm_id: number,
+    session_name: string,
+    waitlisted: number
+  ): WaitlistSessionBreakdown => ({
+    session_cm_id,
+    session_name,
+    waitlisted,
+    no_enrollment: waitlisted,
+    has_enrollment: 0,
+    accepted: 0,
+    declined: 0,
+    enrolled_in: [],
+  })
+  const comparingWith = (
+    current: WaitlistSessionBreakdown[],
+    prior: WaitlistSessionBreakdown[],
+    specs: LineageSpec[]
+  ) => {
+    mockUseWaitlistMetrics.mockImplementation((year: number) => ({
+      data: {
+        ...mockWaitlistData,
+        year,
+        ...(year === 2025 ? { prior_basis: 'final' } : {}),
+        by_session: year === 2026 ? current : prior,
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    }))
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId: null,
+      selectedSession: undefined,
+      sessions: [],
+      activeSessionTypes: ['main', 'embedded', 'ag'],
+      compareYear: 2025,
+      isComparing: true,
+      durationParam: undefined,
+      filterOptions: {},
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useSessionLineages).mockReturnValue(
+      loadedLineages(lineageMap(specs)) as unknown as ReturnType<typeof useSessionLineages>
+    )
+  }
+  const detailRow = (name: string) => {
+    const table = screen.getByText('Session Details').closest('.card-lodge') as HTMLElement
+    const cell = within(table).getByText(name, { exact: false, selector: 'td' })
+    return within(cell.closest('tr') as HTMLElement)
+      .getAllByRole('cell')
+      .map((c) => c.textContent)
+  }
+  const summaryRows = () => {
+    const table = screen
+      .getByText('Waitlist by Session Comparison')
+      .closest('.card-lodge') as HTMLElement
+    return within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => within(r).getAllByRole('cell')[0]?.textContent)
+  }
+
+  it('pairs a renamed session through its lineage and says what it was called', () => {
+    comparingWith(
+      [session(9100001, 'Session A', 10)],
+      [session(9100002, 'Session B', 4)],
+      [
+        { year: 2026, cm_id: 9100001, key: 'SUM:A' },
+        { year: 2025, cm_id: 9100002, key: 'SUM:A' },
+      ]
+    )
+    renderWithClient()
+    const cells = detailRow('Session A')
+    expect(cells[0]).toBe('Session A(was: Session B)')
+    expect(cells.slice(-2)).toEqual(['4', '+6'])
+    expect(summaryRows()).toEqual(['Session A(was: Session B)'])
+  })
+
+  it('does not pair a new id with last year by name', () => {
+    comparingWith(
+      [session(9100001, 'Session A', 10)],
+      [session(9100002, 'Session A', 4)],
+      [
+        { year: 2026, cm_id: 9100001 },
+        { year: 2025, cm_id: 9100002 },
+      ]
+    )
+    renderWithClient()
+    expect(detailRow('Session A').slice(-2)).toEqual(['\u2014', '\u2014'])
+    expect(summaryRows()).toEqual(['Session A', 'Session A'])
+  })
+
+  it('sums every part of last year\'s program, with no "was" name', () => {
+    comparingWith(
+      [session(9100001, 'Session A', 10)],
+      [session(9100002, 'Session A1', 3), session(9100003, 'Session A2', 4)],
+      [
+        { year: 2026, cm_id: 9100001, key: 'SUM:A', role: 'part' },
+        { year: 2025, cm_id: 9100002, key: 'SUM:A', role: 'part' },
+        { year: 2025, cm_id: 9100003, key: 'SUM:A', role: 'part' },
+      ]
+    )
+    renderWithClient()
+    const cells = detailRow('Session A')
+    expect(cells[0]).toBe('Session A')
+    expect(cells.slice(-2)).toEqual(['7', '+3'])
+    expect(summaryRows()).toEqual(['Session A'])
+  })
+
+  it('shows the loading state while the lineage map loads for a comparison', () => {
+    comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    renderWithClient()
+    expect(screen.getByText('Loading waitlist data...')).toBeInTheDocument()
+    expect(screen.queryByText('Session Details')).not.toBeInTheDocument()
+  })
+
+  it('offers Try again when the lineage map fails, which refetches it', () => {
+    comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
+    const refetch = vi.fn()
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: new Error('timeout'),
+      refetch,
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    renderWithClient()
+    expect(screen.getByText(/Failed to load session pairing data/)).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the session pairing error, not endless loading, for a picked session when the map fails', () => {
+    comparingWith([session(9100001, 'Session A', 10)], [session(9100001, 'Session A', 4)], [])
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId: 9100001,
+      selectedSession: undefined,
+      sessions: [],
+      activeSessionTypes: ['main', 'embedded', 'ag'],
+      compareYear: 2025,
+      isComparing: true,
+      durationParam: undefined,
+      filterOptions: { sessionCmId: 9100001 },
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: new Error('timeout'),
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    renderWithClient()
+    expect(screen.getByText(/Failed to load session pairing data/)).toBeInTheDocument()
+    expect(screen.queryByText('Loading waitlist data...')).not.toBeInTheDocument()
+    // The picked session's compare read is held: nothing asks 2025 for an unmapped id
+    expect(mockUseWaitlistMetrics.mock.calls.some((c) => c[0] === 2025)).toBe(false)
   })
 })

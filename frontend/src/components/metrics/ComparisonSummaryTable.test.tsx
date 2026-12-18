@@ -267,30 +267,6 @@ describe('ComparisonSummaryTable', () => {
     })
   })
 
-  describe('aliasMap prop', () => {
-    it('passes aliasMap to merge logic so aliased names are matched', () => {
-      const aliasMap = { 'Old Name': 'New Name' }
-
-      render(
-        <ComparisonSummaryTable
-          title="Test"
-          primaryYear={2026}
-          compareYear={2025}
-          primaryData={[{ name: 'New Name', value: 100 }]}
-          compareData={[{ name: 'Old Name', value: 80 }]}
-          aliasMap={aliasMap}
-        />
-      )
-
-      // Should merge the rows (not show NEW/GONE)
-      expect(screen.queryByText('NEW')).not.toBeInTheDocument()
-      expect(screen.queryByText('GONE')).not.toBeInTheDocument()
-      // Should show the merged row with the primary name and "(was: Old Name)"
-      expect(screen.getByText('New Name')).toBeInTheDocument()
-      expect(screen.getByText('(was: Old Name)')).toBeInTheDocument()
-    })
-  })
-
   it('merges by matchKey when names differ between years', () => {
     render(
       <ComparisonSummaryTable

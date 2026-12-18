@@ -90,7 +90,10 @@ vi.mock('../../../hooks/useMetrics', () => ({
 }))
 
 vi.mock('../../../hooks/useCompareYearFilter', () => ({
-  useCompareYearFilter: (_p: number, _c: number | null, options: unknown) => options,
+  useCompareYearFilter: (_p: number, _c: number | null, options: unknown) => ({
+    options,
+    ready: true,
+  }),
 }))
 
 // Stub out recharts to avoid ResizeObserver issues in jsdom

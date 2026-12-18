@@ -11,10 +11,12 @@ import {
   pointsBetween,
   regionPriorBars,
   retentionUnavailableText,
-  sessionPairKey,
+  sessionPairKeys,
   withPriorRates,
 } from './retentionCompare'
 import { DELTA_INK } from './deltaTokens'
+import type { SessionLineageMap } from './sessionLineage'
+import { lineageMap } from '../test/lineageFixtures'
 
 const bar = (name: string, rate: number, base = 100, id?: number): RetentionRateBarItem => ({
   name,
@@ -188,12 +190,72 @@ describe('pairing rows with last year', () => {
     expect(paired[1]!.priorRate).toBeNull()
   })
 
-  it('pairs a renamed session through its alias group', () => {
-    expect(sessionPairKey('Session 2b')).toBe(sessionPairKey('Taste of Camp 2'))
-    const paired = withPriorRates([bar('Taste of Camp 2', 0.7)], [bar('Session 2b', 0.5)], (b) =>
-      sessionPairKey(b.name)
-    )
-    expect(paired[0]!.priorRate).toBe(0.5)
+  describe('sessions, through the session lineage map', () => {
+    // Bars of 2026 (current) against 2025 (prior): the seasons each side's sessions belong to.
+    const keys = (map: SessionLineageMap) => sessionPairKeys(map, 2026, 2025)
+    const pairRates = (
+      map: SessionLineageMap,
+      now: RetentionRateBarItem[],
+      then: RetentionRateBarItem[]
+    ) => {
+      const { current, prior: priorKey } = keys(map)
+      return withPriorRates(now, then, current, priorKey).map((b) => b.priorRate)
+    }
+
+    it('pairs a renamed session through its lineage row', () => {
+      const map = lineageMap([
+        { year: 2025, cm_id: 9100001, key: 'L:a' },
+        { year: 2026, cm_id: 9100002, key: 'L:a' },
+      ])
+      expect(
+        pairRates(map, [bar('Session B', 0.7, 100, 9100002)], [bar('Session A', 0.5, 100, 9100001)])
+      ).toEqual([0.5])
+    })
+
+    it('pairs a kept id', () => {
+      const map = lineageMap([
+        { year: 2025, cm_id: 9100003 },
+        { year: 2026, cm_id: 9100003 },
+      ])
+      expect(
+        pairRates(map, [bar('Session C', 0.7, 100, 9100003)], [bar('Session C', 0.4, 100, 9100003)])
+      ).toEqual([0.4])
+    })
+
+    it('does not pair a new id by its name', () => {
+      const map = lineageMap([
+        { year: 2025, cm_id: 9100004 },
+        { year: 2026, cm_id: 9100005 },
+      ])
+      expect(
+        pairRates(map, [bar('Session D', 0.7, 100, 9100005)], [bar('Session D', 0.4, 100, 9100004)])
+      ).toEqual([null])
+    })
+
+    it("pools last year's parts of one program into the row they pair with", () => {
+      const map = lineageMap([
+        { year: 2025, cm_id: 9100006, key: 'L:t', role: 'part' },
+        { year: 2025, cm_id: 9100007, key: 'L:t', role: 'part' },
+        { year: 2026, cm_id: 9100008, key: 'L:t' },
+      ])
+      expect(
+        pairRates(
+          map,
+          [bar('Session E', 0.7, 100, 9100008)],
+          [bar('Session E1', 0.5, 20, 9100006), bar('Session E2', 0.2, 20, 9100007)]
+        )
+      ).toEqual([(10 + 4) / 40])
+    })
+
+    it('pairs nothing for a session the map does not hold, even with the same id', () => {
+      expect(
+        pairRates(
+          lineageMap([]),
+          [bar('Session F', 0.7, 100, 9100009)],
+          [bar('Session F', 0.4, 100, 9100009)]
+        )
+      ).toEqual([null])
+    })
   })
 
   it("pairs First Summer Year by summers in: this year's first-timers with last year's", () => {

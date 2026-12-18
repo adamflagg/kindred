@@ -1,4 +1,5 @@
 import type { SessionBreakdown } from '../../types/metrics'
+import type { SessionLineageMap } from '../../utils/sessionLineage'
 import { sessionName } from '../../utils/sessionName'
 import { Chip } from '../../kit/Chip'
 import { buildSessionDetailRows, sessionDetailTotals } from './sessionDetailRows'
@@ -41,15 +42,20 @@ export function SessionDetailsTable({
   isComparing,
   currentYear,
   compareYear,
+  lineages,
 }: {
   current: readonly SessionBreakdown[]
   prior: readonly SessionBreakdown[] | null | undefined
   isComparing: boolean
   currentYear: number
   compareYear: number | null
+  /** The session lineage map that pairs the two seasons; no comparison until it has loaded. */
+  lineages: SessionLineageMap | undefined
 }) {
-  const comparing = isComparing && prior != null
-  const naturalRows = buildSessionDetailRows(current, prior, isComparing)
+  const seasons =
+    lineages && compareYear != null ? { lineages, year: currentYear, priorYear: compareYear } : null
+  const comparing = isComparing && prior != null && seasons != null
+  const naturalRows = buildSessionDetailRows(current, prior, isComparing, seasons)
   const sort = useTableSort<Field>('name')
   const rows = sort.apply(naturalRows, (row, field) => {
     switch (field) {

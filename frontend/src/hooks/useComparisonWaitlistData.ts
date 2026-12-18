@@ -22,8 +22,9 @@ export function useComparisonWaitlistData(
 
   // Pass 0 to disable the query when not comparing (enabled: year > 0)
   // The picked session's id belongs to the primary year; map it onto the compare year
-  const compareOptions = useCompareYearFilter(primaryYear, compareYear, options)
-  const comparison = useWaitlistMetrics(compareYear ?? 0, {
+  // Held (year 0) while a picked session waits for the session lineage map
+  const { options: compareOptions, ready } = useCompareYearFilter(primaryYear, compareYear, options)
+  const comparison = useWaitlistMetrics(ready ? (compareYear ?? 0) : 0, {
     ...compareOptions,
     samePointOf: primaryYear,
   })

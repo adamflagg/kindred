@@ -5,7 +5,6 @@
 
 import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
 import { formatCount } from '../../utils/numberFormat'
-import { resolveSessionAlias } from '../../utils/sessionAliases'
 
 /**
  * The one prior year every comparison on the page uses: the most recent selected year the
@@ -23,19 +22,15 @@ export function pickComparisonYear(
 }
 
 /**
- * A session's prior-year summary as the By Session table reads it: by its own id when matched, else by its
- * canonical name. The pace card reads through this too, so the two never disagree (PR 12); only the card's
- * opt-in fold (#97) adds to a host's figure, and the card names what it folded.
+ * A session's prior-year summary as the By Session table reads it: by its own id, which the server matched
+ * through the session lineage table; never by name. The pace card reads through this too, so the two never
+ * disagree (PR 12); only the card's opt-in fold (#97) adds to a host's figure, and the card names what it folded.
  */
 export function sessionPriorOf(
   session: VelocityCurve,
-  priorSessionMap: ReadonlyMap<number | string, PriorYearSessionSummary>
+  priorSessionMap: ReadonlyMap<number, PriorYearSessionSummary>
 ): PriorYearSessionSummary | undefined {
-  const canonical = session.session_name ? resolveSessionAlias(session.session_name) : null
-  return (
-    (session.session_cm_id != null ? priorSessionMap.get(session.session_cm_id) : undefined) ??
-    (canonical ? priorSessionMap.get(canonical) : undefined)
-  )
+  return session.session_cm_id != null ? priorSessionMap.get(session.session_cm_id) : undefined
 }
 
 /** Current latest minus the prior year's value at the same point; null when either is missing. */

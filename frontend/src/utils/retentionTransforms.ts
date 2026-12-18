@@ -182,6 +182,7 @@ export function priorSessionToBarData(
     retentionRate: d.retention_rate,
     baseCount: d.base_count,
     returnedCount: d.returned_count,
+    ...(d.session_cm_id != null ? { id: d.session_cm_id } : {}),
   }))
 }
 

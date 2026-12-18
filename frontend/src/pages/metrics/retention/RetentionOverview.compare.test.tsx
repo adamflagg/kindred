@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import RetentionOverview from './RetentionOverview'
 import type { RetentionMetrics, RetentionRateBarItem } from '../../../types/metrics'
+import { lineageMap, loadedLineages } from '../../../test/lineageFixtures'
 
 const empty = {
   by_gender: [],
@@ -41,11 +42,20 @@ const current: RetentionMetrics = {
   ],
   by_session: [
     {
-      session_cm_id: 11,
-      session_name: 'Taste of Camp 2',
+      session_cm_id: 9100012,
+      session_name: 'Session B',
       base_count: 100,
       returned_count: 70,
       retention_rate: 0.7,
+    },
+  ],
+  by_prior_session: [
+    {
+      prior_session: 'Session B',
+      session_cm_id: 9100022,
+      base_count: 80,
+      returned_count: 60,
+      retention_rate: 0.75,
     },
   ],
   by_first_summer_year: [
@@ -75,11 +85,20 @@ const priorLive: RetentionMetrics = {
   ],
   by_session: [
     {
-      session_cm_id: 21,
-      session_name: 'Session 2b',
+      session_cm_id: 9100022,
+      session_name: 'Session A',
       base_count: 90,
       returned_count: 45,
       retention_rate: 0.5,
+    },
+  ],
+  by_prior_session: [
+    {
+      prior_session: 'Session A',
+      session_cm_id: 9100031,
+      base_count: 70,
+      returned_count: 42,
+      retention_rate: 0.6,
     },
   ],
   by_first_summer_year: [
@@ -108,8 +127,18 @@ vi.mock('../../../hooks/useMetrics', () => ({
     return { data: current, isLoading: false, error: null }
   },
 }))
+// 2024's 9100031 was renamed into 2025's 9100022, renamed again into 2026's 9100012 (one lineage).
+const LINEAGES = lineageMap([
+  { year: 2024, cm_id: 9100031, key: 'L:b' },
+  { year: 2025, cm_id: 9100022, key: 'L:b' },
+  { year: 2026, cm_id: 9100012, key: 'L:b' },
+])
+const lineagesState = vi.hoisted((): { value: unknown } => ({ value: null }))
+vi.mock('../../../hooks/useSessionLineages', () => ({
+  useSessionLineages: () => lineagesState.value,
+}))
 vi.mock('../../../hooks/useCompareYearFilter', () => ({
-  useCompareYearFilter: (_p: number, _c: number, options: unknown) => options,
+  useCompareYearFilter: (_p: number, _c: number, options: unknown) => ({ options, ready: true }),
 }))
 vi.mock('../../../hooks/useMetricsSession', () => ({
   useMetricsSession: () => ({
@@ -160,6 +189,7 @@ beforeEach(() => {
   charts.clear()
   prior = priorLive
   priorPlaceholder = false
+  lineagesState.value = loadedLineages(LINEAGES)
 })
 
 describe('while registration is live (#84, #86, #87, #88)', () => {
@@ -219,8 +249,9 @@ describe('while registration is live (#84, #86, #87, #88)', () => {
     const grade = charts.get('Retention by Grade')!
     expect(grade.compare?.live).toBe(true)
     expect(grade.data.find((b) => b.name === '5')?.priorRate).toBe(0.642)
-    // a renamed session pairs through its alias
+    // a renamed session pairs through its lineage, in both session charts
     expect(charts.get('Retention by 2026 Session')!.data[0]!.priorRate).toBe(0.5)
+    expect(charts.get('Retention by 2025 Session')!.data[0]!.priorRate).toBe(0.6)
     // First Summer Year pairs by summers in
     expect(charts.get('Retention by First Summer Year')!.data[0]!.priorRate).toBe(0.45)
     expect(charts.get('Retention by City (Top 15)')!.data[0]!.priorRate).toBe(0.5556)
@@ -365,5 +396,29 @@ describe('while the comparison loads', () => {
     priorPlaceholder = true
     render(<RetentionOverview />)
     expect(screen.getByText('Loading 2026…')).toBeInTheDocument()
+  })
+})
+
+describe('session pairing waits for the session lineage map (session lineages PR3)', () => {
+  it('shows the loading state while the map loads, never a name-paired chart', () => {
+    lineagesState.value = { data: undefined, isLoading: true, error: null, refetch: vi.fn() }
+    render(<RetentionOverview />)
+    expect(screen.getByText('Loading retention data...')).toBeInTheDocument()
+    expect(charts.size).toBe(0)
+  })
+
+  it('says the pairing failed and offers Try again, which refetches the map', () => {
+    const refetch = vi.fn()
+    lineagesState.value = { data: undefined, isLoading: false, error: new Error('boom'), refetch }
+    render(<RetentionOverview />)
+    expect(charts.size).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not pair a session with a new id by its name', () => {
+    lineagesState.value = loadedLineages(lineageMap([]))
+    render(<RetentionOverview />)
+    expect(charts.get('Retention by 2026 Session')!.data[0]!.priorRate).toBeNull()
   })
 })

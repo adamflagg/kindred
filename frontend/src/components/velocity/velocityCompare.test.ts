@@ -5,7 +5,10 @@ import {
   formatHistoryStart,
   todayWeekNumber,
   buildLegendLabels,
+  sessionPriorOf,
 } from './velocityCompare'
+import { buildPriorSessionMap } from '../../hooks/mergePriorSummaries'
+import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
 
 describe('pickComparisonYear', () => {
   it('picks the most recent selected year present in the response', () => {
@@ -108,5 +111,35 @@ describe('buildLegendLabels', () => {
     })
     expect(labels['2026']).toBe('2026')
     expect(labels['2024']).toBe('2024')
+  })
+})
+
+describe('sessionPriorOf', () => {
+  const row = (cmId: number, name: string): VelocityCurve => ({
+    year: 2026,
+    session_cm_id: cmId,
+    session_name: name,
+    gender: null,
+    daily: [],
+    weekly: [],
+  })
+  const prior = (over: Partial<PriorYearSessionSummary>): PriorYearSessionSummary => ({
+    year: 2025,
+    session_name: 'Session A',
+    session_cm_id: 9100001,
+    current_session_cm_id: 9100011,
+    enrolled_at_current_week: 10,
+    final_enrolled: 20,
+    ...over,
+  })
+
+  it("finds last year's summary by the session's id: the server's lineage match", () => {
+    const map = buildPriorSessionMap([prior({ session_name: 'Session B' })], 2025)
+    expect(sessionPriorOf(row(9100011, 'Session A'), map)?.final_enrolled).toBe(20)
+  })
+
+  it('never pairs by name when the server matched no current session', () => {
+    const map = buildPriorSessionMap([prior({ current_session_cm_id: null })], 2025)
+    expect(sessionPriorOf(row(9100012, 'Session A'), map)).toBeUndefined()
   })
 })

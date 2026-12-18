@@ -1,12 +1,12 @@
 import type { SessionBreakdown } from '../types/metrics'
 import { transformSessionData, type ChartDataPoint } from './metricsTransforms'
-import { pairSessions } from './sessionPairing'
+import { pairSessions, type PairingSeasons } from './sessionPairing'
 import { rollUpTliSessions } from './tliRollup'
 import type { SessionDateLookup, SessionTypeLookup } from './sessionUtils'
 
 /**
- * Rows for the Overview's Session Enrollment Comparison, paired by `pairSessions` (epic #3207,
- * D-SESSION-MATCH) instead of by display name. Both years' TLI rows roll into one line first.
+ * Rows for the Overview's Session Enrollment Comparison, paired by `pairSessions` through the
+ * session lineage (epic #3207, D-SESSION-MATCH) instead of by display name. Both years' TLI rows roll into one line first.
  * Each current row and the prior row(s) it pairs with share a `pairKey`; render the table with
  * `matchKey="pairKey"`. Several prior teen rows sum into one compare item; a prior session with
  * no pair keeps its own key and shows as GONE. Order is the chart order of each year.
@@ -14,12 +14,13 @@ import type { SessionDateLookup, SessionTypeLookup } from './sessionUtils'
 export function buildSessionComparisonData(
   currentRows: readonly SessionBreakdown[] | undefined,
   priorRows: readonly SessionBreakdown[] | undefined,
+  seasons: PairingSeasons,
   sessionDateLookup: SessionDateLookup,
   sessionTypeLookup?: SessionTypeLookup
 ): { primaryData: ChartDataPoint[]; compareData: ChartDataPoint[] } {
   const current = rollUpTliSessions(currentRows ?? [])
   const prior = rollUpTliSessions(priorRows ?? [])
-  const { pairs, retired } = pairSessions(current, prior)
+  const { pairs, retired } = pairSessions(current, prior, seasons)
 
   const pairKeyOfCurrent = new Map<SessionBreakdown, string>()
   const pairOfPrior = new Map<SessionBreakdown, { key: string; currentIndex: number }>()

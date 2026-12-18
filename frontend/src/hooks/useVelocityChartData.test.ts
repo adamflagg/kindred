@@ -606,14 +606,15 @@ describe('useVelocityChartData', () => {
 
   // Additional: priorSessionMap
   describe('priorSessionMap', () => {
-    it('maps canonical session names to prior year summaries', () => {
+    it('keys a prior summary by the current session the server matched it to, not by its name', () => {
       const data = makeResponse({
         prior_years: [{ year: 2024, daily: [], weekly: [] }],
         prior_year_session_summaries: [
           {
             year: 2024,
-            session_name: 'Session 1',
-            session_cm_id: 1,
+            session_name: 'Session A',
+            session_cm_id: 9100001,
+            current_session_cm_id: 9100011,
             enrolled_at_current_week: 80,
             final_enrolled: 95,
           },
@@ -624,25 +625,19 @@ describe('useVelocityChartData', () => {
         useVelocityChartData(data, defaultSessions, enrollmentConfig)
       )
 
-      const entry = result.current.priorSessionMap.get('Session 1')
-      expect(entry).toEqual({
-        enrolled_at_current_week: 80,
-        final_enrolled: 95,
-        year: 2024,
-        session_name: 'Session 1',
-        session_cm_id: 1,
-      })
+      expect(result.current.priorSessionMap.get(9100011)?.final_enrolled).toBe(95)
+      expect([...result.current.priorSessionMap.keys()]).toEqual([9100011])
     })
 
-    it('resolves session aliases to canonical names', () => {
-      // 'Taste of Camp' is aliased to 'Taste of Camp 1' in sessionAliases
+    it('leaves out a prior summary the server matched to no current session', () => {
       const data = makeResponse({
         prior_years: [{ year: 2024, daily: [], weekly: [] }],
         prior_year_session_summaries: [
           {
             year: 2024,
-            session_name: 'Taste of Camp',
-            session_cm_id: 99,
+            session_name: 'Session A',
+            session_cm_id: 9100001,
+            current_session_cm_id: null,
             enrolled_at_current_week: 50,
             final_enrolled: 60,
           },
@@ -653,9 +648,7 @@ describe('useVelocityChartData', () => {
         useVelocityChartData(data, defaultSessions, enrollmentConfig)
       )
 
-      // Should be under canonical name 'Taste of Camp 1'
-      expect(result.current.priorSessionMap.has('Taste of Camp 1')).toBe(true)
-      expect(result.current.priorSessionMap.has('Taste of Camp')).toBe(false)
+      expect(result.current.priorSessionMap.size).toBe(0)
     })
   })
 
@@ -812,17 +805,16 @@ describe('useVelocityChartData', () => {
       expect([...result.current.priorSessionMap.values()].every((s) => s.year === 2025)).toBe(true)
     })
 
-    it('falls back to the canonical name when the prior session has no current match id', () => {
+    it('does not fall back to a name when the prior session has no current match id', () => {
       const data = makeResponse({
         prior_years: [{ year: 2025, daily: [], weekly: [] }],
         prior_year_session_summaries: [
-          summary({ current_session_cm_id: null, session_name: 'Taste of Camp' }),
+          summary({ current_session_cm_id: null, session_name: 'Session A' }),
         ],
       })
       const config = { ...enrollmentConfig, selectedPriorYears: [2025] }
       const { result } = renderHook(() => useVelocityChartData(data, defaultSessions, config))
-      expect(result.current.priorSessionMap.get('Taste of Camp 1')?.year).toBe(2025)
-      expect(result.current.priorSessionMap.has(1200)).toBe(false)
+      expect(result.current.priorSessionMap.size).toBe(0)
     })
   })
 })

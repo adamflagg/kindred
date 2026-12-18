@@ -59,7 +59,10 @@ export interface FillRow {
   readonly goalPerSession: boolean
   /** Last year's figure from the session's own match (ruling #15); null when nothing matched. */
   readonly prior: number | null
-  /** PR 8b: the breakdown when embedded sessions folded into `prior`, the main session first. */
+  /**
+   * PR 8b: the breakdown when more than one last-year session makes up `prior`: the matched session (or its
+   * parts) first, then each embedded session that folded in (`folded`).
+   */
   readonly priorParts: readonly ApiTodayPriorPart[] | null
   readonly parts: ApiTodaySessionRow['parts']
 }
@@ -137,8 +140,9 @@ export interface FillTotal {
   /** This year in the same matched rows, so the change compares like with like. */
   readonly matchedEnrolled: number
   /**
-   * PR 8b: when anything folded in, the breakdown: the matched sessions ("N matched sessions", or the one
-   * session's own name when the rows are its cabin groups), then each folded session, added up by name.
+   * PR 8b: when anything folded in, the breakdown: the matched sessions ("N matched sessions", or last year's
+   * session by name, each part named, when the rows are one session's cabin groups), then each folded session,
+   * added up by name.
    */
   readonly priorParts: readonly ApiTodayPriorPart[] | null
 }
@@ -164,25 +168,38 @@ export function fillTotal(rows: readonly FillRow[]): FillTotal {
   }
 }
 
-/** The total's breakdown (PR 8b): the matched sessions' own figures, then each folded session by name. */
+/**
+ * The total's breakdown (PR 8b): the matched sessions' own figures, then each folded session by name. A row's
+ * matched parts (last year's session in parts) count with the matched sessions; only `folded` parts fold.
+ */
 function totalBreakdown(
   matched: readonly FillRow[],
   prior: number | null
 ): ApiTodayPriorPart[] | null {
-  const folded = new Map<string, number>()
-  for (const r of matched)
-    for (const p of (r.priorParts ?? []).slice(1))
-      folded.set(p.name, (folded.get(p.name) ?? 0) + p.prior)
+  const folded = addByName(matched, true)
   if (prior == null || folded.size === 0) return null
-  const cabinGroups = matched.every((r) => r.goalPerSession)
-  const host = cabinGroups
-    ? (matched.find((r) => r.priorParts)?.priorParts?.[0]?.name ?? '')
-    : `${String(matched.length)} matched ${matched.length === 1 ? 'session' : 'sessions'}`
   const added = sum([...folded.values()])
-  return [
-    { name: host, prior: prior - added },
-    ...[...folded].map(([name, n]) => ({ name, prior: n })),
-  ]
+  const foldedParts = [...folded].map(([name, n]) => ({ name, prior: n, folded: true }))
+  if (!matched.every((r) => r.goalPerSession)) {
+    const host = `${String(matched.length)} matched ${matched.length === 1 ? 'session' : 'sessions'}`
+    return [{ name: host, prior: prior - added, folded: false }, ...foldedParts]
+  }
+  // One session's cabin groups: last year's session by name. In parts, every group lists each part, so the
+  // parts add up exactly; one session alone takes the rest of the total, as a group may list nothing.
+  const own = addByName(matched, false)
+  if (own.size > 1)
+    return [...[...own].map(([name, n]) => ({ name, prior: n, folded: false })), ...foldedParts]
+  const host = [...own.keys()][0] ?? ''
+  return [{ name: host, prior: prior - added, folded: false }, ...foldedParts]
+}
+
+/** The rows' breakdown parts that folded in (or, with false, the matched ones), added up by name. */
+function addByName(rows: readonly FillRow[], folded: boolean): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const r of rows)
+    for (const p of r.priorParts ?? [])
+      if (p.folded === folded) out.set(p.name, (out.get(p.name) ?? 0) + p.prior)
+  return out
 }
 
 /** A folded session's name in the tooltip (wording A): "Session 3" reads "3". */
@@ -190,9 +207,9 @@ export function foldName(name: string): string {
   return name.replace(/^Session /, '')
 }
 
-/** The tooltip's line (#50, wording A): the main session as named, then each folded one, shortened. */
+/** The tooltip's line (#50, wording A): last year's matched session(s) as named, then each folded one, shortened. */
 export function foldedLine(parts: readonly ApiTodayPriorPart[]): Array<[string, number]> {
-  return parts.map((p, i) => [i === 0 ? p.name : foldName(p.name), p.prior])
+  return parts.map((p) => [p.folded ? foldName(p.name) : p.name, p.prior])
 }
 
 export interface PacePrior {

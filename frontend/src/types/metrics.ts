@@ -190,6 +190,8 @@ export interface RetentionByFirstSummerYear {
 
 export interface RetentionByPriorSession {
   prior_session: string
+  /** The session's cm_id (AG folded into its parent), for lineage pairing. */
+  session_cm_id?: number | null
   start_date?: string | null
   base_count: number
   returned_count: number

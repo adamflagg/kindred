@@ -176,6 +176,22 @@ figures add up. A session with no row and a new id reads as new, whatever its
 name: name matching is gone, and the audit's log WARN names the session so a row
 can be added.
 
+**The frontend** pairs seasons through the same table, served by
+`GET /api/metrics/session-lineages` (signed-in staff, like every metrics page):
+one entry per session, `{year, cm_id, key, role, position}`, in the resolver's
+order, never the row's note or reviewed name. The server computes each key and
+position, so there is no TypeScript copy of the rule; `useSessionLineages` and
+`utils/sessionLineage.ts` only compare them. Overview's session comparison,
+Cancellations and Waitlist with Compare on, Retention's session bars, a stale
+`?session=` link and Admin › Populate from previous year read it; Velocity and
+Today read the server's own match. While it loads, a page shows its loading
+state; if it fails, an error line with Try again. Nothing falls back to names.
+
+The answer is cached, as metric responses are (the API's in-memory metrics cache,
+two hours), and nothing clears that cache when the table changes. Today the
+table changes only when PocketBase boots; `POST /api/metrics/cache/invalidate`
+clears it at once. An editable table would need each edit to clear it.
+
 ## Checking the file
 
 Syntax and rules, the same as the boot loader (exit 1 on any problem, 0 with

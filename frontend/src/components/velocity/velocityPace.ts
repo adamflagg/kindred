@@ -50,7 +50,7 @@ export interface PaceModel {
 interface PaceInput {
   /** The By Session table's rows, in its order (the tie-break). */
   sessions: readonly VelocityCurve[]
-  priorSessionMap: ReadonlyMap<number | string, PriorYearSessionSummary>
+  priorSessionMap: ReadonlyMap<number, PriorYearSessionSummary>
   /** The comparison year's session summaries. */
   summaries: readonly PriorYearSessionSummary[]
   basis: PaceBasis

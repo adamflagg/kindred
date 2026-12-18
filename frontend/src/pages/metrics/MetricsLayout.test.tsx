@@ -13,6 +13,11 @@ import { AuthContext } from '../../contexts/AuthContext'
 import { createMockAuthContext, createMockUser } from '../../test/test-helpers'
 
 // Mock useMetricsSessions hook
+// The provider maps a stale ?session= through the lineage map (useAuth needs a provider these tests skip).
+vi.mock('../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../test/lineageFixtures')
+  return { useSessionLineages: () => loadedLineages() }
+})
 vi.mock('../../hooks/useMetricsSessions', () => ({
   useMetricsSessions: vi.fn(() => ({
     data: [

@@ -11,6 +11,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { CurrentYearContext, type CurrentYearContextType } from '../../hooks/useCurrentYear'
 import { queryKeys } from '../../utils/queryKeys'
+import { useSessionLineages } from '../../hooks/useSessionLineages'
+import { lineageMap, loadedLineages, type LineageSpec } from '../../test/lineageFixtures'
 
 // Track which collection is being queried
 const mockGetFullList = vi.fn()
@@ -87,6 +89,19 @@ function serveFacts({
 
 const putCalls = () =>
   mockFetchWithAuth.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === 'PUT')
+// Sessions pair with last year's through the lineage map. By default it holds the fixtures' kept
+// ids (1001, 1002 in both seasons) with their id lineage.
+const KEPT_IDS: LineageSpec[] = [2025, 2026].flatMap((year) => [
+  { year, cm_id: 1001 },
+  { year, cm_id: 1002 },
+])
+vi.mock('../../hooks/useSessionLineages', () => ({ useSessionLineages: vi.fn() }))
+const mapLoaded = (specs: LineageSpec[] = KEPT_IDS) =>
+  vi
+    .mocked(useSessionLineages)
+    .mockReturnValue(
+      loadedLineages(lineageMap(specs)) as unknown as ReturnType<typeof useSessionLineages>
+    )
 
 vi.mock('react-hot-toast', () => ({
   default: {
@@ -290,6 +305,7 @@ describe('PopulateFromPreviousYear', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     serveFacts()
+    mapLoaded()
   })
 
   it('renders nothing when previous year has no sessions', async () => {
@@ -719,60 +735,117 @@ describe('PopulateFromPreviousYear', () => {
     })
   })
 
-  it('shows previous session name for alias-matched sessions', async () => {
-    // Previous year has "Taste of Camp" (cm_id 5001)
-    // Current year has "Taste of Camp 1" (cm_id 3001) — alias match
-    const prevSessions = [
+  // Session lineages PR3: a renamed session pairs through its lineage map, not its name.
+  const renamed = (curName: string) => ({
+    prevSessions: [
       {
-        cm_id: 5001,
-        name: 'Taste of Camp',
+        cm_id: 9100005,
+        name: 'Session C',
         session_type: 'main',
         year: 2025,
         start_date: '2025-06-10',
       },
-    ]
-    const curSessions = [
+    ],
+    curSessions: [
       {
-        cm_id: 3001,
-        name: 'Taste of Camp 1',
+        cm_id: 9100004,
+        name: curName,
         session_type: 'main',
         year: 2026,
         start_date: '2026-06-10',
       },
-    ]
-    const prevGradeConfig = [
+    ],
+    prevGradeConfig: [
       {
-        id: 'prev_grade_toc',
+        id: 'prev_grade_c',
         category: 'session_availability',
         subcategory: '2025',
-        config_key: '5001',
+        config_key: '9100005',
         value: { min_grade: 2, max_grade: 5, capacity_override: null },
       },
-    ]
+    ],
+    prevRegDates: [],
+    prevBudgetConfig: [],
+  })
 
-    setupMocks({
-      prevSessions,
-      curSessions,
-      prevGradeConfig,
-      prevRegDates: [],
-      prevBudgetConfig: [],
-    })
+  const openPreview = async () => {
     const user = userEvent.setup()
-
     const Component = await getComponent()
     render(<Component />, { wrapper: createWrapper() })
-
     await waitFor(() => {
       expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument()
     })
+    await user.click(screen.getByRole('button', { name: /preview/i }))
+  }
 
-    const previewButton = screen.getByRole('button', { name: /preview/i })
-    await user.click(previewButton)
+  it('shows previous session name for a renamed session paired through its lineage', async () => {
+    setupMocks(renamed('Session C2'))
+    mapLoaded([
+      { year: 2026, cm_id: 9100004, key: 'SUM:C' },
+      { year: 2025, cm_id: 9100005, key: 'SUM:C' },
+    ])
+
+    await openPreview()
 
     // Should show the previous session name in parens
     await waitFor(() => {
-      expect(screen.getByText(/was Taste of Camp\b/)).toBeInTheDocument()
+      expect(screen.getByText(/was Session C\b/)).toBeInTheDocument()
     })
+    expect(screen.getByText('alias')).toBeInTheDocument()
+  })
+
+  it('does not pair a new id with last year by name', async () => {
+    setupMocks(renamed('Session C'))
+    mapLoaded([
+      { year: 2026, cm_id: 9100004 },
+      { year: 2025, cm_id: 9100005 },
+    ])
+
+    await openPreview()
+
+    await waitFor(() => {
+      expect(screen.getByText(/1 unmatched session/)).toBeInTheDocument()
+    })
+    expect(screen.queryByText('Session Grade Config')).not.toBeInTheDocument()
+  })
+
+  it('builds no preview until the lineage map has loaded', async () => {
+    setupMocks()
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+
+    await openPreview()
+
+    // The sessions and config are in; only the map is missing
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /preview/i })).toBeEnabled()
+    })
+    expect(screen.queryByText(/to create/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Session Grade Config')).not.toBeInTheDocument()
+  })
+
+  it('says the lineage map failed, with Try again that refetches it, instead of an empty preview', async () => {
+    setupMocks()
+    const refetch = vi.fn()
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: new Error('timeout'),
+      refetch,
+    } as unknown as ReturnType<typeof useSessionLineages>)
+
+    await openPreview()
+
+    await waitFor(() => {
+      expect(screen.getByText(/Failed to load session pairing data: timeout/)).toBeInTheDocument()
+    })
+    expect(screen.queryByText(/to create/i)).not.toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 
   it('uses update instead of create for items with existingRecordId', async () => {
@@ -1089,5 +1162,92 @@ describe('PopulateFromPreviousYear', () => {
       { cm_id: 4004, price: 300, ...none },
       { cm_id: 4005, price: 700, ...none },
     ])
+  })
+
+  it("carries a renamed session's prices through the same lineage pairing as its session match", async () => {
+    // Family Camp weekends are lineage sessions too: a weekend CampMinder files under a new id and a
+    // new name this season pairs with last year's only through its lineage row, never by name.
+    setupMocks({
+      prevOtherSessions: [
+        { cm_id: 4101, name: 'Family Weekend 1', session_type: 'family', year: 2025 },
+        { cm_id: 4102, name: 'Family Weekend 2', session_type: 'family', year: 2025 },
+      ],
+      curOtherSessions: [
+        { cm_id: 4201, name: 'Family Weekend One', session_type: 'family', year: 2026 },
+        { cm_id: 4202, name: 'Family Weekend 2', session_type: 'family', year: 2026 },
+      ],
+    })
+    mapLoaded([
+      ...KEPT_IDS,
+      { year: 2025, cm_id: 4101, key: 'FC:1' },
+      { year: 2026, cm_id: 4201, key: 'FC:1' },
+      // Same name, new id, no lineage row: a new session, so no fee carries
+      { year: 2025, cm_id: 4102, type: 'family' },
+      { year: 2026, cm_id: 4202, type: 'family' },
+    ])
+    serveFacts({
+      previous: [
+        priceRow(1001, 3400),
+        priceRow(1002, 6800),
+        priceRow(4101, null, { family_rate_standard: 450, family_rate_infant: 120 }),
+        priceRow(4102, null, { family_rate_standard: 460, family_rate_infant: 130 }),
+      ],
+      current: [priceRow(1001), priceRow(1002), priceRow(4201), priceRow(4202)],
+    })
+    mockCreate.mockResolvedValue({ id: 'new_rec' })
+    const user = userEvent.setup()
+
+    const Component = await getComponent()
+    render(<Component />, { wrapper: createWrapper() })
+    await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /preview/i }))
+    expect(await screen.findByRole('heading', { name: /session fees/i })).toBeInTheDocument()
+    expect(screen.getByText(/was Family Weekend 1/)).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /^apply/i }))
+
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
+      prices: unknown[]
+    }
+    const none = { family_rate_standard: null, family_rate_infant: null }
+    expect(body.prices).toEqual([
+      { cm_id: 1001, price: 3400, ...none },
+      { cm_id: 1002, price: 6800, ...none },
+      { cm_id: 4201, price: null, family_rate_standard: 450, family_rate_infant: 120 },
+    ])
+  })
+
+  it('carries no fee across an id the lineage map files under two different sessions', async () => {
+    // Scan decision 4 on the prices PR, now through the lineage: CampMinder reused the id for
+    // another kind of session, so the map holds the two seasons under different lineages.
+    setupMocks({
+      prevOtherSessions: [{ cm_id: 4009, name: 'Reused Id', session_type: 'teen', year: 2025 }],
+      curOtherSessions: [{ cm_id: 4009, name: 'Reused Id', session_type: 'bmitzvah', year: 2026 }],
+    })
+    mapLoaded([
+      ...KEPT_IDS,
+      { year: 2025, cm_id: 4009, type: 'teen' },
+      { year: 2026, cm_id: 4009, type: 'bmitzvah' },
+    ])
+    serveFacts({
+      previous: [priceRow(1001, 3400), priceRow(1002, 6800), priceRow(4009, 700)],
+      current: [priceRow(1001), priceRow(1002), priceRow(4009)],
+    })
+    mockCreate.mockResolvedValue({ id: 'new_rec' })
+    const user = userEvent.setup()
+
+    const Component = await getComponent()
+    render(<Component />, { wrapper: createWrapper() })
+    await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /preview/i }))
+    expect(await screen.findByRole('heading', { name: /session fees/i })).toBeInTheDocument()
+    expect(screen.queryByText('Reused Id')).toBeNull()
+    await user.click(await screen.findByRole('button', { name: /^apply/i }))
+
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
+      prices: { cm_id: number }[]
+    }
+    expect(body.prices.map((p) => p.cm_id)).toEqual([1001, 1002])
   })
 })

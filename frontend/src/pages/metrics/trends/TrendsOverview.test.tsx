@@ -90,8 +90,18 @@ vi.mock('../../../hooks/useMetrics', () => ({
   useRegistrationMetrics: vi.fn(() => ({ data: undefined })),
 }))
 
+// A picked session's pairing through the session lineage map; `pairingError` set = the map failed
+const compareFilterState = vi.hoisted(() => ({
+  pairingError: null as Error | null,
+  retryPairing: vi.fn(),
+}))
 vi.mock('../../../hooks/useCompareYearFilter', () => ({
-  useCompareYearFilter: (_p: number, _c: number | null, options: unknown) => options,
+  useCompareYearFilter: (_p: number, _c: number | null, options: unknown) => ({
+    options,
+    ready: compareFilterState.pairingError === null,
+    pairingError: compareFilterState.pairingError,
+    retryPairing: compareFilterState.retryPairing,
+  }),
 }))
 
 // Stub out recharts to avoid ResizeObserver issues in jsdom
@@ -443,5 +453,31 @@ describe('TrendsOverview — a year with nobody enrolled: "No camp" only on the 
     } as typeof mockMetricsSession.filterOptions
     renderWithClient()
     expect(row2020Text()).toContain('None enrolled')
+  })
+})
+
+describe('TrendsOverview — session pairing failure', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockMetricsSession.activeSessionTypes = ['main', 'embedded']
+    vi.mocked(useRetentionTrends).mockReturnValue(
+      mockRetentionTrends as unknown as ReturnType<typeof useRetentionTrends>
+    )
+  })
+  afterEach(() => {
+    compareFilterState.pairingError = null
+  })
+
+  it('shows the session pairing error with Try again, which retries the lineage map', () => {
+    compareFilterState.pairingError = new Error('lineage request failed')
+    renderWithClient()
+    expect(screen.getByText(/Failed to load session pairing data/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(compareFilterState.retryPairing).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows no pairing error when the map loaded', () => {
+    renderWithClient()
+    expect(screen.queryByText(/Failed to load session pairing data/)).not.toBeInTheDocument()
   })
 })

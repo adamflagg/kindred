@@ -46,6 +46,10 @@ const compData = {
   by_age: byAge([23, 437, 531, 309, 68, 0]),
 }
 
+vi.mock('../../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../../test/lineageFixtures')
+  return { useSessionLineages: () => loadedLineages() }
+})
 vi.mock('../../../hooks/useComparisonRegistrationData', () => ({
   useComparisonRegistrationData: vi.fn(),
 }))

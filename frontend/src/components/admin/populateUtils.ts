@@ -5,7 +5,7 @@
  * building a preview of what config records will be created.
  */
 
-import { resolveSessionAlias } from '../../utils/sessionAliases'
+import { holdsSession, sameSessionIn, type SessionLineageMap } from '../../utils/sessionLineage'
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -27,6 +27,7 @@ export interface ConfigRecordLike {
 export interface SessionMatch {
   currentSession: SessionData
   previousSession: SessionData | null
+  /** 'alias': another session of its lineage, under a new id (the preview labels it "alias"). */
   matchType: 'cm_id' | 'alias' | 'unmatched'
 }
 
@@ -161,56 +162,55 @@ const REG_DATE_LABELS: Record<string, string> = {
 // ── matchSessions ────────────────────────────────────────────────────
 
 /**
- * Three-pass session matching algorithm:
- * 1. Match by cm_id (CampMinder reuses IDs across years); with `sameTypeForId`, only when the session type is the
- *    same too, so an id reused for another kind of session carries nothing (fees: scan decision 4 on #3549)
- * 2. Match unmatched sessions by canonical name + session_type via alias resolution
- * 3. Remaining current sessions are marked 'unmatched'
+ * Match each current session with last year's through the session lineage map
+ * (`sameSessionIn`; `docs/reference/session-lineages.md`). There is no name matching: a new id
+ * with no lineage row is a new session, whatever it is called.
+ *
+ * When the map does not hold either session, the pair keeps the id rule: the same id and the same
+ * type. That is AG and the other fold types, which are not lineages of their own (the read rule
+ * folds them into their parent session) while Populate copies their own config by their own id;
+ * and a retired session of last year's, which the map drops while Populate still copies from it.
+ *
+ * 1. A kept id the lineage allows ('cm_id'). 2. Any other session of its lineage (a renamed
+ * session under a new id; 'alias'). 3. The rest are 'unmatched'. A previous session is used once;
+ * results list the exact matches first, then the rest in order.
+ *
+ * Session fees ride on the same pairing, over sessions of every type. Either way an id CampMinder
+ * reused for another kind of session pairs with nothing: a lineage inherits a kept id only at the
+ * same type, and the id rule above asks for the same type (fees: scan decision 4 on #3549).
  */
 export function matchSessions(
   currentSessions: SessionData[],
   previousSessions: SessionData[],
-  options: { sameTypeForId?: boolean } = {}
+  lineages: SessionLineageMap
 ): SessionMatch[] {
-  const results: SessionMatch[] = []
-  const matchedPrevIds = new Set<number>()
+  const used = new Set<SessionData>()
+  const sameSession = (cur: SessionData, prev: SessionData): boolean =>
+    holdsSession(lineages, cur.year, cur.cm_id) && holdsSession(lineages, prev.year, prev.cm_id)
+      ? sameSessionIn(lineages, cur.year, cur.cm_id, prev.year).includes(prev.cm_id)
+      : prev.cm_id === cur.cm_id && prev.session_type === cur.session_type
+  const take = (cur: SessionData, also: (prev: SessionData) => boolean) => {
+    const prev = previousSessions.find((p) => !used.has(p) && also(p) && sameSession(cur, p))
+    if (prev) used.add(prev)
+    return prev
+  }
 
-  // Pass 1: cm_id match
+  const exact: SessionMatch[] = []
+  const rest: SessionData[] = []
   for (const cur of currentSessions) {
-    const prev = previousSessions.find(
-      (p) =>
-        p.cm_id === cur.cm_id &&
-        !matchedPrevIds.has(p.cm_id) &&
-        (!options.sameTypeForId || p.session_type === cur.session_type)
-    )
-    if (prev) {
-      results.push({ currentSession: cur, previousSession: prev, matchType: 'cm_id' })
-      matchedPrevIds.add(prev.cm_id)
-    }
+    const prev = take(cur, (p) => p.cm_id === cur.cm_id)
+    if (prev) exact.push({ currentSession: cur, previousSession: prev, matchType: 'cm_id' })
+    else rest.push(cur)
   }
 
-  // Pass 2: canonical name + type match for unmatched current sessions
-  const unmatchedCurrent = currentSessions.filter(
-    (cur) => !results.some((r) => r.currentSession.cm_id === cur.cm_id)
-  )
+  const others: SessionMatch[] = rest.map((cur) => {
+    const prev = take(cur, () => true)
+    return prev
+      ? { currentSession: cur, previousSession: prev, matchType: 'alias' }
+      : { currentSession: cur, previousSession: null, matchType: 'unmatched' }
+  })
 
-  for (const cur of unmatchedCurrent) {
-    const curCanonical = resolveSessionAlias(cur.name)
-    const prev = previousSessions.find((p) => {
-      if (matchedPrevIds.has(p.cm_id)) return false
-      const prevCanonical = resolveSessionAlias(p.name)
-      return prevCanonical === curCanonical && p.session_type === cur.session_type
-    })
-
-    if (prev) {
-      results.push({ currentSession: cur, previousSession: prev, matchType: 'alias' })
-      matchedPrevIds.add(prev.cm_id)
-    } else {
-      results.push({ currentSession: cur, previousSession: null, matchType: 'unmatched' })
-    }
-  }
-
-  return results
+  return [...exact, ...others]
 }
 
 // ── shiftDateByOneYear ───────────────────────────────────────────────

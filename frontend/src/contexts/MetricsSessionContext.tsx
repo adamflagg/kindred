@@ -21,8 +21,8 @@ import { useSearchParams } from 'react-router'
 import { useCurrentYear } from '../hooks/useCurrentYear'
 import { useMetricsSessions } from '../hooks/useMetricsSessions'
 import { metricsFilter } from '../hooks/useMetrics'
-import { useSessionNameByCmId } from '../hooks/useSessionNameByCmId'
-import { matchSessionInYear } from '../utils/resolveSessionForYear'
+import { useSessionLineages } from '../hooks/useSessionLineages'
+import { matchStaleSession } from '../utils/resolveSessionForYear'
 import { MetricsSessionContext, type MetricsSessionContextType } from '../hooks/useMetricsSession'
 import {
   sortSessionsByDate,
@@ -132,20 +132,25 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
   const isComparing = compareYear !== null
 
   // A ?session= the viewed year doesn't have (Season changed, or a stale
-  // bookmark) is mapped onto that year's session, or dropped. Only judged once
-  // the list is this year's own, never keepPreviousData from the old year.
+  // bookmark) is mapped onto that year's session through the session lineage
+  // map, or dropped. Only judged once the list is this year's own, never
+  // keepPreviousData from the old year, and once the map has loaded: a loading
+  // map would read a renamed session as gone. A map that failed to load drops
+  // the param rather than guess (there is no name matching).
   const sessionIsStale =
     selectedSessionCmId !== null &&
     loadedSessions !== undefined &&
     !isPlaceholderData &&
     !loadedSessions.some((s) => s.cm_id === selectedSessionCmId)
-  const staleName = useSessionNameByCmId(selectedSessionCmId, sessionIsStale)
-  const staleNameResolved = staleName.isSuccess
-  const staleNameValue = staleName.data ?? null
+  const { data: lineageMap, error: lineagesError } = useSessionLineages()
+  const lineagesFailed = lineagesError !== null
 
   useEffect(() => {
-    if (!sessionIsStale || !staleNameResolved) return
-    const mapped = matchSessionInYear(sessions, selectedSessionCmId, staleNameValue)
+    if (!sessionIsStale) return
+    if (!lineageMap && !lineagesFailed) return
+    const mapped = lineageMap
+      ? matchStaleSession(sessions, lineageMap, selectedSessionCmId, currentYear)
+      : null
     setSearchParams(
       (prev) => {
         const newParams = new URLSearchParams(prev)
@@ -157,10 +162,11 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     )
   }, [
     sessionIsStale,
-    staleNameResolved,
-    staleNameValue,
+    lineageMap,
+    lineagesFailed,
     selectedSessionCmId,
     sessions,
+    currentYear,
     setSearchParams,
   ])
 

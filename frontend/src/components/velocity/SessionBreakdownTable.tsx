@@ -20,7 +20,7 @@ export interface SessionColumnDef {
 interface SessionBreakdownTableProps {
   sortedBySession: VelocityCurve[]
   /** Keyed by current session cm_id when matched, else by canonical session name. */
-  priorSessionMap: Map<number | string, PriorYearSessionSummary>
+  priorSessionMap: Map<number, PriorYearSessionSummary>
   columns: SessionColumnDef[]
   /** The CSV file name (<season>-<view>-<date>.csv). Giving one turns on sorting, Copy and Download CSV. */
   exportFile?: string

@@ -1,5 +1,4 @@
 import type { PriorYearSessionSummary } from '../types/velocity'
-import { resolveSessionAlias } from '../utils/sessionAliases'
 
 /**
  * Two prior-year summaries that match the same current session (a program that ran as a parent plus
@@ -20,26 +19,22 @@ export function mergePriorSummaries(
 }
 
 /**
- * The comparison year's summaries keyed by the current session they match (`current_session_cm_id`),
- * falling back to the canonical name when there is no match id. Summaries sharing a match id are
- * merged. A name key keeps the last summary as it was: the pace card claims summaries by object
- * identity, so a merged copy would leave name-keyed originals unclaimed and count them twice.
+ * The comparison year's summaries keyed by the current session they match (`current_session_cm_id`, the
+ * server's lineage answer). Summaries sharing a match id are merged. A summary the server matched to no
+ * current session is left out: a session is never paired by its name.
  */
 export function buildPriorSessionMap(
   summaries: readonly PriorYearSessionSummary[],
   comparisonYear: number | null
-): Map<number | string, PriorYearSessionSummary> {
-  const map = new Map<number | string, PriorYearSessionSummary>()
+): Map<number, PriorYearSessionSummary> {
+  const map = new Map<number, PriorYearSessionSummary>()
   if (comparisonYear == null) return map
   for (const summary of summaries) {
     if (summary.year !== comparisonYear) continue
     const id = summary.current_session_cm_id
-    if (id != null) {
-      const existing = map.get(id)
-      map.set(id, existing ? mergePriorSummaries(existing, summary) : summary)
-    } else if (summary.session_name) {
-      map.set(resolveSessionAlias(summary.session_name), summary)
-    }
+    if (id == null) continue
+    const existing = map.get(id)
+    map.set(id, existing ? mergePriorSummaries(existing, summary) : summary)
   }
   return map
 }

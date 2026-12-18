@@ -120,7 +120,7 @@ class PriorYearSessionSummary(BaseModel):
         None,
         description=(
             "The current-year session this prior session is 'the same session' as "
-            "(cm_id, then alias group, then exact name); None when no current session matches"
+            "(through the session lineage table); None when no current session matches"
         ),
     )
     enrolled_at_current_week: int | None = Field(

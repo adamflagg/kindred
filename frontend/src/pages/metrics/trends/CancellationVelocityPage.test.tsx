@@ -133,7 +133,7 @@ const mockChart = {
   comparisonYear: null as number | null,
   dailyChartData: [{ day_offset: 0, date: '2026-01-01' }] as Array<Record<string, unknown>>,
   sortedBySession: [] as VelocityCurve[],
-  priorSessionMap: new Map<number | string, PriorYearSessionSummary>(),
+  priorSessionMap: new Map<number, PriorYearSessionSummary>(),
 }
 
 vi.mock('../../../hooks/useVelocityChartData', () => ({

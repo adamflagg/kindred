@@ -141,7 +141,7 @@ def _longest_nights(sessions: Sequence[Any]) -> int | None:
     return longest
 
 
-def _order(session: Any) -> tuple[str, int, int]:
+def session_order(session: Any) -> tuple[str, int, int]:
     """Start date (its date part; undated last), then cm_id, then year: a stable order for parts."""
     start = _day(getattr(session, "start_date", None))
     return (start.isoformat() if start else _NO_DATE, int(session.cm_id), int(session.year))
@@ -251,7 +251,7 @@ class SessionLineages:
                     and accept(session, lineage)
                 ):
                     found.append(session)
-        return sorted(found, key=_order)
+        return sorted(found, key=session_order)
 
     # -- length ------------------------------------------------------------------------------------------------------
 

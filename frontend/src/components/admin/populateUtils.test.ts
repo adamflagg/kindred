@@ -3,7 +3,7 @@
  * Written FIRST before implementation.
  *
  * Tests cover:
- * - Session matching across years (3-pass algorithm)
+ * - Session matching across years (through the session lineage map)
  * - Date shifting by one year
  * - Preview building from matched sessions and config
  */
@@ -19,6 +19,7 @@ import {
   type SessionData,
   type ConfigRecordLike,
 } from './populateUtils'
+import { lineageMap, type LineageSpec } from '../../test/lineageFixtures'
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -38,53 +39,100 @@ function makeConfig(
 
 // ── matchSessions ────────────────────────────────────────────────────
 
+// Session lineages PR3: Populate pairs a session with last year's through the session lineage map
+// (`sameSessionIn`), never by name. A session the map does not hold (AG and the other fold types)
+// keeps the id rule: the same id and the same type.
 describe('matchSessions', () => {
-  it('matches sessions by cm_id (pass 1)', () => {
-    const current = [makeSession(1001, 'Session 1', 'main', 2026)]
-    const previous = [makeSession(1001, 'Session 1', 'main', 2025)]
+  /** Every session given its id lineage, plus `links` (lineage rows) on top. */
+  const mapOf = (sessions: SessionData[], links: LineageSpec[] = []) => {
+    const linked = new Set(links.map((l) => `${l.year}:${l.cm_id}`))
+    return lineageMap([
+      ...sessions
+        .filter((s) => !linked.has(`${s.year}:${s.cm_id}`))
+        .map((s) => ({ year: s.year, cm_id: s.cm_id, type: s.session_type })),
+      ...links,
+    ])
+  }
 
-    const result = matchSessions(current, previous)
+  it('matches a session that kept its id', () => {
+    const current = [makeSession(9100001, 'Session A', 'main', 2026)]
+    const previous = [makeSession(9100001, 'Session A', 'main', 2025)]
+
+    const result = matchSessions(current, previous, mapOf([...current, ...previous]))
 
     expect(result).toHaveLength(1)
     expect(result[0]!.matchType).toBe('cm_id')
-    expect(result[0]!.currentSession.cm_id).toBe(1001)
-    expect(result[0]!.previousSession!.cm_id).toBe(1001)
+    expect(result[0]!.currentSession.cm_id).toBe(9100001)
+    expect(result[0]!.previousSession!.cm_id).toBe(9100001)
   })
 
-  it('matches sessions by canonical name + type (pass 2) when cm_ids differ', () => {
-    const current = [makeSession(2001, 'Session 2', 'main', 2026)]
-    const previous = [makeSession(9999, 'Session 2', 'main', 2025)]
+  // Changed in session lineages PR3: this used to match by name and type.
+  it('does not match a new id with last year by name', () => {
+    const current = [makeSession(9100002, 'Session B', 'main', 2026)]
+    const previous = [makeSession(9100003, 'Session B', 'main', 2025)]
 
-    const result = matchSessions(current, previous)
+    const result = matchSessions(current, previous, mapOf([...current, ...previous]))
+
+    expect(result).toHaveLength(1)
+    expect(result[0]!.matchType).toBe('unmatched')
+    expect(result[0]!.previousSession).toBeNull()
+  })
+
+  it('matches a renamed session with a new id through its lineage', () => {
+    const current = [makeSession(9100004, 'Session C2', 'main', 2026)]
+    const previous = [makeSession(9100005, 'Session C', 'main', 2025)]
+    const lineages = mapOf(
+      [],
+      [
+        { year: 2026, cm_id: 9100004, key: 'SUM:C' },
+        { year: 2025, cm_id: 9100005, key: 'SUM:C' },
+      ]
+    )
+
+    const result = matchSessions(current, previous, lineages)
 
     expect(result).toHaveLength(1)
     expect(result[0]!.matchType).toBe('alias')
-    expect(result[0]!.currentSession.cm_id).toBe(2001)
-    expect(result[0]!.previousSession!.cm_id).toBe(9999)
+    expect(result[0]!.currentSession.cm_id).toBe(9100004)
+    expect(result[0]!.previousSession!.cm_id).toBe(9100005)
   })
 
-  it('matches renamed sessions via alias resolution (pass 2)', () => {
-    // "Taste of Camp" (2025) → alias resolves to "Taste of Camp 1"
-    // "Taste of Camp 1" (2026) → already canonical
-    const current = [makeSession(3001, 'Taste of Camp 1', 'main', 2026)]
-    const previous = [makeSession(5001, 'Taste of Camp', 'main', 2025)]
+  it('does not match a kept id the lineage says is another program', () => {
+    const current = [makeSession(9100006, 'Session D', 'main', 2026)]
+    const previous = [makeSession(9100006, 'Session E', 'main', 2025)]
+    const lineages = mapOf(
+      [],
+      [
+        { year: 2026, cm_id: 9100006, key: 'SUM:D' },
+        { year: 2025, cm_id: 9100006, key: 'SUM:E' },
+      ]
+    )
 
-    const result = matchSessions(current, previous)
+    expect(matchSessions(current, previous, lineages)[0]!.matchType).toBe('unmatched')
+  })
 
-    expect(result).toHaveLength(1)
-    expect(result[0]!.matchType).toBe('alias')
-    expect(result[0]!.currentSession.cm_id).toBe(3001)
-    expect(result[0]!.previousSession!.cm_id).toBe(5001)
+  it('matches nothing to a placeholder', () => {
+    const current = [makeSession(9100007, 'Session F', 'main', 2026)]
+    const previous = [makeSession(9100007, 'Session F', 'main', 2025)]
+    const lineages = mapOf(
+      [],
+      [
+        { year: 2026, cm_id: 9100007, key: 'SUM:F', role: 'placeholder' },
+        { year: 2025, cm_id: 9100007, key: 'SUM:F' },
+      ]
+    )
+
+    expect(matchSessions(current, previous, lineages)[0]!.matchType).toBe('unmatched')
   })
 
   it('marks new sessions as unmatched', () => {
     const current = [
-      makeSession(1001, 'Session 1', 'main', 2026),
-      makeSession(9001, 'Brand New Session', 'main', 2026),
+      makeSession(9100001, 'Session A', 'main', 2026),
+      makeSession(9100008, 'Brand New Session', 'main', 2026),
     ]
-    const previous = [makeSession(1001, 'Session 1', 'main', 2025)]
+    const previous = [makeSession(9100001, 'Session A', 'main', 2025)]
 
-    const result = matchSessions(current, previous)
+    const result = matchSessions(current, previous, mapOf([...current, ...previous]))
 
     const matched = result.filter((m) => m.matchType !== 'unmatched')
     const unmatched = result.filter((m) => m.matchType === 'unmatched')
@@ -95,90 +143,156 @@ describe('matchSessions', () => {
     expect(unmatched[0]!.previousSession).toBeNull()
   })
 
-  it('does not match sessions of different types even if names match', () => {
-    const current = [makeSession(1001, 'Session 2', 'ag', 2026)]
-    const previous = [makeSession(9999, 'Session 2', 'main', 2025)]
+  it('matches a session the map does not hold (AG) by the same id and the same type', () => {
+    const current = [
+      makeSession(9100009, 'AG Session A', 'ag', 2026),
+      makeSession(9100010, 'AG Session B', 'ag', 2026),
+    ]
+    const previous = [
+      makeSession(9100009, 'AG Session A', 'ag', 2025),
+      makeSession(9100010, 'Session G', 'main', 2025),
+    ]
 
-    const result = matchSessions(current, previous)
+    const result = matchSessions(current, previous, mapOf([]))
 
-    expect(result).toHaveLength(1)
-    expect(result[0]!.matchType).toBe('unmatched')
+    expect(result.map((m) => m.matchType)).toEqual(['cm_id', 'unmatched'])
+  })
+
+  it('matches a previous session the map does not hold (retired) by the same id and type', () => {
+    // The map drops retired sessions; Populate still copies from last year's, retired or not.
+    const current = [
+      makeSession(9100016, 'Session J', 'main', 2026),
+      makeSession(9100017, 'Session K', 'main', 2026),
+    ]
+    const previous = [
+      makeSession(9100016, 'Session J', 'main', 2025),
+      makeSession(9100017, 'Session K', 'quest', 2025),
+    ]
+
+    const result = matchSessions(current, previous, mapOf(current))
+
+    expect(result.map((m) => m.matchType)).toEqual(['cm_id', 'unmatched'])
+  })
+
+  it('does not match an AG session by name', () => {
+    const current = [makeSession(9100011, 'AG Session C', 'ag', 2026)]
+    const previous = [makeSession(9100012, 'AG Session C', 'ag', 2025)]
+
+    expect(matchSessions(current, previous, mapOf([]))[0]!.matchType).toBe('unmatched')
   })
 
   it('handles empty current sessions', () => {
-    const result = matchSessions([], [makeSession(1001, 'Session 1', 'main', 2025)])
+    const result = matchSessions([], [makeSession(9100001, 'Session A', 'main', 2025)], mapOf([]))
     expect(result).toHaveLength(0)
   })
 
   it('handles empty previous sessions', () => {
-    const current = [makeSession(1001, 'Session 1', 'main', 2026)]
-    const result = matchSessions(current, [])
+    const current = [makeSession(9100001, 'Session A', 'main', 2026)]
+    const result = matchSessions(current, [], mapOf(current))
 
     expect(result).toHaveLength(1)
     expect(result[0]!.matchType).toBe('unmatched')
   })
 
-  it('prefers cm_id match over alias match', () => {
-    // Same cm_id but different names — cm_id should win
-    const current = [makeSession(1001, 'Renamed Session', 'main', 2026)]
-    const previous = [makeSession(1001, 'Session 1', 'main', 2025)]
+  it('reads a kept id under a new name as exact', () => {
+    const current = [makeSession(9100001, 'Renamed Session', 'main', 2026)]
+    const previous = [makeSession(9100001, 'Session A', 'main', 2025)]
 
-    const result = matchSessions(current, previous)
+    const result = matchSessions(current, previous, mapOf([...current, ...previous]))
 
     expect(result).toHaveLength(1)
     expect(result[0]!.matchType).toBe('cm_id')
   })
 
-  it('with sameTypeForId, an id match of another type is no match (scan decision 4)', () => {
+  it('an id CampMinder reused for another kind of session pairs with nothing, in the map or out (scan decision 4 on #3549)', () => {
     const current = [makeSession(1001, 'Reused Id', 'bmitzvah', 2026)]
-    const previous = [makeSession(1001, 'Reused Id', 'adult', 2025)]
+    const previous = [makeSession(1001, 'Reused Id', 'teen', 2025)]
 
-    expect(matchSessions(current, previous, { sameTypeForId: true })[0]!.matchType).toBe(
+    // The map files the two seasons under their own id lineages (a lineage inherits a kept id only at the same type)
+    expect(matchSessions(current, previous, mapOf([...current, ...previous]))[0]!.matchType).toBe(
       'unmatched'
     )
-    // Without the option (grades and goals) the id alone still matches, as before.
-    expect(matchSessions(current, previous)[0]!.matchType).toBe('cm_id')
+    // Out of the map (an out-of-scope type such as adult), the id rule asks for the same type too
+    expect(matchSessions(current, previous, mapOf([]))[0]!.matchType).toBe('unmatched')
   })
 
-  it('with sameTypeForId, a same-type id match still wins', () => {
+  it('a kept id of the same type matches exactly, renamed or not, in the map or out', () => {
     const current = [makeSession(1001, 'Renamed', 'adult', 2026)]
     const previous = [makeSession(1001, 'Old Name', 'adult', 2025)]
 
-    expect(matchSessions(current, previous, { sameTypeForId: true })[0]!.matchType).toBe('cm_id')
+    expect(matchSessions(current, previous, mapOf([...current, ...previous]))[0]!.matchType).toBe(
+      'cm_id'
+    )
+    expect(matchSessions(current, previous, mapOf([]))[0]!.matchType).toBe('cm_id')
   })
 
   it('matches multiple sessions correctly', () => {
     const current = [
-      makeSession(1001, 'Session 1', 'main', 2026),
-      makeSession(1002, 'Session 2', 'main', 2026),
-      makeSession(1003, 'Session 2a', 'embedded', 2026),
-      makeSession(2001, 'AG Session 2', 'ag', 2026),
+      makeSession(9100001, 'Session A', 'main', 2026),
+      makeSession(9100002, 'Session B', 'main', 2026),
+      makeSession(9100003, 'Session Ba', 'embedded', 2026),
+      makeSession(9100004, 'AG Session B', 'ag', 2026),
     ]
     const previous = [
-      makeSession(1001, 'Session 1', 'main', 2025),
-      makeSession(1002, 'Session 2', 'main', 2025),
-      makeSession(1003, 'Session 2a', 'embedded', 2025),
-      makeSession(2001, 'AG Session 2', 'ag', 2025),
+      makeSession(9100001, 'Session A', 'main', 2025),
+      makeSession(9100002, 'Session B', 'main', 2025),
+      makeSession(9100003, 'Session Ba', 'embedded', 2025),
+      makeSession(9100004, 'AG Session B', 'ag', 2025),
     ]
+    // AG is a fold type: the map holds only the others.
+    const lineages = mapOf([...current, ...previous].filter((s) => s.session_type !== 'ag'))
 
-    const result = matchSessions(current, previous)
+    const result = matchSessions(current, previous, lineages)
 
     expect(result).toHaveLength(4)
     expect(result.every((m) => m.matchType === 'cm_id')).toBe(true)
   })
 
   it('does not double-match a previous session', () => {
-    // Two current sessions with different cm_ids but same name as one previous
+    // Two parts of one program this year, one session last year: only one takes it
     const current = [
-      makeSession(1001, 'Session 1', 'main', 2026),
-      makeSession(2001, 'Session 1', 'main', 2026), // duplicate name, different cm_id
+      makeSession(9100013, 'Session H1', 'main', 2026),
+      makeSession(9100014, 'Session H2', 'main', 2026),
     ]
-    const previous = [makeSession(9001, 'Session 1', 'main', 2025)]
+    const previous = [makeSession(9100015, 'Session H', 'main', 2025)]
+    const lineages = mapOf(
+      [],
+      [
+        { year: 2026, cm_id: 9100013, key: 'SUM:H', role: 'part' },
+        { year: 2026, cm_id: 9100014, key: 'SUM:H', role: 'part' },
+        { year: 2025, cm_id: 9100015, key: 'SUM:H' },
+      ]
+    )
 
-    const result = matchSessions(current, previous)
+    const result = matchSessions(current, previous, lineages)
 
     const matched = result.filter((m) => m.previousSession !== null)
     expect(matched).toHaveLength(1) // only one should match
+  })
+
+  it('lists exact matches first, then the rest in order (as before)', () => {
+    const current = [
+      makeSession(9100004, 'Session C2', 'main', 2026),
+      makeSession(9100001, 'Session A', 'main', 2026),
+    ]
+    const previous = [
+      makeSession(9100005, 'Session C', 'main', 2025),
+      makeSession(9100001, 'Session A', 'main', 2025),
+    ]
+    const lineages = mapOf(
+      [current[1]!, previous[1]!],
+      [
+        { year: 2026, cm_id: 9100004, key: 'SUM:C' },
+        { year: 2025, cm_id: 9100005, key: 'SUM:C' },
+      ]
+    )
+
+    const result = matchSessions(current, previous, lineages)
+
+    expect(result.map((m) => [m.currentSession.cm_id, m.matchType])).toEqual([
+      [9100001, 'cm_id'],
+      [9100004, 'alias'],
+    ])
   })
 })
 
@@ -423,19 +537,19 @@ describe('buildPreview', () => {
   it('populates previousSessionName on matched items', () => {
     const aliasMatches: SessionMatch[] = [
       {
-        currentSession: makeSession(3001, 'Taste of Camp 1', 'main', 2026),
-        previousSession: makeSession(5001, 'Taste of Camp', 'main', 2025),
+        currentSession: makeSession(9100004, 'Session C2', 'main', 2026),
+        previousSession: makeSession(9100005, 'Session C', 'main', 2025),
         matchType: 'alias',
       },
     ]
     const prevGradeConfig = [
-      makeConfig('session_availability', '2025', '5001', { min_grade: 2, max_grade: 5 }),
+      makeConfig('session_availability', '2025', '9100005', { min_grade: 2, max_grade: 5 }),
     ]
 
     const result = buildPreview(aliasMatches, [], prevGradeConfig, [], [], [], [], 2026)
 
     expect(result.gradeItems).toHaveLength(1)
-    expect(result.gradeItems[0]!.previousSessionName).toBe('Taste of Camp')
+    expect(result.gradeItems[0]!.previousSessionName).toBe('Session C')
   })
 
   it('sets previousSessionName to null for cm_id matches', () => {

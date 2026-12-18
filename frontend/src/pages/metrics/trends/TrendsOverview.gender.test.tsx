@@ -74,7 +74,10 @@ vi.mock('../../../hooks/useMetrics', () => ({
   useRegistrationMetrics: vi.fn(() => ({ data: undefined })),
 }))
 vi.mock('../../../hooks/useCompareYearFilter', () => ({
-  useCompareYearFilter: (_p: number, _c: number | null, options: unknown) => options,
+  useCompareYearFilter: (_p: number, _c: number | null, options: unknown) => ({
+    options,
+    ready: true,
+  }),
 }))
 vi.mock('../../../hooks/useRetentionTrends', () => ({
   useRetentionTrends: vi.fn(() => ({

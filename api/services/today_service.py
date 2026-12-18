@@ -260,7 +260,10 @@ def prior_breakdown(
     def name(sid: int) -> str:
         return str(getattr(prior_sessions.get(sid), "name", "") or "")
 
-    return [TodayPriorPart(name=name(sid), prior=n) for sid, n in (*own, *added)]
+    return [
+        *(TodayPriorPart(name=name(sid), prior=n, folded=False) for sid, n in own),
+        *(TodayPriorPart(name=name(sid), prior=n, folded=True) for sid, n in added),
+    ]
 
 
 def _with_ag(prior_sessions: Mapping[int, Any], ids: Iterable[int]) -> set[int]:

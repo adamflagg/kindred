@@ -56,11 +56,11 @@ from tests.unit.api.conftest import (
 
 
 def _prior_2026() -> dict[int, Any]:
-    """2026: Taste of Camp 1 and 2, Session 2 with an AG cabin, Session 2b, a quest and SCIT/TLI."""
+    """2026: Starter Camp 1 and 2, Session 2 with an AG cabin, Session 2b, a quest and SCIT/TLI."""
     return {
         1000101: create_mock_session(
             1000101,
-            "Taste of Camp 1",
+            "Starter Camp 1",
             year=2026,
             session_type="embedded",
             start_date="2026-06-14",
@@ -68,7 +68,7 @@ def _prior_2026() -> dict[int, Any]:
         ),
         1000102: create_mock_session(
             1000102,
-            "Taste of Camp 2",
+            "Starter Camp 2",
             year=2026,
             session_type="embedded",
             start_date="2026-06-21",
@@ -100,10 +100,10 @@ def _prior_2026() -> dict[int, Any]:
 
 
 def _current_2027() -> dict[int, Any]:
-    """2027: Taste of Camp (new id, no number), Session 2 (same id) with its AG cabin, Quest 1, SCIT."""
+    """2027: Starter Camp (new id, no number), Session 2 (same id) with its AG cabin, Quest 1, SCIT."""
     return {
         1000901: create_mock_session(
-            1000901, "Taste of Camp", year=2027, session_type="embedded", start_date="2027-06-13", end_date="2027-06-19"
+            1000901, "Starter Camp", year=2027, session_type="embedded", start_date="2027-06-13", end_date="2027-06-19"
         ),
         1000200: create_mock_session(1000200, "Session 2", year=2027, start_date="2027-06-20", end_date="2027-07-10"),
         1000211: create_mock_session(
@@ -140,7 +140,7 @@ def _availability_2027() -> SessionAvailabilityResponse:
             ),
             SessionAvailability(
                 session_cm_id=1000901,
-                session_name="Taste of Camp",
+                session_name="Starter Camp",
                 session_type="embedded",
                 girls=_gender(51, 54, 2),
                 boys=_gender(47, 54, 4),
@@ -194,13 +194,13 @@ PRIOR_COUNTS: dict[tuple[int, str], int] = {
 # ---------------------------------------------------------------------------
 
 
-# 2026 Taste of Camp 1 and 2027 Taste of Camp are one session under two ids: the lineage rows say so (in-test,
+# 2026 Starter Camp 1 and 2027 Starter Camp are one session under two ids: the lineage rows say so (in-test,
 # fictional), a row at the start of each id's run.
-TASTE_ROWS = (LineageRow(2026, 1000101, "SUM:taste-1"), LineageRow(2027, 1000901, "SUM:taste-1"))
+STARTER_ROWS = (LineageRow(2026, 1000101, "SUM:starter-1"), LineageRow(2027, 1000901, "SUM:starter-1"))
 
 
 def _lineages(
-    rows: tuple[LineageRow, ...] = TASTE_ROWS,
+    rows: tuple[LineageRow, ...] = STARTER_ROWS,
     prior: dict[int, Any] | None = None,
     current: dict[int, Any] | None = None,
 ) -> SessionLineages:
@@ -216,7 +216,7 @@ class TestMatchPriorSessions:
     def test_matches_by_kept_id_and_by_lineage_row(self) -> None:
         matched = _matched()
         assert matched[1000200] == (1000200,)  # same id
-        assert matched[1000901] == (1000101,)  # Taste of Camp ↔ Taste of Camp 1 (lineage row)
+        assert matched[1000901] == (1000101,)  # Starter Camp ↔ Starter Camp 1 (lineage row)
         assert matched[1000401] == (1000401,)
 
     def test_ag_and_teen_sessions_are_not_matched_one_by_one(self) -> None:
@@ -226,11 +226,11 @@ class TestMatchPriorSessions:
         assert 1000501 not in matched
 
     def test_a_rename_without_a_row_no_longer_pairs(self) -> None:
-        """No row ties 2027 Taste of Camp to anything: it reads as new, whatever its name. The kept id still pairs."""
-        prior = {1000101: create_mock_session(1000101, "Taste of Camp 1", year=2026, session_type="embedded")}
+        """No row ties 2027 Starter Camp to anything: it reads as new, whatever its name. The kept id still pairs."""
+        prior = {1000101: create_mock_session(1000101, "Starter Camp 1", year=2026, session_type="embedded")}
         current = {
-            1000101: create_mock_session(1000101, "Taste of Camp 1", year=2027, session_type="embedded"),
-            1000901: create_mock_session(1000901, "Taste of Camp", year=2027, session_type="embedded"),
+            1000101: create_mock_session(1000101, "Starter Camp 1", year=2027, session_type="embedded"),
+            1000901: create_mock_session(1000901, "Starter Camp", year=2027, session_type="embedded"),
         }
         matched = match_prior_sessions(current, prior, _lineages((), prior, current), 2027)
         assert matched == {1000101: (1000101,)}
@@ -324,7 +324,7 @@ class TestPriorFigureForSession:
         assert prior_figure_for_session((1000200,), _prior_2026(), PRIOR_COUNTS) == 268
 
     def test_nothing_is_added_unless_sessions_are_folded_in(self) -> None:
-        """Taste of Camp 2 and Session 2b sit inside 2026's Session 2; they count only when passed as folded."""
+        """Starter Camp 2 and Session 2b sit inside 2026's Session 2; they count only when passed as folded."""
         assert prior_figure_for_session((1000200,), _prior_2026(), PRIOR_COUNTS) == 256 + 12
 
     def test_a_part_reads_one_cabin_group(self) -> None:
@@ -360,12 +360,12 @@ def _matched_prior_ids() -> set[int]:
 
 class TestFoldEmbeddedSessions:
     def test_unmatched_embedded_sessions_fold_into_the_main_session_containing_them(self) -> None:
-        """Taste of Camp 2 shares Session 2's start, 2b shares its end: both fold in, in date order."""
+        """Starter Camp 2 shares Session 2's start, 2b shares its end: both fold in, in date order."""
         folds = fold_embedded_sessions(_prior_2026(), _matched_prior_ids())
         assert folds == {1000200: [1000102, 1000202]}
 
     def test_an_embedded_session_matched_this_year_does_not_fold(self) -> None:
-        """2026 Taste of Camp 1 matches 2027 Taste of Camp, so it never folds, even inside a main."""
+        """2026 Starter Camp 1 matches 2027 Starter Camp, so it never folds, even inside a main."""
         prior = _prior_2026()
         prior[1000300] = create_mock_session(
             1000300, "Session 1", year=2026, start_date="2026-06-14", end_date="2026-06-20"
@@ -407,7 +407,7 @@ class TestFoldedPriorFigure:
     FOLDED = (1000102, 1000202)
 
     def test_a_folded_figure_adds_the_embedded_sessions(self) -> None:
-        """2026 Session 2 268 · Taste of Camp 2 58 · 2b 66 (the signed-off tooltip's example)."""
+        """2026 Session 2 268 · Starter Camp 2 58 · 2b 66 (the signed-off tooltip's example)."""
         assert prior_figure_for_session((1000200,), _prior_2026(), PRIOR_COUNTS, folded=self.FOLDED) == 392
 
     def test_each_cabin_group_adds_the_same_group(self) -> None:
@@ -430,12 +430,12 @@ class TestPriorBreakdown:
     def test_the_main_session_first_then_what_folded_in(self) -> None:
         parts = prior_breakdown((1000200,), self.FOLDED, _prior_2026(), PRIOR_COUNTS)
         assert parts is not None
-        assert [(p.name, p.prior) for p in parts] == [("Session 2", 268), ("Taste of Camp 2", 58), ("Session 2b", 66)]
+        assert [(p.name, p.prior) for p in parts] == [("Session 2", 268), ("Starter Camp 2", 58), ("Session 2b", 66)]
 
     def test_a_cabin_group_breaks_down_its_own_figures(self) -> None:
         parts = prior_breakdown((1000200,), self.FOLDED, _prior_2026(), PRIOR_COUNTS, part="F")
         assert parts is not None
-        assert [(p.name, p.prior) for p in parts] == [("Session 2", 130), ("Taste of Camp 2", 30), ("Session 2b", 33)]
+        assert [(p.name, p.prior) for p in parts] == [("Session 2", 130), ("Starter Camp 2", 30), ("Session 2b", 33)]
 
     def test_a_session_in_parts_breaks_down_by_part(self) -> None:
         """Last year's match in two parts: the figure is both, and the tooltip names each."""
@@ -443,6 +443,12 @@ class TestPriorBreakdown:
         assert parts is not None
         assert [(p.name, p.prior) for p in parts] == [("Session 2", 268), ("Quest 1", 21)]
         assert prior_figure_for_session((1000200, 1000401), _prior_2026(), PRIOR_COUNTS) == 289
+
+    def test_each_part_says_whether_it_folded_in_or_was_matched(self) -> None:
+        """A matched part is last year's session itself; only an embedded add is marked folded."""
+        parts = prior_breakdown((1000200, 1000401), self.FOLDED, _prior_2026(), PRIOR_COUNTS)
+        assert parts is not None
+        assert [p.folded for p in parts] == [False, False, True, True]
 
     def test_nothing_folded_has_no_breakdown(self) -> None:
         assert prior_breakdown((1000200,), (), _prior_2026(), PRIOR_COUNTS) is None
@@ -469,21 +475,21 @@ class TestFoldedFillRows:
         assert s2.prior_parts is not None
         assert [(p.name, p.prior) for p in s2.prior_parts] == [
             ("Session 2", 268),
-            ("Taste of Camp 2", 58),
+            ("Starter Camp 2", 58),
             ("Session 2b", 66),
         ]
         assert [p.prior_parts is not None for p in s2.parts] == [True, True, False]
 
     def test_rows_with_nothing_folded_carry_no_breakdown(self) -> None:
         rows = self._rows()
-        assert rows["Taste of Camp"].prior_parts is None
+        assert rows["Starter Camp"].prior_parts is None
         assert rows["Quest 1"].prior_parts is None
         assert rows["SCIT"].prior_parts is None
 
 
 class TestHeadlinePriorCampers:
     def test_the_union_counts_each_camper_once(self) -> None:
-        """#51: Session 2 ∪ Taste of Camp 2 ∪ 2b, a camper in two of them counted once."""
+        """#51: Session 2 ∪ Starter Camp 2 ∪ 2b, a camper in two of them counted once."""
 
         def att(pid: int, sid: int) -> Any:
             a = create_mock_attendee(pid, sid, year=2026)
@@ -493,10 +499,10 @@ class TestHeadlinePriorCampers:
         attendees = [
             att(1000001, 1000200),
             att(1000002, 1000200),
-            att(1000002, 1000102),  # in Session 2 and Taste of Camp 2: once
+            att(1000002, 1000102),  # in Session 2 and Starter Camp 2: once
             att(1000003, 1000202),
             att(1000004, 1000201),  # Session 2's AG cabin counts with it
-            att(1000005, 1000101),  # Taste of Camp 1 is not folded in
+            att(1000005, 1000101),  # Starter Camp 1 is not folded in
         ]
         assert headline_prior_campers(attendees, {1000200, 1000201, 1000102, 1000202}) == 4
 
@@ -539,12 +545,12 @@ class TestBuildSessionFillRows:
 
     def test_rows_follow_session_order(self) -> None:
         """Ruling 1 (B): summer by start date, then quests, then TLI, then SCIT."""
-        assert [r.session_name for r in self._rows()] == ["Taste of Camp", "Session 2", "Quest 1", "SCIT"]
+        assert [r.session_name for r in self._rows()] == ["Starter Camp", "Session 2", "Quest 1", "SCIT"]
 
     def test_unoffered_prior_sessions_are_not_rows(self) -> None:
-        """Ruling #14: Taste of Camp 2 and Session 2b ran in 2026 only, so they are not drawn."""
+        """Ruling #14: Starter Camp 2 and Session 2b ran in 2026 only, so they are not drawn."""
         names = {r.session_name for r in self._rows()}
-        assert "Taste of Camp 2" not in names
+        assert "Starter Camp 2" not in names
         assert "Session 2b" not in names
 
     def test_ag_cabins_fold_into_their_session(self) -> None:
@@ -560,8 +566,8 @@ class TestBuildSessionFillRows:
 
     def test_each_row_compares_with_its_own_match(self) -> None:
         rows = {r.session_name: r for r in self._rows()}
-        assert rows["Taste of Camp"].prior == 104  # 2026's Taste of Camp 1
-        # 2026's Session 2 (268) plus the embedded sessions it contains, Taste of Camp 2 (58) and 2b (66) (#15)
+        assert rows["Starter Camp"].prior == 104  # 2026's Starter Camp 1
+        # 2026's Session 2 (268) plus the embedded sessions it contains, Starter Camp 2 (58) and 2b (66) (#15)
         assert rows["Session 2"].prior == 268 + 58 + 66
         assert rows["Quest 1"].prior == 21
         assert rows["SCIT"].prior == 36
@@ -630,7 +636,7 @@ class TestBuildSessionFillRows:
         }
         assert rows["Session 2"].goal == 285
         assert rows["SCIT"].goal == 38
-        assert rows["Taste of Camp"].goal is None
+        assert rows["Starter Camp"].goal is None
 
 
 # ---------------------------------------------------------------------------
@@ -661,7 +667,7 @@ def _repo_for_fill(prior_dated: list[Any], reg_dates: dict[int, dict[str, str]])
     repo.fetch_capacity_config = AsyncMock(return_value=8)
     repo.fetch_attendees_with_persons = AsyncMock(return_value=[])
     repo.fetch_availability_config = AsyncMock(return_value=[])
-    wire_session_lineages(repo, {2026: prior, 2027: current}, TASTE_ROWS)
+    wire_session_lineages(repo, {2026: prior, 2027: current}, STARTER_ROWS)
     return repo
 
 
@@ -811,7 +817,7 @@ class TestBuildRecentLines:
         ]
         lines, enrollments = build_recent_lines(attendees, _current_2027(), TODAY)
         assert [(ln.first_name, ln.day, ln.sessions) for ln in lines] == [
-            ("Liam", "2027-02-09", ["Taste of Camp", "Session 2"]),
+            ("Liam", "2027-02-09", ["Starter Camp", "Session 2"]),
             ("Olivia", "2027-02-08", ["Session 2"]),
         ]
         assert enrollments == 3
@@ -1125,7 +1131,7 @@ REG_DATES = {2027: {"priority_reg_date": "2026-11-11"}, 2026: {"priority_reg_dat
 
 
 def _folding_attendees() -> list[Any]:
-    """2026 at day 10 (cutoff 2025-11-22): Session 2, Taste of Camp 2, 2b, Taste of Camp 1 and an unoffered quest."""
+    """2026 at day 10 (cutoff 2025-11-22): Session 2, Starter Camp 2, 2b, Starter Camp 1 and an unoffered quest."""
     prior = _prior_2026()
     prior[1000402] = _embedded(1000402, "Quest 2", "2026-06-28", "2026-07-04", session_type="quest")
 
@@ -1138,10 +1144,10 @@ def _folding_attendees() -> list[Any]:
     return [
         att(1000001, 1000200),
         att(1000002, 1000200),
-        att(1000002, 1000102),  # one camper in Session 2 and Taste of Camp 2
+        att(1000002, 1000102),  # one camper in Session 2 and Starter Camp 2
         att(1000003, 1000202),
         att(1000006, 1000202, "2026-01-05"),  # registered after the cutoff: not yet
-        att(1000004, 1000101),  # Taste of Camp 1: its own row
+        att(1000004, 1000101),  # Starter Camp 1: its own row
         att(1000005, 1000402),  # Quest 2: not offered in 2027, never compared
     ]
 
@@ -1156,7 +1162,7 @@ def _folding_service() -> TodayService:
         return dict(current if year == 2027 else prior)
 
     repo.fetch_sessions = AsyncMock(side_effect=fetch_sessions)
-    wire_session_lineages(repo, {2026: prior, 2027: current}, TASTE_ROWS)
+    wire_session_lineages(repo, {2026: prior, 2027: current}, STARTER_ROWS)
     service = TodayService(repo)
     service._availability = AsyncMock(return_value=_availability_2027())  # type: ignore[method-assign]
     return service
@@ -1165,7 +1171,7 @@ def _folding_service() -> TodayService:
 class TestFoldedSessionFill:
     @pytest.mark.asyncio
     async def test_one_session_headline_counts_the_folded_campers_once(self) -> None:
-        """#51: 2026 Session 2 ∪ Taste of Camp 2 ∪ 2b at the same point is 3 campers, not 4 camper-sessions."""
+        """#51: 2026 Session 2 ∪ Starter Camp 2 ∪ 2b at the same point is 3 campers, not 4 camper-sessions."""
         service = _folding_service()
         avail = _availability_2027()
         avail.sessions = [s for s in avail.sessions if s.session_cm_id == 1000200]
@@ -1203,7 +1209,7 @@ class TestFoldedSessionFill:
         at = {p.day_offset: p.enrolled for p in result.pace_prior}
         fill_total = sum(r.prior or 0 for r in result.rows)
         assert result.prior_day_offset is not None
-        assert at[result.prior_day_offset] == fill_total == 5  # Session 2 4 + Taste of Camp 1
+        assert at[result.prior_day_offset] == fill_total == 5  # Session 2 4 + Starter Camp 1
         # The camper registered on 2026-01-05 (day 54) joins the curve then; Quest 2's never does.
         assert at[60] == 6
 

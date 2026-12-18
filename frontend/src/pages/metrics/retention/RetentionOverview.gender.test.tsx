@@ -37,6 +37,10 @@ const base: RetentionMetrics = {
 }
 
 const useRetentionMetricsMock = vi.fn()
+vi.mock('../../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../../test/lineageFixtures')
+  return { useSessionLineages: () => loadedLineages() }
+})
 vi.mock('../../../hooks/useMetrics', () => ({
   useRetentionMetrics: (...args: unknown[]) => useRetentionMetricsMock(...args),
 }))
@@ -53,7 +57,7 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
 }))
 // Last year's comparison maps the picked session onto its own list; no QueryClient here (#3207 PR 11)
 vi.mock('../../../hooks/useCompareYearFilter', () => ({
-  useCompareYearFilter: (_p: number, _c: number, options: unknown) => options,
+  useCompareYearFilter: (_p: number, _c: number, options: unknown) => ({ options, ready: true }),
 }))
 vi.mock('../../../hooks/useCurrentYear', () => ({ useCurrentYear: () => ({ currentYear: 2018 }) }))
 vi.mock('../../../hooks/useDrilldown', () => ({

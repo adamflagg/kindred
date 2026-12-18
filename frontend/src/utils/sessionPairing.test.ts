@@ -1,11 +1,13 @@
 /**
  * Session pairing (epic #3207, D-SESSION-MATCH): the one rule Overview's Session Details and
- * Session Enrollment Comparison tables use to pair a session with last year's. CampMinder id
- * first, then the alias group, then exact name; one-to-one; teens by program type last.
+ * Session Enrollment Comparison tables use to pair a session with last year's. The session
+ * lineage map first (a kept id, or a lineage row linking a rename), one prior row used once;
+ * teens by program type last. There is no name matching.
  */
 import { describe, expect, it } from 'vitest'
 import type { SessionBreakdown } from '../types/metrics'
-import { pairSessions } from './sessionPairing'
+import { lineageMap, type LineageSpec } from '../test/lineageFixtures'
+import { pairSessions, pairedSummaryItems } from './sessionPairing'
 
 function s(
   id: number,
@@ -16,47 +18,91 @@ function s(
   return { session_cm_id: id, session_name, session_type, count, capacity: 40, utilization: 50 }
 }
 
+/** Every row in the map with its id lineage, plus `links` (a lineage row's key) on top. */
+function ctx(cur: SessionBreakdown[], prior: SessionBreakdown[], links: LineageSpec[] = []) {
+  const linked = new Set(links.map((l) => `${l.year}:${l.cm_id}`))
+  const own = (year: number, rows: SessionBreakdown[]): LineageSpec[] =>
+    rows
+      .filter((r) => !linked.has(`${year}:${r.session_cm_id}`))
+      .map((r) => ({ year, cm_id: r.session_cm_id, type: r.session_type ?? 'main' }))
+  return {
+    lineages: lineageMap([...own(2026, cur), ...own(2025, prior), ...links]),
+    year: 2026,
+    priorYear: 2025,
+  }
+}
+
 describe('pairSessions', () => {
-  it('pairs by CampMinder id before name', () => {
+  it('pairs a kept id, whatever the names say', () => {
     const cur = [s(1, 'Session 2', 10), s(2, 'Session 3', 12)]
-    // Same names, but the ids cross: id wins.
+    // Same names, but the ids cross: the id lineage wins.
     const prior = [s(2, 'Session 2', 7), s(1, 'Session 3', 9)]
-    const { pairs, retired } = pairSessions(cur, prior)
+    const { pairs, retired } = pairSessions(cur, prior, ctx(cur, prior))
     expect(pairs[0]).toEqual([prior[1]])
     expect(pairs[1]).toEqual([prior[0]])
     expect(retired).toEqual([])
   })
 
-  it('pairs a renamed session with a new id through the alias group', () => {
-    const cur = [s(10, 'Taste of Camp 1', 20)]
-    const prior = [s(99, 'Taste of Camp', 18)]
-    expect(pairSessions(cur, prior).pairs[0]).toEqual(prior)
+  it('pairs a renamed session with a new id through its lineage', () => {
+    const cur = [s(10, 'Session B', 20)]
+    const prior = [s(99, 'Session A', 18)]
+    const links = [
+      { year: 2026, cm_id: 10, key: 'SUM:ALPHA' },
+      { year: 2025, cm_id: 99, key: 'SUM:ALPHA' },
+    ]
+    expect(pairSessions(cur, prior, ctx(cur, prior, links)).pairs[0]).toEqual(prior)
   })
 
-  it('pairs the alias group in the other direction too', () => {
-    const cur = [s(10, 'Taste of Camp', 20)]
-    const prior = [s(99, 'Taste of Camp 1', 18)]
-    expect(pairSessions(cur, prior).pairs[0]).toEqual(prior)
-  })
-
-  it('falls back to exact name when ids differ', () => {
+  // Changed in session lineages PR3: a new id with no lineage row is a new session, even under
+  // last year's name (it used to pair by exact name).
+  it('does not pair a new id with last year by name', () => {
     const cur = [s(10, 'Session 2', 20)]
     const prior = [s(99, 'Session 2', 18)]
-    expect(pairSessions(cur, prior).pairs[0]).toEqual(prior)
+    const { pairs, retired } = pairSessions(cur, prior, ctx(cur, prior))
+    expect(pairs[0]).toEqual([])
+    expect(retired).toEqual(prior)
   })
 
-  it('pairs an un-aliased rename that kept its id', () => {
+  it('pairs a rename that kept its id', () => {
     const cur = [s(5, 'Session 2 (renamed)', 20)]
     const prior = [s(5, 'Session 2', 18)]
-    const { pairs, retired } = pairSessions(cur, prior)
+    const { pairs, retired } = pairSessions(cur, prior, ctx(cur, prior))
     expect(pairs[0]).toEqual(prior)
     expect(retired).toEqual([])
   })
 
+  // Changed in session lineages PR3: a program run in parts last year is one program, so its
+  // current session takes every part (it used to take one, by id or name, and retire the rest).
+  it('gives every part of last year to the one current session of the lineage', () => {
+    const cur = [s(20, 'Program', 30)]
+    const prior = [s(21, 'Program', 0), s(22, 'Program Route 1', 12), s(23, 'Program Route 2', 9)]
+    const links = [
+      { year: 2026, cm_id: 20, key: 'PRG:ONE' },
+      { year: 2025, cm_id: 21, key: 'PRG:ONE', role: 'part' as const },
+      { year: 2025, cm_id: 22, key: 'PRG:ONE', role: 'part' as const },
+      { year: 2025, cm_id: 23, key: 'PRG:ONE', role: 'part' as const },
+    ]
+    const { pairs, retired } = pairSessions(cur, prior, ctx(cur, prior, links))
+    expect(pairs[0]).toEqual(prior)
+    expect(retired).toEqual([])
+  })
+
+  it('never pairs a placeholder', () => {
+    const cur = [s(30, 'Session C', 10)]
+    const prior = [s(31, 'Session C shell', 0)]
+    const links = [
+      { year: 2026, cm_id: 30, key: 'SUM:GAMMA' },
+      { year: 2025, cm_id: 31, key: 'SUM:GAMMA', role: 'placeholder' as const },
+    ]
+    const { pairs, retired } = pairSessions(cur, prior, ctx(cur, prior, links))
+    expect(pairs[0]).toEqual([])
+    expect(retired).toEqual(prior)
+  })
+
   it('uses a prior row once', () => {
-    const cur = [s(1, 'Session 2', 10), s(2, 'Session 2', 11)]
+    const cur = [s(1, 'Session 2', 10), s(1, 'Session 2 copy', 11)]
     const prior = [s(1, 'Session 2', 7)]
-    const { pairs } = pairSessions(cur, prior)
+    const { pairs } = pairSessions(cur, prior, ctx(cur, prior))
     expect(pairs[0]).toEqual(prior)
     expect(pairs[1]).toEqual([])
   })
@@ -64,7 +110,7 @@ describe('pairSessions', () => {
   it('returns unmatched prior rows as retired', () => {
     const cur = [s(1, 'Session 2', 10)]
     const prior = [s(1, 'Session 2', 7), s(3, 'Session 4', 9)]
-    expect(pairSessions(cur, prior).retired).toEqual([prior[1]])
+    expect(pairSessions(cur, prior, ctx(cur, prior)).retired).toEqual([prior[1]])
   })
 
   it('gives every prior teen row of a type to the current rows of that type', () => {
@@ -75,7 +121,7 @@ describe('pairSessions', () => {
       s(61, 'SIT', 4, 'scit'),
       s(70, 'Wilderness Leaders', 3, 'tli'),
     ]
-    const { pairs, retired } = pairSessions(cur, prior)
+    const { pairs, retired } = pairSessions(cur, prior, ctx(cur, prior))
     expect(pairs[1]).toEqual([prior[1], prior[2]])
     // No current TLI row: the prior one stays retired.
     expect(retired).toEqual([prior[3]])
@@ -84,6 +130,93 @@ describe('pairSessions', () => {
   it('does not teen-match a main session by type', () => {
     const cur = [s(1, 'Session 2', 10)]
     const prior = [s(2, 'Session 3', 9)]
-    expect(pairSessions(cur, prior).pairs[0]).toEqual([])
+    expect(pairSessions(cur, prior, ctx(cur, prior)).pairs[0]).toEqual([])
+  })
+
+  it('pairs nothing by lineage from an empty map (teens still by type)', () => {
+    const cur = [s(1, 'Session 2', 10), s(50, 'SCIT', 12, 'scit')]
+    const prior = [s(1, 'Session 2', 7), s(60, 'SCIT', 5, 'scit')]
+    const { pairs } = pairSessions(cur, prior, {
+      lineages: lineageMap([]),
+      year: 2026,
+      priorYear: 2025,
+    })
+    expect(pairs[0]).toEqual([])
+    expect(pairs[1]).toEqual([prior[1]])
+  })
+})
+
+/** A by-session breakdown with no session type (Cancellations, Waitlist). */
+interface Row {
+  session_cm_id: number
+  session_name: string
+  n: number
+}
+const row = (session_cm_id: number, session_name: string, n: number): Row => ({
+  session_cm_id,
+  session_name,
+  n,
+})
+
+describe('pairedSummaryItems (rows for a ComparisonSummaryTable with matchKey="pairKey")', () => {
+  const seasons = (specs: LineageSpec[]) => ({
+    lineages: lineageMap(specs),
+    year: 2026,
+    priorYear: 2025,
+  })
+  const keyOf = (items: Array<{ name: string; pairKey: string }>, name: string) =>
+    items.find((i) => i.name === name)?.pairKey
+
+  it("gives a renamed session and last year's the same pairKey through the lineage", () => {
+    const { primaryData, compareData } = pairedSummaryItems(
+      [row(9100001, 'Session A', 5)],
+      [row(9100002, 'Session B', 3)],
+      seasons([
+        { year: 2026, cm_id: 9100001, key: 'SUM:A' },
+        { year: 2025, cm_id: 9100002, key: 'SUM:A' },
+      ]),
+      (r) => r.n
+    )
+    expect(primaryData).toEqual([{ name: 'Session A', value: 5, pairKey: expect.any(String) }])
+    expect(compareData).toEqual([{ name: 'Session B', value: 3, pairKey: primaryData[0]?.pairKey }])
+  })
+
+  it('does not pair a new id with last year by name', () => {
+    const { primaryData, compareData } = pairedSummaryItems(
+      [row(9100001, 'Session A', 5)],
+      [row(9100002, 'Session A', 3)],
+      seasons([
+        { year: 2026, cm_id: 9100001 },
+        { year: 2025, cm_id: 9100002 },
+      ]),
+      (r) => r.n
+    )
+    expect(primaryData[0]?.pairKey).not.toBe(compareData[0]?.pairKey)
+  })
+
+  it('sums every prior part of a lineage into one compare item, named as the current row', () => {
+    const { primaryData, compareData } = pairedSummaryItems(
+      [row(9100001, 'Session A', 9)],
+      [row(9100002, 'Session A1', 3), row(9100003, 'Session A2', 4)],
+      seasons([
+        { year: 2026, cm_id: 9100001, key: 'SUM:A', role: 'part' },
+        { year: 2025, cm_id: 9100002, key: 'SUM:A', role: 'part' },
+        { year: 2025, cm_id: 9100003, key: 'SUM:A', role: 'part' },
+      ]),
+      (r) => r.n
+    )
+    expect(compareData).toEqual([{ name: 'Session A', value: 7, pairKey: primaryData[0]?.pairKey }])
+  })
+
+  it('keeps a prior session nothing paired as its own item, and a current one too', () => {
+    const { primaryData, compareData } = pairedSummaryItems(
+      [row(9100001, 'Session A', 5)],
+      [row(9100002, 'Session B', 3), row(9100003, 'Session C', 2)],
+      seasons([]),
+      (r) => r.n
+    )
+    expect(compareData.map((c) => c.name)).toEqual(['Session B', 'Session C'])
+    const keys = [keyOf(primaryData, 'Session A'), ...compareData.map((c) => c.pairKey)]
+    expect(new Set(keys).size).toBe(3)
   })
 })

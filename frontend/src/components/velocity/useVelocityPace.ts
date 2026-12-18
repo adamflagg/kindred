@@ -11,7 +11,7 @@ import type { PaceModel } from './velocityPace'
 export function useVelocityPace(
   data: VelocityResponse | undefined,
   sortedBySession: readonly VelocityCurve[],
-  priorSessionMap: ReadonlyMap<number | string, PriorYearSessionSummary>,
+  priorSessionMap: ReadonlyMap<number, PriorYearSessionSummary>,
   comparisonYear: number | null,
   sessions: ReadonlyArray<{ cm_id: number; session_type?: string | null }>,
   fold: boolean
