@@ -21,6 +21,7 @@ import { UNIT_NAMES, getUnitForBunk } from '../../../utils/unitMapping'
 import { bunkToCode, type BunkSummary } from '../graphFilter'
 import { Chip } from '../../../kit/Chip'
 import { Checkbox } from '../../../kit/Checkbox'
+import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 
 export interface GraphFilterTreeProps {
   selectedUnits: string[]
@@ -185,7 +186,7 @@ export default function GraphFilterTree({
           placeholder="Search units or bunks..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="border-input focus:ring-ring w-full rounded border px-2 py-1.5 text-sm focus:ring-2 focus:outline-none"
+          className={`${KIT_FIELD_LOOKS.graphSearch} w-full`}
         />
       </div>
 

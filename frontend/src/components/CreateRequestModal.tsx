@@ -10,6 +10,7 @@ import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
 import { Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { SearchResults, SearchResultsEmpty, SearchResultsRow } from '../kit/SearchPanel'
+import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
 
 interface CreateRequestModalProps {
   sessionId: number
@@ -254,7 +255,7 @@ export default function CreateRequestModal({
                   placeholder="Search for requester..."
                   value={requesterSearch}
                   onChange={(e) => setRequesterSearch(e.target.value)}
-                  className="input-lodge pl-11"
+                  className={KIT_FIELD_LOOKS.lodgeIcon}
                 />
               </div>
               {requesterSearch && (
@@ -298,7 +299,7 @@ export default function CreateRequestModal({
                     placeholder="Search for target person..."
                     value={targetSearch}
                     onChange={(e) => setTargetSearch(e.target.value)}
-                    className="input-lodge pl-11"
+                    className={KIT_FIELD_LOOKS.lodgeIcon}
                   />
                 </div>
                 {targetSearch && (
@@ -360,7 +361,7 @@ export default function CreateRequestModal({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Any additional notes about this request..."
-                className="input-lodge min-h-[80px] resize-none"
+                className={KIT_FIELD_LOOKS.lodgeArea}
               />
             </div>
           </div>

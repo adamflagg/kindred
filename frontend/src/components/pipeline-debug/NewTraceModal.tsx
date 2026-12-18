@@ -27,6 +27,7 @@ import { LoadingBlock, Spinner } from '../../kit/States'
 import { DialogFrame } from '../../kit/DialogFrame'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Checkbox } from '../../kit/Checkbox'
+import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 
 const LOOK = TABLE_LOOK.trace
 
@@ -239,7 +240,7 @@ export function NewTraceModal({
                 placeholder="Search camper name..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 w-full rounded-lg border py-2 pr-3 pl-9 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
+                className={`${KIT_FIELD_LOOKS.traceSearch} w-full`}
               />
             </div>
 
@@ -306,7 +307,7 @@ export function NewTraceModal({
                 value={pastedCmIds}
                 onChange={(e) => setPastedCmIds(e.target.value)}
                 rows={2}
-                className="border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 flex-1 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
+                className={`${KIT_FIELD_LOOKS.traceArea} flex-1`}
               />
               <button
                 onClick={handleLoadPastedIds}
@@ -332,7 +333,7 @@ export function NewTraceModal({
                   setBrowseSessionFilter(e.target.value ? Number(e.target.value) : null)
                 }
                 aria-label="Session filter"
-                className="border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 w-32 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
+                className={`${KIT_FIELD_LOOKS.traceNumber} w-32`}
               />
               <NativeSelect
                 look="traceFilter"

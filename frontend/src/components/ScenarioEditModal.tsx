@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Modal } from '../kit/Modal'
+import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
 
 interface Scenario {
   id: string
@@ -115,7 +116,7 @@ function ScenarioEditForm({ scenario, onClose, onSave }: ScenarioEditFormProps) 
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g., Option A - Mixed Age Groups"
-          className="bg-background border-input focus:ring-primary w-full rounded-lg border px-4 py-2 focus:ring-2 focus:outline-none"
+          className={`${KIT_FIELD_LOOKS.scenario} w-full`}
         />
       </div>
 
@@ -129,7 +130,7 @@ function ScenarioEditForm({ scenario, onClose, onSave }: ScenarioEditFormProps) 
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Describe the purpose of this scenario..."
           rows={3}
-          className="bg-background border-input focus:ring-primary w-full resize-none rounded-lg border px-4 py-2 focus:ring-2 focus:outline-none"
+          className={`${KIT_FIELD_LOOKS.scenarioArea} w-full`}
         />
       </div>
 

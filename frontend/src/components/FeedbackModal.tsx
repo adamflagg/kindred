@@ -10,6 +10,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useDeployedVersions } from '../hooks/useDeployedVersions'
 import { queryKeys } from '../utils/queryKeys'
 import { Spinner } from '../kit/States'
+import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
 
 const MAX_SCREENSHOT_SIZE = 5 * 1024 * 1024 // 5MB
 
@@ -178,7 +179,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
           onPaste={handlePaste}
           placeholder="What happened? What did you expect?"
           rows={4}
-          className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:border-primary focus:ring-primary w-full rounded-xl border px-3 py-2 text-sm focus:ring-1 focus:outline-none"
+          className={`${KIT_FIELD_LOOKS.feedback} w-full`}
         />
       </div>
 
@@ -196,7 +197,7 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
           type="file"
           accept="image/*"
           onChange={handleFileChange}
-          className="text-foreground file:bg-muted file:text-foreground file:border-border w-full text-sm file:mr-3 file:rounded-lg file:border file:px-3 file:py-1.5 file:text-sm file:font-medium"
+          className={`${KIT_FIELD_LOOKS.file} w-full`}
         />
         {fileSizeError && <p className="mt-1 text-sm text-red-500">Screenshot must be under 5MB</p>}
         {screenshot && !fileSizeError && (

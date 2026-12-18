@@ -3,6 +3,7 @@ import { Chip, ChipButton } from '../../../kit/Chip'
 import { DisclosureButton } from '../../../kit/Disclosure'
 import { useEffect, useId, useRef, useState } from 'react'
 import { NativeSelect } from '../../../kit/NativeSelect'
+import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 
 const SWEEP_PANEL_STORAGE_KEY = 'solver-debug.sweep-panel-expanded'
 
@@ -339,7 +340,7 @@ export function SweepPanel({
                     }
                   }}
                   placeholder="90"
-                  className="w-16 rounded-lg border border-gray-200 px-2 py-1 text-sm"
+                  className={`${KIT_FIELD_LOOKS.sweep} w-16`}
                 />
                 <button
                   type="button"
@@ -368,7 +369,7 @@ export function SweepPanel({
               </label>
               <input
                 id={labelId}
-                className="mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-1.5 text-sm"
+                className={`${KIT_FIELD_LOOKS.sweepWide} mt-1.5 w-full`}
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="e.g. post-grade-spread-cleanup"
