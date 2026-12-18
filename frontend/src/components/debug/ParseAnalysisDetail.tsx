@@ -28,6 +28,7 @@ import type {
   ParseResultData,
 } from './types'
 import { LoadingBlock, Spinner } from '../../kit/States'
+import { Card } from '../../kit/CardSurface'
 
 interface ParseAnalysisDetailProps {
   camperName: string | null
@@ -137,7 +138,7 @@ function FieldRow({
   const originalText = dualResult?.original_text ?? field.original_text
 
   return (
-    <div className={`card-lodge border-l-4 ${fieldColorClass} overflow-hidden`}>
+    <Card className={`border-l-4 ${fieldColorClass} overflow-hidden`}>
       {/* Field header */}
       <div className="bg-parchment-50/50 dark:bg-bark-900/30 border-bark-100 dark:border-bark-700 flex items-center justify-between gap-3 border-b p-3">
         <div className="flex items-center gap-2">
@@ -196,7 +197,7 @@ function FieldRow({
           </div>
         </div>
       </div>
-    </div>
+    </Card>
   )
 }
 

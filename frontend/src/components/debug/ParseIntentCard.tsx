@@ -10,6 +10,7 @@ import { AlertCircle, Clock, Hash, MessageSquare, Target, Zap } from 'lucide-rea
 import { Chip } from '../../kit/Chip'
 import { REQUEST_TYPE_COLORS } from './types'
 import type { ParsedIntent } from './types'
+import { Card } from '../../kit/CardSurface'
 
 interface ParseIntentCardProps {
   intent: ParsedIntent
@@ -33,8 +34,8 @@ export function ParseIntentCard({ intent, index }: ParseIntentCardProps) {
   }
 
   return (
-    <div
-      className={`card-lodge hover:shadow-lodge-lg relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 ${colors.bg} !border-2 ${colors.border} `}
+    <Card
+      className={`hover:shadow-lodge-lg relative overflow-hidden transition-all duration-200 hover:-translate-y-0.5 ${colors.bg} !border-2 ${colors.border}`}
     >
       {/* Intent number badge */}
       <div
@@ -134,6 +135,6 @@ export function ParseIntentCard({ intent, index }: ParseIntentCardProps) {
       >
         Position in text: {intent.list_position}
       </div>
-    </div>
+    </Card>
   )
 }

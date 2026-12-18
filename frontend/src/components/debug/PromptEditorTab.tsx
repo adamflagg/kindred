@@ -19,6 +19,7 @@ import { useTheme } from '../../hooks/useTheme'
 import { Chip } from '../../kit/Chip'
 import { Keycap } from '../../kit/Keycap'
 import { LoadingBlock, Spinner } from '../../kit/States'
+import { Card } from '../../kit/CardSurface'
 
 /**
  * Format a prompt name for display
@@ -336,7 +337,7 @@ export function PromptEditorTab() {
       </div>
 
       {/* Editor container */}
-      <div className="card-lodge overflow-hidden">
+      <Card className="overflow-hidden">
         {/* Status bar */}
         <div className="border-bark-200/70 dark:border-bark-700/70 bg-parchment-100/50 dark:bg-bark-900/30 flex items-center justify-between gap-4 border-b-2 px-4 py-2.5">
           <div className="flex items-center gap-3 text-sm">
@@ -371,11 +372,11 @@ export function PromptEditorTab() {
             <div ref={editorRef} className="h-full overflow-hidden" />
           )}
         </div>
-      </div>
+      </Card>
 
       {/* Query error display */}
       {queryError && (
-        <div className="card-lodge !border-rose-200 bg-rose-50 p-4 dark:!border-rose-800 dark:bg-rose-950/30">
+        <Card tint="rose" pad="4">
           <div className="flex items-start gap-3">
             <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-rose-600" />
             <div>
@@ -387,12 +388,12 @@ export function PromptEditorTab() {
               </p>
             </div>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Save error display */}
       {updatePromptMutation.isError && (
-        <div className="card-lodge !border-rose-200 bg-rose-50 p-4 dark:!border-rose-800 dark:bg-rose-950/30">
+        <Card tint="rose" pad="4">
           <div className="flex items-start gap-3">
             <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-rose-600" />
             <div>
@@ -404,7 +405,7 @@ export function PromptEditorTab() {
               </p>
             </div>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Keyboard shortcut hint */}

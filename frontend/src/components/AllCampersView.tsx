@@ -55,6 +55,7 @@ import { Chip, ChipLink } from '../kit/Chip'
 import type { ChipTone } from '../kit/chipLooks'
 import { LoadingBlock, SpinnerRing } from '../kit/States'
 import { PageBandFrame } from '../kit/PageBand'
+import { Card } from '../kit/CardSurface'
 
 // Helper function to properly case a name
 function properCase(str: string | undefined): string {
@@ -540,7 +541,7 @@ export default function AllCampersView() {
       </PageBandFrame>
 
       {/* Results Section */}
-      <div className="dark:bg-card dark:border-border overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+      <Card surface="stone" className="overflow-hidden">
         {/* Results Header */}
         <div className="dark:border-border dark:bg-muted/30 flex items-center justify-between border-b border-stone-100 bg-stone-50/50 px-6 py-4">
           <div className="flex items-center gap-3">
@@ -755,7 +756,7 @@ export default function AllCampersView() {
             </div>
           </div>
         )}
-      </div>
+      </Card>
     </div>
   )
 }

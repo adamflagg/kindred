@@ -22,6 +22,7 @@ import type {
 } from '../../types/satisfaction'
 import type { BunkRequestsResponse, PersonsResponse } from '../../types/pocketbase-types'
 import { SourceField } from '../../types/sourceField'
+import { Card } from '../../kit/CardSurface'
 
 /** Augments a request with the resolved targetPerson used for sort + display.
  *  EnhancedBunkRequest itself doesn't declare targetPerson — we attach it in
@@ -199,7 +200,7 @@ export function BunkingStatusPanel({
   } = useMemo(() => partitionRequestsBySource(partitionInput), [partitionInput])
 
   return (
-    <div className="bg-card border-border overflow-hidden rounded-2xl border shadow-sm">
+    <Card surface="panel" className="overflow-hidden">
       {/* Header with integrated session/bunk status */}
       <div className="border-b border-amber-100 bg-amber-50/50 px-6 py-4 dark:border-amber-900/50 dark:bg-amber-950/40">
         <div className="flex items-start justify-between gap-4">
@@ -361,7 +362,7 @@ export function BunkingStatusPanel({
           </div>
         )}
       </div>
-    </div>
+    </Card>
   )
 }
 

@@ -14,6 +14,7 @@ import { StatusBadge } from '../StatusBadge'
 import { useYear } from '../../hooks/useCurrentYear'
 import type { SiblingWithEnrollment } from '../../hooks/camper/types'
 import { LoadingBlock } from '../../kit/States'
+import { Card, PanelBand } from '../../kit/CardSurface'
 
 interface SiblingsPanelProps {
   siblings: SiblingWithEnrollment[]
@@ -38,13 +39,8 @@ export function SiblingsPanel({
   const viewingYear = viewingYearProp ?? globalYear
 
   return (
-    <div className="bg-card border-border overflow-hidden rounded-2xl border shadow-sm">
-      <div className="bg-gradient-to-r from-pink-500 to-rose-500 px-5 py-4">
-        <h2 className="font-display flex items-center gap-2 text-lg font-bold text-white">
-          <Users className="h-5 w-5" />
-          {title}
-        </h2>
-      </div>
+    <Card surface="panel" className="overflow-hidden">
+      <PanelBand tone="pink" icon={<Users className="h-5 w-5" />} title={title} />
       <div className="p-5">
         {isLoading ? (
           <LoadingBlock variant="panel">Loading...</LoadingBlock>
@@ -136,7 +132,7 @@ export function SiblingsPanel({
           </div>
         )}
       </div>
-    </div>
+    </Card>
   )
 }
 

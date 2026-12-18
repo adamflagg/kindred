@@ -13,6 +13,7 @@ import { SourceField } from '../../types/sourceField'
 import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
 import { LoadingBlock, Spinner } from '../../kit/States'
+import { Card } from '../../kit/CardSurface'
 
 /** Tone per source field; a field with no entry draws no colour (as before). */
 const LIST_SOURCE_TONE: Partial<Record<string, ChipTone>> = {
@@ -60,7 +61,7 @@ export function ParseAnalysisList({
   }
 
   return (
-    <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 p-2">
+    <Card tint="parchment" pad="2">
       <div className="custom-scrollbar max-h-[600px] space-y-1.5 overflow-y-auto pr-1">
         {items.map((item) => {
           const isSelected = item.id === selectedId
@@ -153,6 +154,6 @@ export function ParseAnalysisList({
           )
         })}
       </div>
-    </div>
+    </Card>
   )
 }

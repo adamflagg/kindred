@@ -11,6 +11,7 @@ import type { PipelineRun } from './types'
 import { Chip } from '../../kit/Chip'
 import { Spinner } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
+import { Card } from '../../kit/CardSurface'
 
 interface PipelineRunSelectorProps {
   runs: PipelineRun[]
@@ -98,7 +99,7 @@ export function PipelineRunSelector({
 
       {/* Metadata panel for selected run */}
       {selectedRun && (
-        <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 p-3">
+        <Card tint="parchment" pad="3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             {/* Status breakdown */}
             <div
@@ -161,7 +162,7 @@ export function PipelineRunSelector({
               </span>
             )}
           </div>
-        </div>
+        </Card>
       )}
     </div>
   )

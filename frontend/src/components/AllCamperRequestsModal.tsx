@@ -15,6 +15,7 @@ import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-
 import { LoadingBlock } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
+import { Card } from '../kit/CardSurface'
 
 export interface AllCamperRequestsModalProps {
   isOpen: boolean
@@ -52,7 +53,7 @@ function RequestCard({
   personMap?: Map<number, PersonsResponse>
 }) {
   return (
-    <article className="border-border bg-card overflow-hidden rounded-xl border">
+    <Card as="article" surface="flat" className="overflow-hidden">
       <header className="border-border/60 from-forest-50/50 dark:from-forest-900/10 grid grid-cols-[1fr_auto] items-center gap-3 border-b bg-gradient-to-b to-transparent px-4 py-3">
         <RequestEditableHeader
           request={request}
@@ -149,7 +150,7 @@ function RequestCard({
           {((request.confidence_score ?? 0) * 100).toFixed(0)}%
         </span>
       </footer>
-    </article>
+    </Card>
   )
 }
 

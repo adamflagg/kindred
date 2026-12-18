@@ -68,6 +68,7 @@ import { buildMovedRows, MOVED_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { SpinnerRing } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Chip } from '../kit/Chip'
+import { Card } from '../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.scenarioChanges
 
@@ -1090,7 +1091,7 @@ export default function ScenarioComparisonPage() {
 
             {/* Changes Table View */}
             {viewMode === 'changes' && (
-              <div className="card-lodge overflow-hidden">
+              <Card className="overflow-hidden">
                 <table className={LOOK.table}>
                   <thead className={LOOK.thead}>
                     <tr>
@@ -1162,7 +1163,7 @@ export default function ScenarioComparisonPage() {
                       No changes to display
                     </div>
                   )}
-              </div>
+              </Card>
             )}
           </>
         )}
@@ -1205,7 +1206,7 @@ export function ValidationSection({
       emptyMessage="No validation data available"
     >
       {() => (
-        <div className="card-lodge mb-6 overflow-hidden">
+        <Card className="mb-6 overflow-hidden">
           {/* Tinted header band — matches SolverProgressModal pattern */}
           <div className="border-border bg-forest-50 dark:bg-forest-900/20 flex items-center gap-2 border-b px-4 py-3">
             <CheckCircle2 className="text-forest-600 dark:text-forest-400 h-5 w-5" />
@@ -1229,7 +1230,7 @@ export function ValidationSection({
               isProduction={rightScenarioId === 'production'}
             />
           </div>
-        </div>
+        </Card>
       )}
     </QueryGuard>
   )
@@ -1358,11 +1359,8 @@ function BunkComparisonCard({
   const movedInOrigins = new Map(comparison.movedIn.map((c) => [c.camper.personCmId, c.fromBunk]))
 
   return (
-    <div
-      className={clsx(
-        'card-lodge overflow-hidden transition-all',
-        hasChanges && 'ring-2 ring-amber-400/50'
-      )}
+    <Card
+      className={clsx('overflow-hidden transition-all', hasChanges && 'ring-2 ring-amber-400/50')}
     >
       {/* Bunk Header */}
       <div
@@ -1433,7 +1431,7 @@ function BunkComparisonCard({
           </div>
         </div>
       </div>
-    </div>
+    </Card>
   )
 }
 

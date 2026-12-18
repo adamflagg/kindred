@@ -52,6 +52,7 @@ import type {
   SiblingWithEnrollment,
 } from '../hooks/camper/types'
 import { SpinnerRing } from '../kit/States'
+import { Card } from '../kit/CardSurface'
 
 /**
  * Format pronouns display - use actual pronouns fields from V2 schema
@@ -429,11 +430,11 @@ export default function CamperDetail() {
             )}
           </RecordCardHead>
 
-          <div className="bg-card border-border rounded-2xl border p-6 shadow-sm">
+          <Card surface="panel" pad="6">
             <p className="text-muted-foreground">
               This person has no active enrollments for {currentYear}.
             </p>
-          </div>
+          </Card>
         </div>
       )
     }

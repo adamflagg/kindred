@@ -10,6 +10,7 @@ import type { ChipTone } from '../../kit/chipLooks'
 import { sourceFieldTone } from '../../utils/sourceFieldColors'
 import FirstPickBadge from './FirstPickBadge'
 import { KeyValueRow } from '../../kit/KeyValue'
+import { Card, PanelFold } from '../../kit/CardSurface'
 
 interface ParsedRequestsPanelProps {
   requests: EnhancedBunkRequest[]
@@ -32,28 +33,19 @@ export function ParsedRequestsPanel({ requests }: ParsedRequestsPanelProps) {
   }
 
   return (
-    <div className="bg-card border-border overflow-hidden rounded-2xl border shadow-sm">
-      <button
-        onClick={() => setIsExpanded(!isExpanded)}
-        className="bg-muted/30 hover:bg-muted/50 flex w-full items-center justify-between px-6 py-4 transition-colors"
-      >
-        <div className="flex items-center gap-3">
-          <div className="rounded-lg bg-purple-100 p-2 dark:bg-purple-900/30">
-            <Bug className="h-5 w-5 text-purple-600 dark:text-purple-400" />
-          </div>
-          <div className="text-left">
-            <h2 className="font-display text-foreground text-lg font-bold">Parsed Bunk Requests</h2>
-            <p className="text-muted-foreground text-xs">
-              {requests.length} request{requests.length !== 1 ? 's' : ''} — Admin debug view
-            </p>
-          </div>
-        </div>
-        {isExpanded ? (
-          <ChevronDown className="text-muted-foreground h-5 w-5" />
-        ) : (
-          <ChevronRight className="text-muted-foreground h-5 w-5" />
-        )}
-      </button>
+    <Card surface="panel" className="overflow-hidden">
+      <PanelFold
+        tone="muted"
+        chip={{ tint: 'purple', icon: Bug }}
+        title="Parsed Bunk Requests"
+        sub={
+          <>
+            {requests.length} request{requests.length !== 1 ? 's' : ''} — Admin debug view
+          </>
+        }
+        open={isExpanded}
+        onToggle={() => setIsExpanded(!isExpanded)}
+      />
 
       {isExpanded && (
         <div className="p-6">
@@ -76,7 +68,7 @@ export function ParsedRequestsPanel({ requests }: ParsedRequestsPanelProps) {
           )}
         </div>
       )}
-    </div>
+    </Card>
   )
 }
 
