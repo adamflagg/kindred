@@ -13,6 +13,7 @@ import { formatCount, formatSignedCount, formatSignedPercent } from '../../utils
 import { deltaInk } from '../../utils/deltaTokens'
 import { useTableSort } from '../../hooks/useTableSort'
 import { TableSortHeader } from '../../kit/TableSortHeader'
+import { Chip } from '../../kit/Chip'
 import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
 import { TABLE_LOOK } from '../../kit/tableLooks'
@@ -193,13 +194,16 @@ export function ComparisonSummaryTable({
                   <td className={`${LOOK.tdDelta} ${changeClass}`}>
                     <span className="flex items-center justify-end gap-1">
                       {isNew ? (
-                        <span className="bg-forest-100 text-forest-700 dark:bg-forest-900/30 dark:text-forest-300 rounded px-1.5 py-0.5 text-xs font-medium">
+                        <Chip
+                          shape="r-1.5x0.5-xs-m"
+                          tone="forest-100.forest-700.d-forest-900_30.forest-300"
+                        >
                           NEW
-                        </span>
+                        </Chip>
                       ) : isGone ? (
-                        <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400">
+                        <Chip shape="r-1.5x0.5-xs-m" tone="red-100.red-700.d-red-900_30.red-400">
                           GONE
-                        </span>
+                        </Chip>
                       ) : (
                         <>
                           <Icon className="h-4 w-4" />

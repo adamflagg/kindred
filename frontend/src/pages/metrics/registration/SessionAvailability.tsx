@@ -11,6 +11,7 @@ import {
 } from '../../../hooks/useSessionAvailability'
 import { splitCampAndQuest } from '../../../utils/sessionUtils'
 import { sessionName } from '../../../utils/sessionName'
+import { Chip, ChipButton } from '../../../kit/Chip'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { WaitlistTooltip } from '../../../components/metrics/WaitlistTooltip'
 import { useDrilldown } from '../../../hooks/useDrilldown'
@@ -229,9 +230,9 @@ function SessionRow({
       {/* WL pill column */}
       <td className={LOOK.td}>
         {hasWaitlist ? (
-          <button
-            type="button"
-            className="inline-flex cursor-pointer items-center justify-center rounded-full border border-amber-400 bg-amber-50 px-1.5 text-[10px] font-bold text-amber-800 dark:border-amber-600 dark:bg-amber-900/30 dark:text-amber-400"
+          <ChipButton
+            shape="full-1.5x0-10-b+f+border+cursor-pointer+justify-center"
+            tone="amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400"
             onMouseEnter={(e) =>
               onHover?.(e, genderData.waitlisted, gender, genderData.waitlisted_persons)
             }
@@ -248,7 +249,7 @@ function SessionRow({
             }
           >
             {formatCount(genderData.waitlisted)}
-          </button>
+          </ChipButton>
         ) : (
           <span className="text-muted-foreground">&mdash;</span>
         )}
@@ -312,9 +313,9 @@ function AGSessionRow({
       {/* WL pill column */}
       <td className={LOOK.td}>
         {hasWaitlist ? (
-          <button
-            type="button"
-            className="inline-flex cursor-pointer items-center justify-center rounded-full border border-amber-400 bg-amber-50 px-1.5 text-[10px] font-bold text-amber-800 dark:border-amber-600 dark:bg-amber-900/30 dark:text-amber-400"
+          <ChipButton
+            shape="full-1.5x0-10-b+f+border+cursor-pointer+justify-center"
+            tone="amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400"
             onMouseEnter={(e) => onHover?.(e, session.waitlisted, '', session.waitlisted_persons)}
             onMouseMove={(e) => onMove?.(e)}
             onMouseLeave={() => onLeave?.()}
@@ -323,7 +324,7 @@ function AGSessionRow({
             }
           >
             {formatCount(session.waitlisted)}
-          </button>
+          </ChipButton>
         ) : (
           <span className="text-muted-foreground">&mdash;</span>
         )}
@@ -381,16 +382,16 @@ function TeenSessionRow({
       {/* WL pill column */}
       <td className={LOOK.td}>
         {hasWaitlist ? (
-          <button
-            type="button"
-            className="inline-flex cursor-pointer items-center justify-center rounded-full border border-amber-400 bg-amber-50 px-1.5 text-[10px] font-bold text-amber-800 dark:border-amber-600 dark:bg-amber-900/30 dark:text-amber-400"
+          <ChipButton
+            shape="full-1.5x0-10-b+f+border+cursor-pointer+justify-center"
+            tone="amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400"
             onMouseEnter={(e) => onHover?.(e, session.waitlisted, '', session.waitlisted_persons)}
             onMouseMove={(e) => onMove?.(e)}
             onMouseLeave={() => onLeave?.()}
             onClick={() => onTeenCellClick?.(session.session_type, session.session_name)}
           >
             {formatCount(session.waitlisted)}
-          </button>
+          </ChipButton>
         ) : (
           <span className="text-muted-foreground">&mdash;</span>
         )}
@@ -427,9 +428,12 @@ function Legend() {
         {
           key: 'total',
           swatch: (
-            <span className="inline-flex items-center justify-center rounded-full border border-amber-400 bg-amber-50 px-1.5 text-[10px] font-bold text-amber-800 dark:border-amber-600 dark:bg-amber-900/30 dark:text-amber-400">
+            <Chip
+              shape="full-1.5x0-10-b+f+border+justify-center"
+              tone="amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400"
+            >
               12
-            </span>
+            </Chip>
           ),
           label: 'Waitlisted (total)',
         },

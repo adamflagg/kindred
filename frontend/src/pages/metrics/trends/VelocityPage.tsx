@@ -43,7 +43,6 @@ import {
   VelocityControls,
   SessionBreakdownTable,
   WeeklyDeltaTable,
-  MUTED_PILL_CLASS,
   vsPriorSamePoint,
   todayWeekNumber,
   buildLegendLabels,
@@ -85,6 +84,7 @@ import { VelocityPaceCard } from '../../../components/velocity/VelocityPaceCard'
 import { useVelocityPace } from '../../../components/velocity/useVelocityPace'
 import { genderNote } from '../../../components/metrics/genderNotes'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
+import { Chip } from '../../../kit/Chip'
 import { DELTA_INK, deltaInk } from '../../../utils/deltaTokens'
 import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 import { useLiveSync } from '../../../hooks/useLiveSync'
@@ -453,7 +453,15 @@ export default function VelocityPage() {
             accessor: (session, priorSession) => {
               // A session the comparison year has no match for is new, not missing data
               if (!priorSession && comparisonYear != null) {
-                return <span className={MUTED_PILL_CLASS}>new</span>
+                return (
+                  <Chip
+                    shape="full-2x0.5-xs-m"
+                    tone="muted.muted-foreground.nodark"
+                    className="ml-1.5"
+                  >
+                    new
+                  </Chip>
+                )
               }
               // Same point last year, not last year's final (#3209 row 19)
               const vsPrior = vsPriorSamePoint(

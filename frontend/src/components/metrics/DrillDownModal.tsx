@@ -27,6 +27,7 @@ import { useDrilldownAttendees } from '../../hooks/useDrilldownAttendees'
 import { sessionName } from '../../utils/sessionName'
 import { buildCsvContent, downloadCsv as triggerCsvDownload } from '../../utils/csvExport'
 import { campToday, formatLongDate } from '../../kit/dates'
+import { Chip } from '../../kit/Chip'
 import { csvFilename, type RowsMode } from './exportFilename'
 import { Segmented } from '../../kit/Segmented'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../kit/DefinitionNotes'
@@ -586,7 +587,9 @@ export function DrillDownModal({
           {`${attendee.preferred_name ?? attendee.first_name} ${attendee.last_name}`}
         </Link>
         {attendee.is_returning && (
-          <span className="bg-primary/10 text-primary ml-1.5 rounded px-1 py-0.5 text-xs">R</span>
+          <Chip shape="r-1x0.5-xs" tone="primary_10.primary.nodark" className="ml-1.5">
+            R
+          </Chip>
         )}
       </td>
       <td className={LOOK.tdMid}>{attendee.grade ?? '—'}</td>
@@ -634,9 +637,13 @@ export function DrillDownModal({
         <td className={LOOK.td}>
           {getEnrolledDisplay(attendee) !== '—' ? getEnrolledDisplay(attendee) : '—'}
           {!attendee.is_returning && (
-            <span className="ml-1.5 rounded bg-amber-100 px-1 py-0.5 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
+            <Chip
+              shape="r-1x0.5-xs"
+              tone="amber-100.amber-800.d-amber-900_30.amber-400"
+              className="ml-1.5"
+            >
               DNR
-            </span>
+            </Chip>
           )}
         </td>
       )}
