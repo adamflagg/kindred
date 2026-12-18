@@ -242,7 +242,8 @@
     "kit/registry/states.tsx#state": 46,
     "kit/registry/tables.tsx#table": 40,
     "kit/registry/tabs.tsx#page-tabs": 34,
-    "kit/registry/tabs.tsx#switch": 31
+    "kit/registry/tabs.tsx#switch": 31,
+    "kit/registry/tiles.tsx#tile": 6
   },
   "capturedFamilies": [
     "avatar",
