@@ -339,11 +339,17 @@ func TestCallAPIProcessor_ConflictIsPlain(t *testing.T) {
 // process_requests is skipped there (not run and failed), so it never calls the route for a
 // season outside the synced pair.
 func TestHistoricalFullRunNeverCallsProcessRequests(t *testing.T) {
-	t.Setenv("IS_DOCKER", "true")
+	t.Parallel()
+	idx := slices.IndexFunc(syncJobMeta, func(m JobMeta) bool { return m.ID == "process_requests" })
+	if idx < 0 {
+		t.Fatal("process_requests is not in the registry")
+	}
+	if !syncJobMeta[idx].SyncedSeasonsOnly {
+		t.Error("process_requests must be SyncedSeasonsOnly so a historical full run skips it")
+	}
+	// GetDefaultUnifiedSyncJobs skips a SyncedSeasonsOnly job when isSyncedSeason is false
+	// (the IS_DOCKER gate is covered in registry_test.go).
 	if slices.Contains(GetDefaultUnifiedSyncJobs(true, false), "process_requests") {
 		t.Error("a historical full run must not queue process_requests")
-	}
-	if !slices.Contains(GetDefaultUnifiedSyncJobs(true, true), "process_requests") {
-		t.Error("a synced-season full run must still queue process_requests")
 	}
 }

@@ -7,6 +7,7 @@ Lives under tests/unit/api/ so this dir's conftest applies AUTH_MODE=bypass befo
 
 import asyncio
 import logging
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -27,7 +28,7 @@ _RESULT = {
 }
 
 
-def _post(year: int):
+def _post(year: int) -> Any:
     return client.post("/api/internal/process-requests", json={"year": year, "session": "all"})
 
 
@@ -164,7 +165,7 @@ class TestLogLevelRestore:
             force=False,
             debug=False,
             trace=kw.get("trace", False),
-            **({"collect_traces": False}),
+            collect_traces=False,
         )
 
     @pytest.mark.asyncio
