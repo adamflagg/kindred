@@ -488,6 +488,25 @@ async def test_a_holder_and_an_aid_not_running_session_are_both_not_running() ->
     assert _not_running(out) == {1001: False, 1002: True, 1003: True}
 
 
+@pytest.mark.asyncio
+async def test_an_ag_child_of_a_not_running_main_is_not_running() -> None:
+    repo = _repo(
+        SessionRef(cm_id=1001, session_type="main"),
+        SessionRef(cm_id=1002, session_type="main"),
+        SessionRef(cm_id=1101, session_type="ag", parent_id=1001),
+        SessionRef(cm_id=1102, session_type="ag", parent_id=1002),
+    )
+    out = await _service(repo, not_running=frozenset({1001})).read(YEAR)
+    assert _not_running(out) == {1001: True, 1002: False, 1101: True, 1102: False}
+
+
+@pytest.mark.asyncio
+async def test_an_ag_child_of_a_holder_main_is_not_running() -> None:
+    repo = _repo(SessionRef(cm_id=1001, session_type="main"), SessionRef(cm_id=1101, session_type="ag", parent_id=1001))
+    repo.holders = frozenset({1001})
+    assert _not_running(await _service(repo).read(YEAR)) == {1001: True, 1101: True}
+
+
 def _lineage_pb(rows: list[Any]) -> tuple[MagicMock, MagicMock]:
     pb = MagicMock()
     lineages = MagicMock()

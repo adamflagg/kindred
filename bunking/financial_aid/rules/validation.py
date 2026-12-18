@@ -13,7 +13,7 @@ listing NO sessions (a season nothing has synced yet) warns instead of passing.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
@@ -108,13 +108,17 @@ def _ag_children(context: ValidationContext | None) -> frozenset[int]:
     return frozenset(r.cm_id for r in context.sessions if r.session_type == "ag" and r.parent_id)
 
 
+def with_ag_children_of(listed: Iterable[int], sessions: Iterable[SessionRef]) -> frozenset[int]:
+    """`listed` plus the AG sessions whose parent is in it (spec §7.1: derived, never stored). The one rule for
+    "an AG session under a not-running main is not running", shared by validation and the season-facts read."""
+    listed_set = set(listed)
+    children = {r.cm_id for r in sessions if r.parent_id in listed_set and r.session_type == "ag"}
+    return frozenset(listed_set | children)
+
+
 def _not_running(rules: AidRules, context: ValidationContext | None) -> frozenset[int]:
     """Sessions finance marked not running, and the AG sessions under them (spec §7.1: derived, never stored)."""
-    listed = set(rules.cost.not_running_session_cm_ids)
-    children = {
-        r.cm_id for r in (context.sessions if context else []) if r.parent_id in listed and r.session_type == "ag"
-    }
-    return frozenset(listed | children)
+    return with_ag_children_of(rules.cost.not_running_session_cm_ids, context.sessions if context else [])
 
 
 def _retired(context: ValidationContext | None) -> frozenset[int]:

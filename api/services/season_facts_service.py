@@ -9,7 +9,7 @@ from typing import Any, Protocol
 
 from api.schemas.season_facts import SeasonFactsOut, SessionPriceOut
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
-from bunking.financial_aid.rules.validation import SessionRef
+from bunking.financial_aid.rules.validation import SessionRef, with_ag_children_of
 
 
 class SeasonLockedError(Exception):
@@ -93,6 +93,8 @@ class SeasonFactsService:
         not_running = await self._not_running(year) if self._not_running is not None else frozenset()
         # A placeholder/duplicate lineage row marks a holder session too (it never takes a price).
         not_running = not_running | await self._repo.fetch_holder_cm_ids(year)
+        # An AG session under a not-running main is not running either (the same rule the aid validation applies).
+        not_running = with_ag_children_of(not_running, await self._repo.fetch_session_refs(year))
         return SeasonFactsOut(
             year=year,
             application_deadline=facts.application_deadline,
