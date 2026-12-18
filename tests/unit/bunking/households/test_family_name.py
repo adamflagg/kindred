@@ -131,6 +131,21 @@ def test_an_adult_surname_is_the_structured_column_else_the_trailing_token() -> 
     assert adult_surname(_Adult("")) == ""
 
 
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [
+        ("Smith, Mary", ""),
+        ("Pat Smith and Chris Lee", ""),
+        ("Pat Smith & Chris Lee", ""),
+        ("Mary Smith Jr.", "Smith"),
+        ("Mary Smith (mom)", "Smith"),
+        ("Mary (mom)", ""),
+    ],
+)
+def test_a_typed_name_that_is_not_one_persons_name_names_nobody(typed: str, expected: str) -> None:
+    assert adult_surname(_Adult(typed)) == expected
+
+
 # --- the household journey: the union across the years it shows ---------------------------------------------------
 
 

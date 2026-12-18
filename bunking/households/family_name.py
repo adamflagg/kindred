@@ -4,8 +4,10 @@ Owner ruling 2026-12-17 (it supersedes 2026-12-11's "every child enrolled that s
 SESSION TOGETHER, not 'enrolled ever this year in any program'." Each surface names a household from the children in
 the session or requests it shows, and hands them here; the frontend displays the label the API sends and never
 recomputes it. Owner ruling 2026-12-17, same day, for a household with no child at the weekend: "use the kids at the
-weekend, and if there's none, use the adults at the weekend. B." Before this module the rule had four implementations (two TypeScript, two Python) that disagreed on
-their inputs and tie-breaks.
+weekend, and if there's none, use the adults at the weekend. B."
+
+Before this module the rule had four implementations (two TypeScript, two Python) that disagreed on their inputs and
+tie-breaks.
 
 The parts, each decided once:
 
@@ -39,6 +41,7 @@ Out of scope (the issue's own): person-grain parties (an adult weekend guest kee
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Sequence
 from typing import Any, Protocol
 
@@ -54,6 +57,9 @@ class FamilyChild(Protocol):
 
     @property
     def age(self) -> float | None: ...
+
+
+_NAME_SUFFIXES = frozenset({"jr", "sr", "ii", "iii", "iv"})
 
 
 class FamilyAdult(Protocol):
@@ -80,7 +86,13 @@ def adult_surname(adult: FamilyAdult) -> str:
     structured = (adult.last_name or "").strip()
     if structured:
         return structured
-    words = (adult.display_name or "").split()
+    typed = re.sub(r"\([^)]*\)", " ", adult.display_name or "")
+    # "Smith, Mary" and "Pat Smith and Chris Lee" are not one person's "First Last".
+    if "," in typed or "&" in typed or re.search(r"\band\b", typed, re.IGNORECASE):
+        return ""
+    words = typed.split()
+    while len(words) > 2 and words[-1].rstrip(".").casefold() in _NAME_SUFFIXES:
+        words.pop()
     return words[-1] if len(words) >= 2 else ""
 
 

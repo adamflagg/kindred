@@ -229,7 +229,7 @@ class LodgingAttributionService:
         roster groups a weekend's active-enrolled attendees by the person's household the same way
         (`_build_household_parties`), so a queue row and that weekend's card read the same children -- and the adults
         are its paired Adult Reg attendees, which the roster folds onto the card. An adult weekend enrols adults
-        directly. One read per weekend, not per row, under the board reads' own semaphore.
+        directly. One read per weekend, not per row, under its own semaphore of the same width.
         """
         pb_id_by_cm_id = {_i(s, "cm_id"): _s(s, "id") for s in sessions}
         type_by_cm_id = {_i(s, "cm_id"): _s(s, "session_type") for s in sessions}
