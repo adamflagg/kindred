@@ -1,6 +1,7 @@
 import { ChevronRight, Minus, TrendingDown, TrendingUp } from 'lucide-react'
 import type { ComponentType, KeyboardEvent, ReactNode } from 'react'
 
+import { Chip } from './Chip'
 import { DefRef } from './DefinitionNotes'
 import { Money } from './MoneyText'
 
@@ -616,7 +617,9 @@ export function TierHeroCard({
           <h3 className="text-lg font-bold">{title}</h3>
           <p className={`text-sm ${accent}`}>{date}</p>
         </div>
-        <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium">{chip}</span>
+        <Chip shape="full-2.5x0.5-xs-m" tone="white_20.noink.nodark">
+          {chip}
+        </Chip>
       </div>
 
       {upcoming ? (
