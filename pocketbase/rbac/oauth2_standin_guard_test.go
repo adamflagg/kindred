@@ -47,6 +47,46 @@ func TestOAuth2SignInRefusesStandInRows(t *testing.T) {
 			},
 		},
 		{
+			Name:           "sign-in by an identity already linked to a stand-in row is refused",
+			Method:         http.MethodPost,
+			URL:            "/api/collections/users/auth-with-oauth2",
+			Body:           oauth2Body(""),
+			TestAppFactory: factory,
+			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, _ *core.ServeEvent) {
+				row, err := ensureViewAsPersona(app, perms)
+				if err != nil {
+					t.Fatalf("ensureViewAsPersona: %v", err)
+				}
+				link := core.NewExternalAuth(app)
+				link.SetCollectionRef(row.Collection().Id)
+				link.SetRecordRef(row.Id)
+				link.SetProvider(testOAuth2Provider)
+				link.SetProviderId("idp-linked")
+				mustSave(t, app, link)
+				useMockIDP(t, &auth.AuthUser{Id: "idp-linked", Email: "someone@example.com", Name: "Noah Kim"})
+			},
+			ExpectedStatus:     http.StatusForbidden,
+			NotExpectedContent: []string{`"token"`},
+		},
+		{
+			Name:           "sign-in to a row with a stand-in id and an ordinary email is refused",
+			Method:         http.MethodPost,
+			URL:            "/api/collections/users/auth-with-oauth2",
+			Body:           oauth2Body(""),
+			TestAppFactory: factory,
+			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, _ *core.ServeEvent) {
+				u := createUserWithID(t, app, "va0123456789abc", "plain@example.com", false, perms)
+				u.SetVerified(true)
+				mustSave(t, app, u)
+				useMockIDP(t, &auth.AuthUser{Id: "idp-idshape", Email: "plain@example.com", Name: "Noah Kim"})
+			},
+			ExpectedStatus:     http.StatusForbidden,
+			NotExpectedContent: []string{`"token"`},
+			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
+				assertNoExternalAuth(t, app, "idp-idshape")
+			},
+		},
+		{
 			Name:           "a normal staff sign-in still works while a stand-in exists",
 			Method:         http.MethodPost,
 			URL:            "/api/collections/users/auth-with-oauth2",
