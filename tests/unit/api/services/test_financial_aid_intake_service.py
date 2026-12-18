@@ -365,7 +365,7 @@ async def test_a_request_moving_onto_a_withdrawn_requests_session_commits_whiche
     store = seeded_store()
     # Two households file for one camper; the camper is enrolled in two sessions and each
     # household's option text picks one.
-    store.fa_rows.append(fa_row(1000011, 1000002, summer="Taste of Camp", summer_ask=900.0, total_gross_income=60000.0))
+    store.fa_rows.append(fa_row(1000011, 1000002, summer="Starter Camp", summer_ask=900.0, total_gross_income=60000.0))
     store.attendees.append(AttendeeRow(1000011, 1000001, 1000104, 2))
     service = FinancialAidIntakeService(store)
     await service.build(YEAR)
@@ -378,7 +378,7 @@ async def test_a_request_moving_onto_a_withdrawn_requests_session_commits_whiche
         "active",
     )
     assert second.id < first.id
-    # The first household drops its answer and the camper cancels Taste of Camp 1: the second
+    # The first household drops its answer and the camper cancels Starter Camp 1: the second
     # request re-resolves onto Session 2 in the same run that withdraws the first.
     store.fa_rows[0] = fa_row(1000011, 1000001, total_gross_income=85000.0)
     store.attendees[-1] = AttendeeRow(1000011, 1000001, 1000104, 32)

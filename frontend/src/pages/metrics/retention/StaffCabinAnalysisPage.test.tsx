@@ -660,7 +660,7 @@ describe('StaffCabinAnalysisPage', () => {
       // Mock campSessions with dates that differ from alphabetical order
       ;(useMetricsSession as Mock).mockReturnValue({
         campSessions: [
-          { name: 'Taste of Camp', start_date: '2025-06-01' },
+          { name: 'Starter Camp', start_date: '2025-06-01' },
           { name: 'Session 1', start_date: '2025-06-15' },
           { name: 'Session 2', start_date: '2025-07-01' },
         ],
@@ -679,7 +679,7 @@ describe('StaffCabinAnalysisPage', () => {
                 { bunkName: 'B-1', baseCount: 10, returnedCount: 7, retentionRate: 0.7 },
               ],
               [
-                'Taste of Camp',
+                'Starter Camp',
                 { bunkName: 'B-2', baseCount: 10, returnedCount: 7, retentionRate: 0.7 },
               ],
               [
@@ -690,7 +690,7 @@ describe('StaffCabinAnalysisPage', () => {
           }),
         ],
         // Hook returns alphabetical order
-        sessions: ['Session 1', 'Session 2', 'Taste of Camp'],
+        sessions: ['Session 1', 'Session 2', 'Starter Camp'],
         bunkStaff: new Map(),
         isLoading: false,
         error: null,
@@ -702,8 +702,8 @@ describe('StaffCabinAnalysisPage', () => {
       const headers = screen.getAllByRole('columnheader')
       const sessionHeaders = headers.filter((h) => !h.textContent.match(/staff|overall/i))
 
-      // Should be chronological: Taste of Camp, Session 1, Session 2
-      expect(sessionHeaders[0]!.textContent).toBe('Taste of Camp')
+      // Should be chronological: Starter Camp, Session 1, Session 2
+      expect(sessionHeaders[0]!.textContent).toBe('Starter Camp')
       expect(sessionHeaders[1]!.textContent).toBe('Session 1')
       expect(sessionHeaders[2]!.textContent).toBe('Session 2')
     })

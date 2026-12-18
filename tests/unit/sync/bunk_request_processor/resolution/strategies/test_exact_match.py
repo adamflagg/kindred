@@ -803,14 +803,14 @@ class TestResolveSessionHandling:
         target2 = Person(cm_id=1000777, first_name="Olivia", last_name="Chen")
         target3 = Person(cm_id=1000777, first_name="Olivia", last_name="Chen")
         attendee_info = {
-            1000001: {"session_cm_id": 1235405},
-            1000777: {"session_cm_id": 1235405, "session_cm_ids": [1235405]},
+            1000001: {"session_cm_id": 9235405},
+            1000777: {"session_cm_id": 9235405, "session_cm_ids": [9235405]},
         }
 
         result = strategy.resolve(
             name="Olivia Chen",
             requester_cm_id=1000001,
-            session_cm_id=1235405,
+            session_cm_id=9235405,
             year=2026,
             candidates=[target1, target2, target3],
             attendee_info=attendee_info,

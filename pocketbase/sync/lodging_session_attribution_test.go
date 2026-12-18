@@ -37,11 +37,11 @@ func TestParseCampMinderTimestamp(t *testing.T) {
 func TestLoadSessionWindowsReadsDateFields(t *testing.T) {
 	t.Parallel()
 	app := newSyncTestApp(t)
-	addSession(t, app, 1309514, "Family Camp 1", "family",
+	addSession(t, app, 9309514, "Family Camp 1", "family",
 		"2025-05-23 07:00:00.000Z", "2025-05-26 07:00:00.000Z", 2025)
-	addSession(t, app, 1335115, "Women's Weekend", "adult",
+	addSession(t, app, 9335115, "Women's Weekend", "adult",
 		"2025-10-16 07:00:00.000Z", "2025-10-19 07:00:00.000Z", 2025)
-	addSession(t, app, 1235404, "Session 2", "summer",
+	addSession(t, app, 9235404, "Session 2", "summer",
 		"2025-06-25 07:00:00.000Z", "2025-07-10 07:00:00.000Z", 2025)
 
 	got, err := LoadSessionWindows(app, 2025, []string{"family"})
@@ -52,8 +52,8 @@ func TestLoadSessionWindowsReadsDateFields(t *testing.T) {
 		t.Fatalf("expected 1 family session, got %d", len(got))
 	}
 	for _, w := range got {
-		if w.CMID != 1309514 {
-			t.Errorf("CMID = %d, want 1309514", w.CMID)
+		if w.CMID != 9309514 {
+			t.Errorf("CMID = %d, want 9309514", w.CMID)
 		}
 		if w.Start.UTC().Format("2006-01-02") != "2025-05-23" {
 			t.Errorf("Start = %s; the date field did not parse", w.Start.UTC())
@@ -70,9 +70,9 @@ func TestLoadSessionWindowsReadsDateFields(t *testing.T) {
 func TestBuildHouseholdSessionIndexUsesActiveEnrollmentOnly(t *testing.T) {
 	t.Parallel()
 	app := newSyncTestApp(t)
-	fc1 := addSession(t, app, 1309514, "Family Camp 1", "family",
+	fc1 := addSession(t, app, 9309514, "Family Camp 1", "family",
 		"2025-05-23 07:00:00.000Z", "2025-05-26 07:00:00.000Z", 2025)
-	fc6 := addSession(t, app, 1309519, "Family Camp 6", "family",
+	fc6 := addSession(t, app, 9309519, "Family Camp 6", "family",
 		"2025-09-18 07:00:00.000Z", "2025-09-21 07:00:00.000Z", 2025)
 
 	hh := addHousehold(t, app, 9001, 2025)
@@ -87,8 +87,8 @@ func TestBuildHouseholdSessionIndexUsesActiveEnrollmentOnly(t *testing.T) {
 	if len(idx[9001]) != 1 {
 		t.Fatalf("household 9001 has %d sessions, want 1 (the cancelled one must not count)", len(idx[9001]))
 	}
-	if idx[9001][0].CMID != 1309514 {
-		t.Errorf("got session %d, want 1309514", idx[9001][0].CMID)
+	if idx[9001][0].CMID != 9309514 {
+		t.Errorf("got session %d, want 9309514", idx[9001][0].CMID)
 	}
 }
 
@@ -97,7 +97,7 @@ func TestBuildHouseholdSessionIndexUsesActiveEnrollmentOnly(t *testing.T) {
 func TestBuildHouseholdSessionIndexDedupesSiblings(t *testing.T) {
 	t.Parallel()
 	app := newSyncTestApp(t)
-	fc1 := addSession(t, app, 1309514, "Family Camp 1", "family",
+	fc1 := addSession(t, app, 9309514, "Family Camp 1", "family",
 		"2025-05-23 07:00:00.000Z", "2025-05-26 07:00:00.000Z", 2025)
 
 	hh := addHousehold(t, app, 9001, 2025)
@@ -170,7 +170,7 @@ func TestBuildSessionIndexFilteredToOnePartyMatchesTheFullIndex(t *testing.T) {
 // TestAttributeSessionSingle: the 98% case.
 func TestAttributeSessionSingle(t *testing.T) {
 	t.Parallel()
-	only := SessionWindow{ID: "s1", CMID: 1309514, Name: "Family Camp 1",
+	only := SessionWindow{ID: "s1", CMID: 9309514, Name: "Family Camp 1",
 		Start: time.Date(2025, 5, 23, 7, 0, 0, 0, time.UTC),
 		End:   time.Date(2025, 5, 26, 7, 0, 0, 0, time.UTC)}
 
@@ -211,10 +211,10 @@ func TestAttributeSessionAmbiguousSuggestsButDoesNotAssign(t *testing.T) {
 			End:   time.Date(2025, time.Month(month), day+3, 7, 0, 0, 0, time.UTC)}
 	}
 	candidates := []SessionWindow{
-		mk("s1", 1309514, 5, 23),
-		mk("s5", 1334831, 9, 11),
-		mk("s6", 1309519, 9, 18),
-		mk("sw", 1354939, 12, 21),
+		mk("s1", 9309514, 5, 23),
+		mk("s5", 9334831, 9, 11),
+		mk("s6", 9309519, 9, 18),
+		mk("sw", 9354939, 12, 21),
 	}
 	lastUpdated := time.Date(2025, 9, 10, 18, 0, 0, 0, time.UTC)
 
@@ -239,8 +239,8 @@ func TestAttributeSessionAmbiguousSuggestsButDoesNotAssign(t *testing.T) {
 func TestAttributeSessionAmbiguousAfterAllSessions(t *testing.T) {
 	t.Parallel()
 	candidates := []SessionWindow{
-		{ID: "s1", CMID: 1309514, Start: time.Date(2025, 5, 23, 7, 0, 0, 0, time.UTC)},
-		{ID: "s3", CMID: 1356527, Start: time.Date(2025, 8, 28, 7, 0, 0, 0, time.UTC)},
+		{ID: "s1", CMID: 9309514, Start: time.Date(2025, 5, 23, 7, 0, 0, 0, time.UTC)},
+		{ID: "s3", CMID: 9356527, Start: time.Date(2025, 8, 28, 7, 0, 0, 0, time.UTC)},
 	}
 	got := AttributeSession(candidates, time.Date(2025, 12, 15, 0, 0, 0, 0, time.UTC))
 	if got.BestGuess != "s3" {
@@ -256,8 +256,8 @@ func TestAttributeSessionAmbiguousAfterAllSessions(t *testing.T) {
 func TestAttributeSessionAmbiguousWithoutTimestamp(t *testing.T) {
 	t.Parallel()
 	candidates := []SessionWindow{
-		{ID: "s1", CMID: 1309514, Start: time.Date(2025, 5, 23, 7, 0, 0, 0, time.UTC)},
-		{ID: "s3", CMID: 1356527, Start: time.Date(2025, 8, 28, 7, 0, 0, 0, time.UTC)},
+		{ID: "s1", CMID: 9309514, Start: time.Date(2025, 5, 23, 7, 0, 0, 0, time.UTC)},
+		{ID: "s3", CMID: 9356527, Start: time.Date(2025, 8, 28, 7, 0, 0, 0, time.UTC)},
 	}
 	got := AttributeSession(candidates, time.Time{})
 	if got.Reason != attrAmbiguousSession {

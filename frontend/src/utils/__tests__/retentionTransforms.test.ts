@@ -545,7 +545,7 @@ describe('sessionFlowToSankeyData', () => {
     expect(result!.nodes[5]!.name).toBe('Session 3 (to)')
   })
 
-  it('default sorting handles Taste of Camp before numbered sessions', () => {
+  it('default sorting handles Starter Camp before numbered sessions', () => {
     const input: SessionFlowItem[] = [
       {
         source: 'Session 1',
@@ -555,8 +555,8 @@ describe('sessionFlowToSankeyData', () => {
         target_cm_id: 1001,
       },
       {
-        source: 'Taste of Camp',
-        target: 'Taste of Camp 1',
+        source: 'Starter Camp',
+        target: 'Starter Camp 1',
         value: 10,
         source_cm_id: 1000,
         target_cm_id: 1100,
@@ -565,10 +565,10 @@ describe('sessionFlowToSankeyData', () => {
     const result = sessionFlowToSankeyData(input)
     expect(result).not.toBeNull()
 
-    // Both "Taste of Camp" and "Taste of Camp 1" parse to [0, ...] → sort first
-    expect(result!.nodes[0]!.name).toBe('Taste of Camp (from)')
+    // Both "Starter Camp" and "Starter Camp 1" parse to [0, ...] → sort first
+    expect(result!.nodes[0]!.name).toBe('Starter Camp (from)')
     expect(result!.nodes[1]!.name).toBe('Session 1 (from)')
-    expect(result!.nodes[2]!.name).toBe('Taste of Camp 1 (to)')
+    expect(result!.nodes[2]!.name).toBe('Starter Camp 1 (to)')
     expect(result!.nodes[3]!.name).toBe('Session 1 (to)')
   })
 
@@ -608,11 +608,11 @@ describe('sessionFlowToSankeyData', () => {
   })
 
   it('each side can use different year lookups for correct ordering', () => {
-    // Simulates real scenario: source year has "Taste of Camp", target year has "Taste of Camp 1"
+    // Simulates real scenario: source year has "Starter Camp", target year has "Starter Camp 1"
     // Each side's comparator uses its own year's date data
     const sourceByDate = (a: string, b: string) => {
       const dates: Record<string, string> = {
-        'Taste of Camp': '2025-06-08',
+        'Starter Camp': '2025-06-08',
         'Session 2': '2025-06-15',
         'Session 4': '2025-07-27',
       }
@@ -620,7 +620,7 @@ describe('sessionFlowToSankeyData', () => {
     }
     const targetByDate = (a: string, b: string) => {
       const dates: Record<string, string> = {
-        'Taste of Camp 1': '2026-06-07',
+        'Starter Camp 1': '2026-06-07',
         'Session 2': '2026-06-14',
         'Session 4': '2026-07-26',
       }
@@ -636,8 +636,8 @@ describe('sessionFlowToSankeyData', () => {
         target_cm_id: 1002,
       },
       {
-        source: 'Taste of Camp',
-        target: 'Taste of Camp 1',
+        source: 'Starter Camp',
+        target: 'Starter Camp 1',
         value: 10,
         source_cm_id: 1000,
         target_cm_id: 1100,
@@ -657,11 +657,11 @@ describe('sessionFlowToSankeyData', () => {
     expect(result).not.toBeNull()
 
     // Source sorted by 2025 dates: Taste (Jun 8), Session 2 (Jun 15), Session 4 (Jul 27)
-    expect(result!.nodes[0]!.name).toBe('Taste of Camp (from)')
+    expect(result!.nodes[0]!.name).toBe('Starter Camp (from)')
     expect(result!.nodes[1]!.name).toBe('Session 2 (from)')
     expect(result!.nodes[2]!.name).toBe('Session 4 (from)')
     // Target sorted by 2026 dates: Taste 1 (Jun 7), Session 2 (Jun 14), Session 4 (Jul 26)
-    expect(result!.nodes[3]!.name).toBe('Taste of Camp 1 (to)')
+    expect(result!.nodes[3]!.name).toBe('Starter Camp 1 (to)')
     expect(result!.nodes[4]!.name).toBe('Session 2 (to)')
     expect(result!.nodes[5]!.name).toBe('Session 4 (to)')
   })

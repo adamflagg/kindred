@@ -1,6 +1,6 @@
 """Adult-weekend cabin attribution — the adult camper journey's one rule.
 
-Adult weekends (Women's, Men's, Divorce & Discovery, Adults Unplugged, ...) keep
+Adult weekends (Women's, Men's, Renewal & Reflection, Grown-Ups Offline, ...) keep
 their cabin in a PERSON custom field that holds ONE value per person per SEASON
 and has no session dimension. Verified live against CampMinder 2026-09-16: no
 adult weekend has a bunk plan, a bunk, or a housing field in any season, and our

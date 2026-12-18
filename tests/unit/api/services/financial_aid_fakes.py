@@ -60,8 +60,8 @@ SESSIONS: tuple[SessionRow, ...] = (
     SessionRow(1000101, "Session 2", "main", "2027-06-20"),
     SessionRow(1000102, "Session 2a", "embedded", "2027-06-20"),
     SessionRow(1000103, "All-Gender Cabin-Session 2 (7th & 8th grades)", "ag", "2027-06-20"),
-    SessionRow(1000104, "Taste of Camp 1", "main", "2027-06-13"),
-    SessionRow(1000105, "Taste of Camp 2", "embedded", "2027-07-25"),
+    SessionRow(1000104, "Starter Camp 1", "main", "2027-06-13"),
+    SessionRow(1000105, "Starter Camp 2", "embedded", "2027-07-25"),
     SessionRow(1000106, "River `n` Ridge Quest", "quest", "2027-07-05"),
     SessionRow(1000107, "Counselor In-Training", "scit", "2027-06-20"),
     SessionRow(1000108, "Specialist In-Training", "scit", "2027-06-20"),
@@ -726,7 +726,7 @@ def seeded_store() -> FakeAidStore:
     store.fa_rows = [
         fa_row(1000011, 1000001, summer="Session 2", summer_ask=1500.0, total_gross_income=85000.0),
         fa_row(1000012, 1000001, fc="Family Camp 6", fc_ask=900.0, total_gross_income=85000.0),
-        fa_row(1000021, 1000002, summer="Taste of Camp", summer_ask=800.0, total_gross_income=60000.0),
+        fa_row(1000021, 1000002, summer="Starter Camp", summer_ask=800.0, total_gross_income=60000.0),
         fa_row(1000031, 0, summer="Session 2", summer_ask=500.0),  # no household
         fa_row(1000041, 1000004, interest=True, registration_ask=500.0),  # registration interest only
     ]

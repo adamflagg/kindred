@@ -5,7 +5,7 @@ answered (summer, family camp or B*Mitzvah) only says WHICH PROGRAM. The
 camper's (or, for family camp, the household's) registration decides the
 session, and only an ENROLLED registration (status_id 2) counts: waitlisted,
 applied, cancelled and the rest never set one. The form's options are
-hand-maintained labels ("Taste of Camp" covers two sessions, one in-training
+hand-maintained labels ("Starter Camp" covers two sessions, one in-training
 option covers two), so their text is not trusted to name a session.
 
 For family camp an enrolled Adult Reg session (`family_adult`, kindred#3213) counts as

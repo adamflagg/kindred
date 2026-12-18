@@ -105,7 +105,7 @@ describe('SessionNameCell', () => {
 
   it('shortens a family name ending in a named weekend to that weekend when it does not fit (final mock NAMED_WEEKENDS)', () => {
     room = 140
-    render(<SessionNameCell name="JFAM Winter Family Camp" sessionType="family" />)
+    render(<SessionNameCell name="Sprouts Winter Family Camp" sessionType="family" />)
     expect(screen.getByText('Winter Family Camp')).toBeInTheDocument()
   })
 

@@ -371,7 +371,7 @@ def _build_trends_service_offseason_return() -> RetentionTrendsService:
     main_2025 = _make_session_with_dates(9001, "Session 2", "main", "2025-06-15", "2025-07-05")
     scit_2025 = _make_session_with_dates(1001, "SCIT", "scit", "2025-06-15", "2025-07-05")
 
-    # 2026: main (summer) + off-season scit (February L.A. trip)
+    # 2026: main (summer) + off-season scit (February city trip)
     main_2026 = _make_session_with_dates(9002, "Session 2", "main", "2026-06-15", "2026-07-05")
     scit_2026_offseason = _make_session_with_dates(2001, "Feb LA Trip", "scit", "2026-02-01", "2026-02-05")
 

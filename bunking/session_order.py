@@ -1,6 +1,6 @@
 """The one order Camperships lists several sessions in (owner Q8, 2026-10-09, then app-wide).
 
-Owner, verbatim: "taste is a main, think of it as session 1 ... taste of camp 2 is actually an embedded. i suggest
+Owner, verbatim: "taste is a main, think of it as session 1 ... starter camp 2 is actually an embedded. i suggest
 listing them by start date, longer before shorter, just how the summer session dashboard does? AG can be listed below
 its parent session. Quest next, then TLI, then SCIT (SIT and CIT) and, then FC by number."
 

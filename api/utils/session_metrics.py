@@ -83,7 +83,7 @@ SUMMER_PROGRAM_SESSION_TYPES = ("main", "embedded", "ag", "quest")
 
 # Summer teen programs: SCIT (CIT+SIT) and TLI. NOT a default-included cohort —
 # surfaced only when explicitly selected, and always summer-window-gated to
-# exclude off-season noise (fall Family-Camp CIT, Aug->May Teen Interns, Feb L.A. Trip).
+# exclude off-season noise (fall Family-Camp CIT, Aug->May Teen Interns, Feb city trip).
 SUMMER_TEEN_TYPES = ("scit", "tli")
 
 # Kindred's attendance history starts with the 2017 summer. First Summer Year's
@@ -174,7 +174,7 @@ def resolve_cohort_session_ids(sessions: dict[int, Any], requested_types: list[s
 
     Non-teen types pass on type membership alone. Teen types (scit/tli) are
     additionally summer-window-gated via is_summer_teen_session so off-season
-    rows (fall Family-Camp CIT, year-long Teen Interns, Feb L.A. Trip) are excluded.
+    rows (fall Family-Camp CIT, year-long Teen Interns, Feb city trip) are excluded.
     requested_types=None means "all summer cohorts" (non-teen displayable + gated teens).
     """
     window = get_summer_window(sessions)
@@ -549,7 +549,7 @@ def compute_first_summer_years(
     The first year is the earliest year with a summer enrollment. Non-teen summer
     types (``SUMMER_PROGRAM_SESSION_TYPES``) always count; SCIT/TLI count too,
     but only when the session falls inside that year's summer window (#1599) — so
-    off-season teen sessions (fall Family-Camp CIT, Feb L.A. Trip) never set it.
+    off-season teen sessions (fall Family-Camp CIT, Feb city trip) never set it.
     Each year's window is derived from that year's ``main`` sessions present in
     the history; if a year's window can't be derived, its teen sessions are
     conservatively excluded.

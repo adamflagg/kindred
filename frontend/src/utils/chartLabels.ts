@@ -20,10 +20,10 @@ import { sessionName } from './sessionName'
  * a longer one with an ellipsis. The chart hands us no measured width, and a
  * canvas measure would depend on the web font having loaded when the labels are
  * first built, so this is a character budget. Measured in the app's own font
- * (DM Sans, 12px): "Session 2a" 58px, "AG 2 (7-8)" 55px, "Taste of Camp" 81px,
- * "Rock and River Quest" 116px. Text runs about 5.7 to 6.4px a character, so 12
- * characters is the longest label that fits 80px in ordinary names; "Taste of
- * Camp", at 13, is the first to clip. Names built of wide capitals can still
+ * (DM Sans, 12px): "Session 2a" 58px, "AG 2 (7-8)" 55px, a 13-character
+ * program name 81px, a 20-character quest name 116px. Text runs about 5.7 to 6.4px a character, so 12
+ * characters is the longest label that fits 80px in ordinary names; that
+ * 13-character name is the first to clip. Names built of wide capitals can still
  * clip inside the budget, and a few narrow names over it would have fit.
  */
 export const AXIS_LABEL_CHAR_BUDGET = 12

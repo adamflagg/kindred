@@ -398,16 +398,16 @@ describe('confirmSessionAttribution', () => {
   // transition is what fires `replayOnResolve` server-side; writing
   // confirmed_session_cm_id alone would leave the row open and unplaced.
   it('writes confirmed_session_cm_id alongside is_resolved: true, in one PATCH', async () => {
-    update.mockResolvedValueOnce({ id: 'q1', confirmed_session_cm_id: 1309515 })
+    update.mockResolvedValueOnce({ id: 'q1', confirmed_session_cm_id: 9309515 })
 
-    const row = await confirmSessionAttribution('q1', 1309515)
+    const row = await confirmSessionAttribution('q1', 9309515)
 
     expect(update).toHaveBeenCalledTimes(1)
     expect(update).toHaveBeenCalledWith('q1', {
-      confirmed_session_cm_id: 1309515,
+      confirmed_session_cm_id: 9309515,
       is_resolved: true,
     })
-    expect(row).toEqual({ id: 'q1', confirmed_session_cm_id: 1309515 })
+    expect(row).toEqual({ id: 'q1', confirmed_session_cm_id: 9309515 })
   })
 })
 

@@ -29,8 +29,8 @@ function itemFixture(over: Partial<SessionAttributionQueueItem> = {}): SessionAt
     lastSeen: '2026-08-23 00:00:00.000Z',
     resolvedUnitNames: ['Ridge I'],
     candidates: [
-      { sessionCmId: 1309515, short: 'FC2', dateRange: '', isSuggested: true },
-      { sessionCmId: 1309519, short: 'FC6', dateRange: '', isSuggested: false },
+      { sessionCmId: 9309515, short: 'FC2', dateRange: '', isSuggested: true },
+      { sessionCmId: 9309519, short: 'FC6', dateRange: '', isSuggested: false },
     ],
     isStale: false,
     ...over,
@@ -123,7 +123,7 @@ describe('CabinWeekendsQueue', () => {
     await user.click(screen.getByRole('button', { name: /This is FC2/ }))
 
     expect(confirm).toHaveBeenCalledTimes(1)
-    expect(confirm).toHaveBeenCalledWith(item, 1309515)
+    expect(confirm).toHaveBeenCalledWith(item, 9309515)
   })
 
   describe('the family name (kindred#3007)', () => {

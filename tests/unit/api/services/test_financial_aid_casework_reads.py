@@ -113,11 +113,11 @@ async def test_the_queue_lists_only_the_requested_status() -> None:
     store.fa_rows.append(fa_row(1000015, 1000001, summer="Session 9", summer_ask=100.0))
     await FinancialAidIntakeService(store).build(YEAR)
     queue = await FinancialAidCaseworkService(store).list_requests(YEAR, "unmatched_session")
-    # Session 9 names nothing and its camper is enrolled nowhere; Taste of Camp's camper is only
+    # Session 9 names nothing and its camper is enrolled nowhere; Starter Camp's camper is only
     # waitlisted, and registration first (owner ruling 2026-09-27) sets no session until enrolled.
     assert sorted((r.person_cm_id, r.program_option_text) for r in queue.requests) == [
         (1000015, "Session 9"),
-        (1000021, "Taste of Camp"),
+        (1000021, "Starter Camp"),
     ]
     assert all(r.flags[0].code == "unmatched_session" for r in queue.requests)
 

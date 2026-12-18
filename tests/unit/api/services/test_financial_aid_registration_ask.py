@@ -54,7 +54,7 @@ FAMILY_CAMP_2, BMITZVAH = 1000203, 1000301
 HEBREW, SCHOOL, OTHER = 1000701, 1000702, 1000703
 
 EXTRA_SESSIONS = (
-    SessionRow(TASTE_OF_QUEST, "Taste of Quest", "quest", "2027-06-13"),
+    SessionRow(TASTE_OF_QUEST, "Starter Quest", "quest", "2027-06-13"),
     SessionRow(TLI, "Teen Leadership Institute", "tli", "2027-06-20"),
     SessionRow(TWR, "Teen Winter Retreat", "teen", "2027-12-27"),
     SessionRow(FAMILY_CAMP_2, "Family Camp 2", "family", "2027-06-04"),
@@ -323,7 +323,7 @@ async def test_row_5_a_household_that_filed_no_form_gets_nothing() -> None:
     assert (report.registration_ask_ambiguous, report.registration_ask_unattributed) == (0, 0)
 
 
-# -- row 6: unmatched summer request [TOC1, Taste of Quest], ask at TOC1's registration -----------------------------------
+# -- row 6: unmatched summer request [TOC1, Starter Quest], ask at TOC1's registration -----------------------------------
 
 
 @pytest.mark.asyncio
@@ -491,7 +491,7 @@ async def test_row_9_a_twin_the_form_did_not_name_gets_no_request_from_their_own
 @pytest.mark.asyncio
 async def test_row_10_an_ask_in_november_fires_only_once_the_form_lands_in_march() -> None:
     """Per camper (owner 2026-12-09): the late form is Noah's own, naming Session 2; his November ask was typed at his
-    Taste of Camp 1 registration."""
+    Starter Camp 1 registration."""
     store = make_store()
     register(store, NOAH, JOHNSON, SESSION_2, day="2026-10-01")
     register(store, NOAH, JOHNSON, TASTE_1, day="2026-11-12")
@@ -695,15 +695,15 @@ async def test_row_19_of_two_attributable_rows_the_latest_amount_wins() -> None:
 
 
 def _noahs_own_taste_row(store: FakeAidStore) -> FaRow:
-    """Noah's own form (owner 2026-12-09) names Taste of Camp 1, registered another day; the shapes are about his AG."""
+    """Noah's own form (owner 2026-12-09) names Starter Camp 1, registered another day; the shapes are about his AG."""
     register(store, NOAH, JOHNSON, TASTE_1, day="2026-10-01")
-    return fa_row(NOAH, JOHNSON, summer="Taste of Camp 1", summer_ask=3000.0, registration_ask=2000.0)
+    return fa_row(NOAH, JOHNSON, summer="Starter Camp 1", summer_ask=3000.0, registration_ask=2000.0)
 
 
 @pytest.mark.asyncio
 async def test_row_20_an_ag_session_and_its_parent_registered_together_are_one_registration() -> None:
     store = make_store()
-    store.fa_rows = [summer(EMMA, JOHNSON, "Taste of Camp 1"), _noahs_own_taste_row(store)]
+    store.fa_rows = [summer(EMMA, JOHNSON, "Starter Camp 1"), _noahs_own_taste_row(store)]
     register(store, EMMA, JOHNSON, TASTE_1, day="2026-11-12")
     register(store, NOAH, JOHNSON, SESSION_2, day="2026-11-13", status=32)  # switched to the AG cabins that day
     register(store, NOAH, JOHNSON, AG_2, day="2026-11-13")
@@ -718,7 +718,7 @@ async def test_row_20_an_ag_session_and_its_parent_both_enrolled_get_one_request
     """Scan of #3270: one registration is one request. The AG session and its parent both at status 2 make the AG's
     request, the parent is not reported unattributed, and the next run never makes a second one on the parent."""
     store = make_store()
-    store.fa_rows = [summer(EMMA, JOHNSON, "Taste of Camp 1"), _noahs_own_taste_row(store)]
+    store.fa_rows = [summer(EMMA, JOHNSON, "Starter Camp 1"), _noahs_own_taste_row(store)]
     register(store, EMMA, JOHNSON, TASTE_1, day="2026-11-12")
     register(store, NOAH, JOHNSON, SESSION_2, day="2026-11-13")
     register(store, NOAH, JOHNSON, AG_2, day="2026-11-13")
@@ -809,12 +809,12 @@ def test_row_21_the_pure_rule_is_off_before_its_first_season() -> None:
 async def test_row_22_the_addition_and_its_request_land_in_the_runs_one_operation_and_the_report_counts() -> None:
     store = _row_8_store()  # Emma: one unattributed (her Quest)
     # Noah and Riley each file their own form (owner 2026-12-09), naming a session registered another day.
-    store.fa_rows += [summer(NOAH, JOHNSON, "Taste of Camp 1"), summer(RILEY, JOHNSON, "Session 2")]
+    store.fa_rows += [summer(NOAH, JOHNSON, "Starter Camp 1"), summer(RILEY, JOHNSON, "Session 2")]
     register(store, NOAH, JOHNSON, TASTE_1, day="2026-10-01")
     register(store, NOAH, JOHNSON, SESSION_2, day="2026-11-12")  # Noah: fires
     ask(store, NOAH, 1800.0, "2026-11-12T18:01:00.000+00:00")
     register(store, RILEY, JOHNSON, SESSION_2, day="2026-10-01")
-    register(store, RILEY, JOHNSON, TASTE_1, day="2026-11-14")  # Riley: ambiguous (Taste of Camp 1 + TWR)
+    register(store, RILEY, JOHNSON, TASTE_1, day="2026-11-14")  # Riley: ambiguous (Starter Camp 1 + TWR)
     register(store, RILEY, JOHNSON, TWR, day="2026-11-14")
     ask(store, RILEY, 900.0, "2026-11-14T18:00:00.000+00:00")
     report = await build(store)

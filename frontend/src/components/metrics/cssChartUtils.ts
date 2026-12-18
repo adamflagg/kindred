@@ -21,7 +21,7 @@ import {
 /**
  * Label column (px) for every horizontal by-session chart: Enrollment, Waitlist and Cancellations
  * by Session. Wide enough that no real session label is cut (board 6, owner 2026-10-14: no
- * two-line labels, no tooltip). The longest, "Women of the Wild Quest", renders at about 163px;
+ * two-line labels, no tooltip). The longest, a 23-character quest name, renders at about 163px;
  * the measurements are in sessionChartLabels.test.ts.
  */
 export const SESSION_LABEL_WIDTH = 176

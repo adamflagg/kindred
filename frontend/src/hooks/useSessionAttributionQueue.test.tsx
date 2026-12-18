@@ -55,7 +55,7 @@ const ROW_A = {
   household_cm_id: 2000001,
   person_cm_id: 0,
   suggested_session: 'sess_a',
-  candidate_session_cm_ids: [1309515, 1309519],
+  candidate_session_cm_ids: [9309515, 9309519],
   confirmed_session_cm_id: 0,
   occurrences: 3,
   resolved_alias: '',
@@ -70,14 +70,14 @@ const ROW_STALE = {
   ...ROW_A,
   id: 'q9',
   raw_value: 'Tuolumne 2',
-  candidate_session_cm_ids: [1309514, 1309515],
+  candidate_session_cm_ids: [9309514, 9309515],
   last_seen: '2026-05-15 00:00:00.000Z',
 }
 
 const SESSIONS = [
   {
     session_id: 'sess_a',
-    session_cm_id: 1309515,
+    session_cm_id: 9309515,
     name: 'Family Camp 2: Spring Weekend',
     session_type: 'family',
     start_date: '2026-08-20',
@@ -85,7 +85,7 @@ const SESSIONS = [
   },
   {
     session_id: 'sess_b',
-    session_cm_id: 1309519,
+    session_cm_id: 9309519,
     name: 'Family Camp 6',
     session_type: 'family',
     start_date: '2026-09-24',
@@ -113,7 +113,7 @@ beforeEach(() => {
   // No evidence by default — every pre-§12.8 expectation in this file is the
   // DEGRADED render, which is the state the queue must keep working in.
   fetchSessionAttributionConflicts.mockResolvedValue({ year: 2026, rows: [] })
-  confirmSessionAttribution.mockResolvedValue({ id: 'q1', confirmed_session_cm_id: 1309515 })
+  confirmSessionAttribution.mockResolvedValue({ id: 'q1', confirmed_session_cm_id: 9309515 })
 })
 
 const YEAR_CONTEXT: CurrentYearContextType = {
@@ -172,14 +172,14 @@ describe('useSessionAttributionQueue', () => {
     })
     const row = result.current.items.find((i) => i.id === 'q1')
     expect(row?.candidates).toEqual([
-      expect.objectContaining({ sessionCmId: 1309515, short: 'Family Camp 2', isSuggested: true }),
-      expect.objectContaining({ sessionCmId: 1309519, short: 'Family Camp 6', isSuggested: false }),
+      expect.objectContaining({ sessionCmId: 9309515, short: 'Family Camp 2', isSuggested: true }),
+      expect.objectContaining({ sessionCmId: 9309519, short: 'Family Camp 6', isSuggested: false }),
     ])
   })
 
   it('falls back to a numeric label for a candidate not in the fetched session list', async () => {
     listAmbiguousSessionIssues.mockResolvedValue([
-      { ...ROW_A, candidate_session_cm_ids: [1309515, 9999999], suggested_session: '' },
+      { ...ROW_A, candidate_session_cm_ids: [9309515, 9999999], suggested_session: '' },
     ])
     const { result } = renderHook(() => useSessionAttributionQueue(), {
       wrapper: wrapper(YEAR_CONTEXT),
@@ -243,10 +243,10 @@ describe('useSessionAttributionQueue', () => {
       const row = result.current.items[0]
       if (!row) throw new Error('expected a row')
 
-      result.current.confirm(row, 1309515)
+      result.current.confirm(row, 9309515)
 
       await waitFor(() => {
-        expect(confirmSessionAttribution).toHaveBeenCalledWith('q1', 1309515)
+        expect(confirmSessionAttribution).toHaveBeenCalledWith('q1', 9309515)
       })
       await waitFor(() => {
         expect(toastSuccess).toHaveBeenCalledTimes(1)
@@ -264,7 +264,7 @@ describe('useSessionAttributionQueue', () => {
 
       const row = result.current.items[0]
       if (!row) throw new Error('expected a row')
-      result.current.confirm(row, 1309515)
+      result.current.confirm(row, 9309515)
 
       await waitFor(() => {
         expect(listAmbiguousSessionIssues).toHaveBeenCalledTimes(2)
@@ -282,7 +282,7 @@ describe('useSessionAttributionQueue', () => {
       const row = result.current.items[0]
       if (!row) throw new Error('expected a row')
 
-      result.current.confirm(row, 1309515)
+      result.current.confirm(row, 9309515)
 
       await waitFor(() => {
         expect(toastError).toHaveBeenCalledWith('candidate mismatch')
@@ -297,8 +297,8 @@ describe('useSessionAttributionQueue', () => {
    * queue row USES them.
    */
   describe('occupancy evidence', () => {
-    // ROW_A's candidates are FC2 (1309515, the stored `suggested_session`)
-    // and FC6 (1309519). Here FC2 is taken, so the guess must move to FC6.
+    // ROW_A's candidates are FC2 (9309515, the stored `suggested_session`)
+    // and FC6 (9309519). Here FC2 is taken, so the guess must move to FC6.
     const DEMOTING_EVIDENCE = {
       year: 2026,
       rows: [
@@ -306,7 +306,7 @@ describe('useSessionAttributionQueue', () => {
           issue_id: 'q1',
           candidates: [
             {
-              session_cm_id: 1309515,
+              session_cm_id: 9309515,
               verdict: 'conflict',
               occupants: [
                 {
@@ -317,11 +317,11 @@ describe('useSessionAttributionQueue', () => {
                 },
               ],
             },
-            { session_cm_id: 1309519, verdict: 'free', occupants: [] },
+            { session_cm_id: 9309519, verdict: 'free', occupants: [] },
           ],
           conflict_in_every_candidate: false,
-          timestamp_suggested_session_cm_id: 1309515,
-          conflict_aware_suggested_session_cm_id: 1309519,
+          timestamp_suggested_session_cm_id: 9309515,
+          conflict_aware_suggested_session_cm_id: 9309519,
           demotion_applied: true,
         },
       ],
@@ -338,8 +338,8 @@ describe('useSessionAttributionQueue', () => {
       const row = result.current.items[0]
       // The STORED suggestion is FC2 and it loses; without the evidence the
       // test above ("labels every candidate weekend") has FC2 suggested.
-      expect(row?.candidates.find((c) => c.sessionCmId === 1309515)?.isSuggested).toBe(false)
-      expect(row?.candidates.find((c) => c.sessionCmId === 1309519)?.isSuggested).toBe(true)
+      expect(row?.candidates.find((c) => c.sessionCmId === 9309515)?.isSuggested).toBe(false)
+      expect(row?.candidates.find((c) => c.sessionCmId === 9309519)?.isSuggested).toBe(true)
     })
 
     it("carries the server's family name onto the row, and leaves it unset when the server sent none", async () => {
@@ -392,8 +392,8 @@ describe('useSessionAttributionQueue', () => {
         expect(result.current.items[0]?.candidates[0]?.verdict).toBeDefined()
       })
       const row = result.current.items[0]
-      expect(row?.candidates.find((c) => c.sessionCmId === 1309515)?.verdict).toBe('conflict')
-      expect(row?.candidates.find((c) => c.sessionCmId === 1309515)?.occupants).toEqual([
+      expect(row?.candidates.find((c) => c.sessionCmId === 9309515)?.verdict).toBe('conflict')
+      expect(row?.candidates.find((c) => c.sessionCmId === 9309515)?.occupants).toEqual([
         {
           kind: 'placement',
           label: 'The Garcia Family',
@@ -401,7 +401,7 @@ describe('useSessionAttributionQueue', () => {
           containerName: '',
         },
       ])
-      expect(row?.candidates.find((c) => c.sessionCmId === 1309519)?.verdict).toBe('free')
+      expect(row?.candidates.find((c) => c.sessionCmId === 9309519)?.verdict).toBe('free')
     })
 
     it('marks NO best guess when every candidate conflicts, and demotes nothing', async () => {
@@ -411,14 +411,14 @@ describe('useSessionAttributionQueue', () => {
           {
             issue_id: 'q1',
             candidates: [
-              { session_cm_id: 1309515, verdict: 'conflict', occupants: [] },
-              { session_cm_id: 1309519, verdict: 'conflict', occupants: [] },
+              { session_cm_id: 9309515, verdict: 'conflict', occupants: [] },
+              { session_cm_id: 9309519, verdict: 'conflict', occupants: [] },
             ],
             conflict_in_every_candidate: true,
             // The rule leaves the stored pick alone in this case — it demotes
             // nothing — so the two suggestions AGREE and no banner is due.
-            timestamp_suggested_session_cm_id: 1309515,
-            conflict_aware_suggested_session_cm_id: 1309515,
+            timestamp_suggested_session_cm_id: 9309515,
+            conflict_aware_suggested_session_cm_id: 9309515,
             demotion_applied: false,
           },
         ],
@@ -446,7 +446,7 @@ describe('useSessionAttributionQueue', () => {
       })
       expect(result.current.error).toBeNull()
       const row = result.current.items[0]
-      expect(row?.candidates.find((c) => c.sessionCmId === 1309515)?.isSuggested).toBe(true)
+      expect(row?.candidates.find((c) => c.sessionCmId === 9309515)?.isSuggested).toBe(true)
       expect(row?.candidates[0]?.verdict).toBeUndefined()
       expect(row?.conflictInEveryCandidate).toBeUndefined()
     })

@@ -640,9 +640,9 @@ func TestFieldResolver_ResolveCMIDLookup(t *testing.T) {
 
 	// Set up sessions indexed by CM ID
 	resolver.SetCMIDIndexedLookup("camp_sessions", map[int]string{
-		1335115: "Session 2",
-		1335116: "Session 3",
-		1335117: "Session 4",
+		9335115: "Session 2",
+		9335116: "Session 3",
+		9335117: "Session 4",
 	})
 
 	col := ColumnConfig{
@@ -653,15 +653,15 @@ func TestFieldResolver_ResolveCMIDLookup(t *testing.T) {
 	}
 
 	// Should resolve CM ID to display name
-	got := resolver.ResolveValue(float64(1335115), &col)
+	got := resolver.ResolveValue(float64(9335115), &col)
 	if got != "Session 2" {
-		t.Errorf("ResolveValue(1335115) = %v, want Session 2", got)
+		t.Errorf("ResolveValue(9335115) = %v, want Session 2", got)
 	}
 
 	// Integer input should also work
-	got = resolver.ResolveValue(1335116, &col)
+	got = resolver.ResolveValue(9335116, &col)
 	if got != "Session 3" {
-		t.Errorf("ResolveValue(1335116 int) = %v, want Session 3", got)
+		t.Errorf("ResolveValue(9335116 int) = %v, want Session 3", got)
 	}
 
 	// Unknown CM ID should return empty

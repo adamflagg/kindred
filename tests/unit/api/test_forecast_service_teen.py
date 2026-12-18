@@ -34,9 +34,9 @@ def _summer_sessions():
     # main session anchors the summer window (2026-06-15 .. 2026-07-05 defaults)
     return {
         1001: create_mock_session(1001, "Session 2", session_type="main"),
-        1236361: create_mock_session(1236361, "Counselor In-Training", session_type="scit"),
-        1236368: create_mock_session(1236368, "Specialist In-Training", session_type="scit"),
-        1274420: create_mock_session(1274420, "Teen Leadership Institute", session_type="tli"),
+        9236361: create_mock_session(9236361, "Counselor In-Training", session_type="scit"),
+        9236368: create_mock_session(9236368, "Specialist In-Training", session_type="scit"),
+        9274420: create_mock_session(9274420, "Teen Leadership Institute", session_type="tli"),
     }
 
 
@@ -47,12 +47,12 @@ def _enrolled():
         create_mock_attendee(2, 1001),
         create_mock_attendee(3, 1001),
         create_mock_attendee(4, 1001),
-        create_mock_attendee(10, 1236361),
-        create_mock_attendee(11, 1236361),
-        create_mock_attendee(12, 1236368),
-        create_mock_attendee(20, 1274420),
-        create_mock_attendee(21, 1274420),
-        create_mock_attendee(22, 1274420),
+        create_mock_attendee(10, 9236361),
+        create_mock_attendee(11, 9236361),
+        create_mock_attendee(12, 9236368),
+        create_mock_attendee(20, 9274420),
+        create_mock_attendee(21, 9274420),
+        create_mock_attendee(22, 9274420),
     ]
 
 
@@ -115,7 +115,7 @@ async def test_teens_included_in_grand_total_when_displayed(service, repo):
 async def test_offseason_teen_excluded_by_window(service, repo):
     sessions = {
         1001: create_mock_session(1001, "Session 2", session_type="main"),
-        1236361: create_mock_session(1236361, "Counselor In-Training", session_type="scit"),
+        9236361: create_mock_session(9236361, "Counselor In-Training", session_type="scit"),
         1300000: create_mock_session(
             1300000,
             "Family Camp 5 CIT",
@@ -125,8 +125,8 @@ async def test_offseason_teen_excluded_by_window(service, repo):
         ),
     }
     enrolled = [
-        create_mock_attendee(10, 1236361),
-        create_mock_attendee(11, 1236361),
+        create_mock_attendee(10, 9236361),
+        create_mock_attendee(11, 9236361),
         create_mock_attendee(99, 1300000),  # must NOT count toward SCIT
     ]
     _wire(service.repository, sessions, enrolled, {})
@@ -186,11 +186,11 @@ def _wire_week_mode(repo, sessions, attendees_by_year, anchors=None):
 async def test_teen_rows_present_in_week_mode(service, repo):
     attendees = [
         _reg_attendee(1, 1001, "2025-10-16", "M"),
-        _reg_attendee(10, 1236361, "2025-10-16", "M"),
-        _reg_attendee(11, 1236361, "2025-10-17", "F"),
-        _reg_attendee(12, 1236368, "2025-10-17", "F"),
-        _reg_attendee(20, 1274420, "2025-10-18", "M"),
-        _reg_attendee(21, 1274420, "2026-03-01", "M"),  # after the offset: not yet registered
+        _reg_attendee(10, 9236361, "2025-10-16", "M"),
+        _reg_attendee(11, 9236361, "2025-10-17", "F"),
+        _reg_attendee(12, 9236368, "2025-10-17", "F"),
+        _reg_attendee(20, 9274420, "2025-10-18", "M"),
+        _reg_attendee(21, 9274420, "2026-03-01", "M"),  # after the offset: not yet registered
     ]
     _wire_week_mode(repo, _summer_sessions(), {2026: attendees})
 
@@ -209,9 +209,9 @@ async def test_grand_total_gender_split_includes_teen_rows(service, repo):
     enrolled = [
         create_mock_attendee(1, 1001, gender="M"),
         create_mock_attendee(2, 1001, gender="F"),
-        create_mock_attendee(10, 1236361, gender="M"),
-        create_mock_attendee(11, 1236368, gender="F"),
-        create_mock_attendee(20, 1274420, gender="F"),
+        create_mock_attendee(10, 9236361, gender="M"),
+        create_mock_attendee(11, 9236368, gender="F"),
+        create_mock_attendee(20, 9274420, gender="F"),
     ]
     _wire(service.repository, _summer_sessions(), enrolled, {})
 

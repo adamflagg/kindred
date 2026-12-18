@@ -20,7 +20,7 @@ const alignCenter = "CENTER"
 func sampleRoster() *Roster {
 	return &Roster{
 		SessionName: "Family Camp 2: Spring Weekend",
-		SessionCMID: 1309515,
+		SessionCMID: 9309515,
 		Year:        2026,
 		Start:       time.Date(2026, time.August, 20, 7, 0, 0, 0, time.UTC),
 		End:         time.Date(2026, time.August, 23, 7, 0, 0, 0, time.UTC),

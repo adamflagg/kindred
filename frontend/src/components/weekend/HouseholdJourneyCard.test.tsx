@@ -463,16 +463,16 @@ describe('the raw staff-written string, as provenance', () => {
  */
 describe('the weekend line', () => {
   const FC1 = {
-    session_cm_id: 1309514,
+    session_cm_id: 9309514,
     name: 'Family Camp 1: Memorial Day Weekend',
     start_date: '2025-05-23',
   }
   const FC4 = {
-    session_cm_id: 1309517,
+    session_cm_id: 9309517,
     name: 'Family Camp 4: Labor Day Weekend',
     start_date: '2025-09-05',
   }
-  const RSC = { session_cm_id: 1366768, name: 'Ready, Set, Camp', start_date: '2025-06-13' }
+  const RSC = { session_cm_id: 9366768, name: 'Ready, Set, Camp', start_date: '2025-06-13' }
 
   function weekendLineFor(year: number): HTMLElement | null {
     return within(rowFor(year)).queryByTestId('household-journey-weekends')

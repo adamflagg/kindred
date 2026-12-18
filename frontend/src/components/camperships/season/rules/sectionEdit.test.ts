@@ -117,15 +117,15 @@ describe('a money box shows whole dollars, as stored (coordinator B7; lead rulin
   const money = { kind: 'number', unit: 'money', whole: false, nullable: false } as const
 
   it('shows a stored whole figure with commas and no ".0"', () => {
-    expect(boxText('6695.0', money)).toBe('6,695')
-    expect(boxText('6695', money)).toBe('6,695')
-    expect(boxText(6695, { ...money, whole: true })).toBe('6,695')
+    expect(boxText('6250.0', money)).toBe('6,250')
+    expect(boxText('6250', money)).toBe('6,250')
+    expect(boxText(6250, { ...money, whole: true })).toBe('6,250')
     expect(boxText('150', money)).toBe('150')
   })
 
   it('never rounds a stored fraction: cents show as stored', () => {
-    expect(boxText('6695.50', money)).toBe('6,695.50')
-    expect(boxText('6695.5', money)).toBe('6,695.50')
+    expect(boxText('6250.50', money)).toBe('6,250.50')
+    expect(boxText('6250.5', money)).toBe('6,250.50')
     expect(boxText('10.505', money)).toBe('10.505')
   })
 
@@ -135,8 +135,8 @@ describe('a money box shows whole dollars, as stored (coordinator B7; lead rulin
   })
 
   it('reads the commas back, and a box left as shown is no change', () => {
-    expect(parseSetting('6,695', money)).toEqual({ kind: 'ok', value: '6695' })
-    const cost = { tuition: { '1000101': '6695.0', '1000102': '6695.50' } }
+    expect(parseSetting('6,250', money)).toEqual({ kind: 'ok', value: '6250' })
+    const cost = { tuition: { '1000101': '6250.0', '1000102': '6250.50' } }
     const specOf = (path: readonly string[]) => fieldSpec(path, valueAt(cost, path))
     const shown = (id: string) => {
       const spec = specOf(['tuition', id])

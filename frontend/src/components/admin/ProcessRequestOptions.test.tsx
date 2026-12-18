@@ -14,7 +14,7 @@ vi.mock('../../lib/pocketbase', () => ({
         {
           id: 'pb1',
           cm_id: 1000001,
-          name: 'Taste of Camp 1',
+          name: 'Starter Camp 1',
           session_type: 'main',
           year: 2025,
           start_date: '2025-06-01',
@@ -22,7 +22,7 @@ vi.mock('../../lib/pocketbase', () => ({
         {
           id: 'pb1b',
           cm_id: 1000002,
-          name: 'Taste of Camp 2',
+          name: 'Starter Camp 2',
           session_type: 'embedded',
           year: 2025,
           start_date: '2025-06-05',
@@ -128,17 +128,17 @@ describe('ProcessRequestOptions', () => {
     expect(screen.getByText(/process requests/i)).toBeInTheDocument()
   })
 
-  it('shows all sessions including both Taste of Camp 1 and 2 (no collision)', async () => {
+  it('shows all sessions including both Starter Camp 1 and 2 (no collision)', async () => {
     render(<ProcessRequestOptions {...defaultProps} />, {
       wrapper: createWrapper(),
     })
 
     expect(screen.getByRole('option', { name: /all sessions/i })).toBeInTheDocument()
     await waitFor(() => {
-      expect(screen.getByRole('option', { name: /taste of camp 1/i })).toBeInTheDocument()
+      expect(screen.getByRole('option', { name: /starter camp 1/i })).toBeInTheDocument()
     })
     // Both ToC sessions visible — this was the bug (ToC 1 was hidden by name collision)
-    expect(screen.getByRole('option', { name: /taste of camp 2/i })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /starter camp 2/i })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: /^session 2$/i })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: /session 2a/i })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: /session 2b/i })).toBeInTheDocument()

@@ -335,7 +335,7 @@ uv run python -m bunking.sync.bunk_request_processor.process_requests \
     --year 2025 --session 2 --dry-run
 ```
 
-**Session parameter**: 0=all sessions, 1=Taste of Camp, 2-4=Sessions 2-4
+**Session parameter**: 0=all sessions, 1=Starter Camp, 2-4=Sessions 2-4
 
 ## Sync Dependencies (Order Matters)
 

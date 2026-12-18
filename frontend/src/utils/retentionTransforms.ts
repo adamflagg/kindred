@@ -233,7 +233,7 @@ function getNodeIndex(map: Map<string, number>, key: string): number {
 
 /**
  * Default comparator for session names: sorts by parsed session number then suffix.
- * E.g. "Taste of Camp" (0) < "Session 1" < "Session 2a" < "Session 3".
+ * E.g. "Starter Camp" (0) < "Session 1" < "Session 2a" < "Session 3".
  */
 function defaultSessionComparator(nameA: string, nameB: string): number {
   const [numA, suffixA] = parseSessionName(nameA)

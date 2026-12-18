@@ -160,7 +160,7 @@ async def test_an_unmatched_request_names_its_candidate_sessions() -> None:
 
 @pytest.mark.asyncio
 async def test_candidate_sessions_list_in_the_q8_order_not_the_order_intake_found_them() -> None:
-    """Owner Q8: summer by start day, Taste of Camp as session 1, then Quest; an unknown id last."""
+    """Owner Q8: summer by start day, Starter Camp as session 1, then Quest; an unknown id last."""
     store = FakeDecisionsStore()
     request = seed_request(store, EMMA)
     store.requests[EMMA] = replace(

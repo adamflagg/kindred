@@ -63,8 +63,8 @@ vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => 2026 }))
 import BunkCard from './BunkCard'
 
 const AG_SESSION_2 = {
-  cm_id: 1378704,
-  parent_id: 1235404,
+  cm_id: 9378704,
+  parent_id: 9235404,
   session_type: 'ag',
   name: 'All-Gender Cabin-Session 2 (7th & 8th grades)',
 } as unknown as CampSessionsResponse
@@ -74,14 +74,14 @@ const AG_SESSION_2 = {
 // under the old (deleted) rule, not just a different combination that also
 // happens to pass under the new one.
 const AG_SESSION_3 = {
-  cm_id: 1344559,
-  parent_id: 1235405,
+  cm_id: 9344559,
+  parent_id: 9235405,
   session_type: 'ag',
   name: 'All-Gender Cabin-Session 3 (9th & 10th grades)',
 } as unknown as CampSessionsResponse
 
 const NON_AG_SESSION = {
-  cm_id: 1235404,
+  cm_id: 9235404,
   parent_id: 0,
   session_type: 'main',
   name: 'Session 2',
@@ -103,12 +103,12 @@ const agCamper = (name: string, gender: 'M' | 'F' | 'NB' = 'M', session = AG_SES
 
 const nonAgMaleCamper = (name: string) =>
   ({
-    id: `${name}:1235404`,
+    id: `${name}:9235404`,
     name,
     age: 13,
     grade: 7,
     gender: 'M',
-    session_cm_id: 1235404,
+    session_cm_id: 9235404,
     person_cm_id: name.length,
     created: '',
     updated: '',
@@ -117,12 +117,12 @@ const nonAgMaleCamper = (name: string) =>
 
 const nonAgFemaleCamper = (name: string) =>
   ({
-    id: `${name}:1235404`,
+    id: `${name}:9235404`,
     name,
     age: 13,
     grade: 7,
     gender: 'F',
-    session_cm_id: 1235404,
+    session_cm_id: 9235404,
     person_cm_id: name.length,
     created: '',
     updated: '',

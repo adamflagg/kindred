@@ -293,15 +293,15 @@ describe('allCampersUtils', () => {
       expect(result[0]?.name).toBe('Session 2')
     })
 
-    it('should include Taste of Camp (which is a main session)', () => {
+    it('should include Starter Camp (which is a main session)', () => {
       const sessions = [
         createMockSession({ name: 'Session 2', session_type: 'main' }),
-        createMockSession({ name: 'Taste of Camp', session_type: 'main' }),
+        createMockSession({ name: 'Starter Camp', session_type: 'main' }),
       ]
 
       const result = getDropdownSessions(sessions)
       expect(result).toHaveLength(2)
-      expect(result.map((s: Session) => s.name)).toContain('Taste of Camp')
+      expect(result.map((s: Session) => s.name)).toContain('Starter Camp')
     })
 
     it('should EXCLUDE family camp sessions', () => {
@@ -323,7 +323,7 @@ describe('allCampersUtils', () => {
           start_date: '2025-06-15',
         }),
         createMockSession({
-          name: 'Taste of Camp',
+          name: 'Starter Camp',
           session_type: 'main',
           start_date: '2025-05-25',
         }),
@@ -341,7 +341,7 @@ describe('allCampersUtils', () => {
 
       const result = getDropdownSessions(sessions)
       expect(result.map((s: Session) => s.name)).toEqual([
-        'Taste of Camp',
+        'Starter Camp',
         'Session 2',
         'Session 2a',
         'Session 3',

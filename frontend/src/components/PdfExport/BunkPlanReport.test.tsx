@@ -56,7 +56,7 @@ describe('BunkPlanReport (PDF)', () => {
   it('emits a PDF buffer with key section titles in the text stream', async () => {
     const buf = await renderToBuffer(
       <BunkPlanReport
-        sessionName="Taste of Camp 1"
+        sessionName="Starter Camp 1"
         year={2026}
         plannerName="A. Flagg"
         statistics={makeStats({

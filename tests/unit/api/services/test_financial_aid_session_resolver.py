@@ -23,7 +23,7 @@ def test_one_enrolled_session_in_the_program_decides_whatever_the_text_says() ->
 
 
 def test_two_enrolled_sessions_are_decided_by_the_one_the_text_names() -> None:
-    assert resolve_session("Taste of Camp 2", "summer", SESSIONS, frozenset({1000101, 1000105}), year=YEAR) == (
+    assert resolve_session("Starter Camp 2", "summer", SESSIONS, frozenset({1000101, 1000105}), year=YEAR) == (
         SessionResolution(1000105, "enrollment_text", (1000101, 1000105))
     )
 
@@ -40,7 +40,7 @@ def test_two_enrolled_sessions_the_text_names_neither_or_both_of_stay_unmatched(
     assert resolve_session("Session 2", "summer", SESSIONS, enrolled, year=YEAR) == SessionResolution(
         0, "unmatched", (1000104, 1000105)
     )
-    assert resolve_session("Taste of Camp", "summer", SESSIONS, enrolled, year=YEAR) == SessionResolution(
+    assert resolve_session("Starter Camp", "summer", SESSIONS, enrolled, year=YEAR) == SessionResolution(
         0, "unmatched", (1000104, 1000105)
     )
 
@@ -77,7 +77,7 @@ def test_typographic_quotes_and_spacing_still_break_a_tie() -> None:  # Review F
 def test_the_session_an_option_names_is_one_in_program_session_or_none() -> None:
     assert session_named_by("Session 2", "summer", SESSIONS) == 1000101
     assert session_named_by("Family Camp 3: Riverside Weekend", "family_camp", SESSIONS) == 1000201
-    assert session_named_by("Taste of Camp", "summer", SESSIONS) == 0  # names two
+    assert session_named_by("Starter Camp", "summer", SESSIONS) == 0  # names two
     assert session_named_by("Session 9", "summer", SESSIONS) == 0  # names none
     assert session_named_by("Family Camp 6", "summer", SESSIONS) == 0  # another program's
     assert session_named_by("  ", "summer", SESSIONS) == 0

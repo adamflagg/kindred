@@ -21,14 +21,14 @@ def test_a_blank_scenario_is_the_weekend_level_write() -> None:
     # No longer refused (1500000140): a blank scenario builds cleanly and is
     # the WEEKEND-LEVEL row, seen on the CampMinder mirror and inherited by
     # every scenario -- see resolve_combined in lodging_roster_service.py.
-    request = SlotMergeRequest(year=2026, session_cm_id=1309514, scenario="", unit_id="rec1", combined=True)
+    request = SlotMergeRequest(year=2026, session_cm_id=9309514, scenario="", unit_id="rec1", combined=True)
     assert request.scenario == ""
 
 
 def test_scenario_defaults_to_the_weekend_level_when_omitted() -> None:
     # Omitting the field entirely reaches the same weekend-level row as
     # passing "" explicitly -- the default is not a separate third state.
-    request = SlotMergeRequest(year=2026, session_cm_id=1309514, unit_id="rec1", combined=True)
+    request = SlotMergeRequest(year=2026, session_cm_id=9309514, unit_id="rec1", combined=True)
     assert request.scenario == ""
 
 
@@ -40,5 +40,5 @@ def test_session_cm_id_must_be_positive() -> None:
 
 
 def test_a_valid_request_builds() -> None:
-    request = SlotMergeRequest(year=2026, session_cm_id=1309514, scenario="scn1", unit_id="rec1", combined=False)
+    request = SlotMergeRequest(year=2026, session_cm_id=9309514, scenario="scn1", unit_id="rec1", combined=False)
     assert request.combined is False

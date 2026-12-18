@@ -55,7 +55,7 @@ def _admin() -> AuthUser:
     return user
 
 
-def _build_session_context_stub(session_cm_id: int = 1235404, year: int = 2026) -> Any:
+def _build_session_context_stub(session_cm_id: int = 9235404, year: int = 2026) -> Any:
     """Return a SessionContext-shaped stub with the fields apply paths read."""
     ctx = MagicMock()
     ctx.session_cm_id = session_cm_id
@@ -83,7 +83,7 @@ class TestApplySolverResultsInvalidatesCache:
         self,
         *,
         scenario: str | None,
-        session_cm_id: int = 1235404,
+        session_cm_id: int = 9235404,
         year: int = 2026,
         expected_status: int = 200,
     ) -> MagicMock:
@@ -124,7 +124,7 @@ class TestApplySolverResultsInvalidatesCache:
     def test_scenario_apply_invalidates_scenario_slot(self) -> None:
         """Apply with a scenario must invalidate that scenario's cache slot."""
         cache = self._run_apply(scenario="scn_abc123")
-        cache.invalidate_scenario.assert_called_once_with(1235404, 2026, "scn_abc123")
+        cache.invalidate_scenario.assert_called_once_with(9235404, 2026, "scn_abc123")
         # Don't broadly nuke the prod or session-wide cache in scenario mode.
         cache.invalidate_session.assert_not_called()
 
@@ -163,7 +163,7 @@ class TestClearSessionAssignmentsInvalidatesCache:
         # No assignments to delete — focus is the cache call after the loop.
         mock_pb.collection.return_value.get_full_list.return_value = []
 
-        ctx = _build_session_context_stub(1235404, 2026)
+        ctx = _build_session_context_stub(9235404, 2026)
 
         app = FastAPI()
         app.include_router(router)
@@ -174,18 +174,18 @@ class TestClearSessionAssignmentsInvalidatesCache:
             patch("api.routers.solver.graph_cache", mock_cache),
             patch("api.routers.solver.build_session_context", AsyncMock(return_value=ctx)),
         ):
-            body: dict[str, Any] = {"year": 2026, "session_cm_id": 1235404}
+            body: dict[str, Any] = {"year": 2026, "session_cm_id": 9235404}
             if scenario is not None:
                 body["scenario"] = scenario
             client = TestClient(app, raise_server_exceptions=False)
-            resp = client.post("/api/sessions/1235404/clear-assignments", json=body)
+            resp = client.post("/api/sessions/9235404/clear-assignments", json=body)
 
         return mock_cache, resp  # type: ignore[return-value]
 
     def test_scenario_clear_invalidates_scenario_slot(self) -> None:
         cache, resp = self._run(scenario="scn_abc123")
         assert resp.status_code == 200, f"{resp.status_code}: {resp.text}"
-        cache.invalidate_scenario.assert_called_once_with(1235404, 2026, "scn_abc123")
+        cache.invalidate_scenario.assert_called_once_with(9235404, 2026, "scn_abc123")
 
     def test_prod_clear_is_refused_and_invalidates_nothing(self) -> None:
         """kindred#2473: production is read-only for the solver, same as writes.
@@ -217,7 +217,7 @@ class TestClearScenarioInvalidatesCache:
         # puts the resolved record under `.expand["session"]` (Record.load) --
         # this mock matches that shape rather than putting the resolved record
         # directly on `.session`, which no real response ever does.
-        camp_session = SimpleNamespace(id="sess_pb", cm_id=1235404, session_type="main")
+        camp_session = SimpleNamespace(id="sess_pb", cm_id=9235404, session_type="main")
         scenario_pb_with_session = SimpleNamespace(
             id="scnabc000000000", name="May 7", session="sess_pb", expand={"session": camp_session}
         )
@@ -243,7 +243,7 @@ class TestClearScenarioInvalidatesCache:
             resp = client.post("/api/scenarios/scnabc000000000/clear", json=body)
             assert resp.status_code == 200, f"{resp.status_code}: {resp.text}"
 
-        mock_cache.invalidate_scenario.assert_called_once_with(1235404, 2026, "scnabc000000000")
+        mock_cache.invalidate_scenario.assert_called_once_with(9235404, 2026, "scnabc000000000")
 
 
 # ---------------------------------------------------------------------------
@@ -255,7 +255,7 @@ class TestDeleteScenarioInvalidatesCache:
     def test_delete_scenario_invalidates_scenario_slot(self) -> None:
         from api.routers.scenarios import router
 
-        camp_session = SimpleNamespace(id="sess_pb", cm_id=1235404, year=2026)
+        camp_session = SimpleNamespace(id="sess_pb", cm_id=9235404, year=2026)
         scenario_pb = SimpleNamespace(
             id="scnabc000000000",
             name="May 7",
@@ -281,7 +281,7 @@ class TestDeleteScenarioInvalidatesCache:
             resp = client.delete("/api/scenarios/scnabc000000000")
             assert resp.status_code == 200, f"{resp.status_code}: {resp.text}"
 
-        mock_cache.invalidate_scenario.assert_called_once_with(1235404, 2026, "scnabc000000000")
+        mock_cache.invalidate_scenario.assert_called_once_with(9235404, 2026, "scnabc000000000")
 
 
 # ---------------------------------------------------------------------------
@@ -293,7 +293,7 @@ class TestUpdateScenarioAssignmentInvalidatesCache:
     def test_update_assignment_invalidates_scenario_slot(self) -> None:
         from api.routers.scenarios import router
 
-        camp_session = SimpleNamespace(id="sess_pb", cm_id=1235404, year=2026)
+        camp_session = SimpleNamespace(id="sess_pb", cm_id=9235404, year=2026)
         scenario_pb = SimpleNamespace(
             id="scnabc000000000",
             name="May 7",
@@ -328,7 +328,7 @@ class TestUpdateScenarioAssignmentInvalidatesCache:
 
         mock_pb.collection.side_effect = collection_factory
 
-        ctx = _build_session_context_stub(1235404, 2026)
+        ctx = _build_session_context_stub(9235404, 2026)
 
         app = FastAPI()
         app.include_router(router)
@@ -337,7 +337,7 @@ class TestUpdateScenarioAssignmentInvalidatesCache:
         body = {
             "person_id": 12345,
             "bunk_id": 4276,
-            "session_cm_id": 1235404,
+            "session_cm_id": 9235404,
             "year": 2026,
         }
         with (
@@ -349,7 +349,7 @@ class TestUpdateScenarioAssignmentInvalidatesCache:
             resp = client.put("/api/scenarios/scnabc000000000/assignments", json=body)
             assert resp.status_code == 200, f"{resp.status_code}: {resp.text}"
 
-        mock_cache.invalidate_scenario.assert_called_once_with(1235404, 2026, "scnabc000000000")
+        mock_cache.invalidate_scenario.assert_called_once_with(9235404, 2026, "scnabc000000000")
 
 
 # ---------------------------------------------------------------------------
@@ -369,7 +369,7 @@ class TestCreateScenarioInvalidatesCache:
         new_scenario_pb = SimpleNamespace(
             id="scn_new",
             name="May 8",
-            session_cm_id=1235404,
+            session_cm_id=9235404,
             session="sess_pb",
             year=2026,
             description="",
@@ -382,7 +382,7 @@ class TestCreateScenarioInvalidatesCache:
         mock_pb.collection.return_value.create.return_value = new_scenario_pb
         mock_pb.collection.return_value.get_full_list.return_value = []  # no source assignments
 
-        ctx = _build_session_context_stub(1235404, 2026)
+        ctx = _build_session_context_stub(9235404, 2026)
 
         app = FastAPI()
         app.include_router(router)
@@ -390,7 +390,7 @@ class TestCreateScenarioInvalidatesCache:
 
         body = {
             "name": "May 8",
-            "session_cm_id": 1235404,
+            "session_cm_id": 9235404,
             "year": 2026,
             "should_copy_from_production": True,
         }
@@ -403,4 +403,4 @@ class TestCreateScenarioInvalidatesCache:
             resp = client.post("/api/scenarios", json=body)
             assert resp.status_code == 200, f"{resp.status_code}: {resp.text}"
 
-        mock_cache.invalidate_scenario.assert_called_once_with(1235404, 2026, "scn_new")
+        mock_cache.invalidate_scenario.assert_called_once_with(9235404, 2026, "scn_new")

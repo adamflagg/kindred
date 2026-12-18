@@ -35,7 +35,7 @@ class TestSummerScenarioWriteServiceExtraction:
         mock_write_service.seed_summer_scenario = AsyncMock(return_value=None)
 
         app = _build_app()
-        body = {"name": "May 8", "session_cm_id": 1235404, "year": 2026, "copy_from_production": True}
+        body = {"name": "May 8", "session_cm_id": 9235404, "year": 2026, "copy_from_production": True}
         with (
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),

@@ -14,7 +14,7 @@ import { sessionName } from './sessionName'
  *
  * AG reads "AG 2 (7-8)", an adult weekend drops its qualifier ("Women's
  * Weekend"), and everything else prints whole: real summer names are already
- * concise, and Taste of Camp's trailing digit is meaningful.
+ * concise, and Starter Camp's trailing digit is meaningful.
  *
  * A record is taken at its word: with no `session_type` it passes `''`, so
  * the short form does NOT infer AG from the name the way it does for the

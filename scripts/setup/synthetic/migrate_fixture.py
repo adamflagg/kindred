@@ -31,7 +31,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from scripts.setup.synthetic import anonymizer, build_synthetic_db, scan_leaks, select_subset
+from scripts.setup.synthetic import anonymizer, build_synthetic_db, debrand, scan_leaks, select_subset
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ARTIFACT = _REPO_ROOT / "tests" / "fixtures" / "synthetic_pb" / "data.db.gz"
@@ -122,6 +122,12 @@ def _migrate_in(work: Path, artifact: Path, pocketbase: Path, camp_tokens: list[
     build_synthetic_db._scrub_auth_collection_options(conn)
     build_synthetic_db._strip_brand_schema_columns(conn)
     conn.commit()
+    conn.close()
+    # Session ids and budget figures: a migration may seed a session-keyed row, and the fixture was first
+    # built before the builder made these fictional. Both passes are idempotent.
+    debrand.remap_session_ids(str(db))
+    debrand.fictionalize_session_budgets(str(db))
+    conn = sqlite3.connect(db)
     conn.execute("VACUUM")
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")

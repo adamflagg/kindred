@@ -12,7 +12,7 @@ import (
 // 9001 never enrolls in. Every "not a candidate" case below confirms against a
 // real session rather than an invented number, so the test proves the check is
 // membership of Candidates and not merely "the id resolves to a session".
-const cmIDFamilyCamp2 = 1309515
+const cmIDFamilyCamp2 = 9309515
 
 // addNonCandidateWeekend adds a real family weekend nobody in these fixtures
 // attends, so a confirmation can name it.

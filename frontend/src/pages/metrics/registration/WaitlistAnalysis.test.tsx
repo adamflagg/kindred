@@ -216,7 +216,7 @@ describe('WaitlistAnalysis', () => {
             ...mockWaitlistData.by_session,
             {
               session_cm_id: 1003,
-              session_name: 'Northwest Canada Quest',
+              session_name: 'Northwest Trail Quest',
               waitlisted: 1,
               no_enrollment: 1,
               has_enrollment: 0,
@@ -232,7 +232,7 @@ describe('WaitlistAnalysis', () => {
       renderWithClient()
 
       const labels = screen
-        .getAllByText('Northwest Canada Quest')
+        .getAllByText('Northwest Trail Quest')
         .filter((el) => el.classList.contains('truncate'))
       expect(labels.length).toBeGreaterThanOrEqual(1)
       labels.forEach((el) => expect(el.style.width).toBe(`${SESSION_LABEL_WIDTH}px`))

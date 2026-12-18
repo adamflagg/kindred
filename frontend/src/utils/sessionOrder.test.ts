@@ -73,7 +73,7 @@ describe('sessionOrderIds — numbered programs (coordinator 10-10)', () => {
 
   it('reads no order number in a quest name', () => {
     const sessions = [
-      S(1, 'Quest H20', 'quest', '2027-07-05', '2027-07-24'),
+      S(1, 'Quest Lakeshore', 'quest', '2027-07-05', '2027-07-24'),
       S(2, 'Rock Quest', 'quest', '2027-06-14'),
     ]
     expect(sessionOrderIds(sessions)).toEqual([2, 1])

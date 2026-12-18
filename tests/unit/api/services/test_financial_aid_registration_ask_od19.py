@@ -91,8 +91,8 @@ def dated(person: int, session: int, status: int = 2, day: str = ASK_DAY) -> Att
     ],
 )
 def test_a_same_day_registration_that_is_not_enrolled_no_longer_makes_the_ask_ambiguous(status: int) -> None:
-    """Noah (his own row files summer) is enrolled in Taste of Camp 1 and, the same day, holds another summer
-    registration that is not enrolled. Before OD-19 that made his ask ambiguous; now it is his Taste of Camp 1's."""
+    """Noah (his own row files summer) is enrolled in Starter Camp 1 and, the same day, holds another summer
+    registration that is not enrolled. Before OD-19 that made his ask ambiguous; now it is his Starter Camp 1's."""
     result = registration_ask_additions(
         YEAR,
         fa_rows=[summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN],
@@ -123,7 +123,7 @@ def test_two_enrolled_registrations_the_same_day_are_still_ambiguous() -> None:
 
 
 def _waitlist_store() -> FakeAidStore:
-    """Noah registered the same day for Quest (waitlisted) and Taste of Camp 1 (enrolled, the backup). His own form
+    """Noah registered the same day for Quest (waitlisted) and Starter Camp 1 (enrolled, the backup). His own form
     names Session 2, registered earlier."""
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN]
@@ -152,7 +152,7 @@ async def test_a_camper_who_clears_the_waitlist_and_drops_the_backup_is_flagged_
     store = _waitlist_store()
     await build(store)
     (backup,) = rule_made(store)
-    # Quest clears the waitlist; the family drops the Taste of Camp 1 backup.
+    # Quest clears the waitlist; the family drops the Starter Camp 1 backup.
     set_status(store, NOAH, QUEST, 2)
     set_status(store, NOAH, TASTE_1, 32)
     report = await build(store)
@@ -416,7 +416,7 @@ def test_twr_beside_a_summer_session_the_form_holds_is_still_attributed_by_date(
 
 
 def test_two_open_enrolled_registrations_make_the_ask_ambiguous_whatever_the_dates() -> None:
-    """Noah (his own row files summer) is enrolled in Taste of Camp 1 and, months later, Quest; his ask is dated at
+    """Noah (his own row files summer) is enrolled in Starter Camp 1 and, months later, Quest; his ask is dated at
     Quest. Both are open, so one amount on a shared field cannot be split: ambiguous for both."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN],
@@ -432,7 +432,7 @@ def test_two_open_enrolled_registrations_make_the_ask_ambiguous_whatever_the_dat
 def test_an_open_family_camp_registration_the_household_did_not_file_leaves_the_summer_ask_to_its_date() -> None:
     """Flipped by per-camper filing (owner 2026-12-09; IN-BUCKETS: a bucket is judged only by its own form): ruling 1
     made Noah's open Family Camp 3 registration count, so his summer ask was ambiguous. The household did not file
-    Family Camp, so that registration is in no filed bucket and no longer counts: the ask is Taste of Camp 1's, by date.
+    Family Camp, so that registration is in no filed bucket and no longer counts: the ask is Starter Camp 1's, by date.
     With Family Camp filed and open it still counts (test_a_filed_open_family_camp_registration_still_makes_...)."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN],
@@ -454,14 +454,14 @@ def test_a_filed_open_family_camp_registration_still_makes_a_summer_ask_ambiguou
         requests=[request(EMMA, SESSION_2)],
     )
     assert result.additions == ()
-    # Both open registrations: Noah's Taste of Camp 1, and Family Camp 3's family request (person 0).
+    # Both open registrations: Noah's Starter Camp 1, and Family Camp 3's family request (person 0).
     assert facts(result.ambiguous) == [(0, FC3), (NOAH, TASTE_1)]
     assert result.unattributed == ()
 
 
 def test_a_family_camp_session_the_familys_own_request_holds_does_not_count() -> None:
     """The household filed Family Camp and its form request is on Family Camp 3: that registration is clearly held, so
-    Noah's summer ask is matched by date as before (typed at Taste of Camp 1's registration)."""
+    Noah's summer ask is matched by date as before (typed at Starter Camp 1's registration)."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2"), NOAHS_OWN, fc_filed()],
         [dated(EMMA, SESSION_2), dated(NOAH, TASTE_1, day="2026-11-12"), dated(NOAH, FC3, day="2027-03-01")],
@@ -613,7 +613,7 @@ def test_a_removed_family_camp_request_is_never_made_again() -> None:
 
 
 def test_a_family_camp_asker_also_open_in_summer_is_ambiguous_for_the_family() -> None:
-    """Noah is also enrolled in Taste of Camp 1, which no request holds, and his own row files summer: his ask is
+    """Noah is also enrolled in Starter Camp 1, which no request holds, and his own row files summer: his ask is
     ambiguous, so the family's Family Camp 6 request is not made (and his summer session is not either)."""
     fa_rows, attendees, history = _two_fc((NOAH, 1200.0, FC6_DAY))
     attendees.append(dated(NOAH, TASTE_1, day="2026-11-12"))

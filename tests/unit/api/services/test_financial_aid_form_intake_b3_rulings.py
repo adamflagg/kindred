@@ -56,7 +56,7 @@ def _noah_taste_request(store: FakeAidStore) -> str:
 
 
 async def _cancelled_by_campminder() -> FakeAidStore:
-    """CampMinder cancelled Noah's Taste of Camp 1, where his request still stands; he is still only waitlisted for
+    """CampMinder cancelled Noah's Starter Camp 1, where his request still stands; he is still only waitlisted for
     Quest, so nothing in summer holds him (the household page's cancellations_by_request reads it as cancelled)."""
     store = _dropped_backup()
     await build(store)
@@ -101,7 +101,7 @@ async def test_a_campminder_cancellation_dates_from_the_cancellation_the_househo
 async def test_a_camper_who_switched_to_another_summer_session_is_staffs_to_move_not_a_campminder_cancellation() -> (
     None
 ):
-    """Taste of Camp 1 cancelled, Quest enrolled: the rule-made request's session is staff-held, so the household page
+    """Starter Camp 1 cancelled, Quest enrolled: the rule-made request's session is staff-held, so the household page
     reads the program and calls it a switch, not a cancellation. Form intake agrees: staff cancel or move the request."""
     store = _dropped_backup()
     await build(store)

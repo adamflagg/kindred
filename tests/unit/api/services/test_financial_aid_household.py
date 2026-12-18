@@ -247,7 +247,7 @@ def test_a_camper_with_only_a_registration_interest_answer_gets_no_request() -> 
 def test_only_an_enrolled_registration_sets_a_session() -> None:
     # Registration first (owner ruling 2026-09-27): waitlisted (8), applied (4), cancelled (32)
     # never decide. With no ENROLLED session in the program the request stays unmatched.
-    rows = [fa_row(1000021, 1000002, summer="Taste of Camp 2", summer_ask=800.0)]
+    rows = [fa_row(1000021, 1000002, summer="Starter Camp 2", summer_ask=800.0)]
     for status_id in (4, 8, 32, 256, 512):
         attendees = [AttendeeRow(1000021, 1000002, 1000105, status_id)]
         (spec,) = build_request_specs(1000002, rows, SESSIONS, attendees, year=YEAR)
@@ -266,7 +266,7 @@ def test_registration_decides_even_when_the_answer_names_another_session() -> No
 def test_an_answer_naming_several_sessions_names_none() -> None:
     attendees = [AttendeeRow(1000021, 1000002, 1000105, 2)]
     (spec,) = build_request_specs(
-        1000002, [fa_row(1000021, 1000002, summer="Taste of Camp", summer_ask=800.0)], SESSIONS, attendees, year=YEAR
+        1000002, [fa_row(1000021, 1000002, summer="Starter Camp", summer_ask=800.0)], SESSIONS, attendees, year=YEAR
     )
     assert (spec.resolution.session_cm_id, spec.named_session_cm_id) == (1000105, 0)
 

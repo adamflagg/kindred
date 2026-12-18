@@ -89,7 +89,7 @@ describe('useLastUploadSummary', () => {
   })
 
   // kindred#1713 Part 1: mirrors a real production slice (data-prod.db, the
-  // 2026-08-19 upload run, session 1235404) where one DECLINED trace's
+  // 2026-08-19 upload run, session 9235404) where one DECLINED trace's
   // `disposition.final_bunk_requests` expanded to 4 rows in
   // debug_pipeline_summary (1 DECLINED + 3 RESOLVED). The old session_breakdown
   // trace count said "1 new"; the modal — and now the chip — counts the 4
@@ -101,17 +101,17 @@ describe('useLastUploadSummary', () => {
       status_breakdown: { resolved: 20, pending: 3, declined: 1 },
     })
     mockChanges([
-      changeRow(1235404, 'DECLINED'),
-      changeRow(1235404, 'RESOLVED'),
-      changeRow(1235404, 'RESOLVED'),
-      changeRow(1235404, 'RESOLVED'),
+      changeRow(9235404, 'DECLINED'),
+      changeRow(9235404, 'RESOLVED'),
+      changeRow(9235404, 'RESOLVED'),
+      changeRow(9235404, 'RESOLVED'),
     ])
-    const { result } = renderHook(() => useLastUploadSummary(1235404, []), {
+    const { result } = renderHook(() => useLastUploadSummary(9235404, []), {
       wrapper: makeWrapper(),
     })
     await waitFor(() => expect(result.current.session).not.toBeNull())
     expect(result.current.session).toEqual({ total: 4, autoMatched: 4, needReview: 0 })
-    expect(fetchSessionUploadChanges).toHaveBeenCalledWith('r1', [1235404], expect.any(Function))
+    expect(fetchSessionUploadChanges).toHaveBeenCalledWith('r1', [9235404], expect.any(Function))
     // global is untouched by Part 1 — still trace-grain from status_breakdown.
     expect(result.current.global).toEqual({ total: 24, autoMatched: 21, needReview: 3 })
     expect(result.current.runId).toBe('r1')

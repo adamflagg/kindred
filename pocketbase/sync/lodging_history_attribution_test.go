@@ -425,9 +425,9 @@ func TestHistoryAttributionSyncPlacesEachWeekendItsOwnCabin(t *testing.T) {
 func TestHistoryAttributionSyncPersonGrain(t *testing.T) {
 	t.Parallel()
 	app := newSyncTestApp(t)
-	ww := addSession(t, app, 1335115, "Adult Weekend 1", sessionTypeAdult,
+	ww := addSession(t, app, 9335115, "Adult Weekend 1", sessionTypeAdult,
 		"2026-04-17 07:00:00.000Z", "2026-04-19 07:00:00.000Z", 2026)
-	mw := addSession(t, app, 1351453, "Adult Weekend 2", sessionTypeAdult,
+	mw := addSession(t, app, 9351453, "Adult Weekend 2", sessionTypeAdult,
 		"2026-07-17 07:00:00.000Z", "2026-07-19 07:00:00.000Z", 2026)
 	unitA := addUnit(t, app, "hist-cabin-a", 2026)
 	addAlias(t, app, histCabinA, []string{unitA}, 0, 0)

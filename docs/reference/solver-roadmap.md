@@ -1308,7 +1308,7 @@ regresses.
   every unmet request. The first-drift entry in the V1/V2 Parked
   section is now resolved; V1/V2 consolidation remains deferred until
   a non-cosmetic field-validator drift forces it.
-- **2026-05-18** — **Phase 3 measured impact (S4, session 1235406).**
+- **2026-05-18** — **Phase 3 measured impact (S4).**
   Cross-SHA sweep: v5.5.0 prod (1×, no boost — SHA `ec49e204`) vs.
   current main (5× boost). Both at 30/60/180 s budgets, 304 persons,
   26 bunks, ~373 MP requests, 200/204 MP campers (4-camper enrollment
@@ -1340,7 +1340,7 @@ regresses.
   budgets revealed the metric is a post-solve outcome, not an input
   property — filed as #1527.
 
-  **Saturated-bed caveat:** S2 (session 1235404, 192×17) is at ceiling
+  **Saturated-bed caveat:** S2 (192×17) is at ceiling
   for the boost (323/344 = 93.9% from 30 s budget onward at both 2× and
   5×; residual 21 unmet are partial-tails of multi-MP campers, none
   mutual). S4 is the right bed for any future coverage-moving lever.
@@ -1365,7 +1365,7 @@ regresses.
   sources tie at 400. Adjacent: B-class evaluator/seed-drift fixed in
   `score_evaluator.py` + `objective_evaluator.py` (production never tripped
   the fallbacks because CONFIG_SCHEMA requires the keys; the fix is
-  code-readability only). Post-merge local sweep on S4 (1235406, 30/60/180 s):
+  code-readability only). Post-merge local sweep on S4 (30/60/180 s):
   obj +0.03–0.33% across budgets, gap *tightened* at every budget
   (2.04→1.73, 1.40→1.03, 1.00→0.98), satisfied-request count stable in
   533–545 band. No regression; "tail tax" got marginally steeper as

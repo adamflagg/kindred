@@ -133,7 +133,7 @@ async def test_an_enrolled_session_no_request_holds_is_a_gap_add_a_request_may_a
 @pytest.mark.asyncio
 async def test_an_unclear_session_holds_every_candidate_and_needs_a_look() -> None:
     store = await intake(
-        fa_row(OLIVIA, CHEN, summer="Session 2 or Taste of Camp 2", summer_ask=3500.0),
+        fa_row(OLIVIA, CHEN, summer="Session 2 or Starter Camp 2", summer_ask=3500.0),
         attendees=enrolled(OLIVIA, CHEN, SESSION_2, TASTE_2),
     )
     olivia = row(await forms(store), CHEN, OLIVIA)
@@ -162,7 +162,7 @@ async def test_an_edited_answer_withdraws_the_old_request_beside_the_new_one() -
         fa_row(EMMA, JOHNSON, summer="Session 2", summer_ask=3000.0),
         attendees=enrolled(EMMA, JOHNSON, SESSION_2, TASTE_1),
     )
-    store.fa_rows = [fa_row(EMMA, JOHNSON, summer="Taste of Camp 1", summer_ask=3000.0)]
+    store.fa_rows = [fa_row(EMMA, JOHNSON, summer="Starter Camp 1", summer_ask=3000.0)]
     await FinancialAidIntakeService(store).build(YEAR)
     emma = row(await forms(store), JOHNSON, EMMA)
     statuses = {(b.status, b.why) for b in emma.became}
@@ -593,7 +593,7 @@ async def test_a_household_rows_enrolled_lists_its_family_camp_weekends_only() -
 
 
 async def _siblings(*lines: CampLine, samuel_enrolled: bool = True) -> FakeAidStore:
-    """Emma and Samuel Johnson asked at registration only, and are both enrolled in Taste of Camp 1 (unless not)."""
+    """Emma and Samuel Johnson asked at registration only, and are both enrolled in Starter Camp 1 (unless not)."""
     return await intake(
         fa_row(EMMA, JOHNSON, registration_ask=1500.0, camper_ask=1500.0),
         fa_row(SAMUEL, JOHNSON, registration_ask=1500.0, camper_ask=1500.0),

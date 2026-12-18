@@ -61,6 +61,6 @@ class TestEnrollmentInfo:
         assert info.is_inactive is False
 
     def test_stores_session_and_status(self):
-        info = EnrollmentInfo(session_cm_id=1235406, status_id=32)
-        assert info.session_cm_id == 1235406
+        info = EnrollmentInfo(session_cm_id=9235406, status_id=32)
+        assert info.session_cm_id == 9235406
         assert info.status_id == 32

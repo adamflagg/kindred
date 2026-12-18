@@ -100,7 +100,7 @@ export function CardState<T>({
  * A prior-year figure (PR 8b). With nothing folded in it is plain text. When embedded sessions folded into
  * it (#15) it is the kit's dotted-underline trigger (HELP_HEADER), and hover, focus or a click-to-pin opens
  * ui/Tooltip's bubble with the breakdown on one line (#50, wording A, the round-5 mock):
- * "2026: Session 2 268 · Taste of Camp 2 58 · Session 3 66" (a folded name drops its "Session ").
+ * "2026: Session 2 268 · Starter Camp 2 58 · Session 3 66" (a folded name drops its "Session ").
  */
 export function FoldedFigure({
   parts,

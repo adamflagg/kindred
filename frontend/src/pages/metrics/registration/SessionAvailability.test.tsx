@@ -52,7 +52,7 @@ const mockAvailabilityResponse = {
   sessions: [
     {
       session_cm_id: 1001,
-      session_name: 'Taste of Camp',
+      session_name: 'Starter Camp',
       session_type: 'main',
       sort_order: 0,
       girls: {
@@ -152,7 +152,7 @@ describe('SessionAvailability', () => {
     renderWithProviders(<SessionAvailability />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
       expect(screen.getByText('Session 2')).toBeInTheDocument()
     })
   })
@@ -165,12 +165,12 @@ describe('SessionAvailability', () => {
 
     renderWithProviders(<SessionAvailability />)
 
-    await waitFor(() => expect(screen.getByText('Taste of Camp')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Starter Camp')).toBeInTheDocument())
     expect(screen.getByRole('button', { name: /download csv/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^copy/i })).toBeInTheDocument()
     const first = () =>
       document.querySelector('[data-tour="reg-availability-heatmap"] tbody tr td')?.textContent
-    expect(first()).toBe('Taste of Camp')
+    expect(first()).toBe('Starter Camp')
     fireEvent.click(screen.getByRole('button', { name: /^Session/ }))
     expect(first()).toBe('Session 2')
   })
@@ -184,7 +184,7 @@ describe('SessionAvailability', () => {
     renderWithProviders(<SessionAvailability />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     // Grade headers appear twice (girls + boys columns)
@@ -201,7 +201,7 @@ describe('SessionAvailability', () => {
     renderWithProviders(<SessionAvailability />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     // Should have Girls and Boys headers
@@ -300,7 +300,7 @@ describe('SessionAvailability', () => {
     renderWithProviders(<SessionAvailability />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     // Legend items — use exact text unique to the legend
@@ -483,7 +483,7 @@ describe('SessionAvailability', () => {
     renderWithProviders(<SessionAvailability />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     // WL column headers should appear
@@ -500,7 +500,7 @@ describe('SessionAvailability', () => {
     renderWithProviders(<SessionAvailability />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     expect(screen.getByText('Waitlisted (grade)')).toBeInTheDocument()

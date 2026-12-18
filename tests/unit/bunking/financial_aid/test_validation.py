@@ -126,13 +126,13 @@ def test_a_figure_with_cents_is_shown_to_the_cent_and_the_minimum_is_whole_when_
     rules = with_levers(
         fictional_rules(),
         {
-            "cost.tuition": {"1000101": "810", "1000102": "810", "1000103": "810", "1000104": "5000", "1000301": "810"},
+            "cost.tuition": {"1000101": "830", "1000102": "830", "1000103": "830", "1000104": "5000", "1000301": "830"},
             "award_tables.camp.tiers.6.r1_pct": "8.5",
             "awards.minimum": "108",
         },
     )
     assert _bind_notes(rules)["award_tables.camp.tiers.6"] == (
-        "Camp table, tier 6: Summer at $810 gets $68.85, so the $108 minimum applies, "
+        "Camp table, tier 6: Summer at $830 gets $70.55, so the $108 minimum applies, "
         "and to every cheaper program on this table"
     )
 

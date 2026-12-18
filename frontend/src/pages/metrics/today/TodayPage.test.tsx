@@ -133,7 +133,7 @@ const SESSIONS: ApiTodaySessions = {
   rows: [
     {
       session_cm_id: 1000901,
-      session_name: 'Taste of Camp',
+      session_name: 'Starter Camp',
       session_type: 'embedded',
       enrolled: 109,
       waitlisted: 6,
@@ -176,7 +176,7 @@ const RECENT: ApiRecentSignups = {
       first_name: 'Liam',
       last_name: 'Garcia',
       day: '2027-02-09',
-      sessions: ['Taste of Camp', 'Session 4'],
+      sessions: ['Starter Camp', 'Session 4'],
       is_new: true,
       is_second: false,
     },
@@ -341,7 +341,7 @@ describe('Today › Session fill', () => {
     renderPage()
     const rows = within(fill()).getAllByRole('row')
     const names = rows.map((r) => within(r).queryAllByRole('cell')[0]?.textContent ?? '')
-    expect(names).toEqual(['', 'Taste of Camp', 'Session 2', '2 sessions'])
+    expect(names).toEqual(['', 'Starter Camp', 'Session 2', '2 sessions'])
     expect(within(rows[1]!).getAllByRole('cell').at(-1)).toHaveTextContent('▲ 5 · 104')
   })
 
@@ -508,7 +508,7 @@ describe('Today › Recent sign-ups', () => {
   it('lists one line per camper per day, newest first, with new and 2nd', () => {
     renderPage()
     const items = within(recent()).getAllByRole('listitem')
-    expect(items[0]).toHaveTextContent('Liam Garcia · Taste of Camp')
+    expect(items[0]).toHaveTextContent('Liam Garcia · Starter Camp')
     expect(items[0]).toHaveTextContent('new')
     expect(items[0]).toHaveTextContent('today')
     expect(items[1]).toHaveTextContent('2nd')
@@ -519,7 +519,7 @@ describe('Today › Recent sign-ups', () => {
     renderPage()
     fireEvent.click(within(recent()).getByRole('button', { name: '+1 more' }))
     expect(within(recent()).getAllByRole('listitem')[0]).toHaveTextContent(
-      'Taste of Camp, Session 4'
+      'Starter Camp, Session 4'
     )
   })
 
@@ -693,13 +693,13 @@ describe('Today › the priority date itself (ruling 9)', () => {
   })
 })
 
-// PR 8b (#15, #50, #51): 2026's Taste of Camp 2 (58) and Session 2b (66) fold into 2026 Session 2 (268)
+// PR 8b (#15, #50, #51): 2026's Starter Camp 2 (58) and Session 2b (66) fold into 2026 Session 2 (268)
 const S2_FOLDED = {
   ...SESSIONS.rows[1]!,
   prior: 392,
   prior_parts: [
     { name: 'Session 2', prior: 268 },
-    { name: 'Taste of Camp 2', prior: 58 },
+    { name: 'Starter Camp 2', prior: 58 },
     { name: 'Session 2b', prior: 66 },
   ],
   parts: [
@@ -711,7 +711,7 @@ const S2_FOLDED = {
       prior: 193,
       prior_parts: [
         { name: 'Session 2', prior: 130 },
-        { name: 'Taste of Camp 2', prior: 30 },
+        { name: 'Starter Camp 2', prior: 30 },
         { name: 'Session 2b', prior: 33 },
       ],
     },
@@ -723,7 +723,7 @@ const S2_FOLDED = {
       prior: 187,
       prior_parts: [
         { name: 'Session 2', prior: 126 },
-        { name: 'Taste of Camp 2', prior: 28 },
+        { name: 'Starter Camp 2', prior: 28 },
         { name: 'Session 2b', prior: 33 },
       ],
     },
@@ -757,7 +757,7 @@ describe('Today › the embedded add (PR 8b)', () => {
     expect(trigger.className).toContain('decoration-dotted')
     fireEvent.focus(trigger)
     const tip = screen.getByRole('tooltip')
-    expect(tip).toHaveTextContent('2026: Session 2 268 · Taste of Camp 2 58 · 2b 66')
+    expect(tip).toHaveTextContent('2026: Session 2 268 · Starter Camp 2 58 · 2b 66')
     expect(tip).toHaveTextContent(FOOT)
   })
 
@@ -775,7 +775,7 @@ describe('Today › the embedded add (PR 8b)', () => {
     expect(total).toHaveTextContent('▼ 110 · 496') // 386 vs 104 + 392
     fireEvent.focus(within(total).getByRole('button', { name: '496' }))
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      '2026: 2 matched sessions 372 · Taste of Camp 2 58 · 2b 66'
+      '2026: 2 matched sessions 372 · Starter Camp 2 58 · 2b 66'
     )
   })
 
@@ -791,12 +791,12 @@ describe('Today › the embedded add (PR 8b)', () => {
     const rows = within(fill()).getAllByRole('row')
     fireEvent.focus(within(rows[1]!).getByRole('button', { name: '193' }))
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      '2026: Session 2 130 · Taste of Camp 2 30 · 2b 33'
+      '2026: Session 2 130 · Starter Camp 2 30 · 2b 33'
     )
     expect(within(rows[3]!).queryByRole('button')).toBeNull() // AG: nothing folded in
     fireEvent.focus(within(rows.at(-1)!).getByRole('button', { name: '392' }))
     expect(screen.getAllByRole('tooltip').at(-1)).toHaveTextContent(
-      '2026: Session 2 268 · Taste of Camp 2 58 · 2b 66'
+      '2026: Session 2 268 · Starter Camp 2 58 · 2b 66'
     )
   })
 
@@ -808,7 +808,7 @@ describe('Today › the embedded add (PR 8b)', () => {
     expect(pace).toHaveTextContent('2026 final 540')
     fireEvent.focus(within(pace).getByRole('button', { name: '2026: 496' }))
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      '2026: 2 matched sessions 372 · Taste of Camp 2 58 · 2b 66'
+      '2026: 2 matched sessions 372 · Starter Camp 2 58 · 2b 66'
     )
   })
 

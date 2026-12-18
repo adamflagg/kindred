@@ -609,7 +609,7 @@ describe('CamperDetailsPanel', () => {
         journeyWith([
           {
             year: 2024,
-            sessionName: 'Family Camp 8: JFAM Weekend w/ SFJCC (w/ kids 10 and under)',
+            sessionName: 'Family Camp 8: Sprouts Weekend w/ Cityside JCC (w/ kids 10 and under)',
             sessionType: 'family',
           },
         ])
@@ -621,7 +621,7 @@ describe('CamperDetailsPanel', () => {
       expect(
         within(grid).getByText('Family Camp 8').closest('[data-col]')?.getAttribute('data-col')
       ).toBe('session')
-      expect(within(grid).queryByText('JFAM')).toBeNull()
+      expect(within(grid).queryByText('Sprouts')).toBeNull()
       expect(within(grid).queryByText('Family')).toBeNull()
     })
   })

@@ -88,10 +88,10 @@ describe('sessionDisplay utilities', () => {
     it('should handle taste-named sessions', () => {
       const tasteSession = s({
         id: '4',
-        name: 'Taste of Camp',
+        name: 'Starter Camp',
         session_type: 'other',
       })
-      expect(getSessionDisplayName(tasteSession)).toBe('Taste of Camp')
+      expect(getSessionDisplayName(tasteSession)).toBe('Starter Camp')
     })
 
     it('should fallback to original name for unknown types', () => {
@@ -231,9 +231,9 @@ describe('sessionDisplay utilities', () => {
       )
     })
 
-    it('should return raw name for embedded Taste of Camp 2 (no suffix stripping)', () => {
-      expect(getSessionShortName(s({ session_type: 'embedded', name: 'Taste of Camp 2' }))).toBe(
-        'Taste of Camp 2'
+    it('should return raw name for embedded Starter Camp 2 (no suffix stripping)', () => {
+      expect(getSessionShortName(s({ session_type: 'embedded', name: 'Starter Camp 2' }))).toBe(
+        'Starter Camp 2'
       )
     })
 
@@ -241,9 +241,9 @@ describe('sessionDisplay utilities', () => {
       expect(getSessionShortName(s({ session_type: 'main', name: 'Session 2' }))).toBe('Session 2')
     })
 
-    it('should return raw name for main Taste of Camp 1 (no suffix stripping)', () => {
-      expect(getSessionShortName(s({ session_type: 'main', name: 'Taste of Camp 1' }))).toBe(
-        'Taste of Camp 1'
+    it('should return raw name for main Starter Camp 1 (no suffix stripping)', () => {
+      expect(getSessionShortName(s({ session_type: 'main', name: 'Starter Camp 1' }))).toBe(
+        'Starter Camp 1'
       )
     })
 
@@ -255,8 +255,8 @@ describe('sessionDisplay utilities', () => {
     })
 
     it('should preserve case for non-AG sessions', () => {
-      expect(getSessionShortName(s({ session_type: 'main', name: 'TASTE OF CAMP 2' }))).toBe(
-        'TASTE OF CAMP 2'
+      expect(getSessionShortName(s({ session_type: 'main', name: 'STARTER CAMP 2' }))).toBe(
+        'STARTER CAMP 2'
       )
     })
 
@@ -273,16 +273,16 @@ describe('sessionDisplay utilities', () => {
     })
 
     it('should not strip suffix for taste-named sessions of any type', () => {
-      // Regression: previously "Taste of Camp 2" was collapsed to "Taste of Camp"
+      // Regression: previously "Starter Camp 2" was collapsed to "Starter Camp"
       // by a name-based check. Raw name is the desired behavior — the suffix
       // is meaningful (1 vs 2 are different sessions).
-      expect(getSessionShortName(s({ name: 'Taste of Camp 1' }))).toBe('Taste of Camp 1')
-      expect(getSessionShortName(s({ name: 'Taste of Camp 2' }))).toBe('Taste of Camp 2')
-      expect(getSessionShortName(s({ session_type: 'main', name: 'Taste of Camp 1' }))).toBe(
-        'Taste of Camp 1'
+      expect(getSessionShortName(s({ name: 'Starter Camp 1' }))).toBe('Starter Camp 1')
+      expect(getSessionShortName(s({ name: 'Starter Camp 2' }))).toBe('Starter Camp 2')
+      expect(getSessionShortName(s({ session_type: 'main', name: 'Starter Camp 1' }))).toBe(
+        'Starter Camp 1'
       )
-      expect(getSessionShortName(s({ session_type: 'embedded', name: 'Taste of Camp 2' }))).toBe(
-        'Taste of Camp 2'
+      expect(getSessionShortName(s({ session_type: 'embedded', name: 'Starter Camp 2' }))).toBe(
+        'Starter Camp 2'
       )
     })
 

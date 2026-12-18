@@ -125,15 +125,15 @@ describe('HeroHeader cabin/trip chip (Quest option A)', () => {
       ...camper,
       expand: {
         session: { name: 'Session 900', session_type: 'quest' },
-        assigned_bunk: { name: 'Sierra Slam' },
+        assigned_bunk: { name: 'Summit Sprint' },
       },
     } as unknown as Camper
     const { container } = renderHero({ camper: questCamper })
 
     expect(container.querySelector('.lucide-home')).toBeNull()
-    expect(screen.getByText(/Sierra Slam/)).toBeInTheDocument()
+    expect(screen.getByText(/Summit Sprint/)).toBeInTheDocument()
     // The board link is kept — only the cabin styling (Home icon) is dropped.
-    expect(screen.getByRole('link', { name: /Sierra Slam/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Summit Sprint/ })).toHaveAttribute(
       'href',
       expect.stringContaining('/board')
     )
@@ -154,14 +154,14 @@ describe('HeroHeader cabin/trip chip (Quest option A)', () => {
       id: 'ec-quest',
       expand: {
         session: { name: 'Session 900', session_type: 'quest' },
-        assigned_bunk: { name: 'Sierra Slam' },
+        assigned_bunk: { name: 'Summit Sprint' },
       },
     } as unknown as Camper
     const { container } = renderHero({ enrolledCampers: [mainEc, questEc] })
 
     expect(container.querySelectorAll('.lucide-home')).toHaveLength(1)
     expect(screen.getByText('Cabin 3')).toBeInTheDocument()
-    expect(screen.getByText(/Sierra Slam/)).toBeInTheDocument()
+    expect(screen.getByText(/Summit Sprint/)).toBeInTheDocument()
   })
 })
 
@@ -178,7 +178,7 @@ describe('HeroHeader age on a past-year record', () => {
   })
 
   // Olivia Chen, born 2013-03-15; the 2025 row's snapshot (12.11) is from
-  // early 2026. Enrolled in Taste of Camp (2025-06-08) and Session 3
+  // early 2026. Enrolled in Starter Camp (2025-06-08) and Session 3
   // (2025-07-06) that year.
   const olivia = {
     ...camper,

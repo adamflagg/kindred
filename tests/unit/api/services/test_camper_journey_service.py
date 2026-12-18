@@ -621,7 +621,7 @@ class TestAdultPrograms:
     async def test_leaves_an_adult_row_unlabeled_when_its_weekend_has_no_attributed_cabin(self, pb: FakePB) -> None:
         """C34: leaves an adult row unlabeled when its weekend has no
         attributed cabin."""
-        pb.lists["attendees"].return_value = [attendee(2024, 1002, "adult", "Divorce & Discovery")]
+        pb.lists["attendees"].return_value = [attendee(2024, 1002, "adult", "Renewal & Reflection")]
         out = await _feed(pb, adult_weekends=[adult_housing(2024, 1001, "River F")])
         assert out.rows[0].bunk_name is None
 

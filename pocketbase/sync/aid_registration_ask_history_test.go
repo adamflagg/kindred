@@ -328,7 +328,7 @@ func TestAskHistory_ReconcileSeedsOneGenesisRowPerCurrentSlot(t *testing.T) {
 	app, ca, ww := newAskReconcileApp(t)
 	p1 := faAddPerson(t, app, 4201)
 	p2 := faAddPerson(t, app, 4202)
-	faAddValue(t, app, p1, ca, "$585", askAt1)
+	faAddValue(t, app, p1, ca, "$600", askAt1)
 	faAddValue(t, app, p2, ww, "250", askAt2)
 
 	faRun(t, app)
@@ -343,7 +343,7 @@ func TestAskHistory_ReconcileSeedsOneGenesisRowPerCurrentSlot(t *testing.T) {
 			t.Errorf("seed row wrong: %v", r.FieldsData())
 		}
 	}
-	if askRowFor(t, app, "$585").GetFloat("amount") != 585 {
+	if askRowFor(t, app, "$600").GetFloat("amount") != 600 {
 		t.Error("amount not parsed")
 	}
 

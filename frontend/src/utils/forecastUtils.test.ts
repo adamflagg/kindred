@@ -324,7 +324,7 @@ describe('buildForecastSections section priors', () => {
 describe('buildForecastSections', () => {
   const campSession1 = session({
     session_cm_id: 1001,
-    session_name: 'Taste of Camp',
+    session_name: 'Starter Camp',
     session_type: 'main',
     enrolled: 50,
   })
