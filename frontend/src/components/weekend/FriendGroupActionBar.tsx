@@ -51,6 +51,7 @@ import {
   FRIEND_GROUP_COLORS,
 } from './friendGroups'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 export interface FriendGroupActionBarProps {
   /** The households picked so far, in the order they were picked. */
@@ -159,7 +160,7 @@ export function FriendGroupActionBar({
           type="button"
           onClick={onCreate}
           disabled={!canCreate}
-          className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+          className={BUTTON_LOOK.solidBar}
         >
           <Heart className="h-4 w-4" />
           {isPending ? 'Creating…' : 'Create Group'}

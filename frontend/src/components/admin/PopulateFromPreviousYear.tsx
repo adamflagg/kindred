@@ -31,6 +31,7 @@ import {
 import { SUMMER_CAMP_TYPES } from '../../utils/sessionTypePredicates'
 import { liveOnly } from '../../utils/retired'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.populate
 
@@ -372,7 +373,7 @@ export function PopulateFromPreviousYear() {
         <button
           onClick={() => setExpanded(!expanded)}
           disabled={noCurrentSessions}
-          className="bg-forest-600 hover:bg-forest-700 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors disabled:opacity-50"
+          className={BUTTON_LOOK.forestSaveDim}
           aria-label={noCurrentSessions ? 'Run a sync first' : 'Preview & Populate'}
         >
           {noCurrentSessions ? (
@@ -496,7 +497,7 @@ export function PopulateFromPreviousYear() {
             <button
               onClick={handleApply}
               disabled={isApplying || preview.summary.toCreate === 0}
-              className="bg-forest-600 hover:bg-forest-700 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors disabled:opacity-50"
+              className={BUTTON_LOOK.forestSaveDim}
               aria-label={preview.summary.toCreate === 0 ? 'Nothing to populate' : 'Apply'}
             >
               {isApplying ? (

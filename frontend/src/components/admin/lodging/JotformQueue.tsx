@@ -38,10 +38,10 @@ import type {
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Tooltip } from '../../../kit/Tooltip'
 import { shortDate } from '../../weekend/bunkingRequest'
-import { AMBER_NOTE, GROUP_HEADING } from './lodgingStyles'
 import { Card } from '../../../kit/CardSurface'
 import { Chip } from '../../../kit/Chip'
 import type { ChipTone } from '../../../kit/chipLooks'
+import { TEXT_LOOK } from '../../../kit/textLooks'
 
 /** Hears what a staff action did, for the line under the tab's lists. */
 type OnDone = (outcome: JotformActionOutcome) => void
@@ -435,7 +435,7 @@ function ResolvedList({
   const action = useJotformSubmissionAction(onDone)
   return (
     <Card as="section" pad="4" testId={testId}>
-      <h3 className={GROUP_HEADING}>{`${title} (${String(rows.length)})`}</h3>
+      <h3 className={TEXT_LOOK.groupHeading}>{`${title} (${String(rows.length)})`}</h3>
       {rows.length === 0 ? (
         <p className="text-muted-foreground mt-2 text-sm">None yet</p>
       ) : (
@@ -493,7 +493,7 @@ function SuggestedLinks({
   const action = useJotformSubmissionAction(onDone)
   return (
     <Card as="section" pad="4" testId="jotform-suggested-links">
-      <h3 className={GROUP_HEADING}>{`Suggested links (${String(rows.length)})`}</h3>
+      <h3 className={TEXT_LOOK.groupHeading}>{`Suggested links (${String(rows.length)})`}</h3>
       <ul className="divide-border/60 mt-1 divide-y">
         {rows.map((row) => (
           <li
@@ -625,9 +625,11 @@ export function JotformQueue({
             {also.line !== '' && <p className="text-muted-foreground text-sm">{also.line}</p>}
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
               <Card as="section" pad="4">
-                <h3 className={GROUP_HEADING}>{`Needs a guest (${String(unmatched.length)})`}</h3>
+                <h3
+                  className={TEXT_LOOK.groupHeading}
+                >{`Needs a guest (${String(unmatched.length)})`}</h3>
                 {unmapped.map((form) => (
-                  <p key={form.session_cm_id} className={`${AMBER_NOTE} mt-2`}>
+                  <p key={form.session_cm_id} className={`${TEXT_LOOK.amberNote} mt-2`}>
                     {`Matching hasn't run for ${form.session_name ?? ''}: first and last name aren't mapped yet.`}
                   </p>
                 ))}
@@ -693,7 +695,7 @@ export function JotformQueue({
             </div>
 
             <Card as="section" pad="4">
-              <h3 className={GROUP_HEADING}>
+              <h3 className={TEXT_LOOK.groupHeading}>
                 {`Filed more than once (${String(duplicates.length)})`}
               </h3>
               {duplicates.length === 0 ? (

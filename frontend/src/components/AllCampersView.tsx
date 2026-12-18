@@ -59,6 +59,7 @@ import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
 import { ToolbarRow } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 // Helper function to properly case a name
 function properCase(str: string | undefined): string {
@@ -521,7 +522,7 @@ export default function AllCampersView() {
             {hasActiveFilters && (
               <button
                 onClick={clearAllFilters}
-                className="rounded-lg bg-red-500 p-2 text-white shadow-sm transition-colors hover:bg-red-600"
+                className={BUTTON_LOOK.redIcon}
                 title="Clear filters"
               >
                 <X className="h-4 w-4" />

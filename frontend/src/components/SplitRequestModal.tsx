@@ -12,6 +12,7 @@ import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
 import { Checkbox } from '../kit/Checkbox'
 import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface SourceLinkData {
   original_request_id: string
@@ -472,7 +473,7 @@ function SplitRequestForm({
             type="button"
             onClick={handleSplit}
             disabled={!canSplit}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
+            className={BUTTON_LOOK.solidMdIconDim}
           >
             {splitMutation.isPending ? (
               <>

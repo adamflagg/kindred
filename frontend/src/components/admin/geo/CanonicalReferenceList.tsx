@@ -21,6 +21,7 @@ import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { useAllCanonicals, useCanonicalSources } from '../../../hooks/useGeoData'
 import type { CanonicalEntry, SourcesResponse } from '../../../services/geoService'
 import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 export interface CanonicalReferenceListProps {
   category: GeoCategory
@@ -380,7 +381,7 @@ function ExpandedSources({
               onApprove?.(entry)
             }}
             disabled={approvePending}
-            className="bg-forest-600 hover:bg-forest-700 flex items-center gap-1 rounded px-2.5 py-1 text-xs text-white disabled:opacity-50"
+            className={BUTTON_LOOK.forestXsIcon}
             aria-label="Approve suggested canonical"
           >
             <Check className="h-3 w-3" />

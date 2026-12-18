@@ -37,7 +37,6 @@ import {
   DEVELOPMENT_ORDER,
   developmentSegments,
   FINANCE_ORDER,
-  money,
   overPools,
   pickTodayPage,
   rankLines,
@@ -52,6 +51,7 @@ import { useAidBudget } from '../../hooks/camperships/useAidBudget'
 import { useAidDevelopment } from '../../hooks/camperships/useAidDevelopment'
 import { useAidToday } from '../../hooks/camperships/useAidToday'
 import { useAidTodayWeek } from '../../hooks/camperships/useAidTodayWeek'
+import { formatRoundDollars } from '../../kit/moneyFormats'
 import { useConfiguredYear, useYear } from '../../hooks/useCurrentYear'
 import { usePermissions } from '../../hooks/usePermissions'
 import type {
@@ -307,7 +307,7 @@ function FinanceBody({
             item_kind: 'lines' as const,
             reasons: over.map((p) => ({
               code: p.label,
-              label: `${p.label} ${money(p.over)} over`,
+              label: `${p.label} ${formatRoundDollars(p.over)} over`,
               families: null,
               items: 0,
             })),

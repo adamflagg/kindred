@@ -19,12 +19,12 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
 
 import type { LodgingUnitRecord } from '../../../types/lodging'
-import { GROUP_HEADING } from './lodgingStyles'
 import { LodgingUnitRow } from './LodgingUnitRow'
 import { UNIT_SORT_COLUMNS, type AreaGroup, type UnitSort } from './unitSort'
 import { flattenUnitTree } from './unitTree'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Chip } from '../../../kit/Chip'
+import { TEXT_LOOK } from '../../../kit/textLooks'
 
 const LOOK = TABLE_LOOK.lodging
 
@@ -74,7 +74,7 @@ export function UnitAreaGroup({
             <Chevron className="text-muted-foreground h-4 w-4" aria-hidden="true" />
             {/* The roster's area headings, exactly: the unit name is what staff
                 scan for, so the zone above it stays quieter than its rows. */}
-            <span className={GROUP_HEADING}>{group.areaName}</span>
+            <span className={TEXT_LOOK.groupHeading}>{group.areaName}</span>
             <Chip shape="full-2x0.5-xs-m+tnum" tone="muted.muted-foreground.nodark">
               {rows.length}
             </Chip>

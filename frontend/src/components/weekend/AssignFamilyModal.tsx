@@ -113,6 +113,7 @@ import { effectiveSleeps, partySpots } from './rosterAttention'
 import { PARTY_SIZE_CHOICES, coveringWriteIns, writeInDemand } from './writeIn'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 /** One adult Jotform filing a write-in can be made from (kindred#2759 follow-up). */
 export interface JotformFilingChoice {
@@ -1316,7 +1317,7 @@ export function AssignFamilyModal({
                   type="button"
                   onClick={writeIn}
                   disabled={isSaving}
-                  className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-40"
+                  className={BUTTON_LOOK.solidSmDim40}
                 >
                   Write in
                 </button>

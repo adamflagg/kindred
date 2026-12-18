@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 
 import { useAidPlaceLines } from '../../../hooks/camperships/useAidToPlaceWrites'
 import type { ApiAidToPlaceLine } from '../../../types/api-types'
-import { AMBER_NOTE } from '../../admin/lodging/lodgingStyles'
 import { Modal } from '../../../kit/Modal'
 import { KIT_BTN, KIT_BTN2, KIT_POPEN_META } from '../../../kit/tokens'
 import { StatusPill } from '../../../kit/Pills'
@@ -19,6 +18,7 @@ import {
   suggestionWords,
 } from './toPlaceModel'
 import { EffectList } from './ToPlaceParts'
+import { TEXT_LOOK } from '../../../kit/textLooks'
 
 const plural = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`
 const familyOf = (line: ApiAidToPlaceLine) => lineFamily(line).text
@@ -159,7 +159,7 @@ export function BulkPlaceDialog({
           ]}
         />
         {plan.gone > 0 && (
-          <p className={AMBER_NOTE}>
+          <p className={TEXT_LOOK.amberNote}>
             {`${plural(plan.gone, 'line is', 'lines are')} no longer open and ${plan.gone === 1 ? 'was' : 'were'} left out.`}
           </p>
         )}
@@ -179,16 +179,16 @@ export function BulkPlaceDialog({
           ))}
         </ul>
         {plan.leftOut.length > 0 && (
-          <p className={AMBER_NOTE}>
+          <p className={TEXT_LOOK.amberNote}>
             {`Left out, confirm one at a time: ${plan.leftOut.map((l) => `${familyOf(l.line)} (${l.why})`).join(', ')}.`}
           </p>
         )}
         {tooMany && (
-          <p className={AMBER_NOTE}>
+          <p className={TEXT_LOOK.amberNote}>
             {`One confirm takes at most ${String(MAX_BULK_LINES)} lines: check fewer.`}
           </p>
         )}
-        {error !== null && <p className={AMBER_NOTE}>{error}</p>}
+        {error !== null && <p className={TEXT_LOOK.amberNote}>{error}</p>}
       </div>
     </Modal>
   )

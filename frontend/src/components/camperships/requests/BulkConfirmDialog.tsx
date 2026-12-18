@@ -2,12 +2,12 @@ import { useState } from 'react'
 
 import { useAidTickAccepted } from '../../../hooks/camperships/useAidWrites'
 import { AidWriteError } from '../../../services/camperships/aidApi'
-import { AMBER_NOTE } from '../../admin/lodging/lodgingStyles'
 import { Modal } from '../../../kit/Modal'
 import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { EditorActions } from '../../../kit/EditorLayout'
 import type { ApiAidWriteOut } from '../../../types/api-types'
 import { doneWords, MAX_TICK_ROWS, tickWords, wroteNothing, type TickPlan } from './ticks'
+import { TEXT_LOOK } from '../../../kit/textLooks'
 
 const NAMED = 10
 
@@ -121,15 +121,17 @@ export function BulkConfirmDialog({
           </ul>
         </div>
         {plan.skipped.length > 0 && (
-          <p className={AMBER_NOTE}>Nothing to check on {namesOf(plan.skipped)}: left out.</p>
+          <p className={TEXT_LOOK.amberNote}>
+            Nothing to check on {namesOf(plan.skipped)}: left out.
+          </p>
         )}
         {tooMany && (
-          <p className={AMBER_NOTE}>
+          <p className={TEXT_LOOK.amberNote}>
             Checking is all or nothing, and takes at most {MAX_TICK_ROWS} requests: select fewer.
           </p>
         )}
         {error && (
-          <div className={`${AMBER_NOTE} space-y-1`}>
+          <div className={`${TEXT_LOOK.amberNote} space-y-1`}>
             <p>{named(error.message)}</p>
             {wroteNothing(error.status) ? (
               <p>Nothing was checked.</p>

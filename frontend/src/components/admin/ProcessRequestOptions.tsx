@@ -12,6 +12,7 @@ import { SOURCE_FIELD_OPTIONS } from '../../utils/sourceFieldLabels'
 import { liveOnly } from '../../utils/retired'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 export interface ProcessRequestOptionsState {
   session: string
@@ -306,7 +307,7 @@ export default function ProcessRequestOptions({
             type="button"
             onClick={handleSubmit}
             disabled={isProcessing}
-            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className={`${BUTTON_LOOK.tealBlock} flex-1`}
           >
             {isProcessing ? (
               <>

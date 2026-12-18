@@ -205,7 +205,7 @@ const LoginPage = () => {
                       <button
                         key={provider.name}
                         onClick={() => handleProviderLogin(provider)}
-                        className="bg-primary text-primary-foreground shadow-lodge-md hover:shadow-lodge-lg flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 font-semibold transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0"
+                        className={`${BUTTON_LOOK.loginHero} w-full`}
                       >
                         <LogIn className="h-5 w-5" />
                         Sign in with {getProviderDisplayName(provider)}

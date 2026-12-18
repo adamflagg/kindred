@@ -5,6 +5,7 @@ import { Chip } from '../../../kit/Chip'
 import type { ChipTone } from '../../../kit/chipLooks'
 import { Spinner } from '../../../kit/States'
 import { DialogFrame } from '../../../kit/DialogFrame'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 interface RequestContextProps {
   traceData: TraceData
@@ -186,7 +187,7 @@ export function RequestContext({
                 setShowReprocessConfirm(false)
                 onReprocess?.()
               }}
-              className="rounded-md bg-amber-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-600"
+              className={BUTTON_LOOK.amberXs}
             >
               Confirm
             </button>

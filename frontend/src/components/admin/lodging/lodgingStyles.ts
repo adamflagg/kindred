@@ -26,9 +26,3 @@ export const FIELD = `${FIELD_INLINE} w-full`
 
 /** The caption above a control. */
 export const LABEL = `${KIT_CAPTION_LOOKS.lodging} mb-1`
-
-/** A one-line amber note, as the unit editors draw one. */
-export const AMBER_NOTE = 'text-xs text-amber-700 dark:text-amber-400'
-
-/** The heading over a group of rows. */
-export const GROUP_HEADING = 'text-muted-foreground text-xs font-semibold tracking-wide uppercase'

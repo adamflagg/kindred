@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { BUTTON_LOOK } from '../buttonLooks'
 import type { CsvLook } from '../CsvButton'
 import type { DefRefLook } from '../DefinitionNotes'
+import { TEXT_LOOK } from '../textLooks'
 import { captured, entries } from './covered-sweep'
 import { KIT_REGISTRY } from './index'
 
@@ -35,6 +36,7 @@ const SOURCES = import.meta.glob<string>(
     '!../buttonLooks.ts',
     '!../CsvButton.tsx',
     '!../DefinitionNotes.tsx',
+    '!../textLooks.ts',
     '!../registry/**',
     '!../capture/**',
     '!../gallery/**',
@@ -52,13 +54,19 @@ function repoPath(key: string): string {
   return parts.join('/')
 }
 
-/** Each captured look a file picks, as `export:variant`: `BUTTON_LOOK.key`, `<CsvButton look="…">`, `<DefRef look="…">`. */
+/**
+ * Each captured look a file picks, as `export:variant`: `BUTTON_LOOK.key`, `TEXT_LOOK.key`,
+ * `<CsvButton look="…">`, `<DefRef look="…">`.
+ */
 function picks(path: string, source: string): string[] {
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const out: string[] = []
   const visit = (node: ts.Node) => {
-    if (ts.isPropertyAccessExpression(node) && node.expression.getText(file) === 'BUTTON_LOOK')
-      out.push(`BUTTON_LOOK:${node.name.getText(file)}`)
+    if (ts.isPropertyAccessExpression(node)) {
+      const map = node.expression.getText(file)
+      if (map === 'BUTTON_LOOK' || map === 'TEXT_LOOK')
+        out.push(`${map}:${node.name.getText(file)}`)
+    }
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(file)
       if (tag === 'CsvButton' || tag === 'DefRef')
@@ -84,9 +92,38 @@ const PICKS: ReadonlyArray<readonly [string, string[]]> = Object.entries(SOURCES
 const variantsOf = (exportName: string) =>
   new Set(entries.filter((e) => e.export === exportName).map((e) => e.variant))
 
-describe('covered-sweep registry (kit capture 12a)', () => {
+describe('covered-sweep registry (kit capture 12a, 12b)', () => {
   it('registers every BUTTON_LOOK key', () => {
     expect(variantsOf('BUTTON_LOOK')).toEqual(new Set(Object.keys(BUTTON_LOOK)))
+  })
+
+  it('registers every TEXT_LOOK key, the wrap and clamp under cut', () => {
+    expect(variantsOf('TEXT_LOOK')).toEqual(new Set(Object.keys(TEXT_LOOK)))
+    for (const e of entries.filter((x) => x.export === 'TEXT_LOOK'))
+      expect(e.family, e.id).toBe(
+        e.variant === 'valueWrap' || e.variant === 'valueClamp' ? 'cut' : 'type'
+      )
+    const ids = entries.filter((x) => x.export === 'TEXT_LOOK').map((x) => x.id)
+    expect(ids).toContain('cut.value-wrap')
+    expect(ids).toContain('cut.value-clamp')
+    expect(ids).toContain('type.drawer-section-head')
+  })
+
+  it('registers the three money formatters', () => {
+    const money = entries.filter((e) =>
+      ['formatDollarsLocale', 'formatSignedDollarsLocale', 'formatRoundDollars'].includes(e.export)
+    )
+    expect(money.map((e) => [e.id, e.export])).toEqual([
+      ['type.dollars-locale', 'formatDollarsLocale'],
+      ['type.signed-dollars-locale', 'formatSignedDollarsLocale'],
+      ['type.round-dollars', 'formatRoundDollars'],
+    ])
+    for (const e of money) {
+      expect(e.family, e.id).toBe('type')
+      expect(e.status, e.id).toBe('provisional')
+      expect(e.variant, e.id).toBeUndefined()
+      expect(e.nearest, e.id).toEqual(['type.whole-money'])
+    }
   })
 
   it('registers every captured CsvButton look', () => {
@@ -102,13 +139,18 @@ describe('covered-sweep registry (kit capture 12a)', () => {
       expect(e.status, e.id).toBe('provisional')
   })
 
-  it('adds the final entries for the kit button tokens it names as nearest', () => {
+  it('adds the final entries for the kit tokens and helpers it names as nearest', () => {
     const finals = entries.filter((e) => e.status === 'final')
     expect(finals.map((e) => [e.id, e.export])).toEqual([
       ['button.kit-btn', 'KIT_BTN'],
       ['button.kit-btn2', 'KIT_BTN2'],
       ['button.kit-btn-sm', 'KIT_BTN_SM'],
       ['button.kit-row-btn', 'KIT_ROW_BTN'],
+      ['type.kit-ok-ink', 'KIT_OK_INK'],
+      ['type.kit-amber-note', 'KIT_AMBER_NOTE'],
+      ['type.kit-phead', 'KIT_PHEAD'],
+      ['type.kit-small', 'KIT_SMALL'],
+      ['type.whole-money', 'formatWholeMoney'],
     ])
     for (const e of finals) {
       expect(e.origin, e.id).toEqual([])
@@ -128,6 +170,11 @@ describe('covered-sweep registry (kit capture 12a)', () => {
     expect(captured).toContain('csv')
     expect(captured).toContain('note')
     expect(captured).not.toContain('button')
+  })
+
+  it('declares cut and type captured (button waits for 12d)', () => {
+    expect(captured).toContain('cut')
+    expect(captured).toContain('type')
   })
 
   it('finds call sites (the source scan is not empty)', () => {

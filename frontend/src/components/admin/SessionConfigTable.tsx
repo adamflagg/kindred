@@ -17,6 +17,7 @@ import { isTeenProgramType, type RegistrationSection } from '../../utils/session
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.sessionConfig
 
@@ -779,7 +780,7 @@ export function SessionConfigTable() {
           <button
             onClick={handleSave}
             disabled={isSaving || hasProblems}
-            className="bg-forest-600 hover:bg-forest-700 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors"
+            className={BUTTON_LOOK.forestSave}
           >
             {isSaving ? (
               <>

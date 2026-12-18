@@ -30,6 +30,7 @@ import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
 import { ToolbarRow } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 // Bunk area color based on bunk prefix with dark mode support
 function bunkAreaTone(bunkName: string | undefined): ChipTone | undefined {
@@ -259,7 +260,7 @@ export default function CampersView({
             {(hasActiveFilters || searchTerm) && (
               <button
                 onClick={clearAllFilters}
-                className="rounded-lg bg-red-500 p-2 text-white shadow-sm transition-colors hover:bg-red-600"
+                className={BUTTON_LOOK.redIcon}
                 title="Clear filters"
               >
                 <X className="h-4 w-4" />

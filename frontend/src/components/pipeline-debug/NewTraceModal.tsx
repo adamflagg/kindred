@@ -29,6 +29,7 @@ import { NativeSelect } from '../../kit/NativeSelect'
 import { Checkbox } from '../../kit/Checkbox'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.trace
 
@@ -312,7 +313,7 @@ export function NewTraceModal({
               />
               <button
                 onClick={handleLoadPastedIds}
-                className="self-start rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-700"
+                className={`${BUTTON_LOOK.amber600Md} self-start`}
               >
                 Load
               </button>
@@ -494,7 +495,7 @@ export function NewTraceModal({
           <button
             onClick={handleRunTrace}
             disabled={selectedRequestIds.size === 0 || isRunning}
-            className="flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className={BUTTON_LOOK.amber600MdIconDim}
           >
             {isRunning && <Spinner size="4" />}
             Run Trace

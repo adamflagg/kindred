@@ -30,6 +30,7 @@ import { recordViewAsSwitch } from '../auth/viewAsAudit'
 import { Chip } from '../kit/Chip'
 import { MenuPanel } from '../kit/MenuPanel'
 import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 function switchTo(persona: ViewAsPersona | null) {
   // Every start, persona change and exit goes through here: tell the admin
@@ -224,7 +225,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                       onClick={() =>
                         switchTo({ label: 'Custom', source: 'custom', permissions: customPerms })
                       }
-                      className="bg-primary text-primary-foreground mt-2 rounded-lg px-3 py-1.5 text-xs font-bold"
+                      className={`${BUTTON_LOOK.solidXsBold} mt-2`}
                     >
                       Apply
                     </button>

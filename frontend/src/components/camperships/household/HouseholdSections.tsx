@@ -7,7 +7,6 @@ import type {
   ApiAidHouseholdPage,
   ApiAidIncome,
 } from '../../../types/api-types'
-import { AMBER_NOTE } from '../../admin/lodging/lodgingStyles'
 import { formatShortDate } from '../../../kit/dates'
 import { Money } from '../../../kit/MoneyText'
 import { ReversedAmount } from '../../../kit/MoneyText'
@@ -61,6 +60,7 @@ import {
   pricedFacts,
   type FieldConflict,
 } from './incomeModel'
+import { TEXT_LOOK } from '../../../kit/textLooks'
 
 /**
  * The household page's lower card's panels (§6.3 items 5–7; household-v2.html tabsE). HouseholdTabs
@@ -234,7 +234,7 @@ function AnswerRows({
             )}
             {answer.corrected && <StatusPill tone="amber">corrected</StatusPill>}
             {answer.changed_since_correction && (
-              <span className={AMBER_NOTE}>the form changed since</span>
+              <span className={TEXT_LOOK.amberNote}>the form changed since</span>
             )}
           </div>
         </td>

@@ -13,6 +13,7 @@ import { invalidateServerCaches } from '../../utils/queryClient'
 import type { ConfigRecord } from '../../types/pocketbase-types'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 interface RegDateConfig {
   id: string | undefined
@@ -211,11 +212,7 @@ export function RegistrationDatesConfig() {
 
       {hasChanges && (
         <div className="mt-4 flex justify-end">
-          <button
-            onClick={handleSave}
-            disabled={isSaving}
-            className="bg-forest-600 hover:bg-forest-700 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors"
-          >
+          <button onClick={handleSave} disabled={isSaving} className={BUTTON_LOOK.forestSave}>
             {isSaving ? (
               <>
                 <Spinner size="4" /> Saving...

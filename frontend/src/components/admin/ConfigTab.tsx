@@ -12,6 +12,7 @@ import { ToolbarSearch } from '../../kit/ToolbarSearch'
 import { ScaleGuideSidebar } from './ScaleGuideSidebar'
 import { CONFIG_CATEGORIES } from '../../config/manageTabs'
 import { askConfirm } from '../../kit/confirm'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 export function ConfigTab() {
   const { category: activeCategory = 'solver' } = useParams<{ category: string }>()
@@ -251,7 +252,7 @@ export function ConfigTab() {
           <button
             onClick={saveAllChanges}
             disabled={updateConfig.isPending}
-            className="bg-forest-600 hover:bg-forest-700 flex items-center gap-2 rounded-xl px-6 py-3 text-base font-semibold text-white shadow-lg transition-colors"
+            className={BUTTON_LOOK.forestSaveLg}
           >
             {updateConfig.isPending ? (
               <>

@@ -16,6 +16,7 @@ import {
 } from '../../hooks/useSheetsWorkbooks'
 import { useYear } from '../../hooks/useCurrentYear'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.sheets
 
@@ -171,7 +172,7 @@ export function SheetsTab() {
           <button
             onClick={handleFullExport}
             disabled={multiExport.isPending}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50"
+            className={BUTTON_LOOK.solidXsIcon}
           >
             <Spinner icon="refresh" size="3.5" spinning={multiExport.isPending} />
             <span>{multiExport.isPending ? 'Exporting...' : 'Full Export'}</span>
@@ -194,7 +195,7 @@ export function SheetsTab() {
           <button
             onClick={handleFullExport}
             disabled={multiExport.isPending}
-            className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-md px-3 py-1.5 text-xs font-medium"
+            className={BUTTON_LOOK.solidXs}
           >
             {multiExport.isPending ? 'Creating...' : 'Create Workbooks'}
           </button>

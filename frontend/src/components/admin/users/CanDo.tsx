@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ArrowUpRight, Check, Minus } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
-import { OK_TEXT, WARN_TEXT } from './styles'
+import { TEXT_LOOK } from '../../../kit/textLooks'
 
 interface Screen {
   name: string
@@ -53,7 +53,9 @@ export function CanDoItem({ short, screens, via, state = null }: CanDoItemProps)
     <li
       className={`flex items-start gap-2 text-sm leading-[1.4] ${lost ? 'text-muted-foreground' : ''}`}
     >
-      <Icon className={`mt-0.5 h-[15px] w-[15px] flex-shrink-0 ${lost ? WARN_TEXT : OK_TEXT}`} />
+      <Icon
+        className={`mt-0.5 h-[15px] w-[15px] flex-shrink-0 ${lost ? TEXT_LOOK.warnText : TEXT_LOOK.okText}`}
+      />
       <span className="min-w-0">
         <span className={`font-semibold ${lost ? 'line-through' : ''}`}>{short}</span>
         {state === 'gain' && (

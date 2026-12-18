@@ -5,6 +5,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { PageBand } from '../kit/PageBand'
 import { usePermissions } from '../hooks/usePermissions'
 import { MANAGE_TABS, canSeeTab, type ManageTabConfig } from '../config/manageTabs'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 function ManageLayoutInner() {
   const location = useLocation()
@@ -70,10 +71,7 @@ export function ManageLayout() {
                   Failed to load Management
                 </h3>
                 <p className="mt-1 text-sm text-red-600 dark:text-red-400">{error.message}</p>
-                <button
-                  onClick={reset}
-                  className="mt-4 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
-                >
+                <button onClick={reset} className={`${BUTTON_LOOK.redMd} mt-4`}>
                   Try Again
                 </button>
               </div>

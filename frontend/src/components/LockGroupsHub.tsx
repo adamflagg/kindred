@@ -9,6 +9,7 @@ import type {
 import type { Camper } from '../types/app-types'
 import { MenuPanel } from '../kit/MenuPanel'
 import { isAgSession } from '../utils/sessionTypePredicates'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 // Type for members with expanded attendee (matching LockGroupContext)
 type ExpandedMember = LockedGroupMembersResponse & {
@@ -121,13 +122,7 @@ export default function LockGroupsHub({
         }}
         onMouseEnter={() => !hasGroups && !hasPending && setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
-        className={clsx(
-          'shadow-lodge-lg flex items-center gap-2 rounded-xl px-4 py-2.5 transition-all',
-          'hover:shadow-lodge-xl hover:scale-[1.02] active:scale-[0.98]',
-          hasGroups || hasPending
-            ? 'bg-primary text-primary-foreground'
-            : 'bg-muted/80 text-muted-foreground hover:bg-muted border-border border backdrop-blur-sm'
-        )}
+        className={hasGroups || hasPending ? BUTTON_LOOK.hubActive : BUTTON_LOOK.hubIdle}
       >
         <Users className="h-4 w-4" />
         <span className="font-medium">

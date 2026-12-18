@@ -43,6 +43,7 @@ import { getLogoPath } from '../config/branding'
 import { LoadingBlock } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 export interface ValidationResults {
   statistics: ValidationStatistics
@@ -1383,11 +1384,11 @@ export function PostCheckContents({
           {!hideCloseButton && onClose && (
             <button
               onClick={onClose}
-              className={`rounded-xl px-4 py-2 text-sm font-medium transition-all ${
+              className={
                 satisfactionRate >= 0.7 && errorCount === 0
-                  ? 'bg-forest-500 hover:bg-forest-600 shadow-forest-500/20 text-white shadow-lg'
-                  : 'bg-muted hover:bg-muted/80 text-foreground'
-              }`}
+                  ? BUTTON_LOOK.outcomeGoodMd
+                  : BUTTON_LOOK.outcomeNeutralMd
+              }
             >
               {satisfactionRate >= 0.7 && errorCount === 0 ? 'Looks Great!' : 'Close'}
             </button>
@@ -1419,7 +1420,7 @@ export function PostCheckContents({
                     reset()
                     setSelectedCamperId(null)
                   }}
-                  className="mt-2 rounded bg-red-600 px-3 py-1 text-white"
+                  className={`${BUTTON_LOOK.retryRed} mt-2`}
                 >
                   Close
                 </button>

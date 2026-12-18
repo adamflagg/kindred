@@ -1592,17 +1592,11 @@ export default function RequestReviewPanel({
               >
                 Cancel
               </button>
-              <button
-                onClick={handleMergeConflict}
-                className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
-              >
+              <button onClick={handleMergeConflict} className={BUTTON_LOOK.solidMdIcon}>
                 <GitMerge className="h-4 w-4" />
                 Merge Requests
               </button>
-              <button
-                onClick={handleProceedDespiteConflict}
-                className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-600"
-              >
+              <button onClick={handleProceedDespiteConflict} className={BUTTON_LOOK.amberMd}>
                 Create Anyway
               </button>
             </div>
@@ -1633,7 +1627,7 @@ export default function RequestReviewPanel({
           <button
             onClick={handleBulkApprove}
             disabled={selectedRequests.size === 0}
-            className="bg-forest-600 hover:bg-forest-700 flex min-h-[44px] touch-manipulation items-center gap-2 rounded-xl px-4 py-2 font-medium text-white shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            className={BUTTON_LOOK.forestTouch}
           >
             <CheckCircle className="h-4 w-4" />
             <span className="hidden sm:inline">Approve</span>
@@ -1641,7 +1635,7 @@ export default function RequestReviewPanel({
           {mergeEligibility.canMerge && (
             <button
               onClick={() => openMergeFor(selectedRequests)}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 flex min-h-[44px] touch-manipulation items-center gap-2 rounded-xl px-4 py-2 font-medium shadow-sm transition-colors"
+              className={BUTTON_LOOK.solidTouch}
               title="Merge these two requests into one"
             >
               <GitMerge className="h-4 w-4" />
@@ -1706,9 +1700,7 @@ export default function RequestReviewPanel({
                 setBulkConfirm(null)
               }}
               className={
-                bulkConfirm.action === 'approve'
-                  ? 'bg-forest-600 hover:bg-forest-700 dark:bg-forest-700 dark:hover:bg-forest-600 rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors'
-                  : 'rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 dark:bg-red-700 dark:hover:bg-red-600'
+                bulkConfirm.action === 'approve' ? BUTTON_LOOK.approveMd : BUTTON_LOOK.rejectMd
               }
             >
               {bulkConfirm.action === 'approve' ? 'Approve' : 'Decline'}

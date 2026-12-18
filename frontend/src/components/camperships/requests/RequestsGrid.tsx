@@ -2,7 +2,6 @@ import { Home, ListFilter } from 'lucide-react'
 import { useCallback, useMemo, type ReactNode } from 'react'
 
 import type { ApiAidGridRow } from '../../../types/api-types'
-import { AMBER_NOTE } from '../../admin/lodging/lodgingStyles'
 import {
   DataTable,
   type DataColumn,
@@ -50,6 +49,8 @@ import {
   type GridColumnKey,
   type RequestView,
 } from './views'
+import { TEXT_LOOK } from '../../../kit/textLooks'
+import { KIT_CUT } from '../../../kit/tokens'
 
 export type { HouseholdLinks } from './HouseholdLink'
 
@@ -250,11 +251,7 @@ function renderFor(
       }
     case 'session':
       // A truncating span, so DataTable can measure the name's natural width (ux3 requests-11).
-      return (row) => (
-        <span className="inline-block max-w-full truncate align-bottom">
-          {sessionCell(row).text}
-        </span>
-      )
+      return (row) => <span className={KIT_CUT}>{sessionCell(row).text}</span>
     case 'stage':
       return (row) => {
         const stage = requestStage(row)
@@ -290,7 +287,9 @@ function renderFor(
       return (row) => {
         const r3 = roundOf(row, 3)
         if (r3?.status === 'pending_approval') {
-          return <span className={AMBER_NOTE}>pending {formatMoney(r3.pending_approval)}</span>
+          return (
+            <span className={TEXT_LOOK.amberNote}>pending {formatMoney(r3.pending_approval)}</span>
+          )
         }
         return (
           <>

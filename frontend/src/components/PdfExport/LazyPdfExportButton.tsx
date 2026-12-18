@@ -10,6 +10,7 @@ import { useState } from 'react'
 import toast from '../../kit/toast'
 import type { ImpossibilityReport, ValidationStatistics } from '../../services/solver'
 import type { PostCheckIssue } from '../issueClassifier'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 interface LazyPdfExportButtonProps {
   sessionName: string
@@ -73,12 +74,7 @@ export function LazyPdfExportButton(props: LazyPdfExportButtonProps) {
   }
 
   return (
-    <button
-      type="button"
-      onClick={handleClick}
-      disabled={busy}
-      className="rounded bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-60"
-    >
+    <button type="button" onClick={handleClick} disabled={busy} className={BUTTON_LOOK.emeraldSm}>
       {busy ? 'Preparing PDF…' : 'Export PDF'}
     </button>
   )

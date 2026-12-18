@@ -13,6 +13,7 @@ import type {
 import { aidHref, type AidView } from '../view/asOf'
 import type { HeroSegment, HeroTone } from '../../../kit/HeroBar'
 import { formatMoneyCompact, formatMoneyFigure, formatWholeMoney } from '../../../kit/money'
+import { formatRoundDollars } from '../../../kit/moneyFormats'
 import { liveColumnIndex } from '../reports/developmentModel'
 import { codeWords } from '../requests/attention'
 import { EXCEPTION_BADGES, PIPELINE_STAGES } from '../requests/strip'
@@ -165,7 +166,6 @@ export function clockWords(key: TodayKey | string, days: number): string {
   return words ? words(d) : d
 }
 
-export const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`
 // CSTATE-CSS-X2 (owner 12-08, A): a funder's key counts who it helped, as mock today-v2 does, not awards.
 const campersWord = (n: number) => `${String(n)} ${n === 1 ? 'camper' : 'campers'}`
 const familiesWord = (n: number) => `${String(n)} ${n === 1 ? 'family' : 'families'}`
@@ -352,7 +352,7 @@ export function budgetSegments(
       figure: formatMoneyFigure(held),
       inner: '',
       tone: 'est',
-      title: `On hold, asked ${money(held)}: if the holds clear at what they asked`,
+      title: `On hold, asked ${formatRoundDollars(held)}: if the holds clear at what they asked`,
     },
   ]
   const allocated = cell.allocated
@@ -421,7 +421,7 @@ export function developmentSegments(
     figure: withParts(formatMoneyFigure(s.amount), funderParts(s)),
     inner: formatMoneyCompact(s.amount),
     tone: SKY[i % SKY.length] ?? 'sky0',
-    title: `${s.name}: ${money(s.amount)}${funderParts(s) ? ` · ${funderParts(s)} helped` : ''}`,
+    title: `${s.name}: ${formatRoundDollars(s.amount)}${funderParts(s) ? ` · ${funderParts(s)} helped` : ''}`,
   }))
   if (fold && others.length > 0) {
     const value = others.reduce((a, s) => a + s.amount, 0)
@@ -433,7 +433,7 @@ export function developmentSegments(
       figure: withParts(formatMoneyFigure(value), parts),
       inner: `${String(others.length)} others`,
       tone: 'mute',
-      title: others.map((s) => `${s.name} ${money(s.amount)}`).join(' · '),
+      title: others.map((s) => `${s.name} ${formatRoundDollars(s.amount)}`).join(' · '),
     })
   }
   return { main, funders, own, outside }
@@ -475,14 +475,14 @@ export function bandSentence(
           ? '1 request waits on your approval'
           : `${String(pend)} requests wait on your approval`
         : '',
-      ...over.map((p) => `${p.label} is ${money(p.over)} over`),
+      ...over.map((p) => `${p.label} is ${formatRoundDollars(p.over)} over`),
     ].filter(Boolean)
     return parts.length > 0 ? parts.join(' · ') : none
   }
   if (page === 'development') {
     const upkeep = upkeepItems(today.development)
     const parts = [
-      outside ? `${money(outside)} from outside funders so far` : '',
+      outside ? `${formatRoundDollars(outside)} from outside funders so far` : '',
       upkeep > 0
         ? upkeep === 1
           ? '1 upkeep item needs a look'
