@@ -15,6 +15,7 @@ import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Search, Plus, MapPin } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
+import { StateLine } from '../../../kit/States'
 import { Modal } from '../../../kit/Modal'
 import { Checkbox } from '../../../kit/Checkbox'
 import { SearchPickList, SearchPickRow } from '../../../kit/SearchPanel'
@@ -292,15 +293,17 @@ export function ResolveDialog({
             searchAll &&
             searchQuery.trim().length > 0 &&
             searchQuery.trim().length < 3 && (
-              <p className="text-muted-foreground px-2 text-sm">
+              <StateLine tone="mutedSm" className="px-2">
                 Type 3+ characters to search all entries.
-              </p>
+              </StateLine>
             )}
 
           {filteredResults.length === 0 &&
             (!searchAll || searchQuery.trim().length >= 3) &&
             searchQuery.trim() && (
-              <p className="text-muted-foreground px-2 text-sm">No matching entries found.</p>
+              <StateLine tone="mutedSm" className="px-2">
+                No matching entries found.
+              </StateLine>
             )}
 
           {/* Save selected + Create new */}

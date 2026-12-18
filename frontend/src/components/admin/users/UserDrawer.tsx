@@ -2,6 +2,7 @@ import { formatDateLook } from '../../../kit/dateFormats'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useId, useState } from 'react'
 import { Chip } from '../../../kit/Chip'
+import { HH_NOTE } from '../../../kit/kitStyles'
 import { Check, Info, Lock } from 'lucide-react'
 import type { RecordModel } from 'pocketbase'
 import { usePermissions } from '../../../hooks/usePermissions'
@@ -270,7 +271,7 @@ function DrawerBody({
             {first}&apos;s roles <span className={TEXT_LOOK.sectionCount}>{heldRoles.length}</span>
           </h4>
           {heldRoles.length === 0 ? (
-            <p className="text-muted-foreground m-0 px-0.5 py-1 text-[12.5px]">
+            <p className={`${HH_NOTE} m-0 px-0.5 py-1`}>
               No roles yet. They can sign in and see the shared screens only.
             </p>
           ) : (

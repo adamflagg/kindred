@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../contexts/AuthContext'
 import { getAuthMethods } from '../lib/pocketbase'
-import { LogIn, Trees, Mountain, AlertCircle } from 'lucide-react'
-import { Spinner } from '../kit/States'
+import { LogIn, Trees, Mountain } from 'lucide-react'
+import { ErrorPanel, Spinner } from '../kit/States'
 import { BrandedLogo } from '../components/BrandedLogo'
 import { getCampName, getPageDescription, getSsoDisplayName } from '../config/branding'
 import { Card } from '../kit/CardSurface'
@@ -155,26 +155,22 @@ const LoginPage = () => {
           {/* Auth content */}
           <div className="space-y-6">
             {error ? (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-5 dark:border-red-800/50 dark:bg-red-900/20">
-                <div className="flex gap-3">
-                  <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-600 dark:text-red-400" />
-                  <div className="flex-1">
-                    <h3 className="mb-1 font-semibold text-red-800 dark:text-red-200">
-                      Authentication Error
-                    </h3>
-                    <p className="mb-4 text-sm text-red-700 dark:text-red-300">{error}</p>
-                    <button
-                      onClick={() => {
-                        setError(null)
-                        autoLoginAttemptedRef.current = false
-                      }}
-                      className={BUTTON_LOOK.lodgePrimarySm}
-                    >
-                      Try Again
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <ErrorPanel
+                variant="login"
+                title="Authentication Error"
+                detail={error}
+                action={
+                  <button
+                    onClick={() => {
+                      setError(null)
+                      autoLoginAttemptedRef.current = false
+                    }}
+                    className={BUTTON_LOOK.lodgePrimarySm}
+                  >
+                    Try Again
+                  </button>
+                }
+              />
             ) : isLoading ? (
               <div className="py-4 text-center">
                 <div className="relative inline-flex">

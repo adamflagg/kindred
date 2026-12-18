@@ -1,6 +1,7 @@
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useState } from 'react'
 import { Chip } from '../../../kit/Chip'
+import { StateLine } from '../../../kit/States'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Check,
@@ -200,7 +201,9 @@ function DrawerBody({
         <section>
           <h4 className={TEXT_LOOK.drawerSectionHead}>People</h4>
           {holders.length === 0 ? (
-            <span className="text-muted-foreground text-sm">No one has this role.</span>
+            <StateLine tone="mutedSm" as="span">
+              No one has this role.
+            </StateLine>
           ) : (
             <>
               <ul className="m-0 flex list-none flex-col gap-1.5 p-0">

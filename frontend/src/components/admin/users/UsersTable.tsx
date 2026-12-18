@@ -1,5 +1,6 @@
 import { formatDateLook } from '../../../kit/dateFormats'
 import { Card } from '../../../kit/CardSurface'
+import { EmptyPanel } from '../../../kit/States'
 import { useMemo, useState } from 'react'
 import { ChevronRight, Lock } from 'lucide-react'
 import type { RecordModel } from 'pocketbase'
@@ -159,9 +160,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
       </ToolbarRow>
 
       {data.users.length === 0 ? (
-        <div className="text-muted-foreground bg-card border-border rounded-xl border p-8 text-center text-sm">
-          Users will appear here after signing in via Pocket ID
-        </div>
+        <EmptyPanel variant="users" title="Users will appear here after signing in via Pocket ID" />
       ) : (
         <Card surface="flat" className="overflow-hidden">
           <div className="overflow-x-auto">

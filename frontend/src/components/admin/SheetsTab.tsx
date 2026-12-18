@@ -1,15 +1,8 @@
 import { formatDateLook } from '../../kit/dateFormats'
 import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
-import { Spinner } from '../../kit/States'
-import {
-  ExternalLink,
-  FileSpreadsheet,
-  AlertCircle,
-  CheckCircle,
-  Clock,
-  AlertTriangle,
-} from 'lucide-react'
+import { EmptyPanel, ErrorPanel, Spinner } from '../../kit/States'
+import { ExternalLink, FileSpreadsheet, CheckCircle, Clock, AlertTriangle } from 'lucide-react'
 import {
   useSheetsWorkbooks,
   useMultiWorkbookExport,
@@ -136,14 +129,12 @@ export function SheetsTab() {
 
   if (error) {
     return (
-      <div className="rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-800 dark:bg-red-950/30">
-        <div className="flex items-center gap-2">
-          <AlertCircle className="h-4 w-4 flex-shrink-0 text-red-600 dark:text-red-400" />
-          <p className="text-sm text-red-600 dark:text-red-400">
-            Failed to load workbooks: {error instanceof Error ? error.message : 'Unknown error'}
-          </p>
-        </div>
-      </div>
+      <ErrorPanel
+        variant="sheets"
+        title={
+          <>Failed to load workbooks: {error instanceof Error ? error.message : 'Unknown error'}</>
+        }
+      />
     )
   }
 
@@ -185,17 +176,20 @@ export function SheetsTab() {
 
       {/* No Workbooks State */}
       {!isLoading && workbooks?.length === 0 && (
-        <div className="bg-card border-border rounded-lg border p-6 text-center">
-          <FileSpreadsheet className="text-muted-foreground mx-auto mb-2 h-8 w-8" />
-          <p className="text-muted-foreground mb-3 text-sm">No workbooks yet</p>
-          <button
-            onClick={handleFullExport}
-            disabled={multiExport.isPending}
-            className={BUTTON_LOOK.solidXs}
-          >
-            {multiExport.isPending ? 'Creating...' : 'Create Workbooks'}
-          </button>
-        </div>
+        <EmptyPanel
+          variant="sheets"
+          icon={FileSpreadsheet}
+          title="No workbooks yet"
+          action={
+            <button
+              onClick={handleFullExport}
+              disabled={multiExport.isPending}
+              className={BUTTON_LOOK.solidXs}
+            >
+              {multiExport.isPending ? 'Creating...' : 'Create Workbooks'}
+            </button>
+          }
+        />
       )}
 
       {/* Workbooks Table (Desktop) */}

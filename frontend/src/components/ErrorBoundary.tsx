@@ -1,6 +1,7 @@
 import type { ReactNode, ErrorInfo } from 'react'
 import { Component } from 'react'
-import { AlertTriangle, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
+import { ErrorPanel } from '../kit/States'
 import { isChunkLoadError } from '../utils/chunkLoadError'
 import { shouldAutoReload, autoReload } from '../utils/autoReload'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
@@ -69,24 +70,20 @@ export class ErrorBoundary extends Component<Props, State> {
       if (isChunkLoadError(this.state.error)) {
         return (
           <div className="flex min-h-[400px] flex-col items-center justify-center p-8">
-            <div className="w-full max-w-md rounded-lg bg-blue-50 p-6 dark:bg-blue-900/20">
-              <div className="flex items-start gap-3">
-                <RefreshCw className="mt-0.5 h-6 w-6 flex-shrink-0 text-blue-600 dark:text-blue-400" />
-                <div className="flex-1">
-                  <h2 className="mb-2 text-lg font-semibold text-blue-800 dark:text-blue-200">
-                    App Update Available
-                  </h2>
-                  <p className="mb-4 text-sm text-blue-700 dark:text-blue-300">
-                    A new version of the app has been deployed. Please reload the page to get the
-                    latest updates.
-                  </p>
-                  <button onClick={this.handleReload} className={BUTTON_LOOK.blueMdIcon}>
-                    <RefreshCw className="h-4 w-4" />
-                    Reload Page
-                  </button>
-                </div>
-              </div>
-            </div>
+            <ErrorPanel
+              variant="update"
+              title="App Update Available"
+              detail="A new version of the app has been deployed. Please reload the page to get the latest updates."
+              action={
+                <button
+                  onClick={this.handleReload}
+                  className={BUTTON_LOOK.blueMdIcon}
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  Reload Page
+                </button>
+              }
+            />
           </div>
         )
       }
@@ -94,22 +91,19 @@ export class ErrorBoundary extends Component<Props, State> {
       // Default error UI for other errors
       return (
         <div className="flex min-h-[400px] flex-col items-center justify-center p-8">
-          <div className="w-full max-w-md rounded-lg bg-red-50 p-6 dark:bg-red-900/20">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 h-6 w-6 flex-shrink-0 text-red-600 dark:text-red-400" />
-              <div className="flex-1">
-                <h2 className="mb-2 text-lg font-semibold text-red-800 dark:text-red-200">
-                  Something went wrong
-                </h2>
-                <p className="mb-4 text-sm text-red-700 dark:text-red-300">
-                  {this.state.error?.message ?? 'An unexpected error occurred'}
-                </p>
-                <button onClick={this.reset} className={BUTTON_LOOK.redMdRounded}>
-                  Try again
-                </button>
-              </div>
-            </div>
-          </div>
+          <ErrorPanel
+            variant="boundary"
+            title="Something went wrong"
+            detail={this.state.error?.message ?? 'An unexpected error occurred'}
+            action={
+              <button
+                onClick={this.reset}
+                className={BUTTON_LOOK.redMdRounded}
+              >
+                Try again
+              </button>
+            }
+          />
         </div>
       )
     }

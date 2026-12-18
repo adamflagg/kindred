@@ -11,6 +11,7 @@ import type {
   ApiAidSectionSaveIn,
 } from '../../../../types/api-types'
 import { useOverlayEscape } from '../../../../hooks/useOverlayEscape'
+import { StateLine } from '../../../../kit/States'
 import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_SMALL } from '../../../../kit/tokens'
 import type { CellControl } from './CardTables'
 import { savePrecondition } from './precondition'
@@ -165,7 +166,7 @@ export function RulesSectionEditor({
 
   if (opened === null) {
     return openError === null ? (
-      <p className="text-muted-foreground text-sm">Loading the rules draft as it is now…</p>
+      <StateLine tone="mutedSm">Loading the rules draft as it is now…</StateLine>
     ) : (
       <div className="space-y-1" data-testid="rules-open-failed">
         <p className={TEXT_LOOK.amberNote}>{`Couldn't load the rules draft: ${openError}`}</p>
@@ -260,11 +261,9 @@ export function RulesSectionEditor({
             Someone else changed the rules draft since you opened this section. Nothing was saved;
             your typing is kept.
           </p>
-          {refusal.server !== null && (
-            <p className="text-muted-foreground text-xs">{refusal.server}</p>
-          )}
+          {refusal.server !== null && <StateLine tone="mutedXs">{refusal.server}</StateLine>}
           {refusal.kind === 'loading' && (
-            <p className="text-muted-foreground text-xs">Loading what changed…</p>
+            <StateLine tone="mutedXs">Loading what changed…</StateLine>
           )}
           {refusal.kind === 'failed' && (
             <div className="flex items-center gap-2 text-xs">

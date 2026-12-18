@@ -1,8 +1,8 @@
 import { useState, useMemo } from 'react'
 import { useParams } from 'react-router'
 import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
-import { AlertCircle, Save, RotateCcw, Search, X } from 'lucide-react'
-import { Spinner, SpinnerRing } from '../../kit/States'
+import { Save, RotateCcw, Search, X } from 'lucide-react'
+import { EmptyPanel, ErrorPanel, Spinner, SpinnerRing } from '../../kit/States'
 import toast from '../../kit/toast'
 import { useSolverConfig, type ConfigSection } from '../../hooks/useSolverConfig'
 import { useUpdateSolverConfig, useResetSolverConfig } from '../../hooks/useSolverConfigMutation'
@@ -124,12 +124,7 @@ export function ConfigTab() {
   }
 
   if (error) {
-    return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-center sm:p-6 dark:border-red-800 dark:bg-red-950/30">
-        <AlertCircle className="mx-auto mb-2 h-6 w-6 text-red-500 sm:h-8 sm:w-8 dark:text-red-400" />
-        <p className="text-sm text-red-700 dark:text-red-300">Failed to load configuration</p>
-      </div>
-    )
+    return <ErrorPanel variant="config" title="Failed to load configuration" />
   }
 
   return (
@@ -230,10 +225,7 @@ export function ConfigTab() {
           ))}
 
           {filteredSections.length === 0 && (
-            <div className="text-muted-foreground py-12 text-center">
-              <Search className="mx-auto mb-3 h-10 w-10 opacity-50" />
-              <p className="text-base">No settings found</p>
-            </div>
+            <EmptyPanel variant="config" icon={Search} title="No settings found" />
           )}
         </div>
       </div>

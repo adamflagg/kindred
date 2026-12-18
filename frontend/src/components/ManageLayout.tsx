@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from 'react-router'
 import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
-import { ClipboardList, AlertCircle } from 'lucide-react'
+import { ClipboardList } from 'lucide-react'
+import { ErrorPanel } from '../kit/States'
 import { ErrorBoundary } from './ErrorBoundary'
 import { PageBand } from '../kit/PageBand'
 import { usePermissions } from '../hooks/usePermissions'
@@ -63,20 +64,19 @@ export function ManageLayout() {
     <ErrorBoundary
       fallback={(error, reset) => (
         <div className="mx-auto max-w-7xl p-4 sm:p-6">
-          <div className="rounded-xl border border-red-200 bg-red-50 p-4 sm:p-6 dark:border-red-800 dark:bg-red-950/30">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-600 dark:text-red-400" />
-              <div className="min-w-0 flex-1">
-                <h3 className="font-display text-sm font-bold text-red-800 sm:text-base dark:text-red-200">
-                  Failed to load Management
-                </h3>
-                <p className="mt-1 text-sm text-red-600 dark:text-red-400">{error.message}</p>
-                <button onClick={reset} className={`${BUTTON_LOOK.redMd} mt-4`}>
-                  Try Again
-                </button>
-              </div>
-            </div>
-          </div>
+          <ErrorPanel
+            variant="manage"
+            title="Failed to load Management"
+            detail={error.message}
+            action={
+              <button
+                onClick={reset}
+                className={`${BUTTON_LOOK.redMd} mt-4`}
+              >
+                Try Again
+              </button>
+            }
+          />
         </div>
       )}
     >

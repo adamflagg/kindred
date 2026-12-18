@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Grid2x2, Save } from 'lucide-react'
-import { Spinner, LoadingBlock } from '../../kit/States'
+import { Grid2x2, Save } from 'lucide-react'
+import { ErrorPanel, Spinner, LoadingBlock } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
 import toast from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
@@ -505,10 +505,10 @@ export function SessionConfigTable() {
   const queryError = sessionsError ?? gradeError ?? thresholdError ?? budgetError ?? factsError
   if (queryError) {
     return (
-      <div className="flex items-center justify-center py-8 text-red-600 dark:text-red-400">
-        <AlertCircle className="mr-2 h-5 w-5" />
-        <span className="text-sm">Failed to load session config: {queryError.message}</span>
-      </div>
+      <ErrorPanel
+        variant="centerIcon"
+        title={<>Failed to load session config: {queryError.message}</>}
+      />
     )
   }
 
