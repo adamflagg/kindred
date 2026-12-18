@@ -821,6 +821,9 @@ export const queryKeys = {
   // every write that refreshes the page (invalidateAidMoneyQueries) drops a preview it moved.
   aidPreview: (requestId: string, round: 2 | 3, amount: number) =>
     ['financial-aid', 'household-page', 'preview', requestId, round, amount] as const,
+  // Award Type…'s line (CS-5): under the household page's prefix too, so the write that refreshes the page drops it.
+  aidAwardTypePreview: (requestId: string, typeKey: string | null) =>
+    ['financial-aid', 'household-page', 'award-type-preview', requestId, typeKey ?? ''] as const,
   aidApplicationPrefix: () => ['financial-aid', 'application'] as const,
   aidApplication: (year: number, householdCmId: number) =>
     ['financial-aid', 'application', year, householdCmId] as const,

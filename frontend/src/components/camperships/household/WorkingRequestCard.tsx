@@ -11,6 +11,7 @@ import { usePrefetchCardPreviews } from './cardPreviews'
 import { caseworkOffers, recordedMatchFundKey } from './caseworkModel'
 import { DuplicateForm, HeadcountForm, KeepThisForm, SessionForm, ShareForm } from './CaseworkForms'
 import { ClearCostForm, SetCostForm } from './SetCostForm'
+import { AwardTypeForm } from './AwardTypeForm'
 import { SetMatchForm } from './SetMatchForm'
 import { twinName, useDuplicatePair } from './duplicatePair'
 import { isLiveRequest } from '../requests/gridEditor'
@@ -49,6 +50,7 @@ type Open =
   | { readonly kind: 'cost' }
   | { readonly kind: 'clear_cost' }
   | { readonly kind: 'match' }
+  | { readonly kind: 'awardType' }
   | { readonly kind: 'remove' }
   | null
 
@@ -115,6 +117,18 @@ export function WorkingRequestCard({
   const offersMatch =
     offers.match &&
     ((page.match_funds ?? []).length > 0 || recordedMatchFundKey(request.row) !== null)
+  // Award Type… (CS-5): a 2027+ summer request, while the season's approved rules hold a Round 1 full-cost type. It
+  // stays on the card once Round 1 is posted but disabled, with the reason: the server refuses the mark then.
+  const offersAwardType =
+    canWork &&
+    request.row.request_status === 'active' &&
+    request.row.cancellation === null &&
+    page.rules_version !== null &&
+    request.row.match_only !== true &&
+    request.row.program_family === 'summer' &&
+    page.year >= 2027 &&
+    (page.award_types ?? []).length > 0
+  const awardTypeLocked = request.row.rounds.some((r) => r.round === 1 && r.status === 'posted')
   // Like `edit`: a form shows only while the request still takes it, so a refetch that moves the
   // status (Settle session saved elsewhere, the request withdrawn) cannot leave a form that is refused.
   const form =
@@ -124,6 +138,7 @@ export function WorkingRequestCard({
     (open?.kind === 'headcount' && offers.headcount) ||
     (open?.kind === 'cost' && offers.cost) ||
     (open?.kind === 'match' && offersMatch) ||
+    (open?.kind === 'awardType' && offersAwardType && !awardTypeLocked) ||
     (open?.kind === 'clear_cost' && offers.cost && request.row.cost_override != null)
       ? open.kind
       : null
@@ -248,12 +263,29 @@ export function WorkingRequestCard({
       Set Match…
     </button>
   ) : undefined
-  // Both sit after the cost in the card's header.
+  const awardTypeAction = offersAwardType ? (
+    <button
+      type="button"
+      // The kit's own disabled look (kit/tokens.ts buttons): dimmed, not-allowed cursor, no hover tint.
+      className={`${HH_DETAILS_BUTTON} disabled:hover:bg-card disabled:cursor-not-allowed disabled:opacity-45`}
+      disabled={awardTypeLocked}
+      title={
+        awardTypeLocked ? 'Round 1 is posted: undo its Posted to change the award type' : undefined
+      }
+      onClick={() => switchTo({ kind: 'awardType' })}
+    >
+      Award Type…
+    </button>
+  ) : undefined
+  // All sit after the cost in the card's header.
   const costAndMatch =
-    costAction === undefined && matchAction === undefined ? undefined : (
+    costAction === undefined &&
+    matchAction === undefined &&
+    awardTypeAction === undefined ? undefined : (
       <>
         {costAction}
         {matchAction}
+        {awardTypeAction}
       </>
     )
 
@@ -298,6 +330,8 @@ export function WorkingRequestCard({
     editor = <SetCostForm request={request} page={page} onDone={close} />
   } else if (form === 'match') {
     editor = <SetMatchForm request={request} page={page} onDone={close} />
+  } else if (form === 'awardType') {
+    editor = <AwardTypeForm request={request} page={page} onDone={close} />
   } else if (form === 'clear_cost') {
     editor = <ClearCostForm request={request} page={page} onDone={close} />
   } else if (form === 'headcount') {

@@ -54,6 +54,9 @@ from api.schemas.financial_aid_decisions import (
     AidOnNoRequestOut,
     AskIn,
     AsOfAxis,
+    AwardTypeIn,
+    AwardTypePreviewIn,
+    AwardTypePreviewOut,
     BelowTheLineOut,
     BudgetResponse,
     CancellationIn,
@@ -101,6 +104,12 @@ from api.services.aid_build_reads import build_scoped_reads
 from api.services.aid_season_cache import AidSeasonCache
 from api.services.aid_season_state import SeasonDoneRead
 from api.services.camp_calendar import CAMP_TZ
+from api.services.financial_aid_award_type import (
+    award_type_out,
+    eligibility_refusal,
+    markable_types,
+    unknown_type_words,
+)
 from api.services.financial_aid_calc_inputs import (
     ag_parent_of,
     calculator_inputs,
@@ -258,7 +267,12 @@ from api.services.financial_aid_to_place import (
 from bunking.financial_aid.calculator import ApplicationInputs, CalcIssue, GrantInput, RequestInputs
 from bunking.financial_aid.calculator.cost import CostResolution, resolve_cost
 from bunking.financial_aid.calculator.inputs import AnswerValue
-from bunking.financial_aid.calculator.quality import LOWER_TOLERANCE, award_to_lower, cost_lowering
+from bunking.financial_aid.calculator.quality import (
+    FULL_COST_SHARE_MISSING,
+    LOWER_TOLERANCE,
+    award_to_lower,
+    cost_lowering,
+)
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, AidWriteConflictError
 from bunking.financial_aid.change_replay import LogRow, Replayed, replay
 from bunking.financial_aid.decisions import (
@@ -3100,6 +3114,16 @@ class FinancialAidDecisionsService:
         )
         row = row.model_copy(
             update={
+                "award_type": (
+                    award_type_out(
+                        rules,
+                        season.rounds.get(request_id, {}),
+                        priced,
+                        None if row.total_decided is None else Decimal(str(row.total_decided)),
+                    )
+                    if rules is not None
+                    else None
+                ),
                 "unticked": [
                     UntickedMoneyOut(
                         round=u.round,
@@ -3691,6 +3715,84 @@ class FinancialAidDecisionsService:
         )
         result = await self._store.commit([write], actor=actor, reason=body.note, require_reason=True)
         return DecisionWriteOut(year=request.year, written=1, unchanged=0, operation_id=result.operation_id)
+
+    async def _award_type_target(
+        self, request_id: str, type_key: str | None
+    ) -> tuple[RequestRecord, dict[int, RoundState], RulesVersion]:
+        """The request, its rounds and the approved rules for CS-5's write and its preview, after the refusals they
+        share: a 2027+ summer request (not one made only for CampMinder's match), Round 1 not posted, and a type that
+        is one of the season's Round 1 full-cost kinds."""
+        request, rounds = await self._live(request_id)
+        if request_origin(request.program_option_key) == ORIGIN_MATCH:
+            raise DecisionRefusedError("This request exists only for a match that comes from CampMinder")
+        sessions = {s.cm_id: s for s in await self._store.fetch_sessions(request.year)}
+        session = sessions.get(request.session_cm_id)
+        _refuse(eligibility_refusal(request.year, session.session_type if session is not None else "", rounds))
+        rules = await self._approved_rules(request.year)
+        if type_key is not None and type_key not in markable_types(rules.document):
+            raise DecisionRefusedError(unknown_type_words(type_key, request.year))
+        return request, rounds, rules
+
+    async def set_award_type(self, request_id: str, body: AwardTypeIn, actor: str) -> DecisionWriteOut:
+        """Mark a request with a full-cost award type from the season's rules (a Round 1 `award` event carrying the
+        type), or take the mark off (`unmark`; type_key None, "Normal tables"). The type already marked, or no mark to
+        take off, writes nothing. Round 1's money re-prices from the type; a posted Round 1 is never changed (CS-5)."""
+        request, rounds, _ = await self._award_type_target(request_id, body.type_key)
+        standing = rounds.get(1, RoundState(round=1)).discretionary_type
+        if standing == (body.type_key or ""):
+            return self._unchanged(request.year)
+        if body.type_key is None:
+            write = self._write(request, 1, "unmark", actor, note=body.note)
+        else:
+            write = self._write(request, 1, "award", actor, amount=ZERO, decision_type=body.type_key, note=body.note)
+        result = await self._store.commit([write], actor=actor, reason=body.note, require_reason=True)
+        return DecisionWriteOut(year=request.year, written=1, unchanged=0, operation_id=result.operation_id)
+
+    async def preview_award_type(self, request_id: str, body: AwardTypePreviewIn) -> AwardTypePreviewOut:
+        """The award-type editor's line while staff pick: Round 1 as it stands and as the picked type would price it,
+        through the real pricing path (the request re-priced with the type on its Round 1). Writes nothing."""
+        request, _, rules = await self._award_type_target(request_id, body.type_key)
+        season = await self.season(request.year)
+        item = season.inputs.get(request.id)
+        if item is None:
+            raise DecisionNotFoundError("no such request")
+        state = item.rounds.get(1, RoundState(round=1))
+        if body.type_key is None:
+            event = DecisionEvent(id="preview", request_id=request.id, round=1, kind="unmark", created=self._clock())
+        else:
+            event = DecisionEvent(
+                id="preview",
+                request_id=request.id,
+                round=1,
+                kind="award",
+                created=self._clock(),
+                amount=ZERO,
+                decision_type=body.type_key,
+            )
+        # The type's own hold (no partner grant on the camper yet) is a separate matter: the price is what Round 1 becomes
+        # once it clears, so both are priced with it released.
+        open_item = replace(item, released_holds=item.released_holds | {FULL_COST_SHARE_MISSING})
+        before = price_request(open_item, rules.document)
+        after = price_request(replace(open_item, rounds={**item.rounds, 1: apply_event(state, event)}), rules.document)
+
+        def round1(priced: PricedRequest) -> Decimal | None:
+            view = priced.view(1)
+            return None if view is None else view.decided if view.decided is not None else view.pending
+
+        decision = markable_types(rules.document).get(body.type_key) if body.type_key is not None else None
+        grants = next(
+            (step.value for step in (after.result.trace if after.result else []) if step.key == "grants"), None
+        )
+        return AwardTypePreviewOut(
+            round1_before=_money(round1(before)),
+            round1_after=_money(round1(after)),
+            label=decision.label if decision is not None else None,
+            extra_amount=_money(decision.extra_amount) if decision is not None else None,
+            cost=_money(after.result.cost) if after.result is not None else None,
+            outside_grants=_money(Decimal(str(grants))) or 0.0 if grants is not None else 0.0,
+            allows_appeal=decision.allows_appeal if decision is not None else None,
+            counts_toward_budget=decision.counts_toward_budget if decision is not None else None,
+        )
 
     async def undo_posted(self, year: int, body: UnpostIn, actor: str) -> DecisionWriteOut:
         """Undo a mistaken Posted tick (Decision 10): refused while Accepted is ticked or a later round

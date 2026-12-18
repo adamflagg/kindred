@@ -19,6 +19,9 @@ import type {
   ApiAidDuplicateIn,
   ApiAidGrid,
   ApiAidCostOverrideIn,
+  ApiAidAwardTypeIn,
+  ApiAidAwardTypePreview,
+  ApiAidAwardTypePreviewIn,
   ApiAidMatchIn,
   ApiAidHeadcountIn,
   ApiAidHoldReleaseIn,
@@ -449,6 +452,38 @@ export function recordAidMatch(
     `${BASE}/requests/${requestId}/match`,
     body,
     "Couldn't save the match"
+  )
+}
+
+/** Mark a request with a full-cost award type from the rules, or take the mark off with a null type (CS-5). */
+export function setAidAwardType(
+  fetchWithAuth: FetchWithAuth,
+  requestId: string,
+  body: ApiAidAwardTypeIn
+): Promise<ApiAidWriteOut> {
+  return send<ApiAidWriteOut>(
+    fetchWithAuth,
+    'POST',
+    `${BASE}/requests/${requestId}/award-type`,
+    body,
+    "Couldn't save the award type"
+  )
+}
+
+/** Round 1 as it stands and as the picked award type would price it (CS-5). Writes nothing. */
+export function previewAidAwardType(
+  fetchWithAuth: FetchWithAuth,
+  requestId: string,
+  body: ApiAidAwardTypePreviewIn,
+  signal?: AbortSignal
+): Promise<ApiAidAwardTypePreview> {
+  return send<ApiAidAwardTypePreview>(
+    fetchWithAuth,
+    'POST',
+    `${BASE}/requests/${requestId}/award-type/preview`,
+    body,
+    "Couldn't work out Round 1",
+    signal
   )
 }
 

@@ -21,7 +21,9 @@ from bunking.financial_aid.calculator.inputs import ApplicationInputs, IncomeOve
 from bunking.financial_aid.calculator.result import CalcIssue
 from bunking.financial_aid.calculator.tiers import income_tier as tier_of
 from bunking.financial_aid.money import ZERO, dollars
-from bunking.financial_aid.rules.schema import AidRules, ProgramProfile, QualityCheck, QualityCheckKey
+from bunking.financial_aid.rules.schema import AidRules, DecisionType, ProgramProfile, QualityCheck, QualityCheckKey
+
+FULL_COST_SHARE_MISSING: Final = "full_cost_share_missing"
 
 
 def run_quality_checks(
@@ -124,6 +126,24 @@ def run_quality_checks(
         if confirmed_income is not None and tier_of(confirmed_income, rules) != income_tier:
             fire("py_confirm_tier_change", check, "The confirmed prior-year income would change the tier")
     return issues
+
+
+def full_cost_share_check(request: RequestInputs, decision: DecisionType | None, grants: Decimal) -> CalcIssue | None:
+    """CS-5 (owner D2 = a, "hold the offer"): a request marked with a full-cost award type pays the cost less the
+    partner's grant on the camper, so with no counted outside grant on it the award would read as the whole cost. It
+    holds until that grant is on the camper (a commitment or a live outside line), or a person releases it with a note.
+    Always on, like `award_above_cost`: not a rules setting. A posted Round 1 is never held (its money is locked)."""
+    if decision is None or decision.kind != "full_cost" or grants > ZERO or request.r1_locked is not None:
+        return None
+    return CalcIssue(
+        code=FULL_COST_SHARE_MISSING,
+        severity="hold",
+        message=(
+            f"{decision.label} is the full cost less the partner's grant on the camper, and no grant is on the camper: "
+            "enter that grant (a commitment on the camper), or Release… with a note"
+        ),
+        step="quality",
+    )
 
 
 def award_to_lower(*, posted: Decimal, grants: Decimal, cost: Decimal | None, extra_amount: Decimal = ZERO) -> Decimal:

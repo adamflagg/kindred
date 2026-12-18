@@ -19,6 +19,7 @@ import { TICK_BUTTON } from '../../../kit/kitStyles'
 import { IdChip, StatusPill } from '../../../kit/Pills'
 import { matchedId, type CellValue } from '../../../kit/table'
 import { attentionFor } from './attention'
+import { awardTypeChip } from '../common/awardType'
 import { camperLabel, camperTitle, householdLabelOf, sessionCell } from './cells'
 import { HouseholdLink, type HouseholdLinks } from './HouseholdLink'
 import { matchPartGridWords } from './matchWords'
@@ -211,10 +212,24 @@ function renderFor(
       return (row) => {
         const household = householdLabelOf(row)
         if (household === null) {
-          return (
+          const link = (
             <HouseholdLink row={row} links={links} className={`${NAME_LINK} block truncate`}>
               {camperLabel(row)}
             </HouseholdLink>
+          )
+          // CS-5: a full-cost award type marks the camper with a short chip, derived from the type's label (data).
+          if (row.award_type == null) return link
+          return (
+            <span className="flex min-w-0 items-center gap-1.5">
+              {link}
+              <span
+                data-testid="award-type-row-chip"
+                title={row.award_type.label}
+                className="flex-none"
+              >
+                <StatusPill tone="sky">{awardTypeChip(row.award_type.label)}</StatusPill>
+              </span>
+            </span>
           )
         }
         // §15: ⌂, the label as the usual name link, the tiebreak muted after it. Only the tiebreak

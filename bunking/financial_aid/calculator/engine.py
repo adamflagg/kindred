@@ -36,7 +36,7 @@ from bunking.financial_aid.calculator.grants import (
 )
 from bunking.financial_aid.calculator.income import describe_missing, household_income, nothing_reported
 from bunking.financial_aid.calculator.inputs import ApplicationInputs, RequestInputs
-from bunking.financial_aid.calculator.quality import run_quality_checks
+from bunking.financial_aid.calculator.quality import full_cost_share_check, run_quality_checks
 from bunking.financial_aid.calculator.result import (
     CalcIssue,
     CalcResult,
@@ -275,6 +275,11 @@ def calculate(application: ApplicationInputs, request: RequestInputs, rules: Aid
             extra_amount=decision.extra_amount if decision is not None else ZERO,
         )
     )
+    # Only once the request priced: one that could not (a missing ask) says that instead.
+    if work.total is not None and (
+        share_missing := full_cost_share_check(request, decision, work.grants_offset or ZERO)
+    ):
+        work.issues.append(share_missing)
     return work.result()
 
 

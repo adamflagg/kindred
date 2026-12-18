@@ -68,6 +68,9 @@ from api.schemas.financial_aid_decisions import (
     AcceptedIn,
     AskIn,
     AsOfAxis,
+    AwardTypeIn,
+    AwardTypePreviewIn,
+    AwardTypePreviewOut,
     BudgetResponse,
     CancellationIn,
     CostOverrideIn,
@@ -739,6 +742,7 @@ CLOSED_SEASON_OPEN_WRITES: Final[Mapping[tuple[str, str], str]] = {
     ("PUT", "/api/financial-aid/scenarios/{year}/draft"): _SCENARIO,
     ("PATCH", "/api/financial-aid/scenarios/{year}/options/{code}"): _SCENARIO,
     ("POST", "/api/financial-aid/requests/{request_id}/preview"): _PREVIEW,
+    ("POST", "/api/financial-aid/requests/{request_id}/award-type/preview"): _PREVIEW,
     ("POST", "/api/financial-aid/money/{year}/to-place/{transaction_cm_id}/preview"): _PREVIEW,
     ("POST", "/api/financial-aid/reports/reported-history/bulk"): _TIE_OUT,
     ("DELETE", "/api/financial-aid/reports/reported-history/{record_id}"): _TIE_OUT,
@@ -1843,6 +1847,28 @@ async def record_match(request_id: _RequestIdPath, body: MatchIn, user: AuthUser
     """Record the camp's match on a request's Round 1, or remove it with amount 0 (spec A v2; app spec §2: casework)."""
     try:
         return await _decisions().record_match(request_id, body, user.email)
+    except FinancialAidError as exc:
+        raise _decisions_http(exc) from exc
+
+
+@router.post("/requests/{request_id}/award-type", response_model=DecisionWriteOut, dependencies=[_OPEN_REQUEST])
+async def set_award_type(request_id: _RequestIdPath, body: AwardTypeIn, user: AuthUser = _CASEWORK) -> DecisionWriteOut:
+    """Mark a 2027+ summer request with a full-cost award type from the season's rules, or take the mark off with a
+    null type (CS-5; casework, like Set Match…). Refused once Round 1 is posted."""
+    try:
+        return await _decisions().set_award_type(request_id, body, user.email)
+    except FinancialAidError as exc:
+        raise _decisions_http(exc) from exc
+
+
+@router.post("/requests/{request_id}/award-type/preview", response_model=AwardTypePreviewOut)
+async def preview_award_type(
+    request_id: _RequestIdPath, body: AwardTypePreviewIn, user: AuthUser = _CASEWORK
+) -> AwardTypePreviewOut:
+    """The award-type editor's line while staff pick: Round 1 as it stands and as the type would price it, from the
+    real pricing path. Writes nothing."""
+    try:
+        return await _decisions().preview_award_type(request_id, body)
     except FinancialAidError as exc:
         raise _decisions_http(exc) from exc
 

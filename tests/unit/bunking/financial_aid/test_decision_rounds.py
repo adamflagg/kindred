@@ -747,3 +747,57 @@ def test_a_lower_event_with_no_amount_or_on_a_lock_with_none_changes_nothing() -
     assert (no_amount.locked_amount, no_amount.lowered) == (Decimal(5000), Decimal(0))
     no_lock = fold_rounds([ev("post", 1, hour=0), ev("lower", 1, hour=48, amount=Decimal(4500))])["req-emma"][1]
     assert (no_lock.posted, no_lock.locked_amount, no_lock.lowered) == (True, None, Decimal(0))
+
+
+# --- a request's award type marked, and unmarked (CS-5) --------------------------------------------------------------
+
+
+def _typed(hour: int = 0, **fields: Any) -> DecisionEvent:
+    return ev("award", 1, hour=hour, amount=Decimal(0), decision_type="full_cost_program", **fields)
+
+
+def test_an_award_with_a_type_marks_the_round_and_keeps_who_when_and_the_note() -> None:
+    state = fold_rounds([_typed(actor="users:registrar", note="on the partner's list")])["req-emma"][1]
+    assert state.discretionary_type == "full_cost_program"
+    assert (state.discretionary_by, state.discretionary_at, state.discretionary_note) == (
+        "users:registrar",
+        T0,
+        "on the partner's list",
+    )
+
+
+def test_an_unmark_clears_the_type_the_amount_and_the_receipt() -> None:
+    state = fold_rounds([_typed(actor="users:registrar", note="x"), ev("unmark", 1, hour=1)])["req-emma"][1]
+    assert (state.discretionary, state.discretionary_type) == (None, "")
+    assert (state.discretionary_by, state.discretionary_at, state.discretionary_note) == ("", None, "")
+
+
+def test_an_unmark_with_no_type_changes_nothing() -> None:
+    before = fold_rounds([ev("ask", 1, hour=0, amount=Decimal(900))])["req-emma"][1]
+    after = fold_rounds([ev("ask", 1, hour=0, amount=Decimal(900)), ev("unmark", 1, hour=1)])["req-emma"][1]
+    assert after == before
+
+
+def test_a_type_can_be_marked_again_after_an_unmark() -> None:
+    state = fold_rounds([_typed(), ev("unmark", 1, hour=1), _typed(hour=2)])["req-emma"][1]
+    assert state.discretionary_type == "full_cost_program"
+
+
+def test_an_unmark_never_changes_a_posted_round() -> None:
+    posted = [_typed(), _locked_r1()]
+    state = fold_rounds([*posted, ev("unmark", 1, hour=2)])["req-emma"][1]
+    assert (state.posted, state.locked_amount) == (True, Decimal(5000))
+    assert state.discretionary_type == "full_cost_program"
+
+
+def test_a_mark_never_changes_a_posted_round() -> None:
+    # Spec: a posted round is never changed by a mark or an unmark. The route refuses a mark once Round 1 is posted, and
+    # the fold holds the same line, so a mark that races the Posted tick cannot re-type the posted money.
+    state = fold_rounds([_locked_r1(), _typed(hour=1, actor="users:registrar", note="late")])["req-emma"][1]
+    assert (state.posted, state.locked_amount) == (True, Decimal(5000))
+    assert (state.discretionary, state.discretionary_type, state.discretionary_by) == (None, "", "")
+
+
+def test_a_mark_before_the_post_stands_on_the_posted_round() -> None:
+    state = fold_rounds([_typed(), ev("post", 1, hour=1, amount=Decimal(5000))])["req-emma"][1]
+    assert (state.posted, state.discretionary_type) == (True, "full_cost_program")

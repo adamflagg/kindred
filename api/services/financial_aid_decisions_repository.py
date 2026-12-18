@@ -92,7 +92,7 @@ from bunking.financial_aid.decisions import EVENT_KINDS, HOLD_EVENT_KINDS, Decis
 from bunking.financial_aid.payer import LineMeaning, PayerIndex
 
 # Events that carry no amount: PocketBase stores 0 for an unset number, which must not read as $0.
-_NO_AMOUNT: Final = frozenset({"approve", "refuse", "unpost", "accept", "unaccept", "match_unpost"})
+_NO_AMOUNT: Final = frozenset({"approve", "refuse", "unpost", "accept", "unaccept", "match_unpost", "unmark"})
 _PB_ID: Final = re.compile(r"^[a-z0-9]{15}$")
 
 

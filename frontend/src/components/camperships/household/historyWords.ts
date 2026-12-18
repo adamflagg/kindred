@@ -197,7 +197,16 @@ function decisionParts(page: ApiAidHouseholdPage, entry: ApiAidHistoryEntry): Li
       return amount === null
         ? [plain(`entered ${roundWords} ask`)]
         : [plain(`entered ${roundWords} ask, `), amount]
+    // A full-cost award type marked (it carries `decision_type`) or taken off (CS-5).
+    case 'unmark':
+      return [plain(`took off ${camper} award type`)]
     case 'award':
+      if (
+        round === 1 &&
+        textOf(field(entry.after, 'decision_type')) !== null &&
+        (amount === null || Number(field(entry.after, 'amount')) === 0)
+      )
+        return [plain(`set ${camper} award type`)]
       return amount === null
         ? [plain(`entered ${roundWords} amount`)]
         : [plain(`entered ${roundWords} amount, `), amount]

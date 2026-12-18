@@ -34,6 +34,7 @@ from typing import Any, Final, Protocol
 from api.schemas.financial_aid_decisions import ConfirmationStatusOut, GridRowOut
 from api.schemas.financial_aid_grants import GrantRowOut
 from api.schemas.financial_aid_household_page import (
+    AwardTypeChoiceOut,
     ConfirmationStateOut,
     DuplicateWaitingOut,
     FormPersonOut,
@@ -56,6 +57,7 @@ from api.schemas.financial_aid_intake import AnswerOut, ApplicationDetailRespons
 from api.services.aid_season_cache import AidSeasonCache
 from api.services.aid_season_state import SeasonDoneRead
 from api.services.financial_aid_addition_view import addition_view, additions_by_request_key
+from api.services.financial_aid_award_type import markable_types
 from api.services.financial_aid_cancellations import Cancellation
 from api.services.financial_aid_casework_service import CaseworkNotFoundError, disagreeing_fields
 from api.services.financial_aid_change_log_reads import log_detail
@@ -253,8 +255,20 @@ def request_grants(
     cost, decided = dollars(row.cost), band_decided(row)
     if not included(row) or cost is None or decided is None:
         return grants, None, None
-    applied = min(grants, max(_ZERO, cost - decided))
+    applied = min(grants, max(_ZERO, cost - decided + award_type_extra(row, cost, decided, grants)))
     return grants, applied, grants - applied
+
+
+def award_type_extra(row: GridRowOut, cost: Decimal, decided: Decimal, grants: Decimal) -> Decimal:
+    """CS-5: the part of a full-cost award type's extra amount that is inside the award: what the award is above the cost
+    less the grants, at most the type's extra. It is the camp's own money on top of "cost less the partner's share", so
+    the band keeps it out of what the grants are weighed against. 0 for a request with no such type. The part of it
+    past the cost is already the band's aid over cost (OD-36 = B), so it is counted there once, never here too."""
+    typed = row.award_type
+    if typed is None:
+        return _ZERO
+    inside = min(Decimal(str(typed.extra_amount)), max(_ZERO, decided - max(_ZERO, cost - grants)))
+    return max(_ZERO, inside - max(_ZERO, decided - cost))
 
 
 def totals(rows: Sequence[GridRowOut], grants_by_request: Mapping[str, Decimal]) -> HouseholdTotalsOut:
@@ -283,6 +297,14 @@ def totals(rows: Sequence[GridRowOut], grants_by_request: Mapping[str, Decimal])
         else None
     )
     parts = [request_grants(row, grants_by_request) for row in rows]
+    typed = [
+        (row, extra)
+        for row, c, d in zip(rows, costs, decided, strict=True)
+        if row.award_type is not None
+        and c is not None
+        and d is not None
+        and (extra := award_type_extra(row, c, d, grants_by_request.get(row.request_id, _ZERO))) > _ZERO
+    ]
     applied = [a for _, a, _ in parts]
     beyond = [b for _, _, b in parts]
     over = sum(
@@ -300,6 +322,10 @@ def totals(rows: Sequence[GridRowOut], grants_by_request: Mapping[str, Decimal])
         grants_applied=money(sum((a for a in applied if a is not None), _ZERO)) if known else None,
         grants_beyond_owed=money(sum((b for b in beyond if b is not None), _ZERO)) if known else None,
         aid_over_cost=money(over) if known else None,
+        award_extra=money(sum((extra for _, extra in typed), _ZERO))
+        if known and any(r.award_type for r in rows)
+        else None,
+        award_extra_label=next((r.award_type.label for r, _ in typed if r.award_type is not None), None),
     )
 
 
@@ -1120,6 +1146,20 @@ class HouseholdPageService:
                 else list(DEFAULT_REASON_CODES)
             ),
             match_funds=[MatchFundOut(key=fund.key, name=fund.name) for fund in payers.match_funds(year)],
+            award_types=(
+                [
+                    AwardTypeChoiceOut(
+                        key=key,
+                        label=decision.label,
+                        extra_amount=money(decision.extra_amount),
+                        allows_appeal=decision.allows_appeal,
+                        counts_toward_budget=decision.counts_toward_budget,
+                    )
+                    for key, decision in markable_types(season.rules.document).items()
+                ]
+                if season.rules is not None
+                else []
+            ),
             season_done=done,
         )
 

@@ -16,6 +16,7 @@ import pytest
 
 import api.schemas.financial_aid_decisions as decision_schemas
 from api.schemas.financial_aid_decisions import (
+    AwardTypeOut,
     CancellationOut,
     ConfirmationOut,
     GridRowOut,
@@ -2650,3 +2651,61 @@ async def test_the_timeline_holds_no_raised_hold_row_but_keeps_a_manual_hold() -
     page = await _page_service(_family(), history=history).read(YEAR, JOHNSON)
     kept = [h.entity for h in page.history if h.entity in ("aid_raised_holds", "aid_hold_events")]
     assert kept == ["aid_hold_events"]
+
+
+# --- a full-cost award type's extra is part of the award, never a grant beyond what was owed (CS-5) ---------------------
+
+
+def _typed_row(**over: Any) -> GridRowOut:
+    """A 6,800 session, the partner's 5,300 on the camper, a full-cost type with a 75 extra: Round 1 is 1,575."""
+    typed = AwardTypeOut(key="full_cost_type", label="Full-cost type", kind="full_cost", extra_amount=75.0)
+    base: dict[str, Any] = {
+        "cost": 6800.0,
+        "total_decided": 1575.0,
+        "rounds": [_round(1, "needs_offer", decided=1575.0)],
+        "award_type": typed,
+    }
+    return _row(EMMA, JOHNSON, **{**base, **over})
+
+
+def test_a_typed_request_applies_the_whole_grant_and_the_extra_is_part_of_the_award() -> None:
+    row = _typed_row()
+    assert request_grants(row, {EMMA: Decimal(5300)}) == (Decimal(5300), Decimal(5300), Decimal(0))
+    out = totals([row], {EMMA: Decimal(5300)})
+    assert (out.grants, out.grants_applied, out.grants_beyond_owed, out.family_share) == (5300.0, 5300.0, 0.0, 0.0)
+    assert (out.award_extra, out.award_extra_label) == (75.0, "Full-cost type")
+
+
+def test_a_grant_above_the_cost_of_a_typed_request_is_still_beyond_what_was_owed() -> None:
+    """The extra never hides a real surplus: a grant 300 above the cost still reads 300 beyond what was owed."""
+    row = _typed_row(cost=5000.0, total_decided=75.0, rounds=[_round(1, "needs_offer", decided=75.0)])
+    assert request_grants(row, {EMMA: Decimal(5300)}) == (Decimal(5300), Decimal(5000), Decimal(300))
+    assert totals([row], {EMMA: Decimal(5300)}).award_extra == 75.0
+
+
+def test_an_ordinary_requests_band_is_unchanged_and_has_no_award_extra() -> None:
+    out = totals([_row(EMMA, JOHNSON)], {EMMA: Decimal(2000)})
+    assert (out.grants_applied, out.grants_beyond_owed) == (500.0, 1500.0)
+    assert (out.award_extra, out.award_extra_label) == (None, None)
+
+
+@pytest.mark.asyncio
+async def test_the_page_names_the_seasons_markable_award_types_from_the_rules() -> None:
+    """The Award Type… picker offers the approved rules' Round 1 full-cost types, label and extra from data."""
+    page = await _page_service(_family()).read(YEAR, JOHNSON)
+    assert [(t.key, t.label, t.extra_amount) for t in page.award_types] == [
+        ("full_cost_program", "Full-cost program", 50.0)
+    ]
+
+
+def test_a_typed_award_past_the_cost_counts_its_extra_once_as_aid_over_cost() -> None:
+    """The hold released with no partner grant: Round 1 is the cost plus the extra, so the extra is the aid over cost.
+    The band names it once (aid over cost), never also as the award's extra, so the band's equation still adds up."""
+    row = _typed_row(total_decided=6875.0, rounds=[_round(1, "needs_offer", decided=6875.0)])
+    out = totals([row], {})
+    assert (out.aid_over_cost, out.award_extra, out.family_share) == (75.0, 0.0, 0.0)
+    parts = (out.cost, out.decided, out.grants_applied, out.aid_over_cost, out.award_extra)
+    cost, decided, applied, over, extra = (
+        p if p is not None else pytest.fail("a band figure is missing") for p in parts
+    )
+    assert cost - decided - applied + over + extra == out.family_share
