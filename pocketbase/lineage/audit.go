@@ -16,12 +16,17 @@ import (
 // The kinds of Finding. The unreviewed_* kinds and not_loaded warn; the other two are
 // counted in the audit's summary line.
 const (
-	KindNewID          = "unreviewed_new_id"
-	KindRenamed        = "unreviewed_renamed"
-	KindTypeChanged    = "unreviewed_type_changed"
-	KindLengthChanged  = "length_changed"
-	KindRowWithoutSess = "row_without_session"
-	KindNotLoaded      = "not_loaded"
+	KindNewID       = "unreviewed_new_id"
+	KindRenamed     = "unreviewed_renamed"
+	KindTypeChanged = "unreviewed_type_changed"
+	// KindInheritedOffset: a session with no row inherits last season's key, but last season's
+	// row shifts that session to another season. The read rule ignores the shift for the
+	// inheriting session (it sits at its own year), so it can collide with whatever already
+	// sits at that position.
+	KindInheritedOffset = "unreviewed_inherited_offset"
+	KindLengthChanged   = "length_changed"
+	KindRowWithoutSess  = "row_without_session"
+	KindNotLoaded       = "not_loaded"
 )
 
 // lengthTolerance is the nights a long (both sides over 100 nights) session may drift
@@ -156,12 +161,21 @@ func auditSession(s liveSession, rowAt map[rowKey]Row, byKey map[rowKey]liveSess
 	case prev.name != s.name:
 		add(KindRenamed)
 	}
+	if !hasRow && kept && prev.typ == s.typ && hasOffsetRow(rowAt, s.year-1, s.cmID) {
+		add(KindInheritedOffset)
+	}
 	// Length is compared only across an unchanged type: a type change is already a
 	// finding, and comparing a different program's nights would only add noise to it.
 	if kept && prev.typ == s.typ && lengthChanged(prev.nights, s.nights) {
 		add(KindLengthChanged)
 	}
 	return out
+}
+
+// hasOffsetRow reports whether the table has a row at (year, cmID) with a lineage_season set.
+func hasOffsetRow(rowAt map[rowKey]Row, year, cmID int) bool {
+	r, ok := rowAt[rowKey{year, cmID}]
+	return ok && r.LineageSeason != nil && *r.LineageSeason != 0
 }
 
 func lengthChanged(prev, now int) bool {
@@ -180,16 +194,27 @@ func nightsBetween(start, end types.DateTime) int {
 	return int(ed.Sub(sd).Hours() / 24)
 }
 
+// auditFromSeason is the first season the live audit covers: the one before the primary
+// season. LogAudit and the admin endpoint share it so they always report the same thing.
+func auditFromSeason() (int, error) {
+	season, err := pbsync.PrimarySeason(time.Now())
+	if err != nil {
+		return 0, fmt.Errorf("primary season: %w", err)
+	}
+	return season - 1, nil
+}
+
 // LogAudit runs Audit for the previous and current season and logs what it finds: a WARN
-// per unreviewed session (or the single not_loaded), and one INFO line of counts. It never
+// per unreviewed finding (a session can carry two: a rename and an inherited season shift; or
+// the single not_loaded), and one INFO line of finding counts. It never
 // returns an error, because an audit must never stop a sync or a boot.
 func LogAudit(app core.App) {
-	season, err := pbsync.PrimarySeason(time.Now())
+	from, err := auditFromSeason()
 	if err != nil {
 		slog.Error("session lineage audit skipped: no primary season", "err", err)
 		return
 	}
-	findings, err := Audit(app, season-1)
+	findings, err := Audit(app, from)
 	if err != nil {
 		slog.Error("session lineage audit failed", "err", err)
 		return

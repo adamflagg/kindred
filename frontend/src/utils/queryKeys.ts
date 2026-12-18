@@ -133,6 +133,8 @@ export const queryKeys = {
   // Sync Phases (Tier 1 - changes only when someone edits syncJobMeta in code, i.e. on
   // deploy) -- inherits the app default staleTime rather than sync-status's polling cadence.
   syncPhases: () => ['sync-phases'] as const,
+  /** Admin > Sync's session matching audit; a finished `sessions` sync invalidates it. */
+  sessionLineageAudit: () => ['session-lineage-audit'] as const,
   csvPipelineStatus: () => ['csv-pipeline-status'] as const,
   lastUploadSummary: () => ['lastUploadSummary'] as const,
   // sessionCmIds is sorted so cache identity is stable regardless of the

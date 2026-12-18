@@ -143,12 +143,13 @@ row has reviewed. It only logs; it never stops a boot or a sync.
 | `unreviewed_new_id` | An in-scope session with no row whose id did not exist last season. |
 | `unreviewed_renamed` | No row, same id and type as last season, different name; or a row whose `reviewed_name` no longer matches. |
 | `unreviewed_type_changed` | No row, same id, but the type differs from last season. |
+| `unreviewed_inherited_offset` | No row, but the session inherits a key from last season's row, and that row carries a `lineage_season` shift. The inheriting session sits at its own year and ignores the shift, so it can collide with whatever already sits there. |
 | `length_changed` | Same id and type, different length. A session over 100 nights on both sides may differ by 2; anything shorter must match exactly. Counted, not warned. |
 | `row_without_session` | A row naming a session that does not exist or is out of scope. Counted, not warned. |
 | `not_loaded` | The table is empty: WARN `session lineages not loaded; renamed sessions read as new`, once. |
 
 Each unreviewed finding is one WARN with `year`, `cm_id`, `name` and `kind`;
-a closing INFO line carries the counts. "Reviewed" means a row exists. To
+a closing INFO line carries the counts. Admin > Sync shows the same findings on the Sessions card, read from `GET /api/custom/lineage/audit` (gated on `bunking.manage`; it returns session ids and names from `camp_sessions`, never file values, and only a count of rows without a session). "Reviewed" means a row exists. To
 record that a new session is genuinely new, add a row for it with its own key.
 
 ## Checking the file
