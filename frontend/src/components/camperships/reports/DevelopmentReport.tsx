@@ -11,9 +11,9 @@ import { CopyButton, CsvButton } from '../../../kit/CsvButton'
 import { campToday, formatShortDate } from '../../../kit/dates'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { REPORT_NOTE, REPORT_TITLE } from '../../../kit/reportStyles'
-import { ReportTable } from '../common/ReportTable'
+import { ReportTable } from '../../../kit/ReportTable'
 import { Toolbar } from '../../../kit/Toolbar'
-import { useReportExport } from '../common/useReportExport'
+import { useReportExport } from '../../../kit/useReportExport'
 import { AsOfColumn } from './AsOfColumn'
 import {
   AS_REPORTED_NOTE_KEY,

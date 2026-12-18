@@ -16,7 +16,8 @@ import type {
 } from '../../../types/api-types'
 import type { AidView } from '../common/asOf'
 import { aidCsvFilename } from '../common/csv'
-import { BASIS_WORDS, type ReportHeading } from '../common/report'
+import { BASIS_WORDS } from './basis'
+import type { ReportHeading } from '../../../kit/report'
 import {
   countValue,
   averageValue,

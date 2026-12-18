@@ -32,7 +32,7 @@ import {
   ROUND_CHIPS_NOTE,
   tierNotes,
 } from './statisticsModel'
-import { copyText, csvLines } from '../common/report'
+import { copyText, csvLines } from '../../../kit/report'
 
 const noNotes = () => null
 const texts = (cells: ReadonlyArray<Parameters<typeof reportText>[0]>) => cells.map(reportText)

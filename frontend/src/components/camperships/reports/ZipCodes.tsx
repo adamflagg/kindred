@@ -9,7 +9,7 @@ import { aidHref, type AidView } from '../common/asOf'
 import { KIT_FLABEL, KIT_SMALL, KIT_TOOLBAR } from '../../../kit/tokens'
 import { FilterChip } from '../../../kit/Toolbar'
 import { Segmented } from '../../../kit/Segmented'
-import { ReportTable } from '../common/ReportTable'
+import { ReportTable } from '../../../kit/ReportTable'
 import { useReportParam } from './useReportParam'
 import {
   ZIP_AID_WORDS,

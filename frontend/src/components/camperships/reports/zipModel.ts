@@ -13,7 +13,7 @@ import {
   type ReportColumn,
   type ReportRow,
 } from '../../../kit/report'
-import { type ReportHeading } from '../common/report'
+import { type ReportHeading } from '../../../kit/report'
 import type { NoteOf } from './statisticsModel'
 
 export function zipColumns(withDollars: boolean, noteOf: NoteOf): ReportColumn[] {

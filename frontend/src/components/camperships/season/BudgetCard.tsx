@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 
 import type { ApiAidBudget } from '../../../types/api-types'
 import { FoldCard, type CardFigure } from '../../../kit/Cards'
-import { AidMeter, AidShareBar } from '../common/Cards'
+import { Meter, ShareBar } from '../../../kit/Cards'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { aidHref, type AidView } from '../common/asOf'
 import { KIT_BTN2, KIT_PILL } from '../../../kit/tokens'
@@ -250,7 +250,7 @@ export function SeasonCard({
       })}
       bar={
         rules ? (
-          <AidShareBar
+          <ShareBar
             segments={[
               ...bar.segments.map((s, i) => ({
                 key: s.key,
@@ -275,7 +275,7 @@ export function SeasonCard({
             ]}
           />
         ) : (
-          <AidMeter segments={[]} title={NO_RULES_TITLE} />
+          <Meter segments={[]} title={NO_RULES_TITLE} />
         )
       }
     />
