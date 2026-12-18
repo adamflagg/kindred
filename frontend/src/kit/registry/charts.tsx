@@ -705,4 +705,4 @@ export const entries: KitEntry[] = [
   },
 ]
 entries.push(...keyEntries)
-export const captured: readonly KitFamily[] = []
+export const captured: readonly KitFamily[] = ['chart', 'legend']

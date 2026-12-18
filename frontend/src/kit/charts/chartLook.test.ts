@@ -19,7 +19,6 @@ import {
   KEY_ICON_TONE,
   PRIOR_YEAR_FALLBACK,
   PRIOR_YEAR_PALETTE,
-  RANK_RAMP,
   SESSION_PALETTE,
   SESSION_PALETTE_NONE,
   SPEND_OVER_STRIPES,
@@ -114,13 +113,6 @@ describe('chartLook', () => {
       amberSoft: 'bg-amber-400 dark:bg-amber-600',
       primary: 'bg-primary',
     })
-    expect(RANK_RAMP).toEqual([
-      'bg-amber-500',
-      'bg-sky-400',
-      'bg-emerald-400',
-      'bg-violet-400',
-      'bg-rose-400',
-    ])
     expect(DIVERGING_TONE).toEqual({
       good: 'bg-forest-600 dark:bg-forest-400',
       bad: 'bg-red-600 dark:bg-red-400',

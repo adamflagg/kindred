@@ -38,6 +38,7 @@ MEASURES = (
     "nativeDetails",
     "rawKbd",
     "rawDl",
+    "chartColor",
     "provisional",
 )
 CAPTURED_KEY = "capturedFamilies"

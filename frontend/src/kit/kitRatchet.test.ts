@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { compare, countHits, countProvisional, exemptHits, type Baseline } from './kitRatchet'
+import {
+  compare,
+  countHits,
+  countProvisional,
+  exemptHits,
+  KIT_REPLACEMENT,
+  type Baseline,
+} from './kitRatchet'
 
 const empty = (): Baseline => ({
   nativeSelect: {},
@@ -11,6 +18,7 @@ const empty = (): Baseline => ({
   nativeDetails: {},
   rawKbd: {},
   rawDl: {},
+  chartColor: {},
   provisional: {},
 })
 
@@ -448,5 +456,77 @@ describe('countHits (plan 13: details, kbd, dl)', () => {
     expect(exemptHits('nativeDetails', 'kit/Disclosure.tsx', 3)).toBe(0)
     expect(exemptHits('rawKbd', 'kit/Keycap.tsx', 1)).toBe(0)
     expect(exemptHits('rawDl', 'kit/KeyValue.tsx', 1)).toBe(0)
+  })
+})
+
+describe('chartColor', () => {
+  it('counts a quoted hsl() in a recharts file', () => {
+    expect(
+      countHits(
+        'chartColor',
+        "import { Line } from 'recharts'\nconst c = 'hsl(160, 100%, 35%)'",
+        'a.tsx'
+      )
+    ).toBe(1)
+  })
+
+  it('counts hex and var() inks', () => {
+    const source = [
+      "import { Line, CartesianGrid } from 'recharts'",
+      'const a = <Line stroke="#00b36b" />',
+      "const b = 'hsl(var(--border))'",
+    ].join('\n')
+    expect(countHits('chartColor', source, 'a.tsx')).toBe(2)
+  })
+
+  it('counts rgb(), rgba() and a template literal', () => {
+    const source = [
+      "import { Area } from 'recharts'",
+      "const a = 'rgb(0, 0, 0)'",
+      "const b = 'rgba(0, 0, 0, 0.5)'",
+      'const c = `hsl(${hue}, 60%, 50%)`',
+    ].join('\n')
+    expect(countHits('chartColor', source, 'a.tsx')).toBe(3)
+  })
+
+  it('counts a literal in a file that draws with kit/charts', () => {
+    expect(
+      countHits(
+        'chartColor',
+        "import { CHART_HUE } from '../../kit/charts/chartLook'\nconst c = 'hsl(0, 70%, 50%)'",
+        'a.ts'
+      )
+    ).toBe(1)
+  })
+
+  it('ignores files that import neither recharts nor kit/charts', () => {
+    expect(
+      countHits('chartColor', "import { x } from './y'\nconst c = 'hsl(0, 70%, 50%)'", 'a.ts')
+    ).toBe(0)
+  })
+
+  it('ignores comments and unquoted text such as PR #105', () => {
+    const source = [
+      "import { Line } from 'recharts'",
+      "// the old stroke was 'hsl(160, 100%, 35%)'",
+      "/* and '#00b36b' before that */",
+      'const el = <p>See PR #105</p>',
+    ].join('\n')
+    expect(countHits('chartColor', source, 'a.tsx')).toBe(0)
+  })
+
+  it('does not count a chart constant read by name', () => {
+    const source = [
+      "import { Line } from 'recharts'",
+      "import { CHART_HUE } from '../../kit/charts/chartLook'",
+      'const el = <Line stroke={CHART_HUE.green} />',
+    ].join('\n')
+    expect(countHits('chartColor', source, 'a.tsx')).toBe(0)
+  })
+
+  it('names chartLook as the replacement', () => {
+    expect(KIT_REPLACEMENT.chartColor).toBe(
+      'a kit chart colour (kit/charts/chartLook.ts: CHART_HUE, CHART_INK, the palettes)'
+    )
   })
 })

@@ -96,13 +96,6 @@ export const TRACK_TONE = {
   primary: 'bg-primary',
 } as const
 export type TrackTone = keyof typeof TRACK_TONE
-export const RANK_RAMP = [
-  'bg-amber-500',
-  'bg-sky-400',
-  'bg-emerald-400',
-  'bg-violet-400',
-  'bg-rose-400',
-] as const
 export const DIVERGING_TONE = {
   good: 'bg-forest-600 dark:bg-forest-400',
   bad: 'bg-red-600 dark:bg-red-400',
