@@ -2,6 +2,11 @@
 // (CreateRequestModal, EditableRequestTarget, FeedbackModal, NewScenarioModal, ScenarioEditModal,
 // GraphFilterTree, SubjectNoteEditor). The list and request-panel searches are ToolbarSearch
 // (captured by plan 06); RequestForm.tsx is deleted.
+// SubjectNoteEditor's root container stays module code (INDEX §5 row, decided here): it is the note
+// editor's own frame, not a caption or a field face, and a one-off with a single use (R12.2). Its inline
+// face is already the kit Card `flat` surface string and its floated face is a popover frame; whether the
+// editor adopts Card and a popover frame is C2's call. The popover family's subject-note fixture pins
+// the floated root unchanged.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import { describe, it, vi } from 'vitest'
