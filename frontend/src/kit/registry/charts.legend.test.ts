@@ -81,4 +81,16 @@ describe('legend registry entries', () => {
       expect(KIT_REGISTRY.find((e) => e.id === id)?.nearest, id).toEqual(near)
     }
   })
+
+  it("points the fill and spend meters at the kit's final Meter", () => {
+    expect(KIT_REGISTRY.find((e) => e.id === 'chart.meter')?.status).toBe('final')
+    expect(KIT_REGISTRY.find((e) => e.id === 'chart.fill-meter')?.nearest).toEqual([
+      'chart.ratio-bar',
+      'chart.meter',
+    ])
+    expect(KIT_REGISTRY.find((e) => e.id === 'chart.spend-meter')?.nearest).toEqual([
+      'chart.fill-meter',
+      'chart.meter',
+    ])
+  })
 })

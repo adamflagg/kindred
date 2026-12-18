@@ -355,7 +355,7 @@ export const entries: KitEntry[] = [
     export: 'FillMeter',
     status: 'provisional',
     origin: ['frontend/src/pages/metrics/today/SessionFillCard.tsx'],
-    nearest: ['chart.ratio-bar'],
+    nearest: ['chart.ratio-bar', 'chart.meter'],
     note: 'forest fill with striped overage',
     specimen: () => <FillMeter pct={110} over={10} />,
   },
@@ -375,7 +375,7 @@ export const entries: KitEntry[] = [
     export: 'SpendMeter',
     status: 'provisional',
     origin: ['frontend/src/components/camperships/season/scenarios/SpendTable.tsx'],
-    nearest: ['chart.fill-meter'],
+    nearest: ['chart.fill-meter', 'chart.meter'],
     note: 'round fills, over stripe, ghost tick',
     specimen: () => (
       <SpendMeter
