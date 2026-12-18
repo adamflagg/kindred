@@ -115,6 +115,9 @@ class PendingLine:
     household_cm_id: int
     recorded_at: datetime | None
     group: frozenset[str]
+    # The line's own program ("" when unknown, as for a match line). A known non-camper program (Family Camp, an adult
+    # weekend) holds no camper request: buckets never cross (CS-30 B3).
+    program_family: str = ""
 
 
 def waits_outside(row: RegisterRow) -> bool:
@@ -140,7 +143,13 @@ def pending_lines(
     on no one, and a live camp match line no request takes (To place's lines whose fund is a match fund). `at`: a past
     date's read, whose register is already dated, so only a camp line's liveness is read as of then."""
     out = [
-        PendingLine(False, row.household_cm_id, row.recorded_at, frozenset(fund_groups.get(row.grantor_key, ())))
+        PendingLine(
+            False,
+            row.household_cm_id,
+            row.recorded_at,
+            frozenset(fund_groups.get(row.grantor_key, ())),
+            row.line_program_family,
+        )
         for row in register
         if waits_outside(row)
     ]
@@ -174,6 +183,8 @@ def _holdable(offer: Offer) -> bool:
 def _covers(line: PendingLine, offer: Offer) -> bool:
     """A line whose fund names a reporting group holds only the requests in its camper programs; a request on no
     known program could be one of them, so it is held (over-holding is the safe direction)."""
+    if line.program_family not in ("", "other") and line.program_family not in CAMPER_PROGRAM_FAMILIES:
+        return False
     camper_group = line.group & CAMPER_PROGRAM_FAMILIES if line.group else CAMPER_PROGRAM_FAMILIES
     return not offer.program_family or offer.program_family in camper_group
 

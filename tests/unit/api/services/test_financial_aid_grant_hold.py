@@ -8,6 +8,8 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 
+import pytest
+
 from api.services.financial_aid_grant_hold import (
     GRANT_HOLD_FIRST_SEASON,
     GRANT_NOT_ATTACHED,
@@ -279,6 +281,18 @@ def test_a_match_line_posted_after_the_first_post_holds_nothing() -> None:
 def test_an_outside_line_names_the_hold_when_both_kinds_wait() -> None:
     (message,) = _holds([_offer()], [_row()], [_match()]).values()
     assert message.startswith("An outside grant")
+
+
+@pytest.mark.parametrize("family", ["family_camp", "adult_weekend", "family_school"])
+def test_an_unplaced_line_for_a_non_camper_program_holds_no_camper_request(family: str) -> None:
+    """CS-30 B3 (owner 2026-12-17): buckets never cross. A line whose own program is Family Camp or an adult program,
+    with no fund group, must not hold the family's summer request."""
+    assert _holds([_offer()], [_row(line_program_family=family)]) == {}
+
+
+@pytest.mark.parametrize("family", ["", "other", "summer"])
+def test_an_unplaced_line_whose_program_is_a_camper_one_or_unknown_still_holds(family: str) -> None:
+    assert len(_holds([_offer()], [_row(line_program_family=family)])) == 1
 
 
 def test_the_pending_lines_read_the_reporting_group_by_the_lines_fund() -> None:

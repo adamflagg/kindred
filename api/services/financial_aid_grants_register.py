@@ -229,6 +229,9 @@ class RegisterRow:
     # The aid form question its fund answers this season ("one_happy_camper", "synagogue", ""): N12 reads it, so a
     # camper's outside One Happy Camper grant and the camp's match are never both offset. "" for an older logged row.
     aid_form_question: str = ""
+    # A ledger line's own program (its session's program family), whoever it sits on; "" for a commitment or an older
+    # logged row. The grant hold reads it (CS-30 B3): a line for a non-camper program holds no camper request.
+    line_program_family: str = ""
 
 
 @dataclass(frozen=True)
@@ -320,6 +323,12 @@ def _others_registered(
     )
 
 
+def _names_non_camper_program(line: GrantLine) -> bool:
+    """The line's own program (the session's program family, as the ledger read gives it) is known and is not a camper
+    program: an adult weekend, Family Camp, a school. "" and "other" name none, so the line keeps the tie."""
+    return line.program_family not in ("", "other") and line.program_family not in CAMPER_PROGRAM_FAMILIES
+
+
 def _tie(
     line: GrantLine, inputs: RegisterInputs, by_person: Mapping[int, Sequence[Enrollment]], *, applied: bool
 ) -> _Camper:
@@ -332,6 +341,8 @@ def _tie(
     unplaced = _Camper(0, 0, "", "none")
     if applied and inputs.year < APPLIED_TIE_FROM_YEAR:
         return unplaced  # a closed season: the widened tie starts in 2027
+    if applied and _names_non_camper_program(line):
+        return unplaced  # CS-30 B3 (owner 2026-12-17, "skip it"): staff place it; it never lowers a camper's Round 1
     sole = _sole_camper(line, inputs, by_person)
     if sole is None:
         return unplaced
@@ -552,6 +563,7 @@ def build_register(inputs: RegisterInputs) -> list[RegisterRow]:
                 camper_basis=camper.basis,
                 session_cm_id=camper.session_cm_id,
                 program_family=family,
+                line_program_family=line.program_family,
                 grantor_key=line.meaning.grantor_key,
                 source_key=line.source_key,
                 side=line.meaning.side,

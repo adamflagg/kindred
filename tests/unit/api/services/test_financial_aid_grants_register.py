@@ -1152,6 +1152,30 @@ def test_a_never_applied_familys_tie_keeps_no_guard(status_id: int) -> None:
     assert (row.person_cm_id, row.camper_basis) == (OLIVIA, "sole_camper")
 
 
+def test_an_unplaced_ledger_row_carries_the_lines_own_program_for_the_hold() -> None:
+    row, _ = _applied(Enrollment(OLIVIA, S1, "summer", 2), line={"program_family": "adult_weekend"})
+    assert (row.program_family, row.line_program_family) == ("", "adult_weekend")
+
+
+@pytest.mark.parametrize("family", ["adult_weekend", "family_school"])
+def test_an_applied_familys_line_for_a_non_camper_program_is_never_tied_to_the_camper(family: str) -> None:
+    """CS-30 B3 (owner 2026-12-17, "skip it"): a line whose own program is not a camper program (an adult weekend,
+    Family Camp) is left unplaced for staff, not tied to the family's one summer camper, so it never lowers the
+    camper's Round 1. It stays under Grants needing attention."""
+    row, attention = _applied(
+        Enrollment(OLIVIA, S1, "summer", 2), line={"program_family": family, "attributed_session_cm_id": AW1}
+    )
+    assert (row.person_cm_id, row.camper_basis, row.counts) == (0, "none", False)
+    assert [n.row.transaction_cm_id for n in attention.needs_camper] == [9201]
+
+
+@pytest.mark.parametrize("family", ["", "other"])
+def test_an_applied_familys_line_with_an_unknown_program_keeps_the_tie(family: str) -> None:
+    """A line whose program cannot be told keeps the PR's behaviour: it ties to the one camper."""
+    row, _ = _applied(Enrollment(OLIVIA, S1, "summer", 2), line={"program_family": family})
+    assert (row.person_cm_id, row.camper_basis) == (OLIVIA, "sole_camper")
+
+
 def test_a_staff_placement_still_wins_in_an_applied_family() -> None:
     row, _ = _applied(
         Enrollment(OLIVIA, S1, "summer", 2),
