@@ -160,16 +160,23 @@ jobs:
         # No guide branch is a 404, the ordinary unpaired case. Any other failure
         # (rate limit, expired token, 5xx) fails closed like the reads above,
         # rather than reading as "unpaired" and telling a paired feat to retype.
-        # gh's error text is never echoed: it can carry the guide repo's path.
+        # GitHub also answers 404 for a private repo the token cannot see, so a 404
+        # counts only once the repo itself reads. gh's error text is never echoed:
+        # it can carry the guide repo's path. The '(HTTP 404)' match is coupled to
+        # gh's stderr format; a format change fails closed, loudly.
+        unreadable() {
+          echo "docs impact: could not read the guide branch; re-run the failed jobs"
+          exit 1
+        }
         if ahead=$(GH_TOKEN="$GUIDE_READ_TOKEN" gh api "repos/${GUIDE_REPO}/compare/main...${enc}" --jq .ahead_by 2>"$RUNNER_TEMP/compare.err"); then
           :
         elif grep -q '(HTTP 404)' "$RUNNER_TEMP/compare.err"; then
+          GH_TOKEN="$GUIDE_READ_TOKEN" gh api "repos/${GUIDE_REPO}" --jq .id >/dev/null 2>&1 || unreadable
           ahead=0
         else
-          echo "docs impact: could not read the guide branch; re-run the failed jobs"
-          exit 1
+          unreadable
         fi
-        case "$ahead" in ''|*[!0-9]*) ahead=0 ;; esac
+        case "$ahead" in ''|*[!0-9]*) unreadable ;; esac
         if [ "$ahead" -gt 0 ]; then paired=true; fi
         # The failing check is named `Validate PR title`; say that the docs
         # answer, not the title, is what is missing.
