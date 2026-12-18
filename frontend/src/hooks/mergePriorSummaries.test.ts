@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PriorYearSessionSummary } from '../types/velocity'
-import { buildPriorSessionMap, mergePriorSummaries } from './mergePriorSummaries'
+import { buildPriorSessionMap } from './mergePriorSummaries'
 
 const sum = (over: Partial<PriorYearSessionSummary>): PriorYearSessionSummary => ({
   year: 2025,
@@ -12,55 +12,19 @@ const sum = (over: Partial<PriorYearSessionSummary>): PriorYearSessionSummary =>
   ...over,
 })
 
-describe('mergePriorSummaries', () => {
-  it("adds the counts and keeps the first summary's name and ids", () => {
-    const merged = mergePriorSummaries(
-      sum({
-        session_name: 'Parent',
-        session_cm_id: 9100001,
-        enrolled_at_current_week: 5,
-        final_enrolled: 30,
-      }),
-      sum({
-        session_name: 'Route 1',
-        session_cm_id: 9100002,
-        enrolled_at_current_week: 7,
-        final_enrolled: 12,
-      })
-    )
-    expect(merged.final_enrolled).toBe(42)
-    expect(merged.enrolled_at_current_week).toBe(12)
-    expect(merged.session_name).toBe('Parent')
-    expect(merged.session_cm_id).toBe(9100001)
-  })
-
-  it('keeps a missing at-current-week figure missing only when both are missing', () => {
-    const none = mergePriorSummaries(
-      sum({ enrolled_at_current_week: null }),
-      sum({ enrolled_at_current_week: null })
-    )
-    expect(none.enrolled_at_current_week).toBeNull()
-    const one = mergePriorSummaries(
-      sum({ enrolled_at_current_week: null }),
-      sum({ enrolled_at_current_week: 4 })
-    )
-    expect(one.enrolled_at_current_week).toBe(4)
-  })
-})
-
 describe('buildPriorSessionMap', () => {
-  it('sums a parent and two routes that all point at one current session', () => {
+  it('keeps one summary per current session and never adds two together', () => {
+    const first = sum({ session_cm_id: 9100001, final_enrolled: 30, enrolled_at_current_week: 3 })
     const map = buildPriorSessionMap(
       [
-        sum({ session_cm_id: 9100001, final_enrolled: 30, enrolled_at_current_week: 3 }),
+        first,
         sum({ session_cm_id: 9100002, final_enrolled: 12, enrolled_at_current_week: 2 }),
         sum({ session_cm_id: 9100003, final_enrolled: 8, enrolled_at_current_week: 1 }),
       ],
       2025
     )
     expect(map.size).toBe(1)
-    expect(map.get(9100010)?.final_enrolled).toBe(50)
-    expect(map.get(9100010)?.enrolled_at_current_week).toBe(6)
+    expect(map.get(9100010)).toEqual(first)
   })
 
   it('leaves a key seen once unchanged and ignores other years', () => {

@@ -54,6 +54,37 @@ export function pairSessions<T extends PairableSession>(
   prior: readonly T[],
   seasons: PairingSeasons
 ): SessionPairing<T> {
+  return pairRows(current, prior, seasons, false)
+}
+
+/** Each current row's one prior row (or none), and the prior rows no current row took. */
+export interface OneToOnePairing<T extends PairableSession> {
+  matches: Array<T | undefined>
+  retired: T[]
+}
+
+/**
+ * `pairSessions` for breakdowns whose rows count people (Cancellations, Waitlist): a current row
+ * takes at most ONE prior row, and rows are never added together. Two rows can hold the same
+ * person, so a sum would count them twice; the server already returns one row per program per
+ * season with each person once. A second prior row of the same lineage or teen type stays its own
+ * row (GONE). Order of preference: the lineage match, then the teen program type.
+ */
+export function pairSessionsOneToOne<T extends PairableSession>(
+  current: readonly T[],
+  prior: readonly T[],
+  seasons: PairingSeasons
+): OneToOnePairing<T> {
+  const { pairs, retired } = pairRows(current, prior, seasons, true)
+  return { matches: pairs.map((m) => m[0]), retired }
+}
+
+function pairRows<T extends PairableSession>(
+  current: readonly T[],
+  prior: readonly T[],
+  seasons: PairingSeasons,
+  oneEach: boolean
+): SessionPairing<T> {
   const used = new Set<T>()
   const pairs: T[][] = current.map(() => [])
 
@@ -65,6 +96,7 @@ export function pairSessions<T extends PairableSession>(
       if (used.has(p) || !same.includes(p.session_cm_id)) continue
       pairs[i]?.push(p)
       used.add(p)
+      if (oneEach) break
     }
   })
 
@@ -74,10 +106,12 @@ export function pairSessions<T extends PairableSession>(
     const type = teenType(p)
     if (type == null || used.has(p)) continue
     const ofType = current.flatMap((c, i) => (teenType(c) === type ? [i] : []))
-    const target = ofType.find((i) => !paired[i]) ?? (ofType.length === 1 ? ofType[0] : undefined)
+    const target =
+      ofType.find((i) => !paired[i]) ?? (!oneEach && ofType.length === 1 ? ofType[0] : undefined)
     if (target === undefined) continue
     pairs[target]?.push(p)
     used.add(p)
+    if (oneEach) paired[target] = true
   }
 
   return { pairs, retired: prior.filter((p) => !used.has(p)) }
@@ -92,10 +126,9 @@ export interface PairedSummaryItem {
 }
 
 /**
- * Items for a `ComparisonSummaryTable` of a by-session breakdown, paired by `pairSessions`:
- * render with `matchKey="pairKey"`. A current row and the prior row(s) it pairs with share a
- * pairKey; several prior parts sum into one compare item named as the current row (the table keeps
- * one item per key, so they must be summed here). A row nothing paired keeps a key of its own and
+ * Items for a `ComparisonSummaryTable` of a by-session breakdown, paired one-to-one by
+ * `pairSessionsOneToOne`: render with `matchKey="pairKey"`. A current row and its one prior row
+ * share a pairKey; values are never added together. A row nothing paired keeps a key of its own and
  * shows as NEW or GONE. Each side keeps its own order.
  */
 export function pairedSummaryItems<T extends PairableSession & { session_name: string }>(
@@ -104,30 +137,24 @@ export function pairedSummaryItems<T extends PairableSession & { session_name: s
   seasons: PairingSeasons,
   value: (row: T) => number
 ): { primaryData: PairedSummaryItem[]; compareData: PairedSummaryItem[] } {
-  const { pairs } = pairSessions(current, prior, seasons)
+  const { matches } = pairSessionsOneToOne(current, prior, seasons)
   const pairOfPrior = new Map<T, number>()
-  pairs.forEach((matched, i) => matched.forEach((p) => pairOfPrior.set(p, i)))
+  matches.forEach((p, i) => {
+    if (p) pairOfPrior.set(p, i)
+  })
 
   const primaryData = current.map((c, i) => ({
     name: c.session_name,
     value: value(c),
     pairKey: `pair-${i}`,
   }))
-
-  const compareByKey = new Map<string, PairedSummaryItem>()
-  prior.forEach((p, j) => {
+  const compareData = prior.map((p, j) => {
     const i = pairOfPrior.get(p)
-    const pairKey = i === undefined ? `retired-${j}` : `pair-${i}`
-    const existing = compareByKey.get(pairKey)
-    if (existing) {
-      compareByKey.set(pairKey, {
-        ...existing,
-        name: primaryData[i ?? -1]?.name ?? existing.name,
-        value: existing.value + value(p),
-      })
-    } else {
-      compareByKey.set(pairKey, { name: p.session_name, value: value(p), pairKey })
+    return {
+      name: p.session_name,
+      value: value(p),
+      pairKey: i === undefined ? `retired-${j}` : `pair-${i}`,
     }
   })
-  return { primaryData, compareData: [...compareByKey.values()] }
+  return { primaryData, compareData }
 }

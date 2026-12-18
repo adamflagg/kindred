@@ -36,7 +36,7 @@ import { genderNote, shownFallbackSeasons } from '../../../components/metrics/ge
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
-import { pairSessions, pairedSummaryItems } from '../../../utils/sessionPairing'
+import { pairSessionsOneToOne, pairedSummaryItems } from '../../../utils/sessionPairing'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import {
   buildSessionDateLookup,
@@ -211,11 +211,11 @@ export default function WaitlistAnalysis() {
         : null,
     [lineages.data, currentYear, compareYear]
   )
-  // The compare-year rows each session pairs with (several parts of one program sum).
+  // The one compare-year row each session pairs with; rows are never added together.
   const comparedRows = useMemo(() => {
     if (!seasons || !primarySession || !compSession) return null
-    const { pairs } = pairSessions(primarySession.sorted, compSession.sorted, seasons)
-    return new Map(primarySession.sorted.map((row, i) => [row, pairs[i] ?? []]))
+    const { matches } = pairSessionsOneToOne(primarySession.sorted, compSession.sorted, seasons)
+    return new Map(primarySession.sorted.map((row, i) => [row, matches[i]]))
   }, [seasons, primarySession, compSession])
   const sessionSummary = useMemo(
     () =>
@@ -622,12 +622,11 @@ export default function WaitlistAnalysis() {
                             {isComparing &&
                               compData &&
                               (() => {
-                                // "was" only for one match under another name; parts sum unnamed.
-                                const matched = comparedRows?.get(session) ?? []
-                                const only = matched.length === 1 ? matched[0] : undefined
-                                return only && only.session_name !== session.session_name ? (
+                                // "was" when the one match is named differently.
+                                const matched = comparedRows?.get(session)
+                                return matched && matched.session_name !== session.session_name ? (
                                   <span className="text-muted-foreground ml-1 text-xs">
-                                    (was: {only.session_name})
+                                    (was: {matched.session_name})
                                   </span>
                                 ) : null
                               })()}
@@ -656,11 +655,7 @@ export default function WaitlistAnalysis() {
                           {isComparing &&
                             compData &&
                             (() => {
-                              const matched = comparedRows?.get(session) ?? []
-                              const compTotal =
-                                matched.length > 0
-                                  ? matched.reduce((sum, s) => sum + s.waitlisted, 0)
-                                  : null
+                              const compTotal = comparedRows?.get(session)?.waitlisted ?? null
                               const delta =
                                 compTotal !== null ? session.waitlisted - compTotal : null
                               return (

@@ -194,7 +194,7 @@ describe('pairedSummaryItems (rows for a ComparisonSummaryTable with matchKey="p
     expect(primaryData[0]?.pairKey).not.toBe(compareData[0]?.pairKey)
   })
 
-  it('sums every prior part of a lineage into one compare item, named as the current row', () => {
+  it('pairs a current row with one prior row and never adds a second prior part to it', () => {
     const { primaryData, compareData } = pairedSummaryItems(
       [row(9100001, 'Session A', 9)],
       [row(9100002, 'Session A1', 3), row(9100003, 'Session A2', 4)],
@@ -205,7 +205,25 @@ describe('pairedSummaryItems (rows for a ComparisonSummaryTable with matchKey="p
       ]),
       (r) => r.n
     )
-    expect(compareData).toEqual([{ name: 'Session A', value: 7, pairKey: primaryData[0]?.pairKey }])
+    const paired = compareData.filter((c) => c.pairKey === primaryData[0]?.pairKey)
+    expect(paired).toEqual([{ name: 'Session A1', value: 3, pairKey: primaryData[0]?.pairKey }])
+    const extra = compareData.find((c) => c.name === 'Session A2')
+    expect(extra?.value).toBe(4)
+    expect(extra?.pairKey).not.toBe(primaryData[0]?.pairKey)
+  })
+
+  it('gives a teen row at most one prior row of its type, leaving the next as its own item', () => {
+    const { primaryData, compareData } = pairedSummaryItems(
+      [{ ...row(9100001, 'Quest North', 6), session_type: 'tli' }],
+      [
+        { ...row(9100002, 'Quest East', 2), session_type: 'tli' },
+        { ...row(9100003, 'Quest West', 5), session_type: 'tli' },
+      ],
+      seasons([]),
+      (r) => r.n
+    )
+    expect(compareData.filter((c) => c.pairKey === primaryData[0]?.pairKey)).toHaveLength(1)
+    expect(compareData.map((c) => c.value).sort()).toEqual([2, 5])
   })
 
   it('keeps a prior session nothing paired as its own item, and a current one too', () => {

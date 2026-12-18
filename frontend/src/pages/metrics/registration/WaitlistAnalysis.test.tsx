@@ -653,7 +653,7 @@ describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
     expect(summaryRows()).toEqual(['Session A', 'Session A'])
   })
 
-  it('sums every part of last year\'s program, with no "was" name', () => {
+  it("compares with one row of last year's program and never adds a second part", () => {
     comparingWith(
       [session(9100001, 'Session A', 10)],
       [session(9100002, 'Session A1', 3), session(9100003, 'Session A2', 4)],
@@ -665,9 +665,9 @@ describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
     )
     renderWithClient()
     const cells = detailRow('Session A')
-    expect(cells[0]).toBe('Session A')
-    expect(cells.slice(-2)).toEqual(['7', '+3'])
-    expect(summaryRows()).toEqual(['Session A'])
+    expect(cells[0]).toBe('Session A(was: Session A1)')
+    expect(cells.slice(-2)).toEqual(['3', '+7'])
+    expect([...summaryRows()].sort()).toEqual(['Session A(was: Session A1)', 'Session A2'])
   })
 
   it('shows the loading state while the lineage map loads for a comparison', () => {

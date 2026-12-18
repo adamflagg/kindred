@@ -72,7 +72,7 @@ file does not stop an older build.
 | Role | Meaning |
 |------|---------|
 | `member` | The session is one position of its lineage. The default. |
-| `part` | Several sessions together are one program this season; consumers sum them. |
+| `part` | Several sessions together are one program this season; consumers count it as one program, each person once. |
 | `placeholder` | An empty shell created in advance. It asks for nothing and is never a target. |
 | `duplicate` | A second copy of a session. Same treatment as a placeholder. |
 
@@ -171,10 +171,23 @@ record that a new session is genuinely new, add a row for it with its own key.
 compares seasons goes through it: the scope of every pick-a-session page, Today's
 rows, Velocity's prior line and session summaries, Forecast's row priors, and
 Retention's pick. A pick of one `part` reaches every part at that position (a
-program in parts is one program), so several sessions can answer, and their
-figures add up. A session with no row and a new id reads as new, whatever its
-name: name matching is gone, and the audit's log WARN names the session so a row
-can be added.
+program in parts is one program), so several sessions can answer. A session with
+no row and a new id reads as new, whatever its name: name matching is gone, and
+the audit's log WARN names the session so a row can be added.
+
+**By-session rows count people, so rows are never added together.** One person
+can sit in two parts of one program, or in an AG cabin and its parent session,
+so summing two rows can count them twice. `lineage_row_map` gives every session
+the row it is shown on: the parts at one lineage position share one row (the part
+whose id carries on into the next or previous season under the same key, else
+the lowest id), and an AG cabin goes on its parent's row. Cancellations and
+Waitlist return one row per program per season and count each person once per
+row; their compare figure is the one matching row of the other season. Velocity
+folds every season it reads the same way and counts each person once per row: a
+person's earliest enrolment and earliest cancellation on the row, so its prior
+line, session summaries (one per current row) and current by-session table all
+count people. A season Velocity reads from stored weekly snapshots has only
+counts, so its parts still add there.
 
 **The frontend** pairs seasons through the same table, served by
 `GET /api/metrics/session-lineages` (signed-in staff, like every metrics page):
@@ -184,7 +197,10 @@ position, so there is no TypeScript copy of the rule; `useSessionLineages` and
 `utils/sessionLineage.ts` only compare them. Overview's session comparison,
 Cancellations and Waitlist with Compare on, Retention's session bars, a stale
 `?session=` link and Admin › Populate from previous year read it; Velocity and
-Today read the server's own match. While it loads, a page shows its loading
+Today read the server's own match. Cancellations and Waitlist pair one-to-one
+(`pairSessionsOneToOne`): a row takes at most one row of the compare season, and
+a second one stays its own row, marked GONE. Velocity keeps one prior summary per
+current row and never adds two. While it loads, a page shows its loading
 state; if it fails, an error line with Try again. Nothing falls back to names.
 
 The answer is cached, as metric responses are (the API's in-memory metrics cache,
