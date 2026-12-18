@@ -1,6 +1,7 @@
 import { User } from 'lucide-react'
 
 import { Avatar, AvatarMini, InitialTile, type InitialTileSize } from '../Avatar'
+import { TimelineDot, TimelineGrid, TimelineRail, type TimelineRow } from '../Timeline'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -27,6 +28,45 @@ const tile = (
     </InitialTile>
   ),
 })
+
+const journeyRows: readonly TimelineRow[] = [
+  {
+    key: '2026',
+    year: 2026,
+    showYear: true,
+    isCurrentYear: true,
+    session: 'Session 2',
+    subtitle: undefined,
+    cabin: 'Cedar',
+    cabinRecorded: undefined,
+    status: undefined,
+    showNow: true,
+  },
+  {
+    key: '2025',
+    year: 2025,
+    showYear: true,
+    isCurrentYear: false,
+    session: 'Session 2',
+    subtitle: undefined,
+    cabin: 'Birch',
+    cabinRecorded: undefined,
+    status: undefined,
+    showNow: false,
+  },
+  {
+    key: '2024',
+    year: 2024,
+    showYear: true,
+    isCurrentYear: false,
+    session: 'Session 1',
+    subtitle: undefined,
+    cabin: undefined,
+    cabinRecorded: undefined,
+    status: { letter: 'W', colorClass: 'bg-amber-100 text-amber-800', title: 'Waitlisted' },
+    showNow: false,
+  },
+]
 
 export const entries: KitEntry[] = [
   {
@@ -108,6 +148,74 @@ export const entries: KitEntry[] = [
     nearest: ['avatar.user'],
     note: 'h-6 muted circle, border-2',
     specimen: () => <AvatarMini title="Liam Garcia">L</AvatarMini>,
+  },
+  {
+    id: 'timeline.grid-full',
+    family: 'timeline',
+    export: 'TimelineGrid',
+    variant: 'full',
+    status: 'provisional',
+    origin: ['frontend/src/components/camper/JourneyRows.tsx'],
+    nearest: ['timeline.grid-compact'],
+    note: 'one 5-column grid, gradient rail',
+    specimen: () => <TimelineGrid rows={journeyRows} />,
+  },
+  {
+    id: 'timeline.grid-compact',
+    family: 'timeline',
+    export: 'TimelineGrid',
+    variant: 'compact',
+    status: 'provisional',
+    origin: ['frontend/src/components/camper/JourneyRows.tsx'],
+    nearest: ['timeline.grid-full'],
+    note: 'one size down, flat rail, no subtitle',
+    specimen: () => <TimelineGrid variant="compact" rows={journeyRows} />,
+  },
+  {
+    id: 'timeline.rail-gradient',
+    family: 'timeline',
+    export: 'TimelineRail',
+    variant: 'gradient',
+    status: 'provisional',
+    origin: [
+      'frontend/src/components/weekend/HouseholdJourneyCard.tsx',
+      'frontend/src/components/camper/JourneyRows.tsx',
+    ],
+    nearest: ['timeline.rail-flat'],
+    note: "identical line to grid-full's",
+    specimen: () => (
+      <TimelineRail line="gradient">
+        <span>Emma Johnson, 2026</span>
+      </TimelineRail>
+    ),
+  },
+  {
+    id: 'timeline.rail-flat',
+    family: 'timeline',
+    export: 'TimelineRail',
+    variant: 'flat',
+    status: 'provisional',
+    origin: ['frontend/src/components/camper/JourneyRows.tsx'],
+    nearest: ['timeline.rail-gradient'],
+    note: "compact's solid line",
+    specimen: () => (
+      <TimelineRail line="flat">
+        <span>Emma Johnson, 2026</span>
+      </TimelineRail>
+    ),
+  },
+  {
+    id: 'timeline.dot',
+    family: 'timeline',
+    export: 'TimelineDot',
+    status: 'provisional',
+    origin: [
+      'frontend/src/components/camper/JourneyRows.tsx',
+      'frontend/src/components/weekend/HouseholdJourneyCard.tsx',
+    ],
+    nearest: [],
+    note: 'four tones; household adds flex-shrink-0',
+    specimen: () => <TimelineDot tone="current" />,
   },
 ]
 export const captured: readonly KitFamily[] = []

@@ -1,0 +1,136 @@
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+
+import {
+  TimelineDot,
+  TimelineGrid,
+  TimelineRail,
+  type TimelineDotTone,
+  type TimelineRow,
+} from './Timeline'
+
+const set = (s: string) => new Set(s.split(/\s+/).filter(Boolean))
+const classSet = (el: Element) => set(el.getAttribute('class') ?? '')
+const expectClasses = (el: Element, expected: string) => expect(classSet(el)).toEqual(set(expected))
+const expectSuperset = (el: Element, expected: string) => {
+  const got = classSet(el)
+  for (const c of set(expected)) expect(got.has(c)).toBe(true)
+}
+
+const row = (over: Partial<TimelineRow> = {}): TimelineRow => ({
+  key: 'r1',
+  year: 2026,
+  showYear: true,
+  isCurrentYear: true,
+  session: 'Session 2',
+  subtitle: undefined,
+  cabin: 'Cedar',
+  cabinRecorded: undefined,
+  status: undefined,
+  showNow: true,
+  ...over,
+})
+
+describe('Timeline', () => {
+  it('full: one grid with the full template', () => {
+    render(<TimelineGrid rows={[row()]} />)
+    expectSuperset(
+      screen.getByTestId('journey-rows'),
+      'grid items-center grid-cols-[0.75rem_3rem_minmax(0,max-content)_minmax(0,1fr)_auto] gap-x-3 gap-y-2'
+    )
+  })
+
+  it('compact: one size down, flat rail, no subtitle', () => {
+    const { container } = render(
+      <TimelineGrid variant="compact" rows={[row({ subtitle: 'Spring Weekend' })]} />
+    )
+    expectSuperset(
+      screen.getByTestId('journey-rows'),
+      'grid items-center grid-cols-[0.75rem_2.75rem_minmax(0,max-content)_minmax(0,1fr)_auto] gap-x-2.5 gap-y-1.5'
+    )
+    expectClasses(
+      container.firstElementChild!.firstElementChild!,
+      'absolute top-1 bottom-1 left-[5px] w-0.5 bg-forest-200 dark:bg-forest-800'
+    )
+    expect(screen.queryByText('Spring Weekend')).toBeNull()
+  })
+
+  it('full: renders the subtitle under the session', () => {
+    render(<TimelineGrid rows={[row({ subtitle: 'Spring Weekend' })]} />)
+    expect(screen.getByText('Spring Weekend')).toBeTruthy()
+  })
+
+  it('rail gradient matches the household line token for token', () => {
+    const { container } = render(
+      <TimelineRail line="gradient">
+        <span>x</span>
+      </TimelineRail>
+    )
+    expectClasses(container.firstElementChild!, 'relative')
+    expectClasses(
+      container.firstElementChild!.firstElementChild!,
+      'from-forest-300 via-forest-400 to-forest-300 dark:from-forest-700 dark:via-forest-600 dark:to-forest-700 absolute top-1 bottom-1 left-[5px] w-0.5 bg-gradient-to-b'
+    )
+  })
+
+  it.each<[TimelineDotTone, string]>([
+    ['flagged', 'bg-amber-400 ring-2 ring-amber-100 dark:bg-amber-600 dark:ring-amber-900'],
+    ['current', 'bg-forest-600 ring-forest-100 dark:ring-forest-900 ring-2'],
+    ['pastFull', 'bg-forest-400 dark:bg-forest-600'],
+    ['pastCompact', 'bg-forest-300 dark:bg-forest-700'],
+  ])('dot %s', (tone, classes) => {
+    const { container } = render(<TimelineDot tone={tone} col="dot" />)
+    const el = container.firstElementChild!
+    expectSuperset(el, `relative z-10 h-3 w-3 rounded-full ${classes}`)
+    expect(el.getAttribute('data-col')).toBe('dot')
+  })
+
+  it('dot: no data-col unless asked, extra class passes through', () => {
+    const { container } = render(<TimelineDot tone="current" className="flex-shrink-0" />)
+    const el = container.firstElementChild!
+    expect(el.hasAttribute('data-col')).toBe(false)
+    expectClasses(
+      el,
+      'relative z-10 h-3 w-3 rounded-full flex-shrink-0 bg-forest-600 ring-forest-100 dark:ring-forest-900 ring-2'
+    )
+  })
+
+  it('keeps the data-col cells, the Now badge and the provenance tooltip', () => {
+    render(
+      <TimelineGrid
+        rows={[
+          row({ cabinRecorded: 'Cedar 3' }),
+          row({ key: 'r2', year: 2025, isCurrentYear: false, showNow: false, cabin: 'Unassigned' }),
+        ]}
+      />
+    )
+    const grid = screen.getByTestId('journey-rows')
+    for (const col of ['dot', 'year', 'session', 'cabin', 'badge']) {
+      expect(grid.querySelectorAll(`[data-col="${col}"]`).length).toBe(2)
+    }
+    const now = screen.getByText('Now')
+    expectClasses(now, 'bg-forest-600 rounded px-1.5 py-0.5 font-bold text-white text-[10px]')
+    expect(screen.getByTestId('camp-journey-cabin-provenance')).toBeTruthy()
+    const unassigned = screen.getByText('Unassigned').parentElement!
+    expectSuperset(unassigned, 'text-amber-600 italic dark:text-amber-400')
+  })
+
+  it('status letter badge carries its colour and title', () => {
+    render(
+      <TimelineGrid
+        rows={[
+          row({
+            showNow: false,
+            status: { letter: 'W', colorClass: 'bg-red-100 text-red-700', title: 'Waitlisted' },
+          }),
+        ]}
+      />
+    )
+    const badge = screen.getByText('W')
+    expectClasses(
+      badge,
+      'rounded px-1 py-0.5 leading-none font-bold text-[10px] bg-red-100 text-red-700'
+    )
+    expect(badge.getAttribute('title')).toBe('Waitlisted')
+  })
+})
