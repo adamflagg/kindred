@@ -108,14 +108,16 @@ describe('dev-only kit folders', () => {
 
   it("keeps the dev-only folders out of Tailwind's sources", () => {
     const css = Object.values(INDEX_CSS)[0] as string
-    for (const line of [
-      '@source not "./kit/registry";',
-      '@source not "./kit/capture";',
-      '@source not "./kit/gallery";',
-      '@source not "../kit-gallery.html";',
-      '@source not "../scripts/kit-fingerprint.ts";',
+    // Prettier picks the quote style, so either quote counts as the directive.
+    for (const path of [
+      './kit/registry',
+      './kit/capture',
+      './kit/gallery',
+      '../kit-gallery.html',
+      '../scripts/kit-fingerprint.ts',
     ]) {
-      expect(css).toContain(line)
+      const quoted = path.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+      expect(css).toMatch(new RegExp(`^@source not (['"])${quoted}\\1;$`, 'm'))
     }
   })
 
