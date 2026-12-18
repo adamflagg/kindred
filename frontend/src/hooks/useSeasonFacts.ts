@@ -11,12 +11,14 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { SeasonFactsOut } from '../types/api-generated'
+import type { SeasonFactsOut, SessionPriceIn, SessionPriceOut } from '../types/api-generated'
 import { ApiError, toApiError } from '../services/apiError'
 import { invalidateAidMoneyQueries, queryKeys } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
 
 export type SeasonFacts = SeasonFactsOut
+export type SessionPrice = SessionPriceOut
+export type SessionPriceChange = SessionPriceIn
 
 class SeasonFactsError extends ApiError {}
 
@@ -61,6 +63,41 @@ export function useSetAidDeadline(year: number) {
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.seasonFacts(year) }),
+        invalidateAidMoneyQueries(queryClient),
+      ]).then(() => undefined),
+  })
+}
+
+/**
+ * Save the rows of session prices that changed, all or nothing (Manage › Registration, and Import from last year).
+ * A 409 (Round 1 has posted) and a 422 (a lone family rate, a value of zero or less, an unknown session) reject with
+ * the server's own sentence. Prices price the forecast and every aid screen, so on settle every read of one refreshes:
+ * this key; the forecast and Today, which read the session price server-side (the server clears its own metrics
+ * cache on the write); and the aid reads, which `invalidateAidMoneyQueries` covers (the approved rules and the
+ * scenario reads price from the same session rows).
+ */
+export function useSetSessionPrices(year: number) {
+  const { fetchWithAuth } = useApiWithAuth()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (prices: readonly SessionPriceIn[]): Promise<SeasonFacts> => {
+      const response = await fetchWithAuth(`/api/season-facts/${String(year)}/session-prices`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prices }),
+      })
+      if (!response.ok)
+        throw await toApiError(response, 'Could not save the prices', SeasonFactsError)
+      return (await response.json()) as SeasonFacts
+    },
+    onSuccess: (facts) => {
+      queryClient.setQueryData(queryKeys.seasonFacts(year), facts)
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.seasonFacts(year) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.forecastRoot() }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.todayRoot() }),
         invalidateAidMoneyQueries(queryClient),
       ]).then(() => undefined),
   })

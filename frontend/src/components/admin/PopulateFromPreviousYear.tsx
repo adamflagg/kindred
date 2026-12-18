@@ -12,6 +12,7 @@ import {
 import toast from 'react-hot-toast'
 import { pb } from '../../lib/pocketbase'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
+import { useSeasonFacts, useSetSessionPrices } from '../../hooks/useSeasonFacts'
 import { queryKeys, userDataOptions } from '../../utils/queryKeys'
 import { invalidateServerCaches } from '../../utils/queryClient'
 import type { ConfigRecord } from '../../types/pocketbase-types'
@@ -21,17 +22,27 @@ import {
   type SessionData,
   type ConfigRecordLike,
   type PopulatePreview,
+  type PreviewPriceItem,
   type PreviewRegDateItem,
   type PreviewSessionItem,
 } from './populateUtils'
-import { SUMMER_CAMP_TYPES } from '../../utils/sessionTypePredicates'
+import { SUMMER_CAMP_TYPES, TEEN_PROGRAM_TYPES } from '../../utils/sessionTypePredicates'
 import { liveOnly } from '../../utils/retired'
 
 function useSummerSessions(year: number) {
+  return usePopulateSessions(year, SUMMER_CAMP_TYPES, ['populate-sessions', year])
+}
+
+/** Teen sessions carry a price like any other, but their goals key by type, so only prices read them. */
+function useTeenSessions(year: number) {
+  return usePopulateSessions(year, TEEN_PROGRAM_TYPES, ['populate-sessions', 'teen', year])
+}
+
+function usePopulateSessions(year: number, types: readonly string[], queryKey: readonly unknown[]) {
   return useQuery({
-    queryKey: ['populate-sessions', year],
+    queryKey,
     queryFn: async () => {
-      const typeFilter = SUMMER_CAMP_TYPES.map((t) => `session_type = "${t}"`).join(' || ')
+      const typeFilter = types.map((t) => `session_type = "${t}"`).join(' || ')
       return await pb.collection('camp_sessions').getFullList({
         // Unfiltered: last year's sessions are a source to copy from, retired or not. This year's destinations
         // hide a session CampMinder no longer returns where the preview is built (PERSON-RETIRE, OD-08 "the mix").
@@ -77,6 +88,12 @@ export function PopulateFromPreviousYear() {
 
   // Current year data
   const { data: curSessions } = useSummerSessions(currentYear)
+  // Prices (#3048): read from each year's season facts; written to this year's through the prices endpoint.
+  const { data: prevTeenSessions } = useTeenSessions(previousYear)
+  const { data: curTeenSessions } = useTeenSessions(currentYear)
+  const { data: prevFacts } = useSeasonFacts(previousYear)
+  const { data: curFacts } = useSeasonFacts(currentYear)
+  const setPrices = useSetSessionPrices(currentYear)
   const { data: curRegDates } = useConfigByCategory('registration', currentYear)
   const { data: curGradeConfig } = useConfigByCategory('session_availability', currentYear)
   const { data: curBudgetConfig } = useConfigByCategory('budget', currentYear)
@@ -85,11 +102,15 @@ export function PopulateFromPreviousYear() {
   const hasPrevData = useMemo(() => {
     if (!prevSessions?.length) return false
     const hasConfig =
+      (prevFacts?.prices.some(
+        (r) => r.price !== null || r.family_rate_standard !== null || r.family_rate_infant !== null
+      ) ??
+        false) ||
       (prevRegDates?.length ?? 0) > 0 ||
       (prevGradeConfig?.length ?? 0) > 0 ||
       (prevBudgetConfig?.length ?? 0) > 0
     return hasConfig
-  }, [prevSessions, prevRegDates, prevGradeConfig, prevBudgetConfig])
+  }, [prevSessions, prevFacts, prevRegDates, prevGradeConfig, prevBudgetConfig])
 
   // Build preview when expanded
   const preview = useMemo<PopulatePreview | null>(() => {
@@ -119,6 +140,27 @@ export function PopulateFromPreviousYear() {
 
     const matches = matchSessions(curSessionData, prevSessionData)
 
+    // Prices live on every session, teen programs included, so they match over both lists (a session read twice is
+    // one session).
+    const sessionData = (rows: readonly unknown[]): SessionData[] =>
+      rows.map((s) => {
+        const rec = s as Record<string, unknown>
+        return {
+          cm_id: rec['cm_id'] as number,
+          name: rec['name'] as string,
+          session_type: rec['session_type'] as string,
+          year: rec['year'] as number,
+        }
+      })
+    const withTeen = (summer: SessionData[], teen: SessionData[]) => [
+      ...summer,
+      ...teen.filter((t) => !summer.some((s) => s.cm_id === t.cm_id)),
+    ]
+    const priceMatches = matchSessions(
+      withTeen(curSessionData, sessionData(liveOnly(curTeenSessions ?? []))),
+      withTeen(prevSessionData, sessionData(prevTeenSessions ?? []))
+    )
+
     return buildPreview(
       matches,
       (prevRegDates ?? []) as ConfigRecordLike[],
@@ -127,7 +169,14 @@ export function PopulateFromPreviousYear() {
       (curRegDates ?? []) as ConfigRecordLike[],
       (curGradeConfig ?? []) as ConfigRecordLike[],
       (curBudgetConfig ?? []) as ConfigRecordLike[],
-      currentYear
+      currentYear,
+      {
+        matches: priceMatches,
+        previous: prevFacts?.prices ?? [],
+        current: curFacts?.prices ?? [],
+        // Until this year's facts arrive the lock is unknown, so nothing is offered to write.
+        locked: curFacts?.locked ?? true,
+      }
     )
   }, [
     expanded,
@@ -139,6 +188,10 @@ export function PopulateFromPreviousYear() {
     curRegDates,
     curGradeConfig,
     curBudgetConfig,
+    curTeenSessions,
+    prevTeenSessions,
+    prevFacts,
+    curFacts,
     currentYear,
   ])
 
@@ -255,6 +308,17 @@ export function PopulateFromPreviousYear() {
         }),
       ])
 
+      // Prices go through the prices endpoint (one PUT, all or nothing), never into config rows. The server clears
+      // its own metrics cache on that write, and the hook refreshes every read of a price. It goes last so a refused
+      // price (the season locked between the preview and Apply) leaves the config above already saved and refreshed.
+      const newPrices = preview.priceItems.filter((item) => !item.existing)
+      if (newPrices.length > 0) {
+        await setPrices.mutateAsync(
+          newPrices.map((item) => ({ cm_id: item.targetCmId, ...item.previous }))
+        )
+        created += newPrices.length
+      }
+
       toast.success(`Populated ${created} config values from ${previousYear}`)
     } catch (error) {
       toast.error(`Failed to populate: ${error instanceof Error ? error.message : 'Unknown error'}`)
@@ -271,7 +335,8 @@ export function PopulateFromPreviousYear() {
           <div>
             <h3 className="text-base font-semibold">Populate from {previousYear}</h3>
             <p className="text-muted-foreground text-sm">
-              Copy registration dates, grade ranges, and budgets from last year as a starting point.
+              Copy registration dates, grade ranges, goals, and session prices from last year as a
+              starting point.
             </p>
           </div>
         </div>
@@ -325,42 +390,38 @@ export function PopulateFromPreviousYear() {
           {/* Grade Config */}
           {preview.gradeItems.length > 0 && (
             <PreviewSection title="Session Grade Config">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-border border-b">
-                    <th className="py-1.5 pr-4 text-left font-medium">Session</th>
-                    <th className="px-2 py-1.5 text-left font-medium">Match</th>
-                    <th className="px-2 py-1.5 text-left font-medium">Value</th>
-                    <th className="px-2 py-1.5 text-left font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.gradeItems.map((item) => (
-                    <SessionConfigRow key={item.newConfigKey} item={item} type="grade" />
-                  ))}
-                </tbody>
-              </table>
+              <SessionItemsTable>
+                {preview.gradeItems.map((item) => (
+                  <SessionConfigRow key={item.newConfigKey} item={item} type="grade" />
+                ))}
+              </SessionItemsTable>
             </PreviewSection>
           )}
 
           {/* Budget Config */}
           {preview.budgetItems.length > 0 && (
             <PreviewSection title="Session Budget Config">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-border border-b">
-                    <th className="py-1.5 pr-4 text-left font-medium">Session</th>
-                    <th className="px-2 py-1.5 text-left font-medium">Match</th>
-                    <th className="px-2 py-1.5 text-left font-medium">Value</th>
-                    <th className="px-2 py-1.5 text-left font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.budgetItems.map((item) => (
-                    <SessionConfigRow key={item.newConfigKey} item={item} type="budget" />
-                  ))}
-                </tbody>
-              </table>
+              <SessionItemsTable>
+                {preview.budgetItems.map((item) => (
+                  <SessionConfigRow key={item.newConfigKey} item={item} type="budget" />
+                ))}
+              </SessionItemsTable>
+            </PreviewSection>
+          )}
+
+          {/* Prices */}
+          {preview.pricesLocked && curFacts?.locked === true && (
+            <p className="text-muted-foreground text-sm">
+              Session prices are locked: Round 1 has posted, so no prices are imported.
+            </p>
+          )}
+          {preview.priceItems.length > 0 && (
+            <PreviewSection title="Session Prices">
+              <SessionItemsTable>
+                {preview.priceItems.map((item) => (
+                  <PriceRow key={item.targetCmId} item={item} />
+                ))}
+              </SessionItemsTable>
             </PreviewSection>
           )}
 
@@ -490,6 +551,61 @@ function SessionConfigRow({ item, type }: { item: PreviewSessionItem; type: 'gra
   )
 }
 
+/** The grade, budget and price previews share one table: a session, how it matched, its value, and its status. */
+function SessionItemsTable({ children }: { children: React.ReactNode }) {
+  return (
+    <table className="w-full text-sm">
+      <thead>
+        <tr className="border-border border-b">
+          <th className="py-1.5 pr-4 text-left font-medium">Session</th>
+          <th className="px-2 py-1.5 text-left font-medium">Match</th>
+          <th className="px-2 py-1.5 text-left font-medium">Value</th>
+          <th className="px-2 py-1.5 text-left font-medium">Status</th>
+        </tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </table>
+  )
+}
+
+function PriceRow({ item }: { item: PreviewPriceItem }) {
+  const p = item.previous
+  const value =
+    p.family_rate_standard !== null || p.family_rate_infant !== null
+      ? `Standard $${String(p.family_rate_standard ?? '?')}, infant $${String(p.family_rate_infant ?? '?')}`
+      : `$${String(p.price ?? '?')}`
+  return (
+    <tr className={`border-border border-b ${item.existing ? 'opacity-50' : ''}`}>
+      <td className="py-1.5 pr-4 font-medium">
+        {item.sessionName}
+        {item.matchType === 'alias' && item.previousSessionName && (
+          <span className="text-muted-foreground ml-1 text-xs font-normal">
+            (was {item.previousSessionName})
+          </span>
+        )}
+      </td>
+      <td className="px-2 py-1.5">
+        {item.matchType === 'alias' ? (
+          <span className="text-xs text-amber-600 dark:text-amber-400">
+            <AlertTriangle className="mr-1 inline h-3 w-3" />
+            alias
+          </span>
+        ) : (
+          <span className="text-forest-600 dark:text-forest-400 text-xs">exact</span>
+        )}
+      </td>
+      <td className="text-muted-foreground px-2 py-1.5 text-xs">{value}</td>
+      <td className="px-2 py-1.5">
+        {item.existing ? (
+          <span className="text-muted-foreground text-xs">already set</span>
+        ) : (
+          <span className="text-forest-600 dark:text-forest-400 text-xs">new</span>
+        )}
+      </td>
+    </tr>
+  )
+}
+
 function formatGradeValue(value: unknown): string {
   if (!value || typeof value !== 'object') return '-'
   const v = value as Record<string, unknown>
@@ -502,6 +618,5 @@ function formatBudgetValue(value: unknown): string {
   if (!value || typeof value !== 'object') return '-'
   const v = value as Record<string, unknown>
   const goal = v['participant_goal'] ?? '?'
-  const fee = v['session_fee'] ?? '?'
-  return `Goal: ${String(goal)}, Fee: $${String(fee)}`
+  return `Goal: ${String(goal)}`
 }

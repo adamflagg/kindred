@@ -5,7 +5,10 @@ import toast from 'react-hot-toast'
 import { pb } from '../../lib/pocketbase'
 import { formatGradeOrdinal } from '../../utils/gradeUtils'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
-import { useAdminSessions } from '../../hooks/useAdminSessions'
+import { useAdminSessions, type AidPrograms } from '../../hooks/useAdminSessions'
+import { useAidApprovedRules } from '../../hooks/camperships/useAidRules'
+import { useSeasonFacts, useSetSessionPrices } from '../../hooks/useSeasonFacts'
+import { resolveProgram } from '../camperships/season/rules/programsCostsModel'
 import { queryKeys, userDataOptions } from '../../utils/queryKeys'
 import { invalidateServerCaches } from '../../utils/queryClient'
 import type { ConfigRecord } from '../../types/pocketbase-types'
@@ -24,7 +27,6 @@ interface GradeConfig {
 
 interface BudgetValue {
   participant_goal: number | null
-  session_fee: number | null
 }
 
 interface SessionRow {
@@ -36,7 +38,28 @@ interface SessionRow {
   max_grade: number | null
   capacity_override: number | null
   participant_goal: number | null
-  session_fee: number | null
+  /** A session's price: prices live on camp_sessions and save through Manage's prices endpoint, not config. */
+  price: number | null
+  /** Family Camp rates (per person): a session that an aid program prices per person takes both, or neither. */
+  family_rate_standard: number | null
+  family_rate_infant: number | null
+  /** The sessions these prices belong to: the row's own, or every session of a teen type (CIT and SIT share one). */
+  priceCmIds: number[]
+  /** Shown only because an approved aid program claims the session: price inputs, no grades or goal. */
+  aidOnly: boolean
+  /** An aid program prices this session per person: two rates instead of one price. */
+  perPerson: boolean
+}
+
+type PriceField = 'price' | 'family_rate_standard' | 'family_rate_infant'
+const PRICE_FIELDS: readonly PriceField[] = ['price', 'family_rate_standard', 'family_rate_infant']
+
+/** What is wrong with a row's prices, in staff's words (the server refuses the same two cases). */
+function priceProblem(row: SessionRow): string | null {
+  if (PRICE_FIELDS.some((f) => row[f] !== null && row[f] <= 0)) return 'A price must be more than 0'
+  if ((row.family_rate_standard === null) !== (row.family_rate_infant === null))
+    return 'Family Camp needs both rates, or neither'
+  return null
 }
 
 const DEFAULT_THRESHOLD = 80
@@ -84,11 +107,23 @@ function useBudgetConfig(year: number) {
 export function SessionConfigTable() {
   const { currentYear } = useCurrentYear()
   const queryClient = useQueryClient()
+  // The approved aid rules say which sessions a program claims; those get a price row even when the table would
+  // not list them. Anyone without the aid view permission reads no rules, and so sees the table's own rows.
+  const { data: approvedRules } = useAidApprovedRules(null)
+  const programs = useMemo<AidPrograms | undefined>(() => {
+    const content = approvedRules?.sections.find((sec) => sec.section === 'programs')?.content
+    return content !== null && typeof content === 'object' ? (content as AidPrograms) : undefined
+  }, [approvedRules])
   const {
     data: sessions,
     isLoading: sessionsLoading,
     error: sessionsError,
-  } = useAdminSessions(currentYear)
+  } = useAdminSessions(currentYear, programs)
+  const { data: facts, isError: factsError } = useSeasonFacts(currentYear)
+  const setPrices = useSetSessionPrices(currentYear)
+  // A locked season (Round 1 has posted) refuses prices; they show read-only. The registration figures never lock.
+  const pricesLocked = facts?.locked === true
+  const pricesEditable = facts !== undefined && !pricesLocked
   const {
     data: gradeRecords,
     isLoading: gradeLoading,
@@ -113,9 +148,28 @@ export function SessionConfigTable() {
     (
       sessionData: typeof sessions,
       gradeData: typeof gradeRecords,
-      budgetData: typeof budgetRecords
+      budgetData: typeof budgetRecords,
+      factsData: typeof facts
     ): SessionRow[] => {
       if (!sessionData) return []
+
+      const priceOf = (cmId: number) => factsData?.prices.find((p) => p.cm_id === cmId)
+      const perPersonOf = (cmId: number, type: string, parentId: unknown) => {
+        if (programs === undefined) return false
+        const parent = sessionData.find((x) => x.cm_id === Number(parentId ?? 0))
+        const key = resolveProgram(
+          { programs, cost: {}, pools: {} },
+          cmId,
+          type,
+          parent === undefined ? undefined : { cmId: parent.cm_id, type: parent.session_type }
+        )
+        const program = key === null ? undefined : programs[key]
+        return (
+          program !== undefined &&
+          program.open_to_aid !== false &&
+          program.cost_source === 'per_person'
+        )
+      }
 
       const result: SessionRow[] = []
       const teenTypesSeen = new Set<string>()
@@ -127,9 +181,14 @@ export function SessionConfigTable() {
         const sType = rec['session_type'] as string
 
         // Teen programs collapse to one row per type, keyed on `type_<sType>`.
-        if (isTeenProgramType(sType)) {
+        if (isTeenProgramType(sType) && rec['aidOnly'] !== true) {
           if (teenTypesSeen.has(sType)) continue
           teenTypesSeen.add(sType)
+          // CIT and SIT share one price (owner ruling): the row shows the first session's and writes to them all.
+          const members = sessionData
+            .filter((x) => x.session_type === sType && x['aidOnly'] !== true)
+            .map((x) => x.cm_id)
+          const first = priceOf(members[0] ?? cmId)
 
           const gradeRec = gradeData?.find((r) => r.config_key === `type_${sType}`)
           const gradeVal = gradeRec?.value as GradeConfig | null
@@ -145,7 +204,33 @@ export function SessionConfigTable() {
             max_grade: gradeVal?.max_grade ?? null,
             capacity_override: gradeVal?.capacity_override ?? null,
             participant_goal: budgetVal?.participant_goal ?? null,
-            session_fee: budgetVal?.session_fee ?? null,
+            price: first?.price ?? null,
+            family_rate_standard: null,
+            family_rate_infant: null,
+            priceCmIds: members,
+            aidOnly: false,
+            perPerson: false,
+          })
+          continue
+        }
+
+        if (rec['aidOnly'] === true) {
+          const own = priceOf(cmId)
+          result.push({
+            rowKey: `session_${cmId}`,
+            cm_id: cmId,
+            name,
+            session_type: sType,
+            min_grade: null,
+            max_grade: null,
+            capacity_override: null,
+            participant_goal: null,
+            price: own?.price ?? null,
+            family_rate_standard: own?.family_rate_standard ?? null,
+            family_rate_infant: own?.family_rate_infant ?? null,
+            priceCmIds: [cmId],
+            aidOnly: true,
+            perPerson: perPersonOf(cmId, sType, rec['parent_id']),
           })
           continue
         }
@@ -155,6 +240,7 @@ export function SessionConfigTable() {
         const budgetRec = budgetData?.find((r) => r.config_key === `session_${cmId}`)
         const budgetVal = budgetRec?.value as BudgetValue | null
 
+        const own = priceOf(cmId)
         result.push({
           rowKey: `session_${cmId}`,
           cm_id: cmId,
@@ -164,18 +250,23 @@ export function SessionConfigTable() {
           max_grade: gradeVal?.max_grade ?? null,
           capacity_override: gradeVal?.capacity_override ?? null,
           participant_goal: budgetVal?.participant_goal ?? null,
-          session_fee: budgetVal?.session_fee ?? null,
+          price: own?.price ?? null,
+          family_rate_standard: own?.family_rate_standard ?? null,
+          family_rate_infant: own?.family_rate_infant ?? null,
+          priceCmIds: [cmId],
+          aidOnly: false,
+          perPerson: perPersonOf(cmId, sType, rec['parent_id']),
         })
       }
 
       return result
     },
-    []
+    [programs]
   )
 
   useEffect(() => {
-    setRows(buildRows(sessions, gradeRecords, budgetRecords))
-  }, [sessions, gradeRecords, budgetRecords, buildRows])
+    setRows(buildRows(sessions, gradeRecords, budgetRecords, facts))
+  }, [sessions, gradeRecords, budgetRecords, facts, buildRows])
 
   useEffect(() => {
     const rec = thresholdRecords?.[0]
@@ -183,7 +274,7 @@ export function SessionConfigTable() {
   }, [thresholdRecords])
 
   type EditableField =
-    'min_grade' | 'max_grade' | 'capacity_override' | 'participant_goal' | 'session_fee'
+    'min_grade' | 'max_grade' | 'capacity_override' | 'participant_goal' | PriceField
 
   const handleChange = (rowKey: string, field: EditableField, value: string) => {
     setRows((prev) =>
@@ -194,7 +285,7 @@ export function SessionConfigTable() {
   }
 
   const hasChanges = useMemo(() => {
-    const origRows = buildRows(sessions, gradeRecords, budgetRecords)
+    const origRows = buildRows(sessions, gradeRecords, budgetRecords, facts)
     const rowsChanged = rows.some((r) => {
       const orig = origRows.find((o) => o.rowKey === r.rowKey)
       return (
@@ -202,19 +293,44 @@ export function SessionConfigTable() {
         r.max_grade !== orig?.max_grade ||
         r.capacity_override !== orig?.capacity_override ||
         r.participant_goal !== orig?.participant_goal ||
-        r.session_fee !== orig?.session_fee
+        PRICE_FIELDS.some((f) => r[f] !== orig?.[f])
       )
     })
     const origThreshold = thresholdRecords?.[0]?.value as number | undefined
     const thresholdChanged = threshold !== (origThreshold ?? DEFAULT_THRESHOLD)
     return rowsChanged || thresholdChanged
-  }, [buildRows, sessions, gradeRecords, budgetRecords, rows, threshold, thresholdRecords])
+  }, [buildRows, sessions, gradeRecords, budgetRecords, facts, rows, threshold, thresholdRecords])
+
+  // Prices that changed since the facts were read, as the endpoint takes them: one entry per session, all in one PUT.
+  const priceChanges = useMemo(() => {
+    if (!pricesEditable) return []
+    const origRows = buildRows(sessions, gradeRecords, budgetRecords, facts)
+    return rows
+      .filter((r) => {
+        const orig = origRows.find((o) => o.rowKey === r.rowKey)
+        return PRICE_FIELDS.some((f) => r[f] !== orig?.[f])
+      })
+      .flatMap((r) =>
+        r.priceCmIds.map((cmId) => ({
+          cm_id: cmId,
+          price: r.price,
+          family_rate_standard: r.family_rate_standard,
+          family_rate_infant: r.family_rate_infant,
+        }))
+      )
+  }, [pricesEditable, buildRows, sessions, gradeRecords, budgetRecords, facts, rows])
+  const hasProblems = rows.some((r) => priceProblem(r) !== null)
 
   const handleSave = async () => {
     setIsSaving(true)
     try {
+      // Prices first, in one PUT that is all or nothing. A refusal (the season locked since the page loaded) stops
+      // the save here, with the server's own sentence, before any goal is written.
+      if (priceChanges.length > 0) await setPrices.mutateAsync(priceChanges)
+
       // Save grade eligibility config
       for (const row of rows) {
+        if (row.aidOnly) continue
         const gradeKey = isTeenProgramType(row.session_type)
           ? `type_${row.session_type}`
           : String(row.cm_id)
@@ -262,21 +378,19 @@ export function SessionConfigTable() {
 
       // Save budget config
       for (const row of rows) {
+        if (row.aidOnly) continue
         const budgetKey = isTeenProgramType(row.session_type)
           ? `type_${row.session_type}`
           : `session_${row.cm_id}`
         const existingBudget = budgetRecords?.find((r) => r.config_key === budgetKey)
 
-        if (row.participant_goal === null && row.session_fee === null && !existingBudget) continue
+        if (row.participant_goal === null && !existingBudget) continue
 
         const budgetPayload = {
           category: 'budget',
           subcategory: String(currentYear),
           config_key: budgetKey,
-          value: {
-            participant_goal: row.participant_goal,
-            session_fee: row.session_fee,
-          },
+          value: { participant_goal: row.participant_goal },
         }
         if (existingBudget?.id) {
           await pb.collection('config').update(existingBudget.id, budgetPayload)
@@ -333,10 +447,30 @@ export function SessionConfigTable() {
     )
   }
 
-  const mainRows = rows.filter((r) => !isQuestSession(r) && !isAgSession(r) && !isTeenProgram(r))
-  const questRows = rows.filter(isQuestSession)
-  const agRows = rows.filter(isAgSession)
-  const teenRows = rows.filter(isTeenProgram)
+  const tableRows = rows.filter((r) => !r.aidOnly)
+  const mainRows = tableRows.filter(
+    (r) => !isQuestSession(r) && !isAgSession(r) && !isTeenProgram(r)
+  )
+  const questRows = tableRows.filter(isQuestSession)
+  const agRows = tableRows.filter(isAgSession)
+  const teenRows = tableRows.filter(isTeenProgram)
+  const aidOnlyRows = rows.filter((r) => r.aidOnly)
+
+  const priceInput = (row: SessionRow, field: PriceField, idBase: string, column: string) => (
+    <div className="flex items-center justify-center gap-1">
+      <span className="text-muted-foreground text-sm">$</span>
+      <input
+        type="number"
+        min={0}
+        step={0.01}
+        value={row[field] ?? ''}
+        disabled={!pricesEditable}
+        onChange={(e) => handleChange(row.rowKey, field, e.target.value)}
+        aria-labelledby={`${idBase} ${column}`}
+        className="bg-muted/30 dark:bg-muted/50 border-border w-24 rounded border px-2 py-1 text-center text-sm disabled:opacity-60"
+      />
+    </div>
+  )
 
   const renderRow = (row: SessionRow) => {
     const isTeen = isTeenProgramType(row.session_type)
@@ -345,70 +479,82 @@ export function SessionConfigTable() {
       <tr key={row.rowKey} className="border-border border-b">
         <th scope="row" id={idBase} className="py-2 pr-4 text-left font-medium">
           {row.name}
+          {priceProblem(row) !== null && (
+            <p className="text-xs font-normal text-red-600 dark:text-red-400">
+              {priceProblem(row)}
+            </p>
+          )}
         </th>
+        {row.aidOnly ? (
+          <td colSpan={4} className="text-muted-foreground px-2 py-2 text-center text-xs">
+            Priced for aid; no grades or goal
+          </td>
+        ) : (
+          <>
+            <td className="px-2 py-2">
+              <select
+                value={row.min_grade ?? ''}
+                onChange={(e) => handleChange(row.rowKey, 'min_grade', e.target.value)}
+                aria-labelledby={`${idBase} col-min-grade`}
+                className="bg-muted/30 dark:bg-muted/50 border-border w-20 rounded border px-1 py-1 text-center text-sm"
+              >
+                <option value="" />
+                {Array.from({ length: 11 }, (_, i) => i + 2).map((g) => (
+                  <option key={g} value={g}>
+                    {formatGradeOrdinal(g)}
+                  </option>
+                ))}
+              </select>
+            </td>
+            <td className="px-2 py-2">
+              <select
+                value={row.max_grade ?? ''}
+                onChange={(e) => handleChange(row.rowKey, 'max_grade', e.target.value)}
+                aria-labelledby={`${idBase} col-max-grade`}
+                className="bg-muted/30 dark:bg-muted/50 border-border w-20 rounded border px-1 py-1 text-center text-sm"
+              >
+                <option value="" />
+                {Array.from({ length: 11 }, (_, i) => i + 2).map((g) => (
+                  <option key={g} value={g}>
+                    {formatGradeOrdinal(g)}
+                  </option>
+                ))}
+              </select>
+            </td>
+            <td className="px-2 py-2">
+              <input
+                type="number"
+                min={0}
+                value={row.capacity_override ?? ''}
+                onChange={(e) => handleChange(row.rowKey, 'capacity_override', e.target.value)}
+                aria-labelledby={`${idBase} col-cap-override`}
+                className="bg-muted/30 dark:bg-muted/50 border-border w-16 rounded border px-2 py-1 text-center text-sm"
+              />
+            </td>
+            <td className="px-2 py-2">
+              <input
+                type="number"
+                min={0}
+                value={row.participant_goal ?? ''}
+                onChange={(e) => handleChange(row.rowKey, 'participant_goal', e.target.value)}
+                aria-labelledby={`${idBase} col-participant-goal`}
+                className="bg-muted/30 dark:bg-muted/50 border-border w-24 rounded border px-2 py-1 text-center text-sm"
+              />
+            </td>
+          </>
+        )}
         <td className="px-2 py-2">
-          <select
-            value={row.min_grade ?? ''}
-            onChange={(e) => handleChange(row.rowKey, 'min_grade', e.target.value)}
-            aria-labelledby={`${idBase} col-min-grade`}
-            className="bg-muted/30 dark:bg-muted/50 border-border w-20 rounded border px-1 py-1 text-center text-sm"
-          >
-            <option value="" />
-            {Array.from({ length: 11 }, (_, i) => i + 2).map((g) => (
-              <option key={g} value={g}>
-                {formatGradeOrdinal(g)}
-              </option>
-            ))}
-          </select>
+          {row.perPerson ? null : priceInput(row, 'price', idBase, 'col-price')}
         </td>
         <td className="px-2 py-2">
-          <select
-            value={row.max_grade ?? ''}
-            onChange={(e) => handleChange(row.rowKey, 'max_grade', e.target.value)}
-            aria-labelledby={`${idBase} col-max-grade`}
-            className="bg-muted/30 dark:bg-muted/50 border-border w-20 rounded border px-1 py-1 text-center text-sm"
-          >
-            <option value="" />
-            {Array.from({ length: 11 }, (_, i) => i + 2).map((g) => (
-              <option key={g} value={g}>
-                {formatGradeOrdinal(g)}
-              </option>
-            ))}
-          </select>
+          {row.perPerson
+            ? priceInput(row, 'family_rate_standard', idBase, 'col-family-standard')
+            : null}
         </td>
         <td className="px-2 py-2">
-          <input
-            type="number"
-            min={0}
-            value={row.capacity_override ?? ''}
-            onChange={(e) => handleChange(row.rowKey, 'capacity_override', e.target.value)}
-            aria-labelledby={`${idBase} col-cap-override`}
-            className="bg-muted/30 dark:bg-muted/50 border-border w-16 rounded border px-2 py-1 text-center text-sm"
-          />
-        </td>
-        <td className="px-2 py-2">
-          <input
-            type="number"
-            min={0}
-            value={row.participant_goal ?? ''}
-            onChange={(e) => handleChange(row.rowKey, 'participant_goal', e.target.value)}
-            aria-labelledby={`${idBase} col-participant-goal`}
-            className="bg-muted/30 dark:bg-muted/50 border-border w-24 rounded border px-2 py-1 text-center text-sm"
-          />
-        </td>
-        <td className="px-2 py-2">
-          <div className="flex items-center justify-center gap-1">
-            <span className="text-muted-foreground text-sm">$</span>
-            <input
-              type="number"
-              min={0}
-              step={0.01}
-              value={row.session_fee ?? ''}
-              onChange={(e) => handleChange(row.rowKey, 'session_fee', e.target.value)}
-              aria-labelledby={`${idBase} col-session-fee`}
-              className="bg-muted/30 dark:bg-muted/50 border-border w-24 rounded border px-2 py-1 text-center text-sm"
-            />
-          </div>
+          {row.perPerson
+            ? priceInput(row, 'family_rate_infant', idBase, 'col-family-infant')
+            : null}
         </td>
       </tr>
     )
@@ -421,10 +567,19 @@ export function SessionConfigTable() {
         <div>
           <h3 className="text-base font-semibold">Session Config — {currentYear}</h3>
           <p className="text-muted-foreground text-sm">
-            Grade ranges, capacity overrides, and budget per session.
+            Grade ranges, capacity overrides, participant goals, and prices per session.
           </p>
         </div>
       </div>
+
+      {pricesLocked && (
+        <p className="text-muted-foreground mb-4 text-xs">
+          Locked: Round 1 has posted. Prices are read-only; goals and grades still edit.
+        </p>
+      )}
+      {factsError && (
+        <p className="mb-4 text-xs text-red-600 dark:text-red-400">Could not load the prices.</p>
+      )}
 
       {/* Threshold */}
       <div className="mb-6 flex items-center gap-3">
@@ -460,8 +615,14 @@ export function SessionConfigTable() {
               <th id="col-participant-goal" className="px-2 py-2 text-center font-medium">
                 Participant Goal
               </th>
-              <th id="col-session-fee" className="px-2 py-2 text-center font-medium">
-                Session Fee
+              <th id="col-price" className="px-2 py-2 text-center font-medium">
+                Price
+              </th>
+              <th id="col-family-standard" className="px-2 py-2 text-center font-medium">
+                Family rate (standard)
+              </th>
+              <th id="col-family-infant" className="px-2 py-2 text-center font-medium">
+                Family rate (infant)
               </th>
             </tr>
           </thead>
@@ -470,7 +631,7 @@ export function SessionConfigTable() {
             {questRows.length > 0 && (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={8}
                   className="text-muted-foreground pt-4 pb-2 text-sm font-semibold uppercase"
                 >
                   Quests
@@ -481,7 +642,7 @@ export function SessionConfigTable() {
             {agRows.length > 0 && (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={8}
                   className="text-muted-foreground pt-4 pb-2 text-sm font-semibold uppercase"
                 >
                   AG Sessions
@@ -492,7 +653,7 @@ export function SessionConfigTable() {
             {teenRows.length > 0 && (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={8}
                   className="text-muted-foreground pt-4 pb-2 text-sm font-semibold uppercase"
                 >
                   Teen Programs
@@ -500,6 +661,17 @@ export function SessionConfigTable() {
               </tr>
             )}
             {teenRows.map(renderRow)}
+            {aidOnlyRows.length > 0 && (
+              <tr>
+                <td
+                  colSpan={8}
+                  className="text-muted-foreground pt-4 pb-2 text-sm font-semibold uppercase"
+                >
+                  Aid program sessions
+                </td>
+              </tr>
+            )}
+            {aidOnlyRows.map(renderRow)}
           </tbody>
         </table>
       </div>
@@ -508,7 +680,7 @@ export function SessionConfigTable() {
         <div className="mt-4 flex justify-end">
           <button
             onClick={handleSave}
-            disabled={isSaving}
+            disabled={isSaving || hasProblems}
             className="bg-forest-600 hover:bg-forest-700 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors"
           >
             {isSaving ? (

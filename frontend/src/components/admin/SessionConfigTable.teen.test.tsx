@@ -12,6 +12,17 @@ const { mockGetFullList, mockUpdate, mockCreate, mockCollection } = vi.hoisted((
 }))
 vi.mock('../../lib/pocketbase', () => ({ pb: { collection: mockCollection } }))
 vi.mock('../../hooks/useCurrentYear', () => ({ useCurrentYear: () => ({ currentYear: 2026 }) }))
+const { mockFetchWithAuth } = vi.hoisted(() => ({ mockFetchWithAuth: vi.fn() }))
+vi.mock('../../hooks/useApiWithAuth', () => ({
+  useApiWithAuth: () => ({
+    fetchWithAuth: (...args: unknown[]) => mockFetchWithAuth(...args),
+    isAuthenticated: true,
+    isAuthLoading: false,
+  }),
+}))
+vi.mock('../../hooks/camperships/useAidRules', () => ({
+  useAidApprovedRules: () => ({ data: undefined }),
+}))
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: '1' }, isLoading: false }),
 }))
@@ -67,7 +78,7 @@ const budget = [
     category: 'budget',
     subcategory: '2026',
     config_key: 'type_scit',
-    value: { participant_goal: 50, session_fee: 1500 },
+    value: { participant_goal: 50 },
   },
 ]
 const gradeConfig = [
@@ -83,6 +94,26 @@ const gradeConfig = [
 describe('SessionConfigTable — teen rows', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // CIT and SIT share one price: both sessions carry it.
+    const price = (cm_id: number, p: number | null) => ({
+      cm_id,
+      price: p,
+      family_rate_standard: null,
+      family_rate_infant: null,
+    })
+    mockFetchWithAuth.mockImplementation(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({
+            year: 2026,
+            application_deadline: null,
+            locked: false,
+            prices: [price(1236361, 1500), price(1236368, 1500), price(1274420, null)],
+          }),
+      })
+    )
     mockCollection.mockReturnValue({
       getFullList: mockGetFullList,
       update: mockUpdate,
@@ -102,7 +133,7 @@ describe('SessionConfigTable — teen rows', () => {
     expect(screen.getAllByText(/^SCIT$/)).toHaveLength(1) // not two
     expect(screen.getByText(/^TLI$/)).toBeInTheDocument()
     expect(screen.getByText(/teen programs/i)).toBeInTheDocument()
-    expect(screen.getByDisplayValue('1500')).toBeInTheDocument() // SCIT fee from type_scit
+    await waitFor(() => expect(screen.getByDisplayValue('1500')).toBeInTheDocument()) // SCIT price, one for CIT and SIT
   })
 
   it('shows editable grade selects for teen rows', async () => {
@@ -172,5 +203,35 @@ describe('SessionConfigTable — teen rows', () => {
     ) as HTMLSelectElement | undefined
     expect(scitMin).toBeDefined()
     expect((scitMin as HTMLSelectElement).value).toBe('12')
+  })
+
+  it('saves one SCIT price onto both the CIT and the SIT session', async () => {
+    const user = userEvent.setup()
+    mockGetFullList
+      .mockResolvedValueOnce(sessions)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(budget)
+    renderWithProviders(<SessionConfigTable />)
+
+    const price = await screen.findByRole('spinbutton', { name: /SCIT.*Price/ })
+    await waitFor(() => expect(price).toHaveValue(1500))
+    await user.clear(price)
+    await user.type(price, '1600')
+    await user.click(screen.getByText(/save config/i))
+
+    await waitFor(() => {
+      const put = mockFetchWithAuth.mock.calls.find(
+        (c) => (c[1] as RequestInit | undefined)?.method === 'PUT'
+      )
+      expect(put).toBeDefined()
+      const body = JSON.parse((put![1] as RequestInit).body as string) as {
+        prices: Array<{ cm_id: number; price: number | null }>
+      }
+      expect(body.prices.map((r) => [r.cm_id, r.price])).toEqual([
+        [1236361, 1600],
+        [1236368, 1600],
+      ])
+    })
   })
 })

@@ -48,6 +48,35 @@ export interface PreviewSessionItem {
   existingRecordId: string | null
 }
 
+/** One session's prices as the season-facts read sends them (dollars; null is blank). */
+export interface SessionPriceRow {
+  cm_id: number
+  price: number | null
+  family_rate_standard: number | null
+  family_rate_infant: number | null
+}
+
+export interface PreviewPriceItem {
+  sessionName: string
+  matchType: 'cm_id' | 'alias'
+  previousSessionName: string | null
+  /** Last year's prices for the matched session. */
+  previous: Omit<SessionPriceRow, 'cm_id'>
+  /** This year's session the prices go to (written through the prices endpoint, never a config row). */
+  targetCmId: number
+  /** True when this year's session already has a price: import never overwrites one. */
+  existing: boolean
+}
+
+/** What the price half of the preview reads: both years' season facts, and whether this year's lock holds. */
+export interface PricesInput {
+  /** Matches over summer AND teen sessions (prices live on every session). Default: the grade/budget matches. */
+  matches?: SessionMatch[]
+  previous: SessionPriceRow[]
+  current: SessionPriceRow[]
+  locked: boolean
+}
+
 export interface PreviewThreshold {
   previousValue: number
   newValue: number
@@ -65,6 +94,10 @@ export interface PopulatePreview {
   registrationDates: PreviewRegDateItem[]
   gradeItems: PreviewSessionItem[]
   budgetItems: PreviewSessionItem[]
+  /** Last year's session prices to carry; empty when this year's prices are locked. */
+  priceItems: PreviewPriceItem[]
+  /** This year's Round 1 has posted, so its prices are refused: import carries none. */
+  pricesLocked: boolean
   threshold?: PreviewThreshold | undefined
   summary: PreviewSummary
 }
@@ -84,6 +117,20 @@ export function isEmptyValue(value: unknown): boolean {
   }
   return false
 }
+
+/**
+ * The goal alone: a budget row's old `session_fee` is a retired copy of the price (prices live on the sessions, and
+ * import carries those instead), so it is never carried forward. A row with no goal carries nothing.
+ */
+function carriedBudgetValue(value: unknown): { participant_goal: number } | null {
+  if (value === null || typeof value !== 'object') return null
+  const goal = (value as Record<string, unknown>)['participant_goal']
+  return typeof goal === 'number' ? { participant_goal: goal } : null
+}
+
+const hasPrice = (r: Omit<SessionPriceRow, 'cm_id'> | undefined): boolean =>
+  r !== undefined &&
+  (r.price !== null || r.family_rate_standard !== null || r.family_rate_infant !== null)
 
 // ── Registration date field labels ───────────────────────────────────
 
@@ -189,7 +236,8 @@ export function buildPreview(
   curRegDates: ConfigRecordLike[],
   curGradeConfig: ConfigRecordLike[],
   curBudgetConfig: ConfigRecordLike[],
-  _currentYear: number
+  _currentYear: number,
+  prices?: PricesInput
 ): PopulatePreview {
   // Registration dates
   const registrationDates: PreviewRegDateItem[] = []
@@ -266,8 +314,9 @@ export function buildPreview(
 
     if (!match?.previousSession) continue
 
-    // Skip previous config with all-null values
-    if (isEmptyValue(prev.value)) continue
+    // Skip previous config with no goal to carry
+    const carried = carriedBudgetValue(prev.value)
+    if (carried === null) continue
 
     const newKey = `session_${match.currentSession.cm_id}`
     const existing = curBudgetConfig.find((c) => c.config_key === newKey)
@@ -278,7 +327,7 @@ export function buildPreview(
       sessionName: match.currentSession.name,
       matchType: match.matchType,
       previousSessionName: match.matchType === 'alias' ? match.previousSession.name : null,
-      previousValue: prev.value,
+      previousValue: carried,
       newConfigKey: newKey,
       existingValue: existing && !isEmpty ? existing.value : null,
       existingRecordId: isEmpty ? existing.id : null,
@@ -288,7 +337,8 @@ export function buildPreview(
   // Teen budget config (per session_type, keyed `type_<name>` — no cm_id remap).
   for (const prev of prevBudgetConfig) {
     if (!prev.config_key.startsWith('type_')) continue
-    if (isEmptyValue(prev.value)) continue
+    const carried = carriedBudgetValue(prev.value)
+    if (carried === null) continue
 
     const newKey = prev.config_key // same key; target year lives in subcategory
     const existing = curBudgetConfig.find((c) => c.config_key === newKey)
@@ -298,11 +348,36 @@ export function buildPreview(
       sessionName: prev.config_key.replace('type_', '').toUpperCase(),
       matchType: 'cm_id',
       previousSessionName: null,
-      previousValue: prev.value,
+      previousValue: carried,
       newConfigKey: newKey,
       existingValue: existing && !isEmpty ? existing.value : null,
       existingRecordId: isEmpty ? existing.id : null,
     })
+  }
+
+  // Prices (per-session, matched like the rest; read from the season facts, not the budget config)
+  const priceItems: PreviewPriceItem[] = []
+  const pricesLocked = prices?.locked ?? false
+  if (prices !== undefined && !pricesLocked) {
+    const prevByCmId = new Map(prices.previous.map((r) => [r.cm_id, r]))
+    const curByCmId = new Map(prices.current.map((r) => [r.cm_id, r]))
+    for (const m of prices.matches ?? matches) {
+      if (!m.previousSession || m.matchType === 'unmatched') continue
+      const previous = prevByCmId.get(m.previousSession.cm_id)
+      if (previous === undefined || !hasPrice(previous)) continue
+      priceItems.push({
+        sessionName: m.currentSession.name,
+        matchType: m.matchType,
+        previousSessionName: m.matchType === 'alias' ? m.previousSession.name : null,
+        previous: {
+          price: previous.price,
+          family_rate_standard: previous.family_rate_standard,
+          family_rate_infant: previous.family_rate_infant,
+        },
+        targetCmId: m.currentSession.cm_id,
+        existing: hasPrice(curByCmId.get(m.currentSession.cm_id)),
+      })
+    }
   }
 
   // Summary
@@ -310,6 +385,7 @@ export function buildPreview(
     ...registrationDates.map((d) => ({ existing: d.existingValue })),
     ...gradeItems.map((g) => ({ existing: g.existingValue })),
     ...budgetItems.map((b) => ({ existing: b.existingValue })),
+    ...priceItems.map((p) => ({ existing: p.existing ? true : null })),
     ...(threshold ? [{ existing: threshold.existingValue }] : []),
   ]
 
@@ -323,6 +399,8 @@ export function buildPreview(
     registrationDates,
     gradeItems,
     budgetItems,
+    priceItems,
+    pricesLocked,
     threshold,
     summary: { toCreate, alreadySet, unmatchedSessions, unmatchedSessionNames },
   }

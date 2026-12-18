@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { SessionConfigTable } from './SessionConfigTable'
+import { queryKeys } from '../../utils/queryKeys'
 
 // Mock pocketbase client
 const { mockGetFullList, mockUpdate, mockCreate, mockCollection } = vi.hoisted(() => ({
@@ -19,6 +20,54 @@ vi.mock('../../lib/pocketbase', () => ({
 vi.mock('../../hooks/useCurrentYear', () => ({
   useCurrentYear: () => ({ currentYear: 2026 }),
 }))
+
+// Prices read and write through the season-facts endpoint (fetchWithAuth); the approved aid rules say which
+// sessions a program claims. Both are served by the tests below.
+const { mockFetchWithAuth, approved } = vi.hoisted(() => ({
+  mockFetchWithAuth: vi.fn(),
+  approved: { current: undefined as { sections: unknown[] } | undefined },
+}))
+vi.mock('../../hooks/useApiWithAuth', () => ({
+  useApiWithAuth: () => ({
+    fetchWithAuth: (...args: unknown[]) => mockFetchWithAuth(...args),
+    isAuthenticated: true,
+    isAuthLoading: false,
+  }),
+}))
+vi.mock('../../hooks/camperships/useAidRules', () => ({
+  useAidApprovedRules: () => ({ data: approved.current }),
+}))
+
+const jsonResponse = (status: number, body: unknown): Response =>
+  ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response
+
+interface PriceRow {
+  cm_id: number
+  price: number | null
+  family_rate_standard: number | null
+  family_rate_infant: number | null
+}
+const priceRow = (cm_id: number, price: number | null = null): PriceRow => ({
+  cm_id,
+  price,
+  family_rate_standard: null,
+  family_rate_infant: null,
+})
+
+/** Serve GET /api/season-facts/2026; a PUT answers with the same facts. */
+function serveFacts(facts: { locked: boolean; prices: PriceRow[] }) {
+  mockFetchWithAuth.mockImplementation(() =>
+    Promise.resolve(jsonResponse(200, { year: 2026, application_deadline: null, ...facts }))
+  )
+}
+
+const putCalls = () =>
+  mockFetchWithAuth.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === 'PUT')
+
+/** The approved rules, as the aid rules endpoint sends them: one `programs` section. */
+const approvedPrograms = (programs: Record<string, unknown>) => ({
+  sections: [{ section: 'programs', content: programs }],
+})
 
 // Mock useAuth (needed by useAdminSessions auth guard)
 vi.mock('../../contexts/AuthContext', () => ({
@@ -78,6 +127,24 @@ const mockSessions = [
     year: 2026,
     parent_id: null,
   },
+  // Not on the table unless an approved aid program claims them.
+  {
+    cm_id: 4001,
+    name: 'Family Weekend',
+    session_type: 'family',
+    start_date: '2026-09-11',
+    year: 2026,
+    parent_id: null,
+  },
+  {
+    cm_id: 1004,
+    name: 'Session 4',
+    session_type: 'main',
+    start_date: '2026-07-20',
+    year: 2026,
+    parent_id: null,
+    retired_at: '2026-11-03 02:00:00.000Z',
+  },
 ]
 
 // Sample existing grade eligibility config records
@@ -102,20 +169,22 @@ const mockBudgetConfigRecords = [
     category: 'budget',
     subcategory: '2026',
     config_key: 'session_1001',
-    value: { participant_goal: 150, session_fee: 3500.0 },
+    value: { participant_goal: 150 },
   },
   {
     id: 'budget2',
     category: 'budget',
     subcategory: '2026',
     config_key: 'session_1002',
-    value: { participant_goal: 200, session_fee: 7000.0 },
+    value: { participant_goal: 200 },
   },
 ]
 
 describe('SessionConfigTable', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    approved.current = undefined
+    serveFacts({ locked: false, prices: [priceRow(1001, 3500), priceRow(1002, 7000)] })
     mockCollection.mockReturnValue({
       getFullList: mockGetFullList,
       update: mockUpdate,
@@ -144,7 +213,7 @@ describe('SessionConfigTable', () => {
       expect(screen.getByText('Max Grade')).toBeInTheDocument()
       expect(screen.getByText('Cap. Override')).toBeInTheDocument()
       expect(screen.getByText('Participant Goal')).toBeInTheDocument()
-      expect(screen.getByText('Session Fee')).toBeInTheDocument()
+      expect(screen.getByText('Price')).toBeInTheDocument()
     })
   })
 
@@ -350,7 +419,7 @@ describe('SessionConfigTable', () => {
     })
 
     // In combined table: inputs[0] = threshold, then each row has
-    // capacity_override, participant_goal, session_fee.
+    // capacity_override, participant_goal, price.
     // So participant_goal for first row is inputs[2]
     const inputs = screen.getAllByRole('spinbutton')
     await user.type(inputs[2]!, '100')
@@ -555,6 +624,7 @@ describe('SessionConfigTable', () => {
   })
 
   it('inputs start empty by default when no config exists', async () => {
+    serveFacts({ locked: false, prices: [priceRow(1001), priceRow(1002)] }) // no price entered
     mockGetFullList
       .mockResolvedValueOnce(mockSessions)
       .mockResolvedValueOnce([]) // no grade config
@@ -766,7 +836,7 @@ describe('SessionConfigTable', () => {
         category: 'budget',
         subcategory: '2026',
         config_key: 'session_1001',
-        value: { participant_goal: 150, session_fee: 3500.0 },
+        value: { participant_goal: 150 },
       },
       mockBudgetConfigRecords[1],
     ]
@@ -934,7 +1004,9 @@ describe('SessionConfigTable', () => {
       expect(document.getElementById('col-max-grade')).toHaveTextContent('Max Grade')
       expect(document.getElementById('col-cap-override')).toHaveTextContent('Cap. Override')
       expect(document.getElementById('col-participant-goal')).toHaveTextContent('Participant Goal')
-      expect(document.getElementById('col-session-fee')).toHaveTextContent('Session Fee')
+      expect(document.getElementById('col-price')).toHaveTextContent('Price')
+      expect(document.getElementById('col-family-standard')).toHaveTextContent(/standard/)
+      expect(document.getElementById('col-family-infant')).toHaveTextContent(/infant/)
     })
 
     it('session name cells are row headers with id attributes', async () => {
@@ -974,11 +1046,11 @@ describe('SessionConfigTable', () => {
       })
 
       const inputs = screen.getAllByRole('spinbutton')
-      // inputs[0] = threshold (has its own label), then per row: cap override, participant goal, session fee
+      // inputs[0] = threshold (has its own label), then per row: cap override, participant goal, price
       // First row (Starter Camp, cm_id=1001): inputs[1], inputs[2], inputs[3]
       expect(inputs[1]).toHaveAttribute('aria-labelledby', 'session-1001 col-cap-override')
       expect(inputs[2]).toHaveAttribute('aria-labelledby', 'session-1001 col-participant-goal')
-      expect(inputs[3]).toHaveAttribute('aria-labelledby', 'session-1001 col-session-fee')
+      expect(inputs[3]).toHaveAttribute('aria-labelledby', 'session-1001 col-price')
     })
   })
 
@@ -994,5 +1066,178 @@ describe('SessionConfigTable', () => {
     await waitFor(() => {
       expect(screen.getByText(/failed to load/i)).toBeInTheDocument()
     })
+  })
+})
+
+// ── Prices (#3048): they live on camp_sessions and save through the season-facts endpoint ────────
+
+describe('SessionConfigTable prices', () => {
+  const loadTable = (client = createTestQueryClient()) => {
+    mockGetFullList
+      .mockResolvedValueOnce(mockSessions)
+      .mockResolvedValueOnce(mockGradeConfigRecords)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(mockBudgetConfigRecords)
+    render(
+      <QueryClientProvider client={client}>
+        <SessionConfigTable />
+      </QueryClientProvider>
+    )
+    return client
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    approved.current = undefined
+    serveFacts({ locked: false, prices: [priceRow(1001, 3500), priceRow(1002, 7000)] })
+    mockCollection.mockReturnValue({
+      getFullList: mockGetFullList,
+      update: mockUpdate,
+      create: mockCreate,
+    })
+    mockUpdate.mockResolvedValue({})
+    mockCreate.mockResolvedValue({})
+  })
+
+  it('edits a session price and saves it', async () => {
+    const user = userEvent.setup()
+    const client = loadTable()
+    const invalidateSpy = vi.spyOn(client, 'invalidateQueries')
+    const price = await screen.findByRole('spinbutton', { name: /Taste of Camp.*Price/ })
+    await waitFor(() => expect(price).toHaveValue(3500))
+
+    await user.clear(price)
+    await user.type(price, '3600')
+    await user.click(screen.getByText(/save config/i))
+
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const [url, init] = putCalls()[0] as [string, RequestInit]
+    expect(url).toBe('/api/season-facts/2026/session-prices')
+    // Only the changed row travels, in one PUT; the blank family rates stay null.
+    expect(JSON.parse(init.body as string)).toEqual({
+      prices: [{ cm_id: 1001, price: 3600, family_rate_standard: null, family_rate_infant: null }],
+    })
+    // The writer refreshes every read of a price: the screen's facts, the forecast and Today.
+    await waitFor(() => {
+      const keys = invalidateSpy.mock.calls.map((c) => c[0]?.queryKey)
+      expect(keys).toContainEqual(queryKeys.seasonFacts(2026))
+      expect(keys).toContainEqual(queryKeys.forecastRoot())
+      expect(keys).toContainEqual(queryKeys.todayRoot())
+    })
+    // The old fee is never written back into the budget config.
+    for (const [, body] of mockUpdate.mock.calls) {
+      expect(JSON.stringify(body)).not.toContain('session_fee')
+    }
+  })
+
+  it('blank price input saves as null', async () => {
+    const user = userEvent.setup()
+    loadTable()
+    const price = await screen.findByRole('spinbutton', { name: /^Session 2 Price/ })
+    await waitFor(() => expect(price).toHaveValue(7000))
+    await user.clear(price)
+    await user.click(screen.getByText(/save config/i))
+
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
+      prices: PriceRow[]
+    }
+    expect(body.prices).toEqual([
+      { cm_id: 1002, price: null, family_rate_standard: null, family_rate_infant: null },
+    ])
+  })
+
+  it('family camp rows show both rates and refuse one alone', async () => {
+    const user = userEvent.setup()
+    approved.current = approvedPrograms({
+      family: { label: 'Family', session_cm_ids: [4001], cost_source: 'per_person' },
+    })
+    loadTable()
+    const standard = await screen.findByRole('spinbutton', { name: /Family Weekend.*standard/i })
+    const infant = screen.getByRole('spinbutton', { name: /Family Weekend.*infant/i })
+    // A per-person row has the two rates and no single price.
+    expect(screen.queryByRole('spinbutton', { name: /Family Weekend.*Price/ })).toBeNull()
+    // An ordinary row has one price and no rates.
+    expect(screen.queryByRole('spinbutton', { name: /Taste of Camp.*standard/i })).toBeNull()
+
+    await user.type(standard, '450')
+    expect(screen.getByText(/both rates, or neither/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /save config/i })).toBeDisabled()
+    expect(putCalls()).toHaveLength(0)
+
+    await user.type(infant, '120')
+    expect(screen.queryByText(/both rates, or neither/i)).toBeNull()
+    await user.click(screen.getByRole('button', { name: /save config/i }))
+
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
+      prices: PriceRow[]
+    }
+    expect(body.prices).toEqual([
+      { cm_id: 4001, price: null, family_rate_standard: 450, family_rate_infant: 120 },
+    ])
+  })
+
+  it('refuses a price of zero or less before saving', async () => {
+    const user = userEvent.setup()
+    loadTable()
+    const price = await screen.findByRole('spinbutton', { name: /Taste of Camp.*Price/ })
+    await waitFor(() => expect(price).toHaveValue(3500))
+    await user.clear(price)
+    await user.type(price, '0')
+    expect(screen.getByText(/more than 0/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /save config/i })).toBeDisabled()
+  })
+
+  it('a locked season shows prices read-only', async () => {
+    const user = userEvent.setup()
+    serveFacts({ locked: true, prices: [priceRow(1001, 3500), priceRow(1002, 7000)] })
+    loadTable()
+    const price = await screen.findByRole('spinbutton', { name: /Taste of Camp.*Price/ })
+    await waitFor(() => expect(price).toHaveValue(3500))
+    expect(price).toBeDisabled()
+    expect(screen.getByText(/locked: round 1 has posted/i)).toBeInTheDocument()
+
+    // The registration figures never lock: a goal still edits and saves.
+    const goal = screen.getByRole('spinbutton', { name: /Taste of Camp.*Participant Goal/ })
+    expect(goal).toBeEnabled()
+    await user.clear(goal)
+    await user.type(goal, '175')
+    await user.click(screen.getByText(/save config/i))
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalled())
+    expect(putCalls()).toHaveLength(0)
+  })
+
+  it('aid-only sessions appear with only the price columns', async () => {
+    approved.current = approvedPrograms({
+      family: { label: 'Family', session_cm_ids: [4001], cost_source: 'per_person' },
+      camp: { label: 'Camp', session_cm_ids: [1004], cost_source: 'catalog' },
+    })
+    loadTable()
+    await screen.findByText('Family Weekend')
+    expect(screen.getByText('Session 4')).toBeInTheDocument()
+    // No grade selects, no capacity override, no participant goal on an aid-only row.
+    for (const name of ['Family Weekend', 'Session 4']) {
+      expect(screen.queryByRole('combobox', { name: new RegExp(name) })).toBeNull()
+      expect(screen.queryByRole('spinbutton', { name: new RegExp(`${name}.*Cap`) })).toBeNull()
+      expect(
+        screen.queryByRole('spinbutton', { name: new RegExp(`${name}.*Participant Goal`) })
+      ).toBeNull()
+    }
+    // The retired main takes one price; the Family Camp weekend takes its two rates.
+    expect(screen.getByRole('spinbutton', { name: /Session 4.*Price/ })).toBeInTheDocument()
+    expect(
+      screen.getByRole('spinbutton', { name: /Family Weekend.*standard/i })
+    ).toBeInTheDocument()
+  })
+
+  it('leaves a session no program claims off the table', async () => {
+    approved.current = approvedPrograms({
+      camp: { label: 'Camp', session_cm_ids: [1001], cost_source: 'catalog' },
+    })
+    loadTable()
+    await screen.findByText('Taste of Camp')
+    expect(screen.queryByText('Family Weekend')).toBeNull()
+    expect(screen.queryByText('Session 4')).toBeNull()
   })
 })

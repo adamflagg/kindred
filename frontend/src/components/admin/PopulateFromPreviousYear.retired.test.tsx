@@ -44,6 +44,18 @@ vi.mock('../../lib/pocketbase', () => ({
     autoCancellation: vi.fn(),
   },
 }))
+vi.mock('../../hooks/useApiWithAuth', () => ({
+  useApiWithAuth: () => ({
+    fetchWithAuth: () =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ year: 0, locked: false, prices: [] }),
+      }),
+    isAuthenticated: true,
+    isAuthLoading: false,
+  }),
+}))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 
 import { PopulateFromPreviousYear } from './PopulateFromPreviousYear'
@@ -72,7 +84,8 @@ describe('PopulateFromPreviousYear retired sessions', () => {
   it('reads every session for both years', async () => {
     render(<PopulateFromPreviousYear />, { wrapper })
     await waitFor(() =>
-      expect(mockGetFullList.mock.calls.filter(([c]) => c === 'camp_sessions')).toHaveLength(2)
+      // Summer and teen sessions, for both years: prices live on every session.
+      expect(mockGetFullList.mock.calls.filter(([c]) => c === 'camp_sessions')).toHaveLength(4)
     )
     for (const [, options] of mockGetFullList.mock.calls.filter(([c]) => c === 'camp_sessions')) {
       expect(options?.filter).not.toContain('retired_at')

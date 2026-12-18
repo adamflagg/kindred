@@ -41,7 +41,7 @@
     "components/admin/lodging/LodgingAliasesPanel.tsx": 1,
     "components/admin/lodging/LodgingUnitsPanel.tsx": 1,
     "components/admin/lodging/WeekendStatusPanel.tsx": 1,
-    "components/admin/PopulateFromPreviousYear.tsx": 3,
+    "components/admin/PopulateFromPreviousYear.tsx": 2,
     "components/admin/SessionConfigTable.tsx": 1,
     "components/admin/SheetsTab.tsx": 1,
     "components/admin/users/RolesMatrix.tsx": 1,

@@ -33,6 +33,48 @@ vi.mock('../../lib/pocketbase', () => ({
   },
 }))
 
+// Last year's prices are read, and this year's written, through the season-facts endpoint.
+const mockFetchWithAuth = vi.fn()
+vi.mock('../../hooks/useApiWithAuth', () => ({
+  useApiWithAuth: () => ({
+    fetchWithAuth: (...args: unknown[]) => mockFetchWithAuth(...args),
+    isAuthenticated: true,
+    isAuthLoading: false,
+  }),
+}))
+
+const jsonResponse = (status: number, body: unknown): Response =>
+  ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response
+
+const priceRow = (cm_id: number, price: number | null = null) => ({
+  cm_id,
+  price,
+  family_rate_standard: null,
+  family_rate_infant: null,
+})
+
+/** Serve GET /api/season-facts/{year}: last year priced, this year blank unless `current` says otherwise. */
+function serveFacts({
+  previous = [priceRow(1001, 3400), priceRow(1002, 6800)],
+  current = [priceRow(1001), priceRow(1002)],
+  locked = false,
+}: { previous?: unknown[]; current?: unknown[]; locked?: boolean } = {}) {
+  mockFetchWithAuth.mockImplementation((url: string) => {
+    const year = Number(/season-facts\/(\d+)/.exec(url)?.[1])
+    return Promise.resolve(
+      jsonResponse(200, {
+        year,
+        application_deadline: null,
+        locked: year === 2026 ? locked : true,
+        prices: year === 2026 ? current : previous,
+      })
+    )
+  })
+}
+
+const putCalls = () =>
+  mockFetchWithAuth.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === 'PUT')
+
 vi.mock('react-hot-toast', () => ({
   default: {
     success: vi.fn(),
@@ -143,6 +185,7 @@ const makePrevBudgetConfig = () => [
     category: 'budget',
     subcategory: '2025',
     config_key: 'session_1001',
+    // Last year's row still holds the old fee; import must leave it behind.
     value: { participant_goal: 150, session_fee: 3500 },
   },
 ]
@@ -214,6 +257,7 @@ async function getComponent() {
 describe('PopulateFromPreviousYear', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    serveFacts()
   })
 
   it('renders nothing when previous year has no sessions', async () => {
@@ -383,6 +427,8 @@ describe('PopulateFromPreviousYear', () => {
     }))
 
     setupMocks({ curRegDates, curGradeConfig, curBudgetConfig })
+    // Every price last year had is already set this year.
+    serveFacts({ current: [priceRow(1001, 3500), priceRow(1002, 7000)] })
     const user = userEvent.setup()
 
     const Component = await getComponent()
@@ -828,5 +874,54 @@ describe('PopulateFromPreviousYear', () => {
     // All grade items should be marked "new" not "already set"
     const newBadges = screen.getAllByText('new')
     expect(newBadges.length).toBeGreaterThanOrEqual(2) // both sessions
+  })
+
+  it("import carries last year's prices", async () => {
+    setupMocks()
+    mockCreate.mockResolvedValue({ id: 'new_rec' })
+    const user = userEvent.setup()
+
+    const Component = await getComponent()
+    render(<Component />, { wrapper: createWrapper() })
+    await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /preview/i }))
+
+    expect(await screen.findByRole('heading', { name: /session prices/i })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /^apply/i }))
+
+    // Prices go through the endpoint, never into config rows.
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const [url, init] = putCalls()[0] as [string, RequestInit]
+    expect(url).toBe('/api/season-facts/2026/session-prices')
+    expect(JSON.parse(init.body as string)).toEqual({
+      prices: [
+        { cm_id: 1001, price: 3400, family_rate_standard: null, family_rate_infant: null },
+        { cm_id: 1002, price: 6800, family_rate_standard: null, family_rate_infant: null },
+      ],
+    })
+    // The budget row carries the goal and no fee.
+    const budget = mockCreate.mock.calls.find(
+      (c) => (c[0] as Record<string, unknown>)['category'] === 'budget'
+    )
+    expect(budget).toBeDefined()
+    expect((budget![0] as { value: unknown }).value).toEqual({ participant_goal: 150 })
+    expect(JSON.stringify(mockCreate.mock.calls)).not.toContain('session_fee')
+  })
+
+  it('imports no prices into a locked season, and says so', async () => {
+    setupMocks()
+    serveFacts({ locked: true })
+    mockCreate.mockResolvedValue({ id: 'new_rec' })
+    const user = userEvent.setup()
+
+    const Component = await getComponent()
+    render(<Component />, { wrapper: createWrapper() })
+    await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /preview/i }))
+
+    expect(await screen.findByText(/prices are locked/i)).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /^apply/i }))
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled())
+    expect(putCalls()).toHaveLength(0)
   })
 })
