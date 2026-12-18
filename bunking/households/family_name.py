@@ -48,10 +48,11 @@ class FamilyChild(Protocol):
 
 def family_surnames(children: Iterable[FamilyChild]) -> list[str]:
     """The children's distinct surnames: each child once (by CampMinder id; the first listing wins), oldest first,
-    same-age children by CampMinder id."""
-    by_person: dict[int, FamilyChild] = {}
-    for child in children:
-        by_person.setdefault(int(child.person_cm_id), child)
+    same-age children by CampMinder id. A child with no CampMinder id (published as 0) is kept apart from every other,
+    as the journey keeps one (`_child_identity`), never merged with them."""
+    by_person: dict[int | tuple[str, int], FamilyChild] = {}
+    for index, child in enumerate(children):
+        by_person.setdefault(int(child.person_cm_id) or ("no-id", index), child)
     ordered = sorted(by_person.values(), key=lambda c: (-float(c.age or 0), int(c.person_cm_id)))
     return distinct_surnames(c.last_name for c in ordered)
 

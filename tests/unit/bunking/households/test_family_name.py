@@ -55,6 +55,11 @@ class _Kid:
             [_Kid(1000001, "Johnson", 9), _Kid(1000002, "Garcia", 7), _Kid(1000001, "Johnson", 9)],
             ["Johnson", "Garcia"],
         ),
+        (
+            "children with no CampMinder id are never merged into one",
+            [_Kid(0, "Garcia", 9), _Kid(0, "Johnson", 7)],
+            ["Garcia", "Johnson"],
+        ),
         ("an unknown age sorts youngest", [_Kid(1000001, "Chen", None), _Kid(1000002, "Sam", 4)], ["Sam", "Chen"]),
         ("a blank surname names nobody", [_Kid(1000001, "  ", 12), _Kid(1000002, "Johnson", 9)], ["Johnson"]),
         ("no child: no surnames", [], []),
