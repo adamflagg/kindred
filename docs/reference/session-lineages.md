@@ -197,7 +197,7 @@ sessions to their last cancellation there, and only when they end with no enroll
 record on it. So its prior line, session summaries (one per current row), current
 by-session table and cancellation curve all count people who left. A season
 Velocity reads from stored weekly snapshots has only counts, so its parts still
-add there.
+add there, and its cancellation curve still counts a move within the program.
 
 **The frontend** pairs seasons through the same table, served by
 `GET /api/metrics/session-lineages` (signed-in staff, like every metrics page):

@@ -1056,11 +1056,15 @@ class VelocityService:
             # A swap crosses sessions, so the swap's other half is looked up in the
             # whole type/duration scope, not just the picked session (narrowed below).
             duration_scoped_sids = resolve_scope_ids(all_sessions, session_types, None, duration)
+            # A move within a program is no cancellation (#3550), so no swap either: the banner's swaps stay a
+            # share of the cancellations the curve counts.
+            moved = _enrolled_on_row(all_attendees, ag_parent_map)
             cancelled_atts = [
                 a
                 for a in all_attendees
                 if getattr(a, "status", "") in ("cancelled", "withdrawn", "dismissed")
                 and self._attendee_session_in(a, duration_scoped_sids)
+                and _row_key(a, ag_parent_map) not in moved
             ]
             enrolled_atts = [
                 a

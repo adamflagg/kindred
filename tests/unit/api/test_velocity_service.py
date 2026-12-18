@@ -1069,6 +1069,35 @@ class TestMovingWithinAProgramIsNotACancel:
         assert result.cancelled_to_date == 0
 
     @pytest.mark.asyncio
+    async def test_a_move_within_the_program_is_no_session_swap_either(self, service, mock_repository):
+        """The swap banner reads "N of M cancellations are session swaps": a move within the program is no
+        cancellation, so it is no swap, and N never runs past M. Leaving the program for another session still is."""
+        self._wire(
+            mock_repository,
+            [
+                # Moved from the parent to a route and stayed: no cancellation, no swap
+                create_mock_attendee_with_date(
+                    201, self.PARENT, "2026-01-20", effective_date="2026-01-05", status="cancelled"
+                ),
+                create_mock_attendee_with_date(201, self.NORTH, "2026-01-20", effective_date="2026-01-20"),
+                # Left the program for an ordinary session: a cancellation on the program's row, and a swap
+                create_mock_attendee_with_date(
+                    202, self.PARENT, "2026-01-20", effective_date="2026-01-05", status="cancelled"
+                ),
+                create_mock_attendee_with_date(202, 9100035, "2026-01-20", effective_date="2026-01-20"),
+            ],
+            transitions=[
+                create_mock_status_transition(201, self.PARENT, "2026-01-20 10:00:00.000Z"),
+                create_mock_status_transition(202, self.PARENT, "2026-01-20 10:00:00.000Z"),
+            ],
+        )
+
+        result = await service.get_velocity(year=2026, metric="cancellation", today=date(2026, 3, 1))
+
+        assert result.cancelled_to_date == 1
+        assert result.session_swap_count == 1
+
+    @pytest.mark.asyncio
     async def test_an_ag_cabin_left_for_its_parent_is_not_a_cancellation(self, service, mock_repository):
         """An AG cabin sits on its parent's row, so moving between them is a move too."""
         main = _sess(9100038, "Session 3", 2026)

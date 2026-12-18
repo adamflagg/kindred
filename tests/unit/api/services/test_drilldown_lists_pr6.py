@@ -426,6 +426,21 @@ class TestBySessionBarIsTheWholeRow:
         assert sorted(a.person_id for a in total) == [4, 5]
 
     @pytest.mark.asyncio
+    async def test_a_move_to_an_ag_cabin_outside_the_types_picked_still_leaves_the_row(self) -> None:
+        """With AG left out of the types, the page's row is the parent alone, so a person who moved from it to its AG
+        cabin left that row and the bar counts them: its list names them too."""
+        persons = {4: Person(4), 5: Person(5)}
+        cancelled = [_att(4, MAIN, "cancelled"), _att(5, MAIN, "cancelled")]
+        repo = _row_repo({"cancelled": cancelled, "enrolled": [_att(4, AG_OF_MAIN)]}, persons)
+        service = DrilldownService(repo)
+
+        bar = await service.get_attendees_for_breakdown(
+            YEAR, "cancellation_total", str(MAIN.cm_id), session_types=["main"], status_filter=["cancelled"]
+        )
+
+        assert sorted(a.person_id for a in bar) == [4, 5]
+
+    @pytest.mark.asyncio
     async def test_a_waitlist_bar_lists_every_part_of_the_program(self) -> None:
         persons = {4: Person(4), 5: Person(5), 6: Person(6)}
         waitlisted = [_att(4, PART_A, "waitlisted"), _att(5, PART_B, "waitlisted"), _att(6, MAIN, "waitlisted")]
