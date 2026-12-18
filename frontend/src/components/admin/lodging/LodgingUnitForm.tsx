@@ -43,6 +43,7 @@
  *    next save. Roll-forward moves a unit between seasons; a routine edit
  *    never does.
  */
+import { Checkbox } from '../../../kit/Checkbox'
 import { useState } from 'react'
 import toast from '../../../kit/toast'
 
@@ -413,8 +414,7 @@ export function LodgingUnitForm({
 
       <div className="flex flex-col justify-end gap-2 pb-1 text-sm">
         <label className="inline-flex items-center gap-2">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={isActive}
             onChange={(e) => {
               setIsActive(e.target.checked)
@@ -431,8 +431,7 @@ export function LodgingUnitForm({
           kept.
         </p>
         <label className="inline-flex items-center gap-2">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={isContainer}
             disabled={children.length > 0}
             onChange={(e) => {
@@ -471,8 +470,7 @@ export function LodgingUnitForm({
         {isContainer && (
           <div className="pt-1">
             <label className="inline-flex items-center gap-2">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={combined}
                 disabled={blockingAncestor !== undefined}
                 onChange={(e) => {
@@ -556,8 +554,7 @@ export function LodgingUnitForm({
             reading an unset amenity as a "no", so ticking this is what makes
             the roster judge a family's need against this cabin at all. */}
         <label className="ml-auto inline-flex items-center gap-2 text-sm font-medium">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={amenities.is_confirmed}
             onChange={(e) => {
               setAmenities({ ...amenities, is_confirmed: e.target.checked })

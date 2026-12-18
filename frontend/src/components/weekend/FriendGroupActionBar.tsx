@@ -39,10 +39,10 @@
  * is forked from summer's rather than reused.
  */
 import { Heart, Users } from 'lucide-react'
-import clsx from 'clsx'
 
 import type { FriendGroupRow } from '../../types/friendGroups'
 import type { RosterPartyRow } from '../../types/lodging'
+import { ColorSwatchRadio } from '../../kit/Checkbox'
 import { ToolbarDivider, ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { AddToGroupPicker } from './AddToGroupPicker'
 import {
@@ -71,53 +71,6 @@ export interface FriendGroupActionBarProps {
    * See `WeekendFriendGroups.addSelectedToGroup`.
    */
   isAddingToGroup: boolean
-}
-
-/**
- * A colour swatch as a real radio behind a styled span.
- *
- * KEPT (kindred#2379): `sr-only` on the `<input>` hides its default browser
- * radio rendering while the coloured `<span>` is the visible, clickable
- * affordance — delete the class and a raw grey radio button appears next to
- * every swatch. The `<span className="sr-only">` naming span is the input's
- * only accessible name, which is also `WeekendFriendGroups.test.tsx`'s query
- * handle (`getByRole('radio', { name: 'Indigo' })`) for its own copy of this
- * pattern — kept here too, for the same reason and for consistency.
- */
-function ColorSwatch({
-  color,
-  checked,
-  onChange,
-  groupName,
-}: {
-  color: string
-  checked: boolean
-  onChange: (color: string) => void
-  groupName: string
-}) {
-  return (
-    <label className="cursor-pointer">
-      <input
-        type="radio"
-        name={groupName}
-        value={color}
-        checked={checked}
-        onChange={() => {
-          onChange(color)
-        }}
-        className="sr-only"
-      />
-      <span
-        aria-hidden="true"
-        className={clsx(
-          'block h-6 w-6 rounded-full transition-all',
-          checked && 'ring-foreground scale-110 ring-2 ring-offset-2'
-        )}
-        style={{ backgroundColor: color }}
-      />
-      <span className="sr-only">{FRIEND_GROUP_COLOR_NAMES[color] ?? color}</span>
-    </label>
-  )
 }
 
 export function FriendGroupActionBar({
@@ -175,12 +128,16 @@ export function FriendGroupActionBar({
                   control case, not AT scaffolding to sweep. */}
           <legend className="sr-only">Group colour</legend>
           {FRIEND_GROUP_COLORS.map((candidate) => (
-            <ColorSwatch
+            <ColorSwatchRadio
               key={candidate}
+              name="friend-group-color"
               color={candidate}
+              label={FRIEND_GROUP_COLOR_NAMES[candidate] ?? candidate}
               checked={color === candidate}
-              onChange={onColorChange}
-              groupName="friend-group-color"
+              onSelect={() => {
+                onColorChange(candidate)
+              }}
+              size="md"
             />
           ))}
         </fieldset>

@@ -21,6 +21,7 @@
  * new visual channel: the existing name cell just gains left padding, same
  * spacing primitive already used everywhere else on this surface.
  */
+import { Checkbox } from '../../../kit/Checkbox'
 import { Bath } from 'lucide-react'
 
 import type { LodgingUnitRecord } from '../../../types/lodging'
@@ -67,8 +68,7 @@ export function LodgingUnitRow({
       }`}
     >
       <td className={LOOK.tdCheck}>
-        <input
-          type="checkbox"
+        <Checkbox
           aria-label={`Select ${unit.name}`}
           checked={isSelected}
           onChange={onToggleSelect}

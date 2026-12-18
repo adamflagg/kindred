@@ -14,6 +14,7 @@
  * kindred#2526; it is the reconfirm work-down list, and it is still an
  * assertion over the whole set.
  */
+import { Checkbox } from '../../../kit/Checkbox'
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 
@@ -324,8 +325,7 @@ export function UnitAmenityFieldset({
             const Icon = flag.icon
             return (
               <label key={flag.key} className="inline-flex items-center gap-2">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={value[flag.key]}
                   onChange={(e) => {
                     onChange({ ...value, [flag.key]: e.target.checked })

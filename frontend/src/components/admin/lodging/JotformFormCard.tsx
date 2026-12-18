@@ -15,6 +15,7 @@
  * questions and the mapping — state seeded once at mount would keep the empty
  * mapping and never show it.
  */
+import { Checkbox } from '../../../kit/Checkbox'
 import { useState } from 'react'
 
 import { useJotformPull, useSaveJotformForm } from '../../../hooks/useJotformAdmin'
@@ -181,8 +182,7 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
           </div>
         )}
         <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={enabled}
             onChange={(event) => {
               setEditedEnabled(event.target.checked)
