@@ -25,6 +25,7 @@ import {
 import { SeasonStatusContext } from '../../components/camperships/season/seasonStatus'
 import { SeasonTabRowContext } from '../../components/camperships/season/seasonTabRow'
 import { StatusSlot } from '../../components/camperships/requests/StatusSlot'
+import { BandText } from '../../kit/PageBand'
 import { PageHead } from '../../kit/PageHead'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { AidTabNav } from '../../components/camperships/shell/AidTabNav'
@@ -47,7 +48,7 @@ function BudgetStats() {
   const data = useAidBudget().data
   if (data === undefined) return null
   return (
-    <div className="text-forest-200 text-right text-xs sm:text-sm">
+    <BandText>
       <div>
         Allocated <Money value={data.total.total.allocated} className="font-semibold text-white" />
       </div>
@@ -56,7 +57,7 @@ function BudgetStats() {
           ? 'no approved rules yet'
           : `priced by rules v${String(data.rules_version)}`}
       </div>
-    </div>
+    </BandText>
   )
 }
 

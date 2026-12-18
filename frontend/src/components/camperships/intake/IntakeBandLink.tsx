@@ -1,7 +1,6 @@
-import { Link } from 'react-router'
-
 import { useAidIntakeSummary } from '../../../hooks/camperships/useAidIntake'
 import { useYear } from '../../../hooks/useCurrentYear'
+import { BandLink } from '../../../kit/PageBand'
 import { aidHref } from '../view/asOf'
 
 const LIVE = { kind: 'live' } as const
@@ -15,9 +14,8 @@ export function IntakeBandLink() {
   const year = useYear()
   const count = useAidIntakeSummary().data?.needs_look ?? 0
   return (
-    <Link
+    <BandLink
       to={aidHref('/aid/requests/intake', { year, asOf: LIVE })}
-      className="text-forest-200 text-sm whitespace-nowrap hover:underline"
       title="Requests › Form intake: every aid form and registration ask, and the request it became or why not"
     >
       Form intake
@@ -28,6 +26,6 @@ export function IntakeBandLink() {
         </>
       )}{' '}
       ›
-    </Link>
+    </BandLink>
   )
 }

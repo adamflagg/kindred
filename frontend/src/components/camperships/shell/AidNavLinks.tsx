@@ -1,9 +1,10 @@
-import { Link, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
 
 import { visibleSections, type AidSection } from '../../../config/aidNav'
 import { useAidAsOf } from '../../../hooks/camperships/useAidAsOf'
 import { useYear } from '../../../hooks/useCurrentYear'
 import { usePermissions } from '../../../hooks/usePermissions'
+import { NavLinkItem } from '../../../kit/AppNav'
 import { aidHref } from '../view/asOf'
 
 const LIVE = { kind: 'live' } as const
@@ -25,14 +26,14 @@ export function AidNavLinks() {
   return (
     <>
       {visibleSections({ hasPermission }).map((section) => (
-        <Link
+        <NavLinkItem
           key={section.key}
           // Today is live only (D20): its link never carries the page's as-of.
           to={aidHref(section.path, { year, asOf: section.key === 'today' ? LIVE : asOf })}
-          className={`nav-link-lodge ${isActive(section, pathname) ? 'active' : ''}`}
+          active={isActive(section, pathname)}
         >
           {section.label}
-        </Link>
+        </NavLinkItem>
       ))}
     </>
   )

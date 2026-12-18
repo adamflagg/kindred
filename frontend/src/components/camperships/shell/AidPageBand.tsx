@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 
 import { AMBER_PILL } from '../../admin/lodging/lodgingStyles'
 import type { AidAsOf } from '../view/asOf'
+import { PageBand } from '../../../kit/PageBand'
 import { campToday, formatLongDate, formatShortDate } from '../../../kit/dates'
 
 interface AidPageBandProps {
@@ -43,7 +44,7 @@ function AsOfPill({ asOf, title }: { asOf: AidAsOf; title?: string | undefined }
  * banner, no hero.
  */
 export function AidPageBand({
-  icon: Icon,
+  icon,
   title,
   subtitle,
   asOf,
@@ -57,30 +58,23 @@ export function AidPageBand({
     : asOf?.kind === 'live'
       ? `as of ${formatShortDate(campToday())} (live)`
       : null
+  const subtitleNode =
+    subtitle !== undefined || live !== null ? (
+      <>
+        {subtitle}
+        {subtitle !== undefined && live !== null ? ' · ' : null}
+        {live}
+      </>
+    ) : undefined
   return (
-    <div className="from-forest-700 to-forest-800 rounded-xl bg-gradient-to-r px-4 py-4 sm:px-6 sm:py-4">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="flex items-center justify-center rounded-lg bg-white/10 p-1.5 sm:size-[38px] sm:p-0">
-            <Icon className="h-5 w-5 text-amber-400 sm:h-6 sm:w-6" />
-          </div>
-          <div>
-            <h1 className="font-display flex flex-wrap items-center gap-2 text-lg font-bold text-white sm:text-xl">
-              {title}
-              {asOf !== undefined && <AsOfPill asOf={asOf} title={asOfTitle} />}
-            </h1>
-            {(subtitle !== undefined || live !== null) && (
-              <p className="text-forest-200 text-xs sm:text-sm">
-                {subtitle}
-                {subtitle !== undefined && live !== null ? ' · ' : null}
-                {live}
-              </p>
-            )}
-            {note}
-          </div>
-        </div>
-        {stats !== undefined && <div className="flex items-center gap-4 sm:gap-6">{stats}</div>}
-      </div>
-    </div>
+    <PageBand
+      variant="aid"
+      icon={icon}
+      title={title}
+      titleAside={asOf !== undefined ? <AsOfPill asOf={asOf} title={asOfTitle} /> : undefined}
+      subtitle={subtitleNode}
+      note={note}
+      stats={stats}
+    />
   )
 }
