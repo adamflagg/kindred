@@ -1,8 +1,12 @@
-import { Calendar, ChevronDown } from 'lucide-react'
+import { Calendar } from 'lucide-react'
 import { Spinner, LoadingBlock } from '../kit/States'
-import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/react'
+import {
+  ListPicker,
+  ListPickerButton,
+  ListPickerOption,
+  ListPickerOptions,
+} from '../kit/ListPicker'
 import { useCurrentYear } from '../hooks/useCurrentYear'
-import { KIT_PICKER, KIT_PICKER_CHECK, KIT_PICKER_OPTION, KIT_PICKER_OPTIONS } from '../kit/tokens'
 import { isClosedSeason } from '../utils/closedSeason'
 
 /**
@@ -38,51 +42,32 @@ export default function YearSelector({ aid = false }: { aid?: boolean }) {
     <div className="relative">
       <div className="flex items-center gap-2">
         {!aid && <Calendar className="text-primary h-4 w-4 flex-shrink-0" />}
-        <Listbox value={currentYear} onChange={setCurrentYear} disabled={isTransitioning}>
-          <div className="relative">
-            <ListboxButton
-              className={
-                aid
-                  ? `${KIT_PICKER} disabled:cursor-wait`
-                  : 'listbox-button-compact min-w-[80px] disabled:cursor-wait disabled:opacity-50'
-              }
-            >
-              <span>{currentYear}</span>
-              <ChevronDown className={`text-muted-foreground ${aid ? 'h-3.5 w-3.5' : 'h-4 w-4'}`} />
-            </ListboxButton>
-            <ListboxOptions
-              transition
-              className={aid ? KIT_PICKER_OPTIONS : 'listbox-options w-auto min-w-[80px]'}
-            >
-              {availableYears.map((year) => (
-                <ListboxOption
-                  key={year}
-                  value={year}
-                  // Owner ruling 2026-10-29: a closed season (older than N-1) reads a shade lighter than the
-                  // two open ones. No lock mark; it stays selectable.
-                  title={closed(year) ? `${String(year)} is closed: shown as history` : undefined}
-                  className={[
-                    aid ? KIT_PICKER_OPTION : 'listbox-option py-1.5',
-                    closed(year) && 'text-muted-foreground',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                >
-                  {({ selected }) => (
-                    <>
-                      {aid && selected && (
-                        <span className={KIT_PICKER_CHECK} aria-hidden>
-                          ✓
-                        </span>
-                      )}
-                      <span>{year}</span>
-                    </>
-                  )}
-                </ListboxOption>
-              ))}
-            </ListboxOptions>
-          </div>
-        </Listbox>
+        <ListPicker value={currentYear} onChange={setCurrentYear} disabled={isTransitioning}>
+          <ListPickerButton
+            face={aid ? 'kitSeason' : 'season'}
+            className={aid ? undefined : 'min-w-[80px]'}
+          >
+            {currentYear}
+          </ListPickerButton>
+          <ListPickerOptions
+            look={aid ? 'kit' : 'app'}
+            className={aid ? undefined : 'w-auto min-w-[80px]'}
+          >
+            {availableYears.map((year) => (
+              <ListPickerOption
+                key={year}
+                value={year}
+                look={aid ? 'kit' : 'snug'}
+                // Owner ruling 2026-10-29: a closed season (older than N-1) reads a shade lighter than the
+                // two open ones. No lock mark; it stays selectable.
+                muted={closed(year)}
+                title={closed(year) ? `${String(year)} is closed: shown as history` : undefined}
+              >
+                <span>{year}</span>
+              </ListPickerOption>
+            ))}
+          </ListPickerOptions>
+        </ListPicker>
       </div>
 
       {isTransitioning && <LoadingBlock variant="veil" />}

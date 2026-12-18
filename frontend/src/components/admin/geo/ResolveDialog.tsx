@@ -14,6 +14,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Search, Plus, MapPin } from 'lucide-react'
 import { Modal } from '../../../kit/Modal'
+import { SearchPickList, SearchPickRow } from '../../../kit/SearchPanel'
 import { useAllCanonicals, useCreateOverride } from '../../../hooks/useGeoData'
 import { sourceLabel, sourceBadgeClasses, formatLocation, type GeoCategory } from '../geoConstants'
 import type { OverrideCreateData, CanonicalEntry } from '../../../services/geoService'
@@ -247,7 +248,7 @@ export function ResolveDialog({
 
           {/* Results list */}
           {filteredResults.length > 0 && (
-            <div className="max-h-48 space-y-1 overflow-y-auto">
+            <SearchPickList>
               {filteredResults.map((entry) => {
                 const isSelected = selectedEntry
                   ? selectedEntry.canonical_name === entry.canonical_name &&
@@ -255,13 +256,9 @@ export function ResolveDialog({
                     selectedEntry.state === entry.state
                   : false
                 return (
-                  <button
+                  <SearchPickRow
                     key={`${entry.canonical_name}-${entry.city}-${entry.state}`}
-                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
-                      isSelected
-                        ? 'bg-forest-100 dark:bg-forest-800/40 ring-forest-500 ring-2'
-                        : 'hover:bg-muted/50'
-                    }`}
+                    picked={isSelected}
                     onClick={() => handleSelectCanonical(entry)}
                     disabled={createOverride.isPending}
                   >
@@ -279,10 +276,10 @@ export function ResolveDialog({
                     >
                       {sourceLabel(entry.source)}
                     </span>
-                  </button>
+                  </SearchPickRow>
                 )
               })}
-            </div>
+            </SearchPickList>
           )}
 
           {filteredResults.length === 0 &&

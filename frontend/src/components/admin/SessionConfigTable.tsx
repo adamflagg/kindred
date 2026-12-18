@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Grid2x2, Save } from 'lucide-react'
 import { Spinner, LoadingBlock } from '../../kit/States'
+import { NativeSelect } from '../../kit/NativeSelect'
 import toast from 'react-hot-toast'
 import { pb } from '../../lib/pocketbase'
 import { formatGradeOrdinal } from '../../utils/gradeUtils'
@@ -570,12 +571,13 @@ export function SessionConfigTable() {
       <tr key={row.rowKey} className={LOOK.row}>
         {rowHeader(row, idBase)}
         <td className={CELL}>
-          <select
+          <NativeSelect
             value={row.min_grade ?? ''}
             disabled={readOnly}
             onChange={(e) => handleChange(row.rowKey, 'min_grade', e.target.value)}
             aria-labelledby={`${idBase} col-min-grade`}
-            className="bg-muted/30 dark:bg-muted/50 border-border w-20 rounded border px-1 py-1 text-center text-sm disabled:opacity-60"
+            look="gradeCell"
+            className="w-20"
           >
             <option value="" />
             {Array.from({ length: 11 }, (_, i) => i + 2).map((g) => (
@@ -583,15 +585,16 @@ export function SessionConfigTable() {
                 {formatGradeOrdinal(g)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </td>
         <td className={CELL}>
-          <select
+          <NativeSelect
             value={row.max_grade ?? ''}
             disabled={readOnly}
             onChange={(e) => handleChange(row.rowKey, 'max_grade', e.target.value)}
             aria-labelledby={`${idBase} col-max-grade`}
-            className="bg-muted/30 dark:bg-muted/50 border-border w-20 rounded border px-1 py-1 text-center text-sm disabled:opacity-60"
+            look="gradeCell"
+            className="w-20"
           >
             <option value="" />
             {Array.from({ length: 11 }, (_, i) => i + 2).map((g) => (
@@ -599,7 +602,7 @@ export function SessionConfigTable() {
                 {formatGradeOrdinal(g)}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </td>
         <td className={CELL}>
           <input

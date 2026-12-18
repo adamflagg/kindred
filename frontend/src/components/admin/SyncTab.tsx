@@ -1,4 +1,5 @@
 import { Spinner, SpinnerRing } from '../../kit/States'
+import { NativeSelect } from '../../kit/NativeSelect'
 import { useState, useMemo } from 'react'
 import { format } from 'date-fns'
 import { Play, Zap, RefreshCw, Settings2, X, ChevronRight, Cog } from 'lucide-react'
@@ -530,10 +531,11 @@ export function SyncTab() {
 
               <div className="bg-border/50 h-6 w-px" />
 
-              <select
+              <NativeSelect
                 value={syncYear}
                 onChange={(e) => handleYearChange(parseInt(e.target.value))}
-                className="bg-background focus:ring-primary/20 min-w-[100px] cursor-pointer rounded-lg border-none px-3 py-2 text-sm font-medium focus:ring-2 focus:outline-none"
+                look="syncControl"
+                className="min-w-[100px]"
                 disabled={unifiedSync.isPending || runPhaseSync.isPending}
               >
                 {/* From the primary down, as the global picker lists them: staff viewing the
@@ -546,12 +548,12 @@ export function SyncTab() {
                     {year}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
 
               <div className="bg-border/50 h-6 w-px" />
 
               {syncMode === 'full' ? (
-                <select
+                <NativeSelect
                   value={syncService}
                   onChange={(e) => {
                     setSyncService(e.target.value)
@@ -559,7 +561,8 @@ export function SyncTab() {
                       setIncludeCustomValues(false)
                     }
                   }}
-                  className="bg-background focus:ring-primary/20 min-w-[140px] cursor-pointer rounded-lg border-none px-3 py-2 text-sm font-medium focus:ring-2 focus:outline-none"
+                  look="syncControl"
+                  className="min-w-[140px]"
                   disabled={unifiedSync.isPending}
                 >
                   <option value="all">All Services</option>
@@ -568,12 +571,13 @@ export function SyncTab() {
                       {type.name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               ) : (
-                <select
+                <NativeSelect
                   value={selectedPhase}
                   onChange={(e) => setSelectedPhase(e.target.value as SyncPhase)}
-                  className="bg-background focus:ring-primary/20 min-w-[140px] cursor-pointer rounded-lg border-none px-3 py-2 text-sm font-medium focus:ring-2 focus:outline-none"
+                  look="syncControl"
+                  className="min-w-[140px]"
                   disabled={runPhaseSync.isPending}
                 >
                   {SYNC_PHASES.map((phase) => (
@@ -581,7 +585,7 @@ export function SyncTab() {
                       {phase.name}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               )}
             </div>
 

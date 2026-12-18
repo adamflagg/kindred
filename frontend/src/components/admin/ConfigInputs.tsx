@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react
 import { createPortal } from 'react-dom'
 import { Clock, CheckCircle, XCircle, Info } from 'lucide-react'
 import { Spinner } from '../../kit/States'
+import { NativeSelect } from '../../kit/NativeSelect'
 import { type SyncStatus } from '../../hooks/useSyncStatusAPI'
 import { type ScaleType, SCALE_DEFINITIONS, getImpactLevel } from '../../utils/scaleContext'
 
@@ -124,18 +125,14 @@ export function SelectInput({ value, onChange, config = {} }: SelectInputProps) 
   const { placeholder = 'Select...', options = [] } = config
 
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="border-border bg-background text-foreground focus:border-forest-500 focus:ring-forest-500 rounded-lg border px-3 py-1.5 text-sm focus:ring-1 focus:outline-none"
-    >
+    <NativeSelect look="configInput" value={value} onChange={(e) => onChange(e.target.value)}>
       {placeholder && <option value="">{placeholder}</option>}
       {options.map((opt) => (
         <option key={opt.value} value={opt.value}>
           {opt.label}
         </option>
       ))}
-    </select>
+    </NativeSelect>
   )
 }
 
