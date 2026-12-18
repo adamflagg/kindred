@@ -750,8 +750,8 @@ const EMPTY: Array<{
     variant: 'geoCompare',
     id: 'geo-compare',
     origin: ['components/metrics/geo/GeoComparisonDetailList.tsx'],
-    nearest: ['state.empty-velocity'],
-    note: 'Top-bordered muted block with bare text; near the chart-frame empty bodies (plan 02, not yet merged).',
+    nearest: ['chart-frame.empty', 'state.empty-velocity'],
+    note: 'Top-bordered muted block with bare text; near the chart-frame empty body (chart-frame.empty).',
   },
   {
     variant: 'compareHeld',
