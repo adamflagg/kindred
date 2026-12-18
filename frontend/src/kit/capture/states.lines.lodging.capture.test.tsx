@@ -215,6 +215,16 @@ describe('state capture: lodging admin lines', () => {
       normalisedOuterHtml(screen.getByText('Loading filings…'))
     )
   })
+  // Scan follow-up (#3582): fixture generated on the unmigrated base tree, asserted at head.
+  it('JotformPanel no weekends', () => {
+    jot.forms = { data: { year: 2027, rows: [] }, isLoading: false, error: null }
+    render(<JotformPanel />, { wrapper: withYear(2027, '/manage/lodging/jotform') })
+    expectFixture(
+      'state',
+      'jotform-panel-no-weekends',
+      normalisedOuterHtml(screen.getByText(/No adult weekends or Adult Reg sessions in 2027/))
+    )
+  })
   it('JotformQueue nothing to show', () => {
     jot.queue = {
       data: { year: 2026, unmatched: [], resolved: [], duplicates: [], unmapped: [], guests: [] },

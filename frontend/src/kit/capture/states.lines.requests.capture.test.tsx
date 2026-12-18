@@ -105,6 +105,22 @@ describe('state capture: request modal lines', () => {
     const el = await screen.findByText('No other requests from this camper.')
     expectFixture('state', 'all-camper-requests-modal-empty', normalisedOuterHtml(el))
   })
+  // Scan follow-up (#3582): fixture generated on the unmigrated base tree, asserted at head.
+  it('AllCamperRequestsModal request with no source text', async () => {
+    pbState.getFullList.mockResolvedValue([req()])
+    renderCapture(
+      <AllCamperRequestsModal
+        isOpen
+        onClose={noop}
+        requesterCmId={12345}
+        requesterName="Emma Johnson"
+        year={2026}
+        currentRequestId={null}
+      />
+    )
+    const el = await screen.findByText('No source text captured.')
+    expectFixture('state', 'all-camper-requests-modal-no-source-text', normalisedOuterHtml(el))
+  })
   it('CamperRequestSummary failed', async () => {
     pbState.getFullList.mockRejectedValue(new Error('Boom'))
     renderCapture(

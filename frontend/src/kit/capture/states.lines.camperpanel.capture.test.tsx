@@ -288,6 +288,22 @@ describe('state capture: camper details panel lines', () => {
     )
   })
 
+  // Scan follow-up (#3582): the test above still lands on the rows branch (the enrolment read
+  // adds this year's row). With no enrolment there are no rows, so the error line stands alone.
+  // Fixture generated on the unmigrated base tree, asserted at head.
+  it('CamperDetailsPanel journey failed with no rows at all', async () => {
+    setupDeclinedRequestMocks()
+    mockGetFullListAttendees.mockResolvedValue([])
+    mockUseCamperJourney.mockReturnValue({ ...journeyWith([]), error: new Error('Boom') })
+    render(<CamperDetailsPanel camperId="100" onClose={noop} />)
+    const el = await screen.findByText("Couldn't load past years")
+    expectFixture(
+      'state',
+      'camper-details-panel-journey-failed-no-rows',
+      normalisedOuterHtml(el.parentElement as Element)
+    )
+  })
+
   it('CamperDetailsPanel journey failed under rows', async () => {
     setupDeclinedRequestMocks()
     const rows = [

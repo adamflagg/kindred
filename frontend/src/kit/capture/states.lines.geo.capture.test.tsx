@@ -173,4 +173,46 @@ describe('state capture: geo lines', () => {
       normalisedOuterHtml(screen.getByText('No matching entries found.'))
     )
   })
+  // Scan follow-up (#3582): fixtures generated on the unmigrated base tree, asserted at head.
+  it('MergeDialog search all, too short', () => {
+    geo.canon = { data: ENTRIES, isLoading: false, isError: false }
+    tree(
+      <MergeDialog
+        open
+        onClose={vi.fn()}
+        sourceCanonical="Oak Valley Middle"
+        category="school"
+        year={2025}
+      />
+    )
+    fireEvent.click(screen.getByLabelText('Search all'))
+    fireEvent.change(screen.getByPlaceholderText('Search canonicals...'), {
+      target: { value: 'ab' },
+    })
+    expectFixture(
+      'state',
+      'merge-dialog-search-all-too-short',
+      normalisedOuterHtml(screen.getByText('Type 3+ characters to search all entries.'))
+    )
+  })
+  it('ResolveDialog search all, too short', () => {
+    geo.canon = { data: ENTRIES, isLoading: false, isError: false }
+    tree(
+      <ResolveDialog
+        open
+        onClose={vi.fn()}
+        gapName="Hillcrest High"
+        gapType="non_canonical_grouped"
+        category="school"
+        year={2025}
+      />
+    )
+    fireEvent.click(screen.getByLabelText('Search all'))
+    fireEvent.change(screen.getByPlaceholderText(/search/i), { target: { value: 'ab' } })
+    expectFixture(
+      'state',
+      'resolve-dialog-search-all-too-short',
+      normalisedOuterHtml(screen.getByText('Type 3+ characters to search all entries.'))
+    )
+  })
 })

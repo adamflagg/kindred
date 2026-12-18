@@ -13,7 +13,9 @@ vi.mock('../../services/socialGraph', () => ({
     getBunkSocialGraph: () =>
       graph.mode === 'never'
         ? new Promise(() => {})
-        : Promise.resolve({ nodes: [], edges: [], metadata: {} }),
+        : graph.mode === 'fail'
+          ? Promise.reject(new Error('Boom'))
+          : Promise.resolve({ nodes: [], edges: [], metadata: {} }),
   },
 }))
 vi.mock('../../services/GraphCacheService', () => ({
@@ -107,6 +109,17 @@ describe('state capture: graph modal and board', () => {
       'state',
       'bunk-social-graph-modal-empty',
       normalisedOuterHtml((el.parentElement as Element).parentElement as Element)
+    )
+  })
+  // Scan follow-up (#3582): fixture generated on the unmigrated base tree, asserted at head.
+  it('BunkSocialGraphModal no data', async () => {
+    graph.mode = 'fail'
+    modal()
+    const el = await screen.findByText('No social network data available')
+    expectFixture(
+      'state',
+      'bunk-social-graph-modal-no-data',
+      normalisedOuterHtml(el.parentElement as Element)
     )
   })
   it('BunkingBoardByArea no bunks', () => {

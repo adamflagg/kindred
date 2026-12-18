@@ -206,6 +206,37 @@ describe('state capture: pipeline debug lines', () => {
     const el = await screen.findByText('No original requests found for this camper.')
     expectFixture('state', 'new-trace-modal-pasted-none', normalisedOuterHtml(el))
   })
+  // Scan follow-up (#3582): fixtures generated on the unmigrated base tree, asserted at head.
+  it('NewTraceModal pasted failed', async () => {
+    traceHooks.requests = { data: undefined, isLoading: false, isError: true }
+    renderCapture(
+      <NewTraceModal isOpen onClose={noop} onRunTrace={noop} isRunning={false} year={2026} />
+    )
+    await userEvent.click(screen.getByText('Paste CM ID'))
+    fireEvent.change(screen.getByPlaceholderText(/Enter a CampMinder ID/), {
+      target: { value: '1000001' },
+    })
+    await userEvent.click(screen.getByText('Load'))
+    const el = await screen.findByText('Failed to load requests. Please try again.')
+    expectFixture('state', 'new-trace-modal-pasted-failed', normalisedOuterHtml(el))
+  })
+  it('NewTraceModal run error', () => {
+    renderCapture(
+      <NewTraceModal
+        isOpen
+        onClose={noop}
+        onRunTrace={noop}
+        isRunning={false}
+        year={2026}
+        error="Trace failed to start."
+      />
+    )
+    expectFixture(
+      'state',
+      'new-trace-modal-run-error',
+      normalisedOuterHtml(screen.getByText('Trace failed to start.'))
+    )
+  })
   it('DispositionDetail none', () => {
     render(
       <DispositionDetail

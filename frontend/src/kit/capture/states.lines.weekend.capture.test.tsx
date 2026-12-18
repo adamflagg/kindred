@@ -194,6 +194,59 @@ describe('state capture: weekend panels', () => {
       normalisedOuterHtml(screen.getByText('No households in this group yet.'))
     )
   })
+  // Scan follow-up (#3582): fixtures generated on the unmigrated base tree, asserted at head.
+  it('WeekendFriendGroups no households enrolled (family and adult)', () => {
+    const family = render(
+      <WeekendFriendGroups
+        year={2026}
+        sessionCmId={1000001}
+        parties={[]}
+        canManage
+        sessionType="family"
+      />,
+      { wrapper }
+    )
+    expectFixture(
+      'state',
+      'weekend-friend-groups-no-households-enrolled',
+      normalisedOuterHtml(screen.getByText(/No households are registered for this weekend yet/))
+    )
+    family.unmount()
+    render(
+      <WeekendFriendGroups
+        year={2026}
+        sessionCmId={1000001}
+        parties={[]}
+        canManage
+        sessionType="adult"
+      />,
+      { wrapper }
+    )
+    expectFixture(
+      'state',
+      'weekend-friend-groups-adult-weekend',
+      normalisedOuterHtml(screen.getByText(/Friend groups are authored at household grain/))
+    )
+  })
+  it('WeekendFriendGroups no groups yet', () => {
+    render(
+      <WeekendFriendGroups
+        year={2026}
+        sessionCmId={1000001}
+        parties={[party()]}
+        canManage
+        sessionType="family"
+      />,
+      { wrapper }
+    )
+    expectFixture(
+      'state',
+      'weekend-friend-groups-none-yet',
+      normalisedOuterHtml(
+        screen.getByText('None yet. Pick two or more families below to make one.')
+      )
+    )
+  })
   it('HouseholdYearMembersModal no members', () => {
     render(
       <HouseholdYearMembersModal
