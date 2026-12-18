@@ -46,11 +46,22 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
 const jsonResponse = (status: number, body: unknown): Response =>
   ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response
 
-const priceRow = (cm_id: number, price: number | null = null) => ({
+const priceRow = (
+  cm_id: number,
+  price: number | null = null,
+  extra: {
+    family_rate_standard?: number | null
+    family_rate_infant?: number | null
+    aid_claimed?: boolean
+    per_person?: boolean
+  } = {}
+) => ({
   cm_id,
   price,
-  family_rate_standard: null,
-  family_rate_infant: null,
+  family_rate_standard: extra.family_rate_standard ?? null,
+  family_rate_infant: extra.family_rate_infant ?? null,
+  aid_claimed: extra.aid_claimed ?? false,
+  per_person: extra.per_person ?? false,
 })
 
 /** Serve GET /api/season-facts/{year}: last year priced, this year blank unless `current` says otherwise. */
@@ -203,6 +214,8 @@ function setupMocks({
   curRegDates = [] as unknown[],
   curGradeConfig = [] as unknown[],
   curBudgetConfig = [] as unknown[],
+  prevOtherSessions = [] as unknown[],
+  curOtherSessions = [] as unknown[],
 }: {
   prevSessions?: unknown[]
   curSessions?: unknown[]
@@ -212,13 +225,19 @@ function setupMocks({
   curRegDates?: unknown[]
   curGradeConfig?: unknown[]
   curBudgetConfig?: unknown[]
+  /** Sessions outside the summer and teen types (Family Camp): only the unfiltered read of a year returns them. */
+  prevOtherSessions?: unknown[]
+  curOtherSessions?: unknown[]
 } = {}) {
   mockGetFullList.mockImplementation((collection: string, options?: { filter?: string }) => {
     const filter = options?.filter ?? ''
 
     if (collection === 'camp_sessions') {
-      if (filter.includes('2025')) return Promise.resolve(prevSessions)
-      if (filter.includes('2026')) return Promise.resolve(curSessions)
+      const all = !filter.includes('session_type')
+      if (filter.includes('2025'))
+        return Promise.resolve(all ? [...prevSessions, ...prevOtherSessions] : prevSessions)
+      if (filter.includes('2026'))
+        return Promise.resolve(all ? [...curSessions, ...curOtherSessions] : curSessions)
       return Promise.resolve([])
     }
 
@@ -923,5 +942,56 @@ describe('PopulateFromPreviousYear', () => {
     await user.click(await screen.findByRole('button', { name: /^apply/i }))
     await waitFor(() => expect(mockCreate).toHaveBeenCalled())
     expect(putCalls()).toHaveLength(0)
+  })
+
+  it("import carries last year's Family Camp rates as a pair, for an aid-claimed session", async () => {
+    // A Family Camp weekend is neither a summer nor a teen type: it reaches the preview only because last year's
+    // season facts mark it aid-claimed.
+    setupMocks({
+      prevOtherSessions: [
+        { cm_id: 4001, name: 'Family Weekend', session_type: 'family', year: 2025 },
+        { cm_id: 4002, name: 'Unclaimed Weekend', session_type: 'family', year: 2025 },
+      ],
+      curOtherSessions: [
+        { cm_id: 4001, name: 'Family Weekend', session_type: 'family', year: 2026 },
+        { cm_id: 4002, name: 'Unclaimed Weekend', session_type: 'family', year: 2026 },
+      ],
+    })
+    serveFacts({
+      previous: [
+        priceRow(1001, 3400),
+        priceRow(1002, 6800),
+        priceRow(4001, null, {
+          family_rate_standard: 450,
+          family_rate_infant: 120,
+          aid_claimed: true,
+          per_person: true,
+        }),
+        // Priced, but no program claims it: not carried.
+        priceRow(4002, 999),
+      ],
+      current: [priceRow(1001), priceRow(1002), priceRow(4001), priceRow(4002)],
+    })
+    mockCreate.mockResolvedValue({ id: 'new_rec' })
+    const user = userEvent.setup()
+
+    const Component = await getComponent()
+    render(<Component />, { wrapper: createWrapper() })
+    await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /preview/i }))
+    expect(await screen.findByRole('heading', { name: /session prices/i })).toBeInTheDocument()
+    expect(screen.getByText('Family Weekend')).toBeInTheDocument()
+    expect(screen.queryByText('Unclaimed Weekend')).toBeNull()
+    await user.click(await screen.findByRole('button', { name: /^apply/i }))
+
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
+      prices: unknown[]
+    }
+    expect(body.prices).toEqual([
+      { cm_id: 1001, price: 3400, family_rate_standard: null, family_rate_infant: null },
+      { cm_id: 1002, price: 6800, family_rate_standard: null, family_rate_infant: null },
+      { cm_id: 4001, price: null, family_rate_standard: 450, family_rate_infant: 120 },
+    ])
   })
 })

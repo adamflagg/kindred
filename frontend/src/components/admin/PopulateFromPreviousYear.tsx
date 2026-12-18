@@ -33,9 +33,21 @@ function useSummerSessions(year: number) {
   return usePopulateSessions(year, SUMMER_CAMP_TYPES, ['populate-sessions', year])
 }
 
-/** Teen sessions carry a price like any other, but their goals key by type, so only prices read them. */
-function useTeenSessions(year: number) {
-  return usePopulateSessions(year, TEEN_PROGRAM_TYPES, ['populate-sessions', 'teen', year])
+/**
+ * Every session of the year, whatever its type. A session carries a price whatever its type (teen programs, Family
+ * Camp weekends), but their goals and grades do not, so only prices read this list.
+ */
+function useAllSessions(year: number) {
+  return useQuery({
+    queryKey: ['populate-sessions', 'all', year],
+    queryFn: async () =>
+      await pb.collection('camp_sessions').getFullList({
+        filter: `year = ${year}`,
+        sort: 'start_date',
+      }),
+    enabled: year > 0,
+    ...userDataOptions,
+  })
 }
 
 function usePopulateSessions(year: number, types: readonly string[], queryKey: readonly unknown[]) {
@@ -89,8 +101,8 @@ export function PopulateFromPreviousYear() {
   // Current year data
   const { data: curSessions } = useSummerSessions(currentYear)
   // Prices (#3048): read from each year's season facts; written to this year's through the prices endpoint.
-  const { data: prevTeenSessions } = useTeenSessions(previousYear)
-  const { data: curTeenSessions } = useTeenSessions(currentYear)
+  const { data: prevAllSessions } = useAllSessions(previousYear)
+  const { data: curAllSessions } = useAllSessions(currentYear)
   const { data: prevFacts } = useSeasonFacts(previousYear)
   const { data: curFacts } = useSeasonFacts(currentYear)
   const setPrices = useSetSessionPrices(currentYear)
@@ -140,8 +152,10 @@ export function PopulateFromPreviousYear() {
 
     const matches = matchSessions(curSessionData, prevSessionData)
 
-    // Prices live on every session, teen programs included, so they match over both lists (a session read twice is
-    // one session).
+    // Prices live on every session, so they match over more than the summer list: last year's summer and teen
+    // sessions, plus every session last year's season facts mark aid-claimed (Family Camp weekends and the like,
+    // whose rates import carries as a pair). They match this year's live sessions, whatever their type, by cm_id
+    // then by canonical name and type.
     const sessionData = (rows: readonly unknown[]): SessionData[] =>
       rows.map((s) => {
         const rec = s as Record<string, unknown>
@@ -152,14 +166,14 @@ export function PopulateFromPreviousYear() {
           year: rec['year'] as number,
         }
       })
-    const withTeen = (summer: SessionData[], teen: SessionData[]) => [
-      ...summer,
-      ...teen.filter((t) => !summer.some((s) => s.cm_id === t.cm_id)),
-    ]
-    const priceMatches = matchSessions(
-      withTeen(curSessionData, sessionData(liveOnly(curTeenSessions ?? []))),
-      withTeen(prevSessionData, sessionData(prevTeenSessions ?? []))
+    const claimedLastYear = new Set(
+      (prevFacts?.prices ?? []).filter((p) => p.aid_claimed).map((p) => p.cm_id)
     )
+    const pricedTypes: readonly string[] = [...SUMMER_CAMP_TYPES, ...TEEN_PROGRAM_TYPES]
+    const previousPriced = sessionData(prevAllSessions ?? []).filter(
+      (s) => pricedTypes.includes(s.session_type) || claimedLastYear.has(s.cm_id)
+    )
+    const priceMatches = matchSessions(sessionData(liveOnly(curAllSessions ?? [])), previousPriced)
 
     return buildPreview(
       matches,
@@ -188,8 +202,8 @@ export function PopulateFromPreviousYear() {
     curRegDates,
     curGradeConfig,
     curBudgetConfig,
-    curTeenSessions,
-    prevTeenSessions,
+    curAllSessions,
+    prevAllSessions,
     prevFacts,
     curFacts,
     currentYear,

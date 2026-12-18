@@ -5,10 +5,8 @@ import toast from 'react-hot-toast'
 import { pb } from '../../lib/pocketbase'
 import { formatGradeOrdinal } from '../../utils/gradeUtils'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
-import { useAdminSessions, type AidPrograms } from '../../hooks/useAdminSessions'
-import { useAidApprovedRules } from '../../hooks/camperships/useAidRules'
+import { useAdminSessions } from '../../hooks/useAdminSessions'
 import { useSeasonFacts, useSetSessionPrices } from '../../hooks/useSeasonFacts'
-import { resolveProgram } from '../camperships/season/rules/programsCostsModel'
 import { queryKeys, userDataOptions } from '../../utils/queryKeys'
 import { invalidateServerCaches } from '../../utils/queryClient'
 import type { ConfigRecord } from '../../types/pocketbase-types'
@@ -107,19 +105,21 @@ function useBudgetConfig(year: number) {
 export function SessionConfigTable() {
   const { currentYear } = useCurrentYear()
   const queryClient = useQueryClient()
-  // The approved aid rules say which sessions a program claims; those get a price row even when the table would
-  // not list them. Anyone without the aid view permission reads no rules, and so sees the table's own rows.
-  const { data: approvedRules } = useAidApprovedRules(null)
-  const programs = useMemo<AidPrograms | undefined>(() => {
-    const content = approvedRules?.sections.find((sec) => sec.section === 'programs')?.content
-    return content !== null && typeof content === 'object' ? (content as AidPrograms) : undefined
-  }, [approvedRules])
+  // The season read says which sessions an approved aid program claims (and which are per person), so a registrar
+  // without the aid view permission sees the same rows as finance.
+  const { data: facts, isError: factsError } = useSeasonFacts(currentYear)
+  const claimedIds = useMemo(
+    () =>
+      facts === undefined
+        ? undefined
+        : new Set(facts.prices.filter((p) => p.aid_claimed).map((p) => p.cm_id)),
+    [facts]
+  )
   const {
     data: sessions,
     isLoading: sessionsLoading,
     error: sessionsError,
-  } = useAdminSessions(currentYear, programs)
-  const { data: facts, isError: factsError } = useSeasonFacts(currentYear)
+  } = useAdminSessions(currentYear, claimedIds)
   const setPrices = useSetSessionPrices(currentYear)
   // A locked season (Round 1 has posted) refuses prices; they show read-only. The registration figures never lock.
   const pricesLocked = facts?.locked === true
@@ -154,22 +154,7 @@ export function SessionConfigTable() {
       if (!sessionData) return []
 
       const priceOf = (cmId: number) => factsData?.prices.find((p) => p.cm_id === cmId)
-      const perPersonOf = (cmId: number, type: string, parentId: unknown) => {
-        if (programs === undefined) return false
-        const parent = sessionData.find((x) => x.cm_id === Number(parentId ?? 0))
-        const key = resolveProgram(
-          { programs, cost: {}, pools: {} },
-          cmId,
-          type,
-          parent === undefined ? undefined : { cmId: parent.cm_id, type: parent.session_type }
-        )
-        const program = key === null ? undefined : programs[key]
-        return (
-          program !== undefined &&
-          program.open_to_aid !== false &&
-          program.cost_source === 'per_person'
-        )
-      }
+      const perPersonOf = (cmId: number) => priceOf(cmId)?.per_person === true
 
       const result: SessionRow[] = []
       const teenTypesSeen = new Set<string>()
@@ -230,7 +215,7 @@ export function SessionConfigTable() {
             family_rate_infant: own?.family_rate_infant ?? null,
             priceCmIds: [cmId],
             aidOnly: true,
-            perPerson: perPersonOf(cmId, sType, rec['parent_id']),
+            perPerson: perPersonOf(cmId),
           })
           continue
         }
@@ -255,13 +240,13 @@ export function SessionConfigTable() {
           family_rate_infant: own?.family_rate_infant ?? null,
           priceCmIds: [cmId],
           aidOnly: false,
-          perPerson: perPersonOf(cmId, sType, rec['parent_id']),
+          perPerson: perPersonOf(cmId),
         })
       }
 
       return result
     },
-    [programs]
+    []
   )
 
   useEffect(() => {

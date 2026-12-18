@@ -20,9 +20,6 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
     isAuthLoading: false,
   }),
 }))
-vi.mock('../../hooks/camperships/useAidRules', () => ({
-  useAidApprovedRules: () => ({ data: undefined }),
-}))
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: '1' }, isLoading: false }),
 }))

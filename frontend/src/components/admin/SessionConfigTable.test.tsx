@@ -21,21 +21,15 @@ vi.mock('../../hooks/useCurrentYear', () => ({
   useCurrentYear: () => ({ currentYear: 2026 }),
 }))
 
-// Prices read and write through the season-facts endpoint (fetchWithAuth); the approved aid rules say which
-// sessions a program claims. Both are served by the tests below.
-const { mockFetchWithAuth, approved } = vi.hoisted(() => ({
-  mockFetchWithAuth: vi.fn(),
-  approved: { current: undefined as { sections: unknown[] } | undefined },
-}))
+// Prices read and write through the season-facts endpoint (fetchWithAuth), which also says which sessions an
+// approved aid program claims (`aid_claimed`, `per_person`), so the screen reads no aid rules of its own.
+const { mockFetchWithAuth } = vi.hoisted(() => ({ mockFetchWithAuth: vi.fn() }))
 vi.mock('../../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({
     fetchWithAuth: (...args: unknown[]) => mockFetchWithAuth(...args),
     isAuthenticated: true,
     isAuthLoading: false,
   }),
-}))
-vi.mock('../../hooks/camperships/useAidRules', () => ({
-  useAidApprovedRules: () => ({ data: approved.current }),
 }))
 
 const jsonResponse = (status: number, body: unknown): Response =>
@@ -46,12 +40,20 @@ interface PriceRow {
   price: number | null
   family_rate_standard: number | null
   family_rate_infant: number | null
+  aid_claimed: boolean
+  per_person: boolean
 }
-const priceRow = (cm_id: number, price: number | null = null): PriceRow => ({
+const priceRow = (
+  cm_id: number,
+  price: number | null = null,
+  claim: { aid_claimed?: boolean; per_person?: boolean } = {}
+): PriceRow => ({
   cm_id,
   price,
   family_rate_standard: null,
   family_rate_infant: null,
+  aid_claimed: claim.aid_claimed ?? false,
+  per_person: claim.per_person ?? false,
 })
 
 /** Serve GET /api/season-facts/2026; a PUT answers with the same facts. */
@@ -63,11 +65,6 @@ function serveFacts(facts: { locked: boolean; prices: PriceRow[] }) {
 
 const putCalls = () =>
   mockFetchWithAuth.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === 'PUT')
-
-/** The approved rules, as the aid rules endpoint sends them: one `programs` section. */
-const approvedPrograms = (programs: Record<string, unknown>) => ({
-  sections: [{ section: 'programs', content: programs }],
-})
 
 // Mock useAuth (needed by useAdminSessions auth guard)
 vi.mock('../../contexts/AuthContext', () => ({
@@ -183,7 +180,6 @@ const mockBudgetConfigRecords = [
 describe('SessionConfigTable', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    approved.current = undefined
     serveFacts({ locked: false, prices: [priceRow(1001, 3500), priceRow(1002, 7000)] })
     mockCollection.mockReturnValue({
       getFullList: mockGetFullList,
@@ -1088,7 +1084,6 @@ describe('SessionConfigTable prices', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    approved.current = undefined
     serveFacts({ locked: false, prices: [priceRow(1001, 3500), priceRow(1002, 7000)] })
     mockCollection.mockReturnValue({
       getFullList: mockGetFullList,
@@ -1149,8 +1144,9 @@ describe('SessionConfigTable prices', () => {
 
   it('family camp rows show both rates and refuse one alone', async () => {
     const user = userEvent.setup()
-    approved.current = approvedPrograms({
-      family: { label: 'Family', session_cm_ids: [4001], cost_source: 'per_person' },
+    serveFacts({
+      locked: false,
+      prices: [priceRow(1001, 3500), priceRow(4001, null, { aid_claimed: true, per_person: true })],
     })
     loadTable()
     const standard = await screen.findByRole('spinbutton', { name: /Family Weekend.*standard/i })
@@ -1209,9 +1205,13 @@ describe('SessionConfigTable prices', () => {
   })
 
   it('aid-only sessions appear with only the price columns', async () => {
-    approved.current = approvedPrograms({
-      family: { label: 'Family', session_cm_ids: [4001], cost_source: 'per_person' },
-      camp: { label: 'Camp', session_cm_ids: [1004], cost_source: 'catalog' },
+    serveFacts({
+      locked: false,
+      prices: [
+        priceRow(1001, 3500),
+        priceRow(1004, null, { aid_claimed: true }),
+        priceRow(4001, null, { aid_claimed: true, per_person: true }),
+      ],
     })
     loadTable()
     await screen.findByText('Family Weekend')
@@ -1232,8 +1232,10 @@ describe('SessionConfigTable prices', () => {
   })
 
   it('leaves a session no program claims off the table', async () => {
-    approved.current = approvedPrograms({
-      camp: { label: 'Camp', session_cm_ids: [1001], cost_source: 'catalog' },
+    // Only the table's own session is claimed; the other rows exist but no program claims them.
+    serveFacts({
+      locked: false,
+      prices: [priceRow(1001, 3500, { aid_claimed: true }), priceRow(1004), priceRow(4001)],
     })
     loadTable()
     await screen.findByText('Taste of Camp')
