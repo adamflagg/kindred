@@ -355,14 +355,14 @@ describe('the sandbox (§S5 E–G)', () => {
     expect(screen.getByText('$243,550')).toBeInTheDocument()
     pricing = {
       error: new AidApiError(
-        "2027's approved rules set no application deadline (milestones): choose a received-through date",
+        '2027 has no aid application deadline: set it on Manage › Registration, or choose a received-through date',
         422
       ),
       isPlaceholderData: false,
       isFetching: false,
     }
     act(() => rerenderWork())
-    expect(screen.getByText(/set no application deadline/)).toBeInTheDocument()
+    expect(screen.getByText(/has no aid application deadline/)).toBeInTheDocument()
     expect(screen.getByText('$243,550')).toBeInTheDocument()
   })
 
@@ -588,7 +588,7 @@ describe('a refused Price ▾ read (CodeRabbit on #3047; lead #29 ruling 3)', ()
     renderAt()
     pricing = {
       error: new AidApiError(
-        "2027's approved rules set no application deadline (milestones): choose a received-through date",
+        '2027 has no aid application deadline: set it on Manage › Registration, or choose a received-through date',
         422
       ),
       isPlaceholderData: false,

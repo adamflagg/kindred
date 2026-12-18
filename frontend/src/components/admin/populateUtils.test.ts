@@ -220,6 +220,17 @@ describe('buildPreview', () => {
     expect(result.registrationDates[0]!.existingValue).toBeNull()
   })
 
+  it('does not carry the aid application deadline (only the API may write it)', () => {
+    const prevRegDates = [
+      makeConfig('registration', '2025', 'priority_reg_date', '2024-11-10'),
+      makeConfig('registration', '2025', 'aid_application_deadline', '2025-03-01'),
+    ]
+
+    const result = buildPreview(matches, prevRegDates, [], [], [], [], [], 2026)
+
+    expect(result.registrationDates.map((d) => d.key)).toEqual(['priority_reg_date'])
+  })
+
   it('marks registration dates as existing when current-year config exists', () => {
     const prevRegDates = [makeConfig('registration', '2025', 'priority_reg_date', '2024-11-10')]
     const curRegDates = [makeConfig('registration', '2026', 'priority_reg_date', '2025-11-09')]

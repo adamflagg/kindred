@@ -4,7 +4,7 @@ D138). Pure.
 One of the two reporting controls that replace the sheet's manual Include freeze, for modeling:
 
   "Through the Round 1 deadline"  only requests received by the season's Round 1 application deadline
-                                  (`milestones.application_deadline` in the approved rules);
+                                  (the season's aid deadline, set on Manage › Registration, #3236);
   "Received through <date>"       only requests received on or before a chosen date.
 
 Off by default, applied only when a figure is read. When on, every figure it affects carries a `RequestSetNote`,

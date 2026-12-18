@@ -7,7 +7,7 @@ import type { DefinitionNote } from '../../../../kit/DefinitionNotes'
 import type { PillTone } from '../../../../kit/kitStyles'
 import { SECTION_TITLES, type StatusWords } from './rulesModel'
 
-export type CardKey = ApiAidRulesSection | 'tiergrid' | 'programs_costs'
+export type CardKey = ApiAidRulesSection | 'tiergrid' | 'programs_costs' | 'aid_deadline'
 
 export interface ChapterDef {
   readonly n: number
@@ -37,7 +37,7 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { n: 3, key: 'r3', title: 'Round 3', group: 'Awards', cards: ['round3'] },
   { n: 4, key: 'checks', title: 'Checks', group: 'Awards', cards: ['quality_checks'] },
   { n: 5, key: 'programs', title: 'Programs', group: 'Setup', cards: ['programs_costs'] },
-  { n: 6, key: 'dates', title: 'Dates', group: 'Setup', cards: ['milestones'] },
+  { n: 6, key: 'dates', title: 'Dates', group: 'Setup', cards: ['aid_deadline'] },
   { n: 7, key: 'grants', title: 'Grants', group: 'Setup', cards: ['grants'] },
 ]
 
@@ -47,7 +47,9 @@ export function sectionsOf(chapter: ChapterDef): ApiAidRulesSection[] {
       ? [...GRID_PARTS]
       : card === 'programs_costs'
         ? ['programs', 'cost']
-        : [card]
+        : card === 'aid_deadline'
+          ? []
+          : [card]
   )
 }
 

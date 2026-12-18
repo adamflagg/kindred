@@ -40,6 +40,7 @@ import { DefinitionNotes } from '../../../../kit/DefinitionNotes'
 import { SEASON_CARD } from '../seasonStyles'
 import { ApprovePanel, SeasonNotice, UnlockPanel } from '../SeasonChrome'
 import { useSeasonChrome } from '../seasonChrome'
+import { AidDeadlineCard } from './AidDeadlineCard'
 import { BudgetPointer } from './BudgetPointer'
 import { Chapter } from './Chapter'
 import { ChapterBar } from './ChapterBar'
@@ -786,11 +787,15 @@ function ChaptersBody({
                       }
                     >
                       {chapter.cards.map((card) =>
-                        card === 'tiergrid'
-                          ? gridCard()
-                          : card === 'programs_costs'
-                            ? programsCostsCard()
-                            : sectionCard(card)
+                        card === 'tiergrid' ? (
+                          gridCard()
+                        ) : card === 'programs_costs' ? (
+                          programsCostsCard()
+                        ) : card === 'aid_deadline' ? (
+                          <AidDeadlineCard key={card} year={year} />
+                        ) : (
+                          sectionCard(card)
+                        )
                       )}
                     </Chapter>
                   )

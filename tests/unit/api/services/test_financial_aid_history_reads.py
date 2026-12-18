@@ -4,15 +4,18 @@ pays for them. Fictional only."""
 from __future__ import annotations
 
 from collections.abc import Collection
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 
+from api.services import financial_aid_history_reads as history_module
 from api.services.financial_aid_history_reads import SeasonHistoryReads, fetch_decision_events
 from api.services.financial_aid_rules_service import PRICING_SECTIONS
+from tests.unit.api.services.decisions_fakes import approved
+from tests.unit.api.services.season_facts_fakes import FakeFacts
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules
 
 
@@ -65,3 +68,26 @@ async def test_the_round_reads_take_the_rules_that_priced_the_season_at_each_pla
     assert calls == [(2027, tuple(PRICING_SECTIONS), frozenset({early, late}))]
     assert await reads.fetch_pricing_rules_at(2027, []) == {}
     assert len(calls) == 1  # nothing to replay, nothing read
+
+
+@pytest.mark.asyncio
+async def test_history_reads_reads_the_deadline_from_the_season_facts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#3236: Season › History's default rules (the rules service's as-of replay) carry the season's facts, as the
+    pricing they replay did; the fixture document stores 2031-02-01."""
+    at = datetime(2031, 3, 1, tzinfo=UTC)
+    facts = FakeFacts({2031: date(2031, 2, 20)})
+
+    class _Replay:
+        def __init__(self, store: Any) -> None:
+            pass
+
+        async def approved_as_of_each(
+            self, year: int, sections: Collection[str], ats: Collection[datetime]
+        ) -> tuple[dict[datetime, Any], frozenset[datetime]]:
+            return dict.fromkeys(ats, approved(fictional_rules())), frozenset()
+
+    monkeypatch.setattr(history_module, "FinancialAidRulesService", _Replay)
+    monkeypatch.setattr(history_module, "SeasonFactsRepository", lambda pb: facts)
+    found = await SeasonHistoryReads(MagicMock()).fetch_pricing_rules_at(2031, [at])
+    assert found[at] is not None
+    assert found[at].milestones.application_deadline == date(2031, 2, 20)  # type: ignore[union-attr]

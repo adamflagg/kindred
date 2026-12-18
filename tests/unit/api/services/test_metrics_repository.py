@@ -480,6 +480,20 @@ class TestMetricsRepositoryFetchRegistrationDates:
             await MetricsRepository(mock_pb).fetch_registration_dates(2025, strict=True)
 
     @pytest.mark.asyncio
+    async def test_registration_dates_ignore_other_keys(self) -> None:
+        from types import SimpleNamespace
+
+        from api.services.metrics_repository import MetricsRepository
+
+        mock_pb = MagicMock()
+        mock_pb.collection.return_value.get_full_list.return_value = [
+            SimpleNamespace(config_key="priority_reg_date", value="2027-01-05"),
+            SimpleNamespace(config_key="aid_application_deadline", value="2027-03-01"),
+        ]
+
+        assert await MetricsRepository(mock_pb).fetch_registration_dates(2027) == {"priority_reg_date": "2027-01-05"}
+
+    @pytest.mark.asyncio
     async def test_a_strict_read_of_no_config_is_still_empty(self) -> None:
         from api.services.metrics_repository import MetricsRepository
 

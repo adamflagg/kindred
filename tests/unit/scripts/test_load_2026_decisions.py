@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 from openpyxl import Workbook
@@ -29,6 +30,8 @@ from bunking.financial_aid.rules import AidRules
 from scripts.financial_aid import load_2026_decisions as loader
 from scripts.financial_aid.load_2026_decisions import LOADER, LoadRequest, SheetAward, plan_load, plan_writes
 from scripts.financial_aid.parity_check import CALC_COLUMNS, GRANT_COLUMNS, RAW_COLUMNS, REF_COLUMNS, ParityConfig
+from tests.unit.api.services.decisions_fakes import approved
+from tests.unit.api.services.season_facts_fakes import FakeFacts
 from tests.unit.bunking.financial_aid.fixtures import app, fictional_rules, req, with_lever
 
 EMMA = "reqemma00000001"
@@ -1527,3 +1530,26 @@ def test_pinned_twr_credits_and_a_pinned_repost_load_each_request_at_campminders
     assert plan.campminder_unplaced == Decimal(0)
     assert "campminder_differs" not in _kinds(plan)
     assert "campminder_unplaced" not in _kinds(plan)
+
+
+@pytest.mark.asyncio
+async def test_load_2026_decisions_reads_the_deadline_from_the_season_facts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#3236: the rules the load prices with carry the season's facts, as the live season's do; the fixture document
+    stores 2031-02-01."""
+    stored = approved(fictional_rules(), version=4)
+
+    class _Rules:
+        def __init__(self, store: Any) -> None:
+            pass
+
+        async def latest_approved(self, year: int, sections: Any) -> Any:
+            return stored
+
+    facts = FakeFacts({2031: date(2031, 2, 20)})
+    monkeypatch.setattr(loader, "authenticate_pocketbase", lambda url: MagicMock())
+    monkeypatch.setattr(loader, "FinancialAidRulesService", _Rules)
+    monkeypatch.setattr(loader, "SeasonFactsRepository", lambda pb: facts)
+    found = await loader.PocketBaseStore().rules(2031)
+    assert found is not None
+    document, version = found
+    assert (document.milestones.application_deadline, version) == (date(2031, 2, 20), 4)

@@ -27,6 +27,8 @@ from api.services.financial_aid_grants_service import GrantsService
 from api.services.financial_aid_intake_repository import FinancialAidIntakeRepository
 from api.services.financial_aid_intake_service import INTAKE_CLOSED_SEASON, FinancialAidIntakeService, IntakeReport
 from api.services.financial_aid_rules_service import AidRulesRepository, FinancialAidRulesService
+from api.services.season_facts_repository import SeasonFactsRepository
+from api.services.season_facts_rules import SeasonFactsRules
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.geo_normalizer.normalizer import normalize_values
 from bunking.logging_config import TRACE, get_logger
@@ -300,6 +302,11 @@ async def _date_raised_holds(year: int) -> int:
 # --- Campership ledger ticks (sub-project 10b, D78) ---
 
 
+def _pricing_rules() -> SeasonFactsRules:
+    """The approved rules with the season's facts (#3236) written over them, as every staff read prices."""
+    return SeasonFactsRules(FinancialAidRulesService(AidRulesRepository(pb)), SeasonFactsRepository(pb))
+
+
 class FinancialAidLedgerTicksRun(BaseModel):
     year: int = Field(ge=2017, le=2100)
 
@@ -321,7 +328,7 @@ async def run_financial_aid_ledger_ticks(body: FinancialAidLedgerTicksRun) -> Le
     repository = FinancialAidDecisionsRepository(pb)
     service = FinancialAidDecisionsService(
         repository,
-        FinancialAidRulesService(AidRulesRepository(pb)),
+        _pricing_rules(),
         GrantsService(GrantsRepository(pb)).register_rows,
         match_intake=FinancialAidCaseworkService(repository),
     )
@@ -350,7 +357,7 @@ async def record_grant_placements(body: GrantPlacementsRun) -> dict[str, int]:
     record commits as system:grant-placement, which changes nothing a season prices)."""
     service = FinancialAidDecisionsService(
         FinancialAidDecisionsRepository(pb),
-        FinancialAidRulesService(AidRulesRepository(pb)),
+        _pricing_rules(),
         GrantsService(GrantsRepository(pb)).register_rows,
     )
     return asdict(await service.record_placements(body.year))

@@ -10,14 +10,14 @@ All are Pacific wall-clock time.
 
     uv run python -m scripts.financial_aid.load_arrival_curve --workbook <path> --year 2026 [--deadline 2026-02-04] [--write]
 
-The anchor is --deadline, else the year's approved milestones.application_deadline (read through the superuser
-client), else Jan 1 (stored as "calendar"). Without --write nothing is written; with it the season's row in
-aid_arrival_curves is replaced (a re-run with the same figures writes nothing). It is run once for 2026 by the owner's
-prod agent, and again for a prior year only if that year's workbook turns up. It never runs in CD and ships no data;
-the workbook never enters any repository.
+The anchor is --deadline, else the season's aid application deadline as set on Manage › Registration (#3236; read
+through the superuser client), else Jan 1 (stored as "calendar"). Without --write nothing is written; with it the
+season's row in aid_arrival_curves is replaced (a re-run with the same figures writes nothing). It is run once for 2026
+by the owner's prod agent, and again for a prior year only if that year's workbook turns up. It never runs in CD and
+ships no data; the workbook never enters any repository.
 
 Environment: --write refuses unless POCKETBASE_URL is set, and needs POCKETBASE_URL, POCKETBASE_ADMIN_EMAIL and
-POCKETBASE_ADMIN_PASSWORD. A dry run WITHOUT --deadline also reads the approved deadline from PocketBase (read-only,
+POCKETBASE_ADMIN_PASSWORD. A dry run WITHOUT --deadline also reads the season's deadline from PocketBase (read-only,
 harmless: it prints only that date), so it needs the same variables, else the local dev server. With --deadline a dry
 run touches no PocketBase.
 
@@ -41,7 +41,7 @@ import openpyxl
 from openpyxl.utils.exceptions import InvalidFileException
 
 from api.services.financial_aid_arrival_curves_repository import ArrivalCurveRepository
-from api.services.financial_aid_rules_service import AidRulesRepository, FinancialAidRulesService
+from api.services.season_facts_repository import SeasonFactsRepository
 from bunking.financial_aid.arrival import ArrivalCurve, calendar_anchor, camp_date_of, curve_from_dates
 from pocketbase import PocketBase
 from scripts.utils.auth import authenticate_pocketbase
@@ -131,11 +131,9 @@ def _client() -> PocketBase:  # authenticated from the environment
     return authenticate_pocketbase(os.getenv("POCKETBASE_URL", "http://localhost:8090"))
 
 
-async def approved_deadline(year: int) -> date | None:
-    approved = await FinancialAidRulesService(AidRulesRepository(_client(), read_only=True)).latest_approved(
-        year, ["milestones"]
-    )
-    return approved.document.milestones.application_deadline if approved is not None else None
+async def season_deadline(year: int) -> date | None:
+    """The season's aid application deadline (#3236): a season fact, never a rules version's."""
+    return (await SeasonFactsRepository(_client()).fetch(year)).application_deadline
 
 
 async def save_curve(curve: ArrivalCurve) -> bool:
@@ -163,7 +161,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"{exc}. Nothing was written.", file=sys.stderr)
         return 2
     days = [camp_date_of(moment) for moment in moments]
-    deadline = args.deadline if args.deadline is not None else asyncio.run(approved_deadline(args.year))
+    deadline = args.deadline if args.deadline is not None else asyncio.run(season_deadline(args.year))
     curve = curve_from_dates(
         days,
         deadline if deadline is not None else calendar_anchor(args.year),

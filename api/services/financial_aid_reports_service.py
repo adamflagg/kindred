@@ -82,6 +82,7 @@ from api.services.financial_aid_reports_facts import (
     with_frozen_asks,
 )
 from api.services.financial_aid_reports_repository import StoredFigure, figure_fields
+from api.services.financial_aid_rules_service import SeasonFactsSource
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.received import edit_predecessors, received_dates, split_by_received
@@ -298,10 +299,12 @@ class FinancialAidReportsService:
         *,
         clock: Callable[[], datetime] | None = None,
         season_cache: AidSeasonCache | None = None,
+        facts: SeasonFactsSource,
     ) -> None:
         self._store = store
         self._rules = rules
         self._history = history
+        self._facts = facts  # the season's aid deadline (#3236): Manage › Registration's, never a rules document's
         self._clock: Callable[[], datetime] = clock or (lambda: datetime.now(UTC))
         self._decisions = FinancialAidDecisionsService(
             store, rules, register, clock=self._clock, season_cache=season_cache
@@ -325,11 +328,11 @@ class FinancialAidReportsService:
             )
         if through is not None:
             return RequestSet("date", through)
-        approved = await self._rules.latest_approved(year, ["milestones"])
-        deadline = approved.document.milestones.application_deadline if approved is not None else None
+        deadline = (await self._facts.fetch(year)).application_deadline
         if deadline is None:
             raise ReportsRefusedError(
-                f"{year}'s approved rules set no application deadline (milestones): choose a received-through date"
+                f"{year} has no aid application deadline: set it on Manage › Registration, "
+                "or choose a received-through date"
             )
         return RequestSet("round1_deadline", deadline)
 
@@ -683,9 +686,13 @@ class FinancialAidReportsService:
             received = await self._received(season)
             corrections = await self._store.fetch_corrections(season_year, None)
             document = season.rules.document if season.rules is not None else None
-            deadline = document.milestones.application_deadline if document is not None else None
-            if season_year < FIRST_RECEIVED_SEASON:
-                deadline = None  # no received dates to cut on (D138)
+            # The season's own deadline (#3236), whichever version priced it: no approval step, no rules version.
+            # Before FIRST_RECEIVED_SEASON there are no received dates to cut on (D138): not even fetched.
+            deadline = (
+                (await self._facts.fetch(season_year)).application_deadline
+                if season_year >= FIRST_RECEIVED_SEASON
+                else None
+            )
             cutoff = through if through is not None and season_year == year else deadline
             requests = report_requests(season, received=received, corrections=corrections)
             cutoff_requests: tuple[ReportRequest, ...] | None = None

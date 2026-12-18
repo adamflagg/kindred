@@ -875,6 +875,18 @@ class TestFetchRegistrationDates:
         assert result["open_reg_date"] == "2025-02-01"
 
     @pytest.mark.asyncio
+    async def test_registration_dates_ignore_other_keys(self, sql_db: sqlite3.Connection) -> None:
+        """A stored aid_application_deadline row is not a phase date."""
+        sql_db.execute(
+            "INSERT INTO config (id, category, subcategory, config_key, value) VALUES (?, ?, ?, ?, ?)",
+            ("cfg_aid_deadline", "registration", "2025", "aid_application_deadline", '"2025-03-01"'),
+        )
+        sql_db.commit()
+        repo = _make_repo(sql_db)
+        result = await repo.fetch_registration_dates(2025)
+        assert set(result) == {"priority_reg_date", "early_reg_date", "open_reg_date"}
+
+    @pytest.mark.asyncio
     async def test_empty_year(self, sql_db: sqlite3.Connection) -> None:
         """Year with no registration dates returns empty dict."""
         repo = _make_repo(sql_db)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
@@ -244,6 +244,21 @@ async def test_intake_rules_come_from_the_newest_version_with_programs_and_cost_
     rules = await FinancialAidIntakeRepository(pb).load_intake_rules(2031)
     assert rules is not None
     assert rules.year == 2031
+
+
+@pytest.mark.asyncio
+async def test_form_intake_reads_the_deadline_from_the_season_facts() -> None:
+    """#3236: intake's rules (form intake's price check, casework's Add a Request) carry the season's facts, not the
+    document's stored values (the fixture stores 2031-02-01)."""
+    rules = MagicMock()
+    rules.get_full_list.return_value = [_rules_row(1, ("programs", "cost"))]
+    config = MagicMock()
+    config.get_full_list.return_value = [SimpleNamespace(id="cfg000000000001", value="2031-02-20")]
+    pb = MagicMock()
+    pb.collection.side_effect = lambda name: {"aid_rules": rules, "config": config}[name]
+    found = await FinancialAidIntakeRepository(pb).load_intake_rules(2031)
+    assert found is not None
+    assert found.milestones.application_deadline == date(2031, 2, 20)
 
 
 @pytest.mark.asyncio

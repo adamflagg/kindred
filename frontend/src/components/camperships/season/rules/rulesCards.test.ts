@@ -58,14 +58,8 @@ describe('card content (spec §6.2 E)', () => {
     ])
   })
 
-  it('Dates opens with the Fix 1 line and holds the application deadline alone', () => {
-    const dates = CARD_SPECS.milestones!
-    expect(dates.lead).toBe(
-      'The application deadline is also the default "received through" date for reports and what-ifs.'
-    )
-    expect(dates.groups.map((g) => [g.head, g.rows.map((r) => r.label)])).toEqual([
-      [null, ['Application deadline']],
-    ])
+  it('has no Dates card: the aid deadline is edited on Manage › Registration (#3236)', () => {
+    expect(CARD_SPECS.milestones).toBeUndefined()
   })
 
   it('reads staff words for each choice', () => {

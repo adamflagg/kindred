@@ -153,13 +153,6 @@ export const CARD_SPECS: Readonly<Partial<Record<ApiAidRulesSection, CardSpec>>>
     groups: [],
     readOnly: [],
   },
-  milestones: {
-    lead: 'The application deadline is also the default "received through" date for reports and what-ifs.',
-    groups: [
-      { head: null, rows: [row(['application_deadline'], 'Application deadline', '', 'date?')] },
-    ],
-    readOnly: [],
-  },
   grants: {
     lead: null,
     groups: [

@@ -5,7 +5,9 @@ import toast from 'react-hot-toast'
 import { pb } from '../../lib/pocketbase'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
 import { queryKeys } from '../../utils/queryKeys'
-import { useRegistrationDates } from '../../hooks/useRegistrationDates'
+import { PHASE_DATE_KEYS, useRegistrationDates } from '../../hooks/useRegistrationDates'
+import { useSeasonFacts, useSetAidDeadline } from '../../hooks/useSeasonFacts'
+import { KIT_BTN, KIT_DATE_FIELD } from '../../kit/tokens'
 import { invalidateServerCaches } from '../../utils/queryClient'
 import type { ConfigRecord } from '../../types/pocketbase-types'
 
@@ -19,17 +21,17 @@ interface RegDateConfig {
 
 const REG_DATE_FIELDS: Array<Omit<RegDateConfig, 'id' | 'value'>> = [
   {
-    key: 'priority_reg_date',
+    key: PHASE_DATE_KEYS[0],
     label: 'Priority Registration',
     description: 'When priority/alumni registration opens',
   },
   {
-    key: 'early_reg_date',
+    key: PHASE_DATE_KEYS[1],
     label: 'Early Registration',
     description: 'When early registration opens',
   },
   {
-    key: 'open_reg_date',
+    key: PHASE_DATE_KEYS[2],
     label: 'Open Registration',
     description: 'When open/general registration opens',
   },
@@ -42,6 +44,27 @@ export function RegistrationDatesConfig() {
 
   const [dates, setDates] = useState<RegDateConfig[]>([])
   const [isSaving, setIsSaving] = useState(false)
+
+  // The aid application deadline is a season fact, not a phase date: it saves on its own row, through the
+  // season-facts endpoint, and locks once Round 1 posts. The phase dates above never lock.
+  const { data: facts } = useSeasonFacts(currentYear)
+  const setDeadline = useSetAidDeadline(currentYear)
+  const [deadlineEdit, setDeadlineEdit] = useState<{ year: number; value: string } | null>(null)
+  const savedDeadline = facts?.application_deadline ?? ''
+  const deadline = deadlineEdit?.year === currentYear ? deadlineEdit.value : savedDeadline
+  // A date input reads '' when cleared or half typed: that is never a save (there is no Clear), so a saved deadline
+  // cannot be deleted by a stray edit. A first deadline (nothing saved) still saves.
+  const deadlineChanged = deadline !== savedDeadline && deadline !== ''
+
+  const saveDeadline = () => {
+    setDeadline.mutate(deadline, {
+      onSuccess: () => {
+        setDeadlineEdit(null)
+        toast.success('Aid application deadline saved')
+      },
+      onError: (error) => toast.error(error.message),
+    })
+  }
 
   // Sync local state when data loads or year changes
   const buildDatesFromRecords = useCallback((records: ConfigRecord[] | undefined) => {
@@ -148,6 +171,41 @@ export function RegistrationDatesConfig() {
             <span className="text-muted-foreground text-xs">{date.description}</span>
           </div>
         ))}
+      </div>
+
+      <div className="border-border mt-6 space-y-2 border-t pt-4">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
+          <label htmlFor="aid_application_deadline" className="text-sm font-medium sm:w-48">
+            Aid application deadline
+          </label>
+          <input
+            id="aid_application_deadline"
+            type="date"
+            value={deadline}
+            disabled={facts === undefined || facts.locked}
+            onChange={(e) => setDeadlineEdit({ year: currentYear, value: e.target.value })}
+            className={KIT_DATE_FIELD}
+          />
+          <span className="text-muted-foreground text-xs">
+            Applications received through this day are Round 1. Also the default &quot;received
+            through&quot; date for aid reports and what-ifs.
+          </span>
+        </div>
+        {facts?.locked === true && (
+          <p className="text-muted-foreground text-xs">Locked: Round 1 has posted</p>
+        )}
+        {facts?.locked === false && deadlineChanged && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={saveDeadline}
+              disabled={setDeadline.isPending}
+              className={KIT_BTN}
+            >
+              {setDeadline.isPending ? 'Saving...' : 'Save deadline'}
+            </button>
+          </div>
+        )}
       </div>
 
       {hasChanges && (

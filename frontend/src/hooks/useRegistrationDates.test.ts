@@ -42,6 +42,16 @@ describe('useRegistrationDates', () => {
     )
   })
 
+  it('exposes only the three phase dates, not the aid application deadline', async () => {
+    mockGetFullList.mockResolvedValue([
+      { id: 'a', config_key: 'priority_reg_date', value: '2026-11-11' },
+      { id: 'b', config_key: 'aid_application_deadline', value: '2027-03-01' },
+    ])
+    const { result } = renderHook(() => useRegistrationDates(2027), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.data).toHaveLength(1))
+    expect(result.current.data?.map((r) => r.config_key)).toEqual(['priority_reg_date'])
+  })
+
   it('keys on the shared registration-dates key, so an Admin save refreshes every reader', () => {
     expect(queryKeys.registrationDatesConfig(2027)).toEqual(['registration-dates-config', 2027])
   })

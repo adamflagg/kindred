@@ -23,6 +23,7 @@ from api.services.financial_aid_rules_service import (
     FinancialAidRulesService,
     FingerprintsMismatchError,
     FixedSettingError,
+    MilestonesNotEditableError,
     NoSectionsNamedError,
     NotLatestVersionError,
     RulesHistoryIncompleteError,
@@ -1675,3 +1676,78 @@ async def test_a_first_tick_still_locks_a_done_seasons_sections() -> None:
     writes, not_locked = await _done_service(store).lock_writes(2031, 1, ["income"])
     assert len(writes) == 1
     assert not_locked == []
+
+
+# --- the aid deadline is no longer a rules edit (#3236) ----------------------------------------------------------
+
+
+async def _with_stored_deadline() -> tuple[FinancialAidRulesService, FakeStore]:
+    store = FakeStore()
+    service = FinancialAidRulesService(store, clock=lambda: AT)
+    await service.create_version(
+        with_lever(fictional_rules(), "milestones.application_deadline", "2031-02-01"), actor=FINANCE
+    )
+    return service, store
+
+
+@pytest.mark.asyncio
+async def test_a_milestones_save_is_refused() -> None:
+    service, store = await _with_stored_deadline()
+    with pytest.raises(MilestonesNotEditableError, match="Manage › Registration"):
+        await service.save_section(2031, 1, "milestones", {"application_deadline": "2031-03-01"}, actor=FINANCE)
+    assert store.rows[0].document["milestones"]["application_deadline"] == "2031-02-01"
+
+
+@pytest.mark.asyncio
+async def test_a_milestones_save_through_save_section_contents_is_refused() -> None:
+    service, _ = await _with_stored_deadline()
+    contents = {
+        "awards": fictional_rules_json()["awards"] | {"minimum": "150"},
+        "milestones": {"application_deadline": "2031-03-01"},
+    }
+    with pytest.raises(MilestonesNotEditableError):
+        await service.save_section_contents(2031, 1, contents, actor=FINANCE)  # type: ignore[arg-type]
+    assert (await service.load(2031)).document.awards.minimum != Decimal(150)  # a refused section writes nothing
+
+
+@pytest.mark.asyncio
+async def test_a_milestones_change_through_save_sections_is_refused() -> None:
+    service, _ = await _with_stored_deadline()
+    candidate = with_lever(fictional_rules(), "milestones.application_deadline", "2031-03-01")
+    with pytest.raises(MilestonesNotEditableError):
+        await service.save_sections(2031, 1, candidate, actor=FINANCE)
+
+
+@pytest.mark.asyncio
+async def test_a_milestones_change_through_the_whole_document_save_is_refused() -> None:
+    service, _ = await _with_stored_deadline()
+    candidate = with_lever(fictional_rules(), "milestones.application_deadline", "2031-03-01")
+    with pytest.raises(MilestonesNotEditableError):
+        await service.save(2031, 1, candidate, actor=FINANCE)
+
+
+@pytest.mark.asyncio
+async def test_a_milestones_change_through_a_promotion_is_refused() -> None:
+    service, _ = await _with_stored_deadline()
+    option = with_lever(fictional_rules(), "milestones.application_deadline", "2031-03-01")
+    with pytest.raises(MilestonesNotEditableError):
+        await service.promote(
+            2031, origin_version=1, document=option, base_version=1, acknowledged={}, actor=FINANCE, via="B2"
+        )
+
+
+@pytest.mark.asyncio
+async def test_a_save_that_leaves_milestones_as_stored_still_works() -> None:
+    """The editor may send every section; an unchanged milestones section (even one still carrying a deadline) is
+    ignored, so an ordinary save is never refused for it."""
+    service, _ = await _with_stored_deadline()
+    candidate = with_lever(
+        with_lever(fictional_rules(), "milestones.application_deadline", "2031-02-01"), "awards.minimum", "150"
+    )
+    saved = await service.save_sections(2031, 1, candidate, actor=FINANCE)
+    assert saved.version.document.awards.minimum == Decimal(150)
+    assert saved.version.document.milestones.application_deadline is not None  # the stored deadline still loads
+    ordinary = await service.save_section(
+        2031, 1, "awards", fictional_rules_json()["awards"] | {"minimum": "175"}, actor=FINANCE
+    )
+    assert ordinary.version.document.awards.minimum == Decimal(175)
