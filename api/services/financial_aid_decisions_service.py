@@ -4048,6 +4048,15 @@ class FinancialAidDecisionsService:
                 return LedgerTicksOut(
                     year=year, ticked=0, operation_id="", skipped=f"{year}'s pricing rules are not approved yet"
                 )
+            # PR B's deploy window (#3048): until the carry writes the season's camp_sessions prices, every request
+            # prices with no tuition, and a minimum award for an unknown cost would lock as Posted. A season with no
+            # session priced at all (no price, no Family Camp rate pair) waits; any priced season ticks as before.
+            cost = season.rules.document.cost
+            if not cost.tuition and not cost.family_rates:
+                logger.info("Aid ledger tick: prices not carried yet: skipped year=%s", year)
+                return LedgerTicksOut(
+                    year=year, ticked=0, operation_id="", skipped=f"{year}'s session prices are not carried yet"
+                )
             # The match job first (spec A v2, R-d, R-e, N10): what it records reprices Round 1, so the walk reads the
             # season again after it. Idempotent: a match recorded or a request made is there the next night.
             matched = await self._match_writes(season)
