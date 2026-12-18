@@ -21,7 +21,9 @@ export function mergePriorSummaries(
 
 /**
  * The comparison year's summaries keyed by the current session they match (`current_session_cm_id`),
- * falling back to the canonical name when there is no match id. Summaries sharing a key are merged.
+ * falling back to the canonical name when there is no match id. Summaries sharing a match id are
+ * merged. A name key keeps the last summary as it was: the pace card claims summaries by object
+ * identity, so a merged copy would leave name-keyed originals unclaimed and count them twice.
  */
 export function buildPriorSessionMap(
   summaries: readonly PriorYearSessionSummary[],
@@ -31,12 +33,13 @@ export function buildPriorSessionMap(
   if (comparisonYear == null) return map
   for (const summary of summaries) {
     if (summary.year !== comparisonYear) continue
-    const key =
-      summary.current_session_cm_id ??
-      (summary.session_name ? resolveSessionAlias(summary.session_name) : null)
-    if (key == null) continue
-    const existing = map.get(key)
-    map.set(key, existing ? mergePriorSummaries(existing, summary) : summary)
+    const id = summary.current_session_cm_id
+    if (id != null) {
+      const existing = map.get(id)
+      map.set(id, existing ? mergePriorSummaries(existing, summary) : summary)
+    } else if (summary.session_name) {
+      map.set(resolveSessionAlias(summary.session_name), summary)
+    }
   }
   return map
 }
