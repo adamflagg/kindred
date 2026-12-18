@@ -849,8 +849,9 @@ describe('countHits globalButtonClass and rawSup (kit capture 12a)', () => {
   })
 
   it('names the kit replacements', () => {
+    // Never a captured BUTTON_LOOK key: those are provisional, and new code uses the final parts.
     expect(KIT_REPLACEMENT.globalButtonClass).toBe(
-      'KIT_BTN / KIT_BTN2 / KIT_BTN_SM (kit/tokens.ts), or a captured BUTTON_LOOK key (kit/buttonLooks.ts)'
+      'KIT_BTN / KIT_BTN2 / KIT_BTN_SM / KIT_ROW_BTN (kit/tokens.ts)'
     )
     expect(KIT_REPLACEMENT.rawSup).toBe('DefRef (kit/DefinitionNotes.tsx)')
   })

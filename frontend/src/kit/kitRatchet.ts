@@ -71,8 +71,7 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   windowConfirm: 'askConfirm (kit/confirm.ts)',
   toastImport: 'toast (kit/toast.ts) and KitToaster (kit/Toaster.tsx)',
   nativeCheck: 'Checkbox / Radio (kit/Checkbox.tsx), ColorSwatchRadio, TickCheck or Toggle',
-  globalButtonClass:
-    'KIT_BTN / KIT_BTN2 / KIT_BTN_SM (kit/tokens.ts), or a captured BUTTON_LOOK key (kit/buttonLooks.ts)',
+  globalButtonClass: 'KIT_BTN / KIT_BTN2 / KIT_BTN_SM / KIT_ROW_BTN (kit/tokens.ts)',
   rawSup: 'DefRef (kit/DefinitionNotes.tsx)',
   provisional: 'a final kit piece (C2 merges it or marks it final)',
 }
