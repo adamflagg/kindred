@@ -1,8 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { menuItemClass } from '../../kit/menuStyles'
 import { NotesScopeFixture, PERSON, noteRow, scopeValue } from '../../test/notesScope'
 import { SubjectNoteMenuItem } from './SubjectNoteMenuItem'
+import source from './SubjectNoteMenuItem.tsx?raw'
 import { subjectKey } from './subjectNoteModel'
 
 describe('SubjectNoteMenuItem', () => {
@@ -55,5 +57,22 @@ describe('SubjectNoteMenuItem', () => {
       </NotesScopeFixture>
     )
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it("draws the camper card's context-menu row from the kit, with today's class string", () => {
+    render(
+      <NotesScopeFixture value={scopeValue()}>
+        <SubjectNoteMenuItem subject={PERSON} label="Emma Johnson" />
+      </NotesScopeFixture>
+    )
+    // Render-identical capture (R4 identifier swap): the kit row equals the literal this file held.
+    expect(screen.getByRole('button', { name: 'Add note…' }).className).toBe(
+      'hover:bg-muted/50 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors'
+    )
+    // Bound to the kit, so a C2 edit to the context row moves this row with its siblings.
+    expect(source).toContain("menuItemClass('context')")
+    expect(menuItemClass('context')).toBe(
+      screen.getByRole('button', { name: 'Add note…' }).className
+    )
   })
 })
