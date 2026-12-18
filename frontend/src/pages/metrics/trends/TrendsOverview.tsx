@@ -12,6 +12,7 @@
  * - Geographic distribution: city, school, synagogue (top 15 per category)
  */
 
+import { formatShortDate } from '../../../kit/dates'
 import { useMemo } from 'react'
 import { useHistoricalTrends, useRegistrationMetrics } from '../../../hooks/useMetrics'
 import { useRetentionTrends } from '../../../hooks/useRetentionTrends'
@@ -34,13 +35,6 @@ import { yearNoteCount, type LiveCompare } from '../../../components/metrics/yea
 import { readsThroughNextDay } from '../../../utils/priorityDay'
 import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
 
-const MONTH_DAY = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-})
-/** "2025-10-16" → "Oct 16": a calendar date, formatted in UTC so it never shifts a day. */
-const formatMonthDay = (isoDate: string) => MONTH_DAY.format(new Date(`${isoDate}T00:00:00Z`))
 import { useCompareYearFilter } from '../../../hooks/useCompareYearFilter'
 import {
   AnotherIdentityLine,
@@ -50,7 +44,7 @@ import { groupCounts } from '../../../components/metrics/genderNotes'
 import { genderGroupSegments } from '../../../components/metrics/genderColors'
 import { CHART_GREY, YEAR_PALETTE } from '../../../kit/charts/chartLook'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
-import { LoadingBlock } from '../../../kit/States'
+import { LoadingBlock, StateLine } from '../../../kit/States'
 import { Checkbox } from '@/kit/Checkbox'
 
 interface GroupedChartItem {
@@ -260,9 +254,9 @@ export default function TrendsOverview() {
 
   if (!data || data.years.length === 0) {
     return (
-      <div className="text-muted-foreground flex items-center justify-center py-12">
+      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
         No historical data available for previous years.
-      </div>
+      </StateLine>
     )
   }
 
@@ -414,7 +408,7 @@ export default function TrendsOverview() {
               <>
                 <b className="text-foreground font-semibold">vs same point last year.</b> The{' '}
                 {currentYear} retention point and the {currentYear} row are compared with each
-                earlier year at the same registration day ({formatMonthDay(samePoint.asOf)}).
+                earlier year at the same registration day ({formatShortDate(samePoint.asOf)}).
               </>
             ) : (
               <>

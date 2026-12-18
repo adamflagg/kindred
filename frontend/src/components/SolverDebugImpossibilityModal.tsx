@@ -10,6 +10,8 @@ import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Chip } from '../kit/Chip'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { ErrorPanel } from '../kit/States'
 
 type Bucket = 'material_parent' | 'immaterial_parent' | 'staff'
 type BucketFilter = 'all' | Bucket
@@ -480,19 +482,22 @@ export default function SolverDebugImpossibilityModal({
         <BunkRequestProvider sessionCmId={sessionCmId}>
           <ErrorBoundary
             fallback={(error, reset) => (
-              <div className="fixed inset-y-0 right-0 z-50 m-4 max-w-md rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
-                <p>Couldn&apos;t load camper details: {error.message}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    reset()
-                    setSelectedCamperId(null)
-                  }}
-                  className="mt-2 rounded bg-red-600 px-3 py-1 text-white"
-                >
-                  Close
-                </button>
-              </div>
+              <ErrorPanel
+                variant="camperDetailDocked"
+                title={<>Couldn&apos;t load camper details: {error.message}</>}
+                action={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      reset()
+                      setSelectedCamperId(null)
+                    }}
+                    className={`${BUTTON_LOOK.retryRed} mt-2`}
+                  >
+                    Close
+                  </button>
+                }
+              />
             )}
           >
             <Suspense fallback={null}>

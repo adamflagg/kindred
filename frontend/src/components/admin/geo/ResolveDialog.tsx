@@ -15,6 +15,7 @@ import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Search, Plus, MapPin } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
+import { StateLine } from '../../../kit/States'
 import { Modal } from '../../../kit/Modal'
 import { Checkbox } from '../../../kit/Checkbox'
 import { SearchPickList, SearchPickRow } from '../../../kit/SearchPanel'
@@ -22,6 +23,7 @@ import { useAllCanonicals, useCreateOverride } from '../../../hooks/useGeoData'
 import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
 import type { OverrideCreateData, CanonicalEntry } from '../../../services/geoService'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
 
 interface ResolveDialogProps {
   open: boolean
@@ -174,7 +176,7 @@ export function ResolveDialog({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="latitude" className="text-foreground mb-1 block text-sm font-medium">
+              <label htmlFor="latitude" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
                 Latitude
               </label>
               <input
@@ -188,7 +190,7 @@ export function ResolveDialog({
               />
             </div>
             <div>
-              <label htmlFor="longitude" className="text-foreground mb-1 block text-sm font-medium">
+              <label htmlFor="longitude" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
                 Longitude
               </label>
               <input
@@ -291,15 +293,17 @@ export function ResolveDialog({
             searchAll &&
             searchQuery.trim().length > 0 &&
             searchQuery.trim().length < 3 && (
-              <p className="text-muted-foreground px-2 text-sm">
+              <StateLine tone="mutedSm" className="px-2">
                 Type 3+ characters to search all entries.
-              </p>
+              </StateLine>
             )}
 
           {filteredResults.length === 0 &&
             (!searchAll || searchQuery.trim().length >= 3) &&
             searchQuery.trim() && (
-              <p className="text-muted-foreground px-2 text-sm">No matching entries found.</p>
+              <StateLine tone="mutedSm" className="px-2">
+                No matching entries found.
+              </StateLine>
             )}
 
           {/* Save selected + Create new */}
@@ -328,10 +332,7 @@ export function ResolveDialog({
         /* Mode A: Create new canonical form */
         <div className="space-y-4">
           <div>
-            <label
-              htmlFor="canonical-name"
-              className="text-foreground mb-1 block text-sm font-medium"
-            >
+            <label htmlFor="canonical-name" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
               Name
             </label>
             <input
@@ -349,7 +350,7 @@ export function ResolveDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="city" className="text-foreground mb-1 block text-sm font-medium">
+              <label htmlFor="city" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
                 City
               </label>
               <input
@@ -361,7 +362,7 @@ export function ResolveDialog({
               />
             </div>
             <div>
-              <label htmlFor="state" className="text-foreground mb-1 block text-sm font-medium">
+              <label htmlFor="state" className={`${KIT_CAPTION_LOOKS.stack} mb-1`}>
                 State
               </label>
               <input

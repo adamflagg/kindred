@@ -2,6 +2,7 @@
  * Board notes -- the rules, as pure functions: one session's note, layered
  * plans.
  */
+import { formatDateLook } from '../../kit/dateFormats'
 import type { NoteSubject, SubjectNoteRow } from '../../types/subjectNotes'
 import type { PartyIdentity } from '../weekend/partyKey'
 
@@ -134,8 +135,6 @@ function asUtcIso(timestamp: string): string {
 export function editedLine(row: SubjectNoteRow | undefined, timeZone?: string): string {
   if (!row) return 'Nothing saved yet'
   const when = new Date(asUtcIso(row.updated))
-  const date = Number.isNaN(when.getTime())
-    ? ''
-    : when.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone })
+  const date = Number.isNaN(when.getTime()) ? '' : formatDateLook(when, 'usMonthDay', timeZone)
   return [date ? `edited ${date}` : '', row.updated_by].filter(Boolean).join(' · ')
 }

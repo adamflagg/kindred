@@ -25,11 +25,12 @@ import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
 import { Chip } from '../kit/Chip'
 import { CsvButton } from '../kit/CsvButton'
 import type { ChipTone } from '../kit/chipLooks'
-import { LoadingBlock } from '../kit/States'
+import { EmptyPanel, LoadingBlock } from '../kit/States'
 import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
 import { ToolbarRow } from '../kit/ToolbarParts'
 import { ToolbarSearch } from '../kit/ToolbarSearch'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 // Bunk area color based on bunk prefix with dark mode support
 function bunkAreaTone(bunkName: string | undefined): ChipTone | undefined {
@@ -259,7 +260,7 @@ export default function CampersView({
             {(hasActiveFilters || searchTerm) && (
               <button
                 onClick={clearAllFilters}
-                className="rounded-lg bg-red-500 p-2 text-white shadow-sm transition-colors hover:bg-red-600"
+                className={BUTTON_LOOK.redIcon}
                 title="Clear filters"
               >
                 <X className="h-4 w-4" />
@@ -330,25 +331,22 @@ export default function CampersView({
         {!isTableVisible ? (
           <LoadingBlock variant="campersAlt">Loading campers...</LoadingBlock>
         ) : filteredCampers.length === 0 ? (
-          <div className="px-6 py-16 text-center">
-            <div className="dark:bg-muted mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-stone-100">
-              <Users className="dark:text-muted-foreground h-8 w-8 text-stone-400" />
-            </div>
-            <h3 className="dark:text-foreground mb-1 text-lg font-semibold text-stone-700">
-              No campers found
-            </h3>
-            <p className="dark:text-muted-foreground mb-4 text-stone-500">
-              Try adjusting your search or filters
-            </p>
-            {(hasActiveFilters || searchTerm) && (
-              <button
-                onClick={clearAllFilters}
-                className="text-forest-600 hover:text-forest-700 dark:text-forest-400 dark:hover:text-forest-300 font-medium"
-              >
-                Clear all filters
-              </button>
-            )}
-          </div>
+          <EmptyPanel
+            variant="campersAlt"
+            icon={Users}
+            title="No campers found"
+            detail="Try adjusting your search or filters"
+            action={
+              (hasActiveFilters || searchTerm) && (
+                <button
+                  onClick={clearAllFilters}
+                  className="text-forest-600 hover:text-forest-700 dark:text-forest-400 dark:hover:text-forest-300 font-medium"
+                >
+                  Clear all filters
+                </button>
+              )
+            }
+          />
         ) : (
           <div ref={parentRef} className="overflow-auto" style={{ height: '600px' }}>
             <div

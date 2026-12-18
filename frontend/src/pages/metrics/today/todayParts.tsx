@@ -10,7 +10,7 @@ import { formatCount } from '../../../utils/numberFormat'
 import { DELTA_INK, deltaInk, type DeltaKind } from '../../../utils/deltaTokens'
 import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../../utils/priorityDay'
 import { foldedLine } from './todayModel'
-import { LoadingBlock } from '../../../kit/States'
+import { LoadingBlock, StateLine } from '../../../kit/States'
 
 /**
  * A change against last year in the app-wide delta tokens: "▲ 5", "▼ 22", "level", or "—" when last
@@ -82,7 +82,11 @@ export function CardState<T>({
   }
   if (query.error) return <LoadError label={label} error={query.error} onRetry={onRetry} />
   if (query.data === undefined) {
-    return <div className="text-muted-foreground py-8 text-center text-sm">No {label} data yet</div>
+    return (
+      <StateLine tone="mutedSm" as="div" className="py-8 text-center">
+        No {label} data yet
+      </StateLine>
+    )
   }
   return (
     <Busy busy={query.isPlaceholderData} what={busyWhat}>

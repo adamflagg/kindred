@@ -6,6 +6,7 @@ import { useAidSessionNames } from '../../../hooks/camperships/useAidSessionName
 import { hasStatus } from '../../../services/camperships/aidApi'
 import type { ApiAidHistoryOperation, ApiAidHistoryRow } from '../../../types/api-types'
 import type { AidView } from '../view/asOf'
+import { StateLine } from '../../../kit/States'
 import { KIT_LINK, KIT_LINK_SM, KIT_PANEL_RULE, KIT_PILL } from '../../../kit/tokens'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { formatCampDateTime } from '../../../kit/dates'
@@ -245,23 +246,21 @@ function WhatChanged({ operation, view }: { operation: ApiAidHistoryOperation; v
   // A row's session reads by its name ("Session 2"), as the Rules tab's do.
   const sessions = useAidSessionNames(view.year)
   const [theirs, setTheirs] = useState(false)
-  if (detail.isLoading) return <p className="text-muted-foreground">Loading its rows…</p>
+  if (detail.isLoading) return <StateLine tone="muted">Loading its rows…</StateLine>
   if (detail.data === undefined) {
     // A 404 is an answer (not in this season's log): retrying can't change it.
     if (hasStatus(detail.error, 404)) {
       return (
-        <p className="text-red-700 dark:text-red-300">
-          This operation is not in the log you can read.
-        </p>
+        <StateLine tone="red700Paired">This operation is not in the log you can read.</StateLine>
       )
     }
     return (
-      <p className="text-red-700 dark:text-red-300">
+      <StateLine tone="red700Paired">
         Its rows didn&apos;t load.{' '}
         <button type="button" className={BUTTON_LINK} onClick={() => void detail.refetch()}>
           Try Again
         </button>
-      </p>
+      </StateLine>
     )
   }
   const { groups, rest, omitted } = compactGroups(detail.data.rows, view, sessions)

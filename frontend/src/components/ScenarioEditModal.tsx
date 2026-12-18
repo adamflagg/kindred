@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Modal } from '../kit/Modal'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface Scenario {
   id: string
@@ -107,7 +109,7 @@ function ScenarioEditForm({ scenario, onClose, onSave }: ScenarioEditFormProps) 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label htmlFor="edit-scenario-name" className="mb-2 block text-sm font-medium">
+        <label htmlFor="edit-scenario-name" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}>
           Scenario Name
         </label>
         <input
@@ -121,7 +123,10 @@ function ScenarioEditForm({ scenario, onClose, onSave }: ScenarioEditFormProps) 
       </div>
 
       <div>
-        <label htmlFor="edit-scenario-description" className="mb-2 block text-sm font-medium">
+        <label
+          htmlFor="edit-scenario-description"
+          className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}
+        >
           Description (Optional)
         </label>
         <textarea
@@ -147,11 +152,7 @@ function ScenarioEditForm({ scenario, onClose, onSave }: ScenarioEditFormProps) 
         >
           Cancel
         </button>
-        <button
-          type="submit"
-          className="bg-primary hover:bg-primary/90 text-primary-foreground flex-1 rounded-lg px-4 py-2 font-medium transition-colors disabled:opacity-50"
-          disabled={isSaving}
-        >
+        <button type="submit" className={`${BUTTON_LOOK.solidMdBase} flex-1`} disabled={isSaving}>
           {isSaving ? 'Saving...' : 'Save Changes'}
         </button>
       </div>

@@ -12,6 +12,7 @@ import { FundersTab } from '../../components/camperships/money/FundersTab'
 import { ToPlaceTab } from '../../components/camperships/money/ToPlaceTab'
 import { AidDefinitionNotes } from '../../components/camperships/shell/AidDefinitionNotes'
 import { PageHead } from '../../kit/PageHead'
+import { EmptyPanel } from '../../kit/States'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { AidTabNav } from '../../components/camperships/shell/AidTabNav'
 import { toPlaceCount } from '../../components/camperships/money/toPlaceModel'
@@ -69,13 +70,18 @@ export default function AidMoneyPage() {
           }
           tabs={<AidTabNav section={MONEY} tabs={mine} view={view} />}
         />
-        <div className="border-border bg-card text-muted-foreground rounded-xl border border-dashed px-4 py-3.5 text-[13.5px] leading-normal">
-          Development opens{' '}
-          <Link className={KIT_LINK} to={aidHref(`${MONEY.path}/${first.slug}`, view)}>
-            {MONEY.label} › {first.label}
-          </Link>{' '}
-          only: {refused.label} isn&apos;t one of its tabs.
-        </div>
+        <EmptyPanel
+          variant="held"
+          title={
+            <>
+              Development opens{' '}
+              <Link className={KIT_LINK} to={aidHref(`${MONEY.path}/${first.slug}`, view)}>
+                {MONEY.label} › {first.label}
+              </Link>{' '}
+              only: {refused.label} isn&apos;t one of its tabs.
+            </>
+          }
+        />
       </div>
     )
   }

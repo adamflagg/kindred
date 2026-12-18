@@ -7,6 +7,7 @@ import clsx from 'clsx'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
+import { StateLine } from '../kit/States'
 
 interface EditableRequestTargetProps {
   requestType: string
@@ -360,9 +361,9 @@ export default function EditableRequestTarget({
           {/* Camper list */}
           <div className="max-h-64 overflow-y-auto">
             {filteredCampers.length === 0 ? (
-              <div className="text-muted-foreground px-3 py-4 text-center text-sm">
+              <StateLine tone="mutedSm" as="div" className="px-3 py-4 text-center">
                 {searchQuery ? 'No campers match your search' : 'No campers found'}
-              </div>
+              </StateLine>
             ) : (
               <div className="py-1">
                 {filteredCampers.map((camper) => (

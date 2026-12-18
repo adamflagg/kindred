@@ -2,13 +2,34 @@ import { createElement } from 'react'
 
 import { BUTTON_LOOK, type ButtonLook } from '../buttonLooks'
 import { CsvButton, type CsvLook } from '../CsvButton'
+import {
+  formatCampMoment,
+  formatDateLook,
+  formatDayRange,
+  formatPrintStamp,
+  type DateLook,
+} from '../dateFormats'
+import { formatCampDateTime, formatLongDate, formatShortDate } from '../dates'
 import { DefRef, type DefRefLook } from '../DefinitionNotes'
-import { KIT_BTN, KIT_BTN2, KIT_BTN_SM, KIT_ROW_BTN } from '../tokens'
+import { KIT_OK_INK } from '../kitStyles'
+import { formatWholeMoney } from '../money'
+import { formatDollarsLocale, formatRoundDollars, formatSignedDollarsLocale } from '../moneyFormats'
+import { TEXT_LOOK, type TextLook } from '../textLooks'
+import {
+  KIT_AMBER_NOTE,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_BTN_SM,
+  KIT_PHEAD,
+  KIT_ROW_BTN,
+  KIT_SMALL,
+} from '../tokens'
 import type { KitFamily } from './families'
 import { entries as seedEntries } from './seed'
 import type { KitEntry } from './types'
 
-// Registry file (kit capture 12a: button named vocabularies, csv, note). Specimens are functions
+// Registry file (kit capture 12a: button named vocabularies, csv, note; 12b: bespoke filled
+// buttons, cut, type; 12c: date). Specimens are functions
 // returning elements with fictional data and no class-name attribute: class constants go through
 // createElement's props, as plans 08 and 10 do.
 
@@ -19,11 +40,19 @@ const c = (path: string) => `frontend/src/components/${path}`
 const LODGING = (file: string) => c(`admin/lodging/${file}.tsx`)
 const USERS = (file: string) => c(`admin/users/${file}.tsx`)
 const HOUSEHOLD = (file: string) => c(`camperships/household/${file}.tsx`)
+const AUDIT_TAB = c('admin/audit/AuditLogTab.tsx')
+const REVIEW_PANEL = c('RequestReviewPanel.tsx')
+const PRE_VALIDATION = c('PreValidationResultsModal.tsx')
+const POST_VALIDATION = c('PostValidationResultsModal.tsx')
+const GRAPH_CONTROLS = c('graph/GraphControls.tsx')
+const GRAPH_FILTER = c('graph/filter/GraphFilterButton.tsx')
 
 const buttonSpecimen = (className: string) => () =>
   createElement('button', { className }, 'Save Changes')
+const textSpecimen = (className: string) => () =>
+  createElement('span', { className }, 'Emma Johnson')
 
-/** Final entries for the existing kit button tokens this plan names as `nearest` (plan 00 seeds components only). */
+/** Final entries for the existing kit tokens and helpers this plan names as `nearest` (plan 00 seeds components only). */
 const FINAL_BASE: KitEntry[] = [
   {
     id: 'button.kit-btn',
@@ -65,6 +94,86 @@ const FINAL_BASE: KitEntry[] = [
     note: 'the 20px row button inside a grid cell (design language rule 20)',
     specimen: buttonSpecimen(KIT_ROW_BTN),
   },
+  {
+    id: 'type.kit-ok-ink',
+    family: 'type',
+    export: 'KIT_OK_INK',
+    status: 'final',
+    origin: [],
+    nearest: ['type.kit-amber-note'],
+    note: 'the forest ink for a good outcome, paired for dark',
+    specimen: textSpecimen(KIT_OK_INK),
+  },
+  {
+    id: 'type.kit-amber-note',
+    family: 'type',
+    export: 'KIT_AMBER_NOTE',
+    status: 'final',
+    origin: [],
+    nearest: ['type.kit-ok-ink'],
+    note: 'the amber note line under a figure or field',
+    specimen: textSpecimen(KIT_AMBER_NOTE),
+  },
+  {
+    id: 'type.kit-phead',
+    family: 'type',
+    export: 'KIT_PHEAD',
+    status: 'final',
+    origin: [],
+    nearest: ['type.kit-small'],
+    note: "a panel section's small heading",
+    specimen: textSpecimen(KIT_PHEAD),
+  },
+  {
+    id: 'type.kit-small',
+    family: 'type',
+    export: 'KIT_SMALL',
+    status: 'final',
+    origin: [],
+    nearest: ['type.kit-phead'],
+    note: 'meta text at 12/16, muted',
+    specimen: textSpecimen(KIT_SMALL),
+  },
+  {
+    id: 'type.whole-money',
+    family: 'type',
+    export: 'formatWholeMoney',
+    status: 'final',
+    origin: [],
+    nearest: ['type.money'],
+    note: 'whole dollars with grouping, en-US',
+    specimen: () => <span>{formatWholeMoney(1250)}</span>,
+  },
+  {
+    id: 'date.short-date',
+    family: 'date',
+    export: 'formatShortDate',
+    status: 'final',
+    origin: [],
+    nearest: ['date.long-date'],
+    note: 'a calendar day as "Apr 1", read from its day part',
+    specimen: () => <span>{formatShortDate('2026-07-04')}</span>,
+  },
+  {
+    id: 'date.long-date',
+    family: 'date',
+    export: 'formatLongDate',
+    status: 'final',
+    origin: [],
+    nearest: ['date.short-date'],
+    note: 'a calendar day with its year, "Apr 1, 2027"',
+    specimen: () => <span>{formatLongDate('2026-07-04')}</span>,
+  },
+  {
+    id: 'date.camp-date-time',
+    family: 'date',
+    export: 'formatCampDateTime',
+    status: 'final',
+    origin: [],
+    nearest: ['date.short-date'],
+    note: 'a stored time on camp time, 24-hour, "Apr 9 16:05"',
+    specimen: () => <span>{formatCampDateTime('2026-07-04T19:00:00Z')}</span>,
+  },
 ]
 
 /** The id of the entry with that export and no variant, in `seedEntries` or `FINAL_BASE`; throws if absent. */
@@ -80,9 +189,46 @@ function finalId(exportName: string): string {
 const kebab = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
 const buttonId = (key: ButtonLook) => `button.${kebab(key)}`
 
+/**
+ * 12b's closest sibling for a key (section 3): a red, amber, blue or reject face → the nearest face
+ * of its colour; an on/off or good/neutral pair → its other half; an x…Dim → x.
+ */
+const SIBLING: Partial<Record<ButtonLook, ButtonLook>> = {
+  retryRed: 'redMd',
+  redIcon: 'redMd',
+  redMd: 'redMdRounded',
+  redMdRounded: 'redMd',
+  rejectMd: 'approveMd',
+  blueMdIcon: 'solidMdIcon',
+  amberMd: 'amber600Md',
+  amber600Md: 'amberMd',
+  amber600MdIconDim: 'amber600Md',
+  amberXs: 'amberMd',
+  solidMdIconDim: 'solidMdIcon',
+  forestSaveDim: 'forestSave',
+  solidSmDim40: 'solidSm',
+  hubActive: 'hubIdle',
+  hubIdle: 'hubActive',
+  outcomeGoodMd: 'outcomeNeutralMd',
+  outcomeNeutralMd: 'outcomeGoodMd',
+  graphLabelsOn: 'graphLabelsOff',
+  graphLabelsOff: 'graphLabelsOn',
+  graphHelpOn: 'graphHelpOff',
+  graphHelpOff: 'graphHelpOn',
+  graphExpandOn: 'graphExpandOff',
+  graphExpandOff: 'graphExpandOn',
+  graphFilterOn: 'graphFilterOff',
+  graphFilterOff: 'graphFilterOn',
+}
+
 /** The section 3 rule for a key's nearest entries. */
 function buttonNearest(key: ButtonLook): string[] {
   const primary = buttonId('lodgePrimary')
+  const sibling = SIBLING[key]
+  if (sibling !== undefined)
+    return key.startsWith('graph')
+      ? [buttonId(sibling), finalId('Segmented')]
+      : [buttonId(sibling), finalId('KIT_BTN')]
   if (key === 'lodgePrimary') return [finalId('KIT_BTN')]
   if (key.startsWith('lodgePrimary') || key.startsWith('lodgeSplit'))
     return [primary, finalId('KIT_BTN')]
@@ -383,6 +529,186 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [c('metrics/DrillDownModal.tsx')],
     note: "a primary fill at radius md: the drill-down's Download (CsvButton primaryNote)",
   },
+  loginHero: {
+    origin: ['frontend/src/pages/LoginPage.tsx'],
+    note: "the login page's large primary fill that lifts on hover",
+  },
+  retryRed: {
+    origin: [
+      'frontend/src/pages/CamperPopout/index.tsx',
+      PRE_VALIDATION,
+      POST_VALIDATION,
+      c('SolverDebugImpossibilityModal.tsx'),
+      c('SolverDiagnosticsModal.tsx'),
+    ],
+    note: "a plain red fill at px-3 py-1: an error state's Retry",
+  },
+  forestXs: {
+    origin: ['frontend/src/pages/summer/SolverDebugPage/SolverFiltersBar.tsx'],
+    note: 'a forest-500 fill at px-2 py-1 text-xs',
+  },
+  redIcon: {
+    origin: [c('CampersView.tsx'), c('AllCampersView.tsx')],
+    note: 'a red-500 icon button at p-2 with a small shadow',
+  },
+  redMd: {
+    origin: [c('ManageLayout.tsx')],
+    note: 'a red-600 fill at px-4 py-2 text-sm, radius lg',
+  },
+  redMdRounded: {
+    origin: [c('ErrorBoundary.tsx')],
+    note: 'a red-600 fill at px-4 py-2 text-sm, radius md, with a colour transition',
+  },
+  blueMdIcon: {
+    origin: [c('ErrorBoundary.tsx')],
+    note: 'a blue-600 fill with an icon at px-4 py-2 text-sm',
+  },
+  solidMdBase: {
+    origin: [c('ScenarioEditModal.tsx'), c('NewScenarioModal.tsx')],
+    note: 'a primary fill at px-4 py-2 in the base size, dims when disabled',
+  },
+  solidMdShadow: {
+    origin: [c('BunkSwapModal.tsx')],
+    note: 'a semibold primary fill with a small lodge shadow',
+  },
+  hubActive: {
+    origin: [c('LockGroupsHub.tsx')],
+    note: "the lock groups hub's trigger once there are groups: primary fill",
+  },
+  hubIdle: {
+    origin: [c('LockGroupsHub.tsx')],
+    note: "the lock groups hub's trigger with no groups: muted glass",
+  },
+  approveMd: {
+    origin: [REVIEW_PANEL],
+    note: "the bulk confirm's Approve: forest-600 fill with dark partners",
+  },
+  rejectMd: {
+    origin: [REVIEW_PANEL],
+    note: "the bulk confirm's Reject: red-600 fill with dark partners",
+  },
+  solidMdIcon: {
+    origin: [REVIEW_PANEL],
+    note: 'a primary fill with an icon at px-4 py-2 text-sm',
+  },
+  solidMdIconDim: {
+    origin: [c('MergeRequestsModal.tsx'), c('SplitRequestModal.tsx')],
+    note: 'the primary icon fill that dims when disabled',
+  },
+  amberMd: {
+    origin: [REVIEW_PANEL],
+    note: 'an amber-500 fill at px-4 py-2 text-sm',
+  },
+  forestTouch: {
+    origin: [REVIEW_PANEL],
+    note: 'a 44px forest-600 touch button with an icon',
+  },
+  solidTouch: {
+    origin: [REVIEW_PANEL],
+    note: 'a 44px primary touch button with an icon',
+  },
+  solidBar: {
+    origin: [c('LockGroupActionBar.tsx'), c('weekend/FriendGroupActionBar.tsx')],
+    note: "a group action bar's primary fill at py-1.5",
+  },
+  solidXsBold: {
+    origin: [c('ViewAsSwitcher.tsx')],
+    note: 'a bold primary fill at text-xs',
+  },
+  solidMdPlain: {
+    origin: [c('GroupConflictDialog.tsx'), c('weekend/FriendGroupConflictDialog.tsx')],
+    note: 'a primary fill at px-4 py-2 text-sm, regular weight',
+  },
+  solidSmPlain: {
+    origin: [c('weekend/WeekendFriendGroups.tsx')],
+    note: 'a primary fill at px-3 py-1.5 text-sm, regular weight',
+  },
+  emeraldSm: {
+    origin: [c('PdfExport/LazyPdfExportButton.tsx')],
+    note: "the PDF export's emerald-700 fill",
+  },
+  amber600Md: {
+    origin: [c('pipeline-debug/NewTraceModal.tsx')],
+    note: 'an amber-600 fill at px-4 py-2 text-sm',
+  },
+  amber600MdIconDim: {
+    origin: [c('pipeline-debug/NewTraceModal.tsx')],
+    note: 'the amber-600 fill with an icon that dims when disabled',
+  },
+  amberXs: {
+    origin: [c('pipeline-debug/sidebar/RequestContext.tsx')],
+    note: 'an amber-500 fill at px-3 py-1.5 text-xs',
+  },
+  forestSave: {
+    origin: [c('admin/RegistrationDatesConfig.tsx'), c('admin/SessionConfigTable.tsx')],
+    note: "admin's forest-600 Save with an icon",
+  },
+  forestSaveDim: {
+    origin: [c('admin/PopulateFromPreviousYear.tsx')],
+    note: "admin's forest Save that dims when disabled",
+  },
+  forestSaveLg: {
+    origin: [c('admin/ConfigTab.tsx')],
+    note: "admin's large forest Save at px-6 py-3 with a shadow",
+  },
+  forestXsIcon: {
+    origin: [c('admin/geo/CanonicalReferenceList.tsx')],
+    note: 'a forest-600 fill with an icon at text-xs',
+  },
+  solidXsIcon: {
+    origin: [c('admin/SheetsTab.tsx')],
+    note: 'a primary fill with an icon at text-xs, dims when disabled',
+  },
+  solidXs: {
+    origin: [c('admin/SheetsTab.tsx')],
+    note: 'a primary fill at px-3 py-1.5 text-xs',
+  },
+  tealBlock: {
+    origin: [c('admin/ProcessRequestOptions.tsx')],
+    note: 'a centred teal-600 fill at py-2.5',
+  },
+  solidXxs: {
+    origin: [c('weekend/WriteInCard.tsx')],
+    note: 'a primary fill at px-2 py-0.5 text-xs, dims to 40%',
+  },
+  solidSmDim40: {
+    origin: [c('weekend/AssignFamilyModal.tsx')],
+    note: 'a primary fill at px-3 py-1.5 text-sm, dims to 40%',
+  },
+  outcomeGoodMd: {
+    origin: [PRE_VALIDATION, POST_VALIDATION],
+    note: "a validation result's close button when it went well: forest fill",
+  },
+  outcomeNeutralMd: {
+    origin: [PRE_VALIDATION, POST_VALIDATION],
+    note: "a validation result's close button otherwise: muted fill",
+  },
+  graphLabelsOn: {
+    origin: [GRAPH_CONTROLS],
+    note: "the graph's labels toggle, on",
+  },
+  graphLabelsOff: {
+    origin: [GRAPH_CONTROLS],
+    note: "the graph's labels toggle, off",
+  },
+  graphHelpOn: { origin: [GRAPH_CONTROLS], note: "the graph's help toggle, on" },
+  graphHelpOff: { origin: [GRAPH_CONTROLS], note: "the graph's help toggle, off" },
+  graphExpandOn: {
+    origin: [GRAPH_CONTROLS],
+    note: "the graph's expand toggle, on",
+  },
+  graphExpandOff: {
+    origin: [GRAPH_CONTROLS],
+    note: "the graph's expand toggle, off (secondary fill)",
+  },
+  graphFilterOn: {
+    origin: [GRAPH_FILTER],
+    note: "the graph's filter button, active or open",
+  },
+  graphFilterOff: {
+    origin: [GRAPH_FILTER],
+    note: "the graph's filter button, idle",
+  },
 }
 
 const buttonEntries: KitEntry[] = (Object.keys(BUTTON_META) as ButtonLook[]).map((key) => ({
@@ -506,5 +832,324 @@ const noteEntries: KitEntry[] = (Object.keys(NOTE_META) as Array<Exclude<DefRefL
   })
 )
 
-export const entries: KitEntry[] = [...FINAL_BASE, ...buttonEntries, ...csvEntries, ...noteEntries]
-export const captured: readonly KitFamily[] = ['csv', 'note']
+const AMBER_NOTE_ORIGIN = [
+  LODGING('JotformQueue'),
+  LODGING('JotformFormCard'),
+  c('camperships/editor/RequestEditor.tsx'),
+  HOUSEHOLD('HouseholdSections'),
+  c('camperships/money/BulkPlaceDialog.tsx'),
+  c('camperships/requests/BulkConfirmDialog.tsx'),
+  c('camperships/requests/RequestsGrid.tsx'),
+  c('camperships/season/rules/RulesSectionEditor.tsx'),
+  c('camperships/season/rules/RulesTab.tsx'),
+  'frontend/src/pages/camperships/AidHouseholdPage.tsx',
+]
+
+const TEXT_META: Record<
+  TextLook,
+  { family: 'type' | 'cut'; origin: string[]; nearest: () => string[]; note: string }
+> = {
+  amberNote: {
+    family: 'type',
+    origin: AMBER_NOTE_ORIGIN,
+    nearest: () => [finalId('KIT_AMBER_NOTE')],
+    note: 'the lodging amber note at text-xs (was lodgingStyles AMBER_NOTE)',
+  },
+  groupHeading: {
+    family: 'type',
+    origin: [LODGING('AliasUnitPicker'), LODGING('UnitAreaGroup'), LODGING('JotformQueue')],
+    nearest: () => [finalId('KIT_PHEAD')],
+    note: "lodging admin's uppercase group heading (was lodgingStyles GROUP_HEADING)",
+  },
+  okText: {
+    family: 'type',
+    origin: [USERS('CanDo'), USERS('UserDrawer'), USERS('RoleDrawer')],
+    nearest: () => [finalId('KIT_OK_INK')],
+    note: "the users page's emerald yes ink (was users/styles OK_TEXT)",
+  },
+  warnText: {
+    family: 'type',
+    origin: [USERS('CanDo'), USERS('UserDrawer'), USERS('RoleDrawer')],
+    nearest: () => [finalId('KIT_OK_INK')],
+    note: "the users page's rose no ink (was users/styles WARN_TEXT)",
+  },
+  drawerSectionHead: {
+    family: 'type',
+    origin: [USERS('UserDrawer'), USERS('RoleDrawer')],
+    nearest: () => [finalId('KIT_PHEAD')],
+    note: "the users drawers' 11px uppercase section head (was users/styles SECTION_HEAD)",
+  },
+  sectionCount: {
+    family: 'type',
+    origin: [USERS('UserDrawer'), USERS('RoleDrawer')],
+    nearest: () => ['type.drawer-section-head', finalId('KIT_PHEAD')],
+    note: 'the count beside a users drawer section head (was users/styles SECTION_COUNT)',
+  },
+  monoNote: {
+    family: 'type',
+    origin: [AUDIT_TAB],
+    nearest: () => [finalId('KIT_SMALL')],
+    note: "the audit log's muted mono note (was auditStyles MONO_NOTE)",
+  },
+  oldValue: {
+    family: 'type',
+    origin: [AUDIT_TAB],
+    nearest: () => ['type.new-value'],
+    note: "the audit log's red before-value mark, composed into the before block (was auditStyles OLD_VALUE)",
+  },
+  newValue: {
+    family: 'type',
+    origin: [AUDIT_TAB],
+    nearest: () => ['type.old-value'],
+    note: "the audit log's emerald after-value mark, composed into the after block (was auditStyles NEW_VALUE)",
+  },
+  oldValueBlock: {
+    family: 'type',
+    origin: [AUDIT_TAB],
+    nearest: () => ['type.old-value', 'type.new-value-block'],
+    note: "the audit log's full before value: a scrolling mono block (was auditStyles OLD_VALUE_BLOCK)",
+  },
+  newValueBlock: {
+    family: 'type',
+    origin: [AUDIT_TAB],
+    nearest: () => ['type.new-value', 'type.old-value-block'],
+    note: "the audit log's full after value: a scrolling mono block (was auditStyles NEW_VALUE_BLOCK)",
+  },
+  valueWrap: {
+    family: 'cut',
+    origin: [AUDIT_TAB],
+    nearest: () => [finalId('Cut')],
+    note: 'a value that wraps anywhere instead of cutting (was auditStyles VALUE_WRAP)',
+  },
+  valueClamp: {
+    family: 'cut',
+    origin: [AUDIT_TAB],
+    nearest: () => ['cut.value-wrap', finalId('Cut')],
+    note: 'a value clamped to three lines (was auditStyles VALUE_CLAMP)',
+  },
+}
+
+const textEntries: KitEntry[] = (Object.keys(TEXT_META) as TextLook[]).map((key) => ({
+  id: `${TEXT_META[key].family}.${kebab(key)}`,
+  family: TEXT_META[key].family,
+  export: 'TEXT_LOOK',
+  variant: key,
+  status: 'provisional',
+  origin: TEXT_META[key].origin,
+  nearest: TEXT_META[key].nearest(),
+  note: TEXT_META[key].note,
+  specimen: textSpecimen(TEXT_LOOK[key]),
+}))
+
+const FORECAST_PAGE = 'frontend/src/pages/metrics/registration/ForecastPage.tsx'
+const TODAY = (file: string) => c(`camperships/today/${file}`)
+
+const moneyEntries: KitEntry[] = [
+  {
+    id: 'type.dollars-locale',
+    family: 'type',
+    export: 'formatDollarsLocale',
+    status: 'provisional',
+    origin: [FORECAST_PAGE],
+    nearest: [finalId('formatWholeMoney')],
+    note: "the forecast's whole dollars in the browser locale, --- for none (was fmtCurrency)",
+    specimen: () => <span>{formatDollarsLocale(1250)}</span>,
+  },
+  {
+    id: 'type.signed-dollars-locale',
+    family: 'type',
+    export: 'formatSignedDollarsLocale',
+    status: 'provisional',
+    origin: [FORECAST_PAGE],
+    nearest: [finalId('formatWholeMoney')],
+    note: "the forecast's signed dollar change, the kit minus (was fmtSignedCurrency)",
+    specimen: () => <span>{formatSignedDollarsLocale(-1250)}</span>,
+  },
+  {
+    id: 'type.round-dollars',
+    family: 'type',
+    export: 'formatRoundDollars',
+    status: 'provisional',
+    origin: [
+      TODAY('todayModel.ts'),
+      TODAY('TodayHeroes.tsx'),
+      'frontend/src/pages/camperships/AidTodayPage.tsx',
+    ],
+    nearest: [finalId('formatWholeMoney')],
+    note: "Today's rounded whole dollars, en-US (was todayModel money)",
+    specimen: () => <span>{formatRoundDollars(1250)}</span>,
+  },
+]
+
+const s = (path: string) => `frontend/src/${path}`
+const AUDIT_SENTENCES = c('admin/audit/auditSentences.ts')
+
+const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
+  localeDate: {
+    origin: [c('RequestReviewPanel.tsx'), c('SplitRequestModal.tsx'), s('utils/rawDataDates.ts')],
+    note: "the browser locale's default date, 7/4/2026 in en-US",
+  },
+  localeDateTime: {
+    origin: [c('camper/ParsedRequestsPanel.tsx'), POST_VALIDATION],
+    note: "the browser locale's default date and time",
+  },
+  localeMonthDayTime: {
+    origin: [s('pages/summer/SolverDebugPage/runTitle.ts')],
+    note: 'browser locale: short month, day, hour, 2-digit minute',
+  },
+  localeMonthDayTime2: {
+    origin: [c('pipeline-debug/PipelineRunSelector.tsx')],
+    note: 'browser locale: short month, day, 2-digit hour and minute',
+  },
+  localeMonthDayTime2Date: {
+    origin: [c('admin/SheetsTab.tsx')],
+    note: 'as localeMonthDayTime2, through toLocaleDateString',
+  },
+  localeYearMonthDayTime2: {
+    origin: [c('debug/PromptEditorTab.tsx')],
+    note: 'browser locale: year, short month, day, 2-digit hour and minute',
+  },
+  usMonthDayYearTime2Date: {
+    origin: [c('ScenarioManagementModal.tsx')],
+    note: 'en-US short month, day, year, 2-digit hour and minute',
+  },
+  usMonthDayTime: {
+    origin: [s('utils/formatTimestamp.ts')],
+    note: 'en-US short month, day, hour, 2-digit minute (the caller swaps in " at ")',
+  },
+  usMonthDay: {
+    origin: [
+      s('pages/metrics/trends/VelocityPage.tsx'),
+      s('pages/metrics/trends/CancellationVelocityPage.tsx'),
+      s('utils/chartFormatters.ts'),
+      s('hooks/useVelocityChartData.ts'),
+      c('notes/subjectNoteModel.ts'),
+    ],
+    note: 'en-US "Jul 4" in the browser zone, or a passed time zone',
+  },
+  usWeekdayMonthDay: {
+    origin: [AUDIT_SENTENCES],
+    note: 'en-US "Sat, Jul 4"',
+  },
+  usWeekdayYearMonthDay: {
+    origin: [AUDIT_SENTENCES],
+    note: 'en-US "Sat, Jul 4, 2026"',
+  },
+  usClock24: {
+    origin: [AUDIT_SENTENCES],
+    note: 'en-US 24-hour clock, 2-digit hour and minute',
+  },
+  usClock24Seconds: {
+    origin: [AUDIT_SENTENCES],
+    note: 'en-US 24-hour clock with seconds',
+  },
+  usClock: {
+    origin: [c('velocity/velocityLive.ts')],
+    note: 'en-US 12-hour clock, 2-digit minute (the caller lowercases it)',
+  },
+  usWeekdayLongMonthDay: {
+    origin: [s('hooks/useRegistrationDates.ts')],
+    note: 'en-US long weekday, short month, day',
+  },
+  usMonthDayYear: {
+    origin: [c('weekend/PrintableLodgingBoard.tsx')],
+    note: 'en-US "Jul 4, 2026" in the browser zone',
+  },
+  usLongMonthDayYear: {
+    origin: [c('PdfExport/BunkPlanReport.tsx')],
+    note: 'en-US long month, "July 4, 2026" (PDF text)',
+  },
+  fnsAgo: {
+    origin: [
+      c('User.tsx'),
+      c('ScenarioManagementModal.tsx'),
+      USERS('UserDrawer'),
+      USERS('UsersTable'),
+      c('weekend/ScenarioCompareModal.tsx'),
+      c('weekend/RefreshHousingButton.tsx'),
+    ],
+    note: 'date-fns relative time with a suffix, "3 days ago"; the kit has no designed relative format yet',
+  },
+  fnsMonthDayTime: {
+    origin: [c('admin/SyncTab.tsx'), s('layouts/AppLayout.tsx')],
+    note: 'date-fns "MMM d, h:mm a"',
+  },
+  fnsMonthDayYear: {
+    origin: [USERS('UsersTable'), USERS('UserDrawer')],
+    note: 'date-fns "MMM d, yyyy"',
+  },
+}
+
+/** Section 3: a time → formatCampDateTime; a year → formatLongDate; a month and day → formatShortDate; ago → none. */
+function dateNearest(key: DateLook): string[] {
+  if (key === 'fnsAgo') return []
+  if (/Time|Clock/.test(key)) return [finalId('formatCampDateTime')]
+  if (key.includes('Year') || key === 'localeDate') return [finalId('formatLongDate')]
+  return [finalId('formatShortDate')]
+}
+
+/** 2026-07-04 16:05 UTC: one fixed instant for every date specimen. */
+const SPECIMEN_AT = new Date(Date.UTC(2026, 6, 4, 16, 5))
+
+const dateEntries: KitEntry[] = (Object.keys(DATE_META) as DateLook[]).map((key) => ({
+  id: `date.${kebab(key)}`,
+  family: 'date',
+  export: 'formatDateLook',
+  variant: key,
+  status: 'provisional',
+  origin: DATE_META[key].origin,
+  nearest: dateNearest(key),
+  note: DATE_META[key].note,
+  specimen: () => <span>{formatDateLook(SPECIMEN_AT, key)}</span>,
+}))
+
+const movedDateEntries: KitEntry[] = [
+  {
+    id: 'date.day-range',
+    family: 'date',
+    export: 'formatDayRange',
+    status: 'provisional',
+    origin: [
+      s('pages/WeekendSessionList.tsx'),
+      LODGING('WeekendStatusPanel'),
+      s('hooks/useSessionAttributionQueue.ts'),
+    ],
+    nearest: [finalId('formatLongDate')],
+    note: 'a session\'s days as "Sep 4–7, 2026" (was weekend/sessionDates formatSessionDates)',
+    specimen: () => (
+      <span>{formatDayRange('2026-09-04 07:00:00.000Z', '2026-09-07 07:00:00.000Z')}</span>
+    ),
+  },
+  {
+    id: 'date.print-stamp',
+    family: 'date',
+    export: 'formatPrintStamp',
+    status: 'provisional',
+    origin: [c('metrics/AnalyticsPrintFrame.tsx')],
+    nearest: ['date.us-weekday-year-month-day'],
+    note: 'the printed page\'s stamp, "Thu Oct 15, 2026, 4:12 PM" on camp time (was metrics/printStamp)',
+    specimen: () => <span>{formatPrintStamp(SPECIMEN_AT)}</span>,
+  },
+  {
+    id: 'date.camp-moment',
+    family: 'date',
+    export: 'formatCampMoment',
+    status: 'provisional',
+    origin: [c('camperships/season/scenarios/controlsModel.ts')],
+    nearest: [finalId('formatCampDateTime')],
+    note: 'a stored moment on camp time, "Feb 3, 2:10 pm" (was controlsModel formatPileMoment)',
+    specimen: () => <span>{formatCampMoment('2026-07-04T19:00:00Z')}</span>,
+  },
+]
+
+export const entries: KitEntry[] = [
+  ...FINAL_BASE,
+  ...buttonEntries,
+  ...csvEntries,
+  ...noteEntries,
+  ...textEntries,
+  ...moneyEntries,
+  ...dateEntries,
+  ...movedDateEntries,
+]
+export const captured: readonly KitFamily[] = ['csv', 'note', 'cut', 'type', 'date']

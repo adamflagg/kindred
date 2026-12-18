@@ -12,6 +12,7 @@
  * changed) is server-side (`api/services/jotform_bunking.py`); this module
  * only draws the payload.
  */
+import { formatShortDate } from '../../kit/dates'
 import { Handshake, Heart, House, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
 
 import type { BunkingRequest, ComingWith } from '../../types/lodging'
@@ -71,11 +72,7 @@ export function requestChanged(request: BunkingRequest): boolean {
 export function shortDate(stamp: string): string {
   const day = stamp.slice(0, 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return stamp
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  })
+  return formatShortDate(day)
 }
 
 export function changeCaption(request: BunkingRequest): string {

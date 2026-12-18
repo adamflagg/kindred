@@ -1,4 +1,4 @@
-import { Spinner } from '../../kit/States'
+import { Spinner, StateLine } from '../../kit/States'
 import { useState, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -35,6 +35,7 @@ import {
 import { SUMMER_CAMP_TYPES } from '../../utils/sessionTypePredicates'
 import { liveOnly } from '../../utils/retired'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.populate
 
@@ -365,7 +366,7 @@ export function PopulateFromPreviousYear() {
         <button
           onClick={() => setExpanded(!expanded)}
           disabled={noCurrentSessions}
-          className="bg-forest-600 hover:bg-forest-700 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors disabled:opacity-50"
+          className={BUTTON_LOOK.forestSaveDim}
           aria-label={noCurrentSessions ? 'Run a sync first' : 'Preview & Populate'}
         >
           {noCurrentSessions ? (
@@ -380,9 +381,9 @@ export function PopulateFromPreviousYear() {
       </div>
 
       {noCurrentSessions && (
-        <p className="text-muted-foreground mt-2 text-sm">
+        <StateLine tone="mutedSm" className="mt-2">
           No sessions found for {currentYear}. Run a sync to import session data first.
-        </p>
+        </StateLine>
       )}
 
       {expanded && !lineages && lineagesError && (
@@ -502,7 +503,7 @@ export function PopulateFromPreviousYear() {
             <button
               onClick={handleApply}
               disabled={isApplying || preview.summary.toCreate === 0}
-              className="bg-forest-600 hover:bg-forest-700 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors disabled:opacity-50"
+              className={BUTTON_LOOK.forestSaveDim}
               aria-label={preview.summary.toCreate === 0 ? 'Nothing to populate' : 'Apply'}
             >
               {isApplying ? (

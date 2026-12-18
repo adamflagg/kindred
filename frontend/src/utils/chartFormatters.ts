@@ -1,3 +1,5 @@
+import { formatShortDate } from '../kit/dates'
+import { formatDateLook } from '../kit/dateFormats'
 import { formatCount, formatPercent } from './numberFormat'
 
 /**
@@ -24,8 +26,7 @@ export function formatLabelListPercent(value: unknown): string {
 
 /** Format a date string (YYYY-MM-DD) to short display like "Jan 6". */
 export function formatDateShort(dateStr: string): string {
-  const d = new Date(dateStr + 'T00:00:00')
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return formatShortDate(dateStr)
 }
 
 /** Compute the calendar date for a prior year at a given day offset from its season start. */
@@ -38,5 +39,5 @@ export function priorYearDailyDateLabel(
   if (!seasonStart) return null
   const d = new Date(seasonStart + 'T00:00:00')
   d.setDate(d.getDate() + dayOffset)
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return formatDateLook(d, 'usMonthDay')
 }

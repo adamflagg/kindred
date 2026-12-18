@@ -15,6 +15,7 @@ import {
   KIT_SMALL,
 } from '../../../../kit/tokens'
 import { DefRef } from '../../../../kit/DefinitionNotes'
+import { EmptyPanel } from '../../../../kit/States'
 import { GROUP_ROW, TABLE_CARD } from '../../../../kit/kitStyles'
 import { TABLE_LOOK } from '../../../../kit/tableLooks'
 import type { RulesVocabulary } from '../rules/rulesModel'
@@ -35,8 +36,6 @@ const COMPARE = TABLE_LOOK.compare
 /** The label column's width (the mock's 300px); the option columns share the rest equally. */
 const LABEL_WIDTH = 300
 const OPTION_MIN = 170
-/** The kit's dashed empty box (the mock's `.cf-empty`), standing where the table would. */
-const EMPTY = `bg-card border-border text-muted-foreground rounded-xl border border-dashed px-4 py-3.5 ${KIT_BODY}`
 
 /** Columns · N, By tier and Print, on the toolbar's right in Compare (§S5 A6, §S5 H; scenarios-11). Columns' four-option
  * refusal is the toolbar's status (ScenarioControls), not a line here. */
@@ -166,10 +165,15 @@ export function CompareTable({
   const [renaming, setRenaming] = useState<string | null>(null)
   if (!held) {
     return (
-      <p className={`${EMPTY} print:hidden`}>
-        No applications are held yet: <b className="text-foreground">Update Applications</b> first,
-        then Compare prices every column on them.
-      </p>
+      <EmptyPanel
+        variant="compareHeld"
+        title={
+          <>
+            No applications are held yet: <b className="text-foreground">Update Applications</b>{' '}
+            first, then Compare prices every column on them.
+          </>
+        }
+      />
     )
   }
   if (compare === undefined) {

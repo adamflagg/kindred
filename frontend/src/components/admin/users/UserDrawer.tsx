@@ -1,8 +1,9 @@
+import { formatDateLook } from '../../../kit/dateFormats'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useId, useState } from 'react'
 import { Chip } from '../../../kit/Chip'
+import { HH_NOTE } from '../../../kit/kitStyles'
 import { Check, Info, Lock } from 'lucide-react'
-import { format, formatDistanceToNow } from 'date-fns'
 import type { RecordModel } from 'pocketbase'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { Permission } from '../../../constants/permissions'
@@ -20,8 +21,8 @@ import {
 import { useSaveUserRoles } from './useSaveUserRoles'
 import { pbErrorText } from './pbErrorText'
 import { CanDoArea, CanDoItem, CanDoNothing } from './CanDo'
-import { OK_TEXT, SECTION_COUNT, SECTION_HEAD, WARN_TEXT } from './styles'
 import type { UsersPageProps } from './types'
+import { TEXT_LOOK } from '../../../kit/textLooks'
 
 interface UserDrawerProps {
   user: RecordModel
@@ -231,11 +232,11 @@ function DrawerBody({
   const lastLogin = str(user['last_login'])
   const created = str(user['created'])
   const facts = [
-    lastSeen
-      ? `Active ${formatDistanceToNow(parseDate(lastSeen), { addSuffix: true })}`
-      : 'Never active',
-    lastLogin ? `signed in via Pocket ID ${format(parseDate(lastLogin), 'MMM d, yyyy')}` : '',
-    created ? `joined ${format(parseDate(created), 'MMM d, yyyy')}` : '',
+    lastSeen ? `Active ${formatDateLook(parseDate(lastSeen), 'fnsAgo')}` : 'Never active',
+    lastLogin
+      ? `signed in via Pocket ID ${formatDateLook(parseDate(lastLogin), 'fnsMonthDayYear')}`
+      : '',
+    created ? `joined ${formatDateLook(parseDate(created), 'fnsMonthDayYear')}` : '',
   ].filter(Boolean)
 
   const heldRoles = saved
@@ -266,11 +267,11 @@ function DrawerBody({
         </p>
 
         <section>
-          <h4 className={SECTION_HEAD}>
-            {first}&apos;s roles <span className={SECTION_COUNT}>{heldRoles.length}</span>
+          <h4 className={TEXT_LOOK.drawerSectionHead}>
+            {first}&apos;s roles <span className={TEXT_LOOK.sectionCount}>{heldRoles.length}</span>
           </h4>
           {heldRoles.length === 0 ? (
-            <p className="text-muted-foreground m-0 px-0.5 py-1 text-[12.5px]">
+            <p className={`${HH_NOTE} m-0 px-0.5 py-1`}>
               No roles yet. They can sign in and see the shared screens only.
             </p>
           ) : (
@@ -281,14 +282,14 @@ function DrawerBody({
         </section>
 
         <section>
-          <h4 className={SECTION_HEAD}>Add a role</h4>
+          <h4 className={TEXT_LOOK.drawerSectionHead}>Add a role</h4>
           <div className="flex flex-col gap-[5px]">
             {addable.map((r) => roleRow(r, `add-role-${r.id}`, true))}
           </div>
         </section>
 
         <section data-testid="can-do">
-          <h4 className={SECTION_HEAD}>
+          <h4 className={TEXT_LOOK.drawerSectionHead}>
             What {first} can do
             {dirty && (
               <span className="font-medium tracking-normal normal-case"> after saving</span>
@@ -332,7 +333,7 @@ function DrawerBody({
                 {changeLine.map((c, i) => (
                   <span key={c.key}>
                     {i > 0 && ' · '}
-                    <b className={c.add ? OK_TEXT : WARN_TEXT}>{c.text}</b>
+                    <b className={c.add ? TEXT_LOOK.okText : TEXT_LOOK.warnText}>{c.text}</b>
                   </span>
                 ))}
               </>
@@ -341,7 +342,7 @@ function DrawerBody({
             )}
           </div>
           {save.isError && (
-            <div className={`text-xs ${WARN_TEXT}`}>
+            <div className={`text-xs ${TEXT_LOOK.warnText}`}>
               Couldn&apos;t save: {pbErrorText(save.error)}. Nothing was changed; your ticks are
               still here.
             </div>

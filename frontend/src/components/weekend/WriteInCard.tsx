@@ -111,6 +111,7 @@ import { resolveBunkingRequestRuns } from './bunkingRequest'
 import { MarkRuns } from './MarkRun'
 import { partySizeOptions, writeInOccupantLabel, type WriteInOccupant } from './writeIn'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 /** `FamilyCard`'s `CARD_FRAME`, verbatim. Pinned by this module's test. */
 export const WRITE_IN_FRAME =
@@ -383,11 +384,7 @@ export function WriteInCard({
             </span>
           )}
           <div className="flex items-center gap-1.5">
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="bg-primary text-primary-foreground rounded-md px-2 py-0.5 text-xs font-medium disabled:opacity-40"
-            >
+            <button type="submit" disabled={isSaving} className={BUTTON_LOOK.solidXxs}>
               Save
             </button>
             <button

@@ -8,9 +8,9 @@ import type {
   ApiAidScenarioWorkspace,
 } from '../../../../types/api-types'
 import { formatShortDate, parseIsoDay } from '../../../../kit/dates'
+import { formatCampMoment } from '../../../../kit/dateFormats'
 import { formatWholeMoney } from '../../../../kit/money'
 
-const CAMP_TIME_ZONE = 'America/Los_Angeles'
 const CODE = /^[A-Z]+[0-9]*$/
 
 /** The sections Round 1's first post locks (api/services/financial_aid_rules_service.py ROUND_SECTIONS[1]). */
@@ -25,29 +25,13 @@ export const ROUND1_SECTIONS: readonly string[] = [
   'awards',
 ]
 
-/** "Feb 3, 2:10 pm": a stored moment on camp time (the held pile's). */
-export function formatPileMoment(iso: string): string {
-  const at = new Date(iso)
-  if (Number.isNaN(at.getTime())) return iso
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: CAMP_TIME_ZONE,
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  }).formatToParts(at)
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
-  return `${part('month')} ${part('day')}, ${part('hour')}:${part('minute')} ${part('dayPeriod').toLowerCase()}`
-}
-
 const applications = (n: number) => `${String(n)} application${n === 1 ? '' : 's'}`
 
 /** The held pile in words (§S5 A2), now the pile's title in the Season tab row (ScenarioPile): "applications" are
  * requests, one per camper requesting aid (N5). */
 export function pillWords(snapshot: ApiAidScenarioSnapshot | null): string {
   if (snapshot === null) return 'No applications held yet'
-  const held = `${applications(snapshot.requests)} · as of ${formatPileMoment(snapshot.taken_at)}`
+  const held = `${applications(snapshot.requests)} · as of ${formatCampMoment(snapshot.taken_at)}`
   return snapshot.awaiting_rules > 0
     ? `${held} · ${String(snapshot.awaiting_rules)} held until the rules are approved`
     : held
@@ -60,11 +44,11 @@ export function leadWords(snapshot: ApiAidScenarioSnapshot | null): {
   readonly when: string | null
 } {
   if (snapshot === null) return { held: 'No applications held yet', when: null }
-  return { held: `${String(snapshot.requests)} held`, when: formatPileMoment(snapshot.taken_at) }
+  return { held: `${String(snapshot.requests)} held`, when: formatCampMoment(snapshot.taken_at) }
 }
 
 export const nothingNewWords = (snapshot: ApiAidScenarioSnapshot) =>
-  `Nothing new since ${formatPileMoment(snapshot.taken_at)}`
+  `Nothing new since ${formatCampMoment(snapshot.taken_at)}`
 
 export type StartValue = 'rules' | 'rules_draft' | 'last_rules'
 

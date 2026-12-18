@@ -8,6 +8,7 @@ import { useAidToPlace } from '../../../hooks/camperships/useAidToPlace'
 import { usePermissions } from '../../../hooks/usePermissions'
 import type { ApiAidToPlace, ApiAidToPlaceLine } from '../../../types/api-types'
 import { QueryGuard } from '../../../kit/QueryGuard'
+import { StateLine } from '../../../kit/States'
 import type { AidView } from '../view/asOf'
 import { CsvButton } from '../../../kit/CsvButton'
 import { FilterChip, Toolbar, ToolbarLead, ToolbarStatus } from '../../../kit/Toolbar'
@@ -267,7 +268,9 @@ function ToPlaceSkipped({ words }: { words: string }) {
         lead={<span className="text-muted-foreground font-normal">0 lines open</span>}
         right={<CsvButton onDownload={() => undefined} disabled title="Nothing to download" />}
       />
-      <p className="text-muted-foreground mt-1.5 ml-0.5 text-xs">Nothing to place: {words}.</p>
+      <StateLine tone="mutedXs" className="mt-1.5 ml-0.5">
+        Nothing to place: {words}.
+      </StateLine>
     </>
   )
 }

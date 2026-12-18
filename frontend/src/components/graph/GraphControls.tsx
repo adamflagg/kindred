@@ -19,6 +19,7 @@ import clsx from 'clsx'
 import { MenuPanel } from '../../kit/MenuPanel'
 import { menuItemClass } from '../../kit/menuStyles'
 import { useEffect, useRef, useState } from 'react'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 export interface GraphControlsProps {
   /** Whether labels are visible */
@@ -64,8 +65,8 @@ export default function GraphControls({
       <button
         onClick={onToggleLabels}
         className={clsx(
-          'xs:flex flex hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-xl p-2.5 transition-colors sm:p-2',
-          showLabels ? 'bg-primary text-primary-foreground' : 'bg-muted hover:bg-muted/80'
+          'min-w-[44px]',
+          showLabels ? BUTTON_LOOK.graphLabelsOn : BUTTON_LOOK.graphLabelsOff
         )}
         title={showLabels ? 'Hide labels' : 'Show labels'}
       >
@@ -80,8 +81,8 @@ export default function GraphControls({
       <button
         onClick={onToggleHelp}
         className={clsx(
-          'hidden min-h-[44px] min-w-[44px] items-center justify-center rounded-xl p-2.5 transition-colors sm:flex sm:p-2',
-          showHelp ? 'bg-primary text-primary-foreground' : 'bg-muted hover:bg-muted/80'
+          'min-w-[44px]',
+          showHelp ? BUTTON_LOOK.graphHelpOn : BUTTON_LOOK.graphHelpOff
         )}
         title="Toggle help information"
       >
@@ -123,10 +124,8 @@ export default function GraphControls({
       <button
         onClick={onToggleExpand}
         className={clsx(
-          'flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-xl p-2.5 transition-colors sm:p-2',
-          isExpanded
-            ? 'bg-primary text-primary-foreground'
-            : 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
+          'min-w-[44px]',
+          isExpanded ? BUTTON_LOOK.graphExpandOn : BUTTON_LOOK.graphExpandOff
         )}
         title={isExpanded ? 'Exit expanded view' : 'Expand graph'}
       >

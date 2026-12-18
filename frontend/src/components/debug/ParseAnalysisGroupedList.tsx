@@ -12,7 +12,7 @@ import { formatSourceField } from './types'
 import type { CamperGroupedRequests, FieldParseResult } from './types'
 import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
-import { LoadingBlock, Spinner } from '../../kit/States'
+import { EmptyPanel, LoadingBlock, Spinner } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
 
 interface ParseAnalysisGroupedListProps {
@@ -85,17 +85,12 @@ export function ParseAnalysisGroupedList({
 
   if (filteredItems.length === 0) {
     return (
-      <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-64 items-center justify-center">
-        <div className="text-muted-foreground flex flex-col items-center gap-4">
-          <div className="bg-bark-100 dark:bg-bark-800 flex h-14 w-14 items-center justify-center rounded-2xl">
-            <User className="text-bark-400 h-7 w-7" />
-          </div>
-          <div className="text-center">
-            <span className="text-foreground text-sm font-semibold">No results found</span>
-            <p className="mt-1 text-xs">Try adjusting your filters</p>
-          </div>
-        </div>
-      </div>
+      <EmptyPanel
+        variant="debug"
+        icon={User}
+        title="No results found"
+        detail="Try adjusting your filters"
+      />
     )
   }
 

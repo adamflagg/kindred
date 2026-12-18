@@ -8,7 +8,7 @@ import {
   type UploadChangeRow,
 } from '../../services/sessionUploadChanges'
 import { queryKeys } from '../../utils/queryKeys'
-import { LoadingBlock } from '../../kit/States'
+import { LoadingBlock, StateLine } from '../../kit/States'
 import { Chip } from '../../kit/Chip'
 
 interface Props {
@@ -80,9 +80,15 @@ export default function SessionUploadChangesModal({
       scrollable
     >
       {isLoading && <LoadingBlock variant="modal">Loading…</LoadingBlock>}
-      {isError && <p className="text-destructive py-4 text-sm">Couldn't load upload changes.</p>}
+      {isError && (
+        <StateLine tone="destructiveSm" className="py-4">
+          Couldn't load upload changes.
+        </StateLine>
+      )}
       {isEmpty && (
-        <p className="text-muted-foreground py-4 text-sm">No new requests for this session.</p>
+        <StateLine tone="mutedSm" className="py-4">
+          No new requests for this session.
+        </StateLine>
       )}
       {!isLoading &&
         !isError &&

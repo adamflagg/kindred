@@ -32,11 +32,11 @@
  * reload, a navigation and a weekend switch, and it is still correct for a
  * second staff member who opens the board halfway through.
  */
+import { formatDateLook } from '../../kit/dateFormats'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
 import toast from '../../kit/toast'
-import { formatDistanceToNow } from 'date-fns'
 
 import { Modal } from '../../kit/Modal'
 import { TrackBar } from '../../kit/charts/Bars'
@@ -200,8 +200,8 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
           */}
           {lastSynced !== undefined && (
             <p>
-              Anything entered in CampMinder since{' '}
-              {formatDistanceToNow(new Date(lastSynced), { addSuffix: true })} won't show here yet.
+              Anything entered in CampMinder since {formatDateLook(new Date(lastSynced), 'fnsAgo')}{' '}
+              won't show here yet.
             </p>
           )}
           {/*

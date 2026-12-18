@@ -1,3 +1,4 @@
+import { formatDateLook } from '../kit/dateFormats'
 import { Spinner } from '../kit/States'
 import { useState, useEffect, useRef } from 'react'
 import { Avatar } from '../kit/Avatar'
@@ -49,7 +50,6 @@ import { RefreshHousingButton } from '../components/weekend/RefreshHousingButton
 import { weekendHousingSyncedAt } from '../components/weekend/weekendFreshness'
 import { invalidateBunkingQueries } from '../utils/queryInvalidation'
 import { queryKeys } from '../utils/queryKeys'
-import { format } from 'date-fns'
 import { type Program, useProgram } from '../contexts/ProgramContext'
 import { canOpenProgram } from '../config/programAccess'
 import { getProgramFromPath, getProgramHomeUrl } from '../utils/programUrls'
@@ -159,7 +159,7 @@ function WeekendFreshness({
           noun="Bunk notes"
           verb="uploaded"
           at={upload.uploaded_at}
-          title={`Uploaded ${format(new Date(upload.uploaded_at), 'MMM d, h:mm a')} • ${
+          title={`Uploaded ${formatDateLook(new Date(upload.uploaded_at), 'fnsMonthDayTime')} • ${
             upload.filename
           }`}
         />
@@ -671,9 +671,9 @@ export const AppLayout = () => {
                       noun="Requests"
                       verb="uploaded"
                       at={syncStatus._bunk_requests_upload.uploaded_at}
-                      title={`Uploaded ${format(
+                      title={`Uploaded ${formatDateLook(
                         new Date(syncStatus._bunk_requests_upload.uploaded_at),
-                        'MMM d, h:mm a'
+                        'fnsMonthDayTime'
                       )} • ${syncStatus._bunk_requests_upload.filename} • ${buildSyncTooltip(
                         'bunk requests',
                         syncStatus.bunk_requests ?? { status: 'idle' }

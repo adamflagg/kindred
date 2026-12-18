@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertCircle, Bug } from 'lucide-react'
+import { Bug } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import toast from '../../../kit/toast'
 
@@ -23,7 +23,7 @@ import { SolverFiltersBar } from './SolverFiltersBar'
 import { DEFAULT_VISIBLE_COLUMNS } from './solverColumns'
 import { SolverRunsTable } from './SolverRunsTable'
 import { SweepPanel, type SweepPanelPayload } from './SweepPanel'
-import { LoadingBlock } from '../../../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '../../../kit/States'
 
 const COLUMNS_STORAGE_KEY = 'solver-debug.visible-columns'
 
@@ -253,13 +253,11 @@ export default function SolverDebugPage() {
       <DebugTabs />
 
       {sessions.isError || scenarios.isError ? (
-        <div
-          className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        <ErrorPanel
+          variant="alert"
           role="alert"
-        >
-          <AlertCircle className="h-4 w-4" />
-          Could not load sweep options. Refresh the page to retry.
-        </div>
+          title="Could not load sweep options. Refresh the page to retry."
+        />
       ) : null}
 
       <SweepPanel
@@ -312,15 +310,15 @@ export default function SolverDebugPage() {
       {runs.isLoading ? (
         <LoadingBlock variant="solverRuns">Loading solver runs…</LoadingBlock>
       ) : runs.isError ? (
-        <div className="flex items-center justify-center rounded-xl border border-red-200 bg-red-50 py-12 text-red-700">
-          <AlertCircle className="mr-2 h-6 w-6" />
-          Failed to load solver runs: {runs.error.message}
-        </div>
+        <ErrorPanel
+          variant="solverRuns"
+          title={<>Failed to load solver runs: {runs.error.message}</>}
+        />
       ) : hasNoRuns ? (
-        <div className="rounded-xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-500">
-          No solver runs yet — trigger one above, or any solver run from the main page will appear
-          here.
-        </div>
+        <EmptyPanel
+          variant="solverRuns"
+          title="No solver runs yet — trigger one above, or any solver run from the main page will appear here."
+        />
       ) : (
         <SolverRunsTable
           runs={items}

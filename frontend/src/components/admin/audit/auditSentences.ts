@@ -11,6 +11,7 @@
  * for role *definitions* (the `roles` collection). `accessSentence` handles
  * `user_roles` first, ahead of the `_superusers` check.
  */
+import { formatDateLook } from '../../../kit/dateFormats'
 import type { AuditEntry } from '../../../types/auditLog'
 
 export type SentencePart =
@@ -346,34 +347,20 @@ export function sentenceText(parts: SentencePart[]): string {
 
 /** "16:20" in the viewer's time zone. */
 export function clockTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
+  return formatDateLook(new Date(iso), 'usClock24')
 }
 
 /** The When cell: "Fri, Sep 25 16:20". */
 export function whenLabel(iso: string): string {
   const date = new Date(iso)
-  const day = date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+  const day = formatDateLook(date, 'usWeekdayMonthDay')
   return `${day} ${clockTime(iso)}`
 }
 
 /** The When cell's hover: full date, seconds and IP. */
 export function whenTitle(entry: AuditEntry): string {
   const date = new Date(entry.created)
-  const day = date.toLocaleDateString('en-US', {
-    weekday: 'short',
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
-  const time = date.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  })
+  const day = formatDateLook(date, 'usWeekdayYearMonthDay')
+  const time = formatDateLook(date, 'usClock24Seconds')
   return entry.ip ? `${day} ${time} · IP ${entry.ip}` : `${day} ${time}`
 }

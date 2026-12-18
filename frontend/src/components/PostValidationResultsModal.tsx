@@ -1,3 +1,4 @@
+import { formatDateLook } from '../kit/dateFormats'
 import { Suspense, useCallback, useMemo, useState } from 'react'
 import {
   BUNK_LEVEL_ISSUE_TYPES,
@@ -40,9 +41,10 @@ import type { ImpossibilityReport, ValidationStatistics } from '../services/solv
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import { useAuth } from '../contexts/AuthContext'
 import { getLogoPath } from '../config/branding'
-import { LoadingBlock } from '../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 export interface ValidationResults {
   statistics: ValidationStatistics
@@ -1271,14 +1273,11 @@ export function PostCheckContents({
 
           {/* Success state message */}
           {issues.length === 0 && (
-            <div className="px-5 py-6 text-center">
-              <div className="bg-forest-500/10 mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl">
-                <Sparkles className="text-forest-500 h-6 w-6" />
-              </div>
-              <p className="text-muted-foreground text-sm">
-                No issues detected. All bunking assignments look great!
-              </p>
-            </div>
+            <EmptyPanel
+              variant="allClear"
+              icon={Sparkles}
+              title="No issues detected. All bunking assignments look great!"
+            />
           )}
 
           {/* Collapsible Details */}
@@ -1360,7 +1359,7 @@ export function PostCheckContents({
         <div className="bg-muted/30 border-border/50 flex shrink-0 items-center justify-between border-t px-5 py-4">
           <div className="flex items-center gap-3">
             <span className="text-muted-foreground text-xs">
-              {new Date(results.validated_at).toLocaleString()}
+              {formatDateLook(new Date(results.validated_at), 'localeDateTime')}
             </span>
             <LazyPdfExportButton
               sessionName={sessionName ?? String(sessionCmId)}
@@ -1383,11 +1382,11 @@ export function PostCheckContents({
           {!hideCloseButton && onClose && (
             <button
               onClick={onClose}
-              className={`rounded-xl px-4 py-2 text-sm font-medium transition-all ${
+              className={
                 satisfactionRate >= 0.7 && errorCount === 0
-                  ? 'bg-forest-500 hover:bg-forest-600 shadow-forest-500/20 text-white shadow-lg'
-                  : 'bg-muted hover:bg-muted/80 text-foreground'
-              }`}
+                  ? BUTTON_LOOK.outcomeGoodMd
+                  : BUTTON_LOOK.outcomeNeutralMd
+              }
             >
               {satisfactionRate >= 0.7 && errorCount === 0 ? 'Looks Great!' : 'Close'}
             </button>
@@ -1411,19 +1410,22 @@ export function PostCheckContents({
         {selectedCamperId && (
           <ErrorBoundary
             fallback={(error, reset) => (
-              <div className="fixed inset-y-0 right-0 z-50 m-4 max-w-md rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
-                <p>Couldn&apos;t load camper details: {error.message}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    reset()
-                    setSelectedCamperId(null)
-                  }}
-                  className="mt-2 rounded bg-red-600 px-3 py-1 text-white"
-                >
-                  Close
-                </button>
-              </div>
+              <ErrorPanel
+                variant="camperDetailDocked"
+                title={<>Couldn&apos;t load camper details: {error.message}</>}
+                action={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      reset()
+                      setSelectedCamperId(null)
+                    }}
+                    className={`${BUTTON_LOOK.retryRed} mt-2`}
+                  >
+                    Close
+                  </button>
+                }
+              />
             )}
           >
             <Suspense fallback={null}>

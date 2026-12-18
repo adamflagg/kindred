@@ -1,3 +1,4 @@
+import { formatDateLook } from '../../kit/dateFormats'
 import { FileText } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
 
@@ -43,7 +44,7 @@ interface PrintLine {
 }
 
 function formatPrintDate(date: Date): string {
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  return formatDateLook(date, 'usMonthDayYear')
 }
 
 /** One string, so the print handler can rewrite it as one text node. */

@@ -13,6 +13,7 @@ import { KeyValueRow, KeyValueGroup } from '../../../kit/KeyValue'
 import { DisclosureSection } from '../../../kit/Disclosure'
 import { IntentTabs } from './IntentTabs'
 import { PhaseHeader } from './PhaseHeader'
+import { StateLine } from '../../../kit/States'
 
 interface Phase3DetailProps {
   data: Phase3IntentTrace[]
@@ -108,7 +109,7 @@ function IntentPanel({ intent }: { intent: Phase3IntentTrace }) {
         <>
           <DisclosureSection title={`Candidates Sent (${intent.candidates_sent.length})`}>
             {intent.candidates_sent.length === 0 ? (
-              <p className="text-muted-foreground text-xs">No candidates</p>
+              <StateLine tone="mutedXs">No candidates</StateLine>
             ) : (
               <div className="space-y-2">
                 {intent.candidates_sent.map((c, idx) => {
@@ -198,7 +199,7 @@ export function Phase3Detail({
       />
 
       {data.length === 0 ? (
-        <p className="text-muted-foreground text-sm italic">No disambiguation data.</p>
+        <StateLine tone="mutedSmItalic">No disambiguation data.</StateLine>
       ) : (
         <>
           <IntentTabs items={data} activeTab={activeTab} onTabChange={onTabChange} />

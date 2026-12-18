@@ -23,6 +23,7 @@ import type {
 import type { BunkRequestsResponse, PersonsResponse } from '../../types/pocketbase-types'
 import { SourceField } from '../../types/sourceField'
 import { Card } from '../../kit/CardSurface'
+import { StateLine } from '../../kit/States'
 
 /** Augments a request with the resolved targetPerson used for sort + display.
  *  EnhancedBunkRequest itself doesn't declare targetPerson — we attach it in
@@ -358,7 +359,7 @@ export function BunkingStatusPanel({
           </div>
         ) : (
           <div className="py-4 text-center">
-            <p className="text-muted-foreground text-sm">No bunk requests on file</p>
+            <StateLine tone="mutedSm">No bunk requests on file</StateLine>
           </div>
         )}
       </div>

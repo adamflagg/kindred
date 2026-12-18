@@ -36,9 +36,10 @@ import { useWeekendSessions } from '../../../hooks/useWeekendRoster'
 import { setWeekendSessionStatus } from '../../../services/lodgingCrud'
 import type { WeekendSession, WeekendSessionStatusValue } from '../../../types/lodging'
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
-import { formatSessionDates, sortWeekendsByDate } from '../../weekend'
+import { formatDayRange } from '../../../kit/dateFormats'
+import { sortWeekendsByDate } from '../../weekend'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { Spinner } from '../../../kit/States'
+import { Spinner, StateLine } from '../../../kit/States'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 import { Chip } from '../../../kit/Chip'
@@ -105,9 +106,9 @@ export function WeekendStatusPanel() {
           const sessions = sortWeekendsByDate(data.sessions ?? [])
           if (sessions.length === 0) {
             return (
-              <p className="text-muted-foreground text-sm">
+              <StateLine tone="mutedSm">
                 No family or adult weekends in {currentYear} yet.
-              </p>
+              </StateLine>
             )
           }
           return (
@@ -143,7 +144,7 @@ export function WeekendStatusPanel() {
                           {session.name}
                         </th>
                         <td className={LOOK.tdMuted}>
-                          {formatSessionDates(session.start_date, session.end_date)}
+                          {formatDayRange(session.start_date, session.end_date)}
                         </td>
                         <td className={LOOK.td}>
                           {isCancelled ? (

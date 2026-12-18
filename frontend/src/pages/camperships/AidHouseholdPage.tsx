@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useLocation, useParams } from 'react-router'
 
 import { QueryGuard } from '../../kit/QueryGuard'
-import { AMBER_NOTE } from '../../components/admin/lodging/lodgingStyles'
 import { type AidAsOf, type AidView } from '../../components/camperships/view/asOf'
 import { formatLongDate } from '../../kit/dates'
 import { KIT_EMPTY } from '../../kit/tokens'
@@ -43,6 +42,7 @@ import { useYear } from '../../hooks/useCurrentYear'
 import { Permission } from '../../constants/permissions'
 import { hasStatus } from '../../services/camperships/aidApi'
 import type { ApiAidHouseholdPage } from '../../types/api-types'
+import { TEXT_LOOK } from '../../kit/textLooks'
 
 /** The household page reads live only (#2924 Known limits; Decision 36). */
 const LIVE: AidAsOf = { kind: 'live' }
@@ -250,7 +250,7 @@ export default function AidHouseholdPage() {
         }
       />
       {asOf.kind === 'past' && (
-        <p className={AMBER_NOTE}>
+        <p className={TEXT_LOOK.amberNote}>
           {`This page always shows today's figures. The Requests grid can show ${formatLongDate(asOf.date)}.`}
         </p>
       )}

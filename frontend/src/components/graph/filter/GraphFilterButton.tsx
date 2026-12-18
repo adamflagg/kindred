@@ -2,6 +2,7 @@ import { forwardRef } from 'react'
 import { Filter } from 'lucide-react'
 import clsx from 'clsx'
 import { Chip } from '../../../kit/Chip'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 interface GraphFilterButtonProps {
   count: number
@@ -23,8 +24,8 @@ const GraphFilterButton = forwardRef<HTMLButtonElement, GraphFilterButtonProps>(
         aria-haspopup="dialog"
         aria-label={`${label}${isActive ? ` (${count} active)` : ''}`}
         className={clsx(
-          'relative flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors sm:px-3 sm:py-2',
-          isActive || open ? 'bg-primary text-primary-foreground' : 'bg-muted hover:bg-muted/80'
+          'relative min-w-[44px]',
+          isActive || open ? BUTTON_LOOK.graphFilterOn : BUTTON_LOOK.graphFilterOff
         )}
       >
         <Filter className="h-4 w-4" />

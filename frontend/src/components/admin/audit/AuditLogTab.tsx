@@ -27,17 +27,11 @@ import { Modal } from '../../../kit/Modal'
 import { Pagination } from '../../../kit/Pagination'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { Card } from '../../../kit/CardSurface'
+import { StateLine } from '../../../kit/States'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
-import {
-  MONO_NOTE,
-  NEW_VALUE_BLOCK,
-  OLD_VALUE_BLOCK,
-  TYPE_TONE,
-  VALUE_CLAMP,
-  VALUE_WRAP,
-} from './auditStyles'
+import { TYPE_TONE } from './auditStyles'
 import {
   TYPE_LABEL,
   actorLabel,
@@ -54,6 +48,7 @@ import {
 } from './auditSentences'
 import { parseAuditQuery, selectType, serializeAuditQuery, updateAuditQuery } from './auditUrlState'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { TEXT_LOOK } from '../../../kit/textLooks'
 
 const LOOK = TABLE_LOOK.audit
 
@@ -107,7 +102,7 @@ function Value({
   if (value === null) return <span className="text-muted-foreground">—</span>
   if (!isLongValue(value))
     return (
-      <Chip shape="r-1.5xpx-inherit" tone={tone} className={VALUE_WRAP}>
+      <Chip shape="r-1.5xpx-inherit" tone={tone} className={TEXT_LOOK.valueWrap}>
         {value}
       </Chip>
     )
@@ -115,7 +110,11 @@ function Value({
     <div>
       {/* No `block` here: it overrides the display: -webkit-box that line-clamp needs, and the value
           then renders at full height. */}
-      <Chip shape="r-1.5xpx-inherit" tone={tone} className={`${VALUE_WRAP} ${VALUE_CLAMP}`}>
+      <Chip
+        shape="r-1.5xpx-inherit"
+        tone={tone}
+        className={`${TEXT_LOOK.valueWrap} ${TEXT_LOOK.valueClamp}`}
+      >
         {value}
       </Chip>
       <button type="button" onClick={onShowFull} className={BUTTON_LOOK.linkXs}>
@@ -155,7 +154,7 @@ function BeforeAfterCells({
       // `max-w-[190px]` belt-and-suspenders alongside the table's own `table-fixed`
       // column width — a long unbroken value must never widen this column.
       <div key={change.field} className="max-w-[190px] leading-snug">
-        {labelled && <span className={`${MONO_NOTE} mr-1`}>{change.field}</span>}
+        {labelled && <span className={`${TEXT_LOOK.monoNote} mr-1`}>{change.field}</span>}
         <Value
           value={change[which]}
           tone={
@@ -212,7 +211,7 @@ function AuditRow({
       <td className={LOOK.td}>
         <Sentence parts={describeEntry(entry)} />
         {entry.type === 'pb_admin' && entry.collection && (
-          <div className={MONO_NOTE}>
+          <div className={TEXT_LOOK.monoNote}>
             {entry.collection} {entry.record_id}
           </div>
         )}
@@ -253,14 +252,14 @@ function FullValueDialog({
       {change && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <div className={MONO_NOTE}>Before</div>
-            <pre data-testid="audit-full-before" className={`${OLD_VALUE_BLOCK} mt-1`}>
+            <div className={TEXT_LOOK.monoNote}>Before</div>
+            <pre data-testid="audit-full-before" className={`${TEXT_LOOK.oldValueBlock} mt-1`}>
               {change.before === null ? '—' : prettyPrintValue(change.before)}
             </pre>
           </div>
           <div>
-            <div className={MONO_NOTE}>After</div>
-            <pre data-testid="audit-full-after" className={`${NEW_VALUE_BLOCK} mt-1`}>
+            <div className={TEXT_LOOK.monoNote}>After</div>
+            <pre data-testid="audit-full-after" className={`${TEXT_LOOK.newValueBlock} mt-1`}>
               {change.after === null ? '—' : prettyPrintValue(change.after)}
             </pre>
           </div>
@@ -381,7 +380,9 @@ export function AuditLogTab() {
             </ToolbarRow>
             <div className={LOOK.wrap}>
               {page.items.length === 0 ? (
-                <div className="text-muted-foreground p-10 text-center">No events match.</div>
+                <StateLine tone="muted" as="div" className="p-10 text-center">
+                  No events match.
+                </StateLine>
               ) : (
                 <div className="overflow-x-auto">
                   {/* `table-fixed` pins every column to its `w-*`, including Before/After

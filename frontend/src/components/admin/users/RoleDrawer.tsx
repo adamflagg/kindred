@@ -1,6 +1,7 @@
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useState } from 'react'
 import { Chip } from '../../../kit/Chip'
+import { StateLine } from '../../../kit/States'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Check,
@@ -22,9 +23,10 @@ import { mergeDescriptions, roleEditImpact, roleHolders, type UserLike } from '.
 import { pbErrorText } from './pbErrorText'
 import { UserAvatar } from './UserAvatar'
 import { CanDoArea, CanDoItem } from './CanDo'
-import { OK_TEXT, SECTION_COUNT, SECTION_HEAD, WARN_TEXT } from './styles'
 import type { UsersPageProps } from './types'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
+import { TEXT_LOOK } from '../../../kit/textLooks'
 
 interface RoleDrawerProps {
   /** null means creating a new role. */
@@ -197,9 +199,11 @@ function DrawerBody({
           <p className="m-0 text-sm leading-relaxed">{str(role.description)}</p>
         )}
         <section>
-          <h4 className={SECTION_HEAD}>People</h4>
+          <h4 className={TEXT_LOOK.drawerSectionHead}>People</h4>
           {holders.length === 0 ? (
-            <span className="text-muted-foreground text-sm">No one has this role.</span>
+            <StateLine tone="mutedSm" as="span">
+              No one has this role.
+            </StateLine>
           ) : (
             <>
               <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -222,7 +226,7 @@ function DrawerBody({
           )}
         </section>
         <section>
-          <h4 className={SECTION_HEAD}>Permissions</h4>
+          <h4 className={TEXT_LOOK.drawerSectionHead}>Permissions</h4>
           {reg ? (
             areas.map(({ area, items }) => (
               <CanDoArea key={area} area={area}>
@@ -235,7 +239,7 @@ function DrawerBody({
             <div className="space-y-0.5">
               {ownPerms.map((code) => (
                 <div key={code} className="flex items-center gap-2 text-xs">
-                  <Check className={`h-3 w-3 ${OK_TEXT}`} />
+                  <Check className={`h-3 w-3 ${TEXT_LOOK.okText}`} />
                   <span className="font-mono">{code}</span>
                 </div>
               ))}
@@ -307,8 +311,12 @@ function DrawerBody({
     <>
       {plural(nChanges, 'change')}:{' '}
       {[
-        ...orderedAdded.map((c) => ({ key: `+${c}`, text: `+ ${shortOf(c)}`, cls: OK_TEXT })),
-        ...removed.map((c) => ({ key: `-${c}`, text: `− ${shortOf(c)}`, cls: WARN_TEXT })),
+        ...orderedAdded.map((c) => ({
+          key: `+${c}`,
+          text: `+ ${shortOf(c)}`,
+          cls: TEXT_LOOK.okText,
+        })),
+        ...removed.map((c) => ({ key: `-${c}`, text: `− ${shortOf(c)}`, cls: TEXT_LOOK.warnText })),
         ...(metaChanged ? [{ key: 'meta', text: 'details', cls: 'text-foreground' }] : []),
       ].map((c, i) => (
         <span key={c.key}>
@@ -398,7 +406,7 @@ function DrawerBody({
           </p>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <label className="text-xs font-medium">
+          <label className={KIT_CAPTION_LOOKS.compact}>
             Name
             <input
               className={`${KIT_FIELD_LOOKS.drawer} w-full`}
@@ -410,7 +418,7 @@ function DrawerBody({
               }}
             />
           </label>
-          <div className="text-xs font-medium">
+          <div className={KIT_CAPTION_LOOKS.compact}>
             <label>
               Slug
               <input
@@ -430,7 +438,7 @@ function DrawerBody({
               </span>
             )}
           </div>
-          <label className="col-span-2 text-xs font-medium">
+          <label className={`${KIT_CAPTION_LOOKS.compact} col-span-2`}>
             Description
             <textarea
               className={`${KIT_FIELD_LOOKS.drawer} w-full`}
@@ -443,9 +451,9 @@ function DrawerBody({
         </div>
 
         <section>
-          <h4 className={SECTION_HEAD}>
+          <h4 className={TEXT_LOOK.drawerSectionHead}>
             Permissions
-            <span className={SECTION_COUNT}>
+            <span className={TEXT_LOOK.sectionCount}>
               {[...perms].filter((c) => universe.includes(c)).length} of {universe.length}
             </span>
           </h4>
@@ -475,7 +483,7 @@ function DrawerBody({
           !role.is_system &&
           (confirmDelete ? (
             <div className="flex flex-wrap items-center gap-2 rounded-[10px] bg-rose-100 p-2.5 text-[13px] dark:bg-rose-900/30">
-              <TriangleAlert className={`h-4 w-4 ${WARN_TEXT}`} />
+              <TriangleAlert className={`h-4 w-4 ${TEXT_LOOK.warnText}`} />
               <span>
                 Delete {role.name}?{' '}
                 {holders.length ? `${namesOf(holders)} will lose it.` : 'Nobody holds it.'}
@@ -499,7 +507,7 @@ function DrawerBody({
           ) : (
             <button
               type="button"
-              className={`inline-flex items-center gap-1 self-start text-xs ${WARN_TEXT}`}
+              className={`inline-flex items-center gap-1 self-start text-xs ${TEXT_LOOK.warnText}`}
               onClick={() => setConfirmDelete(true)}
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -522,9 +530,9 @@ function DrawerBody({
               {impact.map((line) => (
                 <li key={`${line.kind}${line.code}`} className="flex items-start gap-1.5">
                   {line.kind === 'gain' ? (
-                    <Plus className={`mt-0.5 h-3.5 w-3.5 flex-shrink-0 ${OK_TEXT}`} />
+                    <Plus className={`mt-0.5 h-3.5 w-3.5 flex-shrink-0 ${TEXT_LOOK.okText}`} />
                   ) : (
-                    <Minus className={`mt-0.5 h-3.5 w-3.5 flex-shrink-0 ${WARN_TEXT}`} />
+                    <Minus className={`mt-0.5 h-3.5 w-3.5 flex-shrink-0 ${TEXT_LOOK.warnText}`} />
                   )}
                   <span>
                     <b>{labelOf(line.code)}</b>: {impactText(line)}
@@ -534,7 +542,7 @@ function DrawerBody({
             </ul>
           )}
           {error && (
-            <div className={`text-xs ${WARN_TEXT}`}>
+            <div className={`text-xs ${TEXT_LOOK.warnText}`}>
               Couldn&apos;t {errorVerb}: {pbErrorText(error)}. Nothing was changed; your edits are
               still here.
             </div>

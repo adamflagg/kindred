@@ -7,7 +7,7 @@ import { journeyCountLabel } from '../../utils/journeyCountLabel'
 import { TimelineGrid, type TimelineGridVariant } from '../../kit/Timeline'
 import { journeyDisplayState, journeyRowsFromHistory } from './journeyRowModel'
 import type { HistoricalRecord, JourneyCounts } from '../../hooks/camper/types'
-import { LoadingBlock } from '../../kit/States'
+import { LoadingBlock, StateLine } from '../../kit/States'
 import { Card, PanelBand } from '../../kit/CardSurface'
 
 interface CampJourneyTimelineProps {
@@ -66,7 +66,9 @@ export function CampJourneyTimeline({
             {/* A failed prior-year read still says so (CR #1), under the
                 rows it could not complete. */}
             {error && !isLoading && (
-              <p className="mt-3 text-center text-sm text-red-500">Couldn't load past years</p>
+              <StateLine tone="red500Sm" className="mt-3 text-center">
+                Couldn't load past years
+              </StateLine>
             )}
           </>
         ) : displayState === 'loading' ? (
@@ -75,14 +77,14 @@ export function CampJourneyTimeline({
           <LoadingBlock variant="panel">Loading...</LoadingBlock>
         ) : displayState === 'error' ? (
           <div className="py-4 text-center">
-            <p className="text-sm text-red-500">Couldn't load past years</p>
+            <StateLine tone="red500Sm">Couldn't load past years</StateLine>
           </div>
         ) : (
           <div className="py-4 text-center">
             <TreePine className="text-muted-foreground/50 mx-auto mb-2 h-8 w-8" />
             {/* Program-agnostic (#2113): a family-camp-only or teen-only
                 first year should not read as "summer" */}
-            <p className="text-muted-foreground text-sm">First year at camp!</p>
+            <StateLine tone="mutedSm">First year at camp!</StateLine>
           </div>
         )}
       </div>

@@ -91,8 +91,8 @@ import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { buildCamperAlerts } from '../utils/camperAlertUtils'
 import { useBunkRequestContext } from '../hooks'
 import { queryKeys } from '../utils/queryKeys'
-import { LoadingBlock, SpinnerRing } from '../kit/States'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { EmptyPanel, ErrorPanel, LoadingBlock, SpinnerRing, StateLine } from '../kit/States'
 
 // Panel-augmented bunk request: extends the PB `BunkRequestsResponse` (the
 // shape `BunkRequestRow` consumes) with the same `requestedPersonName`
@@ -841,9 +841,7 @@ export default function CamperDetailsPanel({
   // Not found state
   if (!camper) {
     return embedded ? (
-      <div className="card-lodge p-6">
-        <div className="text-muted-foreground text-center">Camper not found</div>
-      </div>
+      <EmptyPanel variant="camper" title="Camper not found" />
     ) : (
       <SlideOverFrame
         layout="padded"
@@ -852,7 +850,9 @@ export default function CamperDetailsPanel({
         onClose={handleClose}
         onAnimationEnd={handleAnimationEnd}
       >
-        <div className="text-muted-foreground text-center">Camper not found</div>
+        <StateLine tone="muted" as="div" className="text-center">
+          Camper not found
+        </StateLine>
       </SlideOverFrame>
     )
   }
@@ -1130,9 +1130,9 @@ export default function CamperDetailsPanel({
                   {/* A failed prior-year read still says so (CR #1), under the
                       rows it could not complete — same as CampJourneyTimeline. */}
                   {journeyError !== null && !journeyLoading && (
-                    <p className="mt-2 text-center text-sm text-red-500">
+                    <StateLine tone="red500Sm" className="mt-2 text-center">
                       Couldn't load past years
-                    </p>
+                    </StateLine>
                   )}
                 </div>
               ) : journeyState === 'loading' ? (
@@ -1144,7 +1144,7 @@ export default function CamperDetailsPanel({
               ) : (
                 // Same error line and tone as CampJourneyTimeline (CR #1).
                 <div className="mt-2 py-4 text-center">
-                  <p className="text-sm text-red-500">Couldn't load past years</p>
+                  <StateLine tone="red500Sm">Couldn't load past years</StateLine>
                 </div>
               ))}
           </section>
@@ -1269,13 +1269,12 @@ export default function CamperDetailsPanel({
           </LoadingBlock>
         )}
         {errorOriginalBunkData && !isLoadingOriginalBunkData && (
-          <div
-            data-testid="original-bunk-data-error"
+          <ErrorPanel
+            variant="parentInput"
             role="alert"
-            className="rounded-r-lg border-l-2 border-red-400 bg-red-50/60 px-3 py-2 text-sm text-red-900 dark:border-red-500/60 dark:bg-red-900/20 dark:text-red-200"
-          >
-            Couldn&apos;t load parent input. Try refreshing.
-          </div>
+            data={{ testid: 'original-bunk-data-error' }}
+            title={<>Couldn&apos;t load parent input. Try refreshing.</>}
+          />
         )}
 
         {/* Bunk Request Form — parent-sourced form input, expanded by default (quick-ref).

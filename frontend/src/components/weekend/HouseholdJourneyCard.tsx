@@ -44,6 +44,7 @@ import { useState } from 'react'
 import { useHouseholdJourney } from '../../hooks/useWeekendRoster'
 import type { HouseholdJourney, HouseholdJourneyRow } from '../../types/lodging'
 import { QueryGuard } from '../../kit/QueryGuard'
+import { EmptyPanel } from '../../kit/States'
 import { TimelineDot, TimelineRail } from '../../kit/Timeline'
 import { Tooltip } from '../../kit/Tooltip'
 import { isAttendingAdultName } from './householdIdentity'
@@ -247,12 +248,7 @@ function JourneyRows({
     // The camper journey's "First year at camp!" branch, worded for a
     // household: 604 of the households with any housing history at all were
     // placed in exactly one year, so a short record is ordinary, not an error.
-    return (
-      <div className="py-4 text-center">
-        <TreePine className="text-muted-foreground/50 mx-auto mb-2 h-8 w-8" />
-        <p className="text-muted-foreground text-sm">No family camp history on file</p>
-      </div>
-    )
+    return <EmptyPanel variant="journey" icon={TreePine} title="No family camp history on file" />
   }
 
   return (

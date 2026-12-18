@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, Grid2x2, Save } from 'lucide-react'
-import { Spinner, LoadingBlock } from '../../kit/States'
+import { Grid2x2, Save } from 'lucide-react'
+import { ErrorPanel, Spinner, LoadingBlock } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
 import toast from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
@@ -20,6 +20,8 @@ import { StatusPill } from '../../kit/Pills'
 import { isTeenProgramType, type RegistrationSection } from '../../utils/sessionTypePredicates'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.sessionConfig
 
@@ -518,10 +520,10 @@ export function SessionConfigTable() {
   const queryError = sessionsError ?? gradeError ?? thresholdError ?? budgetError ?? factsError
   if (queryError) {
     return (
-      <div className="flex items-center justify-center py-8 text-red-600 dark:text-red-400">
-        <AlertCircle className="mr-2 h-5 w-5" />
-        <span className="text-sm">Failed to load session config: {queryError.message}</span>
-      </div>
+      <ErrorPanel
+        variant="centerIcon"
+        title={<>Failed to load session config: {queryError.message}</>}
+      />
     )
   }
 
@@ -736,7 +738,7 @@ export function SessionConfigTable() {
 
       {/* Threshold */}
       <div className="mb-6 flex items-center gap-3">
-        <label htmlFor="threshold" className="text-sm font-medium">
+        <label htmlFor="threshold" className={KIT_CAPTION_LOOKS.inline}>
           Limited Space Threshold (%)
         </label>
         <input
@@ -810,7 +812,7 @@ export function SessionConfigTable() {
           <button
             onClick={handleSave}
             disabled={isSaving || hasProblems}
-            className="bg-forest-600 hover:bg-forest-700 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors"
+            className={BUTTON_LOOK.forestSave}
           >
             {isSaving ? (
               <>

@@ -11,6 +11,7 @@ import {
   KIT_ROW_HIGHLIGHT,
 } from '../../../kit/tokens'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { StateLine } from '../../../kit/States'
 import { HistoryPanels } from './HistoryPanels'
 import { KIND_LABELS, KIND_TONE, operationWords, PER_PAGE, pageBreakWords } from './historyModel'
 
@@ -74,7 +75,9 @@ export function HistoryTable({
         {operations.length === 0 && (
           <tr>
             <td colSpan={5} className={`${KIT_PANEL} px-2 py-1.5`}>
-              <span className="text-muted-foreground">No operations match these filters.</span>
+              <StateLine tone="muted" as="span">
+                No operations match these filters.
+              </StateLine>
               {onClearFilters !== undefined && (
                 <>
                   {' '}

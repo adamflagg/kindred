@@ -27,7 +27,7 @@ import type {
   SourceViewMode,
   ParseResultData,
 } from './types'
-import { LoadingBlock, Spinner } from '../../kit/States'
+import { EmptyPanel, LoadingBlock, Spinner } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
@@ -187,9 +187,7 @@ function FieldRow({
           </h5>
           <div className="space-y-2">
             {intents.length === 0 ? (
-              <div className="text-muted-foreground dark:bg-bark-800/50 rounded-lg bg-white/50 p-3 text-sm italic">
-                No intents parsed
-              </div>
+              <EmptyPanel variant="intents" title="No intents parsed" />
             ) : (
               intents.map((intent, idx) => (
                 <ParseIntentCard key={idx} intent={intent} index={idx} />
@@ -264,16 +262,11 @@ export function ParseAnalysisDetail({
         </div>
 
         {/* Empty state content */}
-        <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-96 items-center justify-center">
-          <div className="text-muted-foreground flex flex-col items-center gap-4">
-            <div className="bg-bark-100 dark:bg-bark-800 flex h-16 w-16 items-center justify-center rounded-2xl">
-              <User className="text-bark-400 h-8 w-8" />
-            </div>
-            <span className="text-foreground text-sm font-semibold">
-              Select a camper to view their fields
-            </span>
-          </div>
-        </div>
+        <EmptyPanel
+          variant="debugDetail"
+          icon={User}
+          title="Select a camper to view their fields"
+        />
       </div>
     )
   }

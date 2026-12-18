@@ -9,6 +9,7 @@
  */
 
 import { Modal } from '../kit/Modal'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface GroupConflictDialogProps {
   isOpen: boolean
@@ -41,10 +42,7 @@ export function GroupConflictDialog({
           >
             Cancel
           </button>
-          <button
-            onClick={onConfirm}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-lg px-4 py-2 text-sm transition-colors"
-          >
+          <button onClick={onConfirm} className={BUTTON_LOOK.solidMdPlain}>
             Continue
           </button>
         </div>

@@ -14,6 +14,7 @@ import { confidenceColor } from './panelUtils'
 import { DisclosureSection } from '../../../kit/Disclosure'
 import { IntentTabs } from './IntentTabs'
 import { PhaseHeader } from './PhaseHeader'
+import { StateLine } from '../../../kit/States'
 
 interface Phase2DetailProps {
   data: Phase2IntentTrace[]
@@ -36,7 +37,9 @@ function IntentPanel({ intent }: { intent: Phase2IntentTrace }) {
           <span className="text-muted-foreground shrink-0 text-xs font-medium">Fast Paths</span>
           <div className="flex flex-wrap gap-1">
             {intent.fast_path_tried.length === 0 ? (
-              <span className="text-muted-foreground text-sm italic">none tried</span>
+              <StateLine tone="mutedSmItalic" as="span">
+                none tried
+              </StateLine>
             ) : (
               intent.fast_path_tried.map((fp, idx) => <Badge key={idx} label={fp} color="blue" />)
             )}
@@ -53,7 +56,7 @@ function IntentPanel({ intent }: { intent: Phase2IntentTrace }) {
       <KeyValueGroup label="Action">
         <div className="space-y-1">
           {intent.pipeline_strategies_tried.length === 0 ? (
-            <p className="text-muted-foreground text-sm italic">No strategies ran</p>
+            <StateLine tone="mutedSmItalic">No strategies ran</StateLine>
           ) : (
             intent.pipeline_strategies_tried.map((s, idx) => (
               <div
@@ -215,7 +218,7 @@ export function Phase2Detail({
       />
 
       {data.length === 0 ? (
-        <p className="text-muted-foreground text-sm italic">No resolution data available.</p>
+        <StateLine tone="mutedSmItalic">No resolution data available.</StateLine>
       ) : (
         <>
           <IntentTabs items={data} activeTab={activeTab} onTabChange={onTabChange} />

@@ -24,6 +24,7 @@
  * does this year's column header for it in the table. The counts so far stay.
  */
 
+import { formatShortDate } from '../../../kit/dates'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
@@ -92,8 +93,7 @@ function isFutureTier(tier: Day1TierData): boolean {
 
 /** Format date as "Mon DD" (e.g., "Jan 15") */
 function fmtDate(dateStr: string): string {
-  const date = new Date(dateStr + 'T00:00:00')
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return formatShortDate(dateStr)
 }
 
 /** Delta arrow and formatting */

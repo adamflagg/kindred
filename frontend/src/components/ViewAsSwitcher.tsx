@@ -28,8 +28,10 @@ import {
 } from '../auth/viewAs'
 import { recordViewAsSwitch } from '../auth/viewAsAudit'
 import { Chip } from '../kit/Chip'
+import { StateLine } from '../kit/States'
 import { MenuPanel } from '../kit/MenuPanel'
 import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 function switchTo(persona: ViewAsPersona | null) {
   // Every start, persona change and exit goes through here: tell the admin
@@ -166,12 +168,14 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
               <div data-testid="view-as-roles" className="min-h-10 flex-1 overflow-y-auto">
                 {/* No role and Custom below stay usable whether or not roles loaded. */}
                 {rolesLoading && (
-                  <p className="text-muted-foreground px-3 py-1.5 text-xs">Loading roles…</p>
+                  <StateLine tone="mutedXs" className="px-3 py-1.5">
+                    Loading roles…
+                  </StateLine>
                 )}
                 {rolesError && (
-                  <p className="text-muted-foreground px-3 py-1.5 text-xs">
+                  <StateLine tone="mutedXs" className="px-3 py-1.5">
                     Couldn&apos;t load roles
-                  </p>
+                  </StateLine>
                 )}
                 {roles.map((role) => (
                   <button
@@ -224,7 +228,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                       onClick={() =>
                         switchTo({ label: 'Custom', source: 'custom', permissions: customPerms })
                       }
-                      className="bg-primary text-primary-foreground mt-2 rounded-lg px-3 py-1.5 text-xs font-bold"
+                      className={`${BUTTON_LOOK.solidXsBold} mt-2`}
                     >
                       Apply
                     </button>

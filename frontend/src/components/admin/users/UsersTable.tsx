@@ -1,7 +1,8 @@
+import { formatDateLook } from '../../../kit/dateFormats'
 import { Card } from '../../../kit/CardSurface'
+import { EmptyPanel } from '../../../kit/States'
 import { useMemo, useState } from 'react'
 import { ChevronRight, Lock } from 'lucide-react'
-import { format, formatDistanceToNow } from 'date-fns'
 import type { RecordModel } from 'pocketbase'
 import { useAuth } from '../../../contexts/AuthContext'
 import { usePermissions } from '../../../hooks/usePermissions'
@@ -159,9 +160,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
       </ToolbarRow>
 
       {data.users.length === 0 ? (
-        <div className="text-muted-foreground bg-card border-border rounded-xl border p-8 text-center text-sm">
-          Users will appear here after signing in via Pocket ID
-        </div>
+        <EmptyPanel variant="users" title="Users will appear here after signing in via Pocket ID" />
       ) : (
         <Card surface="flat" className="overflow-hidden">
           <div className="overflow-x-auto">
@@ -265,15 +264,15 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                           <span className="flex items-center gap-1.5">
                             <KeySwatch shape="pip" tone={FRESH_DOT[fresh] ?? ''} />
                             {lastSeen
-                              ? formatDistanceToNow(new Date(lastSeen.replace(' ', 'T')), {
-                                  addSuffix: true,
-                                })
+                              ? formatDateLook(new Date(lastSeen.replace(' ', 'T')), 'fnsAgo')
                               : 'Never'}
                           </span>
                         </td>
                       )}
                       <td className={`${LOOK.td} text-muted-foreground`}>
-                        {created ? format(new Date(created.replace(' ', 'T')), 'MMM d, yyyy') : ''}
+                        {created
+                          ? formatDateLook(new Date(created.replace(' ', 'T')), 'fnsMonthDayYear')
+                          : ''}
                       </td>
                       <td className={`${LOOK.td} text-muted-foreground text-right`}>
                         {manageable ? (

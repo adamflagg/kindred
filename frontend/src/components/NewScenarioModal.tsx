@@ -5,6 +5,8 @@ import { useYear } from '../hooks/useCurrentYear'
 import { Modal } from '../kit/Modal'
 import { Radio } from '../kit/Checkbox'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface Scenario {
   id: string
@@ -158,7 +160,7 @@ function NewScenarioForm({
     <>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="scenario-name" className="mb-2 block text-sm font-medium">
+          <label htmlFor="scenario-name" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}>
             Scenario Name
           </label>
           <input
@@ -172,7 +174,7 @@ function NewScenarioForm({
         </div>
 
         <div>
-          <label htmlFor="scenario-description" className="mb-2 block text-sm font-medium">
+          <label htmlFor="scenario-description" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}>
             Description (Optional)
           </label>
           <textarea
@@ -188,7 +190,7 @@ function NewScenarioForm({
         <div>
           {/* Group label for the radio set below — not a single-control
               <label>, since there's no one input to associate it with. */}
-          <span id="copy-from-label" className="mb-2 block text-sm font-medium">
+          <span id="copy-from-label" className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}>
             Copy Assignments From
           </span>
           <div role="radiogroup" aria-labelledby="copy-from-label" className="space-y-2">
@@ -258,7 +260,7 @@ function NewScenarioForm({
           </button>
           <button
             type="submit"
-            className="bg-primary hover:bg-primary/90 text-primary-foreground flex-1 rounded-lg px-4 py-2 font-medium transition-colors disabled:opacity-50"
+            className={`${BUTTON_LOOK.solidMdBase} flex-1`}
             disabled={isCreating}
           >
             {isCreating ? 'Creating...' : 'Create Scenario'}

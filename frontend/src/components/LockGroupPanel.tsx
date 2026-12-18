@@ -25,6 +25,8 @@ import type { Camper } from '../types/app-types'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { askConfirm } from '../kit/confirm'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
+import { EmptyPanel, ErrorPanel, StateLine } from '../kit/States'
 
 type BunkArea = 'all' | 'boys' | 'girls' | 'all-gender'
 
@@ -602,35 +604,42 @@ function LockGroupPanel({
         {/* Content */}
         <div className="flex-1 overflow-y-auto">
           {isLoading ? (
-            <div className="text-muted-foreground p-6 text-center">Loading groups...</div>
+            <StateLine tone="muted" as="div" className="p-6 text-center">
+              Loading groups...
+            </StateLine>
           ) : isQueryError ? (
-            <div data-panel-error className="p-6 text-center">
-              <AlertTriangle className="text-destructive mx-auto mb-4 h-12 w-12" />
-              <p className="text-destructive mb-2 font-medium">Failed to load friend groups</p>
-              <p className="text-muted-foreground text-sm">
-                {groupsError && membersError
+            <ErrorPanel
+              variant="groups"
+              data={{ 'panel-error': true }}
+              title="Failed to load friend groups"
+              detail={
+                groupsError && membersError
                   ? 'Both groups and members queries failed. Check your connection and try again.'
                   : groupsError
                     ? 'Could not load the friend groups list.'
-                    : 'Could not load group membership.'}
-              </p>
-            </div>
+                    : 'Could not load group membership.'
+              }
+            />
           ) : groups.length === 0 ? (
-            <div className="p-6 text-center">
-              <Users className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
-              <p className="text-muted-foreground mb-4">No friend groups yet</p>
-              <p className="text-muted-foreground text-sm">
-                Ctrl+Click campers to select them, then click "Create Group" to keep them together.
-              </p>
-            </div>
+            <EmptyPanel
+              variant="groups"
+              icon={Users}
+              title="No friend groups yet"
+              detail={
+                'Ctrl+Click campers to select them, then click "Create Group" to keep them together.'
+              }
+            />
           ) : filteredGroups.length === 0 ? (
-            <div className="p-6 text-center">
-              <Users className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
-              <p className="text-muted-foreground mb-4">No friend groups in this area</p>
-              <p className="text-muted-foreground text-sm">
-                {groups.length} group{groups.length !== 1 ? 's' : ''} exist in other areas.
-              </p>
-            </div>
+            <EmptyPanel
+              variant="groups"
+              icon={Users}
+              title="No friend groups in this area"
+              detail={
+                <>
+                  {groups.length} group{groups.length !== 1 ? 's' : ''} exist in other areas.
+                </>
+              }
+            />
           ) : (
             <div className="space-y-4 p-4">
               {filteredGroups.map((group: LockedGroupsResponse) => {
@@ -732,7 +741,7 @@ function LockGroupPanel({
                         <div className="mb-4">
                           <label
                             htmlFor={`group-name-${group.id}`}
-                            className="mb-2 block text-sm font-medium"
+                            className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}
                           >
                             Group Name
                           </label>
@@ -788,9 +797,9 @@ function LockGroupPanel({
                         <div>
                           <span className="mb-2 block text-sm font-medium">Members</span>
                           {members.length === 0 ? (
-                            <p className="text-muted-foreground text-sm">
+                            <StateLine tone="mutedSm">
                               No members yet. Add campers using Ctrl+Click.
-                            </p>
+                            </StateLine>
                           ) : (
                             <div className="space-y-2">
                               {members.map((member: ExpandedMember) => {

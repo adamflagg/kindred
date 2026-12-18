@@ -23,9 +23,11 @@ import { useJotformPull, useSaveJotformForm } from '../../../hooks/useJotformAdm
 import type { JotformFormRowData } from '../../../types/jotform'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { JOTFORM_ROLE_LABELS } from './jotformRoles'
-import { AMBER_NOTE, FIELD, LABEL, SECTION } from './lodgingStyles'
+import { FIELD, LABEL } from './lodgingStyles'
 import { Card } from '../../../kit/CardSurface'
 import { Chip } from '../../../kit/Chip'
+import { KIT_FORM_SECTION } from '../../../kit/captionLooks'
+import { TEXT_LOOK } from '../../../kit/textLooks'
 
 type RoleMeta = NonNullable<JotformFormRowData['field_map_meta']>[string]
 
@@ -176,7 +178,7 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
           <div className="flex flex-col gap-0.5 sm:col-span-2">
             <span className="text-foreground text-sm">{title}</span>
             {wrongYears.length > 0 && (
-              <span className={AMBER_NOTE}>
+              <span className={TEXT_LOOK.amberNote}>
                 {`This form's title says ${wrongYears.join(', ')}, not ${String(year)} — check it is this year's form.`}
               </span>
             )}
@@ -200,7 +202,7 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
         </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          <h4 className={`${SECTION} sm:col-span-2`}>Field mapping</h4>
+          <h4 className={`${KIT_FORM_SECTION} sm:col-span-2`}>Field mapping</h4>
           {Object.entries(JOTFORM_ROLE_LABELS).map(([role, label]) => {
             // An edit replaces what the pull resolved, so its badge no longer applies.
             const edited = role in editedMap && editedMap[role] !== (savedMap[role] ?? '')

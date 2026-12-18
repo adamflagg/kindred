@@ -15,6 +15,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import toast from '../../../kit/toast'
+import { StateLine } from '../../../kit/States'
 
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useLodgingAliases } from '../../../hooks/useLodgingAliases'
@@ -149,15 +150,15 @@ export function LodgingAliasesPanel() {
               list gets the same treatment: the duplicate check reads it, and
               an unloaded list would report no clash and leave Save enabled. */}
           {unitsQuery.isError ? (
-            <p className="text-sm text-red-600 dark:text-red-400">
+            <StateLine tone="red600SmPaired">
               The units could not be loaded, so an alias cannot be edited right now.
-            </p>
+            </StateLine>
           ) : aliasesQuery.isError ? (
-            <p className="text-sm text-red-600 dark:text-red-400">
+            <StateLine tone="red600SmPaired">
               The cabin-name aliases could not be loaded, so an alias cannot be edited right now.
-            </p>
+            </StateLine>
           ) : unitsQuery.isLoading || aliasesQuery.isLoading || !yearReady ? (
-            <p className="text-muted-foreground text-sm">Loading units…</p>
+            <StateLine tone="mutedSm">Loading units…</StateLine>
           ) : (
             /* Keyed on the record so React remounts rather than reusing the
                same instance — otherwise the form's useState initialisers
@@ -189,7 +190,9 @@ export function LodgingAliasesPanel() {
           aliases.length === 0 ? (
             // See UnresolvedAliasQueue: QueryGuard's emptyMessage never fires for
             // an empty array, only for absent data.
-            <p className="text-muted-foreground py-12 text-center text-sm">No aliases yet.</p>
+            <StateLine tone="mutedSm" className="py-12 text-center">
+              No aliases yet.
+            </StateLine>
           ) : (
             <Card pad="4" className="overflow-x-auto">
               <ToolbarRow variant="aliasesFilter">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
-import { AMBER_NOTE, FIELD, FIELD_INLINE } from '../../admin/lodging/lodgingStyles'
+import { FIELD, FIELD_INLINE } from '../../admin/lodging/lodgingStyles'
 import { KIT_BTN, KIT_BTN2 } from '../../../kit/tokens'
 import { EditorField } from '../../../kit/EditorLayout'
 import { STATUS_TONE } from '../requests/statusTone'
@@ -10,6 +10,7 @@ import { HouseholdChip } from '../../../kit/Pills'
 import { StatusPill } from '../../../kit/Pills'
 import { ReceiptSentence } from '../receipt/ReceiptSentence'
 import type { AidTraceStep } from '../receipt/receiptModel'
+import { TEXT_LOOK } from '../../../kit/textLooks'
 
 /**
  * One payer's share, as the preview response carries it (household, pct, amount). The chip is
@@ -182,7 +183,9 @@ function PanelFigures({ preview }: { preview: EditorPreview }) {
   if (preview.status === 'loading')
     return <span className="text-muted-foreground text-xs">Working it out…</span>
   if (preview.status === 'error') {
-    return <span className={AMBER_NOTE}>{preview.error ?? "Couldn't work out the award"}</span>
+    return (
+      <span className={TEXT_LOOK.amberNote}>{preview.error ?? "Couldn't work out the award"}</span>
+    )
   }
   return (
     <span className="flex flex-col leading-tight">
@@ -208,7 +211,9 @@ function EditorResult({ preview }: { preview: EditorPreview }) {
   if (preview.status === 'loading')
     return <span className="text-muted-foreground text-xs">Working it out…</span>
   if (preview.status === 'error') {
-    return <span className={AMBER_NOTE}>{preview.error ?? "Couldn't work out the award"}</span>
+    return (
+      <span className={TEXT_LOOK.amberNote}>{preview.error ?? "Couldn't work out the award"}</span>
+    )
   }
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -505,10 +510,10 @@ export function RequestEditor(props: RequestEditorProps) {
   )
   const problemNote =
     (tried || props.showProblem === true) && problem !== null ? (
-      <span className={AMBER_NOTE}>{problem}</span>
+      <span className={TEXT_LOOK.amberNote}>{problem}</span>
     ) : null
   const saveErrorNote = props.saveError ? (
-    <span className={AMBER_NOTE}>{props.saveError}</span>
+    <span className={TEXT_LOOK.amberNote}>{props.saveError}</span>
   ) : null
 
   if (frame) {

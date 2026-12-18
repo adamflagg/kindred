@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { PrintFrame } from '../../kit/PrintFrame'
-import { formatPrintStamp } from './printStamp'
+import { formatPrintStamp } from '../../kit/dateFormats'
 
 /**
  * Wraps an Analytics page so Ctrl+P prints cleanly (#3207 PR 10, rulings #68-#69; there is no Print

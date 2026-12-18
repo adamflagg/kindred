@@ -1,3 +1,4 @@
+import { formatDateLook } from '../kit/dateFormats'
 import { useState, useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Scissors, AlertCircle, User, HelpCircle, Star } from 'lucide-react'
@@ -7,10 +8,12 @@ import { BunkRequestsRequestTypeOptions } from '../types/pocketbase-types'
 import { pb } from '../lib/pocketbase'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { invalidateRequestQueries } from '../utils/queryKeys'
-import { LoadingBlock, Spinner } from '../kit/States'
+import { LoadingBlock, Spinner, StateLine } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
 import { Checkbox } from '../kit/Checkbox'
+import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface SourceLinkData {
   original_request_id: string
@@ -387,7 +390,7 @@ function SplitRequestForm({
                       )}
                       {link.created && (
                         <span className="text-muted-foreground mt-1 block text-xs">
-                          Added: {new Date(link.created).toLocaleDateString()}
+                          Added: {formatDateLook(new Date(link.created), 'localeDate')}
                         </span>
                       )}
 
@@ -396,7 +399,7 @@ function SplitRequestForm({
                         <div className="mt-3">
                           <label
                             htmlFor={`type-${link.original_request_id}`}
-                            className="mb-1 block text-xs font-medium"
+                            className={`${KIT_CAPTION_LOOKS.stackXs} mb-1`}
                           >
                             New Request Type:
                           </label>
@@ -437,7 +440,7 @@ function SplitRequestForm({
           )}
 
           {!isLoadingSourceLinks && sourceLinks.length === 0 && (
-            <p className="text-muted-foreground text-sm">No sources available to split.</p>
+            <StateLine tone="mutedSm">No sources available to split.</StateLine>
           )}
         </div>
 
@@ -471,7 +474,7 @@ function SplitRequestForm({
             type="button"
             onClick={handleSplit}
             disabled={!canSplit}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
+            className={BUTTON_LOOK.solidMdIconDim}
           >
             {splitMutation.isPending ? (
               <>

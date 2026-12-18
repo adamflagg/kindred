@@ -1,6 +1,7 @@
 /**
  * Panel showing parsed bunk requests with expandable details
  */
+import { formatDateLook } from '../../kit/dateFormats'
 import { useState } from 'react'
 import { Users, ChevronDown, ChevronRight, Hash, Zap, Bug } from 'lucide-react'
 import type { EnhancedBunkRequest } from '../../hooks/camper/useAllBunkRequests'
@@ -11,6 +12,7 @@ import { sourceFieldTone } from '../../utils/sourceFieldColors'
 import FirstPickBadge from './FirstPickBadge'
 import { KeyValueRow } from '../../kit/KeyValue'
 import { Card, PanelFold } from '../../kit/CardSurface'
+import { StateLine } from '../../kit/States'
 
 interface ParsedRequestsPanelProps {
   requests: EnhancedBunkRequest[]
@@ -63,7 +65,7 @@ export function ParsedRequestsPanel({ requests }: ParsedRequestsPanelProps) {
           ) : (
             <div className="py-8 text-center">
               <Users className="text-muted-foreground/40 mx-auto mb-3 h-10 w-10" />
-              <p className="text-muted-foreground text-sm">No parsed bunk requests found</p>
+              <StateLine tone="mutedSm">No parsed bunk requests found</StateLine>
             </div>
           )}
         </div>
@@ -306,10 +308,10 @@ function RequestDetails({ request }: { request: EnhancedBunkRequest }) {
           {request.confidence_score ? `${(request.confidence_score * 100).toFixed(2)}%` : 'N/A'}
         </KeyValueRow>
         <KeyValueRow variant="stacked" label="Created">
-          {request.created ? new Date(request.created).toLocaleString() : 'N/A'}
+          {request.created ? formatDateLook(new Date(request.created), 'localeDateTime') : 'N/A'}
         </KeyValueRow>
         <KeyValueRow variant="stacked" label="Updated">
-          {request.updated ? new Date(request.updated).toLocaleString() : 'N/A'}
+          {request.updated ? formatDateLook(new Date(request.updated), 'localeDateTime') : 'N/A'}
         </KeyValueRow>
       </div>
 

@@ -26,6 +26,8 @@ import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { ErrorBoundary } from './ErrorBoundary'
 import { DisclosureDetails } from '../kit/Disclosure'
 import { Chip } from '../kit/Chip'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { EmptyPanel, ErrorPanel } from '../kit/States'
 
 interface CapacityBreakdownItem {
   campers: number
@@ -449,11 +451,7 @@ export default function PreValidationResultsModal({
     <div className="bg-muted/30 border-border/50 flex justify-end gap-2 border-t px-5 py-4">
       <button
         onClick={onClose}
-        className={`rounded-xl px-4 py-2 text-sm font-medium transition-all ${
-          showSuccess
-            ? 'bg-forest-500 hover:bg-forest-600 shadow-forest-500/20 text-white shadow-lg'
-            : 'bg-muted hover:bg-muted/80 text-foreground'
-        }`}
+        className={showSuccess ? BUTTON_LOOK.outcomeGoodMd : BUTTON_LOOK.outcomeNeutralMd}
       >
         {showSuccess ? 'Got it!' : 'Close'}
       </button>
@@ -552,14 +550,11 @@ export default function PreValidationResultsModal({
 
       {/* Success state message */}
       {!hasIssues && (
-        <div className="px-5 py-6 text-center">
-          <div className="bg-forest-500/10 mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl">
-            <Sparkles className="text-forest-500 h-6 w-6" />
-          </div>
-          <p className="text-muted-foreground text-sm">
-            No conflicts found. The optimizer should find a solution.
-          </p>
-        </div>
+        <EmptyPanel
+          variant="allClear"
+          icon={Sparkles}
+          title="No conflicts found. The optimizer should find a solution."
+        />
       )}
 
       {/* Impossibility Report — staff view */}
@@ -763,19 +758,22 @@ export default function PreValidationResultsModal({
         {selectedCamperId && (
           <ErrorBoundary
             fallback={(error, reset) => (
-              <div className="fixed inset-y-0 right-0 z-50 m-4 max-w-md rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
-                <p>Couldn&apos;t load camper details: {error.message}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    reset()
-                    setSelectedCamperId(null)
-                  }}
-                  className="mt-2 rounded bg-red-600 px-3 py-1 text-white"
-                >
-                  Close
-                </button>
-              </div>
+              <ErrorPanel
+                variant="camperDetailDocked"
+                title={<>Couldn&apos;t load camper details: {error.message}</>}
+                action={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      reset()
+                      setSelectedCamperId(null)
+                    }}
+                    className={`${BUTTON_LOOK.retryRed} mt-2`}
+                  >
+                    Close
+                  </button>
+                }
+              />
             )}
           >
             <Suspense fallback={null}>

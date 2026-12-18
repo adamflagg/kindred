@@ -18,6 +18,7 @@ from api.constants.collections import BUNK_ASSIGNMENTS, PERSONS
 from api.utils.pb_filters import pb_escape
 from api.utils.session_metrics import get_person_from_expand, get_session_from_expand
 from bunking.bunking_validator import HistoricalBunkingRecord
+from bunking.session_lineage import SessionLineages
 
 # Ids per read in `fetch_prior_year_bunking`. 100 `person = "<15-char id>"`
 # terms come to about 3,000 characters, under PocketBase's 3,500-character
@@ -41,8 +42,10 @@ async def fetch_prior_year_bunking(
 
     Sorted `person,session,bunk`, the order the year-wide read returned (it
     walked the (year, person, session, bunk) unique index). That order matters:
-    `_validate_level_progression` keeps a camper's LAST row, so a camper with
-    two rows last year must be compared against the same one as before.
+    `_validate_level_progression` keeps a camper's LAST row in the same
+    session, so a camper with two such rows must be compared against the same
+    one as before (Check Bunking re-orders a lineage's parts to the resolver's
+    order on top of it).
     """
     cm_ids = sorted({int(cm_id) for cm_id in person_cm_ids if cm_id})
     if not cm_ids:
@@ -127,3 +130,22 @@ async def fetch_score_persons(pb_client: Any, year: int, person_cm_ids: Iterable
         ]
     )
     return [row for rows in reads for row in rows]
+
+
+def lineage_prior_sessions(
+    lineages: SessionLineages, year: int, session_cm_ids: Iterable[int]
+) -> dict[int, frozenset[tuple[int, int]]]:
+    """For each of `year`'s sessions that is a lineage: the `(cm_id, year)` of the same session last season.
+
+    Check Bunking's level-regression check compares a camper's bunk with last year's only within "the same session".
+    That is the session lineage's answer (`SessionLineages.prior`), the one the solver's prior-year read uses, not the
+    bare id: a renamed session has a new id, and CampMinder reuses an id for another program. Each prior keeps its own
+    year (a retreat filed a season late), and several priors are parts of one program, each of them the same session.
+    A placeholder or duplicate maps to nothing. A session that is not a lineage (a fold type such as `ag`, an
+    out-of-scope type, one the resolver does not know) is left out, so the check compares it by bare id as before.
+    """
+    return {
+        cm_id: frozenset((int(s.cm_id), int(s.year)) for s in lineages.prior(year, cm_id))
+        for cm_id in sorted({int(c) for c in session_cm_ids})
+        if lineages.lineage_of(year, cm_id) is not None
+    }

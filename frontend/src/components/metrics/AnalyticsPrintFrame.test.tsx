@@ -1,13 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { AnalyticsPrintFrame } from './AnalyticsPrintFrame'
-import { formatPrintStamp } from './printStamp'
-
-describe('formatPrintStamp (#68)', () => {
-  it('reads as "Thu Oct 15, 2026, 4:12 PM" in camp time', () => {
-    expect(formatPrintStamp(new Date('2026-10-15T23:12:00Z'))).toBe('Thu Oct 15, 2026, 4:12 PM')
-  })
-})
 
 describe('AnalyticsPrintFrame', () => {
   afterEach(() => {

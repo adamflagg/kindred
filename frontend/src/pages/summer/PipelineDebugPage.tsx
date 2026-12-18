@@ -32,7 +32,7 @@ import {
   type PipelinePhase,
   type PipelineStage,
 } from '../../components/pipeline-debug/types'
-import { LoadingBlock } from '../../kit/States'
+import { EmptyPanel, LoadingBlock } from '../../kit/States'
 
 export default function PipelineDebugPage() {
   const { traceId } = useParams<{ traceId?: string }>()
@@ -360,12 +360,11 @@ export default function PipelineDebugPage() {
 
       {/* Prompt to select a run */}
       {!selectedRunId && runsQuery.data && runsQuery.data.items.length > 0 && (
-        <div className="card-lodge flex flex-col items-center justify-center gap-4 p-12">
-          <GitGraph className="text-muted-foreground h-12 w-12" />
-          <p className="text-muted-foreground text-sm">
-            Select a pipeline run above to view the batch summary.
-          </p>
-        </div>
+        <EmptyPanel
+          variant="pipeline"
+          icon={GitGraph}
+          title="Select a pipeline run above to view the batch summary."
+        />
       )}
 
       <NewTraceModal
