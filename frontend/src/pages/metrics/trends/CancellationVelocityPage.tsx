@@ -12,6 +12,7 @@
  * - Phase marker bands (ReferenceArea) on daily chart; falls back to weekly on no daily data
  */
 
+import { StatTile } from '../../../kit/Tiles'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
 import { useEffect, useMemo } from 'react'
@@ -455,50 +456,54 @@ export default function CancellationVelocityPage() {
         {/* Summary Cards (4 cards, inverted colors) */}
         {summaryCards && hasPriorYear && (
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <div className="card-lodge p-3">
-              <p className="text-muted-foreground text-xs font-medium">
-                Cancelled ({currentYear}, Wk {summaryCards.currentWeekNumber})
-              </p>
-              <p className="text-xl font-bold text-red-600 dark:text-red-400">
-                {formatCount(summaryCards.currentCancelled)}
-              </p>
-            </div>
-            <div className="card-lodge p-3">
-              <p className="text-muted-foreground text-xs font-medium">
-                {summaryCards.priorYear} at Wk {summaryCards.currentWeekNumber}
-                {priorityDayMark}
-              </p>
-              <p className="text-foreground text-xl font-bold">
-                {formatCount(summaryCards.priorAtWeek)}
-              </p>
-            </div>
-            <div className="card-lodge p-3">
-              <p className="text-muted-foreground text-xs font-medium">
-                vs {summaryCards.priorYear}
-              </p>
-              <p className={`text-xl font-bold ${invertedDeltaColorClass(summaryCards.delta)}`}>
-                {deltaPending && summaryCards.delta != null ? (
+            <StatTile
+              variant="compact"
+              label={
+                <>
+                  Cancelled ({currentYear}, Wk {summaryCards.currentWeekNumber})
+                </>
+              }
+              valueInk="text-red-600 dark:text-red-400"
+              value={formatCount(summaryCards.currentCancelled)}
+            />
+            <StatTile
+              variant="compact"
+              label={
+                <>
+                  {summaryCards.priorYear} at Wk {summaryCards.currentWeekNumber}
+                  {priorityDayMark}
+                </>
+              }
+              value={formatCount(summaryCards.priorAtWeek)}
+            />
+            <StatTile
+              variant="compact"
+              label={<>vs {summaryCards.priorYear}</>}
+              valueInk={invertedDeltaColorClass(summaryCards.delta)}
+              value={
+                deltaPending && summaryCards.delta != null ? (
                   <span className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</span>
                 ) : summaryCards.delta != null ? (
                   formatSignedCount(summaryCards.delta)
                 ) : (
                   '—'
-                )}
-              </p>
-            </div>
-            <div className="card-lodge p-3">
-              <p className="text-muted-foreground text-xs font-medium">
-                {summaryCards.priorYear} Final Cancelled
-              </p>
-              <p className="text-foreground text-xl font-bold">
-                {formatCount(summaryCards.priorFinal)}
-                {summaryCards.noHistory && (
-                  <span className={`${MUTED_PILL_CLASS} align-middle`}>
-                    {historyStart ? `no history before ${historyStart}` : 'no history'}
-                  </span>
-                )}
-              </p>
-            </div>
+                )
+              }
+            />
+            <StatTile
+              variant="compact"
+              label={<>{summaryCards.priorYear} Final Cancelled</>}
+              value={
+                <>
+                  {formatCount(summaryCards.priorFinal)}
+                  {summaryCards.noHistory && (
+                    <span className={`${MUTED_PILL_CLASS} align-middle`}>
+                      {historyStart ? `no history before ${historyStart}` : 'no history'}
+                    </span>
+                  )}
+                </>
+              }
+            />
           </div>
         )}
 

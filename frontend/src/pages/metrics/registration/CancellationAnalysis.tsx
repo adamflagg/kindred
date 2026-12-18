@@ -9,6 +9,7 @@
  * 5. Re-enrolled - cancelled then later re-enrolled (recovery)
  */
 
+import { StatTile } from '../../../kit/Tiles'
 import { CompareBasisLine } from './CompareBasisLine'
 import { useMemo } from 'react'
 import {
@@ -382,60 +383,52 @@ export default function CancellationAnalysis() {
             {(data.session_swap_count != null || data.avg_days_to_cancellation != null) && (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4" data-tour="reg-cancel-timing">
                 {data.session_swap_count != null && data.session_swap_count > 0 && (
-                  <div className="border-border bg-card rounded-lg border p-4">
-                    <div className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
-                      <ArrowLeftRight className="h-3.5 w-3.5" />
-                      Session Swaps
-                      <DefRef n={2} />
-                    </div>
-                    <div className="text-foreground text-2xl font-bold tabular-nums">
-                      {formatCount(data.session_swap_count)}
-                    </div>
-                    <p className="text-muted-foreground mt-1 text-xs">
-                      Cancelled one session, enrolled in another
-                    </p>
-                  </div>
+                  <StatTile
+                    variant="labelled"
+                    icon={ArrowLeftRight}
+                    label={
+                      <>
+                        Session Swaps
+                        <DefRef n={2} />
+                      </>
+                    }
+                    tabular
+                    value={formatCount(data.session_swap_count)}
+                    sub="Cancelled one session, enrolled in another"
+                  />
                 )}
                 {data.true_departure_count != null && data.true_departure_count > 0 && (
-                  <div className="border-border bg-card rounded-lg border p-4">
-                    <div className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
-                      <UserMinus className="h-3.5 w-3.5" />
-                      True Departures
-                      <DefRef n={2} />
-                    </div>
-                    <div className="text-foreground text-2xl font-bold tabular-nums">
-                      {formatCount(data.true_departure_count)}
-                    </div>
-                    <p className="text-muted-foreground mt-1 text-xs">Left camp entirely</p>
-                  </div>
+                  <StatTile
+                    variant="labelled"
+                    icon={UserMinus}
+                    label={
+                      <>
+                        True Departures
+                        <DefRef n={2} />
+                      </>
+                    }
+                    tabular
+                    value={formatCount(data.true_departure_count)}
+                    sub="Left camp entirely"
+                  />
                 )}
                 {data.avg_days_to_cancellation != null && (
-                  <div className="border-border bg-card rounded-lg border p-4">
-                    <div className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
-                      <Clock className="h-3.5 w-3.5" />
-                      Avg Time to Cancel
-                    </div>
-                    <div className="text-foreground text-2xl font-bold">
-                      {formatCount(Math.round(data.avg_days_to_cancellation))} days
-                    </div>
-                    <p className="text-muted-foreground mt-1 text-xs">
-                      From registration to cancellation
-                    </p>
-                  </div>
+                  <StatTile
+                    variant="labelled"
+                    icon={Clock}
+                    label={'Avg Time to Cancel'}
+                    value={<>{formatCount(Math.round(data.avg_days_to_cancellation))} days</>}
+                    sub="From registration to cancellation"
+                  />
                 )}
                 {data.median_days_to_cancellation != null && (
-                  <div className="border-border bg-card rounded-lg border p-4">
-                    <div className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
-                      <CalendarDays className="h-3.5 w-3.5" />
-                      Median Time to Cancel
-                    </div>
-                    <div className="text-foreground text-2xl font-bold">
-                      {formatCount(Math.round(data.median_days_to_cancellation))} days
-                    </div>
-                    <p className="text-muted-foreground mt-1 text-xs">
-                      Middle value, less affected by outliers
-                    </p>
-                  </div>
+                  <StatTile
+                    variant="labelled"
+                    icon={CalendarDays}
+                    label={'Median Time to Cancel'}
+                    value={<>{formatCount(Math.round(data.median_days_to_cancellation))} days</>}
+                    sub="Middle value, less affected by outliers"
+                  />
                 )}
               </div>
             )}

@@ -8,6 +8,7 @@
  * 4. Previously waitlisted, declined (cancelled/withdrawn/dismissed)
  */
 
+import { StatTile } from '../../../kit/Tiles'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 import { useMemo } from 'react'
 import { AlertTriangle, CheckCircle, XCircle, Users, Clock } from 'lucide-react'
@@ -314,48 +315,40 @@ export default function WaitlistAnalysis() {
               data.median_days_to_decline != null) && (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 {data.avg_days_to_acceptance != null && (
-                  <div className="rounded-lg border border-green-200 bg-green-50/50 p-4 dark:border-green-800 dark:bg-green-950/30">
-                    <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                      <Clock className="h-4 w-4" />
-                      Avg Wait to Accept
-                    </div>
-                    <div className="mt-1 text-2xl font-bold text-green-700 dark:text-green-400">
-                      {formatCount(Math.round(data.avg_days_to_acceptance))} days
-                    </div>
-                  </div>
+                  <StatTile
+                    variant="tinted"
+                    tone="green"
+                    icon={Clock}
+                    label="Avg Wait to Accept"
+                    value={<>{formatCount(Math.round(data.avg_days_to_acceptance))} days</>}
+                  />
                 )}
                 {data.median_days_to_acceptance != null && (
-                  <div className="rounded-lg border border-green-200 bg-green-50/50 p-4 dark:border-green-800 dark:bg-green-950/30">
-                    <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                      <Clock className="h-4 w-4" />
-                      Median Wait to Accept
-                    </div>
-                    <div className="mt-1 text-2xl font-bold text-green-700 dark:text-green-400">
-                      {formatCount(Math.round(data.median_days_to_acceptance))} days
-                    </div>
-                  </div>
+                  <StatTile
+                    variant="tinted"
+                    tone="green"
+                    icon={Clock}
+                    label="Median Wait to Accept"
+                    value={<>{formatCount(Math.round(data.median_days_to_acceptance))} days</>}
+                  />
                 )}
                 {data.avg_days_to_decline != null && (
-                  <div className="rounded-lg border border-red-200 bg-red-50/50 p-4 dark:border-red-800 dark:bg-red-950/30">
-                    <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                      <Clock className="h-4 w-4" />
-                      Avg Time to Decline
-                    </div>
-                    <div className="mt-1 text-2xl font-bold text-red-700 dark:text-red-400">
-                      {formatCount(Math.round(data.avg_days_to_decline))} days
-                    </div>
-                  </div>
+                  <StatTile
+                    variant="tinted"
+                    tone="red"
+                    icon={Clock}
+                    label="Avg Time to Decline"
+                    value={<>{formatCount(Math.round(data.avg_days_to_decline))} days</>}
+                  />
                 )}
                 {data.median_days_to_decline != null && (
-                  <div className="rounded-lg border border-red-200 bg-red-50/50 p-4 dark:border-red-800 dark:bg-red-950/30">
-                    <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                      <Clock className="h-4 w-4" />
-                      Median Time to Decline
-                    </div>
-                    <div className="mt-1 text-2xl font-bold text-red-700 dark:text-red-400">
-                      {formatCount(Math.round(data.median_days_to_decline))} days
-                    </div>
-                  </div>
+                  <StatTile
+                    variant="tinted"
+                    tone="red"
+                    icon={Clock}
+                    label="Median Time to Decline"
+                    value={<>{formatCount(Math.round(data.median_days_to_decline))} days</>}
+                  />
                 )}
               </div>
             )}
