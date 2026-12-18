@@ -16,6 +16,8 @@ import { Link, useLocation, useSearchParams } from 'react-router'
 import { HeroBar, HeroCard, type HeroSegment } from '../../../kit/HeroBar'
 import { DefRef, DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { KIT_SMALL } from '../../../kit/tokens'
+import { RatioBar } from '../../../kit/charts/Bars'
+import { HeroKeyButton, HeroKeyRow } from '../../../kit/Legend'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useDrilldown } from '../../../hooks/useDrilldown'
@@ -46,11 +48,6 @@ import {
   type FillBasis,
   type PriorBasis,
 } from './todayModel'
-
-const FILL_TONE: Record<'done' | 'progress', string> = {
-  done: 'bg-forest-700 dark:bg-forest-500',
-  progress: 'bg-forest-500 dark:bg-forest-600',
-}
 
 interface StatusRow {
   label: 'Waitlisted' | 'Cancelled' | 'Applied' | 'Incomplete'
@@ -112,13 +109,7 @@ function StatusRows({
               <span className="text-foreground truncate font-semibold">{r.label}</span>
             )}
             <div className="relative">
-              <div className="bg-muted relative flex h-2.5 overflow-hidden rounded-full">
-                <span
-                  className="min-w-1 bg-stone-300 dark:bg-stone-600"
-                  style={{ flexGrow: pct, flexShrink: 1, flexBasis: 0 }}
-                />
-                <span style={{ flexGrow: 100 - pct, flexShrink: 1, flexBasis: 0 }} />
-              </div>
+              <RatioBar pct={pct} />
             </div>
             <span className="text-right font-semibold tabular-nums">{formatCount(r.now)}</span>
             <span className="text-right">
@@ -246,22 +237,18 @@ function Hero({
       }
     >
       <HeroBar segments={segments} reveal />
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] leading-[18px]">
+      <HeroKeyRow>
         {(['ret', 'new'] as const).map((key) => {
           const seg = segments.find((s) => s.key === key)
           if (!seg || seg.value <= 0) return null
           return (
-            <button
+            <HeroKeyButton
               key={key}
-              type="button"
-              className="text-foreground cursor-pointer whitespace-nowrap hover:underline"
+              tone={key === 'ret' ? 'done' : 'progress'}
+              label={seg.label}
+              figure={seg.figure}
               onClick={() => onSplit(key === 'new' ? 'new' : 'returning')}
-            >
-              <i
-                className={`mr-1.5 inline-block size-[9px] rounded-[2px] ${FILL_TONE[key === 'ret' ? 'done' : 'progress']}`}
-              />
-              {seg.label} <b className="tabular-nums">{seg.figure}</b>
-            </button>
+            />
           )
         })}
         {/* Ruling 9: on the priority date the change waits, so its words do too (as Other statuses' do) */}
@@ -277,7 +264,7 @@ function Hero({
             <b className="text-foreground tabular-nums">{formatCount(priorEnrolled)}</b>
           </span>
         )}
-      </div>
+      </HeroKeyRow>
       <StatusRows
         rows={statusRows}
         basis={basis === 'none' ? null : vs}

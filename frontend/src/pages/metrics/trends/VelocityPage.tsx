@@ -58,14 +58,20 @@ import {
   readsThroughNextDay,
 } from '../../../utils/priorityDay'
 import { PHASE_COLORS } from './phaseColors'
+import {
+  CHART_BORDER,
+  CHART_GRID,
+  CHART_HUE,
+  CHART_INK,
+  CHART_PRIMARY,
+  PRIOR_YEAR_FALLBACK,
+  PRIOR_YEAR_PALETTE,
+} from '../../../kit/charts/chartLook'
+import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import { describeVelocityBases } from '../../../components/velocity/velocityBases'
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import { isQuestSession, isTeenProgram } from '../../../utils/sessionTypePredicates'
-import {
-  PRIOR_YEAR_COLORS,
-  formatDateShort,
-  priorYearDailyDateLabel,
-} from '../../../utils/chartFormatters'
+import { formatDateShort, priorYearDailyDateLabel } from '../../../utils/chartFormatters'
 import PartialWeekDot from './PartialWeekDot'
 import {
   cancelledShade,
@@ -98,7 +104,7 @@ const VIEW_MODE_LABELS: Record<VelocityViewMode, string> = {
 }
 
 /** PR 5b: the current line's colour, which the live segment continues. */
-const CURRENT_LINE = 'hsl(160, 100%, 35%)'
+const CURRENT_LINE = CHART_HUE.green
 /**
  * PR 5b: the live segment's legend entry (the dashed part after the 3 a.m. count), naming the stored
  * count's date after a missed nightly (OD-48).
@@ -263,12 +269,12 @@ export default function VelocityPage() {
   const todayLine = (x: number) => (
     <ReferenceLine
       x={x}
-      stroke="hsl(var(--muted-foreground))"
+      stroke={CHART_INK}
       strokeOpacity={0.7}
       label={{
         value: 'TODAY',
         position: 'top',
-        fill: 'hsl(var(--muted-foreground))',
+        fill: CHART_INK,
         fontSize: 10,
       }}
     />
@@ -639,30 +645,19 @@ export default function VelocityPage() {
 
           {/* Phase marker legend */}
           {chartData.phaseLines.length > 0 && (
-            <div className="mb-4 flex flex-wrap gap-4 text-xs">
-              {chartData.phaseLines.map((phase) => (
-                <div key={phase.phase} className="flex items-center gap-1.5">
-                  {viewMode === 'delta' ? (
-                    <span
-                      className="inline-block w-5 border-t"
-                      style={{
-                        borderColor: PHASE_COLORS[phase.phase] ?? 'hsl(var(--muted-foreground))',
-                      }}
-                    />
-                  ) : (
-                    <span
-                      className="inline-block h-3 w-5 rounded-sm"
-                      style={{
-                        backgroundColor:
-                          PHASE_COLORS[phase.phase] ?? 'hsl(var(--muted-foreground))',
-                        opacity: 0.25,
-                      }}
-                    />
-                  )}
-                  <span className="text-muted-foreground">{phase.label}</span>
-                </div>
-              ))}
-            </div>
+            <KeyRow
+              variant="phase"
+              items={chartData.phaseLines.map((p) => ({
+                key: p.phase,
+                label: p.label,
+                swatch: (
+                  <KeySwatch
+                    shape={viewMode === 'delta' ? 'line' : 'band'}
+                    color={PHASE_COLORS[p.phase] ?? CHART_INK}
+                  />
+                ),
+              }))}
+            />
           )}
 
           {/* X-axis date context note when comparing years */}
@@ -781,25 +776,25 @@ export default function VelocityPage() {
                 data={chartData.weeklyChartData}
                 margin={{ top: 20, right: 30, left: 20, bottom: 35 }}
               >
-                <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                <CartesianGrid {...CHART_GRID} />
                 <XAxis
                   dataKey="week_number"
                   type="number"
                   domain={['dataMin', 'dataMax']}
                   className="text-xs"
-                  tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                  tick={{ fill: CHART_INK }}
                   tickFormatter={(wn: number) => chartData.weekLabelMap.get(wn) ?? `Wk${wn}`}
                   interval="preserveStartEnd"
                 />
                 <YAxis
                   className="text-xs"
                   tickFormatter={(v: number) => formatCount(v)}
-                  tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                  tick={{ fill: CHART_INK }}
                   label={{
                     value: Y_AXIS_LABELS[viewMode],
                     angle: -90,
                     position: 'insideLeft',
-                    style: { fill: 'hsl(var(--muted-foreground))', fontSize: 12 },
+                    style: { fill: CHART_INK, fontSize: 12 },
                   }}
                 />
                 <Tooltip
@@ -852,14 +847,14 @@ export default function VelocityPage() {
                   }}
                 />
                 <Legend />
-                <ReferenceLine y={0} stroke="hsl(var(--border))" />
+                <ReferenceLine y={0} stroke={CHART_BORDER} />
                 {todayDayOffset != null && todayLine(todayWeekNumber(todayDayOffset))}
 
                 {/* Brush for zoom/scrub */}
                 <Brush
                   dataKey="week_number"
                   height={20}
-                  stroke="hsl(var(--primary))"
+                  stroke={CHART_PRIMARY}
                   onChange={weeklyZoom.handleBrushChange}
                   {...(weeklyZoom.zoomRange
                     ? {
@@ -881,7 +876,7 @@ export default function VelocityPage() {
                   <ReferenceLine
                     key={phase.phase}
                     x={phase.weekNumber}
-                    stroke={PHASE_COLORS[phase.phase] ?? 'hsl(var(--muted-foreground))'}
+                    stroke={PHASE_COLORS[phase.phase] ?? CHART_INK}
                     strokeWidth={1}
                   />
                 ))}
@@ -950,7 +945,7 @@ export default function VelocityPage() {
                       type="monotone"
                       dataKey="weekly_new"
                       name={`New ${currentYear}`}
-                      stroke="hsl(150, 60%, 45%)"
+                      stroke={CHART_HUE.mint}
                       strokeWidth={3}
                       dot={<PartialWeekDot />}
                       activeDot={{ r: 5 }}
@@ -960,7 +955,7 @@ export default function VelocityPage() {
                       type="monotone"
                       dataKey="weekly_cancelled"
                       name={`Cancelled ${currentYear}`}
-                      stroke="hsl(0, 65%, 55%)"
+                      stroke={CHART_HUE.coral}
                       strokeWidth={3}
                       dot={<PartialWeekDot />}
                       activeDot={{ r: 5 }}
@@ -974,7 +969,7 @@ export default function VelocityPage() {
                           type="monotone"
                           dataKey={`weekly_new_${py.year}`}
                           name={`New ${py.year}`}
-                          stroke="hsl(150, 40%, 65%)"
+                          stroke={CHART_HUE.mintSoft}
                           strokeWidth={2}
                           strokeDasharray="5 5"
                           dot={false}
@@ -985,7 +980,7 @@ export default function VelocityPage() {
                           type="monotone"
                           dataKey={`weekly_cancelled_${py.year}`}
                           name={`Cancelled ${py.year}`}
-                          stroke="hsl(0, 40%, 70%)"
+                          stroke={CHART_HUE.coralSoft}
                           strokeWidth={2}
                           strokeDasharray="5 5"
                           dot={false}
@@ -1002,13 +997,13 @@ export default function VelocityPage() {
                 data={chartData.dailyChartData}
                 margin={{ top: 20, right: 30, left: 20, bottom: 35 }}
               >
-                <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                <CartesianGrid {...CHART_GRID} />
                 <XAxis
                   dataKey="day_offset"
                   type="number"
                   domain={['dataMin', 'dataMax']}
                   className="text-xs"
-                  tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                  tick={{ fill: CHART_INK }}
                   tickFormatter={(offset: number) => {
                     // Show date labels every 7 days
                     if (offset % 7 !== 0) return ''
@@ -1020,12 +1015,12 @@ export default function VelocityPage() {
                 <YAxis
                   className="text-xs"
                   tickFormatter={(v: number) => formatCount(v)}
-                  tick={{ fill: 'hsl(var(--muted-foreground))' }}
+                  tick={{ fill: CHART_INK }}
                   label={{
                     value: Y_AXIS_LABELS[viewMode],
                     angle: -90,
                     position: 'insideLeft',
-                    style: { fill: 'hsl(var(--muted-foreground))', fontSize: 12 },
+                    style: { fill: CHART_INK, fontSize: 12 },
                   }}
                 />
                 <Tooltip
@@ -1081,7 +1076,7 @@ export default function VelocityPage() {
                 <Brush
                   dataKey="day_offset"
                   height={20}
-                  stroke="hsl(var(--primary))"
+                  stroke={CHART_PRIMARY}
                   onChange={dailyZoom.handleBrushChange}
                   {...(dailyZoom.zoomRange
                     ? {
@@ -1104,7 +1099,7 @@ export default function VelocityPage() {
                     key={phase.phase}
                     x1={phase.dayOffset}
                     x2={phase.dayOffset + 1}
-                    fill={PHASE_COLORS[phase.phase] ?? 'hsl(var(--muted-foreground))'}
+                    fill={PHASE_COLORS[phase.phase] ?? CHART_INK}
                     fillOpacity={0.15}
                     strokeOpacity={0}
                   />
@@ -1232,7 +1227,7 @@ export default function VelocityPage() {
                         }
                         name={String(py.year)}
                         stroke={
-                          PRIOR_YEAR_COLORS[i % PRIOR_YEAR_COLORS.length] ?? 'hsl(220, 60%, 65%)'
+                          PRIOR_YEAR_PALETTE[i % PRIOR_YEAR_PALETTE.length] ?? PRIOR_YEAR_FALLBACK
                         }
                         strokeWidth={2}
                         strokeDasharray="5 5"

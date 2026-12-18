@@ -27,13 +27,14 @@ import {
   genderIdentityColor,
 } from '../../kit/genderIdentity'
 import { groupCounts } from './genderNotes'
+import { CHART_GRID, CHART_HUE, CHART_INK } from '../../kit/charts/chartLook'
 
 const COLORS = {
-  total: 'hsl(160, 100%, 35%)', // Primary green
-  new: 'hsl(200, 70%, 50%)', // Blue
-  returning: 'hsl(42, 92%, 50%)', // Gold
-  cancelled: 'hsl(0, 70%, 50%)', // Red
-  cancellation_rate: 'hsl(0, 70%, 50%)', // Red
+  total: CHART_HUE.green, // Primary green
+  new: CHART_HUE.blue, // Blue
+  returning: CHART_HUE.gold, // Gold
+  cancelled: CHART_HUE.red, // Red
+  cancellation_rate: CHART_HUE.red, // Red
 }
 
 interface TrendLineChartProps {
@@ -223,7 +224,7 @@ export function TrendLineChart({
           margin={{ top: 16, right: 20, left: 0, bottom: 0 }}
           style={{ overflow: 'visible' }}
         >
-          <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+          <CartesianGrid {...CHART_GRID} />
           <XAxis hide height={0} dataKey="year" />
           <YAxis hide width={0} domain={[0, axisMax]} ticks={ticks} />
           <Tooltip content={<CustomTooltip />} />
@@ -243,7 +244,7 @@ export function TrendLineChart({
                 dataKey="total"
                 position="top"
                 className="text-xs"
-                fill="hsl(var(--muted-foreground))"
+                fill={CHART_INK}
                 formatter={formatLabelListValue}
               />
             </Line>
@@ -265,7 +266,7 @@ export function TrendLineChart({
                   dataKey="new"
                   position="top"
                   className="text-xs"
-                  fill="hsl(var(--muted-foreground))"
+                  fill={CHART_INK}
                   formatter={formatLabelListValue}
                 />
               </Line>
@@ -283,7 +284,7 @@ export function TrendLineChart({
                   dataKey="returning"
                   position="bottom"
                   className="text-xs"
-                  fill="hsl(var(--muted-foreground))"
+                  fill={CHART_INK}
                   formatter={formatLabelListValue}
                 />
               </Line>
@@ -310,7 +311,7 @@ export function TrendLineChart({
                     dataKey={group}
                     position={i === 0 ? 'top' : 'bottom'}
                     className="text-xs"
-                    fill="hsl(var(--muted-foreground))"
+                    fill={CHART_INK}
                     formatter={formatLabelListValue}
                   />
                 )}
@@ -333,7 +334,7 @@ export function TrendLineChart({
                 dataKey="cancellation_rate"
                 position="top"
                 className="text-xs"
-                fill="hsl(var(--muted-foreground))"
+                fill={CHART_INK}
                 formatter={formatLabelListPercent}
               />
             </Line>

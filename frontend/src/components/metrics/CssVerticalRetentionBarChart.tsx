@@ -15,6 +15,7 @@ import { formatCount, formatPercent } from '../../utils/numberFormat'
 import { isSmallBase, type RetentionCompareView } from '../../utils/retentionCompare'
 import { RetentionChange, RetentionCompareHeader } from './RetentionChange'
 import { describeRowChange } from '../../utils/retentionCompare'
+import { CHART_HUE } from '../../kit/charts/chartLook'
 
 interface CssVerticalRetentionBarChartProps {
   data: RetentionRateBarItem[]
@@ -41,9 +42,9 @@ interface CssVerticalRetentionBarChartProps {
 }
 
 function getBarColor(rate: number): string {
-  if (rate >= 0.6) return 'hsl(160, 100%, 35%)' // Green
-  if (rate >= 0.4) return 'hsl(42, 92%, 50%)' // Amber/Gold
-  return 'hsl(350, 70%, 50%)' // Red
+  if (rate >= 0.6) return CHART_HUE.green // Green
+  if (rate >= 0.4) return CHART_HUE.gold // Amber/Gold
+  return CHART_HUE.rose // Red
 }
 
 export function CssVerticalRetentionBarChart({

@@ -77,18 +77,7 @@ import type {
 } from '../../../types/metrics'
 import type { SessionDateLookup, SessionTypeLookup } from '../../../utils/sessionUtils'
 import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
-
-// Color palette for session length stacked bars
-const SESSION_COLORS = [
-  'hsl(160, 100%, 35%)',
-  'hsl(42, 92%, 50%)',
-  'hsl(200, 70%, 50%)',
-  'hsl(280, 60%, 50%)',
-  'hsl(350, 70%, 50%)',
-  'hsl(100, 60%, 45%)',
-  'hsl(30, 80%, 50%)',
-  'hsl(180, 60%, 45%)',
-]
+import { CATEGORY_PALETTE, CHART_GREY } from '../../../kit/charts/chartLook'
 
 interface StackedChartItem {
   name: string
@@ -123,7 +112,7 @@ function buildSessionLengthCssData(
   const segments = sessionList.map(([id, name], i) => ({
     key: `session_${id}`,
     label: name,
-    color: SESSION_COLORS[i % SESSION_COLORS.length] ?? 'hsl(0, 0%, 50%)',
+    color: CATEGORY_PALETTE[i % CATEGORY_PALETTE.length] ?? CHART_GREY,
   }))
 
   const chartData: StackedChartItem[] = slsData.map((item) => {

@@ -35,6 +35,7 @@ import { PRIORITY_DAY_PENDING } from '../../utils/priorityDay'
 import { RetentionCompareHeader } from './RetentionChange'
 import { FIFTY_PERCENT_LINE, GRID_TICKS, GUTTER_TICKS } from './retentionLineData'
 import { describeRowChange } from '../../utils/retentionCompare'
+import { CHART_GRID, CHART_HUE, CHART_INK } from '../../kit/charts/chartLook'
 
 interface RetentionRateLineChartProps {
   data: RetentionRateBarItem[]
@@ -179,7 +180,7 @@ export function RetentionRateLineChart({
           margin={{ top: compare ? 30 : 16, right: 20, left: 0, bottom: 0 }}
           style={{ overflow: 'visible' }}
         >
-          <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+          <CartesianGrid {...CHART_GRID} />
           <XAxis hide height={0} dataKey="name" />
           <YAxis hide width={0} domain={[0, 100]} ticks={GRID_TICKS} />
           <Tooltip content={<CustomTooltip />} />
@@ -187,10 +188,10 @@ export function RetentionRateLineChart({
           <Line<ChartItem>
             type="monotone"
             dataKey="rate"
-            stroke="hsl(160, 100%, 35%)"
+            stroke={CHART_HUE.green}
             strokeWidth={2.5}
             strokeLinecap="round"
-            dot={{ fill: 'hsl(160, 100%, 35%)', r: 5 }}
+            dot={{ fill: CHART_HUE.green, r: 5 }}
             activeDot={
               handleDotClick
                 ? { r: 7, onClick: handleDotClick, style: { cursor: 'pointer' } }
@@ -201,7 +202,7 @@ export function RetentionRateLineChart({
               dataKey="rate"
               position="top"
               className="text-xs"
-              fill="hsl(var(--muted-foreground))"
+              fill={CHART_INK}
               formatter={(value) => formatPercent(Number(value))}
               {...(compare ? { offset: 18 } : {})}
             />

@@ -37,6 +37,13 @@ import {
   formatSignedPointsBare,
   isSmallBase,
 } from '../../utils/retentionCompare'
+import {
+  CHART_CARD,
+  CHART_FOREGROUND,
+  CHART_GRID,
+  CHART_HUE,
+  CHART_INK,
+} from '../../kit/charts/chartLook'
 
 interface RetentionRateLineProps {
   data: RetentionTrendYear[]
@@ -59,7 +66,7 @@ const MONTH_DAY = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   timeZone: 'UTC',
 })
-const FINAL_STROKE = 'hsl(160, 100%, 35%)'
+const FINAL_STROKE = CHART_HUE.green
 
 /**
  * The live point's change against the year before it at the same registration day: "▲ +2.8", a small row
@@ -100,7 +107,7 @@ function LiveLabel(props: {
         textAnchor="middle"
         fontSize={12}
         fontWeight={600}
-        fill="hsl(var(--foreground))"
+        fill={CHART_FOREGROUND}
       >
         {formatPercent(Number(props.value))}
       </text>
@@ -233,7 +240,7 @@ export function RetentionRateLine({
           margin={{ top: 16, right: 20, left: 0, bottom: 0 }}
           style={{ overflow: 'visible' }}
         >
-          <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+          <CartesianGrid {...CHART_GRID} />
           <XAxis hide height={0} dataKey="name" />
           <YAxis hide width={0} domain={[0, 100]} ticks={GRID_TICKS} />
           <Tooltip content={<CustomTooltip />} />
@@ -250,7 +257,7 @@ export function RetentionRateLine({
               dataKey="retentionRate"
               position="top"
               className="text-xs"
-              fill="hsl(var(--muted-foreground))"
+              fill={CHART_INK}
               formatter={(value) => (value == null ? '' : formatPercent(Number(value)))}
             />
           </Line>
@@ -258,7 +265,7 @@ export function RetentionRateLine({
             <Line
               dataKey="live"
               stroke="none"
-              dot={{ fill: 'hsl(var(--card))', stroke: FINAL_STROKE, strokeWidth: 2.5, r: 6 }}
+              dot={{ fill: CHART_CARD, stroke: FINAL_STROKE, strokeWidth: 2.5, r: 6 }}
               activeDot={{ r: 8 }}
               isAnimationActive={false}
             >

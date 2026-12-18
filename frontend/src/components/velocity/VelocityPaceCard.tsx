@@ -12,15 +12,12 @@ import type { ReactNode } from 'react'
 import { DefRef, DefinitionNotes } from '../../kit/DefinitionNotes'
 import { Segmented } from '../../kit/Segmented'
 import { DELTA_INK } from '../../utils/deltaTokens'
+import { DivergingBar } from '../../kit/charts/Bars'
+import { DIVERGING_TONE } from '../../kit/charts/chartLook'
 import { formatCount, formatSignedCount } from '../../utils/numberFormat'
 import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../utils/priorityDay'
 import { PACE_LEVEL_CAMPERS, PACE_MIN_SCALE, paceColumns } from './velocityPace'
 import type { PaceBasis, PaceModel, PaceRow } from './velocityPace'
-
-const BAR = {
-  good: 'bg-forest-600 dark:bg-forest-400',
-  bad: 'bg-red-600 dark:bg-red-400',
-} as const
 
 const SMALL = 'text-muted-foreground text-xs'
 const CHIP =
@@ -49,20 +46,7 @@ function Value({ row }: { row: PaceRow }) {
 }
 
 function Track({ row, scale }: { row: PaceRow; scale: number }) {
-  const ahead = row.change > 0
-  return (
-    <span className="relative h-5">
-      <span className="bg-muted/85 absolute inset-x-0 top-1.5 h-2 rounded" />
-      <span className="bg-border dark:bg-muted-foreground/45 absolute top-px left-1/2 h-[18px] w-px" />
-      {!row.level && row.change !== 0 && (
-        <span
-          data-pace-bar
-          className={`absolute top-1.5 h-2 ${ahead ? `left-1/2 rounded-r ${BAR.good}` : `right-1/2 rounded-l ${BAR.bad}`}`}
-          style={{ width: `${String((Math.abs(row.change) / scale) * 50)}%` }}
-        />
-      )}
-    </span>
-  )
+  return <DivergingBar value={row.change} scale={scale} show={!row.level && row.change !== 0} />
 }
 
 function Row({ row, scale }: { row: PaceRow; scale: number }) {
@@ -175,7 +159,9 @@ export function VelocityPaceCard({
           >
             {model.counts.behind > 0 && (
               <Chip
-                swatch={<i className={`inline-block h-2 w-3 rounded-[2px] ${BAR.bad}`} />}
+                swatch={
+                  <i className={`inline-block h-2 w-3 rounded-[2px] ${DIVERGING_TONE.bad}`} />
+                }
                 n={model.counts.behind}
                 label="behind"
               />
@@ -189,7 +175,9 @@ export function VelocityPaceCard({
             )}
             {model.counts.ahead > 0 && (
               <Chip
-                swatch={<i className={`inline-block h-2 w-3 rounded-[2px] ${BAR.good}`} />}
+                swatch={
+                  <i className={`inline-block h-2 w-3 rounded-[2px] ${DIVERGING_TONE.good}`} />
+                }
                 n={model.counts.ahead}
                 label="ahead"
               />

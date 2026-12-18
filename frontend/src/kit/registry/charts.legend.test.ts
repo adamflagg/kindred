@@ -5,7 +5,8 @@ import { KIT_REGISTRY } from './index'
 
 const ROOT = resolve(__dirname, '../../../..')
 
-// Each legend look must name the file(s) that actually draw it.
+// Each legend look names the file(s) that drew it before capture (origin), and the kit now draws it.
+const KIT_SOURCES = ['frontend/src/kit/Legend.tsx', 'frontend/src/kit/LegendGuide.tsx']
 const LOOK: Record<string, { needle: string; files: string[] }> = {
   'legend.swatch-dot': {
     needle: 'h-2 w-2 shrink-0 rounded-full',
@@ -43,8 +44,14 @@ describe('legend registry entries', () => {
       expect(entry, id).toBeDefined()
       for (const f of files) {
         expect(entry?.origin, id).toContain(f)
-        expect(readFileSync(resolve(ROOT, f), 'utf8'), `${id} in ${f}`).toContain(needle)
       }
+      // A call site migrated to the kit no longer holds the markup: the look lives in a kit file, or
+      // (for a look not yet migrated) still in the origin file.
+      const sources = [...KIT_SOURCES, ...files].map((f) => readFileSync(resolve(ROOT, f), 'utf8'))
+      expect(
+        sources.some((src) => src.includes(needle)),
+        `${id}: ${needle}`
+      ).toBe(true)
     }
   })
 

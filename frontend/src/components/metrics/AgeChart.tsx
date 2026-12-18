@@ -10,10 +10,11 @@ import type { AgeBandBreakdown, DrilldownFilter } from '../../types/metrics'
 import { ageBandLabel, transformAgeData } from '../../utils/metricsTransforms'
 import { formatCount } from '../../utils/numberFormat'
 import { VerticalBarChart, type VerticalBarItem } from '../../kit/charts/VerticalBarChart'
+import { CHART_HUE, CHART_INK_FAINT } from '../../kit/charts/chartLook'
 
 // The grade chart's bar colour; None (no birthdate) is muted, as the mock draws it.
-const BAR_COLOR = 'hsl(160, 100%, 35%)'
-const NONE_COLOR = 'hsl(var(--muted-foreground) / 0.45)'
+const BAR_COLOR = CHART_HUE.green
+const NONE_COLOR = CHART_INK_FAINT
 
 function ageFilter(band: string): DrilldownFilter {
   if (band === 'none') {

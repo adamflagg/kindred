@@ -1,4 +1,5 @@
 import type { RetentionTrendYear } from '../../types/metrics'
+import { CHART_INK } from '../../kit/charts/chartLook'
 
 export interface ChartDataItem {
   name: string
@@ -42,7 +43,7 @@ export function retentionLineData(data: RetentionTrendYear[], live: boolean): Ch
  * inside the plot, where a label sat on any point or curve that crossed 50% at the chart's edge.
  */
 export const FIFTY_PERCENT_LINE = {
-  stroke: 'hsl(var(--muted-foreground))',
+  stroke: CHART_INK,
   strokeOpacity: 0.45,
 } as const
 

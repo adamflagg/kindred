@@ -56,13 +56,15 @@ import { describeCancellationsCompareBasis } from './cancellationsCompareBasis'
 import { samePointUnavailable } from './overviewCompareBasis'
 import { PRIORITY_DAY_PENDING } from '../../../utils/priorityDay'
 import { deltaInk } from '../../../utils/deltaTokens'
+import { TrackBar } from '../../../kit/charts/Bars'
+import { CHART_HUE } from '../../../kit/charts/chartLook'
 
 const CANCEL_SEGMENTS: StackedSegment[] = [
-  { key: 'was_enrolled', label: 'Was Enrolled', color: 'hsl(200, 70%, 50%)' },
-  { key: 'was_waitlisted', label: 'Was Waitlisted', color: 'hsl(42, 92%, 50%)' },
-  { key: 'was_applied', label: 'Was Applied', color: 'hsl(280, 60%, 55%)' },
-  { key: 'other_prior_status', label: 'Other Prior Status', color: 'hsl(200, 15%, 55%)' },
-  { key: 'unknown', label: 'Unknown', color: 'hsl(0, 0%, 75%)' },
+  { key: 'was_enrolled', label: 'Was Enrolled', color: CHART_HUE.blue },
+  { key: 'was_waitlisted', label: 'Was Waitlisted', color: CHART_HUE.gold },
+  { key: 'was_applied', label: 'Was Applied', color: CHART_HUE.plum },
+  { key: 'other_prior_status', label: 'Other Prior Status', color: CHART_HUE.slate },
+  { key: 'unknown', label: 'Unknown', color: CHART_HUE.greyLight },
 ]
 
 /**
@@ -451,12 +453,7 @@ export default function CancellationAnalysis() {
                             <span className="text-muted-foreground w-24 text-xs">
                               {bucket.label}
                             </span>
-                            <div className="bg-muted h-5 flex-1 overflow-hidden rounded">
-                              <div
-                                className="h-full rounded bg-red-400 dark:bg-red-600"
-                                style={{ width: `${bucket.percentage}%` }}
-                              />
-                            </div>
+                            <TrackBar variant="share" pct={bucket.percentage} tone="redSoft" />
                             <span className="text-foreground w-16 text-right text-xs font-medium">
                               {formatCount(bucket.count)} ({formatPercent(bucket.percentage)})
                             </span>
@@ -475,12 +472,7 @@ export default function CancellationAnalysis() {
                       {data.by_registration_month.map((item) => (
                         <div key={item.month} className="flex items-center gap-3">
                           <span className="text-muted-foreground w-24 text-xs">{item.month}</span>
-                          <div className="bg-muted h-5 flex-1 overflow-hidden rounded">
-                            <div
-                              className="h-full rounded bg-amber-400 dark:bg-amber-600"
-                              style={{ width: `${item.percentage}%` }}
-                            />
-                          </div>
+                          <TrackBar variant="share" pct={item.percentage} tone="amberSoft" />
                           <span className="text-foreground w-16 text-right text-xs font-medium">
                             {formatCount(item.count)} ({formatPercent(item.percentage)})
                           </span>

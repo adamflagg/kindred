@@ -16,17 +16,12 @@ import { ChartCard } from './ChartCard'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
 import { ChartSideTable, DonutCenter } from './ChartSideTable'
 import { SliceTooltip, SLICE_TOOLTIP_WRAPPER } from './SliceTooltip'
-
-const COLORS = [
-  'hsl(160, 100%, 35%)', // Primary green
-  'hsl(42, 92%, 50%)', // Accent gold
-  'hsl(200, 70%, 50%)', // Blue
-  'hsl(280, 60%, 50%)', // Purple
-  'hsl(350, 70%, 50%)', // Red
-  'hsl(100, 60%, 45%)', // Lime
-  'hsl(30, 80%, 50%)', // Orange
-  'hsl(180, 60%, 45%)', // Teal
-]
+import {
+  CATEGORY_FALLBACK,
+  CATEGORY_PALETTE,
+  CHART_CARD,
+  CHART_FOREGROUND,
+} from '../../kit/charts/chartLook'
 
 interface ChartData {
   name: string
@@ -77,7 +72,9 @@ export function BreakdownChart({
   sideTableValue = 'Campers',
 }: BreakdownChartProps) {
   const getColor = (index: number, name?: string) =>
-    (name && colorMap?.[name]) ?? COLORS[index % COLORS.length] ?? '#00b36b'
+    (name && colorMap?.[name]) ??
+    CATEGORY_PALETTE[index % CATEGORY_PALETTE.length] ??
+    CATEGORY_FALLBACK
 
   const isClickable = !!onSegmentClick && !!breakdownType
 
@@ -147,7 +144,7 @@ export function BreakdownChart({
                 outerRadius={DONUT.outer}
                 startAngle={90}
                 endAngle={-270}
-                stroke="hsl(var(--card))"
+                stroke={CHART_CARD}
                 onClick={(_, index) => {
                   const item = data[index]
                   if (item) handleClick(item)
@@ -229,7 +226,7 @@ export function BreakdownChart({
                   textAnchor={isRight ? 'start' : 'end'}
                   dominantBaseline="central"
                   className="text-xs"
-                  fill="hsl(var(--foreground))"
+                  fill={CHART_FOREGROUND}
                 >
                   {text}
                 </text>

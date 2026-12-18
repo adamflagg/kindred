@@ -24,7 +24,7 @@ import { VerticalStackedBarChart } from '../../../kit/charts/VerticalStackedBarC
 import { VerticalGroupedBarChart } from '../../../kit/charts/VerticalGroupedBarChart'
 import { Loader2 } from 'lucide-react'
 import { aggregateCityEnrollmentByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
-import { getYearColor, YEAR_PALETTE } from '../../../utils/yearColors'
+import { getYearColor } from '../../../utils/yearColors'
 import { trendDirection } from '../../../utils/trendDirection'
 import { firstSummerYearLabel } from '../../../utils/metricsTransforms'
 import type { YearEnrollment } from '../../../types/metrics'
@@ -50,6 +50,7 @@ import {
 import { groupCounts } from '../../../components/metrics/genderNotes'
 import { genderGroupSegments } from '../../../components/metrics/genderColors'
 import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
+import { CHART_GREY, YEAR_PALETTE } from '../../../kit/charts/chartLook'
 
 interface GroupedChartItem {
   name: string
@@ -128,7 +129,7 @@ function buildGroupedChartData(
     const categorySeries = categoryDisplayNames.map((name, i) => ({
       key: name,
       label: name,
-      color: YEAR_PALETTE[i % YEAR_PALETTE.length] ?? 'hsl(0, 0%, 50%)',
+      color: YEAR_PALETTE[i % YEAR_PALETTE.length] ?? CHART_GREY,
     }))
     return { chartData, series: categorySeries }
   }

@@ -19,6 +19,8 @@ import { MetricSortHeader } from '../../../components/metrics/MetricSortHeader'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import type { SortValue } from '../../../utils/tableSort'
+import { AVAIL_TONE } from '../../../kit/charts/chartLook'
+import { KeyRow, KeySwatch } from '../../../kit/Legend'
 
 const GRADES = [2, 3, 4, 5, 6, 7, 8, 9, 10]
 // Teen programs only serve rising-11th (TLI) and rising-12th (SCIT) graders,
@@ -49,13 +51,13 @@ function cellClass(status: Status): string {
   const base = 'min-w-[2.5rem] px-2 py-2 text-center border border-border/50'
   switch (status) {
     case 'open':
-      return `${base} bg-emerald-100 dark:bg-emerald-900/40`
+      return `${base} ${AVAIL_TONE.open}`
     case 'limited':
-      return `${base} bg-amber-200 dark:bg-amber-800/50`
+      return `${base} ${AVAIL_TONE.limited}`
     case 'full':
-      return `${base} bg-red-200 dark:bg-red-900/50`
+      return `${base} ${AVAIL_TONE.full}`
     case 'na':
-      return `${base} bg-neutral-200 dark:bg-neutral-700`
+      return `${base} ${AVAIL_TONE.na}`
   }
 }
 
@@ -395,37 +397,40 @@ function TeenSessionRow({
 
 function Legend() {
   return (
-    <div
-      className="mt-4 flex flex-wrap items-center gap-3 text-xs"
-      data-tour="reg-availability-legend"
-    >
-      <span className="flex items-center gap-1">
-        <span className="border-border/50 h-5 w-5 rounded border bg-emerald-100 dark:bg-emerald-900/40" />
-        Open Space
-      </span>
-      <span className="flex items-center gap-1">
-        <span className="border-border/50 h-5 w-5 rounded border bg-amber-200 dark:bg-amber-800/50" />
-        Limited Space
-      </span>
-      <span className="flex items-center gap-1">
-        <span className="border-border/50 h-5 w-5 rounded border bg-red-200 dark:bg-red-900/50" />
-        Full
-      </span>
-      <span className="flex items-center gap-1">
-        <span className="border-border/50 h-5 w-5 rounded border bg-neutral-200 dark:bg-neutral-700" />
-        N/A
-      </span>
-      <span className="flex items-center gap-1">
-        <span className="text-[10px] font-bold text-amber-800 dark:text-amber-400">4</span>
-        Waitlisted (grade)
-      </span>
-      <span className="flex items-center gap-1">
-        <span className="inline-flex items-center justify-center rounded-full border border-amber-400 bg-amber-50 px-1.5 text-[10px] font-bold text-amber-800 dark:border-amber-600 dark:bg-amber-900/30 dark:text-amber-400">
-          12
-        </span>
-        Waitlisted (total)
-      </span>
-    </div>
+    <KeyRow
+      variant="availability"
+      tour="reg-availability-legend"
+      items={[
+        {
+          key: 'open',
+          swatch: <KeySwatch shape="box" tone={AVAIL_TONE.open} />,
+          label: 'Open Space',
+        },
+        {
+          key: 'limited',
+          swatch: <KeySwatch shape="box" tone={AVAIL_TONE.limited} />,
+          label: 'Limited Space',
+        },
+        { key: 'full', swatch: <KeySwatch shape="box" tone={AVAIL_TONE.full} />, label: 'Full' },
+        { key: 'na', swatch: <KeySwatch shape="box" tone={AVAIL_TONE.na} />, label: 'N/A' },
+        {
+          key: 'grade',
+          swatch: (
+            <span className="text-[10px] font-bold text-amber-800 dark:text-amber-400">4</span>
+          ),
+          label: 'Waitlisted (grade)',
+        },
+        {
+          key: 'total',
+          swatch: (
+            <span className="inline-flex items-center justify-center rounded-full border border-amber-400 bg-amber-50 px-1.5 text-[10px] font-bold text-amber-800 dark:border-amber-600 dark:bg-amber-900/30 dark:text-amber-400">
+              12
+            </span>
+          ),
+          label: 'Waitlisted (total)',
+        },
+      ]}
+    />
   )
 }
 

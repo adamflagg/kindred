@@ -5,6 +5,7 @@
  * kept in the URL (`?fill=`).
  */
 import { Link, useLocation } from 'react-router'
+import { FillMeter } from '../../../kit/charts/Bars'
 import { Segmented } from '../../../kit/Segmented'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { KIT_CARD_HEADING, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
@@ -32,36 +33,18 @@ import {
   type FillRow,
 } from './todayModel'
 
-const TRACK = 'bg-[color-mix(in_oklab,var(--color-muted)_85%,var(--color-card))]'
-const STRIPES =
-  'bg-[repeating-linear-gradient(45deg,var(--color-amber-500)_0_3px,var(--color-amber-300)_3px_6px)]'
 const TD_BASE_MID = TD_LABEL.replace('align-top', 'align-middle').replace('min-w-28 ', '')
 const MUTED_CELL = `${TD_BASE_MID} text-muted-foreground text-xs whitespace-nowrap`
 
 /** The kit meter (Meter's track): forest to the fill, amber stripes past 100% on the bunk plan. */
 function Meter({ enrolled, of, basis }: { enrolled: number; of: number | null; basis: FillBasis }) {
-  if (!of) return <span className={`block h-2.5 rounded-full ${TRACK}`} />
-  const pct = (enrolled / of) * 100
-  const over = basis === 'plan' && pct > 100 ? pct - 100 : 0
+  const filled = of ? (enrolled / of) * 100 : null
   return (
-    <span
-      data-testid="fill-meter"
-      className={`relative block h-2.5 min-w-0 overflow-hidden rounded-full ${TRACK}`}
-    >
-      <i
-        className="bg-forest-700 dark:bg-forest-400 absolute inset-y-0"
-        style={{ left: 0, width: `${String(Math.min(pct, 100))}%` }}
-      />
-      {over > 0 && (
-        <i
-          className={`absolute inset-y-0 ${STRIPES}`}
-          style={{
-            left: `${String(100 - Math.min(over, 100))}%`,
-            width: `${String(Math.min(over, 100))}%`,
-          }}
-        />
-      )}
-    </span>
+    <FillMeter
+      pct={filled}
+      over={filled !== null && basis === 'plan' && filled > 100 ? filled - 100 : 0}
+      testId="fill-meter"
+    />
   )
 }
 
