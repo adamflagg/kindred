@@ -8,6 +8,9 @@ import { useTableSort } from '../../hooks/useTableSort'
 import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
+import { TABLE_LOOK } from '../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.report
 
 type Field = 'name' | 'enrolled' | 'capacity' | 'utilization' | 'prior' | 'delta'
 
@@ -102,9 +105,9 @@ export function SessionDetailsTable({
         />
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className={LOOK.table}>
           <thead>
-            <tr className="border-border bg-muted/30 border-b">
+            <tr className={LOOK.headRow}>
               <TableSortHeader
                 label="Session"
                 align="left"
@@ -144,11 +147,8 @@ export function SessionDetailsTable({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr
-                key={row.key}
-                className="border-border hover:bg-muted/20 border-b transition-colors last:border-0"
-              >
-                <td className="text-foreground px-4 py-3 font-medium">
+              <tr key={row.key} className={LOOK.row}>
+                <td className={LOOK.tdLabel}>
                   {sessionName(row.sessionName, undefined, 'chart')}
                   {row.priorName && (
                     <span className="text-muted-foreground ml-1 text-xs">
@@ -159,13 +159,9 @@ export function SessionDetailsTable({
                     <span className={MUTED_PILL_CLASS}>not offered in {currentYear}</span>
                   )}
                 </td>
-                <td className="text-foreground px-4 py-3 text-right">
-                  {formatCount(row.enrolled)}
-                </td>
-                <td className="text-foreground px-4 py-3 text-right">
-                  {formatCount(row.capacity)}
-                </td>
-                <td className="px-4 py-3 text-right">
+                <td className={LOOK.tdNum}>{formatCount(row.enrolled)}</td>
+                <td className={LOOK.tdNum}>{formatCount(row.capacity)}</td>
+                <td className={LOOK.tdDelta}>
                   {row.utilization !== null ? (
                     <span className={utilizationClass(row.utilization)}>
                       {formatPercent(row.utilization)}
@@ -176,25 +172,19 @@ export function SessionDetailsTable({
                 </td>
                 {comparing && (
                   <>
-                    <td className="text-foreground px-4 py-3 text-right">
-                      {formatCount(row.priorEnrolled)}
-                    </td>
-                    <td className={`px-4 py-3 text-right ${deltaClass(row.delta)}`}>
+                    <td className={LOOK.tdNum}>{formatCount(row.priorEnrolled)}</td>
+                    <td className={`${LOOK.tdDelta} ${deltaClass(row.delta)}`}>
                       {row.delta !== null ? formatSignedCount(row.delta) : '—'}
                     </td>
                   </>
                 )}
               </tr>
             ))}
-            <tr className="border-border bg-muted/30 border-t font-semibold">
-              <td className="text-foreground px-4 py-3 whitespace-nowrap">{TOTAL_LABEL}</td>
-              <td className="text-foreground px-4 py-3 text-right">
-                {formatCount(totals.enrolled)}
-              </td>
-              <td className="text-foreground px-4 py-3 text-right">
-                {formatCount(totals.capacity)}
-              </td>
-              <td className="px-4 py-3 text-right">
+            <tr className={LOOK.totalRow}>
+              <td className={LOOK.totalCell}>{TOTAL_LABEL}</td>
+              <td className={LOOK.tdNum}>{formatCount(totals.enrolled)}</td>
+              <td className={LOOK.tdNum}>{formatCount(totals.capacity)}</td>
+              <td className={LOOK.tdDelta}>
                 {totals.utilization !== null ? (
                   <span className={utilizationClass(totals.utilization)}>
                     {formatPercent(totals.utilization)}
@@ -205,10 +195,8 @@ export function SessionDetailsTable({
               </td>
               {comparing && (
                 <>
-                  <td className="text-foreground px-4 py-3 text-right">
-                    {formatCount(totals.priorEnrolled)}
-                  </td>
-                  <td className={`px-4 py-3 text-right ${deltaClass(totals.delta)}`}>
+                  <td className={LOOK.tdNum}>{formatCount(totals.priorEnrolled)}</td>
+                  <td className={`${LOOK.tdDelta} ${deltaClass(totals.delta)}`}>
                     {formatSignedCount(totals.delta)}
                   </td>
                 </>

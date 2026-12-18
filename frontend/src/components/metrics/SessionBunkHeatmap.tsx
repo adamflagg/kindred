@@ -21,6 +21,9 @@ import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
 import { HEAT_TONE } from '../../kit/charts/chartLook'
 import { KeyRow, KeySwatch } from '../../kit/Legend'
+import { TABLE_LOOK } from '../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.heatmap
 
 type BunkCategory = 'boys' | 'girls' | 'ag'
 
@@ -86,12 +89,12 @@ function BunkHeatmapTable({ title, sessions, bunks, lookup, bunkStaff }: BunkHea
     <div data-section>
       <h4 className="text-muted-foreground mb-3 text-sm font-semibold">{title}</h4>
       <div className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 text-xs">
+        <table className={LOOK.table}>
           <thead>
             <tr>
-              <th className="bg-muted text-muted-foreground sticky left-0 z-10 px-3 py-2 text-left font-medium" />
+              <th className={LOOK.pinHead} />
               {bunks.map((bunk) => (
-                <th key={bunk} className="text-muted-foreground px-2 py-2 text-center font-medium">
+                <th key={bunk} className={LOOK.th}>
                   {bunk}
                 </th>
               ))}
@@ -100,10 +103,7 @@ function BunkHeatmapTable({ title, sessions, bunks, lookup, bunkStaff }: BunkHea
           <tbody>
             {sessions.map((session) => (
               <tr key={session}>
-                <th
-                  scope="row"
-                  className="bg-muted text-foreground border-border/50 sticky left-0 z-10 border px-3 py-2 text-left text-xs font-semibold whitespace-nowrap"
-                >
+                <th scope="row" className={LOOK.pinCell}>
                   {session}
                 </th>
                 {bunks.map((bunk) => {
@@ -118,16 +118,13 @@ function BunkHeatmapTable({ title, sessions, bunks, lookup, bunkStaff }: BunkHea
                       // aria-query's <td> schema is ambiguous between
                       // "cell" and "gridcell". getByRole('cell') still
                       // matches via the implicit role.
-                      <td
-                        key={bunk}
-                        className="bg-muted/30 text-muted-foreground border-border/50 min-w-[2.5rem] border px-2 py-2 text-center"
-                      >
+                      <td key={bunk} className={LOOK.tdEmpty}>
                         —
                       </td>
                     )
                   }
                   const cellClass = [
-                    'min-w-[2.5rem] border border-border/50 px-2 py-2 text-center font-medium',
+                    LOOK.td,
                     getCellColor(item.retention_rate),
                     hasStaff ? 'cursor-help' : 'cursor-default',
                   ].join(' ')

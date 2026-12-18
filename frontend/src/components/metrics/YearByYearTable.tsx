@@ -25,6 +25,9 @@ import { changeArrow, formatSignedPoints } from '../../utils/retentionCompare'
 import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
+import { TABLE_LOOK } from '../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.reportTight
 
 type Field =
   | 'year'
@@ -202,7 +205,7 @@ export function YearByYearTable({
       onSort={() => sort.toggle(field)}
       // #3207 PR 11: fifteen columns fit a 1440 screen with tighter cells, the card edges kept (no side scroll)
       bare
-      className={`text-muted-foreground px-1.5 py-3 font-medium first:pl-4 last:pr-4 text-${align}`}
+      className={`${LOOK.th} text-${align}`}
       labelSuffix={mark === undefined ? undefined : <DefRef n={mark} />}
     />
   )
@@ -250,9 +253,9 @@ export function YearByYearTable({
           />
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className={LOOK.table}>
             <thead>
-              <tr className="border-border bg-muted/30 border-b">
+              <tr className={LOOK.headRow}>
                 {h('Year', 'year', 'left')}
                 {h('Total', 'total')}
                 {h('vs final', 'change', 'right', 1)}
@@ -270,11 +273,8 @@ export function YearByYearTable({
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr
-                  key={r.year}
-                  className="border-border hover:bg-muted/20 border-b transition-colors last:border-0"
-                >
-                  <td className="text-foreground px-1.5 py-3 font-medium first:pl-4 last:pr-4">
+                <tr key={r.year} className={LOOK.row}>
+                  <td className={LOOK.tdLabel}>
                     {r.year}
                     {hasRetention && r.retentionBasis === 'same point' && (
                       <span className="text-muted-foreground ml-1.5 text-xs font-normal">
@@ -285,33 +285,22 @@ export function YearByYearTable({
                       <DefRef n={genderN} />
                     )}
                   </td>
-                  <td className="text-foreground px-1.5 py-3 text-right first:pl-4 last:pr-4">
-                    {formatCount(r.total)}
-                  </td>
-                  <td className="px-1.5 py-3 text-right first:pl-4 last:pr-4">
+                  <td className={LOOK.tdNum}>{formatCount(r.total)}</td>
+                  <td className={LOOK.tdDelta}>
                     <ChangeCell row={r} liveN={liveN} />
                   </td>
-                  <td className="text-foreground px-1.5 py-3 text-right first:pl-4 last:pr-4">
-                    {formatCount(r.newCount)}
-                  </td>
-                  <td className="text-foreground px-1.5 py-3 text-right first:pl-4 last:pr-4">
-                    {formatCount(r.returning)}
-                  </td>
-                  <td className="text-muted-foreground px-1.5 py-3 text-right first:pl-4 last:pr-4">
-                    {formatPercent(r.newPct)}
-                  </td>
+                  <td className={LOOK.tdNum}>{formatCount(r.newCount)}</td>
+                  <td className={LOOK.tdNum}>{formatCount(r.returning)}</td>
+                  <td className={LOOK.tdMuted}>{formatPercent(r.newPct)}</td>
                   {tableGroups.map((g) => (
-                    <td
-                      key={g}
-                      className="text-foreground px-1.5 py-3 text-right first:pl-4 last:pr-4"
-                    >
+                    <td key={g} className={LOOK.tdNum}>
                       {formatCount(r.groups[g] ?? 0)}
                     </td>
                   ))}
-                  <td className="text-foreground px-1.5 py-3 text-right first:pl-4 last:pr-4">
+                  <td className={LOOK.tdNum}>
                     {r.cancelled === null ? '—' : formatCount(r.cancelled)}
                   </td>
-                  <td className="text-muted-foreground px-1.5 py-3 text-right first:pl-4 last:pr-4">
+                  <td className={LOOK.tdMuted}>
                     {r.noEnrollment
                       ? noEnrollmentText
                       : r.cancelPct === null
@@ -319,7 +308,7 @@ export function YearByYearTable({
                         : formatPercent(r.cancelPct)}
                   </td>
                   {hasRetention && (
-                    <td className="text-foreground px-1.5 py-3 text-right tabular-nums first:pl-4 last:pr-4">
+                    <td className={LOOK.tdFigure}>
                       {r.retention !== null
                         ? formatPercent(r.retention)
                         : r.noEnrollment
@@ -328,7 +317,7 @@ export function YearByYearTable({
                     </td>
                   )}
                   {hasRetention && (
-                    <td className="px-1.5 py-3 text-right first:pl-4 last:pr-4">
+                    <td className={LOOK.tdDelta}>
                       <RetentionChangeCell row={r} liveN={liveN} />
                     </td>
                   )}

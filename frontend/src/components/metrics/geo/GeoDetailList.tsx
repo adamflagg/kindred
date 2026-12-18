@@ -12,6 +12,9 @@ import { useTableSort } from '../../../hooks/useTableSort'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TableExportButtons } from '../TableExportButtons'
 import { csvFilename } from '../exportFilename'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.reportSticky
 
 interface GeoDetailListProps {
   data: GeoDataItem[]
@@ -98,30 +101,30 @@ export function GeoDetailList({
             </div>
           )}
           <div className="max-h-80 overflow-y-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted sticky top-0 z-10">
-                <tr className="border-border border-b">
+            <table className={LOOK.table}>
+              <thead className={LOOK.thead}>
+                <tr className={LOOK.headRow}>
                   <TableSortHeader
                     bare
                     label={CATEGORY_LABELS[category]}
                     align="left"
                     direction={sort.direction('name')}
                     onSort={() => sort.toggle('name')}
-                    className="text-muted-foreground px-4 py-2 text-left font-medium"
+                    className={`${LOOK.th} text-left`}
                   />
                   <TableSortHeader
                     bare
                     label="Count"
                     direction={sort.direction('count')}
                     onSort={() => sort.toggle('count')}
-                    className="text-muted-foreground w-20 px-4 py-2 text-right font-medium"
+                    className={`${LOOK.th} w-20 text-right`}
                   />
                   <TableSortHeader
                     bare
                     label="%"
                     direction={sort.direction('percentage')}
                     onSort={() => sort.toggle('percentage')}
-                    className="text-muted-foreground w-16 px-4 py-2 text-right font-medium"
+                    className={`${LOOK.th} w-16 text-right`}
                   />
                 </tr>
               </thead>
@@ -145,9 +148,7 @@ export function GeoDetailList({
                   if (isSelected) highlightClass = 'bg-primary/10'
                   else if (isClickable) highlightClass = 'hover:bg-muted/30'
 
-                  const rowClass = ['border-border border-t transition-colors', highlightClass]
-                    .filter(Boolean)
-                    .join(' ')
+                  const rowClass = [LOOK.rowRule, highlightClass].filter(Boolean).join(' ')
 
                   // `role="button"` used to live on the `<tr>` itself,
                   // overriding the native `row` role — `queryAllByRole('row')`
@@ -161,7 +162,7 @@ export function GeoDetailList({
                   // button just above.
                   return (
                     <tr key={item.name} className={rowClass}>
-                      <td className="text-foreground px-4 py-2">
+                      <td className={LOOK.td}>
                         {isClickable ? (
                           <button
                             type="button"
@@ -174,12 +175,8 @@ export function GeoDetailList({
                           item.name
                         )}
                       </td>
-                      <td className="text-foreground px-4 py-2 text-right font-medium">
-                        {formatCount(item.count)}
-                      </td>
-                      <td className="text-muted-foreground px-4 py-2 text-right">
-                        {formatPercent(item.percentage)}
-                      </td>
+                      <td className={LOOK.tdNum}>{formatCount(item.count)}</td>
+                      <td className={LOOK.tdMuted}>{formatPercent(item.percentage)}</td>
                     </tr>
                   )
                 })}

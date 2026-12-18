@@ -19,6 +19,9 @@ import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TableExportButtons } from '../TableExportButtons'
 import { csvFilename } from '../exportFilename'
 import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../../utils/priorityDay'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.reportSticky
 
 interface GeoDataItem {
   name: string
@@ -134,37 +137,37 @@ export function GeoComparisonDetailList({
             />
           </div>
           <div className="max-h-80 overflow-y-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted sticky top-0 z-10">
-                <tr className="border-border border-b">
+            <table className={LOOK.table}>
+              <thead className={LOOK.thead}>
+                <tr className={LOOK.headRow}>
                   <TableSortHeader
                     bare
                     label={singular}
                     align="left"
                     direction={sort.direction('name')}
                     onSort={() => sort.toggle('name')}
-                    className="text-muted-foreground px-4 py-2 text-left font-medium"
+                    className={`${LOOK.th} text-left`}
                   />
                   <TableSortHeader
                     bare
                     label={String(primaryYear)}
                     direction={sort.direction('primary')}
                     onSort={() => sort.toggle('primary')}
-                    className="text-muted-foreground w-20 px-4 py-2 text-right font-medium"
+                    className={`${LOOK.th} w-20 text-right`}
                   />
                   <TableSortHeader
                     bare
                     label={String(compareYear)}
                     direction={sort.direction('compare')}
                     onSort={() => sort.toggle('compare')}
-                    className="text-muted-foreground w-20 px-4 py-2 text-right font-medium"
+                    className={`${LOOK.th} w-20 text-right`}
                   />
                   <TableSortHeader
                     bare
                     label="Change"
                     direction={sort.direction('change')}
                     onSort={() => sort.toggle('change')}
-                    className="text-muted-foreground w-28 px-4 py-2 text-right font-medium"
+                    className={`${LOOK.th} w-28 text-right`}
                   />
                 </tr>
               </thead>
@@ -178,18 +181,11 @@ export function GeoComparisonDetailList({
                   const Icon = row.change > 0 ? TrendingUp : row.change < 0 ? TrendingDown : Minus
 
                   return (
-                    <tr
-                      key={row.name}
-                      className="border-border hover:bg-muted/20 border-b transition-colors last:border-0"
-                    >
-                      <td className="text-foreground px-4 py-2">{row.name}</td>
-                      <td className="text-foreground px-4 py-2 text-right font-medium">
-                        {formatCount(row.primaryValue || null)}
-                      </td>
-                      <td className="text-foreground px-4 py-2 text-right font-medium">
-                        {formatCount(row.compareValue || null)}
-                      </td>
-                      <td className={`px-4 py-2 text-right ${changeClass}`}>
+                    <tr key={row.name} className={LOOK.row}>
+                      <td className={LOOK.td}>{row.name}</td>
+                      <td className={LOOK.tdNum}>{formatCount(row.primaryValue || null)}</td>
+                      <td className={LOOK.tdNum}>{formatCount(row.compareValue || null)}</td>
+                      <td className={`${LOOK.tdDelta} ${changeClass}`}>
                         <span className="flex items-center justify-end gap-1">
                           {isNew ? (
                             <span className="bg-forest-100 text-forest-700 dark:bg-forest-900/30 dark:text-forest-300 rounded px-1.5 py-0.5 text-xs font-medium">
