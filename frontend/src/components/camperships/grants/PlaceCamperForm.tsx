@@ -7,7 +7,7 @@ import { Picker } from '../../../kit/Picker'
 import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_PANEL_HEAD, KIT_PMETA } from '../../../kit/tokens'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import type { PickerOption } from '../../../kit/pickerWords'
-import { aidSessionName } from '../common/sessionShort'
+import { aidSessionName } from '../sessions/sessionShort'
 import { refusalWords } from '../money/refusal'
 import {
   candidateSessions,

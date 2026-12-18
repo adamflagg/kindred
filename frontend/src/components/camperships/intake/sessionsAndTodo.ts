@@ -5,7 +5,7 @@
  * do is one plain sentence per thing to do, for every Needs a look reason, in the registrar's words. Pure.
  */
 import { formatMoney } from '../../../kit/money'
-import { aidCellShortName } from '../common/sessionShort'
+import { aidCellShortName } from '../sessions/sessionShort'
 import { programLabel } from '../requests/programLabel'
 import type { RegStatus } from '../../../kit/regStatus'
 import { regStatusOf } from '../../../kit/regStatus'

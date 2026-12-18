@@ -19,7 +19,7 @@ import {
 import { Money } from '../../../kit/MoneyText'
 import { NameChips, type NameChip } from '../../../kit/NameChips'
 import { StatusPill } from '../../../kit/Pills'
-import { aidSessionName, aidTinyName } from '../common/sessionShort'
+import { aidSessionName, aidTinyName } from '../sessions/sessionShort'
 import { REQUEST_VIEWS } from '../requests/views'
 import {
   clockWords,

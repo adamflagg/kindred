@@ -17,7 +17,7 @@ import { CANCEL_REASON_OPTIONS } from '../common/editor'
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import type { PillTone } from '../../../kit/kitStyles'
 import { formatMoney } from '../../../kit/money'
-import { aidSessionName } from '../common/sessionShort'
+import { aidSessionName } from '../sessions/sessionShort'
 import { codeWords } from '../requests/attention'
 import { changeWords, isRulesSection, type RulesNames, SECTION_TITLES } from './rules/rulesModel'
 

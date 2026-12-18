@@ -4,7 +4,7 @@
  * "Place on a Camper…" (part 3a) and To place's outside-grant group (part 3b).
  */
 import type { EffectLine } from '../money/toPlaceModel'
-import { aidSessionName } from '../common/sessionShort'
+import { aidSessionName } from '../sessions/sessionShort'
 import { formatMoney } from '../../../kit/money'
 import type {
   ApiAidCandidateSession,

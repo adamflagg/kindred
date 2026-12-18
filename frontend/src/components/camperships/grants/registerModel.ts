@@ -12,7 +12,7 @@ import type { HouseholdLabel } from '../household/householdModel'
 import { familyLabel } from '../common/familyLabel'
 import { formatShortDate } from '../../../kit/dates'
 import { formatMoney, toCents } from '../../../kit/money'
-import { aidSessionName } from '../common/sessionShort'
+import { aidSessionName } from '../sessions/sessionShort'
 
 /** A Register row's key: a ledger line by its transaction, a commitment by its id. */
 export const grantKey = (row: ApiAidGrantRow) =>
