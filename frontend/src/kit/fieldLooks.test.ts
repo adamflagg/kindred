@@ -7,7 +7,7 @@ const LOOKS: Record<FieldLook, string> = {
   adminMuted:
     'bg-muted/30 dark:bg-muted/50 border-border focus:border-forest-500 focus:ring-forest-500 rounded-lg border px-3 py-2 text-sm focus:ring-1 focus:outline-none',
   adminCell:
-    'bg-muted/30 dark:bg-muted/50 border-border rounded border px-2 py-1 text-center text-sm',
+    'bg-muted/30 dark:bg-muted/50 border-border rounded border px-2 py-1 text-center text-sm disabled:opacity-60',
   configText:
     'border-border bg-background text-foreground focus:border-forest-500 focus:ring-forest-500 rounded-lg border px-3 py-1.5 font-mono text-sm focus:ring-1 focus:outline-none',
   configNumber:
