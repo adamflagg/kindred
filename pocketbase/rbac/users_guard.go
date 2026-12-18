@@ -46,8 +46,7 @@ func registerUsersWriteGuard(app core.App, adminGroup string) {
 		// the squatter's real account. ensureViewAsPersona (view_as.go) verifies
 		// a found row before reusing it, but reserving the namespace here means
 		// there is never a squatted row to find in the first place.
-		if viewAsPersonaIDPattern.MatchString(e.Record.Id) ||
-			strings.HasSuffix(strings.ToLower(e.Record.Email()), "@"+viewAsPersonaEmailDomain) {
+		if isViewAsStandIn(e.Record) {
 			return apis.NewBadRequestError("This id/email is reserved", nil)
 		}
 
