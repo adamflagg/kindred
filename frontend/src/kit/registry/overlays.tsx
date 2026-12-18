@@ -1,4 +1,4 @@
-import { createElement, type ReactNode } from 'react'
+import { createElement, useState, type ReactNode } from 'react'
 
 import { ConfirmPopover } from '../ConfirmPopover'
 import { CursorCard } from '../CursorCard'
@@ -23,6 +23,25 @@ const PAGES = 'frontend/src/pages'
 
 function box(children: ReactNode): ReactNode {
   return <div style={{ position: 'relative', height: 256, overflow: 'hidden' }}>{children}</div>
+}
+
+// ConfirmPopover and CursorCard portal to the body, outside the gallery cell's `.dark` wrapper, and the
+// popover takes focus and traps Tab on mount. So both open on click, like the seed's dialog specimen.
+function OpenOnClick({ render }: { render: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true)
+        }}
+      >
+        Open
+      </button>
+      {open ? render(() => setOpen(false)) : null}
+    </>
+  )
 }
 
 function frame(
@@ -380,18 +399,21 @@ export const entries: KitEntry[] = [
     origin: [`${COMPONENTS}/ConfirmActionPopover.tsx`],
     nearest: ['dialog.frame-bulk'],
     note: 'anchored approve/decline confirm',
-    specimen: () =>
-      box(
-        <ConfirmPopover
-          isOpen
-          anchorRect={{ top: 8, left: 8, width: 40, height: 24 }}
-          message="Approve this request?"
-          confirmLabel="Approve"
-          tone="approve"
-          onConfirm={() => {}}
-          onCancel={() => {}}
-        />
-      ),
+    specimen: () => (
+      <OpenOnClick
+        render={(close) => (
+          <ConfirmPopover
+            isOpen
+            anchorRect={{ top: 8, left: 8, width: 40, height: 24 }}
+            message="Approve this request?"
+            confirmLabel="Approve"
+            tone="approve"
+            onConfirm={close}
+            onCancel={close}
+          />
+        )}
+      />
+    ),
   },
   {
     id: 'popover.cursor-card',
@@ -404,18 +426,20 @@ export const entries: KitEntry[] = [
     ],
     nearest: ['popover.card-friend-group', 'popover.tooltip'],
     note: 'follows the cursor, own clamp',
-    // Portals to the body, so the box only keeps the gallery cell from rendering empty.
-    specimen: () =>
-      box(
-        <CursorCard
-          isVisible
-          position={{ x: 40, y: 40 }}
-          estimate={{ width: 240, height: 180 }}
-          cursorGap={10}
-        >
-          <p>Emma Johnson</p>
-        </CursorCard>
-      ),
+    specimen: () => (
+      <OpenOnClick
+        render={() => (
+          <CursorCard
+            isVisible
+            position={{ x: 40, y: 40 }}
+            estimate={{ width: 240, height: 180 }}
+            cursorGap={10}
+          >
+            <p>Emma Johnson</p>
+          </CursorCard>
+        )}
+      />
+    ),
   },
 ]
 
