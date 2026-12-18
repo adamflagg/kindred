@@ -53,6 +53,7 @@ import type { FriendGroupRow } from '../../types/friendGroups'
 import type { RosterPartyRow } from '../../types/lodging'
 import { householdLabel, pickableHouseholds } from './friendGroups'
 import { useOverlayEscape } from '../../hooks/useOverlayEscape'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 export interface AddHouseholdPickerProps {
   groupName: string
@@ -149,7 +150,7 @@ export function AddHouseholdPicker({
           setOpen((o) => !o)
         }}
         disabled={disabled}
-        className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+        className={BUTTON_LOOK.mutedTextSmAddHouseholdPicker}
         aria-label={`Add household to ${groupName}`}
         aria-haspopup="listbox"
         aria-expanded={open}
