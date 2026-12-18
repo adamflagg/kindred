@@ -53,6 +53,7 @@ import type { HouseholdJourneyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
 import { formatGradeName } from '../../utils/gradeUtils'
 import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
+import { StateLine } from '../../kit/States'
 import { Modal } from '../../kit/Modal'
 import { ModalHead } from '../../kit/PanelHead'
 import { isAttendingAdultName } from './householdIdentity'
@@ -322,7 +323,7 @@ export function HouseholdYearMembersModal({
         )}
 
         {headcount === 0 && (
-          <p className="text-muted-foreground text-sm italic">No members on file for this year.</p>
+          <StateLine tone="mutedSmItalic">No members on file for this year.</StateLine>
         )}
       </div>
     </Modal>

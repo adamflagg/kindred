@@ -10,6 +10,7 @@
  */
 import { useState } from 'react'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { EmptyPanel } from '../../kit/States'
 
 import { useDismissOnDeadSpace } from '../../hooks/useDismissOnDeadSpace'
 import { usePanelParty } from '../../hooks/usePanelParty'
@@ -179,12 +180,11 @@ export function HouseholdRosterTable({
 
   if (parties.length === 0) {
     return (
-      <div className="dark:bg-card rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center dark:border-stone-600">
-        <p className="text-foreground text-sm font-medium">No one is enrolled for this weekend.</p>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Parties appear here once registrations sync from CampMinder.
-        </p>
-      </div>
+      <EmptyPanel
+        variant="roster"
+        title="No one is enrolled for this weekend."
+        detail="Parties appear here once registrations sync from CampMinder."
+      />
     )
   }
 
@@ -286,11 +286,7 @@ export function HouseholdRosterTable({
       )}
 
       {filteredParties.length === 0 ? (
-        <div className="dark:bg-card rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center dark:border-stone-600">
-          <p className="text-foreground text-sm font-medium">
-            No one matches the selected housing needs.
-          </p>
-        </div>
+        <EmptyPanel variant="roster" title="No one matches the selected housing needs." />
       ) : (
         <div className="dark:bg-card overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm dark:border-stone-700">
           <table className={LOOK.table}>
