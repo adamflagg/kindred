@@ -7,15 +7,21 @@
 
 import ts from 'typescript'
 
-export type Measure = 'nativeSelect' | 'listboxImport' | 'rawTable' | 'csvBypass' | 'darkUnpaired'
+import type { KitEntry } from './registry/types'
 
-export const MEASURES: readonly Measure[] = [
+export type SourceMeasure =
+  'nativeSelect' | 'listboxImport' | 'rawTable' | 'csvBypass' | 'darkUnpaired'
+export type Measure = SourceMeasure | 'provisional'
+
+export const SOURCE_MEASURES: readonly SourceMeasure[] = [
   'nativeSelect',
   'listboxImport',
   'rawTable',
   'csvBypass',
   'darkUnpaired',
 ]
+
+export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
 
 /** What replaces each raw part, for the failure message. */
 export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
@@ -24,9 +30,64 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   rawTable: 'DataTable',
   csvBypass: 'CsvButton (or DataTable, which uses it)',
   darkUnpaired: 'a kit token (kit/tokens.ts, kit/kitStyles.ts) or a dark: partner',
+  provisional: 'a final kit piece (C2 merges it or marks it final)',
 }
 
 export type Baseline = Record<Measure, Record<string, number>>
+
+/** The baseline file: the measures, plus the families CI holds to shrink-only. */
+export interface BaselineFile extends Partial<Baseline> {
+  capturedFamilies?: string[]
+}
+
+/** Per registry file and family, how many entries are still provisional (final ones and zeros left out). */
+export function countProvisional(
+  files: Readonly<
+    Record<string, { readonly entries: readonly Pick<KitEntry, 'family' | 'status'>[] }>
+  >
+): Record<string, number> {
+  const counts: Record<string, number> = {}
+  for (const [path, file] of Object.entries(files))
+    for (const e of file.entries)
+      if (e.status === 'provisional')
+        counts[`${path}#${e.family}`] = (counts[`${path}#${e.family}`] ?? 0) + 1
+  return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)))
+}
+
+/** Raw parts a kit file may hold without counting, per path and measure. */
+export type ExemptMap = Readonly<Record<string, Readonly<Partial<Record<SourceMeasure, number>>>>>
+
+/** INDEX 2026-12-17: replacement primitives (their raw part is the kit's replacement); family plans add here; no total cap. */
+export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
+  'kit/DataTable.tsx': { rawTable: 2 },
+  'kit/Picker.tsx': { listboxImport: 1 },
+  'kit/TitleSwitcher.tsx': { listboxImport: 1 },
+}
+
+/** INDEX 2026-12-17: final pieces' plan-00 debt; C2 pays it down. Total capped, shrink-only. */
+export const KIT_EXEMPT_DEBT: ExemptMap = {
+  'kit/Pagination.tsx': { nativeSelect: 1 },
+  'kit/Effects.tsx': { darkUnpaired: 2 },
+  'kit/HeroBar.tsx': { darkUnpaired: 19 },
+  'kit/Modal.tsx': { darkUnpaired: 4 },
+  'kit/kitStyles.ts': { darkUnpaired: 2 },
+  'kit/regStatus.ts': { darkUnpaired: 1 },
+  'kit/tokens.ts': { darkUnpaired: 2 },
+}
+
+/** Both records merged, per path and measure. */
+export const KIT_EXEMPT: ExemptMap = (() => {
+  const merged: Record<string, Partial<Record<SourceMeasure, number>>> = {}
+  for (const group of [KIT_EXEMPT_REPLACEMENT, KIT_EXEMPT_DEBT])
+    for (const [path, byMeasure] of Object.entries(group))
+      merged[path] = { ...merged[path], ...byMeasure }
+  return merged
+})()
+
+/** What a file's hits count once its exemption is taken off. */
+export function exemptHits(measure: SourceMeasure, path: string, hits: number): number {
+  return Math.max(0, hits - (KIT_EXEMPT[path]?.[measure] ?? 0))
+}
 
 /** An import of Listbox (or ListboxButton, ListboxOptions, …) from Headless UI. */
 const LISTBOX_IMPORT =
@@ -332,7 +393,7 @@ let last: {
 } | null = null
 
 /** How many of one raw part a file holds. The JSX parts (<select>, <table>) count only in .tsx files. */
-export function countHits(measure: Measure, source: string, path: string): number {
+export function countHits(measure: SourceMeasure, source: string, path: string): number {
   if (last?.source !== source || last.path !== path) {
     const file = parse(source, path)
     last = { source, path, file, code: blankComments(file, source) }
@@ -367,7 +428,11 @@ export function compare(baseline: Partial<Baseline>, counts: Baseline): string[]
     for (const path of paths) {
       const was = allowed[path] ?? 0
       const now = found[path] ?? 0
-      if (now > was)
+      if (measure === 'provisional' && now !== was)
+        problems.push(
+          `provisional ${path}: registry has ${String(now)}, baseline says ${String(was)} — rewrite kit-ratchet-baseline.json (KIT_RATCHET_WRITE=1); CI holds a captured family to shrink-only`
+        )
+      else if (now > was)
         problems.push(
           `${measure} ${path}: ${String(now)} found, baseline allows ${String(was)} — use the kit (${KIT_REPLACEMENT[measure]}) or, if this is a move, update kit-ratchet-baseline.json`
         )
