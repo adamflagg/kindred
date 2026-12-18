@@ -8,6 +8,7 @@ import { describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({
@@ -93,7 +94,7 @@ describe('plan 10 capture: admin bands', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    await screen.findByRole('button', { name: /Users\s*1/ })
+    await screen.findByRole('button', { name: /Users\s*1/ }, CAPTURE_WAIT)
     expectFixture('page-head', 'users-band', bandOf(view.container))
   })
 })

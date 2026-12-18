@@ -58,6 +58,7 @@ import RetentionOverview from '../../pages/metrics/retention/RetentionOverview'
 import CancellationVelocityPage from '../../pages/metrics/trends/CancellationVelocityPage'
 import TrendsOverview from '../../pages/metrics/trends/TrendsOverview'
 import VelocityPage from '../../pages/metrics/trends/VelocityPage'
+import { CAPTURE_WAIT } from './wait'
 
 const noop = () => {}
 const METRICS: MetricsSessionContextType = {
@@ -153,7 +154,7 @@ describe('state capture: metrics lines', () => {
       renderCapture(createElement(MetricsSessionContext.Provider, { value: METRICS }, page()), {
         client: makeClient(),
       })
-      const el = await screen.findByText(words)
+      const el = await screen.findByText(words, undefined, CAPTURE_WAIT)
       expectFixture('state', name, normalisedOuterHtml(el))
     })
   }

@@ -9,6 +9,7 @@ import { ZIP } from '../../components/camperships/reports/zipFixtures'
 import { ZipCodes } from '../../components/camperships/reports/ZipCodes'
 import { expectFixture } from './fixture'
 import { need, outer } from './toolbars.shared'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
@@ -53,7 +54,7 @@ function renderZip(path: string) {
 describe('plan 06 capture: ZIP codes group row', () => {
   it('zip-group-top (the refusal chip row)', async () => {
     renderZip('/aid/reports/zip-codes?group=nonsense')
-    await screen.findByText('No group “nonsense”')
+    await screen.findByText('No group “nonsense”', undefined, CAPTURE_WAIT)
     expectFixture(
       'toolbar',
       'zip-group-top',
@@ -63,7 +64,7 @@ describe('plan 06 capture: ZIP codes group row', () => {
 
   it('zip-group-section (the segmented row)', async () => {
     renderZip('/aid/reports/zip-codes')
-    await screen.findByRole('table', { name: 'Every camper · Pool A' })
+    await screen.findByRole('table', { name: 'Every camper · Pool A' }, CAPTURE_WAIT)
     expectFixture(
       'toolbar',
       'zip-group-section',

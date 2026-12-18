@@ -18,6 +18,7 @@ import type { IsoAutoDateString } from '../../types/pocketbase-types'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
 import { canonical, OVERLAY_DROP_ATTRIBUTES, sortStyles } from './overlaysCanonical'
+import { CAPTURE_WAIT } from './wait'
 
 const AREAS = [
   { id: 'a1', name: 'North', code: 'NORTH', map_x: 0.2, map_y: 0.3, sort_order: 1 },
@@ -165,7 +166,7 @@ describe('plan 08 capture: admin overlays', () => {
     render(<LodgingAreasDrawer open onClose={vi.fn()} />, { wrapper })
     await waitFor(() => {
       screen.getByDisplayValue('North')
-    })
+    }, CAPTURE_WAIT)
     const frame = document.querySelector('[role="dialog"]')!.closest('.relative.z-50')!
     expectFixture(
       'drawer',

@@ -11,6 +11,7 @@ import { Route, Routes } from 'react-router'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
+import { CAPTURE_WAIT } from './wait'
 
 const pbState = vi.hoisted(() => ({
   sessions: 'never',
@@ -102,7 +103,7 @@ describe('state capture: lists', () => {
     const { container } = renderCapture(<SessionList />)
     await waitFor(() => {
       if (!container.querySelector('.spinner-lodge.h-4')) throw new Error('stats not loading yet')
-    })
+    }, CAPTURE_WAIT)
     const ring = container.querySelector('.spinner-lodge.h-4') as Element
     expectFixture(
       'state',
@@ -126,7 +127,7 @@ describe('state capture: lists', () => {
     const { container } = renderCapture(<AllCampersView />)
     await waitFor(() => {
       if (!container.querySelector('.border-3')) throw new Error('table not pending yet')
-    })
+    }, CAPTURE_WAIT)
     const ring = container.querySelector('.border-3') as Element
     expectFixture(
       'state',

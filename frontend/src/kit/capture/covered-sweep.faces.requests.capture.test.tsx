@@ -16,6 +16,7 @@ import type { BunkWithCampers } from '../../types/app-types'
 import type { BunkRequestsResponse, PersonsResponse } from '../../types/pocketbase-types'
 import { expectFixture } from './fixture'
 import { snip } from './snip'
+import { CAPTURE_WAIT } from './wait'
 
 const requests = [
   {
@@ -120,7 +121,7 @@ async function renderPanel(): Promise<void> {
   render(withQuery(<RequestReviewPanel sessionId={1001} year={2025} seedPersons={seedPersons} />))
   await waitFor(() => {
     if (document.querySelectorAll('[data-request-row-id]').length !== 2) throw new Error('rows')
-  })
+  }, CAPTURE_WAIT)
 }
 
 function tickAll(): void {
@@ -172,7 +173,7 @@ describe('button capture 12b: request panel and sibling modals', () => {
   it('RequestReviewPanel.tsx:1636,:1644 bulk bar approve and merge (forestTouch / solidTouch)', async () => {
     await renderPanel()
     tickAll()
-    await screen.findByText('2 selected')
+    await screen.findByText('2 selected', undefined, CAPTURE_WAIT)
     const bar = screen.getByRole('toolbar')
     expectFixture(
       'button',
@@ -189,10 +190,10 @@ describe('button capture 12b: request panel and sibling modals', () => {
   it('RequestReviewPanel.tsx:1709 bulk confirm approve and decline (approveMd / rejectMd)', async () => {
     await renderPanel()
     tickAll()
-    await screen.findByText('2 selected')
+    await screen.findByText('2 selected', undefined, CAPTURE_WAIT)
     const bar = screen.getByRole('toolbar')
     fireEvent.click(bar.querySelector('button.bg-forest-600')!)
-    const approve = await screen.findByRole('dialog')
+    const approve = await screen.findByRole('dialog', undefined, CAPTURE_WAIT)
     expectFixture(
       'button',
       'request-review-panel-1709-approve',
@@ -202,7 +203,7 @@ describe('button capture 12b: request panel and sibling modals', () => {
     )
     fireEvent.click(screen.getByText('Cancel'))
     fireEvent.click(bar.querySelector('button.bg-destructive')!)
-    const decline = await screen.findByRole('dialog')
+    const decline = await screen.findByRole('dialog', undefined, CAPTURE_WAIT)
     expectFixture(
       'button',
       'request-review-panel-1709-decline',
@@ -226,8 +227,8 @@ describe('button capture 12b: request panel and sibling modals', () => {
       fireEvent.click(
         Array.from(row.querySelectorAll('button')).find((b) => b.textContent === 'Bunk With')!
       )
-      fireEvent.click(await within(row).findByText('Not Bunk With'))
-      const merge = await screen.findByText('Merge Requests')
+      fireEvent.click(await within(row).findByText('Not Bunk With', undefined, CAPTURE_WAIT))
+      const merge = await screen.findByText('Merge Requests', undefined, CAPTURE_WAIT)
       expectFixture('button', 'request-review-panel-1597', snip([merge.closest('button')!]))
       expectFixture(
         'button',

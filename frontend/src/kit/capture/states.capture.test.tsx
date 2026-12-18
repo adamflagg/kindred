@@ -47,6 +47,7 @@ vi.mock('../../hooks/useCsvPipelineStatus', () => ({
 }))
 
 import { SheetsTab } from '../../components/admin/SheetsTab'
+import { CAPTURE_WAIT } from './wait'
 
 beforeEach(() => {
   sheets.workbooks = { data: undefined, isLoading: false }
@@ -141,7 +142,7 @@ describe('state capture: guard and shared pieces', () => {
     const client = pendingClient()
     void client.prefetchQuery({ queryKey: ['capture-cache'] })
     const { container } = renderCapture(<CacheStatus />, { client })
-    await screen.findByText('Loading...')
+    await screen.findByText('Loading...', undefined, CAPTURE_WAIT)
     expectFixture('state', 'cache-status-floating', normalisedHtml(container))
   })
 })
@@ -260,7 +261,7 @@ describe('state capture: components with props', () => {
       />,
       { client: makeClient() }
     )
-    const el = await screen.findByText('Loading…')
+    const el = await screen.findByText('Loading…', undefined, CAPTURE_WAIT)
     expectFixture('state', 'session-upload-changes-modal-loading', normalisedOuterHtml(el))
   })
 })

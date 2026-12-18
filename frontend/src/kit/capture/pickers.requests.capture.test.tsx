@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, vi } from 'vitest'
 
 import { around, capture, must } from './pickerHelpers'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
@@ -69,7 +70,7 @@ describe('plan 05 capture: Summer request dialogs', () => {
     createModal()
     const input = must(q('#create-request-requester'), 'requester input')
     await userEvent.type(input, 'Em')
-    await userEvent.click(await screen.findByRole('button', { name: 'Emma Johnson' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Emma Johnson' }, CAPTURE_WAIT))
     const list = must(
       screen.getByRole('button', { name: 'Emma Johnson' }).parentElement,
       'requester results'
@@ -81,7 +82,7 @@ describe('plan 05 capture: Summer request dialogs', () => {
     createModal()
     const input = must(q('#create-request-target'), 'target input')
     await userEvent.type(input, 'Li')
-    const row = await screen.findByRole('button', { name: 'Liam Garcia' })
+    const row = await screen.findByRole('button', { name: 'Liam Garcia' }, CAPTURE_WAIT)
     await capture(
       'create-request-target-results',
       around(input, must(row.parentElement, 'results'))

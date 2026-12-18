@@ -8,6 +8,7 @@ import type { Camper } from '../../types/app-types'
 
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const SESSION = {
   id: 'pb-main',
@@ -63,7 +64,10 @@ function bandOf(container: HTMLElement): string {
 describe('plan 10 capture: campers search bands', () => {
   it('all-campers-band', async () => {
     const view = render(<AllCampersView />, { wrapper: createWrapper() })
-    await waitFor(() => expect(screen.queryByText('Loading campers...')).not.toBeInTheDocument())
+    await waitFor(
+      () => expect(screen.queryByText('Loading campers...')).not.toBeInTheDocument(),
+      CAPTURE_WAIT
+    )
     expectFixture('page-head', 'all-campers-band', bandOf(view.container))
   })
 

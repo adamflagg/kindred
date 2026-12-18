@@ -40,6 +40,7 @@ import RetentionOverview from '../../pages/metrics/retention/RetentionOverview'
 import CancellationVelocityPage from '../../pages/metrics/trends/CancellationVelocityPage'
 import TrendsOverview from '../../pages/metrics/trends/TrendsOverview'
 import VelocityPage from '../../pages/metrics/trends/VelocityPage'
+import { CAPTURE_WAIT } from './wait'
 
 const noop = () => {}
 const METRICS: MetricsSessionContextType = {
@@ -101,7 +102,7 @@ describe('state capture: metrics pages', () => {
         client: pendingClient(),
         route,
       })
-      const span = await screen.findByText(words)
+      const span = await screen.findByText(words, undefined, CAPTURE_WAIT)
       expectFixture('state', name, normalisedOuterHtml(span.parentElement as Element))
     })
   }
@@ -111,7 +112,7 @@ describe('state capture: metrics pages', () => {
       createElement(MetricsSessionContext.Provider, { value: METRICS }, <MetricsLayout />),
       { client: pendingClient() }
     )
-    const el = await screen.findByTestId('season-rows-loading')
+    const el = await screen.findByTestId('season-rows-loading', undefined, CAPTURE_WAIT)
     expectFixture('state', 'metrics-layout-season-rows-loading', normalisedOuterHtml(el))
   })
 
@@ -124,7 +125,7 @@ describe('state capture: metrics pages', () => {
       />,
       { client: pendingClient() }
     )
-    const span = await screen.findByText('Loading campers...')
+    const span = await screen.findByText('Loading campers...', undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'drill-down-modal-loading-campers',

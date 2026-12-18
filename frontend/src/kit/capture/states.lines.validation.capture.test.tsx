@@ -23,6 +23,7 @@ vi.mock('../../providers/BunkRequestProvider', () => ({
 
 import PostValidationResultsModal from '../../components/PostValidationResultsModal'
 import PreValidationResultsModal from '../../components/PreValidationResultsModal'
+import { CAPTURE_WAIT } from './wait'
 
 const BASE_STATS = {
   total_campers: 30,
@@ -93,7 +94,7 @@ describe('state capture: validation modals', () => {
       />
     )
     fireEvent.click(screen.getByRole('button', { name: /Olivia Chen/ }))
-    const el = await screen.findByText(/Couldn.t load camper details/)
+    const el = await screen.findByText(/Couldn.t load camper details/, undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'pre-validation-results-modal-camper-fallback',
@@ -180,7 +181,7 @@ describe('state capture: validation modals', () => {
       { wrapper: ({ children }) => <MemoryRouter>{children}</MemoryRouter> }
     )
     fireEvent.click(screen.getAllByRole('button', { name: /Emma Johnson/ })[0] as HTMLElement)
-    const el = await screen.findByText(/Couldn.t load camper details/)
+    const el = await screen.findByText(/Couldn.t load camper details/, undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'post-validation-results-modal-camper-fallback',

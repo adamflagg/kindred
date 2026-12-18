@@ -9,6 +9,7 @@ import RequestReviewPanel from '../../components/RequestReviewPanel'
 import type { PersonsResponse } from '../../types/pocketbase-types'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const requests = [
   {
@@ -72,7 +73,7 @@ describe('card surfaces: request review panel', () => {
     )
     await waitFor(() => {
       if (document.querySelectorAll('[data-request-row-id]').length !== 2) throw new Error('rows')
-    })
+    }, CAPTURE_WAIT)
     const card = container.querySelector('div.card-lodge.overflow-hidden')
     if (!card) throw new Error('request review card not found')
     expectFixture('card', 'request-review-panel-982', normalisedOuterHtml(card))

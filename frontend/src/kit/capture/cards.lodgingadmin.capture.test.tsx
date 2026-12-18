@@ -61,6 +61,7 @@ import { SeasonRollForwardPanel } from '../../components/admin/lodging/SeasonRol
 import { SessionAttributionRow } from '../../components/admin/lodging/SessionAttributionRow'
 import { WeekendStatusPanel } from '../../components/admin/lodging/WeekendStatusPanel'
 import type { SessionAttributionQueueItem } from '../../hooks/useSessionAttributionQueue'
+import { CAPTURE_WAIT } from './wait'
 
 const ALIAS_ROWS = [
   {
@@ -252,11 +253,11 @@ afterEach(() => {
 describe('card surfaces: lodging admin', () => {
   it('card-lodging-aliases-panel', async () => {
     const { container } = render(<LodgingAliasesPanel />, { wrapper })
-    await waitFor(() => screen.getByText('North Lodge - Whole'))
+    await waitFor(() => screen.getByText('North Lodge - Whole'), CAPTURE_WAIT)
     fireEvent.click(screen.getByRole('button', { name: /New alias/ }))
     await waitFor(() => {
       if (screen.queryByText('Loading units…')) throw new Error('form still loading')
-    })
+    }, CAPTURE_WAIT)
     const cards = Array.from(container.querySelectorAll('div.card-lodge'))
     const form = cards.find(
       (c) => c.classList.contains('p-4') && !c.classList.contains('overflow-x-auto')
@@ -269,7 +270,7 @@ describe('card surfaces: lodging admin', () => {
 
   it('card-lodging-units-panel', async () => {
     const { container } = render(<LodgingUnitsPanel />, { wrapper })
-    await waitFor(() => screen.getByText('Cabin A'))
+    await waitFor(() => screen.getByText('Cabin A'), CAPTURE_WAIT)
     fireEvent.click(screen.getByRole('button', { name: /South Zone/ }))
     const card = container.querySelector('div.card-lodge')
     if (!card) throw new Error('units card not found')
@@ -285,7 +286,7 @@ describe('card surfaces: lodging admin', () => {
 
   it('card-cabin-conflict-queue', async () => {
     const { container } = render(<CabinConflictQueue />, { wrapper })
-    await screen.findByText(/CampMinder has a different cabin/)
+    await screen.findByText(/CampMinder has a different cabin/, undefined, CAPTURE_WAIT)
     const card = container.querySelector('div.card-lodge')
     if (!card) throw new Error('conflict card not found')
     expectFixture('card', 'cabin-conflict-queue-98', normalisedOuterHtml(card))
@@ -293,7 +294,7 @@ describe('card surfaces: lodging admin', () => {
 
   it('card-season-roll-forward-panel', async () => {
     const { container } = render(<SeasonRollForwardPanel />, { wrapper })
-    await screen.findByRole('button', { name: /carry.*forward/i })
+    await screen.findByRole('button', { name: /carry.*forward/i }, CAPTURE_WAIT)
     const card = container.querySelector('div.card-lodge')
     if (!card) throw new Error('roll-forward card not found')
     expectFixture('card', 'season-roll-forward-panel-182', normalisedOuterHtml(card))

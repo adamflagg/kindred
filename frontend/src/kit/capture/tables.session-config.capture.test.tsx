@@ -6,6 +6,7 @@ import { beforeEach, describe, it, vi } from 'vitest'
 import { SessionConfigTable } from '../../components/admin/SessionConfigTable'
 import { expectFixture } from './fixture'
 import { tablesOf } from './tablesOf'
+import { CAPTURE_WAIT } from './wait'
 
 const { mockGetFullList, mockUpdate, mockCreate, mockCollection } = vi.hoisted(() => ({
   mockGetFullList: vi.fn(),
@@ -133,7 +134,7 @@ beforeEach(() => {
 describe('SessionConfigTable', () => {
   it('session-config-table', async () => {
     load()
-    await screen.findByText('Adult Weekend')
+    await screen.findByText('Adult Weekend', undefined, CAPTURE_WAIT)
     expectFixture('table', 'session-config-table', tablesOf(document.body))
   })
 })

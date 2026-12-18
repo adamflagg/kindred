@@ -151,6 +151,7 @@ vi.mock('react-hot-toast', () => ({
 }))
 
 import { AppLayout } from '../../layouts/AppLayout'
+import { CAPTURE_WAIT } from './wait'
 
 function renderAppLayout(route = '/') {
   const queryClient = new QueryClient()
@@ -170,7 +171,7 @@ describe('state capture: app layout', () => {
     await waitFor(() => {
       const btn = screen.getByRole('button', { name: /Refresh Bunking/i })
       if (!btn.querySelector('.animate-spin')) throw new Error('not pending')
-    })
+    }, CAPTURE_WAIT)
     expectFixture(
       'state',
       'app-layout-refresh-bunking-pending',

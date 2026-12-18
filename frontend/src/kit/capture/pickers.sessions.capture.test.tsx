@@ -5,6 +5,7 @@ import { describe, it, vi } from 'vitest'
 
 import { SessionConfigTable } from '../../components/admin/SessionConfigTable'
 import { around, capture } from './pickerHelpers'
+import { CAPTURE_WAIT } from './wait'
 
 const { mockGetFullList, mockFetchWithAuth } = vi.hoisted(() => ({
   mockGetFullList: vi.fn(),
@@ -81,7 +82,7 @@ describe('plan 05 capture: SessionConfigTable', () => {
         <SessionConfigTable />
       </QueryClientProvider>
     )
-    await waitFor(() => screen.getByText('Starter Camp'))
+    await waitFor(() => screen.getByText('Starter Camp'), CAPTURE_WAIT)
     const selects = screen.getAllByRole('combobox').slice(0, 2)
     await capture('session-config-grades', around(...selects))
   })

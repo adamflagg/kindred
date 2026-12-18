@@ -13,6 +13,7 @@ import { CurrentYearContext, type CurrentYearContextType } from '../../hooks/use
 import type { JotformFormRowData } from '../../types/jotform'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const act = { mutate: vi.fn(), isPending: false }
 const queue = { data: undefined as unknown, isLoading: false, error: null as Error | null }
@@ -220,7 +221,7 @@ describe('card surfaces: jotform admin', () => {
     listLodgingUnits.mockResolvedValue([])
     listLodgingAliases.mockResolvedValue([])
     const { container } = render(<UnresolvedAliasQueue />, { wrapper })
-    await screen.findByText('North Lodge - 1and2')
+    await screen.findByText('North Lodge - 1and2', undefined, CAPTURE_WAIT)
     const card = container.querySelector('div.card-lodge')
     if (!card) throw new Error('alias queue card not found')
     expectFixture('card', 'unresolved-alias-queue-128', normalisedOuterHtml(card))

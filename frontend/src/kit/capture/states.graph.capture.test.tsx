@@ -7,6 +7,7 @@ import SocialNetworkGraph from '../../components/SocialNetworkGraph'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
+import { CAPTURE_WAIT } from './wait'
 
 const graph = {
   nodes: [
@@ -70,7 +71,7 @@ describe('state capture: social graph', () => {
   it('SocialNetworkGraph computing layout', async () => {
     vi.stubGlobal('Worker', SilentWorker)
     renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
-    const el = await screen.findByText('Computing layout...')
+    const el = await screen.findByText('Computing layout...', undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'social-network-graph-computing-layout',

@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest'
 import ScenarioComparisonPage from '../../pages/ScenarioComparisonPage'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const person = (id: string, cmId: number, first: string, last: string) => ({
   id,
@@ -87,19 +88,21 @@ describe('plan 01 capture: ScenarioComparisonPage', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    fireEvent.click((await screen.findByText('Select a scenario...')).closest('button')!)
-    fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }))
+    fireEvent.click(
+      (await screen.findByText('Select a scenario...', undefined, CAPTURE_WAIT)).closest('button')!
+    )
+    fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }, CAPTURE_WAIT))
 
-    const changesTab = await screen.findByTitle('Changes Table')
+    const changesTab = await screen.findByTitle('Changes Table', undefined, CAPTURE_WAIT)
     expect(changesTab.parentElement).not.toBeNull()
     expectFixture('page-tabs', 'scenario-view-mode', normalisedOuterHtml(changesTab.parentElement!))
 
-    const show = await screen.findByText('Show:')
+    const show = await screen.findByText('Show:', undefined, CAPTURE_WAIT)
     expect(show.parentElement).not.toBeNull()
     expectFixture('switch', 'scenario-changes', buttonsOf(show.parentElement!))
 
     fireEvent.click(screen.getByTitle('Split View'))
-    const area = await screen.findByText('Area:')
+    const area = await screen.findByText('Area:', undefined, CAPTURE_WAIT)
     expect(area.parentElement).not.toBeNull()
     expectFixture('switch', 'scenario-area', buttonsOf(area.parentElement!))
   })

@@ -32,6 +32,7 @@ vi.mock('../../hooks/useAuditLog', () => ({
 
 import RequestReviewPanel from '../../components/RequestReviewPanel'
 import { AuditLogTab } from '../../components/admin/audit/AuditLogTab'
+import { CAPTURE_WAIT } from './wait'
 
 beforeEach(() => {
   pbState.requests = 'never'
@@ -44,13 +45,17 @@ beforeEach(() => {
 describe('state capture: request review panel and audit log lines', () => {
   it('RequestReviewPanel loading', async () => {
     renderCapture(<RequestReviewPanel sessionId={1} year={2026} />)
-    const el = await screen.findByText('Loading requests...')
+    const el = await screen.findByText('Loading requests...', undefined, CAPTURE_WAIT)
     expectFixture('state', 'request-review-panel-loading', normalisedOuterHtml(el))
   })
   it('RequestReviewPanel empty', async () => {
     pbState.requests = 'empty'
     renderCapture(<RequestReviewPanel sessionId={1} year={2026} />)
-    const el = await screen.findByText('No requests match the current filters')
+    const el = await screen.findByText(
+      'No requests match the current filters',
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture('state', 'request-review-panel-empty', normalisedOuterHtml(el))
   })
   it('AuditLogTab empty', () => {

@@ -27,6 +27,7 @@ import type { LockGroupSummary } from '../../utils/scenarioComparisonUtils'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
 import { canonical } from './overlaysCanonical'
+import { CAPTURE_WAIT } from './wait'
 
 // Configurable per-collection mock factories
 const mockGetFullListPersons = vi.fn()
@@ -406,7 +407,7 @@ describe('plan 08 capture: summer dialogs', () => {
       (b) => b.className.includes('px-3 py-2') && b.textContent === 'Age Preference'
     )!
     fireEvent.click(option)
-    const heading = await screen.findByText('Conflict Detected')
+    const heading = await screen.findByText('Conflict Detected', undefined, CAPTURE_WAIT)
     const frame = heading.closest('.fixed.inset-0.z-\\[100\\]')!
     expectFixture('dialog', 'request-conflict', framed(frame))
   })
@@ -430,9 +431,9 @@ describe('plan 08 capture: summer dialogs', () => {
       const bar = screen.queryByRole('toolbar', { name: /bulk actions/i })
       if (bar && within(bar).queryByText(/^2 selected$/)) break
     }
-    const bar = await screen.findByRole('toolbar', { name: /bulk actions/i })
+    const bar = await screen.findByRole('toolbar', { name: /bulk actions/i }, CAPTURE_WAIT)
     await userEvent.click(within(bar).getByRole('button', { name: /reject/i }))
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('dialog', undefined, CAPTURE_WAIT)
     expectFixture('dialog', 'request-bulk', framed(dialog.parentElement!))
   })
 
@@ -514,7 +515,7 @@ describe('plan 08 capture: summer popovers', () => {
     )
     const card = document.querySelector('[data-camper-card], button') as HTMLElement
     fireEvent.contextMenu(card)
-    await screen.findByText('View Details')
+    await screen.findByText('View Details', undefined, CAPTURE_WAIT)
   }
 
   it('popover/context-menu', async () => {
@@ -525,7 +526,7 @@ describe('plan 08 capture: summer popovers', () => {
   it('popover/context-submenu', async () => {
     await openContextMenu()
     fireEvent.mouseEnter(screen.getByText('Add to Group').closest('div.relative')!)
-    await screen.findByText('Pals')
+    await screen.findByText('Pals', undefined, CAPTURE_WAIT)
     expectFixture(
       'popover',
       'context-submenu',
@@ -599,7 +600,7 @@ describe('plan 08 capture: summer drawers', () => {
 
   it('drawer/camper-not-found', async () => {
     render(<CamperDetailsPanel camperId="nonexistent" onClose={noop} />)
-    await screen.findByText('Camper not found')
+    await screen.findByText('Camper not found', undefined, CAPTURE_WAIT)
     const shell = document.querySelector('[data-panel="camper-details"]')!
     expectFixture('drawer', 'camper-not-found', framed(shell.parentElement!))
   })
@@ -607,10 +608,10 @@ describe('plan 08 capture: summer drawers', () => {
   it('drawer/camper-content', async () => {
     setupDeclinedRequestMocks()
     render(<CamperDetailsPanel camperId="100" onClose={noop} />)
-    await screen.findByText('Bunking Preferences')
+    await screen.findByText('Bunking Preferences', undefined, CAPTURE_WAIT)
     await waitFor(() => {
       expect(screen.queryByText('Loading...')).toBeNull()
-    })
+    }, CAPTURE_WAIT)
     const shell = document.querySelector('[data-panel="camper-details"]')!
     expectFixture('drawer', 'camper-content', framed(shell.parentElement!))
   })

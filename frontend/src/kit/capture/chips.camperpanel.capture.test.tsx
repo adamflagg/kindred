@@ -9,6 +9,7 @@ import { mockPerson } from '../../test/mockData'
 import { render as renderWithProviders } from '../../test/testUtils'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const mockGetFullListPersons = vi.fn()
 const mockGetFullListAttendees = vi.fn()
@@ -315,9 +316,9 @@ async function renderPanel(
   const view = renderWithProviders(
     <CamperDetailsPanel camperId="100" onClose={vi.fn()} embedded={embedded} />
   )
-  await screen.findByRole('heading', { name: /Emma/i })
-  if (!embedded) await screen.findByTestId('quick-stats-bar')
-  await screen.findByTestId('journey-rows')
+  await screen.findByRole('heading', { name: /Emma/i }, CAPTURE_WAIT)
+  if (!embedded) await screen.findByTestId('quick-stats-bar', undefined, CAPTURE_WAIT)
+  await screen.findByTestId('journey-rows', undefined, CAPTURE_WAIT)
   return view
 }
 

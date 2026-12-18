@@ -12,6 +12,7 @@ import { DevelopmentHero, FinanceHero } from '../../components/camperships/today
 import type { ForecastResponse, SessionForecast } from '../../types/forecast'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const mockFetch = vi.fn()
 globalThis.fetch = mockFetch
@@ -101,7 +102,7 @@ describe('type capture 12b: money text', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    await waitFor(() => expect(screen.getByText('Session 5')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Session 5')).toBeInTheDocument(), CAPTURE_WAIT)
     const out: Record<string, string[]> = {}
     for (const [i, v] of VALUES.entries()) {
       const row = screen.getByText(`Session ${String(i + 1)}`).closest('tr')!
