@@ -120,6 +120,8 @@ Where Camperships deliberately differs from summer, the reason is stated at that
 
 A line that **replaces** the table (loading, failed, empty) is allowed. So is a panel that follows a click.
 
+- Captured, provisional (C1): `ToolbarRow`, `ToolbarText`, `ToolbarDivider` and `FilterPill` (`kit/ToolbarParts.tsx`) and `ToolbarSearch` (`kit/ToolbarSearch.tsx`) draw today's toolbar shells, words, dividers, filter pills and search boxes exactly as they looked, one `variant` per look. A toolbar that sits in a card captures only its row; the card around it is `Card`. New code uses `Toolbar`, `ToolbarLabel`, `FilterChip`, `ToolbarStatus` (tones `muted` and `warn`) and `ToolbarLead`.
+
 ## 3. Pickers and dates
 
 - **Every select is `Picker`** (`kit/Picker.tsx`), in toolbars and editors alike. It is a Headless UI `Listbox` dressed in `KIT_PICKER*`: card white, a 26px button with a chevron and a light shadow, a white card popover with a 200ms fade, a ✓ on the picked option, and optional group headings (programs under their pool). `size="field"` gives the 30px editor size. **Camperships uses no native `<select>`.** The kit ratchet (`kit/kitRatchet.guard.test.ts`) holds Camperships at zero of both, and the rest of the app to a shrinking baseline.

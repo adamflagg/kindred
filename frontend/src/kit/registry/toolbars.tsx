@@ -689,4 +689,4 @@ export const entries: KitEntry[] = [
   ...SEARCH_ENTRIES,
 ]
 
-export const captured: readonly KitFamily[] = []
+export const captured: readonly KitFamily[] = ['toolbar']
