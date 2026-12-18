@@ -1,13 +1,17 @@
 import { Loader2, RefreshCw, RotateCcw } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import {
+  EMPTY_PANEL,
   LOADING_BLOCK,
   SPINNER_RING,
   STATE_LINE,
   SPINNER_SIZE,
   SPINNER_TONE,
+  type EmptyPanelVariant,
   type LoadingBlockLook,
   type LoadingBlockVariant,
+  type PanelLook,
   type SpinnerRingVariant,
   type SpinnerSize,
   type SpinnerTone,
@@ -128,6 +132,66 @@ export function StateLine({
     <Tag className={join(STATE_LINE[tone], className) || undefined} data-testid={testId}>
       {children}
     </Tag>
+  )
+}
+
+/**
+ * An empty region drawn as a panel (kit `state` family): an optional icon (in a tile when the look
+ * has one), then title, detail, note, action. A look with a `body` wrapper holds title, detail,
+ * note and action inside it. No `title` look = the title is a bare text node. Variants differ by
+ * today's markup; the module passes the words, the lucide icon and any button as `action`.
+ */
+export function EmptyPanel({
+  variant,
+  icon: Icon,
+  title,
+  detail,
+  note,
+  action,
+  className,
+}: {
+  variant: EmptyPanelVariant
+  icon?: LucideIcon | undefined
+  title: ReactNode
+  detail?: ReactNode
+  note?: ReactNode
+  action?: ReactNode
+  className?: string
+}) {
+  const look: PanelLook = EMPTY_PANEL[variant]
+  const mark = Icon ? (
+    look.iconTile ? (
+      <div className={look.iconTile}>
+        <Icon className={look.icon} />
+      </div>
+    ) : (
+      <Icon className={look.icon} />
+    )
+  ) : null
+  const Title = look.title?.tag
+  const Detail = look.detail?.tag
+  const Note = look.note?.tag
+  const words = (
+    <>
+      {Title ? <Title className={look.title?.className}>{title}</Title> : title}
+      {detail != null && Detail ? (
+        <Detail className={look.detail?.className}>{detail}</Detail>
+      ) : null}
+      {note != null && Note ? <Note className={look.note?.className}>{note}</Note> : null}
+      {action}
+    </>
+  )
+  const content = (
+    <>
+      {mark}
+      {look.body ? <div className={look.body}>{words}</div> : words}
+    </>
+  )
+  const Outer = look.tag
+  return (
+    <Outer className={join(look.outer, className)}>
+      {look.inner ? <div className={look.inner}>{content}</div> : content}
+    </Outer>
   )
 }
 

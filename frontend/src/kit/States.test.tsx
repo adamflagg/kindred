@@ -1,14 +1,16 @@
 import { render } from '@testing-library/react'
-import { Loader2, RefreshCw, RotateCcw } from 'lucide-react'
-import type { ReactElement } from 'react'
+import { Home, Loader2, RefreshCw, RotateCcw } from 'lucide-react'
+import type { ComponentProps, ReactElement } from 'react'
 import { describe, expect, it } from 'vitest'
 import { normalisedHtml } from './capture/renderSnapshot'
-import { LoadingBlock, Spinner, SpinnerRing, StateLine } from './States'
+import { EmptyPanel, LoadingBlock, Spinner, SpinnerRing, StateLine } from './States'
 import {
+  EMPTY_PANEL,
   LOADING_BLOCK,
   SPINNER_RING,
   SPINNER_SIZE,
   SPINNER_TONE,
+  type EmptyPanelVariant,
   type LoadingBlockVariant,
   type SpinnerRingVariant,
   type SpinnerSize,
@@ -462,5 +464,257 @@ describe('StateLine', () => {
       </StateLine>
     )
     expect(container.firstElementChild?.getAttribute('data-testid')).toBe('housing-need-loading')
+  })
+})
+
+// Raw markup of the first site of each EmptyPanel variant (table E), with fictional words.
+const TILE_ICON = 'text-muted-foreground h-8 w-8'
+const WEEKENDS_TILE = 'bg-muted/50 mb-4 flex h-16 w-16 items-center justify-center rounded-2xl'
+const CAMPER_DETAIL_ACTION = <button type="button">Clear all filters</button>
+
+const TODAY_EMPTY: Record<EmptyPanelVariant, ReactElement> = {
+  weekends: (
+    <div className="dark:bg-card flex flex-col items-center justify-center rounded-xl border border-dashed border-stone-300 bg-white px-8 py-16 text-center dark:border-stone-600">
+      <div className={WEEKENDS_TILE}>
+        <Home className={TILE_ICON} />
+      </div>
+      <h2 className="font-display mb-2 text-xl font-semibold">Nothing here</h2>
+      <p className="text-muted-foreground max-w-sm text-sm">Some detail</p>
+    </div>
+  ),
+  sessions: (
+    <div className="card-lodge flex flex-col items-center justify-center border-dashed px-8 py-16 text-center">
+      <div className={WEEKENDS_TILE}>
+        <Home className={TILE_ICON} />
+      </div>
+      <h2 className="font-display mb-2 text-xl font-semibold">Nothing here</h2>
+      <p className="text-muted-foreground max-w-sm">Some detail</p>
+    </div>
+  ),
+  geo: (
+    <div className="card-lodge p-8 text-center">
+      <Home className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
+      <h2 className="text-foreground mb-2 text-lg font-semibold">Nothing here</h2>
+      <p className="text-muted-foreground">Some detail</p>
+      <p className="text-muted-foreground mt-2 text-sm">A note</p>
+    </div>
+  ),
+  roster: (
+    <div className="dark:bg-card rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center dark:border-stone-600">
+      <p className="text-foreground text-sm font-medium">Nothing here</p>
+      <p className="text-muted-foreground mt-1 text-sm">Some detail</p>
+    </div>
+  ),
+  campers: (
+    <div className="px-6 py-16 text-center">
+      <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800">
+        <Home className="h-8 w-8 text-stone-400 dark:text-stone-500" />
+      </div>
+      <h3 className="mb-1 text-lg font-semibold text-stone-700 dark:text-stone-200">
+        Nothing here
+      </h3>
+      <p className="mb-4 text-stone-500 dark:text-stone-400">Some detail</p>
+      {CAMPER_DETAIL_ACTION}
+    </div>
+  ),
+  campersAlt: (
+    <div className="px-6 py-16 text-center">
+      <div className="dark:bg-muted mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-stone-100">
+        <Home className="dark:text-muted-foreground h-8 w-8 text-stone-400" />
+      </div>
+      <h3 className="dark:text-foreground mb-1 text-lg font-semibold text-stone-700">
+        Nothing here
+      </h3>
+      <p className="dark:text-muted-foreground mb-4 text-stone-500">Some detail</p>
+      {CAMPER_DETAIL_ACTION}
+    </div>
+  ),
+  bunkGraph: (
+    <div className="px-4 text-center text-gray-500">
+      <Home className="mx-auto mb-4 h-12 w-12 text-gray-400" />
+      <h3 className="mb-2 text-lg font-medium">Nothing here</h3>
+      <p className="text-sm">Some detail</p>
+    </div>
+  ),
+  scenarios: (
+    <div className="py-8 text-center">
+      <Home className="text-muted-foreground mx-auto mb-3 h-12 w-12" />
+      <p className="text-muted-foreground">Nothing here</p>
+      <p className="text-muted-foreground mt-1 text-sm">Some detail</p>
+    </div>
+  ),
+  groups: (
+    <div className="p-6 text-center">
+      <Home className="text-muted-foreground mx-auto mb-4 h-12 w-12" />
+      <p className="text-muted-foreground mb-4">Nothing here</p>
+      <p className="text-muted-foreground text-sm">Some detail</p>
+    </div>
+  ),
+  config: (
+    <div className="text-muted-foreground py-12 text-center">
+      <Home className="mx-auto mb-3 h-10 w-10 opacity-50" />
+      <p className="text-base">Nothing here</p>
+    </div>
+  ),
+  bunks: (
+    <div className="bg-card border-border rounded-xl border p-8 text-center">
+      <Home className="text-muted-foreground/30 mx-auto mb-3 h-12 w-12" />
+      <p className="text-muted-foreground font-medium">Nothing here</p>
+    </div>
+  ),
+  sheets: (
+    <div className="bg-card border-border rounded-lg border p-6 text-center">
+      <Home className="text-muted-foreground mx-auto mb-2 h-8 w-8" />
+      <p className="text-muted-foreground mb-3 text-sm">Nothing here</p>
+      <button type="button">Create Workbooks</button>
+    </div>
+  ),
+  users: (
+    <div className="text-muted-foreground bg-card border-border rounded-xl border p-8 text-center text-sm">
+      Nothing here
+    </div>
+  ),
+  solverRuns: (
+    <div className="rounded-xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-500">
+      Nothing here
+    </div>
+  ),
+  season: (
+    <div className="card-lodge px-6 py-8 text-center">
+      <p className="text-foreground text-base font-semibold">Nothing here</p>
+      <p className="text-muted-foreground mt-1 text-sm">Some detail</p>
+    </div>
+  ),
+  geoDashed: (
+    <div className="flex items-center justify-center rounded-lg border border-dashed border-stone-300 bg-stone-50/50 px-4 py-8 dark:border-stone-600 dark:bg-stone-900/20">
+      <span className="text-sm text-stone-500 dark:text-stone-400">Nothing here</span>
+    </div>
+  ),
+  debug: (
+    <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-64 items-center justify-center">
+      <div className="text-muted-foreground flex flex-col items-center gap-4">
+        <div className="bg-bark-100 dark:bg-bark-800 flex h-14 w-14 items-center justify-center rounded-2xl">
+          <Home className="text-bark-400 h-7 w-7" />
+        </div>
+        <div className="text-center">
+          <span className="text-foreground text-sm font-semibold">Nothing here</span>
+          <p className="mt-1 text-xs">Some detail</p>
+        </div>
+      </div>
+    </div>
+  ),
+  debugList: (
+    <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-48 flex-col items-center justify-center gap-3">
+      <Home className="text-bark-400 h-8 w-8" />
+      <p className="text-muted-foreground text-sm">Nothing here</p>
+    </div>
+  ),
+  velocity: (
+    <div className="card-lodge p-4">
+      <p className="text-muted-foreground text-sm">Nothing here</p>
+    </div>
+  ),
+  journey: (
+    <div className="py-4 text-center">
+      <Home className="text-muted-foreground/50 mx-auto mb-2 h-8 w-8" />
+      <p className="text-muted-foreground text-sm">Nothing here</p>
+    </div>
+  ),
+  allClear: (
+    <div className="px-5 py-6 text-center">
+      <div className="bg-forest-500/10 mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl">
+        <Home className="text-forest-500 h-6 w-6" />
+      </div>
+      <p className="text-muted-foreground text-sm">Nothing here</p>
+    </div>
+  ),
+  geoCompare: (
+    <div className="text-muted-foreground border-border border-t p-6 text-center text-sm">
+      Nothing here
+    </div>
+  ),
+  compareHeld: (
+    <p className="bg-card border-border text-muted-foreground rounded-xl border border-dashed px-4 py-3.5 text-[13.5px] leading-normal print:hidden">
+      Nothing here
+    </p>
+  ),
+  seasonNone: (
+    <div className="card-lodge text-muted-foreground space-y-2 px-3 py-2 text-sm">
+      <p>Nothing here</p>
+      <button type="button">Start</button>
+    </div>
+  ),
+  seasonMissing: (
+    <div className="card-lodge text-muted-foreground space-y-1 p-4 px-3 py-2 text-sm">
+      <p>Nothing here</p>
+      <a href="/x">Go</a>
+    </div>
+  ),
+}
+
+const EMPTY_PROPS: Partial<Record<EmptyPanelVariant, Partial<ComponentProps<typeof EmptyPanel>>>> =
+  {
+    weekends: { detail: 'Some detail' },
+    sessions: { detail: 'Some detail' },
+    geo: { detail: 'Some detail', note: 'A note' },
+    roster: { detail: 'Some detail' },
+    campers: { detail: 'Some detail', action: CAMPER_DETAIL_ACTION },
+    campersAlt: { detail: 'Some detail', action: CAMPER_DETAIL_ACTION },
+    bunkGraph: { detail: 'Some detail' },
+    scenarios: { detail: 'Some detail' },
+    groups: { detail: 'Some detail' },
+    sheets: { action: <button type="button">Create Workbooks</button> },
+    season: { detail: 'Some detail' },
+    debug: { detail: 'Some detail' },
+    seasonNone: { action: <button type="button">Start</button> },
+    seasonMissing: { action: <a href="/x">Go</a> },
+  }
+
+describe('EmptyPanel', () => {
+  it.each(Object.keys(TODAY_EMPTY) as EmptyPanelVariant[])(
+    "%s equals today's markup",
+    (variant) => {
+      expect(
+        html(
+          <EmptyPanel
+            variant={variant}
+            icon={'icon' in EMPTY_PANEL[variant] ? Home : undefined}
+            title="Nothing here"
+            {...EMPTY_PROPS[variant]}
+          />
+        )
+      ).toBe(html(TODAY_EMPTY[variant]))
+    }
+  )
+
+  it('covers every variant', () => {
+    expect(Object.keys(TODAY_EMPTY).sort()).toEqual(Object.keys(EMPTY_PANEL).sort())
+    expect(Object.keys(EMPTY_PANEL)).toHaveLength(25)
+  })
+
+  it('no detail renders no detail element', () => {
+    const { container } = render(<EmptyPanel variant="roster" title="Nothing here" />)
+    expect(container.querySelectorAll('p')).toHaveLength(1)
+  })
+
+  it('action renders last', () => {
+    const { container } = render(
+      <EmptyPanel
+        variant="campers"
+        icon={Home}
+        title="T"
+        detail="D"
+        action={<button type="button">Go</button>}
+      />
+    )
+    expect(container.firstElementChild?.lastElementChild?.tagName).toBe('BUTTON')
+  })
+
+  it('note renders after detail', () => {
+    const { container } = render(
+      <EmptyPanel variant="geo" icon={Home} title="T" detail="D" note="N" />
+    )
+    const ps = Array.from(container.querySelectorAll('p')).map((p) => p.textContent)
+    expect(ps).toEqual(['D', 'N'])
   })
 })

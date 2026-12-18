@@ -252,3 +252,201 @@ export const STATE_LINE: Readonly<Record<StateLineTone, string | undefined>> = {
   destructive: 'text-destructive',
   destructiveSm: 'text-destructive text-sm',
 }
+
+/** One empty or failed panel. '' / undefined = the part is absent. Every string is copied from today's markup. */
+export interface PanelLook {
+  tag: 'div' | 'p'
+  outer: string
+  inner?: string
+  iconTile?: string
+  icon?: string
+  body?: string
+  /** No `title` look = the title is a bare text node. */
+  title?: { tag: 'h1' | 'h2' | 'h3' | 'p' | 'span'; className: string | undefined }
+  detail?: { tag: 'p' | 'span'; className: string }
+  note?: { tag: 'p'; className: string }
+}
+
+const WEEKENDS_TILE = 'bg-muted/50 mb-4 flex h-16 w-16 items-center justify-center rounded-2xl'
+const WEEKENDS_ICON = 'text-muted-foreground h-8 w-8'
+const WEEKENDS_TITLE = {
+  tag: 'h2',
+  className: 'font-display mb-2 text-xl font-semibold',
+} as const
+const DEBUG_PARCHMENT = 'card-lodge bg-parchment-100/30 dark:bg-bark-900/20'
+const MUTED_P = { tag: 'p', className: 'text-muted-foreground' } as const
+
+export const EMPTY_PANEL = {
+  weekends: {
+    tag: 'div',
+    outer:
+      'dark:bg-card flex flex-col items-center justify-center rounded-xl border border-dashed border-stone-300 bg-white px-8 py-16 text-center dark:border-stone-600',
+    iconTile: WEEKENDS_TILE,
+    icon: WEEKENDS_ICON,
+    title: WEEKENDS_TITLE,
+    detail: { tag: 'p', className: 'text-muted-foreground max-w-sm text-sm' },
+  },
+  sessions: {
+    tag: 'div',
+    outer:
+      'card-lodge flex flex-col items-center justify-center border-dashed px-8 py-16 text-center',
+    iconTile: WEEKENDS_TILE,
+    icon: WEEKENDS_ICON,
+    title: WEEKENDS_TITLE,
+    detail: { tag: 'p', className: 'text-muted-foreground max-w-sm' },
+  },
+  geo: {
+    tag: 'div',
+    outer: 'card-lodge p-8 text-center',
+    icon: 'text-muted-foreground mx-auto mb-4 h-12 w-12',
+    title: { tag: 'h2', className: 'text-foreground mb-2 text-lg font-semibold' },
+    detail: MUTED_P,
+    note: { tag: 'p', className: 'text-muted-foreground mt-2 text-sm' },
+  },
+  roster: {
+    tag: 'div',
+    outer:
+      'dark:bg-card rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center dark:border-stone-600',
+    title: { tag: 'p', className: 'text-foreground text-sm font-medium' },
+    detail: { tag: 'p', className: 'text-muted-foreground mt-1 text-sm' },
+  },
+  campers: {
+    tag: 'div',
+    outer: 'px-6 py-16 text-center',
+    iconTile:
+      'mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800',
+    icon: 'h-8 w-8 text-stone-400 dark:text-stone-500',
+    title: {
+      tag: 'h3',
+      className: 'mb-1 text-lg font-semibold text-stone-700 dark:text-stone-200',
+    },
+    detail: { tag: 'p', className: 'mb-4 text-stone-500 dark:text-stone-400' },
+  },
+  campersAlt: {
+    tag: 'div',
+    outer: 'px-6 py-16 text-center',
+    iconTile:
+      'dark:bg-muted mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-stone-100',
+    icon: 'dark:text-muted-foreground h-8 w-8 text-stone-400',
+    title: {
+      tag: 'h3',
+      className: 'dark:text-foreground mb-1 text-lg font-semibold text-stone-700',
+    },
+    detail: { tag: 'p', className: 'dark:text-muted-foreground mb-4 text-stone-500' },
+  },
+  bunkGraph: {
+    tag: 'div',
+    outer: 'px-4 text-center text-gray-500',
+    icon: 'mx-auto mb-4 h-12 w-12 text-gray-400',
+    title: { tag: 'h3', className: 'mb-2 text-lg font-medium' },
+    detail: { tag: 'p', className: 'text-sm' },
+  },
+  scenarios: {
+    tag: 'div',
+    outer: 'py-8 text-center',
+    icon: 'text-muted-foreground mx-auto mb-3 h-12 w-12',
+    title: MUTED_P,
+    detail: { tag: 'p', className: 'text-muted-foreground mt-1 text-sm' },
+  },
+  groups: {
+    tag: 'div',
+    outer: 'p-6 text-center',
+    icon: 'text-muted-foreground mx-auto mb-4 h-12 w-12',
+    title: { tag: 'p', className: 'text-muted-foreground mb-4' },
+    detail: { tag: 'p', className: 'text-muted-foreground text-sm' },
+  },
+  config: {
+    tag: 'div',
+    outer: 'text-muted-foreground py-12 text-center',
+    icon: 'mx-auto mb-3 h-10 w-10 opacity-50',
+    title: { tag: 'p', className: 'text-base' },
+  },
+  bunks: {
+    tag: 'div',
+    outer: 'bg-card border-border rounded-xl border p-8 text-center',
+    icon: 'text-muted-foreground/30 mx-auto mb-3 h-12 w-12',
+    title: { tag: 'p', className: 'text-muted-foreground font-medium' },
+  },
+  sheets: {
+    tag: 'div',
+    outer: 'bg-card border-border rounded-lg border p-6 text-center',
+    icon: 'text-muted-foreground mx-auto mb-2 h-8 w-8',
+    title: { tag: 'p', className: 'text-muted-foreground mb-3 text-sm' },
+  },
+  users: {
+    tag: 'div',
+    outer: 'text-muted-foreground bg-card border-border rounded-xl border p-8 text-center text-sm',
+  },
+  solverRuns: {
+    tag: 'div',
+    outer: 'rounded-xl border border-gray-200 bg-white p-10 text-center text-sm text-gray-500',
+  },
+  season: {
+    tag: 'div',
+    outer: 'card-lodge px-6 py-8 text-center',
+    title: { tag: 'p', className: 'text-foreground text-base font-semibold' },
+    detail: { tag: 'p', className: 'text-muted-foreground mt-1 text-sm' },
+  },
+  geoDashed: {
+    tag: 'div',
+    outer:
+      'flex items-center justify-center rounded-lg border border-dashed border-stone-300 bg-stone-50/50 px-4 py-8 dark:border-stone-600 dark:bg-stone-900/20',
+    title: { tag: 'span', className: 'text-sm text-stone-500 dark:text-stone-400' },
+  },
+  debug: {
+    tag: 'div',
+    outer: `${DEBUG_PARCHMENT} flex h-64 items-center justify-center`,
+    inner: 'text-muted-foreground flex flex-col items-center gap-4',
+    iconTile: 'bg-bark-100 dark:bg-bark-800 flex h-14 w-14 items-center justify-center rounded-2xl',
+    icon: 'text-bark-400 h-7 w-7',
+    body: 'text-center',
+    title: { tag: 'span', className: 'text-foreground text-sm font-semibold' },
+    detail: { tag: 'p', className: 'mt-1 text-xs' },
+  },
+  debugList: {
+    tag: 'div',
+    outer: `${DEBUG_PARCHMENT} flex h-48 flex-col items-center justify-center gap-3`,
+    icon: 'text-bark-400 h-8 w-8',
+    title: { tag: 'p', className: 'text-muted-foreground text-sm' },
+  },
+  velocity: {
+    tag: 'div',
+    outer: 'card-lodge p-4',
+    title: { tag: 'p', className: 'text-muted-foreground text-sm' },
+  },
+  journey: {
+    tag: 'div',
+    outer: 'py-4 text-center',
+    icon: 'text-muted-foreground/50 mx-auto mb-2 h-8 w-8',
+    title: { tag: 'p', className: 'text-muted-foreground text-sm' },
+  },
+  allClear: {
+    tag: 'div',
+    outer: 'px-5 py-6 text-center',
+    iconTile:
+      'bg-forest-500/10 mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl',
+    icon: 'text-forest-500 h-6 w-6',
+    title: { tag: 'p', className: 'text-muted-foreground text-sm' },
+  },
+  geoCompare: {
+    tag: 'div',
+    outer: 'text-muted-foreground border-border border-t p-6 text-center text-sm',
+  },
+  compareHeld: {
+    tag: 'p',
+    outer:
+      'bg-card border-border text-muted-foreground rounded-xl border border-dashed px-4 py-3.5 text-[13.5px] leading-normal print:hidden',
+  },
+  seasonNone: {
+    tag: 'div',
+    outer: 'card-lodge px-3 py-2 text-sm text-muted-foreground space-y-2',
+    title: { tag: 'p', className: undefined },
+  },
+  seasonMissing: {
+    tag: 'div',
+    outer: 'card-lodge px-3 py-2 text-sm text-muted-foreground space-y-1 p-4',
+    title: { tag: 'p', className: undefined },
+  },
+} as const satisfies Record<string, PanelLook>
+
+export type EmptyPanelVariant = keyof typeof EMPTY_PANEL
