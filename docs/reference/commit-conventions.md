@@ -58,23 +58,26 @@ git-cliff reads them, and a major is only ever cut by hand:
 | `test` | Is every file a test, fixture or test helper? |
 
 **`feat`** is a new capability: a new page, panel, workflow, export, report,
-integration, or matching/constraint axis — **or a new action on a page that
-already exists** (a new control, filter, drilldown, chart, or editing ability).
+integration, or matching/constraint axis — **or a new view or action on a page that
+already exists** (a new drilldown or modal, a new chart or trend, a new editing
+ability).
 Compare against `main` just before the PR, not all of history: restoring an
 ability an earlier PR removed is a `feat`. Never dev tooling, infra or
 dependencies.
 
 **`improve`** makes an existing capability better and gives staff no new action:
-copy and layout, defaults and sorting, extra columns, markers or labels on an
+copy and layout, defaults and sorting, filters, extra columns, markers or labels on an
 existing view, a new way to do something staff could already do, extending an
 existing feature to another surface or population, solver tuning, deliberate
 visible removals, added diagnostics.
 
-Owner-ruled examples (2026-09-25): a filter added to the unplaced popout, a
-drilldown modal on the retention overview, velocity trends with a prior-year
-comparison, and dragging a map pin to set coordinates are all `feat`. The Assign
-modal replacing the inline picker, a flag on the family card, and a sleeps-count
-warning on the unit form are `improve`.
+Owner-ruled examples (2026-09-25, revised 2026-12-17): a drilldown modal on the
+retention overview, velocity trends with a prior-year comparison, and dragging
+a map pin to set coordinates are `feat`. A filter added to the unplaced popout
+is `improve` (it was `feat` until 2026-12-17: a filter narrows a view staff
+already have, while a new modal or trend shows them something they could not
+see). The Assign modal replacing the inline picker, a flag on the family card,
+and a sleeps-count warning on the unit form are `improve`.
 
 **`fix`** is for the deployed app only. A broken workflow, hook, test or dev
 script is `ci`, `chore` or `test`, never `fix`. It covers tightening something
@@ -96,6 +99,7 @@ screen staff already use. Every one cut a minor release. So:
 | The PR… | Type |
 |---------|------|
 | adds or changes a count, label, warning, hold, banner, marker or to-do on a screen staff already use | `improve` |
+| adds a filter, sort or toggle to a view staff already have | `improve` |
 | reaches an existing screen or feature to another program, population or season | `improve` |
 | changes the rule behind a result, or tightens something to be more correct | `fix` |
 | writes the same logic once instead of several times, with the same output | `refactor` |
