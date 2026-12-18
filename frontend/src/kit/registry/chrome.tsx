@@ -1,4 +1,33 @@
-import { Bug, ClipboardList, Globe, Home, Shield, Tent, User } from 'lucide-react'
+import {
+  Bug,
+  ClipboardList,
+  Eye,
+  Globe,
+  HelpCircle,
+  Home,
+  Settings,
+  Shield,
+  Tent,
+  User,
+} from 'lucide-react'
+import { createElement } from 'react'
+
+import {
+  AppBar,
+  NAV_MENU_ICON,
+  NavIconButton,
+  NavLinkItem,
+  NavLinkRow,
+  NavMenuCheck,
+  NavMenuHead,
+  NavMenuTrigger,
+  PreviewStrip,
+  PreviewStripButton,
+  StickyNav,
+  SubBar,
+  SubBarField,
+  SubBarGroup,
+} from '../AppNav'
 
 import { BackBand, BandLink, BandText, PageBand, PageBandFrame } from '../PageBand'
 import { ModalHead, PanelHeadFrame, UnitHead } from '../PanelHead'
@@ -403,6 +432,245 @@ export const entries: KitEntry[] = [
         <span>Page body</span>
       </PrintFrame>
     ),
+  },
+  {
+    id: 'nav.app-bar',
+    family: 'nav',
+    export: 'AppBar',
+    status: 'provisional',
+    origin: ['frontend/src/layouts/AppLayout.tsx'],
+    nearest: ['nav.sub-bar'],
+    note: 'h-16 backdrop-lodge bar; the module passes brand, switcher, links and menus in',
+    specimen: () => <AppBar left={<span>Left</span>} right={<span>Right</span>} />,
+  },
+  {
+    id: 'nav.link-row',
+    family: 'nav',
+    export: 'NavLinkRow',
+    status: 'provisional',
+    origin: ['frontend/src/layouts/AppLayout.tsx'],
+    nearest: ['nav.link'],
+    note: 'flex gap-1',
+    specimen: () => (
+      <NavLinkRow>
+        <span>Sessions</span>
+      </NavLinkRow>
+    ),
+  },
+  {
+    id: 'nav.link',
+    family: 'nav',
+    export: 'NavLinkItem',
+    status: 'provisional',
+    origin: [
+      'frontend/src/layouts/AppLayout.tsx',
+      'frontend/src/components/camperships/shell/AidNavLinks.tsx',
+    ],
+    nearest: ['nav.link-row'],
+    note: "nav-link-lodge (index.css); C2 hint: plan 08's account menu rows",
+    specimen: () => (
+      <NavLinkItem to="/campers" active>
+        Campers
+      </NavLinkItem>
+    ),
+  },
+  {
+    id: 'nav.menu-trigger-program',
+    family: 'nav',
+    export: 'NavMenuTrigger',
+    variant: 'program',
+    status: 'provisional',
+    origin: ['frontend/src/layouts/AppLayout.tsx'],
+    nearest: ['nav.menu-trigger-user', 'nav.icon-button'],
+    note: 'bg-white/10 pill with a rotating chevron',
+    specimen: () => (
+      <NavMenuTrigger variant="program" open={false} onClick={() => {}}>
+        <span>Summer</span>
+      </NavMenuTrigger>
+    ),
+  },
+  {
+    id: 'nav.menu-trigger-user',
+    family: 'nav',
+    export: 'NavMenuTrigger',
+    variant: 'user',
+    status: 'provisional',
+    origin: ['frontend/src/layouts/AppLayout.tsx'],
+    nearest: ['nav.menu-trigger-program'],
+    note: 'avatar + name block (hidden below lg), transition-all',
+    specimen: () => (
+      <NavMenuTrigger
+        variant="user"
+        open={false}
+        onClick={() => {}}
+        avatar={<User />}
+        name="Ada Fern"
+        detail="ada@example.test"
+      />
+    ),
+  },
+  {
+    id: 'nav.menu-head',
+    family: 'nav',
+    export: 'NavMenuHead',
+    status: 'provisional',
+    origin: ['frontend/src/layouts/AppLayout.tsx'],
+    nearest: ['nav.menu-trigger-user'],
+    note: "avatar + name + email, inside plan 08's account panel",
+    specimen: () => <NavMenuHead avatar={<User />} name="Ada Fern" detail="ada@example.test" />,
+  },
+  {
+    id: 'nav.menu-icon',
+    family: 'nav',
+    export: 'NAV_MENU_ICON',
+    status: 'provisional',
+    origin: [
+      'frontend/src/layouts/AppLayout.tsx',
+      'frontend/src/help/StaffGuideMenuItem.tsx',
+      'frontend/src/components/VersionInfo.tsx',
+    ],
+    nearest: [],
+    note: "muted h-4 w-4 icon in plan 08's menu rows",
+    specimen: () => createElement(Settings, { className: NAV_MENU_ICON }),
+  },
+  {
+    id: 'nav.menu-check',
+    family: 'nav',
+    export: 'NavMenuCheck',
+    status: 'provisional',
+    origin: ['frontend/src/components/ViewAsSwitcher.tsx'],
+    nearest: ['nav.menu-icon'],
+    note: 'view-as check slot',
+    specimen: () => <NavMenuCheck on />,
+  },
+  {
+    id: 'nav.icon-button',
+    family: 'nav',
+    export: 'NavIconButton',
+    status: 'provisional',
+    origin: ['frontend/src/layouts/AppLayout.tsx'],
+    nearest: ['nav.menu-trigger-program'],
+    note: 'h-10 w-10 white/70 square button (help, theme)',
+    specimen: () => (
+      <NavIconButton onClick={() => {}} label="Help menu">
+        <HelpCircle />
+      </NavIconButton>
+    ),
+  },
+  {
+    id: 'nav.sub-bar',
+    family: 'nav',
+    export: 'SubBar',
+    status: 'provisional',
+    origin: ['frontend/src/layouts/AppLayout.tsx'],
+    nearest: ['nav.app-bar'],
+    note: 'h-12 bg-muted/20 secondary bar',
+    specimen: () => <SubBar left={<span>Season</span>} right={<span>Freshness</span>} />,
+  },
+  {
+    id: 'nav.sub-bar-field',
+    family: 'nav',
+    export: 'SubBarField',
+    status: 'provisional',
+    origin: ['frontend/src/layouts/AppLayout.tsx'],
+    nearest: ['nav.sub-bar-group-freshness'],
+    note: "uppercase label + control; C2 hint: plan 08's view-as section label",
+    specimen: () => (
+      <SubBarField label="Season">
+        <span>2026</span>
+      </SubBarField>
+    ),
+  },
+  {
+    id: 'nav.sub-bar-group-freshness',
+    family: 'nav',
+    export: 'SubBarGroup',
+    variant: 'freshness',
+    status: 'provisional',
+    origin: [
+      'frontend/src/layouts/AppLayout.tsx',
+      'frontend/src/components/camperships/shell/AidFreshness.tsx',
+      'frontend/src/components/metrics/AnalyticsFreshness.tsx',
+    ],
+    nearest: ['nav.sub-bar-group-aid'],
+    note: 'muted xs gap-3 line of freshness chips',
+    specimen: () => (
+      <SubBarGroup variant="freshness">
+        <span>Synced 1h ago</span>
+      </SubBarGroup>
+    ),
+  },
+  {
+    id: 'nav.sub-bar-group-aid',
+    family: 'nav',
+    export: 'SubBarGroup',
+    variant: 'aid',
+    status: 'provisional',
+    origin: ['frontend/src/components/camperships/shell/AidSecondaryBarRight.tsx'],
+    nearest: ['nav.sub-bar-group-freshness'],
+    note: 'ml-4 gap-3.5',
+    specimen: () => (
+      <SubBarGroup variant="aid">
+        <span>Right</span>
+      </SubBarGroup>
+    ),
+  },
+  {
+    id: 'nav.sticky',
+    family: 'nav',
+    export: 'StickyNav',
+    status: 'provisional',
+    origin: [
+      'frontend/src/pages/metrics/MetricsLayout.tsx',
+      'frontend/src/components/SessionView.tsx',
+      'frontend/src/pages/WeekendRosterPage.tsx',
+    ],
+    nearest: [],
+    note: 'bg-background/95 sticky region with a blur; tabs and filters sit inside',
+    specimen: () => (
+      <StickyNav>
+        <span>Tabs</span>
+      </StickyNav>
+    ),
+  },
+  {
+    id: 'nav.preview-strip-shell',
+    family: 'nav',
+    export: 'PreviewStrip',
+    variant: 'shell',
+    status: 'provisional',
+    origin: ['frontend/src/components/ViewAsSwitcher.tsx'],
+    nearest: ['nav.preview-strip-popout'],
+    note: 'h-7 amber strip, dark: partners',
+    specimen: () => (
+      <PreviewStrip
+        variant="shell"
+        icon={Eye}
+        message="Viewing as Staff"
+        actions={<PreviewStripButton onClick={() => {}}>Exit preview</PreviewStripButton>}
+      />
+    ),
+  },
+  {
+    id: 'nav.preview-strip-popout',
+    family: 'nav',
+    export: 'PreviewStrip',
+    variant: 'popout',
+    status: 'provisional',
+    origin: ['frontend/src/components/ViewAsPreviewNote.tsx'],
+    nearest: ['nav.preview-strip-shell'],
+    note: 'px-3 py-1.5 font-bold, no dark: partner, no truncate',
+    specimen: () => <PreviewStrip variant="popout" icon={Eye} message="Previewing as Staff" />,
+  },
+  {
+    id: 'nav.preview-strip-button',
+    family: 'nav',
+    export: 'PreviewStripButton',
+    status: 'provisional',
+    origin: ['frontend/src/components/ViewAsSwitcher.tsx'],
+    nearest: [],
+    note: 'amber hover pill inside the strip',
+    specimen: () => <PreviewStripButton onClick={() => {}}>Switch</PreviewStripButton>,
   },
 ]
 
