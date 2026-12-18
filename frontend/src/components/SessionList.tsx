@@ -42,6 +42,7 @@ import type {
   CampSessionsResponse,
 } from '../types/pocketbase-types'
 import { LoadingBlock, SpinnerRing } from '../kit/States'
+import { BandFigure } from '../kit/Tiles'
 
 interface SessionStatistics {
   totalCampers: number
@@ -661,23 +662,26 @@ export default function SessionList() {
 
           {/* Aggregate Stats - Responsive */}
           <div className="flex items-center gap-4 sm:gap-6">
-            <div className="text-right">
-              <div className="font-display text-xl font-bold text-white tabular-nums sm:text-2xl">
-                {totalCampers}
-              </div>
-              <div className="text-forest-300 text-[10px] sm:text-xs">
-                <span className="hidden sm:inline">total </span>campers
-              </div>
-            </div>
+            <BandFigure
+              value={totalCampers}
+              label={
+                <>
+                  <span className="hidden sm:inline">total </span>campers
+                </>
+              }
+              labelSize="responsive"
+            />
             {totalUnassigned > 0 && (
-              <div className="text-right">
-                <div className="font-display text-xl font-bold text-amber-400 tabular-nums sm:text-2xl">
-                  {totalUnassigned}
-                </div>
-                <div className="text-forest-300 text-[10px] sm:text-xs">
-                  <span className="hidden sm:inline">need </span>bunking
-                </div>
-              </div>
+              <BandFigure
+                value={totalUnassigned}
+                label={
+                  <>
+                    <span className="hidden sm:inline">need </span>bunking
+                  </>
+                }
+                ink="amber"
+                labelSize="responsive"
+              />
             )}
           </div>
         </div>
