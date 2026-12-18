@@ -125,7 +125,7 @@ describe.each(ZONES)('trends overview dates in %s', (zone, tag) => {
       </QueryClientProvider>
     )
     const line = Array.from(container.querySelectorAll('p')).find((p) =>
-      (p.textContent ?? '').includes('at the same registration day')
+      p.textContent.includes('at the same registration day')
     )
     if (!line) throw new Error('same-point sentence not rendered')
     expectFixture('date', `trends-overview-417-${day}-${tag}`, normalisedOuterHtml(line))

@@ -27,7 +27,7 @@ const requests = [
     request_type: 'bunk_with',
     confidence_score: 0.9,
     source_field: 'share_bunk_with',
-    created: '2026-07-04 07:00:00.000Z',
+    created: '2026-07-04T23:30:00Z',
     updated: '2026-07-04 23:30:00.000Z',
   },
 ]
@@ -103,7 +103,7 @@ describe.each(ZONES)('request dates in %s', (zone, tag) => {
     fireEvent.click(expand)
     const detail = await screen.findByTestId('request-row-expanded-content')
     const created = Array.from(detail.querySelectorAll('span')).find((s) =>
-      (s.textContent ?? '').startsWith('Created:')
+      s.textContent.startsWith('Created:')
     )
     if (!created) throw new Error('Created line not found')
     expectFixture('date', `request-review-panel-1408-${tag}`, normalisedOuterHtml(created))
@@ -129,15 +129,20 @@ describe.each(ZONES)('request dates in %s', (zone, tag) => {
               source_field: 'bunking_notes',
               created: '2026-12-31 08:15:00.000Z',
             },
+            {
+              original_request_id: 'orig_3',
+              source_field: 'bunking_notes',
+              created: '2026-07-04T23:30:00Z',
+            },
           ]}
           onSplitComplete={() => {}}
         />
       </QueryClientProvider>
     )
     const added = Array.from(document.body.querySelectorAll('span')).filter((s) =>
-      (s.textContent ?? '').startsWith('Added:')
+      s.textContent.startsWith('Added:')
     )
-    if (added.length !== 2) throw new Error(`expected 2 Added lines, saw ${added.length}`)
+    if (added.length !== 3) throw new Error(`expected 3 Added lines, saw ${added.length}`)
     expectFixture(
       'date',
       `split-request-modal-392-${tag}`,
@@ -201,7 +206,7 @@ describe.each(ZONES)('request dates in %s', (zone, tag) => {
       </MemoryRouter>
     )
     const stamp = Array.from(document.body.querySelectorAll('span.text-muted-foreground')).find(
-      (s) => /\d{1,2}:\d{2}/.test(s.textContent ?? '')
+      (s) => /\d{1,2}:\d{2}/.test(s.textContent)
     )
     if (!stamp) throw new Error('validated_at stamp not found')
     expectFixture('date', `post-validation-results-modal-1364-${tag}`, normalisedOuterHtml(stamp))

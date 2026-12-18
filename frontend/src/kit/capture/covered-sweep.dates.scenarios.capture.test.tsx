@@ -71,7 +71,7 @@ describe.each(ZONES)('scenario manager dates in %s', (zone, tag) => {
       </QueryClientProvider>
     )
     const spans = Array.from(document.body.querySelectorAll('p, span')).filter((el) =>
-      /^(Synced |Created )/.test(el.textContent ?? '')
+      /^(Synced |Created )/.test(el.textContent)
     )
     if (spans.length < 4) throw new Error(`expected 4 date lines, saw ${spans.length}`)
     const holder = document.createElement('div')

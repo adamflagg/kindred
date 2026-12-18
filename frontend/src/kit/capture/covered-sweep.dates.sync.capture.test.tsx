@@ -84,7 +84,7 @@ describe.each(ZONES)('SyncTab end time in %s', (zone, tag) => {
     )
     fireEvent.click(screen.getByText('Global Definitions'))
     const lines = Array.from(container.querySelectorAll('div.truncate.text-xs')).filter((el) =>
-      /\d{1,2}:\d{2}\s?[AP]M/.test(el.textContent ?? '')
+      /\d{1,2}:\d{2}\s?[AP]M/.test(el.textContent)
     )
     if (lines.length < 2)
       throw new Error(`expected a year card and a global card, saw ${lines.length}`)

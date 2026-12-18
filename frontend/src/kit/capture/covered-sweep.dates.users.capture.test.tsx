@@ -42,17 +42,33 @@ vi.mock('../../lib/pocketbase', () => ({
 import { UserDrawer } from '../../components/admin/users/UserDrawer'
 import { UsersTable } from '../../components/admin/users/UsersTable'
 
+// Stamps at 23:30Z fall on different calendar days in Los Angeles and Auckland, so these
+// two captures tell a local-time date apart from a pinned-zone one.
+const EDGE_USER = {
+  ...USERS[0]!,
+  id: 'u-edge',
+  is_admin: false,
+  name: 'Zone Edge',
+  email: 'edge@example.com',
+  created: '2026-07-04 23:30:00.000Z',
+  last_seen: '2026-07-04 23:30:00.000Z',
+  last_login: '2026-07-04 23:30:00.000Z',
+} as (typeof USERS)[number]
+// First, so the table's 15-row page still shows it.
+const CAPTURE_USERS = [EDGE_USER, ...USERS]
+
 describe.each(ZONES)('users dates in %s', (zone, tag) => {
   useZone(zone)
 
   it('UsersTable last-active and created cells', () => {
     const props = makeProps()
+    props.data.users = CAPTURE_USERS
     render(
       <MemoryRouter>
         <UsersTable {...props} />
       </MemoryRouter>
     )
-    const rows = USERS.map((u) => screen.queryByTestId(`user-row-${u.id}`)).filter(Boolean)
+    const rows = CAPTURE_USERS.map((u) => screen.queryByTestId(`user-row-${u.id}`)).filter(Boolean)
     expectFixture(
       'date',
       `users-table-268-${tag}`,
@@ -62,7 +78,7 @@ describe.each(ZONES)('users dates in %s', (zone, tag) => {
 
   it('UserDrawer facts line', () => {
     const props = makeProps()
-    const out = USERS.map((user) => {
+    const out = CAPTURE_USERS.map((user) => {
       const { container, unmount } = render(
         <QueryClientProvider client={new QueryClient()}>
           <MemoryRouter>
