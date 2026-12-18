@@ -15,6 +15,7 @@
  */
 
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
 
 /**
  * One text, number or select control. `FIELD_INLINE` carries no width, so a
@@ -24,15 +25,7 @@ export const FIELD_INLINE = KIT_FIELD_LOOKS.lodging
 export const FIELD = `${FIELD_INLINE} w-full`
 
 /** The caption above a control. */
-export const LABEL = 'text-muted-foreground mb-1 block text-xs font-medium'
-
-/**
- * A form section heading. `first:` clears the rule above the opening section,
- * which works because each section renders as a fragment, so the heading is a
- * direct child of the form grid.
- */
-export const SECTION =
-  'border-border/60 text-muted-foreground mt-1 border-t pt-3 text-xs font-semibold tracking-wide uppercase first:mt-0 first:border-t-0 first:pt-0 sm:col-span-2'
+export const LABEL = `${KIT_CAPTION_LOOKS.lodging} mb-1`
 
 /** A one-line amber note, as the unit editors draw one. */
 export const AMBER_NOTE = 'text-xs text-amber-700 dark:text-amber-400'
