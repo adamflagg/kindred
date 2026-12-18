@@ -1,13 +1,8 @@
 import { useState } from 'react'
 
 import { boxText, type SandboxBinding } from './sandboxModel'
-import { BOX_BAD, BOX_CHANGED } from './scenarioStyles'
+import { KIT_FIELD_LOOKS, KIT_FIELD_MARKS } from '../../../../kit/fieldLooks'
 
-/** The kit's small input (`.cf-input.sm`): 24px, 12.5px, right-aligned, tabular, radius 8, white; greyed only without
- * `rules` (`.cf-input:disabled`: a muted fill, muted ink, no shadow). A posted round never greys it: the sandbox never
- * locks (owner, 2026-10-10). */
-const BOX =
-  'bg-card border-border text-foreground box-border h-6 rounded-lg border px-1.5 text-right text-[12.5px] leading-[18px] tabular-nums shadow-[0_1px_2px_hsl(var(--shadow-color)/0.07)] hover:border-[color-mix(in_oklab,var(--color-primary)_50%,var(--color-border))] focus-visible:border-[color-mix(in_oklab,var(--color-primary)_50%,var(--color-border))] focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-[color-mix(in_oklab,var(--color-muted)_70%,var(--color-card))] disabled:text-muted-foreground disabled:shadow-none disabled:hover:border-border'
 const UNIT = 'text-muted-foreground font-normal'
 
 /**
@@ -40,7 +35,7 @@ export function SandboxBox({
       {unit === '$' && <span className={UNIT}>$</span>}
       <input
         aria-label={label}
-        className={`${BOX} ${bad ? BOX_BAD : was !== null ? BOX_CHANGED : ''}`}
+        className={`${KIT_FIELD_LOOKS.sandbox} ${bad ? KIT_FIELD_MARKS.invalid : was !== null ? KIT_FIELD_MARKS.changed : ''}`}
         style={{ width: `${String(width)}px` }}
         value={focused ? raw : boxText(boxKey, raw)}
         placeholder={placeholder}

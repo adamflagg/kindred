@@ -4,12 +4,12 @@ import { HH_AMBER_NOTE, HH_NOTE } from '../../../kit/kitStyles'
 import {
   HH_BUTTON,
   HH_FORMS_DONE,
-  HH_FORMS_REASON,
   HH_FORMS_REASON_LABEL,
   HH_FORMS_STRIP,
   HH_FORMS_STRIP_ROW,
 } from './householdStyles'
 import type { FormsControl, Outcome } from './useFormsControl'
+import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 
 function OutcomeLines({ outcome }: { outcome: Outcome }) {
   return (
@@ -93,7 +93,7 @@ export function UseFormStrip({
             value={control.reasonOf(id)}
             maxLength={2000}
             onChange={(event) => control.setReason(id, event.target.value)}
-            className={HH_FORMS_REASON}
+            className={`${KIT_FIELD_LOOKS.reason} w-[240px] max-w-full`}
           />
         </label>
         <FormButtons income={income} choices={choices} control={control} />

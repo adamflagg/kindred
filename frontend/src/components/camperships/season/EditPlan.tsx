@@ -20,12 +20,11 @@ import {
 import { savePrecondition } from './rules/precondition'
 import { useSeasonChrome } from './seasonChrome'
 import { planContent, planIssues, splitWords, type PlanPool, type TypedPlan } from './planModel'
+import { KIT_FIELD_LOOKS, KIT_FIELD_MARKS } from '../../../kit/fieldLooks'
 
 /** The Program split as ONE joined field (the mock's cf-splitf): each pool's share, a divider between pools. */
 const SPLIT_FIELD =
   'bg-card border-border focus-within:border-primary/50 inline-flex h-[30px] items-center rounded-lg border pr-1 pl-2.5 text-sm whitespace-nowrap'
-const SPLIT_INPUT =
-  'border-border text-foreground h-6 w-[46px] border-0 border-b border-dashed bg-transparent px-0.5 text-right tabular-nums focus:border-primary focus:outline-none'
 
 const CONFLICT =
   'Someone else changed the rules draft since you opened this section. Nothing was saved; your typing is kept.'
@@ -161,7 +160,7 @@ export function EditPlan({
             <input
               aria-label="Total"
               readOnly={totalLocked}
-              className={`${KIT_FIELD} w-[130px] text-right tabular-nums read-only:bg-stone-100 read-only:text-stone-500 dark:read-only:bg-stone-800 dark:read-only:text-stone-400`}
+              className={`${KIT_FIELD} w-[130px] text-right tabular-nums ${KIT_FIELD_MARKS.readOnly}`}
               value={totalLocked ? lockedTotalText(typed.total) : typed.total}
               onChange={(event) => onType({ ...typed, total: event.target.value })}
             />
@@ -183,7 +182,7 @@ export function EditPlan({
                 <span className={`${KIT_FGRID_LABEL} mr-1`}>{pool.label}</span>
                 <input
                   aria-label={pool.label}
-                  className={SPLIT_INPUT}
+                  className={`${KIT_FIELD_LOOKS.splitUnderline} w-[46px]`}
                   value={typed.shares[pool.key] ?? ''}
                   onChange={(event) =>
                     onType({

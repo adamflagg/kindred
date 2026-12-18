@@ -11,6 +11,7 @@ import { searchJumpIndex, type JumpMatch } from './jumpSearch'
 import { Keycap } from '../../../kit/Keycap'
 import { SearchDrop, SearchDropRow } from '../../../kit/SearchPanel'
 import { isPageKey } from '../../../kit/keyboard'
+import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 
 const NO_HOUSEHOLDS: readonly ApiAidJumpHousehold[] = []
 
@@ -104,7 +105,7 @@ export function JumpBox() {
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        className="border-border bg-card focus:ring-primary/50 w-full rounded-lg border py-1 pr-7 pl-8 text-xs focus:ring-2 focus:outline-none disabled:opacity-60"
+        className={`${KIT_FIELD_LOOKS.jump} w-full`}
       />
       <Keycap variant="inField">/</Keycap>
       {open && matches.length > 0 && (

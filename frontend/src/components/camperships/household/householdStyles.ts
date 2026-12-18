@@ -129,8 +129,6 @@ export const HH_FORMS_STRIP_ROW = 'mt-1.5 flex flex-wrap items-center justify-en
 /** The strip's optional reason: a white field, label beside it. */
 export const HH_FORMS_REASON_LABEL =
   'inline-flex items-center gap-2 text-[12.5px] font-semibold whitespace-nowrap'
-export const HH_FORMS_REASON =
-  'w-[240px] max-w-full rounded-[7px] border border-forest-700/55 bg-white px-[9px] py-1 text-[13px] font-normal focus:border-forest-700 focus:ring-[3px] focus:ring-forest-700/20 focus:outline-none dark:border-forest-500 dark:bg-card'
 /** What a Use X's Form did, under the strip or beside the banner's buttons. */
 export const HH_FORMS_DONE = 'text-[12.5px] text-forest-800 dark:text-forest-200'
 
