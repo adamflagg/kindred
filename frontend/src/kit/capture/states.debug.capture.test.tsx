@@ -388,7 +388,8 @@ describe('state capture: pipeline debug', () => {
             trace_count: 4,
             status_breakdown: { resolved: 3, pending: 1, declined: 0, skipped: 0 },
             pinned: false,
-            created: '2026-03-15T10:30:00Z',
+            // Local time (no zone), so the run label reads the same on every machine.
+            created: '2026-03-15T03:30:00',
           },
         ]}
         selectedRunId="run-abc-123"
