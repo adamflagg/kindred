@@ -23,6 +23,8 @@ export type SourceMeasure =
   | 'rawNavLink'
   | 'rawPageBand'
   | 'rawCard'
+  | 'windowConfirm'
+  | 'toastImport'
 export type Measure = SourceMeasure | 'provisional'
 
 export const SOURCE_MEASURES: readonly SourceMeasure[] = [
@@ -39,6 +41,8 @@ export const SOURCE_MEASURES: readonly SourceMeasure[] = [
   'rawNavLink',
   'rawPageBand',
   'rawCard',
+  'windowConfirm',
+  'toastImport',
 ]
 
 export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
@@ -58,6 +62,8 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   rawNavLink: 'NavLinkItem (kit/AppNav.tsx)',
   rawPageBand: 'PageBand / PageBandFrame (kit/PageBand.tsx)',
   rawCard: 'Card (kit/CardSurface.tsx); a popover, dialog or state box uses its own kit piece',
+  windowConfirm: 'askConfirm (kit/confirm.ts)',
+  toastImport: 'toast (kit/toast.ts) and KitToaster (kit/Toaster.tsx)',
   provisional: 'a final kit piece (C2 merges it or marks it final)',
 }
 
@@ -105,6 +111,9 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/ChartFrame.tsx': { rawCard: 2 },
   'kit/States.tsx': { rawSpinner: 1, rawCard: 2 },
   'kit/stateStyles.ts': { rawSpinner: 7, rawCard: 4 },
+  'kit/confirm.ts': { windowConfirm: 1 },
+  'kit/toast.ts': { toastImport: 1 },
+  'kit/Toaster.tsx': { toastImport: 1 },
 }
 
 /** INDEX 2026-12-17: final pieces' plan-00 debt; C2 pays it down. Total capped, shrink-only. */
@@ -444,6 +453,69 @@ function countDarkUnpaired(file: ts.SourceFile): number {
   return count
 }
 
+// ── windowConfirm and toastImport ─────────────────────────────────────────────────────────────────────
+// Both read the parsed tree, so a confirm( or an import named in a comment or a string never counts.
+
+/** Does anything in the file declare the name `confirm` (variable, function, class, parameter, import, destructured name)? */
+function bindsConfirm(file: ts.SourceFile): boolean {
+  let found = false
+  const visit = (node: ts.Node) => {
+    if (found) return
+    const name =
+      ts.isVariableDeclaration(node) ||
+      ts.isFunctionDeclaration(node) ||
+      ts.isFunctionExpression(node) ||
+      ts.isClassDeclaration(node) ||
+      ts.isParameter(node) ||
+      ts.isBindingElement(node) ||
+      ts.isImportSpecifier(node) ||
+      ts.isImportClause(node) ||
+      ts.isNamespaceImport(node) ||
+      ts.isImportEqualsDeclaration(node)
+        ? node.name
+        : undefined
+    if (name !== undefined && ts.isIdentifier(name) && name.text === 'confirm') found = true
+    else ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return found
+}
+
+/** Calls to the browser's confirm box: window.confirm(…) and globalThis.confirm(…), plus a bare confirm(…) the file does not bind. */
+function countWindowConfirm(file: ts.SourceFile): number {
+  const bare = !bindsConfirm(file)
+  let count = 0
+  const visit = (node: ts.Node) => {
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression
+      if (
+        ts.isPropertyAccessExpression(callee) &&
+        callee.name.text === 'confirm' &&
+        ts.isIdentifier(callee.expression) &&
+        (callee.expression.text === 'window' || callee.expression.text === 'globalThis')
+      )
+        count++
+      else if (bare && ts.isIdentifier(callee) && callee.text === 'confirm') count++
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return count
+}
+
+/** 1 when the file imports from (or re-exports) 'react-hot-toast' directly. */
+function importsHotToast(file: ts.SourceFile): number {
+  return file.statements.some(
+    (statement) =>
+      (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) &&
+      statement.moduleSpecifier !== undefined &&
+      ts.isStringLiteral(statement.moduleSpecifier) &&
+      statement.moduleSpecifier.text === 'react-hot-toast'
+  )
+    ? 1
+    : 0
+}
+
 /** The last file read: the guard asks for every measure of one file in turn, so it parses each once. */
 let last: {
   source: string
@@ -491,6 +563,10 @@ export function countHits(measure: SourceMeasure, source: string, path: string):
       return code.match(RAW_PAGE_BAND)?.length ?? 0
     case 'rawCard':
       return code.match(RAW_CARD)?.length ?? 0
+    case 'windowConfirm':
+      return countWindowConfirm(last.file)
+    case 'toastImport':
+      return importsHotToast(last.file)
   }
 }
 

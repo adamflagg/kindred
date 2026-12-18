@@ -255,6 +255,10 @@
     "pages/ScenarioComparisonPage.tsx": 1,
     "pages/summer/PipelineDebugPage.tsx": 1
   },
+  "windowConfirm": {},
+  "toastImport": {
+    "test/test-utils.tsx": 1
+  },
   "provisional": {
     "kit/registry/charts.tsx#chart": 24,
     "kit/registry/charts.tsx#legend": 20,
@@ -288,7 +292,9 @@
     "card",
     "chart",
     "chart-frame",
+    "dialog",
     "disclosure",
+    "drawer",
     "hero",
     "kbd",
     "keyvalue",
@@ -300,9 +306,11 @@
     "page-tabs",
     "pager",
     "picker",
+    "popover",
     "switch",
     "table",
     "tile",
-    "timeline"
+    "timeline",
+    "toast"
   ]
 }
