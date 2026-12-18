@@ -47,3 +47,6 @@ export const REPORT_NOTE = 'text-muted-foreground text-xs'
 export const COUNT_LINK = 'text-primary font-medium whitespace-nowrap tabular-nums hover:underline'
 /** A divider between a table's words and its figures (the mock's `.bl`), on a header and its cells. */
 export const DIVIDER_BEFORE = KIT_RULE_GROUP
+
+/** "Decided (not yet offered)" as ink (D130; S4-3): Statistics' decided figures. */
+export const DECIDED_INK = 'text-amber-700 dark:text-amber-400'
