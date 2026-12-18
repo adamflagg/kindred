@@ -43,7 +43,7 @@ export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
 
 /** What replaces each raw part, for the failure message. */
 export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
-  nativeSelect: 'Picker',
+  nativeSelect: 'Picker (NativeSelect is a captured raw select and still counts)',
   listboxImport: 'Picker / PickerMulti',
   rawTable: 'DataTable',
   csvBypass: 'CsvButton (or DataTable, which uses it)',
@@ -86,6 +86,8 @@ export type ExemptMap = Readonly<Record<string, Readonly<Partial<Record<SourceMe
 export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/DataTable.tsx': { rawTable: 2 },
   'kit/Picker.tsx': { listboxImport: 1 },
+  // a captured raw select: counted at each use instead, so capture never lowers nativeSelect
+  'kit/NativeSelect.tsx': { nativeSelect: 1 },
   'kit/States.tsx': { rawSpinner: 1 },
   'kit/stateStyles.ts': { rawSpinner: 7 },
   'kit/TitleSwitcher.tsx': { listboxImport: 1 },
@@ -124,7 +126,7 @@ export function exemptHits(measure: SourceMeasure, path: string, hits: number): 
 /** An import of Listbox (or ListboxButton, ListboxOptions, …) from Headless UI. */
 const LISTBOX_IMPORT =
   /import\s*(?:type\s*)?\{[^}]*\bListbox\w*\b[^}]*\}\s*from\s*['"]@headlessui\/react['"]/
-const NATIVE_SELECT = /<select[\s>]/g
+const NATIVE_SELECT = /<(?:select|NativeSelect)[\s>/]/g
 const RAW_TABLE = /<table[\s>]/g
 const NATIVE_DETAILS = /<details[\s>]/g
 const RAW_KBD = /<kbd[\s>]/g

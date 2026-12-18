@@ -31,6 +31,15 @@ describe('countHits', () => {
     expect(countHits('nativeSelect', '<selectable />', 'a.tsx')).toBe(0)
   })
 
+  it('counts a captured NativeSelect use as a native select', () => {
+    expect(countHits('nativeSelect', '<NativeSelect look="chartZoom">', 'a.tsx')).toBe(1)
+    expect(countHits('nativeSelect', '<NativeSelect\n  look="x"/>', 'a.tsx')).toBe(1)
+  })
+
+  it('does not count the NativeSelect kit file itself', () => {
+    expect(exemptHits('nativeSelect', 'kit/NativeSelect.tsx', 1)).toBe(0)
+  })
+
   it('counts a Headless UI Listbox import once per file', () => {
     expect(
       countHits(
