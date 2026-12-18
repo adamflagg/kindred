@@ -21,6 +21,8 @@ import pytest
 
 from api.services.drilldown_service import DrilldownService
 from api.services.metrics_repository import DrilldownHousehold
+from bunking.session_lineage import LineageRow
+from tests.unit.api.conftest import wire_session_lineages
 
 YEAR = 2026
 ALL_SUMMER = ["main", "embedded", "ag", "quest", "scit", "tli"]
@@ -361,3 +363,69 @@ class TestCancellationsBySessionBar:
         )
 
         assert [a.person_id for a in result] == [5]
+
+
+PART_A = Session(9100020, "Program Part A", "tli", "2026-06-20", "2026-07-10")
+PART_B = Session(9100021, "Program Part B", "tli", "2026-07-12", "2026-08-01")
+AG_OF_MAIN = Session(9100022, "AG Cabin", "ag", "2026-06-20", "2026-07-10", parent_id=MAIN.cm_id)
+
+
+def _row_repo(attendees_by_status: dict[str, list[Attendee]], persons: dict[int, Person]) -> AsyncMock:
+    """A season whose program runs in two parts (one lineage at one position) and whose MAIN has an AG cabin."""
+    sessions = {**SESSIONS, **{s.cm_id: s for s in (PART_A, PART_B, AG_OF_MAIN)}}
+    repo = _repo(attendees_by_status, persons)
+
+    async def fetch_sessions(year: int, types: list[str] | None = None) -> dict[int, Session]:
+        return {k: s for k, s in sessions.items() if not types or s.session_type in types}
+
+    repo.fetch_sessions.side_effect = fetch_sessions
+    wire_session_lineages(
+        repo,
+        {YEAR: sessions},
+        rows=(
+            LineageRow(YEAR, PART_A.cm_id, "TEEN:tli", role="part"),
+            LineageRow(YEAR, PART_B.cm_id, "TEEN:tli", role="part"),
+        ),
+    )
+    return repo
+
+
+class TestBySessionBarIsTheWholeRow:
+    """#3550: Cancellations and Waitlist count a program's parts, and an AG cabin with its parent, on one
+    by-session row (`lineage_row_map`). The bar's list is that row's people, so it matches the bar."""
+
+    @pytest.mark.asyncio
+    async def test_a_cancellation_bar_lists_every_part_of_the_program(self) -> None:
+        persons = {4: Person(4), 5: Person(5), 6: Person(6)}
+        cancelled = [_att(4, PART_A, "cancelled"), _att(5, PART_B, "cancelled"), _att(6, MAIN, "cancelled")]
+        service = DrilldownService(_row_repo({"cancelled": cancelled}, persons))
+
+        result = await service.get_attendees_for_breakdown(
+            YEAR, "cancellation_total", str(PART_A.cm_id), session_types=ALL_SUMMER, status_filter=["cancelled"]
+        )
+
+        assert sorted(a.person_id for a in result) == [4, 5]
+
+    @pytest.mark.asyncio
+    async def test_a_waitlist_bar_lists_every_part_of_the_program(self) -> None:
+        persons = {4: Person(4), 5: Person(5), 6: Person(6)}
+        waitlisted = [_att(4, PART_A, "waitlisted"), _att(5, PART_B, "waitlisted"), _att(6, MAIN, "waitlisted")]
+        service = DrilldownService(_row_repo({"waitlisted": waitlisted}, persons))
+
+        result = await service.get_attendees_for_breakdown(
+            YEAR, "waitlist_total", str(PART_A.cm_id), session_types=ALL_SUMMER
+        )
+
+        assert sorted(a.person_id for a in result) == [4, 5]
+
+    @pytest.mark.asyncio
+    async def test_a_waitlist_bar_lists_its_ag_cabin(self) -> None:
+        persons = {4: Person(4), 5: Person(5), 6: Person(6)}
+        waitlisted = [_att(4, MAIN, "waitlisted"), _att(5, AG_OF_MAIN, "waitlisted"), _att(6, MAIN_B, "waitlisted")]
+        service = DrilldownService(_row_repo({"waitlisted": waitlisted}, persons))
+
+        result = await service.get_attendees_for_breakdown(
+            YEAR, "waitlist_total", str(MAIN.cm_id), session_types=ALL_SUMMER
+        )
+
+        assert sorted(a.person_id for a in result) == [4, 5]

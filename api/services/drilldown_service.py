@@ -21,6 +21,7 @@ from api.services.extractors import (
     is_new_camper,
     is_returning_camper,
 )
+from api.services.session_lineage_loader import load_session_lineages
 from api.services.waitlist_service import DECLINED_STATUSES
 from api.utils.location_label import person_city_state_for_display
 from api.utils.retired import retired_at
@@ -38,6 +39,7 @@ from api.utils.session_metrics import (
     get_session_length_category,
     get_summer_window,
     is_summer_teen_session,
+    lineage_row_map,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
 )
@@ -251,6 +253,20 @@ class DrilldownService:
             # when. It never drops them, and the row wears no chip (owner, 2026-12-08).
             row.retired_at = retired_at(person)
         return rows
+
+    async def _row_session_ids(
+        self, year: int, sessions: dict[int, Any], row_cm_id: int, scope_session_ids: set[int] | None
+    ) -> set[int]:
+        """The other sessions on a by-session row of Cancellations or Waitlist, so a bar's list is its row (#3550).
+
+        Those pages put a program's parts on one row and an AG cabin on its parent's (``lineage_row_map``, over the
+        sessions in scope), so a bar's id names the whole row: its AG cabins and every other part with theirs.
+        """
+        in_scope = {sid: s for sid, s in sessions.items() if scope_session_ids is None or sid in scope_session_ids}
+        row_of = lineage_row_map(in_scope, await load_session_lineages(self.repo), year)
+        return {sid for sid, row in row_of.items() if row == row_cm_id} | find_ag_sessions_for_parent(
+            sessions, row_cm_id
+        )
 
     async def _cohort_session_ids(self, year: int, session_types: list[str] | None) -> set[int] | None:
         """The session cm_ids the cards count for ``session_types``: teen sessions gated to the summer window.
@@ -1178,6 +1194,8 @@ class DrilldownService:
                 effective_session_cm_id = int(breakdown_value)
             except ValueError:
                 pass
+            else:
+                ag_session_ids = await self._row_session_ids(year, sessions, effective_session_cm_id, scope_session_ids)
 
         # Build waitlisted groups by person, then filter to summer/requested session types.
         # The "Waitlisted For" column shows all matching sessions a person is waitlisted for,
@@ -1563,9 +1581,10 @@ class DrilldownService:
         if breakdown_type == "cancellation_total" and breakdown_value != "all":
             try:
                 session_cm_id = int(breakdown_value)
-                ag_session_ids = find_ag_sessions_for_parent(sessions, session_cm_id)
             except ValueError:
                 pass
+            else:
+                ag_session_ids = await self._row_session_ids(year, sessions, session_cm_id, scope_session_ids)
 
         # Filter cancelled by session
         cancelled_attendees = filter_attendees_by_session(

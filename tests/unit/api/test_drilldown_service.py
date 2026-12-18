@@ -58,6 +58,9 @@ def mock_repository():
     repo.fetch_sessions = AsyncMock(return_value={})
     repo.fetch_summer_enrollment_history = AsyncMock(return_value=[])
     repo.fetch_drilldown_households = AsyncMock(return_value={})
+    # A by-session bar's list reads the session lineage for its row (#3550); no lineage rows here.
+    repo.fetch_session_lineage_rows = AsyncMock(return_value=[])
+    repo.fetch_lineage_sessions = AsyncMock(return_value=[])
     return repo
 
 

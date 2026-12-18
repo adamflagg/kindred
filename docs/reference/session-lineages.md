@@ -182,7 +182,8 @@ the row it is shown on: the parts at one lineage position share one row (the par
 whose id carries on into the next or previous season under the same key, else
 the lowest id), and an AG cabin goes on its parent's row. Cancellations and
 Waitlist return one row per program per season and count each person once per
-row; their compare figure is the one matching row of the other season. Velocity
+row; their compare figure is the one matching row of the other season, and a
+by-session bar's list is the whole row (every part, with the AG cabins). Velocity
 folds every season it reads the same way and counts each person once per row: a
 person's earliest enrolment and earliest cancellation on the row, so its prior
 line, session summaries (one per current row) and current by-session table all
