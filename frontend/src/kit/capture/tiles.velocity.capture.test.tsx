@@ -245,6 +245,7 @@ const compared: VelocityResponse = {
 afterEach(() => {
   mockControls.selectedPriorYears = []
   mockChart.comparisonYear = null
+  mockChart.sortedBySession = []
   mockState.data = mockVelocityData
   mockLiveSync.sync = { at: null, failed: false, nightly: false }
 })
@@ -279,5 +280,48 @@ describe('velocity capture', () => {
     const frame = container.querySelector('[data-tour="velocity-chart"]')
     if (!frame) throw new Error('velocity chart frame not found')
     expectFixture('chart-frame', 'velocity-chart', normalisedOuterHtml(frame))
+  })
+
+  // Card surfaces (kit capture 02b): the two card-lodge surfaces of the page.
+  describe('card surfaces', () => {
+    const card = (heading: string): Element => {
+      const found = screen.getByText(heading).closest('.card-lodge')
+      if (!found) throw new Error(`card holding ${heading} not found`)
+      return found
+    }
+
+    it('velocity-page-by-session', () => {
+      useComparison()
+      mockChart.sortedBySession = [
+        {
+          year: 2026,
+          session_cm_id: 1,
+          session_name: 'Session 1',
+          gender: null,
+          daily: [],
+          weekly: [wk({ enrolled: 30 })],
+        },
+        {
+          year: 2026,
+          session_cm_id: 2,
+          session_name: 'Session 2',
+          gender: null,
+          daily: [],
+          weekly: [wk({ enrolled: 12 })],
+        },
+      ]
+      render(<VelocityPage />)
+      expectFixture('card', 'velocity-page-1278', normalisedOuterHtml(card('By Session')))
+    })
+
+    it('velocity-page-weekly-delta', () => {
+      useComparison()
+      render(<VelocityPage />)
+      expectFixture(
+        'card',
+        'velocity-page-1290',
+        normalisedOuterHtml(card('Week-over-Week Enrollment Changes'))
+      )
+    })
   })
 })

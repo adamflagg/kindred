@@ -1,6 +1,6 @@
 // Commit A for plan 01, WeekendRosterPage: the View tabs on the Housing and Roster views, pinned on the
 // unmigrated code. Mocks are pages/WeekendRosterPage.test.tsx's.
-import { render } from '@testing-library/react'
+import { render, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -278,5 +278,34 @@ describe('plan 01 capture: WeekendRosterPage', () => {
     clone.querySelector('[data-testid="weekend-print-board"]')?.remove()
     expect(clone.querySelectorAll('[role="tab"]').length).toBeGreaterThan(1)
     expectFixture('page-tabs', `weekend-roster-${view}`, normalisedOuterHtml(clone))
+  })
+})
+
+describe('card surfaces: WeekendRosterPage', () => {
+  it('card-weekend-roster-header', () => {
+    const rendered = renderPage('1000001', 'housing')
+    const card = rendered.container.querySelector('header > div.card-lodge')
+    if (!card) throw new Error('header card not found')
+    expectFixture('card', 'weekend-roster-page-405', normalisedOuterHtml(card))
+  })
+
+  it('card-lodging-board', async () => {
+    const rendered = renderPage('1000001', 'housing')
+    const card = await waitFor(() => {
+      const found = rendered.container.querySelector('div.card-lodge.overflow-hidden')
+      if (!found) throw new Error('board card not yet drawn')
+      return found
+    })
+    expectFixture('card', 'lodging-board-790', normalisedOuterHtml(card))
+  })
+
+  it('card-lodging-map', async () => {
+    const rendered = renderPage('1000001', 'map')
+    const card = await waitFor(() => {
+      const found = rendered.container.querySelector('div.card-lodge.overflow-hidden')
+      if (!found) throw new Error('map card not yet drawn')
+      return found
+    })
+    expectFixture('card', 'lodging-map-670', normalisedOuterHtml(card))
   })
 })

@@ -151,6 +151,14 @@ describe('Camperships: the Today page', () => {
     expectFixture('card', 'aid-today-week-card', normalisedOuterHtml(week))
   })
 
+  it('card surfaces: the committed-by-week card renders as captured', async () => {
+    state.granted = FINANCE
+    page()
+    await screen.findByText('Committed by week')
+    const chart = screen.getByText('Committed by week').closest('section') as HTMLElement
+    expectFixture('card', 'aid-today-page-156', normalisedOuterHtml(chart))
+  })
+
   it('table/aid-today-development renders as captured', async () => {
     state.granted = DEVELOPMENT
     page()
