@@ -81,6 +81,7 @@ import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
 import { LoadingBlock } from '../../../kit/States'
+import { NativeSelect } from '../../../kit/NativeSelect'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 
 /** Inverted delta color: more cancellations = red (bad), fewer = green (good). */
@@ -573,9 +574,9 @@ export default function CancellationVelocityPage() {
                   >
                     Zoom:
                   </label>
-                  <select
+                  <NativeSelect
                     id="cancellation-daily-zoom-start"
-                    className="border-border bg-card text-foreground rounded border px-2 py-1 text-xs"
+                    look="chartZoom"
                     value={dailyZoom.zoomRange?.[0] ?? 0}
                     onChange={(e) => {
                       const start = Number(e.target.value)
@@ -588,10 +589,10 @@ export default function CancellationVelocityPage() {
                         {m.label}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                   <span className="text-muted-foreground">to</span>
-                  <select
-                    className="border-border bg-card text-foreground rounded border px-2 py-1 text-xs"
+                  <NativeSelect
+                    look="chartZoom"
                     value={dailyZoom.zoomRange?.[1] ?? chartData.dailyChartData.length - 1}
                     onChange={(e) => {
                       const end = Number(e.target.value)
@@ -604,7 +605,7 @@ export default function CancellationVelocityPage() {
                         {m.label}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                   {dailyZoom.isZoomedIn && (
                     <button
                       className="text-primary hover:text-primary/80 text-xs underline"
@@ -623,9 +624,9 @@ export default function CancellationVelocityPage() {
                   >
                     Zoom:
                   </label>
-                  <select
+                  <NativeSelect
                     id="cancellation-weekly-zoom-start"
-                    className="border-border bg-card text-foreground rounded border px-2 py-1 text-xs"
+                    look="chartZoom"
                     value={weeklyZoom.zoomRange?.[0] ?? 0}
                     onChange={(e) => {
                       const start = Number(e.target.value)
@@ -638,10 +639,10 @@ export default function CancellationVelocityPage() {
                         Wk {pt['week_number']} - {pt['label']}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                   <span className="text-muted-foreground">to</span>
-                  <select
-                    className="border-border bg-card text-foreground rounded border px-2 py-1 text-xs"
+                  <NativeSelect
+                    look="chartZoom"
                     value={weeklyZoom.zoomRange?.[1] ?? chartData.weeklyChartData.length - 1}
                     onChange={(e) => {
                       const end = Number(e.target.value)
@@ -654,7 +655,7 @@ export default function CancellationVelocityPage() {
                         Wk {pt['week_number']} - {pt['label']}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                   {weeklyZoom.isZoomedIn && (
                     <button
                       className="text-primary hover:text-primary/80 text-xs underline"

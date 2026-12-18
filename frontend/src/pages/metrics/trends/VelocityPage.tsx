@@ -98,6 +98,7 @@ import { velocityLiveDot } from '../../../components/velocity/velocityLiveDot'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
 import { LoadingBlock } from '../../../kit/States'
+import { NativeSelect } from '../../../kit/NativeSelect'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 
 type VelocityViewMode = 'gross' | 'net' | 'delta'
@@ -682,9 +683,9 @@ export default function VelocityPage() {
                   >
                     Zoom:
                   </label>
-                  <select
+                  <NativeSelect
                     id="velocity-weekly-zoom-start"
-                    className="border-border bg-card text-foreground rounded border px-2 py-1 text-xs"
+                    look="chartZoom"
                     value={weeklyZoom.zoomRange?.[0] ?? 0}
                     onChange={(e) => {
                       const start = Number(e.target.value)
@@ -697,10 +698,10 @@ export default function VelocityPage() {
                         Wk {pt['week_number']} - {pt['label']}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                   <span className="text-muted-foreground">to</span>
-                  <select
-                    className="border-border bg-card text-foreground rounded border px-2 py-1 text-xs"
+                  <NativeSelect
+                    look="chartZoom"
                     value={weeklyZoom.zoomRange?.[1] ?? chartData.weeklyChartData.length - 1}
                     onChange={(e) => {
                       const end = Number(e.target.value)
@@ -713,7 +714,7 @@ export default function VelocityPage() {
                         Wk {pt['week_number']} - {pt['label']}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                   {weeklyZoom.isZoomedIn && (
                     <button
                       className="text-primary hover:text-primary/80 text-xs underline"
@@ -732,9 +733,9 @@ export default function VelocityPage() {
                   >
                     Zoom:
                   </label>
-                  <select
+                  <NativeSelect
                     id="velocity-daily-zoom-start"
-                    className="border-border bg-card text-foreground rounded border px-2 py-1 text-xs"
+                    look="chartZoom"
                     value={dailyZoom.zoomRange?.[0] ?? 0}
                     onChange={(e) => {
                       const start = Number(e.target.value)
@@ -747,10 +748,10 @@ export default function VelocityPage() {
                         {m.label}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                   <span className="text-muted-foreground">to</span>
-                  <select
-                    className="border-border bg-card text-foreground rounded border px-2 py-1 text-xs"
+                  <NativeSelect
+                    look="chartZoom"
                     value={dailyZoom.zoomRange?.[1] ?? chartData.dailyChartData.length - 1}
                     onChange={(e) => {
                       const end = Number(e.target.value)
@@ -763,7 +764,7 @@ export default function VelocityPage() {
                         {m.label}
                       </option>
                     ))}
-                  </select>
+                  </NativeSelect>
                   {dailyZoom.isZoomedIn && (
                     <button
                       className="text-primary hover:text-primary/80 text-xs underline"

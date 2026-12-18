@@ -10,6 +10,7 @@
 
 import { useState } from 'react'
 import { X, GitCompareArrows } from 'lucide-react'
+import { NativeSelect } from '../../kit/NativeSelect'
 
 interface CompareYearSelectorProps {
   primaryYear: number
@@ -66,7 +67,7 @@ export function CompareYearSelector({
             activated, so focus should move here the same way it would into
             a newly opened menu; without it a keyboard user who just pressed
             the button lands nowhere. */}
-        <select
+        <NativeSelect
           autoFocus
           value=""
           onChange={(e) => {
@@ -74,7 +75,7 @@ export function CompareYearSelector({
             setIsOpen(false)
           }}
           onBlur={() => setIsOpen(false)}
-          className="border-border bg-background text-foreground focus:ring-primary rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none"
+          look="compareYear"
         >
           <option value="" disabled>
             Select year
@@ -84,7 +85,7 @@ export function CompareYearSelector({
               {year}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </div>
     )
   }
@@ -94,17 +95,17 @@ export function CompareYearSelector({
     <div className="flex items-center gap-2 text-sm">
       <span className="text-foreground font-semibold">{primaryYear}</span>
       <span className="text-muted-foreground">vs</span>
-      <select
+      <NativeSelect
         value={compareYear ?? ''}
         onChange={(e) => onCompareYearChange(Number(e.target.value))}
-        className="border-border bg-background text-foreground focus:ring-primary rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none"
+        look="compareYear"
       >
         {comparisonYears.map((year) => (
           <option key={year} value={year}>
             {year}
           </option>
         ))}
-      </select>
+      </NativeSelect>
       {onClear && (
         <button
           onClick={onClear}
