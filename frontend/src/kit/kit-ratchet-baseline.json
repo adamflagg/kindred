@@ -242,7 +242,7 @@
     "kit/registry/other.tsx#layout": 1,
     "kit/registry/other.tsx#pager": 1,
     "kit/registry/other.tsx#timeline": 5,
-    "kit/registry/pickers.tsx#picker": 65,
+    "kit/registry/pickers.tsx#picker": 66,
     "kit/registry/states.tsx#state": 46,
     "kit/registry/tables.tsx#table": 40,
     "kit/registry/tabs.tsx#page-tabs": 34,

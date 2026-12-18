@@ -12,7 +12,6 @@
 
 import { CalendarDays } from 'lucide-react'
 import { Picker } from '../../kit/Picker'
-import { KIT_PICKER_OPTIONS } from '../../kit/tokens'
 import type { PickerOption } from '../../kit/pickerWords'
 import { useMetricsSession } from '../../hooks/useMetricsSession'
 import type { MetricsViewMode } from '../../utils/sessionTypePredicates'
@@ -39,8 +38,6 @@ const VIEW_MODE_VALUES: Record<MetricsViewMode, string> = {
  * The kit popover, about ten rows tall (board 7): ten 26px rows (py-1 + an 18px line) plus the
  * list's p-1. The ruling is the row count; max-h-96 was only the proposed way there, and showed ~14.
  */
-const LIST_CLASS = KIT_PICKER_OPTIONS.replace('max-h-[260px]', 'max-h-[270px]')
-
 export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: boolean } = {}) {
   const session = useMetricsSession()
   const {
@@ -149,8 +146,7 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
         onChange={handleChange}
         disabled={isLoading || notUsedHere}
         faceText={faceText}
-        buttonClassName="listbox-button min-w-[180px] disabled:cursor-not-allowed disabled:opacity-50"
-        listClassName={LIST_CLASS}
+        look="analytics"
       />
     </div>
   )

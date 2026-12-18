@@ -27,10 +27,6 @@ interface PickerBase<V extends string | number> {
   readonly className?: string
   /** What the button reads while `value` matches no option (an "Add a …" picker that holds nothing). */
   readonly placeholder?: string
-  /** Replaces the kit face, for a module keeping its own button (Analytics' session picker). */
-  readonly buttonClassName?: string
-  /** Replaces the kit popover's classes (Analytics' taller, ~10-row list). */
-  readonly listClassName?: string
 }
 
 interface SinglePicker<V extends string | number> extends PickerBase<V> {
@@ -38,7 +34,14 @@ interface SinglePicker<V extends string | number> extends PickerBase<V> {
   readonly onChange: (value: V) => void
   /** The button's own words where the picked label would not read right (as PickerMulti). */
   readonly faceText?: string
+  /** Analytics' session picker: summer's .listbox-button face and a ~10-row list (kit capture; C2 decides). */
+  readonly look?: 'analytics'
 }
+
+const ANALYTICS_BUTTON =
+  'listbox-button min-w-[180px] disabled:cursor-not-allowed disabled:opacity-50'
+const ANALYTICS_LIST =
+  'bg-card text-foreground border-border absolute top-[calc(100%+4px)] left-0 z-[70] max-h-[270px] w-max max-w-[320px] min-w-full overflow-auto rounded-[10px] border p-1 shadow-lg transition duration-200 ease-out focus:outline-none data-[closed]:-translate-y-1 data-[closed]:opacity-0'
 
 const BOX =
   'border-border bg-card text-primary-foreground absolute left-1.5 inline-flex h-3 w-3 items-center justify-center rounded-[3px] border text-[9px] leading-none'
@@ -110,8 +113,7 @@ export function Picker<V extends string | number>({
   disabled,
   className,
   placeholder,
-  buttonClassName,
-  listClassName,
+  look,
   faceText,
 }: SinglePicker<V>) {
   const picked = options.find((o) => o.value === value)
@@ -123,9 +125,12 @@ export function Picker<V extends string | number>({
           shown={shown}
           title={picked?.title ?? shown}
           label={label}
-          className={buttonClassName ?? faceOf(size, fill)}
+          className={look === 'analytics' ? ANALYTICS_BUTTON : faceOf(size, fill)}
         />
-        <ListboxOptions transition className={listClassName ?? KIT_PICKER_OPTIONS}>
+        <ListboxOptions
+          transition
+          className={look === 'analytics' ? ANALYTICS_LIST : KIT_PICKER_OPTIONS}
+        >
           <OptionList
             options={options}
             render={(option) => (

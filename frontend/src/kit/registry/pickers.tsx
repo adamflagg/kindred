@@ -27,6 +27,7 @@ import {
   SearchResultsRow,
 } from '../SearchPanel'
 
+import { Picker } from '../Picker'
 import {
   PopPickerBox,
   PopPickerButton,
@@ -787,5 +788,62 @@ export const entries: KitEntry[] = [
     'inline: full-width request-row option; picked takes bg-muted font-medium.',
     popSpecimen('inline', 'inline', 'inline')
   ),
+  {
+    id: 'picker.analytics',
+    family: 'picker',
+    export: 'Picker',
+    variant: 'analytics',
+    status: 'provisional',
+    origin: [SRC + 'components/metrics/MetricsSessionSelector.tsx'],
+    nearest: ['picker.picker', 'picker.list-button-compare'],
+    note: "analytics: summer's .listbox-button face at min-w-[180px] and a max-h-[270px] list (about ten rows).",
+    specimen: () => (
+      <Picker
+        label="Sessions"
+        value="a"
+        look="analytics"
+        options={[{ value: 'a', label: 'Emma Johnson' }]}
+        onChange={() => {}}
+      />
+    ),
+  },
+  {
+    id: 'picker.picker-field',
+    family: 'picker',
+    export: 'Picker',
+    variant: 'size="field"',
+    status: 'final',
+    origin: [SRC + 'kit/Picker.tsx'],
+    nearest: ['picker.picker'],
+    note: "the editor's 30px, 13.5px face (KIT_PICKER_FIELD); PickerMulti takes it too",
+    specimen: () => (
+      <Picker
+        label="Sessions"
+        value="a"
+        size="field"
+        options={[{ value: 'a', label: 'Emma Johnson' }]}
+        onChange={() => {}}
+      />
+    ),
+  },
+  {
+    id: 'picker.picker-fill',
+    family: 'picker',
+    export: 'Picker',
+    variant: 'fill',
+    status: 'final',
+    origin: [SRC + 'kit/Picker.tsx'],
+    nearest: ['picker.picker'],
+    note: 'fills its column: face + w-full min-w-0 justify-between, wrap flex w-full min-w-0',
+    specimen: () => (
+      <Picker
+        label="Sessions"
+        value="a"
+        fill
+        options={[{ value: 'a', label: 'Emma Johnson' }]}
+        onChange={() => {}}
+      />
+    ),
+  },
 ]
 export const captured: readonly KitFamily[] = []
