@@ -22,9 +22,9 @@ const devBaseURL = "http://127.0.0.1:8000"
 
 // cacheInvalidatePath is FastAPI's server-cache invalidate endpoint
 // (api/routers/internal.py). It is under /api/internal/, which the auth
-// middleware guards with the shared secret (NewInternalRequest) and Caddy blocks
-// at the edge; PocketBase's callers carry no user. The public /api/metrics/cache/invalidate requires registration.manage
-// (admins pass).
+// middleware guards with the shared secret (NewInternalRequest) and Caddy
+// blocks at the edge; PocketBase's callers carry no user. The public
+// /api/metrics/cache/invalidate requires registration.manage (admins pass).
 const cacheInvalidatePath = "/api/internal/metrics/cache/invalidate"
 
 // InvalidateTimeout bounds one invalidate call. The endpoint only clears
@@ -41,8 +41,8 @@ const InternalSecretHeader = "X-Kindred-Internal-Secret"
 // NewInternalRequest builds a request to one of FastAPI's /api/internal routes, carrying the
 // shared secret from INTERNAL_API_SECRET (read per call). With none set it sends no header and
 // FastAPI refuses the call (503). Every caller of an internal route builds its request here.
-func NewInternalRequest(ctx context.Context, method, url string, body io.Reader) (*http.Request, error) {
-	req, err := http.NewRequestWithContext(ctx, method, url, body)
+func NewInternalRequest(ctx context.Context, method, target string, body io.Reader) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, method, target, body)
 	if err != nil {
 		return nil, fmt.Errorf("building internal request: %w", err)
 	}

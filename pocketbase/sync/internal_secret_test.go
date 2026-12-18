@@ -2,6 +2,7 @@ package sync
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,16 +14,16 @@ import (
 const testInternalSecret = "test-secret-value"
 
 // headerRecorder answers 200 with body and records the shared-secret header of each call.
-func headerRecorder(t *testing.T, body string) (*httptest.Server, *[]string) {
+func headerRecorder(t *testing.T, body string) (srv *httptest.Server, seen *[]string) {
 	t.Helper()
-	var seen []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seen = append(seen, r.Header.Get("X-Kindred-Internal-Secret"))
+	var calls []string
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.Header.Get("X-Kindred-Internal-Secret"))
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(srv.Close)
-	return srv, &seen
+	return srv, &calls
 }
 
 func requireSecretSent(t *testing.T, seen *[]string) {
@@ -56,15 +57,19 @@ func TestInternalCallsCarryTheSharedSecret(t *testing.T) {
 // http.NewRequest itself (the shared builder in fastapi/ is the one place that does), so a
 // fifth caller cannot be added without the header.
 func TestEveryInternalRouteCallerUsesTheSharedBuilder(t *testing.T) {
-	root := filepath.Join("..")
+	t.Parallel()
+	root := ".."
 	var offenders []string
-	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+	walkErr := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
 		src, readErr := os.ReadFile(path) //nolint:gosec // test walks the repo's own tree
 		if readErr != nil {
-			return nil
+			return fmt.Errorf("reading %s: %w", path, readErr)
 		}
 		s := string(src)
 		if filepath.Base(path) == "fastapi.go" {
@@ -75,7 +80,11 @@ func TestEveryInternalRouteCallerUsesTheSharedBuilder(t *testing.T) {
 		}
 		return nil
 	})
+	if walkErr != nil {
+		t.Fatalf("walking %s: %v", root, walkErr)
+	}
 	if len(offenders) > 0 {
-		t.Errorf("files name an /api/internal/ route with http.NewRequest instead of fastapi.NewInternalRequest: %v", offenders)
+		t.Errorf("files build an /api/internal/ request with http.NewRequest, not fastapi.NewInternalRequest: %v",
+			offenders)
 	}
 }

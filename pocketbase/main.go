@@ -405,7 +405,7 @@ func main() {
 		Priority: 999,
 	})
 
-	if len(os.Getenv("INTERNAL_API_SECRET")) == 0 {
+	if os.Getenv("INTERNAL_API_SECRET") == "" {
 		slog.Warn("INTERNAL_API_SECRET unset: FastAPI will refuse sync processing, aid intake and cache clears")
 	}
 

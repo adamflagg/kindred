@@ -5,6 +5,7 @@ right header reaches the handler. The check does not depend on AUTH_MODE.
 """
 
 import logging
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -44,7 +45,7 @@ def client() -> TestClient:
     return TestClient(create_app())
 
 
-def _post(client: TestClient, headers: dict[str, str] | None = None):
+def _post(client: TestClient, headers: dict[str, str] | None = None) -> tuple[Any, AsyncMock]:
     with patch("api.routers.internal.run_process_requests", new=AsyncMock(return_value=_RESULT)) as run:
         response = client.post(ROUTE, json=BODY, headers=headers or {})
     return response, run

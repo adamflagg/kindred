@@ -50,6 +50,11 @@ var serialGroups = []struct {
 }{
 	{
 		pkg:    "sync",
+		reason: "t.Setenv: INTERNAL_API_SECRET is read per call by fastapi.NewInternalRequest",
+		tests:  []string{"TestInternalCallsCarryTheSharedSecret"},
+	},
+	{
+		pkg:    "sync",
 		reason: "t.Setenv: exercises CAMPMINDER_SEASON_ID parsing itself",
 		tests: []string{
 			"TestParseSeasonYear_Valid",
