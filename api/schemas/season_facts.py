@@ -4,7 +4,28 @@ from __future__ import annotations
 
 from datetime import date
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+
+class SessionPriceOut(BaseModel):
+    """A session's prices in dollars (a float, as every other aid schema sends money); null is blank."""
+
+    cm_id: int
+    price: float | None
+    family_rate_standard: float | None
+    family_rate_infant: float | None
+
+
+class SessionPriceIn(BaseModel):
+    # A price is above 0, or blank: PocketBase stores blank as 0, so 0 itself is refused.
+    cm_id: int
+    price: float | None = Field(gt=0, allow_inf_nan=False)
+    family_rate_standard: float | None = Field(gt=0, allow_inf_nan=False)
+    family_rate_infant: float | None = Field(gt=0, allow_inf_nan=False)
+
+
+class SessionPricesIn(BaseModel):
+    prices: list[SessionPriceIn]
 
 
 class SeasonFactsOut(BaseModel):
@@ -12,6 +33,8 @@ class SeasonFactsOut(BaseModel):
     application_deadline: date | None
     # True once the season's Round 1 has posted: the deadline is refused from then on.
     locked: bool
+    # Every camp_sessions row of the year, retired ones included, by cm_id.
+    prices: list[SessionPriceOut]
 
 
 class AidDeadlineIn(BaseModel):

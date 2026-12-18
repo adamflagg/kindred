@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from api.schemas.season_facts import SeasonFactsOut
+from api.schemas.season_facts import SeasonFactsOut, SessionPriceOut
 from api.services.season_facts_repository import DEADLINE_KEY, SeasonFactsCorruptError, SeasonFactsRepository
-from api.services.season_facts_service import SeasonFactsService, SeasonLockedError
+from api.services.season_facts_service import PriceValidationError, SeasonFactsService, SeasonLockedError
 from bunking.financial_aid.decisions.rounds import DecisionEvent, EventKind
-from bunking.financial_aid.rules.season_facts import SeasonFacts
+from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
 
 YEAR = 2027
 DAY = date(2027, 3, 1)
@@ -21,10 +22,22 @@ T0 = datetime(2027, 1, 1, tzinfo=UTC)
 
 
 class FakeRepo:
-    def __init__(self, deadline: date | None = None, posted: bool = False) -> None:
+    def __init__(
+        self, deadline: date | None = None, posted: bool = False, prices: list[SessionPrice] | None = None
+    ) -> None:
         self.deadline = deadline
         self.posted = posted
+        self.prices: list[SessionPrice] = list(prices or [])
         self.writes: list[tuple[int, date | None]] = []
+        self.price_writes: list[tuple[int, list[SessionPrice]]] = []
+
+    async def fetch_prices(self, year: int) -> list[SessionPrice]:
+        return list(self.prices)
+
+    async def write_prices(self, year: int, prices: Any) -> None:
+        self.price_writes.append((year, list(prices)))
+        by_id = {p.cm_id: p for p in prices}
+        self.prices = [by_id.get(p.cm_id, p) for p in self.prices]
 
     async def fetch(self, year: int) -> SeasonFacts:
         return SeasonFacts(year=year, application_deadline=self.deadline)
@@ -50,7 +63,7 @@ def _event(kind: EventKind, n: int, minutes: int, request: str = "reqemma0000000
 @pytest.mark.asyncio
 async def test_read_returns_the_deadline_and_lock() -> None:
     out = await SeasonFactsService(FakeRepo(deadline=DAY, posted=True)).read(YEAR)
-    assert out == SeasonFactsOut(year=YEAR, application_deadline=DAY, locked=True)
+    assert out == SeasonFactsOut(year=YEAR, application_deadline=DAY, locked=True, prices=[])
 
 
 @pytest.mark.asyncio
@@ -58,7 +71,7 @@ async def test_set_deadline_writes_the_config_row() -> None:
     repo = FakeRepo()
     out = await SeasonFactsService(repo).set_deadline(YEAR, DAY)
     assert repo.writes == [(YEAR, DAY)]
-    assert out == SeasonFactsOut(year=YEAR, application_deadline=DAY, locked=False)
+    assert out == SeasonFactsOut(year=YEAR, application_deadline=DAY, locked=False, prices=[])
 
 
 @pytest.mark.asyncio
@@ -205,3 +218,126 @@ async def test_a_malformed_stored_deadline_is_a_named_error_not_no_deadline(raw:
     with pytest.raises(SeasonFactsCorruptError, match=r"stored for 2027 is .*not a YYYY-MM-DD date") as caught:
         await SeasonFactsRepository(pb).fetch(YEAR)
     assert repr(raw) in str(caught.value)
+
+
+# ---- session prices (#3048) ----
+
+D = Decimal
+SESSIONS = [
+    SessionPrice(cm_id=1001, price=D("4200"), family_rate_standard=None, family_rate_infant=None),
+    SessionPrice(cm_id=1002, price=None, family_rate_standard=D("900"), family_rate_infant=D("300")),
+    SessionPrice(cm_id=1003, price=None, family_rate_standard=None, family_rate_infant=None),
+]
+
+
+def _sp(cm_id: int, price: str | None = None, std: str | None = None, infant: str | None = None) -> SessionPrice:
+    return SessionPrice(
+        cm_id=cm_id,
+        price=D(price) if price else None,
+        family_rate_standard=D(std) if std else None,
+        family_rate_infant=D(infant) if infant else None,
+    )
+
+
+def _service(repo: FakeRepo, invalidate: Any = None) -> SeasonFactsService:
+    return SeasonFactsService(repo, invalidate=invalidate or MagicMock())
+
+
+@pytest.mark.asyncio
+async def test_read_lists_every_session_price_with_blanks_as_none() -> None:
+    out = await _service(FakeRepo(prices=SESSIONS)).read(YEAR)
+    assert out.prices == [
+        SessionPriceOut(cm_id=1001, price=4200.0, family_rate_standard=None, family_rate_infant=None),
+        SessionPriceOut(cm_id=1002, price=None, family_rate_standard=900.0, family_rate_infant=300.0),
+        SessionPriceOut(cm_id=1003, price=None, family_rate_standard=None, family_rate_infant=None),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_set_prices_writes_only_the_price_fields() -> None:
+    repo = FakeRepo(prices=SESSIONS)
+    new = [_sp(1001, "4500"), _sp(1002, None, "950", "320")]
+    out = await _service(repo).set_prices(YEAR, new)
+    assert repo.price_writes == [(YEAR, new)]  # the repository is handed prices, never a whole row
+    assert repo.writes == []  # the aid deadline is untouched
+    assert {p.cm_id: p.price for p in out.prices}[1001] == 4500.0
+    assert out.prices[2].cm_id == 1003  # a session not in the body is untouched
+
+
+@pytest.mark.asyncio
+async def test_set_prices_refused_once_round_one_posted() -> None:
+    repo = FakeRepo(prices=SESSIONS, posted=True)
+    invalidate = MagicMock()
+    with pytest.raises(SeasonLockedError):
+        await _service(repo, invalidate).set_prices(YEAR, [_sp(1001, "4500")])
+    assert repo.price_writes == []
+    invalidate.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("std", "infant"), [("900", None), (None, "300")])
+async def test_a_family_rate_needs_both_values(std: str | None, infant: str | None) -> None:
+    repo = FakeRepo(prices=SESSIONS)
+    invalidate = MagicMock()
+    with pytest.raises(PriceValidationError, match="both"):
+        await _service(repo, invalidate).set_prices(YEAR, [_sp(1001, "4500"), _sp(1002, None, std, infant)])
+    assert repo.price_writes == []
+    invalidate.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_session_is_rejected_and_nothing_is_written() -> None:
+    repo = FakeRepo(prices=SESSIONS)
+    with pytest.raises(PriceValidationError, match="9999"):
+        await _service(repo).set_prices(YEAR, [_sp(1001, "4500"), _sp(9999, "100")])
+    assert repo.price_writes == []
+
+
+@pytest.mark.asyncio
+async def test_a_duplicate_session_is_rejected() -> None:
+    repo = FakeRepo(prices=SESSIONS)
+    with pytest.raises(PriceValidationError, match="1001"):
+        await _service(repo).set_prices(YEAR, [_sp(1001, "4500"), _sp(1001, "4600")])
+    assert repo.price_writes == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad", ["0", "-5", "NaN", "Infinity"])
+async def test_a_price_is_above_zero_or_blank(bad: str) -> None:
+    repo = FakeRepo(prices=SESSIONS)
+    for row in (
+        SessionPrice(cm_id=1001, price=D(bad), family_rate_standard=None, family_rate_infant=None),
+        SessionPrice(cm_id=1001, price=None, family_rate_standard=D(bad), family_rate_infant=D("300")),
+    ):
+        with pytest.raises(PriceValidationError, match="above 0"):
+            await _service(repo).set_prices(YEAR, [row])
+    assert repo.price_writes == []
+
+
+@pytest.mark.asyncio
+async def test_a_price_write_clears_the_aid_caches() -> None:
+    repo = FakeRepo(prices=SESSIONS)
+    invalidate = MagicMock()
+    await _service(repo, invalidate).set_prices(YEAR, [_sp(1001, "4500")])
+    invalidate.assert_called_once_with()
+
+
+@pytest.mark.asyncio
+async def test_a_blank_price_is_stored_as_zero_and_a_stored_zero_reads_blank() -> None:
+    """PocketBase number columns are NOT NULL DEFAULT 0, so blank and 0 are the same stored value."""
+    pb = MagicMock()
+    collection = pb.collection.return_value
+    collection.get_full_list.return_value = [
+        SimpleNamespace(id="s1", cm_id=1002, price=0, family_rate_standard=900.5, family_rate_infant=0),
+        SimpleNamespace(id="s0", cm_id=1001, price=4200, family_rate_standard=0, family_rate_infant=0),
+    ]
+    repo = SeasonFactsRepository(pb)
+    assert await repo.fetch_prices(YEAR) == [  # ordered by cm_id
+        SessionPrice(cm_id=1001, price=D("4200"), family_rate_standard=None, family_rate_infant=None),
+        SessionPrice(cm_id=1002, price=None, family_rate_standard=D("900.5"), family_rate_infant=None),
+    ]
+    assert "year = 2027" in collection.get_full_list.call_args.kwargs["query_params"]["filter"]
+    await repo.write_prices(YEAR, [_sp(1002, "950.25", None, None)])
+    collection.update.assert_called_once_with(
+        "s1", {"price": 950.25, "family_rate_standard": 0, "family_rate_infant": 0}
+    )

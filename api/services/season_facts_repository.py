@@ -9,14 +9,16 @@ carry-over script can write a locked season on purpose.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
 from datetime import date
+from decimal import Decimal
 from typing import Any, Final
 
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
 from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.decisions.rounds import fold_rounds
-from bunking.financial_aid.rules.season_facts import SeasonFacts
+from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
 
 DEADLINE_KEY: Final = "aid_application_deadline"
 _CATEGORY: Final = "registration"
@@ -27,6 +29,16 @@ def _filter(year: int) -> str:
         f'category = "{pb_escape(_CATEGORY)}" && subcategory = "{pb_escape(str(year))}" '
         f'&& config_key = "{pb_escape(DEADLINE_KEY)}"'
     )
+
+
+_PRICE_FIELDS: Final = ("price", "family_rate_standard", "family_rate_infant")
+
+
+def _stored(value: object) -> Decimal | None:
+    """A stored 0 (PocketBase's default for an empty number) is blank, never a price of 0."""
+    if not value:
+        return None
+    return Decimal(str(value))
 
 
 class SeasonFactsCorruptError(Exception):
@@ -94,3 +106,31 @@ class SeasonFactsRepository:
             await asyncio.to_thread(collection.update, rows[0].id, payload)
         else:
             await asyncio.to_thread(collection.create, payload)
+
+    async def _session_rows(self, year: int) -> list[Any]:
+        rows: list[Any] = await pb_read(
+            self.pb.collection("camp_sessions").get_full_list, query_params={"filter": f"year = {int(year)}"}
+        )
+        return rows
+
+    async def fetch_prices(self, year: int) -> list[SessionPrice]:
+        """Every camp_sessions row of the year, retired ones included, by cm_id."""
+        rows = await self._session_rows(year)
+        return [
+            SessionPrice(
+                cm_id=int(r.cm_id),
+                price=_stored(getattr(r, "price", 0)),
+                family_rate_standard=_stored(getattr(r, "family_rate_standard", 0)),
+                family_rate_infant=_stored(getattr(r, "family_rate_infant", 0)),
+            )
+            for r in sorted(rows, key=lambda r: int(r.cm_id))
+        ]
+
+    async def write_prices(self, year: int, prices: Sequence[SessionPrice]) -> None:
+        """Write only the three price fields on each named row (blank is stored as 0). Never checks the lock or
+        the rows: the service does."""
+        by_cm_id = {int(r.cm_id): r for r in await self._session_rows(year)}
+        collection = self.pb.collection("camp_sessions")
+        for row in prices:
+            payload = {name: float(getattr(row, name) or 0) for name in _PRICE_FIELDS}
+            await asyncio.to_thread(collection.update, by_cm_id[row.cm_id].id, payload)

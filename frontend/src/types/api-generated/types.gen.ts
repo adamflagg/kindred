@@ -18205,6 +18205,10 @@ export type SeasonFactsOut = {
    * Locked
    */
   locked: boolean
+  /**
+   * Prices
+   */
+  prices: Array<SessionPriceOut>
 }
 
 /**
@@ -18793,6 +18797,62 @@ export type SessionMismatch = {
    * Other Seasons
    */
   other_seasons: Array<number>
+}
+
+/**
+ * SessionPriceIn
+ */
+export type SessionPriceIn = {
+  /**
+   * Cm Id
+   */
+  cm_id: number
+  /**
+   * Price
+   */
+  price: number | null
+  /**
+   * Family Rate Standard
+   */
+  family_rate_standard: number | null
+  /**
+   * Family Rate Infant
+   */
+  family_rate_infant: number | null
+}
+
+/**
+ * SessionPriceOut
+ *
+ * A session's prices in dollars (a float, as every other aid schema sends money); null is blank.
+ */
+export type SessionPriceOut = {
+  /**
+   * Cm Id
+   */
+  cm_id: number
+  /**
+   * Price
+   */
+  price: number | null
+  /**
+   * Family Rate Standard
+   */
+  family_rate_standard: number | null
+  /**
+   * Family Rate Infant
+   */
+  family_rate_infant: number | null
+}
+
+/**
+ * SessionPricesIn
+ */
+export type SessionPricesIn = {
+  /**
+   * Prices
+   */
+  prices: Array<SessionPriceIn>
 }
 
 /**
@@ -31565,6 +31625,38 @@ export type SetAidDeadlineApiSeasonFactsYearAidDeadlinePutResponses = {
 
 export type SetAidDeadlineApiSeasonFactsYearAidDeadlinePutResponse =
   SetAidDeadlineApiSeasonFactsYearAidDeadlinePutResponses[keyof SetAidDeadlineApiSeasonFactsYearAidDeadlinePutResponses]
+
+export type SetSessionPricesApiSeasonFactsYearSessionPricesPutData = {
+  body: SessionPricesIn
+  path: {
+    /**
+     * Year
+     */
+    year: number
+  }
+  query?: never
+  url: '/api/season-facts/{year}/session-prices'
+}
+
+export type SetSessionPricesApiSeasonFactsYearSessionPricesPutErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type SetSessionPricesApiSeasonFactsYearSessionPricesPutError =
+  SetSessionPricesApiSeasonFactsYearSessionPricesPutErrors[keyof SetSessionPricesApiSeasonFactsYearSessionPricesPutErrors]
+
+export type SetSessionPricesApiSeasonFactsYearSessionPricesPutResponses = {
+  /**
+   * Successful Response
+   */
+  200: SeasonFactsOut
+}
+
+export type SetSessionPricesApiSeasonFactsYearSessionPricesPutResponse =
+  SetSessionPricesApiSeasonFactsYearSessionPricesPutResponses[keyof SetSessionPricesApiSeasonFactsYearSessionPricesPutResponses]
 
 export type GetCamperJourneyApiCampersPersonCmIdJourneyGetData = {
   body?: never

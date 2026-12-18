@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 
 from bunking.financial_aid.rules.schema import AidRules
 
@@ -16,6 +17,16 @@ from bunking.financial_aid.rules.schema import AidRules
 class SeasonFacts:
     year: int
     application_deadline: date | None
+
+
+@dataclass(frozen=True)
+class SessionPrice:
+    """One session's three prices; None is "no price entered" (stored as 0, which is never a price)."""
+
+    cm_id: int
+    price: Decimal | None
+    family_rate_standard: Decimal | None
+    family_rate_infant: Decimal | None
 
 
 def with_season_facts(rules: AidRules, facts: SeasonFacts) -> AidRules:

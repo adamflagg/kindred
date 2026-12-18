@@ -1,8 +1,10 @@
 """Layer 1 of the Camperships cache: the season's SYNC-WRITTEN inputs, read whole and joined in Python.
 
-Only the CampMinder sync writes these tables (the classification test pins it), so they change only when
-a sync finishes -- `invalidate_server_caches` clears this cache through kindred#2803's job-to-table map.
-A Camperships write never touches them, which is why a season rebuild after a post (layer 2,
+The CampMinder sync writes these tables (the classification test pins it), so they change when a sync
+finishes -- `invalidate_server_caches` clears this cache through kindred#2803's job-to-table map. The ONE other
+writer is the API's session-price write (#3048, API_WRITTEN_INPUT_TABLES): it touches only the three price
+fields of `camp_sessions`, and it clears every cache itself (`invalidate_server_caches(None)`), so this cache
+never waits on a sync for it. A Camperships write never touches them, which is why a season rebuild after a post (layer 2,
 aid_season_cache.py) reads none of them.
 
 WHOLE-YEAR READS ON PURPOSE. This reverses fetch_enrollment_states' old rule ("never the whole season:
@@ -66,6 +68,10 @@ from api.utils.retired import LIVE_FILTER
 from bunking.logging_config import get_logger
 
 logger = get_logger(__name__)
+
+# The tables below that the API also writes, outside any sync: a session's price (#3048). That write clears the
+# caches itself, which is why it may share a table with the sync.
+API_WRITTEN_INPUT_TABLES: Final[tuple[str, ...]] = ("camp_sessions",)
 
 AID_SYNC_INPUT_TABLES: Final[tuple[str, ...]] = (
     PERSONS,

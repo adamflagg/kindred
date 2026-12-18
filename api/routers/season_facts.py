@@ -6,18 +6,21 @@ Readable by whoever may edit it or see the Camperships rules; writable with regi
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 
-from api.schemas.season_facts import AidDeadlineIn, SeasonFactsOut
+from api.schemas.season_facts import AidDeadlineIn, SeasonFactsOut, SessionPricesIn
 from api.services.season_facts_repository import SeasonFactsRepository
-from api.services.season_facts_service import SeasonFactsService, SeasonLockedError
+from api.services.season_facts_service import PriceValidationError, SeasonFactsService, SeasonLockedError
 from bunking.auth_middleware import AuthUser
+from bunking.financial_aid.rules.season_facts import SessionPrice
 from bunking.rbac.dependencies import require_any_permission, require_permission
 from bunking.rbac.permissions import Permission
 
 from ..dependencies import pb
+from .metrics import invalidate_server_caches
 
 router = APIRouter(prefix="/api/season-facts", tags=["season-facts"])
 
@@ -25,7 +28,9 @@ _Year = Annotated[int, Path(ge=2017, le=2100)]
 
 
 def _service() -> SeasonFactsService:
-    return SeasonFactsService(SeasonFactsRepository(pb))
+    # A price write clears the same caches the deadline's config hook does (None names no sync, so everything that
+    # reads camp_sessions clears).
+    return SeasonFactsService(SeasonFactsRepository(pb), invalidate=lambda: invalidate_server_caches(None))
 
 
 @router.get("/{year}", response_model=SeasonFactsOut)
@@ -46,3 +51,30 @@ async def set_aid_deadline(
         return await _service().set_deadline(year, body.application_deadline)
     except SeasonLockedError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+def _money(value: float | None) -> Decimal | None:
+    return None if value is None else Decimal(str(value))
+
+
+@router.put("/{year}/session-prices", response_model=SeasonFactsOut)
+async def set_session_prices(
+    year: _Year,
+    body: SessionPricesIn,
+    user: AuthUser = Depends(require_permission(Permission.REGISTRATION_MANAGE)),
+) -> SeasonFactsOut:
+    prices = [
+        SessionPrice(
+            cm_id=p.cm_id,
+            price=_money(p.price),
+            family_rate_standard=_money(p.family_rate_standard),
+            family_rate_infant=_money(p.family_rate_infant),
+        )
+        for p in body.prices
+    ]
+    try:
+        return await _service().set_prices(year, prices)
+    except SeasonLockedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except PriceValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
