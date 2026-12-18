@@ -43,7 +43,7 @@ import {
 import type { WeekendStatus } from '../components/weekend'
 import { getCampNameShort } from '../config/branding'
 import { useCurrentYear } from '../hooks/useCurrentYear'
-import { LanderGroup, LanderRow, LanderStatusHead } from '../kit/Lander'
+import { LanderFigure, LanderGroup, LanderRow, LanderStatusHead } from '../kit/Lander'
 import { RetiredMark } from '../kit/RetiredMark'
 import { useWeekendSummary } from '../hooks/useWeekendRoster'
 import type { RosterCountSummary, WeekendSession } from '../types/lodging'
@@ -188,6 +188,37 @@ function WeekendRow({
           <Tent className="text-forest-600 dark:text-forest-400 h-4 w-4 sm:h-5 sm:w-5" />
         )
       }
+      figures={
+        stats && (
+          <>
+            {/* Parties placed */}
+            <LanderFigure column="placed">
+              <Users className="text-primary h-4 w-4 flex-shrink-0" />
+              <span className="tabular-nums">
+                <span className="font-semibold">{stats.placed}</span>
+                <span className="text-muted-foreground">/{stats.parties}</span>
+              </span>
+              <span className="text-muted-foreground text-xs">placed</span>
+            </LanderFigure>
+
+            {/* Spaces — what a party occupies whole */}
+            <LanderFigure column="spaces">
+              <Home className="text-bark-500 dark:text-bark-400 h-4 w-4 flex-shrink-0" />
+              <span className="tabular-nums">{stats.spaces}</span>
+              <span className="text-muted-foreground text-xs">spaces</span>
+            </LanderFigure>
+
+            <LanderFigure column="needCabin">
+              {stats.unplaced > 0 && !isMuted && (
+                <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+                  <AlertCircle className="h-3 w-3" />
+                  {stats.unplaced} need a cabin
+                </span>
+              )}
+            </LanderFigure>
+          </>
+        )
+      }
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -240,36 +271,6 @@ function WeekendRow({
           {qualifier.length > 0 && <span className="truncate">{qualifier}</span>}
         </div>
       </div>
-
-      {stats && (
-        <>
-          {/* Parties placed */}
-          <div className="hidden w-[150px] flex-shrink-0 items-center justify-end gap-1.5 text-sm sm:flex">
-            <Users className="text-primary h-4 w-4 flex-shrink-0" />
-            <span className="tabular-nums">
-              <span className="font-semibold">{stats.placed}</span>
-              <span className="text-muted-foreground">/{stats.parties}</span>
-            </span>
-            <span className="text-muted-foreground text-xs">placed</span>
-          </div>
-
-          {/* Spaces — what a party occupies whole */}
-          <div className="hidden w-[120px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex">
-            <Home className="text-bark-500 dark:text-bark-400 h-4 w-4 flex-shrink-0" />
-            <span className="tabular-nums">{stats.spaces}</span>
-            <span className="text-muted-foreground text-xs">spaces</span>
-          </div>
-
-          <div className="hidden w-[110px] items-center justify-end sm:flex">
-            {stats.unplaced > 0 && !isMuted && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
-                <AlertCircle className="h-3 w-3" />
-                {stats.unplaced} need a cabin
-              </span>
-            )}
-          </div>
-        </>
-      )}
     </LanderRow>
   )
 }

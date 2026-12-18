@@ -20,7 +20,14 @@ import { DEFAULT_BUNK_CAPACITY } from '../utils/capacityConstants'
 import { filterToEnrolled } from '../utils/enrollment'
 import { getFormattedSessionName } from '../utils/sessionDisplay'
 import { formatShortDate } from '../kit/dates'
-import { LanderGroup, LanderRow, LanderStatusHead, type LanderTone } from '../kit/Lander'
+import {
+  LanderFigure,
+  LanderFigureStrip,
+  LanderGroup,
+  LanderRow,
+  LanderStatusHead,
+  type LanderTone,
+} from '../kit/Lander'
 import { getCampNameShort } from '../config/branding'
 import { isMainSession, isEmbeddedSession } from '../utils/sessionTypePredicates'
 import { liveOnly } from '../utils/retired'
@@ -247,6 +254,87 @@ function SessionRow({
           <Tent className="text-forest-600 dark:text-forest-400 h-4 w-4 sm:h-5 sm:w-5" />
         )
       }
+      figures={
+        <>
+          {/* Stats - Desktop: three separate columns */}
+          {stats && !isLoading ? (
+            <>
+              {/* Campers column */}
+              <LanderFigure column="campers">
+                <div className="flex items-center gap-1.5">
+                  <Users className="text-primary h-4 w-4 flex-shrink-0" />
+                  <span className="tabular-nums">
+                    <span className="font-semibold">{stats.assignedCampers}</span>
+                    <span className="text-muted-foreground">/{stats.totalCampers}</span>
+                  </span>
+                </div>
+                <div className="flex items-center gap-1 text-xs">
+                  <svg
+                    className="h-3.5 w-3.5 flex-shrink-0 text-blue-600 dark:text-blue-400"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                  >
+                    <circle cx="12" cy="4" r="3" />
+                    <path d="M12 8c-2.5 0-4 1.5-4 3v5h2v6h4v-6h2v-5c0-1.5-1.5-3-4-3z" />
+                  </svg>
+                  <span className="text-muted-foreground tabular-nums">
+                    {stats.sexDistribution.M}
+                  </span>
+                  <svg
+                    className="ml-0.5 h-3.5 w-3.5 flex-shrink-0 text-pink-600 dark:text-pink-400"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                  >
+                    <circle cx="12" cy="4" r="3" />
+                    <path d="M12 8c-3 0-5 1.5-5 3l2 7h2v4h2v-4h2l2-7c0-1.5-2-3-5-3z" />
+                  </svg>
+                  <span className="text-muted-foreground tabular-nums">
+                    {stats.sexDistribution.F}
+                  </span>
+                </div>
+              </LanderFigure>
+
+              {/* Cabins column - centered */}
+              <LanderFigure column="cabins">
+                <Home className="text-bark-500 dark:text-bark-400 h-4 w-4 flex-shrink-0" />
+                <span className="tabular-nums">{stats.totalBunks}</span>
+                <BedDouble className="text-muted-foreground h-3.5 w-3.5 flex-shrink-0" />
+                <span className="text-muted-foreground tabular-nums">{stats.totalCapacity}</span>
+              </LanderFigure>
+
+              {/* New/Returning column */}
+              <LanderFigure column="newRet">
+                <span className="font-medium tabular-nums">{stats.newCampers}</span>
+                <span>new</span>
+                <span className="mx-0.5">/</span>
+                <span className="font-medium tabular-nums">{stats.returningCampers}</span>
+                <span>ret</span>
+              </LanderFigure>
+            </>
+          ) : isLoading ? (
+            <LanderFigure column="pending">
+              <div className="spinner-lodge h-4 w-4" />
+            </LanderFigure>
+          ) : (
+            <LanderFigure column="blank" />
+          )}
+
+          {/* Badges - Fixed width container for alignment */}
+          <LanderFigure column="badges">
+            {stats && stats.unassignedCampers > 0 && status === 'upcoming' && (
+              <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+                <AlertCircle className="h-3 w-3" />
+                {stats.unassignedCampers}
+              </span>
+            )}
+            {stats && stats.pendingReviewCount > 0 && status === 'upcoming' && (
+              <span className="inline-flex rounded-lg bg-purple-100 px-2 py-1 text-xs font-semibold text-purple-700 dark:bg-purple-900/50 dark:text-purple-300">
+                {stats.pendingReviewCount} review
+              </span>
+            )}
+          </LanderFigure>
+        </>
+      }
     >
       {/* Session Name & Dates */}
       <div className="min-w-0 flex-1">
@@ -273,7 +361,7 @@ function SessionRow({
 
         {/* Mobile Stats Row */}
         {stats && !isLoading && (
-          <div className="text-muted-foreground mt-1.5 flex items-center gap-3 text-[11px] sm:hidden">
+          <LanderFigureStrip>
             <span className="flex items-center gap-1">
               <Users className="text-primary h-3 w-3" />
               <span className="text-foreground font-medium tabular-nums">
@@ -291,81 +379,7 @@ function SessionRow({
                 {stats.unassignedCampers}
               </span>
             )}
-          </div>
-        )}
-      </div>
-
-      {/* Stats - Desktop: three separate columns */}
-      {stats && !isLoading ? (
-        <>
-          {/* Campers column */}
-          <div className="hidden w-[200px] flex-shrink-0 items-center justify-end gap-3 text-sm sm:flex">
-            <div className="flex items-center gap-1.5">
-              <Users className="text-primary h-4 w-4 flex-shrink-0" />
-              <span className="tabular-nums">
-                <span className="font-semibold">{stats.assignedCampers}</span>
-                <span className="text-muted-foreground">/{stats.totalCampers}</span>
-              </span>
-            </div>
-            <div className="flex items-center gap-1 text-xs">
-              <svg
-                className="h-3.5 w-3.5 flex-shrink-0 text-blue-600 dark:text-blue-400"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <circle cx="12" cy="4" r="3" />
-                <path d="M12 8c-2.5 0-4 1.5-4 3v5h2v6h4v-6h2v-5c0-1.5-1.5-3-4-3z" />
-              </svg>
-              <span className="text-muted-foreground tabular-nums">{stats.sexDistribution.M}</span>
-              <svg
-                className="ml-0.5 h-3.5 w-3.5 flex-shrink-0 text-pink-600 dark:text-pink-400"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-              >
-                <circle cx="12" cy="4" r="3" />
-                <path d="M12 8c-3 0-5 1.5-5 3l2 7h2v4h2v-4h2l2-7c0-1.5-2-3-5-3z" />
-              </svg>
-              <span className="text-muted-foreground tabular-nums">{stats.sexDistribution.F}</span>
-            </div>
-          </div>
-
-          {/* Cabins column - centered */}
-          <div className="hidden w-[160px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex">
-            <Home className="text-bark-500 dark:text-bark-400 h-4 w-4 flex-shrink-0" />
-            <span className="tabular-nums">{stats.totalBunks}</span>
-            <BedDouble className="text-muted-foreground h-3.5 w-3.5 flex-shrink-0" />
-            <span className="text-muted-foreground tabular-nums">{stats.totalCapacity}</span>
-          </div>
-
-          {/* New/Returning column */}
-          <div className="text-muted-foreground hidden w-[140px] flex-shrink-0 items-center justify-start gap-1 text-xs sm:flex">
-            <span className="font-medium tabular-nums">{stats.newCampers}</span>
-            <span>new</span>
-            <span className="mx-0.5">/</span>
-            <span className="font-medium tabular-nums">{stats.returningCampers}</span>
-            <span>ret</span>
-          </div>
-        </>
-      ) : isLoading ? (
-        <div className="hidden w-[500px] flex-shrink-0 items-center justify-center sm:flex">
-          <div className="spinner-lodge h-4 w-4" />
-        </div>
-      ) : (
-        <div className="hidden w-[500px] flex-shrink-0 sm:block" />
-      )}
-
-      {/* Badges - Fixed width container for alignment */}
-      <div className="hidden w-[140px] items-center justify-end gap-2 sm:flex">
-        {stats && stats.unassignedCampers > 0 && status === 'upcoming' && (
-          <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
-            <AlertCircle className="h-3 w-3" />
-            {stats.unassignedCampers}
-          </span>
-        )}
-        {stats && stats.pendingReviewCount > 0 && status === 'upcoming' && (
-          <span className="inline-flex rounded-lg bg-purple-100 px-2 py-1 text-xs font-semibold text-purple-700 dark:bg-purple-900/50 dark:text-purple-300">
-            {stats.pendingReviewCount} review
-          </span>
+          </LanderFigureStrip>
         )}
       </div>
     </LanderRow>

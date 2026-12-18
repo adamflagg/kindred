@@ -3,7 +3,15 @@ import { Tent } from 'lucide-react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { LanderGroup, LanderRow, LanderStatusHead, type LanderTone } from './Lander'
+import {
+  LanderFigure,
+  LanderFigureStrip,
+  LanderGroup,
+  LanderRow,
+  LanderStatusHead,
+  type LanderFigureColumn,
+  type LanderTone,
+} from './Lander'
 
 const set = (s: string) => new Set(s.split(/\s+/).filter(Boolean))
 const classSet = (el: Element) => set(el.getAttribute('class') ?? '')
@@ -159,5 +167,80 @@ describe('Lander', () => {
     const chevron = link.firstElementChild!.lastElementChild!
     expectSuperset(chevron, 'h-5 w-5 flex-shrink-0 transition-colors')
     expect(classSet(chevron).has('group-hover:translate-x-0.5')).toBe(false)
+  })
+
+  it('figures slot: drawn after the body and before the chevron', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <LanderRow
+          variant="summer"
+          to="/summer/session/session-2"
+          className=""
+          tileClass="bg-forest-100"
+          icon={<Tent />}
+          figures={
+            <>
+              <LanderFigure column="cabins">
+                <span>4</span>
+              </LanderFigure>
+              <LanderFigure column="badges" />
+            </>
+          }
+        >
+          <div>Session 2</div>
+        </LanderRow>
+      </MemoryRouter>
+    )
+    const inner = container.querySelector('a')!.firstElementChild!
+    const kids = Array.from(inner.children)
+    expect(kids).toHaveLength(5)
+    expect(kids[1]!.textContent).toBe('Session 2')
+    expectClasses(
+      kids[2]!,
+      'hidden w-[160px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex'
+    )
+    expect(kids[2]!.textContent).toBe('4')
+    expectClasses(kids[3]!, 'hidden w-[140px] items-center justify-end gap-2 sm:flex')
+    expect(kids[3]!.childNodes).toHaveLength(0)
+    expect(kids[4]!.tagName.toLowerCase()).toBe('svg')
+  })
+
+  // Each column's class string, token for token, as SessionList / WeekendSessionList drew it.
+  const COLUMNS: ReadonlyArray<readonly [LanderFigureColumn, string]> = [
+    ['campers', 'hidden w-[200px] flex-shrink-0 items-center justify-end gap-3 text-sm sm:flex'],
+    [
+      'cabins',
+      'hidden w-[160px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex',
+    ],
+    [
+      'newRet',
+      'text-muted-foreground hidden w-[140px] flex-shrink-0 items-center justify-start gap-1 text-xs sm:flex',
+    ],
+    ['pending', 'hidden w-[500px] flex-shrink-0 items-center justify-center sm:flex'],
+    ['blank', 'hidden w-[500px] flex-shrink-0 sm:block'],
+    ['badges', 'hidden w-[140px] items-center justify-end gap-2 sm:flex'],
+    ['placed', 'hidden w-[150px] flex-shrink-0 items-center justify-end gap-1.5 text-sm sm:flex'],
+    [
+      'spaces',
+      'hidden w-[120px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex',
+    ],
+    ['needCabin', 'hidden w-[110px] items-center justify-end sm:flex'],
+  ]
+  it.each(COLUMNS)('figure column %s keeps its class string', (column, classes) => {
+    const { container } = render(<LanderFigure column={column} />)
+    const el = container.firstElementChild!
+    expect(el.tagName.toLowerCase()).toBe('div')
+    expectClasses(el, classes)
+  })
+
+  it('figure strip: the mobile stats row', () => {
+    const { container } = render(
+      <LanderFigureStrip>
+        <span>3</span>
+      </LanderFigureStrip>
+    )
+    const el = container.firstElementChild!
+    expectClasses(el, 'text-muted-foreground mt-1.5 flex items-center gap-3 text-[11px] sm:hidden')
+    expect(el.textContent).toBe('3')
   })
 })

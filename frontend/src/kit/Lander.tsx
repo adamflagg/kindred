@@ -5,7 +5,9 @@ import { Link } from 'react-router'
 /**
  * Session lander. PROVISIONAL (kit capture 13): captured as-is from components/SessionList.tsx
  * (summer) and pages/WeekendSessionList.tsx (Family Camp). The status tone maps, labels and icons
- * stay in the pages and come in as props; the row body (name, dates, stats, badges) is children.
+ * stay in the pages and come in as props; the row body (name, dates) is children, and the figure
+ * columns go in the row's `figures` slot as `LanderFigure` cells (their icons and numbers stay in
+ * the pages).
  */
 
 export interface LanderTone {
@@ -87,6 +89,7 @@ export function LanderRow({
   tileClass,
   icon,
   children,
+  figures,
 }: {
   readonly variant: LanderVariant
   readonly to: string
@@ -95,8 +98,10 @@ export function LanderRow({
   /** The tile's tone. */
   readonly tileClass: string
   readonly icon: ReactNode
-  /** Everything between the tile and the chevron. */
+  /** The row body: everything between the tile and the figure columns. */
   readonly children: ReactNode
+  /** The figure columns, drawn after the body and before the chevron (`LanderFigure` cells). */
+  readonly figures?: ReactNode
 }) {
   return (
     <Link to={to} className={`group block transition-all duration-200 ${className}`}>
@@ -107,8 +112,58 @@ export function LanderRow({
           {icon}
         </div>
         {children}
+        {figures}
         <ChevronRight className={CHEVRON[variant]} />
       </div>
     </Link>
+  )
+}
+
+/**
+ * The figure columns of a lander row. Summer: `campers`, `cabins`, `newRet`, the `pending` /
+ * `blank` placeholders that stand in for all three, and `badges`. Family Camp: `placed`,
+ * `spaces`, `needCabin`.
+ */
+export type LanderFigureColumn =
+  | 'campers'
+  | 'cabins'
+  | 'newRet'
+  | 'pending'
+  | 'blank'
+  | 'badges'
+  | 'placed'
+  | 'spaces'
+  | 'needCabin'
+
+const FIGURE: Record<LanderFigureColumn, string> = {
+  campers: 'hidden w-[200px] flex-shrink-0 items-center justify-end gap-3 text-sm sm:flex',
+  cabins: 'hidden w-[160px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex',
+  newRet:
+    'text-muted-foreground hidden w-[140px] flex-shrink-0 items-center justify-start gap-1 text-xs sm:flex',
+  pending: 'hidden w-[500px] flex-shrink-0 items-center justify-center sm:flex',
+  blank: 'hidden w-[500px] flex-shrink-0 sm:block',
+  badges: 'hidden w-[140px] items-center justify-end gap-2 sm:flex',
+  placed: 'hidden w-[150px] flex-shrink-0 items-center justify-end gap-1.5 text-sm sm:flex',
+  spaces: 'hidden w-[120px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex',
+  needCabin: 'hidden w-[110px] items-center justify-end sm:flex',
+}
+
+/** One desktop figure column in a lander row's `figures` slot. */
+export function LanderFigure({
+  column,
+  children,
+}: {
+  readonly column: LanderFigureColumn
+  readonly children?: ReactNode
+}) {
+  return <div className={FIGURE[column]}>{children}</div>
+}
+
+/** The summer row's mobile stats line, under the dates inside the row body. */
+export function LanderFigureStrip({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className="text-muted-foreground mt-1.5 flex items-center gap-3 text-[11px] sm:hidden">
+      {children}
+    </div>
   )
 }

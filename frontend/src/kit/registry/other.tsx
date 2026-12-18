@@ -4,7 +4,15 @@ import { DisclosureButton, DisclosureDetails, DisclosureSection } from '../Discl
 import { Avatar, AvatarMini, InitialTile, type InitialTileSize } from '../Avatar'
 import { Keycap } from '../Keycap'
 import { KeyValueBlock, KeyValueGroup, KeyValueList, KeyValueRow } from '../KeyValue'
-import { LanderGroup, LanderRow, LanderStatusHead, type LanderTone } from '../Lander'
+import {
+  LanderFigure,
+  LanderFigureStrip,
+  LanderGroup,
+  LanderRow,
+  LanderStatusHead,
+  type LanderFigureColumn,
+  type LanderTone,
+} from '../Lander'
 import { PagerInline } from '../PagerInline'
 import { SplitPane } from '../SplitPane'
 import { TimelineDot, TimelineGrid, TimelineRail, type TimelineRow } from '../Timeline'
@@ -12,6 +20,32 @@ import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
 // Registry file: specimens are functions returning elements, no class strings, no network.
+
+const SUMMER_LIST = 'frontend/src/components/SessionList.tsx'
+const WEEKEND_LIST = 'frontend/src/pages/WeekendSessionList.tsx'
+
+const figure = (
+  column: LanderFigureColumn,
+  kebab: string,
+  origin: string,
+  nearest: string[],
+  note: string,
+  body: string | undefined
+): KitEntry => ({
+  id: `lander.figure-${kebab}`,
+  family: 'lander',
+  export: 'LanderFigure',
+  variant: column,
+  status: 'provisional',
+  origin: [origin],
+  nearest,
+  note,
+  specimen: () => (
+    <LanderFigure column={column}>
+      {body === undefined ? undefined : <span>{body}</span>}
+    </LanderFigure>
+  ),
+})
 
 const tile = (
   id: string,
@@ -330,6 +364,86 @@ export const entries: KitEntry[] = [
       >
         <div>Family Camp 1</div>
       </LanderRow>
+    ),
+  },
+  figure(
+    'campers',
+    'campers',
+    SUMMER_LIST,
+    ['lander.figure-placed'],
+    'w-[200px], right-aligned, gap-3',
+    '12/14'
+  ),
+  figure('cabins', 'cabins', SUMMER_LIST, ['lander.figure-spaces'], 'w-[160px], centred', '4 · 48'),
+  figure(
+    'newRet',
+    'new-ret',
+    SUMMER_LIST,
+    ['lander.figure-cabins'],
+    'w-[140px], muted text-xs, left-aligned',
+    '5 new / 9 ret'
+  ),
+  figure(
+    'pending',
+    'pending',
+    SUMMER_LIST,
+    ['lander.figure-blank'],
+    'w-[500px] stand-in for the three columns while statistics load',
+    undefined
+  ),
+  figure(
+    'blank',
+    'blank',
+    SUMMER_LIST,
+    ['lander.figure-pending'],
+    'w-[500px] empty block when a card has no statistics',
+    undefined
+  ),
+  figure(
+    'badges',
+    'badges',
+    SUMMER_LIST,
+    ['lander.figure-need-cabin'],
+    'w-[140px] chip column, no flex-shrink-0',
+    '2 review'
+  ),
+  figure(
+    'placed',
+    'placed',
+    WEEKEND_LIST,
+    ['lander.figure-campers'],
+    'w-[150px], right-aligned, gap-1.5',
+    '50/60 placed'
+  ),
+  figure(
+    'spaces',
+    'spaces',
+    WEEKEND_LIST,
+    ['lander.figure-cabins'],
+    'w-[120px], centred',
+    '79 spaces'
+  ),
+  figure(
+    'needCabin',
+    'need-cabin',
+    WEEKEND_LIST,
+    ['lander.figure-badges'],
+    'w-[110px] chip column, no flex-shrink-0, no gap',
+    '10 need a cabin'
+  ),
+  {
+    id: 'lander.figure-strip',
+    family: 'lander',
+    export: 'LanderFigureStrip',
+    status: 'provisional',
+    origin: [SUMMER_LIST],
+    nearest: ['lander.figure-campers'],
+    note: 'summer mobile stats line under the dates, sm:hidden',
+    specimen: () => (
+      <LanderFigureStrip>
+        <span>12/14</span>
+        <span>4</span>
+      </LanderFigureStrip>
     ),
   },
   {
