@@ -405,7 +405,15 @@ func main() {
 		Priority: 999,
 	})
 
-	os.Args = withAllowedOrigins(os.Args, os.Getenv(allowedOriginsEnv))
+	if origins := strings.TrimSpace(os.Getenv(allowedOriginsEnv)); origins != "" {
+		before := len(os.Args)
+		os.Args = withAllowedOrigins(os.Args, origins)
+		if len(os.Args) > before {
+			slog.Info("PocketBase origins restricted", "origins", origins)
+		} else {
+			slog.Warn(allowedOriginsEnv + " is set but was not applied (no serve command, or --origins already given)")
+		}
+	}
 
 	if err := app.Start(); err != nil {
 		slog.Error("Failed to start application", "error", err)
@@ -626,12 +634,19 @@ func withAllowedOrigins(args []string, value string) []string {
 	if len(parts) == 0 || len(args) < 2 || args[1] != "serve" {
 		return args
 	}
-	for _, a := range args[2:] {
+	// Flags go before a "--" terminator, which would otherwise turn them
+	// into positional arguments of serve.
+	end := len(args)
+	for i, a := range args[2:] {
+		if a == "--" && end == len(args) {
+			end = i + 2
+		}
 		if a == "--origins" || strings.HasPrefix(a, "--origins=") {
 			return args
 		}
 	}
 	out := make([]string, 0, len(args)+1)
-	out = append(out, args...)
-	return append(out, "--origins="+strings.Join(parts, ","))
+	out = append(out, args[:end]...)
+	out = append(out, "--origins="+strings.Join(parts, ","))
+	return append(out, args[end:]...)
 }

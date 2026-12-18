@@ -37,6 +37,11 @@ func TestWithAllowedOrigins(t *testing.T) {
 			[]string{"pocketbase", "serve", "--origins", "https://x.example.test"},
 		},
 		{
+			"flag goes before a double-dash terminator",
+			[]string{"pocketbase", "serve", "--", "example.test"}, "https://app.example.test",
+			[]string{"pocketbase", "serve", "--origins=https://app.example.test", "--", "example.test"},
+		},
+		{
 			"other subcommands untouched",
 			[]string{"pocketbase", "migrate", "up"}, "https://app.example.test",
 			[]string{"pocketbase", "migrate", "up"},
