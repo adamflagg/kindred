@@ -56,6 +56,7 @@ import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { BunkingRequestMark } from './BunkingRequestMark'
 import { linkedRequest } from './bunkingRequest'
 import type { Decision } from './PushWriteInsModal'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 export interface PushDecisionDeckProps {
   /** Pre-filtered by the caller to `cls === 'conflict' || cls === 'remove'`. */
@@ -728,7 +729,12 @@ export function PushDecisionDeck({
         <p className="text-muted-foreground text-sm">
           {`${String(decidedCount)} / ${String(buildings.length)} decided`}
         </p>
-        <button type="button" className="btn-primary" disabled={pushDisabled} onClick={onPush}>
+        <button
+          type="button"
+          className={BUTTON_LOOK.lodgePrimary}
+          disabled={pushDisabled}
+          onClick={onPush}
+        >
           Push
         </button>
       </div>

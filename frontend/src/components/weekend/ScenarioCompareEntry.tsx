@@ -30,6 +30,7 @@ import { GitCompare } from 'lucide-react'
 import { useState } from 'react'
 
 import { ScenarioCompareModal } from './ScenarioCompareModal'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 interface ScenarioCompareEntryProps {
   year: number
@@ -64,7 +65,7 @@ export function ScenarioCompareEntry({
         // button), so the two surfaces' buttons are the same size and shape.
         // `flex-shrink-0` is the one addition: this header wraps where
         // summer's does not, and a squashed label is worse than a wrap.
-        className="btn-secondary flex flex-shrink-0 items-center gap-1.5 px-3 py-2 text-sm"
+        className={`${BUTTON_LOOK.lodgeSecondaryIcon} flex-shrink-0`}
       >
         <GitCompare className="h-4 w-4" />
         Compare with CampMinder

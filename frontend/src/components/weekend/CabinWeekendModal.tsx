@@ -16,11 +16,12 @@ import { Link } from 'react-router'
 
 import { useSessionAttributionQueue } from '../../hooks/useSessionAttributionQueue'
 import type { RosterPartyRow } from '../../types/lodging'
-import { BUTTON_PRIMARY, BUTTON_SECONDARY, LABEL } from '../admin/lodging/lodgingStyles'
+import { LABEL } from '../admin/lodging/lodgingStyles'
 import { SessionAttributionRow } from '../admin/lodging/SessionAttributionRow'
 import { partyFamilyLabel } from './householdIdentity'
 import { Modal } from '../../kit/Modal'
 import { Chip } from '../../kit/Chip'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 export interface CabinWeekendModalProps {
   isOpen: boolean
@@ -162,10 +163,14 @@ export function CabinWeekendModal({
         )}
 
         <div className="border-border/50 flex flex-wrap items-center gap-2 border-t pt-4">
-          <Link to="/manage/lodging/attribution" onClick={onClose} className={BUTTON_SECONDARY}>
+          <Link
+            to="/manage/lodging/attribution"
+            onClick={onClose}
+            className={BUTTON_LOOK.outlineMd}
+          >
             See the full list
           </Link>
-          <button type="button" onClick={onClose} className={`${BUTTON_PRIMARY} ml-auto`}>
+          <button type="button" onClick={onClose} className={`${BUTTON_LOOK.solidMd} ml-auto`}>
             Done
           </button>
         </div>

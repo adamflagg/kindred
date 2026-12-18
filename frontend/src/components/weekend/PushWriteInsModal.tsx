@@ -69,6 +69,7 @@ import { StatTile } from '../../kit/Tiles'
 import { PushDecisionDeck } from './PushDecisionDeck'
 import { decisionsNeeded, pushableRows } from './pushCounts'
 import { VERDICT_TONE } from './verdictTone'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 /** Which screen the modal is showing. */
 export type PushStage = 'report' | 'deck' | 'done'
@@ -247,13 +248,13 @@ function ReportScreen({
       </div>
       <div className="flex justify-end">
         {decisionCount > 0 ? (
-          <button type="button" className="btn-primary" onClick={onReview}>
+          <button type="button" className={BUTTON_LOOK.lodgePrimary} onClick={onReview}>
             {`Review ${String(decisionCount)} decision${decisionCount === 1 ? '' : 's'} →`}
           </button>
         ) : (
           <button
             type="button"
-            className="btn-primary disabled:cursor-not-allowed disabled:opacity-50"
+            className={BUTTON_LOOK.lodgePrimaryDim}
             disabled={isPushing}
             onClick={onPush}
           >
@@ -358,7 +359,7 @@ function PushSuccessScreen({
       <div className="flex justify-end">
         <button
           type="button"
-          className="btn-secondary disabled:cursor-not-allowed disabled:opacity-50"
+          className={BUTTON_LOOK.lodgeSecondaryDim}
           disabled={isUnpushing}
           onClick={onUnpush}
         >
@@ -382,7 +383,7 @@ function UnpushSuccessScreen({
         {`Unpushed — restored ${String(result.restored)}, deleted ${String(result.deleted)}.`}
       </p>
       <div className="flex justify-end">
-        <button type="button" className="btn-secondary" onClick={onBackToReport}>
+        <button type="button" className={BUTTON_LOOK.lodgeSecondary} onClick={onBackToReport}>
           Back to report
         </button>
       </div>
