@@ -616,7 +616,16 @@ describe('plan 08 capture: summer drawers', () => {
   })
 
   it('drawer/solver-run', () => {
-    const { container } = rtlRender(<DrillDownDrawer run={RUN} onClose={vi.fn()} />)
-    expectFixture('drawer', 'solver-run', framed(container))
+    // The run time renders in local time ("3:14 AM" is 10:14Z in Pacific). Pin the zone so the fixture
+    // holds on a UTC runner; the vmForks pool honours the assignment (src/test/processEnvTz.test.ts).
+    const originalTz = process.env['TZ']
+    process.env['TZ'] = 'America/Los_Angeles'
+    try {
+      const { container } = rtlRender(<DrillDownDrawer run={RUN} onClose={vi.fn()} />)
+      expectFixture('drawer', 'solver-run', framed(container))
+    } finally {
+      if (originalTz === undefined) delete process.env['TZ']
+      else process.env['TZ'] = originalTz
+    }
   })
 })

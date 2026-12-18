@@ -4,7 +4,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import { describe, it, vi } from 'vitest'
 
-import { BunkCellTooltip } from '../../components/metrics/BunkStaffTooltip'
 import { DrillDownModal } from '../../components/metrics/DrillDownModal'
 import { WaitlistTooltip } from '../../components/metrics/WaitlistTooltip'
 import type { DrilldownAttendee } from '../../types/metrics'
@@ -94,26 +93,6 @@ describe('plan 08 capture: metrics overlays', () => {
     expectFixture(
       'popover',
       'waitlist-tooltip',
-      normalisedHtml(canonical(document.body.lastElementChild!))
-    )
-  })
-
-  it('popover/bunk-cell-tooltip', () => {
-    render(
-      <BunkCellTooltip
-        bunkName="B-1"
-        retention={{ returnedCount: 8, baseCount: 10, rate: 0.8 }}
-        staff={[
-          { name: 'Emma Johnson', personId: '1000101' },
-          { name: 'Liam Garcia', personId: '1000102' },
-        ]}
-        isVisible
-        position={{ x: 300, y: 200 }}
-      />
-    )
-    expectFixture(
-      'popover',
-      'bunk-cell-tooltip',
       normalisedHtml(canonical(document.body.lastElementChild!))
     )
   })

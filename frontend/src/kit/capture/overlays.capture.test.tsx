@@ -422,20 +422,31 @@ describe('plan 08 capture: popovers', () => {
   })
 
   it('popover/map-unit', () => {
-    const unit = unitRow({ write_ins: [cover()], occupant_name: 'Emma Johnson' })
-    const mapUnit: MapUnit = {
+    // A cluster (two or more units) is what renders the bordered menu rows: one unit holds a write-in,
+    // the other a rostered family, so both row looks are in the fixture.
+    const mark = (unit: LodgingUnitRow, parties: RosterPartyRow[], x: number): MapUnit => ({
       unit,
-      parties: [party('Johnson')],
+      parties,
       consent: null,
       hue: 'hsl(160 45% 42%)',
-      buildingCode: unit.code,
+      buildingCode: 'cedar',
       roomCount: 1,
       capacity: unit.sleeps ?? null,
       spanWidth: 0,
-      x: 0.4,
+      x,
       y: 0.5,
-    }
-    render(<MapUnitPopover units={[mapUnit]} hue="hsl(160 45% 42%)" onOpenParty={vi.fn()} />)
+    })
+    const writeInUnit = unitRow({ write_ins: [cover()], occupant_name: 'Emma Johnson' })
+    const familyUnit = unitRow({ unit_id: 'u2', code: 'cedar-2', name: 'Cedar 2' })
+    render(
+      <MapUnitPopover
+        units={[mark(writeInUnit, [], 0.4), mark(familyUnit, [party('Johnson')], 0.5)]}
+        hue="hsl(160 45% 42%)"
+        onOpenParty={vi.fn()}
+      />
+    )
+    expect(screen.getByTestId('map-popover-writein')).toBeInTheDocument()
+    expect(screen.getByTestId('map-popover-family')).toBeInTheDocument()
     expectFixture(
       'popover',
       'map-unit',
