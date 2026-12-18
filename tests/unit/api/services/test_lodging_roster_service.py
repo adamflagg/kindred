@@ -10857,3 +10857,59 @@ class TestWriteInBunkingRequest:
 
         assert all(c.bunking_request is None for c in roster.units[0].write_ins)
         repo.fetch_jotform_bunking_rows.assert_not_called()
+
+
+class TestLastYearFamilyLiveCabinsByLineage:
+    """Session lineages PR7: with two weekends last season, the card shows the board session's lineage weekend."""
+
+    class _Names:
+        def display_name_for_unit_ids(self, units: list[str]) -> str:
+            return ", ".join(units)
+
+    @staticmethod
+    def _enrolled(session_cm_id: int, end: str) -> Any:
+        return SimpleNamespace(
+            year=2026,
+            expand={
+                "person": SimpleNamespace(household_id=700),
+                "session": SimpleNamespace(cm_id=session_cm_id, end_date=f"{end} 07:00:00.000Z"),
+            },
+        )
+
+    @staticmethod
+    def _live(session_cm_id: int, unit: str) -> Any:
+        return SimpleNamespace(year=2026, household_cm_id=700, session_cm_id=session_cm_id, units=[unit])
+
+    @staticmethod
+    def _session(year: int, cm_id: int, day: str) -> Any:
+        return SimpleNamespace(
+            year=year, cm_id=cm_id, name=f"Weekend {cm_id}", session_type="family", start_date=day, end_date=day
+        )
+
+    def _run(self, lineages: Any) -> dict[int, str]:
+        from api.services.lodging_roster_service import _last_year_family_live_cabins
+
+        enrolled = [self._enrolled(9100001, "2026-06-07"), self._enrolled(9100002, "2026-06-14")]
+        live = [self._live(9100001, "Ridge A"), self._live(9100002, "Lake B")]
+        return _last_year_family_live_cabins(
+            enrolled,
+            live,
+            self._Names(),
+            year=2026,
+            board_session_cm_id=9100011,
+            lineages=lineages,  # type: ignore[arg-type]
+        )
+
+    def test_the_renumbered_board_reads_its_lineage_weekend(self) -> None:
+        from bunking.session_lineage import LineageRow, SessionLineages
+
+        sessions = [
+            self._session(2026, 9100001, "2026-06-05"),
+            self._session(2026, 9100002, "2026-06-12"),
+            self._session(2027, 9100011, "2027-06-04"),
+        ]
+        rows = [LineageRow(2026, 9100001, "FC1"), LineageRow(2026, 9100002, "FC2"), LineageRow(2027, 9100011, "FC1")]
+        assert self._run(SessionLineages(rows, sessions)) == {700: "Ridge A"}
+
+    def test_without_a_resolver_the_latest_ending_weekend_wins(self) -> None:
+        assert self._run(None) == {700: "Lake B"}

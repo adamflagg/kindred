@@ -89,12 +89,15 @@ from api.services.person_housing_rules import (
     adult_weekends_from_rows,
     cabin_values_from_rows,
     enrolled_sessions_by_year,
+    last_year_session_cm_ids,
     live_cabins_for_year,
     live_names,
     named_adult_cabins,
     pick_year_cabin,
 )
+from api.services.session_lineage_loader import load_session_lineages
 from bunking.logging_config import get_logger
+from bunking.session_lineage import SessionLineages
 from bunking.sync.bunk_request_processor.shared.nickname_groups import is_nickname_of
 
 if TYPE_CHECKING:
@@ -691,6 +694,7 @@ def _last_year_adult_cabins(
     year: int,
     board_session_cm_id: int,
     live_rows: Sequence[Any] = (),
+    lineages: SessionLineages | None = None,
 ) -> dict[int, str]:
     """Each adult-weekend guest's cabin in `year`, keyed by person cm_id
     (kindred#2767).
@@ -712,6 +716,10 @@ def _last_year_adult_cabins(
     attendance_by_person = _by_party(attendee_rows, lambda row: _i(row, "person_id"))
     live_by_person = _by_party(live_rows, lambda row: _i(row, "person_cm_id"))
 
+    # The board's own run in `year` by lineage, resolved once for the whole cohort. `year` is the PRIOR
+    # season, so the board's season is `year + 1`.
+    lineage_ids = last_year_session_cm_ids(lineages, board_year=year + 1, board_cm_id=board_session_cm_id, season=year)
+
     out: dict[int, str] = {}
     for person_cm_id in set(values_by_person) | set(live_by_person):
         attendance = attendance_by_person.get(person_cm_id, [])
@@ -726,7 +734,13 @@ def _last_year_adult_cabins(
             housing_names.display_name,
             enrolled_sessions_by_year(attendance),
         )
-        picked = pick_year_cabin(cabins, weekends, year=year, prefer_session_cm_id=board_session_cm_id)
+        picked = pick_year_cabin(
+            cabins,
+            weekends,
+            year=year,
+            prefer_session_cm_id=board_session_cm_id,
+            lineage_session_cm_ids=lineage_ids,
+        )
         if picked is not None and picked.cabin_name:
             out[person_cm_id] = picked.cabin_name
     return out
@@ -739,6 +753,7 @@ def _last_year_family_live_cabins(
     *,
     year: int,
     board_session_cm_id: int,
+    lineages: SessionLineages | None = None,
 ) -> dict[int, str]:
     """Each household's cabin in `year` from the CampMinder layer, keyed by
     household cm_id -- only for a household every one of whose ENROLLED
@@ -748,6 +763,8 @@ def _last_year_family_live_cabins(
     id every season), else the latest-ending one, as on the adult card."""
     enrolled_by_household = _by_party(enrolled_rows, lambda row: _expanded_cm_id(row, "person", "household_id"))
     live_by_household = _by_party(live_rows, lambda row: _i(row, "household_cm_id"))
+
+    lineage_ids = last_year_session_cm_ids(lineages, board_year=year + 1, board_cm_id=board_session_cm_id, season=year)
 
     out: dict[int, str] = {}
     for household_cm_id, rows in live_by_household.items():
@@ -773,6 +790,7 @@ def _last_year_family_live_cabins(
             weekends,
             year=year,
             prefer_session_cm_id=board_session_cm_id,
+            lineage_session_cm_ids=lineage_ids,
         )
         if picked is not None:
             out[household_cm_id] = picked.cabin_name
@@ -2293,6 +2311,19 @@ class LodgingRosterService:
     def __init__(self, repository: LodgingRepository) -> None:
         self.repository = repository
 
+    async def _lineages_or_none(self) -> SessionLineages | None:
+        """The session lineage resolver, or None when it cannot be read.
+
+        Same degrade as `_fetch_session_statuses_or_active`: this sits in a TaskGroup with reads the board cannot do
+        without, so a raise (a PocketBase that has not applied the lineage migration yet) would cancel them all over
+        one cabin pick. None keeps today's bare-id preference.
+        """
+        try:
+            return await load_session_lineages(self.repository)
+        except Exception as exc:
+            logger.warning(f"session_lineages read failed, last year's cabin keeps the bare-id preference: {exc}")
+            return None
+
     async def _fetch_session_statuses_or_active(self, year: int) -> Mapping[int, str]:
         """`fetch_session_statuses`, degraded to {} on a failed read.
 
@@ -2517,6 +2548,7 @@ class LodgingRosterService:
         # until the 2027 board.
         reads_live_last_year = year - 1 >= LIVE_HOUSING_FROM_YEAR
         live_last_year_task: asyncio.Task[list[Any]] | None = None
+        lineages_task: asyncio.Task[SessionLineages | None] | None = None
         enrolled_rows_last_year_task: asyncio.Task[list[Any]] | None = None
         prior_adult_task: asyncio.Task[set[int]] | None = None
         adult_values_task: asyncio.Task[list[Any]] | None = None
@@ -2622,6 +2654,10 @@ class LodgingRosterService:
                 )
             if reads_live_last_year:
                 live_last_year_task = tg.create_task(self.repository.fetch_live_assignments(year - 1))
+            if is_adult or reads_live_last_year:
+                # Session lineages PR7: which of last season's weekends is THIS board's own ("FC1 is always FC1"),
+                # for the two-cabins-in-one-season pick. ONE load per build, only on the paths that pick.
+                lineages_task = tg.create_task(self._lineages_or_none())
             if not is_adult:
                 # OD-52: the paired Adult Reg session is the same weekend for
                 # lodging, so its adults share this family board.
@@ -2752,6 +2788,7 @@ class LodgingRosterService:
         )
         housing_names = housing_names_task.result()
         live_last_year = live_last_year_task.result() if live_last_year_task is not None else []
+        lineages = lineages_task.result() if lineages_task is not None else None
         enrolled_last_year: set[int] = set()
         live_family_cabins: dict[int, str] = {}
         if enrolled_last_year_task is not None:
@@ -2762,7 +2799,12 @@ class LodgingRosterService:
                 cm_id for row in enrolled_rows if (cm_id := _expanded_cm_id(row, "person", "household_id")) > 0
             }
             live_family_cabins = _last_year_family_live_cabins(
-                enrolled_rows, live_last_year, housing_names, year=year - 1, board_session_cm_id=session_cm_id
+                enrolled_rows,
+                live_last_year,
+                housing_names,
+                year=year - 1,
+                board_session_cm_id=session_cm_id,
+                lineages=lineages,
             )
         bunking_requests: dict[int, BunkingRequestSummary] | None = None
         if jotform_task is not None:
@@ -2821,6 +2863,7 @@ class LodgingRosterService:
                     year=year - 1,
                     board_session_cm_id=session_cm_id,
                     live_rows=live_last_year,
+                    lineages=lineages,
                 )
                 if adult_values_task is not None and adult_weekends_task is not None
                 else {}

@@ -68,6 +68,7 @@ from api.constants.collections import (
     ATTENDEES,
     BUNK_ASSIGNMENTS,
     CAMP_SESSIONS,
+    SESSION_LINEAGES,
     CUSTOM_FIELD_DEFS,
     FAMILY_CAMP_ADULTS,
     FAMILY_CAMP_MEDICAL,
@@ -102,11 +103,13 @@ from api.services.lodging_rules import (
     BUNKING_CSV_REQUEST_TEXT_FIELDS,
     FAMILY_CAMP_REQUEST_TEXT_CM_IDS,
 )
+from api.services.metrics_repository import LINEAGE_SESSION_FIELDS
 from api.services.person_housing_rules import ADULT_WEEKEND_CABIN_FIELD_CM_IDS, LIVE_HOUSING_FROM_YEAR
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import CAMPER_JOURNEY_SESSION_TYPES, SUMMER_TEEN_TYPES
 from bunking.logging_config import get_logger
+from bunking.session_lineage import SCOPE_TYPES
 
 if TYPE_CHECKING:
     from pocketbase import PocketBase
@@ -382,6 +385,19 @@ class LodgingRepository:
                 "sort": "sort_order,start_date",
             },
         )
+
+    async def fetch_session_lineage_rows(self) -> list[Any]:
+        """Every `session_lineages` row, for `load_session_lineages` (session lineages PR7).
+
+        Uncached and read once per roster build. Raises when the collection is missing; the roster degrades.
+        """
+        return await self._page(SESSION_LINEAGES, query_params={})
+
+    async def fetch_lineage_sessions(self) -> list[Any]:
+        """Every `camp_sessions` row of a lineage scope type, ALL seasons (inheritance walks back through earlier
+        seasons, so it is never narrowed by year). Same read as `MetricsRepository.fetch_lineage_sessions`."""
+        type_filter = " || ".join(f'session_type = "{pb_escape(t)}"' for t in sorted(SCOPE_TYPES))
+        return await self._page(CAMP_SESSIONS, query_params={"filter": type_filter, "fields": LINEAGE_SESSION_FIELDS})
 
     async def fetch_session(self, year: int, session_cm_id: int) -> Any | None:
         """One weekend session by CampMinder id, or None.

@@ -7,6 +7,7 @@ Fixtures are fictional; only the SHAPE of the dates mirrors the real weekends.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 from api.services.person_housing_rules import (
     ADULT_WEEKEND_CABIN_FIELD_CM_IDS,
@@ -17,10 +18,12 @@ from api.services.person_housing_rules import (
     attribute_adult_cabins,
     live_cabins_for_year,
     overlay_live_cabins,
+    last_year_session_cm_ids,
     parse_instant,
     pick_year_cabin,
     weekend_last_day_ends,
 )
+from bunking.session_lineage import LineageRow, SessionLineages
 
 OLD_FIELD = 212997  # Adult Weekend Program Cabin, 2022-23
 NEW_FIELD = 223823  # Reportable Family Camp Cabin, 2022+
@@ -350,6 +353,119 @@ class TestPickYearCabin:
         picked = pick_year_cabin(list(reversed(cabins)), weekends, year=2025, prefer_session_cm_id=other)
         assert picked is not None
         assert picked.cabin_name == "Lake B"
+
+
+def _fc(year: int, cm_id: int, start: str) -> SimpleNamespace:
+    """A fictional Family Camp session (the weekend runs three nights)."""
+    return SimpleNamespace(
+        year=year, cm_id=cm_id, name=f"Weekend {cm_id}", session_type="family", start_date=start, end_date=start
+    )
+
+
+class TestLastYearSessionCmIds:
+    """The board session's lineage in last season: the ids `pick_year_cabin` should prefer."""
+
+    def test_a_renumbered_weekend_reads_the_same_number_last_year(self) -> None:
+        sessions = [
+            _fc(2026, 9100001, "2026-06-05"),
+            _fc(2026, 9100002, "2026-06-12"),
+            _fc(2027, 9100011, "2027-06-04"),
+        ]
+        rows = [
+            LineageRow(2026, 9100001, "FC1"),
+            LineageRow(2026, 9100002, "FC2"),
+            LineageRow(2027, 9100011, "FC1"),
+        ]
+        lineages = SessionLineages(rows, sessions)
+        assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100011, season=2026) == {9100001}
+
+    def test_a_kept_id_inherits(self) -> None:
+        sessions = [_fc(2026, 9100001, "2026-06-05"), _fc(2027, 9100001, "2027-06-04")]
+        lineages = SessionLineages([], sessions)
+        assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100001, season=2026) == {9100001}
+
+    def test_parts_are_all_preferred(self) -> None:
+        sessions = [
+            _fc(2026, 9100001, "2026-06-05"),
+            _fc(2026, 9100002, "2026-06-12"),
+            _fc(2027, 9100011, "2027-06-04"),
+        ]
+        rows = [
+            LineageRow(2026, 9100001, "FC1", role="part"),
+            LineageRow(2026, 9100002, "FC1", role="part"),
+            LineageRow(2027, 9100011, "FC1"),
+        ]
+        lineages = SessionLineages(rows, sessions)
+        assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100011, season=2026) == {
+            9100001,
+            9100002,
+        }
+
+    def test_a_board_that_is_not_a_lineage_has_no_answer(self) -> None:
+        hebrew = SimpleNamespace(
+            year=2027,
+            cm_id=9100090,
+            name="Other",
+            session_type="hebrew",
+            start_date="2027-06-04",
+            end_date="2027-06-05",
+        )
+        lineages = SessionLineages([], [hebrew])
+        assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100090, season=2026) is None
+        assert last_year_session_cm_ids(None, board_year=2027, board_cm_id=9100090, season=2026) is None
+
+    def test_a_lineage_with_no_run_last_season_is_an_empty_set(self) -> None:
+        sessions = [_fc(2027, 9100011, "2027-06-04")]
+        lineages = SessionLineages([LineageRow(2027, 9100011, "FC9")], sessions)
+        assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100011, season=2026) == set()
+
+
+class TestPickYearCabinByLineage:
+    def _cabin(self, year: int, session_cm_id: int, name: str) -> AttributedCabin:
+        return AttributedCabin(year=year, session_cm_id=session_cm_id, cabin_name=name, cabin_name_raw=name)
+
+    def test_the_lineage_weekend_beats_the_latest_ending_one(self) -> None:
+        # Board is renumbered: its bare id (WW) is not in last season at all.
+        weekends = [_weekend(2026, DD, "2026-06-07"), _weekend(2026, 1003, "2026-06-14")]
+        cabins = [self._cabin(2026, DD, "Lake B"), self._cabin(2026, 1003, "Ridge A")]
+        picked = pick_year_cabin(cabins, weekends, year=2026, prefer_session_cm_id=WW, lineage_session_cm_ids={DD})
+        assert picked is not None
+        assert picked.cabin_name == "Lake B"
+
+    def test_the_lineage_wins_over_a_reused_bare_id(self) -> None:
+        # The board's bare id WW was reused by another weekend last season.
+        weekends = [_weekend(2026, WW, "2026-06-14"), _weekend(2026, DD, "2026-06-07")]
+        cabins = [self._cabin(2026, WW, "Ridge A"), self._cabin(2026, DD, "Lake B")]
+        picked = pick_year_cabin(cabins, weekends, year=2026, prefer_session_cm_id=WW, lineage_session_cm_ids={DD})
+        assert picked is not None
+        assert picked.cabin_name == "Lake B"
+
+    def test_an_empty_lineage_set_does_not_fall_back_to_the_bare_id(self) -> None:
+        weekends = [_weekend(2026, WW, "2026-06-07"), _weekend(2026, DD, "2026-06-14")]
+        cabins = [self._cabin(2026, WW, "Ridge A"), self._cabin(2026, DD, "Lake B")]
+        picked = pick_year_cabin(
+            cabins, weekends, year=2026, prefer_session_cm_id=WW, lineage_session_cm_ids=frozenset()
+        )
+        assert picked is not None
+        assert picked.cabin_name == "Lake B"  # latest ending
+
+    def test_no_lineage_keeps_the_bare_id_preference(self) -> None:
+        weekends = [_weekend(2026, WW, "2026-06-07"), _weekend(2026, DD, "2026-06-14")]
+        cabins = [self._cabin(2026, WW, "Ridge A"), self._cabin(2026, DD, "Lake B")]
+        picked = pick_year_cabin(cabins, weekends, year=2026, prefer_session_cm_id=WW, lineage_session_cm_ids=None)
+        assert picked is not None
+        assert picked.cabin_name == "Ridge A"
+
+    def test_parts_tie_break_on_the_latest_ending_part(self) -> None:
+        weekends = [
+            _weekend(2026, WW, "2026-06-07"),
+            _weekend(2026, DD, "2026-06-14"),
+            _weekend(2026, 1003, "2026-06-21"),
+        ]
+        cabins = [self._cabin(2026, WW, "A"), self._cabin(2026, DD, "B"), self._cabin(2026, 1003, "C")]
+        picked = pick_year_cabin(cabins, weekends, year=2026, prefer_session_cm_id=1, lineage_session_cm_ids={WW, DD})
+        assert picked is not None
+        assert picked.cabin_name == "B"
 
 
 class TestLiveCabinsForYear:
