@@ -75,10 +75,7 @@ export class ErrorBoundary extends Component<Props, State> {
               title="App Update Available"
               detail="A new version of the app has been deployed. Please reload the page to get the latest updates."
               action={
-                <button
-                  onClick={this.handleReload}
-                  className={BUTTON_LOOK.blueMdIcon}
-                >
+                <button onClick={this.handleReload} className={BUTTON_LOOK.blueMdIcon}>
                   <RefreshCw className="h-4 w-4" />
                   Reload Page
                 </button>
@@ -96,10 +93,7 @@ export class ErrorBoundary extends Component<Props, State> {
             title="Something went wrong"
             detail={this.state.error?.message ?? 'An unexpected error occurred'}
             action={
-              <button
-                onClick={this.reset}
-                className={BUTTON_LOOK.redMdRounded}
-              >
+              <button onClick={this.reset} className={BUTTON_LOOK.redMdRounded}>
                 Try again
               </button>
             }

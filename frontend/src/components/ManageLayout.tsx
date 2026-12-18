@@ -69,10 +69,7 @@ export function ManageLayout() {
             title="Failed to load Management"
             detail={error.message}
             action={
-              <button
-                onClick={reset}
-                className={`${BUTTON_LOOK.redMd} mt-4`}
-              >
+              <button onClick={reset} className={`${BUTTON_LOOK.redMd} mt-4`}>
                 Try Again
               </button>
             }
