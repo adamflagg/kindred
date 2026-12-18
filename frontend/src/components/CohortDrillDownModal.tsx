@@ -10,11 +10,13 @@
  * (incoming requests). Mutual ('M') marker is added when the source camper
  * also requested back.
  */
+import type { ChipTone } from '../kit/chipLooks'
 import { Link } from 'react-router'
 import { Modal } from '../kit/Modal'
 import { formatGradeOrdinal, GRADUATED_GRADE, GRADUATED_LONG } from '../utils/gradeUtils'
 import type { CohortMatchedAttendee } from '../hooks/useCamperCohorts'
 import type { CohortRelationsMap } from '../hooks/useCohortRequestRelations'
+import { Chip } from '../kit/Chip'
 
 export type CohortKind = 'school' | 'congregation' | 'city'
 
@@ -66,17 +68,17 @@ function displayName(a: CohortMatchedAttendee): string {
 function getRelationBadge(
   relationType: 'bunk_with' | 'not_bunk_with' | undefined,
   selfDisplayName: string
-): { text: string; classes: string } | null {
+): { text: string; tone: ChipTone } | null {
   if (relationType === 'bunk_with') {
     return {
       text: `Requested to bunk with ${selfDisplayName}`,
-      classes: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+      tone: 'emerald-100.emerald-700.d-emerald-900_40.emerald-300',
     }
   }
   if (relationType === 'not_bunk_with') {
     return {
       text: `Not to bunk with ${selfDisplayName}`,
-      classes: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300',
+      tone: 'rose-100.rose-700.d-rose-900_40.rose-300',
     }
   }
   return null
@@ -210,22 +212,24 @@ export function CohortDrillDownModal({
                 </div>
                 <div className="flex items-center gap-2">
                   {relationBadge && (
-                    <span
-                      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium ${relationBadge.classes}`}
+                    <Chip
+                      shape="r-1.5x0.5-xs-m+f+gap-1"
+                      tone={relationBadge.tone}
                       data-testid="cohort-modal-relation"
                       data-relation={relation?.type}
                     >
                       {relationBadge.text}
-                    </span>
+                    </Chip>
                   )}
                   {relation?.mutual && (
-                    <span
+                    <Chip
+                      shape="r-1.5x0.5-xs-m+f"
+                      tone="emerald-100.emerald-700.d-emerald-900_40.emerald-300"
                       data-testid="cohort-modal-mutual"
                       title="Mutual — both campers requested each other"
-                      className="inline-flex items-center rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
                     >
                       Mutual
-                    </span>
+                    </Chip>
                   )}
                   {a.gender && <GenderIcon gender={a.gender} />}
                 </div>

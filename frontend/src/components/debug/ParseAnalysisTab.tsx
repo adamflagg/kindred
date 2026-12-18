@@ -11,6 +11,7 @@ import toast from 'react-hot-toast'
 
 import { useYear } from '../../hooks/useCurrentYear'
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
+import { Chip } from '../../kit/Chip'
 import {
   useGroupedRequests,
   useParsePhase1Only,
@@ -284,9 +285,9 @@ export function ParseAnalysisTab() {
             <div>
               <h3 className="font-display text-foreground text-xl font-bold">Campers</h3>
               {groupedData && groupedData.items.length > 0 && (
-                <span className="bg-bark-100 dark:bg-bark-800 text-muted-foreground rounded-md px-2 py-0.5 font-mono text-xs">
+                <Chip shape="md-2x0.5-xs+mono" tone="bark-100.muted-foreground.d-bark-800.noink">
                   {groupedData.items.length} total
-                </span>
+                </Chip>
               )}
             </div>
           </div>

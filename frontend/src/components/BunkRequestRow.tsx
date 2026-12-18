@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import { Sparkles } from 'lucide-react'
 import clsx from 'clsx'
 import CamperLink from './CamperLink'
-import { formatReason, MUTUAL_BADGE_CLASSES } from '../utils/dispositionColors'
+import { Chip } from '../kit/Chip'
+import { formatReason } from '../utils/dispositionColors'
 import { hasMatchedRequestTarget } from '../utils/bunkRequest'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 
@@ -93,17 +94,17 @@ function MetPill({ satisfied, detail }: { satisfied: boolean | null; detail: str
   if (satisfied) {
     return (
       <span className="ml-auto" title={tooltip}>
-        <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400">
+        <Chip shape="full-2x0.5-xs-m" tone="green-100.green-700.d-green-900_30.green-400">
           Met
-        </span>
+        </Chip>
       </span>
     )
   }
   return (
     <span className="ml-auto" title={tooltip}>
-      <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400">
+      <Chip shape="full-2x0.5-xs-m" tone="red-100.red-700.d-red-900_30.red-400">
         Unmet
-      </span>
+      </Chip>
     </span>
   )
 }
@@ -154,14 +155,17 @@ export function BunkRequestRow({
           />
         </span>
         {isMaterialAgePreference && (
-          <span className="rounded bg-amber-100 px-1.5 text-[10px] leading-4 font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+          <Chip shape="r-1.5x0-10-b+leading-4" tone="amber-100.amber-800.d-amber-900_40.amber-300">
             P
-          </span>
+          </Chip>
         )}
         {staffAgeBadge && (
-          <span className="rounded bg-indigo-100 px-1.5 text-[10px] leading-4 font-bold text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300">
+          <Chip
+            shape="r-1.5x0-10-b+leading-4"
+            tone="indigo-100.indigo-800.d-indigo-900_40.indigo-300"
+          >
             S
-          </span>
+          </Chip>
         )}
         <span>
           Prefers bunking with{' '}
@@ -238,7 +242,15 @@ export function BunkRequestRow({
       )}
 
       {/* Reciprocal badge - only if reciprocal */}
-      {request.is_reciprocal && <span className={MUTUAL_BADGE_CLASSES}>mutual</span>}
+      {request.is_reciprocal && (
+        <Chip
+          shape="full-1.5x0.5-10-m"
+          tone="forest-100.forest-700.d-forest-900_50.forest-300"
+          className="flex-shrink-0"
+        >
+          mutual
+        </Chip>
+      )}
 
       {/* Optional badge slot (e.g. "Current request", "Pinned") */}
       {badge}

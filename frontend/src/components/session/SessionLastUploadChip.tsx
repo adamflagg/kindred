@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Download } from 'lucide-react'
 import { useLastUploadSummary } from '../../hooks/session/useLastUploadSummary'
 import SessionUploadChangesModal from './SessionUploadChangesModal'
+import { ChipButton } from '../../kit/Chip'
 
 interface Props {
   sessionCmId: number | undefined
@@ -27,10 +28,11 @@ export default function SessionLastUploadChip({ sessionCmId, agSessionCmIds, ses
 
   return (
     <>
-      <button
-        type="button"
+      <ChipButton
         onClick={() => setOpen(true)}
-        className="ml-auto flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-sm text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+        shape="lg-2.5x1-sm+border+flex+gap-1.5"
+        tone="emerald-50.emerald-800.b-emerald-200.d-emerald-950_40.emerald-300.hov"
+        className="ml-auto"
         aria-label="View last upload changes for this session"
       >
         <Download className="h-3.5 w-3.5" />
@@ -40,7 +42,7 @@ export default function SessionLastUploadChip({ sessionCmId, agSessionCmIds, ses
             · ⚠ {session.needReview} review
           </span>
         )}
-      </button>
+      </ChipButton>
       {/* Always mounted once session+runId resolve (kindred#2529): the old
           `{open && ...}` gate unmounted the dialog on the frame the close
           fired, so Modal's exit fade never played. The dialog's query gates

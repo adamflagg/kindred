@@ -109,7 +109,7 @@ describe('BunkRequestRow', () => {
     expect(screen.getByText(/Olivia Chen/)).toBeInTheDocument()
   })
 
-  it('renders mutual badge with MUTUAL_BADGE_CLASSES when is_reciprocal is true', () => {
+  it('renders the mutual badge (full-1.5x0.5-10-m shape, forest tone) when is_reciprocal is true', () => {
     render(
       <BunkRequestRow
         request={makeRequest({
@@ -122,7 +122,20 @@ describe('BunkRequestRow', () => {
     )
     const badge = screen.getByText('mutual')
     expect(badge).toBeInTheDocument()
-    expect(badge.className).toMatch(/bg-forest-100/)
+    for (const token of [
+      'bg-forest-100',
+      'dark:bg-forest-900/50',
+      'text-forest-700',
+      'dark:text-forest-300',
+      'flex-shrink-0',
+      'rounded-full',
+      'px-1.5',
+      'py-0.5',
+      'text-[10px]',
+      'font-medium',
+    ]) {
+      expect(badge).toHaveClass(token)
+    }
   })
 
   it('does not render mutual badge when is_reciprocal is false', () => {

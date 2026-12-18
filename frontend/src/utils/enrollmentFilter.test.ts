@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { CHIP_TONES } from '../kit/chipLooks'
 import {
   getStatusIndicator,
   getStatusPriority,
@@ -45,21 +46,24 @@ describe('getStatusIndicator', () => {
     const result = getStatusIndicator('waitlisted')
     expect(result).not.toBeNull()
     expect(result!.letter).toBe('W')
-    expect(result!.colorClass).toContain('amber')
+    expect(result!.tone).toContain('amber')
+    expect(CHIP_TONES[result!.tone]).toBe(
+      'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'
+    )
   })
 
   it('returns C for cancelled', () => {
     const result = getStatusIndicator('cancelled')
     expect(result).not.toBeNull()
     expect(result!.letter).toBe('C')
-    expect(result!.colorClass).toContain('red')
+    expect(result!.tone).toContain('red')
   })
 
   it('returns A for applied', () => {
     const result = getStatusIndicator('applied')
     expect(result).not.toBeNull()
     expect(result!.letter).toBe('A')
-    expect(result!.colorClass).toContain('blue')
+    expect(result!.tone).toContain('blue')
   })
 
   it('returns X for withdrawn', () => {

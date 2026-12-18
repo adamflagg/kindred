@@ -8,6 +8,7 @@
 
 import { Pin, PinOff } from 'lucide-react'
 import type { PipelineRun } from './types'
+import { Chip } from '../../kit/Chip'
 import { Spinner } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
 
@@ -104,31 +105,35 @@ export function PipelineRunSelector({
               className="flex items-center gap-2"
               title="Per-trace counts (one per original request). Table below shows per-intent rows — a single trace may produce multiple intents."
             >
-              <span
-                className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400"
+              <Chip
+                shape="md-2x0.5-xs-sb+f+gap-1"
+                tone="emerald-100.emerald-700.d-emerald-900_40.emerald-400"
                 title="Resolved traces"
               >
                 {selectedRun.status_breakdown.resolved}
-              </span>
-              <span
-                className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-900/40 dark:text-amber-400"
+              </Chip>
+              <Chip
+                shape="md-2x0.5-xs-sb+f+gap-1"
+                tone="amber-100.amber-700.d-amber-900_40.amber-400"
                 title="Pending traces"
               >
                 {selectedRun.status_breakdown.pending}
-              </span>
-              <span
-                className="inline-flex items-center gap-1 rounded-md bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700 dark:bg-rose-900/40 dark:text-rose-400"
+              </Chip>
+              <Chip
+                shape="md-2x0.5-xs-sb+f+gap-1"
+                tone="rose-100.rose-700.d-rose-900_40.rose-400"
                 title="Declined traces"
               >
                 {selectedRun.status_breakdown.declined}
-              </span>
+              </Chip>
               {selectedRun.status_breakdown.skipped > 0 && (
-                <span
-                  className="bg-bark-100 text-bark-600 dark:bg-bark-700 dark:text-bark-300 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold"
+                <Chip
+                  shape="md-2x0.5-xs-sb+f+gap-1"
+                  tone="bark-100.bark-600.d-bark-700.bark-300"
                   title="Skipped traces (no preference, not enrolled, etc.)"
                 >
                   {selectedRun.status_breakdown.skipped}
-                </span>
+                </Chip>
               )}
             </div>
 
@@ -136,20 +141,17 @@ export function PipelineRunSelector({
             <div className="flex items-center gap-1.5">
               <span className="text-muted-foreground text-xs">Fields:</span>
               {selectedRun.source_fields.map((field) => (
-                <span
-                  key={field}
-                  className="bg-bark-100 text-bark-600 dark:bg-bark-700 dark:text-bark-300 rounded px-1.5 py-0.5 text-xs"
-                >
+                <Chip key={field} shape="r-1.5x0.5-xs" tone="bark-100.bark-600.d-bark-700.bark-300">
                   {field}
-                </span>
+                </Chip>
               ))}
             </div>
 
             {/* Force indicator */}
             {selectedRun.force && (
-              <span className="rounded-md bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700 dark:bg-rose-900/40 dark:text-rose-400">
+              <Chip shape="md-2x0.5-xs-sb" tone="rose-100.rose-700.d-rose-900_40.rose-400">
                 Force
-              </span>
+              </Chip>
             )}
 
             {/* Limit indicator */}

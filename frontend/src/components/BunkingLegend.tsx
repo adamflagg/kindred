@@ -17,6 +17,7 @@ import {
   Star,
 } from 'lucide-react'
 
+import { Chip } from '../kit/Chip'
 import { LegendGuideButton, LegendGuideEntry, type LegendGuideSection } from '../kit/LegendGuide'
 import { BATHHOUSE_BLUE, CONSENT_AMBER } from './weekend/mapColors'
 
@@ -217,9 +218,12 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
       <>
         <LegendGuideEntry
           icon={
-            <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+            <Chip
+              shape="lg-2x0.5-xs-sb+f+border+gap-1"
+              tone="emerald-100.emerald-700.b-emerald-300.d-emerald-950_50.emerald-300"
+            >
               Draft
-            </span>
+            </Chip>
           }
           title="Scenario Mode"
         >
@@ -231,9 +235,12 @@ const CAMPER_SECTIONS: LegendGuideSection[] = [
 
         <LegendGuideEntry
           icon={
-            <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+            <Chip
+              shape="lg-2x0.5-xs-sb+f+border+gap-1"
+              tone="amber-100.amber-700.b-amber-300.d-amber-950_50.amber-300"
+            >
               Live
-            </span>
+            </Chip>
           }
           title="Production Mode"
         >

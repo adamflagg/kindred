@@ -67,6 +67,7 @@ import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExp
 import { buildMovedRows, MOVED_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { SpinnerRing } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
+import { Chip } from '../kit/Chip'
 
 const LOOK = TABLE_LOOK.scenarioChanges
 
@@ -1106,10 +1107,13 @@ export default function ScenarioComparisonPage() {
                         <td className={LOOK.tdLabel}>{change.camper.name}</td>
                         <td className={LOOK.tdMuted}>{formatGradeOrdinal(change.camper.grade)}</td>
                         <td className={LOOK.td}>
-                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-100 px-2 py-1 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                          <Chip
+                            shape="lg-2x1-xs-m+f+gap-1.5"
+                            tone="amber-100.amber-700.d-amber-900_30.amber-400"
+                          >
                             <ArrowLeftRight className="h-3 w-3" />
                             Moved
-                          </span>
+                          </Chip>
                         </td>
                         <td className={LOOK.tdText}>{change.fromBunk.name}</td>
                         <td className={LOOK.tdText}>{change.toBunk.name}</td>
@@ -1120,10 +1124,13 @@ export default function ScenarioComparisonPage() {
                         <td className={LOOK.tdLabel}>{change.camper.name}</td>
                         <td className={LOOK.tdMuted}>{formatGradeOrdinal(change.camper.grade)}</td>
                         <td className={LOOK.td}>
-                          <span className="bg-forest-100 dark:bg-forest-900/30 text-forest-700 dark:text-forest-400 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium">
+                          <Chip
+                            shape="lg-2x1-xs-m+f+gap-1.5"
+                            tone="forest-100.forest-700.d-forest-900_30.forest-400"
+                          >
                             <CheckCircle2 className="h-3 w-3" />
                             Assigned
-                          </span>
+                          </Chip>
                         </td>
                         <td className={LOOK.tdMuted}>—</td>
                         <td className={LOOK.tdText}>{change.toBunk.name}</td>
@@ -1134,10 +1141,13 @@ export default function ScenarioComparisonPage() {
                         <td className={LOOK.tdLabel}>{change.camper.name}</td>
                         <td className={LOOK.tdMuted}>{formatGradeOrdinal(change.camper.grade)}</td>
                         <td className={LOOK.td}>
-                          <span className="bg-bark-100 dark:bg-bark-800/30 text-bark-700 dark:text-bark-400 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium">
+                          <Chip
+                            shape="lg-2x1-xs-m+f+gap-1.5"
+                            tone="bark-100.bark-700.d-bark-800_30.bark-400"
+                          >
                             <AlertTriangle className="h-3 w-3" />
                             Unassigned
-                          </span>
+                          </Chip>
                         </td>
                         <td className={LOOK.tdText}>{change.fromBunk.name}</td>
                         <td className={LOOK.tdMuted}>—</td>
@@ -1365,9 +1375,9 @@ function BunkComparisonCard({
           <Home className="text-muted-foreground h-5 w-5" />
           <h3 className="text-lg font-semibold">{comparison.bunkName}</h3>
           {hasChanges && (
-            <span className="rounded-full bg-amber-200 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-800 dark:text-amber-200">
+            <Chip shape="full-2x0.5-xs-m" tone="amber-200.amber-800.d-amber-800.amber-200">
               Changed
-            </span>
+            </Chip>
           )}
         </div>
         <div className="text-muted-foreground text-sm">

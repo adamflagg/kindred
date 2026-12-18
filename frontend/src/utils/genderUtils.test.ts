@@ -2,11 +2,12 @@
  * Tests for gender utility functions
  */
 import { describe, it, expect } from 'vitest'
+import { CHIP_TONES } from '../kit/chipLooks'
 import {
   getGenderCategory,
   getGenderIdentityDisplay,
   getGenderColorClasses,
-  getGenderBadgeClasses,
+  genderChipTone,
   canAssignToBunk,
   getVisibleBunks,
   getPronouns,
@@ -73,13 +74,13 @@ describe('getGenderColorClasses', () => {
   })
 })
 
-describe('getGenderBadgeClasses', () => {
+describe('genderChipTone', () => {
   it.each<[GenderCategory, string]>([
-    ['boys', 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300'],
-    ['girls', 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300'],
-    ['other', 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300'],
+    ['boys', 'blue-100.blue-800.d-blue-900_30.blue-300'],
+    ['girls', 'pink-100.pink-800.d-pink-900_30.pink-300'],
+    ['other', 'purple-100.purple-800.d-purple-900_30.purple-300'],
   ])('returns correct badge classes for %s', (category, expected) => {
-    expect(getGenderBadgeClasses(category)).toBe(expected)
+    expect(genderChipTone(category)).toBe(expected)
   })
 })
 
@@ -238,5 +239,13 @@ describe('formatGenderShort', () => {
     expect(formatGenderShort('X')).toBe('NB')
     expect(formatGenderShort(undefined)).toBe('NB')
     expect(formatGenderShort(null)).toBe('NB')
+  })
+})
+
+describe('genderChipTone colours', () => {
+  it('draws the classes it always drew', () => {
+    expect(CHIP_TONES[genderChipTone('girls')]).toBe(
+      'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300'
+    )
   })
 })

@@ -10,6 +10,8 @@ import { useMemo } from 'react'
 import { RefreshCw, Trash2, User } from 'lucide-react'
 import { formatSourceField } from './types'
 import type { CamperGroupedRequests, FieldParseResult } from './types'
+import { Chip } from '../../kit/Chip'
+import type { ChipTone } from '../../kit/chipLooks'
 import { LoadingBlock, Spinner } from '../../kit/States'
 
 interface ParseAnalysisGroupedListProps {
@@ -28,18 +30,18 @@ interface ParseAnalysisGroupedListProps {
 function FieldBadge({ field }: { field: FieldParseResult }) {
   const label = formatSourceField(field.source_field)
 
-  const colorClass = (() => {
+  const tone = ((): ChipTone => {
     switch (field.source_field) {
       case 'bunk_request_form':
-        return 'bg-forest-100 text-forest-700 dark:bg-forest-900/40 dark:text-forest-400'
+        return 'forest-100.forest-700.d-forest-900_40.forest-400'
       case 'staff_not_bunk_with':
-        return 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400'
+        return 'rose-100.rose-700.d-rose-900_40.rose-400'
       case 'bunking_notes':
-        return 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400'
+        return 'amber-100.amber-700.d-amber-900_40.amber-400'
       case 'internal_notes':
-        return 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-400'
+        return 'violet-100.violet-700.d-violet-900_40.violet-400'
       default:
-        return 'bg-bark-100 text-bark-600 dark:bg-bark-800 dark:text-bark-400'
+        return 'bark-100.bark-600.d-bark-800.bark-400'
     }
   })()
 
@@ -51,12 +53,10 @@ function FieldBadge({ field }: { field: FieldParseResult }) {
       : 'bg-bark-300'
 
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[10px] font-semibold ${colorClass} `}
-    >
+    <Chip shape="r-2x0.5-10-sb+f+gap-1.5" tone={tone}>
       <span className={`h-1.5 w-1.5 rounded-full ${statusDot}`} />
       {label}
-    </span>
+    </Chip>
   )
 }
 

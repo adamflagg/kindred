@@ -11,7 +11,7 @@ import { CampMinderIcon } from './icons'
 import {
   getGenderIdentityDisplay,
   getGenderCategory,
-  getGenderBadgeClasses,
+  genderChipTone,
   getVisibleBunks,
 } from '../utils/genderUtils'
 import { useVirtualTable } from '../hooks/useVirtualTable'
@@ -22,19 +22,19 @@ import type { Camper, Bunk, Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
+import { Chip } from '../kit/Chip'
+import type { ChipTone } from '../kit/chipLooks'
 import { LoadingBlock } from '../kit/States'
 import { PageBandFrame } from '../kit/PageBand'
 
 // Bunk area color based on bunk prefix with dark mode support
-function getBunkAreaColor(bunkName: string | undefined): string {
-  if (!bunkName) return ''
-  if (bunkName.startsWith('B-'))
-    return 'bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-700'
-  if (bunkName.startsWith('G-'))
-    return 'bg-pink-50 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300 border-pink-200 dark:border-pink-700'
+function bunkAreaTone(bunkName: string | undefined): ChipTone | undefined {
+  if (!bunkName) return undefined
+  if (bunkName.startsWith('B-')) return 'sky-50.sky-700.b-sky-200.d-sky-900_40.sky-300'
+  if (bunkName.startsWith('G-')) return 'pink-50.pink-700.b-pink-200.d-pink-900_40.pink-300'
   if (bunkName.startsWith('AG-'))
-    return 'bg-purple-50 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-700'
-  return 'bg-stone-50 dark:bg-stone-800/60 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-600'
+    return 'purple-50.purple-700.b-purple-200.d-purple-900_40.purple-300'
+  return 'stone-50.stone-600.b-stone-200.d-stone-800_60.stone-300'
 }
 
 interface CampersViewProps {
@@ -405,11 +405,12 @@ export default function CampersView({
                                 : camper.gender}
                           </span>
                           {genderIdentity && genderIdentity !== 'Unknown' && (
-                            <span
-                              className={`rounded-full px-1.5 py-0.5 text-xs ${getGenderBadgeClasses(getGenderCategory(genderIdentity), genderIdentity)}`}
+                            <Chip
+                              shape="full-1.5x0.5-xs"
+                              tone={genderChipTone(getGenderCategory(genderIdentity))}
                             >
                               {genderIdentity}
-                            </span>
+                            </Chip>
                           )}
                         </div>
                       </div>
@@ -417,12 +418,13 @@ export default function CampersView({
                       {/* Bunk Badge / Unassigned */}
                       <div className="w-28 flex-shrink-0 text-center">
                         {camper.bunkName ? (
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold ${getBunkAreaColor(camper.bunkName)}`}
+                          <Chip
+                            shape="lg-3x1.5-sm-sb+f+border+gap-1.5"
+                            tone={bunkAreaTone(camper.bunkName)}
                           >
                             <Home className="h-3.5 w-3.5" />
                             {camper.bunkName}
-                          </span>
+                          </Chip>
                         ) : (
                           <span className="dark:text-muted-foreground text-sm text-stone-400 italic">
                             Unassigned

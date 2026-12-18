@@ -144,7 +144,11 @@ describe('Timeline', () => {
         rows={[
           row({
             showNow: false,
-            status: { letter: 'W', colorClass: 'bg-red-100 text-red-700', title: 'Waitlisted' },
+            status: {
+              letter: 'W',
+              tone: 'red-100.red-800.d-red-900_30.red-300',
+              title: 'Waitlisted',
+            },
           }),
         ]}
       />
@@ -152,7 +156,7 @@ describe('Timeline', () => {
     const badge = screen.getByText('W')
     expectClasses(
       badge,
-      'rounded px-1 py-0.5 leading-none font-bold text-[10px] bg-red-100 text-red-700'
+      'rounded px-1 py-0.5 leading-none font-bold text-[10px] bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300'
     )
     expect(badge.getAttribute('title')).toBe('Waitlisted')
   })

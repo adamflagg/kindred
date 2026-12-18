@@ -25,6 +25,7 @@ import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { ErrorBoundary } from './ErrorBoundary'
 import { DisclosureDetails } from '../kit/Disclosure'
+import { Chip } from '../kit/Chip'
 
 interface CapacityBreakdownItem {
   campers: number
@@ -356,9 +357,9 @@ function CapacityCard({ issue }: { issue: ParsedCapacityIssue }) {
           </div>
         </div>
       </div>
-      <span className="bg-destructive/15 text-destructive rounded-full px-2.5 py-1 text-xs font-semibold">
+      <Chip shape="full-2.5x1-xs-sb" tone="destructive_15.destructive.nodark">
         +{issue.over} over
-      </span>
+      </Chip>
     </div>
   )
 }

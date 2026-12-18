@@ -12,6 +12,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { X, Search } from 'lucide-react'
+import { Chip } from '../../kit/Chip'
 import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
 import { useSearchPersons } from '../../hooks/useSearchPersons'
 import { useOriginalRequestsByCamper } from '../../hooks/useOriginalRequestsByCamper'
@@ -413,15 +414,16 @@ export function NewTraceModal({
                             {req.original_text || <em className="text-bark-400">empty</em>}
                           </td>
                           <td className={LOOK.tdTight}>
-                            <span
-                              className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
+                            <Chip
+                              shape="full-2x0.5-xs-m+inline-block"
+                              tone={
                                 req.processed
-                                  ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                                  : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
-                              }`}
+                                  ? 'green-100.green-700.d-green-900_30.green-400'
+                                  : 'amber-100.amber-700.d-amber-900_30.amber-400'
+                              }
                             >
                               {req.processed ? 'Processed' : 'Unprocessed'}
-                            </span>
+                            </Chip>
                           </td>
                         </tr>
                       ))}

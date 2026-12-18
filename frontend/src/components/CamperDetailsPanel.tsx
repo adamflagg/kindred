@@ -16,11 +16,12 @@ import {
 import { ParentStaffDivider, AgePreferenceDivider } from './camper/RequestSectionDividers'
 import FirstPickBadge from './camper/FirstPickBadge'
 import { pb } from '../lib/pocketbase'
+import { Chip } from '../kit/Chip'
 import { StatusBadge } from './StatusBadge'
 import {
   getGenderIdentityDisplay,
   getGenderCategory,
-  getGenderBadgeClasses,
+  genderChipTone,
   formatGenderShort,
 } from '../utils/genderUtils'
 import { formatGradeName } from '../utils/gradeUtils'
@@ -929,11 +930,13 @@ export default function CamperDetailsPanel({
                   <span>
                     {getEnrollmentShortName(enrollment)}
                     {indicator ? (
-                      <span
-                        className={`ml-1.5 inline-flex rounded px-1 py-0.5 text-[9px] leading-none font-bold ${indicator.colorClass}`}
+                      <Chip
+                        shape="r-1x0.5-9-b+f+leading-none"
+                        tone={indicator.tone}
+                        className="ml-1.5"
                       >
                         {indicator.letter}
-                      </span>
+                      </Chip>
                     ) : enrollment.bunkName ? (
                       <>
                         {' '}
@@ -963,11 +966,13 @@ export default function CamperDetailsPanel({
               <Calendar className="text-forest-300 h-3 w-3" />
               <span>
                 {getSessionShortName()}
-                <span
-                  className={`ml-1.5 inline-flex rounded px-1 py-0.5 text-[9px] leading-none font-bold ${singleIndicator.colorClass}`}
+                <Chip
+                  shape="r-1x0.5-9-b+f+leading-none"
+                  tone={singleIndicator.tone}
+                  className="ml-1.5"
                 >
                   {singleIndicator.letter}
-                </span>
+                </Chip>
               </span>
             </div>
           ) : (
@@ -1462,17 +1467,19 @@ export default function CamperDetailsPanel({
                 <span>
                   {formatAge(getDisplayAgeForYear(camper, currentYear, ageSessionStart) ?? 0)}
                 </span>
-                <span
-                  className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+                <Chip
+                  shape="full-1.5x0.5-10-m"
+                  tone={
                     camper.gender === 'M'
-                      ? 'bg-sky-400/20 text-sky-200'
+                      ? 'sky-400_20.sky-200.nodark'
                       : camper.gender === 'F'
-                        ? 'bg-pink-400/20 text-pink-200'
-                        : 'bg-purple-400/20 text-purple-200'
-                  }`}
+                        ? 'pink-400_20.pink-200.nodark'
+                        : 'purple-400_20.purple-200.nodark'
+                  }
+                  className="ml-1"
                 >
                   {getGenderIdentityDisplay(camper)}
-                </span>
+                </Chip>
               </div>
               <div className="text-forest-100 mt-0.5 flex items-center gap-2 text-xs">
                 <span>{gradeAndSchool}</span>
@@ -1560,13 +1567,12 @@ export default function CamperDetailsPanel({
                   <span>{gradeAndSchool}</span>
                 </div>
                 <div className="mt-2">
-                  <span
-                    className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${getGenderBadgeClasses(
-                      getGenderCategory(getGenderIdentityDisplay(camper))
-                    )} bg-opacity-20 backdrop-blur-sm`}
+                  <Chip
+                    shape="full-2x1-xs-m+f+backdrop-blur-sm+bg-opacity-20"
+                    tone={genderChipTone(getGenderCategory(getGenderIdentityDisplay(camper)))}
                   >
                     {getGenderIdentityDisplay(camper)}
-                  </span>
+                  </Chip>
                 </div>
               </div>
             </div>

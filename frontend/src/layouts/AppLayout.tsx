@@ -67,7 +67,7 @@ import type { SyncStatusResponse } from '../hooks/useSyncStatusAPI'
 import { buildSyncTooltip } from '../utils/syncTooltip'
 import { AidFreshness } from '../components/camperships/shell/AidFreshness'
 import { AnalyticsFreshness } from '../components/metrics/AnalyticsFreshness'
-import { FreshnessChip } from '../components/FreshnessChip'
+import { FreshnessChip } from '../kit/FreshnessChip'
 import { freshnessRun } from '../utils/syncFreshness'
 import { AidSecondaryBarRight } from '../components/camperships/shell/AidSecondaryBarRight'
 

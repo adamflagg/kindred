@@ -9,6 +9,7 @@ import {
 } from '../../services/sessionUploadChanges'
 import { queryKeys } from '../../utils/queryKeys'
 import { LoadingBlock } from '../../kit/States'
+import { Chip } from '../../kit/Chip'
 
 interface Props {
   /** Always-mounted by the chip (kindred#2529) so the exit fade can play. */
@@ -99,13 +100,19 @@ export default function SessionUploadChangesModal({
                   {r.target_name} · {r.request_type}
                 </span>
                 {isReview(r) ? (
-                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2 text-xs font-bold text-amber-700 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                  <Chip
+                    shape="full-2x0-xs-b+border"
+                    tone="amber-50.amber-700.b-amber-200.d-amber-900_30.amber-300"
+                  >
                     ⚠ needs review
-                  </span>
+                  </Chip>
                 ) : (
-                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 text-xs font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">
+                  <Chip
+                    shape="full-2x0-xs-b+border"
+                    tone="emerald-50.emerald-700.b-emerald-200.d-emerald-900_30.emerald-300"
+                  >
                     ✓ auto-matched
-                  </span>
+                  </Chip>
                 )}
               </div>
             ))}

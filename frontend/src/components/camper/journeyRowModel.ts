@@ -18,7 +18,7 @@ export type JourneyRow = TimelineRow
 export function journeyRowStatus(attendeeStatus: string | undefined): JourneyRowStatus | undefined {
   const indicator = getStatusIndicator(attendeeStatus)
   return indicator
-    ? { letter: indicator.letter, colorClass: indicator.colorClass, title: attendeeStatus }
+    ? { letter: indicator.letter, tone: indicator.tone, title: attendeeStatus }
     : undefined
 }
 

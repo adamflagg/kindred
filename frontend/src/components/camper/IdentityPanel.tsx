@@ -28,6 +28,7 @@ import { useCohortBunkAssignments } from '../../hooks/useCohortBunkAssignments'
 import { useRetainedDialog } from '../../hooks/useRetainedDialog'
 import { CohortDrillDownModal, type CohortKind } from '../CohortDrillDownModal'
 import type { Camper } from '../../types/app-types'
+import { ChipButton } from '../../kit/Chip'
 
 interface CohortContext {
   personCmId: number
@@ -255,18 +256,19 @@ function CohortField({
         <div className="mt-0.5 truncate text-sm font-medium">{value}</div>
         {subValue && <div className="text-muted-foreground text-xs">{subValue}</div>}
         {cohortCount > 0 && (
-          <button
-            type="button"
+          <ChipButton
             onClick={onOpenCohort}
             data-testid={`cohort-badge-${cohortKind}`}
             data-cohort-kind={cohortKind}
-            className="bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition-colors"
+            shape="full-2x0.5-xs-m+f+gap-1+transition-colors"
+            tone="muted_40.muted-foreground.nodark.hov"
+            className="mt-1.5"
           >
             <Users className="h-3 w-3" />
             <span>
               {cohortCount} other{cohortCount === 1 ? '' : 's'} here
             </span>
-          </button>
+          </ChipButton>
         )}
       </div>
     </div>

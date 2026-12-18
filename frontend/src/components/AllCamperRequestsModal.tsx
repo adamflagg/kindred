@@ -13,6 +13,8 @@ import { formatReason } from '../utils/dispositionColors'
 import { highlightSourceText } from '../utils/highlightSourceText'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import { LoadingBlock } from '../kit/States'
+import type { ChipTone } from '../kit/chipLooks'
+import { Chip } from '../kit/Chip'
 
 export interface AllCamperRequestsModalProps {
   isOpen: boolean
@@ -23,16 +25,16 @@ export interface AllCamperRequestsModalProps {
   currentRequestId: string | null
 }
 
-function statusBadgeClass(status: string): string {
+function requestStatusTone(status: string): ChipTone {
   switch (status) {
     case 'pending':
-      return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+      return 'amber-100.amber-800.d-amber-900_40.amber-200'
     case 'resolved':
-      return 'bg-forest-100 text-forest-800 dark:bg-forest-900/40 dark:text-forest-200'
+      return 'forest-100.forest-800.d-forest-900_40.forest-200'
     case 'declined':
-      return 'bg-bark-100 text-bark-800 dark:bg-bark-900/40 dark:text-bark-200'
+      return 'bark-100.bark-800.d-bark-900_40.bark-200'
     default:
-      return 'bg-muted text-muted-foreground'
+      return 'muted.muted-foreground.nodark'
   }
 }
 
@@ -60,19 +62,21 @@ function RequestCard({
           isCurrent={isCurrent}
         />
         <div className="flex items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusBadgeClass(request.status)}`}
+          <Chip
+            shape="full-2.5x1-xs-sb+f+capitalize+gap-1"
+            tone={requestStatusTone(request.status)}
           >
             {request.status}
             {request.disposition_reason ? ` · ${formatReason(request.disposition_reason)}` : ''}
-          </span>
+          </Chip>
           {request.staff_touched && (
-            <span
+            <Chip
               title="A staff user has manually edited this request — the source/notes shown reflect the pipeline's original parse, not the current state."
-              className="border-border bg-muted text-muted-foreground inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium"
+              shape="full-2x0.5-10-m+f+border"
+              tone="muted.muted-foreground.b-border.nodark"
             >
               Staff edited
-            </span>
+            </Chip>
           )}
           {onAction && (
             <div className="flex items-center gap-1">
@@ -109,9 +113,12 @@ function RequestCard({
           <h4 className="text-muted-foreground mb-2 flex items-center gap-2 font-mono text-[10.5px] font-medium tracking-[0.14em] uppercase">
             Source
             {request.source_field && (
-              <span className="bg-muted text-foreground rounded px-1.5 py-0.5 font-sans text-[10.5px] tracking-normal normal-case">
+              <Chip
+                shape="r-1.5x0.5-10.5+font-sans+normal-case+tracking-normal"
+                tone="muted.foreground.nodark"
+              >
                 {formatSourceField(request.source_field)}
-              </span>
+              </Chip>
             )}
           </h4>
           {(() => {

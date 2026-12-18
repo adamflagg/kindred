@@ -103,7 +103,11 @@ const journeyRows: readonly TimelineRow[] = [
     subtitle: undefined,
     cabin: undefined,
     cabinRecorded: undefined,
-    status: { letter: 'W', colorClass: 'bg-amber-100 text-amber-800', title: 'Waitlisted' },
+    status: {
+      letter: 'W',
+      tone: 'amber-100.amber-800.d-amber-900_30.amber-300',
+      title: 'Waitlisted',
+    },
     showNow: false,
   },
 ]

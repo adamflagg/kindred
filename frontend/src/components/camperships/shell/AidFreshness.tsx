@@ -10,7 +10,7 @@ import {
 import { freshnessRun } from '../../../utils/syncFreshness'
 import { buildSyncTooltip } from '../../../utils/syncTooltip'
 import { SubBarGroup } from '../../../kit/AppNav'
-import { FreshnessChip } from '../../FreshnessChip'
+import { FreshnessChip } from '../../../kit/FreshnessChip'
 
 /**
  * "Aid apps synced 18h ago · Ledger synced 18h ago" (D5; intake health rides on them, D69).

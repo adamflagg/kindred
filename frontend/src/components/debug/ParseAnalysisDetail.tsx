@@ -17,6 +17,7 @@ import {
   Sparkles,
   User,
 } from 'lucide-react'
+import { Chip } from '../../kit/Chip'
 import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
 import { ParseIntentCard } from './ParseIntentCard'
 import { formatSourceField } from './types'
@@ -254,9 +255,9 @@ export function ParseAnalysisDetail({
         <div className="flex items-center justify-between gap-4">
           <div>
             <h3 className="font-display text-foreground text-xl font-bold">Details</h3>
-            <span className="bg-bark-100 dark:bg-bark-800 text-muted-foreground rounded-md px-2 py-0.5 font-mono text-xs">
+            <Chip shape="md-2x0.5-xs+mono" tone="bark-100.muted-foreground.d-bark-800.noink">
               Select a camper
-            </span>
+            </Chip>
           </div>
         </div>
 
@@ -295,9 +296,9 @@ export function ParseAnalysisDetail({
             )}
           </h3>
           {camperCmId && (
-            <span className="bg-bark-100 dark:bg-bark-800 text-muted-foreground rounded-md px-2 py-0.5 font-mono text-xs">
+            <Chip shape="md-2x0.5-xs+mono" tone="bark-100.muted-foreground.d-bark-800.noink">
               CM ID: {camperCmId}
-            </span>
+            </Chip>
           )}
         </div>
 

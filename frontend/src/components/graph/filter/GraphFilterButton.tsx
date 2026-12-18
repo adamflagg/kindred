@@ -1,6 +1,7 @@
 import { forwardRef } from 'react'
 import { Filter } from 'lucide-react'
 import clsx from 'clsx'
+import { Chip } from '../../../kit/Chip'
 
 interface GraphFilterButtonProps {
   count: number
@@ -29,9 +30,13 @@ const GraphFilterButton = forwardRef<HTMLButtonElement, GraphFilterButtonProps>(
         <Filter className="h-4 w-4" />
         <span className="hidden sm:inline">{label}</span>
         {isActive && (
-          <span className="bg-background text-foreground ml-0.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-xs font-bold">
+          <Chip
+            shape="full-1x0-xs-b+f+h-5+justify-center+min-w-20"
+            tone="background.foreground.nodark"
+            className="ml-0.5"
+          >
             {count}
-          </span>
+          </Chip>
         )}
       </button>
     )

@@ -1,3 +1,6 @@
+import { Chip } from '../../../kit/Chip'
+import type { ChipTone } from '../../../kit/chipLooks'
+
 /**
  * Badge - status pill for detail panels. (The key/value rows live in kit/KeyValue.)
  */
@@ -7,20 +10,18 @@ interface BadgeProps {
   color?: 'green' | 'amber' | 'red' | 'blue' | 'gray'
 }
 
-const badgeStyles = {
-  green: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
-  amber: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
-  red: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
-  blue: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
-  gray: 'bg-muted text-muted-foreground',
+const BADGE_TONE: Record<NonNullable<BadgeProps['color']>, ChipTone> = {
+  green: 'green-100.green-700.d-green-900_40.green-300',
+  amber: 'amber-100.amber-700.d-amber-900_40.amber-300',
+  red: 'red-100.red-700.d-red-900_40.red-300',
+  blue: 'blue-100.blue-700.d-blue-900_40.blue-300',
+  gray: 'muted.muted-foreground.nodark',
 }
 
 export function Badge({ label, color = 'gray' }: BadgeProps) {
   return (
-    <span
-      className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${badgeStyles[color]}`}
-    >
+    <Chip shape="md-2x0.5-xs-m+f" tone={BADGE_TONE[color]}>
       {label}
-    </span>
+    </Chip>
   )
 }

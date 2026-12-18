@@ -26,11 +26,7 @@ import { useUndoStack } from '../hooks/useUndoStack'
 // Virtual scrolling removed for better dropdown compatibility
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import clsx from 'clsx'
-import {
-  getDispositionClasses,
-  formatDispositionReason,
-  MUTUAL_BADGE_CLASSES,
-} from '../utils/dispositionColors'
+import { dispositionTone, formatDispositionReason } from '../utils/dispositionColors'
 import RequestRowDesktop from './RequestRowDesktop'
 import CreateRequestModal from './CreateRequestModal'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
@@ -71,6 +67,7 @@ import {
 } from './requestSort'
 import type { SortColumn } from './requestSort'
 import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnHeader'
+import { Chip } from '../kit/Chip'
 import { LoadingBlock } from '../kit/States'
 import { SwitchButton } from '../kit/SwitchButton'
 import { TABLE_LOOK } from '../kit/tableLooks'
@@ -990,9 +987,9 @@ export default function RequestReviewPanel({
                 Requests
               </h2>
               {reviewCount > 0 && (
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-800.d-amber-900_40.amber-200">
                   {reviewCount}
-                </span>
+                </Chip>
               )}
             </div>
 
@@ -1288,10 +1285,13 @@ export default function RequestReviewPanel({
                                                     {formatSourceField(source.source_field)}
                                                   </span>
                                                   {source.is_primary && (
-                                                    <span className="bg-primary/10 text-primary inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium">
+                                                    <Chip
+                                                      shape="r-1.5x0.5-xs-m+f+gap-1"
+                                                      tone="primary_10.primary.nodark"
+                                                    >
                                                       <Star className="h-3 w-3" />
                                                       Primary
-                                                    </span>
+                                                    </Chip>
                                                   )}
                                                 </div>
                                                 <p className="text-muted-foreground text-sm">
@@ -1451,15 +1451,21 @@ export default function RequestReviewPanel({
               <div>
                 <p className="mb-1.5 font-medium">Confidence:</p>
                 <div className="flex flex-wrap gap-2">
-                  <span className="text-forest-700 bg-forest-50 dark:text-forest-300 dark:bg-forest-900/30 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium">
+                  <Chip
+                    shape="full-2x0.5-xs-m+f"
+                    tone="forest-50.forest-700.d-forest-900_30.forest-300"
+                  >
                     <CheckCheck className="mr-1 h-3 w-3" /> 95%+ Auto-resolved
-                  </span>
-                  <span className="text-forest-600 bg-forest-50/70 dark:text-forest-400 dark:bg-forest-900/20 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium">
+                  </Chip>
+                  <Chip
+                    shape="full-2x0.5-xs-m+f"
+                    tone="forest-50_70.forest-600.d-forest-900_20.forest-400"
+                  >
                     <CheckCircle className="mr-1 h-3 w-3" /> 85-94% Spot-check
-                  </span>
-                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                  </Chip>
+                  <Chip shape="full-2x0.5-xs-m" tone="amber-50.amber-700.d-amber-900_30.amber-300">
                     &lt;85% Review needed
-                  </span>
+                  </Chip>
                 </div>
               </div>
               <div>
@@ -1467,18 +1473,18 @@ export default function RequestReviewPanel({
                 <div className="flex flex-wrap gap-2">
                   {(['exact_match', 'needs_review', 'target_not_attending', 'other'] as const).map(
                     (reason) => (
-                      <span
-                        key={reason}
-                        className={clsx(
-                          'inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold',
-                          getDispositionClasses(reason)
-                        )}
-                      >
+                      <Chip key={reason} shape="r-1.5x0.5-10-sb+f" tone={dispositionTone(reason)}>
                         {formatDispositionReason(reason)}
-                      </span>
+                      </Chip>
                     )
                   )}
-                  <span className={MUTUAL_BADGE_CLASSES}>mutual</span>
+                  <Chip
+                    shape="full-1.5x0.5-10-m"
+                    tone="forest-100.forest-700.d-forest-900_50.forest-300"
+                    className="flex-shrink-0"
+                  >
+                    mutual
+                  </Chip>
                 </div>
               </div>
               <div>

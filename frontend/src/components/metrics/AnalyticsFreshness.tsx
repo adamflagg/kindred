@@ -1,6 +1,6 @@
 import { RefreshCw } from 'lucide-react'
 import { SubBarGroup } from '../../kit/AppNav'
-import { FreshnessChip } from '../FreshnessChip'
+import { FreshnessChip } from '../../kit/FreshnessChip'
 import { useAnalyticsFreshness } from '../../hooks/useAnalyticsFreshness'
 import { useAnalyticsSyncRefetch } from '../../hooks/useAnalyticsSyncRefetch'
 import { useCurrentYear } from '../../hooks/useCurrentYear'

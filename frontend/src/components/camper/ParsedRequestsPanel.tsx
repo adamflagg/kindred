@@ -5,7 +5,9 @@ import { useState } from 'react'
 import { Users, ChevronDown, ChevronRight, Hash, Zap, Bug } from 'lucide-react'
 import type { EnhancedBunkRequest } from '../../hooks/camper/useAllBunkRequests'
 import { formatSourceField } from '../../utils/formatSourceField'
-import { getSourceFieldClasses } from '../../utils/sourceFieldColors'
+import { Chip } from '../../kit/Chip'
+import type { ChipTone } from '../../kit/chipLooks'
+import { sourceFieldTone } from '../../utils/sourceFieldColors'
 import FirstPickBadge from './FirstPickBadge'
 import { KeyValueRow } from '../../kit/KeyValue'
 
@@ -149,9 +151,9 @@ function RequestCard({ request, isExpanded, onToggle }: RequestCardProps) {
               </span>
             )}
             {request.requestee_id && request.requestee_id < 0 && (
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+              <Chip shape="full-2x0.5-xs" tone="amber-100.amber-700.d-amber-900_30.amber-400">
                 Unresolved
-              </span>
+              </Chip>
             )}
           </div>
           <div className="text-muted-foreground mt-1 flex items-center gap-3 text-xs">
@@ -180,14 +182,18 @@ function RequestCard({ request, isExpanded, onToggle }: RequestCardProps) {
 }
 
 function StatusBadge({ status }: { status: string }) {
-  const bgColor =
+  const tone: ChipTone =
     status === 'resolved'
-      ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
+      ? 'green-100.green-700.d-green-900_30.green-400'
       : status === 'pending'
-        ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400'
-        : 'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400'
+        ? 'amber-100.amber-700.d-amber-900_30.amber-400'
+        : 'stone-100.stone-600.d-stone-800.stone-400'
 
-  return <span className={`rounded px-1.5 py-0.5 ${bgColor}`}>{status}</span>
+  return (
+    <Chip shape="r-1.5x0.5-inherit" tone={tone}>
+      {status}
+    </Chip>
+  )
 }
 
 function ConfidenceBadge({ score }: { score: number }) {
@@ -206,14 +212,11 @@ function SourceFieldBadge({ sourceField }: { sourceField: string | undefined }) 
   if (!sourceField) return null
 
   const label = formatSourceField(sourceField)
-  const colorClass = getSourceFieldClasses(sourceField)
 
   return (
-    <span
-      className={`inline-flex items-center rounded px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${colorClass} `}
-    >
+    <Chip shape="r-2x0.5-10-sb+f+tracking-wide+upper" tone={sourceFieldTone(sourceField)}>
       {label}
-    </span>
+    </Chip>
   )
 }
 
@@ -320,11 +323,16 @@ function RequestDetails({ request }: { request: EnhancedBunkRequest }) {
 
       {/* Flags row */}
       <div className="border-border mt-3 flex gap-3 border-t pt-3 text-xs">
-        <span
-          className={`rounded px-2 py-1 ${request.is_reciprocal ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-muted text-muted-foreground'}`}
+        <Chip
+          shape="r-2x1-inherit"
+          tone={
+            request.is_reciprocal
+              ? 'green-100.green-700.d-green-900_30.green-400'
+              : 'muted.muted-foreground.nodark'
+          }
         >
           {request.is_reciprocal ? 'Reciprocal' : 'Not Reciprocal'}
-        </span>
+        </Chip>
       </div>
     </div>
   )
@@ -376,12 +384,13 @@ function KeywordsDisplay({ request }: { request: EnhancedBunkRequest }) {
       <Hash className="text-forest-500 mt-0.5 h-4 w-4 flex-shrink-0" />
       <div className="flex flex-wrap gap-1.5">
         {keywords.map((keyword, i) => (
-          <span
+          <Chip
             key={i}
-            className="dark:bg-bark-700/50 text-foreground border-bark-200 dark:border-bark-600 inline-flex rounded-md border bg-white/80 px-2 py-0.5 text-xs font-medium"
+            shape="md-2x0.5-xs-m+f+border"
+            tone="white_80.foreground.b-bark-200.d-bark-700_50.noink"
           >
             {keyword}
-          </span>
+          </Chip>
         ))}
       </div>
     </div>
