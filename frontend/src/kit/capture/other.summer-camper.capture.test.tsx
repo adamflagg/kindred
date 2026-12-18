@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import CamperCard from '../../components/CamperCard'
+import FirstPickBadge from '../../components/camper/FirstPickBadge'
 import CamperDetailsPanel from '../../components/CamperDetailsPanel'
 import { CampJourneyTimeline } from '../../components/camper/CampJourneyTimeline'
 import { HeroHeader } from '../../components/camper/HeroHeader'
@@ -452,5 +453,10 @@ describe('plan 13 capture: summer camper', () => {
     )
     const trigger = prov.getByTestId('camp-journey-cabin-provenance')
     expectFixture('timeline', 'camp-journey-provenance', normalisedOuterHtml(trigger))
+  })
+
+  it('avatar: the first-pick glyph is a bare span with no box', () => {
+    const view = render(<FirstPickBadge isFirstRequested />)
+    expectFixture('avatar', 'first-pick-badge', normalisedHtml(view.container))
   })
 })

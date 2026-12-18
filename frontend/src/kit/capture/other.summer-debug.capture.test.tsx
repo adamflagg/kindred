@@ -13,7 +13,6 @@ import { BatchSignalsDetail } from '../../components/pipeline-debug/panels/Batch
 import { ConflictDetail } from '../../components/pipeline-debug/panels/ConflictDetail'
 import { DedupDetail } from '../../components/pipeline-debug/panels/DedupDetail'
 import { DispositionDetail } from '../../components/pipeline-debug/panels/DispositionDetail'
-import { DataRow } from '../../components/pipeline-debug/panels/DataRow'
 import { HistoricalDetail } from '../../components/pipeline-debug/panels/HistoricalDetail'
 import { Phase1Detail } from '../../components/pipeline-debug/panels/Phase1Detail'
 import { Phase2Detail } from '../../components/pipeline-debug/panels/Phase2Detail'
@@ -298,7 +297,16 @@ const panels: Array<[string, () => React.ReactElement]> = [
   [
     'phase-header',
     () => (
-      <PhaseHeader phase="phase1" status="ran" metrics={<DataRow label="Intents" value="2" />} />
+      <PhaseHeader
+        phase="phase1"
+        status="ran"
+        metrics={
+          <div className="flex items-baseline gap-3 py-1">
+            <span className="text-muted-foreground shrink-0 text-xs font-medium">Intents</span>
+            <span className="text-foreground text-sm">2</span>
+          </div>
+        }
+      />
     ),
   ],
 ]
