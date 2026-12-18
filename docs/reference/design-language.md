@@ -194,6 +194,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 - **Controls never disappear between views.** If a control does not apply in one view, keep it in place rather than dropping it.
 - **A closed season's strip (rule 25) counts 0 at every stage and draws no flag.** One stone `ClosedChip` (`kit/Pills.tsx`, `STRIP_BADGE_CLOSED` in `kit/kitStyles.ts`) after the flags counts its Closed requests, so they don't seem to vanish. It is not a link: nothing about a closed season needs opening from the strip.
 - **Jump chips are neither.** Chips that jump within a page (Rules' chapters) are not filters, so neither rule applies.
+- Captured, provisional (C1): `SwitchButton` and `SWITCH_WELL` (`kit/SwitchButton.tsx`), each switch exactly as it looked; new code uses `Segmented`.
 
 ## 10. Scroll boxes
 
@@ -223,6 +224,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 
 - **The head is `PageHead`** (`kit/PageHead.tsx`). It holds the band, then 4px, then the tab row. On /aid those are `AidPageBand` and `AidTabNav` (`shell/`). The page root spaces what follows at 10px (`space-y-2.5`). Requests has no tab row: its stage strip sits 12px under the band.
 - **The band is 80px tall:** a forest-700 → 800 gradient, padding 16px 24px, a 38px icon tile, and a Fraunces 20/28 title with a 14/20 subtitle ending "as of {date} (live)". A past date shows the amber as-of pill, whose title says what the date means. A closed season (older than the prior season, the read's `season_done`) ends it "closed, shown as history" instead (`AidPageBand closed`, rule 25).
+- Captured, provisional (C1): `PageTab`, `PAGE_TAB_BAR` and `PAGE_TAB_PART` (`kit/PageTab.tsx`), each tab row exactly as it looked; new code uses `PageTab look="pill"` (the `KIT_TAB_*` look).
 
 ### Closed seasons (rule 25)
 

@@ -1,4 +1,4 @@
-import clsx from 'clsx'
+import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
 import { type GenderScope, type GenderTab, scopeToTab, tabToScope } from './genderFilter'
 
 export interface GenderTabBarProps {
@@ -13,26 +13,18 @@ export default function GenderTabBar({ gender, agAvailable, onSelect }: GenderTa
   )
   const active = scopeToTab(gender)
   return (
-    <div
-      role="group"
-      aria-label="Filter by gender"
-      className="border-border bg-background hidden shrink-0 items-center gap-0.5 rounded-xl border p-0.5 sm:flex"
-    >
+    <div role="group" aria-label="Filter by gender" className={SWITCH_WELL.outline}>
       {tabs.map((tab) => (
-        <button
+        <SwitchButton
           key={tab}
+          look="outline"
+          on={active === tab}
           type="button"
           onClick={() => onSelect(tabToScope(tab))}
           aria-pressed={active === tab}
-          className={clsx(
-            'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
-            active === tab
-              ? 'bg-primary text-primary-foreground'
-              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-          )}
         >
           {tab}
-        </button>
+        </SwitchButton>
       ))}
     </div>
   )

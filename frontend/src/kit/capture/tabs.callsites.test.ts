@@ -1,0 +1,210 @@
+/**
+ * Call-site checklist for the page-tabs and switch families (C1): every file named here draws its tabs
+ * and switches from the kit, and no longer carries the literal it drew them with. Source-level: what
+ * matters is the import and the absence of the old class string, not a render.
+ */
+import { describe, expect, it } from 'vitest'
+
+const SOURCES = import.meta.glob<string>(['../../**/*.{ts,tsx}', '!../../**/*.test.{ts,tsx}'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
+
+type KitName = 'PageTab' | 'SwitchButton' | 'PAGE_TAB_BAR' | 'SWITCH_WELL' | 'KIT_TABBAR'
+
+interface CallSite {
+  /** Path under frontend/src. */
+  file: string
+  uses: KitName[]
+  /** Literals the call site drew its looks with before the move. */
+  gone: string[]
+}
+
+const CALL_SITES: CallSite[] = [
+  // Summer
+  {
+    file: 'components/session/SessionTabs.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR', 'KIT_TABBAR'],
+    gone: ['shadow-lodge-sm', 'border-border/50'],
+  },
+  {
+    file: 'components/debug/DebugTabs.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['border-forest-500', 'border-border/70'],
+  },
+  {
+    file: 'components/pipeline-debug/panels/IntentTabs.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['border-blue-500', 'border-border flex'],
+  },
+  {
+    file: 'components/pipeline-debug/NewTraceModal.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['border-amber-500', 'border-bark-200 dark:border-bark-700 flex border-b'],
+  },
+  {
+    file: 'pages/ScenarioComparisonPage.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR', 'SwitchButton'],
+    gone: ['bg-white/10 p-1', "'bg-muted/50 text-muted-foreground hover:bg-muted'"],
+  },
+  {
+    file: 'components/session/AreaFilterBar.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['shadow-lodge-sm', 'bg-muted/50 dark:bg-muted/30'],
+  },
+  {
+    file: 'components/graph/GenderTabBar.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['bg-primary text-primary-foreground', 'rounded-xl border p-0.5'],
+  },
+  {
+    file: 'components/debug/ParseAnalysisDetail.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['shadow-sm dark:bg-amber-900/60', 'inline-flex rounded-lg p-0.5'],
+  },
+  {
+    file: 'components/SolverDebugImpossibilityModal.tsx',
+    uses: ['SwitchButton'],
+    gone: ['border-stone-900 bg-stone-900'],
+  },
+  {
+    file: 'components/RequestReviewPanel.tsx',
+    uses: ['SwitchButton'],
+    gone: ['bg-forest-100 dark:bg-forest-900/50 text-forest-800'],
+  },
+  // Family Camp
+  {
+    file: 'pages/WeekendRosterPage.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR', 'KIT_TABBAR'],
+    gone: ['hover:bg-forest-50/50', 'border-border/50 border-b py-2'],
+  },
+  {
+    file: 'components/admin/lodging/LodgingSettingsTab.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR', 'KIT_TABBAR'],
+    gone: ['TAB_PILL_ACTIVE', 'TAB_NAV'],
+  },
+  {
+    file: 'components/admin/lodging/JotformPanel.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR', 'KIT_TABBAR'],
+    gone: ['TAB_PILL_ACTIVE', 'TAB_NAV'],
+  },
+  {
+    file: 'components/weekend/HouseholdRosterTable.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['shadow-lodge-sm', 'bg-muted/50 dark:bg-muted/30'],
+  },
+  {
+    file: 'components/weekend/HouseholdYearMembersModal.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['shadow-lodge-sm', 'bg-muted/50 dark:bg-muted/30'],
+  },
+  {
+    file: 'components/weekend/FloatingUnplacedBadge.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['shadow-lodge-sm', 'bg-muted ml-auto'],
+  },
+  {
+    file: 'components/weekend/AssignFamilyModal.tsx',
+    uses: ['SwitchButton'],
+    gone: ['shadow-lodge-sm', 'disabled:hover:bg-transparent'],
+  },
+  // Analytics
+  {
+    file: 'components/metrics/MetricsTypeTabs.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR', 'KIT_TABBAR'],
+    gone: ['hover:bg-forest-50/50', 'border-border/50 border-b py-2'],
+  },
+  {
+    file: 'components/metrics/MetricsSubNav.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['shadow-lodge-sm', 'bg-muted/50 dark:bg-muted/30'],
+  },
+  {
+    file: 'pages/metrics/trends/VelocityPage.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ["'bg-primary text-primary-foreground'", 'border-border flex overflow-hidden'],
+  },
+  // admin/Manage and shared chrome
+  {
+    file: 'components/ManageLayout.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['bg-muted/50 dark:bg-muted flex w-full', 'shadow-sm'],
+  },
+  {
+    file: 'components/Users.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['TAB_BASE', 'TAB_ON', 'TAB_OFF'],
+  },
+  {
+    file: 'components/admin/geo/GeoManagementPage.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['border-forest-500 border-b-2', 'border-border flex items-center gap-1 border-b px-4'],
+  },
+  {
+    file: 'components/admin/ConfigTab.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['whitespace-nowrap transition-colors', 'sticky top-4 space-y-1.5'],
+  },
+  {
+    file: 'components/admin/SyncTab.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['bg-background flex rounded-lg p-0.5', "'bg-primary text-primary-foreground'"],
+  },
+  {
+    file: 'components/admin/audit/AuditLogTab.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['GROUP_BUTTON_ON', 'GROUP_BUTTON_OFF'],
+  },
+  {
+    file: 'components/admin/geo/CanonicalReferenceList.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['rounded-l-md px-2 py-1', 'rounded-r-md px-2 py-1'],
+  },
+  {
+    file: 'components/admin/users/UsersTable.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['rounded-lg px-2.5 py-1 text-[13px]', 'bg-muted/50 border-border/50 flex gap-1'],
+  },
+  {
+    file: 'components/FeedbackModal.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['rounded-xl px-3 py-2 text-sm font-medium transition-colors', 'grid grid-cols-2 gap-2'],
+  },
+  // Camperships
+  {
+    file: 'components/camperships/shell/AidTabNav.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['TAB_PILL_ACTIVE', 'TAB_PILL_IDLE'],
+  },
+  {
+    file: 'components/camperships/household/HouseholdTabs.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['const TAB_ON', 'const TAB_OFF', 'const TAB_CARET', 'const SMALL_PILL'],
+  },
+  {
+    file: 'components/camperships/household/ReceiptVersions.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['HH_SEG_BUTTON', 'HH_SEG_ON', 'HH_SEG_OFF', 'HH_SEG_NAME'],
+  },
+  {
+    file: 'components/camperships/season/rules/ChapterBar.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['const CHIP_ON', 'const CHIP_IDLE', 'const GROUP_LABEL', 'const STRIP'],
+  },
+]
+function importsFromKit(source: string, name: string): boolean {
+  const imports = source.match(/import\s+(?:type\s+)?\{[^}]*\}\s+from\s+'[^']*kit\/[^']*'/g) ?? []
+  return imports.some((line) => new RegExp(`\\b${name}\\b`).test(line))
+}
+
+describe('page tabs and switches draw from the kit', () => {
+  it.each(CALL_SITES)('$file draws its tabs and switches from the kit', ({ file, uses, gone }) => {
+    const source = SOURCES[`../../${file}`]
+    expect(source, `${file} exists`).toBeDefined()
+    for (const name of uses)
+      expect(importsFromKit(source!, name), `${file} imports ${name}`).toBe(true)
+    for (const literal of gone)
+      expect(source, `${file} still holds ${literal}`).not.toContain(literal)
+  })
+})

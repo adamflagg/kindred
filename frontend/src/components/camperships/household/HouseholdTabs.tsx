@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ApiAidHouseholdPage } from '../../../types/api-types'
 import { buildCsvContent, downloadCsv } from '../../../utils/csvExport'
 import { withLinkLine } from '../../../kit/csv'
+import { PageTab, PAGE_TAB_BAR, PAGE_TAB_PART } from '../../../kit/PageTab'
 import { StatusPill } from '../../../kit/Pills'
 import { historyLines, historyMeta } from './historyWords'
 import {
@@ -42,15 +43,6 @@ function download(table: CsvTable, filename: string) {
     filename
   )
 }
-
-// The mock's .tab / .tm / .car / .tab.on (household-v2.html).
-const TAB =
-  'inline-flex items-baseline gap-2 whitespace-nowrap rounded-lg border px-2.5 py-[5px] text-[13.5px] font-bold text-foreground cursor-pointer'
-const TAB_OFF = 'border-transparent hover:bg-muted/50'
-const TAB_ON = 'bg-forest-100 border-forest-700/25 dark:bg-forest-900/40 dark:border-forest-300/30'
-const TAB_META = 'text-muted-foreground text-xs font-normal'
-const TAB_CARET = 'text-muted-foreground text-[11px] font-normal'
-const SMALL_PILL = '[&>span]:text-[11px]'
 
 /**
  * The default: a link that lands at #income or #grants opens that tab; otherwise a flag opens Income (as the
@@ -144,7 +136,7 @@ function Tabs({
             {income.flags === 1 ? '1 flag' : `${String(income.flags)} flags`}
           </StatusPill>
         ) : (
-          <span className={TAB_META}>{income.words}</span>
+          <span className={PAGE_TAB_PART.foldMeta}>{income.words}</span>
         ),
     },
     {
@@ -152,12 +144,12 @@ function Tabs({
       label: 'Grants and postings',
       meta: (
         <>
-          <span className={TAB_META}>
+          <span className={PAGE_TAB_PART.foldMeta}>
             {grants.words}
             {grants.expected > 0 ? ' ·' : ''}
           </span>
           {grants.expected > 0 && (
-            <span className={SMALL_PILL}>
+            <span className={PAGE_TAB_PART.foldMetaPills}>
               <StatusPill tone="sky">{`${String(grants.expected)} expected`}</StatusPill>
             </span>
           )}
@@ -169,30 +161,30 @@ function Tabs({
           {
             key: 'links' as const,
             label: 'Linked households',
-            meta: <span className={TAB_META}>{page.links.length}</span>,
+            meta: <span className={PAGE_TAB_PART.foldMeta}>{page.links.length}</span>,
           },
         ]
       : []),
     {
       key: 'history',
       label: 'History',
-      meta: <span className={TAB_META}>{historyMeta(lines)}</span>,
+      meta: <span className={PAGE_TAB_PART.foldMeta}>{historyMeta(lines)}</span>,
     },
   ]
 
   return (
     <section id="income" ref={card} className={HH_CARD}>
-      <div className="-mx-1.5 -my-1 flex flex-wrap items-stretch gap-1">
+      <div className={PAGE_TAB_BAR.fold}>
         {tabs.map((t) => (
-          <button
+          <PageTab
             key={t.key}
+            look="fold"
             type="button"
-            className={`${TAB} ${open === t.key ? TAB_ON : TAB_OFF}`}
+            active={open === t.key}
             onClick={() => setOpen(open === t.key ? null : t.key)}
           >
             {t.label} {t.meta}
-            <span className={TAB_CARET}>{open === t.key ? '▴' : '▸'}</span>
-          </button>
+          </PageTab>
         ))}
         {open === 'grants' && (
           <span className="ml-auto self-center pr-1.5">

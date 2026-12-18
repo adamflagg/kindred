@@ -1,4 +1,5 @@
-import { Link } from 'react-router'
+import { KIT_TABBAR } from '../../kit/tokens'
+import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
 import { Home, Users, Link2, UsersRound, type LucideIcon } from 'lucide-react'
 import type { ValidTab } from '../../utils/sessionUtils'
 import SessionLastUploadChip from './SessionLastUploadChip'
@@ -50,25 +51,19 @@ export default function SessionTabs({
   )
 
   return (
-    <nav className="border-border/50 border-b py-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {tabs.map((tab) => {
-          const Icon = tab.icon
-          return (
-            <Link
-              key={tab.id}
-              to={`/summer/session/${sessionId}/${tab.id}`}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 ${
-                activeTab === tab.id
-                  ? 'bg-primary text-primary-foreground shadow-lodge-sm'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-forest-50/50 dark:hover:bg-forest-950/30'
-              } `}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{tab.label}</span>
-            </Link>
-          )
-        })}
+    <nav className={KIT_TABBAR}>
+      <div className={PAGE_TAB_BAR.row}>
+        {tabs.map((tab) => (
+          <PageTab
+            key={tab.id}
+            look="pill-session"
+            to={`/summer/session/${sessionId}/${tab.id}`}
+            active={activeTab === tab.id}
+            icon={tab.icon}
+          >
+            {tab.label}
+          </PageTab>
+        ))}
         {sessionName !== undefined && (
           <SessionLastUploadChip
             sessionCmId={sessionCmId}

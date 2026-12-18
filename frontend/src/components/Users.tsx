@@ -1,16 +1,12 @@
 import { Users as UsersIcon, ShieldCheck, KeyRound, Shield } from 'lucide-react'
 import { QueryGuard } from '../kit/QueryGuard'
+import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
 import { usePermissionRegistry } from '../hooks/usePermissionRegistry'
 import { useUsersPageUrl, type UsersTab } from './admin/users/useUsersPageUrl'
 import { useUsersPageData } from './admin/users/useUsersPageData'
 import { UsersTable } from './admin/users/UsersTable'
 import { RolesMatrix } from './admin/users/RolesMatrix'
 import { PermissionsTab } from './admin/users/PermissionsTab'
-
-const TAB_BASE =
-  'inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors'
-const TAB_ON = 'bg-white text-forest-800 shadow-sm'
-const TAB_OFF = 'text-forest-200 hover:bg-white/10'
 
 /** System Access (spec 2026-10-01 P1): the forest band holds the title and the three tabs. */
 export default function Users() {
@@ -36,20 +32,19 @@ export default function Users() {
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-1">
+        <div className={PAGE_TAB_BAR['on-band']}>
           {tabs.map(([id, Icon, label, count]) => (
-            <button
+            <PageTab
               key={id}
+              look="on-band"
               type="button"
+              active={url.tab === id}
               onClick={() => url.setTab(id)}
-              className={`${TAB_BASE} ${url.tab === id ? TAB_ON : TAB_OFF}`}
+              icon={Icon}
+              count={count}
             >
-              <Icon className="h-4 w-4" />
               {label}
-              {count !== undefined && (
-                <span className="font-medium tabular-nums opacity-75">{count}</span>
-              )}
-            </button>
+            </PageTab>
           ))}
         </div>
       </div>

@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router'
 
 import type { AidSection, AidTab } from '../../../config/aidNav'
-import { TAB_NAV, TAB_PILL_ACTIVE, TAB_PILL_IDLE } from '../../../kit/kitStyles'
+import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
 import { aidHref, type AidView } from '../view/asOf'
 
 /**
@@ -24,21 +23,17 @@ export function AidTabNav({
   counts?: Readonly<Record<string, number | undefined>> | undefined
 }) {
   return (
-    <nav className={`${TAB_NAV} flex flex-wrap items-center gap-1`}>
+    <nav className={PAGE_TAB_BAR['rule-row']}>
       {tabs.map((tab) => (
-        <NavLink
+        <PageTab
           key={tab.slug}
+          look="pill"
           to={aidHref(`${section.path}/${tab.slug}`, view)}
-          className={({ isActive }) => (isActive ? TAB_PILL_ACTIVE : TAB_PILL_IDLE)}
+          active="route"
+          count={(counts?.[tab.slug] ?? 0) > 0 ? counts?.[tab.slug] : undefined}
         >
           {tab.label}
-          {(counts?.[tab.slug] ?? 0) > 0 && (
-            <>
-              {' '}
-              <span className="font-normal opacity-75">{counts?.[tab.slug]}</span>
-            </>
-          )}
-        </NavLink>
+        </PageTab>
       ))}
       {right !== undefined && right !== null && (
         <div className="ml-auto flex items-center gap-2">{right}</div>

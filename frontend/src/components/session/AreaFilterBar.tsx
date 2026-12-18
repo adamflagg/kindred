@@ -3,6 +3,7 @@
  * Extracted from SessionView.tsx - handles area filtering for bunks tab
  */
 
+import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
 import type { Bunk, Camper } from '../../types/app-types'
 import SessionStatsCompact from '../SessionStatsCompact'
 
@@ -54,19 +55,16 @@ export default function AreaFilterBar({
     <div className="border-border/50 border-b py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         {/* Area selector as segmented buttons */}
-        <div className="bg-muted/50 dark:bg-muted/30 border-border/50 flex items-center gap-1 rounded-xl border p-1">
+        <div className={SWITCH_WELL.well}>
           {Object.entries(availableAreas).map(([key, label]) => (
-            <button
+            <SwitchButton
               key={key}
+              look="well"
+              on={selectedArea === key}
               onClick={() => onAreaChange(key as BunkArea)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200 ${
-                selectedArea === key
-                  ? 'bg-primary text-primary-foreground shadow-lodge-sm'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-muted/80'
-              }`}
             >
               {label}
-            </button>
+            </SwitchButton>
           ))}
         </div>
 

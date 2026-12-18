@@ -24,6 +24,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import clsx from 'clsx'
+import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
+import { SwitchButton } from '../kit/SwitchButton'
 import {
   Listbox,
   ListboxButton,
@@ -812,22 +814,18 @@ export default function ScenarioComparisonPage() {
             </div>
 
             {/* View mode toggle — Changes Table first (default), then Split View (#1703) */}
-            <div className="flex items-center gap-2 rounded-xl bg-white/10 p-1">
+            <div className={PAGE_TAB_BAR['on-band-well']}>
               {VIEW_MODE_TABS.map(({ mode, icon: Icon, label }) => (
-                <button
+                <PageTab
                   key={mode}
+                  look="on-band-icon"
+                  active={viewMode === mode}
                   onClick={() => setViewMode(mode)}
-                  className={clsx(
-                    'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all',
-                    viewMode === mode
-                      ? 'text-forest-800 bg-white'
-                      : 'text-white/70 hover:bg-white/10 hover:text-white'
-                  )}
+                  icon={Icon}
                   title={label}
                 >
-                  <Icon className="h-4 w-4" />
-                  <span className="hidden sm:inline">{label}</span>
-                </button>
+                  {label}
+                </PageTab>
               ))}
             </div>
           </div>
@@ -1018,15 +1016,11 @@ export default function ScenarioComparisonPage() {
                 <Filter className="text-muted-foreground h-4 w-4" />
                 <span className="text-muted-foreground mr-2 text-sm">Area:</span>
                 {availableBunkAreas.map((area) => (
-                  <button
+                  <SwitchButton
                     key={area}
+                    look="loose"
+                    on={effectiveBunkArea === area}
                     onClick={() => setSelectedBunkArea(area)}
-                    className={clsx(
-                      'rounded-lg px-3 py-1.5 text-sm font-medium transition-all',
-                      effectiveBunkArea === area
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted/50 text-muted-foreground hover:bg-muted'
-                    )}
                   >
                     {area === 'all'
                       ? 'All'
@@ -1035,7 +1029,7 @@ export default function ScenarioComparisonPage() {
                         : area === 'girls'
                           ? 'Girls'
                           : 'AG'}
-                  </button>
+                  </SwitchButton>
                 ))}
               </div>
             )}
@@ -1060,18 +1054,14 @@ export default function ScenarioComparisonPage() {
                     label: `Gone (${comparison.metrics.newlyUnassignedCount})`,
                   },
                 ].map((filter) => (
-                  <button
+                  <SwitchButton
                     key={filter.id}
+                    look="loose"
+                    on={changeFilter === filter.id}
                     onClick={() => setChangeFilter(filter.id)}
-                    className={clsx(
-                      'rounded-lg px-3 py-1.5 text-sm font-medium transition-all',
-                      changeFilter === filter.id
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted/50 text-muted-foreground hover:bg-muted'
-                    )}
                   >
                     {filter.label}
-                  </button>
+                  </SwitchButton>
                 ))}
                 {/* Export moved campers when on Moved filter */}
                 {(changeFilter === 'moved' || changeFilter === 'all') &&

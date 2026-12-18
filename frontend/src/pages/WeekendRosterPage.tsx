@@ -34,7 +34,9 @@ import { ErrorBoundary } from '../components/ErrorBoundary'
 import { SubjectNotesScope } from '../components/notes/SubjectNotesScope'
 import { QueryGuard } from '../kit/QueryGuard'
 import { SpinnerRing } from '../kit/States'
+import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
 import { TitleSwitcher } from '../kit/TitleSwitcher'
+import { KIT_TABBAR } from '../kit/tokens'
 import { Permission } from '../constants/permissions'
 import {
   CabinWeekendEntry,
@@ -521,41 +523,33 @@ export default function WeekendRosterPage() {
                   : 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm'
               }
             >
-              <nav className="border-border/50 border-b py-2" aria-label="View">
-                <div className="flex flex-wrap items-center gap-1.5" role="tablist">
-                  {TABS.map((tab) => {
-                    const Icon = tab.icon
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        id={`weekend-tab-${tab.id}`}
-                        aria-selected={view === tab.id}
-                        aria-controls={`weekend-panel-${tab.id}`}
-                        onClick={() => {
-                          // REPLACE, not push. Three tabs and a habit of
-                          // clicking through them would turn Back into a tour
-                          // of the tabs you just left; the weekend is the
-                          // destination, the tab is where you are standing in
-                          // it.
-                          void navigate(`/weekend/${sessionRef ?? ''}/${tab.id}`, {
-                            replace: true,
-                          })
-                        }}
-                        className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 ${
-                          view === tab.id
-                            ? 'bg-primary text-primary-foreground shadow-lodge-sm'
-                            : 'text-muted-foreground hover:text-foreground hover:bg-forest-50/50 dark:hover:bg-forest-950/30'
-                        }`}
-                      >
-                        <Icon className="h-4 w-4" />
-                        <span>
-                          {tab.label} ({tab.count})
-                        </span>
-                      </button>
-                    )
-                  })}
+              <nav className={KIT_TABBAR} aria-label="View">
+                <div className={PAGE_TAB_BAR.row} role="tablist">
+                  {TABS.map((tab) => (
+                    <PageTab
+                      key={tab.id}
+                      look="pill-session"
+                      type="button"
+                      role="tab"
+                      id={`weekend-tab-${tab.id}`}
+                      aria-selected={view === tab.id}
+                      aria-controls={`weekend-panel-${tab.id}`}
+                      active={view === tab.id}
+                      icon={tab.icon}
+                      onClick={() => {
+                        // REPLACE, not push. Three tabs and a habit of
+                        // clicking through them would turn Back into a tour
+                        // of the tabs you just left; the weekend is the
+                        // destination, the tab is where you are standing in
+                        // it.
+                        void navigate(`/weekend/${sessionRef ?? ''}/${tab.id}`, {
+                          replace: true,
+                        })
+                      }}
+                    >
+                      {tab.label} ({tab.count})
+                    </PageTab>
+                  ))}
                   {view === 'housing' && (
                     // The printed board (OD-52) is the Housing tab's paper copy.
                     <button

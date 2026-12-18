@@ -6,6 +6,7 @@ import { useAuth } from '../../../contexts/AuthContext'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { Permission } from '../../../constants/permissions'
 import { PagerInline } from '../../../kit/PagerInline'
+import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import {
   bucketCounts,
@@ -79,23 +80,23 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
             className="bg-card border-border h-[34px] w-60 rounded-lg border pr-3 pl-8 text-sm"
           />
         </div>
-        <div className="bg-muted/50 border-border/50 flex gap-1 rounded-xl border p-1">
+        <div className={SWITCH_WELL.count}>
           {BUCKETS.map(([id, label]) => {
             // A role filter replaces the bucket, so no bucket reads as active beside it.
             const active = url.bucket === id && !roleFilter
             const n = id ? counts[id] : counts.all
             return (
-              <button
+              <SwitchButton
                 key={label}
+                look="count"
                 type="button"
                 aria-pressed={active}
+                on={active}
                 onClick={() => url.setBucket(active ? null : id)}
-                className={`rounded-lg px-2.5 py-1 text-[13px] font-medium ${
-                  active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'
-                }`}
+                count={n}
               >
-                {label} <span className="tabular-nums opacity-75">{n}</span>
-              </button>
+                {label}
+              </SwitchButton>
             )
           })}
         </div>

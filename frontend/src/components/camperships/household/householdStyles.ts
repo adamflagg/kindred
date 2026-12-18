@@ -106,16 +106,6 @@ export const HH_TICK_BOX_ON =
 
 // round 3 · receipt versions (household-v3.html section 1 (B)) ─────────────────────────────────
 
-/** The version switcher (the mock's .seg): a tinted well of buttons, the picked one raised. */
-export const HH_SEG =
-  'bg-muted/55 border-border inline-flex flex-wrap gap-1 rounded-[10px] border p-1'
-export const HH_SEG_BUTTON =
-  'inline-flex cursor-pointer items-baseline gap-[7px] whitespace-nowrap rounded-[7px] border px-[11px] py-1 text-[12.5px]'
-export const HH_SEG_OFF = 'text-muted-foreground border-transparent'
-export const HH_SEG_ON = 'bg-card border-border text-foreground shadow-sm'
-/** The switcher's version name; forest on the picked one. */
-export const HH_SEG_NAME = 'text-foreground font-semibold'
-export const HH_SEG_NAME_ON = 'text-forest-800 font-semibold dark:text-forest-200'
 /** The receipt across the card in three columns (the mock's .hrc). */
 export const HH_RECEIPT_COLUMNS =
   'border-border divide-border grid grid-cols-3 divide-x overflow-hidden rounded-[10px] border'

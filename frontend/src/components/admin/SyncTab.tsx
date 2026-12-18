@@ -46,6 +46,7 @@ import {
 } from './syncTypes'
 import clsx from 'clsx'
 import { DisclosureButton } from '../../kit/Disclosure'
+import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
 
 const ALL_SYNC_TYPES = [...CURRENT_YEAR_SYNC_TYPES, ...GLOBAL_SYNC_TYPES]
 
@@ -508,29 +509,23 @@ export function SyncTab() {
             {/* Selection Group */}
             <div className="bg-muted/50 dark:bg-muted/30 border-border/50 flex items-center gap-2 rounded-xl border p-1.5">
               {/* Mode Toggle */}
-              <div className="bg-background flex rounded-lg p-0.5">
-                <button
+              <div className={SWITCH_WELL.inset}>
+                <SwitchButton
+                  look="compact"
+                  on={syncMode === 'full'}
                   onClick={() => setSyncMode('full')}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                    syncMode === 'full'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
                   disabled={unifiedSync.isPending || runPhaseSync.isPending}
                 >
                   Full
-                </button>
-                <button
+                </SwitchButton>
+                <SwitchButton
+                  look="compact"
+                  on={syncMode === 'phase'}
                   onClick={() => setSyncMode('phase')}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                    syncMode === 'phase'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
                   disabled={unifiedSync.isPending || runPhaseSync.isPending}
                 >
                   Phase
-                </button>
+                </SwitchButton>
               </div>
 
               <div className="bg-border/50 h-6 w-px" />
