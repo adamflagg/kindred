@@ -166,9 +166,6 @@ export const TOTAL_LINK =
 
 // ── The Requests views strip (slice 1 grid layout T4; grid-layout-options.html v=f) ────────
 
-export const STRIP_LENS_SHAPE =
-  'inline-flex items-center gap-1 rounded-lg px-[7px] py-[5px] text-[12.5px] leading-[18px]'
-
 /**
  * The Requests strip's own lenses (ux3 requests-4; mock `.cf-strip .lens button`): 24px, 7px radius,
  * a 1px border that is transparent while idle and primary while picked, in both views. Never filled.

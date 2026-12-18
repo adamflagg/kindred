@@ -10,8 +10,6 @@ import * as cs from './tokens'
 import * as kit from './kitStyles'
 import { PROVISIONAL_EXPORTS } from './registry'
 
-// The aid-only aliases (CS_STRIP, CS_CHIP…) live in camperships/common/aidTokens.ts; aidTokens.test.ts pins them.
-
 const PALETTE = /(?<!dark:)\b(bg|text|border)-(red|amber|emerald|sky|purple|stone)-\d{2,3}\b/g
 
 /** Names of string exports holding a palette colour with no dark: partner; a provisional export is skipped (kit capture). */

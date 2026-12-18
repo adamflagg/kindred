@@ -12,7 +12,6 @@ import {
   getPronouns,
   getPronounCategory,
   getPronounColorClasses,
-  getPronounBadgeClasses,
   formatGenderFull,
   formatGenderShort,
   type GenderCategory,
@@ -200,20 +199,6 @@ describe('getPronounColorClasses', () => {
     ],
   ])('returns correct classes for %s', (category, expected) => {
     expect(getPronounColorClasses(category)).toBe(expected)
-  })
-})
-
-describe('getPronounBadgeClasses', () => {
-  it.each<[PronounCategory, string]>([
-    ['he_him', 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300'],
-    ['she_her', 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300'],
-    ['non_binary', 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300'],
-    [
-      'prefer_not_answer',
-      'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300',
-    ],
-  ])('returns correct badge classes for %s', (category, expected) => {
-    expect(getPronounBadgeClasses(category)).toBe(expected)
   })
 })
 

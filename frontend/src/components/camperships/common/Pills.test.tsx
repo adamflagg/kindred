@@ -6,7 +6,7 @@ import { StatusPill } from '../../../kit/Pills'
 import type { ConfirmationOut } from '../../../types/api-generated'
 import { CM_PENDING_WORD } from '../requests/views'
 import { STATUS_TONE } from './aidStyles'
-import { ConfirmationState, FormSourceMark, HouseholdChip, OverPill } from './Pills'
+import { ConfirmationState, FormSourceMark, HouseholdChip } from './Pills'
 
 function confirmation(over: Partial<ConfirmationOut>): ConfirmationOut {
   return {
@@ -113,17 +113,6 @@ describe('ConfirmationState (D59; mockups/posted-words.html E)', () => {
       <ConfirmationState confirmation={confirmation({ status: 'reversed', on: '2027-06-03' })} />
     )
     expect(screen.getByText('reversed Jun 3')).toHaveClass('bg-stone-200')
-  })
-})
-
-// Ruling 2026-10-01 (plan review): §4.2's pill, built rather than dropped.
-describe('OverPill (§4.2; D119: only the total is hard)', () => {
-  it('says "over allocation" on a pool or round, and "over budget" only on the total', () => {
-    const { unmount } = render(<OverPill scope="pool" />)
-    expect(screen.getByText('over allocation')).toHaveClass('bg-amber-100')
-    unmount()
-    render(<OverPill scope="total" />)
-    expect(screen.getByText('over budget')).toHaveClass('bg-amber-100')
   })
 })
 

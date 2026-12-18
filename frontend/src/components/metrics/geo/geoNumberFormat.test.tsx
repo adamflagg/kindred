@@ -5,7 +5,6 @@ import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 
 import { GeoSummaryCards } from './GeoSummaryCards'
-import { GeoCategoryTabs } from './GeoCategoryTabs'
 import { GeoDetailList } from './GeoDetailList'
 import { GeoComparisonDetailList } from './GeoComparisonDetailList'
 
@@ -21,19 +20,6 @@ describe('GeoSummaryCards numbers', () => {
     )
     expect(screen.getByText('1,293')).toBeInTheDocument()
     expect(screen.getByText('33.3% of campers')).toBeInTheDocument()
-  })
-})
-
-describe('GeoCategoryTabs numbers', () => {
-  it('separates the tab counts', () => {
-    render(
-      <GeoCategoryTabs
-        activeCategory="city"
-        onCategoryChange={() => {}}
-        counts={{ city: 1293, school: 2, synagogue: 3 }}
-      />
-    )
-    expect(screen.getByText('1,293')).toBeInTheDocument()
   })
 })
 

@@ -56,35 +56,6 @@ export function getVirtualRowStyles(virtualItem: { start: number }, hasHover = t
   }
 }
 
-// Badge styles helper
-export interface BadgeConfig {
-  variant?: 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'info'
-  size?: 'xs' | 'sm' | 'md'
-}
-
-export function getBadgeClasses({ variant = 'default', size = 'sm' }: BadgeConfig = {}): string {
-  const sizeClasses = {
-    xs: 'px-1.5 py-0.5 text-xs',
-    sm: 'px-2 py-1 text-xs',
-    md: 'px-2.5 py-1.5 text-sm',
-  }
-
-  const variantClasses = {
-    default: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200',
-    primary: 'bg-primary/10 text-primary dark:bg-primary/20',
-    success: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-    warning: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300',
-    danger: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-    info: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
-  }
-
-  return clsx(
-    'inline-flex font-medium rounded-full whitespace-nowrap',
-    sizeClasses[size],
-    variantClasses[variant]
-  )
-}
-
 // Column width recommendations
 export const columnWidths = {
   // Checkbox/small icon columns
