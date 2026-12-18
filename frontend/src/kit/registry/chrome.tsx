@@ -1,6 +1,7 @@
 import { Bug, ClipboardList, Globe, Home, Shield, Tent, User } from 'lucide-react'
 
 import { BackBand, BandLink, BandText, PageBand, PageBandFrame } from '../PageBand'
+import { ModalHead, PanelHeadFrame, UnitHead } from '../PanelHead'
 import { PageTitle, TitleTrees } from '../PageTitle'
 import { RecordCardHead, RecordHero, RecordHeroFact, RecordHeroLine } from '../RecordHero'
 import type { KitFamily } from './families'
@@ -290,6 +291,65 @@ export const entries: KitEntry[] = [
         back={{ to: '/campers', label: '← Back to All Campers' }}
         title="Person #1000002"
         subtitle="Person ID: 1000002"
+      />
+    ),
+  },
+  {
+    id: 'page-head.panel-head-embedded',
+    family: 'page-head',
+    export: 'PanelHeadFrame',
+    variant: 'embedded',
+    status: 'provisional',
+    origin: ['frontend/src/components/CamperDetailsPanel.tsx'],
+    nearest: ['page-head.panel-head-slide-in', 'page-head.record-hero'],
+    note: 'embedded record panel head; p-4 on the frame, no inner wrapper',
+    specimen: () => (
+      <PanelHeadFrame variant="embedded">
+        <span>Ada Fern</span>
+      </PanelHeadFrame>
+    ),
+  },
+  {
+    id: 'page-head.panel-head-slide-in',
+    family: 'page-head',
+    export: 'PanelHeadFrame',
+    variant: 'slide-in',
+    status: 'provisional',
+    origin: ['frontend/src/components/CamperDetailsPanel.tsx'],
+    nearest: ['page-head.panel-head-embedded', 'page-head.record-hero'],
+    note: 'slide-in record panel head; p-5 inner wrapper',
+    specimen: () => (
+      <PanelHeadFrame variant="slide-in">
+        <span>Ada Fern</span>
+      </PanelHeadFrame>
+    ),
+  },
+  {
+    id: 'page-head.modal-head',
+    family: 'page-head',
+    export: 'ModalHead',
+    status: 'provisional',
+    origin: ['frontend/src/components/weekend/HouseholdYearMembersModal.tsx'],
+    nearest: ['page-head.panel-head-embedded', 'page-head.unit-head'],
+    note: 'modal header slot, p-4 pr-12 diagonal gradient, truncated title',
+    specimen: () => (
+      <ModalHead titleId="specimen-modal-head" title="The Fern Family" subtitle="2026 · 3 people" />
+    ),
+  },
+  {
+    id: 'page-head.unit-head',
+    family: 'page-head',
+    export: 'UnitHead',
+    status: 'provisional',
+    origin: ['frontend/src/components/admin/lodging/LodgingUnitsPanel.tsx'],
+    nearest: ['page-head.band-lander', 'page-head.modal-head'],
+    note: 'modal header slot in the lander band shape: glyph chip, display title',
+    specimen: () => (
+      <UnitHead
+        icon={Home}
+        titleId="specimen-unit-head"
+        title="Add a unit"
+        subtitle="A cabin, tent, yurt or room"
       />
     ),
   },
