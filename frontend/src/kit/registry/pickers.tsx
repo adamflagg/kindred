@@ -846,4 +846,4 @@ export const entries: KitEntry[] = [
     ),
   },
 ]
-export const captured: readonly KitFamily[] = []
+export const captured: readonly KitFamily[] = ['picker']
