@@ -175,8 +175,8 @@
     "components/session/ClearAssignmentsDialog.tsx": 1,
     "components/SessionList.tsx": 5,
     "components/SocialNetworkGraph.tsx": 1,
-    "components/SolverDebugImpossibilityModal.tsx": 33,
-    "components/SolverDiagnosticsModal.tsx": 27,
+    "components/SolverDebugImpossibilityModal.tsx": 23,
+    "components/SolverDiagnosticsModal.tsx": 18,
     "components/SolverProgressModal.tsx": 12,
     "components/SplitRequestModal.tsx": 3,
     "components/UnassignedCampers.tsx": 1,
@@ -201,6 +201,7 @@
     "kit/PageTab.tsx": 9,
     "kit/stateStyles.ts": 6,
     "kit/SwitchButton.tsx": 7,
+    "kit/tableLooks.ts": 25,
     "kit/Timeline.tsx": 1,
     "layouts/AppLayout.tsx": 14,
     "pages/CamperPopout/index.tsx": 8,
@@ -214,9 +215,9 @@
     "pages/summer/SolverDebugPage/BoundTrajectoryChart.tsx": 5,
     "pages/summer/SolverDebugPage/DrillDownDrawer.tsx": 45,
     "pages/summer/SolverDebugPage/index.tsx": 9,
-    "pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx": 33,
+    "pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx": 25,
     "pages/summer/SolverDebugPage/SolverFiltersBar.tsx": 25,
-    "pages/summer/SolverDebugPage/SolverRunsTable.tsx": 58,
+    "pages/summer/SolverDebugPage/SolverRunsTable.tsx": 34,
     "pages/summer/SolverDebugPage/SweepPanel.tsx": 50,
     "pages/WeekendSessionList.tsx": 5,
     "utils/avatarUtils.ts": 3,
@@ -239,6 +240,7 @@
     "kit/registry/other.tsx#pager": 1,
     "kit/registry/other.tsx#timeline": 5,
     "kit/registry/states.tsx#state": 46,
+    "kit/registry/tables.tsx#table": 40,
     "kit/registry/tabs.tsx#page-tabs": 34,
     "kit/registry/tabs.tsx#switch": 31
   },
@@ -254,6 +256,7 @@
     "page-tabs",
     "pager",
     "switch",
+    "table",
     "timeline"
   ]
 }

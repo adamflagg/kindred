@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
-import { entries } from './tables'
-import { KIT_REGISTRY } from './index'
+import { captured, entries } from './tables'
+import { CAPTURED_FAMILIES, KIT_REGISTRY } from './index'
 import { TABLE_LOOK } from '../tableLooks'
 
 const looks = entries.filter((e) => e.export === 'TABLE_LOOK')
 
 describe('table registry', () => {
+  it('table is a captured family', () => {
+    expect(captured).toEqual(['table'])
+    expect(CAPTURED_FAMILIES).toContain('table')
+  })
+
   it('registers TableSortHeader', () => {
     const found = entries.filter((e) => e.export === 'TableSortHeader')
     expect(found).toHaveLength(1)
