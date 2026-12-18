@@ -29,13 +29,17 @@ import {
 import { SUMMER_CAMP_TYPES } from '../../utils/sessionTypePredicates'
 import { liveOnly } from '../../utils/retired'
 
+// A Winter-Retreat-style `teen` session carries grades and a goal under its own cm_id, like a summer session row
+// (Manage > Registration edits them there), so it matches the same way. SCIT and TLI keep their `type_<name>` keys.
+const GRADE_AND_GOAL_TYPES = [...SUMMER_CAMP_TYPES, 'teen'] as const
+
 function useSummerSessions(year: number) {
-  return usePopulateSessions(year, SUMMER_CAMP_TYPES, ['populate-sessions', year])
+  return usePopulateSessions(year, GRADE_AND_GOAL_TYPES, ['populate-sessions', year])
 }
 
 /**
  * Every session of the year, whatever its type. A session carries a price whatever its type (teen programs, Family
- * Camp weekends), but their goals and grades do not, so only prices read this list.
+ * Camp weekends), but only the summer and `teen` types carry goals and grades, so only prices read this list.
  */
 function useAllSessions(year: number) {
   return useQuery({

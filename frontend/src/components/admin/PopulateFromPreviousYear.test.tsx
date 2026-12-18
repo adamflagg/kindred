@@ -232,10 +232,21 @@ function setupMocks({
 
     if (collection === 'camp_sessions') {
       const all = !filter.includes('session_type')
+      // A typed read returns only the other sessions whose type it names.
+      const named = (rows: unknown[]) =>
+        rows.filter((r) =>
+          filter.includes(`session_type = "${(r as { session_type: string }).session_type}"`)
+        )
       if (filter.includes('2025'))
-        return Promise.resolve(all ? [...prevSessions, ...prevOtherSessions] : prevSessions)
+        return Promise.resolve(
+          all
+            ? [...prevSessions, ...prevOtherSessions]
+            : [...prevSessions, ...named(prevOtherSessions)]
+        )
       if (filter.includes('2026'))
-        return Promise.resolve(all ? [...curSessions, ...curOtherSessions] : curSessions)
+        return Promise.resolve(
+          all ? [...curSessions, ...curOtherSessions] : [...curSessions, ...named(curOtherSessions)]
+        )
       return Promise.resolve([])
     }
 
@@ -891,6 +902,57 @@ describe('PopulateFromPreviousYear', () => {
     // All grade items should be marked "new" not "already set"
     const newBadges = screen.getAllByText('new')
     expect(newBadges.length).toBeGreaterThanOrEqual(2) // both sessions
+  })
+
+  it("import carries a teen-type session's grades and goal like any session row", async () => {
+    const teen = (year: number) => [
+      {
+        cm_id: 4005,
+        name: 'Winter Retreat',
+        session_type: 'teen',
+        year,
+        start_date: `${year}-12-26`,
+      },
+    ]
+    setupMocks({
+      prevOtherSessions: teen(2025),
+      curOtherSessions: teen(2026),
+      prevGradeConfig: [
+        {
+          id: 'prev_teen_grade',
+          category: 'session_availability',
+          subcategory: '2025',
+          config_key: '4005',
+          value: { min_grade: 9, max_grade: 12, capacity_override: null },
+        },
+      ],
+      prevBudgetConfig: [
+        {
+          id: 'prev_teen_budget',
+          category: 'budget',
+          subcategory: '2025',
+          config_key: 'session_4005',
+          value: { participant_goal: 40 },
+        },
+      ],
+    })
+    mockCreate.mockResolvedValue({ id: 'new_rec' })
+    const user = userEvent.setup()
+
+    const Component = await getComponent()
+    render(<Component />, { wrapper: createWrapper() })
+    await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /preview/i }))
+    await user.click(await screen.findByRole('button', { name: /^apply/i }))
+
+    await waitFor(() =>
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ config_key: '4005', category: 'session_availability' })
+      )
+    )
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ config_key: 'session_4005', category: 'budget' })
+    )
   })
 
   it("import carries last year's prices", async () => {
