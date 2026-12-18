@@ -1,21 +1,15 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 
 import type { AidRequestSet } from '../../../../services/camperships/aidApi'
-import {
-  KIT_BTN,
-  KIT_BTN2,
-  KIT_FIELD,
-  KIT_DATE,
-  KIT_SMALL,
-  KIT_TOOLBAR_LEAD,
-} from '../../../../kit/tokens'
+import { KIT_BTN, KIT_BTN2, KIT_FIELD, KIT_DATE, KIT_SMALL } from '../../../../kit/tokens'
 import type { LoadFrom } from '../../../../hooks/camperships/useAidScenarioDraft'
 import { Picker } from '../../../../kit/Picker'
 import { campToday } from '../../../../kit/dates'
 import { EditorActions, EditorForm } from '../../../../kit/EditorLayout'
 import type { PickerOption } from '../../../../kit/pickerWords'
 import { Segmented } from '../../../../kit/Segmented'
-import { Toolbar, ToolbarLabel } from '../../../../kit/Toolbar'
+import { Toolbar, ToolbarLabel, ToolbarLead } from '../../../../kit/Toolbar'
+import { ToolbarText } from '../../../../kit/ToolbarParts'
 import {
   guardWords,
   POSTED_CHOICES,
@@ -89,12 +83,12 @@ export function ScenarioPile(props: {
 }) {
   return (
     <>
-      <span className={`${KIT_TOOLBAR_LEAD} text-[12.5px] leading-[18px]`} title={props.pill}>
+      <ToolbarLead variant="sized" title={props.pill}>
         {props.lead.held}
         {props.lead.when !== null && (
-          <span className="text-muted-foreground font-normal">{` · ${props.lead.when}`}</span>
+          <ToolbarText variant="leadRest">{` · ${props.lead.when}`}</ToolbarText>
         )}
-      </span>
+      </ToolbarLead>
       <button type="button" className={KIT_BTN2} onClick={props.onUpdate}>
         Update Applications
       </button>

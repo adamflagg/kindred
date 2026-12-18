@@ -6,8 +6,9 @@ import { hasStatus } from '../../../services/camperships/aidApi'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import { aidHref, type AidView } from '../view/asOf'
-import { KIT_FLABEL, KIT_SMALL, KIT_TOOLBAR } from '../../../kit/tokens'
+import { KIT_SMALL } from '../../../kit/tokens'
 import { FilterChip } from '../../../kit/Toolbar'
+import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { Segmented } from '../../../kit/Segmented'
 import { ReportTable } from '../../../kit/ReportTable'
 import { useReportParam } from './useReportParam'
@@ -44,8 +45,8 @@ export function ZipCodes({ view }: { view: AidView }) {
       {refusal !== null && (
         // Final mock: an old link's unknown group is an amber chip in the Group row, never a sentence above the page.
         <>
-          <div className={KIT_TOOLBAR}>
-            <span className={KIT_FLABEL}>Group</span>
+          <ToolbarRow variant="kitBare">
+            <ToolbarText variant="flabel">Group</ToolbarText>
             <FilterChip
               warn
               title={`${/[.!?]$/.test(refusal) ? refusal : `${refusal}.`} ✕ shows the default group.`}
@@ -53,7 +54,7 @@ export function ZipCodes({ view }: { view: AidView }) {
             >
               {`No group “${asked ?? ''}”`}
             </FilterChip>
-          </div>
+          </ToolbarRow>
           <p className={KIT_SMALL}>
             Nothing to show for that group. ✕ on the chip shows the default group.
           </p>
@@ -74,15 +75,15 @@ export function ZipCodes({ view }: { view: AidView }) {
             return (
               <div className="space-y-2">
                 {groups.length > 0 && (
-                  <div className={KIT_TOOLBAR}>
-                    <span className={KIT_FLABEL}>Group</span>
+                  <ToolbarRow variant="kitBare">
+                    <ToolbarText variant="flabel">Group</ToolbarText>
                     <Segmented
                       label="Group"
                       value={data.group ?? ''}
                       options={groups.map((g) => ({ value: g.key, label: g.label }))}
                       onChange={(key) => setParam('group', key)}
                     />
-                  </div>
+                  </ToolbarRow>
                 )}
                 {/* minmax(0, 1fr): a track may shrink below its table's width, so a heading row never spills past its card. */}
                 <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

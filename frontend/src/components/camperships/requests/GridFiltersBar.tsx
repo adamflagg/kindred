@@ -1,9 +1,7 @@
-import type { ReactNode } from 'react'
-
 import { Picker } from '../../../kit/Picker'
-import { KIT_FLABEL } from '../../../kit/tokens'
 import type { PickerOption } from '../../../kit/pickerWords'
 import { Segmented } from '../../../kit/Segmented'
+import { ToolbarLabel } from '../../../kit/Toolbar'
 import type { ProgramGroup } from './programLabel'
 import type { GridParamName } from './useGridParams'
 import type { RoundFilter } from './views'
@@ -13,16 +11,6 @@ const asPool = (key: string) => `pool:${key}`
 const asProgram = (key: string) => `program:${key}`
 const ALL = ''
 const ALL_PROGRAMS = 'All programs'
-
-/** A toolbar label beside its control. A span, not a <label>: a label would forward its click to the first segment. */
-function Labelled({ text, children }: { text: string; children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className={KIT_FLABEL}>{text}</span>
-      {children}
-    </span>
-  )
-}
 
 /**
  * The picker's options (slice 1 grid layout T6; the approved mock's PROG_OPTS): All programs, then each
@@ -98,22 +86,22 @@ export function GridFiltersBar({
   const current = round === null ? '' : String(round)
   return (
     <>
-      <Labelled text="Program">
+      <ToolbarLabel variant="split" text="Program">
         <Picker
           label="Program"
           value={value}
           options={programOptions(groups, program, pool)}
           onChange={pick}
         />
-      </Labelled>
-      <Labelled text="Round">
+      </ToolbarLabel>
+      <ToolbarLabel variant="split" text="Round">
         <Segmented
           label="Round"
           value={current}
           options={ROUNDS}
           onChange={(v) => onChange('round', v === current ? null : v)}
         />
-      </Labelled>
+      </ToolbarLabel>
     </>
   )
 }

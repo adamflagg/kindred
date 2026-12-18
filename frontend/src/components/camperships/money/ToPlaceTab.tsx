@@ -9,9 +9,9 @@ import { usePermissions } from '../../../hooks/usePermissions'
 import type { ApiAidToPlace, ApiAidToPlaceLine } from '../../../types/api-types'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import type { AidView } from '../view/asOf'
-import { KIT_TOOLBAR_LEAD, KIT_TOOLBAR_STATUS } from '../../../kit/tokens'
 import { CsvButton } from '../../../kit/CsvButton'
-import { FilterChip, Toolbar } from '../../../kit/Toolbar'
+import { FilterChip, Toolbar, ToolbarLead, ToolbarStatus } from '../../../kit/Toolbar'
+import { ToolbarText } from '../../../kit/ToolbarParts'
 import { hiddenTicks } from '../requests/ticks'
 import { AidDefinitionNotes } from '../shell/AidDefinitionNotes'
 import { BulkPlaceBar } from './BulkPlaceBar'
@@ -183,13 +183,10 @@ function ToPlaceBody({
         query={query}
         onQueryChange={setQuery}
         toolbarLead={
-          <span
-            className={KIT_TOOLBAR_LEAD}
-            title={openLineWords(data.open_count, data.open_total, grantAmounts)}
-          >
+          <ToolbarLead title={openLineWords(data.open_count, data.open_total, grantAmounts)}>
             {lead.head}
-            <span className="text-muted-foreground font-normal"> · {lead.rest}</span>
-          </span>
+            <ToolbarText variant="leadRest"> · {lead.rest}</ToolbarText>
+          </ToolbarLead>
         }
         toolbarAfterGrouping={
           householdCmId === null ? undefined : (
@@ -203,19 +200,9 @@ function ToPlaceBody({
         }
         toolbarStatus={
           status === null ? undefined : (
-            <span
-              className={
-                status.refused
-                  ? KIT_TOOLBAR_STATUS.replace(
-                      'text-muted-foreground',
-                      'text-amber-700 dark:text-amber-400'
-                    )
-                  : KIT_TOOLBAR_STATUS
-              }
-              title={status.title}
-            >
+            <ToolbarStatus title={status.title} tone={status.refused ? 'warn' : 'muted'}>
               {status.text}
-            </span>
+            </ToolbarStatus>
           )
         }
         toolbarActions={

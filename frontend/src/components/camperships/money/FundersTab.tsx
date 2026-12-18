@@ -20,9 +20,9 @@ import {
   KIT_CAPTION,
   KIT_PMETA,
   KIT_POPEN_TEXT,
-  KIT_TOOLBAR_STATUS,
 } from '../../../kit/tokens'
 import { Cut } from '../../../kit/Cut'
+import { ToolbarStatus } from '../../../kit/Toolbar'
 import { moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { StatusPill } from '../../../kit/Pills'
@@ -437,11 +437,7 @@ export function FundersTab({ view }: { view: AidView }) {
 
   const shown = result !== null && result.year === view.year ? result.words : null
   const status =
-    shown !== null ? (
-      <span className={KIT_TOOLBAR_STATUS} title={shown}>
-        ✓ {shown}
-      </span>
-    ) : undefined
+    shown !== null ? <ToolbarStatus title={shown}>{`✓ ${shown}`}</ToolbarStatus> : undefined
 
   return (
     <QueryGuard
