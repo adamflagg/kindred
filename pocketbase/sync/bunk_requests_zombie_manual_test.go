@@ -122,3 +122,17 @@ func TestPurgeOrphanedRequests_StillDeletesHandMadeForCancelledCamper(t *testing
 		t.Errorf("cancelled camper's rows survived the orphan purge: got %d", got)
 	}
 }
+
+// An unreadable source_fields value cannot prove a row machine-made, so the
+// sweep keeps it.
+func TestIsHandMadeBunkRequest_UnreadableSourceFieldsKeeps(t *testing.T) {
+	t.Parallel()
+	app := newZombieSweepTestApp(t)
+	col, _ := app.FindCollectionByNameOrId("bunk_requests")
+	r := core.NewRecord(col)
+	r.Set("source_field", "bunk_request_form")
+	r.Set("source_fields", `{"not":"an array"}`)
+	if !isHandMadeBunkRequest(r) {
+		t.Error("unparseable source_fields should be kept")
+	}
+}

@@ -561,7 +561,9 @@ func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) e
 
 	totalBRs := 0
 	keptManual := 0
+	purgedPersons := 0
 	for _, cmID := range zombieIDs {
+		deletedForPerson := 0
 		for _, br := range brsByRequester[cmID] {
 			// A request staff made by hand is not CSV-derived, so a camper's
 			// absence from the CSV says nothing about it. A late enrollee missing
@@ -576,13 +578,17 @@ func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) e
 				continue
 			}
 			totalBRs++
+			deletedForPerson++
+		}
+		if deletedForPerson > 0 {
+			purgedPersons++
 		}
 	}
 
 	s.Stats.Deleted += totalBRs
 
 	slog.Info("Purged zombie BRs (requesters with no OBRs, not in CSV)",
-		"persons", len(zombieIDs),
+		"persons", purgedPersons,
 		"brs_deleted", totalBRs,
 		"hand_made_kept", keptManual,
 	)
@@ -606,7 +612,9 @@ func isHandMadeBunkRequest(br *core.Record) bool {
 	}
 	var fields []string
 	if err := br.UnmarshalJSONField("source_fields", &fields); err != nil {
-		return false
+		// An unreadable value cannot prove the row machine-made; keep it rather
+		// than delete possible staff work.
+		return true
 	}
 	for _, f := range fields {
 		if f == manualSourceField {
