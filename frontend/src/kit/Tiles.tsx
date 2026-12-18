@@ -2,6 +2,7 @@ import { ChevronRight, Minus, TrendingDown, TrendingUp } from 'lucide-react'
 import type { ComponentType, KeyboardEvent, ReactNode } from 'react'
 
 import { DefRef } from './DefinitionNotes'
+import { Money } from './MoneyText'
 
 /**
  * Figure tiles (C1 capture, provisional): each look is a named variant of `StatTile`, copied
@@ -506,17 +507,35 @@ export function StatDivider() {
  * A figure on the forest page band: right-aligned display number over a forest-300 label.
  * `responsive` is the summer 10px-below-sm label; `xs` is the weekend 12px label.
  */
-export function BandFigure({
-  value,
-  label,
-  ink = 'white',
-  labelSize = 'xs',
-}: {
-  readonly value: ReactNode
-  readonly label: ReactNode
-  readonly ink?: 'white' | 'amber'
-  readonly labelSize?: 'xs' | 'responsive'
-}) {
+export type BandFigureProps =
+  | {
+      readonly variant?: undefined
+      readonly value: ReactNode
+      readonly label: ReactNode
+      readonly ink?: 'white' | 'amber'
+      readonly labelSize?: 'xs' | 'responsive'
+    }
+  | {
+      /** Camperships' household band: a Money figure (white unless the module inks it), an 11px label. */
+      readonly variant: 'money'
+      readonly amount: number | null
+      readonly label: ReactNode
+      readonly ink?: string | undefined
+    }
+
+export function BandFigure(props: BandFigureProps) {
+  if (props.variant === 'money') {
+    return (
+      <div className="text-right">
+        <Money
+          value={props.amount}
+          className={`font-display block text-lg font-bold sm:text-xl ${props.ink ?? 'text-white'}`}
+        />
+        <span className="text-forest-300 text-[11px] whitespace-nowrap">{props.label}</span>
+      </div>
+    )
+  }
+  const { value, label, ink = 'white', labelSize = 'xs' } = props
   return (
     <div className="text-right">
       <div

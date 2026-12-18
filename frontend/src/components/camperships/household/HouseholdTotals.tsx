@@ -1,21 +1,8 @@
-import type { ReactNode } from 'react'
-
 import type { ApiAidHouseholdTotals } from '../../../types/api-types'
 import { formatMoney, toCents } from '../../../kit/money'
-import { Money } from '../../../kit/MoneyText'
+import { BandFigure } from '../../../kit/Tiles'
 import { postedLabel } from './householdModel'
 import { FAMILY_SHARE_INK } from './householdStyles'
-
-function Figure({ value, label, ink }: { value: number | null; label: ReactNode; ink: string }) {
-  return (
-    <div className="text-right">
-      {/* Every band figure is zero or more (the share is floored per request), so the red minus never meets this ink. */}
-      <Money value={value} className={`font-display block text-lg font-bold sm:text-xl ${ink}`} />
-      {/* D17: the mock's band label, forest-300 at 11px (N2: between the mock's and the old size). */}
-      <span className="text-forest-300 text-[11px] whitespace-nowrap">{label}</span>
-    </div>
-  )
-}
 
 function Op({ sign }: { sign: string }) {
   return <span className="text-forest-200 pb-[25px] text-lg">{sign}</span>
@@ -70,35 +57,38 @@ export function HouseholdTotals({
   const equation = addsUp(totals, grants)
   return (
     <div className="flex shrink-0 flex-col items-end gap-0.5">
-      {/* D16: one row, never wrapping (two households included). */}
+      {/* D16: one row, never wrapping (two households included). Every band figure is zero or more
+          (the share is floored per request), so the red minus never meets its ink. D17: each label is
+          the mock's band label, forest-300 at 11px (N2: between the mock's and the old size). */}
       <div className="flex flex-nowrap items-end justify-end gap-x-[22px]">
-        <Figure value={totals.cost} label={label('cost', 'cost')} ink="text-white" />
+        <BandFigure variant="money" amount={totals.cost} label={label('cost', 'cost')} />
         <Op sign={equation ? '−' : '·'} />
-        <Figure
-          value={totals.decided}
+        <BandFigure
+          variant="money"
+          amount={totals.decided}
           label={label(
             totals.decided_partial === true ? 'aid, decided so far' : 'aid, decided',
             'decided'
           )}
-          ink="text-white"
         />
         <Op sign={equation ? '−' : '·'} />
-        <Figure
-          value={grants}
+        <BandFigure
+          variant="money"
+          amount={grants}
           label={label(applied === null ? 'grants' : 'grants applied', 'grants')}
-          ink="text-white"
         />
         <Op sign={equation ? '=' : '·'} />
-        <Figure
-          value={totals.family_share}
+        <BandFigure
+          variant="money"
+          amount={totals.family_share}
           label={label("family's share", 'family_share')}
           ink={FAMILY_SHARE_INK}
         />
         <div className="ml-3.5 border-l border-white/20 pl-[18px]">
-          <Figure
-            value={totals.posted}
+          <BandFigure
+            variant="money"
+            amount={totals.posted}
             label={label(postedLabel(totals.states), 'posted')}
-            ink="text-white"
           />
         </div>
       </div>

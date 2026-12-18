@@ -456,6 +456,27 @@ describe('figure strip and band figure', () => {
     )
     expect((root(xs).children[1] as HTMLElement).className).toBe('text-forest-300 text-xs')
   })
+
+  it('band figure money: an 18/20px Money figure, white unless the caller inks it, over an 11px nowrap label', () => {
+    const { container } = render(<BandFigure variant="money" amount={1800} label="posted" />)
+    expect(root(container).className).toBe('text-right')
+    const value = root(container).children[0] as HTMLElement
+    const label = root(container).children[1] as HTMLElement
+    expect(value.tagName).toBe('SPAN')
+    expect(value.className).toBe(
+      'tabular-nums font-display block text-lg font-bold sm:text-xl text-white'
+    )
+    expect(value.textContent).toBe('$1,800')
+    expect(label.tagName).toBe('SPAN')
+    expect(label.className).toBe('text-forest-300 text-[11px] whitespace-nowrap')
+    const missing = render(
+      <BandFigure variant="money" amount={null} label="aid" ink="text-amber-300" />
+    ).container
+    expect((root(missing).children[0] as HTMLElement).textContent).toBe('—')
+    expect((root(missing).children[0] as HTMLElement).className).toBe(
+      'tabular-nums font-display block text-lg font-bold sm:text-xl text-amber-300'
+    )
+  })
 })
 
 describe('TierHeroCard', () => {

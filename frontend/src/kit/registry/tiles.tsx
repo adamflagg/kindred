@@ -277,8 +277,8 @@ export const entries: KitEntry[] = [
   make(
     'tile.band',
     'xs',
-    [WEEKEND_LIST, HOUSEHOLD_TOTALS],
-    ['tile.band-responsive', 'page-head.page-head'],
+    [WEEKEND_LIST],
+    ['tile.band-responsive', 'tile.band-money', 'page-head.page-head'],
     'weekend lander band figure',
     () => <BandFigure value={12} label="parties" />,
     'BandFigure'
@@ -290,6 +290,15 @@ export const entries: KitEntry[] = [
     ['tile.band'],
     'summer: 10px label below sm',
     () => <BandFigure value={24} label="campers" ink="amber" labelSize="responsive" />,
+    'BandFigure'
+  ),
+  make(
+    'tile.band-money',
+    'money',
+    [HOUSEHOLD_TOTALS],
+    ['tile.band', 'tile.band-responsive'],
+    'Camperships household band: 18px (20px from sm) Money figure, white unless the module inks it, 11px nowrap label',
+    () => <BandFigure variant="money" amount={1800} label="posted" />,
     'BandFigure'
   ),
   {
