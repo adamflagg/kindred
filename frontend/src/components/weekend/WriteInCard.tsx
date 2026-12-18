@@ -110,6 +110,7 @@ import { NativeSelect } from '../../kit/NativeSelect'
 import { resolveBunkingRequestRuns } from './bunkingRequest'
 import { MarkRuns } from './MarkRun'
 import { partySizeOptions, writeInOccupantLabel, type WriteInOccupant } from './writeIn'
+import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 
 /** `FamilyCard`'s `CARD_FRAME`, verbatim. Pinned by this module's test. */
 export const WRITE_IN_FRAME =
@@ -312,7 +313,7 @@ export function WriteInCard({
               setDraftName(event.target.value)
               setWantsName(false)
             }}
-            className="border-border bg-background text-foreground placeholder:text-muted-foreground/60 focus:border-primary/50 focus:ring-primary/10 w-full rounded-md border px-1.5 py-1 text-sm focus:ring-2 focus:outline-none aria-[invalid=true]:border-amber-500"
+            className={`${KIT_FIELD_LOOKS.weekendInlineFlag} w-full`}
           />
           {/* ONE ROW, People then Note (owner ruling 2026-08-23), mirroring
               `AssignFamilyModal`'s write-in form exactly -- same control, same
@@ -373,7 +374,7 @@ export function WriteInCard({
               onChange={(event) => {
                 setDraftNote(event.target.value)
               }}
-              className="border-border bg-background text-foreground placeholder:text-muted-foreground/60 focus:border-primary/50 focus:ring-primary/10 min-w-0 flex-1 rounded-md border px-1.5 py-1 text-sm focus:ring-2 focus:outline-none"
+              className={`${KIT_FIELD_LOOKS.weekendInline} min-w-0 flex-1`}
             />
           </div>
           {wantsName && draftName.trim() === '' && (

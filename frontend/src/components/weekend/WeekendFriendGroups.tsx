@@ -99,6 +99,7 @@ import {
   withoutHousehold,
 } from './friendGroups'
 import { Card } from '../../kit/CardSurface'
+import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 
 /**
  * Sentinel target for the CREATE path's conflict check, straight from
@@ -354,7 +355,7 @@ function FriendGroupCard({
               setDraftName(event.target.value)
             }}
             placeholder="Group name"
-            className="bg-background focus:ring-primary/50 w-44 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none"
+            className={`${KIT_FIELD_LOOKS.groupName} w-44`}
           />
           <fieldset className="flex items-center gap-1.5">
             {/* KEPT (kindred#2379): frontend/CLAUDE.md's own trap note groups

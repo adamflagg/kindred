@@ -111,6 +111,7 @@ import { NativeSelect } from '../../kit/NativeSelect'
 import { SwitchButton } from '../../kit/SwitchButton'
 import { effectiveSleeps, partySpots } from './rosterAttention'
 import { PARTY_SIZE_CHOICES, coveringWriteIns, writeInDemand } from './writeIn'
+import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 
 /** One adult Jotform filing a write-in can be made from (kindred#2759 follow-up). */
 export interface JotformFilingChoice {
@@ -1050,7 +1051,7 @@ export function AssignFamilyModal({
           // was `px-2 py-1.5` (8px/6px). `rounded-md` is its 6px radius and
           // `bg-background` its `--s-bg` — the PAGE colour on a `bg-card`
           // dialog, which is the same ground the rows take (§3.6).
-          className="border-border bg-background text-foreground placeholder:text-muted-foreground/60 focus:border-primary/50 focus:ring-primary/10 w-full rounded-md border px-1.5 py-1 text-sm focus:ring-2 focus:outline-none"
+          className={`${KIT_FIELD_LOOKS.weekendInline} w-full`}
         />
         {parties.length > 0 && (
           <div
@@ -1290,7 +1291,7 @@ export function AssignFamilyModal({
                     // pre-ruling `px-2 py-1.5` when §3.3 was applied, which left
                     // the two inputs 4px different in height with both on screen
                     // at once.
-                    className="border-border bg-background text-foreground placeholder:text-muted-foreground/60 focus:border-primary/50 focus:ring-primary/10 rounded-md border px-1.5 py-1 text-sm font-normal focus:ring-2 focus:outline-none"
+                    className={KIT_FIELD_LOOKS.weekendInlineNormal}
                   />
                 </label>
               </div>
