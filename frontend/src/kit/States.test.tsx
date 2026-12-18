@@ -3,11 +3,13 @@ import { Loader2, RefreshCw, RotateCcw } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { describe, expect, it } from 'vitest'
 import { normalisedHtml } from './capture/renderSnapshot'
-import { Spinner, SpinnerRing } from './States'
+import { LoadingBlock, Spinner, SpinnerRing } from './States'
 import {
+  LOADING_BLOCK,
   SPINNER_RING,
   SPINNER_SIZE,
   SPINNER_TONE,
+  type LoadingBlockVariant,
   type SpinnerRingVariant,
   type SpinnerSize,
 } from './stateStyles'
@@ -163,5 +165,233 @@ describe('stateStyles', () => {
   it('holds only literal class strings', () => {
     for (const map of [SPINNER_SIZE, SPINNER_TONE, SPINNER_RING])
       for (const v of Object.values(map)) expect(v).toMatch(/^[^${}]*$/)
+    for (const look of Object.values(LOADING_BLOCK))
+      for (const v of [look.outer, 'inner' in look ? look.inner : ''])
+        expect(v).toMatch(/^[^${}]*$/)
+  })
+})
+
+const RING_STONE =
+  'border-t-forest-600 dark:border-t-forest-400 h-8 w-8 animate-spin rounded-full border-4 border-stone-200 dark:border-stone-700'
+const DEBUG_OUTER =
+  'card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex items-center justify-center'
+
+describe('LoadingBlock', () => {
+  const W = 'Loading cabins…'
+  const RAW: Record<LoadingBlockVariant, ReactElement> = {
+    page: (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="text-primary h-8 w-8 animate-spin" />
+        <span className="text-muted-foreground ml-2">{W}</span>
+      </div>
+    ),
+    pageMuted: (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
+        <span className="text-muted-foreground ml-2">{W}</span>
+      </div>
+    ),
+    cell: (
+      <div className="flex items-center justify-center">
+        <Loader2 className="text-primary h-6 w-6 animate-spin" />
+        <span className="text-muted-foreground ml-2">{W}</span>
+      </div>
+    ),
+    card: (
+      <div className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm">
+        <Loader2 className="text-primary h-5 w-5 animate-spin" />
+        {W}
+      </div>
+    ),
+    modal: (
+      <div className="text-muted-foreground flex items-center justify-center gap-2 py-12">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        {W}
+      </div>
+    ),
+    admin: (
+      <div className="flex items-center justify-center py-8">
+        <Loader2 className="text-muted-foreground h-5 w-5 animate-spin" />
+        <span className="text-muted-foreground ml-2 text-sm">{W}</span>
+      </div>
+    ),
+    panel: (
+      <div className="flex items-center justify-center py-4">
+        <div className="border-muted border-t-primary h-5 w-5 animate-spin rounded-full border-2" />
+        <span className="text-muted-foreground ml-2 text-sm">{W}</span>
+      </div>
+    ),
+    sessions: (
+      <div className="flex h-64 items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="spinner-lodge h-10 w-10" />
+          <p className="text-muted-foreground text-sm font-medium">{W}</p>
+        </div>
+      </div>
+    ),
+    campers: (
+      <div className="flex h-64 items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className={RING_STONE} />
+          <p className="text-sm text-stone-500 dark:text-stone-400">{W}</p>
+        </div>
+      </div>
+    ),
+    campersAlt: (
+      <div className="flex h-64 items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className={RING_STONE} />
+          <p className="dark:text-muted-foreground text-sm text-stone-500">{W}</p>
+        </div>
+      </div>
+    ),
+    debug: (
+      <div className={`${DEBUG_OUTER} h-64`}>
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="text-forest-600 h-6 w-6 animate-spin" />
+          <span className="text-muted-foreground text-sm">{W}</span>
+        </div>
+      </div>
+    ),
+    debugTall: (
+      <div className={`${DEBUG_OUTER} h-96`}>
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="text-forest-600 h-8 w-8 animate-spin" />
+          <span className="text-muted-foreground text-sm">{W}</span>
+        </div>
+      </div>
+    ),
+    debugOverlay: (
+      <div className="bg-parchment-100/50 dark:bg-bark-900/30 absolute inset-0 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="text-forest-600 h-8 w-8 animate-spin" />
+          <span className="text-muted-foreground text-sm">{W}</span>
+        </div>
+      </div>
+    ),
+    overlay: (
+      <div className="bg-card/80 absolute inset-0 z-10 flex items-center justify-center backdrop-blur-sm">
+        <div className="flex flex-col items-center gap-3">
+          <div className="spinner-lodge h-8 w-8" />
+          <div className="text-muted-foreground text-sm">{W}</div>
+        </div>
+      </div>
+    ),
+    amber: (
+      <div className="flex items-center gap-2 py-2 text-sm text-amber-600">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        {W}
+      </div>
+    ),
+    amberPaired: (
+      <div className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        {W}
+      </div>
+    ),
+    inline: (
+      <div className="text-muted-foreground flex items-center gap-2 text-sm">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        {W}
+      </div>
+    ),
+    inlineSpan: (
+      <div className="text-muted-foreground flex items-center gap-2">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <span className="text-sm">{W}</span>
+      </div>
+    ),
+    summary: (
+      <div className="flex items-center gap-2 py-4 text-sm">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <span className="text-muted-foreground">{W}</span>
+      </div>
+    ),
+    xs: (
+      <span className="text-muted-foreground mt-0.5 inline-flex items-center gap-1 text-xs">
+        <Loader2 className="h-3 w-3 animate-spin" />
+        {W}
+      </span>
+    ),
+    solverRuns: (
+      <div className="text-muted-foreground flex items-center justify-center rounded-xl border border-gray-200 bg-white py-12">
+        <Loader2 className="text-primary mr-2 h-6 w-6 animate-spin" />
+        {W}
+      </div>
+    ),
+    lodgeCard: (
+      <div className="card-lodge flex min-h-[300px] items-center justify-center p-8">
+        <div className="spinner-lodge"></div>
+      </div>
+    ),
+    parentInput: (
+      <div className="text-muted-foreground flex items-center gap-2 px-3 py-2 text-sm italic">
+        <div className="spinner-lodge h-4 w-4" />
+        <span>{W}</span>
+      </div>
+    ),
+    floating: (
+      <div className="animate-fade-in fixed right-6 bottom-24 z-50">
+        <div className="card-lodge shadow-lodge-lg flex items-center gap-3 px-4 py-2.5">
+          <div className="spinner-lodge h-4 w-4" />
+          <span className="text-foreground text-sm font-medium">{W}</span>
+        </div>
+      </div>
+    ),
+    veil: (
+      <div className="bg-background/80 absolute inset-0 flex items-center justify-center rounded-xl">
+        <Loader2 className="text-primary h-4 w-4 animate-spin" />
+      </div>
+    ),
+  }
+  const NO_WORDS: LoadingBlockVariant[] = ['lodgeCard', 'veil']
+
+  it('has one test case per look', () => {
+    expect(Object.keys(RAW).sort()).toEqual(Object.keys(LOADING_BLOCK).sort())
+  })
+
+  it.each(Object.keys(RAW) as LoadingBlockVariant[])("%s equals today's markup", (variant) => {
+    const ui = NO_WORDS.includes(variant) ? (
+      <LoadingBlock variant={variant} />
+    ) : (
+      <LoadingBlock variant={variant}>{W}</LoadingBlock>
+    )
+    expect(html(ui)).toBe(html(RAW[variant]))
+  })
+
+  it('page with no children renders no span', () => {
+    expect(html(<LoadingBlock variant="page" />)).toBe(
+      html(
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="text-primary h-8 w-8 animate-spin" />
+        </div>
+      )
+    )
+  })
+
+  it('testId lands as data-testid', () => {
+    const { container } = render(
+      <LoadingBlock variant="xs" testId="postcheck-refreshing">
+        Updating…
+      </LoadingBlock>
+    )
+    expect(container.firstElementChild?.getAttribute('data-testid')).toBe('postcheck-refreshing')
+  })
+
+  it('className is appended to outer', () => {
+    expect(
+      html(
+        <LoadingBlock variant="panel" className="mt-2">
+          {W}
+        </LoadingBlock>
+      )
+    ).toBe(
+      html(
+        <div className="mt-2 flex items-center justify-center py-4">
+          <div className="border-muted border-t-primary h-5 w-5 animate-spin rounded-full border-2" />
+          <span className="text-muted-foreground ml-2 text-sm">{W}</span>
+        </div>
+      )
+    )
   })
 })

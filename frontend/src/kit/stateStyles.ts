@@ -41,3 +41,184 @@ export const SPINNER_RING: Readonly<Record<SpinnerRingVariant, string>> = {
   onPrimary: 'border-primary-foreground animate-spin rounded-full border-2 border-t-transparent',
   lodge: 'spinner-lodge',
 }
+
+export interface LoadingBlockLook {
+  tag: 'div' | 'span' | 'p'
+  outer: string
+  inner?: string
+  mark:
+    | { ring: SpinnerRingVariant; size?: SpinnerSize; className?: string }
+    | { tone: SpinnerTone; size: SpinnerSize; className?: string }
+  /** `tag: null` = the words are a bare text node. A look without `words` draws no words element. */
+  words?: { tag: 'span' | 'p' | 'div' | null; className: string }
+}
+
+const MUTED_WORDS = 'text-muted-foreground'
+const PAGE_OUTER = 'flex items-center justify-center py-12'
+const COL_3 = 'flex flex-col items-center gap-3'
+const SPLASH = 'flex h-64 items-center justify-center'
+
+export const LOADING_BLOCK = {
+  page: {
+    tag: 'div',
+    outer: PAGE_OUTER,
+    mark: { tone: 'primary', size: '8' },
+    words: { tag: 'span', className: 'text-muted-foreground ml-2' },
+  },
+  pageMuted: {
+    tag: 'div',
+    outer: PAGE_OUTER,
+    mark: { tone: 'muted', size: '6' },
+    words: { tag: 'span', className: 'text-muted-foreground ml-2' },
+  },
+  cell: {
+    tag: 'div',
+    outer: 'flex items-center justify-center',
+    mark: { tone: 'primary', size: '6' },
+    words: { tag: 'span', className: 'text-muted-foreground ml-2' },
+  },
+  card: {
+    tag: 'div',
+    outer: 'text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm',
+    mark: { tone: 'primary', size: '5' },
+    words: { tag: null, className: '' },
+  },
+  modal: {
+    tag: 'div',
+    outer: 'text-muted-foreground flex items-center justify-center gap-2 py-12',
+    mark: { tone: 'inherit', size: '4' },
+    words: { tag: null, className: '' },
+  },
+  admin: {
+    tag: 'div',
+    outer: 'flex items-center justify-center py-8',
+    mark: { tone: 'muted', size: '5' },
+    words: { tag: 'span', className: 'text-muted-foreground ml-2 text-sm' },
+  },
+  panel: {
+    tag: 'div',
+    outer: 'flex items-center justify-center py-4',
+    mark: { ring: 'muted', size: '5' },
+    words: { tag: 'span', className: 'text-muted-foreground ml-2 text-sm' },
+  },
+  sessions: {
+    tag: 'div',
+    outer: SPLASH,
+    inner: 'flex flex-col items-center gap-4',
+    mark: { ring: 'lodge', size: '10' },
+    words: { tag: 'p', className: 'text-muted-foreground text-sm font-medium' },
+  },
+  campers: {
+    tag: 'div',
+    outer: SPLASH,
+    inner: COL_3,
+    mark: { ring: 'stone', size: '8' },
+    words: { tag: 'p', className: 'text-sm text-stone-500 dark:text-stone-400' },
+  },
+  campersAlt: {
+    tag: 'div',
+    outer: SPLASH,
+    inner: COL_3,
+    mark: { ring: 'stone', size: '8' },
+    words: { tag: 'p', className: 'dark:text-muted-foreground text-sm text-stone-500' },
+  },
+  debug: {
+    tag: 'div',
+    outer:
+      'card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-64 items-center justify-center',
+    inner: COL_3,
+    mark: { tone: 'forest', size: '6' },
+    words: { tag: 'span', className: 'text-muted-foreground text-sm' },
+  },
+  debugTall: {
+    tag: 'div',
+    outer:
+      'card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-96 items-center justify-center',
+    inner: COL_3,
+    mark: { tone: 'forest', size: '8' },
+    words: { tag: 'span', className: 'text-muted-foreground text-sm' },
+  },
+  debugOverlay: {
+    tag: 'div',
+    outer:
+      'bg-parchment-100/50 dark:bg-bark-900/30 absolute inset-0 flex items-center justify-center',
+    inner: COL_3,
+    mark: { tone: 'forest', size: '8' },
+    words: { tag: 'span', className: 'text-muted-foreground text-sm' },
+  },
+  overlay: {
+    tag: 'div',
+    outer: 'bg-card/80 absolute inset-0 z-10 flex items-center justify-center backdrop-blur-sm',
+    inner: COL_3,
+    mark: { ring: 'lodge', size: '8' },
+    words: { tag: 'div', className: 'text-muted-foreground text-sm' },
+  },
+  amber: {
+    tag: 'div',
+    outer: 'flex items-center gap-2 py-2 text-sm text-amber-600',
+    mark: { tone: 'inherit', size: '4' },
+    words: { tag: null, className: '' },
+  },
+  amberPaired: {
+    tag: 'div',
+    outer: 'flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400',
+    mark: { tone: 'inherit', size: '4' },
+    words: { tag: null, className: '' },
+  },
+  inline: {
+    tag: 'div',
+    outer: 'text-muted-foreground flex items-center gap-2 text-sm',
+    mark: { tone: 'inherit', size: '4' },
+    words: { tag: null, className: '' },
+  },
+  inlineSpan: {
+    tag: 'div',
+    outer: 'text-muted-foreground flex items-center gap-2',
+    mark: { tone: 'inherit', size: '4' },
+    words: { tag: 'span', className: 'text-sm' },
+  },
+  summary: {
+    tag: 'div',
+    outer: 'flex items-center gap-2 py-4 text-sm',
+    mark: { tone: 'inherit', size: '4' },
+    words: { tag: 'span', className: MUTED_WORDS },
+  },
+  xs: {
+    tag: 'span',
+    outer: 'text-muted-foreground mt-0.5 inline-flex items-center gap-1 text-xs',
+    mark: { tone: 'inherit', size: '3' },
+    words: { tag: null, className: '' },
+  },
+  solverRuns: {
+    tag: 'div',
+    outer:
+      'text-muted-foreground flex items-center justify-center rounded-xl border border-gray-200 bg-white py-12',
+    mark: { tone: 'primary', size: '6', className: 'mr-2' },
+    words: { tag: null, className: '' },
+  },
+  lodgeCard: {
+    tag: 'div',
+    outer: 'card-lodge flex min-h-[300px] items-center justify-center p-8',
+    mark: { ring: 'lodge' },
+  },
+  parentInput: {
+    tag: 'div',
+    outer: 'text-muted-foreground flex items-center gap-2 px-3 py-2 text-sm italic',
+    mark: { ring: 'lodge', size: '4' },
+    words: { tag: 'span', className: '' },
+  },
+  floating: {
+    tag: 'div',
+    outer: 'animate-fade-in fixed right-6 bottom-24 z-50',
+    inner: 'card-lodge shadow-lodge-lg flex items-center gap-3 px-4 py-2.5',
+    mark: { ring: 'lodge', size: '4' },
+    words: { tag: 'span', className: 'text-foreground text-sm font-medium' },
+  },
+  veil: {
+    tag: 'div',
+    outer: 'bg-background/80 absolute inset-0 flex items-center justify-center rounded-xl',
+    mark: { tone: 'primary', size: '4' },
+  },
+} as const satisfies Record<string, LoadingBlockLook>
+
+export type LoadingBlockVariant = keyof typeof LOADING_BLOCK
