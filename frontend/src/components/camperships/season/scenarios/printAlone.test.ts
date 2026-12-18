@@ -16,7 +16,13 @@ describe('Compare prints alone (V F4)', () => {
   })
 
   it('marks the nav (the version lives in its user menu), the Season bar and the cache line as app chrome', () => {
-    expect(src('layouts/AppLayout.tsx').match(/data-app-chrome/g)).toHaveLength(3)
+    // The nav and the cache line are marked in the layout; the Season bar is the kit's
+    // SubBar, which marks itself.
+    const layout = src('layouts/AppLayout.tsx')
+    expect(layout.match(/data-app-chrome/g)).toHaveLength(2)
+    expect(layout).toContain('<SubBar')
+    const subBar = src('kit/AppNav.tsx').split('export function SubBar(')[1]?.split('\nexport ')[0]
+    expect(subBar?.match(/data-app-chrome/g)).toHaveLength(1)
   })
 
   it('marks the compare as the page that prints alone', () => {
