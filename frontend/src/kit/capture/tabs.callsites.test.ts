@@ -171,8 +171,28 @@ const CALL_SITES: CallSite[] = [
     uses: ['SwitchButton', 'SWITCH_WELL'],
     gone: ['rounded-xl px-3 py-2 text-sm font-medium transition-colors', 'grid grid-cols-2 gap-2'],
   },
+  // Camperships
+  {
+    file: 'components/camperships/shell/AidTabNav.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['TAB_PILL_ACTIVE', 'TAB_PILL_IDLE'],
+  },
+  {
+    file: 'components/camperships/household/HouseholdTabs.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['const TAB_ON', 'const TAB_OFF', 'const TAB_CARET', 'const SMALL_PILL'],
+  },
+  {
+    file: 'components/camperships/household/ReceiptVersions.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['HH_SEG_BUTTON', 'HH_SEG_ON', 'HH_SEG_OFF', 'HH_SEG_NAME'],
+  },
+  {
+    file: 'components/camperships/season/rules/ChapterBar.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['const CHIP_ON', 'const CHIP_IDLE', 'const GROUP_LABEL', 'const STRIP'],
+  },
 ]
-
 function importsFromKit(source: string, name: string): boolean {
   const imports = source.match(/import\s+(?:type\s+)?\{[^}]*\}\s+from\s+'[^']*kit\/[^']*'/g) ?? []
   return imports.some((line) => new RegExp(`\\b${name}\\b`).test(line))

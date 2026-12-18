@@ -1,19 +1,9 @@
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
 
 import type { ApiAidRulesDraft } from '../../../../types/api-types'
+import { PageTab, PAGE_TAB_BAR, PAGE_TAB_PART } from '../../../../kit/PageTab'
 import { KIT_BADGE_AMBER } from '../../../../kit/tokens'
 import { CHAPTERS, chapterMarks } from './rulesLayout'
-
-// final mock season-rules.html (.cf-chapstrip / .cf-chip): a 26px strip of 20px chips at 12px. Local classes, not the
-// Requests strip's tokens (REQUEST_STRIP is 34px with 24px lenses and 26px stage chevrons).
-const STRIP =
-  'border-border flex h-[26px] shrink-0 items-center gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 whitespace-nowrap'
-const CHIP =
-  'inline-flex h-5 items-center gap-1 rounded-md px-2 text-xs leading-4 whitespace-nowrap no-underline'
-const CHIP_IDLE = `${CHIP} text-muted-foreground hover:text-foreground font-medium`
-const CHIP_ON = `${CHIP} bg-primary text-primary-foreground font-semibold`
-const GROUP_LABEL = 'text-muted-foreground px-[5px] text-[11.5px] font-bold whitespace-nowrap'
 
 /**
  * The chapter bar (spec §6.2 A; rules-v3 "Fix 1"): sticky, two strips (Awards | Setup) on ONE line, 26px strips of
@@ -39,18 +29,19 @@ export function ChapterBar({
     <nav
       data-testid="chapter-bar"
       // Under the app header, not behind it: the page sets --app-chrome-h to the header's height (useAppChromeHeight).
-      className="bg-background sticky top-[var(--app-chrome-h,0px)] z-10 flex [scrollbar-width:none] flex-nowrap gap-2.5 overflow-x-auto py-[5px]"
+      className={PAGE_TAB_BAR['jump-bar']}
     >
       {(['Awards', 'Setup'] as const).map((group) => (
-        <div key={group} data-testid="chapter-strip" className={STRIP}>
-          <span className={GROUP_LABEL}>{group}</span>
+        <div key={group} data-testid="chapter-strip" className={PAGE_TAB_BAR.jump}>
+          <span className={PAGE_TAB_PART.jumpLabel}>{group}</span>
           {CHAPTERS.filter((c) => c.group === group).map((chapter) => {
             const marks = chapterMarks(chapter, draft)
             return (
-              <button
+              <PageTab
                 key={chapter.n}
+                look="jump"
                 type="button"
-                className={chapter.n === inView ? CHIP_ON : CHIP_IDLE}
+                active={chapter.n === inView}
                 onClick={() => onJump(chapter.n)}
               >
                 {chapter.title}
@@ -68,13 +59,13 @@ export function ChapterBar({
                     {marks.issues}
                   </span>
                 )}
-              </button>
+              </PageTab>
             )
           })}
           {group === 'Setup' && (
-            <Link to={budgetHref} className={CHIP_IDLE}>
+            <PageTab look="jump" to={budgetHref} active={false}>
               Budget ›
-            </Link>
+            </PageTab>
           )}
         </div>
       ))}

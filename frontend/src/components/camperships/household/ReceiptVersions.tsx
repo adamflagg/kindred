@@ -5,6 +5,7 @@ import type { ApiAidHouseholdRequest } from '../../../types/api-types'
 import { NEGATIVE_INK } from '../../../kit/moneyInk'
 import type { AidView } from '../view/asOf'
 import { BINDING_TEXT } from '../../../kit/kitStyles'
+import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import { ReceiptLabelLine } from '../receipt/ReceiptSentence'
 import {
   bindingPhrase,
@@ -27,12 +28,6 @@ import {
   HH_RECEIPT_LINE,
   HH_RECEIPT_SECTION,
   HH_RECEIPT_TOTAL,
-  HH_SEG,
-  HH_SEG_BUTTON,
-  HH_SEG_NAME,
-  HH_SEG_NAME_ON,
-  HH_SEG_OFF,
-  HH_SEG_ON,
 } from './householdStyles'
 import {
   diffMarks,
@@ -226,22 +221,23 @@ function VersionHead({
   return (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
       {versions.length > 1 && (
-        <div className={HH_SEG}>
+        <div className={SWITCH_WELL.raised}>
           {versions.map((version) => {
             const on = version === selected
             return (
-              <button
+              <SwitchButton
                 key={version.key}
+                look="raised-lead"
+                on={on}
                 type="button"
                 // A test handle (the switcher is queried by which version is picked).
                 aria-pressed={on}
                 onClick={() => pick(version.key)}
-                className={`${HH_SEG_BUTTON} ${on ? HH_SEG_ON : HH_SEG_OFF}`}
+                lead={version.name}
               >
-                <b className={on ? HH_SEG_NAME_ON : HH_SEG_NAME}>{version.name}</b>
                 {version.date !== null && <span>{version.date}</span>}
                 {version.total !== null && <span className="tabular-nums">{version.total}</span>}
-              </button>
+              </SwitchButton>
             )
           })}
         </div>
