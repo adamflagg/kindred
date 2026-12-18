@@ -320,11 +320,11 @@ export function LodgingUnitsPanel() {
                 onCancel={editor.close}
               />
             ) : (
-              <p className="text-muted-foreground text-sm">
+              <StateLine tone="mutedSm">
                 {areasQuery.isError
                   ? 'The areas could not be loaded, so a unit cannot be edited right now.'
                   : 'Loading areas…'}
-              </p>
+              </StateLine>
             )}
           </div>
         </Modal>
