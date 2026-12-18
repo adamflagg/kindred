@@ -40,6 +40,8 @@ MEASURES = (
     "rawDl",
     "chartColor",
     "rawSpinner",
+    "rawNavLink",
+    "rawPageBand",
     "provisional",
 )
 CAPTURED_KEY = "capturedFamilies"

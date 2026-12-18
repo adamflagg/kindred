@@ -30,6 +30,8 @@ def _baseline(captured: list[str] | None = None, **measures: dict[str, int]) -> 
         "rawDl": {},
         "chartColor": {},
         "rawSpinner": {},
+        "rawNavLink": {},
+        "rawPageBand": {},
         "provisional": {},
         "capturedFamilies": captured if captured is not None else [],
     }
@@ -92,7 +94,7 @@ def test_a_boolean_count_fails(tmp_path: Path) -> None:
             _baseline(),
             '{"nativeSelect": {"a.tsx": true}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}, '
             '"darkUnpaired": {}, "nativeDetails": {}, "rawKbd": {}, "rawDl": {}, "chartColor": {}, "rawSpinner": {}, '
-            '"provisional": {}, "capturedFamilies": []}',
+            '"rawNavLink": {}, "rawPageBand": {}, "provisional": {}, "capturedFamilies": []}',
         ),
         ("base", '{"nativeSelect": {"a.tsx": true}}', _baseline()),
     ):
@@ -291,6 +293,28 @@ def test_details_kbd_and_dl_join_against_a_base_that_predates_them(tmp_path: Pat
 
 def test_a_raised_details_kbd_or_dl_total_fails(tmp_path: Path) -> None:
     for measure in ("nativeDetails", "rawKbd", "rawDl"):
+        base, head = _baseline(), _baseline()
+        base[measure] = {"a.tsx": 1}
+        head[measure] = {"a.tsx": 2}
+        result = _run(tmp_path, base, head)
+        assert result.returncode == 1, measure
+        assert measure in result.stdout
+
+
+def test_nav_link_and_page_band_join_against_a_base_that_predates_them(tmp_path: Path) -> None:
+    # Plan 10's PR: main's baseline has no rawNavLink or rawPageBand yet.
+    base = _baseline(rawTable={"a.tsx": 1})
+    for measure in ("rawNavLink", "rawPageBand"):
+        del base[measure]
+    head = _baseline(rawTable={"a.tsx": 1}, rawNavLink={}, rawPageBand={})
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+    for measure in ("rawNavLink", "rawPageBand"):
+        assert f"::notice::kit ratchet: {measure} is new" in result.stdout
+
+
+def test_a_raised_nav_link_or_page_band_total_fails(tmp_path: Path) -> None:
+    for measure in ("rawNavLink", "rawPageBand"):
         base, head = _baseline(), _baseline()
         base[measure] = {"a.tsx": 1}
         head[measure] = {"a.tsx": 2}
