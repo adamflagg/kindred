@@ -5,27 +5,25 @@
  * semantic token or is paired with its `dark:` counterpart; auditStyles.test.ts
  * holds that line. `text-xs` is the floor (lodgingStyles.ts).
  */
+import type { ChipTone } from '../../../kit/chipLooks'
 import type { AuditType } from '../../../types/auditLog'
 
-/** The type pill, one colour per type (mockup v8 .c-*). */
-const PILL =
-  'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap'
-export const TYPE_PILL: Record<AuditType, string> = {
-  access: `${PILL} bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400`,
-  roles: `${PILL} bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300`,
-  view_as: `${PILL} bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300`,
-  settings: `${PILL} bg-sky-100 text-sky-700 dark:bg-sky-900/35 dark:text-sky-300`,
-  pb_admin: `${PILL} bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300`,
-  sign_in: `${PILL} bg-muted text-muted-foreground`,
+/** The type pill's colour, one per type (mockup v8 .c-*). */
+export const TYPE_TONE: Record<AuditType, ChipTone> = {
+  access: 'purple-100.purple-700.d-purple-900_30.purple-400',
+  roles: 'emerald-100.emerald-700.d-emerald-900_30.emerald-300',
+  view_as: 'amber-100.amber-700.d-amber-900_30.amber-300',
+  settings: 'sky-100.sky-700.d-sky-900_35.sky-300',
+  pb_admin: 'red-100.red-700.d-red-900_30.red-300',
+  sign_in: 'muted.muted-foreground.nodark',
 }
 
-/** A role or persona name inside a sentence. */
-export const CHIP = 'bg-primary/12 text-primary rounded-md px-1.5 py-px text-xs font-medium'
 /** Collection and record id under a PB Admin sentence; field names in Before/After. */
 export const MONO_NOTE = 'text-muted-foreground font-mono text-xs'
-/** A Before value, and an After value. */
-export const OLD_VALUE = 'rounded bg-red-100 px-1.5 py-px dark:bg-red-900/35'
-export const NEW_VALUE = 'rounded bg-emerald-100 px-1.5 py-px dark:bg-emerald-900/35'
+
+/** The Before / After highlight the full-value dialog's panes keep (the inline value marks are kit chips). */
+const OLD_VALUE = 'rounded bg-red-100 px-1.5 py-px dark:bg-red-900/35'
+const NEW_VALUE = 'rounded bg-emerald-100 px-1.5 py-px dark:bg-emerald-900/35'
 
 // ── Long Before/After values (kindred#2880 owner report) ───────────────────────
 // A long unbroken value widened the column past its `w-[190px]`; a long value

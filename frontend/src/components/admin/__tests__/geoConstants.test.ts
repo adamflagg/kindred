@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { sourceBadgeClasses, formatLocation, sourceLabel } from '../geoConstants'
+import { CHIP_TONES } from '../../../kit/chipLooks'
+import { geoSourceTone, formatLocation, sourceLabel } from '../geoConstants'
 
 describe('formatLocation', () => {
   it('returns "City, ST" for US entries', () => {
@@ -47,31 +48,36 @@ describe('formatLocation', () => {
   })
 })
 
-describe('sourceBadgeClasses', () => {
-  it('returns purple classes for curated source', () => {
-    const classes = sourceBadgeClasses('curated')
-    expect(classes).toContain('purple')
-    expect(classes).not.toContain('stone')
+describe('geoSourceTone', () => {
+  it('keeps every source on its own colour', () => {
+    const expected: Record<string, string> = {
+      nces: 'forest-100.forest-700.d-forest-800.forest-300',
+      pss: 'forest-100.forest-700.d-forest-800.forest-300',
+      simplemaps: 'blue-100.blue-700.d-blue-900.blue-300',
+      suggested: 'amber-100.amber-700.d-amber-900.amber-300',
+      curated: 'purple-100.purple-700.d-purple-900.purple-300',
+      manual: 'stone-100.stone-700.d-stone-800.stone-300',
+      verified: 'green-100.green-700.d-green-900.green-300',
+      other: 'gray-100.gray-700.d-gray-800.gray-300',
+    }
+    for (const [source, tone] of Object.entries(expected)) {
+      expect(geoSourceTone(source), source).toBe(tone)
+      expect(tone in CHIP_TONES, tone).toBe(true)
+    }
   })
 
-  it('returns stone classes for manual source', () => {
-    const classes = sourceBadgeClasses('manual')
-    expect(classes).toContain('stone')
-    expect(classes).not.toContain('purple')
+  it('draws curated purple and manual stone', () => {
+    expect(CHIP_TONES[geoSourceTone('curated')]).toBe(
+      'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300'
+    )
+    expect(CHIP_TONES[geoSourceTone('manual')]).toBe(
+      'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
+    )
   })
 
-  it('curated and manual have different classes', () => {
-    expect(sourceBadgeClasses('curated')).not.toBe(sourceBadgeClasses('manual'))
-  })
-
-  it('returns green classes for verified source', () => {
-    const classes = sourceBadgeClasses('verified')
-    expect(classes).toContain('green')
-    expect(classes).not.toContain('gray')
-  })
-
-  it('verified and manual have different classes', () => {
-    expect(sourceBadgeClasses('verified')).not.toBe(sourceBadgeClasses('manual'))
+  it('curated, manual and verified are all different', () => {
+    const tones = new Set(['curated', 'manual', 'verified'].map(geoSourceTone))
+    expect(tones.size).toBe(3)
   })
 })
 

@@ -21,7 +21,7 @@ import {
 } from './usersPageModel'
 import { UserDrawer } from './UserDrawer'
 import { UserAvatar } from './UserAvatar'
-import { ROLE_CHIP } from './styles'
+import { Chip, ChipButton } from '../../../kit/Chip'
 import type { UsersPageProps } from './types'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 
@@ -220,9 +220,9 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                             <span className="text-foreground font-semibold">{name}</span>
                           )}
                           {isSelf && (
-                            <span className="bg-muted text-muted-foreground rounded-md px-1.5 text-xs">
+                            <Chip shape="md-1.5x0-xs" tone="muted.muted-foreground.nodark">
                               you
-                            </span>
+                            </Chip>
                           )}
                         </div>
                       </td>
@@ -232,22 +232,25 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                       <td className={LOOK.td}>
                         <div className="flex flex-nowrap gap-1">
                           {isAdminUser ? (
-                            <span className="rounded-md bg-purple-100 px-2 py-0.5 text-[12.5px] leading-[18px] font-medium whitespace-nowrap text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">
+                            <Chip
+                              shape="md-2x0.5-12.5-m+leading-18+nowrap"
+                              tone="purple-100.purple-700.d-purple-900_30.purple-400"
+                            >
                               Admin · everything
-                            </span>
+                            </Chip>
                           ) : mine.length > 0 ? (
                             mine.map((role) => (
-                              <button
+                              <ChipButton
                                 key={role.id}
-                                type="button"
+                                shape="md-2x0.5-12.5-m+leading-18+nowrap"
+                                tone="primary_12.primary.nodark.hov"
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   url.setRole(role.id)
                                 }}
-                                className={ROLE_CHIP}
                               >
                                 {role.name}
-                              </button>
+                              </ChipButton>
                             ))
                           ) : (
                             <span className="text-muted-foreground">No role</span>

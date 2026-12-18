@@ -1,4 +1,5 @@
 import { Building2, School, Landmark } from 'lucide-react'
+import type { ChipTone } from '../../kit/chipLooks'
 
 export type GeoCategory = 'city' | 'school' | 'congregation'
 
@@ -26,24 +27,24 @@ export function sourceLabel(source: string): string {
   }
 }
 
-/** Map source key to Tailwind badge classes (earthy palette). */
-export function sourceBadgeClasses(source: string): string {
+/** Map source key to the chip tone its badge wears (earthy palette). */
+export function geoSourceTone(source: string): ChipTone {
   switch (source) {
     case 'nces':
     case 'pss':
-      return 'bg-forest-100 text-forest-700 dark:bg-forest-800 dark:text-forest-300'
+      return 'forest-100.forest-700.d-forest-800.forest-300'
     case 'simplemaps':
-      return 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300'
+      return 'blue-100.blue-700.d-blue-900.blue-300'
     case 'suggested':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300'
+      return 'amber-100.amber-700.d-amber-900.amber-300'
     case 'curated':
-      return 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300'
+      return 'purple-100.purple-700.d-purple-900.purple-300'
     case 'manual':
-      return 'bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300'
+      return 'stone-100.stone-700.d-stone-800.stone-300'
     case 'verified':
-      return 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
+      return 'green-100.green-700.d-green-900.green-300'
     default:
-      return 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+      return 'gray-100.gray-700.d-gray-800.gray-300'
   }
 }
 

@@ -17,13 +17,13 @@ import {
   type ReceiptSection,
 } from '../receipt/receiptModel'
 import { ReceiptChipLine } from './ReceiptChipLine'
+import { Chip } from '../../../kit/Chip'
 import { HH_DETAILS_BUTTON, HH_NOTE } from '../../../kit/kitStyles'
 import {
   HH_DIFF_ADD,
   HH_DIFF_DEL,
   HH_LINE_CHANGED,
   HH_LINE_GONE,
-  HH_LINE_TAG,
   HH_RECEIPT_COLUMNS,
   HH_RECEIPT_LINE,
   HH_RECEIPT_SECTION,
@@ -91,10 +91,22 @@ function Line({
       <span>
         {step.label}
         {diff.mark === 'new' && (
-          <span className={`${HH_LINE_TAG} text-green-700 dark:text-green-300`}>new</span>
+          <Chip
+            shape="r-1x0-10.5-b+align-1+border+border-current"
+            tone="nobg.green-700.d-nobg.green-300"
+            className="ml-1.5"
+          >
+            new
+          </Chip>
         )}
         {diff.mark === 'gone' && (
-          <span className={`${HH_LINE_TAG} text-red-600 dark:text-red-400`}>gone</span>
+          <Chip
+            shape="r-1x0-10.5-b+align-1+border+border-current"
+            tone="nobg.red-600.d-nobg.red-400"
+            className="ml-1.5"
+          >
+            gone
+          </Chip>
         )}
       </span>
       <span className="text-right whitespace-nowrap tabular-nums">

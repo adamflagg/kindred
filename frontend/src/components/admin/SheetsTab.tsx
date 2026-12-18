@@ -1,3 +1,5 @@
+import { Chip } from '../../kit/Chip'
+import type { ChipTone } from '../../kit/chipLooks'
 import { Spinner } from '../../kit/States'
 import {
   ExternalLink,
@@ -33,34 +35,38 @@ function StatusBadge({
   status: SheetsWorkbook['status']
   errorMessage?: string
 }) {
-  const config = {
+  const config: Record<
+    SheetsWorkbook['status'],
+    { icon: typeof CheckCircle; label: string; tone: ChipTone; iconClass?: string }
+  > = {
     ok: {
       icon: CheckCircle,
       label: 'OK',
-      classes: 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300',
+      tone: 'emerald-100.emerald-700.d-emerald-900_30.emerald-300',
     },
     syncing: {
       icon: Clock,
       label: 'Syncing',
-      classes: 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300',
+      tone: 'amber-100.amber-700.d-amber-900_30.amber-300',
       iconClass: 'animate-pulse',
     },
     error: {
       icon: AlertTriangle,
       label: 'Error',
-      classes: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300',
+      tone: 'red-100.red-700.d-red-900_30.red-300',
     },
-  }[status]
-
-  const Icon = config.icon
+  }
+  const badge = config[status]
+  const Icon = badge.icon
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${config.classes}`}
+    <Chip
+      shape="full-2x0.5-xs-m+f+gap-1"
+      tone={badge.tone}
       title={status === 'error' && errorMessage ? errorMessage : undefined}
     >
-      <Icon className={`h-3 w-3 ${config.iconClass ?? ''}`} />
-      <span>{config.label}</span>
-    </span>
+      <Icon className={`h-3 w-3 ${badge.iconClass ?? ''}`} />
+      <span>{badge.label}</span>
+    </Chip>
   )
 }
 

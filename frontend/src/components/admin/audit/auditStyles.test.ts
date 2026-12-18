@@ -10,6 +10,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { CHIP_TONES } from '../../../kit/chipLooks'
 import * as styles from './auditStyles'
 
 const PALETTE = /(?<!dark:)\b(bg|text)-(purple|emerald|amber|sky|red)-\d{3}\b/g
@@ -48,7 +49,8 @@ describe('Audit Log styles in both themes', () => {
   )
 
   it('gives each entry type its own pill colour', () => {
-    const pills = Object.values(styles.TYPE_PILL)
-    expect(new Set(pills).size).toBe(pills.length)
+    const tones = Object.values(styles.TYPE_TONE)
+    expect(new Set(tones).size).toBe(tones.length)
+    for (const tone of tones) expect(tone in CHIP_TONES).toBe(true)
   })
 })

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { Chip } from '../../kit/Chip'
 import { PullTabDrawer } from '../../kit/PullTabDrawer'
 
 export interface ScaleGuideSidebarProps {
@@ -155,9 +156,13 @@ export function ScaleGuideSidebar({ activeCategory }: ScaleGuideSidebarProps) {
       footer={
         <>
           Hover{' '}
-          <span className="mx-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-stone-300 align-middle text-xs font-bold dark:bg-stone-600">
+          <Chip
+            shape="full-0x0-xs-b+f+h-5+justify-center+w-5"
+            tone="stone-300.noink.d-stone-600.noink"
+            className="mx-0.5 align-middle"
+          >
             ?
-          </span>{' '}
+          </Chip>{' '}
           icons for details
         </>
       }

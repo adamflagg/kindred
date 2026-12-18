@@ -1,4 +1,5 @@
 import { Card } from '../../kit/CardSurface'
+import { Chip } from '../../kit/Chip'
 import { Spinner, SpinnerRing } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { ToolbarDivider, ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
@@ -353,9 +354,9 @@ export function SyncTab() {
               <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs sm:text-sm">
                 {status.dry_run && (
                   // The run computed without writing: its counts are what WOULD have changed.
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                  <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-800.d-amber-900_40.amber-300">
                     Dry run
-                  </span>
+                  </Chip>
                 )}
                 {status.summary.created > 0 && (
                   <span className="font-medium text-emerald-600 dark:text-emerald-400">
@@ -764,7 +765,11 @@ export function SyncTab() {
                 <>
                   {/* Remaining label with count */}
                   <div className="flex flex-shrink-0 items-center gap-1.5">
-                    <div className="h-2 w-2 rounded-full bg-teal-400 dark:bg-teal-500" />
+                    <Chip
+                      as="div"
+                      shape="full-0x0-inherit+h-2+w-2"
+                      tone="teal-400.noink.d-teal-500.noink"
+                    />
                     <span className="text-xs font-semibold tracking-wide text-teal-600 uppercase dark:text-teal-400">
                       Next ({remainingJobs.length})
                     </span>
@@ -774,14 +779,17 @@ export function SyncTab() {
                   {remainingJobs.slice(0, 4).map((jobId) => {
                     const syncType = ALL_SYNC_TYPES.find((t) => t.id === jobId)
                     return (
-                      <div
+                      <Chip
+                        as="div"
                         key={jobId}
-                        className="flex flex-shrink-0 items-center gap-1.5 rounded-md border border-teal-200 bg-teal-50 px-2 py-1 text-teal-700 dark:border-teal-800 dark:bg-teal-900/20 dark:text-teal-300"
+                        shape="md-2x1-inherit+border+flex+gap-1.5"
+                        tone="teal-50.teal-700.b-teal-200.d-teal-900_20.teal-300"
+                        className="flex-shrink-0"
                       >
                         <span className="text-xs font-medium">
                           {syncType?.name ?? jobId.replace(/_/g, ' ')}
                         </span>
-                      </div>
+                      </Chip>
                     )
                   })}
                   {remainingJobs.length > 4 && (
@@ -803,7 +811,11 @@ export function SyncTab() {
                   {/* Queue label - only show if nothing running */}
                   {runningJobs.length === 0 && (
                     <div className="flex flex-shrink-0 items-center gap-1.5">
-                      <div className="h-2 w-2 animate-pulse rounded-full bg-amber-400 dark:bg-amber-500" />
+                      <Chip
+                        as="div"
+                        shape="full-0x0-inherit+animate-pulse+h-2+w-2"
+                        tone="amber-400.noink.d-amber-500.noink"
+                      />
                       <span className="text-xs font-semibold tracking-wide text-amber-600 uppercase dark:text-amber-400">
                         Queued
                       </span>
@@ -820,9 +832,12 @@ export function SyncTab() {
                           'border-amber-200 hover:border-amber-300 dark:border-amber-800 dark:hover:border-amber-700'
                         )}
                       >
-                        <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-200 text-xs font-bold text-amber-800 tabular-nums dark:bg-amber-800 dark:text-amber-200">
+                        <Chip
+                          shape="full-0x0-xs-b+f+h-4+justify-center+tnum+w-4"
+                          tone="amber-200.amber-800.d-amber-800.amber-200"
+                        >
                           {item.position}
-                        </span>
+                        </Chip>
                         <span className="text-sm font-medium whitespace-nowrap text-amber-900 dark:text-amber-100">
                           <span className="text-amber-600 dark:text-amber-400">{item.year}</span>
                           <span className="mx-1 text-amber-400 dark:text-amber-600">·</span>

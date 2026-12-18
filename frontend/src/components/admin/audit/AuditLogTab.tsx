@@ -20,6 +20,8 @@ import {
   type AuditQuery,
 } from '../../../types/auditLog'
 import { QueryGuard } from '../../../kit/QueryGuard'
+import { Chip } from '../../../kit/Chip'
+import type { ChipTone } from '../../../kit/chipLooks'
 import { Modal } from '../../../kit/Modal'
 import { Pagination } from '../../../kit/Pagination'
 import { NativeSelect } from '../../../kit/NativeSelect'
@@ -28,14 +30,11 @@ import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import {
-  CHIP,
   LINK_BUTTON,
   MONO_NOTE,
-  NEW_VALUE,
   NEW_VALUE_BLOCK,
-  OLD_VALUE,
   OLD_VALUE_BLOCK,
-  TYPE_PILL,
+  TYPE_TONE,
   VALUE_CLAMP,
   VALUE_WRAP,
 } from './auditStyles'
@@ -72,9 +71,9 @@ function Sentence({ parts }: { parts: SentencePart[] }) {
             return <b key={key}>{part.text}</b>
           case 'chip':
             return (
-              <span key={key} className={CHIP}>
+              <Chip key={key} shape="md-1.5xpx-xs-m" tone="primary_12.primary.nodark">
                 {part.text}
-              </span>
+              </Chip>
             )
           case 'mono':
             return (
@@ -98,20 +97,27 @@ function Sentence({ parts }: { parts: SentencePart[] }) {
  */
 function Value({
   value,
-  className,
+  tone,
   onShowFull,
 }: {
   value: string | null
-  className: string
+  tone: ChipTone
   onShowFull: () => void
 }) {
   if (value === null) return <span className="text-muted-foreground">—</span>
-  if (!isLongValue(value)) return <span className={`${className} ${VALUE_WRAP}`}>{value}</span>
+  if (!isLongValue(value))
+    return (
+      <Chip shape="r-1.5xpx-inherit" tone={tone} className={VALUE_WRAP}>
+        {value}
+      </Chip>
+    )
   return (
     <div>
       {/* No `block` here: it overrides the display: -webkit-box that line-clamp needs, and the value
           then renders at full height. */}
-      <span className={`${className} ${VALUE_WRAP} ${VALUE_CLAMP}`}>{value}</span>
+      <Chip shape="r-1.5xpx-inherit" tone={tone} className={`${VALUE_WRAP} ${VALUE_CLAMP}`}>
+        {value}
+      </Chip>
       <button type="button" onClick={onShowFull} className={LINK_BUTTON}>
         full value
       </button>
@@ -152,7 +158,11 @@ function BeforeAfterCells({
         {labelled && <span className={`${MONO_NOTE} mr-1`}>{change.field}</span>}
         <Value
           value={change[which]}
-          className={which === 'before' ? OLD_VALUE : NEW_VALUE}
+          tone={
+            which === 'before'
+              ? 'red-100.noink.d-red-900_35.noink'
+              : 'emerald-100.noink.d-emerald-900_35.noink'
+          }
           onShowFull={() => onShowFull(change.field)}
         />
       </div>
@@ -195,7 +205,9 @@ function AuditRow({
         </span>
       </td>
       <td className={LOOK.td}>
-        <span className={TYPE_PILL[entry.type]}>{TYPE_LABEL[entry.type]}</span>
+        <Chip shape="full-2x0.5-xs-m+f+nowrap" tone={TYPE_TONE[entry.type]}>
+          {TYPE_LABEL[entry.type]}
+        </Chip>
       </td>
       <td className={LOOK.td}>
         <Sentence parts={describeEntry(entry)} />

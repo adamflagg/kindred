@@ -13,10 +13,11 @@
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Search, Plus, MapPin } from 'lucide-react'
+import { Chip } from '../../../kit/Chip'
 import { Modal } from '../../../kit/Modal'
 import { SearchPickList, SearchPickRow } from '../../../kit/SearchPanel'
 import { useAllCanonicals, useCreateOverride } from '../../../hooks/useGeoData'
-import { sourceLabel, sourceBadgeClasses, formatLocation, type GeoCategory } from '../geoConstants'
+import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
 import type { OverrideCreateData, CanonicalEntry } from '../../../services/geoService'
 
 interface ResolveDialogProps {
@@ -271,11 +272,13 @@ export function ResolveDialog({
                         </div>
                       )}
                     </div>
-                    <span
-                      className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-medium ${sourceBadgeClasses(entry.source)}`}
+                    <Chip
+                      shape="r-1.5x0.5-xs-m"
+                      tone={geoSourceTone(entry.source)}
+                      className="shrink-0"
                     >
                       {sourceLabel(entry.source)}
-                    </span>
+                    </Chip>
                   </SearchPickRow>
                 )
               })}

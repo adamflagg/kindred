@@ -23,13 +23,13 @@ import { pbErrorText } from './pbErrorText'
 import { ScreenLink } from './CanDo'
 import { HoldersPopover } from './HoldersPopover'
 import { UserDrawer } from './UserDrawer'
-import { BTN_GHOST_SM, BTN_PRIMARY_SM, NOT_CHECKED_PILL, ROLE_CHIP } from './styles'
+import { Chip, ChipButton } from '../../../kit/Chip'
+import { BTN_GHOST_SM, BTN_PRIMARY_SM } from './styles'
 import type { UsersPageProps } from './types'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 
 const GRID = 'grid grid-cols-[200px_minmax(0,1fr)_260px] gap-3.5'
 const LOOK = TABLE_LOOK.permissionsGrid
-const TAG = 'rounded-full px-1.5 py-px text-[10.5px] font-medium'
 
 type Entry = ApiPermissionRegistry['permissions'][number]
 
@@ -191,7 +191,13 @@ function PermissionsBody({
                         {code}
                       </code>
                       {m.entry.screens.length === 0 && (
-                        <span className={`mt-1 ${NOT_CHECKED_PILL}`}>Not checked anywhere</span>
+                        <Chip
+                          shape="md-1.5x0-xs-m+f+leading-18+nowrap"
+                          tone="rose-100.rose-700.d-rose-900_30.rose-300"
+                          className="mt-1"
+                        >
+                          Not checked anywhere
+                        </Chip>
                       )}
                     </div>
                     <div className="min-w-0">
@@ -232,14 +238,17 @@ function PermissionsBody({
                         <div className="flex items-start gap-1.5 text-sm">
                           <span className="flex-1">{m.description}</span>
                           {canEdit && m.edited && (
-                            <span className={`${TAG} bg-muted text-muted-foreground`}>Edited</span>
+                            <Chip shape="full-1.5xpx-10.5-m" tone="muted.muted-foreground.nodark">
+                              Edited
+                            </Chip>
                           )}
                           {canEdit && m.defaultChanged && (
-                            <span
-                              className={`${TAG} bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300`}
+                            <Chip
+                              shape="full-1.5xpx-10.5-m"
+                              tone="amber-100.amber-800.d-amber-900_40.amber-300"
                             >
                               Default changed
-                            </span>
+                            </Chip>
                           )}
                           {canEdit && m.overrideId && (
                             <button
@@ -288,14 +297,14 @@ function PermissionsBody({
                     </div>
                     <div className="flex flex-wrap content-start items-start gap-1">
                       {roles.map((r) => (
-                        <button
+                        <ChipButton
                           key={r.id}
-                          type="button"
-                          className={ROLE_CHIP}
+                          shape="md-2x0.5-12.5-m+leading-18+nowrap"
+                          tone="primary_12.primary.nodark.hov"
                           onClick={() => url.setTab('roles', r.id)}
                         >
                           {r.name}
-                        </button>
+                        </ChipButton>
                       ))}
                       {holders.length === 0 ? (
                         <span className="text-muted-foreground text-[12px] tabular-nums">
