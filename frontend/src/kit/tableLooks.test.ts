@@ -283,6 +283,12 @@ describe('TABLE_LOOK pins each look', () => {
     expect(look['td']).toBe(td)
   })
 
+  it('pins the solverRuns footer bar (SolverRunsTable legend + Load more)', () => {
+    expect(TABLE_LOOK.solverRuns.footer).toBe(
+      'flex items-center justify-between border-t border-gray-200 bg-gray-50 px-5 py-3 text-xs text-gray-500'
+    )
+  })
+
   it('pins the three grids', () => {
     expect(TABLE_LOOK.requestGrid.head).toBe(
       'bg-forest-50/40 dark:bg-forest-900/40 border-border sticky top-0 z-10 border-b'

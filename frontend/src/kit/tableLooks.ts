@@ -254,6 +254,8 @@ const SOLVER_RUNS = {
   td: 'px-3 py-2',
   tdNum: 'px-3 py-2 text-right text-gray-700',
   tdFigure: 'px-3 py-2 text-right',
+  footer:
+    'flex items-center justify-between border-t border-gray-200 bg-gray-50 px-5 py-3 text-xs text-gray-500',
 } as const
 
 /** The solver debug pinned comparison: the same gray palette, 20px end padding, section rows. */
