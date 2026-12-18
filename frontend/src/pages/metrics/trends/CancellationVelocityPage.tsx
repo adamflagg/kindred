@@ -83,6 +83,7 @@ import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
 import { LoadingBlock } from '../../../kit/States'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { Card } from '../../../kit/CardSurface'
 
 /** Inverted delta color: more cancellations = red (bad), fewer = green (good). */
 function invertedDeltaColorClass(value: number | null): string {
@@ -1032,7 +1033,7 @@ export default function CancellationVelocityPage() {
 
         {/* Per-Session Cancellation Breakdown */}
         {chartData.sortedBySession.length > 1 && (
-          <div className="card-lodge p-4">
+          <Card pad="4">
             <h3 className="text-foreground mb-4 text-base font-semibold">
               Cancellations by Session
             </h3>
@@ -1042,11 +1043,11 @@ export default function CancellationVelocityPage() {
               columns={sessionColumns}
               exportFile={csvFilename(currentYear, 'Trends cancellation velocity by session')}
             />
-          </div>
+          </Card>
         )}
 
         {/* Week-over-Week Cancellation Delta Table */}
-        <div className="card-lodge overflow-hidden">
+        <Card className="overflow-hidden">
           <div className={TABLE_LOOK.report.headBar}>
             <h3 className="text-foreground text-base font-semibold">
               Week-over-Week Cancellation Changes
@@ -1058,7 +1059,7 @@ export default function CancellationVelocityPage() {
             columns={deltaColumns}
             exportFile={csvFilename(currentYear, 'Trends cancellation velocity weekly')}
           />
-        </div>
+        </Card>
       </div>
     </Busy>
   )

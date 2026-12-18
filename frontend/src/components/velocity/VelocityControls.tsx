@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { GenderBasis } from '../../types/velocity'
 import { GenderBasisPicker } from './GenderBasisPicker'
+import { Card } from '../../kit/CardSurface'
 
 interface VelocityControlsProps {
   priorYearOptions: number[]
@@ -25,7 +26,7 @@ export function VelocityControls({
   extraControls,
 }: VelocityControlsProps) {
   return (
-    <div className="card-lodge p-4">
+    <Card pad="4">
       <div className="flex flex-wrap items-start justify-between gap-4">
         {priorYearOptions.length > 0 && (
           <div>
@@ -80,6 +81,6 @@ export function VelocityControls({
           )}
         </div>
       </div>
-    </div>
+    </Card>
   )
 }

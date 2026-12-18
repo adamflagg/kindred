@@ -64,6 +64,7 @@ import type {
   ApiAidWeekPoint,
 } from '../../types/api-types'
 import PermissionDeniedPage from '../PermissionDeniedPage'
+import { Card, CardHead } from '../../kit/CardSurface'
 
 const LIVE = { kind: 'live' } as const
 
@@ -156,13 +157,11 @@ function CommittedByWeek({
   const first = points[0]
   // The mock's .v2-side card: the week card's header, then the chart padded 6px 10px 6px 14px.
   return (
-    <section className="border-border bg-card overflow-hidden rounded-xl border">
-      <div className="flex items-baseline gap-2 px-3.5 pt-[9px]">
-        <h2 className={KIT_CARD_HEADING}>Committed by week</h2>
-        <span className={KIT_SMALL}>
-          {first ? `all pools · ${formatShortDate(first.week_of)} – today` : 'all pools'}
-        </span>
-      </div>
+    <Card as="section" surface="flat" className="overflow-hidden">
+      <CardHead
+        title="Committed by week"
+        meta={first ? `all pools · ${formatShortDate(first.week_of)} – today` : 'all pools'}
+      />
       <div className="pt-1.5 pr-2.5 pb-1.5 pl-3.5">
         <BurnUp
           points={points}
@@ -171,7 +170,7 @@ function CommittedByWeek({
           words={BURN_UP_WORDS}
         />
       </div>
-    </section>
+    </Card>
   )
 }
 

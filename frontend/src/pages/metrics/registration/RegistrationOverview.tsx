@@ -78,6 +78,7 @@ import type { SessionDateLookup, SessionTypeLookup } from '../../../utils/sessio
 import { CATEGORY_PALETTE, CHART_GREY } from '../../../kit/charts/chartLook'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { LoadingBlock } from '../../../kit/States'
+import { Card } from '../../../kit/CardSurface'
 
 interface StackedChartItem {
   name: string
@@ -921,7 +922,7 @@ export default function RegistrationOverview() {
         )}
 
         {/* Session Details Table */}
-        <div className="card-lodge overflow-hidden" data-tour="reg-overview-session-table">
+        <Card className="overflow-hidden" tour="reg-overview-session-table">
           <SessionDetailsTable
             current={sortedBySession}
             prior={compData?.by_session}
@@ -929,7 +930,7 @@ export default function RegistrationOverview() {
             currentYear={currentYear}
             compareYear={compareYear}
           />
-        </div>
+        </Card>
 
         <DefinitionNotes notes={[...pageNotes, ...(compareBasis?.notes ?? [])]} />
 

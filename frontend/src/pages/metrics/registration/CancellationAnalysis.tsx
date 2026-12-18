@@ -61,6 +61,7 @@ import { PRIORITY_DAY_PENDING } from '../../../utils/priorityDay'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { TrackBar } from '../../../kit/charts/Bars'
 import { CHART_HUE } from '../../../kit/charts/chartLook'
+import { Card } from '../../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.reportCompact
 
@@ -656,7 +657,7 @@ export default function CancellationAnalysis() {
 
             {/* Session Details Table */}
             {data.by_session.length > 0 && (
-              <div className="card-lodge overflow-hidden">
+              <Card className="overflow-hidden">
                 <div className={LOOK.headBar}>
                   <h3 className="text-foreground text-base font-semibold">Session Details</h3>
                 </div>
@@ -793,7 +794,7 @@ export default function CancellationAnalysis() {
                     </tbody>
                   </table>
                 </div>
-              </div>
+              </Card>
             )}
 
             {/* Status history note */}

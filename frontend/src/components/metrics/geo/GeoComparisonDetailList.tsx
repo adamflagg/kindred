@@ -20,6 +20,7 @@ import { TableExportButtons } from '../TableExportButtons'
 import { csvFilename } from '../exportFilename'
 import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../../utils/priorityDay'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { Card } from '../../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.reportSticky
 
@@ -80,7 +81,7 @@ export function GeoComparisonDetailList({
 
   if (merged.length === 0) {
     return (
-      <div className={`card-lodge overflow-hidden ${className}`}>
+      <Card className={`overflow-hidden ${className}`}>
         <div className="px-4 py-3">
           <span className="text-foreground font-medium">{CATEGORY_PLURALS[category]}</span>
           <span className="text-muted-foreground ml-2 text-sm">(0)</span>
@@ -88,7 +89,7 @@ export function GeoComparisonDetailList({
         <div className="text-muted-foreground border-border border-t p-6 text-center text-sm">
           No data to compare
         </div>
-      </div>
+      </Card>
     )
   }
 
@@ -108,7 +109,7 @@ export function GeoComparisonDetailList({
   const singular = CATEGORY_PLURALS[category].slice(0, -1)
 
   return (
-    <div className={`card-lodge overflow-hidden ${className}`}>
+    <Card className={`overflow-hidden ${className}`}>
       {/* Collapsible Header */}
       <DisclosureButton
         variant="band"
@@ -215,6 +216,6 @@ export function GeoComparisonDetailList({
           </div>
         </div>
       )}
-    </div>
+    </Card>
   )
 }

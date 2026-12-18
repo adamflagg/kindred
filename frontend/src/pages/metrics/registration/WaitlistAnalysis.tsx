@@ -46,6 +46,7 @@ import type { WaitlistSessionBreakdown } from '../../../types/metrics'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { CHART_HUE } from '../../../kit/charts/chartLook'
+import { Card } from '../../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.reportCompact
 
@@ -532,7 +533,7 @@ export default function WaitlistAnalysis() {
 
             {/* Session Details Table */}
             {data.by_session.length > 0 && (
-              <div className="card-lodge overflow-hidden">
+              <Card className="overflow-hidden">
                 <div className={LOOK.headBar}>
                   <h3 className="text-foreground text-base font-semibold">Session Details</h3>
                 </div>
@@ -649,7 +650,7 @@ export default function WaitlistAnalysis() {
                     </tbody>
                   </table>
                 </div>
-              </div>
+              </Card>
             )}
 
             {/* Historical note when no history data */}

@@ -7,6 +7,7 @@ import { TrendingUp, TrendingDown } from 'lucide-react'
 import type { RetentionOutlier } from '../../utils/retentionTransforms'
 import { formatCount, formatPercent, formatSignedPercent } from '../../utils/numberFormat'
 import { DELTA_INK } from '../../utils/deltaTokens'
+import { Card } from '../../kit/CardSurface'
 
 interface RetentionNotableOutliersProps {
   cityOutliers: RetentionOutlier[]
@@ -19,7 +20,7 @@ export function OutlierSection({ outliers, max }: { outliers: RetentionOutlier[]
   if (outliers.length === 0) return null
 
   return (
-    <div className="card-lodge p-4">
+    <Card pad="4">
       <h3 className="text-foreground text-base font-semibold">Notable Changes</h3>
       <ul className="divide-border mt-2 divide-y">
         {outliers.slice(0, max).map((o) => {
@@ -52,7 +53,7 @@ export function OutlierSection({ outliers, max }: { outliers: RetentionOutlier[]
           )
         })}
       </ul>
-    </div>
+    </Card>
   )
 }
 
@@ -67,13 +68,13 @@ export function RetentionNotableOutliers({
   }
 
   return (
-    <div className="card-lodge p-4">
+    <Card pad="4">
       <h3 className="text-foreground mb-3 text-base font-semibold">Notable Outliers</h3>
       <div className="space-y-3">
         <OutlierSection outliers={cityOutliers} max={maxPerCategory} />
         <OutlierSection outliers={schoolOutliers} max={maxPerCategory} />
         <OutlierSection outliers={synagogueOutliers} max={maxPerCategory} />
       </div>
-    </div>
+    </Card>
   )
 }
