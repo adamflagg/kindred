@@ -79,7 +79,7 @@ export function formatMoneyFigure(value: number | null | undefined): string {
 }
 
 /**
- * A chart's scale (AidBurnUp's budget label and axis ticks): formatMoneyCompact below a million, then millions to two
+ * A chart's scale (BurnUp's budget label and axis ticks): formatMoneyCompact below a million, then millions to two
  * places, toward zero like the thousands ("$1.11M" for $1,119,999), so the axis never shows more than there is.
  */
 export function formatMoneyScale(value: number | null | undefined): string {

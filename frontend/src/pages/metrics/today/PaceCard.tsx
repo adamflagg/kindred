@@ -1,7 +1,7 @@
 /**
  * Analytics › Today › Pace (#3207 PR 8): this season's enrolled camper-sessions by registration day against
  * last year's, from Velocity's own read (its numbers and their meaning are Velocity's). The kit's burn-up
- * grammar (AidBurnUp) for counts: forest line over a light forest area, with the dark-mode ink the shared
+ * grammar (BurnUp) for counts: forest line over a light forest area, with the dark-mode ink the shared
  * chart now carries. PM-9 = A (owner, 2026-12-08): numbers only, no second mark, so last year is not drawn;
  * it reads as "{year}: N" beside today's count and "{year} final N" under the chart. PM-10 = B: only the
  * live "still moving" bit is dashed; the today marker is a thin solid rule.
