@@ -4,7 +4,7 @@
  */
 import type { ApiAidCommitmentIn, ApiAidGrantRow, ApiAidGridRow } from '../../../types/api-types'
 import { parseIsoDay } from '../../../kit/dates'
-import { parseMoneyInput } from '../common/editor'
+import { parseMoneyInput } from '../editor/editor'
 import { toCents } from '../../../kit/money'
 import { exactAmount } from '../money/toPlaceModel'
 

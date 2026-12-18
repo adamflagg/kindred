@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { REASON_POLICY } from './editor'
-import { EDITOR_PREVIEW_ROUND2 } from './fixtures'
+import { EDITOR_PREVIEW_ROUND2 } from '../common/fixtures'
 import { PILL } from '../../../kit/kitStyles'
 import { STATUS_TONE } from '../requests/statusTone'
 import { RequestEditor, type EditorParts, type EditorPreview } from './RequestEditor'

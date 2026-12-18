@@ -12,8 +12,8 @@ import { afterEach, beforeEach, describe, it, vi, type MockInstance } from 'vite
 
 import type { AidView } from '../../components/camperships/view/asOf'
 import { TRACE_CAPPED_BY_ASK, traceStep } from '../../components/camperships/common/fixtures'
-import type { EditorPreview } from '../../components/camperships/common/RequestEditor'
-import type { WalkEditorProps } from '../../components/camperships/common/useEditorWalk'
+import type { EditorPreview } from '../../components/camperships/editor/RequestEditor'
+import type { WalkEditorProps } from '../../components/camperships/editor/useEditorWalk'
 import { CardEditor } from '../../components/camperships/household/CardEditor'
 import { HouseholdCards } from '../../components/camperships/household/HouseholdCards'
 import {

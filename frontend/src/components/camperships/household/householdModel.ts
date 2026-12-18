@@ -19,7 +19,7 @@ import type {
 import { aidCsvFilename } from '../export/csvName'
 import { formatShortDate } from '../../../kit/dates'
 import { camperLabel } from '../requests/cells'
-import { CANCEL_REASON_OPTIONS } from '../common/editor'
+import { CANCEL_REASON_OPTIONS } from '../editor/editor'
 import type { PillTone } from '../../../kit/kitStyles'
 import { formatMoney, moneyCsv, toCents } from '../../../kit/money'
 import { codeWords } from '../requests/attention'

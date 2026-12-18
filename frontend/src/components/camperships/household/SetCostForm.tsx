@@ -5,7 +5,7 @@ import type { ApiAidHouseholdPage, ApiAidHouseholdRequest } from '../../../types
 import { Picker } from '../../../kit/Picker'
 import { EditorField, EditorGrid } from '../../../kit/EditorLayout'
 import { costReasonOptions } from './costReasons'
-import { parseMoneyInput } from '../common/editor'
+import { parseMoneyInput } from '../editor/editor'
 import { formatMoney, toCents } from '../../../kit/money'
 import { FormShell } from './CaseworkForms'
 import { HH_EDITOR_SIDE_LEAD, HH_EDITOR_SIDE_NOTE, HH_EDITOR_SIDE_WARN } from './householdStyles'

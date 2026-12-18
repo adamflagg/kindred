@@ -12,7 +12,7 @@ import {
   KIT_LINK_SM,
   KIT_POPEN_META,
 } from '../../../kit/tokens'
-import { parseMoneyInput } from '../common/editor'
+import { parseMoneyInput } from '../editor/editor'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import { formatMoney } from '../../../kit/money'
 import type { BecameOut, FormIntakeRowOut } from './intakeTypes'

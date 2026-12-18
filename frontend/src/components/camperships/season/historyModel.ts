@@ -13,7 +13,7 @@ import type {
 import { OFFSET_WORDS } from '../grants/registerModel'
 import { aidHref, type AidView } from '../view/asOf'
 import { formatCampDateTime, formatLongDate, parseIsoDay } from '../../../kit/dates'
-import { CANCEL_REASON_OPTIONS } from '../common/editor'
+import { CANCEL_REASON_OPTIONS } from '../editor/editor'
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import type { PillTone } from '../../../kit/kitStyles'
 import { formatMoney } from '../../../kit/money'

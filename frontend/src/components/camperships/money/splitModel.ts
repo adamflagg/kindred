@@ -5,7 +5,7 @@
  * is asked or sent. The server checks again; its sentence shows if it refuses.
  */
 import type { ApiAidPlaceLineIn, ApiAidToPlaceLine } from '../../../types/api-types'
-import { parseMoneyInput } from '../common/editor'
+import { parseMoneyInput } from '../editor/editor'
 import { formatMoney, toCents } from '../../../kit/money'
 import { candidateLabel, exactAmount } from './toPlaceModel'
 

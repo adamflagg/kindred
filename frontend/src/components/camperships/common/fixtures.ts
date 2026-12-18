@@ -4,7 +4,7 @@
  * The traces carry the keys the calculator really emits (bunking/financial_aid/calculator/*.py),
  * Decimals as strings, so the receipt is exercised on engine-shaped input.
  */
-import type { EditorPreview } from './RequestEditor'
+import type { EditorPreview } from '../editor/RequestEditor'
 import type { AidTraceStep, TraceValue } from '../receipt/receiptModel'
 
 export function traceStep(
