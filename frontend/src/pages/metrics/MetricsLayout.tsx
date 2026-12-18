@@ -18,6 +18,8 @@ import { usePriorityRegDate } from '../../hooks/useRegistrationDates'
 import { useViewSeason } from '../../hooks/useViewSeason'
 import { useMetricsSession } from '../../hooks/useMetricsSession'
 import { scopeLine, scopeWords, SUMMER_ONLY } from './scopeLine'
+import { PageTitle } from '../../kit/PageTitle'
+import { StickyNav } from '../../kit/AppNav'
 import { AnalyticsPrintFrame } from '../../components/metrics/AnalyticsPrintFrame'
 import { LoadingBlock } from '../../kit/States'
 
@@ -32,14 +34,18 @@ function MetricsHeader({ title }: { title: string }) {
   const session = useMetricsSession()
   const line = scopeLine(location.pathname, currentYear, scopeWords(session))
   return (
-    <div className="mb-4 print:hidden">
-      <h1 className="text-foreground text-xl font-bold">{title}</h1>
-      <p className="text-muted-foreground mt-0.5 text-sm" data-testid="metrics-scope-line">
-        <span className="text-foreground font-medium">{line.head}</span>
-        {line.left && ` — ${line.left}`}
-        {line.unit && ` · ${line.unit}`} · {SUMMER_ONLY}
-      </p>
-    </div>
+    <PageTitle
+      variant="metrics"
+      title={title}
+      subtitleTestId="metrics-scope-line"
+      subtitle={
+        <>
+          <span className="text-foreground font-medium">{line.head}</span>
+          {line.left && ` — ${line.left}`}
+          {line.unit && ` · ${line.unit}`} · {SUMMER_ONLY}
+        </>
+      }
+    />
   )
 }
 
@@ -143,10 +149,10 @@ export default function MetricsLayout() {
 
           <PrintableBody title={title} subNavItems={subNavItems}>
             {/* Sticky Navigation (tabs, filters: not on paper) */}
-            <div data-app-chrome className="bg-background/95 sticky top-0 z-10 backdrop-blur-sm">
+            <StickyNav appChrome>
               <MetricsTypeTabs />
               {subNavItems.length > 0 && <MetricsSubNav items={subNavItems} />}
-            </div>
+            </StickyNav>
 
             {/* Page Content */}
             <div className="mt-6">

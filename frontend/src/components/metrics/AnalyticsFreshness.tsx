@@ -1,4 +1,5 @@
 import { RefreshCw } from 'lucide-react'
+import { SubBarGroup } from '../../kit/AppNav'
 import { FreshnessChip } from '../FreshnessChip'
 import { useAnalyticsFreshness } from '../../hooks/useAnalyticsFreshness'
 import { useAnalyticsSyncRefetch } from '../../hooks/useAnalyticsSyncRefetch'
@@ -29,27 +30,27 @@ export function AnalyticsFreshness() {
   if (freshness.kind === 'syncing') {
     // A live run with no finished time known this session: the payload carries none to show.
     return (
-      <div className="text-muted-foreground flex items-center gap-3 text-xs">
+      <SubBarGroup variant="freshness">
         <span className="flex items-center gap-1.5 whitespace-nowrap">
           <RefreshCw className="h-3 w-3" />
           Enrollments syncing now
         </span>
-      </div>
+      </SubBarGroup>
     )
   }
   if (freshness.kind === 'none') {
     return (
-      <div className="text-muted-foreground flex items-center gap-3 text-xs">
+      <SubBarGroup variant="freshness">
         <span className="flex items-center gap-1.5 whitespace-nowrap">
           <RefreshCw className="h-3 w-3" />
           Synced weekly
         </span>
-      </div>
+      </SubBarGroup>
     )
   }
   if (freshness.kind !== 'synced') return null
   return (
-    <div className="text-muted-foreground flex items-center gap-3 text-xs">
+    <SubBarGroup variant="freshness">
       <FreshnessChip
         noun="Enrollments"
         verb="synced"
@@ -58,6 +59,6 @@ export function AnalyticsFreshness() {
         warn={syncBehind(freshness.at, now)}
         {...(freshness.running ? { suffix: ' · syncing now' } : {})}
       />
-    </div>
+    </SubBarGroup>
   )
 }
