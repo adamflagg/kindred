@@ -1,7 +1,12 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { Link } from 'react-router'
-import { Search, Home, X, Users, ChevronDown, Download } from 'lucide-react'
-import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/react'
+import { Search, Home, X, Users, Download } from 'lucide-react'
+import {
+  ListPicker,
+  ListPickerButton,
+  ListPickerOption,
+  ListPickerOptions,
+} from '../kit/ListPicker'
 import { CampMinderIcon } from './icons'
 import {
   getGenderIdentityDisplay,
@@ -223,53 +228,33 @@ export default function CampersView({
 
           {/* Filter Controls */}
           <div className="flex items-center gap-2">
-            <Listbox value={filterSex} onChange={(v) => setFilterSex(v)}>
-              <div className="relative">
-                <ListboxButton className="listbox-button-compact">
-                  <span>{filterSexLabel(filterSex)}</span>
-                  <ChevronDown className="text-muted-foreground h-4 w-4" />
-                </ListboxButton>
-                <ListboxOptions transition className="listbox-options w-auto min-w-[100px]">
-                  <ListboxOption value="all" className="listbox-option py-1.5">
-                    All
-                  </ListboxOption>
-                  <ListboxOption value="M" className="listbox-option py-1.5">
-                    Boys
-                  </ListboxOption>
-                  <ListboxOption value="F" className="listbox-option py-1.5">
-                    Girls
-                  </ListboxOption>
-                </ListboxOptions>
-              </div>
-            </Listbox>
+            <ListPicker value={filterSex} onChange={(v) => setFilterSex(v)}>
+              <ListPickerButton face="filterPlain">{filterSexLabel(filterSex)}</ListPickerButton>
+              <ListPickerOptions className="w-auto min-w-[100px]">
+                <ListPickerOption value="all">All</ListPickerOption>
+                <ListPickerOption value="M">Boys</ListPickerOption>
+                <ListPickerOption value="F">Girls</ListPickerOption>
+              </ListPickerOptions>
+            </ListPicker>
 
-            <Listbox value={filterBunk} onChange={setFilterBunk}>
-              <div className="relative">
-                <ListboxButton className="listbox-button-compact max-w-40">
-                  <span className="truncate">
-                    {filterBunk === 'all'
-                      ? 'All Bunks'
-                      : filterBunk === 'unassigned'
-                        ? 'Unassigned'
-                        : (visibleBunks.find((b) => b.id === filterBunk)?.name ?? 'Select...')}
-                  </span>
-                  <ChevronDown className="text-muted-foreground h-4 w-4 flex-shrink-0" />
-                </ListboxButton>
-                <ListboxOptions transition className="listbox-options w-auto min-w-[140px]">
-                  <ListboxOption value="all" className="listbox-option py-1.5">
-                    All Bunks
-                  </ListboxOption>
-                  <ListboxOption value="unassigned" className="listbox-option py-1.5">
-                    Unassigned
-                  </ListboxOption>
-                  {visibleBunks.map((bunk) => (
-                    <ListboxOption key={bunk.id} value={bunk.id} className="listbox-option py-1.5">
-                      {bunk.name}
-                    </ListboxOption>
-                  ))}
-                </ListboxOptions>
-              </div>
-            </Listbox>
+            <ListPicker value={filterBunk} onChange={setFilterBunk}>
+              <ListPickerButton face="filter" className="max-w-40">
+                {filterBunk === 'all'
+                  ? 'All Bunks'
+                  : filterBunk === 'unassigned'
+                    ? 'Unassigned'
+                    : (visibleBunks.find((b) => b.id === filterBunk)?.name ?? 'Select...')}
+              </ListPickerButton>
+              <ListPickerOptions className="w-auto min-w-[140px]">
+                <ListPickerOption value="all">All Bunks</ListPickerOption>
+                <ListPickerOption value="unassigned">Unassigned</ListPickerOption>
+                {visibleBunks.map((bunk) => (
+                  <ListPickerOption key={bunk.id} value={bunk.id}>
+                    {bunk.name}
+                  </ListPickerOption>
+                ))}
+              </ListPickerOptions>
+            </ListPicker>
 
             {(hasActiveFilters || searchTerm) && (
               <button

@@ -95,8 +95,19 @@ export function ListPicker<V>({
 }) {
   return (
     <Listbox value={value} onChange={onChange} {...(disabled === undefined ? {} : { disabled })}>
-      {caption !== undefined && <ListboxLabel className={CAPTION}>{caption}</ListboxLabel>}
-      {wrap ? <div className="relative">{children}</div> : children}
+      {caption === undefined ? (
+        // A single child: Headless UI's Fragment passes its state attributes down to it.
+        wrap ? (
+          <div className="relative">{children}</div>
+        ) : (
+          children
+        )
+      ) : (
+        <>
+          <ListboxLabel className={CAPTION}>{caption}</ListboxLabel>
+          {wrap ? <div className="relative">{children}</div> : children}
+        </>
+      )}
     </Listbox>
   )
 }

@@ -25,6 +25,7 @@ import { useVirtualTable } from '../../hooks/useVirtualTable'
 import { SortableColumnHeader } from '../../kit/SortableColumnHeader'
 import { LoadingBlock } from '../../kit/States'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { NativeSelect } from '../../kit/NativeSelect'
 
 /** Fixed height for the virtualized scroll viewport. */
 const VIRTUAL_VIEWPORT_HEIGHT = 696
@@ -193,17 +194,17 @@ export function PipelineBatchList({
             <label htmlFor="filter-status" className="text-muted-foreground text-xs font-medium">
               Status
             </label>
-            <select
+            <NativeSelect
+              look="batchFilter"
               id="filter-status"
               value={filters.final_status ?? ''}
               onChange={(e) => updateFilter('final_status', e.target.value || undefined)}
-              className="border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 rounded-md border px-2 py-1 text-xs focus:ring-1 focus:ring-amber-500/50 focus:outline-none"
             >
               <option value="">All</option>
               <option value="RESOLVED">Resolved</option>
               <option value="PENDING">Pending</option>
               <option value="DECLINED">Declined</option>
-            </select>
+            </NativeSelect>
           </div>
 
           {/* Source field filter */}
@@ -211,11 +212,11 @@ export function PipelineBatchList({
             <label htmlFor="filter-source" className="text-muted-foreground text-xs font-medium">
               Source
             </label>
-            <select
+            <NativeSelect
+              look="batchFilter"
               id="filter-source"
               value={filters.source_field ?? ''}
               onChange={(e) => updateFilter('source_field', e.target.value || undefined)}
-              className="border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 rounded-md border px-2 py-1 text-xs focus:ring-1 focus:ring-amber-500/50 focus:outline-none"
             >
               <option value="">All</option>
               <option value="bunk_request_form">{formatSourceField('bunk_request_form')}</option>
@@ -225,7 +226,7 @@ export function PipelineBatchList({
               <option value="bunking_notes">{formatSourceField('bunking_notes')}</option>
               <option value="internal_notes">{formatSourceField('internal_notes')}</option>
               <option value="socialize_with">{formatSourceField('socialize_with')}</option>
-            </select>
+            </NativeSelect>
           </div>
 
           {/* Resolution method filter */}
@@ -233,11 +234,11 @@ export function PipelineBatchList({
             <label htmlFor="filter-method" className="text-muted-foreground text-xs font-medium">
               Method
             </label>
-            <select
+            <NativeSelect
+              look="batchFilter"
               id="filter-method"
               value={filters.resolution_method ?? ''}
               onChange={(e) => updateFilter('resolution_method', e.target.value || undefined)}
-              className="border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 rounded-md border px-2 py-1 text-xs focus:ring-1 focus:ring-amber-500/50 focus:outline-none"
             >
               <option value="">All</option>
               <option value="exact_match">Exact Match</option>
@@ -254,7 +255,7 @@ export function PipelineBatchList({
               <option value="staff_filtered">Staff Filtered</option>
               <option value="placeholder">Placeholder</option>
               <option value="unresolved">Unresolved</option>
-            </select>
+            </NativeSelect>
           </div>
 
           {/* Phase 3 triggered filter */}
@@ -262,19 +263,19 @@ export function PipelineBatchList({
             <label htmlFor="filter-phase3" className="text-muted-foreground text-xs font-medium">
               Phase 3
             </label>
-            <select
+            <NativeSelect
+              look="batchFilter"
               id="filter-phase3"
               value={filters.phase3_triggered === undefined ? '' : String(filters.phase3_triggered)}
               onChange={(e) => {
                 const val = e.target.value
                 updateFilter('phase3_triggered', val === '' ? undefined : val === 'true')
               }}
-              className="border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 rounded-md border px-2 py-1 text-xs focus:ring-1 focus:ring-amber-500/50 focus:outline-none"
             >
               <option value="">All</option>
               <option value="true">Yes</option>
               <option value="false">No</option>
-            </select>
+            </NativeSelect>
           </div>
 
           {/* Confidence range filters */}

@@ -4,8 +4,13 @@
  */
 
 import { Link } from 'react-router'
-import { Tent, Trash2, GitCompare, Settings, ChevronDown } from 'lucide-react'
-import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/react'
+import { Tent, Trash2, GitCompare, Settings } from 'lucide-react'
+import {
+  ListPicker,
+  ListPickerButton,
+  ListPickerOption,
+  ListPickerOptions,
+} from '../../kit/ListPicker'
 import type { Session } from '../../types/app-types'
 import { getFormattedSessionName } from '../../utils/sessionDisplay'
 import {
@@ -169,41 +174,31 @@ export default function SessionHeader({
       {canManage && (
         <>
           <div className="relative">
-            <Listbox
+            <ListPicker
               value={currentScenario?.id ?? 'production'}
               onChange={handleScenarioChange}
               disabled={scenarioLoading || isSolving || isApplyingResults}
+              wrap={false}
             >
-              <ListboxButton
-                className="listbox-button-compact max-w-[130px] min-w-[130px]"
+              <ListPickerButton
+                face="scenario"
+                className="max-w-[130px] min-w-[130px]"
                 title={currentScenario?.name ?? 'CampMinder'}
               >
-                <span className="flex-1 truncate text-left">
-                  {currentScenario?.name ?? 'CampMinder'}
-                </span>
-                <ChevronDown className="text-muted-foreground h-4 w-4 flex-shrink-0" />
-              </ListboxButton>
-              <ListboxOptions transition className="listbox-options w-auto min-w-[160px]">
-                <ListboxOption value="production" className="listbox-option py-1.5">
-                  CampMinder
-                </ListboxOption>
+                {currentScenario?.name ?? 'CampMinder'}
+              </ListPickerButton>
+              <ListPickerOptions className="w-auto min-w-[160px]">
+                <ListPickerOption value="production">CampMinder</ListPickerOption>
                 {scenarios.map((scenario) => (
-                  <ListboxOption
-                    key={scenario.id}
-                    value={scenario.id}
-                    className="listbox-option py-1.5"
-                  >
+                  <ListPickerOption key={scenario.id} value={scenario.id}>
                     {scenario.name}
-                  </ListboxOption>
+                  </ListPickerOption>
                 ))}
-                <ListboxOption
-                  value="new"
-                  className="listbox-option text-primary border-border mt-1 border-t py-1.5 pt-2 font-medium"
-                >
+                <ListPickerOption value="new" look="action">
                   + New Scenario
-                </ListboxOption>
-              </ListboxOptions>
-            </Listbox>
+                </ListPickerOption>
+              </ListPickerOptions>
+            </ListPicker>
             {showPulse && (
               <div className="bg-primary absolute -top-1.5 -right-1.5 h-2.5 w-2.5 animate-pulse rounded-full" />
             )}

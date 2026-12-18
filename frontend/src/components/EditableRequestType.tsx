@@ -1,6 +1,5 @@
 import { useState, useRef, memo } from 'react'
-import { ChevronDown } from 'lucide-react'
-import clsx from 'clsx'
+import { PopPickerBox, PopPickerButton, PopPickerPanel, PopPickerRow } from '../kit/PopPicker'
 import { useClickOutside } from '../hooks/useClickOutside'
 
 interface EditableRequestTypeProps {
@@ -35,40 +34,30 @@ const EditableRequestType = memo(
     }
 
     return (
-      <div className="relative" ref={dropdownRef}>
-        <button
+      <PopPickerBox look="inline" ref={dropdownRef}>
+        <PopPickerButton
+          look="inline"
           onClick={() => !disabled && setIsOpen(!isOpen)}
-          className={clsx(
-            'inline-flex items-center gap-1 rounded px-2 py-1 text-sm transition-colors',
-            'hover:bg-muted hover:border-border border border-transparent',
-            'w-full max-w-full justify-between',
-            disabled && 'cursor-not-allowed opacity-50'
-          )}
           disabled={disabled}
         >
-          <span className="whitespace-nowrap">{label}</span>
-          <ChevronDown className="h-3 w-3" />
-        </button>
+          {label}
+        </PopPickerButton>
 
         {isOpen && (
-          <div className="bg-popover border-border absolute z-[60] mt-1 w-48 rounded-md border shadow-lg">
-            <div className="py-1">
-              {requestTypes.map((type) => (
-                <button
-                  key={type.value}
-                  onClick={() => handleSelect(type.value)}
-                  className={clsx(
-                    'hover:bg-muted w-full px-3 py-2 text-left text-sm transition-colors',
-                    value === type.value && 'bg-muted font-medium'
-                  )}
-                >
-                  <span className="whitespace-nowrap">{type.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <PopPickerPanel look="inline">
+            {requestTypes.map((type) => (
+              <PopPickerRow
+                key={type.value}
+                look="inline"
+                onClick={() => handleSelect(type.value)}
+                picked={value === type.value}
+              >
+                {type.label}
+              </PopPickerRow>
+            ))}
+          </PopPickerPanel>
         )}
-      </div>
+      </PopPickerBox>
     )
   },
   (prevProps, nextProps) => {

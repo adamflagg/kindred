@@ -1,6 +1,7 @@
 import { Zap } from 'lucide-react'
 import { DisclosureButton } from '../../../kit/Disclosure'
 import { useEffect, useId, useRef, useState } from 'react'
+import { NativeSelect } from '../../../kit/NativeSelect'
 
 const SWEEP_PANEL_STORAGE_KEY = 'solver-debug.sweep-panel-expanded'
 
@@ -262,9 +263,10 @@ export function SweepPanel({
               >
                 Session
               </label>
-              <select
+              <NativeSelect
+                look="solverField"
                 id={sessionId}
-                className="mt-1.5 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
+                className="mt-1.5 w-full"
                 value={sessionCmId}
                 onChange={(e) => setPickedSessionCmId(Number(e.target.value))}
               >
@@ -274,7 +276,7 @@ export function SweepPanel({
                     {s.attendee_count != null ? ` (${s.attendee_count})` : ''}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <div className="col-span-4">
               <label
@@ -283,9 +285,10 @@ export function SweepPanel({
               >
                 Source
               </label>
-              <select
+              <NativeSelect
+                look="solverField"
                 id={sourceId}
-                className="mt-1.5 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm"
+                className="mt-1.5 w-full"
                 value={sourceValue}
                 onChange={(e) => setPickedSourceValue(e.target.value)}
               >
@@ -301,7 +304,7 @@ export function SweepPanel({
                     ))}
                   </optgroup>
                 ) : null}
-              </select>
+              </NativeSelect>
             </div>
             <div className="col-span-3">
               <span className="text-xs font-medium tracking-wide text-gray-600 uppercase">

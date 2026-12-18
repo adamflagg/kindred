@@ -9,6 +9,7 @@
 import { Pin, PinOff } from 'lucide-react'
 import type { PipelineRun } from './types'
 import { Spinner } from '../../kit/States'
+import { NativeSelect } from '../../kit/NativeSelect'
 
 interface PipelineRunSelectorProps {
   runs: PipelineRun[]
@@ -56,11 +57,12 @@ export function PipelineRunSelector({
     <div className="space-y-3">
       {/* Dropdown + Pin button row */}
       <div className="flex items-center gap-2">
-        <select
+        <NativeSelect
+          look="runSelect"
           role="combobox"
           value={selectedRunId ?? ''}
           onChange={(e) => onSelectRun(e.target.value || null)}
-          className="border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 flex-1 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
+          className="flex-1"
         >
           <option value="">Select a run...</option>
           {runs.map((run) => (
@@ -69,7 +71,7 @@ export function PipelineRunSelector({
               {run.pinned ? ' (pinned)' : ''}
             </option>
           ))}
-        </select>
+        </NativeSelect>
 
         {selectedRun && (
           <button

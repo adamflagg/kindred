@@ -8,6 +8,7 @@ import { pb } from '../lib/pocketbase'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { invalidateRequestQueries } from '../utils/queryKeys'
 import { LoadingBlock, Spinner } from '../kit/States'
+import { NativeSelect } from '../kit/NativeSelect'
 
 interface SourceLinkData {
   original_request_id: string
@@ -394,7 +395,8 @@ function SplitRequestForm({
                           >
                             New Request Type:
                           </label>
-                          <select
+                          <NativeSelect
+                            look="requestTypeSm"
                             id={`type-${link.original_request_id}`}
                             aria-label="New request type"
                             value={sourceTypes[link.original_request_id] ?? request.request_type}
@@ -404,7 +406,7 @@ function SplitRequestForm({
                                 e.target.value as BunkRequestsRequestTypeOptions
                               )
                             }
-                            className="border-border bg-background w-full rounded-lg border px-3 py-2 text-sm"
+                            className="w-full"
                           >
                             <option value={BunkRequestsRequestTypeOptions.bunk_with}>
                               Bunk With
@@ -415,7 +417,7 @@ function SplitRequestForm({
                             <option value={BunkRequestsRequestTypeOptions.age_preference}>
                               Age Preference
                             </option>
-                          </select>
+                          </NativeSelect>
                         </div>
                       )}
                     </div>

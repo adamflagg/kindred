@@ -1,8 +1,14 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { Search, Home, X, ChevronDown, Settings, Download } from 'lucide-react'
-import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/react'
+import { Search, Home, X, Settings, Download } from 'lucide-react'
+import {
+  ListPicker,
+  ListPickerButton,
+  ListPickerGroup,
+  ListPickerOption,
+  ListPickerOptions,
+} from '../kit/ListPicker'
 import { CampMinderIcon } from './icons'
 import { StatusBadge } from './StatusBadge'
 import { pb } from '../lib/pocketbase'
@@ -427,160 +433,94 @@ export default function AllCampersView() {
 
           {/* Filter Controls */}
           <div className="flex items-center gap-2">
-            <Listbox value={filterSession} onChange={setFilterSession}>
-              <div className="relative">
-                <ListboxButton className="listbox-button-compact">
-                  <span className="truncate">
-                    {filterSession === FILTER_ALL
-                      ? 'All Summer'
-                      : filterSession === FILTER_AT_CAMP
-                        ? 'At Camp'
-                        : filterSession === FILTER_QUESTS
-                          ? 'Quests'
-                          : filterSession === FILTER_TEENS
-                            ? 'Teen Programs'
-                            : (() => {
-                                const session = dropdownSessions.find((s) => s.id === filterSession)
-                                return session
-                                  ? getSessionDisplayName(session, allSessions)
-                                  : 'Unknown Session'
-                              })()}
-                  </span>
-                  <ChevronDown className="text-muted-foreground h-4 w-4 flex-shrink-0" />
-                </ListboxButton>
-                <ListboxOptions transition className="listbox-options w-auto min-w-[180px]">
-                  {/* Type groupings */}
-                  <ListboxOption value={FILTER_ALL} className="listbox-option py-1.5">
-                    All Summer
-                  </ListboxOption>
-                  <ListboxOption value={FILTER_AT_CAMP} className="listbox-option py-1.5">
-                    At Camp
-                  </ListboxOption>
-                  {teenSessions.length > 0 && (
-                    <ListboxOption value={FILTER_TEENS} className="listbox-option py-1.5">
-                      Teen Programs
-                    </ListboxOption>
-                  )}
-                  <ListboxOption value={FILTER_QUESTS} className="listbox-option py-1.5">
-                    Quests
-                  </ListboxOption>
+            <ListPicker value={filterSession} onChange={setFilterSession}>
+              <ListPickerButton face="filter">
+                {filterSession === FILTER_ALL
+                  ? 'All Summer'
+                  : filterSession === FILTER_AT_CAMP
+                    ? 'At Camp'
+                    : filterSession === FILTER_QUESTS
+                      ? 'Quests'
+                      : filterSession === FILTER_TEENS
+                        ? 'Teen Programs'
+                        : (() => {
+                            const session = dropdownSessions.find((s) => s.id === filterSession)
+                            return session
+                              ? getSessionDisplayName(session, allSessions)
+                              : 'Unknown Session'
+                          })()}
+              </ListPickerButton>
+              <ListPickerOptions className="w-auto min-w-[180px]">
+                {/* Type groupings */}
+                <ListPickerOption value={FILTER_ALL}>All Summer</ListPickerOption>
+                <ListPickerOption value={FILTER_AT_CAMP}>At Camp</ListPickerOption>
+                {teenSessions.length > 0 && (
+                  <ListPickerOption value={FILTER_TEENS}>Teen Programs</ListPickerOption>
+                )}
+                <ListPickerOption value={FILTER_QUESTS}>Quests</ListPickerOption>
 
-                  {/* Camp sessions */}
-                  {offeredCampSessions.length > 0 && (
-                    <div role="group" aria-labelledby="campers-camp-sessions-group-label">
-                      <div className="border-border my-1 border-t" />
-                      <div
-                        id="campers-camp-sessions-group-label"
-                        className="text-muted-foreground px-3 py-1 text-[10px] font-semibold tracking-wider uppercase"
-                      >
-                        Camp Sessions
-                      </div>
-                      {offeredCampSessions.map((session) => (
-                        <ListboxOption
-                          key={session.id}
-                          value={session.id}
-                          className="listbox-option py-1.5"
-                        >
-                          {getSessionDisplayName(session, allSessions)}
-                        </ListboxOption>
-                      ))}
-                    </div>
-                  )}
+                {/* Camp sessions */}
+                {offeredCampSessions.length > 0 && (
+                  <ListPickerGroup id="campers-camp-sessions-group-label" label="Camp Sessions">
+                    {offeredCampSessions.map((session) => (
+                      <ListPickerOption key={session.id} value={session.id}>
+                        {getSessionDisplayName(session, allSessions)}
+                      </ListPickerOption>
+                    ))}
+                  </ListPickerGroup>
+                )}
 
-                  {/* Teen Programs */}
-                  {offeredTeenSessions.length > 0 && (
-                    <div role="group" aria-labelledby="campers-teen-programs-group-label">
-                      <div className="border-border my-1 border-t" />
-                      <div
-                        id="campers-teen-programs-group-label"
-                        className="text-muted-foreground px-3 py-1 text-[10px] font-semibold tracking-wider uppercase"
-                      >
-                        Teen Programs
-                      </div>
-                      {offeredTeenSessions.map((session) => (
-                        <ListboxOption
-                          key={session.id}
-                          value={session.id}
-                          className="listbox-option py-1.5"
-                        >
-                          {getSessionDisplayName(session, allSessions)}
-                        </ListboxOption>
-                      ))}
-                    </div>
-                  )}
+                {/* Teen Programs */}
+                {offeredTeenSessions.length > 0 && (
+                  <ListPickerGroup id="campers-teen-programs-group-label" label="Teen Programs">
+                    {offeredTeenSessions.map((session) => (
+                      <ListPickerOption key={session.id} value={session.id}>
+                        {getSessionDisplayName(session, allSessions)}
+                      </ListPickerOption>
+                    ))}
+                  </ListPickerGroup>
+                )}
 
-                  {/* Quests */}
-                  {offeredQuestSessions.length > 0 && (
-                    <div role="group" aria-labelledby="campers-quests-group-label">
-                      <div className="border-border my-1 border-t" />
-                      <div
-                        id="campers-quests-group-label"
-                        className="text-muted-foreground px-3 py-1 text-[10px] font-semibold tracking-wider uppercase"
-                      >
-                        Quests
-                      </div>
-                      {offeredQuestSessions.map((session) => (
-                        <ListboxOption
-                          key={session.id}
-                          value={session.id}
-                          className="listbox-option py-1.5"
-                        >
-                          {getSessionDisplayName(session, allSessions)}
-                        </ListboxOption>
-                      ))}
-                    </div>
-                  )}
-                </ListboxOptions>
-              </div>
-            </Listbox>
+                {/* Quests */}
+                {offeredQuestSessions.length > 0 && (
+                  <ListPickerGroup id="campers-quests-group-label" label="Quests">
+                    {offeredQuestSessions.map((session) => (
+                      <ListPickerOption key={session.id} value={session.id}>
+                        {getSessionDisplayName(session, allSessions)}
+                      </ListPickerOption>
+                    ))}
+                  </ListPickerGroup>
+                )}
+              </ListPickerOptions>
+            </ListPicker>
 
-            <Listbox value={filterSex} onChange={(v) => setFilterSex(v)}>
-              <div className="relative">
-                <ListboxButton className="listbox-button-compact">
-                  <span>{filterSexLabel(filterSex)}</span>
-                  <ChevronDown className="text-muted-foreground h-4 w-4" />
-                </ListboxButton>
-                <ListboxOptions transition className="listbox-options w-auto min-w-[100px]">
-                  <ListboxOption value="all" className="listbox-option py-1.5">
-                    All
-                  </ListboxOption>
-                  <ListboxOption value="M" className="listbox-option py-1.5">
-                    Boys
-                  </ListboxOption>
-                  <ListboxOption value="F" className="listbox-option py-1.5">
-                    Girls
-                  </ListboxOption>
-                </ListboxOptions>
-              </div>
-            </Listbox>
+            <ListPicker value={filterSex} onChange={(v) => setFilterSex(v)}>
+              <ListPickerButton face="filterPlain">{filterSexLabel(filterSex)}</ListPickerButton>
+              <ListPickerOptions className="w-auto min-w-[100px]">
+                <ListPickerOption value="all">All</ListPickerOption>
+                <ListPickerOption value="M">Boys</ListPickerOption>
+                <ListPickerOption value="F">Girls</ListPickerOption>
+              </ListPickerOptions>
+            </ListPicker>
 
-            <Listbox value={filterBunk} onChange={setFilterBunk}>
-              <div className="relative">
-                <ListboxButton className="listbox-button-compact max-w-40">
-                  <span className="truncate">
-                    {filterBunk === 'all'
-                      ? 'All Bunks'
-                      : filterBunk === 'unassigned'
-                        ? 'Unassigned'
-                        : (allBunks.find((b) => b.id === filterBunk)?.name ?? 'Select...')}
-                  </span>
-                  <ChevronDown className="text-muted-foreground h-4 w-4 flex-shrink-0" />
-                </ListboxButton>
-                <ListboxOptions transition className="listbox-options w-auto min-w-[140px]">
-                  <ListboxOption value="all" className="listbox-option py-1.5">
-                    All Bunks
-                  </ListboxOption>
-                  <ListboxOption value="unassigned" className="listbox-option py-1.5">
-                    Unassigned
-                  </ListboxOption>
-                  {allBunks.map((bunk) => (
-                    <ListboxOption key={bunk.id} value={bunk.id} className="listbox-option py-1.5">
-                      {bunk.name}
-                    </ListboxOption>
-                  ))}
-                </ListboxOptions>
-              </div>
-            </Listbox>
+            <ListPicker value={filterBunk} onChange={setFilterBunk}>
+              <ListPickerButton face="filter" className="max-w-40">
+                {filterBunk === 'all'
+                  ? 'All Bunks'
+                  : filterBunk === 'unassigned'
+                    ? 'Unassigned'
+                    : (allBunks.find((b) => b.id === filterBunk)?.name ?? 'Select...')}
+              </ListPickerButton>
+              <ListPickerOptions className="w-auto min-w-[140px]">
+                <ListPickerOption value="all">All Bunks</ListPickerOption>
+                <ListPickerOption value="unassigned">Unassigned</ListPickerOption>
+                {allBunks.map((bunk) => (
+                  <ListPickerOption key={bunk.id} value={bunk.id}>
+                    {bunk.name}
+                  </ListPickerOption>
+                ))}
+              </ListPickerOptions>
+            </ListPicker>
 
             {hasActiveFilters && (
               <button
