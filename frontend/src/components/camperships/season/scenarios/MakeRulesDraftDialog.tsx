@@ -9,7 +9,7 @@ import { useAidAsOf } from '../../../../hooks/camperships/useAidAsOf'
 import { useYear } from '../../../../hooks/useCurrentYear'
 import { hasStatus } from '../../../../services/camperships/aidApi'
 import { Modal } from '../../../../kit/Modal'
-import { aidHref } from '../../common/asOf'
+import { aidHref } from '../../view/asOf'
 import { EditorActions, EditorField, EditorGrid } from '../../../../kit/EditorLayout'
 import {
   KIT_AMBER_NOTE,

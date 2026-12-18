@@ -1,6 +1,6 @@
 import { Navigate } from 'react-router'
 
-import { aidHref } from '../../components/camperships/common/asOf'
+import { aidHref } from '../../components/camperships/view/asOf'
 import { aidHomePath } from '../../config/aidNav'
 import { useAidAsOf } from '../../hooks/camperships/useAidAsOf'
 import { useYear } from '../../hooks/useCurrentYear'

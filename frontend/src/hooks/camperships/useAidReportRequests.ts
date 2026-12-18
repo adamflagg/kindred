@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
-import { asOfQuery } from '../../components/camperships/common/asOf'
+import { asOfQuery } from '../../components/camperships/view/asOf'
 import type { ReportAddress } from '../../components/camperships/requests/reportFilter'
 import { Permission } from '../../constants/permissions'
 import { useAuth } from '../../contexts/AuthContext'

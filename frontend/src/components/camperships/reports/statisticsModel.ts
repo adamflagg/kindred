@@ -10,7 +10,7 @@ import type {
   ApiAidStatistics,
   ApiAidStatisticsRow,
 } from '../../../types/api-types'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import { aidCsvFilename } from '../common/csv'
 import { BASIS_WORDS } from './basis'
 import type { ReportHeading } from '../../../kit/report'

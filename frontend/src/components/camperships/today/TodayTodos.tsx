@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import type { ApiAidTodayLine, ApiAidTodayNextUp } from '../../../types/api-types'
 import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import { FoldCard } from '../../../kit/Cards'
 import { KIT_BTN, KIT_EMPTY, KIT_LINK_CELL, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { Cut } from '../../../kit/Cut'

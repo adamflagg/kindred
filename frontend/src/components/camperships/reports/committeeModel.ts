@@ -12,7 +12,7 @@ import type {
   ApiAidCounted,
   ApiAidPhaseRow,
 } from '../../../types/api-types'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import { aidCsvFilename } from '../common/csv'
 import { formatShortDate } from '../../../kit/dates'
 import { formatMoney, moneyCsv } from '../../../kit/money'

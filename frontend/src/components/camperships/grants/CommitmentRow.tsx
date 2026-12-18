@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { useAidWithdrawCommitment } from '../../../hooks/camperships/useAidGrantWrites'
 import type { ApiAidGrantRow } from '../../../types/api-types'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import { KIT_BTN2, KIT_PMETA } from '../../../kit/tokens'
 import { ReasonEditor } from '../money/ReasonEditor'
 import { inStaffWords } from '../money/refusal'

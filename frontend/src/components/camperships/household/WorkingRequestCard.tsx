@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { useAidCancellation, useAidManualHold } from '../../../hooks/camperships/useAidWrites'
 import type { ApiAidHouseholdPage, ApiAidHouseholdRequest } from '../../../types/api-types'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import { removeBlock } from '../intake/intakeModel'
 import { CancelForm } from './CancelForm'
 import { CardEditor, type CardEditorHandle } from './CardEditor'

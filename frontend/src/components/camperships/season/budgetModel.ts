@@ -12,7 +12,7 @@ import type {
   ApiAidDecisionTypeLine,
   ApiAidRoundCounts,
 } from '../../../types/api-types'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import { aidCsvFilename } from '../common/csv'
 import { formatMoney, toCents } from '../../../kit/money'
 import { figureLink } from '../requests/seasonFigure'

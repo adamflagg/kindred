@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import { HouseholdLabelText } from '../household/HouseholdLabel'
 import { labelWords } from '../household/householdModel'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import { KIT_LINK_CELL } from '../../../kit/tokens'
 import { formatMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'

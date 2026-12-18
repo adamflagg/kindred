@@ -5,7 +5,7 @@
  * (`ForwardDemandOut`, budget.py `_tally_demand`); this only lays them out.
  */
 import type { ApiAidBudget, ApiAidBudgetPool, ApiAidCount } from '../../../types/api-types'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import { formatWholeMoney } from '../../../kit/money'
 import { countWords } from '../requests/views'
 import { NO_POOL, opensQueueViews } from './budgetModel'

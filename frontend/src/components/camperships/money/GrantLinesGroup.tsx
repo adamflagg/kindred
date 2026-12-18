@@ -16,7 +16,7 @@ import {
 import { evidenceLines, suggestionCell, suggestionShort } from '../grants/placeModel'
 import { HouseholdLabelText } from '../household/HouseholdLabel'
 import { DataTable, type DataColumn } from '../../../kit/DataTable'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import { KIT_BTN, KIT_BTN2, KIT_LINK_CELL, KIT_SMALL } from '../../../kit/tokens'
 import { familyLabel } from '../common/familyLabel'
 import { formatMoney } from '../../../kit/money'

@@ -11,7 +11,7 @@ import { useAidSources } from '../../../hooks/camperships/useAidSources'
 import { useYear } from '../../../hooks/useCurrentYear'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { QueryGuard } from '../../QueryGuard'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
 import {
   KIT_BTN,

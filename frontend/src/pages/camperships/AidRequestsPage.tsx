@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { QueryGuard } from '../../components/QueryGuard'
-import { aidHref } from '../../components/camperships/common/asOf'
+import { aidHref } from '../../components/camperships/view/asOf'
 import type { TableRowNav } from '../../kit/DataTable'
 import { campToday } from '../../kit/dates'
 import { KIT_BTN2, KIT_EMPTY, KIT_LINK_SM } from '../../kit/tokens'

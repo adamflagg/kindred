@@ -12,7 +12,7 @@ import type {
   ApiAidDevelopmentColumn,
   ApiAidDevelopmentRow,
 } from '../../../types/api-types'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import { aidCsvFilename } from '../common/csv'
 import { formatLongDate, formatShortDate, parseIsoDay } from '../../../kit/dates'
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'

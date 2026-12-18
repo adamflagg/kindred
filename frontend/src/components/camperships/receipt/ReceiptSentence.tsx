@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 
 import { SentenceParts } from '../../../kit/SentenceParts'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import type { ReceiptLabelOut } from '../../../types/api-generated'
 import {
   receiptLabel,

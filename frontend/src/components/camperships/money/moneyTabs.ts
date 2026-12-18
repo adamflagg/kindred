@@ -1,4 +1,4 @@
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 
 /**
  * Money's tabs (spec §8.1; owner 10-08): Ledger · To place · Grants · Funders, the slugs in

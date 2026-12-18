@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import { KIT_LINK_CELL } from '../../../kit/tokens'
 import { GROUP_ROW, TABLE_CARD, TFOOT_CELL } from '../../../kit/kitStyles'
 import { countWords } from '../requests/views'

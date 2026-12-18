@@ -6,7 +6,7 @@ import { useAidAsOf } from '../../../hooks/camperships/useAidAsOf'
 import { useAidRemaining } from '../../../hooks/camperships/useAidRemaining'
 import { useYear } from '../../../hooks/useCurrentYear'
 import { usePermissions } from '../../../hooks/usePermissions'
-import { aidHref } from '../common/asOf'
+import { aidHref } from '../view/asOf'
 import { MoneyCompact } from '../../../kit/MoneyText'
 
 /**

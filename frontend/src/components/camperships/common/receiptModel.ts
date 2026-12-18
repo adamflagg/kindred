@@ -5,7 +5,7 @@
  * and the household page can never disagree. Wording follows the engine
  * (bunking/financial_aid/calculator/engine.py, tiers.py; Ruling 2026-10-01 (plan review)).
  */
-import { aidHref, type AidView } from './asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import { formatShortDate } from '../../../kit/dates'
 import type { ReceiptLabelOut, TraceStep } from '../../../types/api-generated'
 import { MINUS, formatMoney, isNegativeMoney } from '../../../kit/money'

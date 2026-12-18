@@ -9,7 +9,7 @@ import type {
 } from '../../../types/api-types'
 import { QueryGuard } from '../../QueryGuard'
 import { labelWords } from '../household/householdModel'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import { Picker } from '../../../kit/Picker'
 import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
 import { KIT_FLABEL, KIT_PMETA } from '../../../kit/tokens'

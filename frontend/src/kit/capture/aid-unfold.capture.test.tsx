@@ -10,7 +10,7 @@ import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, it, vi, type MockInstance } from 'vitest'
 
-import type { AidView } from '../../components/camperships/common/asOf'
+import type { AidView } from '../../components/camperships/view/asOf'
 import { TRACE_CAPPED_BY_ASK, traceStep } from '../../components/camperships/common/fixtures'
 import type { EditorPreview } from '../../components/camperships/common/RequestEditor'
 import type { WalkEditorProps } from '../../components/camperships/common/useEditorWalk'

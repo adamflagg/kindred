@@ -11,7 +11,7 @@ import type {
   ApiAidHistoryRow,
 } from '../../../types/api-types'
 import { OFFSET_WORDS } from '../grants/registerModel'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import { formatCampDateTime, formatLongDate, parseIsoDay } from '../../../kit/dates'
 import { CANCEL_REASON_OPTIONS } from '../common/editor'
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'

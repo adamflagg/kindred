@@ -2,7 +2,7 @@ import { Landmark } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 
-import { aidHref, type AidView } from '../../components/camperships/common/asOf'
+import { aidHref, type AidView } from '../../components/camperships/view/asOf'
 import { KIT_LINK, KIT_LINK_SM } from '../../kit/tokens'
 import { formatLongDate } from '../../kit/dates'
 import { RegisterTab } from '../../components/camperships/grants/RegisterTab'

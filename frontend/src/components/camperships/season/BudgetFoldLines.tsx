@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import type { ApiAidBudget } from '../../../types/api-types'
 import { countWords } from '../requests/views'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import { FoldPanel, FoldToggle } from '../../../kit/FoldRow'
 import { AidOnNoRequestPanel } from '../intake/AidOnNoRequestPanel'
 import { KIT_LINK_CELL } from '../../../kit/tokens'

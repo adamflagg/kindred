@@ -7,7 +7,7 @@ import {
   developmentCsvName,
   liveColumnIndex,
 } from '../../components/camperships/reports/developmentModel'
-import { aidHref, type AidView } from '../../components/camperships/common/asOf'
+import { aidHref, type AidView } from '../../components/camperships/view/asOf'
 import { BurnUp } from '../../kit/BurnUp'
 import { KIT_CARD_HEADING, KIT_EMPTY, KIT_LINK_SM, KIT_SMALL } from '../../kit/tokens'
 import {

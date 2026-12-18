@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import { useAidReviewAddition } from '../../../hooks/camperships/useAidIntakeWrites'
 import { useAidCorrection } from '../../../hooks/camperships/useAidWrites'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import {
   KIT_AMBER_NOTE,
   KIT_BTN,

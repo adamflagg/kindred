@@ -9,7 +9,7 @@ import type {
   ApiAidTodayStages,
 } from '../../../types/api-types'
 import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import { KIT_SMALL } from '../../../kit/tokens'
 import { HeroBar, HeroCard, HeroKeys, type HeroSegment } from '../../../kit/HeroBar'
 import { formatMoneyCompact } from '../../../kit/money'
