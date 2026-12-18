@@ -9,6 +9,7 @@ import {
   StatItem,
   StatStrip,
   StatTile,
+  TierHeroCard,
 } from '../Tiles'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
@@ -29,6 +30,7 @@ const STATS_BAR = 'frontend/src/components/weekend/WeekendStatsBar.tsx'
 const SESSION_LIST = 'frontend/src/components/SessionList.tsx'
 const WEEKEND_LIST = 'frontend/src/pages/WeekendSessionList.tsx'
 const HOUSEHOLD_TOTALS = 'frontend/src/components/camperships/household/HouseholdTotals.tsx'
+const DAY1 = 'frontend/src/pages/metrics/registration/Day1Page.tsx'
 const PUSH = 'frontend/src/components/weekend/PushWriteInsModal.tsx'
 
 function make(
@@ -286,6 +288,31 @@ export const entries: KitEntry[] = [
     () => <BandFigure value={24} label="campers" ink="amber" labelSize="responsive" />,
     'BandFigure'
   ),
+  {
+    id: 'hero.tier',
+    family: 'hero',
+    export: 'TierHeroCard',
+    variant: '',
+    status: 'provisional',
+    origin: [DAY1],
+    nearest: ['hero.hero-card', 'tile.metric'],
+    note: 'loud gradient; C2 open item: loud variant vs standard tile',
+    specimen: () => (
+      <TierHeroCard
+        tone="purple"
+        title="Early"
+        date="Dec 1"
+        chip="First 2 days"
+        figure="128"
+        breakdown={[
+          { label: 'At Camp', value: '90' },
+          { label: 'Quest', value: '38' },
+        ]}
+        change={{ kind: 'delta', text: '\u25B2 +8 vs 2025', ink: 'text-forest-300' }}
+        footnote={'2025: 120'}
+      />
+    ),
+  },
 ]
 
 export const captured: readonly KitFamily[] = []

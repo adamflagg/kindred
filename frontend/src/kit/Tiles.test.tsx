@@ -12,6 +12,7 @@ import {
   StatItem,
   StatStrip,
   StatTile,
+  TierHeroCard,
 } from './Tiles'
 
 function root(container: HTMLElement): HTMLElement {
@@ -454,5 +455,69 @@ describe('figure strip and band figure', () => {
       'font-display text-xl font-bold text-white tabular-nums sm:text-2xl'
     )
     expect((root(xs).children[1] as HTMLElement).className).toBe('text-forest-300 text-xs')
+  })
+})
+
+describe('TierHeroCard', () => {
+  const base = {
+    tone: 'blue' as const,
+    title: 'Early Registration',
+    date: 'Dec 1',
+    chip: 'First 2 days',
+    figure: '42',
+    breakdown: [{ label: 'At Camp', value: '30' }],
+  }
+
+  it('draws the tone gradient and white text', () => {
+    const { container } = render(<TierHeroCard {...base} />)
+    expect(root(container).className).toBe(
+      'relative overflow-hidden rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 dark:from-blue-600 dark:to-blue-800 p-5 text-white shadow-lg '
+    )
+    expect(screen.getByText('Early Registration').className).toBe('text-lg font-bold')
+    expect(screen.getByText('Dec 1').className).toBe('text-sm text-blue-200')
+    expect(screen.getByText('First 2 days').className).toBe(
+      'rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium'
+    )
+    expect(screen.getByText('42').className).toBe('text-4xl font-bold tabular-nums')
+  })
+
+  it('upcoming dims the card and replaces the figure with its two lines', () => {
+    const { container } = render(
+      <TierHeroCard {...base} upcoming={{ title: 'Upcoming', note: 'Registration not yet open' }} />
+    )
+    expect(root(container).className).toContain('opacity-60')
+    expect(screen.getByText('Upcoming').className).toBe('text-xl font-semibold text-white/80')
+    expect(screen.getByText('Registration not yet open').className).toBe(
+      'mt-1 text-sm text-blue-200'
+    )
+    expect(screen.queryByText('42')).toBeNull()
+  })
+
+  it('pending change uses the accent at 12px, delta change the caller ink', () => {
+    const { rerender } = render(
+      <TierHeroCard {...base} change={{ kind: 'pending', text: 'updates tomorrow' }} />
+    )
+    expect(screen.getByText('updates tomorrow').className).toBe(
+      'text-xs font-normal whitespace-nowrap text-blue-200'
+    )
+    rerender(
+      <TierHeroCard
+        {...base}
+        change={{ kind: 'delta', text: '+4 vs 2025', ink: 'text-forest-300' }}
+      />
+    )
+    expect(screen.getByText('+4 vs 2025').className).toBe('text-sm font-medium text-forest-300')
+  })
+
+  it('renders the breakdown row even when empty', () => {
+    const { container } = render(<TierHeroCard {...base} breakdown={[]} />)
+    const row = container.querySelector('div.mb-3.flex.gap-4.text-sm') as HTMLElement
+    expect(row).not.toBeNull()
+    expect(row.children).toHaveLength(0)
+  })
+
+  it('footnote uses mt-1 text-xs and the accent', () => {
+    render(<TierHeroCard {...base} footnote="2025: 12" />)
+    expect(screen.getByText('2025: 12').className).toBe('mt-1 text-xs text-blue-200')
   })
 })

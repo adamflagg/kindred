@@ -540,3 +540,96 @@ export function BandFigure({
     </div>
   )
 }
+
+export type TierHeroTone = 'purple' | 'blue' | 'emerald'
+
+const TIER_HERO_TONE: Record<TierHeroTone, { gradient: string; accent: string }> = {
+  purple: {
+    gradient: 'from-purple-600 to-purple-800 dark:from-purple-700 dark:to-purple-900',
+    accent: 'text-purple-200',
+  },
+  blue: {
+    gradient: 'from-blue-500 to-blue-700 dark:from-blue-600 dark:to-blue-800',
+    accent: 'text-blue-200',
+  },
+  emerald: {
+    gradient: 'from-emerald-500 to-emerald-700 dark:from-emerald-600 dark:to-emerald-800',
+    accent: 'text-emerald-200',
+  },
+}
+
+/**
+ * A registration tier's hero card (Day 1): loud tone gradient, white text, a dated head, one big
+ * figure with its breakdown, then a change line and a footnote. The caller computes every word and
+ * number; `upcoming` swaps the figure block for two lines and dims the card.
+ */
+export function TierHeroCard({
+  tone,
+  title,
+  date,
+  chip,
+  upcoming,
+  figure,
+  breakdown,
+  change,
+  footnote,
+}: {
+  readonly tone: TierHeroTone
+  readonly title: string
+  readonly date: string
+  readonly chip: ReactNode
+  readonly upcoming?: { readonly title: string; readonly note: string } | undefined
+  readonly figure: ReactNode
+  readonly breakdown: ReadonlyArray<{ readonly label: string; readonly value: ReactNode }>
+  readonly change?:
+    | { readonly kind: 'pending'; readonly text: ReactNode }
+    | { readonly kind: 'delta'; readonly text: ReactNode; readonly ink: string }
+    | undefined
+  readonly footnote?: string | undefined
+}) {
+  const { gradient, accent } = TIER_HERO_TONE[tone]
+  return (
+    <div
+      className={`relative overflow-hidden rounded-xl bg-gradient-to-br ${gradient} p-5 text-white shadow-lg ${upcoming ? 'opacity-60' : ''}`}
+    >
+      <div className="mb-3 flex items-start justify-between">
+        <div>
+          <h3 className="text-lg font-bold">{title}</h3>
+          <p className={`text-sm ${accent}`}>{date}</p>
+        </div>
+        <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium">{chip}</span>
+      </div>
+
+      {upcoming ? (
+        <div className="py-4 text-center">
+          <p className="text-xl font-semibold text-white/80">{upcoming.title}</p>
+          <p className={`mt-1 text-sm ${accent}`}>{upcoming.note}</p>
+        </div>
+      ) : (
+        <>
+          <div className="mb-3">
+            <p className="text-4xl font-bold tabular-nums">{figure}</p>
+          </div>
+
+          <div className="mb-3 flex gap-4 text-sm">
+            {breakdown.map((item) => (
+              <div key={item.label}>
+                <span className={accent}>{item.label}</span>{' '}
+                <span className="font-semibold">{item.value}</span>
+              </div>
+            ))}
+          </div>
+
+          {change &&
+            (change.kind === 'pending' ? (
+              <p className={`text-xs font-normal whitespace-nowrap ${accent}`}>{change.text}</p>
+            ) : (
+              <p className={`text-sm font-medium ${change.ink}`}>{change.text}</p>
+            ))}
+
+          {footnote !== undefined && <p className={`mt-1 text-xs ${accent}`}>{footnote}</p>}
+        </>
+      )}
+    </div>
+  )
+}
