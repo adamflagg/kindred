@@ -407,9 +407,9 @@ export interface ChangeLine {
   readonly now: string
 }
 
-/** A price as the card words it: "$4,100", or "No price yet" when none is stored. */
+/** A price as the card words it: "$4,100", or "No fee yet" when none is stored. */
 export const priceWords = (value: string | null) =>
-  value === null ? 'No price yet' : `$${moneyText(value)}`
+  value === null ? 'No fee yet' : `$${moneyText(value)}`
 
 /** The group header's AG line: AG sessions are never drawn, only counted. */
 export const agWords = (n: number) =>
@@ -493,14 +493,14 @@ export const pricePins = (issues: readonly ApiAidValidationIssue[]): ReadonlySet
 export const noGroupPins = (issues: readonly ApiAidValidationIssue[]): ReadonlySet<number> =>
   idsOf(issues, (code) => code === 'unmapped_session')
 
-/** The group header's pill: "No prices yet" when every priced row lacks one, else "n with no price" (§5.2 I). */
+/** The group header's pill: "No fees yet" when every priced row lacks one, else "n with no fee" (§5.2 I). */
 export function groupPill(group: CardGroup, pins: ReadonlySet<number>): string | null {
   const priceable = group.running.filter((r) => r.kind !== 'typed')
   const missing = priceable.filter((r) => pins.has(r.session.cmId))
   if (missing.length === 0) return null
   return missing.length === priceable.length
-    ? 'No prices yet'
-    : `${String(missing.length)} with no price`
+    ? 'No fees yet'
+    : `${String(missing.length)} with no fee`
 }
 
 /** Drawn Not open to aid rows the server pinned: an AG session is never drawn, so it never counts (review M7). */

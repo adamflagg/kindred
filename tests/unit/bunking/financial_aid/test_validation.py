@@ -766,14 +766,14 @@ def test_a_group_with_no_running_session_priced_says_no_price_yet() -> None:
         },
     )
     issue = next(i for i in validate_rules(rules).warnings if i.path == "cost" and "B'mitzvah" in i.message)
-    assert (issue.code, issue.message) == ("price_missing", "B'mitzvah: no price yet for its one running session")
+    assert (issue.code, issue.message) == ("price_missing", "B'mitzvah: no fee yet for its one running session")
 
 
 def test_a_group_missing_both_kinds_says_no_price() -> None:
     tuition = {"1000101": "2000", "1000102": "4000", "1000103": "6000", "1000104": "5000", "1000301": "3000"}
     rules = with_levers(fictional_rules(), {"cost.family_rates": [], "cost.tuition": tuition})
     issue = next(i for i in validate_rules(rules).warnings if i.message.startswith("Weekends:"))
-    assert (issue.code, issue.message) == ("price_missing", "Weekends: no price yet for any of its 2 running sessions")
+    assert (issue.code, issue.message) == ("price_missing", "Weekends: no fee yet for any of its 2 running sessions")
     rules = with_levers(
         rules,
         {
@@ -784,7 +784,7 @@ def test_a_group_missing_both_kinds_says_no_price() -> None:
     issue = next(i for i in validate_rules(rules).warnings if i.message.startswith("Weekends:"))
     assert (issue.code, issue.message) == (
         "price_missing",
-        "Weekends: no price for session 1000201 and session 1000401",
+        "Weekends: no fee for session 1000201 and session 1000401",
     )
 
 

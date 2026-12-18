@@ -490,7 +490,7 @@ function deletedFlag(change: FormChangeOut): { words: string; title: string } {
       }
 }
 
-/** The amber words after a form-made request's session: a deleted response, a flagged change, no price yet. */
+/** The amber words after a form-made request's session: a deleted response, a flagged change, no fee yet. */
 export function becameFlag(b: BecameOut): { words: string; title: string } | null {
   const change = b.form_change
   if (change != null && change.reviewed !== true)
@@ -502,9 +502,9 @@ export function becameFlag(b: BecameOut): { words: string; title: string } | nul
         }
   if (b.price_missing === true)
     return {
-      words: 'no price yet',
+      words: 'no fee yet',
       title:
-        'No price yet: the program has no rates or tuition entered for the season, so the request waits for them.',
+        'No fee yet: the program has no rates or tuition entered for the season, so the request waits for them.',
     }
   return null
 }

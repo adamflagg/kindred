@@ -103,7 +103,7 @@ function Fig({
 }: {
   value: string | null
   amber: boolean
-  /** The season's prices are still loading: no figure, and never "No price yet". */
+  /** The season's prices are still loading: no figure, and never "No fee yet". */
   pending: boolean
   wide?: boolean
 }) {
@@ -113,7 +113,7 @@ function Fig({
     <span
       className={`${box} text-xs ${amber ? 'font-semibold text-amber-700 dark:text-amber-300' : 'text-muted-foreground font-normal'}`}
     >
-      No price yet
+      No fee yet
     </span>
   ) : (
     <span className={box}>{priceWords(value)}</span>
@@ -168,7 +168,7 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
   const [listed, setListed] = useState<readonly ApiAidValidationIssue[] | null>(null)
   const cancelled = p.cancelled ?? NO_SESSIONS
   const prices = p.prices ?? NO_PRICES
-  // Until the season's prices arrive nothing reads as missing: no "No price yet", no price pills.
+  // Until the season's prices arrive nothing reads as missing: no "No fee yet", no fee pills.
   const pricesPending = p.prices === undefined && !p.pricesError
   const doc = useMemo(() => withSeasonPrices(docOf(p.document), prices), [p.document, prices])
   // Both sides read the one record, so a price never reads as a change since the version in effect.
@@ -233,7 +233,7 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
 
   const group = (g: CardGroup) => {
     const pill = pricesPending ? null : groupPill(g, pins)
-    const partly = pill !== 'No prices yet'
+    const partly = pill !== 'No fees yet'
     const hasPerPerson = g.running.some((r) => r.kind === 'per_person')
     // SCIT shares a row only where nothing the card marks on a row (a price warning) tells them apart
     const shown = shareRows(
@@ -361,10 +361,10 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
       />
       <p data-testid="pc-prices-note" className={`${KIT_SMALL} mt-1`}>
         {p.pricesError
-          ? `Couldn't load the season's prices: ${p.pricesError}. `
+          ? `Couldn't load the season's fees: ${p.pricesError}. `
           : pricesPending
-            ? 'Prices are on their way from the season record… '
-            : 'Prices come from the season record, read-only here. '}
+            ? 'Fees are on their way from the season record… '
+            : 'Fees come from the season record, read-only here. '}
         Set them on{' '}
         <Link to="/manage/registration" className={KIT_LINK}>
           Manage › Registration ›

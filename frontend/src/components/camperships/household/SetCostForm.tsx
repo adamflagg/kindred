@@ -202,7 +202,7 @@ export function ClearCostForm({ request, onDone }: FormProps) {
         <>
           <div data-testid="clear-cost-lead" className={HH_EDITOR_SIDE_LEAD}>
             {price === null ? (
-              'Back to no price yet'
+              'Back to no fee yet'
             ) : (
               <>
                 Back to <b>{price.amount}</b>, {price.source}

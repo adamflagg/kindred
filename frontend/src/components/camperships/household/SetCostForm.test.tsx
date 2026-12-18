@@ -233,9 +233,9 @@ describe('ClearCostForm', () => {
     )
   })
 
-  it('says "no price yet", asks why, and sends a null amount with the note', async () => {
+  it('says "no fee yet", asks why, and sends a null amount with the note', async () => {
     renderClear({ rules_cost: null, rules_cost_from: null })
-    expect(screen.getByTestId('clear-cost-lead')).toHaveTextContent('Back to no price yet')
+    expect(screen.getByTestId('clear-cost-lead')).toHaveTextContent('Back to no fee yet')
     await userEvent.click(screen.getByRole('button', { name: 'Clear the Cost' }))
     expect(screen.getByText('A note is required')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Why clear'), 'Entered on the wrong card')

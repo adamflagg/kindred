@@ -647,7 +647,7 @@ class _Explainer:
         return float(effective) if effective else None
 
     def price_missing(self, request: RequestRecord) -> bool | None:
-        """From 2027: the rules give the request's session no price yet (PR 3's "no price yet"). None when the request
+        """From 2027: the rules give the request's session no price yet (the screen's "no fee yet"). None when the request
         is not live or has no session: there is nothing to price."""
         if request.status not in _LIVE or request.session_cm_id <= 0:
             return None

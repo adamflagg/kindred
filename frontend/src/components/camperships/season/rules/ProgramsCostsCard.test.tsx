@@ -142,12 +142,10 @@ describe('ProgramsCostsCard', () => {
     expect(within(screen.getByTestId('pc-group-weekend_pool')).queryByText('Other')).toBeNull()
   })
 
-  it('shows whole dollars as stored, and "No price yet"', () => {
+  it('shows whole dollars as stored, and "No fee yet"', () => {
     render(<ProgramsCostsCard {...props()} />)
     expect(within(screen.getByTestId('pc-row-1000101')).getByText('$6,000')).toBeInTheDocument()
-    expect(within(screen.getByTestId('pc-row-1000202')).getAllByText('No price yet')).toHaveLength(
-      2
-    )
+    expect(within(screen.getByTestId('pc-row-1000202')).getAllByText('No fee yet')).toHaveLength(2)
   })
 
   it('marks a minimum-only program and a lodging-board cancellation', () => {
@@ -212,9 +210,9 @@ describe('ProgramsCostsCard', () => {
 
   it('says infants are under 2 on the session’s first day: a fixed fact, not a setting', () => {
     render(<ProgramsCostsCard {...props()} />)
-    expect(screen.getByText(/everyone but infants pays the standard rate/)).toHaveTextContent(
-      'infants are under 2 on the session’s first day'
-    )
+    expect(
+      screen.getByText(/everyone but infants pays the fee, infants the infant fee/)
+    ).toHaveTextContent('infants are under 2 on the session’s first day')
   })
 
   it('programs and costs shows prices read-only with a link', () => {
@@ -232,10 +230,13 @@ describe('ProgramsCostsCard', () => {
     ).toBeNull()
     expect(within(screen.getByTestId('pc-row-1000202')).getByText('$480')).toBeInTheDocument()
     expect(within(screen.getByTestId('pc-row-1000202')).getByText('$0')).toBeInTheDocument()
+    // The Per person head names the two fees as Manage › Registration does (owner, round 5).
+    expect(screen.getAllByText('Fee', { exact: true }).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Infant fee', { exact: true }).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Standard', { exact: true })).toBeNull()
+    expect(screen.queryByText('Infant', { exact: true })).toBeNull()
     // Blank on the record reads as no price, never the document's inert value.
-    expect(
-      within(screen.getByTestId('pc-row-1000104')).getByText('No price yet')
-    ).toBeInTheDocument()
+    expect(within(screen.getByTestId('pc-row-1000104')).getByText('No fee yet')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).toBeNull()
     const link = within(screen.getByTestId('pc-prices-note')).getByRole('link', {
       name: /Manage › Registration/,
@@ -249,10 +250,10 @@ describe('ProgramsCostsCard', () => {
   it('says so when the season record cannot be read, never a quiet blank', () => {
     render(<ProgramsCostsCard {...props({ prices: undefined, pricesError: 'boom' })} />)
     expect(screen.getByTestId('pc-prices-note')).toHaveTextContent(
-      "Couldn't load the season's prices: boom"
+      "Couldn't load the season's fees: boom"
     )
   })
-  it('while the season’s prices load, nothing reads as missing: no "No price yet", no price pills', () => {
+  it('while the season’s prices load, nothing reads as missing: no "No fee yet", no fee pills', () => {
     const issues: ApiAidValidationIssue[] = [
       {
         section: 'cost',
@@ -264,15 +265,15 @@ describe('ProgramsCostsCard', () => {
       },
     ]
     const { rerender } = render(<ProgramsCostsCard {...props({ prices: undefined, issues })} />)
-    expect(screen.queryByText('No price yet')).toBeNull()
-    expect(screen.queryByText(/with no price|No prices yet/)).toBeNull()
+    expect(screen.queryByText('No fee yet')).toBeNull()
+    expect(screen.queryByText(/with no fee|No fees yet/)).toBeNull()
     expect(screen.getByTestId('pc-prices-note')).toHaveTextContent(
-      'Prices are on their way from the season record'
+      'Fees are on their way from the season record'
     )
     // Once loaded, the missing price and its pill show as before.
     rerender(<ProgramsCostsCard {...props({ prices: [], issues })} />)
-    expect(screen.getAllByText('No price yet').length).toBeGreaterThan(0)
-    expect(screen.getByText(/with no price|No prices yet/)).toBeInTheDocument()
+    expect(screen.getAllByText('No fee yet').length).toBeGreaterThan(0)
+    expect(screen.getByText(/with no fee|No fees yet/)).toBeInTheDocument()
   })
 
   it('lists a group move or a Not running flip under Changed since, one per line, and none for the registrar', () => {
@@ -437,17 +438,17 @@ describe('ProgramsCostsEditor', () => {
     ]
     renderEditor({ prices })
     expect(screen.queryByLabelText('Tuition')).toBeNull()
-    expect(screen.queryByLabelText('Standard')).toBeNull()
-    expect(screen.queryByLabelText('Infant')).toBeNull()
+    expect(screen.queryByLabelText('Fee')).toBeNull()
+    expect(screen.queryByLabelText('Infant fee')).toBeNull()
     expect(
       within(screen.getByTestId('pc-row-1000101')).getByTestId('pc-price-t')
     ).toHaveTextContent('$7,000')
     expect(
       within(screen.getByTestId('pc-row-1000202')).getByTestId('pc-price-s')
-    ).toHaveTextContent(/Standard\s*\$480/)
+    ).toHaveTextContent(/^Fee\s*\$480/)
     expect(
       within(screen.getByTestId('pc-row-1000202')).getByTestId('pc-price-i')
-    ).toHaveTextContent(/Infant\s*\$0/)
+    ).toHaveTextContent(/^Infant fee\s*\$0/)
     expect(
       within(screen.getByTestId('pc-prices-note')).getByRole('link', {
         name: /Manage › Registration/,

@@ -722,7 +722,7 @@ def _check_cost(rules: AidRules, context: ValidationContext | None, issues: _Iss
         # The first row of spec §9.1 that matches wins.
         if len(missing) == len(sessions):
             its = "its one running session" if len(sessions) == 1 else f"any of its {len(sessions)} running sessions"
-            code, path, message = "price_missing", "cost", f"{label}: no price yet for {its}"
+            code, path, message = "price_missing", "cost", f"{label}: no fee yet for {its}"
         elif missing_pp == missing and len(missing_pp) == len(per_person):
             its = (
                 "its one per-person session"
@@ -740,7 +740,7 @@ def _check_cost(rules: AidRules, context: ValidationContext | None, issues: _Iss
         elif not missing_pp:
             code, path, message = "tuition_missing", "cost.tuition", f"{label}: no tuition for {names}"
         else:
-            code, path, message = "price_missing", "cost", f"{label}: no price for {names}"
+            code, path, message = "price_missing", "cost", f"{label}: no fee for {names}"
         issues.warn("cost", code, path, message, missing)
     if context is not None:
         session_names = {r.cm_id: r.name for r in context.sessions if r.name}

@@ -1002,13 +1002,13 @@ describe('an adult aid form row (adult aid form mock v2: K1 a, callouts 1–3)',
     expect(within(rowOf('Emma Johnson')).queryByText('adult aid form')).toBeNull()
   })
 
-  it('callout 3: a request with no price yet says so, in amber, after its session', async () => {
+  it('callout 3: a request with no fee yet says so, in amber, after its session', async () => {
     renderAt('/aid/requests/intake?year=2027&show=all')
     await screen.findByText('Grace Chen-Whitfield')
     const row = rowOf('Grace Chen-Whitfield')
-    const flag = within(row).getByText('no price yet')
+    const flag = within(row).getByText('no fee yet')
     expect(flag.className).toMatch(/amber/)
-    expect(flag).toHaveAttribute('title', expect.stringContaining('No price yet'))
+    expect(flag).toHaveAttribute('title', expect.stringContaining('No fee yet'))
   })
 
   it("the opened row names the request's form", async () => {

@@ -244,11 +244,11 @@ export function ProgramsCostsEditor({
         >
           <div className="flex items-center gap-1.5">{head}</div>
           <div data-testid="pc-price-s" className={PRICE_LINE}>
-            <span className={`${KIT_SMALL} mr-auto`}>Standard</span>
+            <span className={`${KIT_SMALL} mr-auto`}>Fee</span>
             <ReadPrice value={r.standard} />
           </div>
           <div data-testid="pc-price-i" className={PRICE_LINE}>
-            <span className={`${KIT_SMALL} mr-auto`}>Infant</span>
+            <span className={`${KIT_SMALL} mr-auto`}>Infant fee</span>
             <ReadPrice value={r.infant} />
           </div>
         </div>

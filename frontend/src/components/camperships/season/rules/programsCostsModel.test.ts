@@ -380,9 +380,9 @@ describe('the warnings on the rows (spec §5.2 C, G, I)', () => {
       issue('group_mismatch', [1000101]),
     ])
     expect([...pins]).toEqual([1000110])
-    expect(groupPill(view().groups[0]!, pins)).toBe('1 with no price')
+    expect(groupPill(view().groups[0]!, pins)).toBe('1 with no fee')
     const all = pricePins([issue('price_missing', [1000501])])
-    expect(groupPill(view().groups[2]!, all)).toBe('No prices yet')
+    expect(groupPill(view().groups[2]!, all)).toBe('No fees yet')
     expect(groupPill(view().groups[1]!, all)).toBeNull()
   })
   it('pins the server’s "in no group" error', () => {
