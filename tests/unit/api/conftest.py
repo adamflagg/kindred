@@ -32,6 +32,10 @@ def _no_camperships_season_is_done(monkeypatch: pytest.MonkeyPatch) -> None:
     async def record_year(collection: str, record_id: str) -> int | None:
         return None
 
+    async def synced() -> list[int]:
+        return [2026, 2025]
+
+    monkeypatch.setattr(dependencies, "synced_seasons", synced)
     monkeypatch.setattr(dependencies, "dashboard_season", season)
     monkeypatch.setattr(dependencies, "aid_record_year", record_year)
 
