@@ -10,6 +10,7 @@
  */
 import type { ReactNode } from 'react'
 import { ChartFrame } from '../../kit/ChartFrame'
+import { Chip } from '../../kit/Chip'
 import { DefRef, DefinitionNotes } from '../../kit/DefinitionNotes'
 import { Segmented } from '../../kit/Segmented'
 import { DELTA_INK } from '../../utils/deltaTokens'
@@ -21,8 +22,6 @@ import { PACE_LEVEL_CAMPERS, PACE_MIN_SCALE, paceColumns } from './velocityPace'
 import type { PaceBasis, PaceModel, PaceRow } from './velocityPace'
 
 const SMALL = 'text-muted-foreground text-xs'
-const CHIP =
-  'bg-muted text-muted-foreground inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium'
 
 function campers(n: number): string {
   return n === 1 ? 'camper' : 'campers'
@@ -69,12 +68,12 @@ function Row({ row, scale }: { row: PaceRow; scale: number }) {
   )
 }
 
-function Chip({ swatch, n, label }: { swatch: ReactNode; n: number; label: string }) {
+function PaceChip({ swatch, n, label }: { swatch: ReactNode; n: number; label: string }) {
   return (
-    <span className={CHIP}>
+    <Chip shape="full-2.5x0.5-xs-m+f+gap-1.5" tone="muted.muted-foreground.nodark">
       {swatch}
       <b className="text-foreground font-semibold tabular-nums">{n}</b> {label}
-    </span>
+    </Chip>
   )
 }
 
@@ -159,7 +158,7 @@ export function VelocityPaceCard({
             className="border-border mt-3 flex flex-wrap gap-1.5 border-t pt-3"
           >
             {model.counts.behind > 0 && (
-              <Chip
+              <PaceChip
                 swatch={
                   <i className={`inline-block h-2 w-3 rounded-[2px] ${DIVERGING_TONE.bad}`} />
                 }
@@ -168,14 +167,14 @@ export function VelocityPaceCard({
               />
             )}
             {model.counts.level > 0 && (
-              <Chip
+              <PaceChip
                 swatch={<i className="bg-muted-foreground inline-block h-3 w-px" />}
                 n={model.counts.level}
                 label="level"
               />
             )}
             {model.counts.ahead > 0 && (
-              <Chip
+              <PaceChip
                 swatch={
                   <i className={`inline-block h-2 w-3 rounded-[2px] ${DIVERGING_TONE.good}`} />
                 }
@@ -184,7 +183,7 @@ export function VelocityPaceCard({
               />
             )}
             {model.counts.new > 0 && (
-              <Chip
+              <PaceChip
                 swatch={
                   <i className="border-muted-foreground inline-block h-2 w-3 rounded-[2px] border border-dashed" />
                 }

@@ -10,13 +10,17 @@ export function StatusPill({
   tone,
   children,
   title,
+  className,
 }: {
   tone: PillTone
   children: ReactNode
   title?: string | undefined
+  /** Placement only (margin, flex-none): never a look. */
+  className?: string | undefined
 }) {
+  const classes = [PILL[tone], title && 'cursor-help', className].filter(Boolean).join(' ')
   return (
-    <span className={title ? `${PILL[tone]} cursor-help` : PILL[tone]} title={title}>
+    <span className={classes} title={title}>
       {children}
     </span>
   )

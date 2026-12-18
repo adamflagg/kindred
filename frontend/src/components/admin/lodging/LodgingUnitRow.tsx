@@ -25,9 +25,10 @@ import { Bath } from 'lucide-react'
 
 import type { LodgingUnitRecord } from '../../../types/lodging'
 import { normaliseBeds, totalBedCount } from '../../../types/beds'
-import { ACTION_LINK, MUTED_PILL, PILL } from './lodgingStyles'
+import { ACTION_LINK } from './lodgingStyles'
 import { AMENITY_FLAGS } from './unitAmenities'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { Chip } from '../../../kit/Chip'
 
 const LOOK = TABLE_LOOK.lodging
 
@@ -97,8 +98,16 @@ export function LodgingUnitRow({
       </td>
       <td className={LOOK.td}>
         <div className="flex flex-wrap items-center gap-1.5">
-          {unit.is_container && <span className={MUTED_PILL}>Building</span>}
-          {!unit.is_active && <span className={MUTED_PILL}>Inactive</span>}
+          {unit.is_container && (
+            <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+              Building
+            </Chip>
+          )}
+          {!unit.is_active && (
+            <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+              Inactive
+            </Chip>
+          )}
           {(unit.bathroom === 'private' || unit.bathroom === 'shared') && (
             <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
               <Bath className="h-3.5 w-3.5" />
@@ -116,11 +125,9 @@ export function LodgingUnitRow({
           {/* Last, because it qualifies everything before it: these are the
               amenities, and nobody has verified them. */}
           {!unit.is_confirmed && (
-            <span
-              className={`bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 ${PILL}`}
-            >
+            <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-800.d-amber-950_40.amber-300">
               Unconfirmed
-            </span>
+            </Chip>
           )}
         </div>
       </td>

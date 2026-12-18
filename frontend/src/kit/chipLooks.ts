@@ -11,19 +11,32 @@ export const CHIP_SHAPES = {
   'full-0x0-inherit+animate-pulse+h-2+w-2': 'h-2 w-2 animate-pulse rounded-full',
   'full-0x0-inherit+animate-pulse+h-2.5+w-2.5': 'h-2.5 w-2.5 animate-pulse rounded-full',
   'full-0x0-inherit+h-2+w-2': 'h-2 w-2 rounded-full',
+  'full-1.5x0-10-b+f+border+cursor-pointer+justify-center':
+    'inline-flex cursor-pointer items-center justify-center rounded-full border px-1.5 text-[10px] font-bold',
+  'full-1.5x0-10-b+f+border+justify-center':
+    'inline-flex items-center justify-center rounded-full border px-1.5 text-[10px] font-bold',
   'full-1.5x0.5-10-b': 'rounded-full px-1.5 py-0.5 text-[10px] font-bold',
   'full-1.5x0.5-10-m': 'rounded-full px-1.5 py-0.5 text-[10px] font-medium',
+  'full-1.5x0.5-10-sb+f+gap-0.5+nowrap':
+    'inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap',
   'full-1.5x0.5-10-sb+sm-px-2+sm-text-xs':
     'rounded-full px-1.5 py-0.5 text-[10px] font-semibold sm:px-2 sm:text-xs',
   'full-1.5x0.5-xs': 'rounded-full px-1.5 py-0.5 text-xs',
   'full-1.5x0.5-xs-m': 'rounded-full px-1.5 py-0.5 text-xs font-medium',
+  'full-1.5x0.5-xs-m+border': 'rounded-full border px-1.5 py-0.5 text-xs font-medium',
+  'full-1.5x0.5-xs-sb': 'rounded-full px-1.5 py-0.5 text-xs font-semibold',
+  'full-1.5x0.5-xs-sb+f+nowrap':
+    'inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap',
   'full-1.5xpx-10-sb+f+border+gap-1+nowrap':
     'inline-flex items-center gap-1 rounded-full border px-1.5 py-px font-semibold whitespace-nowrap text-[10px]',
   'full-1.5xpx-10.5-sb+f+border+gap-1+nowrap':
     'inline-flex items-center gap-1 rounded-full border px-1.5 py-px font-semibold whitespace-nowrap text-[10.5px]',
   'full-1x0-xs-b+f+h-5+justify-center+min-w-20':
     'inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-xs font-bold',
+  'full-2.5x0.5-xs-m': 'rounded-full px-2.5 py-0.5 text-xs font-medium',
   'full-2.5x0.5-xs-m+border': 'rounded-full border px-2.5 py-0.5 text-xs font-medium',
+  'full-2.5x0.5-xs-m+f+gap-1.5':
+    'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
   'full-2.5x1-xs-m': 'rounded-full px-2.5 py-1 text-xs font-medium',
   'full-2.5x1-xs-sb': 'rounded-full px-2.5 py-1 text-xs font-semibold',
   'full-2.5x1-xs-sb+f+capitalize+gap-1':
@@ -38,9 +51,23 @@ export const CHIP_SHAPES = {
   'full-2x0.5-xs-b': 'rounded-full px-2 py-0.5 text-xs font-bold',
   'full-2x0.5-xs-m': 'rounded-full px-2 py-0.5 text-xs font-medium',
   'full-2x0.5-xs-m+f': 'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
+  'full-2x0.5-xs-m+f+border+gap-0.5+pl-2.5+pr-1':
+    'inline-flex items-center gap-0.5 border py-0.5 pr-1 pl-2.5 rounded-full px-2 py-0.5 text-xs font-medium',
+  'full-2x0.5-xs-m+f+gap-0.5':
+    'inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-medium',
   'full-2x0.5-xs-m+f+gap-1+transition-colors':
     'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition-colors',
+  'full-2x0.5-xs-m+font-sans': 'rounded-full px-2 py-0.5 text-xs font-medium font-sans',
   'full-2x0.5-xs-m+inline-block': 'inline-block rounded-full px-2 py-0.5 text-xs font-medium',
+  'full-2x0.5-xs-m+tnum': 'rounded-full px-2 py-0.5 text-xs font-medium tabular-nums',
+  'full-2x0.5-xs-sb': 'rounded-full px-2 py-0.5 text-xs font-semibold',
+  'full-2x0.5-xs-sb+border': 'rounded-full border px-2 py-0.5 text-xs font-semibold',
+  'full-2x0.5-xs-sb+f': 'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold',
+  'full-2x0.5-xs-sb+f+cursor-pointer+gap-1+hover-opacity-80+transition-opacity':
+    'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold gap-1 cursor-pointer transition-opacity hover:opacity-80',
+  'full-2x0.5-xs-sb+f+gap-1':
+    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
+  'full-2x0.5-xs-sb+tnum': 'rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
   'full-2x1-xs-m+f+backdrop-blur-sm+bg-opacity-20':
     'inline-flex rounded-full px-2 py-1 text-xs font-medium bg-opacity-20 backdrop-blur-sm',
   'full-2x1-xs-m+f+gap-1':
@@ -77,6 +104,8 @@ export const CHIP_SHAPES = {
   'md-2x0.5-xs-sb+f+tnum': 'inline-flex rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums',
   'r-1.5x0-10-b+leading-4': 'rounded px-1.5 text-[10px] leading-4 font-bold',
   'r-1.5x0.5-10-b': 'rounded px-1.5 py-0.5 font-bold text-[10px]',
+  'r-1.5x0.5-10-b+tracking-wider+upper':
+    'rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wider uppercase',
   'r-1.5x0.5-10-m+nowrap': 'rounded px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap',
   'r-1.5x0.5-10-sb+f': 'inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold',
   'r-1.5x0.5-10-sb+f+gap-1':
@@ -96,6 +125,8 @@ export const CHIP_SHAPES = {
   'r-1x0.5-9-b': 'rounded px-1 py-0.5 text-[9px] font-bold',
   'r-1x0.5-9-b+f+leading-none': 'inline-flex rounded px-1 py-0.5 text-[9px] leading-none font-bold',
   'r-1x0.5-9-b+leading-none': 'rounded px-1 py-0.5 leading-none font-bold text-[9px]',
+  'r-1x0.5-xs': 'rounded px-1 py-0.5 text-xs',
+  'r-1x0.5-xs-m': 'rounded px-1 py-0.5 text-xs font-medium',
   'r-2x0.5-10-sb+f+gap-1.5':
     'inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[10px] font-semibold',
   'r-2x0.5-10-sb+f+tracking-wide+upper':
@@ -125,10 +156,16 @@ export const CHIP_TONES = {
     'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-700',
   'amber-100.amber-800.d-amber-900_30.amber-300':
     'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
+  'amber-100.amber-800.d-amber-900_30.amber-400':
+    'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
   'amber-100.amber-800.d-amber-900_40.amber-200':
     'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200',
   'amber-100.amber-800.d-amber-900_40.amber-300':
     'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+  'amber-100.amber-800.d-amber-900_50.amber-300':
+    'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
+  'amber-100.amber-800.d-amber-950_40.amber-300':
+    'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300',
   'amber-100.amber-800.nodark': 'bg-amber-100 text-amber-800',
   'amber-100.amber-900.b-amber-400.nodark.hov':
     'border-amber-400 bg-amber-100 text-amber-900 hover:bg-amber-200',
@@ -141,6 +178,10 @@ export const CHIP_TONES = {
   'amber-50.amber-700.b-amber-200.nodark': 'border-amber-200 bg-amber-50 text-amber-700',
   'amber-50.amber-700.d-amber-900_30.amber-300':
     'text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-900/30',
+  'amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400':
+    'border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
+  'amber-50.amber-900.b-amber-200.d-amber-900_20.amber-200':
+    'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200',
   'amber-50.amber-900.nodark': 'bg-amber-50 text-amber-900',
   'amber-500.noink.nodark': 'bg-amber-500',
   'amber-500.white.nodark': 'bg-amber-500 text-white',
@@ -164,10 +205,10 @@ export const CHIP_TONES = {
   'blue-100.blue-800.d-blue-900_30.blue-300':
     'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
   'blue-100.blue-800.nodark.pulse': 'bg-blue-100 text-blue-800 animate-pulse',
-  'blue-500.noink.nodark': 'bg-blue-500',
   'blue-50.blue-600.d-blue-950_30.blue-400':
     'bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400',
   'blue-50.blue-900.nodark': 'bg-blue-50 text-blue-900',
+  'blue-500.noink.nodark': 'bg-blue-500',
   'destructive_15.destructive.nodark': 'bg-destructive/15 text-destructive',
   'emerald-100.emerald-700.b-emerald-300.d-emerald-950_50.emerald-300':
     'border-emerald-300 bg-emerald-100 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
@@ -179,12 +220,18 @@ export const CHIP_TONES = {
     'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400',
   'emerald-100.emerald-800.b-emerald-200.d-emerald-900_40.emerald-300':
     'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700',
+  'emerald-100.emerald-800.d-emerald-950_40.emerald-300':
+    'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300',
   'emerald-50.emerald-700.b-emerald-200.d-emerald-900_30.emerald-300':
     'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
   'emerald-50.emerald-700.nodark': 'bg-emerald-50 text-emerald-700',
   'emerald-50.emerald-800.b-emerald-200.d-emerald-950_40.emerald-300.hov':
     'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300',
+  'emerald-50.emerald-900.b-emerald-200.d-emerald-900_20.emerald-200':
+    'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200',
   'emerald-50.emerald-900.nodark': 'bg-emerald-50 text-emerald-900',
+  'forest-100.forest-700.d-forest-900_30.forest-300':
+    'bg-forest-100 text-forest-700 dark:bg-forest-900/30 dark:text-forest-300',
   'forest-100.forest-700.d-forest-900_30.forest-400':
     'bg-forest-100 dark:bg-forest-900/30 text-forest-700 dark:text-forest-400',
   'forest-100.forest-700.d-forest-900_40.forest-400':
@@ -220,11 +267,17 @@ export const CHIP_TONES = {
     'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-700',
   'indigo-100.indigo-800.d-indigo-900_40.indigo-300':
     'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300',
+  'indigo-100.indigo-800.d-indigo-950_50.indigo-300':
+    'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300',
   'muted.foreground.nodark': 'bg-muted text-foreground',
   'muted.muted-foreground.b-border.nodark': 'border-border bg-muted text-muted-foreground',
   'muted.muted-foreground.nodark': 'bg-muted text-muted-foreground',
+  'muted_40.muted-foreground.b-border.nodark': 'border-border bg-muted/40 text-muted-foreground',
   'muted_40.muted-foreground.nodark.hov':
     'bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground',
+  'nobg.muted-foreground.b-border.nodark': 'border-border text-muted-foreground',
+  'nobg.muted-foreground.b-border.nodark.bw': 'border-border text-muted-foreground border',
+  'nobg.white.nodark': 'text-white',
   'orange-100.orange-800.d-orange-900_30.orange-300':
     'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300',
   'orange-100.orange-800.nodark': 'bg-orange-100 text-orange-800',
@@ -240,6 +293,7 @@ export const CHIP_TONES = {
     'bg-pink-50 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300 border-pink-200 dark:border-pink-700',
   'primary.noink.nodark': 'bg-primary',
   'primary.primary-foreground.nodark': 'bg-primary text-primary-foreground',
+  'primary_10.primary.b-primary_30.nodark': 'bg-primary/10 text-primary border-primary/30',
   'primary_10.primary.nodark': 'bg-primary/10 text-primary',
   'primary_15.primary.nodark': 'bg-primary/15 text-primary',
   'primary_20.primary.nodark': 'bg-primary/20 text-primary',
@@ -256,16 +310,26 @@ export const CHIP_TONES = {
     'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
   'red-100.red-700.d-red-900_40.red-300':
     'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
+  'red-100.red-700.d-red-900_50.red-400':
+    'bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-400',
   'red-100.red-800.d-red-900_30.red-300':
     'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
+  'red-100.red-800.d-red-950_40.red-300':
+    'bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-300',
+  'red-100.red-800.d-red-950_50.red-300':
+    'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300',
   'red-100.red-800.nodark': 'bg-red-100 text-red-800',
   'red-100.red-900.b-red-400.nodark.hov': 'border-red-400 bg-red-100 text-red-900 hover:bg-red-200',
+  'red-200.red-900.d-red-500_30.red-100':
+    'bg-red-200 text-red-900 dark:bg-red-500/30 dark:text-red-100',
   'red-200.red-900.nodark': 'bg-red-200 text-red-900',
   'red-200_80.red-900.nodark': 'bg-red-200/80 text-red-900',
   'red-400.white.nodark': 'bg-red-400 text-white',
   'red-50.red-600.d-red-950_30.red-400':
     'bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400',
   'red-50.red-700.b-red-300.nodark.hov': 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100',
+  'red-50.red-900.b-red-200.d-red-900_20.red-200':
+    'border-red-200 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-900/20 dark:text-red-200',
   'red-50.red-900.nodark': 'bg-red-50 text-red-900',
   'red-500.noink.nodark.pulse': 'animate-pulse bg-red-500',
   'red-500_15.red-600.nodark': 'bg-red-500/15 text-red-600',
@@ -281,11 +345,15 @@ export const CHIP_TONES = {
     'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-400',
   'sky-100.sky-800.b-sky-200.d-sky-900_40.sky-300':
     'bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-700',
+  'sky-100.sky-800.d-sky-950_40.sky-300':
+    'bg-sky-100 text-sky-800 dark:bg-sky-950/40 dark:text-sky-300',
   'sky-400_20.sky-200.nodark': 'bg-sky-400/20 text-sky-200',
   'sky-50.sky-700.b-sky-200.d-sky-900_40.sky-300':
     'bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-700',
   'slate-100.slate-700.b-slate-200.d-slate-800_60.slate-300':
     'bg-slate-100 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-600',
+  'slate-200.slate-800.d-slate-800.slate-200':
+    'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
   'stone-100.stone-600.d-stone-800.stone-400':
     'bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400',
   'stone-100.stone-700.b-stone-200.nodark': 'bg-stone-100 text-stone-700 border-stone-200',
@@ -301,6 +369,9 @@ export const CHIP_TONES = {
     'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-400',
   'violet-100.violet-800.b-violet-200.d-violet-900_40.violet-300':
     'bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-300 border-violet-200 dark:border-violet-700',
+  'violet-100.violet-800.d-violet-950_40.violet-300':
+    'bg-violet-100 text-violet-800 dark:bg-violet-950/40 dark:text-violet-300',
+  'white_20.noink.nodark': 'bg-white/20',
   'white_60.noink.d-black_20.noink': 'bg-white/60 dark:bg-black/20',
   'white_80.foreground.b-bark-200.d-bark-700_50.noink':
     'dark:bg-bark-700/50 text-foreground border-bark-200 dark:border-bark-600 bg-white/80',

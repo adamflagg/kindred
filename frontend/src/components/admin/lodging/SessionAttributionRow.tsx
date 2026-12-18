@@ -43,12 +43,13 @@ import {
   EVIDENCE_LINE,
   occupantClause,
 } from './attributionEvidence'
-import { LABEL, MUTED_PILL, PILL } from './lodgingStyles'
+import { LABEL } from './lodgingStyles'
 import type {
   SessionAttributionCandidate,
   SessionAttributionQueueItem,
 } from '../../../hooks/useSessionAttributionQueue'
 import { Card } from '../../../kit/CardSurface'
+import { Chip, ChipButton } from '../../../kit/Chip'
 
 // Named CANDIDATE_*, not BUTTON_PRIMARY/BUTTON_SECONDARY: those names are
 // lodgingStyles.ts's own exports (px-4 py-2 text-sm), which this file already
@@ -158,7 +159,9 @@ export function SessionAttributionRow({
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-foreground font-mono text-sm font-semibold">{item.rawValue}</p>
               {item.isStale && (
-                <span className={`bg-muted text-muted-foreground ${PILL}`}>outdated</span>
+                <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+                  outdated
+                </Chip>
               )}
             </div>
             <p className="text-muted-foreground mt-1 text-xs">
@@ -214,11 +217,12 @@ export function SessionAttributionRow({
                 <div className="mb-1 flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold">{candidate.short}</p>
                   {candidate.isSuggested && (
-                    <span
-                      className={`bg-violet-100 text-violet-800 dark:bg-violet-950/40 dark:text-violet-300 ${PILL}`}
+                    <Chip
+                      shape="full-2x0.5-xs-m"
+                      tone="violet-100.violet-800.d-violet-950_40.violet-300"
                     >
                       best guess
-                    </span>
+                    </Chip>
                   )}
                 </div>
                 {candidate.dateRange !== '' && (
@@ -264,9 +268,9 @@ export function SessionAttributionRow({
            * candidates, and re-opens the row (see that hook's own doc comment).
            * This button exists so the option reads as offered, not missing.
            */}
-          <button type="button" className={MUTED_PILL}>
+          <ChipButton shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
             I don&rsquo;t know yet
-          </button>
+          </ChipButton>
         </div>
       </Card>
     </div>

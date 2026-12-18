@@ -19,7 +19,8 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { useClickOutside } from '../../../hooks/useClickOutside'
 import type { LodgingUnitRecord } from '../../../types/lodging'
 import { eligibleAliasMembers } from './aliasMembers'
-import { GROUP_HEADING, MUTED_PILL, PILL } from './lodgingStyles'
+import { GROUP_HEADING } from './lodgingStyles'
+import { Chip } from '../../../kit/Chip'
 
 export interface AliasUnitPickerProps {
   /** Candidate units: this season's list, plus any out-of-season members the alias names. */
@@ -128,9 +129,10 @@ export function AliasUnitPicker({
             const name = unit ? label(unit) : id
             const building = unit?.expand?.parent_unit?.name
             return (
-              <span
+              <Chip
                 key={id}
-                className={`bg-primary/10 text-primary border-primary/30 inline-flex items-center gap-0.5 border py-0.5 pr-1 pl-2.5 ${PILL}`}
+                shape="full-2x0.5-xs-m+f+border+gap-0.5+pl-2.5+pr-1"
+                tone="primary_10.primary.b-primary_30.nodark"
               >
                 {building && <span className="font-normal opacity-75">{building} ›&nbsp;</span>}
                 {name}
@@ -144,7 +146,7 @@ export function AliasUnitPicker({
                 >
                   <X className="h-3 w-3" />
                 </button>
-              </span>
+              </Chip>
             )
           })}
           <input
@@ -222,9 +224,9 @@ export function AliasUnitPicker({
         )}
       </div>
       {selected.length > 0 && (
-        <span className={`w-fit ${MUTED_PILL}`}>
+        <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark" className="w-fit">
           {selected.length > 1 ? `Merge of ${String(selected.length)} units` : 'Single unit'}
-        </span>
+        </Chip>
       )}
     </div>
   )

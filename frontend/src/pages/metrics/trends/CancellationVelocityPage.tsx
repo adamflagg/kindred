@@ -12,6 +12,7 @@
  * - Phase marker bands (ReferenceArea) on daily chart; falls back to weekly on no daily data
  */
 
+import { Chip } from '../../../kit/Chip'
 import { StatTile } from '../../../kit/Tiles'
 import { ChartFrame } from '../../../kit/ChartFrame'
 import { csvFilename } from '../../../components/metrics/exportFilename'
@@ -41,7 +42,6 @@ import {
   VelocityControls,
   SessionBreakdownTable,
   WeeklyDeltaTable,
-  MUTED_PILL_CLASS,
   vsPriorSamePoint,
   formatHistoryStart,
   todayWeekNumber,
@@ -350,7 +350,15 @@ export default function CancellationVelocityPage() {
               // A session the comparison year has no match for is new, not missing data. A year
               // with no status history has no sessions to match, so its rows read '—' (ruling 6).
               if (!priorSession && comparisonYear != null && !summaryCards?.noHistory) {
-                return <span className={MUTED_PILL_CLASS}>new</span>
+                return (
+                  <Chip
+                    shape="full-2x0.5-xs-m"
+                    tone="muted.muted-foreground.nodark"
+                    className="ml-1.5"
+                  >
+                    new
+                  </Chip>
+                )
               }
               // Same point last year, not last year's final (#3209 row 19).
               // Inverted: positive vsPrior = more cancellations = bad
@@ -500,9 +508,13 @@ export default function CancellationVelocityPage() {
                 <>
                   {formatCount(summaryCards.priorFinal)}
                   {summaryCards.noHistory && (
-                    <span className={`${MUTED_PILL_CLASS} align-middle`}>
+                    <Chip
+                      shape="full-2x0.5-xs-m"
+                      tone="muted.muted-foreground.nodark"
+                      className="ml-1.5 align-middle"
+                    >
                       {historyStart ? `no history before ${historyStart}` : 'no history'}
-                    </span>
+                    </Chip>
                   )}
                 </>
               }

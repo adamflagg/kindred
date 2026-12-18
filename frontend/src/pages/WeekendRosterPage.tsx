@@ -71,6 +71,7 @@ import { useWeekendRoster, useWeekendSessions } from '../hooks/useWeekendRoster'
 import { sessionName } from '../utils/sessionName'
 import { isAdultSessionType } from '../utils/sessionTypePredicates'
 import { isRetired } from '../utils/retired'
+import { Chip } from '../kit/Chip'
 
 /**
  * Imported by DIRECT PATH, never through `../components/weekend` (#1964). A
@@ -472,15 +473,16 @@ export default function WeekendRosterPage() {
         />
 
         {selectedSession && (
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+          <Chip
+            shape="full-2x0.5-xs-sb"
+            tone={
               selectedSession.session_type === 'adult'
-                ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
-                : 'bg-forest-100 text-forest-700 dark:bg-forest-900/50 dark:text-forest-300'
-            }`}
+                ? 'amber-100.amber-700.d-amber-900_50.amber-300'
+                : 'forest-100.forest-700.d-forest-900_50.forest-300'
+            }
           >
             {selectedSession.session_type === 'adult' ? 'Adult' : 'Family'}
-          </span>
+          </Chip>
         )}
 
         {/* Mode + scenario, as summer's SessionHeader stacks them. The badge

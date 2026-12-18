@@ -38,9 +38,10 @@ import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { formatSessionDates, sortWeekendsByDate } from '../../weekend'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Spinner } from '../../../kit/States'
-import { ACTION_LINK, MUTED_PILL, PILL } from './lodgingStyles'
+import { ACTION_LINK } from './lodgingStyles'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
+import { Chip } from '../../../kit/Chip'
 
 const LOOK = TABLE_LOOK.lodgingStatus
 
@@ -146,13 +147,16 @@ export function WeekendStatusPanel() {
                         </td>
                         <td className={LOOK.td}>
                           {isCancelled ? (
-                            <span
-                              className={`bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 ${PILL}`}
+                            <Chip
+                              shape="full-2x0.5-xs-m"
+                              tone="amber-100.amber-700.d-amber-900_50.amber-300"
                             >
                               Cancelled
-                            </span>
+                            </Chip>
                           ) : (
-                            <span className={MUTED_PILL}>Running</span>
+                            <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+                              Running
+                            </Chip>
                           )}
                         </td>
                         <td className={LOOK.tdEnd}>

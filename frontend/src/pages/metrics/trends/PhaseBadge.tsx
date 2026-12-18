@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { Chip } from '../../../kit/Chip'
 import { PHASE_COLORS } from './phaseColors'
 
 export function PhaseBadge({ phase, label }: { phase: string; label: string }) {
@@ -12,8 +13,8 @@ export function PhaseBadge({ phase, label }: { phase: string; label: string }) {
   }
 
   return (
-    <span className="ml-1.5 rounded px-1 py-0.5 text-xs font-medium" style={style}>
+    <Chip shape="r-1x0.5-xs-m" className="ml-1.5" style={style}>
       {shortLabel}
-    </span>
+    </Chip>
   )
 }

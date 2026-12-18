@@ -236,27 +236,28 @@ function WeekendRow({
           >
             {short}
           </h3>
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+          <Chip
+            shape="full-2x0.5-xs-sb"
+            tone={
               isAdult
-                ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
-                : 'bg-forest-100 text-forest-700 dark:bg-forest-900/50 dark:text-forest-300'
-            }`}
+                ? 'amber-100.amber-700.d-amber-900_50.amber-300'
+                : 'forest-100.forest-700.d-forest-900_50.forest-300'
+            }
           >
             {isAdult ? 'Adult' : 'Family'}
-          </span>
+          </Chip>
           {status === 'in-progress' && (
-            <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-700 dark:bg-green-900/50 dark:text-green-300">
+            <Chip shape="full-2x0.5-xs-sb" tone="green-100.green-700.d-green-900_50.green-300">
               LIVE
-            </span>
+            </Chip>
           )}
           {/* The row carries the badge as well as the section header: a
                 deep-linked row read on its own must still say the weekend is
                 off, and the section header scrolls away on a long year. */}
           {isCancelled && (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+            <Chip shape="full-2x0.5-xs-sb" tone="amber-100.amber-700.d-amber-900_50.amber-300">
               CANCELLED
-            </span>
+            </Chip>
           )}
           {/* OD-08: CampMinder no longer returns this weekend. Listed and marked, not
                 hidden: only the weekend switcher hides it. A deliberate divergence from

@@ -52,6 +52,8 @@
  * under the Accommodation row with their name, since a card holds several.
  * A family's own words still come from its household row, beside them.
  */
+import { Chip } from '../../kit/Chip'
+import type { ChipTone } from '../../kit/chipLooks'
 import { HandHeart, HandHelping, ShieldAlert, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -65,7 +67,6 @@ import type {
   RosterPartyRow,
 } from '../../types/lodging'
 import { shortDate } from './bunkingRequest'
-import { ANSWER_PILL_CLASS, ANSWER_PILL_TONE } from './answerPill'
 import { askedNeedGlyphs, needExplainTexts } from './needGlyphs'
 import { Section } from './PanelSection'
 import { ProvenanceTag } from './panelRows'
@@ -166,7 +167,11 @@ interface JotformLine {
  * comment is its own paragraph below, printed once -- never on the pill line.
  */
 function JotformSays({ line }: { line: JotformLine }) {
-  const tone = line.answer === 'Yes' ? ANSWER_PILL_TONE.yes : ANSWER_PILL_TONE.no
+  // The yes/no tones are the weekend panels' pill grammar, first drawn by `SharePreferenceChip` (kindred#2759).
+  const tone: ChipTone =
+    line.answer === 'Yes'
+      ? 'emerald-100.emerald-800.d-emerald-950_40.emerald-300'
+      : 'red-100.red-800.d-red-950_40.red-300'
   return (
     <>
       <p
@@ -177,12 +182,9 @@ function JotformSays({ line }: { line: JotformLine }) {
             keep the line's copied text and textContent readable. */}
         <ProvenanceTag>{`Jotform · ${shortDate(line.submittedAt)}`}</ProvenanceTag>{' '}
         {line.answer.length > 0 && (
-          <span
-            data-testid={`jotform-answer-${line.need}`}
-            className={`${ANSWER_PILL_CLASS} ${tone}`}
-          >
+          <Chip shape="full-2x0.5-xs-sb+f" tone={tone} data-testid={`jotform-answer-${line.need}`}>
             {line.answer}
-          </span>
+          </Chip>
         )}{' '}
         {line.registration !== undefined && <span>{`(registration: ${line.registration})`}</span>}
       </p>
@@ -473,9 +475,13 @@ export function HousingNeedDetails({
             </span>
             {sourceTag !== undefined && <ProvenanceTag>{sourceTag}</ProvenanceTag>}
             {row.isBlocker && (
-              <span className="ml-auto rounded bg-red-200 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-red-900 uppercase dark:bg-red-500/30 dark:text-red-100">
+              <Chip
+                shape="r-1.5x0.5-10-b+tracking-wider+upper"
+                tone="red-200.red-900.d-red-500_30.red-100"
+                className="ml-auto"
+              >
                 Blocker
-              </span>
+              </Chip>
             )}
           </div>
           {row.texts.map((text, index) => (

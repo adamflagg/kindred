@@ -1,6 +1,6 @@
 import type { SessionBreakdown } from '../../types/metrics'
 import { sessionName } from '../../utils/sessionName'
-import { MUTED_PILL_CLASS } from '../velocity'
+import { Chip } from '../../kit/Chip'
 import { buildSessionDetailRows, sessionDetailTotals } from './sessionDetailRows'
 import { formatCount, formatPercent, formatSignedCount } from '../../utils/numberFormat'
 import { deltaInk } from '../../utils/deltaTokens'
@@ -156,7 +156,13 @@ export function SessionDetailsTable({
                     </span>
                   )}
                   {row.retired && (
-                    <span className={MUTED_PILL_CLASS}>not offered in {currentYear}</span>
+                    <Chip
+                      shape="full-2x0.5-xs-m"
+                      tone="muted.muted-foreground.nodark"
+                      className="ml-1.5"
+                    >
+                      not offered in {currentYear}
+                    </Chip>
                   )}
                 </td>
                 <td className={LOOK.tdNum}>{formatCount(row.enrolled)}</td>

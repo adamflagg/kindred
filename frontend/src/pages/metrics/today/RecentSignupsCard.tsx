@@ -9,7 +9,7 @@ import { Link } from 'react-router'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { formatShortDate } from '../../../kit/dates'
 import { KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
-import { PILL } from '../../../kit/kitStyles'
+import { StatusPill } from '../../../kit/Pills'
 import { formatCount } from '../../../utils/numberFormat'
 import { DELTA_INK } from '../../../utils/deltaTokens'
 import type { ApiRecentSignupLine, ApiRecentSignups } from '../../../types/api-types'
@@ -109,9 +109,9 @@ export function RecentSignupsCard({
                 )}
                 <span>
                   {line.is_new ? (
-                    <span className={PILL.sky}>new</span>
+                    <StatusPill tone="sky">new</StatusPill>
                   ) : line.is_second ? (
-                    <span className={PILL.muted}>2nd</span>
+                    <StatusPill tone="muted">2nd</StatusPill>
                   ) : null}
                 </span>
                 <span className={`${KIT_SMALL} text-right whitespace-nowrap tabular-nums`}>

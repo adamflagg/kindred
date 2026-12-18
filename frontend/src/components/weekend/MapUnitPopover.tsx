@@ -25,6 +25,7 @@ import { type ReactNode, useState } from 'react'
 
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
+import { Chip } from '../../kit/Chip'
 import { KeyValueList, KeyValueRow } from '../../kit/KeyValue'
 import { menuItemClass } from '../../kit/menuStyles'
 import { PopoverCard } from '../../kit/PopoverCard'
@@ -113,10 +114,13 @@ const NO_WHOLE_BUILDING_HOLDERS: Set<string> = new Set()
  */
 function WholeBuildingBadge() {
   return (
-    <span className="inline-flex items-center gap-0.5 rounded-full bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300">
+    <Chip
+      shape="full-1.5x0.5-10-sb+f+gap-0.5+nowrap"
+      tone="indigo-100.indigo-800.d-indigo-950_50.indigo-300"
+    >
       <Home className="h-2.5 w-2.5 flex-shrink-0" />
       Whole building
-    </span>
+    </Chip>
   )
 }
 
@@ -484,22 +488,30 @@ function DetailCard({ entry, hue, onOpenParty, wholeBuildingKeys, isAdult }: Det
       {(badge !== null || unit.is_active === false || unit.is_confirmed === false) && (
         <ul className="flex flex-wrap gap-1">
           {badge && (
-            <li className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${badge.className}`}>
+            <Chip as="li" shape="full-1.5x0.5-10-m" tone={badge.tone}>
               {badge.label}
-            </li>
+            </Chip>
           )}
           {/* A deactivated room reaches the board only because somebody is
               still in it — `boardLayout`'s own note: "hiding it would drop
               them." So it must say so rather than read as bookable. */}
           {unit.is_active === false && (
-            <li className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+            <Chip
+              as="li"
+              shape="full-1.5x0.5-10-m"
+              tone="slate-200.slate-800.d-slate-800.slate-200"
+            >
               Inactive
-            </li>
+            </Chip>
           )}
           {unit.is_confirmed === false && (
-            <li className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+            <Chip
+              as="li"
+              shape="full-1.5x0.5-10-m"
+              tone="amber-100.amber-800.d-amber-950_40.amber-300"
+            >
               Unconfirmed
-            </li>
+            </Chip>
           )}
         </ul>
       )}
@@ -520,9 +532,9 @@ function DetailCard({ entry, hue, onOpenParty, wholeBuildingKeys, isAdult }: Det
       )}
       {sharing && (
         <div>
-          <span className={`rounded-full px-1.5 py-0.5 text-xs font-medium ${sharing.className}`}>
+          <Chip shape="full-1.5x0.5-xs-m" tone={sharing.tone}>
             {sharing.label}
-          </span>
+          </Chip>
         </div>
       )}
       {(tags.length > 0 || holdsWholeBuilding) && (
@@ -544,13 +556,15 @@ function DetailCard({ entry, hue, onOpenParty, wholeBuildingKeys, isAdult }: Det
             </li>
           )}
           {tags.map((tag) => (
-            <li
+            <Chip
+              as="li"
               key={tag}
               style={{ backgroundColor: hue }}
-              className="rounded-full px-1.5 py-0.5 text-xs font-semibold text-white"
+              shape="full-1.5x0.5-xs-sb"
+              tone="nobg.white.nodark"
             >
               {tag}
-            </li>
+            </Chip>
           ))}
         </ul>
       )}

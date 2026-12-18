@@ -4,9 +4,10 @@
  */
 
 import { TrendingUp, TrendingDown } from 'lucide-react'
+import { Chip } from '../../kit/Chip'
 import type { RetentionOutlier } from '../../utils/retentionTransforms'
 import { formatCount, formatPercent, formatSignedPercent } from '../../utils/numberFormat'
-import { DELTA_INK } from '../../utils/deltaTokens'
+import { DELTA_CHIP_TONE } from '../../utils/deltaTokens'
 import { Card } from '../../kit/CardSurface'
 
 interface RetentionNotableOutliersProps {
@@ -39,16 +40,14 @@ export function OutlierSection({ outliers, max }: { outliers: RetentionOutlier[]
                   {formatCount(o.returnedCount)} of {formatCount(o.baseCount)} returned
                 </p>
               </div>
-              <span
-                className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-medium ${
-                  isAbove
-                    ? `bg-forest-100 dark:bg-forest-900/50 ${DELTA_INK.good}`
-                    : `bg-red-100 dark:bg-red-900/50 ${DELTA_INK.bad}`
-                }`}
+              <Chip
+                shape="full-2x0.5-xs-m+f+gap-0.5"
+                tone={isAbove ? DELTA_CHIP_TONE.good : DELTA_CHIP_TONE.bad}
+                className="shrink-0"
               >
                 <Icon className="h-3 w-3" />
                 {formatSignedPercent(o.deviation)}
-              </span>
+              </Chip>
             </li>
           )
         })}

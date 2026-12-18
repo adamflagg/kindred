@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, Ref } from 'react'
 import { Link } from 'react-router'
+import { Tooltip } from './Tooltip'
 import { CHIP_SHAPES, CHIP_TONES, type ChipShape, type ChipTone } from './chipLooks'
 
 /**
@@ -72,5 +73,20 @@ export function ChipLink({
     <Link to={to} title={title} className={chipClasses({ shape, tone, className })}>
       {children}
     </Link>
+  )
+}
+
+/** A chip that is the trigger of the kit Tooltip: it reveals detail on hover, focus or tap. */
+export function ChipTip({
+  shape,
+  tone,
+  className,
+  content,
+  children,
+}: ChipLook & { content: ReactNode; children: ReactNode }): ReactNode {
+  return (
+    <Tooltip content={content} className={chipClasses({ shape, tone, className })}>
+      {children}
+    </Tooltip>
   )
 }

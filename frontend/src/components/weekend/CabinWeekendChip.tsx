@@ -11,8 +11,7 @@
  * report behind it is still worth reading at zero. This chip's only content
  * IS the count, so at zero there is nothing left to show.
  */
-const AMBER_PILL =
-  'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold gap-1 cursor-pointer transition-opacity hover:opacity-80 bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+import { ChipButton } from '../../kit/Chip'
 
 export interface CabinWeekendChipProps {
   /** Open (unconfirmed, non-stale) rows whose candidates include this weekend. */
@@ -24,9 +23,13 @@ export function CabinWeekendChip({ count, onClick }: CabinWeekendChipProps) {
   if (count === 0) return null
 
   return (
-    <button type="button" onClick={onClick} className={AMBER_PILL}>
+    <ChipButton
+      onClick={onClick}
+      shape="full-2x0.5-xs-sb+f+cursor-pointer+gap-1+hover-opacity-80+transition-opacity"
+      tone="amber-100.amber-800.d-amber-950_40.amber-300"
+    >
       <span aria-hidden="true">⚠</span>
       {count} cabin{count === 1 ? '' : 's'} need{count === 1 ? 's' : ''} a weekend
-    </button>
+    </ChipButton>
   )
 }

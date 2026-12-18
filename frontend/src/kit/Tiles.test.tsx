@@ -19,6 +19,8 @@ function root(container: HTMLElement): HTMLElement {
   return container.firstElementChild as HTMLElement
 }
 
+const tokens = (classes: string) => classes.split(/\s+/).filter(Boolean).sort()
+
 describe('StatTile', () => {
   it('metric draws the card-lodge p-4 tile with a 2xl tabular figure', () => {
     const { container } = render(<StatTile variant="metric" label="Enrolled" value="128" />)
@@ -496,8 +498,9 @@ describe('TierHeroCard', () => {
     )
     expect(screen.getByText('Early Registration').className).toBe('text-lg font-bold')
     expect(screen.getByText('Dec 1').className).toBe('text-sm text-blue-200')
-    expect(screen.getByText('First 2 days').className).toBe(
-      'rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium'
+    // A kit Chip joins shape then tone, so its tokens compare as a set.
+    expect(tokens(screen.getByText('First 2 days').className)).toEqual(
+      tokens('rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium')
     )
     expect(screen.getByText('42').className).toBe('text-4xl font-bold tabular-nums')
   })

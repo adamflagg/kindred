@@ -17,6 +17,36 @@ describe('StatusPill (§4.5; D19, D59)', () => {
   })
 })
 
+describe('StatusPill placement className', () => {
+  it('appends a placement className after the tone', () => {
+    render(
+      <StatusPill tone="muted" className="flex-none">
+        2nd
+      </StatusPill>
+    )
+    const pill = screen.getByText('2nd')
+    expect(pill).toHaveClass('text-muted-foreground', 'flex-none')
+    expect(pill.className.endsWith('flex-none')).toBe(true)
+    expect(pill.className).not.toMatch(/\s$/)
+  })
+
+  it('puts the help cursor between the tone and the placement className when titled', () => {
+    render(
+      <StatusPill tone="muted" title="why" className="flex-none">
+        2nd
+      </StatusPill>
+    )
+    const pill = screen.getByText('2nd')
+    expect(pill).toHaveClass('cursor-help', 'flex-none')
+    expect(pill.className).toBe(`${PILL.muted} cursor-help flex-none`)
+  })
+
+  it('renders the exact tone string when no className is given', () => {
+    render(<StatusPill tone="muted">2nd</StatusPill>)
+    expect(screen.getByText('2nd').className).toBe(PILL.muted)
+  })
+})
+
 // Ruling 2026-10-01 (plan review): D27's chip, built rather than dropped.
 describe('IdChip (D27: a matched CampMinder id shows as a highlighted chip under the name)', () => {
   it('shows the id highlighted, in monospace', () => {

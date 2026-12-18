@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DELTA_INK, deltaInk } from './deltaTokens'
+import { CHIP_TONES } from '../kit/chipLooks'
+import { DELTA_CHIP_TONE, DELTA_INK, deltaInk } from './deltaTokens'
 
 /**
  * #3207 PR 8 (owner, 2026-10-14; rulings #16–#18 2026-10-15): one app-wide set of change colours.
@@ -31,5 +32,18 @@ describe('delta tokens', () => {
   it('keeps no change grey', () => {
     expect(deltaInk(0, 'up-good')).toBe(DELTA_INK.neutral)
     expect(deltaInk(0, 'up-bad')).toBe(DELTA_INK.neutral)
+  })
+})
+
+const tokens = (classes: string) => classes.split(/\s+/).filter(Boolean).sort()
+
+describe('DELTA_CHIP_TONE', () => {
+  it("draws a change chip in the delta ink over its soft fill (Retention's outlier chips)", () => {
+    expect(tokens(CHIP_TONES[DELTA_CHIP_TONE.good])).toEqual(
+      tokens(`bg-forest-100 dark:bg-forest-900/50 ${DELTA_INK.good}`)
+    )
+    expect(tokens(CHIP_TONES[DELTA_CHIP_TONE.bad])).toEqual(
+      tokens(`bg-red-100 dark:bg-red-900/50 ${DELTA_INK.bad}`)
+    )
   })
 })

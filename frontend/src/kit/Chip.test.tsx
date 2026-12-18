@@ -2,7 +2,7 @@ import { createRef } from 'react'
 import { MemoryRouter } from 'react-router'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { Chip, ChipButton, ChipLink } from './Chip'
+import { Chip, ChipButton, ChipLink, ChipTip } from './Chip'
 import { CHIP_SHAPES } from './chipLooks'
 
 describe('Chip', () => {
@@ -101,5 +101,32 @@ describe('Chip', () => {
     expect(a).toHaveAttribute('title', 'Open the board')
     expect(a.className).toContain('rounded-lg')
     expect(a.className).toContain('text-sky-700')
+  })
+  it('ChipTip puts the chip classes on the Tooltip trigger', () => {
+    render(
+      <ChipTip content="Why" shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+        Merged
+      </ChipTip>
+    )
+    const trigger = screen.getByText('Merged')
+    expect(trigger.className).toContain('rounded-full')
+    expect(trigger.className).toContain('bg-muted')
+  })
+
+  it('draws the weekend need chip as a Tooltip trigger when it has a title', () => {
+    render(
+      <ChipTip
+        content="Needs a bed"
+        shape="full-1.5x0.5-xs-sb+f+nowrap"
+        tone="red-100.red-800.d-red-950_50.red-300"
+      >
+        Need
+      </ChipTip>
+    )
+    const trigger = screen.getByText('Need')
+    expect(trigger.className).toContain('whitespace-nowrap')
+    expect(trigger.className).toContain(
+      'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300'
+    )
   })
 })

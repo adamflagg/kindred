@@ -28,7 +28,6 @@ import { Link } from 'react-router'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
 import { formatGradeName } from '../../utils/gradeUtils'
-import { Tooltip } from '../../kit/Tooltip'
 import { adultRegLabel } from './adultReg'
 import { HouseholdJourneyCard } from './HouseholdJourneyCard'
 import { namedAdults, partyFamilyLabel, partyHeadcount } from './householdIdentity'
@@ -38,6 +37,7 @@ import { PartyRequestSections } from './PartyRequestSections'
 import { PersonJourneyCard } from './PersonJourneyCard'
 import { ATTENTION_LABEL, partyAttention } from './rosterAttention'
 import { SlideInPanel } from '../../kit/SlideInPanel'
+import { ChipTip } from '../../kit/Chip'
 
 export interface FamilyDetailsPanelProps {
   party: RosterPartyRow
@@ -187,12 +187,13 @@ export function FamilyDetailsPanel({
             <span className="text-muted-foreground text-sm italic">No cabin yet</span>
           )}
           {party.is_merged_slot === true && (
-            <Tooltip
+            <ChipTip
               content="Two rooms combined into one slot"
-              className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-semibold"
+              shape="full-2x0.5-xs-sb"
+              tone="muted.muted-foreground.nodark"
             >
               Merged
-            </Tooltip>
+            </ChipTip>
           )}
           {unit?.area_name !== undefined && unit.area_name.length > 0 && (
             <span className="text-muted-foreground text-xs">{unit.area_name}</span>

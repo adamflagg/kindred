@@ -9,7 +9,8 @@ import { FillMeter } from '../../../kit/charts/Bars'
 import { Segmented } from '../../../kit/Segmented'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { KIT_CARD_HEADING, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
-import { PILL, TABLE, TABLE_CARD } from '../../../kit/kitStyles'
+import { StatusPill } from '../../../kit/Pills'
+import { TABLE, TABLE_CARD } from '../../../kit/kitStyles'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import {
   ROW_HEADING,
@@ -201,9 +202,9 @@ export function SessionFillTable({
           <td className={LOOK.td}>
             <span className="flex flex-wrap gap-1">
               {pills.map((p) => (
-                <span key={p.words} className={`${p.full ? PILL.amber : PILL.muted} flex-none`}>
+                <StatusPill key={p.words} tone={p.full ? 'amber' : 'muted'} className="flex-none">
                   {p.words}
-                </span>
+                </StatusPill>
               ))}
             </span>
           </td>

@@ -1,7 +1,7 @@
 import { createElement, type ReactNode } from 'react'
 import type { KitEntry } from './types'
 import type { KitFamily } from './families'
-import { Chip, ChipButton, ChipLink } from '../Chip'
+import { Chip, ChipButton, ChipLink, ChipTip } from '../Chip'
 import { FreshnessChip } from '../FreshnessChip'
 import { CHIP_SHAPES, CHIP_TONES, type ChipShape, type ChipTone } from '../chipLooks'
 
@@ -13,7 +13,7 @@ import { CHIP_SHAPES, CHIP_TONES, type ChipShape, type ChipTone } from '../chipL
 
 type ChipExport = 'Chip' | 'ChipButton' | 'ChipTip' | 'ChipLink'
 
-interface ShapeRow {
+export interface ShapeRow {
   shape: ChipShape
   export: ChipExport
   /** The tones its call sites use; empty means the colour is data and comes in as `style`. */
@@ -52,6 +52,13 @@ function specimenOf(row: ShapeRow): () => ReactNode {
             </ChipButton>
           )
         }
+        if (row.export === 'ChipTip') {
+          return (
+            <ChipTip key={i} shape={row.shape} tone={tone} content="Sample detail">
+              {words}
+            </ChipTip>
+          )
+        }
         if (row.export === 'ChipLink') {
           return (
             <ChipLink key={i} shape={row.shape} tone={tone} to="/">
@@ -69,7 +76,7 @@ function specimenOf(row: ShapeRow): () => ReactNode {
   }
 }
 
-const SHAPE_ROWS: readonly ShapeRow[] = [
+export const SHAPE_ROWS: readonly ShapeRow[] = [
   {
     shape: 'full-0x0-inherit+animate-pulse+h-2+w-2',
     export: 'Chip',
@@ -119,14 +126,24 @@ const SHAPE_ROWS: readonly ShapeRow[] = [
       'purple-400_20.purple-200.nodark',
       'forest-100.forest-700.d-forest-900_50.forest-300',
       'primary_15.primary.nodark',
+      'violet-100.violet-800.d-violet-950_40.violet-300',
+      'muted.muted-foreground.nodark',
+      'emerald-100.emerald-800.d-emerald-950_40.emerald-300',
+      'slate-200.slate-800.d-slate-800.slate-200',
+      'amber-100.amber-800.d-amber-950_40.amber-300',
     ],
     origin: [
       'frontend/src/components/CamperDetailsPanel.tsx',
-      'frontend/src/utils/dispositionColors.ts',
       'frontend/src/components/RequestEditableHeader.tsx',
+      'frontend/src/components/BunkRequestRow.tsx',
+      'frontend/src/components/CamperRequestSummary.tsx',
+      'frontend/src/components/RequestReviewPanel.tsx',
+      'frontend/src/components/RequestRowDesktop.tsx',
+      'frontend/src/components/weekend/MapUnitPopover.tsx',
+      'frontend/src/components/weekend/unitBadges.ts',
     ],
     nearest: ['chip.full-1p5x0p5-10-b', 'chip.full-1p5x0p5-xs-m'],
-    note: '3 call-site files',
+    note: '8 call-site files',
   },
   {
     shape: 'full-1.5x0.5-10-sb+sm-px-2+sm-text-xs',
@@ -164,10 +181,18 @@ const SHAPE_ROWS: readonly ShapeRow[] = [
       'orange-100.orange-800.d-orange-900_30.orange-300',
       'blue-100.blue-800.d-blue-900_30.blue-300',
       'stone-100.stone-700.d-stone-900_30.stone-400',
+      'sky-100.sky-800.d-sky-950_40.sky-300',
+      'nobg.muted-foreground.b-border.nodark.bw',
+      'slate-200.slate-800.d-slate-800.slate-200',
     ],
-    origin: ['frontend/src/components/StatusBadge.tsx'],
+    origin: [
+      'frontend/src/components/StatusBadge.tsx',
+      'frontend/src/components/weekend/MapUnitPopover.tsx',
+      'frontend/src/components/weekend/LodgingUnitCard.tsx',
+      'frontend/src/components/weekend/unitBadges.ts',
+    ],
     nearest: ['chip.full-1p5x0p5-xs'],
-    note: '1 call-site file',
+    note: '4 call-site files',
   },
   {
     shape: 'full-1.5xpx-10-sb+f+border+gap-1+nowrap',
@@ -295,13 +320,15 @@ const SHAPE_ROWS: readonly ShapeRow[] = [
       'red-200.red-900.nodark',
       'amber-200.amber-900.nodark',
       'amber-100.amber-700.d-amber-900_30.amber-400',
+      'amber-100.amber-800.d-amber-900_50.amber-300',
     ],
     origin: [
       'frontend/src/components/PostValidationResultsModal.tsx',
       'frontend/src/components/camper/ParsedRequestsPanel.tsx',
+      'frontend/src/components/weekend/WeekendFriendGroups.tsx',
     ],
     nearest: ['chip.full-2x0p5-xs-b', 'chip.full-2x0p5-xs-m'],
-    note: '2 call-site files',
+    note: '3 call-site files',
   },
   {
     shape: 'full-2x0.5-xs-b',
@@ -325,15 +352,29 @@ const SHAPE_ROWS: readonly ShapeRow[] = [
       'pink-100.pink-800.nodark',
       'orange-100.orange-800.nodark',
       'purple-100.purple-800.nodark',
+      'muted.muted-foreground.nodark',
+      'amber-100.amber-700.d-amber-900_50.amber-300',
+      'amber-100.amber-800.d-amber-950_40.amber-300',
+      'violet-100.violet-800.d-violet-950_40.violet-300',
     ],
     origin: [
       'frontend/src/components/BunkRequestRow.tsx',
       'frontend/src/components/RequestReviewPanel.tsx',
       'frontend/src/pages/ScenarioComparisonPage.tsx',
       'frontend/src/components/PostValidationResultsModal.tsx',
+      'frontend/src/components/admin/lodging/SessionAttributionRow.tsx',
+      'frontend/src/components/admin/lodging/AliasUnitPicker.tsx',
+      'frontend/src/components/admin/lodging/JotformFormCard.tsx',
+      'frontend/src/components/admin/lodging/JotformQueue.tsx',
+      'frontend/src/components/admin/lodging/LodgingUnitRow.tsx',
+      'frontend/src/components/admin/lodging/WeekendStatusPanel.tsx',
+      'frontend/src/components/weekend/CabinWeekendModal.tsx',
+      'frontend/src/components/metrics/SessionDetailsTable.tsx',
+      'frontend/src/pages/metrics/trends/VelocityPage.tsx',
+      'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
     ],
     nearest: ['chip.full-2x0p5-xs', 'chip.full-2x0p5-xs-m-inline-block'],
-    note: '4 call-site files',
+    note: '14 call-site files',
   },
   {
     shape: 'full-2x0.5-xs-m+f',
@@ -555,9 +596,10 @@ const SHAPE_ROWS: readonly ShapeRow[] = [
     origin: [
       'frontend/src/components/debug/ParseAnalysisTab.tsx',
       'frontend/src/components/debug/PromptEditorTab.tsx',
+      'frontend/src/components/debug/ParseAnalysisDetail.tsx',
     ],
     nearest: ['chip.md-2x0p5-xs-sb', 'chip.full-2x0p5-xs'],
-    note: '2 call-site files',
+    note: '3 call-site files',
   },
   {
     shape: 'md-2x0.5-xs-m+f',
@@ -677,9 +719,10 @@ const SHAPE_ROWS: readonly ShapeRow[] = [
     origin: [
       'frontend/src/components/RequestReviewPanel.tsx',
       'frontend/src/components/pipeline-debug/PipelineBatchList.tsx',
+      'frontend/src/utils/dispositionColors.ts',
     ],
     nearest: ['chip.md-1p5x0p5-10-sb-f', 'chip.r-1p5x0p5-10-sb-f-gap-1'],
-    note: '2 call-site files',
+    note: '3 call-site files',
   },
   {
     shape: 'r-1.5x0.5-10-sb+f+gap-1',
@@ -760,10 +803,18 @@ const SHAPE_ROWS: readonly ShapeRow[] = [
   {
     shape: 'r-1.5x0.5-xs-m',
     export: 'Chip',
-    tones: ['primary_20.primary.nodark'],
-    origin: ['frontend/src/components/graph/filter/GraphFilterTree.tsx'],
+    tones: [
+      'primary_20.primary.nodark',
+      'forest-100.forest-700.d-forest-900_30.forest-300',
+      'red-100.red-700.d-red-900_30.red-400',
+    ],
+    origin: [
+      'frontend/src/components/graph/filter/GraphFilterTree.tsx',
+      'frontend/src/components/metrics/ComparisonSummaryTable.tsx',
+      'frontend/src/components/metrics/geo/GeoComparisonDetailList.tsx',
+    ],
     nearest: ['chip.r-1p5x0p5-xs', 'chip.full-1p5x0p5-xs-m'],
-    note: '1 call-site file',
+    note: '3 call-site files',
   },
   {
     shape: 'r-1.5x0.5-xs-m+f',
@@ -930,6 +981,233 @@ const SHAPE_ROWS: readonly ShapeRow[] = [
     nearest: ['chip.r-2x1-inherit', 'chip.r-2x1-xs'],
     note: '1 call-site file',
   },
+  {
+    shape: 'full-1.5x0-10-b+f+border+cursor-pointer+justify-center',
+    export: 'ChipButton',
+    tones: ['amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400'],
+    origin: ['frontend/src/pages/metrics/registration/SessionAvailability.tsx'],
+    nearest: ['chip.full-1p5x0-10-b-f-border-justify-center'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-1.5x0-10-b+f+border+justify-center',
+    export: 'Chip',
+    tones: ['amber-50.amber-800.b-amber-400.d-amber-900_30.amber-400'],
+    origin: ['frontend/src/pages/metrics/registration/SessionAvailability.tsx'],
+    nearest: ['chip.full-1p5x0-10-b-f-border-cursor-pointer-justify-center'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-1.5x0.5-10-sb+f+gap-0.5+nowrap',
+    export: 'Chip',
+    tones: ['indigo-100.indigo-800.d-indigo-950_50.indigo-300'],
+    origin: ['frontend/src/components/weekend/MapUnitPopover.tsx'],
+    nearest: ['chip.full-1p5x0p5-xs-sb-f-nowrap'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-1.5x0.5-xs-m+border',
+    export: 'Chip',
+    tones: ['nobg.muted-foreground.b-border.nodark'],
+    origin: ['frontend/src/components/weekend/LodgingUnitCard.tsx'],
+    nearest: ['chip.full-1p5x0p5-xs-m', 'chip.full-1p5x0p5-xs'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-1.5x0.5-xs-sb',
+    export: 'Chip',
+    tones: ['nobg.white.nodark'],
+    origin: ['frontend/src/components/weekend/MapUnitPopover.tsx'],
+    nearest: ['chip.full-1p5x0p5-xs', 'chip.full-1p5x0p5-xs-m'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-1.5x0.5-xs-sb+f+nowrap',
+    export: 'Chip',
+    tones: ['red-100.red-800.d-red-950_50.red-300'],
+    origin: ['frontend/src/components/weekend/FamilyCard.tsx'],
+    nearest: [
+      'chip.full-1p5x0p5-10-sb-f-gap-0p5-nowrap',
+      'chip.full-1p5x0p5-xs-sb',
+      'chip.tip-full-1p5x0p5-xs-sb-f-nowrap',
+    ],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-2.5x0.5-xs-m',
+    export: 'Chip',
+    tones: ['white_20.noink.nodark'],
+    origin: ['frontend/src/kit/Tiles.tsx'],
+    nearest: ['chip.full-2p5x0p5-xs-m-border', 'chip.full-1p5x0p5-xs-m'],
+    note: '1 call-site file: the tier chip on the Registration › Day 1 hero cards (moved into the kit as TierHeroCard by capture 02)',
+  },
+  {
+    shape: 'full-2.5x0.5-xs-m+f+gap-1.5',
+    export: 'Chip',
+    tones: ['muted.muted-foreground.nodark'],
+    origin: ['frontend/src/components/velocity/VelocityPaceCard.tsx'],
+    nearest: ['chip.full-2p5x0p5-xs-m', 'chip.full-2x0p5-xs-m-f'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-2x0.5-xs-m+f+border+gap-0.5+pl-2.5+pr-1',
+    export: 'Chip',
+    tones: ['primary_10.primary.b-primary_30.nodark'],
+    origin: ['frontend/src/components/admin/lodging/AliasUnitPicker.tsx'],
+    nearest: ['chip.full-2x0p5-xs-m-f-gap-0p5', 'chip.full-2x0p5-xs-m-f'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-2x0.5-xs-m+f+gap-0.5',
+    export: 'Chip',
+    tones: [
+      'forest-100.forest-700.d-forest-900_50.forest-300',
+      'red-100.red-700.d-red-900_50.red-400',
+    ],
+    origin: ['frontend/src/components/metrics/RetentionNotableOutliers.tsx'],
+    nearest: ['chip.full-2x0p5-xs-m-f'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-2x0.5-xs-m+tnum',
+    export: 'Chip',
+    tones: ['muted.muted-foreground.nodark'],
+    origin: ['frontend/src/components/admin/lodging/UnitAreaGroup.tsx'],
+    nearest: ['chip.full-2x0p5-xs-m', 'chip.full-2x0p5-xs'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-2x0.5-xs-sb',
+    export: 'Chip',
+    tones: [
+      'amber-100.amber-700.d-amber-900_50.amber-300',
+      'forest-100.forest-700.d-forest-900_50.forest-300',
+      'green-100.green-700.d-green-900_50.green-300',
+      'muted.muted-foreground.nodark',
+    ],
+    origin: [
+      'frontend/src/components/weekend/FamilyDetailsPanel.tsx',
+      'frontend/src/components/weekend/HouseholdRosterRow.tsx',
+      'frontend/src/pages/WeekendRosterPage.tsx',
+      'frontend/src/pages/WeekendSessionList.tsx',
+    ],
+    nearest: ['chip.full-2x0p5-xs', 'chip.full-2x0p5-xs-sb-border', 'chip.tip-full-2x0p5-xs-sb'],
+    note: '4 call-site files',
+  },
+  {
+    shape: 'full-2x0.5-xs-sb+border',
+    export: 'Chip',
+    tones: [
+      'emerald-50.emerald-900.b-emerald-200.d-emerald-900_20.emerald-200',
+      'muted_40.muted-foreground.b-border.nodark',
+      'amber-50.amber-900.b-amber-200.d-amber-900_20.amber-200',
+      'red-50.red-900.b-red-200.d-red-900_20.red-200',
+    ],
+    origin: ['frontend/src/components/weekend/ScenarioCompareModal.tsx'],
+    nearest: ['chip.full-2x0p5-xs-sb', 'chip.full-2x0p5-xs'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-2x0.5-xs-sb+f',
+    export: 'Chip',
+    tones: [
+      'emerald-100.emerald-800.d-emerald-950_40.emerald-300',
+      'red-100.red-800.d-red-950_40.red-300',
+    ],
+    origin: ['frontend/src/components/weekend/HousingNeedDetails.tsx'],
+    nearest: ['chip.full-2x0p5-xs-sb-f-gap-1', 'chip.full-2x0p5-xs-m-f'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-2x0.5-xs-sb+f+cursor-pointer+gap-1+hover-opacity-80+transition-opacity',
+    export: 'ChipButton',
+    tones: ['amber-100.amber-800.d-amber-950_40.amber-300'],
+    origin: ['frontend/src/components/weekend/CabinWeekendChip.tsx'],
+    nearest: ['chip.full-2x0p5-xs-sb-f-gap-1', 'chip.full-2x0p5-xs-sb-f'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-2x0.5-xs-sb+f+gap-1',
+    export: 'Chip',
+    tones: [
+      'forest-100.forest-700.d-forest-900_50.forest-300',
+      'amber-100.amber-700.d-amber-900_50.amber-300',
+    ],
+    origin: ['frontend/src/components/weekend/HouseholdRosterRow.tsx'],
+    nearest: ['chip.full-2x0p5-xs-sb-f'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-2x0.5-xs-sb+tnum',
+    export: 'Chip',
+    tones: ['muted.muted-foreground.nodark', 'primary.primary-foreground.nodark'],
+    origin: ['frontend/src/components/weekend/PushWriteInsEntry.tsx'],
+    nearest: ['chip.full-2x0p5-xs-sb', 'chip.full-2x0p5-xs'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'r-1.5x0.5-10-b+tracking-wider+upper',
+    export: 'Chip',
+    tones: ['red-200.red-900.d-red-500_30.red-100'],
+    origin: ['frontend/src/components/weekend/HousingNeedDetails.tsx'],
+    nearest: ['chip.r-1p5x0p5-10-b', 'chip.full-1p5x0p5-10-b'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'r-1x0.5-xs',
+    export: 'Chip',
+    tones: ['primary_10.primary.nodark', 'amber-100.amber-800.d-amber-900_30.amber-400'],
+    origin: ['frontend/src/components/metrics/DrillDownModal.tsx'],
+    nearest: ['chip.r-1x0p5-xs-m', 'chip.r-1p5x0p5-xs'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'r-1x0.5-xs-m',
+    export: 'Chip',
+    tones: [],
+    origin: ['frontend/src/pages/metrics/trends/PhaseBadge.tsx'],
+    nearest: ['chip.r-1x0p5-xs', 'chip.r-1p5x0p5-xs-m'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-2x0.5-xs-m+font-sans',
+    export: 'Chip',
+    tones: ['amber-100.amber-700.d-amber-900_50.amber-300'],
+    origin: ['frontend/src/components/camperships/shell/AidPageBand.tsx'],
+    nearest: ['chip.full-2x0p5-xs-m', 'chip.full-2x0p5-xs-m-inline-block'],
+    note: '1 call-site file',
+  },
+  {
+    shape: 'full-2x0.5-xs-m',
+    export: 'ChipButton',
+    tones: ['muted.muted-foreground.nodark'],
+    origin: ['frontend/src/components/admin/lodging/SessionAttributionRow.tsx'],
+    nearest: ['chip.full-2x0p5-xs-m', 'chip.full-2x0p5-xs', 'chip.full-2x0p5-xs-m-inline-block'],
+    note: '1 call-site file: the chip you click',
+  },
+  {
+    shape: 'full-1.5x0.5-xs-sb+f+nowrap',
+    export: 'ChipTip',
+    tones: ['red-100.red-800.d-red-950_50.red-300'],
+    origin: ['frontend/src/components/weekend/FamilyCard.tsx'],
+    nearest: [
+      'chip.full-1p5x0p5-xs-sb-f-nowrap',
+      'chip.full-1p5x0p5-10-sb-f-gap-0p5-nowrap',
+      'chip.full-1p5x0p5-xs-sb',
+    ],
+    note: '1 call-site file: the chip as the trigger of the kit Tooltip',
+  },
+  {
+    shape: 'full-2x0.5-xs-sb',
+    export: 'ChipTip',
+    tones: ['muted.muted-foreground.nodark'],
+    origin: [
+      'frontend/src/components/weekend/HouseholdRosterRow.tsx',
+      'frontend/src/components/weekend/FamilyDetailsPanel.tsx',
+    ],
+    nearest: ['chip.full-2x0p5-xs-sb', 'chip.full-2x0p5-xs', 'chip.full-2x0p5-xs-sb-border'],
+    note: '2 call-site files: the chip as the trigger of the kit Tooltip',
+  },
 ]
 
 /** The first row of a shape is chipId(shape); a later row of the same shape takes its sibling's prefix. */
@@ -939,6 +1217,11 @@ function rowId(row: ShapeRow): string {
     SHAPE_ROWS.some((r) => r.shape === row.shape && r.export === 'Chip')
   )
     return chipId(row.shape, 'button')
+  if (
+    row.export === 'ChipTip' &&
+    SHAPE_ROWS.some((r) => r.shape === row.shape && r.export === 'Chip')
+  )
+    return chipId(row.shape, 'tip')
   if (
     row.export === 'ChipLink' &&
     SHAPE_ROWS.some((r) => r.shape === row.shape && r.export === 'Chip')

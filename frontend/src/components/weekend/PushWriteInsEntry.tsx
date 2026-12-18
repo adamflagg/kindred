@@ -45,6 +45,7 @@
  * preview still in flight, or failed — renders no badge and no grey, because
  * "we don't know yet" must not look like "nothing to do".
  */
+import { Chip } from '../../kit/Chip'
 import { Send } from 'lucide-react'
 import { useState } from 'react'
 
@@ -103,15 +104,14 @@ export function PushWriteInsEntry({
         <Send className="h-4 w-4" />
         Push write-ins
         {count !== undefined && (
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
-              nothingToPush
-                ? 'bg-muted text-muted-foreground'
-                : 'bg-primary text-primary-foreground'
-            }`}
+          <Chip
+            shape="full-2x0.5-xs-sb+tnum"
+            tone={
+              nothingToPush ? 'muted.muted-foreground.nodark' : 'primary.primary-foreground.nodark'
+            }
           >
             {count}
-          </span>
+          </Chip>
         )}
       </button>
       <PushWriteInsModal

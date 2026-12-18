@@ -7,10 +7,6 @@ import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocit
 import { formatCount } from '../../utils/numberFormat'
 import { resolveSessionAlias } from '../../utils/sessionAliases'
 
-/** Small muted pill, as used for the "new" session marker and the no-history note. */
-export const MUTED_PILL_CLASS =
-  'bg-muted text-muted-foreground ml-1.5 rounded-full px-2 py-0.5 text-xs font-medium'
-
 /**
  * The one prior year every comparison on the page uses: the most recent selected year the
  * response actually carries. Filtering by the selection matters while placeholder data from
