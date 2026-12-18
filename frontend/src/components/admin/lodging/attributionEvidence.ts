@@ -69,8 +69,8 @@ export interface AttributionCandidateEvidence {
 /** One queue row's evidence, keyed for the row that renders it. */
 export interface AttributionRowEvidence {
   /**
-   * The household's family name, computed by the server from the children enrolled in this row's candidate weekends
-   * (kindred#3007). `''` for a person-grain row or when no enrolled child carries a surname. Displayed, never
+   * The household's family name, computed by the server from the children enrolled in this row's candidate weekends,
+   * else its adults enrolled in them (kindred#3007). `''` for a person-grain row or when neither carries a surname. Displayed, never
    * recomputed.
    */
   familyName: string

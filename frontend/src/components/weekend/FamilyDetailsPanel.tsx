@@ -138,7 +138,7 @@ export function FamilyDetailsPanel({
   const householdCmId = isHousehold ? (party.household_cm_id ?? 0) : 0
   // "The X Family", from the children's deduplicated surnames (kindred#2180,
   // owner ruling 2026-08-09) -- since kindred#3007 derived on the server, from
-  // the household's children at this weekend. It REPLACES the attending-adult
+  // the household's children at this weekend, else its adults there. It REPLACES the attending-adult
   // headline kindred#2084 installed here; the adults are not lost and are not
   // demoted to a sub-line -- they are in the Party list below, with the kids.
   //

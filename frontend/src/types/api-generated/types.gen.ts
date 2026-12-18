@@ -12256,6 +12256,10 @@ export type PartyAdult = {
    */
   display_name?: string
   /**
+   * Last Name
+   */
+  last_name?: string
+  /**
    * Relationship
    */
   relationship?: string

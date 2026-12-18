@@ -216,16 +216,14 @@ function distinctSurnames(values: readonly string[]): string[] {
  *
  * ★ THE SERVER DERIVES IT (kindred#3007, owner ruling 2026-12-17): the
  * household's children enrolled in THIS weekend session -- never a sibling
- * enrolled only in another session that season. The one rule is
- * `bunking/households/family_name.py`; this prints `party.family_name` and
+ * enrolled only in another session that season -- and with no child there, its
+ * adults at this weekend (owner 2026-12-17, "use the adults at the weekend").
+ * The one rule is `bunking/households/family_name.py`; this prints `party.family_name` and
  * never rebuilds it from `party.children`.
  *
- * Falls back to `partyIdentityLabel` -- the attending adults, and beneath
- * them the salutation -- when the server sends no name (no child carries a
- * surname, or an Adult Reg own card). It never falls back to a name derived
- * from the ADULTS' surnames: `family_camp_adults.last_name` is empty on every
- * 2026 row and on every row from 2017-2021, which is precisely why the
- * children are the source.
+ * Falls back to `partyIdentityLabel` -- the attending adults' names, and
+ * beneath them the salutation -- only when the server sends no name (no child
+ * and no adult carries a surname). It never derives a name itself.
  *
  * A person-grain party (an adult weekend guest) is not a family and keeps
  * its own name.

@@ -10982,6 +10982,107 @@ class TestFamilyNameIsTheWeekendsChildren:
         assert [p.family_name for p in roster.parties] == [""]
 
 
+class TestAHouseholdWithNoKidsAtTheWeekendIsNamedFromItsAdults:
+    """kindred#3007, owner 2026-12-17: "use the kids at the weekend, and if there's none, use the adults at the
+    weekend." The rule is bunking/households/family_name.py; the party's adults are the ones the card counts."""
+
+    @pytest.mark.asyncio
+    async def test_an_adult_reg_own_household_is_named_from_its_adults(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_9": _household(pb_id="hh_9", cm_id=2000009, title="Dear Friends")},
+            fetch_attendees_for_session=[],
+            fetch_adult_reg_attendees=[
+                _adult_reg(1000050, "Grace", "Okafor", "hh_9", 2000009),
+                _adult_reg(1000051, "Tomas", "Okafor", "hh_9", 2000009),
+            ],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        (party,) = roster.parties
+        assert party.adult_reg is True
+        assert party.family_name == "The Okafor Family"
+        # The mailing title is never the name, and the row identity is untouched.
+        assert party.display_name == "Grace · Tomas Okafor"
+
+    @pytest.mark.asyncio
+    async def test_adults_with_two_surnames_read_a_and_b(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_9": _household(pb_id="hh_9", cm_id=2000009, title="Dear Friends")},
+            fetch_attendees_for_session=[],
+            fetch_adult_reg_attendees=[
+                _adult_reg(1000050, "Grace", "Okafor", "hh_9", 2000009, age=70.0),
+                _adult_reg(1000051, "Tomas", "Brandt", "hh_9", 2000009, age=66.0),
+            ],
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        assert roster.parties[0].family_name == "The Okafor & Brandt Family"
+
+    @pytest.mark.asyncio
+    async def test_children_with_no_surname_fall_through_to_the_attending_adults(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child(last="")],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Olivia Nguyen"), _adult(2, "NA"), _adult(3, "")]},
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        # The placeholder and the blank slot are not attending adults, so they name nobody.
+        assert roster.parties[0].family_name == "The Nguyen Family"
+
+    @pytest.mark.asyncio
+    async def test_a_child_with_a_surname_keeps_the_adults_out(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "Olivia Nguyen")]},
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        assert roster.parties[0].family_name == "The Johnson Family"
+
+    @pytest.mark.asyncio
+    async def test_no_kids_and_no_adults_stays_unnamed(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child(last="")],
+            fetch_family_camp_adults={"hh_1": [_adult(1, "")]},
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        assert roster.parties[0].family_name == ""
+
+    @pytest.mark.asyncio
+    async def test_the_journey_names_an_adults_only_year_from_that_years_adults(self) -> None:
+        """One year with kids, one adults-only year: each year on its own, then joined newest first."""
+        repo = _repo(
+            fetch_household_family_attendees=[_rec(year=2024, status_id=2, **vars(_child()))],
+            fetch_household_adults_by_year={
+                2025: [_adult(1, "Olivia Nguyen"), _adult(2, "Noah Nguyen")],
+                2024: [_adult(1, "Olivia Garcia")],
+            },
+            # 2025 is a paper registration year: a cabin on file and no family-session row, so the year is shown
+            # with its adults and no children.
+            fetch_household_registration_cabins={2025: "Maple 1"},
+            year_has_any_cabin=False,
+        )
+
+        journey = await LodgingRosterService(repo).build_household_journey(2000001)
+
+        assert [y.year for y in journey.years] == [2025, 2024]
+        assert journey.family_name == "The Nguyen & Johnson Family"
+
+
 class TestJourneyFamilyNameIsTheUnionOfEachYearsWeekendChildren:
     """kindred#3007, owner ruling 2026-12-17 ("a"): for each year the journey shows, the household's children at
     that year's weekend, joined across the years, newest first. A sibling enrolled that year only in another program

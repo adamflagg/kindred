@@ -145,6 +145,7 @@ def _repo(
     write_ins: dict[int, list[Any]] | None = None,
     aliases: list[Any] | None = None,
     attendees: dict[str, list[Any]] | None = None,
+    adult_reg: dict[int, list[Any]] | None = None,
 ) -> MagicMock:
     """A repository whose per-weekend reads answer per session_cm_id.
 
@@ -155,6 +156,7 @@ def _repo(
     placements = placements or {}
     write_ins = write_ins or {}
     attendees = attendees or {}
+    adult_reg = adult_reg or {}
     repo = MagicMock(spec=LodgingRepository)
     repo.calls = []
 
@@ -176,6 +178,7 @@ def _repo(
     repo.fetch_assignments = _record("assignments", lambda _y, cm_id: placements.get(cm_id, []))
     repo.fetch_write_ins = _record("write_ins", lambda _y, cm_id: write_ins.get(cm_id, []))
     repo.fetch_attendees_for_session = _record("attendees", lambda _y, pb_id: attendees.get(pb_id, []))
+    repo.fetch_adult_reg_attendees = _record("adult_reg", lambda _y, cm_id: adult_reg.get(cm_id, []))
     return repo
 
 
@@ -186,6 +189,20 @@ def _child(cm_id: int, last_name: str, household_pb_id: str, age: float) -> Simp
         cm_id=cm_id,
         last_name=last_name,
         first_name="Kid",
+        age=age,
+        birthdate="",
+        household=household_pb_id,
+    )
+    return SimpleNamespace(id=f"at_{cm_id}", expand={"person": person})
+
+
+def _adult(cm_id: int, last_name: str, household_pb_id: str, age: float = 40.0) -> SimpleNamespace:
+    """An enrolled Adult Reg attendee row, person expanded -- the shape `fetch_adult_reg_attendees` returns."""
+    person = SimpleNamespace(
+        id=f"p_{cm_id}",
+        cm_id=cm_id,
+        last_name=last_name,
+        first_name="Grown",
         age=age,
         birthdate="",
         household=household_pb_id,
@@ -671,3 +688,47 @@ class TestTheFamilyNameIsTheWeekendsOwn:
         response = await LodgingAttributionService(repo).build_conflicts(YEAR)
 
         assert [r.family_name for r in response.rows] == ["", ""]
+
+
+class TestAWeekendWithOnlyAdultsIsNamedFromThem:
+    """Owner 2026-12-17: "use the kids at the weekend, and if there's none, use the adults at the weekend." A queue
+    row whose candidate weekends hold no child of the household names it from its adults enrolled in them (the
+    paired Adult Reg attendees of a family weekend)."""
+
+    @pytest.mark.asyncio
+    async def test_a_candidate_weekend_with_only_adults_names_the_household_from_them(self) -> None:
+        repo = _repo(
+            issues=[_issue("Maple Upper 1", candidates=(FC1, FC2))],
+            adult_reg={
+                FC1: [_adult(11, "Okafor", "h_amb", age=61.0), _adult(12, "Brandt", "h_amb", age=70.0)],
+                # Another household's adult never joins.
+                FC2: [_adult(13, "Garcia", "h_hold")],
+            },
+        )
+
+        row = _row(await LodgingAttributionService(repo).build_conflicts(YEAR))
+
+        assert row.family_name == "The Brandt & Okafor Family"
+
+    @pytest.mark.asyncio
+    async def test_a_child_at_a_candidate_weekend_keeps_the_adults_out(self) -> None:
+        repo = _repo(
+            issues=[_issue("Maple Upper 1", candidates=(FC1, FC2))],
+            attendees={FC1_PB: [_child(1, "Johnson", "h_amb", 12.0)]},
+            adult_reg={FC2: [_adult(11, "Okafor", "h_amb")]},
+        )
+
+        row = _row(await LodgingAttributionService(repo).build_conflicts(YEAR))
+
+        assert row.family_name == "The Johnson Family"
+
+    @pytest.mark.asyncio
+    async def test_an_adult_at_a_weekend_that_is_not_a_candidate_never_names_it(self) -> None:
+        repo = _repo(
+            issues=[_issue("Maple Upper 1", candidates=(FC1, FC2))],
+            adult_reg={FC3: [_adult(11, "Okafor", "h_amb")]},
+        )
+
+        row = _row(await LodgingAttributionService(repo).build_conflicts(YEAR))
+
+        assert row.family_name == ""

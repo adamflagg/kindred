@@ -101,9 +101,9 @@ export interface SessionAttributionQueueItem {
   householdCmId: number
   personCmId: number
   /**
-   * The household's name from the children enrolled in this row's candidate weekends, computed by the server with
-   * the one rule (kindred#3007). `undefined` until the occupancy evidence loads, for a person row, or when no
-   * enrolled child carries a surname; the row then shows the household id.
+   * The household's name from the children enrolled in this row's candidate weekends, else its adults enrolled
+   * in them, computed by the server with the one rule (kindred#3007). `undefined` until the occupancy evidence
+   * loads, for a person row, or when no enrolled child or adult carries a surname; the row then shows the household id.
    */
   familyName?: string | undefined
   occurrences: number

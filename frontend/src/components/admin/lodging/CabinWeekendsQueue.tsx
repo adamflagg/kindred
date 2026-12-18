@@ -19,8 +19,8 @@ import { SessionAttributionRow } from './SessionAttributionRow'
 const NOTHING_WAITING = 'No cabins are waiting on a weekend.'
 
 /**
- * One row. Its family name is `item.familyName`, which the server computed from the children enrolled in the row's
- * candidate weekends (kindred#3007) -- the answer that weekend's card gives, not a journey spanning every year.
+ * One row. Its family name is `item.familyName`, which the server computed from the children (else the adults) enrolled in
+ * the row's candidate weekends (kindred#3007) -- the answer that weekend's card gives, not a journey spanning every year.
  *
  * No `onOpenFamily`: `FamilyDetailsPanel` needs a full roster `RosterPartyRow`
  * (adults, children, journey-driven housing state) that this admin route has

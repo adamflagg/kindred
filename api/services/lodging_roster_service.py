@@ -670,6 +670,7 @@ def _party_adult(adult: Any) -> PartyAdult:
     return PartyAdult(
         adult_number=_i(adult, "adult_number"),
         display_name=_adult_display_name(adult),
+        last_name=_s(adult, "last_name").strip(),
         relationship=_s(adult, "relationship_to_camper"),
     )
 
@@ -939,17 +940,26 @@ def _housing_state(cabin: str, year_has_any_cabin: bool) -> HousingState:
     return "not_placed" if year_has_any_cabin else "unknown"
 
 
+def _attending_adults(adults: Iterable[PartyAdult]) -> list[PartyAdult]:
+    """The adults the card counts as attending: a named, non-placeholder slot (`attendingAdults` on the frontend)."""
+    return [adult for adult in adults if is_attending_adult_name(adult.display_name)]
+
+
 def _name_families(parties: list[RosterParty]) -> None:
     """Each household party's family name: the household's children at THIS weekend session (kindred#3007, owner
     ruling 2026-12-17: "enrolled IN THE SESSION TOGETHER"), so a sibling enrolled only in another session that
-    season never joins it. The ONE rule lives in bunking/households/family_name.py; the frontend prints
-    `family_name` and never recomputes it.
+    season never joins it; and with no child there, its adults at this weekend ("use the kids at the weekend, and
+    if there's none, use the adults at the weekend"). The ONE rule lives in bunking/households/family_name.py; the
+    frontend prints `family_name` and never recomputes it.
 
-    An Adult Reg own card (OD-52) is left unnamed: it holds no child of the weekend, and the card names its adults.
+    An Adult Reg own card (OD-52) holds no child of the weekend, so it is named from its adults. A person-grain
+    party keeps its own name and is left unnamed.
     """
     for party in parties:
-        if party.grain == "household" and not party.adult_reg:
-            party.family_name = family_label(family_surnames(party.children), wrapper=True)
+        if party.grain == "household":
+            party.family_name = family_label(
+                family_surnames(party.children, _attending_adults(party.adults)), wrapper=True
+            )
 
 
 def _last_token(value: str) -> str:
@@ -3458,9 +3468,15 @@ class LodgingRosterService:
             )
         return HouseholdJourneyResponse(
             household_cm_id=household_cm_id,
-            # kindred#3007 (owner ruling 2026-12-17, "a"): each shown year's children at that year's weekend, joined
-            # newest year first -- the journey spans seasons by design. The ONE rule: bunking/households/family_name.py.
-            family_name=family_label(family_surnames_across_years(row.children for row in rows), wrapper=True),
+            # kindred#3007 (owner ruling 2026-12-17, "a"): each shown year's children at that year's weekend (else that
+            # year's adults: "use the adults at the weekend"), joined newest year first -- the journey spans seasons
+            # by design. The ONE rule: bunking/households/family_name.py.
+            family_name=family_label(
+                family_surnames_across_years(
+                    [row.children for row in rows], [_attending_adults(row.adults) for row in rows]
+                ),
+                wrapper=True,
+            ),
             years=rows,
         )
 
@@ -4110,12 +4126,14 @@ class LodgingRosterService:
                     # family form has no age, so the person's own is copied on.
                     slot.adult_reg = True
                     slot.person_cm_id = person_cm_id
+                    slot.last_name = slot.last_name or _s(person, "last_name").strip()
                     slot.age = _f(person, "age") or slot.age
                 else:
                     family_party.adults.append(
                         PartyAdult(
                             adult_number=max((a.adult_number for a in family_party.adults), default=0) + 1,
                             display_name=name,
+                            last_name=_s(person, "last_name").strip(),
                             age=_f(person, "age") or None,
                             adult_reg=True,
                             person_cm_id=person_cm_id,
@@ -4155,6 +4173,7 @@ class LodgingRosterService:
                         PartyAdult(
                             adult_number=index,
                             display_name=_person_display_name(person),
+                            last_name=_s(person, "last_name").strip(),
                             age=_f(person, "age") or None,
                             adult_reg=True,
                             person_cm_id=cm_id,

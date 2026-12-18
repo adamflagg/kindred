@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from bunking.households.family_name import (
+    adult_surname,
     distinct_surnames,
     family_label,
     family_surnames,
@@ -30,6 +31,14 @@ class _Kid:
     person_cm_id: int
     last_name: str
     age: float | None
+
+
+@dataclass
+class _Adult:
+    display_name: str
+    last_name: str = ""
+    age: float | None = None
+    person_cm_id: int = 0
 
 
 # --- the shared case table: which children name a household ---------------------------------------------------------
@@ -69,6 +78,59 @@ def test_the_childrens_surnames(case: str, children: list[_Kid], expected: list[
     assert family_surnames(children) == expected, case
 
 
+# --- no child at the weekend: the adults at the weekend name the household (owner 2026-12-17, "B") ----------------
+
+
+def test_children_present_means_the_adults_are_ignored() -> None:
+    """A mother with a different surname does not join a household that has children at the weekend."""
+    kids = [_Kid(1000001, "Johnson", 9)]
+    adults = [_Adult("Maria Garcia"), _Adult("Sam Johnson")]
+    assert family_surnames(kids, adults) == ["Johnson"]
+
+
+def test_no_children_the_adults_surnames_name_the_household() -> None:
+    adults = [_Adult("Jordan Flagg"), _Adult("Casey Flagg")]
+    assert family_surnames([], adults) == ["Flagg"]
+    assert family_label(family_surnames([], adults), wrapper=True) == "The Flagg Family"
+
+
+def test_no_children_and_two_surnames_reads_a_and_b() -> None:
+    adults = [_Adult("Jordan Alvarez"), _Adult("Casey Brandt")]
+    assert family_label(family_surnames([], adults), wrapper=True) == "The Alvarez & Brandt Family"
+
+
+def test_neither_children_nor_adults_is_unnamed() -> None:
+    assert family_surnames([], []) == []
+    assert family_label(family_surnames([], []), wrapper=True) == ""
+
+
+def test_children_with_no_surname_fall_through_to_the_adults() -> None:
+    """Children that carry no surname name nobody, so the adults do (the rule asks for a NAME, not a head count)."""
+    assert family_surnames([_Kid(1000001, " ", 9)], [_Adult("Jordan Flagg")]) == ["Flagg"]
+
+
+def test_adults_go_oldest_first_then_by_campminder_id_then_in_slot_order() -> None:
+    adults = [
+        _Adult("Pat Young", age=30.0, person_cm_id=3000001),
+        _Adult("Sam Elder", age=51.0, person_cm_id=3000009),
+        _Adult("Lee Idless"),
+        _Adult("Kit Samage", age=30.0, person_cm_id=3000000),
+    ]
+    assert family_surnames([], adults) == ["Elder", "Samage", "Young", "Idless"]
+
+
+def test_unknown_adult_ages_keep_slot_order() -> None:
+    assert family_surnames([], [_Adult("Ann Zhou"), _Adult("Bo Abbott")]) == ["Zhou", "Abbott"]
+
+
+def test_an_adult_surname_is_the_structured_column_else_the_trailing_token() -> None:
+    assert adult_surname(_Adult("Jordan Garcia Lopez", last_name="Garcia Lopez")) == "Garcia Lopez"
+    assert adult_surname(_Adult("Jordan Flagg")) == "Flagg"
+    # One word is a first name or a guess, never a surname.
+    assert adult_surname(_Adult("Jordan")) == ""
+    assert adult_surname(_Adult("")) == ""
+
+
 # --- the household journey: the union across the years it shows ---------------------------------------------------
 
 
@@ -81,6 +143,13 @@ def test_the_journey_joins_each_shown_years_children_in_the_order_given() -> Non
         [],
     ]
     assert family_surnames_across_years(by_year) == ["Johnson", "Garcia"]
+
+
+def test_the_journey_names_a_year_with_no_children_from_that_years_adults() -> None:
+    """One year with children, one adults-only year: each year is named on its own, then they join."""
+    children_by_year = [[], [_Kid(1000001, "Johnson", 9)]]
+    adults_by_year = [[_Adult("Jordan Flagg")], [_Adult("Maria Garcia")]]
+    assert family_surnames_across_years(children_by_year, adults_by_year) == ["Flagg", "Johnson"]
 
 
 def test_the_journey_with_no_children_has_no_surnames() -> None:

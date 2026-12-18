@@ -85,6 +85,9 @@ void _exhaustivePartyChild
 const _exhaustivePartyAdult: Required<PartyAdultRow> = {
   adult_number: 1,
   display_name: 'Olivia Chen',
+  // The structured surname when the source has one (an Adult Reg person), '' otherwise. The family-name rule reads
+  // it server-side; the frontend never derives a name from it (kindred#3007).
+  last_name: 'Chen',
   relationship: '',
   // CampMinder's yy.mm, never birthdate-derived. `null` on a household adult
   // (the family_camp_adults form carries no age).
