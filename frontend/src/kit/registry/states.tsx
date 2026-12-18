@@ -1,9 +1,39 @@
+import {
+  AlertTriangle,
+  FileSpreadsheet,
+  FlaskConical,
+  Globe,
+  Home,
+  Search,
+  Sparkles,
+  Tent,
+  TreePine,
+  User,
+  Users,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 import { Busy, LoadError, QueryGuard } from '../QueryGuard'
-import { FullPageSpinner, LoadingBlock, PageSkeleton, Spinner, SpinnerRing } from '../States'
-import type { LoadingBlockVariant, SpinnerRingVariant, SpinnerTone } from '../stateStyles'
+import {
+  EmptyPanel,
+  ErrorPanel,
+  FullPageSpinner,
+  LoadingBlock,
+  PageSkeleton,
+  Spinner,
+  SpinnerRing,
+  StateLine,
+} from '../States'
+import type {
+  EmptyPanelVariant,
+  ErrorPanelVariant,
+  LoadingBlockVariant,
+  SpinnerRingVariant,
+  SpinnerTone,
+  StateLineTone,
+} from '../stateStyles'
+import type { LucideIcon } from 'lucide-react'
 
 // Registry files are data: every specimen is a function that returns an element, with no
 // className (the registry sits outside Tailwind's sources) and no network.
@@ -403,6 +433,541 @@ const loadingEntries: KitEntry[] = LOADING.map((l) =>
   )
 )
 
+const LINES: Array<{
+  tone: StateLineTone
+  id: string
+  origin: string[]
+  nearest: string[]
+  note: string
+}> = [
+  {
+    tone: 'bare',
+    id: 'bare',
+    origin: ['components/SessionView.tsx'],
+    nearest: ['muted'],
+    note: 'No class at all: renders no class attribute unless the caller adds placement.',
+  },
+  {
+    tone: 'muted',
+    id: 'muted',
+    origin: ['kit/QueryGuard.tsx', 'components/ScenarioManagementModal.tsx'],
+    nearest: ['muted-sm', 'bare'],
+    note: 'Muted foreground at the inherited size; the caller adds padding and centring.',
+  },
+  {
+    tone: 'mutedSm',
+    id: 'muted-sm',
+    origin: [
+      'components/admin/lodging/JotformPanel.tsx',
+      'components/camper/ParsedRequestsPanel.tsx',
+    ],
+    nearest: ['muted', 'muted-xs', 'muted-sm-italic'],
+    note: 'Muted small line; near the KIT_EMPTY, KIT_MUTED and KIT_SMALL tokens (not listed: no token entries).',
+  },
+  {
+    tone: 'mutedSmItalic',
+    id: 'muted-sm-italic',
+    origin: [
+      'components/pipeline-debug/panels/Phase1Detail.tsx',
+      'components/CamperRequestSummary.tsx',
+    ],
+    nearest: ['muted-sm'],
+    note: 'Muted small italic line, as "none" markers in detail panels.',
+  },
+  {
+    tone: 'mutedXs',
+    id: 'muted-xs',
+    origin: [
+      'components/camperships/shell/AidDefinitionNotes.tsx',
+      'components/ViewAsSwitcher.tsx',
+    ],
+    nearest: ['muted-sm'],
+    note: 'Muted extra-small line; near the HH_NOTE token (not listed: no token entry).',
+  },
+  {
+    tone: 'gray',
+    id: 'gray',
+    origin: ['components/BunkSocialGraphModal.tsx'],
+    nearest: ['muted'],
+    note: 'Gray 500 with no dark partner (copied as is).',
+  },
+  {
+    tone: 'barkSm',
+    id: 'bark-sm',
+    origin: ['components/pipeline-debug/NewTraceModal.tsx'],
+    nearest: ['muted-sm'],
+    note: 'Bark 500 with a bark 400 dark partner, small.',
+  },
+  {
+    tone: 'red500Sm',
+    id: 'red500-sm',
+    origin: ['components/camper/SiblingsPanel.tsx', 'components/admin/geo/GeoManagementPage.tsx'],
+    nearest: ['red600-sm-paired', 'red700-paired', 'destructive-sm'],
+    note: 'Red 500 small with no dark partner (copied as is).',
+  },
+  {
+    tone: 'red600SmPaired',
+    id: 'red600-sm-paired',
+    origin: [
+      'components/pipeline-debug/NewTraceModal.tsx',
+      'components/admin/lodging/LodgingAliasesPanel.tsx',
+    ],
+    nearest: ['red500-sm', 'red700-paired', 'destructive-sm'],
+    note: 'Red 600 small with a red 400 dark partner.',
+  },
+  {
+    tone: 'red700Paired',
+    id: 'red700-paired',
+    origin: ['components/camperships/season/HistoryPanels.tsx'],
+    nearest: ['red500-sm', 'red600-sm-paired', 'destructive-sm'],
+    note: 'Red 700 with a red 300 dark partner, inherited size.',
+  },
+  {
+    tone: 'destructive',
+    id: 'destructive',
+    origin: ['components/AllCamperRequestsModal.tsx'],
+    nearest: ['destructive-sm'],
+    note: 'The destructive token colour at the inherited size.',
+  },
+  {
+    tone: 'destructiveSm',
+    id: 'destructive-sm',
+    origin: [
+      'components/CreateRequestModal.tsx',
+      'components/session/SessionUploadChangesModal.tsx',
+    ],
+    nearest: ['destructive', 'red500-sm', 'red600-sm-paired', 'red700-paired'],
+    note: 'The destructive token colour, small.',
+  },
+]
+
+const lineEntries: KitEntry[] = LINES.map((l) =>
+  entry(
+    `state.line-${l.id}`,
+    'StateLine',
+    l.origin,
+    l.nearest.map((n) => `state.line-${n}`),
+    l.note,
+    () => <StateLine tone={l.tone}>No campers found</StateLine>,
+    l.tone
+  )
+)
+
+const EMPTY: Array<{
+  variant: EmptyPanelVariant
+  id: string
+  icon?: LucideIcon
+  origin: string[]
+  nearest: string[]
+  note: string
+  detail?: string
+  noteText?: string
+}> = [
+  {
+    variant: 'weekends',
+    id: 'weekends',
+    icon: Home,
+    origin: ['pages/WeekendSessionList.tsx'],
+    nearest: ['state.empty-sessions', 'state.empty-roster'],
+    note: 'Dashed white card with an icon tile, h2 title and small detail. Near the KIT_EMPTY token (not listed: no token entry).',
+    detail: 'Check back once a weekend is added.',
+  },
+  {
+    variant: 'sessions',
+    id: 'sessions',
+    icon: Tent,
+    origin: ['components/SessionList.tsx'],
+    nearest: ['state.empty-weekends', 'state.empty-roster'],
+    note: 'Dashed lodge card with the weekends icon tile; the detail is not small.',
+    detail: 'Sessions appear here once they are synced.',
+  },
+  {
+    variant: 'geo',
+    id: 'geo',
+    icon: Globe,
+    origin: ['pages/metrics/registration/GeoAnalysis.tsx'],
+    nearest: ['state.empty-groups', 'state.empty-scenarios', 'state.empty-bunks'],
+    note: 'Lodge card with a bare 12 icon, large title, detail and a note line.',
+    detail: 'No registrations to map yet.',
+    noteText: 'Try another year.',
+  },
+  {
+    variant: 'roster',
+    id: 'roster',
+    origin: ['components/weekend/HouseholdRosterTable.tsx'],
+    nearest: ['state.empty-weekends', 'state.empty-sessions'],
+    note: 'Dashed white card, medium title and a one-line detail; some sites pass no detail.',
+    detail: 'Nobody has registered yet.',
+  },
+  {
+    variant: 'campers',
+    id: 'campers',
+    icon: Search,
+    origin: ['components/AllCampersView.tsx'],
+    nearest: ['state.empty-campers-alt'],
+    note: 'Round stone tile with stone words, each with a dark partner; the module passes the clear-filters button.',
+    detail: 'Try changing your filters.',
+  },
+  {
+    variant: 'campersAlt',
+    id: 'campers-alt',
+    icon: Users,
+    origin: ['components/CampersView.tsx'],
+    nearest: ['state.empty-campers'],
+    note: 'As campers, but dark mode takes the muted tokens.',
+    detail: 'Try changing your filters.',
+  },
+  {
+    variant: 'bunkGraph',
+    id: 'bunk-graph',
+    icon: AlertTriangle,
+    origin: ['components/BunkSocialGraphModal.tsx'],
+    nearest: ['state.empty-geo'],
+    note: 'Gray centred block with a gray 400 icon; no dark partners (copied as is).',
+    detail: 'This bunk has no connections to draw.',
+  },
+  {
+    variant: 'scenarios',
+    id: 'scenarios',
+    icon: FlaskConical,
+    origin: ['components/ScenarioManagementModal.tsx'],
+    nearest: ['state.empty-geo', 'state.empty-groups', 'state.empty-bunks'],
+    note: 'Bare centred muted icon, title and small detail.',
+    detail: 'Save a scenario to compare layouts.',
+  },
+  {
+    variant: 'groups',
+    id: 'groups',
+    icon: Users,
+    origin: ['components/LockGroupPanel.tsx'],
+    nearest: ['state.empty-geo', 'state.empty-scenarios', 'state.empty-bunks'],
+    note: 'As scenarios with a larger gap under the title.',
+    detail: 'Lock groups keep friends together.',
+  },
+  {
+    variant: 'config',
+    id: 'config',
+    icon: Search,
+    origin: ['components/admin/ConfigTab.tsx'],
+    nearest: ['state.empty-sheets'],
+    note: 'Muted block with a half-faded 10 icon and a base-size line.',
+  },
+  {
+    variant: 'bunks',
+    id: 'bunks',
+    icon: Home,
+    origin: ['components/BunkingBoardByArea.tsx'],
+    nearest: ['state.empty-geo', 'state.empty-scenarios', 'state.empty-groups'],
+    note: 'Bordered card panel with a faint 12 icon and a medium line.',
+  },
+  {
+    variant: 'sheets',
+    id: 'sheets',
+    icon: FileSpreadsheet,
+    origin: ['components/admin/SheetsTab.tsx'],
+    nearest: ['state.empty-config'],
+    note: 'Small bordered card with an 8 icon; the module passes the Create Workbooks button.',
+  },
+  {
+    variant: 'users',
+    id: 'users',
+    origin: ['components/admin/users/UsersTable.tsx'],
+    nearest: ['state.empty-solver-runs'],
+    note: 'Bordered card whose title is a bare text node.',
+  },
+  {
+    variant: 'solverRuns',
+    id: 'solver-runs',
+    origin: ['pages/summer/SolverDebugPage/index.tsx'],
+    nearest: ['state.empty-users'],
+    note: 'Gray bordered white box with no dark partners (copied as is); bare text.',
+  },
+  {
+    variant: 'season',
+    id: 'season',
+    origin: ['components/metrics/SeasonEmptyState.tsx'],
+    nearest: ['state.empty-season-none', 'state.empty-season-missing'],
+    note: 'Lodge card with a semibold lead; the module passes the lead, its link and the detail.',
+    detail: 'No season data yet.',
+  },
+  {
+    variant: 'geoDashed',
+    id: 'geo-dashed',
+    origin: ['components/admin/geo/CanonicalReferenceList.tsx'],
+    nearest: ['state.error-geo-dashed'],
+    note: 'Stone dashed box with one small span.',
+  },
+  {
+    variant: 'debug',
+    id: 'debug',
+    icon: User,
+    origin: [
+      'components/debug/ParseAnalysisList.tsx',
+      'components/debug/ParseAnalysisGroupedList.tsx',
+    ],
+    nearest: ['state.empty-debug-list'],
+    note: 'Parchment lodge card at h-64 with a bark icon tile, span title and a detail.',
+    detail: 'Run a parse to see results.',
+  },
+  {
+    variant: 'debugList',
+    id: 'debug-list',
+    icon: Search,
+    origin: ['components/pipeline-debug/PipelineBatchList.tsx'],
+    nearest: ['state.empty-debug'],
+    note: 'Parchment lodge card at h-48 with a bare bark icon.',
+  },
+  {
+    variant: 'velocity',
+    id: 'velocity',
+    origin: [
+      'components/velocity/WeeklyDeltaTable.tsx',
+      'components/velocity/SessionBreakdownTable.tsx',
+    ],
+    nearest: ['state.empty-geo-compare'],
+    note: 'Lodge card, p-4, one small muted line.',
+  },
+  {
+    variant: 'journey',
+    id: 'journey',
+    icon: TreePine,
+    origin: ['components/weekend/HouseholdJourneyCard.tsx'],
+    nearest: ['state.empty-all-clear'],
+    note: 'Centred faint 8 icon over a small muted line.',
+  },
+  {
+    variant: 'allClear',
+    id: 'all-clear',
+    icon: Sparkles,
+    origin: [
+      'components/PreValidationResultsModal.tsx',
+      'components/PostValidationResultsModal.tsx',
+    ],
+    nearest: ['state.empty-journey'],
+    note: 'Forest-tinted round tile with a forest icon over a small muted line.',
+  },
+  {
+    variant: 'geoCompare',
+    id: 'geo-compare',
+    origin: ['components/metrics/geo/GeoComparisonDetailList.tsx'],
+    nearest: ['state.empty-velocity'],
+    note: 'Top-bordered muted block with bare text; near the chart-frame empty bodies (plan 02, not yet merged).',
+  },
+  {
+    variant: 'compareHeld',
+    id: 'compare-held',
+    origin: ['components/camperships/season/scenarios/CompareTable.tsx'],
+    nearest: ['state.empty-geo-dashed'],
+    note: 'Dashed card paragraph, hidden when printing; the module passes the words and a bold lead.',
+  },
+  {
+    variant: 'seasonNone',
+    id: 'season-none',
+    origin: ['components/camperships/season/rules/RulesTab.tsx'],
+    nearest: ['state.empty-season', 'state.empty-season-missing'],
+    note: 'The camperships season card with muted words and spacing; the module passes the button.',
+  },
+  {
+    variant: 'seasonMissing',
+    id: 'season-missing',
+    origin: ['components/camperships/season/rules/RulesTab.tsx'],
+    nearest: ['state.empty-season', 'state.empty-season-none'],
+    note: 'As season-none with p-4 and tighter spacing; the module passes the link.',
+  },
+]
+
+const emptyEntries: KitEntry[] = EMPTY.map((e) =>
+  entry(
+    `state.empty-${e.id}`,
+    'EmptyPanel',
+    e.origin,
+    e.nearest,
+    e.note,
+    () => (
+      <EmptyPanel
+        variant={e.variant}
+        icon={e.icon}
+        title="No campers found"
+        detail={e.detail}
+        note={e.noteText}
+      />
+    ),
+    e.variant
+  )
+)
+
+const ERRORS: Array<{
+  variant: ErrorPanelVariant
+  id: string
+  origin: string[]
+  nearest: string[]
+  note: string
+  detail?: string
+  role?: 'alert'
+}> = [
+  {
+    variant: 'config',
+    id: 'config',
+    origin: ['components/admin/ConfigTab.tsx'],
+    nearest: ['state.error-sheets'],
+    note: 'Red card with a centred circle icon and one line.',
+  },
+  {
+    variant: 'centerIcon',
+    id: 'center-icon',
+    origin: ['components/admin/SessionConfigTable.tsx'],
+    nearest: ['state.load-error'],
+    note: 'A centred red row: circle icon then a small span.',
+  },
+  {
+    variant: 'debug',
+    id: 'debug',
+    origin: ['components/pipeline-debug/PipelineBatchList.tsx'],
+    nearest: ['state.empty-debug-list'],
+    note: 'Parchment lodge card at h-48 with a red icon over one line.',
+  },
+  {
+    variant: 'sheets',
+    id: 'sheets',
+    origin: ['components/admin/SheetsTab.tsx'],
+    nearest: ['state.error-config'],
+    note: 'Small red card with an icon and one line side by side.',
+  },
+  {
+    variant: 'login',
+    id: 'login',
+    origin: ['pages/LoginPage.tsx'],
+    nearest: ['state.error-manage', 'state.error-boundary', 'state.error-update'],
+    note: 'Red card with icon, h3 title and detail; the module passes the Try Again button.',
+    detail: 'Something went wrong signing in.',
+  },
+  {
+    variant: 'manage',
+    id: 'manage',
+    origin: ['components/ManageLayout.tsx'],
+    nearest: ['state.error-login', 'state.error-boundary', 'state.error-update'],
+    note: 'Red card, display-font title and detail; the module passes the button.',
+    detail: 'Reload the page to try again.',
+  },
+  {
+    variant: 'boundary',
+    id: 'boundary',
+    origin: ['components/ErrorBoundary.tsx'],
+    nearest: ['state.error-update', 'state.error-login', 'state.error-manage'],
+    note: 'Red boundary card with a triangle; the module passes Try again.',
+    detail: 'An unexpected error occurred.',
+  },
+  {
+    variant: 'update',
+    id: 'update',
+    origin: ['components/ErrorBoundary.tsx'],
+    nearest: ['state.error-boundary', 'state.error-login', 'state.error-manage'],
+    note: 'Blue twin of the boundary card with a refresh icon; the module passes Reload Page.',
+    detail: 'A new version is available.',
+  },
+  {
+    variant: 'lodge',
+    id: 'lodge',
+    origin: ['components/SessionList.tsx'],
+    nearest: ['state.error-groups'],
+    note: 'Lodge card in the destructive tint with one medium line.',
+  },
+  {
+    variant: 'groups',
+    id: 'groups',
+    origin: ['components/LockGroupPanel.tsx'],
+    nearest: ['state.error-lodge'],
+    note: 'Centred destructive triangle, title and detail; renders data-panel-error.',
+    detail: 'Try again in a moment.',
+  },
+  {
+    variant: 'alert',
+    id: 'alert',
+    origin: ['pages/summer/SolverDebugPage/index.tsx'],
+    nearest: ['state.error-solver-runs', 'state.error-summary'],
+    note: 'Red inline alert row; role="alert" is passed by the module.',
+    role: 'alert',
+  },
+  {
+    variant: 'solverRuns',
+    id: 'solver-runs',
+    origin: ['pages/summer/SolverDebugPage/index.tsx'],
+    nearest: ['state.error-alert'],
+    note: 'Centred red box with a circle icon beside the words.',
+  },
+  {
+    variant: 'summary',
+    id: 'summary',
+    origin: ['components/CamperRequestSummary.tsx'],
+    nearest: ['state.error-alert'],
+    note: 'Destructive row: circle icon then small words.',
+  },
+  {
+    variant: 'geoDashed',
+    id: 'geo-dashed',
+    origin: ['components/admin/geo/CanonicalReferenceList.tsx'],
+    nearest: ['state.empty-geo-dashed'],
+    note: 'Red dashed box with one small span.',
+  },
+  {
+    variant: 'popout',
+    id: 'popout',
+    origin: ['pages/PostCheckPopout/index.tsx'],
+    nearest: ['state.error-popout-plain'],
+    note: 'Popout error: red h1 and a stone detail.',
+    detail: 'Close this window and try again.',
+  },
+  {
+    variant: 'popoutPlain',
+    id: 'popout-plain',
+    origin: ['pages/PostCheckPopout/index.tsx', 'pages/CamperPopout/index.tsx'],
+    nearest: ['state.error-popout'],
+    note: 'Popout notice: plain h1 and a stone detail.',
+    detail: 'Open this from the board.',
+  },
+  {
+    variant: 'camperDetail',
+    id: 'camper-detail',
+    origin: ['pages/CamperPopout/index.tsx'],
+    nearest: ['state.error-camper-detail-docked'],
+    note: 'Red boundary fallback with a bare paragraph; the module passes the Try again button.',
+  },
+  {
+    variant: 'camperDetailDocked',
+    id: 'camper-detail-docked',
+    origin: ['components/PostValidationResultsModal.tsx', 'components/SolverDiagnosticsModal.tsx'],
+    nearest: ['state.error-camper-detail'],
+    note: 'As camper-detail, fixed to the right edge of the screen.',
+  },
+  {
+    variant: 'parentInput',
+    id: 'parent-input',
+    origin: ['components/CamperDetailsPanel.tsx'],
+    nearest: [],
+    note: 'Red-edged note under a parent input; role="alert". No note entry exists yet to name as nearest.',
+    role: 'alert',
+  },
+]
+
+const errorEntries: KitEntry[] = ERRORS.map((e) =>
+  entry(
+    `state.error-${e.id}`,
+    'ErrorPanel',
+    e.origin,
+    e.nearest,
+    e.note,
+    () => (
+      <ErrorPanel
+        variant={e.variant}
+        title="Failed to load retention data"
+        detail={e.detail}
+        {...(e.role ? { role: e.role } : {})}
+      />
+    ),
+    e.variant
+  )
+)
+
 const movedEntries: KitEntry[] = [
   entry(
     'state.query-guard',
@@ -459,5 +1024,8 @@ export const entries: KitEntry[] = [
   ...ringEntries,
   ...loadingEntries,
   ...movedEntries,
+  ...lineEntries,
+  ...emptyEntries,
+  ...errorEntries,
 ]
 export const captured: readonly KitFamily[] = []
