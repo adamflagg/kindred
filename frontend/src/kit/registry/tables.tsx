@@ -15,24 +15,23 @@ const idOf = (key: string) =>
  * A specimen built only from values read out of TABLE_LOOK (no class literal here: the registry is
  * outside Tailwind's sources and the guard forbids the attribute text).
  */
-type Slots = Readonly<Partial<Record<(typeof SLOTS)[number], string>>>
-const SLOTS = [
-  'table',
-  'thead',
-  'headRow',
-  'th',
-  'thNum',
-  'tbody',
-  'row',
-  'td',
-  'tdLabel',
-  'tdNum',
-  'totalRow',
-  'totalCell',
-  'head',
-  'headCell',
-  'cell',
-] as const
+type Slot =
+  | 'table'
+  | 'thead'
+  | 'headRow'
+  | 'th'
+  | 'thNum'
+  | 'tbody'
+  | 'row'
+  | 'td'
+  | 'tdLabel'
+  | 'tdNum'
+  | 'totalRow'
+  | 'totalCell'
+  | 'head'
+  | 'headCell'
+  | 'cell'
+type Slots = Readonly<Partial<Record<Slot, string>>>
 
 function tableSpecimen(look: TableLook): () => ReactNode {
   return () => {
