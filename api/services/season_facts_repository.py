@@ -161,7 +161,7 @@ class SeasonFactsRepository:
         }
 
     async def fetch_session_refs(self, year: int) -> list[SessionRef]:
-        """Each camp_sessions row's type, parent and retirement by cm_id: what the aid programs' claims read."""
+        """Each camp_sessions row's type, parent and retirement by cm_id: what `_check` reads for session types."""
         return [
             SessionRef(
                 cm_id=int(r.cm_id),
