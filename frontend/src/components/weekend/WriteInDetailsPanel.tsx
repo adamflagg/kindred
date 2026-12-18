@@ -11,7 +11,7 @@
 import type { BunkingRequest } from '../../types/lodging'
 import { BunkingRequestPanel } from './BunkingRequestPanel'
 import { Section } from './PanelSection'
-import { SlideInPanel } from './SlideInPanel'
+import { SlideInPanel } from '../../kit/SlideInPanel'
 
 export interface WriteInDetailsPanelProps {
   /** The write-in's occupant name, as the board shows it. */

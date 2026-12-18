@@ -1,5 +1,6 @@
 import { createElement, useState, type ReactNode } from 'react'
 
+import { AsideDrawer } from '../AsideDrawer'
 import { ConfirmPopover } from '../ConfirmPopover'
 import { CursorCard } from '../CursorCard'
 import { DialogFrame, type DialogFrameVariant } from '../DialogFrame'
@@ -12,6 +13,10 @@ import {
   type MenuItemVariant,
 } from '../menuStyles'
 import { PopoverCard, type PopoverCardVariant } from '../PopoverCard'
+import { PullTabDrawer } from '../PullTabDrawer'
+import { SideSheet, SideSheetTitle } from '../SideSheet'
+import { SlideInPanel } from '../SlideInPanel'
+import { SlideOverFrame } from '../SlideOverFrame'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -489,6 +494,133 @@ export const entries: KitEntry[] = [
     nearest: ['popover.tip-card'],
     note: 'inverted stone card',
     specimen: () => <DarkTipCard title="Linear Scale" body="Liam Garcia" footer="Olivia Chen" />,
+  },
+  {
+    id: 'drawer.slide-in',
+    family: 'drawer',
+    export: 'SlideInPanel',
+    status: 'provisional',
+    origin: [
+      `${COMPONENTS}/weekend/FamilyDetailsPanel.tsx`,
+      `${COMPONENTS}/admin/users/UserDrawer.tsx`,
+    ],
+    nearest: ['drawer.slide-over-content'],
+    note: '26rem, forest header built in',
+    specimen: () =>
+      box(
+        <SlideInPanel
+          identity="emma"
+          title="Emma Johnson"
+          subtitle="Cabin 1"
+          ariaLabel="Details"
+          onClose={() => {}}
+        >
+          <p>Liam Garcia</p>
+        </SlideInPanel>
+      ),
+  },
+  ...(
+    [
+      ['center', 'loading state'],
+      ['padded', 'message state'],
+      ['content', '28rem, bottom follows action bar'],
+    ] as const
+  ).map(([layout, note]): KitEntry => ({
+    id: `drawer.slide-over-${layout}`,
+    family: 'drawer',
+    export: 'SlideOverFrame',
+    variant: layout,
+    status: 'provisional',
+    origin: [`${COMPONENTS}/CamperDetailsPanel.tsx`],
+    nearest: layout === 'content' ? ['drawer.slide-in'] : ['drawer.slide-over-content'],
+    note,
+    specimen: () =>
+      box(
+        <SlideOverFrame
+          layout={layout}
+          entering
+          bottomClassName="bottom-0"
+          onClose={() => {}}
+          onAnimationEnd={() => {}}
+        >
+          <p>Olivia Chen</p>
+        </SlideOverFrame>
+      ),
+  })),
+  {
+    id: 'drawer.side-sheet',
+    family: 'drawer',
+    export: 'SideSheet',
+    status: 'provisional',
+    origin: [`${COMPONENTS}/admin/lodging/LodgingAreasDrawer.tsx`],
+    nearest: ['drawer.slide-in'],
+    note: 'Headless Dialog, max-w-md',
+    specimen: () => (
+      <OpenOnClick
+        render={(close) => (
+          <SideSheet open onClose={close}>
+            <SideSheetTitle>Areas</SideSheetTitle>
+          </SideSheet>
+        )}
+      />
+    ),
+  },
+  {
+    id: 'drawer.side-sheet-title',
+    family: 'drawer',
+    export: 'SideSheetTitle',
+    status: 'provisional',
+    origin: [`${COMPONENTS}/admin/lodging/LodgingAreasDrawer.tsx`],
+    nearest: [],
+    note: 'serif bold title',
+    specimen: () => (
+      <OpenOnClick
+        render={(close) => (
+          <SideSheet open onClose={close}>
+            <SideSheetTitle>Areas</SideSheetTitle>
+          </SideSheet>
+        )}
+      />
+    ),
+  },
+  {
+    id: 'drawer.aside',
+    family: 'drawer',
+    export: 'AsideDrawer',
+    status: 'provisional',
+    origin: [`${PAGES}/summer/SolverDebugPage/DrillDownDrawer.tsx`],
+    nearest: ['drawer.side-sheet'],
+    note: '600px, under the top bar, gray palette',
+    specimen: () =>
+      box(
+        <AsideDrawer titleId="aside-specimen-title" onClose={() => {}}>
+          <h3 id="aside-specimen-title">Emma Johnson</h3>
+        </AsideDrawer>
+      ),
+  },
+  {
+    id: 'drawer.pull-tab',
+    family: 'drawer',
+    export: 'PullTabDrawer',
+    status: 'provisional',
+    origin: [`${COMPONENTS}/admin/ScaleGuideSidebar.tsx`],
+    nearest: ['drawer.aside'],
+    note: 'amber pull tab, glass panel',
+    specimen: () =>
+      box(
+        <PullTabDrawer
+          isOpen
+          onToggle={() => {}}
+          onClose={() => {}}
+          toggleAriaLabel="Toggle scale guide"
+          tabLabel="Scales"
+          title="Scale Reference"
+          subtitle="Bunk Optimizer Settings"
+          footer="Hover icons for details"
+        >
+          <p>Riley Sam</p>
+        </PullTabDrawer>
+      ),
   },
 ]
 

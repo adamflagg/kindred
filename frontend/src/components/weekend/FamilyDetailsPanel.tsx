@@ -37,7 +37,7 @@ import { partyKey } from './partyKey'
 import { PartyRequestSections } from './PartyRequestSections'
 import { PersonJourneyCard } from './PersonJourneyCard'
 import { ATTENTION_LABEL, partyAttention } from './rosterAttention'
-import { SlideInPanel } from './SlideInPanel'
+import { SlideInPanel } from '../../kit/SlideInPanel'
 
 export interface FamilyDetailsPanelProps {
   party: RosterPartyRow
