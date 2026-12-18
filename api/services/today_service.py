@@ -111,9 +111,12 @@ def match_prior_sessions(
     """This year's (``year``'s) row sessions → their sessions last year (ruling #15), by session lineage.
 
     ``match_lineage_in_year`` decides each match: usually one session, several when last year's ran as parts of
-    one program (their figures add up). Parts this year each match last year's whole session. A row with
-    nothing last year is absent. AG cabins ride with their parent and teens match by program, so neither is
-    listed here.
+    one program (their figures add up). A row with nothing last year is absent. AG cabins ride with their
+    parent and teens match by program, so neither is listed here.
+
+    A last-year session sits on ONE row only, so it can never count twice in the fill total. When several
+    rows this year match it (parts of one program), it goes to the row that kept its id, else to the row with
+    the lowest id; the other rows drop it, and a row left with nothing is absent.
     """
     matched: dict[int, tuple[int, ...]] = {}
     for sid, session in sorted(current.items()):
@@ -124,7 +127,18 @@ def match_prior_sessions(
         )
         if prior_ids:
             matched[int(sid)] = tuple(sorted(prior_ids))
-    return matched
+
+    owner: dict[int, int] = {}
+    for sid, ids in matched.items():
+        for prior_sid in ids:
+            if prior_sid not in owner or sid == prior_sid:
+                owner[prior_sid] = sid  # rows come in ascending id: the first claim is the lowest, a kept id wins
+    one_row: dict[int, tuple[int, ...]] = {}
+    for sid, ids in matched.items():
+        kept = tuple(p for p in ids if owner[p] == sid)
+        if kept:
+            one_row[sid] = kept
+    return one_row
 
 
 def matched_prior_ids(matched: Mapping[int, Sequence[int]]) -> set[int]:

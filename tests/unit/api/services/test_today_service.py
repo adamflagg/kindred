@@ -251,7 +251,7 @@ class TestMatchPriorSessions:
             9100003: (9100001, 9100002)
         }
 
-    def test_parts_this_year_each_pair_with_last_years_session(self) -> None:
+    def test_parts_this_year_share_last_years_session_on_one_row(self) -> None:
         prior = {9100003: create_mock_session(9100003, "Quest North", year=2026, session_type="quest")}
         current = {
             9100001: create_mock_session(9100001, "Quest North A", year=2027, session_type="quest"),
@@ -262,10 +262,50 @@ class TestMatchPriorSessions:
             LineageRow(2027, 9100001, "QST:north", role="part"),
             LineageRow(2027, 9100002, "QST:north", role="part"),
         )
-        assert match_prior_sessions(current, prior, _lineages(rows, prior, current), 2027) == {
-            9100001: (9100003,),
-            9100002: (9100003,),
+        # One row only (owner ruling): the lowest id, so last year's session is never counted twice.
+        assert match_prior_sessions(current, prior, _lineages(rows, prior, current), 2027) == {9100001: (9100003,)}
+
+    def test_a_shared_last_year_session_lands_on_the_row_that_kept_its_id(self) -> None:
+        """Two rows this year match one session last year: it counts on the row with its own id, not both."""
+        prior = {9100001: create_mock_session(9100001, "Quest North", year=2026, session_type="quest")}
+        current = {
+            9100001: create_mock_session(9100001, "Quest North A", year=2027, session_type="quest"),
+            9100002: create_mock_session(9100002, "Quest North B", year=2027, session_type="quest"),
         }
+        rows = (
+            LineageRow(2026, 9100001, "QST:north"),
+            LineageRow(2027, 9100001, "QST:north", role="part"),
+            LineageRow(2027, 9100002, "QST:north", role="part"),
+        )
+        assert match_prior_sessions(current, prior, _lineages(rows, prior, current), 2027) == {9100001: (9100001,)}
+
+    def test_a_kept_id_beats_a_lower_id(self) -> None:
+        prior = {9100002: create_mock_session(9100002, "Quest North", year=2026, session_type="quest")}
+        current = {
+            9100001: create_mock_session(9100001, "Quest North A", year=2027, session_type="quest"),
+            9100002: create_mock_session(9100002, "Quest North B", year=2027, session_type="quest"),
+        }
+        rows = (
+            LineageRow(2026, 9100002, "QST:north"),
+            LineageRow(2027, 9100001, "QST:north", role="part"),
+            LineageRow(2027, 9100002, "QST:north", role="part"),
+        )
+        assert match_prior_sessions(current, prior, _lineages(rows, prior, current), 2027) == {9100002: (9100002,)}
+
+    def test_a_shared_last_year_session_with_no_kept_id_goes_to_the_lowest_id(self) -> None:
+        prior = {9100003: create_mock_session(9100003, "Quest North", year=2026, session_type="quest")}
+        current = {
+            9100002: create_mock_session(9100002, "Quest North B", year=2027, session_type="quest"),
+            9100001: create_mock_session(9100001, "Quest North A", year=2027, session_type="quest"),
+        }
+        rows = (
+            LineageRow(2026, 9100003, "QST:north"),
+            LineageRow(2027, 9100001, "QST:north", role="part"),
+            LineageRow(2027, 9100002, "QST:north", role="part"),
+        )
+        matched = match_prior_sessions(current, prior, _lineages(rows, prior, current), 2027)
+        assert matched == {9100001: (9100003,)}
+        assert sum(len(ids) for ids in matched.values()) == 1  # counts once in the fill total
 
     def test_a_placeholder_has_no_match(self) -> None:
         """An empty shell asks for nothing, even with a kept id."""
