@@ -14,8 +14,9 @@ class SessionPriceOut(BaseModel):
     price: float | None
     family_rate_standard: float | None
     family_rate_infant: float | None
-    # The season's latest approved aid rules list this session as not running (a registrar sees it without the aid
-    # view permission, the server reads it). False for a season with no approved cost.
+    # The session does not take a price this season: the latest approved aid rules list it as not running, or the
+    # lineage file marks it `placeholder` or `duplicate` for the year (a registrar sees it without the aid view
+    # permission, the server reads both).
     not_running: bool
 
 

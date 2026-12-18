@@ -36,6 +36,7 @@ class FakeRepo:
         self.prices: list[SessionPrice] = list(prices or [])
         self.writes: list[tuple[int, date | None]] = []
         self.price_writes: list[tuple[int, list[SessionPrice]]] = []
+        self.holders: frozenset[int] = frozenset()
         # A session's type follows the shape of what it stores: rates mean Family Camp, anything else a plain session.
         self.refs: list[SessionRef] = [
             SessionRef(cm_id=p.cm_id, session_type="family" if p.family_rate_standard is not None else "main")
@@ -47,6 +48,9 @@ class FakeRepo:
 
     async def fetch_prices(self, year: int) -> list[SessionPrice]:
         return list(self.prices)
+
+    async def fetch_holder_cm_ids(self, year: int) -> frozenset[int]:
+        return self.holders
 
     async def write_prices(self, year: int, prices: Any) -> None:
         self.price_writes.append((year, list(prices)))
@@ -467,6 +471,64 @@ async def test_a_session_on_the_approved_not_running_list_is_not_running() -> No
     repo = _repo(SessionRef(cm_id=1001, session_type="main"), SessionRef(cm_id=1002, session_type="adult"))
     out = await _service(repo, not_running=frozenset({1002})).read(YEAR)
     assert _not_running(out) == {1001: False, 1002: True}
+
+
+@pytest.mark.asyncio
+async def test_a_session_the_year_marks_as_a_holder_is_not_running_with_no_aid_list() -> None:
+    repo = _repo(SessionRef(cm_id=1001, session_type="main"), SessionRef(cm_id=1002, session_type="other"))
+    repo.holders = frozenset({1002})
+    assert _not_running(await _service(repo).read(YEAR)) == {1001: False, 1002: True}
+
+
+@pytest.mark.asyncio
+async def test_a_holder_and_an_aid_not_running_session_are_both_not_running() -> None:
+    repo = _repo(*(SessionRef(cm_id=i, session_type="other") for i in (1001, 1002, 1003)))
+    repo.holders = frozenset({1002})
+    out = await _service(repo, not_running=frozenset({1003})).read(YEAR)
+    assert _not_running(out) == {1001: False, 1002: True, 1003: True}
+
+
+def _lineage_pb(rows: list[Any]) -> tuple[MagicMock, MagicMock]:
+    pb = MagicMock()
+    lineages = MagicMock()
+    lineages.get_full_list.return_value = rows
+    pb.collection.side_effect = lambda name: {"session_lineages": lineages}[name]
+    return pb, lineages
+
+
+def _lineage(cm_id: int, role: str) -> SimpleNamespace:
+    return SimpleNamespace(session_cm_id=cm_id, role=role, year=YEAR)
+
+
+@pytest.mark.asyncio
+async def test_the_holder_read_asks_for_the_years_placeholder_and_duplicate_rows_only() -> None:
+    pb, lineages = _lineage_pb([_lineage(9100001, "placeholder"), _lineage(9100002, "duplicate")])
+    assert await SeasonFactsRepository(pb).fetch_holder_cm_ids(YEAR) == frozenset({9100001, 9100002})
+    flt = lineages.get_full_list.call_args.kwargs["query_params"]["filter"]
+    assert "year = 2027" in flt
+    assert 'role = "placeholder"' in flt
+    assert 'role = "duplicate"' in flt
+    assert "member" not in flt
+
+
+@pytest.mark.asyncio
+async def test_a_failed_holder_read_raises_and_never_shows_the_holders() -> None:
+    pb, lineages = _lineage_pb([])
+    lineages.get_full_list.side_effect = RuntimeError("collection missing")
+    with pytest.raises(RuntimeError, match="collection missing"):
+        await SeasonFactsRepository(pb).fetch_holder_cm_ids(YEAR)
+
+
+@pytest.mark.asyncio
+async def test_a_failed_holder_read_fails_the_whole_read() -> None:
+    repo = _repo(SessionRef(cm_id=1001, session_type="other"))
+
+    async def boom(year: int) -> frozenset[int]:
+        raise RuntimeError("collection missing")
+
+    repo.fetch_holder_cm_ids = boom  # type: ignore[method-assign]
+    with pytest.raises(RuntimeError, match="collection missing"):
+        await _service(repo).read(YEAR)
 
 
 @pytest.mark.asyncio

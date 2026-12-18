@@ -36,6 +36,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from bunking.session_lineage import (
     ID_KEY_PREFIX,
+    ROLE_DUPLICATE,
+    ROLE_PLACEHOLDER,
     SCOPE_TYPES,
     TARGET_ROLES,
     LineageRow,
@@ -43,6 +45,7 @@ from bunking.session_lineage import (
     rows_from_records,
 )
 
+MARKER_ROLES = frozenset({ROLE_PLACEHOLDER, ROLE_DUPLICATE})
 _REQUIRED_FIELDS = ("year", "session_cm_id", "lineage_key")
 _NUMBER_FIELDS = ("year", "session_cm_id", "lineage_season")
 
@@ -79,7 +82,8 @@ def _rows_without_a_session(rows: list[LineageRow], sessions: list[Any]) -> list
         session = by_ref.get((row.year, row.session_cm_id))
         if session is None:
             problems.append(f"{where}: no session with that year and id")
-        elif session.session_type not in SCOPE_TYPES:
+        elif session.session_type not in SCOPE_TYPES and row.role not in MARKER_ROLES:
+            # A placeholder/duplicate row is a marker, not a lineage: it may name a session of any type.
             problems.append(f"{where}: the session's type {session.session_type!r} is not a lineage type")
         elif _is_retired(session):
             problems.append(f"{where}: the session is retired")

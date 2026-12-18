@@ -76,6 +76,12 @@ file does not stop an older build.
 | `placeholder` | An empty shell created in advance. It asks for nothing and is never a target. |
 | `duplicate` | A second copy of a session. Same treatment as a placeholder. |
 
+`placeholder` and `duplicate` rows are markers rather than lineages, so they may
+name a session of any type (a holder session that never takes a price, say, even
+when it is not a lineage type), and the check script does not flag them there. A
+marker row for a year also keeps that session off Manage › Registration's price
+table.
+
 ### `lineage_season`
 
 The season a session occupies in its lineage's chain when that is not its own

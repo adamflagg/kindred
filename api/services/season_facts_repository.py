@@ -14,6 +14,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Final
 
+from api.constants.collections import SESSION_LINEAGES
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
 from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
@@ -21,6 +22,7 @@ from api.utils.session_metrics import SUMMER_TEEN_TYPES, get_summer_window, is_s
 from bunking.financial_aid.decisions.rounds import fold_rounds
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
 from bunking.financial_aid.rules.validation import SessionRef
+from bunking.session_lineage import ROLE_DUPLICATE, ROLE_PLACEHOLDER
 
 DEADLINE_KEY: Final = "aid_application_deadline"
 _CATEGORY: Final = "registration"
@@ -132,6 +134,18 @@ class SeasonFactsRepository:
             )
             for r in sorted(rows, key=lambda r: int(r.cm_id))
         ]
+
+    async def fetch_holder_cm_ids(self, year: int) -> frozenset[int]:
+        """The year's sessions the lineage file marks `placeholder` or `duplicate`: holders that never take a price.
+
+        A failed read raises (the GET answers an error): a silent empty set would show every holder as a session
+        that needs a price."""
+        roles = " || ".join(f'role = "{pb_escape(r)}"' for r in (ROLE_PLACEHOLDER, ROLE_DUPLICATE))
+        rows = await pb_read(
+            self.pb.collection(SESSION_LINEAGES).get_full_list,
+            query_params={"filter": f"year = {int(year)} && ({roles})"},
+        )
+        return frozenset(int(r.session_cm_id) for r in rows)
 
     async def fetch_session_types(self, year: int) -> dict[int, str]:
         """Each camp_sessions row's session_type by cm_id (the carry-over expands a teen program's fee over these).

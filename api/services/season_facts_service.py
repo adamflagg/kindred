@@ -69,6 +69,8 @@ class _Repository(Protocol):
 
     async def fetch_session_refs(self, year: int) -> list[SessionRef]: ...
 
+    async def fetch_holder_cm_ids(self, year: int) -> frozenset[int]: ...
+
     async def write_prices(self, year: int, prices: Sequence[SessionPrice]) -> None: ...
 
 
@@ -89,6 +91,8 @@ class SeasonFactsService:
         facts = await self._repo.fetch(year)
         prices = sorted(await self._repo.fetch_prices(year), key=lambda p: p.cm_id)
         not_running = await self._not_running(year) if self._not_running is not None else frozenset()
+        # A placeholder/duplicate lineage row marks a holder session too (it never takes a price).
+        not_running = not_running | await self._repo.fetch_holder_cm_ids(year)
         return SeasonFactsOut(
             year=year,
             application_deadline=facts.application_deadline,
