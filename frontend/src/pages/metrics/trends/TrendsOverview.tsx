@@ -20,11 +20,11 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { TrendLineChart } from '../../../components/metrics/TrendLineChart'
 import { MetricCard } from '../../../components/metrics/MetricCard'
 import { RetentionRateLine } from '../../../components/metrics/RetentionRateLine'
-import { CssVerticalStackedBarChart } from '../../../components/metrics/CssVerticalStackedBarChart'
-import { CssVerticalGroupedBarChart } from '../../../components/metrics/CssVerticalGroupedBarChart'
+import { VerticalStackedBarChart } from '../../../kit/charts/VerticalStackedBarChart'
+import { VerticalGroupedBarChart } from '../../../kit/charts/VerticalGroupedBarChart'
 import { Loader2 } from 'lucide-react'
 import { aggregateCityEnrollmentByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
-import { getYearColor, YEAR_PALETTE } from '../../../utils/yearColors'
+import { getYearColor } from '../../../utils/yearColors'
 import { trendDirection } from '../../../utils/trendDirection'
 import { firstSummerYearLabel } from '../../../utils/metricsTransforms'
 import type { YearEnrollment } from '../../../types/metrics'
@@ -50,6 +50,7 @@ import {
 import { groupCounts } from '../../../components/metrics/genderNotes'
 import { genderGroupSegments } from '../../../components/metrics/genderColors'
 import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
+import { CHART_GREY, YEAR_PALETTE } from '../../../kit/charts/chartLook'
 
 interface GroupedChartItem {
   name: string
@@ -128,7 +129,7 @@ function buildGroupedChartData(
     const categorySeries = categoryDisplayNames.map((name, i) => ({
       key: name,
       label: name,
-      color: YEAR_PALETTE[i % YEAR_PALETTE.length] ?? 'hsl(0, 0%, 50%)',
+      color: YEAR_PALETTE[i % YEAR_PALETTE.length] ?? CHART_GREY,
     }))
     return { chartData, series: categorySeries }
   }
@@ -383,7 +384,7 @@ export default function TrendsOverview() {
             footer={genderFooter(data.years.map((y) => byGender(y.by_gender)))}
           />
           {enrollmentData.length > 0 && (
-            <CssVerticalStackedBarChart
+            <VerticalStackedBarChart
               data={compositionRows}
               segments={genderGroupSegments(compositionRows)}
               footer={genderFooter(
@@ -501,7 +502,7 @@ export default function TrendsOverview() {
             }))
 
             return (
-              <CssVerticalGroupedBarChart
+              <VerticalGroupedBarChart
                 data={gradeData}
                 series={yearSeries}
                 title={`Enrollment by Grade (${numYearsDisplay}-Year Comparison)`}
@@ -526,7 +527,7 @@ export default function TrendsOverview() {
             )
             if (chartData.length === 0) return null
             return (
-              <CssVerticalGroupedBarChart
+              <VerticalGroupedBarChart
                 data={chartData}
                 series={series}
                 title={`Summers at Camp (${numYearsDisplay}-Year Comparison)`}
@@ -551,7 +552,7 @@ export default function TrendsOverview() {
             )
             if (chartData.length === 0) return null
             return (
-              <CssVerticalGroupedBarChart
+              <VerticalGroupedBarChart
                 data={chartData}
                 series={series}
                 title={`First Summer Year (${numYearsDisplay}-Year Comparison)`}
@@ -573,7 +574,7 @@ export default function TrendsOverview() {
             )
             if (chartData.length === 0) return null
             return (
-              <CssVerticalGroupedBarChart
+              <VerticalGroupedBarChart
                 data={chartData}
                 series={series}
                 title={`City Distribution (Top 15, ${numYearsDisplay}-Year Comparison)`}
@@ -595,7 +596,7 @@ export default function TrendsOverview() {
             )
             if (chartData.length === 0) return null
             return (
-              <CssVerticalGroupedBarChart
+              <VerticalGroupedBarChart
                 data={chartData}
                 series={series}
                 title={`School Distribution (Top 15, ${numYearsDisplay}-Year Comparison)`}
@@ -617,7 +618,7 @@ export default function TrendsOverview() {
             )
             if (chartData.length === 0) return null
             return (
-              <CssVerticalGroupedBarChart
+              <VerticalGroupedBarChart
                 data={chartData}
                 series={series}
                 title={`Synagogue Distribution (Top 15, ${numYearsDisplay}-Year Comparison)`}
@@ -640,7 +641,7 @@ export default function TrendsOverview() {
             )
             if (chartData.length === 0) return null
             return (
-              <CssVerticalGroupedBarChart
+              <VerticalGroupedBarChart
                 data={chartData}
                 series={series}
                 title={`Region Distribution (${numYearsDisplay}-Year Comparison)`}

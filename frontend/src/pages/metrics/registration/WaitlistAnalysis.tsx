@@ -19,11 +19,11 @@ import { waitlistCompareView } from './waitlistCompare'
 import { MetricCard } from '../../../components/metrics/MetricCard'
 import { WaitlistGenderChart } from '../../../components/metrics/WaitlistGenderChart'
 import {
-  CssStackedHorizontalBarChart,
+  StackedHorizontalBarChart,
   type StackedBarDataItem,
   type StackedSegment,
-} from '../../../components/metrics/CssStackedHorizontalBarChart'
-import { SESSION_LABEL_WIDTH } from '../../../components/metrics/cssChartUtils'
+} from '../../../kit/charts/StackedHorizontalBarChart'
+import { SESSION_LABEL_WIDTH } from '../../../kit/charts/chartUtils'
 import { sessionName } from '../../../utils/sessionName'
 import { transformGenderData } from '../../../utils/metricsTransforms'
 import { GENDER_DISPLAY_COLORS } from '../../../components/metrics/genderColors'
@@ -43,21 +43,22 @@ import {
 import type { WaitlistSessionBreakdown } from '../../../types/metrics'
 import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
+import { CHART_HUE } from '../../../kit/charts/chartLook'
 
 const SESSION_COLORS = [
-  'hsl(160, 100%, 35%)',
-  'hsl(42, 92%, 50%)',
-  'hsl(200, 70%, 50%)',
-  'hsl(280, 60%, 50%)',
-  'hsl(100, 60%, 45%)',
-  'hsl(30, 80%, 50%)',
-  'hsl(180, 60%, 45%)',
-  'hsl(350, 70%, 50%)',
+  CHART_HUE.green,
+  CHART_HUE.gold,
+  CHART_HUE.blue,
+  CHART_HUE.purple,
+  CHART_HUE.lime,
+  CHART_HUE.orange,
+  CHART_HUE.teal,
+  CHART_HUE.rose,
 ]
 
 const WAITLIST_GRADE_SEGMENTS: StackedSegment[] = [
-  { key: 'no_enrollment', label: 'No Other Sessions', color: 'hsl(0, 70%, 50%)' },
-  { key: 'has_enrollment', label: 'Has Other Sessions', color: 'hsl(160, 100%, 35%)' },
+  { key: 'no_enrollment', label: 'No Other Sessions', color: CHART_HUE.red },
+  { key: 'has_enrollment', label: 'Has Other Sessions', color: CHART_HUE.green },
 ]
 
 /**
@@ -89,11 +90,11 @@ export function transformWaitlistSessionData(
   }
   const enrolledList = Array.from(enrolledSessions.entries())
   const segments: StackedSegment[] = [
-    { key: 'no_enrollment', label: 'No Enrollment', color: 'hsl(0, 70%, 50%)' },
+    { key: 'no_enrollment', label: 'No Enrollment', color: CHART_HUE.red },
     ...enrolledList.map(([id, name], i) => ({
       key: `session_${id}`,
       label: name,
-      color: SESSION_COLORS[i % SESSION_COLORS.length] ?? 'hsl(160, 100%, 35%)',
+      color: SESSION_COLORS[i % SESSION_COLORS.length] ?? CHART_HUE.green,
     })),
   ]
   const data: StackedBarDataItem[] = sorted.map((item) => {
@@ -360,7 +361,7 @@ export default function WaitlistAnalysis() {
             {data.by_session.length > 0 && primarySession && (
               <div data-tour="reg-waitlist-sessions">
                 <div className={isComparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
-                  <CssStackedHorizontalBarChart
+                  <StackedHorizontalBarChart
                     data={primarySession.data}
                     segments={primarySession.segments}
                     title={
@@ -381,7 +382,7 @@ export default function WaitlistAnalysis() {
                     }
                   />
                   {isComparing && compSession && (
-                    <CssStackedHorizontalBarChart
+                    <StackedHorizontalBarChart
                       data={compSession.data}
                       segments={compSession.segments}
                       title={`${compareYear} Waitlist by Session`}
@@ -420,7 +421,7 @@ export default function WaitlistAnalysis() {
                     {data.by_grade.length > 0 && primaryGrade.length > 0 && (
                       <>
                         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                          <CssStackedHorizontalBarChart
+                          <StackedHorizontalBarChart
                             data={primaryGrade}
                             segments={WAITLIST_GRADE_SEGMENTS}
                             title={`${currentYear} Grade Distribution`}
@@ -441,7 +442,7 @@ export default function WaitlistAnalysis() {
                             }}
                           />
                           {compGrade.length > 0 && (
-                            <CssStackedHorizontalBarChart
+                            <StackedHorizontalBarChart
                               data={compGrade}
                               segments={WAITLIST_GRADE_SEGMENTS}
                               title={`${compareYear} Grade Distribution`}
@@ -500,7 +501,7 @@ export default function WaitlistAnalysis() {
                 ) : (
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     {data.by_grade.length > 0 && primaryGrade.length > 0 && (
-                      <CssStackedHorizontalBarChart
+                      <StackedHorizontalBarChart
                         data={primaryGrade}
                         segments={WAITLIST_GRADE_SEGMENTS}
                         title="Grade Distribution"

@@ -17,6 +17,7 @@ import { ChartSideTable } from './ChartSideTable'
 import { SliceTooltip, SLICE_TOOLTIP_WRAPPER } from './SliceTooltip'
 import { genderDisplayName } from '../../kit/genderIdentity'
 import { nestedGenderRings, type DonutPart, type OuterSlice, type Slice } from './nestedGenderRings'
+import { CHART_CARD } from '../../kit/charts/chartLook'
 
 export type { DonutPart } from './nestedGenderRings'
 
@@ -79,7 +80,7 @@ export function NestedGenderDonut({
               cy="50%"
               innerRadius={DONUT.inner[0]}
               outerRadius={DONUT.inner[1]}
-              stroke="hsl(var(--card))"
+              stroke={CHART_CARD}
               onClick={(_, i) => open(inner[i])}
               style={{ cursor: onSegmentClick ? 'pointer' : undefined }}
             >
@@ -95,7 +96,7 @@ export function NestedGenderDonut({
               cy="50%"
               innerRadius={DONUT.outer[0]}
               outerRadius={DONUT.outer[1]}
-              stroke="hsl(var(--card))"
+              stroke={CHART_CARD}
               onClick={(_, i) => open(outer[i])}
               style={{ cursor: onSegmentClick ? 'pointer' : undefined }}
             >

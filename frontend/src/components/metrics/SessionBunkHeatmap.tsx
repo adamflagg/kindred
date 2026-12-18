@@ -19,6 +19,8 @@ import { formatRate } from '../../utils/numberFormat'
 import { getRetentionCellColor as getCellColor } from '../../utils/retentionColors'
 import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
+import { HEAT_TONE } from '../../kit/charts/chartLook'
+import { KeyRow, KeySwatch } from '../../kit/Legend'
 
 type BunkCategory = 'boys' | 'girls' | 'ag'
 
@@ -290,21 +292,28 @@ export function SessionBunkHeatmap({
       </div>
 
       {/* Legend */}
-      <div className="mt-4 flex items-center gap-3 text-xs" data-tour="retention-bunks-legend">
-        <span className="text-muted-foreground">Retention:</span>
-        <span className="flex items-center gap-1">
-          <span className="inline-block h-3 w-3 rounded bg-red-600/80" />
-          Low (&lt;40%)
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="inline-block h-3 w-3 rounded bg-amber-500/80" />
-          Mid (40-60%)
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="inline-block h-3 w-3 rounded bg-emerald-600/80" />
-          High (&ge;60%)
-        </span>
-      </div>
+      <KeyRow
+        variant="heat"
+        lead="Retention:"
+        tour="retention-bunks-legend"
+        items={[
+          {
+            key: 'low',
+            swatch: <KeySwatch shape="heat" tone={HEAT_TONE.low} />,
+            label: 'Low (<40%)',
+          },
+          {
+            key: 'mid',
+            swatch: <KeySwatch shape="heat" tone={HEAT_TONE.mid} />,
+            label: 'Mid (40-60%)',
+          },
+          {
+            key: 'high',
+            swatch: <KeySwatch shape="heat" tone={HEAT_TONE.high} />,
+            label: 'High (≥60%)',
+          },
+        ]}
+      />
     </div>
   )
 }

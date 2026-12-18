@@ -28,6 +28,8 @@ import {
   LanderStatusHead,
   type LanderTone,
 } from '../kit/Lander'
+import { KEY_ICON_TONE } from '../kit/charts/chartLook'
+import { KeyRow, KeySwatch } from '../kit/Legend'
 import { getCampNameShort } from '../config/branding'
 import { isMainSession, isEmbeddedSession } from '../utils/sessionTypePredicates'
 import { liveOnly } from '../utils/retired'
@@ -748,18 +750,21 @@ export default function SessionList() {
       </div>
 
       {/* Legend */}
-      <div className="flex justify-center px-4">
-        <div className="text-muted-foreground inline-flex items-center gap-4 text-[10px] sm:gap-6 sm:text-xs">
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <Tent className="text-forest-600 dark:text-forest-400 h-3 w-3 sm:h-3.5 sm:w-3.5" />
-            <span>Full Session</span>
-          </div>
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <Clock className="h-3 w-3 text-amber-500 sm:h-3.5 sm:w-3.5 dark:text-amber-400" />
-            <span>Embedded</span>
-          </div>
-        </div>
-      </div>
+      <KeyRow
+        variant="icons"
+        items={[
+          {
+            key: 'full',
+            swatch: <KeySwatch shape="icon" icon={Tent} tone={KEY_ICON_TONE.forest} />,
+            label: 'Full Session',
+          },
+          {
+            key: 'embedded',
+            swatch: <KeySwatch shape="icon" icon={Clock} tone={KEY_ICON_TONE.amber} />,
+            label: 'Embedded',
+          },
+        ]}
+      />
     </div>
   )
 }

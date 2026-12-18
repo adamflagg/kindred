@@ -322,6 +322,12 @@ A season older than the prior season N−1 of the configured season N is closed 
 ## Inline pager
 
 - Captured, provisional (C1): `PagerInline` (`kit/PagerInline.tsx`); new code uses `Pagination` unless it needs the inline count-and-chevrons form.
+
+## Charts and legends
+
+- Captured, provisional (C1): `VerticalBarChart`, `VerticalGroupedBarChart`, `VerticalStackedBarChart`, `HorizontalBarChart`, `StackedHorizontalBarChart`, the axis, gridline, hover and tooltip parts of `kit/charts/chartUtils.ts`, `LiveDots`, `LiveLabelText`, `ChartTooltipCard`, the bars in `kit/charts/Bars.tsx` (`TrackBar`, `RatioBar`, `FillMeter`, `DivergingBar`, `SpendMeter`), `ChartLegend`, `KeyRow`, `KeySwatch`, `HeroKeyRow`, `HeroKeyButton` (`kit/Legend.tsx`), and `LegendGuideButton`, `LegendGuideEntry` (`kit/LegendGuide.tsx`); new code uses `SwatchLegend` and `HeroBar`, the final pieces, where they fit.
+- Every colour a module hands a chart comes from `kit/charts/chartLook.ts` (`CHART_HUE`, `CHART_INK`, the palettes and tones), held there by the `chartColor` ratchet. Recharts compositions stay module code that reads those values; the kit charts' own default colours are left for C2. Consolidation is C2.
+
 ---
 
 ## Adding to the kit
@@ -353,6 +359,7 @@ Owner rulings, 2026-12-10 (they replace the earlier "three futures" for other mo
 | `nativeDetails` | each `<details>` | `DisclosureDetails` |
 | `rawKbd` | each `<kbd>` | `Keycap` |
 | `rawDl` | each `<dl>` | `KeyValueList` |
+| `chartColor` | a string literal that opens with a colour (hex, `hsl(`, `rgb(`) in a file that imports Recharts or `kit/charts/` | `kit/charts/chartLook.ts` |
 | `provisional` | provisional registry entries, per registry file and family | a final kit piece (C2); a family's count only falls once it is captured |
 
 Raw type sizes, raw colours themselves (only their missing dark partner counts today), spacing, corners and pixel-exact values join after the look-setting pass; checkboxes, radios, toggles, confirms, toasts, charts and spinners join once the kit has them.

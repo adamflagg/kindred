@@ -39,6 +39,7 @@ import toast from 'react-hot-toast'
 import { formatDistanceToNow } from 'date-fns'
 
 import { Modal } from '../../kit/Modal'
+import { TrackBar } from '../../kit/charts/Bars'
 import { syncService } from '../../services/sync'
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
 import { FAMILY_CAMP_REFRESH_CHAIN, useSyncSequenceRun } from '../../hooks/useSyncSequenceRun'
@@ -131,17 +132,12 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
           <Loader2 className="h-3 w-3 flex-shrink-0 animate-spin" />
           Refreshing housing — {formatRemaining(run.remainingSeconds)}
         </span>
-        <div
-          className="bg-muted h-1.5 w-40 overflow-hidden rounded-full"
-          role="progressbar"
-          aria-label="Housing refresh progress"
-          aria-valuenow={percent}
-        >
-          <div
-            className="bg-primary h-1.5 rounded-full transition-all"
-            style={{ width: `${percent}%` }}
-          />
-        </div>
+        <TrackBar
+          variant="progress"
+          pct={percent}
+          tone="primary"
+          label="Housing refresh progress"
+        />
       </div>
     )
   }

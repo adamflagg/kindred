@@ -5,19 +5,10 @@
  * components (required by react-refresh/only-export-components).
  */
 
-// Unified palette: each cm_id gets one color regardless of source/target side
-export const SESSION_COLORS = [
-  '#059669',
-  '#2563eb',
-  '#7c3aed',
-  '#d97706',
-  '#dc2626',
-  '#0891b2',
-  '#c026d3',
-  '#65a30d',
-]
+import { SESSION_PALETTE, SESSION_PALETTE_NONE } from '../../kit/charts/chartLook'
 
-export const DID_NOT_RETURN_COLOR = '#9ca3af'
+// Unified palette: each cm_id gets one color regardless of source/target side (SESSION_PALETTE)
+export const DID_NOT_RETURN_COLOR = SESSION_PALETTE_NONE
 
 /** Build a map from CampMinder session ID to a palette color. */
 export function buildCmIdColorMap(nodes: Array<{ cmId: number | null }>): Map<number, string> {
@@ -26,7 +17,7 @@ export function buildCmIdColorMap(nodes: Array<{ cmId: number | null }>): Map<nu
   for (const node of nodes) {
     if (node.cmId != null && !map.has(node.cmId)) {
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- modulo of non-empty constant array always produces valid index
-      map.set(node.cmId, SESSION_COLORS[colorIdx % SESSION_COLORS.length]!)
+      map.set(node.cmId, SESSION_PALETTE[colorIdx % SESSION_PALETTE.length]!)
       colorIdx++
     }
   }

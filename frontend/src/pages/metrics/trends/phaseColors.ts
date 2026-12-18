@@ -1,5 +1,7 @@
+import { CHART_HUE } from '../../../kit/charts/chartLook'
+
 export const PHASE_COLORS: Record<string, string> = {
-  priority: 'hsl(270, 60%, 55%)',
-  early: 'hsl(200, 70%, 50%)',
-  open: 'hsl(140, 60%, 40%)',
+  priority: CHART_HUE.violet,
+  early: CHART_HUE.blue,
+  open: CHART_HUE.leaf,
 }

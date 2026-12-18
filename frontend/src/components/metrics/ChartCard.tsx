@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { VerticalYAxis, VerticalXAxis } from './cssChartUtils'
-import { ChartLegend } from './ChartLegend'
+import { VerticalYAxis, VerticalXAxis } from '../../kit/charts/chartUtils'
+import { ChartLegend } from '../../kit/Legend'
 
 export interface ChartCardYAxis {
   ticks: number[]

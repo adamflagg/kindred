@@ -10,7 +10,7 @@ import type { ReportColumn, ReportRow, ReportValue } from '../../../../kit/repor
 import type { ReportHeading } from '../../../../kit/report'
 import { REPORT_DESC, REPORT_TITLE } from '../../../../kit/reportStyles'
 import { poolBar, type PoolCardModel } from '../budgetCards'
-import { AMBER_STRIPES, ROUND_SWATCH } from '../RoundsBudgetBar'
+import { SpendMeter } from '../../../../kit/charts/Bars'
 import { REGISTRY_NOTE, PAGE_NOTE } from './scenarioNotes'
 import { CHANGE_LESS, CHANGE_MORE } from './scenarioStyles'
 import {
@@ -69,33 +69,14 @@ function UsedMeter({
   const allocated = card.allocated ?? 0
   const used = allocated > 0 ? Math.round((100 * (card.committed ?? 0)) / allocated) : 0
   return (
-    <div
-      className="relative mt-1.5 h-2 min-w-[90px]"
+    <SpendMeter
       title={`${String(used)}% of the pool's allocation · the dotted tick is where ${fromName} sits`}
-    >
-      <div className="bg-muted relative h-2 overflow-hidden rounded-full">
-        {bar.fills.map((fill) => (
-          <i
-            key={fill.round}
-            className={`absolute inset-y-0 ${ROUND_SWATCH[fill.round]}`}
-            style={{ left: `${String(fill.leftPct)}%`, width: `${String(fill.widthPct)}%` }}
-          />
-        ))}
-        {bar.overLeftPct !== null && (
-          <i
-            className={`absolute inset-y-0 ${AMBER_STRIPES}`}
-            style={{ left: `${String(bar.overLeftPct)}%`, width: `${String(bar.overWidthPct)}%` }}
-          />
-        )}
-      </div>
-      {ghostPct !== null && (
-        <b
-          data-testid="spend-ghost"
-          className="border-muted-foreground absolute -top-[3px] -bottom-[3px] border-l-2 border-dotted"
-          style={{ left: `${String(ghostPct)}%` }}
-        />
-      )}
-    </div>
+      fills={bar.fills.map((f) => ({ round: f.round, leftPct: f.leftPct, widthPct: f.widthPct }))}
+      over={
+        bar.overLeftPct !== null ? { leftPct: bar.overLeftPct, widthPct: bar.overWidthPct } : null
+      }
+      ghostPct={ghostPct}
+    />
   )
 }
 

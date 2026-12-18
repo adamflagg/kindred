@@ -4,7 +4,7 @@
  * rule the approved mock states on its page.
  */
 import { describe, it, expect } from 'vitest'
-import { AXIS_LABEL_MAX_PX } from '../components/metrics/cssChartUtils'
+import { AXIS_LABEL_MAX_PX } from '../kit/charts/chartUtils'
 import {
   AXIS_LABEL_CHAR_BUDGET,
   chartAxisLabels,

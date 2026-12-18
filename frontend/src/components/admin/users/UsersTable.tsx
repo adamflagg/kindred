@@ -6,6 +6,7 @@ import { useAuth } from '../../../contexts/AuthContext'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { Permission } from '../../../constants/permissions'
 import { PagerInline } from '../../../kit/PagerInline'
+import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import {
   bucketCounts,
   canOpenUserDrawer,
@@ -110,20 +111,31 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
           </span>
         )}
         {canSeeLastLogin && (
-          <span className="text-muted-foreground ml-auto flex items-center gap-3 text-xs">
-            <span className="flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" /> this week
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="bg-muted-foreground/40 h-2 w-2 rounded-full" /> 8–45 days
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-amber-500" /> 45+ days
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="border-muted-foreground/60 h-2 w-2 rounded-full border" /> never
-            </span>
-          </span>
+          <KeyRow
+            variant="freshness"
+            items={[
+              {
+                key: 'fresh',
+                swatch: <KeySwatch shape="pip" tone={FRESH_DOT['fresh'] ?? ''} />,
+                label: 'this week',
+              },
+              {
+                key: 'mid',
+                swatch: <KeySwatch shape="pip" tone={FRESH_DOT[''] ?? ''} />,
+                label: '8–45 days',
+              },
+              {
+                key: 'stale',
+                swatch: <KeySwatch shape="pip" tone={FRESH_DOT['stale'] ?? ''} />,
+                label: '45+ days',
+              },
+              {
+                key: 'never',
+                swatch: <KeySwatch shape="pip" tone={FRESH_DOT['never'] ?? ''} />,
+                label: 'never',
+              },
+            ]}
+          />
         )}
         <PagerInline
           testId="users-pager"
@@ -246,7 +258,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                           className={`${TD} text-muted-foreground`}
                         >
                           <span className="flex items-center gap-1.5">
-                            <span className={`h-2 w-2 rounded-full ${FRESH_DOT[fresh] ?? ''}`} />
+                            <KeySwatch shape="pip" tone={FRESH_DOT[fresh] ?? ''} />
                             {lastSeen
                               ? formatDistanceToNow(new Date(lastSeen.replace(' ', 'T')), {
                                   addSuffix: true,

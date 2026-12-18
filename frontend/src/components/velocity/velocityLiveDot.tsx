@@ -3,8 +3,8 @@
  * (LiveMark holds the SVG pieces shared with Pace). Recharts hands the point's pixel position in.
  */
 import type { ReactElement } from 'react'
-import { LiveLabelText } from './LiveMark'
-import type { LiveLabelLine } from './velocityLive'
+import { LiveLabelText } from '../../kit/charts/LiveMark'
+import type { LiveLabelLine } from '../../kit/charts/LiveMark'
 
 export function velocityLiveDot({
   color,

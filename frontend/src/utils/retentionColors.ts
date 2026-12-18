@@ -3,9 +3,11 @@
  *
  * Green (>=60%), amber (40-60%), red (<40%).
  */
+import { HEAT_TONE } from '../kit/charts/chartLook'
+
 export function getRetentionCellColor(rate: number): string {
   const pct = Math.round(rate * 100)
-  if (pct >= 60) return 'bg-emerald-600/80 text-white'
-  if (pct >= 40) return 'bg-amber-500/80 text-white'
-  return 'bg-red-600/80 text-white'
+  if (pct >= 60) return `${HEAT_TONE.high} text-white`
+  if (pct >= 40) return `${HEAT_TONE.mid} text-white`
+  return `${HEAT_TONE.low} text-white`
 }

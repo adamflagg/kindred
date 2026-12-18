@@ -4,14 +4,6 @@ import { formatCount, formatPercent } from './numberFormat'
  * Shared constants and utilities used by both VelocityPage and CancellationVelocityPage.
  */
 
-export const PRIOR_YEAR_COLORS = [
-  'hsl(220, 60%, 65%)',
-  'hsl(280, 50%, 60%)',
-  'hsl(35, 70%, 55%)',
-  'hsl(340, 55%, 60%)',
-  'hsl(180, 50%, 45%)',
-]
-
 /**
  * Format a Recharts <LabelList> value as a separated count.
  * Recharts passes `value` as `unknown` (number | string | undefined depending on data shape).

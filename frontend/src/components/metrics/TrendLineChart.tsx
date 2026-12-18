@@ -18,7 +18,8 @@ import {
 import { useMemo, type ReactNode } from 'react'
 import type { YearMetrics } from '../../types/metrics'
 import { ChartCard } from './ChartCard'
-import { getNiceTicks, calculateVerticalLayout, computeCoverageBands } from './cssChartUtils'
+import { getNiceTicks, calculateVerticalLayout } from '../../kit/charts/chartUtils'
+import { computeCoverageBands } from './coverageBands'
 import { formatLabelListValue, formatLabelListPercent } from '../../utils/chartFormatters'
 import {
   GENDER_IDENTITY_GROUPS,
@@ -26,13 +27,15 @@ import {
   genderIdentityColor,
 } from '../../kit/genderIdentity'
 import { groupCounts } from './genderNotes'
+import { CHART_GRID, CHART_HUE, CHART_INK } from '../../kit/charts/chartLook'
+import { ChartTooltipCard } from '../../kit/charts/ChartTooltipCard'
 
 const COLORS = {
-  total: 'hsl(160, 100%, 35%)', // Primary green
-  new: 'hsl(200, 70%, 50%)', // Blue
-  returning: 'hsl(42, 92%, 50%)', // Gold
-  cancelled: 'hsl(0, 70%, 50%)', // Red
-  cancellation_rate: 'hsl(0, 70%, 50%)', // Red
+  total: CHART_HUE.green, // Primary green
+  new: CHART_HUE.blue, // Blue
+  returning: CHART_HUE.gold, // Gold
+  cancelled: CHART_HUE.red, // Red
+  cancellation_rate: CHART_HUE.red, // Red
 }
 
 interface TrendLineChartProps {
@@ -164,7 +167,7 @@ export function TrendLineChart({
   }) => {
     if (active && payload?.length) {
       return (
-        <div className="bg-card border-border rounded-lg border p-3 shadow-lg">
+        <ChartTooltipCard>
           <p className="text-foreground mb-2 font-medium">{label}</p>
           {payload.map((entry, index) => (
             <p key={index} className="text-sm" style={{ color: entry.color }}>
@@ -176,7 +179,7 @@ export function TrendLineChart({
               </span>
             </p>
           ))}
-        </div>
+        </ChartTooltipCard>
       )
     }
     return null
@@ -222,7 +225,7 @@ export function TrendLineChart({
           margin={{ top: 16, right: 20, left: 0, bottom: 0 }}
           style={{ overflow: 'visible' }}
         >
-          <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+          <CartesianGrid {...CHART_GRID} />
           <XAxis hide height={0} dataKey="year" />
           <YAxis hide width={0} domain={[0, axisMax]} ticks={ticks} />
           <Tooltip content={<CustomTooltip />} />
@@ -242,7 +245,7 @@ export function TrendLineChart({
                 dataKey="total"
                 position="top"
                 className="text-xs"
-                fill="hsl(var(--muted-foreground))"
+                fill={CHART_INK}
                 formatter={formatLabelListValue}
               />
             </Line>
@@ -264,7 +267,7 @@ export function TrendLineChart({
                   dataKey="new"
                   position="top"
                   className="text-xs"
-                  fill="hsl(var(--muted-foreground))"
+                  fill={CHART_INK}
                   formatter={formatLabelListValue}
                 />
               </Line>
@@ -282,7 +285,7 @@ export function TrendLineChart({
                   dataKey="returning"
                   position="bottom"
                   className="text-xs"
-                  fill="hsl(var(--muted-foreground))"
+                  fill={CHART_INK}
                   formatter={formatLabelListValue}
                 />
               </Line>
@@ -309,7 +312,7 @@ export function TrendLineChart({
                     dataKey={group}
                     position={i === 0 ? 'top' : 'bottom'}
                     className="text-xs"
-                    fill="hsl(var(--muted-foreground))"
+                    fill={CHART_INK}
                     formatter={formatLabelListValue}
                   />
                 )}
@@ -332,7 +335,7 @@ export function TrendLineChart({
                 dataKey="cancellation_rate"
                 position="top"
                 className="text-xs"
-                fill="hsl(var(--muted-foreground))"
+                fill={CHART_INK}
                 formatter={formatLabelListPercent}
               />
             </Line>

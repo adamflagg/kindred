@@ -13,11 +13,27 @@
  */
 import { Link, useLocation } from 'react-router'
 import { DefRef } from '../../../kit/DefinitionNotes'
-import { niceTop } from '../../../kit/BurnUp'
+import {
+  AREA_FILL,
+  DAY_MS,
+  FONT,
+  H,
+  INK,
+  MONTHS,
+  PAD,
+  POSTED_FILL,
+  POSTED_STROKE,
+  RULE,
+  STRONG,
+  W,
+  niceTop,
+} from '../../../kit/BurnUp'
+import { FOREST_FILL } from '../../../kit/charts/chartLook'
+import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import { KIT_CARD_HEADING, KIT_EMPTY, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { formatCount } from '../../../utils/numberFormat'
 import type { VelocityResponse } from '../../../types/velocity'
-import { LiveDots, LiveLabelText } from '../../../components/velocity/LiveMark'
+import { LiveDots, LiveLabelText } from '../../../kit/charts/LiveMark'
 import {
   liveLabelLines,
   storedCountAsOf,
@@ -26,15 +42,6 @@ import {
 import { analyticsHref, type PacePrior } from './todayModel'
 import { FoldedFigure } from './todayParts'
 
-const W = 300
-const H = 150
-const PAD = { left: 38, right: 8, top: 12, bottom: 20 }
-const FONT = 10.5
-const INK = 'var(--color-muted-foreground)'
-const STRONG = 'var(--color-foreground)'
-const RULE = 'var(--color-border)'
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const DAY_MS = 86_400_000
 const LABEL_W = 110
 
 interface Point {
@@ -159,12 +166,12 @@ function PaceChart({
             {m.label}
           </text>
         ))}
-        <path d={area} className="fill-forest-300 dark:fill-forest-500" fillOpacity={0.3} />
+        <path d={area} className={AREA_FILL} fillOpacity={0.3} />
         <path
           d={line}
           data-line="current"
           fill="none"
-          className="stroke-forest-700 dark:stroke-forest-400"
+          className={POSTED_STROKE}
           strokeWidth={2.5}
         />
         <line
@@ -185,7 +192,7 @@ function PaceChart({
               y1={dy}
               x2={x(live.x)}
               y2={y(live.enrolled)}
-              className="stroke-forest-700 dark:stroke-forest-400"
+              className={POSTED_STROKE}
               strokeWidth={2.5}
               strokeDasharray="4 3"
             />
@@ -193,12 +200,12 @@ function PaceChart({
               stored={{ x: dx, y: dy }}
               live={{ x: x(live.x), y: y(live.enrolled) }}
               r={3.5}
-              fillClass="fill-forest-700 dark:fill-forest-400"
-              strokeClass="stroke-forest-700 dark:stroke-forest-400"
+              fillClass={POSTED_FILL}
+              strokeClass={POSTED_STROKE}
             />
           </>
         ) : (
-          <circle cx={dx} cy={dy} r={3.5} className="fill-forest-700 dark:fill-forest-400" />
+          <circle cx={dx} cy={dy} r={3.5} className={POSTED_FILL} />
         )}
         <text x={lx} y={ly} textAnchor={anchor} fontSize={FONT} fontWeight={700} fill={STRONG}>
           {/* After a missed nightly the stored count is not today's: name its date (OD-48) */}
@@ -236,23 +243,33 @@ function PaceChart({
             </text>
           ))}
       </svg>
-      <div className="text-muted-foreground mt-0.5 flex flex-wrap gap-x-3.5 text-[12px] leading-4">
-        <span className="whitespace-nowrap">
-          <i className="bg-forest-700 dark:bg-forest-400 mr-1 inline-block h-[3px] w-3.5 rounded-sm align-middle" />
-          {String(year)}
-        </span>
-        {/* owner, 2026-12-08 (#3455 call 6): the legend names what the "{year}: N" by today's count is */}
-        {priorNow != null && (
-          <span className="whitespace-nowrap">
-            {String(priorYear)} same day (these sessions): {formatCount(priorNow)}
-          </span>
-        )}
-        {priorFinal != null && (
-          <span className="whitespace-nowrap">
-            {String(priorYear)} final {formatCount(priorFinal)}
-          </span>
-        )}
-      </div>
+      {/* owner, 2026-12-08 (#3455 call 6): the legend names what the "{year}: N" by today's count is */}
+      <KeyRow
+        variant="pace"
+        items={[
+          {
+            key: 'year',
+            swatch: <KeySwatch shape="dash" tone={FOREST_FILL} />,
+            label: String(year),
+          },
+          ...(priorNow != null
+            ? [
+                {
+                  key: 'prior-now',
+                  label: `${String(priorYear)} same day (these sessions): ${formatCount(priorNow)}`,
+                },
+              ]
+            : []),
+          ...(priorFinal != null
+            ? [
+                {
+                  key: 'prior-final',
+                  label: `${String(priorYear)} final ${formatCount(priorFinal)}`,
+                },
+              ]
+            : []),
+        ]}
+      />
     </>
   )
 }

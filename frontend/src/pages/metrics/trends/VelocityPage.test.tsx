@@ -213,7 +213,6 @@ vi.mock('./phaseColors', () => ({
 }))
 
 vi.mock('../../../utils/chartFormatters', () => ({
-  PRIOR_YEAR_COLORS: ['#aaa'],
   formatDateShort: (s: string) => s,
   priorYearDailyDateLabel: () => null,
 }))

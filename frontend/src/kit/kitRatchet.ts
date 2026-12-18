@@ -18,6 +18,7 @@ export type SourceMeasure =
   | 'nativeDetails'
   | 'rawKbd'
   | 'rawDl'
+  | 'chartColor'
 export type Measure = SourceMeasure | 'provisional'
 
 export const SOURCE_MEASURES: readonly SourceMeasure[] = [
@@ -29,6 +30,7 @@ export const SOURCE_MEASURES: readonly SourceMeasure[] = [
   'nativeDetails',
   'rawKbd',
   'rawDl',
+  'chartColor',
 ]
 
 export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
@@ -43,6 +45,7 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   nativeDetails: 'DisclosureDetails',
   rawKbd: 'Keycap',
   rawDl: 'KeyValueList',
+  chartColor: 'a kit chart colour (kit/charts/chartLook.ts: CHART_HUE, CHART_INK, the palettes)',
   provisional: 'a final kit piece (C2 merges it or marks it final)',
 }
 
@@ -118,6 +121,10 @@ const IMPORTS_DOWNLOAD_CSV =
   /import\s*\{[^}]*\bdownloadCsv\b[^}]*\}\s*from\s*['"][^'"]*\butils\/csvExport['"]/
 const CALLS_DOWNLOAD_CSV = /\bdownloadCsv\(/
 const USES_KIT_CSV = /\b(CsvButton|useReportExport)\b/
+/** A file that draws a chart: it imports Recharts, or anything under kit/charts/. */
+const DRAWS_CHART = /\b(?:from|import)\s*['"](?:recharts|[^'"]*\bkit\/charts\/[^'"]*)['"]/
+/** A string literal that opens with a colour: hex, hsl()/hsla() (var() inks included) or rgb()/rgba(). */
+const COLOUR_LITERAL = /['"`](?:#[0-9a-fA-F]{3,8}\b|hsla?\(|rgba?\()/g
 
 /** Parse a file once; stripComments and the dark-mode count both read this tree. */
 function parse(source: string, path: string): ts.SourceFile {
@@ -439,6 +446,8 @@ export function countHits(measure: SourceMeasure, source: string, path: string):
       return jsx ? (code.match(RAW_KBD)?.length ?? 0) : 0
     case 'rawDl':
       return jsx ? (code.match(RAW_DL)?.length ?? 0) : 0
+    case 'chartColor':
+      return DRAWS_CHART.test(code) ? (code.match(COLOUR_LITERAL)?.length ?? 0) : 0
   }
 }
 

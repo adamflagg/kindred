@@ -9,7 +9,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import WaitlistAnalysis from './WaitlistAnalysis'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
-import { SESSION_LABEL_WIDTH } from '../../../components/metrics/cssChartUtils'
+import { SESSION_LABEL_WIDTH } from '../../../kit/charts/chartUtils'
 
 // Mock data matching the WaitlistMetrics interface
 const mockWaitlistData = {

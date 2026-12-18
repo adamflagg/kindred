@@ -27,6 +27,7 @@ def _baseline(captured: list[str] | None = None, **measures: dict[str, int]) -> 
         "nativeDetails": {},
         "rawKbd": {},
         "rawDl": {},
+        "chartColor": {},
         "provisional": {},
         "capturedFamilies": captured if captured is not None else [],
     }
@@ -88,8 +89,8 @@ def test_a_boolean_count_fails(tmp_path: Path) -> None:
             "head",
             _baseline(),
             '{"nativeSelect": {"a.tsx": true}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}, '
-            '"darkUnpaired": {}, "nativeDetails": {}, "rawKbd": {}, "rawDl": {}, "provisional": {}, '
-            '"capturedFamilies": []}',
+            '"darkUnpaired": {}, "nativeDetails": {}, "rawKbd": {}, "rawDl": {}, "chartColor": {}, '
+            '"provisional": {}, "capturedFamilies": []}',
         ),
         ("base", '{"nativeSelect": {"a.tsx": true}}', _baseline()),
     ):
@@ -134,6 +135,24 @@ def test_dark_unpaired_joins_against_a_base_that_predates_it(tmp_path: Path) -> 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "::notice::kit ratchet: darkUnpaired is new" in result.stdout
     assert "darkUnpaired=4" in result.stdout
+
+
+def test_chart_color_joins_against_a_base_that_predates_it(tmp_path: Path) -> None:
+    # The PR that adds chartColor (kit capture 11): main's baseline has no chartColor yet.
+    base = _baseline(rawTable={"a.tsx": 1})
+    del base["chartColor"]
+    head = _baseline(rawTable={"a.tsx": 1})
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "::notice::kit ratchet: chartColor is new" in result.stdout
+
+
+def test_a_head_without_chart_color_fails(tmp_path: Path) -> None:
+    head = _baseline()
+    del head["chartColor"]
+    result = _run(tmp_path, _baseline(), head)
+    assert result.returncode == 1
+    assert "chartColor" in result.stdout
 
 
 def test_a_head_that_drops_a_base_measure_fails(tmp_path: Path) -> None:

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { getYearColor, YEAR_PALETTE } from '../yearColors'
+import { getYearColor } from '../yearColors'
+import { YEAR_PALETTE } from '../../kit/charts/chartLook'
 
 describe('getYearColor', () => {
   it('returns Gold for the most recent year (offset 0)', () => {

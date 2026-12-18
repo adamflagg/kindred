@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { TrendLineChart } from './TrendLineChart'
-import { computeCoverageBands } from './cssChartUtils'
+import { computeCoverageBands } from './coverageBands'
 import type { YearMetrics } from '../../types/metrics'
 
 let capturedStrokeLinecaps: string[] = []

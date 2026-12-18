@@ -7,7 +7,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { sessionName } from '../../../utils/sessionName'
-import { SESSION_LABEL_WIDTH, calculateBarSizing } from '../../../components/metrics/cssChartUtils'
+import { SESSION_LABEL_WIDTH, calculateBarSizing } from '../../../kit/charts/chartUtils'
 import { cancelSessionChartHeight, transformCancelSessionData } from './CancellationAnalysis'
 import { transformWaitlistSessionData, waitlistSessionChartHeight } from './WaitlistAnalysis'
 
