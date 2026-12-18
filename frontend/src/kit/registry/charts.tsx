@@ -1,6 +1,6 @@
 import type { KitEntry } from './types'
 import type { KitFamily } from './families'
-import { createRef } from 'react'
+import { createRef, type ReactNode } from 'react'
 import { CHART_HUE } from '../charts/chartLook'
 import {
   ColumnHoverOverlay,
@@ -15,12 +15,210 @@ import { StackedHorizontalBarChart } from '../charts/StackedHorizontalBarChart'
 import { VerticalBarChart } from '../charts/VerticalBarChart'
 import { VerticalGroupedBarChart } from '../charts/VerticalGroupedBarChart'
 import { VerticalStackedBarChart } from '../charts/VerticalStackedBarChart'
-import { ChartLegend } from '../Legend'
+import { Lock } from 'lucide-react'
+import {
+  ChartLegend,
+  HeroKeyButton,
+  HeroKeyRow,
+  KeyRow,
+  KeySwatch,
+  type KeyRowVariant,
+  type KeySwatchShape,
+} from '../Legend'
+import { AVAIL_TONE, HEAT_TONE, HERO_KEY_TONE, KEY_ICON_TONE } from '../charts/chartLook'
 
 const TICKS = [0, 25, 50, 75, 100]
 const AREA = { position: 'relative', height: 120, width: 240, border: '1px solid #ccc' } as const
 const SESSIONS = ['Session A', 'Session B', 'Session C']
 const tooltipRef = createRef<HTMLDivElement>()
+
+const KEY_ROWS: ReadonlyArray<{
+  readonly variant: KeyRowVariant
+  readonly origin: string
+  readonly note: string
+  readonly specimen: () => ReactNode
+}> = [
+  {
+    variant: 'heat',
+    origin: 'frontend/src/components/metrics/SessionBunkHeatmap.tsx',
+    note: 'three-step heat legend under a grid',
+    specimen: () => (
+      <KeyRow
+        variant="heat"
+        items={[
+          { key: 'low', swatch: <KeySwatch shape="heat" tone={HEAT_TONE.low} />, label: 'Low' },
+          { key: 'high', swatch: <KeySwatch shape="heat" tone={HEAT_TONE.high} />, label: 'High' },
+        ]}
+      />
+    ),
+  },
+  {
+    variant: 'availability',
+    origin: 'frontend/src/pages/metrics/registration/SessionAvailability.tsx',
+    note: 'four availability boxes, wrapping',
+    specimen: () => (
+      <KeyRow
+        variant="availability"
+        items={[
+          { key: 'open', swatch: <KeySwatch shape="box" tone={AVAIL_TONE.open} />, label: 'Open' },
+          { key: 'full', swatch: <KeySwatch shape="box" tone={AVAIL_TONE.full} />, label: 'Full' },
+        ]}
+      />
+    ),
+  },
+  {
+    variant: 'phase',
+    origin: 'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
+    note: 'phase bands and lines, muted labels',
+    specimen: () => (
+      <KeyRow
+        variant="phase"
+        items={[
+          {
+            key: 'band',
+            swatch: <KeySwatch shape="band" color={CHART_HUE.blue} />,
+            label: 'Early',
+          },
+          {
+            key: 'line',
+            swatch: <KeySwatch shape="line" color={CHART_HUE.rose} />,
+            label: 'Deadline',
+          },
+        ]}
+      />
+    ),
+  },
+  {
+    variant: 'icons',
+    origin: 'frontend/src/components/SessionList.tsx',
+    note: 'centred icon key, smaller on narrow screens',
+    specimen: () => (
+      <KeyRow
+        variant="icons"
+        items={[
+          {
+            key: 'lock',
+            swatch: <KeySwatch shape="icon" icon={Lock} tone={KEY_ICON_TONE.forest} />,
+            label: 'Locked',
+          },
+        ]}
+      />
+    ),
+  },
+  {
+    variant: 'pace',
+    origin: 'frontend/src/pages/metrics/today/PaceCard.tsx',
+    note: 'pace lines, no-wrap items',
+    specimen: () => (
+      <KeyRow
+        variant="pace"
+        lead="Pace:"
+        items={[
+          { key: 'a', swatch: <KeySwatch shape="dash" tone="bg-forest-500" />, label: 'On track' },
+        ]}
+      />
+    ),
+  },
+  {
+    variant: 'freshness',
+    origin: 'frontend/src/components/admin/users/UsersTable.tsx',
+    note: 'inline span key pushed right, one space before the label',
+    specimen: () => (
+      <KeyRow
+        variant="freshness"
+        items={[
+          { key: 'a', swatch: <KeySwatch shape="pip" tone="bg-emerald-500" />, label: 'this week' },
+        ]}
+      />
+    ),
+  },
+]
+
+const KEY_SWATCHES: ReadonlyArray<{
+  readonly shape: KeySwatchShape
+  readonly tone?: string
+  readonly color?: string
+}> = [
+  { shape: 'heat', tone: HEAT_TONE.mid },
+  { shape: 'box', tone: AVAIL_TONE.limited },
+  { shape: 'band', color: CHART_HUE.blue },
+  { shape: 'line', color: CHART_HUE.rose },
+  { shape: 'dot', tone: 'bg-emerald-500' },
+  { shape: 'pip', tone: 'bg-emerald-500' },
+  { shape: 'key', tone: HERO_KEY_TONE.done },
+  { shape: 'dash', tone: 'bg-forest-500' },
+  { shape: 'icon', tone: KEY_ICON_TONE.amber },
+]
+
+const SWATCH_ORIGIN: Record<KeySwatchShape, string[]> = {
+  heat: ['frontend/src/components/metrics/SessionBunkHeatmap.tsx'],
+  box: ['frontend/src/pages/metrics/registration/SessionAvailability.tsx'],
+  band: ['frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'],
+  line: ['frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'],
+  dot: ['frontend/src/components/SessionList.tsx'],
+  pip: ['frontend/src/components/admin/users/UsersTable.tsx'],
+  key: ['frontend/src/components/camperships/today/TodayHeroes.tsx'],
+  dash: ['frontend/src/pages/metrics/today/PaceCard.tsx'],
+  icon: ['frontend/src/components/SessionList.tsx'],
+}
+
+const keyEntries: KitEntry[] = [
+  ...KEY_ROWS.map((r): KitEntry => ({
+    id: `legend.key-row-${r.variant}`,
+    family: 'legend',
+    export: 'KeyRow',
+    variant: r.variant,
+    status: 'provisional',
+    origin: [r.origin],
+    nearest: [],
+    note: r.note,
+    specimen: r.specimen,
+  })),
+  ...KEY_SWATCHES.map((w): KitEntry => ({
+    id: `legend.swatch-${w.shape}`,
+    family: 'legend',
+    export: 'KeySwatch',
+    variant: w.shape,
+    status: 'provisional',
+    origin: SWATCH_ORIGIN[w.shape],
+    nearest: [],
+    note: `${w.shape} key swatch`,
+    specimen: () => (
+      <KeySwatch
+        shape={w.shape}
+        {...(w.tone !== undefined ? { tone: w.tone } : {})}
+        {...(w.color !== undefined ? { color: w.color } : {})}
+        icon={Lock}
+      />
+    ),
+  })),
+  {
+    id: 'legend.hero-key-row',
+    family: 'legend',
+    export: 'HeroKeyRow',
+    status: 'provisional',
+    origin: ['frontend/src/kit/HeroBar.tsx'],
+    nearest: [],
+    note: 'container for a hero bar key row',
+    specimen: () => (
+      <HeroKeyRow>
+        <HeroKeyButton tone="done" label="Done" figure="12" onClick={() => undefined} />
+      </HeroKeyRow>
+    ),
+  },
+  {
+    id: 'legend.hero-key-button',
+    family: 'legend',
+    export: 'HeroKeyButton',
+    status: 'provisional',
+    origin: ['frontend/src/components/camperships/today/TodayHeroes.tsx'],
+    nearest: [],
+    note: 'clickable hero key: swatch, label, bold figure',
+    specimen: () => (
+      <HeroKeyButton tone="progress" label="In progress" figure="7" onClick={() => undefined} />
+    ),
+  },
+]
 
 export const entries: KitEntry[] = [
   {
@@ -283,4 +481,5 @@ export const entries: KitEntry[] = [
     ),
   },
 ]
+entries.push(...keyEntries)
 export const captured: readonly KitFamily[] = []
