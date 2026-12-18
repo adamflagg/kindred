@@ -7,7 +7,6 @@ import {
   getCellAlignment,
   getSortIndicator,
   getVirtualRowStyles,
-  getBadgeClasses,
   columnWidths,
   type TableColumn,
 } from './tableUtils'
@@ -88,34 +87,6 @@ describe('getVirtualRowStyles', () => {
   it('should include border pseudo-element', () => {
     const result = getVirtualRowStyles({ start: 0 })
     expect(result.className).toContain('after:')
-  })
-})
-
-describe('getBadgeClasses', () => {
-  it('should return default classes with no options', () => {
-    const classes = getBadgeClasses()
-    expect(classes).toContain('rounded-full')
-    expect(classes).toContain('inline-flex')
-  })
-
-  it('should apply size classes', () => {
-    expect(getBadgeClasses({ size: 'xs' })).toContain('text-xs')
-    expect(getBadgeClasses({ size: 'sm' })).toContain('text-xs')
-    expect(getBadgeClasses({ size: 'md' })).toContain('text-sm')
-  })
-
-  it('should apply variant classes', () => {
-    expect(getBadgeClasses({ variant: 'success' })).toContain('bg-green-100')
-    expect(getBadgeClasses({ variant: 'warning' })).toContain('bg-yellow-100')
-    expect(getBadgeClasses({ variant: 'danger' })).toContain('bg-red-100')
-    expect(getBadgeClasses({ variant: 'info' })).toContain('bg-blue-100')
-    expect(getBadgeClasses({ variant: 'primary' })).toContain('bg-primary/10')
-  })
-
-  it('should combine size and variant', () => {
-    const classes = getBadgeClasses({ size: 'md', variant: 'success' })
-    expect(classes).toContain('text-sm')
-    expect(classes).toContain('bg-green-100')
   })
 })
 

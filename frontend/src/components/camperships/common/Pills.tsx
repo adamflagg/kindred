@@ -85,13 +85,3 @@ export function HouseholdChip({ index, name }: { index: number; name: string }) 
     </span>
   )
 }
-
-/**
- * Beside a negative Remaining (§4.2; D119): "over allocation" on a pool or round, whose split is
- * finance's soft setting, and "over budget" only on the total, the one hard number.
- */
-export function OverPill({ scope }: { scope: 'pool' | 'total' }) {
-  return (
-    <StatusPill tone="amber">{scope === 'total' ? 'over budget' : 'over allocation'}</StatusPill>
-  )
-}

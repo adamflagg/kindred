@@ -34,7 +34,6 @@ const CONTROL_TAGS = new Set([
   'SnapshotDateSelector',
   'CompareYearSelector',
   'MetricsSessionSelector',
-  'YearModeToggle',
   'MetricsTypeTabs',
   'MetricsSubNav',
 ])
@@ -48,7 +47,6 @@ const EXEMPT_FILES = new Set([
   'components/metrics/MetricsSubNav.tsx',
   'components/metrics/CompareYearSelector.tsx',
   'components/metrics/MetricsSessionSelector.tsx',
-  'components/metrics/YearModeToggle.tsx',
   'components/metrics/SnapshotDateSelector.tsx',
   'components/metrics/geo/GeoLayerToggles.tsx',
   'components/velocity/VelocityControls.tsx',

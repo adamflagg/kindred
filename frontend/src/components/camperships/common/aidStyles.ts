@@ -5,7 +5,6 @@ import {
   SEG_FILL,
   SEG_SHAPE,
   REQ_LENS_SHAPE,
-  STRIP_LENS_SHAPE,
   CHIP_SHAPE,
   type PillTone,
   KIT_OK_INK,
@@ -36,9 +35,7 @@ export function householdChipClass(index: number): string {
   return HOUSEHOLD_CHIP[index] ?? HOUSEHOLD_CHIP_NEUTRAL
 }
 
-/** The line whose limit decided the amount, and the words naming it. */
-export const BINDING_LINE = 'bg-amber-50 dark:bg-amber-900/20'
-
+/** The words naming the line whose limit decided the amount. */
 export const BINDING_TEXT = 'font-medium text-amber-700 dark:text-amber-400'
 
 /**
@@ -49,15 +46,6 @@ export const STRIP =
   'border-border bg-card relative flex items-center gap-1 rounded-[10px] border p-[3px] whitespace-nowrap shadow-[0_1px_2px_hsl(var(--shadow-color)/0.07)]'
 
 export const STRIP_LENSES = 'mr-1.5 flex gap-0.5'
-
-/** All reads in ink, Appeals muted, as the mock's lenses do. (The Scenarios and History chips.) */
-export const STRIP_LENS = {
-  all: `${STRIP_LENS_SHAPE} text-foreground font-semibold`,
-  appeals: `${STRIP_LENS_SHAPE} text-muted-foreground font-medium`,
-} as const
-
-/** The chip picked: filled. (Scenarios and History; Requests outlines its lens, `REQ_LENS`.) */
-export const STRIP_LENS_ON = `${STRIP_LENS_SHAPE} bg-primary text-primary-foreground font-semibold`
 
 export const REQ_LENS = {
   idle: `${REQ_LENS_SHAPE} text-muted-foreground border-transparent font-normal`,
@@ -80,9 +68,6 @@ export const STRIP_COUNT_AMBER = `${STRIP_COUNT_BASE} bg-amber-100 text-amber-80
 
 /** The picked stage's count: amber-400 on forest-900 in both themes (mock `.stg.on .n`). */
 export const STRIP_COUNT_PICKED = `${STRIP_COUNT_BASE} bg-amber-400 dark:bg-amber-400 text-forest-900`
-
-/** A lens or chip count: plain, in the lens's own ink. */
-export const STRIP_COUNT_WATCH = `${COUNT} text-xs opacity-85`
 
 export const STRIP_COUNT_LENS = `${COUNT} ml-px`
 

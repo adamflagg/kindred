@@ -229,20 +229,3 @@ export function getPronounColorClasses(category: PronounCategory): string {
       return 'bg-purple-100 dark:bg-purple-900/30 border-purple-300 dark:border-purple-700'
   }
 }
-
-/**
- * Gets the appropriate badge color classes for pronouns
- * @param category - The pronoun category
- * @returns Tailwind badge color classes for the category
- */
-export function getPronounBadgeClasses(category: PronounCategory): string {
-  switch (category) {
-    case 'he_him':
-      return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300'
-    case 'she_her':
-      return 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300'
-    case 'non_binary':
-    case 'prefer_not_answer':
-      return 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300'
-  }
-}
