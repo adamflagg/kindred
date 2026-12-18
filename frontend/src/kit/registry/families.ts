@@ -27,6 +27,14 @@ export const KIT_FAMILIES = [
   'note',
   'csv',
   'type',
+  'avatar',
+  'timeline',
+  'lander',
+  'keyvalue',
+  'disclosure',
+  'kbd',
+  'layout',
+  'pager',
 ] as const
 
 export type KitFamily = (typeof KIT_FAMILIES)[number]
