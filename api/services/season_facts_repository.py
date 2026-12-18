@@ -17,6 +17,7 @@ from typing import Any, Final
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
 from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
+from api.utils.session_metrics import SUMMER_TEEN_TYPES, get_summer_window, is_summer_teen_session
 from bunking.financial_aid.decisions.rounds import fold_rounds
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
 from bunking.financial_aid.rules.validation import SessionRef
@@ -133,8 +134,17 @@ class SeasonFactsRepository:
         ]
 
     async def fetch_session_types(self, year: int) -> dict[int, str]:
-        """Each camp_sessions row's session_type by cm_id (the carry-over expands a teen program's fee over these)."""
-        return {int(r.cm_id): str(getattr(r, "session_type", "") or "") for r in await self._session_rows(year)}
+        """Each camp_sessions row's session_type by cm_id (the carry-over expands a teen program's fee over these).
+
+        A teen session outside the summer window (a fall Family Camp CIT, say) is left out: the budget's teen
+        program is the summer one, gated on the main-camp window as the forecast and Manage › Registration gate it."""
+        rows = await self._session_rows(year)
+        window = get_summer_window({int(r.cm_id): r for r in rows})
+        return {
+            int(r.cm_id): str(getattr(r, "session_type", "") or "")
+            for r in rows
+            if getattr(r, "session_type", None) not in SUMMER_TEEN_TYPES or is_summer_teen_session(r, window)
+        }
 
     async def fetch_session_refs(self, year: int) -> list[SessionRef]:
         """Each camp_sessions row's type, parent and retirement by cm_id: what the aid programs' claims read."""

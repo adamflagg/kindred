@@ -561,6 +561,35 @@ async def test_fetch_session_refs_reads_type_parent_and_retirement_by_cm_id() ->
 
 
 @pytest.mark.asyncio
+async def test_fetch_session_types_leaves_out_teen_sessions_outside_the_summer_window() -> None:
+    """The carry spreads a teen program's budget fee over these. The budget's teen program is the summer one (the
+    forecast and Manage › Registration gate it on the main-camp window), so a fall CIT or a year-round Teen Intern
+    session is not part of it and gets no summer fee."""
+
+    def session(cm_id: int, session_type: str, start: str, end: str) -> SimpleNamespace:
+        return SimpleNamespace(id=f"s{cm_id}", cm_id=cm_id, session_type=session_type, start_date=start, end_date=end)
+
+    sessions = [
+        session(1001, "main", "2027-06-20", "2027-07-10"),
+        session(1002, "main", "2027-07-12", "2027-08-08"),
+        session(1003, "scit", "2027-06-20", "2027-08-08"),  # summer CIT: in the program
+        session(1004, "tli", "2027-07-12", "2027-08-01"),  # summer TLI: in the program
+        session(1005, "scit", "2027-10-08", "2027-10-11"),  # fall Family Camp CIT: outside the window
+        session(1006, "tli", "2027-01-05", "2027-12-20"),  # year-round Teen Interns: overlaps, so it stays a TLI row
+        session(1007, "family", "2027-10-08", "2027-10-11"),  # not a teen type: never gated
+    ]
+    pb, _ = _pb_with([], sessions)
+    assert await SeasonFactsRepository(pb).fetch_session_types(YEAR) == {
+        1001: "main",
+        1002: "main",
+        1003: "scit",
+        1004: "tli",
+        1006: "tli",
+        1007: "family",
+    }
+
+
+@pytest.mark.asyncio
 async def test_the_claim_rules_read_the_raw_approved_programs_and_the_approved_not_running_list() -> None:
     from api.services.season_facts_service import approved_claim_rules
 
