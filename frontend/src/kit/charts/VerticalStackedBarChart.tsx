@@ -24,6 +24,7 @@ import {
 import { ChartLegend } from '../Legend'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
 import { GENDER_HATCH_IMAGE } from '../genderIdentity'
+import { ChartFrame, ChartEmpty } from '../ChartFrame'
 
 export interface VerticalStackedSegment {
   key: string
@@ -143,28 +144,30 @@ export function VerticalStackedBarChart({
 
   if (data.length === 0) {
     return (
-      <div className={`card-lodge p-4 ${className}`}>
-        {title && <h3 className="text-foreground mb-4 text-base font-semibold">{title}</h3>}
-        <div className="text-muted-foreground flex h-[200px] items-center justify-center">
-          No data available
-        </div>
-      </div>
+      <ChartFrame body="block" head="stack" title={title} className={className}>
+        <ChartEmpty>No data available</ChartEmpty>
+      </ChartFrame>
     )
   }
 
   return (
-    <div className={`card-lodge flex flex-col px-4 pt-4 pb-4 ${className}`}>
-      {title && (
-        <h3 className="text-foreground mb-2 text-base font-semibold">
-          {title}
-          {titleNote !== undefined && (
-            <sup aria-hidden className="ml-0.5 text-[0.6em]">
-              {titleNote}
-            </sup>
-          )}
-        </h3>
-      )}
-
+    <ChartFrame
+      body="column"
+      head="tight"
+      title={
+        title && (
+          <>
+            {title}
+            {titleNote !== undefined && (
+              <sup aria-hidden className="ml-0.5 text-[0.6em]">
+                {titleNote}
+              </sup>
+            )}
+          </>
+        )
+      }
+      className={className}
+    >
       <div className="relative flex-1">
         {/* Chart area with Y-axis */}
         <div className="flex">
@@ -355,6 +358,6 @@ export function VerticalStackedBarChart({
 
       <ChartLegend items={legendItems} className={rotateLabels ? 'mt-3' : 'mt-1'} />
       {footer}
-    </div>
+    </ChartFrame>
   )
 }

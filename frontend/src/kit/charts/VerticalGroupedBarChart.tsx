@@ -22,6 +22,7 @@ import {
 } from './chartUtils'
 import { ChartLegend } from '../Legend'
 import { formatCount } from '../../utils/numberFormat'
+import { ChartFrame, ChartEmpty } from '../ChartFrame'
 
 export interface GroupedBarSeries {
   key: string
@@ -127,19 +128,14 @@ export function VerticalGroupedBarChart({
 
   if (data.length === 0) {
     return (
-      <div className={`card-lodge p-4 ${className}`}>
-        {title && <h3 className="text-foreground mb-4 text-base font-semibold">{title}</h3>}
-        <div className="text-muted-foreground flex h-[200px] items-center justify-center">
-          No data available
-        </div>
-      </div>
+      <ChartFrame body="block" head="stack" title={title} className={className}>
+        <ChartEmpty>No data available</ChartEmpty>
+      </ChartFrame>
     )
   }
 
   return (
-    <div className={`card-lodge flex flex-col px-4 pt-4 pb-4 ${className}`}>
-      {title && <h3 className="text-foreground mb-4 text-base font-semibold">{title}</h3>}
-
+    <ChartFrame body="column" head="stack" title={title} className={className}>
       <div className="relative flex-1">
         {/* Chart area with Y-axis */}
         <div className="flex">
@@ -293,6 +289,6 @@ export function VerticalGroupedBarChart({
       </div>
 
       <ChartLegend items={legendItems} className="mt-1" />
-    </div>
+    </ChartFrame>
   )
 }

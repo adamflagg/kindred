@@ -22,6 +22,7 @@ import {
 } from './chartUtils'
 import type { YAxisWidth } from './chartUtils'
 import { formatCount } from '../../utils/numberFormat'
+import { ChartFrame, ChartEmpty } from '../ChartFrame'
 
 export interface VerticalBarItem {
   name: string
@@ -108,27 +109,20 @@ export function VerticalBarChart({
 
   if (data.length === 0) {
     return (
-      <div className={`card-lodge p-4 ${className}`}>
-        {title && <h3 className="text-foreground mb-4 text-base font-semibold">{title}</h3>}
-        <div className="text-muted-foreground flex h-[200px] items-center justify-center">
-          No data available
-        </div>
-      </div>
+      <ChartFrame body="block" head="stack" title={title} className={className}>
+        <ChartEmpty>No data available</ChartEmpty>
+      </ChartFrame>
     )
   }
 
   return (
-    <div className={`card-lodge flex flex-col px-4 pt-4 pb-4 ${className}`}>
-      {title &&
-        (headerRight ? (
-          <div className="mb-2 flex items-baseline gap-3">
-            <h3 className="text-foreground text-base font-semibold">{title}</h3>
-            <span className="ml-auto">{headerRight}</span>
-          </div>
-        ) : (
-          <h3 className="text-foreground mb-2 text-base font-semibold">{title}</h3>
-        ))}
-
+    <ChartFrame
+      body="column"
+      head={headerRight ? 'baseline' : 'tight'}
+      title={title}
+      right={headerRight}
+      className={className}
+    >
       <div className="relative flex-1">
         {/* Chart area with Y-axis */}
         <div className="flex">
@@ -266,6 +260,6 @@ export function VerticalBarChart({
         )}
       </div>
       {footer}
-    </div>
+    </ChartFrame>
   )
 }

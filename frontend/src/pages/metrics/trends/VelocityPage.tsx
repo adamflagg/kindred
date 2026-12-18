@@ -14,6 +14,7 @@
  */
 
 import { StatTile } from '../../../kit/Tiles'
+import { ChartFrame } from '../../../kit/ChartFrame'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 import { Fragment, useMemo, useState } from 'react'
@@ -636,12 +637,17 @@ export default function VelocityPage() {
         {pageNotes.length > 0 && <DefinitionNotes notes={pageNotes} />}
 
         {/* Enrollment Velocity Chart */}
-        <div data-tour="velocity-chart" className="card-lodge p-4">
-          <h3 className="text-foreground mb-2 text-base font-semibold">
-            {VIEW_MODE_LABELS[viewMode]} Enrollment - {currentYear}
-            {genderNoteN !== undefined && <DefRef n={genderNoteN} />}
-          </h3>
-
+        <ChartFrame
+          body="block"
+          head="tight"
+          tour="velocity-chart"
+          title={
+            <>
+              {VIEW_MODE_LABELS[viewMode]} Enrollment - {currentYear}
+              {genderNoteN !== undefined && <DefRef n={genderNoteN} />}
+            </>
+          }
+        >
           {/* Phase marker legend */}
           {chartData.phaseLines.length > 0 && (
             <KeyRow
@@ -1248,7 +1254,7 @@ export default function VelocityPage() {
               seasons={fallbackSeasons}
             />
           )}
-        </div>
+        </ChartFrame>
 
         {paceUnavailableLine && comparisonYear != null && chartData.sortedBySession.length > 1 && (
           <p className="text-muted-foreground text-sm">{paceUnavailableLine}</p>

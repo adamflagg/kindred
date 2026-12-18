@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { VerticalYAxis, VerticalXAxis } from '../../kit/charts/chartUtils'
 import { ChartLegend } from '../../kit/Legend'
+import { ChartFrame, ChartEmpty } from '../../kit/ChartFrame'
 
 export interface ChartCardYAxis {
   ticks: number[]
@@ -51,31 +52,16 @@ export function ChartCard({
 }: ChartCardProps) {
   if (isEmpty) {
     return (
-      <div className={`card-lodge p-4 ${className}`}>
-        {(Boolean(title) || headerRight) && (
-          <div className="mb-2 flex items-center justify-between gap-2">
-            {title && <h3 className="text-foreground text-base font-semibold">{title}</h3>}
-            {headerRight}
-          </div>
-        )}
-        <div className="text-muted-foreground flex h-[200px] items-center justify-center">
-          {emptyMessage}
-        </div>
-      </div>
+      <ChartFrame body="block" head="split" title={title} right={headerRight} className={className}>
+        <ChartEmpty>{emptyMessage}</ChartEmpty>
+      </ChartFrame>
     )
   }
 
   const yAxisMargin = xAxisMarginLeft ?? (yAxis?.width === 'w-10' ? '3rem' : '2.5rem')
 
   return (
-    <div className={`card-lodge flex flex-col px-4 pt-4 pb-4 ${className}`}>
-      {(Boolean(title) || headerRight) && (
-        <div className="mb-2 flex items-center justify-between gap-2">
-          {title && <h3 className="text-foreground text-base font-semibold">{title}</h3>}
-          {headerRight}
-        </div>
-      )}
-
+    <ChartFrame body="column" head="split" title={title} right={headerRight} className={className}>
       <div className={`relative flex-1 ${centerContent ? 'flex items-center' : ''}`}>
         {yAxis ? (
           <>
@@ -112,6 +98,6 @@ export function ChartCard({
 
       {legend && legend.length > 0 && <ChartLegend items={legend} className="mt-3" />}
       {footer}
-    </div>
+    </ChartFrame>
   )
 }

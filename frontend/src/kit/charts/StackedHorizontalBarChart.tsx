@@ -14,6 +14,7 @@ import { useState, useMemo } from 'react'
 import { getNiceTicks, useChartTooltip, calculateBarSizing } from './chartUtils'
 import { ChartLegend } from '../Legend'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
+import { ChartFrame, ChartEmpty } from '../ChartFrame'
 
 export interface StackedSegment {
   key: string
@@ -71,19 +72,14 @@ export function StackedHorizontalBarChart({
 
   if (data.length === 0) {
     return (
-      <div className={`card-lodge p-4 ${className}`}>
-        {title && <h3 className="text-foreground mb-4 text-base font-semibold">{title}</h3>}
-        <div className="text-muted-foreground flex h-[200px] items-center justify-center">
-          No data available
-        </div>
-      </div>
+      <ChartFrame body="block" head="stack" title={title} className={className}>
+        <ChartEmpty>No data available</ChartEmpty>
+      </ChartFrame>
     )
   }
 
   return (
-    <div className={`card-lodge p-4 ${className}`}>
-      {title && <h3 className="text-foreground mb-4 text-base font-semibold">{title}</h3>}
-
+    <ChartFrame body="block" head="stack" title={title} className={className}>
       <div className="relative flex flex-col" style={{ height }}>
         {/* Bars area - vertically centered when not filling card */}
         <div
@@ -255,6 +251,6 @@ export function StackedHorizontalBarChart({
         items={activeSegments.map((seg) => ({ label: seg.label, color: seg.color }))}
         className="mt-2"
       />
-    </div>
+    </ChartFrame>
   )
 }

@@ -13,6 +13,7 @@
  */
 
 import { StatTile } from '../../../kit/Tiles'
+import { ChartFrame } from '../../../kit/ChartFrame'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
 import { useEffect, useMemo } from 'react'
@@ -529,15 +530,20 @@ export default function CancellationVelocityPage() {
           )}
 
         {/* Cancellation Velocity Chart */}
-        <div data-tour="cancel-velocity-chart" className="card-lodge p-4">
-          <h3 className="text-foreground mb-2 text-base font-semibold">
-            Cancellation Velocity - {currentYear}
-            {genderNoteN !== undefined && <DefRef n={genderNoteN} />}
-            {historyGap.notes.map((note) => (
-              <DefRef key={note.n} n={note.n} />
-            ))}
-          </h3>
-
+        <ChartFrame
+          body="block"
+          head="tight"
+          tour="cancel-velocity-chart"
+          title={
+            <>
+              Cancellation Velocity - {currentYear}
+              {genderNoteN !== undefined && <DefRef n={genderNoteN} />}
+              {historyGap.notes.map((note) => (
+                <DefRef key={note.n} n={note.n} />
+              ))}
+            </>
+          }
+        >
           {/* Phase marker legend */}
           {chartData.phaseLines.length > 0 && (
             <KeyRow
@@ -1021,7 +1027,7 @@ export default function CancellationVelocityPage() {
             </p>
           ))}
           <DefinitionNotes notes={historyGap.notes} />
-        </div>
+        </ChartFrame>
 
         {/* Per-Session Cancellation Breakdown */}
         {chartData.sortedBySession.length > 1 && (

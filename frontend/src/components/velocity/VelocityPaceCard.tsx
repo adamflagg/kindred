@@ -9,6 +9,7 @@
  * columns (#101); the legend hints as one visible line (#102). The model is `buildPaceModel`.
  */
 import type { ReactNode } from 'react'
+import { ChartFrame } from '../../kit/ChartFrame'
 import { DefRef, DefinitionNotes } from '../../kit/DefinitionNotes'
 import { Segmented } from '../../kit/Segmented'
 import { DELTA_INK } from '../../utils/deltaTokens'
@@ -126,19 +127,19 @@ export function VelocityPaceCard({
   const folded = model.rows.filter((row) => row.folded.length > 0)
 
   return (
-    <div className="card-lodge p-4">
-      <div className="mb-3.5 flex items-baseline gap-3">
-        <h3 className="text-foreground text-base font-semibold">
-          Pace vs {adjacent ? 'last year' : String(priorYear)}
-        </h3>
+    <ChartFrame
+      body="block"
+      head="pace"
+      title={<>Pace vs {adjacent ? 'last year' : String(priorYear)}</>}
+      right={
         <span className={`${SMALL} ml-auto whitespace-nowrap`}>
           {live
             ? `vs same registration day ${thanLast}`
             : `${String(year)} final vs ${String(priorYear)} final`}
           <DefRef n={basisN} />
         </span>
-      </div>
-
+      }
+    >
       {pending ? (
         <p className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</p>
       ) : (
@@ -247,6 +248,6 @@ export function VelocityPaceCard({
       )}
 
       <DefinitionNotes notes={notes} />
-    </div>
+    </ChartFrame>
   )
 }

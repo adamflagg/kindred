@@ -10,6 +10,7 @@
  */
 
 import { StatTile } from '../../../kit/Tiles'
+import { ChartFrame } from '../../../kit/ChartFrame'
 import { CompareBasisLine } from './CompareBasisLine'
 import { useMemo } from 'react'
 import {
@@ -439,10 +440,7 @@ export default function CancellationAnalysis() {
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 {data.time_to_cancellation_buckets &&
                   data.time_to_cancellation_buckets.length > 0 && (
-                    <div className="border-border bg-card rounded-lg border p-4">
-                      <h3 className="text-foreground mb-3 text-sm font-semibold">
-                        Time to Cancellation Distribution
-                      </h3>
+                    <ChartFrame body="flat" head="small" title="Time to Cancellation Distribution">
                       <div className="space-y-2">
                         {data.time_to_cancellation_buckets.map((bucket) => (
                           <div key={bucket.label} className="flex items-center gap-3">
@@ -456,14 +454,11 @@ export default function CancellationAnalysis() {
                           </div>
                         ))}
                       </div>
-                    </div>
+                    </ChartFrame>
                   )}
 
                 {data.by_registration_month && data.by_registration_month.length > 0 && (
-                  <div className="border-border bg-card rounded-lg border p-4">
-                    <h3 className="text-foreground mb-3 text-sm font-semibold">
-                      Cancellations by Registration Month
-                    </h3>
+                  <ChartFrame body="flat" head="small" title="Cancellations by Registration Month">
                     <div className="space-y-2">
                       {data.by_registration_month.map((item) => (
                         <div key={item.month} className="flex items-center gap-3">
@@ -475,7 +470,7 @@ export default function CancellationAnalysis() {
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </ChartFrame>
                 )}
               </div>
             ) : null}
