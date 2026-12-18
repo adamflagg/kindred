@@ -527,7 +527,7 @@ func findZombieBRPersonIDs(csvPersonIDs, obrPersonIDs map[int]bool, brRequesterI
 
 // purgeZombieBRs deletes BRs whose requesters have no OBRs and are not in the CSV.
 // This runs AFTER the OBR-based purge to catch BRs that survived because their OBRs
-// were already deleted in a prior purge cycle.
+// were already deleted in a prior purge cycle. Requests staff made by hand are kept.
 func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) error {
 	// Query all BR requester_ids for this year
 	brs, err := s.App.FindRecordsByFilter(
@@ -560,8 +560,16 @@ func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) e
 	}
 
 	totalBRs := 0
+	keptManual := 0
 	for _, cmID := range zombieIDs {
 		for _, br := range brsByRequester[cmID] {
+			// A request staff made by hand is not CSV-derived, so a camper's
+			// absence from the CSV says nothing about it. A late enrollee missing
+			// from the last export would otherwise lose it the next night.
+			if isHandMadeBunkRequest(br) {
+				keptManual++
+				continue
+			}
 			if err := s.App.Delete(br); err != nil {
 				slog.Error("Failed to delete zombie BR", "requester_cm_id", cmID, "error", err)
 				s.Stats.Errors++
@@ -576,8 +584,36 @@ func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) e
 	slog.Info("Purged zombie BRs (requesters with no OBRs, not in CSV)",
 		"persons", len(zombieIDs),
 		"brs_deleted", totalBRs,
+		"hand_made_kept", keptManual,
 	)
 	return nil
+}
+
+// manualSourceField is the source_field the request-review UI's create modal
+// (CreateRequestModal) writes for a request staff entered by hand. It mirrors
+// SourceField.MANUAL in the Python pipeline.
+const manualSourceField = "manual"
+
+// isHandMadeBunkRequest reports whether a bunk_requests row is, or absorbed, a
+// request staff made by hand. source_field is "manual" for a hand-made row, and
+// a merged row lists every contributing channel in source_fields, so a merge
+// that swallowed a hand-made request still counts. staff_touched is NOT used:
+// it also flips when staff merely edit an AI-derived row, which is not a
+// hand-made request.
+func isHandMadeBunkRequest(br *core.Record) bool {
+	if br.GetString("source_field") == manualSourceField {
+		return true
+	}
+	var fields []string
+	if err := br.UnmarshalJSONField("source_fields", &fields); err != nil {
+		return false
+	}
+	for _, f := range fields {
+		if f == manualSourceField {
+			return true
+		}
+	}
+	return false
 }
 
 // getColumn safely retrieves a column value by name
