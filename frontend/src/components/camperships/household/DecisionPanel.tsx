@@ -1,12 +1,13 @@
 import { Fragment, type ReactNode } from 'react'
 
+import { Chip } from '../../../kit/Chip'
 import { formatShortDate } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import type { RoundLine } from './householdModel'
 import { HH_AMBER_NOTE, HH_LOCK, HH_NOTE, HH_PANEL_TD } from '../../../kit/kitStyles'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
-import { HH_ROUND_PILL, HH_TICK, HH_TICK_BOX, HH_TICK_BOX_ON } from './householdStyles'
+import { HH_ROUND_TONE, HH_TICK, HH_TICK_BOX, HH_TICK_BOX_ON } from './householdStyles'
 
 /** What a line's amount is (plan review number-meaning fix 3). A pending amount names itself. */
 const BASIS_WORDS = {
@@ -119,7 +120,12 @@ export function DecisionPanel({
               </td>
               <td className={HH_PANEL_TD}>
                 <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                  <span className={HH_ROUND_PILL[line.stateTone]}>{line.words}</span>
+                  <Chip
+                    shape="full-9xpx-11.5-sb+f+leading-1.5+nowrap"
+                    tone={HH_ROUND_TONE[line.stateTone]}
+                  >
+                    {line.words}
+                  </Chip>
                   {line.ask !== null && (
                     <span className={HH_NOTE}>
                       {[

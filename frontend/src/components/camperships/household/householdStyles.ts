@@ -9,6 +9,7 @@ import { HH_NOTE } from '../../../kit/kitStyles'
  * These are household-local on purpose: the kit's PILL, TABLE_CARD and lodgingStyles' buttons
  * also dress the approved Requests grid, so they are imported or left alone, never edited.
  */
+import type { ChipTone } from '../../../kit/chipLooks'
 import type { RoundStateTone } from './householdModel'
 
 const STRIPE: Readonly<Record<number, string>> = {
@@ -66,17 +67,15 @@ export const HH_EYEBROW =
 // ── The decision panel's round line (D6–D10; O1) ──────────────────────────────
 
 /**
- * The round-state pill (the mock's .pill): 11.5px bold, padding 1/9, fully round, in the state's
- * meaning tone. Household-local: the kit's PILL shape (12/500) stays on the grid and the header.
+ * The round-state pill's tone per state (the mock's .pill): the kit's `Chip` draws the shape
+ * (11.5px bold, padding 1/9, fully round); this map only says which meaning tone each state wears.
  */
-const ROUND_PILL_SHAPE =
-  'inline-flex items-center whitespace-nowrap rounded-full px-[9px] py-px text-[11.5px] leading-[1.5] font-semibold'
-export const HH_ROUND_PILL: Readonly<Record<RoundStateTone, string>> = {
-  posted: `${ROUND_PILL_SHAPE} bg-forest-200/60 text-forest-900 dark:bg-forest-800/60 dark:text-forest-100`,
-  offer: `${ROUND_PILL_SHAPE} bg-sky-200/60 text-sky-900 dark:bg-sky-900/50 dark:text-sky-100`,
-  finance: `${ROUND_PILL_SHAPE} border border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-700 dark:bg-amber-900/40 dark:text-amber-200`,
-  hold: `${ROUND_PILL_SHAPE} bg-red-200/70 text-red-800 dark:bg-red-900/50 dark:text-red-200`,
-  stone: `${ROUND_PILL_SHAPE} bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300`,
+export const HH_ROUND_TONE: Readonly<Record<RoundStateTone, ChipTone>> = {
+  posted: 'forest-200_60.forest-900.d-forest-800_60.forest-100',
+  offer: 'sky-200_60.sky-900.d-sky-900_50.sky-100',
+  finance: 'amber-100.amber-800.b-amber-300.d-amber-900_40.amber-200.bw',
+  hold: 'red-200_70.red-800.d-red-900_50.red-200',
+  stone: 'stone-200.stone-700.d-stone-800.stone-300',
 }
 
 /**
@@ -111,9 +110,6 @@ export const HH_LINE_CHANGED =
 /** A line the earlier version had and this one doesn't: a 3px red edge on a light red tint. */
 export const HH_LINE_GONE =
   'bg-red-50 shadow-[inset_3px_0_0_var(--color-red-600)] dark:bg-red-900/25 dark:shadow-[inset_3px_0_0_var(--color-red-400)]'
-/** The "new" / "gone" tag beside a line's label (the mock's .newtag). */
-export const HH_LINE_TAG =
-  'ml-1.5 rounded border border-current px-1 align-[1px] text-[10.5px] font-bold'
 /** The total line closing the last column (the mock's .hrc .tot). */
 export const HH_RECEIPT_TOTAL =
   'border-border mt-1 grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2.5 border-t px-3 pt-[7px] pb-1 text-left text-sm font-bold'
