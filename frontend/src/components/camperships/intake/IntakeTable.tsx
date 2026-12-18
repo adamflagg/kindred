@@ -15,9 +15,9 @@ import {
 import { programLabel } from '../requests/programLabel'
 import { formatShortDate } from '../../../kit/dates'
 import { Money } from '../../../kit/MoneyText'
-import { AidHouseholdChip } from '../common/NameChips'
+import { HouseholdLinkChip } from '../../../kit/NameChips'
 import { NameWithChip } from '../../../kit/NameChips'
-import { FormSourceMark } from '../common/Pills'
+import { FormSourceMark } from '../marks/RequestMarks'
 import { StatusPill } from '../../../kit/Pills'
 import { RegStatusMark } from '../../../kit/RegStatusMark'
 import { actionColumn, type RowActionSpec } from '../../../kit/RowAction'
@@ -113,7 +113,7 @@ function CamperCell({ row, view }: { row: FormIntakeRowOut; view: AidView }) {
     <NameWithChip
       name={name}
       chip={
-        <AidHouseholdChip
+        <HouseholdLinkChip
           // No household: the kit's own "no household" words, not an empty label.
           label={href === null ? undefined : row.household_label}
           href={href}
@@ -479,7 +479,7 @@ function ResponseCamperCell({ response }: { response: FormResponseOut }) {
   return (
     <NameWithChip
       name={<span>{c.name}</span>}
-      chip={<AidHouseholdChip label={c.chip} href={null} title={c.chipTitle} />}
+      chip={<HouseholdLinkChip label={c.chip} href={null} title={c.chipTitle} />}
     />
   )
 }
