@@ -3,6 +3,7 @@ import { Component } from 'react'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
 import { isChunkLoadError } from '../utils/chunkLoadError'
 import { shouldAutoReload, autoReload } from '../utils/autoReload'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface Props {
   children: ReactNode
@@ -79,10 +80,7 @@ export class ErrorBoundary extends Component<Props, State> {
                     A new version of the app has been deployed. Please reload the page to get the
                     latest updates.
                   </p>
-                  <button
-                    onClick={this.handleReload}
-                    className="flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
-                  >
+                  <button onClick={this.handleReload} className={BUTTON_LOOK.blueMdIcon}>
                     <RefreshCw className="h-4 w-4" />
                     Reload Page
                   </button>
@@ -106,10 +104,7 @@ export class ErrorBoundary extends Component<Props, State> {
                 <p className="mb-4 text-sm text-red-700 dark:text-red-300">
                   {this.state.error?.message ?? 'An unexpected error occurred'}
                 </p>
-                <button
-                  onClick={this.reset}
-                  className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700"
-                >
+                <button onClick={this.reset} className={BUTTON_LOOK.redMdRounded}>
                   Try again
                 </button>
               </div>

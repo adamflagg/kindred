@@ -12,6 +12,7 @@ import {
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { ToolbarRow } from '../../../kit/ToolbarParts'
 import { Checkbox } from '../../../kit/Checkbox'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 export interface SolverFiltersBarSession {
   cm_id: number
@@ -224,7 +225,7 @@ export function SolverFiltersBar({
               </button>
               <button
                 onClick={() => onColumnsChange(DEFAULT_VISIBLE_COLUMNS)}
-                className="bg-forest-500 rounded px-2 py-1 text-xs text-white"
+                className={BUTTON_LOOK.forestXs}
               >
                 Default
               </button>

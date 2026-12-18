@@ -10,6 +10,7 @@ import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Chip } from '../kit/Chip'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 type Bucket = 'material_parent' | 'immaterial_parent' | 'staff'
 type BucketFilter = 'all' | Bucket
@@ -488,7 +489,7 @@ export default function SolverDebugImpossibilityModal({
                     reset()
                     setSelectedCamperId(null)
                   }}
-                  className="mt-2 rounded bg-red-600 px-3 py-1 text-white"
+                  className={`${BUTTON_LOOK.retryRed} mt-2`}
                 >
                   Close
                 </button>

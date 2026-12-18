@@ -13,6 +13,7 @@ import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
 import { Radio } from '../kit/Checkbox'
 import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface MergeRequestsModalProps {
   isOpen: boolean
@@ -349,7 +350,7 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
             type="button"
             onClick={handleMerge}
             disabled={mergeMutation.isPending}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
+            className={BUTTON_LOOK.solidMdIconDim}
           >
             {mergeMutation.isPending ? (
               <>

@@ -103,7 +103,7 @@ export default function BunkSwapModal({
           type="button"
           onClick={() => selected && onConfirm(selected)}
           disabled={!selected}
-          className="bg-primary text-primary-foreground shadow-lodge-sm rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+          className={BUTTON_LOOK.solidMdShadow}
         >
           Confirm swap
         </button>

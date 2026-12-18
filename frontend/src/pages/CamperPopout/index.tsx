@@ -4,6 +4,7 @@ import { LazyCamperDetailsPanel } from '../../components/impossibility/LazyCampe
 import { BunkRequestProvider } from '../../providers/BunkRequestProvider'
 import { Suspense } from 'react'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 /**
  * /camper/:camperId/popout
@@ -81,7 +82,7 @@ function CamperPopoutContents({
               <button
                 type="button"
                 onClick={() => reset()}
-                className="mt-2 rounded bg-red-600 px-3 py-1 text-white"
+                className={`${BUTTON_LOOK.retryRed} mt-2`}
               >
                 Retry
               </button>
