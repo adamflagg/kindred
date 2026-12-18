@@ -1,6 +1,7 @@
 import { Tent, User } from 'lucide-react'
 
 import { Avatar, AvatarMini, InitialTile, type InitialTileSize } from '../Avatar'
+import { KeyValueBlock, KeyValueGroup, KeyValueList, KeyValueRow } from '../KeyValue'
 import { LanderGroup, LanderRow, LanderStatusHead, type LanderTone } from '../Lander'
 import { TimelineDot, TimelineGrid, TimelineRail, type TimelineRow } from '../Timeline'
 import type { KitFamily } from './families'
@@ -325,6 +326,99 @@ export const entries: KitEntry[] = [
       >
         <div>Family Camp 1</div>
       </LanderRow>
+    ),
+  },
+  {
+    id: 'keyvalue.debug',
+    family: 'keyvalue',
+    export: 'KeyValueRow',
+    variant: 'debug',
+    status: 'provisional',
+    origin: ['frontend/src/components/pipeline-debug/panels/DataRow.tsx'],
+    nearest: ['keyvalue.split', 'field.editor-field'],
+    note: 'baseline-aligned label · value',
+    specimen: () => (
+      <KeyValueRow variant="debug" label="Camper">
+        Emma Johnson
+      </KeyValueRow>
+    ),
+  },
+  {
+    id: 'keyvalue.stacked',
+    family: 'keyvalue',
+    export: 'KeyValueRow',
+    variant: 'stacked',
+    status: 'provisional',
+    origin: ['frontend/src/components/camper/ParsedRequestsPanel.tsx'],
+    nearest: ['keyvalue.debug'],
+    note: 'label above value, warning tone',
+    specimen: () => (
+      <KeyValueRow variant="stacked" label="Target" warning>
+        Liam Garcia
+      </KeyValueRow>
+    ),
+  },
+  {
+    id: 'keyvalue.split',
+    family: 'keyvalue',
+    export: 'KeyValueRow',
+    variant: 'split',
+    status: 'provisional',
+    origin: ['frontend/src/components/weekend/MapUnitPopover.tsx'],
+    nearest: ['keyvalue.debug'],
+    note: 'dt left, dd right, in a dl',
+    specimen: () => (
+      <KeyValueList>
+        <KeyValueRow variant="split" label="Area">
+          Cedar
+        </KeyValueRow>
+      </KeyValueList>
+    ),
+  },
+  {
+    id: 'keyvalue.list',
+    family: 'keyvalue',
+    export: 'KeyValueList',
+    status: 'provisional',
+    origin: ['frontend/src/components/weekend/MapUnitPopover.tsx'],
+    nearest: ['keyvalue.group'],
+    note: 'the dl, text-xs',
+    specimen: () => (
+      <KeyValueList>
+        <KeyValueRow variant="split" label="Sleeps">
+          4
+        </KeyValueRow>
+      </KeyValueList>
+    ),
+  },
+  {
+    id: 'keyvalue.group',
+    family: 'keyvalue',
+    export: 'KeyValueGroup',
+    status: 'provisional',
+    origin: ['frontend/src/components/pipeline-debug/panels/DataRow.tsx'],
+    nearest: ['page-head.section-head'],
+    note: '10px tracked uppercase label',
+    specimen: () => (
+      <KeyValueGroup label="Input">
+        <span>Olivia Chen</span>
+      </KeyValueGroup>
+    ),
+  },
+  {
+    id: 'keyvalue.block',
+    family: 'keyvalue',
+    export: 'KeyValueBlock',
+    status: 'provisional',
+    origin: ['frontend/src/components/camper/RawDataPanel.tsx'],
+    nearest: ['keyvalue.stacked'],
+    note: 'label + meta line, value in a muted box',
+    specimen: () => (
+      <dl>
+        <KeyValueBlock label="Notes" meta={<span>Synced: today</span>}>
+          Cabin with Olivia Chen
+        </KeyValueBlock>
+      </dl>
     ),
   },
 ]
