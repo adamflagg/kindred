@@ -12,11 +12,6 @@ export const CHANGE_MORE =
 /** A money change that leaves less: amber. */
 export const CHANGE_LESS =
   'rounded-sm bg-amber-100/75 px-0.5 text-amber-900 shadow-[inset_0_-2px_0_var(--color-amber-500)] dark:bg-amber-900/55 dark:text-amber-100 dark:shadow-[inset_0_-2px_0_var(--color-amber-500)]'
-/** A changed box (the kit's `.cf-input.was`): an amber border and a soft amber ring; its old value rides in its title. */
-export const BOX_CHANGED =
-  'border-amber-500 dark:border-amber-500 shadow-[0_0_0_2px_color-mix(in_oklab,var(--color-amber-400)_25%,transparent)]'
-/** A box holding a bad figure. */
-export const BOX_BAD = 'border-red-600 dark:border-red-400'
 /** A value that differs from the rules in effect, in Compare (`.cv`): amber 700, a tint and an amber underline. */
 export const SETTING_CHANGED =
   'rounded-[3px] border-b-2 border-amber-500 bg-amber-100/70 px-[3px] font-bold text-amber-700 dark:border-amber-500 dark:bg-amber-900/45 dark:text-amber-300'

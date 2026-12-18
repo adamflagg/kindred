@@ -10,6 +10,7 @@ import { useYear } from '../../hooks/useCurrentYear'
 import { queryKeys, syncDataOptions } from '../../utils/queryKeys'
 import { SOURCE_FIELD_OPTIONS } from '../../utils/sourceFieldLabels'
 import { liveOnly } from '../../utils/retired'
+import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 
 export interface ProcessRequestOptionsState {
   session: string
@@ -193,7 +194,7 @@ export default function ProcessRequestOptions({
               placeholder="No limit"
               min="1"
               disabled={isProcessing}
-              className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/30 focus:border-primary w-full rounded-lg border px-4 py-2.5 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+              className={`${KIT_FIELD_LOOKS.process} w-full`}
             />
             <p className="text-muted-foreground mt-1.5 text-xs">
               Limit the number of requests to process (for testing)

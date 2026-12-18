@@ -5,6 +5,7 @@ import type { SubjectNoteRow } from '../../types/subjectNotes'
 import { PlanNotePill } from './PlanNotePill'
 import { displayScenarioName, editedLine, NOTE_LABEL, NOTE_MAX } from './subjectNoteModel'
 import type { SubjectNoteEditorModel } from './useSubjectNoteEditor'
+import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 
 function NoteBox({
   layer,
@@ -31,9 +32,7 @@ function NoteBox({
           onChange(event.target.value)
         }}
         // Sticky-pad yellow (owner, 2026-09-25); a plan-only note is paler and dashed.
-        className={`min-h-16 w-full resize-y rounded-lg border px-2.5 py-1.5 text-sm leading-snug text-stone-900 focus:border-yellow-500 focus:outline-none ${
-          plan ? 'border-dashed border-yellow-400 bg-yellow-50' : 'border-yellow-200 bg-yellow-100'
-        }`}
+        className={`${plan ? KIT_FIELD_LOOKS.notePlan : KIT_FIELD_LOOKS.noteSaved} w-full`}
       />
       <div className="text-muted-foreground flex items-center gap-2 text-[11px]">
         <span className="min-w-0 flex-1 truncate">{editedLine(saved)}</span>

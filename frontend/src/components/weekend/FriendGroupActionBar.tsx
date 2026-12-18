@@ -50,6 +50,7 @@ import {
   FRIEND_GROUP_COLOR_NAMES,
   FRIEND_GROUP_COLORS,
 } from './friendGroups'
+import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 
 export interface FriendGroupActionBarProps {
   /** The households picked so far, in the order they were picked. */
@@ -117,7 +118,7 @@ export function FriendGroupActionBar({
             onNameChange(event.target.value)
           }}
           placeholder={autoName || 'Group name'}
-          className="bg-background focus:ring-primary/50 w-44 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none"
+          className={`${KIT_FIELD_LOOKS.groupName} w-44`}
         />
 
         <ToolbarDivider variant="bar" aria-hidden="true" />

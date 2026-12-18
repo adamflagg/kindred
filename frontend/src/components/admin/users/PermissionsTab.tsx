@@ -27,6 +27,7 @@ import { Chip, ChipButton } from '../../../kit/Chip'
 import { BTN_GHOST_SM, BTN_PRIMARY_SM } from './styles'
 import type { UsersPageProps } from './types'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 
 const GRID = 'grid grid-cols-[200px_minmax(0,1fr)_260px] gap-3.5'
 const LOOK = TABLE_LOOK.permissionsGrid
@@ -207,7 +208,7 @@ function PermissionsBody({
                             rows={3}
                             value={draft}
                             onChange={(e) => setDraft(e.target.value)}
-                            className="border-primary bg-background w-full rounded-md border px-2 py-1 text-[13px]"
+                            className={`${KIT_FIELD_LOOKS.permissionNote} w-full`}
                           />
                           <div className="flex items-center gap-2">
                             <button

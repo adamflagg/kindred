@@ -24,6 +24,7 @@ import type {
 import type { Camper } from '../types/app-types'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { askConfirm } from '../kit/confirm'
+import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
 
 type BunkArea = 'all' | 'boys' | 'girls' | 'all-gender'
 
@@ -741,7 +742,7 @@ function LockGroupPanel({
                               type="text"
                               defaultValue={group.name || ''}
                               placeholder="Enter group name"
-                              className="bg-background focus:ring-primary/50 flex-1 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none"
+                              className={`${KIT_FIELD_LOOKS.groupName} flex-1`}
                               onBlur={(e) => {
                                 const newName = e.target.value.trim()
                                 if (newName !== (group.name || '')) {

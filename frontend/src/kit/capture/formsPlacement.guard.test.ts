@@ -2,7 +2,8 @@
  * Kit capture 09 (rule R2, app-wide as INDEX R10): a kit Checkbox or Radio takes its look from `look`,
  * and its `className` carries PLACEMENT ONLY (margins, width, flex and grid placement, alignment),
  * appended after the look. A face class passed through `className` would be a look the registry never
- * sees. Source-level, like the other *.guard tests.
+ * sees. The same holds for a field: a `KIT_FIELD_LOOKS` look composed in a template literal is followed
+ * by placement only. Source-level, like the other *.guard tests.
  */
 import { describe, expect, it } from 'vitest'
 
@@ -19,6 +20,19 @@ const CALL = /<(Checkbox|Radio)\b(?:=>|[^>])*?\bclassName="([^"]*)"/g
 /** A Checkbox or Radio tag whose className is an expression, which this guard cannot read. */
 const DYNAMIC = /<(?:Checkbox|Radio)\b(?:=>|[^>])*?\bclassName=\{/g
 
+/** Field looks are composed in .ts module constants as well as in .tsx call sites. */
+const FIELD_SOURCES = import.meta.glob<string>(
+  ['../../**/*.{ts,tsx}', '!../../**/*.test.{ts,tsx}', '!../../kit/**'],
+  { query: '?raw', import: 'default', eager: true }
+)
+
+/**
+ * A field look inside a template literal's `${…}` (a ternary between looks included), and the literal
+ * text after it up to the next `${` or the closing backtick. A bare `className={KIT_FIELD_LOOKS.x}` is
+ * not a composition: no `${` opens it, so the JSX after it is never read as class tokens.
+ */
+const FIELD_COMPOSITION = /\$\{[^`{}]*?\bKIT_FIELD_LOOKS\.(\w+)\}\s+([^`$]*)/g
+
 const PLACEMENT =
   /^(?:sm:)?(?:-?m[trblxy]?-\S+|w-\S+|min-w-\S+|max-w-\S+|flex-1|flex-none|shrink-0|grow|self-\S+|col-span-\S+|align-\S+)$/
 
@@ -29,6 +43,16 @@ function offenders(): string[] {
       for (const token of (match[2] ?? '').split(/\s+/).filter(Boolean))
         if (!PLACEMENT.test(token))
           found.push(`${path}: <${String(match[1])}> className "${token}"`)
+  return found
+}
+
+function fieldOffenders(sources: Readonly<Record<string, string>>): string[] {
+  const found: string[] = []
+  for (const [path, source] of Object.entries(sources))
+    for (const match of source.matchAll(FIELD_COMPOSITION))
+      for (const token of (match[2] ?? '').split(/\s+/).filter(Boolean))
+        if (!PLACEMENT.test(token))
+          found.push(`${path}: KIT_FIELD_LOOKS.${String(match[1])} + "${token}"`)
   return found
 }
 
@@ -58,5 +82,25 @@ describe('forms placement', () => {
       [...source.matchAll(DYNAMIC)].map(() => path)
     )
     expect(found).toEqual([])
+  })
+
+  it('reads the field-look compositions, .ts module constants included', () => {
+    expect(Object.keys(FIELD_SOURCES)).toContain('../../components/admin/lodging/lodgingStyles.ts')
+    const read = Object.values(FIELD_SOURCES).flatMap((source) =>
+      [...source.matchAll(FIELD_COMPOSITION)].map(
+        (match) => `${String(match[1])}:${String(match[2]).trim()}`
+      )
+    )
+    // PipelineBatchList's batch number fields; UseFormControls' reason box (two placement tokens);
+    // SubjectNoteEditor's ternary between two looks.
+    expect(read).toContain('batchNumber:w-16')
+    expect(read).toContain('reason:w-[240px] max-w-full')
+    expect(read).toContain('noteSaved:w-full')
+    // CreateRequestModal's bare className={KIT_FIELD_LOOKS.lodgeIcon} is not a composition.
+    expect(read.filter((entry) => entry.startsWith('lodgeIcon:'))).toEqual([])
+  })
+
+  it('field-look compositions append only placement', () => {
+    expect(fieldOffenders(FIELD_SOURCES)).toEqual([])
   })
 })

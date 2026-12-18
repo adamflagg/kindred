@@ -22,6 +22,7 @@ import type { LodgingUnitRecord } from '../../../types/lodging'
 import { eligibleAliasMembers } from './aliasMembers'
 import { GROUP_HEADING } from './lodgingStyles'
 import { Chip } from '../../../kit/Chip'
+import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 
 export interface AliasUnitPickerProps {
   /** Candidate units: this season's list, plus any out-of-season members the alias names. */
@@ -160,7 +161,7 @@ export function AliasUnitPicker({
                 : 'Search units, buildings or areas…'
             }
             autoComplete="off"
-            className="min-w-40 flex-1 bg-transparent py-1 text-sm focus:outline-none"
+            className={`${KIT_FIELD_LOOKS.bare} min-w-40 flex-1`}
             onFocus={() => {
               setOpen(true)
             }}

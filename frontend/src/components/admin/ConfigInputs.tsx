@@ -4,9 +4,11 @@ import { Chip } from '../../kit/Chip'
 import { Spinner } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Toggle } from '../../kit/Toggle'
+import { RangeField } from '../../kit/RangeField'
 import { DarkTipCard, HelpMarkTip } from '../../kit/HoverTip'
 import { type SyncStatus } from '../../hooks/useSyncStatusAPI'
 import { type ScaleType, SCALE_DEFINITIONS, getImpactLevel } from '../../utils/scaleContext'
+import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 
 // ============ INPUT COMPONENTS ============
 
@@ -48,34 +50,28 @@ export function Slider({ value, onChange, config = {} }: SliderProps) {
   const [localValue, setLocalValue] = useState<number | null>(null)
   const displayValue = localValue ?? numValue
 
+  const commit = () => {
+    if (localValue !== null) {
+      onChange(String(localValue))
+      setLocalValue(null)
+    }
+  }
+
   return (
-    <div className="flex w-36 items-center gap-3 sm:w-48">
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={displayValue}
-        onChange={(e) => setLocalValue(parseFloat(e.target.value))}
-        onMouseUp={() => {
-          if (localValue !== null) {
-            onChange(String(localValue))
-            setLocalValue(null)
-          }
-        }}
-        onTouchEnd={() => {
-          if (localValue !== null) {
-            onChange(String(localValue))
-            setLocalValue(null)
-          }
-        }}
-        className="accent-forest-600 dark:accent-forest-400 h-2 flex-1 cursor-pointer appearance-none rounded-full bg-stone-200 dark:bg-stone-700"
-      />
-      <span className="text-muted-foreground w-14 text-right font-mono text-xs tabular-nums sm:w-16 sm:text-sm">
-        {precision > 0 ? displayValue.toFixed(precision) : displayValue}
-        {suffix}
-      </span>
-    </div>
+    <RangeField
+      value={displayValue}
+      min={min}
+      max={max}
+      step={step}
+      readout={
+        <>
+          {precision > 0 ? displayValue.toFixed(precision) : displayValue}
+          {suffix}
+        </>
+      }
+      onInput={setLocalValue}
+      onCommit={commit}
+    />
   )
 }
 
@@ -97,7 +93,7 @@ export function NumberInput({ value, onChange, config = {} }: NumberInputProps) 
         step={step}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="border-border bg-background text-foreground focus:border-forest-500 focus:ring-forest-500 w-20 rounded-lg border px-2 py-1.5 text-center font-mono text-sm focus:ring-1 focus:outline-none"
+        className={`${KIT_FIELD_LOOKS.configNumber} w-20`}
       />
       {suffix && <span className="text-muted-foreground text-sm">{suffix}</span>}
     </div>
@@ -143,7 +139,7 @@ export function TextInput({ value, onChange, config = {} }: TextInputProps) {
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="border-border bg-background text-foreground focus:border-forest-500 focus:ring-forest-500 w-24 rounded-lg border px-3 py-1.5 font-mono text-sm focus:ring-1 focus:outline-none"
+      className={`${KIT_FIELD_LOOKS.configText} w-24`}
     />
   )
 }

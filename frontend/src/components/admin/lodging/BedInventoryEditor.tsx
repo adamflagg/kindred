@@ -19,6 +19,7 @@ import { useState } from 'react'
 import { BED_TYPES, bedTypeLabel, type BedInventory, type BedType } from '../../../types/beds'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { BUTTON_SECONDARY } from './lodgingStyles'
+import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 
 export interface BedInventoryEditorProps {
   beds: BedInventory
@@ -59,7 +60,7 @@ export function BedInventoryEditor({ beds, onChange }: BedInventoryEditorProps) 
           <input
             type="number"
             min={1}
-            className="w-8 [appearance:textfield] bg-transparent text-center font-semibold tabular-nums outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            className={`${KIT_FIELD_LOOKS.stepper} w-8`}
             aria-label={`${bedTypeLabel(bed.type)} count`}
             value={bed.count}
             onChange={(e) => {

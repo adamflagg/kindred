@@ -6,6 +6,7 @@ import { displayCampMinderAge } from '../utils/age'
 import clsx from 'clsx'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
+import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
 
 interface EditableRequestTargetProps {
   requestType: string
@@ -351,7 +352,7 @@ export default function EditableRequestTarget({
                 placeholder="Search by name..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-background focus:ring-primary w-full rounded border py-1.5 pr-3 pl-8 text-sm focus:ring-1 focus:outline-none"
+                className={`${KIT_FIELD_LOOKS.targetSearch} w-full`}
               />
             </div>
           </div>

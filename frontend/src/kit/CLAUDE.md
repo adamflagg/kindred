@@ -13,5 +13,5 @@ The app-wide design kit: every module (Summer, Family Camp, Analytics, admin, Ca
   - Specimens use fictional data and pass no `className`. Captured class strings stay in the piece's file; a provisional constant in `tokens.ts`/`kitStyles.ts` needs its own entry.
   - Proof: `kit/capture/<slug>.capture.test.tsx` + `expectFixture` (fixtures written with `CAPTURE_WRITE=1` on the unmigrated code, commit A only), plus `kheavy bash frontend/scripts/kit-css-proof.sh <base> <head>` printing EQUAL.
   - Gallery at `/kit-gallery.html` (dev server only); run `npx tsx scripts/kit-fingerprint.ts` before a C2 pass.
-- **`className` on a kit piece is placement only** (margin, width, flex or grid placement, alignment), appended after its look, never to change the look; a different look is a named variant. `kit/capture/formsPlacement.guard.test.ts` holds `Checkbox` and `Radio` call sites to it.
+- **`className` on a kit piece is placement only** (margin, width, flex or grid placement, alignment), appended after its look, never to change the look; a different look is a named variant. `kit/capture/formsPlacement.guard.test.ts` holds `Checkbox` and `Radio` call sites, and every `KIT_FIELD_LOOKS` look composed in a template literal, to it.
 - **Visual changes hold for the owner.** Anything with visual impact waits for the owner's eyes before merge.

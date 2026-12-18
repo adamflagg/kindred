@@ -10,6 +10,7 @@ import { useGroupConflictConfirm } from '../hooks/useGroupConflictConfirm'
 import { GroupConflictDialog } from './GroupConflictDialog'
 import { resolveCamperName } from '../utils/camperName'
 import { ToolbarDivider, ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
+import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
 
 interface LockGroupActionBarProps {
   pendingCampers: Camper[]
@@ -352,7 +353,7 @@ function LockGroupActionBar({
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
                 placeholder={defaultName || 'Group name'}
-                className="bg-background focus:ring-primary/50 w-44 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none"
+                className={`${KIT_FIELD_LOOKS.groupName} w-44`}
               />
 
               <ToolbarDivider variant="bar" />

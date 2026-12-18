@@ -20,6 +20,7 @@ import { SearchPickList, SearchPickRow } from '../../../kit/SearchPanel'
 import { useAllCanonicals, useCreateOverride } from '../../../hooks/useGeoData'
 import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
 import type { OverrideCreateData, CanonicalEntry } from '../../../services/geoService'
+import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 
 interface ResolveDialogProps {
   open: boolean
@@ -182,7 +183,7 @@ export function ResolveDialog({
                 value={lat}
                 onChange={(e) => setLat(e.target.value)}
                 placeholder="e.g. 37.7749"
-                className="bg-muted/50 border-border focus:ring-forest-500 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
               />
             </div>
             <div>
@@ -196,7 +197,7 @@ export function ResolveDialog({
                 value={lng}
                 onChange={(e) => setLng(e.target.value)}
                 placeholder="e.g. -122.4194"
-                className="bg-muted/50 border-border focus:ring-forest-500 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
               />
             </div>
           </div>
@@ -226,7 +227,7 @@ export function ResolveDialog({
                 setSelectedEntry(null)
               }}
               placeholder="Search existing entries..."
-              className="bg-muted/50 border-border focus:ring-forest-500 w-full rounded-lg border py-2 pr-4 pl-10 text-sm focus:ring-2 focus:outline-none"
+              className={`${KIT_FIELD_LOOKS.geoDialogSearch} w-full`}
               // Open-time focus lands here via ui/Modal (first focusable in the
               // body); the "Back" return path lands here via the branch-switch
               // effect above.
@@ -338,7 +339,7 @@ export function ResolveDialog({
               type="text"
               value={newCanonicalName}
               onChange={(e) => setNewCanonicalName(e.target.value)}
-              className="bg-muted/50 border-border focus:ring-forest-500 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+              className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
               // This form only appears once the user has chosen "Create new";
               // the branch-switch effect above puts the caret here so they can
               // start typing immediately instead of re-clicking into it.
@@ -355,7 +356,7 @@ export function ResolveDialog({
                 type="text"
                 value={newCity}
                 onChange={(e) => setNewCity(e.target.value)}
-                className="bg-muted/50 border-border focus:ring-forest-500 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
               />
             </div>
             <div>
@@ -367,7 +368,7 @@ export function ResolveDialog({
                 type="text"
                 value={newState}
                 onChange={(e) => setNewState(e.target.value)}
-                className="bg-muted/50 border-border focus:ring-forest-500 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                className={`${KIT_FIELD_LOOKS.geoDialog} w-full`}
               />
             </div>
           </div>

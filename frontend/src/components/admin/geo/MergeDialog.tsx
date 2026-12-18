@@ -14,6 +14,7 @@ import { SearchPickList, SearchPickRow } from '../../../kit/SearchPanel'
 import { useAllCanonicals, useMergeCanonical } from '../../../hooks/useGeoData'
 import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
 import type { CanonicalEntry } from '../../../services/geoService'
+import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 
 interface MergeDialogProps {
   open: boolean
@@ -92,7 +93,7 @@ export function MergeDialog({ open, onClose, sourceCanonical, category, year }: 
               setSelectedEntry(null)
             }}
             placeholder="Search canonicals..."
-            className="bg-muted/50 border-border focus:ring-forest-500 w-full rounded-lg border py-2 pr-4 pl-10 text-sm focus:ring-2 focus:outline-none"
+            className={`${KIT_FIELD_LOOKS.geoDialogSearch} w-full`}
             // Deliberate: this dialog's entire purpose is searching for a merge target, so
             // taking focus on open lets the user start typing immediately.
           />

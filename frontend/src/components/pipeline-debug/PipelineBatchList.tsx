@@ -26,6 +26,7 @@ import { NativeSelect } from '../../kit/NativeSelect'
 import { Card } from '../../kit/CardSurface'
 import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../kit/ToolbarSearch'
+import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 
 /** Fixed height for the virtualized scroll viewport. */
 const VIRTUAL_VIEWPORT_HEIGHT = 696
@@ -294,7 +295,7 @@ export function PipelineBatchList({
                   e.target.value === '' ? undefined : Number(e.target.value)
                 )
               }
-              className="border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 w-16 rounded-md border px-2 py-1 text-xs focus:ring-1 focus:ring-amber-500/50 focus:outline-none"
+              className={`${KIT_FIELD_LOOKS.batchNumber} w-16`}
             />
             <span className="text-muted-foreground text-xs">-</span>
             <input
@@ -311,7 +312,7 @@ export function PipelineBatchList({
                   e.target.value === '' ? undefined : Number(e.target.value)
                 )
               }
-              className="border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 w-16 rounded-md border px-2 py-1 text-xs focus:ring-1 focus:ring-amber-500/50 focus:outline-none"
+              className={`${KIT_FIELD_LOOKS.batchNumber} w-16`}
             />
           </div>
 

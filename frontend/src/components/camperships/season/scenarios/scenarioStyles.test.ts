@@ -8,16 +8,7 @@ import * as styles from './scenarioStyles'
 
 const PALETTE = /(?<!dark:)\b(bg|text|border)-(amber|forest)-\d{2,3}\b/g
 
-const NAMES = [
-  'CHANGE_MORE',
-  'CHANGE_LESS',
-  'BOX_CHANGED',
-  'BOX_BAD',
-  'SETTING_CHANGED',
-  'UP_INK',
-  'FIT_DONE',
-  'FIT_WARN',
-]
+const NAMES = ['CHANGE_MORE', 'CHANGE_LESS', 'SETTING_CHANGED', 'UP_INK', 'FIT_DONE', 'FIT_WARN']
 
 const strings: Array<[string, string]> = Object.entries(styles)
 

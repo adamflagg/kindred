@@ -14,12 +14,13 @@
  * `text-xs` is the floor — nothing smaller.
  */
 
+import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+
 /**
  * One text, number or select control. `FIELD_INLINE` carries no width, so a
  * caller can size it (`${FIELD_INLINE} w-20`) without fighting `w-full`.
  */
-export const FIELD_INLINE =
-  'border-border bg-background focus:ring-primary/50 rounded-md border px-2 py-1.5 text-sm focus:ring-2 focus:outline-none'
+export const FIELD_INLINE = KIT_FIELD_LOOKS.lodging
 export const FIELD = `${FIELD_INLINE} w-full`
 
 /** The caption above a control. */
