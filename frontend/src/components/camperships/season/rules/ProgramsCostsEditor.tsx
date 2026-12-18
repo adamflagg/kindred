@@ -3,7 +3,6 @@
  * `$` boxes for the kind its pick lands on. Save sends only the sections the typing changed, each with the fingerprint
  * the fresh read holds (Review Focus 8); a section someone else changed since the editor opened is never overwritten.
  */
-import { ArrowRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import {
@@ -26,15 +25,15 @@ import {
   buildContents,
   cardView,
   docOf,
+  withSeasonPrices,
   editKey,
   kindFor,
-  moneyText,
   pickTarget,
   priceWords,
   type CardRow,
   type CardSection,
-  type EditField,
   type Edits,
+  type SeasonPrice,
   bySessionOrder,
   type ProgramShape,
   type ProgramsCostsDoc,
@@ -52,54 +51,14 @@ const inPlace = (rows: readonly CardRow[]): CardRow[] => [
   ...rows.filter((r) => r.kind === 'per_person').sort(bySessionOrder),
 ]
 
-const BOX =
-  'border-border bg-background w-[92px] rounded-md border px-1.5 text-right text-[13px] tabular-nums disabled:opacity-45'
-
-function MoneyBox({
-  label,
-  cmId,
-  field,
-  stored,
-  edits,
-  red,
-  disabled,
-  onType,
-}: {
-  label: string
-  cmId: number
-  field: 't' | 's' | 'i'
-  stored: string | null
-  edits: Edits
-  red: boolean
-  disabled: boolean
-  onType: (key: string, value: string, original: string) => void
-}) {
-  const key = editKey(cmId, field)
-  const original = moneyText(stored)
-  const raw = edits.get(key) ?? original
+/** A price as the season record holds it: shown, never typed (#3048). Set on Manage › Registration. */
+function ReadPrice({ testId, value }: { testId?: string; value: string | null }) {
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap">
-      {/* ‹old› → before a typed box (owner 10-08), never "was ‹old›" after it: the box stays where it was. */}
-      {edits.has(key) && (
-        <span
-          data-testid="pc-old"
-          className="inline-flex items-center gap-1 text-xs text-amber-700 tabular-nums dark:text-amber-300"
-        >
-          {priceWords(stored)}
-          <ArrowRight className="size-3" />
-        </span>
-      )}
-      <span className="text-muted-foreground">$</span>
-      {/* aria-label and aria-invalid are test handles (frontend/CLAUDE.md, Accessibility). */}
-      <input
-        aria-label={label}
-        aria-invalid={red ? 'true' : undefined}
-        className={`${BOX} ${red ? 'border-red-500 ring-1 ring-red-500' : edits.has(key) ? 'border-amber-500' : ''}`}
-        value={raw}
-        placeholder="No price yet"
-        disabled={disabled}
-        onChange={(e) => onType(key, e.target.value, original)}
-      />
+    <span
+      data-testid={testId}
+      className={`min-w-[92px] text-right text-[13px] tabular-nums ${value === null ? 'text-muted-foreground' : ''}`}
+    >
+      {priceWords(value)}
     </span>
   )
 }
@@ -109,12 +68,15 @@ const PRICE_LINE = 'flex items-center justify-end gap-2 pl-5'
 
 export function ProgramsCostsEditor({
   draft: current,
+  prices,
   groups,
   sessions,
   cancelled,
   onDone,
 }: {
   draft: ApiAidRulesDraft
+  /** The season record's prices, shown read-only; a save never writes them. */
+  prices: readonly SeasonPrice[]
   groups: readonly ApiAidGroup[]
   sessions: readonly CatalogSession[]
   cancelled: ReadonlySet<number>
@@ -128,11 +90,12 @@ export function ProgramsCostsEditor({
   const fetchFresh = useFreshAidRulesDraft()
   const [boxRef, width] = useBoxWidth()
   const [edits, setEdits] = useState<Edits>(new Map())
-  const [fix, setFix] = useState<{ words: string; boxes: ReadonlySet<string> } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
 
-  const doc = useMemo(() => docOf(draft.document), [draft])
+  // What a save compares against, and what it carries through: the stored document, whose own prices are inert.
+  const stored = useMemo(() => docOf(draft.document), [draft])
+  const doc = useMemo(() => withSeasonPrices(stored, prices), [stored, prices])
   const opened = useMemo(
     () => cardView(doc, groups, sessions, cancelled),
     [doc, groups, sessions, cancelled]
@@ -149,8 +112,7 @@ export function ProgramsCostsEditor({
   // The card as the group picks leave it: a moved row changes group at once, a checked row stays where it is.
   const typed = useMemo(() => {
     const picks: Edits = new Map([...edits].filter(([key]) => key.endsWith(':g')))
-    const built = buildContents(doc, opened, sessions, picks)
-    if (built.kind !== 'ok') return opened
+    const built = buildContents(stored, opened, sessions, picks)
     const next: ProgramsCostsDoc = {
       ...doc,
       programs:
@@ -158,7 +120,7 @@ export function ProgramsCostsEditor({
       cost: doc.cost,
     }
     return cardView(next, groups, sessions, cancelled)
-  }, [edits, doc, opened, sessions, groups, cancelled])
+  }, [edits, stored, doc, opened, sessions, groups, cancelled])
 
   const saving = save.isPending || checking
   const waiting = useSaveTurn('programs', saving)
@@ -172,12 +134,6 @@ export function ProgramsCostsEditor({
       if (value === original) next.delete(key)
       else next.set(key, value)
       return next
-    })
-    setFix((prev) => {
-      if (!prev?.boxes.has(key)) return prev
-      const boxes = new Set(prev.boxes)
-      boxes.delete(key)
-      return { ...prev, boxes }
     })
   }
 
@@ -193,12 +149,7 @@ export function ProgramsCostsEditor({
 
   const onSave = async () => {
     setError(null)
-    const built = buildContents(doc, opened, sessions, edits)
-    if (built.kind === 'invalid') {
-      setFix({ words: built.words, boxes: new Set(built.boxes) })
-      return
-    }
-    setFix(null)
+    const built = buildContents(stored, opened, sessions, edits)
     const sections = SECTIONS.filter((s) => built.contents[s] !== undefined)
     if (sections.length === 0) {
       onDone(null)
@@ -253,20 +204,7 @@ export function ProgramsCostsEditor({
     const original = openedRows.get(id) ?? r
     const off = (edits.get(editKey(id, 'nr')) ?? String(original.notRunning)) === 'true'
     const inGroup = r.group !== NOT_OPEN
-    const red = (field: EditField) => fix?.boxes.has(editKey(id, field)) ?? false
     const perPerson = inGroup && r.kind === 'per_person'
-    const box = (label: string, field: 't' | 's' | 'i', stored: string | null) => (
-      <MoneyBox
-        label={label}
-        cmId={id}
-        field={field}
-        stored={stored}
-        edits={edits}
-        red={red(field)}
-        disabled={off}
-        onType={type}
-      />
-    )
     const kind = kindFor(original, doc)
     const head = (
       <>
@@ -307,11 +245,11 @@ export function ProgramsCostsEditor({
           <div className="flex items-center gap-1.5">{head}</div>
           <div data-testid="pc-price-s" className={PRICE_LINE}>
             <span className={`${KIT_SMALL} mr-auto`}>Standard</span>
-            {box('Standard', 's', r.standard)}
+            <ReadPrice value={r.standard} />
           </div>
           <div data-testid="pc-price-i" className={PRICE_LINE}>
             <span className={`${KIT_SMALL} mr-auto`}>Infant</span>
-            {box('Infant', 'i', r.infant)}
+            <ReadPrice value={r.infant} />
           </div>
         </div>
       )
@@ -319,7 +257,7 @@ export function ProgramsCostsEditor({
     return (
       <div data-testid={`pc-row-${String(id)}`} className={`${ROW} items-center gap-1.5 py-px`}>
         {head}
-        {inGroup && r.kind !== 'typed' && box('Tuition', 't', r.tuition)}
+        {inGroup && r.kind !== 'typed' && <ReadPrice testId="pc-price-t" value={r.tuition} />}
       </div>
     )
   }
@@ -386,11 +324,6 @@ export function ProgramsCostsEditor({
         {banner !== null && (
           <span className={`${KIT_SMALL} min-w-0 truncate`} title={banner}>
             {banner}
-          </span>
-        )}
-        {fix !== null && (
-          <span className={`${KIT_AMBER_NOTE} min-w-0 truncate`} title={fix.words}>
-            {fix.words}
           </span>
         )}
         {error !== null && (

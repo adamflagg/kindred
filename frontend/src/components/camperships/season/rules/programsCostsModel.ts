@@ -6,7 +6,7 @@
 import { sessionOrderIds, type SessionOrderInput } from '../../../../utils/sessionOrder'
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
 import type { ApiAidGroup, ApiAidValidationIssue } from '../../../../types/api-types'
-import { boxText, parseSetting, type FieldSpec } from './sectionEdit'
+import { boxText, type FieldSpec } from './sectionEdit'
 
 export const NOT_OPEN = 'none'
 export type SubSection = 'summer' | 'quest' | 'teen' | 'other'
@@ -103,6 +103,37 @@ export function docOf(document: {
       { label: string }
     >,
   }
+}
+
+/** One session's price row on the season record, as `GET /api/season-facts/{year}` lists it (blank = null). */
+export interface SeasonPrice {
+  readonly cm_id: number
+  readonly price: number | null
+  readonly family_rate_standard: number | null
+  readonly family_rate_infant: number | null
+}
+
+/**
+ * The document as Camperships prices it: tuition and family rates replaced wholesale by the season record's (#3048).
+ * The server does the same (B4), so a document's own stored prices are inert and never show. A Family Camp rate
+ * needs both halves; a lone one reads as no rate. The input is not changed.
+ */
+export function withSeasonPrices(
+  doc: ProgramsCostsDoc,
+  prices: readonly SeasonPrice[]
+): ProgramsCostsDoc {
+  const tuition: Record<string, string> = {}
+  const rates: Array<{ session_cm_id: number; standard: string; infant: string }> = []
+  for (const p of prices) {
+    if (p.price !== null) tuition[String(p.cm_id)] = String(p.price)
+    if (p.family_rate_standard !== null && p.family_rate_infant !== null)
+      rates.push({
+        session_cm_id: p.cm_id,
+        standard: String(p.family_rate_standard),
+        infant: String(p.family_rate_infant),
+      })
+  }
+  return { ...doc, cost: { ...doc.cost, tuition, family_rates: rates } }
 }
 
 /** The server's `resolve_program` (lookup.py): an explicit id, then a type; then, for an AG session no program
@@ -263,24 +294,18 @@ export function shareRows(
   return out
 }
 
-export type EditField = 't' | 's' | 'i' | 'g' | 'nr'
+export type EditField = 'g' | 'nr'
 export const editKey = (cmId: number, field: EditField) => `${String(cmId)}:${field}`
 export type Edits = ReadonlyMap<string, string>
 export type CardSection = 'programs' | 'cost'
-export type SaveResult =
-  | {
-      readonly kind: 'ok'
-      readonly contents: Readonly<Partial<Record<CardSection, Record<string, unknown>>>>
-    }
-  | { readonly kind: 'invalid'; readonly words: string; readonly boxes: readonly string[] }
+export interface SaveResult {
+  readonly kind: 'ok'
+  readonly contents: Readonly<Partial<Record<CardSection, Record<string, unknown>>>>
+}
 
 /** #3050's shared money box: whole dollars with digit grouping, cents to two places, as stored. */
 export const MONEY_BOX: FieldSpec = { kind: 'number', unit: 'money', whole: false, nullable: true }
 export const moneyText = (value: string | null) => (value === null ? '' : boxText(value, MONEY_BOX))
-
-/** The fix line's count, as the approved mock words it (programs-costs-v3: `bad.length === 1 ? 'box' : n + ' boxes'`). */
-export const fixWords = (n: number) =>
-  n === 1 ? 'Fix the box marked in red.' : `Fix the ${String(n)} boxes marked in red.`
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -352,73 +377,15 @@ export function buildContents(
     )
     if (parent !== undefined && current?.[0] !== parent[0]) place(ag.cmId, parent[0])
   }
-  // 3. Prices and Not running.
-  const bad: string[] = []
-  let pairBad = 0
-  const read = (key: string): string | null | undefined => {
-    const raw = edits.get(key)
-    if (raw === undefined) return undefined
-    const parsed = parseSetting(raw, MONEY_BOX)
-    if (parsed.kind === 'invalid') {
-      bad.push(key)
-      return undefined
-    }
-    return parsed.value as string | null
-  }
-  const tuition = new Map(Object.entries(cost.tuition ?? {}))
-  const rates = new Map(
-    (cost.family_rates ?? []).map((r) => [Number(r.session_cm_id), { ...r }] as const)
-  )
+  // 3. Not running. Prices are not edited here: they are the season record's (#3048), so the stored tuition and family
+  // rates ride through untouched and a save never marks a price changed.
   const notRunning = new Set((cost.not_running_session_cm_ids ?? []).map(Number))
   for (const row of rows) {
-    const id = row.session.cmId
-    const nr = edits.get(editKey(id, 'nr'))
-    if (nr === 'true') notRunning.add(id)
-    if (nr === 'false') notRunning.delete(id)
-    // Spec §5.2 J: a session that ends not running or not open keeps its stored price untouched. Its boxes are
-    // disabled or hidden, so a bad value typed before that must not block Save with a box nobody can see.
-    if (notRunning.has(id) || endsIn.get(id) === NOT_OPEN) continue
-    const t = read(editKey(id, 't'))
-    if (t !== undefined) {
-      if (t === null) tuition.delete(String(id))
-      else tuition.set(String(id), t)
-    }
-    const sKey = editKey(id, 's'),
-      iKey = editKey(id, 'i')
-    if (edits.has(sKey) || edits.has(iKey)) {
-      const old = rates.get(id)
-      const s = edits.has(sKey) ? read(sKey) : (old?.standard ?? null)
-      const i = edits.has(iKey) ? read(iKey) : (old?.infant ?? null)
-      if (s === undefined || i === undefined) continue // a bad box: already listed
-      if (s === null && i === null) rates.delete(id)
-      else if (s === null || i === null) {
-        pairBad += 1
-        bad.push(s === null ? sKey : iKey)
-      } else rates.set(id, { session_cm_id: id, standard: s, infant: i })
-    }
+    const nr = edits.get(editKey(row.session.cmId, 'nr'))
+    if (nr === 'true') notRunning.add(row.session.cmId)
+    if (nr === 'false') notRunning.delete(row.session.cmId)
   }
-  if (bad.length > 0) {
-    return pairBad > 0
-      ? {
-          kind: 'invalid',
-          words: `A per-person price needs both Standard and Infant ($0 is a real price). ${fixWords(bad.length)}`,
-          boxes: bad,
-        }
-      : { kind: 'invalid', words: `Type whole dollars. ${fixWords(bad.length)}`, boxes: bad }
-  }
-  // Review Focus 8: a list is written (and sorted) only when its contents changed, so an untouched stored list keeps
-  // its order, and a section is sent only when it differs from what is stored.
   const start = (id: number) => byId.get(id)?.startDate ?? ''
-  const tuitionOut = Object.fromEntries(tuition)
-  if (!same(tuitionOut, cost.tuition ?? {})) cost.tuition = tuitionOut
-  const oldRates = new Map(
-    (doc.cost.family_rates ?? []).map((r) => [Number(r.session_cm_id), r] as const)
-  )
-  if (rates.size !== oldRates.size || [...rates].some(([id, r]) => !same(r, oldRates.get(id)))) {
-    cost.family_rates = [...rates.values()].sort((a, b) =>
-      start(a.session_cm_id).localeCompare(start(b.session_cm_id))
-    )
-  }
   const oldNotRunning = new Set((doc.cost.not_running_session_cm_ids ?? []).map(Number))
   if (
     notRunning.size !== oldNotRunning.size ||

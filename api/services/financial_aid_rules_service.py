@@ -1857,7 +1857,8 @@ class FinancialAidRulesService:
         rates and the not-running list are cleared too, with a warning on the report: they
         are keyed by CampMinder session id, and CampMinder reuses session ids across years,
         so a carried price would silently price this year's session of the same id at last
-        year's rate. Approvals are not carried: a new season's rules go to the board again.
+        year's rate. Prices live on the season record (camp_sessions, #3048) and are set on
+        Manage › Registration; the document's own tuition and family rates are inert. Approvals are not carried: a new season's rules go to the board again.
         Programs are written by equity class (§14.3), and a fixed top-up starts on Round 3 (owner 2026-12-06).
         """
         done = await self._done_reason(year, past_season_reason)
@@ -1904,7 +1905,8 @@ class FinancialAidRulesService:
             path="cost.tuition",
             message=(
                 f"Tuition, family-camp rates and the not-running list were not carried from {prior.year}: "
-                f"session ids are reused across years, so enter {year}'s prices"
+                f"session ids are reused across years. Prices are not rules any more: set {year}'s on "
+                "Manage › Registration"
             ),
         )
         return created, ValidationReport(issues=[cleared, *report.issues])

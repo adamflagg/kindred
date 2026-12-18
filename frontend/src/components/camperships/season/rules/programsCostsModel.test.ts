@@ -8,7 +8,6 @@ import {
   cardView,
   changesSince,
   editKey,
-  fixWords,
   groupPill,
   kindFor,
   noGroupCount,
@@ -20,6 +19,7 @@ import {
   shareRows,
   SUBSECTION_LABELS,
   type EditField,
+  withSeasonPrices,
 } from './programsCostsModel'
 
 const names = (rows: ReadonlyArray<{ session: { name: string } }>) =>
@@ -168,10 +168,7 @@ const save = (edits: Array<[number, EditField, string]>, doc = pcDoc()) =>
     CATALOG,
     new Map(edits.map(([id, f, v]) => [editKey(id, f), v]))
   )
-const ok = (r: ReturnType<typeof save>) => {
-  if (r.kind !== 'ok') throw new Error(r.words)
-  return r
-}
+const ok = (r: ReturnType<typeof save>) => r
 const programsOf = (r: ReturnType<typeof save>) =>
   ok(r).contents.programs as Record<string, unknown>
 const costOf = (r: ReturnType<typeof save>) => ok(r).contents.cost as Record<string, unknown>
@@ -265,67 +262,6 @@ describe('buildContents (spec §4.5, §5.2 J, §6)', () => {
     expect(ids(programs, 'summer')).not.toContain(1000103)
   })
 
-  it('writes a tuition as typed, and a blank removes it', () => {
-    const tuition = costOf(
-      save([
-        [1000101, 't', '6,895'],
-        [1000104, 't', ''],
-      ])
-    )['tuition'] as Record<string, string>
-    expect(tuition['1000101']).toBe('6895')
-    expect(tuition).not.toHaveProperty('1000104')
-  })
-
-  it('writes a per-person pair, $0 included, sorted by start date; both blank removes it', () => {
-    const cost = costOf(
-      save([
-        [1000202, 's', '450'],
-        [1000202, 'i', '0'],
-        [1000201, 's', ''],
-        [1000201, 'i', ''],
-      ])
-    )
-    expect(cost['family_rates']).toEqual([{ session_cm_id: 1000202, standard: '450', infant: '0' }])
-  })
-
-  it('refuses a per-person pair with one box blank, naming the box', () => {
-    expect(save([[1000202, 's', '450']])).toEqual({
-      kind: 'invalid',
-      words:
-        'A per-person price needs both Standard and Infant ($0 is a real price). Fix the box marked in red.',
-      boxes: [editKey(1000202, 'i')],
-    })
-  })
-
-  it('counts the boxes in the fix line: one box, or n boxes', () => {
-    expect([fixWords(1), fixWords(2)]).toEqual([
-      'Fix the box marked in red.',
-      'Fix the 2 boxes marked in red.',
-    ])
-    const pairs = save([
-      [1000202, 's', '450'],
-      [1000201, 'i', ''],
-    ])
-    expect(pairs.kind === 'invalid' && pairs.words).toBe(
-      'A per-person price needs both Standard and Infant ($0 is a real price). Fix the 2 boxes marked in red.'
-    )
-    const money = save([
-      [1000101, 't', '6895.555'],
-      [1000104, 't', 'abc'],
-    ])
-    expect(money.kind === 'invalid' && money.words).toBe(
-      'Type whole dollars. Fix the 2 boxes marked in red.'
-    )
-  })
-
-  it('refuses a box that is not whole dollars or dollars and cents', () => {
-    expect(save([[1000101, 't', '6895.555']])).toEqual({
-      kind: 'invalid',
-      words: 'Type whole dollars. Fix the box marked in red.',
-      boxes: [editKey(1000101, 't')],
-    })
-  })
-
   it('checks and unchecks Not running, dropping duplicates', () => {
     const cost = costOf(
       save([
@@ -343,11 +279,11 @@ describe('buildContents (spec §4.5, §5.2 J, §6)', () => {
   })
 
   it('touches no other field', () => {
-    const out = ok(save([[1000101, 't', '6895']]))
+    const out = ok(save([[1000101, 'nr', 'true']]))
     expect(out.contents.programs).toBeUndefined()
-    expect({ ...(out.contents.cost as object), tuition: null }).toEqual({
+    expect(out.contents.cost).toEqual({
       ...pcDoc().cost,
-      tuition: null,
+      not_running_session_cm_ids: [1000101, 1000106].sort(),
     })
   })
 
@@ -362,54 +298,38 @@ describe('buildContents (spec §4.5, §5.2 J, §6)', () => {
     expect(Object.keys(ok(save([[1000110, 'g', NOT_OPEN]], doc)).contents)).toEqual(['programs'])
   })
 
-  it('a prices-only Save sends cost alone', () => {
-    expect(Object.keys(ok(save([[1000101, 't', '6895']])).contents)).toEqual(['cost'])
+  it('a Not running only Save sends cost alone', () => {
+    expect(Object.keys(ok(save([[1000101, 'nr', 'true']])).contents)).toEqual(['cost'])
   })
 
-  it('an AG session no program lists is not written by a prices-only Save (Review Focus 6)', () => {
+  it('an AG session no program lists is not written by a Not running only Save (Review Focus 6)', () => {
     const doc = pcDoc()
     doc.programs['summer'] = {
       ...doc.programs['summer']!,
       session_cm_ids: [1000101, 1000102, 1000104, 1000106, 1000107],
     }
-    expect(Object.keys(ok(save([[1000101, 't', '6895']], doc)).contents)).toEqual(['cost'])
+    expect(Object.keys(ok(save([[1000101, 'nr', 'true']], doc)).contents)).toEqual(['cost'])
   })
 
-  it('leaves a price untouched on a session that ends in Not open to aid, even a bad one (spec §5.2 J)', () => {
+  it('carries the stored tuition and family rates through a save untouched, whatever the season record holds', () => {
     const doc = pcDoc()
-    const done = save(
-      [
-        [1000101, 't', '7000'],
-        [1000101, 'g', NOT_OPEN],
-        [1000104, 't', 'abc'], // a bad box on a row that is moving out of the groups: its box is hidden
-        [1000104, 'g', NOT_OPEN],
-      ],
-      doc
+    // as the runbook's API load stores them: file order, not start-date order
+    doc.cost.family_rates = [
+      { session_cm_id: 1000202, standard: '450', infant: '600' },
+      { session_cm_id: 1000201, standard: '425', infant: '0' },
+    ]
+    const cost = costOf(
+      save(
+        [
+          [1000102, 'nr', 'true'],
+          [1000202, 'nr', 'true'],
+        ],
+        doc
+      )
     )
-    expect(ok(done).contents.cost).toBeUndefined() // no price written, no red box
-    expect(ids(programsOf(done), 'not_aided')).toEqual(expect.arrayContaining([1000101, 1000104])) // 1000103: the AG follows
-  })
-
-  it('leaves a price untouched on a session checked Not running, and a bad value there does not block Save (spec §5.2 J)', () => {
-    const done = save([
-      [1000102, 't', 'abc'],
-      [1000102, 'nr', 'true'],
-      [1000202, 's', '450'], // half a pair, then the row is checked off
-      [1000202, 'nr', 'true'],
-    ])
-    expect(done.kind).toBe('ok')
-    const cost = costOf(done)
-    expect((cost['tuition'] as Record<string, string>)['1000102']).toBe('4995')
+    expect(cost['tuition']).toEqual(doc.cost.tuition)
+    expect(cost['family_rates']).toEqual(doc.cost.family_rates)
     expect(cost['not_running_session_cm_ids']).toEqual(expect.arrayContaining([1000102, 1000202]))
-    expect(JSON.stringify(cost['family_rates'])).not.toContain('1000202') // the half pair was never read
-  })
-
-  it('still reads a price on a session an edit moves out of Not open to aid', () => {
-    const done = save([
-      [1000901, 'g', 'camp_pool'],
-      [1000901, 't', '1200'],
-    ])
-    expect((costOf(done)['tuition'] as Record<string, string>)['1000901']).toBe('1200')
   })
 })
 describe('changesSince (spec §5.2 D)', () => {
@@ -505,5 +425,48 @@ describe('the AG line (one session, or several)', () => {
   it('agrees in number', () => {
     expect(agWords(1)).toBe("1 AG session uses its parent session's price")
     expect(agWords(3)).toBe("3 AG sessions use their parent session's price")
+  })
+})
+
+describe('withSeasonPrices (prices come from the season record, #3048)', () => {
+  const prices = [
+    { cm_id: 1000101, price: 7000, family_rate_standard: null, family_rate_infant: null },
+    { cm_id: 1000202, price: null, family_rate_standard: 480, family_rate_infant: 0 },
+    { cm_id: 1000201, price: null, family_rate_standard: 450, family_rate_infant: null },
+  ]
+
+  it('replaces the document’s tuition and family rates wholesale, never merging a stored price', () => {
+    const doc = withSeasonPrices(pcDoc(), prices)
+    expect(doc.cost.tuition).toEqual({ '1000101': '7000' })
+    // a lone rate is no rate; $0 is a real one
+    expect(doc.cost.family_rates).toEqual([
+      { session_cm_id: 1000202, standard: '480', infant: '0' },
+    ])
+  })
+
+  it('leaves every other field of the document, and the document itself, as it was', () => {
+    const stored = pcDoc()
+    const priced = withSeasonPrices(stored, prices)
+    expect(priced.programs).toEqual(stored.programs)
+    expect(priced.cost.not_running_session_cm_ids).toEqual(stored.cost.not_running_session_cm_ids)
+    expect(stored.cost.tuition).toEqual(pcDoc().cost.tuition)
+  })
+
+  it('shows a blank price as no price, and a price change as no change since the version in effect', () => {
+    const rows = cardView(withSeasonPrices(pcDoc(), prices), GROUPS, CATALOG, new Set())
+    expect(
+      rows.groups.flatMap((g) => g.running).find((r) => r.session.cmId === 1000104)?.tuition
+    ).toBeNull()
+    // Both sides read the same record, so a stored document's own price difference is never a change.
+    const draft = pcDoc()
+    draft.cost.tuition = { ...draft.cost.tuition, '1000101': '9999' }
+    expect(
+      changesSince(
+        withSeasonPrices(pcDoc(), prices),
+        withSeasonPrices(draft, prices),
+        GROUPS,
+        CATALOG
+      )
+    ).toEqual([])
   })
 })

@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AidApiError } from '../../../../services/camperships/aidApi'
 import type { ApiAidApprovedRules, ApiAidRulesDraft } from '../../../../types/api-types'
-import { CATALOG } from './programsCostsFixtures'
+import { CATALOG, GROUPS, pcDoc } from './programsCostsFixtures'
 import { APPROVED_RULES, rulesDraft } from './rulesFixtures'
 import { ApproveButton, SeasonChromeProvider, UnlockButton } from '../SeasonChrome'
 import { RulesTab } from './RulesTab'
@@ -46,7 +46,19 @@ vi.mock('../../../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: (p: string) => granted.includes(p) }),
 }))
 let seasonFacts: {
-  data: { year: number; application_deadline: string | null; locked: boolean } | undefined
+  data:
+    | {
+        year: number
+        application_deadline: string | null
+        locked: boolean
+        prices?: Array<{
+          cm_id: number
+          price: number | null
+          family_rate_standard: number | null
+          family_rate_infant: number | null
+        }>
+      }
+    | undefined
   isLoading?: boolean
   error?: Error | null
 }
@@ -54,6 +66,13 @@ vi.mock('../../../../hooks/useSeasonFacts', () => ({
   useSeasonFacts: () => seasonFacts,
 }))
 let year = 2027
+// jsdom measures every height as 0: the card's flow is mocked to one column, as ProgramsCostsCard.test does.
+vi.mock('./useFlowColumns', () => ({
+  useFlowColumns: () => ({
+    ref: { current: null },
+    cut: (heights: number[]) => [heights.map((_, index) => ({ index, continued: false }))],
+  }),
+}))
 vi.mock('../../../../hooks/useCurrentYear', () => ({ useYear: () => year }))
 let sessionNames: ReadonlyMap<number, string> | undefined
 vi.mock('../../../../hooks/camperships/useAidSessionNames', () => ({
@@ -207,6 +226,43 @@ describe('RulesTab chapter 5: one Programs and costs card (spec §5.2 A)', () =>
       within(screen.getByTestId('tier-grid')).getAllByRole('columnheader', { name: /Pool A/ })
         .length
     ).toBeGreaterThan(0)
+  })
+
+  it('shows the season record’s prices on Programs and costs, from the season facts, not the rules document', async () => {
+    granted = FINANCE
+    seasonFacts = {
+      data: {
+        year: 2027,
+        application_deadline: '2027-01-15',
+        locked: false,
+        prices: [
+          { cm_id: 1000101, price: 7000, family_rate_standard: null, family_rate_infant: null },
+        ],
+      },
+    }
+    const doc = pcDoc()
+    draft = {
+      data: {
+        ...rulesDraft(),
+        groups: [...GROUPS],
+        document: {
+          ...rulesDraft().document,
+          programs: doc.programs,
+          cost: doc.cost,
+          budget: { ...rulesDraft().document.budget, pools: doc.pools },
+        },
+      },
+      isLoading: false,
+      error: null,
+    }
+    renderAt('/aid/season/rules?open=5')
+    expect(await screen.findByRole('heading', { name: 'Programs and costs' })).toBeInTheDocument()
+    const card = within(document.getElementById('card-programs_costs') as HTMLElement)
+    expect(card.getByText('$7,000')).toBeInTheDocument()
+    expect(card.getByRole('link', { name: /Manage › Registration/ })).toHaveAttribute(
+      'href',
+      '/manage/registration'
+    )
   })
 
   it('?section=cost scrolls to the card', async () => {

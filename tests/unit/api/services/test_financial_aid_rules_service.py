@@ -809,6 +809,20 @@ async def test_start_from_last_year_clears_prices_and_warns() -> None:
 
 
 @pytest.mark.asyncio
+async def test_start_from_last_year_copies_no_prices() -> None:
+    # Prices live on the season record now (camp_sessions, #3048): a stored document's tuition and family rates
+    # are inert, so the new season starts with none, and the warning points staff at where prices are set.
+    service = _service()
+    await service.create_version(fictional_rules(), actor=FINANCE)
+    assert fictional_rules().cost.tuition  # the source really holds prices to refuse to copy
+    started, report = await service.start_from_last_year(2032, actor=FINANCE)
+    assert (started.document.cost.tuition, started.document.cost.family_rates) == ({}, [])
+    warning = next(w for w in report.warnings if w.code == "prices_cleared_for_new_season")
+    assert "Manage › Registration" in warning.message
+    assert "enter 2032's prices" not in warning.message
+
+
+@pytest.mark.asyncio
 async def test_start_from_last_year_clears_the_not_running_list_and_says_so() -> None:
     service = _service()
     await service.create_version(

@@ -6,10 +6,11 @@
  */
 import { ArrowRight } from 'lucide-react'
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
 import type { ApiAidGroup, ApiAidValidationIssue } from '../../../../types/api-types'
-import { KIT_CARD, KIT_META, KIT_PILL, KIT_SMALL } from '../../../../kit/tokens'
+import { KIT_CARD, KIT_LINK, KIT_META, KIT_PILL, KIT_SMALL } from '../../../../kit/tokens'
 import { ChangedSince } from './ChangedSince'
 import { SectionCardHead } from './SectionCard'
 import { MIN_COLUMN } from './programsCostsFlow'
@@ -29,6 +30,8 @@ import {
   type CardGroup,
   type CardRow,
   type ProgramsCostsDoc,
+  type SeasonPrice,
+  withSeasonPrices,
 } from './programsCostsModel'
 import { isNote, type StatusWords } from './rulesModel'
 import { Flow, FormulaLine, PerPersonHead, RowName } from './ProgramsCostsParts'
@@ -45,6 +48,13 @@ export interface ProgramsCostsCardProps {
   /** The version in effect, for "Changed since"; null on the registrar's read. */
   readonly approved: Sections | null
   readonly approvedVersion: number | null
+  /**
+   * The season record's prices (`GET /api/season-facts/{year}`): the only prices the card shows. A document's own stored
+   * tuition and family rates are inert, so these replace them (#3048). Undefined while they load: no price yet.
+   */
+  readonly prices?: readonly SeasonPrice[] | undefined
+  /** Why the prices could not be read, so the card says so rather than showing every price blank. */
+  readonly pricesError?: string | null | undefined
   readonly groups: readonly ApiAidGroup[]
   /** The season's sessions (undefined while they load) and the lodging board's cancellations. */
   readonly sessions: readonly CatalogSession[] | undefined
@@ -63,6 +73,7 @@ export interface ProgramsCostsCardProps {
 }
 
 const NO_SESSIONS: ReadonlySet<number> = new Set()
+const NO_PRICES: readonly SeasonPrice[] = []
 
 /**
  * Draft beats In effect beats Locked (spec §5.2 B). On a tie the newer stamp's section is returned whole, pill and meta
@@ -192,10 +203,12 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
   const [folds, setFolds] = useState<ReadonlySet<string>>(new Set())
   const [listed, setListed] = useState<readonly ApiAidValidationIssue[] | null>(null)
   const cancelled = p.cancelled ?? NO_SESSIONS
-  const doc = useMemo(() => docOf(p.document), [p.document])
+  const prices = p.prices ?? NO_PRICES
+  const doc = useMemo(() => withSeasonPrices(docOf(p.document), prices), [p.document, prices])
+  // Both sides read the one record, so a price never reads as a change since the version in effect.
   const approvedDoc = useMemo<ProgramsCostsDoc | null>(
-    () => (p.approved === null ? null : docOf(p.approved)),
-    [p.approved]
+    () => (p.approved === null ? null : withSeasonPrices(docOf(p.approved), prices)),
+    [p.approved, prices]
   )
   const { sessions } = p
   const view = useMemo(
@@ -385,6 +398,15 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
           onChip: () => setListed((prev) => (prev === null ? counted : null)),
         }}
       />
+      <p data-testid="pc-prices-note" className={`${KIT_SMALL} mt-1`}>
+        {p.pricesError
+          ? `Couldn't load the season's prices: ${p.pricesError}. `
+          : 'Prices come from the season record, read-only here. '}
+        Set them on{' '}
+        <Link to="/manage/registration" className={KIT_LINK}>
+          Manage › Registration ›
+        </Link>
+      </p>
       {p.editor !== undefined ? (
         p.editor
       ) : (

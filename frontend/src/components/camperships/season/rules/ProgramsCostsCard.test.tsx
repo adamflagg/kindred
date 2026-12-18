@@ -1,12 +1,14 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render as rtlRender, screen, waitFor, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { MemoryRouter } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ApiAidRulesDraft, ApiAidValidationIssue } from '../../../../types/api-types'
 import { ProgramsCostsCard, combinedStatus, type ProgramsCostsCardProps } from './ProgramsCostsCard'
 import { ProgramsCostsEditor } from './ProgramsCostsEditor'
-import { CATALOG, GROUPS, pcDoc } from './programsCostsFixtures'
-import type { ProgramsCostsDoc } from './programsCostsModel'
+import { CATALOG, GROUPS, pcDoc, pricesOf } from './programsCostsFixtures'
+import type { ProgramsCostsDoc, SeasonPrice } from './programsCostsModel'
 import { rulesDraft } from './rulesFixtures'
 import type { StatusWords } from './rulesModel'
 
@@ -24,6 +26,13 @@ vi.mock('../../../../hooks/camperships/useAidRulesWrites', () => ({
   useFreshAidRulesDraft: () => writes.fresh,
 }))
 
+// The card links to Manage › Registration, so every render sits in a router (the rerender keeps it).
+const inRouter = (ui: ReactElement) => <MemoryRouter>{ui}</MemoryRouter>
+function render(ui: ReactElement) {
+  const out = rtlRender(inRouter(ui))
+  return { ...out, rerender: (next: ReactElement) => out.rerender(inRouter(next)) }
+}
+
 const wrap = (d: ProgramsCostsDoc) => ({
   programs: d.programs,
   cost: d.cost,
@@ -38,6 +47,7 @@ function props(over: Over = {}): ProgramsCostsCardProps {
   const { draftDoc, ...rest } = over
   return {
     document: wrap(draftDoc ?? pcDoc()),
+    prices: pricesOf(draftDoc ?? pcDoc()),
     approved: wrap(pcDoc()),
     approvedVersion: 3,
     groups: GROUPS,
@@ -94,6 +104,7 @@ describe('ProgramsCostsCard', () => {
       const doc = scitDoc(price)
       return props({
         document: wrap(doc),
+        prices: pricesOf(doc),
         approved: wrap(doc),
         sessions: [...CATALOG, SPECIALIST],
       })
@@ -206,25 +217,37 @@ describe('ProgramsCostsCard', () => {
     )
   })
 
-  it('puts each changed price on its own line under the row, old → new, with no "was" and no Changed since line', () => {
-    const draft = pcDoc()
-    draft.cost.tuition = { ...draft.cost.tuition, '1000101': '6895' }
-    draft.cost.family_rates = [
-      ...(draft.cost.family_rates ?? []),
-      { session_cm_id: 1000202, standard: '750', infant: '230' },
+  it('programs and costs shows prices read-only with a link', () => {
+    // The document still holds 2026-style stored prices; the season record disagrees, and only it counts (#3048).
+    const prices = [
+      { cm_id: 1000101, price: 7000, family_rate_standard: null, family_rate_infant: null },
+      { cm_id: 1000202, price: null, family_rate_standard: 480, family_rate_infant: 0 },
     ]
-    render(<ProgramsCostsCard {...props({ draftDoc: draft })} />)
-    const family = within(screen.getByTestId('pc-row-1000202')).getAllByTestId('pc-change')
-    expect(family).toHaveLength(2)
-    expect(family[0]).toHaveTextContent('Standard No price yet $750')
-    expect(family[1]).toHaveTextContent('Infant No price yet $230')
-    expect(within(screen.getByTestId('pc-row-1000101')).getByTestId('pc-change')).toHaveTextContent(
-      '$6,695 $6,895'
-    )
-    expect(screen.queryByText(/^was /)).toBeNull()
+    render(<ProgramsCostsCard {...props({ prices })} />)
+    expect(within(screen.getByTestId('pc-row-1000101')).getByText('$7,000')).toBeInTheDocument()
+    expect(within(screen.getByTestId('pc-row-1000101')).queryByText('$6,695')).toBeNull()
+    expect(within(screen.getByTestId('pc-row-1000202')).getByText('$480')).toBeInTheDocument()
+    expect(within(screen.getByTestId('pc-row-1000202')).getByText('$0')).toBeInTheDocument()
+    // Blank on the record reads as no price, never the document's inert value.
+    expect(
+      within(screen.getByTestId('pc-row-1000104')).getByText('No price yet')
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).toBeNull()
+    const link = within(screen.getByTestId('pc-prices-note')).getByRole('link', {
+      name: /Manage › Registration/,
+    })
+    expect(link).toHaveAttribute('href', '/manage/registration')
+    // A price is never a change since the version in effect: both sides read the one record.
     expect(screen.queryByTestId('changed-since')).toBeNull()
+    expect(screen.queryByTestId('pc-change')).toBeNull()
   })
 
+  it('says so when the season record cannot be read, never a quiet blank', () => {
+    render(<ProgramsCostsCard {...props({ prices: undefined, pricesError: 'boom' })} />)
+    expect(screen.getByTestId('pc-prices-note')).toHaveTextContent(
+      "Couldn't load the season's prices: boom"
+    )
+  })
   it('lists a group move or a Not running flip under Changed since, one per line, and none for the registrar', () => {
     const draft = pcDoc()
     draft.cost.tuition = { ...draft.cost.tuition, '1000101': '6895' }
@@ -302,10 +325,17 @@ function mockSave() {
   return writes.send
 }
 
-function renderEditor(over: { cancelled?: ReadonlySet<number>; onDone?: () => void } = {}) {
+function renderEditor(
+  over: {
+    cancelled?: ReadonlySet<number>
+    onDone?: () => void
+    prices?: SeasonPrice[]
+  } = {}
+) {
   const editor = (
     <ProgramsCostsEditor
       draft={editDraft()}
+      prices={over.prices ?? pricesOf(pcDoc())}
       groups={GROUPS}
       sessions={CATALOG}
       cancelled={over.cancelled ?? new Set<number>()}
@@ -336,41 +366,75 @@ describe('ProgramsCostsEditor', () => {
     ).toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('keeps Save off until something is typed, then sends only the section it changed, with its fingerprint', async () => {
+  it('keeps Save off until something is changed, then sends only the section it changed, with its fingerprint', async () => {
     const send = mockSave()
     renderEditor()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-    await userEvent.type(
-      within(screen.getByTestId('pc-row-1000202')).getByLabelText('Standard'),
-      '450'
-    )
-    await userEvent.type(within(screen.getByTestId('pc-row-1000202')).getByLabelText('Infant'), '0')
+    await userEvent.click(within(screen.getByTestId('pc-row-1000102')).getByRole('checkbox'))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(send).toHaveBeenCalledWith({
         base_version: 4,
-        expected_fingerprints: { cost: 'fp-cost' }, // prices only: programs keeps its approval (Review Focus 8)
+        expected_fingerprints: { cost: 'fp-cost' }, // Not running only: programs keeps its approval (Review Focus 8)
         contents: {
           cost: expect.objectContaining({
-            family_rates: expect.arrayContaining([
-              { session_cm_id: 1000202, standard: '450', infant: '0' },
-            ]),
+            not_running_session_cm_ids: expect.arrayContaining([1000102, 1000106]),
           }),
         },
       })
     )
   })
 
-  it('sends both sections, with both fingerprints, when a group and a price change together', async () => {
+  it('a save that only touched Not running leaves the stored prices alone, whatever the season record holds', async () => {
+    const send = mockSave()
+    const stored = editDraft().document.cost
+    // The record disagrees with every stored price: the save must still carry the stored values through as they were.
+    const prices = [
+      { cm_id: 1000101, price: 9999, family_rate_standard: null, family_rate_infant: null },
+      { cm_id: 1000202, price: null, family_rate_standard: 1, family_rate_infant: 2 },
+    ]
+    renderEditor({ prices })
+    await userEvent.click(within(screen.getByTestId('pc-row-1000102')).getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(send).toHaveBeenCalled())
+    const sent = send.mock.calls[0]?.[0] as { contents: { cost: Record<string, unknown> } }
+    expect(sent.contents.cost['tuition']).toEqual(stored.tuition)
+    expect(sent.contents.cost['family_rates']).toEqual(stored.family_rates)
+  })
+
+  it('shows prices read-only in the editor: no box, the record’s figure, and the link', () => {
+    mockSave()
+    const prices = [
+      { cm_id: 1000101, price: 7000, family_rate_standard: null, family_rate_infant: null },
+      { cm_id: 1000202, price: null, family_rate_standard: 480, family_rate_infant: 0 },
+    ]
+    renderEditor({ prices })
+    expect(screen.queryByLabelText('Tuition')).toBeNull()
+    expect(screen.queryByLabelText('Standard')).toBeNull()
+    expect(screen.queryByLabelText('Infant')).toBeNull()
+    expect(
+      within(screen.getByTestId('pc-row-1000101')).getByTestId('pc-price-t')
+    ).toHaveTextContent('$7,000')
+    expect(
+      within(screen.getByTestId('pc-row-1000202')).getByTestId('pc-price-s')
+    ).toHaveTextContent(/Standard\s*\$480/)
+    expect(
+      within(screen.getByTestId('pc-row-1000202')).getByTestId('pc-price-i')
+    ).toHaveTextContent(/Infant\s*\$0/)
+    expect(
+      within(screen.getByTestId('pc-prices-note')).getByRole('link', {
+        name: /Manage › Registration/,
+      })
+    ).toHaveAttribute('href', '/manage/registration')
+  })
+  it('sends both sections, with both fingerprints, when a group and a Not running flag change together', async () => {
     const send = mockSave()
     renderEditor()
     await userEvent.click(
       within(screen.getByTestId('pc-row-1000110')).getByRole('button', { name: /^Group/ })
     )
     await userEvent.click(screen.getByRole('option', { name: 'Not open to aid' }))
-    const tuition = within(screen.getByTestId('pc-row-1000101')).getByLabelText('Tuition')
-    await userEvent.clear(tuition)
-    await userEvent.type(tuition, '6895')
+    await userEvent.click(within(screen.getByTestId('pc-row-1000102')).getByRole('checkbox'))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
       expect(send).toHaveBeenCalledWith(
@@ -381,71 +445,6 @@ describe('ProgramsCostsEditor', () => {
       )
     )
   })
-
-  it('shows the fix line and marks the box when a per-person pair is half typed', async () => {
-    mockSave()
-    renderEditor()
-    await userEvent.type(
-      within(screen.getByTestId('pc-row-1000202')).getByLabelText('Standard'),
-      '450'
-    )
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(
-      screen.getByText(/A per-person price needs both Standard and Infant/)
-    ).toBeInTheDocument()
-    expect(within(screen.getByTestId('pc-row-1000202')).getByLabelText('Infant')).toHaveAttribute(
-      'aria-invalid',
-      'true'
-    )
-  })
-
-  it('marks a typed box amber with no "was" beside it, and no "read-only" on the formula', async () => {
-    mockSave()
-    renderEditor()
-    const row = screen.getByTestId('pc-row-1000202')
-    await userEvent.type(within(row).getByLabelText('Standard'), '750')
-    await userEvent.type(within(row).getByLabelText('Infant'), '230')
-    expect(within(row).getByLabelText('Standard')).toHaveClass('border-amber-500')
-    expect(within(row).queryByText(/^was /)).toBeNull()
-    expect(screen.queryByText('read-only')).toBeNull()
-  })
-
-  it('stacks a family session’s Standard and Infant boxes one per line, under its name', () => {
-    mockSave()
-    renderEditor()
-    const row = screen.getByTestId('pc-row-1000202')
-    const standard = within(row).getByTestId('pc-price-s')
-    const infant = within(row).getByTestId('pc-price-i')
-    expect(standard).toHaveTextContent(/^Standard/)
-    expect(infant).toHaveTextContent(/^Infant/)
-    expect(within(standard).getByLabelText('Standard')).toBeInTheDocument()
-    expect(within(infant).getByLabelText('Infant')).toBeInTheDocument()
-  })
-
-  it('says a typed price as ‹old› → box: nothing before it until it changes', async () => {
-    mockSave()
-    renderEditor()
-    const standard = within(screen.getByTestId('pc-row-1000202')).getByTestId('pc-price-s')
-    expect(standard).not.toHaveTextContent('No price yet')
-    await userEvent.type(within(standard).getByLabelText('Standard'), '750')
-    expect(within(standard).getByTestId('pc-old')).toHaveTextContent('No price yet')
-    expect(within(standard).getByTestId('pc-old').querySelector('svg')).not.toBeNull()
-    const tuition = within(screen.getByTestId('pc-row-1000101')).getByLabelText('Tuition')
-    await userEvent.clear(tuition)
-    await userEvent.type(tuition, '6895')
-    expect(within(screen.getByTestId('pc-row-1000101')).getByTestId('pc-old')).toHaveTextContent(
-      '$6,695'
-    )
-    expect(screen.queryByText(/^was /)).toBeNull()
-  })
-
-  it('disables a checked row’s boxes', async () => {
-    mockSave()
-    renderEditor()
-    await userEvent.click(within(screen.getByTestId('pc-row-1000101')).getByRole('checkbox'))
-    expect(within(screen.getByTestId('pc-row-1000101')).getByLabelText('Tuition')).toBeDisabled()
-  })
-
   it('refuses, and keeps the typing, when the cost section changed since the editor opened', async () => {
     const send = mockSave()
     const theirs = editDraft()
@@ -454,13 +453,12 @@ describe('ProgramsCostsEditor', () => {
     )
     writes.fresh.mockImplementation(() => Promise.resolve(theirs))
     renderEditor()
-    const box = within(screen.getByTestId('pc-row-1000101')).getByLabelText('Tuition')
-    await userEvent.clear(box)
-    await userEvent.type(box, '6895')
+    const box = within(screen.getByTestId('pc-row-1000102')).getByRole('checkbox')
+    await userEvent.click(box)
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText(/Someone else changed Programs and costs/)).toBeInTheDocument()
     expect(send).not.toHaveBeenCalled()
-    expect(box).toHaveValue('6895')
+    expect(box).toBeChecked()
   })
 
   it('still refuses on a second Save after the refusal, though the cache now holds their draft', async () => {
@@ -473,6 +471,7 @@ describe('ProgramsCostsEditor', () => {
     const editor = (draft: ApiAidRulesDraft) => (
       <ProgramsCostsEditor
         draft={draft}
+        prices={pricesOf(pcDoc())}
         groups={GROUPS}
         sessions={CATALOG}
         cancelled={new Set<number>()}
@@ -480,9 +479,7 @@ describe('ProgramsCostsEditor', () => {
       />
     )
     const { rerender } = render(<ProgramsCostsCard {...props({ editor: editor(editDraft()) })} />)
-    const box = within(screen.getByTestId('pc-row-1000101')).getByLabelText('Tuition')
-    await userEvent.clear(box)
-    await userEvent.type(box, '6895')
+    await userEvent.click(within(screen.getByTestId('pc-row-1000102')).getByRole('checkbox'))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     await screen.findByText(/Someone else changed Programs and costs/)
     // fetchFresh() wrote their draft into the cache the card reads: the prop is now theirs.
@@ -492,48 +489,31 @@ describe('ProgramsCostsEditor', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
-  it('sends nothing, and just closes, when the typing leaves every stored value as it was', async () => {
+  it('keeps Save off when a checked box is unchecked again, so nothing is sent', async () => {
     const send = mockSave()
-    const onDone = vi.fn()
-    renderEditor({ onDone })
-    const box = within(screen.getByTestId('pc-row-1000101')).getByLabelText('Tuition')
-    await userEvent.clear(box)
-    await userEvent.type(box, '6,695.0') // the stored value, typed a different way
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(onDone).toHaveBeenCalledWith(null))
+    renderEditor()
+    const box = within(screen.getByTestId('pc-row-1000102')).getByRole('checkbox')
+    await userEvent.click(box)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+    await userEvent.click(box) // back to the stored value
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(send).not.toHaveBeenCalled()
   })
-
-  it('shows a stored 6695.0 as 6,695 and 6695.50 as 6,695.50 in the box', () => {
+  it('shows a price of 6695 as $6,695 and 6695.5 as $6,695.50, read-only', () => {
     mockSave()
-    const draft = editDraft()
-    draft.document.cost = {
-      ...draft.document.cost,
-      tuition: { ...draft.document.cost.tuition, '1000102': '6695.50' },
-    }
-    render(
-      <ProgramsCostsCard
-        {...props({
-          editor: (
-            <ProgramsCostsEditor
-              draft={draft}
-              groups={GROUPS}
-              sessions={CATALOG}
-              cancelled={new Set<number>()}
-              onDone={vi.fn()}
-            />
-          ),
-        })}
-      />
-    )
-    expect(within(screen.getByTestId('pc-row-1000101')).getByLabelText('Tuition')).toHaveValue(
-      '6,695'
-    )
-    expect(within(screen.getByTestId('pc-row-1000102')).getByLabelText('Tuition')).toHaveValue(
-      '6,695.50'
-    )
+    renderEditor({
+      prices: [
+        { cm_id: 1000101, price: 6695, family_rate_standard: null, family_rate_infant: null },
+        { cm_id: 1000102, price: 6695.5, family_rate_standard: null, family_rate_infant: null },
+      ],
+    })
+    expect(
+      within(screen.getByTestId('pc-row-1000101')).getByTestId('pc-price-t')
+    ).toHaveTextContent('$6,695')
+    expect(
+      within(screen.getByTestId('pc-row-1000102')).getByTestId('pc-price-t')
+    ).toHaveTextContent('$6,695.50')
   })
-
   it('puts Save, Cancel and the reason on one row (§24)', async () => {
     mockSave()
     renderEditor()

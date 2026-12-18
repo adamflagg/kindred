@@ -144,7 +144,6 @@
     "components/camperships/household/HouseholdTotals.tsx": 5,
     "components/camperships/household/RoundActions.tsx": 1,
     "components/camperships/intake/IntakeBandLink.tsx": 1,
-    "components/camperships/season/rules/ProgramsCostsEditor.tsx": 3,
     "components/camperships/shell/AidPageBand.tsx": 3,
     "components/camperships/today/TodayHeroes.tsx": 1,
     "components/CampersView.tsx": 19,
