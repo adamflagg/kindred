@@ -1,3 +1,4 @@
+import { Card } from '../../../../kit/CardSurface'
 import { KIT_AMBER_NOTE, KIT_CARD_HEADING } from '../../../../kit/tokens'
 import { TABLE_LOOK } from '../../../../kit/tableLooks'
 import { equityClasses, equityRows } from '../rules/rulesCards'
@@ -13,7 +14,7 @@ import {
   type SandboxBinding,
 } from './sandboxModel'
 import { TITLE_WORDS } from './scenarioNotes'
-import { CARD_SHELL, CHECK_CHANGED } from './scenarioStyles'
+import { CHECK_CHANGED } from './scenarioStyles'
 
 const GRID = TABLE_LOOK.ruled
 
@@ -31,7 +32,7 @@ export function SandboxEquityCard({ binding }: { binding: SandboxBinding }) {
   const classes = equityClasses(content, documentGroups(binding.typed))
   const fixFirst = fixFirstWords(cardProblems(binding.problems, 'equity'), binding.typed)
   return (
-    <section data-card="sandbox-equity" className={CARD_SHELL}>
+    <Card as="section" surface="sandbox" data={{ 'data-card': 'sandbox-equity' }}>
       <h3 className={KIT_CARD_HEADING}>Equity</h3>
       {fixFirst !== null && <p className={KIT_AMBER_NOTE}>{fixFirst}</p>}
       <div className={GRID.wrapFit}>
@@ -97,6 +98,6 @@ export function SandboxEquityCard({ binding }: { binding: SandboxBinding }) {
           </tbody>
         </table>
       </div>
-    </section>
+    </Card>
   )
 }

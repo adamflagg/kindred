@@ -30,6 +30,3 @@ export const UP_INK = 'text-forest-600 dark:text-forest-300'
 const FIT_LINE = 'flex flex-nowrap items-center gap-2.5 rounded-lg border px-2.5 py-[3px]'
 export const FIT_DONE = `${FIT_LINE} border-[color-mix(in_oklab,var(--color-primary)_35%,var(--color-border))] ${KIT_OK_BG} ${KIT_OK_INK}`
 export const FIT_WARN = `${FIT_LINE} border-amber-300 text-amber-900 dark:border-amber-800 dark:text-amber-200 ${KIT_BAND_WARN}`
-/** A Sandbox card: the Rules card's shell (radius 10, padding 7px 12px 10px; the mock's `.cf-rcard`). */
-export const CARD_SHELL =
-  'bg-card border-border shadow-lodge-sm rounded-[10px] border px-3 pt-[7px] pb-2.5 text-[13.5px] leading-normal'

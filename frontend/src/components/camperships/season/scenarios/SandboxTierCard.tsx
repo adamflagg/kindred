@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { Card } from '../../../../kit/CardSurface'
 import { KIT_AMBER_NOTE, KIT_CARD_HEADING, KIT_SMALL } from '../../../../kit/tokens'
 import { TABLE_LOOK } from '../../../../kit/tableLooks'
 import {
@@ -27,7 +28,6 @@ import {
   type SandboxBinding,
 } from './sandboxModel'
 import { TITLE_WORDS } from './scenarioNotes'
-import { CARD_SHELL } from './scenarioStyles'
 
 const GRID = TABLE_LOOK.ruled
 
@@ -100,7 +100,7 @@ export function SandboxTierCard({
   const caps = gridColumns(capTables, classes, (key) => poolHeadLabel(key, doc))
   const fixFirst = fixFirstWords(cardProblems(binding.problems, 'tiers'), doc)
   return (
-    <section data-card="sandbox-tiers" className={CARD_SHELL}>
+    <Card as="section" surface="sandbox" data={{ 'data-card': 'sandbox-tiers' }}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className={KIT_CARD_HEADING}>Tiers &amp; Round 1</h3>
         {fitButton}
@@ -211,6 +211,6 @@ export function SandboxTierCard({
           </tbody>
         </table>
       </div>
-    </section>
+    </Card>
   )
 }

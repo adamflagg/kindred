@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router'
 import { useAuth } from '../contexts/AuthContext'
 import { User as UserIcon, Mail, Activity, AlertTriangle, LogOut, Clock } from 'lucide-react'
+import { Card } from '../kit/CardSurface'
 import { SpinnerRing } from '../kit/States'
 import { formatDistanceToNow } from 'date-fns'
 import { pb } from '../lib/pocketbase'
@@ -78,7 +79,7 @@ export default function User() {
         {/* Main Profile Section */}
         <div className="space-y-6">
           {/* Profile Header Card */}
-          <div className="card-lodge overflow-hidden">
+          <Card className="overflow-hidden">
             <div className="from-primary/10 to-primary/5 bg-gradient-to-br p-6">
               <div className="flex items-center gap-6">
                 <div className="relative">
@@ -102,10 +103,10 @@ export default function User() {
                 </div>
               </div>
             </div>
-          </div>
+          </Card>
 
           {/* Account Details Card */}
-          <div className="card-lodge p-6">
+          <Card pad="6">
             <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold">
               <UserIcon className="text-primary h-5 w-5" />
               Account Information
@@ -138,7 +139,7 @@ export default function User() {
                 />
               </div>
             </div>
-          </div>
+          </Card>
 
           {/* Bypass Mode Warning */}
           {isBypassMode && (
@@ -157,7 +158,7 @@ export default function User() {
           )}
 
           {/* Sign Out Section */}
-          <div className="card-lodge p-6">
+          <Card pad="6">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="flex items-center gap-2 text-lg font-semibold">
@@ -176,7 +177,7 @@ export default function User() {
                 Sign Out
               </button>
             </div>
-          </div>
+          </Card>
         </div>
       </div>
     </div>

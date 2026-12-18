@@ -1,3 +1,4 @@
+import { Card } from '../../kit/CardSurface'
 import { Spinner, SpinnerRing } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { useState, useMemo } from 'react'
@@ -325,9 +326,11 @@ export function SyncTab() {
     }
 
     return (
-      <div
+      <Card
         key={syncType.id}
-        className="bg-card border-border hover:border-primary/30 flex flex-col rounded-xl border p-4 transition-colors sm:p-5"
+        surface="flat"
+        pad="4-5"
+        className="hover:border-primary/30 flex flex-col transition-colors"
       >
         <div className="mb-3 flex items-center justify-between">
           <div className="flex min-w-0 items-center gap-2">
@@ -495,7 +498,7 @@ export function SyncTab() {
             )}
           </button>
         )}
-      </div>
+      </Card>
     )
   }
 
@@ -504,7 +507,7 @@ export function SyncTab() {
       {/* Unified Sync Panel */}
       <div className="space-y-2">
         {/* Main Toolbar */}
-        <div className="bg-card border-border shadow-lodge-sm overflow-hidden rounded-xl border">
+        <Card surface="kit" className="overflow-hidden">
           {/* Controls Row */}
           <div className="flex flex-col gap-4 p-3 sm:p-4 lg:flex-row lg:items-center">
             {/* Selection Group */}
@@ -695,7 +698,7 @@ export function SyncTab() {
               )}
             </div>
           </div>
-        </div>
+        </Card>
 
         {/* Unified Sync Pipeline - combines queue + currently processing */}
         {/* Season line left, Refresh Cache right, one row; the pipeline fills the middle */}
@@ -952,9 +955,11 @@ export function SyncTab() {
               const rejected = totalRejected(status.summary)
 
               return (
-                <div
+                <Card
                   key={syncType.id}
-                  className="bg-card border-border hover:border-primary/30 flex flex-col rounded-xl border p-4 transition-colors sm:p-5"
+                  surface="flat"
+                  pad="4-5"
+                  className="hover:border-primary/30 flex flex-col transition-colors"
                 >
                   <div className="mb-3 flex items-center justify-between">
                     <div className="flex min-w-0 items-center gap-2">
@@ -1044,7 +1049,7 @@ export function SyncTab() {
                       </>
                     )}
                   </button>
-                </div>
+                </Card>
               )
             })}
           </div>

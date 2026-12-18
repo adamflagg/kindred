@@ -1,4 +1,5 @@
 import type { ApiAidHouseholdCard, ApiAidHouseholdPage } from '../../../types/api-types'
+import { Card } from '../../../kit/CardSurface'
 import { PILL } from '../../../kit/kitStyles'
 import { Money } from '../../../kit/MoneyText'
 import { HouseholdChip } from '../../../kit/Pills'
@@ -12,7 +13,7 @@ import {
 } from './householdModel'
 import { HouseholdLabelText } from './HouseholdLabel'
 import { RetiredNote } from './RetiredNote'
-import { HH_HOUSEHOLD_CARD, stripeOf } from './householdStyles'
+import { stripeOf } from './householdStyles'
 import { HH_NOTE } from '../../../kit/kitStyles'
 
 /**
@@ -32,9 +33,10 @@ function HouseholdCard({ card, page }: { card: ApiAidHouseholdCard; page: ApiAid
       ? { ...named, tiebreak: '' }
       : named
   return (
-    <div
-      data-household={card.household_cm_id}
-      className={`${HH_HOUSEHOLD_CARD} ${stripeOf(card.chip)}`}
+    <Card
+      surface="household"
+      data={{ 'data-household': String(card.household_cm_id) }}
+      className={stripeOf(card.chip)}
     >
       <div className="flex items-start gap-2">
         <HouseholdChip index={card.chip} name={householdChipName(page, card.household_cm_id)} />
@@ -69,7 +71,7 @@ function HouseholdCard({ card, page }: { card: ApiAidHouseholdCard; page: ApiAid
         ))}
         <span className={`${HH_NOTE} basis-full`}>{cardShares(card, page)}</span>
       </div>
-    </div>
+    </Card>
   )
 }
 
