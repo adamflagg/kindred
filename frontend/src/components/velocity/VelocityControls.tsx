@@ -3,6 +3,7 @@ import type { GenderBasis } from '../../types/velocity'
 import { GenderBasisPicker } from './GenderBasisPicker'
 import { Card } from '../../kit/CardSurface'
 import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
+import { Checkbox } from '@/kit/Checkbox'
 
 interface VelocityControlsProps {
   priorYearOptions: number[]
@@ -43,12 +44,11 @@ export function VelocityControls({
                     key={year}
                     className={`flex items-center gap-2 text-sm ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
+                      look="accentMd"
                       checked={selectedPriorYears.includes(year)}
                       onChange={() => onTogglePriorYear(year)}
                       disabled={disabled}
-                      className="accent-primary h-4 w-4 rounded"
                       aria-label={String(year)}
                     />
                     <span className="text-foreground">{year}</span>
@@ -68,11 +68,10 @@ export function VelocityControls({
           {extraControls}
 
           <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <input
-              type="checkbox"
+            <Checkbox
+              look="accentMd"
               checked={splitByGender}
               onChange={(e) => onToggleGender(e.target.checked)}
-              className="accent-primary h-4 w-4 rounded"
               aria-label="Split by gender"
             />
             <span className="text-foreground">Split by gender</span>

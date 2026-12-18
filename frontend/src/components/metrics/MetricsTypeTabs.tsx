@@ -18,6 +18,7 @@ import { useSeasonHasRows } from '../../hooks/useSeasonHasRows'
 import { KIT_TABBAR } from '../../kit/tokens'
 import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
 import { metricsControls, type ControlState } from './metricsControls'
+import { Checkbox } from '@/kit/Checkbox'
 
 interface MetricTypeTab {
   id: string
@@ -47,12 +48,11 @@ function CheckControl({
       className={`flex items-center gap-1.5 text-sm ${off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
       data-tour={tour}
     >
-      <input
-        type="checkbox"
+      <Checkbox
+        look="accentSm"
         checked={checked && !off}
         disabled={off}
         onChange={(e) => onChange(e.target.checked)}
-        className="accent-primary h-3.5 w-3.5 rounded"
       />
       <span className="text-muted-foreground whitespace-nowrap">
         {off ? `${label}: ${state.reason}` : label}

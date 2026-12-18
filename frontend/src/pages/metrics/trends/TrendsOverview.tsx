@@ -51,6 +51,7 @@ import { genderGroupSegments } from '../../../components/metrics/genderColors'
 import { CHART_GREY, YEAR_PALETTE } from '../../../kit/charts/chartLook'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { LoadingBlock } from '../../../kit/States'
+import { Checkbox } from '@/kit/Checkbox'
 
 interface GroupedChartItem {
   name: string
@@ -441,11 +442,10 @@ export default function TrendsOverview() {
                     data-app-chrome
                     className="flex cursor-pointer items-center gap-1.5 text-xs"
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
+                      look="accentSm"
                       checked={includeTeenPipeline}
                       onChange={(e) => setIncludeTeenPipeline(e.target.checked)}
-                      className="accent-primary h-3.5 w-3.5 rounded"
                     />
                     <span className="text-muted-foreground">Camp → Teen</span>
                   </label>

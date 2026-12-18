@@ -8,6 +8,7 @@
 import { MapPin, Building2, Heart, Map } from 'lucide-react'
 import type { GeoCategoryExtended } from './geoCategory'
 import { ToolbarDivider, ToolbarRow } from '../../../kit/ToolbarParts'
+import { Checkbox } from '@/kit/Checkbox'
 
 export interface GeoLayerTogglesProps {
   activeLayers: Set<GeoCategoryExtended>
@@ -44,12 +45,7 @@ export function GeoLayerToggles({
         const checked = activeLayers.has(layer.id)
         return (
           <label key={layer.id} className="flex cursor-pointer items-center gap-1.5 text-sm">
-            <input
-              type="checkbox"
-              checked={checked}
-              onChange={() => onToggleLayer(layer.id)}
-              className="text-primary focus:ring-primary h-4 w-4 rounded border-gray-300"
-            />
+            <Checkbox look="geoLayer" checked={checked} onChange={() => onToggleLayer(layer.id)} />
             <Icon className={`h-3.5 w-3.5 ${layer.accent}`} />
             <span className={checked ? 'text-foreground' : 'text-muted-foreground'}>
               {layer.label}
@@ -64,12 +60,7 @@ export function GeoLayerToggles({
 
       {/* Secondary toggles */}
       <label className="flex cursor-pointer items-center gap-1.5 text-sm">
-        <input
-          type="checkbox"
-          checked={showRegions}
-          onChange={onToggleRegions}
-          className="text-primary focus:ring-primary h-4 w-4 rounded border-gray-300"
-        />
+        <Checkbox look="geoLayer" checked={showRegions} onChange={onToggleRegions} />
         <span className="text-muted-foreground">Region zones</span>
       </label>
     </ToolbarRow>
