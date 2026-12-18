@@ -11,7 +11,7 @@
  * denote a merge.
  */
 import { useQueryClient } from '@tanstack/react-query'
-import { Plus, Search } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import toast from '../../../kit/toast'
 
@@ -22,12 +22,14 @@ import { deleteLodgingAlias } from '../../../services/lodgingCrud'
 import type { LodgingAliasRecord } from '../../../types/lodging'
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { ACTION_LINK, BUTTON_PRIMARY, FIELD_INLINE } from './lodgingStyles'
+import { ACTION_LINK, BUTTON_PRIMARY } from './lodgingStyles'
 import { formatAliasYears } from './aliasRules'
 import { LodgingAliasForm } from './LodgingAliasForm'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 import { askConfirm } from '../../../kit/confirm'
+import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
+import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 
 const LOOK = TABLE_LOOK.lodging
 
@@ -121,11 +123,11 @@ export function LodgingAliasesPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted-foreground max-w-2xl text-sm">
+      <ToolbarRow variant="introActions">
+        <ToolbarText variant="intro">
           A wrong string, unit, or year window here silently misfiles a family&apos;s history into
           the wrong building — the work queue only catches names it does not recognise at all.
-        </p>
+        </ToolbarText>
         <button
           type="button"
           onClick={() => {
@@ -136,7 +138,7 @@ export function LodgingAliasesPanel() {
           <Plus className="h-4 w-4" />
           New alias
         </button>
-      </div>
+      </ToolbarRow>
 
       {editing !== null && (
         <Card ref={formRef} pad="4">
@@ -190,24 +192,21 @@ export function LodgingAliasesPanel() {
             <p className="text-muted-foreground py-12 text-center text-sm">No aliases yet.</p>
           ) : (
             <Card pad="4" className="overflow-x-auto">
-              <div className="mb-3 flex items-center gap-3">
-                <div className="relative w-full max-w-xs">
-                  <Search className="text-muted-foreground absolute top-2 left-2.5 h-4 w-4" />
-                  <input
-                    type="search"
-                    aria-label="Filter aliases"
-                    value={filter}
-                    placeholder="Filter by cabin string or unit…"
-                    onChange={(e) => {
-                      setFilter(e.target.value)
-                    }}
-                    className={`${FIELD_INLINE} w-full pl-8`}
-                  />
-                </div>
-                <span className="text-muted-foreground text-xs">
+              <ToolbarRow variant="aliasesFilter">
+                <ToolbarSearch
+                  variant="aliases"
+                  type="search"
+                  aria-label="Filter aliases"
+                  value={filter}
+                  placeholder="Filter by cabin string or unit…"
+                  onChange={(e) => {
+                    setFilter(e.target.value)
+                  }}
+                />
+                <ToolbarText variant="mutedXs">
                   {String(visibleAliases(aliases, filter).length)} of {String(aliases.length)}
-                </span>
-              </div>
+                </ToolbarText>
+              </ToolbarRow>
               <table className={LOOK.table}>
                 <thead>
                   <tr className={LOOK.headRow}>

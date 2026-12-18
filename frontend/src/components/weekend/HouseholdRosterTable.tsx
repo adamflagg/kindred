@@ -18,6 +18,7 @@ import type { NeedFilterKey } from './AccessibilityFlagList'
 import { NEED_FILTER_OPTIONS } from './AccessibilityFlagList'
 import { FamilyDetailsPanel } from './FamilyDetailsPanel'
 import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
+import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { HouseholdRosterRow } from './HouseholdRosterRow'
 import { partyKey } from './partyKey'
 import { attentionSections, indexUnitsByCode, resolvePartyUnit } from './rosterAttention'
@@ -235,7 +236,7 @@ export function HouseholdRosterTable({
 
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <ToolbarRow variant="roster">
         <div className={SWITCH_WELL['well-wrap']}>
           {NEED_FILTER_OPTIONS.map((option) => {
             const isSelected = selectedNeeds.has(option.key)
@@ -258,15 +259,15 @@ export function HouseholdRosterTable({
         </div>
         <div className="ml-auto flex items-center gap-3">
           {activeNeeds.length > 0 && (
-            <span className="text-muted-foreground text-sm tabular-nums">
+            <ToolbarText variant="countSm">
               {filteredParties.length} of {parties.length}
-            </span>
+            </ToolbarText>
           )}
           {canManage && (
             <RosterExportButton year={year} sessionCmId={sessionCmId} sessionType={sessionType} />
           )}
         </div>
-      </div>
+      </ToolbarRow>
 
       {showHistoricalGapWarning && (
         <p className="mb-3 rounded border border-amber-200 bg-amber-100 p-2 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/50 dark:text-amber-300">

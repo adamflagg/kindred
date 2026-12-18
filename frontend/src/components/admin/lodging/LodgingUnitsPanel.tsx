@@ -52,6 +52,7 @@ import { UnitsTableHeader } from './UnitsTableHeader'
 import { groupUnitsByArea, type UnitSort } from './unitSort'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
+import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 
 const LOOK = TABLE_LOOK.lodging
 
@@ -179,12 +180,12 @@ export function LodgingUnitsPanel() {
     // The floating bulk bar sits over the table, so a selection buys the last
     // rows enough clearance to still reach their own actions.
     <div className={`flex flex-col gap-4 ${selected.size > 0 ? 'pb-20' : ''}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted-foreground max-w-2xl text-sm">
+      <ToolbarRow variant="introActions">
+        <ToolbarText variant="intro">
           Amenity values seeded from historical occupancy stay marked unconfirmed until staff verify
           them. The roster grades what is recorded either way, so confirming does not change a
           verdict — it clears the cabin from this list.
-        </p>
+        </ToolbarText>
         <div className="flex flex-shrink-0 gap-2">
           <button
             type="button"
@@ -207,7 +208,7 @@ export function LodgingUnitsPanel() {
             New unit
           </button>
         </div>
-      </div>
+      </ToolbarRow>
 
       {/* Collapsing an area drops its units from the selection, so the count
           here only ever covers rows still visible. */}
