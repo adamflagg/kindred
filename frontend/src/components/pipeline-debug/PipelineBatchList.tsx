@@ -24,6 +24,8 @@ import { LoadingBlock } from '../../kit/States'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Card } from '../../kit/CardSurface'
+import { ToolbarText } from '../../kit/ToolbarParts'
+import { ToolbarSearch } from '../../kit/ToolbarSearch'
 
 /** Fixed height for the virtualized scroll viewport. */
 const VIRTUAL_VIEWPORT_HEIGHT = 696
@@ -176,22 +178,19 @@ export function PipelineBatchList({
       <Card tint="parchment" pad="3">
         <div className="flex flex-wrap items-center gap-3">
           {/* Name search */}
-          <div className="relative">
-            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search names..."
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              className="border-bark-300 bg-parchment-50 text-foreground dark:border-bark-600 dark:bg-bark-800 w-52 rounded-md border py-1 pr-2 pl-7 text-xs focus:ring-1 focus:ring-amber-500/50 focus:outline-none"
-            />
-          </div>
+          <ToolbarSearch
+            variant="pipeline"
+            type="text"
+            placeholder="Search names..."
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+          />
 
           {/* Status filter */}
           <div className="flex items-center gap-1.5">
-            <label htmlFor="filter-status" className="text-muted-foreground text-xs font-medium">
+            <ToolbarText variant="controlLabelXs" htmlFor="filter-status">
               Status
-            </label>
+            </ToolbarText>
             <NativeSelect
               look="batchFilter"
               id="filter-status"
@@ -207,9 +206,9 @@ export function PipelineBatchList({
 
           {/* Source field filter */}
           <div className="flex items-center gap-1.5">
-            <label htmlFor="filter-source" className="text-muted-foreground text-xs font-medium">
+            <ToolbarText variant="controlLabelXs" htmlFor="filter-source">
               Source
-            </label>
+            </ToolbarText>
             <NativeSelect
               look="batchFilter"
               id="filter-source"
@@ -229,9 +228,9 @@ export function PipelineBatchList({
 
           {/* Resolution method filter */}
           <div className="flex items-center gap-1.5">
-            <label htmlFor="filter-method" className="text-muted-foreground text-xs font-medium">
+            <ToolbarText variant="controlLabelXs" htmlFor="filter-method">
               Method
-            </label>
+            </ToolbarText>
             <NativeSelect
               look="batchFilter"
               id="filter-method"
@@ -258,9 +257,9 @@ export function PipelineBatchList({
 
           {/* Phase 3 triggered filter */}
           <div className="flex items-center gap-1.5">
-            <label htmlFor="filter-phase3" className="text-muted-foreground text-xs font-medium">
+            <ToolbarText variant="controlLabelXs" htmlFor="filter-phase3">
               Phase 3
-            </label>
+            </ToolbarText>
             <NativeSelect
               look="batchFilter"
               id="filter-phase3"
@@ -278,9 +277,9 @@ export function PipelineBatchList({
 
           {/* Confidence range filters */}
           <div className="flex items-center gap-1.5">
-            <label htmlFor="filter-min-conf" className="text-muted-foreground text-xs font-medium">
+            <ToolbarText variant="controlLabelXs" htmlFor="filter-min-conf">
               Confidence
-            </label>
+            </ToolbarText>
             <input
               id="filter-min-conf"
               type="number"

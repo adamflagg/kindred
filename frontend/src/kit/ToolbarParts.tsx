@@ -121,7 +121,7 @@ export function ToolbarRow({
 }: {
   readonly variant: ToolbarRowVariant
   /** A STATE token only (the bulk bar's slide, Lock's add-mode border); static classes live in the map. */
-  readonly className?: string
+  readonly className?: string | undefined
   readonly children: ReactNode
 } & Omit<HTMLAttributes<HTMLDivElement>, 'className' | 'children'>) {
   const levels = TOOLBAR_ROWS[variant]

@@ -56,6 +56,8 @@ import type { ChipTone } from '../kit/chipLooks'
 import { LoadingBlock, SpinnerRing } from '../kit/States'
 import { PageBandFrame } from '../kit/PageBand'
 import { Card } from '../kit/CardSurface'
+import { ToolbarRow } from '../kit/ToolbarParts'
+import { ToolbarSearch } from '../kit/ToolbarSearch'
 
 // Helper function to properly case a name
 function properCase(str: string | undefined): string {
@@ -403,30 +405,26 @@ export default function AllCampersView() {
     <div className="space-y-4">
       {/* Compact Search Header */}
       <PageBandFrame>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <ToolbarRow variant="heroBand">
           {/* Search Input */}
-          <div className="relative flex-1">
-            <Search className="text-forest-300 pointer-events-none absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search campers..."
-              className="w-full rounded-lg border-2 border-transparent bg-white py-2.5 pr-10 pl-10 text-base shadow-sm transition-all placeholder:text-stone-400 focus:border-amber-400 focus:outline-none dark:bg-stone-800 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-amber-500"
-            />
-            {searchTerm && (
-              <button
-                onClick={() => {
-                  setSearchTerm('')
-                  searchInputRef.current?.focus()
-                }}
-                className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-0.5 text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-600"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+          <ToolbarSearch
+            variant="heroUnpairedClear"
+            ref={searchInputRef}
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search campers..."
+            clear={
+              searchTerm
+                ? {
+                    onClick: () => {
+                      setSearchTerm('')
+                      searchInputRef.current?.focus()
+                    },
+                  }
+                : undefined
+            }
+          />
 
           {/* Filter Controls */}
           <div className="flex items-center gap-2">
@@ -537,7 +535,7 @@ export default function AllCampersView() {
               <Settings className="h-4 w-4" />
             </Link>
           </div>
-        </div>
+        </ToolbarRow>
       </PageBandFrame>
 
       {/* Results Section */}

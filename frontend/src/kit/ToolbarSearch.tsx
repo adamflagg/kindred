@@ -135,7 +135,8 @@ export function ToolbarSearch({
   readonly variant: ToolbarSearchVariant
   readonly ref?: Ref<HTMLInputElement>
   /** Passed only while the clear button shows; its own attributes (onClick, type, title, aria-label). */
-  readonly clear?: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'children'>
+  readonly clear?:
+    Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'children'> | undefined
   /** `canonical` only: the glyph the module picks (Search while typing, Compass when empty). */
   readonly glyph?: ReactNode
   /** `kitForm` only: the box is a `<form>`; its own attributes (onSubmit, style) as the call site has them. */

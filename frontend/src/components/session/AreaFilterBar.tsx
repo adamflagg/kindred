@@ -4,6 +4,7 @@
  */
 
 import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
+import { ToolbarRow } from '../../kit/ToolbarParts'
 import type { Bunk, Camper } from '../../types/app-types'
 import SessionStatsCompact from '../SessionStatsCompact'
 
@@ -52,31 +53,29 @@ export default function AreaFilterBar({
   const availableAreas = getAvailableAreas(showAgArea)
 
   return (
-    <div className="border-border/50 border-b py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        {/* Area selector as segmented buttons */}
-        <div className={SWITCH_WELL.well}>
-          {Object.entries(availableAreas).map(([key, label]) => (
-            <SwitchButton
-              key={key}
-              look="well"
-              on={selectedArea === key}
-              onClick={() => onAreaChange(key as BunkArea)}
-            >
-              {label}
-            </SwitchButton>
-          ))}
-        </div>
-
-        {/* Stats */}
-        <SessionStatsCompact
-          bunks={bunks}
-          campers={campers}
-          defaultCapacity={defaultCapacity}
-          selectedArea={selectedArea}
-          agSessionCmIds={agSessionCmIds}
-        />
+    <ToolbarRow variant="areaBand">
+      {/* Area selector as segmented buttons */}
+      <div className={SWITCH_WELL.well}>
+        {Object.entries(availableAreas).map(([key, label]) => (
+          <SwitchButton
+            key={key}
+            look="well"
+            on={selectedArea === key}
+            onClick={() => onAreaChange(key as BunkArea)}
+          >
+            {label}
+          </SwitchButton>
+        ))}
       </div>
-    </div>
+
+      {/* Stats */}
+      <SessionStatsCompact
+        bunks={bunks}
+        campers={campers}
+        defaultCapacity={defaultCapacity}
+        selectedArea={selectedArea}
+        agSessionCmIds={agSessionCmIds}
+      />
+    </ToolbarRow>
   )
 }
