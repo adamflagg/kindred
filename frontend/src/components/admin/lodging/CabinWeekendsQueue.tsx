@@ -12,7 +12,6 @@ import { useState } from 'react'
 
 import { useSessionAttributionQueue } from '../../../hooks/useSessionAttributionQueue'
 import type { SessionAttributionQueueItem } from '../../../hooks/useSessionAttributionQueue'
-import { useHouseholdFamilyLabel } from '../../../hooks/useWeekendRoster'
 import { QueryGuard } from '../../QueryGuard'
 import { BUTTON_SECONDARY } from './lodgingStyles'
 import { SessionAttributionRow } from './SessionAttributionRow'
@@ -20,13 +19,8 @@ import { SessionAttributionRow } from './SessionAttributionRow'
 const NOTHING_WAITING = 'No cabins are waiting on a weekend.'
 
 /**
- * One row, resolving ITS OWN family name (kindred#2650).
- *
- * `useHouseholdFamilyLabel` is a hook and this tab has no roster to build a
- * lookup from up front — each row is its own household, so each row fetches
- * its own journey. `SessionAttributionRow` itself stays a plain function of
- * props; this is the one place that hook is called, satisfying the rules of
- * hooks (one call per mounted row, never inside the `.map()` below).
+ * One row. Its family name is `item.familyName`, which the server computed from the children (else the adults) enrolled in
+ * the row's candidate weekends (kindred#3007) -- the answer that weekend's card gives, not a journey spanning every year.
  *
  * No `onOpenFamily`: `FamilyDetailsPanel` needs a full roster `RosterPartyRow`
  * (adults, children, journey-driven housing state) that this admin route has
@@ -43,13 +37,12 @@ function AttributionRow({
   onConfirm: (sessionCmId: number) => void
   isConfirming: boolean
 }) {
-  const familyName = useHouseholdFamilyLabel(item.householdCmId)
   return (
     <SessionAttributionRow
       item={item}
       isConfirming={isConfirming}
       onConfirm={onConfirm}
-      familyName={familyName}
+      familyName={item.familyName}
     />
   )
 }

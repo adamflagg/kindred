@@ -43,7 +43,6 @@ from api.services.financial_aid_household_page import (
     page_scope,
     request_grants,
     share_lines,
-    short_family_name,
     totals,
 )
 from api.services.financial_aid_intake_types import PayerShareRecord
@@ -799,29 +798,44 @@ async def test_the_page_scopes_households_cards_and_band_to_its_requests() -> No
     assert card.ask.effective == "4000.0"
 
 
-# O3 (owner 2026-10-04, late): a household chip's short name. It follows the weekend family-journey rule
-# (frontend/src/components/weekend/householdIdentity.ts: childSurnames + familyNameLabel) without the
-# "The … Family" wrapper, so summer, weekend and Camperships name a household alike.
-@pytest.mark.parametrize(
-    ("surnames", "expected"),
-    [
-        (["Johnson"], "Johnson"),
-        (["Johnson", "Garcia"], "Johnson & Garcia"),
-        (["Johnson", "Garcia", "Nguyen"], "Johnson, Garcia & Nguyen"),  # 3+ is real data: never "and 2 others"
-        (["Garcia-Lopez", "Garcia-Lopez"], "Garcia-Lopez"),  # a hyphenated surname is ONE name
-        (["Martinez Garcia"], "Martinez Garcia"),  # a surname with a space stays whole
-        (["Johnson", "johnson"], "Johnson"),  # case-insensitive, the first spelling kept
-        (["Nguyen", "Patel", "Nguyen"], "Nguyen & Patel"),  # arrival order kept
-        ([" Chen "], "Chen"),
-    ],
-)
-def test_a_households_short_name_is_its_campers_distinct_surnames_joined(surnames: list[str], expected: str) -> None:
-    assert short_family_name(surnames, "The Johnson Family") == expected
+# O3 (owner 2026-10-04, late): a household chip's short name -- the shared family_label
+# (bunking/households/family_name.py, whose case table pins the label itself) without the "The … Family" wrapper.
+# Its children are the ones on the household's aid requests this season (owner 2026-12-17, "a, yes because its tied
+# to what's shown"), whether or not each is enrolled yet.
 
 
-def test_a_household_with_no_camper_surname_falls_back_to_its_full_name() -> None:
-    assert short_family_name([], "The Garcia Family") == "The Garcia Family"
-    assert short_family_name(["", "  "], "Household 1000002") == "Household 1000002"
+class _EnrolledSibling(_Ledger):
+    """Liam Garcia (13) is the Johnson household's child, enrolled in a session this season, and did not apply. Offered
+    as the removed season-wide read returned him, to show the page never reads it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.season_child_reads = 0
+
+    async def fetch_family_name_enrollments(self, year: int, household_ids: Collection[int]) -> list[Any]:
+        self.season_child_reads += 1
+        return [
+            SimpleNamespace(
+                household_cm_id=JOHNSON,
+                person_cm_id=1000013,
+                last_name="Garcia",
+                age=13.1,
+                session_type="main",
+                status_id=2,
+                year=YEAR,
+                household_pb_id="",
+            )
+        ]
+
+
+@pytest.mark.asyncio
+async def test_a_chip_names_the_applicants_not_an_enrolled_sibling_who_did_not_apply() -> None:
+    """kindred#3007, owner ruling 2026-12-17: Emma Johnson applies and is not enrolled yet; her older half-sibling Liam
+    Garcia is enrolled this season and did not apply. The chip names the children on the aid requests: "Johnson"."""
+    ledger = _EnrolledSibling()
+    page = await _page_service(_family(), ledger=ledger).read(YEAR, JOHNSON)
+    assert page.households[0].short_name == "Johnson"
+    assert ledger.season_child_reads == 0
 
 
 @pytest.mark.asyncio
@@ -1208,7 +1222,7 @@ async def test_a_second_payers_adult_members_lead_its_adults_before_further_pare
 
 @pytest.mark.asyncio
 async def test_a_household_with_no_campers_takes_its_short_name_from_its_adult_members_surnames() -> None:
-    """P3 (owner 2026-10-05): the weekend familyNameLabel rule over the adults (aged ADULT_AGE or over), oldest first as
+    """P3 (owner 2026-10-05): the family_label rule over the adults (aged ADULT_AGE or over), oldest first as
     the children are: Samuel Garcia (45) then Riley Chen (21) read "Garcia & Chen". The 20-year-old, the member with
     no age and the 12-year-old sibling don't count."""
     page = await _page_service(_family(), ledger=_ParentsPay()).read(YEAR, JOHNSON)
@@ -2105,7 +2119,7 @@ async def test_household_labels_fall_back_to_the_members_adults_then_the_mailing
 @pytest.mark.asyncio
 async def test_household_labels_carry_the_adults_surnames_for_a_short_name() -> None:
     """Ruling 19 (1a, 2026-10-11): Today's feed names a Family Camp household by its adults' surnames, joined as the
-    household chip's short name joins them (short_family_name): a shared surname once, else "A & B"; none named: ""."""
+    household chip's short name joins them (family_label): a shared surname once, else "A & B"; none named: ""."""
     labels = await household_labels(_Ledger(), YEAR, [JOHNSON, LINKED])
     assert {h: found.surnames for h, found in labels.items()} == {JOHNSON: "", LINKED: "Sam & Chen"}
     beckers = await household_labels(_Beckers(), YEAR, [JOHNSON])

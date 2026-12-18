@@ -839,6 +839,11 @@ class PartyAdult(BaseModel):
 
     adult_number: int = 0
     display_name: str = ""
+    # The STRUCTURED surname, when the source has one: an Adult Reg person's own `last_name`, or the best-effort
+    # `family_camp_adults.last_name` (empty on every 2026 row). "" otherwise -- the family-name rule
+    # (bunking/households/family_name.py) then reads the trailing word of `display_name`. The frontend never
+    # derives a name from it.
+    last_name: str = ""
     relationship: str = ""
     # kindred#2767. CampMinder's own `persons.age` (yy.mm), mirroring
     # `PartyChild.age` -- never derived from a birthdate. Set ONLY on an
@@ -1247,6 +1252,15 @@ class RosterParty(BaseModel):
     placement_household_cm_id: int = 0
     placement_person_cm_id: int = 0
     display_name: str = ""
+    # kindred#3007 (owner ruling 2026-12-17): the household's family name,
+    # "The Garcia & Johnson Family", from its children at THIS weekend --
+    # "enrolled IN THE SESSION TOGETHER" -- never a sibling enrolled only in
+    # another session that season; and with no child there, from its adults at
+    # this weekend (owner 2026-12-17). The ONE rule:
+    # bunking/households/family_name.py. "" for a person-grain party, or a
+    # household with neither a child nor an adult carrying a surname; the
+    # frontend then falls back to the attending adults (`partyFamilyLabel`).
+    family_name: str = ""
     # The surname to FILE this party under, which display_name cannot supply: a
     # household's display_name is CampMinder's mailing_title ("The Johnson
     # Family"), so sorting on it files half the roster under "The". Read from
@@ -1633,14 +1647,17 @@ class HouseholdJourneyResponse(BaseModel):
     camp is paper-only and never reaches CampMinder, so a household with a
     cabin and no attendee row at all did sleep here.
 
-    Carries NO family name. The label is the children's deduplicated
-    surnames, and that derivation lives in exactly one place
-    (`frontend/src/components/weekend/householdIdentity.ts`, kindred#2180),
-    which takes the cross-year UNION of the surnames below. A name computed
-    here would be a second implementation of it.
+    `family_name` is the card's heading (kindred#3007, owner ruling
+    2026-12-17): the cross-year UNION of each shown year's children at that
+    year's weekend -- the `children` below -- newest year first; a year with
+    no child there is named from that year's adults instead. A sibling
+    enrolled that year only in another program does not count. The rule lives
+    in ONE place, `bunking/households/family_name.py`; the frontend prints it.
+    "" when no child or adult carries a surname.
     """
 
     household_cm_id: int = 0
+    family_name: str = ""
     years: list[HouseholdJourneyYear] = Field(default_factory=list)
 
 
@@ -2263,6 +2280,11 @@ class SessionAttributionConflictRow(BaseModel):
     source_field: str = ""
     household_cm_id: int = 0
     person_cm_id: int = 0
+    # The household's family name from the children enrolled in THIS row's candidate weekends, else its adults
+    # enrolled in them, by the one rule (`bunking/households/family_name.py`, kindred#3007): the same answer the
+    # weekend card gives for that household on that weekend ("The Johnson & Rivera Family"). "" for a person-grain
+    # row or when no enrolled child or adult carries a surname -- the client falls back to the id.
+    family_name: str = ""
     # The unit codes the raw value resolved to through `lodging_unit_aliases`,
     # before any container was expanded -- so the UI can say which building was
     # named. Empty when nothing resolved, which is a work-queue item rather

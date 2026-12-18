@@ -1253,7 +1253,7 @@ class TestComparePlacements:
         The case above is a household RECORD that exists with no `cm_id` -- it
         still has a `mailing_title`, so the name separates it. Where the record
         is missing entirely the roster names EVERY such party "Household 0"
-        (`_household_display_name(None, 0)`), so the name separates nothing and
+        (`household_display_name(None, 0)`), so the name separates nothing and
         two of them share one key.
 
         What that costs is one row and one tick of `both_unassigned`, never a

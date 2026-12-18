@@ -31,7 +31,8 @@ export interface CabinWeekendModalProps {
    * has it in hand regardless of which tab is open, since the attribution
    * chip lives in the stats bar, not inside a tab panel. Used ONLY to
    * resolve a row's family name and its full `RosterPartyRow`, the same way
-   * `FamilyCard` derives its own name (`partyFamilyLabel`) — never to
+   * the details panel names one (`partyFamilyLabel`, the server's
+   * `family_name`, kindred#3007) — never to
    * re-derive anything `useSessionAttributionQueue` already computed.
    * Defaults to `[]`, so a household with no roster match still shows its
    * raw id rather than throwing.

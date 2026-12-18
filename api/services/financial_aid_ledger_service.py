@@ -57,6 +57,9 @@ from api.services.financial_aid_repository import FaRequestRow, FinancialAidRepo
 from api.services.lodging_cache_warm import current_season_year
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.payer import LineMeaning, PayerIndex, Side
+from bunking.households.family_name import (
+    household_display_name as household_display_name,  # the ONE chain (kindred#3007)
+)
 
 _CENT = Decimal("0.01")
 _ZERO = Decimal(0)
@@ -275,15 +278,6 @@ def posting_line(posting: Any, accepted: Mapping[tuple[int, str], str], meaning:
         open_flags=open_flags,
         accepted_flags=accepted_flags,
     )
-
-
-def household_display_name(household: Any | None, cm_id: int) -> str:
-    if household is not None:
-        for field in ("mailing_title", "greeting"):
-            value = str(getattr(household, field, "") or "").strip()
-            if value:
-                return value
-    return f"Household {cm_id}"
 
 
 def person_display_name(person: Any) -> str:

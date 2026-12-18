@@ -8446,17 +8446,23 @@ export type HouseholdGrantRowOut = {
  * camp is paper-only and never reaches CampMinder, so a household with a
  * cabin and no attendee row at all did sleep here.
  *
- * Carries NO family name. The label is the children's deduplicated
- * surnames, and that derivation lives in exactly one place
- * (`frontend/src/components/weekend/householdIdentity.ts`, kindred#2180),
- * which takes the cross-year UNION of the surnames below. A name computed
- * here would be a second implementation of it.
+ * `family_name` is the card's heading (kindred#3007, owner ruling
+ * 2026-12-17): the cross-year UNION of each shown year's children at that
+ * year's weekend -- the `children` below -- newest year first; a year with
+ * no child there is named from that year's adults instead. A sibling
+ * enrolled that year only in another program does not count. The rule lives
+ * in ONE place, `bunking/households/family_name.py`; the frontend prints it.
+ * "" when no child or adult carries a surname.
  */
 export type HouseholdJourneyResponse = {
   /**
    * Household Cm Id
    */
   household_cm_id?: number
+  /**
+   * Family Name
+   */
+  family_name?: string
   /**
    * Years
    */
@@ -12260,6 +12266,10 @@ export type PartyAdult = {
    * Display Name
    */
   display_name?: string
+  /**
+   * Last Name
+   */
+  last_name?: string
   /**
    * Relationship
    */
@@ -16806,6 +16816,10 @@ export type RosterParty = {
    */
   display_name?: string
   /**
+   * Family Name
+   */
+  family_name?: string
+  /**
    * Sort Name
    */
   sort_name?: string
@@ -18157,6 +18171,10 @@ export type SessionAttributionConflictRow = {
    * Person Cm Id
    */
   person_cm_id?: number
+  /**
+   * Family Name
+   */
+  family_name?: string
   /**
    * Resolved Unit Codes
    */

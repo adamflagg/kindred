@@ -85,6 +85,9 @@ void _exhaustivePartyChild
 const _exhaustivePartyAdult: Required<PartyAdultRow> = {
   adult_number: 1,
   display_name: 'Olivia Chen',
+  // The structured surname when the source has one (an Adult Reg person), '' otherwise. The family-name rule reads
+  // it server-side; the frontend never derives a name from it (kindred#3007).
+  last_name: 'Chen',
   relationship: '',
   // CampMinder's yy.mm, never birthdate-derived. `null` on a household adult
   // (the family_camp_adults form carries no age).
@@ -160,6 +163,8 @@ void _exhaustiveHouseholdJourneyWeekendCabin
 
 const _exhaustiveHouseholdJourney: Required<HouseholdJourney> = {
   household_cm_id: 2000001,
+  // kindred#3007: the card's heading, derived on the server.
+  family_name: 'The Johnson Family',
   years: [],
 }
 void _exhaustiveHouseholdJourney
@@ -229,6 +234,8 @@ const _exhaustiveRosterParty: Required<RosterPartyRow> = {
   placement_household_cm_id: 0,
   placement_person_cm_id: 0,
   display_name: 'Emma Johnson Household',
+  // kindred#3007: the household's family name, derived on the server.
+  family_name: 'The Johnson Family',
   sort_name: 'Johnson',
   adults: [],
   children: [],

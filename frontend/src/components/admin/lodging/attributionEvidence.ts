@@ -68,6 +68,12 @@ export interface AttributionCandidateEvidence {
 
 /** One queue row's evidence, keyed for the row that renders it. */
 export interface AttributionRowEvidence {
+  /**
+   * The household's family name, computed by the server from the children enrolled in this row's candidate weekends,
+   * else its adults enrolled in them (kindred#3007). `''` for a person-grain row or when neither carries a surname. Displayed, never
+   * recomputed.
+   */
+  familyName: string
   byCandidate: Map<number, AttributionCandidateEvidence>
   /**
    * The CONFLICT-AWARE pick — `AttributeSession`'s own rule re-run over the
@@ -132,6 +138,7 @@ export function rowEvidenceByIssueId(
     }
 
     byIssueId.set(issueId, {
+      familyName: row.family_name ?? '',
       byCandidate,
       // `?? undefined`, not `?? 0`: the field is `number | null` and null means
       // the rule DECLINED to answer. Coercing that to 0 would mark whichever

@@ -75,9 +75,11 @@ class HouseholdCardOut(BaseModel):
     household_cm_id: int
     chip: int
     family_name: str
-    # O3 (owner 2026-10-04, late): the chip's short name, "Johnson" / "Johnson & Garcia" (short_family_name); the full
-    # family_name when no camper on the page carries a surname. P3 (owner 2026-10-05): a household with no campers takes
-    # the surnames of the adults CampMinder names for it (Adult 1 first), else of its adult members (aged 21+).
+    # O3 (owner 2026-10-04, late): the chip's short name, "Johnson" / "Johnson & Garcia" (family_label,
+    # bunking/households/family_name.py); the full family_name when no camper on the page carries a surname. Its
+    # children are the ones on the household's aid requests, enrolled yet or not (kindred#3007, owner 2026-12-17).
+    # P3 (owner 2026-10-05): a household with no campers takes the surnames of the adults CampMinder names for it
+    # (Adult 1 first), else of its adult members (aged 21+).
     # Defaulted only so older fixtures still type-check.
     short_name: str = ""
     adults: list[str]
