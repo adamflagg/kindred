@@ -100,8 +100,28 @@ def test_get_serves_the_not_running_flag_per_price_row(stub_service: Any) -> Non
             "not_running": True,
             "placeholder": False,
             "cancelled": True,
+            "inherits_from": None,  # not an AG session (owner 2026-12-18: an AG session names its parent here)
         }
     ]
+
+
+def test_get_serves_the_parent_an_ag_session_inherits_its_fee_from(stub_service: Any) -> None:
+    from api.schemas.season_facts import SessionPriceOut
+
+    row = SessionPriceOut(
+        cm_id=1101,
+        price=4200.0,
+        family_rate_standard=None,
+        family_rate_infant=None,
+        not_running=False,
+        placeholder=False,
+        cancelled=False,
+        inherits_from=1001,
+    )
+    stub_service.read.return_value = OUT.model_copy(update={"prices": [row]})
+    response = persona_client(_router(), PERSONA_REGISTRAR).get("/api/season-facts/2027")
+    assert response.json()["prices"][0]["inherits_from"] == 1001
+    assert response.json()["prices"][0]["price"] == 4200.0
 
 
 def test_put_returns_200_and_passes_the_day(stub_service: Any) -> None:

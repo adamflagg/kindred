@@ -567,3 +567,27 @@ class TestMetricsRepositorySessionLineages:
         mock_pb.collection.return_value.get_full_list.return_value = records
 
         assert await MetricsRepository(mock_pb).fetch_lineage_sessions() == records
+
+
+class TestFetchSessionPricesAgInheritsParent:
+    """An AG session's fee is its parent's (owner, 2026-12-18), so the forecast's AG revenue uses the parent's."""
+
+    @pytest.mark.asyncio
+    async def test_an_ag_session_takes_its_parents_price(self) -> None:
+        from decimal import Decimal
+        from types import SimpleNamespace
+
+        from api.services.metrics_repository import MetricsRepository
+
+        mock_pb = MagicMock()
+        mock_pb.collection.return_value.get_full_list.return_value = [
+            SimpleNamespace(cm_id=1001, price=4200, session_type="main", parent_id=0),
+            SimpleNamespace(cm_id=1101, price=999, session_type="ag", parent_id=1001),
+            SimpleNamespace(cm_id=1102, price=999, session_type="ag", parent_id=0),
+            SimpleNamespace(cm_id=1002, price=0, session_type="main", parent_id=0),
+            SimpleNamespace(cm_id=1103, price=0, session_type="ag", parent_id=1002),
+        ]
+        prices = await MetricsRepository(mock_pb).fetch_session_prices(2027)
+        assert prices == {1001: Decimal(4200), 1101: Decimal(4200)}
+        fields = mock_pb.collection.return_value.get_full_list.call_args.kwargs["query_params"]["fields"]
+        assert {"cm_id", "price", "session_type", "parent_id"} <= set(fields.split(","))

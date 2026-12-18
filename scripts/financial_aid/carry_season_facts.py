@@ -29,14 +29,15 @@ when both rates exist, together) go onto the matching camp_sessions row (cm_id +
     program's fee (config key `type_<name>`) is copied to each session of that program with no price, each also
     listed under "check these";
   - a price whose cm_id has no camp_sessions row that year is "no session" and nothing is invented;
-  - a locked season (Round 1 posted) is written anyway and flagged LOCKED.
+  - a locked season (Round 1 posted) is written anyway and flagged LOCKED;
+  - an AG session is skipped and never reported: its fee is its parent's (owner, 2026-12-18).
 
     uv run python -m scripts.financial_aid.carry_season_facts (--year N | --all) --drop-session-fee [--write]
 
 removes the stale `session_fee` key from each budget config value (every other key, `participant_goal` included,
 stays). A year whose prices have not been carried is refused and nothing in it is written. A blank or 0 fee never
-refuses; nor does a `session_<id>` fee whose session has no camp_sessions row that year: it is dropped and listed as
-"dropped, no session". Dry run by default.
+refuses; nor does an AG session's (it inherits its parent's fee), nor a `session_<id>` fee whose session has no
+camp_sessions row that year: it is dropped and listed as "dropped, no session". Dry run by default.
 `--all` covers every year with aid rules plus every year with budget rows.
 
 Run it as a module from the repository root (`-m`).
@@ -62,6 +63,7 @@ from api.services.pb_read import pb_read
 from api.services.season_facts_repository import SeasonFactsCorruptError, SeasonFactsRepository
 from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.rules.season_facts import SessionPrice
+from bunking.session_fees import AG_SESSION_TYPE
 from pocketbase import PocketBase
 from scripts.utils.auth import authenticate_pocketbase
 
@@ -298,6 +300,8 @@ async def carry_prices(pb: Any, years: Iterable[int], *, write: bool) -> CarryRe
         sessions = {p.cm_id: p for p in await facts.fetch_prices(year)}
         types = await facts.fetch_session_types(year)
         locked = await facts.round_one_posted(year)
+        # An AG session's fee is its parent's (owner, 2026-12-18): never written, so never reported either.
+        ag = {cm_id for cm_id, session_type in types.items() if session_type == AG_SESSION_TYPE}
 
         # Budget fees by session: its own key first, else its teen program's.
         fees: dict[int, tuple[Decimal, str]] = {cm_id: (fee, "budget fee") for cm_id, fee in by_session.items()}
@@ -310,7 +314,7 @@ async def carry_prices(pb: Any, years: Iterable[int], *, write: bool) -> CarryRe
 
         add = functools.partial(_price_entry, year_entries, year, locked)
 
-        for cm_id in sorted(set(tuition) | set(rates) | set(fees)):
+        for cm_id in sorted((set(tuition) | set(rates) | set(fees)) - ag):
             current = updates.get(cm_id) or sessions.get(cm_id)
             if current is None:
                 what = "price" if cm_id in tuition else "budget fee" if cm_id in fees else "family rates"
@@ -362,8 +366,11 @@ async def drop_session_fee(pb: Any, years: Iterable[int], *, write: bool) -> Car
             continue
         prices = await facts.fetch_prices(year)
         sessions = {p.cm_id for p in prices}
-        priced = {p.cm_id for p in prices if p.price is not None}
         types = await facts.fetch_session_types(year)
+        # An AG session's fee is its parent's (owner, 2026-12-18), so it never needs one of its own.
+        priced = {p.cm_id for p in prices if p.price is not None} | {
+            cm_id for cm_id, session_type in types.items() if session_type == AG_SESSION_TYPE
+        }
         missing: set[int] = set()
         orphans: set[str] = set()  # session_<id> rows whose session has no camp_sessions row that year
         for row in rows:

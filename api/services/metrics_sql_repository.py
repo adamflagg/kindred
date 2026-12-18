@@ -15,6 +15,7 @@ from typing import Any
 from api.services.camp_calendar import REGISTRATION_PHASE_KEYS
 from api.utils.session_metrics import parse_teen_config_key
 from bunking.logging_config import get_logger
+from bunking.session_fees import ag_fee_parents, inherit_ag_fees
 from bunking.session_lineage import SCOPE_TYPES
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
@@ -797,9 +798,12 @@ class MetricsSQLRepository:
 
     async def fetch_session_prices(self, year: int) -> dict[int, Decimal]:
         """The price of each priced session of the year, keyed by cm_id (#3048). A 0 is PocketBase's blank number
-        ("no price entered"), so that session is absent."""
-        rows = self._query("SELECT cm_id, price FROM camp_sessions WHERE year = ? AND price > 0", (year,))
-        return {int(r["cm_id"]): Decimal(str(r["price"])) for r in rows}
+        ("no price entered"), so that session is absent. An AG session's price is its parent's (``inherit_ag_fees``,
+        owner 2026-12-18)."""
+        rows = self._query("SELECT cm_id, price, session_type, parent_id FROM camp_sessions WHERE year = ?", (year,))
+        prices = {int(r["cm_id"]): Decimal(str(r["price"])) for r in rows if (r["price"] or 0) > 0}
+        parents = ag_fee_parents((int(r["cm_id"]), r["session_type"], int(r["parent_id"] or 0)) for r in rows)
+        return inherit_ag_fees(prices, parents)
 
     # ------------------------------------------------------------------
     # 15. fetch_available_snapshot_dates

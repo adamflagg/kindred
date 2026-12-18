@@ -862,3 +862,96 @@ async def test_the_not_running_read_takes_the_approved_cost_sections_list_raw() 
 
     rules_service.latest_approved = AsyncMock(return_value=None)
     assert await approved_not_running(rules_service, YEAR) == frozenset()
+
+
+# --- An AG session's fee is its parent's (owner, 2026-12-18): read inherited, never written ---
+
+
+def _ag_repo(ag_price: str | None = "999", parent_price: str | None = "4200", parent_id: int | None = 1001) -> FakeRepo:
+    repo = FakeRepo(prices=[_sp(1001, parent_price), _sp(1101, ag_price)])
+    repo.refs = [
+        SessionRef(cm_id=1001, session_type="main"),
+        SessionRef(cm_id=1101, session_type="ag", parent_id=parent_id),
+    ]
+    return repo
+
+
+@pytest.mark.asyncio
+async def test_the_read_shows_an_ag_sessions_parent_fee_and_names_the_parent() -> None:
+    out = await _service(_ag_repo()).read(YEAR)
+    by_id = {p.cm_id: p for p in out.prices}
+    assert by_id[1101].price == 4200.0  # its own stored 999 is ignored
+    assert by_id[1101].inherits_from == 1001
+    assert by_id[1001].price == 4200.0
+    assert by_id[1001].inherits_from is None
+
+
+@pytest.mark.asyncio
+async def test_an_ag_session_whose_parent_has_no_fee_reads_blank() -> None:
+    out = await _service(_ag_repo(parent_price=None)).read(YEAR)
+    ag = next(p for p in out.prices if p.cm_id == 1101)
+    assert (ag.price, ag.inherits_from) == (None, 1001)
+
+
+@pytest.mark.asyncio
+async def test_an_ag_session_with_no_parent_reads_blank_and_names_none() -> None:
+    out = await _service(_ag_repo(parent_id=None)).read(YEAR)
+    ag = next(p for p in out.prices if p.cm_id == 1101)
+    assert (ag.price, ag.inherits_from) == (None, None)
+
+
+@pytest.mark.asyncio
+async def test_a_fee_on_an_ag_session_is_refused_and_nothing_is_written() -> None:
+    repo = _ag_repo(ag_price=None)
+    invalidate = MagicMock()
+    with pytest.raises(PriceValidationError, match=r"1101.*fee comes from its parent session"):
+        await _service(repo, invalidate).set_prices(YEAR, [_sp(1001, "4500"), _sp(1101, "4500")])
+    assert repo.price_writes == []
+    invalidate.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_a_blank_ag_row_still_passes() -> None:
+    repo = _ag_repo(ag_price=None)
+    await _service(repo).set_prices(YEAR, [_sp(1101)])
+    assert repo.price_writes == [(YEAR, [_sp(1101)])]
+
+
+@pytest.mark.asyncio
+async def test_the_facts_pricing_reads_give_an_ag_session_its_parents_fee() -> None:
+    """The facts every aid pricing read hydrates with (`with_season_facts`): the AG row carries its parent's fees,
+    its own stored price ignored; an AG with no parent carries none."""
+    sessions = [
+        SimpleNamespace(
+            id="s0",
+            cm_id=1001,
+            price=4200,
+            family_rate_standard=0,
+            family_rate_infant=0,
+            session_type="main",
+            parent_id=0,
+        ),
+        SimpleNamespace(
+            id="s1",
+            cm_id=1101,
+            price=999,
+            family_rate_standard=0,
+            family_rate_infant=0,
+            session_type="ag",
+            parent_id=1001,
+        ),
+        SimpleNamespace(
+            id="s2", cm_id=1102, price=999, family_rate_standard=0, family_rate_infant=0, session_type="ag", parent_id=0
+        ),
+    ]
+    pb, _ = _pb_with([], sessions)
+    facts = await SeasonFactsRepository(pb).fetch(YEAR)
+    assert facts.prices[1101] == SessionPrice(
+        cm_id=1101, price=D("4200"), family_rate_standard=None, family_rate_infant=None
+    )
+    assert facts.prices[1102] == SessionPrice(
+        cm_id=1102, price=None, family_rate_standard=None, family_rate_infant=None
+    )
+    assert facts.prices[1001].price == D("4200")
+    # The raw read (the lock check, the carry) still sees what is stored.
+    assert {p.cm_id: p.price for p in await SeasonFactsRepository(pb).fetch_prices(YEAR)}[1101] == D("999")

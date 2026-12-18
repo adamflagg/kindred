@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from typing import Any, Final
@@ -22,6 +23,7 @@ from api.utils.session_metrics import SUMMER_TEEN_TYPES, get_summer_window, is_s
 from bunking.financial_aid.decisions.rounds import fold_rounds
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
 from bunking.financial_aid.rules.validation import SessionRef
+from bunking.session_fees import ag_fee_parents, inherit_ag_fees
 from bunking.session_lineage import ROLE_DUPLICATE, ROLE_PLACEHOLDER
 
 DEADLINE_KEY: Final = "aid_application_deadline"
@@ -68,6 +70,42 @@ def _deadline(year: int, rows: list[Any]) -> date | None:
         raise SeasonFactsCorruptError(year, value) from exc
 
 
+def _prices_of(rows: list[Any]) -> list[SessionPrice]:
+    return [
+        SessionPrice(
+            cm_id=int(r.cm_id),
+            price=_stored(getattr(r, "price", 0)),
+            family_rate_standard=_stored(getattr(r, "family_rate_standard", 0)),
+            family_rate_infant=_stored(getattr(r, "family_rate_infant", 0)),
+        )
+        for r in sorted(rows, key=lambda r: int(r.cm_id))
+    ]
+
+
+def _refs_of(rows: list[Any]) -> list[SessionRef]:
+    return [
+        SessionRef(
+            cm_id=int(r.cm_id),
+            session_type=str(getattr(r, "session_type", "") or "") or None,
+            name=str(getattr(r, "name", "") or "") or None,
+            parent_id=int(getattr(r, "parent_id", 0) or 0) or None,
+            retired_at=str(getattr(r, "retired_at", "") or "") or None,
+        )
+        for r in sorted(rows, key=lambda r: int(r.cm_id))
+    ]
+
+
+def inherited_prices(prices: Sequence[SessionPrice], refs: Sequence[SessionRef]) -> list[SessionPrice]:
+    """`prices` (every row of the season) with each AG session's three prices its parent's (`inherit_ag_fees`), its
+    own stored ones ignored; an AG session with no parent, or an unpriced one, is blank. Order is kept."""
+    parents = ag_fee_parents((r.cm_id, r.session_type, r.parent_id) for r in refs)
+    inherited = inherit_ag_fees({p.cm_id: p for p in prices}, parents)
+    return [
+        replace(inherited[p.cm_id], cm_id=p.cm_id) if p.cm_id in inherited else SessionPrice(p.cm_id, None, None, None)
+        for p in prices
+    ]
+
+
 class SeasonFactsRepository:
     def __init__(self, pb: Any) -> None:
         self.pb = pb
@@ -80,8 +118,12 @@ class SeasonFactsRepository:
 
     async def fetch(self, year: int) -> SeasonFacts:
         """The season's facts: its deadline (no row, or a blank value, is no deadline) and the price of every
-        camp_sessions row of the year, retired ones included (a request on a retired session still prices)."""
-        rows, prices = await asyncio.gather(self._rows(year), self.fetch_prices(year))
+        camp_sessions row of the year, retired ones included (a request on a retired session still prices).
+
+        Every pricing read hydrates with these, so an AG session's prices here are its parent's (`inherit_ag_fees`,
+        owner 2026-12-18), its own stored ones ignored; with no parent, or an unpriced one, it is blank."""
+        rows, sessions = await asyncio.gather(self._rows(year), self._session_rows(year))
+        prices = inherited_prices(_prices_of(sessions), _refs_of(sessions))
         return SeasonFacts(year=year, application_deadline=_deadline(year, rows), prices={p.cm_id: p for p in prices})
 
     async def round_one_posted(self, year: int) -> bool:
@@ -123,17 +165,9 @@ class SeasonFactsRepository:
         return rows
 
     async def fetch_prices(self, year: int) -> list[SessionPrice]:
-        """Every camp_sessions row of the year, retired ones included, by cm_id."""
-        rows = await self._session_rows(year)
-        return [
-            SessionPrice(
-                cm_id=int(r.cm_id),
-                price=_stored(getattr(r, "price", 0)),
-                family_rate_standard=_stored(getattr(r, "family_rate_standard", 0)),
-                family_rate_infant=_stored(getattr(r, "family_rate_infant", 0)),
-            )
-            for r in sorted(rows, key=lambda r: int(r.cm_id))
-        ]
+        """Every camp_sessions row of the year, retired ones included, by cm_id, as STORED: an AG row's own (ignored)
+        prices included. Pricing reads `fetch`, which gives an AG session its parent's."""
+        return _prices_of(await self._session_rows(year))
 
     async def fetch_holder_cm_ids(self, year: int) -> frozenset[int]:
         """The year's holder sessions: they never take a price and Manage › Registration never lists them.
@@ -204,16 +238,7 @@ class SeasonFactsRepository:
 
     async def fetch_session_refs(self, year: int) -> list[SessionRef]:
         """Each camp_sessions row's type, parent and retirement by cm_id: what `_check` reads for session types."""
-        return [
-            SessionRef(
-                cm_id=int(r.cm_id),
-                session_type=str(getattr(r, "session_type", "") or "") or None,
-                name=str(getattr(r, "name", "") or "") or None,
-                parent_id=int(getattr(r, "parent_id", 0) or 0) or None,
-                retired_at=str(getattr(r, "retired_at", "") or "") or None,
-            )
-            for r in sorted(await self._session_rows(year), key=lambda r: int(r.cm_id))
-        ]
+        return _refs_of(await self._session_rows(year))
 
     async def write_prices(self, year: int, prices: Sequence[SessionPrice]) -> None:
         """Write only the three price fields on each named row (blank is stored as 0). Never checks the lock or
