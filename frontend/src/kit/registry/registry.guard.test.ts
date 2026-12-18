@@ -132,6 +132,11 @@ describe('kit registry guard', () => {
     for (const f of CAPTURED_FAMILIES) expect(KIT_FAMILIES.includes(f)).toBe(true)
   })
 
+  it('page-tabs and switch are captured', () => {
+    expect(CAPTURED_FAMILIES).toContain('page-tabs')
+    expect(CAPTURED_FAMILIES).toContain('switch')
+  })
+
   it.each(KIT_REGISTRY.map((e) => [e.id, e] as const))('renders the %s specimen', (_id, entry) => {
     const { container } = render(createElement(MemoryRouter, null, entry.specimen()))
     expect(container.innerHTML).not.toBe('')

@@ -642,4 +642,4 @@ export const switchEntries: KitEntry[] = [
 
 entries.push(...switchEntries)
 
-export const captured: readonly KitFamily[] = []
+export const captured: readonly KitFamily[] = ['page-tabs', 'switch']
