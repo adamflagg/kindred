@@ -14,12 +14,9 @@ class SessionPriceOut(BaseModel):
     price: float | None
     family_rate_standard: float | None
     family_rate_infant: float | None
-    # An approved aid program claims this session, so it needs a price (typed-cost and closed-to-aid programs claim
-    # none). False for a season with no approved rules. Computed server-side so a registrar without the aid view
-    # permission still sees the rows.
-    aid_claimed: bool
-    # The claiming program prices per person: a Family Camp weekend takes two rates, not one price.
-    per_person: bool
+    # The season's latest approved aid rules list this session as not running (a registrar sees it without the aid
+    # view permission, the server reads it). False for a season with no approved cost.
+    not_running: bool
 
 
 class SessionPriceIn(BaseModel):

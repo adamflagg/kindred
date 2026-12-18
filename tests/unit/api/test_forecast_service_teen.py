@@ -301,3 +301,34 @@ async def test_a_teen_program_with_one_blank_price_has_no_budget_revenue(service
     assert scit.price is None
     assert scit.budget_revenue is None
     assert scit.actual_revenue == 2 * 1800.0
+
+
+@pytest.mark.asyncio
+async def test_a_teen_type_session_with_a_goal_and_a_price_stays_out_of_the_forecast(service, repo):
+    """A winter teen retreat is a `teen`-type session outside the summer window. Manage > Registration lists it with
+    its own goal and price, but the forecast reads summer sessions plus scit/tli only: it enters no row and no
+    total (ruling R6)."""
+    retreat = 1500000
+    sessions = {
+        **_summer_sessions(),
+        retreat: create_mock_session(
+            retreat, "Winter Retreat", session_type="teen", start_date="2026-12-26", end_date="2026-12-29"
+        ),
+    }
+    enrolled = [*_enrolled(), create_mock_attendee(90, retreat), create_mock_attendee(91, retreat)]
+    _wire(
+        service.repository,
+        sessions,
+        enrolled,
+        {"type:scit": {"participant_goal": 50}, f"session_{retreat}": {"participant_goal": 30}},
+    )
+    repo.fetch_session_prices.return_value = {1236361: Decimal(1800), 1236368: Decimal(1800), retreat: Decimal(900)}
+
+    result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
+
+    assert retreat not in {s.session_cm_id for s in result.sessions}
+    assert "teen" not in {s.session_type for s in result.sessions}
+    assert result.grand_total.enrolled == 10  # main 4 + SCIT 3 + TLI 3, not the retreat's 2
+    scit = next(s for s in result.sessions if s.session_type == "scit")  # in-window teen rows still appear
+    assert scit.enrolled == 3
+    assert scit.budget_revenue == 50 * 1800.0

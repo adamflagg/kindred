@@ -18,7 +18,7 @@ from api.services.season_facts_service import (
     PriceValidationError,
     SeasonFactsService,
     SeasonLockedError,
-    approved_claim_rules,
+    approved_not_running,
 )
 from bunking.auth_middleware import AuthUser
 from bunking.financial_aid.rules.season_facts import SessionPrice
@@ -36,13 +36,13 @@ _Year = Annotated[int, Path(ge=2017, le=2100)]
 def _service() -> SeasonFactsService:
     # A price write clears the same caches the deadline's config hook does (None names no sync, so everything that
     # reads camp_sessions clears).
-    # Which sessions an approved program claims reads the RAW approved rules (programs are not season facts), so a
+    # Which sessions are not running reads the RAW approved cost rules (not season facts), so a
     # registrar without the aid view permission still gets the rows.
     rules = FinancialAidRulesService(AidRulesRepository(pb, read_only=True))
     return SeasonFactsService(
         SeasonFactsRepository(pb),
         invalidate=lambda: invalidate_server_caches(None),
-        claim_rules=lambda year: approved_claim_rules(rules, year),
+        not_running=lambda year: approved_not_running(rules, year),
     )
 
 

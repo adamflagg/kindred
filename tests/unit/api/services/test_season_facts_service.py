@@ -13,13 +13,11 @@ import pytest
 from api.schemas.season_facts import SeasonFactsOut, SessionPriceOut
 from api.services.season_facts_repository import DEADLINE_KEY, SeasonFactsCorruptError, SeasonFactsRepository
 from api.services.season_facts_service import (
-    AidClaimRules,
     PriceValidationError,
     SeasonFactsService,
     SeasonLockedError,
 )
 from bunking.financial_aid.decisions.rounds import DecisionEvent, EventKind
-from bunking.financial_aid.rules.schema import AidRules
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
 from bunking.financial_aid.rules.validation import SessionRef
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules
@@ -38,7 +36,11 @@ class FakeRepo:
         self.prices: list[SessionPrice] = list(prices or [])
         self.writes: list[tuple[int, date | None]] = []
         self.price_writes: list[tuple[int, list[SessionPrice]]] = []
-        self.refs: list[SessionRef] = []
+        # A session's type follows the shape of what it stores: rates mean Family Camp, anything else a plain session.
+        self.refs: list[SessionRef] = [
+            SessionRef(cm_id=p.cm_id, session_type="family" if p.family_rate_standard is not None else "main")
+            for p in self.prices
+        ]
 
     async def fetch_session_refs(self, year: int) -> list[SessionRef]:
         return list(self.refs)
@@ -255,11 +257,11 @@ def _sp(cm_id: int, price: str | None = None, std: str | None = None, infant: st
     )
 
 
-def _service(repo: FakeRepo, invalidate: Any = None, claims: AidClaimRules | None = None) -> SeasonFactsService:
-    async def approved(year: int) -> AidClaimRules | None:
-        return claims
+def _service(repo: FakeRepo, invalidate: Any = None, not_running: frozenset[int] = frozenset()) -> SeasonFactsService:
+    async def not_running_ids(year: int) -> frozenset[int]:
+        return not_running
 
-    return SeasonFactsService(repo, invalidate=invalidate or MagicMock(), claim_rules=approved)
+    return SeasonFactsService(repo, invalidate=invalidate or MagicMock(), not_running=not_running_ids)
 
 
 @pytest.mark.asyncio
@@ -271,24 +273,21 @@ async def test_read_lists_every_session_price_with_blanks_as_none() -> None:
             price=4200.0,
             family_rate_standard=None,
             family_rate_infant=None,
-            aid_claimed=False,
-            per_person=False,
+            not_running=False,
         ),
         SessionPriceOut(
             cm_id=1002,
             price=None,
             family_rate_standard=900.0,
             family_rate_infant=300.0,
-            aid_claimed=False,
-            per_person=False,
+            not_running=False,
         ),
         SessionPriceOut(
             cm_id=1003,
             price=None,
             family_rate_standard=None,
             family_rate_infant=None,
-            aid_claimed=False,
-            per_person=False,
+            not_running=False,
         ),
     ]
 
@@ -376,7 +375,7 @@ async def test_a_write_that_fails_partway_still_clears_the_caches(error: Excepti
     repo.write_prices = half_written  # type: ignore[method-assign]
     invalidate = MagicMock()
     with pytest.raises(type(error)):
-        await _service(repo, invalidate).set_prices(YEAR, [_sp(1001, "4500"), _sp(1002, "4600")])
+        await _service(repo, invalidate).set_prices(YEAR, [_sp(1001, "4500"), _sp(1003, "4600")])
     invalidate.assert_called_once_with()
 
 
@@ -443,16 +442,7 @@ async def test_retired_sessions_keep_their_prices() -> None:
     assert flt == "year = 2027"
 
 
-# --- Which sessions an approved aid program claims (F1): served from the season, so a registrar sees them ---
-
-
-def _program(**changes: Any) -> Any:
-    return fictional_rules().programs["family_camp"].model_copy(update=changes)
-
-
-def _claim_rules(programs: dict[str, Any], not_running: frozenset[int] = frozenset()) -> AidClaimRules:
-    rules: AidRules = fictional_rules().model_copy(update={"programs": programs})
-    return AidClaimRules(rules=rules, not_running=not_running)
+# --- Which sessions the season's approved aid rules mark not running: served from the season, so a registrar sees them ---
 
 
 def _repo(*refs: SessionRef) -> FakeRepo:
@@ -461,88 +451,69 @@ def _repo(*refs: SessionRef) -> FakeRepo:
     return repo
 
 
-def _flags(out: SeasonFactsOut) -> dict[int, tuple[bool, bool]]:
-    return {p.cm_id: (p.aid_claimed, p.per_person) for p in out.prices}
+def _not_running(out: SeasonFactsOut) -> dict[int, bool]:
+    return {p.cm_id: p.not_running for p in out.prices}
 
 
 @pytest.mark.asyncio
-async def test_a_season_with_no_approved_rules_claims_nothing() -> None:
+async def test_a_season_with_no_approved_cost_has_every_session_running() -> None:
+    repo = _repo(SessionRef(cm_id=1001, session_type="main"), SessionRef(cm_id=1002, session_type="family"))
+    out = await _service(repo).read(YEAR)
+    assert _not_running(out) == {1001: False, 1002: False}
+
+
+@pytest.mark.asyncio
+async def test_a_session_on_the_approved_not_running_list_is_not_running() -> None:
+    repo = _repo(SessionRef(cm_id=1001, session_type="main"), SessionRef(cm_id=1002, session_type="adult"))
+    out = await _service(repo, not_running=frozenset({1002})).read(YEAR)
+    assert _not_running(out) == {1001: False, 1002: True}
+
+
+@pytest.mark.asyncio
+async def test_a_write_answers_with_the_same_flag() -> None:
+    repo = _repo(SessionRef(cm_id=1001, session_type="adult"))
+    out = await _service(repo, not_running=frozenset({1001})).set_prices(YEAR, [_sp(1001, "900")])
+    assert _not_running(out) == {1001: True}
+
+
+@pytest.mark.asyncio
+async def test_a_family_session_refuses_a_single_price() -> None:
     repo = _repo(SessionRef(cm_id=1001, session_type="family"))
-    out = await _service(repo, claims=None).read(YEAR)
-    assert _flags(out) == {1001: (False, False)}
+    invalidate = MagicMock()
+    with pytest.raises(PriceValidationError, match=r"priced per person.*1001"):
+        await _service(repo, invalidate).set_prices(YEAR, [_sp(1001, "900", "900", "300")])
+    assert repo.price_writes == []
+    invalidate.assert_not_called()
 
 
 @pytest.mark.asyncio
-async def test_a_session_claimed_by_id_or_by_type_is_aid_claimed() -> None:
-    programs = {
-        "by_id": _program(session_cm_ids=[1001], session_types=[], cost_source="catalog"),
-        "by_type": _program(session_cm_ids=[], session_types=["family"], cost_source="catalog"),
-    }
+@pytest.mark.parametrize("session_type", ["main", "ag", "quest", "teen", "adult", "family_adult", "bmitzvah"])
+async def test_any_other_session_refuses_family_rates(session_type: str) -> None:
+    repo = _repo(SessionRef(cm_id=1001, session_type=session_type))
+    with pytest.raises(PriceValidationError, match=r"Only Family Camp takes per-person rates.*1001"):
+        await _service(repo).set_prices(YEAR, [_sp(1001, None, "900", "300")])
+    assert repo.price_writes == []
+
+
+@pytest.mark.asyncio
+async def test_a_family_row_takes_rates_and_every_other_row_a_price_and_blank_rows_pass() -> None:
     repo = _repo(
-        SessionRef(cm_id=1001, session_type="main"),
-        SessionRef(cm_id=1002, session_type="family"),
-        SessionRef(cm_id=1003, session_type="quest"),
+        SessionRef(cm_id=1001, session_type="family"),
+        SessionRef(cm_id=1002, session_type="family_adult"),
+        SessionRef(cm_id=1003, session_type="family"),
+        SessionRef(cm_id=1004, session_type="main"),
     )
-    out = await _service(repo, claims=_claim_rules(programs)).read(YEAR)
-    assert _flags(out) == {1001: (True, False), 1002: (True, False), 1003: (False, False)}
+    rows = [_sp(1001, None, "900", "300"), _sp(1002, "4200"), _sp(1003), _sp(1004)]
+    await _service(repo).set_prices(YEAR, rows)
+    assert repo.price_writes == [(YEAR, rows)]
 
 
 @pytest.mark.asyncio
-async def test_a_per_person_program_marks_its_sessions_per_person() -> None:
-    programs = {"fc": _program(session_cm_ids=[], session_types=["family"], cost_source="per_person")}
-    out = await _service(_repo(SessionRef(cm_id=1002, session_type="family")), claims=_claim_rules(programs)).read(YEAR)
-    assert _flags(out) == {1002: (True, True)}
-
-
-@pytest.mark.asyncio
-async def test_typed_cost_and_closed_to_aid_programs_claim_nothing() -> None:
-    programs = {
-        "typed": _program(session_cm_ids=[1001], session_types=[], cost_source="typed"),
-        "closed": _program(session_cm_ids=[1002], session_types=[], cost_source="catalog", open_to_aid=False),
-    }
-    repo = _repo(SessionRef(cm_id=1001, session_type="main"), SessionRef(cm_id=1002, session_type="main"))
-    out = await _service(repo, claims=_claim_rules(programs)).read(YEAR)
-    assert _flags(out) == {1001: (False, False), 1002: (False, False)}
-
-
-@pytest.mark.asyncio
-async def test_an_explicit_session_id_beats_a_session_type() -> None:
-    programs = {
-        "typed": _program(session_cm_ids=[], session_types=["family"], cost_source="per_person"),
-        "pulled_out": _program(session_cm_ids=[1002], session_types=[], cost_source="catalog"),
-    }
-    out = await _service(_repo(SessionRef(cm_id=1002, session_type="family")), claims=_claim_rules(programs)).read(YEAR)
-    assert _flags(out) == {1002: (True, False)}
-
-
-@pytest.mark.asyncio
-async def test_not_running_retired_and_parented_ag_sessions_claim_nothing() -> None:
-    programs = {"p": _program(session_cm_ids=[], session_types=["main", "ag"], cost_source="catalog")}
-    repo = _repo(
-        SessionRef(cm_id=1001, session_type="main"),
-        SessionRef(cm_id=1002, session_type="main"),
-        SessionRef(cm_id=1003, session_type="main", retired_at="2027-01-01 00:00:00.000Z"),
-        SessionRef(cm_id=1004, session_type="ag", parent_id=1001),
-        SessionRef(cm_id=1005, session_type="main"),
-    )
-    out = await _service(repo, claims=_claim_rules(programs, not_running=frozenset({1002}))).read(YEAR)
-    assert _flags(out) == {
-        1001: (True, False),
-        1002: (False, False),
-        1003: (False, False),
-        1004: (False, False),
-        1005: (True, False),
-    }
-
-
-@pytest.mark.asyncio
-async def test_a_write_answers_with_the_same_flags() -> None:
-    programs = {"fc": _program(session_cm_ids=[1001], session_types=[], cost_source="per_person")}
-    repo = _repo(SessionRef(cm_id=1001, session_type="family"))
-    out = await _service(repo, claims=_claim_rules(programs)).set_prices(
-        YEAR, [SessionPrice(1001, None, Decimal(900), Decimal(300))]
-    )
-    assert _flags(out) == {1001: (True, True)}
+async def test_one_row_of_the_wrong_shape_stops_the_whole_write() -> None:
+    repo = _repo(SessionRef(cm_id=1001, session_type="main"), SessionRef(cm_id=1002, session_type="family"))
+    with pytest.raises(PriceValidationError):
+        await _service(repo).set_prices(YEAR, [_sp(1001, "4500"), _sp(1002, "900")])
+    assert repo.price_writes == []
 
 
 @pytest.mark.asyncio
@@ -590,24 +561,17 @@ async def test_fetch_session_types_leaves_out_teen_sessions_outside_the_summer_w
 
 
 @pytest.mark.asyncio
-async def test_the_claim_rules_read_the_raw_approved_programs_and_the_approved_not_running_list() -> None:
-    from api.services.season_facts_service import approved_claim_rules
+async def test_the_not_running_read_takes_the_approved_cost_sections_list_raw() -> None:
+    from api.services.season_facts_service import approved_not_running
 
-    programs_doc = fictional_rules().model_copy(update={"year": YEAR})
-    cost_doc = programs_doc.model_copy(
-        update={"cost": programs_doc.cost.model_copy(update={"not_running_session_cm_ids": [1002]})}
+    cost_doc = fictional_rules().model_copy(update={"year": YEAR})
+    cost_doc = cost_doc.model_copy(
+        update={"cost": cost_doc.cost.model_copy(update={"not_running_session_cm_ids": [1002]})}
     )
     rules_service = MagicMock()
-
-    async def latest_approved(year: int, sections: Any) -> Any:
-        doc = {("programs",): programs_doc, ("cost",): cost_doc}.get(tuple(sections))
-        return None if doc is None else SimpleNamespace(document=doc)
-
-    rules_service.latest_approved = latest_approved
-    claims = await approved_claim_rules(rules_service, YEAR)
-    assert claims is not None
-    assert claims.rules.programs == programs_doc.programs
-    assert claims.not_running == frozenset({1002})
+    rules_service.latest_approved = AsyncMock(return_value=SimpleNamespace(document=cost_doc))
+    assert await approved_not_running(rules_service, YEAR) == frozenset({1002})
+    rules_service.latest_approved.assert_awaited_once_with(YEAR, ["cost"])
 
     rules_service.latest_approved = AsyncMock(return_value=None)
-    assert await approved_claim_rules(rules_service, YEAR) is None
+    assert await approved_not_running(rules_service, YEAR) == frozenset()

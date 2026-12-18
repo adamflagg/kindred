@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from typing import Any, Protocol
 
 from api.schemas.season_facts import SeasonFactsOut, SessionPriceOut
-from bunking.financial_aid.rules.schema import AidRules
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
-from bunking.financial_aid.rules.validation import SessionRef, ValidationContext, price_claims
+from bunking.financial_aid.rules.validation import SessionRef
 
 
 class SeasonLockedError(Exception):
@@ -28,49 +26,36 @@ def _dollars(value: Decimal | None) -> float | None:
     return None if value is None else float(value)
 
 
-def _check(prices: Sequence[SessionPrice], known: set[int]) -> None:
+def _check(prices: Sequence[SessionPrice], types: dict[int, str | None]) -> None:
+    """Refuse a row that cannot be right: Family Camp is priced per person (two rates, no single price), every other
+    session takes one price and no rates, so nothing invisible on the screen can be saved."""
     seen: set[int] = set()
     for row in prices:
         if row.cm_id in seen:
             raise PriceValidationError(f"Session {row.cm_id} appears twice")
         seen.add(row.cm_id)
-        if row.cm_id not in known:
+        if row.cm_id not in types:
             raise PriceValidationError(f"Session {row.cm_id} has no row this year")
         for value in (row.price, row.family_rate_standard, row.family_rate_infant):
             if value is not None and not (value.is_finite() and value > 0):
                 raise PriceValidationError(f"A price is above 0, or blank (session {row.cm_id})")
         if (row.family_rate_standard is None) != (row.family_rate_infant is None):
             raise PriceValidationError(f"Session {row.cm_id}: a Family Camp rate needs both values, or neither")
+        if types[row.cm_id] == "family":
+            if row.price is not None:
+                raise PriceValidationError(
+                    f"Family Camp is priced per person: set the person and infant fees, not a single price "
+                    f"(session {row.cm_id})"
+                )
+        elif row.family_rate_standard is not None:
+            raise PriceValidationError(f"Only Family Camp takes per-person rates (session {row.cm_id})")
 
 
-@dataclass(frozen=True)
-class AidClaimRules:
-    """The season's approved aid programs (read RAW: programs are not season facts) and the approved not-running list."""
-
-    rules: AidRules
-    not_running: frozenset[int]
-
-
-async def approved_claim_rules(rules_service: Any, year: int) -> AidClaimRules | None:
-    """The newest approved programs and, separately, the newest approved cost section's not-running list. None when
-    the season has no approved programs. `rules_service` is the RAW FinancialAidRulesService (no season facts)."""
-    programs = await rules_service.latest_approved(year, ["programs"])
-    if programs is None:
-        return None
+async def approved_not_running(rules_service: Any, year: int) -> frozenset[int]:
+    """The newest approved cost section's not-running session list; empty when the season has no approved cost.
+    `rules_service` is the RAW FinancialAidRulesService (no season facts)."""
     cost = await rules_service.latest_approved(year, ["cost"])
-    not_running = frozenset(cost.document.cost.not_running_session_cm_ids) if cost is not None else frozenset()
-    return AidClaimRules(rules=programs.document, not_running=not_running)
-
-
-def _claims(claim: AidClaimRules | None, refs: Sequence[SessionRef]) -> dict[int, bool]:
-    """cm_id -> per_person for every session the approved rules ask a price for: validation.py's own `price_claims`,
-    so the screen and the validator cannot drift."""
-    if claim is None:
-        return {}
-    cost = claim.rules.cost.model_copy(update={"not_running_session_cm_ids": sorted(claim.not_running)})
-    rules = claim.rules.model_copy(update={"cost": cost})
-    claims = price_claims(rules, ValidationContext(sessions=list(refs)))
-    return {cm_id: source == "per_person" for cm_id, source in claims.items()}
+    return frozenset(cost.document.cost.not_running_session_cm_ids) if cost is not None else frozenset()
 
 
 class _Repository(Protocol):
@@ -92,19 +77,18 @@ class SeasonFactsService:
         self,
         repository: _Repository,
         invalidate: Callable[[], object] | None = None,
-        claim_rules: Callable[[int], Awaitable[AidClaimRules | None]] | None = None,
+        not_running: Callable[[int], Awaitable[frozenset[int]]] | None = None,
     ) -> None:
         """`invalidate` clears every server cache that reads camp_sessions; the router passes the real one.
-        `claim_rules` reads the season's approved aid programs (None: no claims, every row false)."""
+        `not_running` reads the season's approved not-running session list (None: every row runs)."""
         self._repo = repository
         self._invalidate = invalidate
-        self._claim_rules = claim_rules
+        self._not_running = not_running
 
     async def read(self, year: int) -> SeasonFactsOut:
         facts = await self._repo.fetch(year)
         prices = sorted(await self._repo.fetch_prices(year), key=lambda p: p.cm_id)
-        claim = await self._claim_rules(year) if self._claim_rules is not None else None
-        claims = _claims(claim, await self._repo.fetch_session_refs(year) if claim is not None else [])
+        not_running = await self._not_running(year) if self._not_running is not None else frozenset()
         return SeasonFactsOut(
             year=year,
             application_deadline=facts.application_deadline,
@@ -115,8 +99,7 @@ class SeasonFactsService:
                     price=_dollars(p.price),
                     family_rate_standard=_dollars(p.family_rate_standard),
                     family_rate_infant=_dollars(p.family_rate_infant),
-                    aid_claimed=p.cm_id in claims,
-                    per_person=claims.get(p.cm_id, False),
+                    not_running=p.cm_id in not_running,
                 )
                 for p in prices
             ],
@@ -132,7 +115,7 @@ class SeasonFactsService:
         """All or nothing: refuse a locked season, then every bad row, before writing any. Only the rows named change."""
         if await self._repo.round_one_posted(year):
             raise SeasonLockedError(year)
-        _check(prices, {p.cm_id for p in await self._repo.fetch_prices(year)})
+        _check(prices, {r.cm_id: r.session_type for r in await self._repo.fetch_session_refs(year)})
         try:
             await self._repo.write_prices(year, prices)
         finally:
