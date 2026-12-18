@@ -5,10 +5,11 @@
  * Sierra Lodge aesthetic with warm, nature-inspired styling.
  */
 
-import { ChevronDown, Filter, RefreshCw, Search, Trash2, X } from 'lucide-react'
+import { Filter, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import { SOURCE_FIELD_LABELS } from './types'
 import type { SourceFieldType } from './types'
 import { Spinner } from '../../kit/States'
+import { NativeSelect } from '../../kit/NativeSelect'
 
 interface Session {
   id: string
@@ -74,43 +75,37 @@ export function ParseAnalysisFilters({
       </div>
 
       {/* Session dropdown */}
-      <div className="relative">
-        <select
-          value={selectedSessionCmId ?? ''}
-          onChange={(e) => onSessionChange(e.target.value ? Number(e.target.value) : null)}
-          className="dark:bg-bark-800 border-bark-200 dark:border-bark-700 hover:border-forest-400 dark:hover:border-forest-600 focus:ring-forest-500/20 focus:border-forest-500 cursor-pointer appearance-none rounded-xl border-2 bg-white py-2.5 pr-9 pl-4 text-sm font-medium transition-all duration-200 focus:ring-2 focus:outline-none"
-        >
-          <option value="">All Sessions</option>
-          {sessions.map((session) => (
-            <option key={session.id} value={session.cm_id}>
-              {session.name}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="text-bark-400 pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2" />
-      </div>
+      <NativeSelect
+        look="parseFilter"
+        value={selectedSessionCmId ?? ''}
+        onChange={(e) => onSessionChange(e.target.value ? Number(e.target.value) : null)}
+      >
+        <option value="">All Sessions</option>
+        {sessions.map((session) => (
+          <option key={session.id} value={session.cm_id}>
+            {session.name}
+          </option>
+        ))}
+      </NativeSelect>
 
       {/* Source field dropdown */}
-      <div className="relative">
-        <select
-          value={selectedSourceField ?? ''}
-          onChange={(e) => {
-            const value = e.target.value
-            onSourceFieldChange(value ? (value as SourceFieldType) : null)
-          }}
-          className="dark:bg-bark-800 border-bark-200 dark:border-bark-700 hover:border-forest-400 dark:hover:border-forest-600 focus:ring-forest-500/20 focus:border-forest-500 cursor-pointer appearance-none rounded-xl border-2 bg-white py-2.5 pr-9 pl-4 text-sm font-medium transition-all duration-200 focus:ring-2 focus:outline-none"
-        >
-          <option value="">All Fields</option>
-          {(Object.entries(SOURCE_FIELD_LABELS) as Array<[SourceFieldType, string]>).map(
-            ([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            )
-          )}
-        </select>
-        <ChevronDown className="text-bark-400 pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2" />
-      </div>
+      <NativeSelect
+        look="parseFilter"
+        value={selectedSourceField ?? ''}
+        onChange={(e) => {
+          const value = e.target.value
+          onSourceFieldChange(value ? (value as SourceFieldType) : null)
+        }}
+      >
+        <option value="">All Fields</option>
+        {(Object.entries(SOURCE_FIELD_LABELS) as Array<[SourceFieldType, string]>).map(
+          ([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          )
+        )}
+      </NativeSelect>
 
       {/* Spacer */}
       <div className="flex-1" />

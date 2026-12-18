@@ -1,5 +1,6 @@
 import { Calendar } from 'lucide-react'
 import type { WeekOption } from '../../types/forecast'
+import { NativeSelect } from '../../kit/NativeSelect'
 
 interface WeekSelectorProps {
   dayOffset: number | null
@@ -35,14 +36,14 @@ export function SnapshotDateSelector({
   return (
     <div className="flex items-center gap-1.5 text-sm">
       <Calendar className="text-muted-foreground h-3.5 w-3.5" />
-      <select
+      <NativeSelect
         aria-label="Forecast week"
         value={effectiveValue}
         onChange={(e) => {
           const val = e.target.value
           onOffsetChange(val === TODAY_VALUE ? null : Number(val))
         }}
-        className="border-border bg-background text-foreground focus:ring-primary rounded-lg border px-2 py-1 text-sm focus:ring-1 focus:outline-none"
+        look="forecastWeek"
       >
         {todayOption && <option value={TODAY_VALUE}>{todayOption.label}</option>}
         {historicalOptions.map((opt) => (
@@ -50,7 +51,7 @@ export function SnapshotDateSelector({
             {opt.label}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </div>
   )
 }

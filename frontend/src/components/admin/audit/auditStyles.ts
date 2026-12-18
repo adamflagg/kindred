@@ -12,8 +12,6 @@ export const TOOLBAR =
   'bg-card border-border shadow-lodge-sm flex flex-wrap items-center gap-2.5 rounded-xl border p-3'
 export const SEARCH_INPUT =
   'bg-muted/40 border-border focus:ring-primary/20 w-full rounded-lg border py-2 pr-3 pl-9 text-sm focus:ring-2 focus:outline-none'
-export const PERSON_SELECT =
-  'bg-background border-border rounded-lg border px-3 py-2 text-sm font-medium focus:outline-none'
 
 /** The type pill, one colour per type (mockup v8 .c-*). */
 const PILL =

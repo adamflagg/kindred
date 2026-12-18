@@ -4,11 +4,12 @@ import { toast } from 'react-hot-toast'
 import { Search } from 'lucide-react'
 import { pb } from '../lib/pocketbase'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
-import clsx from 'clsx'
 import { Modal } from '../kit/Modal'
 import { invalidateRequestQueries, queryKeys } from '../utils/queryKeys'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
 import { Spinner } from '../kit/States'
+import { NativeSelect } from '../kit/NativeSelect'
+import { SearchResults, SearchResultsEmpty, SearchResultsRow } from '../kit/SearchPanel'
 
 interface CreateRequestModalProps {
   sessionId: number
@@ -222,19 +223,19 @@ export default function CreateRequestModal({
               <label htmlFor="create-request-type" className="mb-2 block text-sm font-semibold">
                 Request Type
               </label>
-              <select
+              <NativeSelect
+                look="lodgeInput"
                 id="create-request-type"
                 value={requestType}
                 onChange={(e) => {
                   setRequestType(e.target.value as RequestType)
                   setSelectedTarget(null)
                 }}
-                className="input-lodge"
               >
                 <option value="bunk_with">Bunk With</option>
                 <option value="not_bunk_with">Not Bunk With</option>
                 <option value="age_preference">Age Preference</option>
-              </select>
+              </NativeSelect>
             </div>
 
             {/* Requester */}
@@ -257,27 +258,24 @@ export default function CreateRequestModal({
                 />
               </div>
               {requesterSearch && (
-                <div className="border-border bg-card shadow-lodge mt-2 max-h-40 overflow-y-auto rounded-xl border">
+                <SearchResults>
                   {filteredRequesters.length === 0 ? (
-                    <div className="text-muted-foreground p-3 text-sm">No campers found</div>
+                    <SearchResultsEmpty>No campers found</SearchResultsEmpty>
                   ) : (
                     filteredRequesters.slice(0, 10).map((camper) => (
-                      <button
+                      <SearchResultsRow
                         key={camper.id}
                         onClick={() => {
                           setSelectedRequester(camper)
                           setRequesterSearch(`${camper.first_name} ${camper.last_name}`)
                         }}
-                        className={clsx(
-                          'hover:bg-muted/50 w-full px-4 py-2.5 text-left text-sm transition-colors first:rounded-t-xl last:rounded-b-xl',
-                          selectedRequester?.id === camper.id && 'bg-primary/10 text-primary'
-                        )}
+                        picked={selectedRequester?.id === camper.id}
                       >
                         {camper.first_name} {camper.last_name}
-                      </button>
+                      </SearchResultsRow>
                     ))
                   )}
-                </div>
+                </SearchResults>
               )}
               {selectedRequester && (
                 <div className="text-muted-foreground mt-2 text-sm">
@@ -304,27 +302,24 @@ export default function CreateRequestModal({
                   />
                 </div>
                 {targetSearch && (
-                  <div className="border-border bg-card shadow-lodge mt-2 max-h-40 overflow-y-auto rounded-xl border">
+                  <SearchResults>
                     {filteredTargets.length === 0 ? (
-                      <div className="text-muted-foreground p-3 text-sm">No campers found</div>
+                      <SearchResultsEmpty>No campers found</SearchResultsEmpty>
                     ) : (
                       filteredTargets.slice(0, 10).map((camper) => (
-                        <button
+                        <SearchResultsRow
                           key={camper.id}
                           onClick={() => {
                             setSelectedTarget(camper)
                             setTargetSearch(`${camper.first_name} ${camper.last_name}`)
                           }}
-                          className={clsx(
-                            'hover:bg-muted/50 w-full px-4 py-2.5 text-left text-sm transition-colors first:rounded-t-xl last:rounded-b-xl',
-                            selectedTarget?.id === camper.id && 'bg-primary/10 text-primary'
-                          )}
+                          picked={selectedTarget?.id === camper.id}
                         >
                           {camper.first_name} {camper.last_name}
-                        </button>
+                        </SearchResultsRow>
                       ))
                     )}
-                  </div>
+                  </SearchResults>
                 )}
                 {selectedTarget && (
                   <div className="text-muted-foreground mt-2 text-sm">
@@ -343,15 +338,15 @@ export default function CreateRequestModal({
                 >
                   Age Preference
                 </label>
-                <select
+                <NativeSelect
+                  look="lodgeInput"
                   id="create-request-age-preference"
                   value={agePreferenceTarget}
                   onChange={(e) => setAgePreferenceTarget(e.target.value as 'older' | 'younger')}
-                  className="input-lodge"
                 >
                   <option value="older">Older (same grade + one above)</option>
                   <option value="younger">Younger (same grade + one below)</option>
-                </select>
+                </NativeSelect>
               </div>
             )}
 

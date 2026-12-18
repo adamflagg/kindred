@@ -17,11 +17,16 @@
  * (`copyPlacementsFromMirror` / `SeedScenarioNotice`) papered over the gap;
  * both are retired now that creation itself can copy.
  */
-import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react'
-import { ChevronDown, Settings } from 'lucide-react'
+import { Settings } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 
+import {
+  ListPicker,
+  ListPickerButton,
+  ListPickerOption,
+  ListPickerOptions,
+} from '../../kit/ListPicker'
 import ModeBadge from '../ModeBadge'
 import NewScenarioModal from '../NewScenarioModal'
 import ScenarioManagementModal from '../ScenarioManagementModal'
@@ -72,34 +77,27 @@ export function WeekendScenarioPicker({
       <ModeBadge isProductionMode={active === null} scenarioName={active?.name} />
 
       {canManage && (
-        <Listbox value={active?.id ?? 'production'} onChange={handleChange} disabled={isLoading}>
-          <div className="relative">
-            <ListboxButton
-              aria-label="Scenario"
-              className="listbox-button-compact max-w-[150px] min-w-[150px]"
-              title={active?.name ?? 'CampMinder'}
-            >
-              <span className="flex-1 truncate text-left">{active?.name ?? 'CampMinder'}</span>
-              <ChevronDown className="text-muted-foreground h-4 w-4 flex-shrink-0" />
-            </ListboxButton>
-            <ListboxOptions transition className="listbox-options w-auto min-w-[180px]">
-              <ListboxOption value="production" className="listbox-option py-1.5">
-                CampMinder
-              </ListboxOption>
-              {scenarios.map((option) => (
-                <ListboxOption key={option.id} value={option.id} className="listbox-option py-1.5">
-                  {option.name}
-                </ListboxOption>
-              ))}
-              <ListboxOption
-                value="new"
-                className="listbox-option text-primary border-border mt-1 border-t py-1.5 pt-2 font-medium"
-              >
-                + New Scenario
-              </ListboxOption>
-            </ListboxOptions>
-          </div>
-        </Listbox>
+        <ListPicker value={active?.id ?? 'production'} onChange={handleChange} disabled={isLoading}>
+          <ListPickerButton
+            face="scenario"
+            aria-label="Scenario"
+            className="max-w-[150px] min-w-[150px]"
+            title={active?.name ?? 'CampMinder'}
+          >
+            {active?.name ?? 'CampMinder'}
+          </ListPickerButton>
+          <ListPickerOptions className="w-auto min-w-[180px]">
+            <ListPickerOption value="production">CampMinder</ListPickerOption>
+            {scenarios.map((option) => (
+              <ListPickerOption key={option.id} value={option.id}>
+                {option.name}
+              </ListPickerOption>
+            ))}
+            <ListPickerOption value="new" look="action">
+              + New Scenario
+            </ListPickerOption>
+          </ListPickerOptions>
+        </ListPicker>
       )}
 
       {/* Rename and delete, behind the same gear summer's SessionHeader uses.

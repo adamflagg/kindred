@@ -31,6 +31,15 @@ describe('countHits', () => {
     expect(countHits('nativeSelect', '<selectable />', 'a.tsx')).toBe(0)
   })
 
+  it('counts a captured NativeSelect use as a native select', () => {
+    expect(countHits('nativeSelect', '<NativeSelect look="chartZoom">', 'a.tsx')).toBe(1)
+    expect(countHits('nativeSelect', '<NativeSelect\n  look="x"/>', 'a.tsx')).toBe(1)
+  })
+
+  it('does not count the NativeSelect kit file itself', () => {
+    expect(exemptHits('nativeSelect', 'kit/NativeSelect.tsx', 1)).toBe(0)
+  })
+
   it('counts a Headless UI Listbox import once per file', () => {
     expect(
       countHits(
@@ -42,6 +51,20 @@ describe('countHits', () => {
     expect(countHits('listboxImport', "import { Dialog } from '@headlessui/react'", 'a.tsx')).toBe(
       0
     )
+  })
+
+  it('counts an import of the captured ListPicker as a Listbox import', () => {
+    expect(
+      countHits(
+        'listboxImport',
+        "import { ListPicker, ListPickerButton } from '../kit/ListPicker'",
+        'a.tsx'
+      )
+    ).toBe(1)
+  })
+
+  it('does not count the ListPicker kit file itself', () => {
+    expect(exemptHits('listboxImport', 'kit/ListPicker.tsx', 1)).toBe(0)
   })
 
   it('counts each raw table, and not a word that starts with table', () => {

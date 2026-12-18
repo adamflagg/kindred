@@ -5,6 +5,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { X, Trash2, Users, ChevronRight, AlertTriangle, Plus } from 'lucide-react'
 import clsx from 'clsx'
 import { pb } from '../lib/pocketbase'
+import {
+  SearchPanel,
+  SearchPanelEmpty,
+  SearchPanelInput,
+  SearchPanelList,
+  SearchPanelRow,
+} from '../kit/SearchPanel'
 import { useYear } from '../hooks/useCurrentYear'
 import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { getDisplayAgeForYear } from '../utils/displayAge'
@@ -211,41 +218,30 @@ function AddMemberPicker({
       {open &&
         dropdownPos !== null &&
         createPortal(
-          <div
+          <SearchPanel
             ref={dropdownRef}
             data-panel="lock-group-picker"
-            className="bg-background fixed z-50 w-[260px] rounded-lg border shadow-lg"
             style={{ top: dropdownPos.top, left: dropdownPos.left }}
           >
-            <input
+            <SearchPanelInput
               autoFocus
               type="text"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Filter campers…"
-              className="w-full rounded-t-lg border-b px-3 py-2 text-sm outline-none"
             />
-            <div role="listbox" className="max-h-48 overflow-y-auto">
+            <SearchPanelList>
               {eligible.length === 0 ? (
-                <p className="text-muted-foreground px-3 py-2 text-sm">
-                  All session campers are already in a group.
-                </p>
+                <SearchPanelEmpty>All session campers are already in a group.</SearchPanelEmpty>
               ) : (
                 eligible.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    role="option"
-                    aria-selected={false}
-                    onClick={() => handleSelect(c)}
-                    className="hover:bg-muted w-full px-3 py-1.5 text-left text-sm"
-                  >
+                  <SearchPanelRow key={c.id} onClick={() => handleSelect(c)}>
                     {c.name}
-                  </button>
+                  </SearchPanelRow>
                 ))
               )}
-            </div>
-          </div>,
+            </SearchPanelList>
+          </SearchPanel>,
           document.body
         )}
     </div>

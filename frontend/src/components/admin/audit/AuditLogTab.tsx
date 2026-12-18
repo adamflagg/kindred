@@ -23,6 +23,7 @@ import {
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Modal } from '../../../kit/Modal'
 import { Pagination } from '../../../kit/Pagination'
+import { NativeSelect } from '../../../kit/NativeSelect'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import {
   CHIP,
@@ -32,7 +33,6 @@ import {
   NEW_VALUE_BLOCK,
   OLD_VALUE,
   OLD_VALUE_BLOCK,
-  PERSON_SELECT,
   SEARCH_INPUT,
   TOOLBAR,
   TYPE_PILL,
@@ -330,11 +330,11 @@ export function AuditLogTab() {
             </SwitchButton>
           ))}
         </div>
-        <select
+        <NativeSelect
           aria-label="Person"
           value={query.actor}
           onChange={(e) => apply({ actor: e.target.value })}
-          className={PERSON_SELECT}
+          look="auditPerson"
         >
           <option value="">Anyone</option>
           {(actors.data?.actors ?? []).map((a) => (
@@ -342,7 +342,7 @@ export function AuditLogTab() {
               {firstText(a.name, a.email)}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         <div className={SWITCH_WELL['well-55']}>
           <SwitchButton
             look="compact"

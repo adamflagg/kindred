@@ -215,24 +215,39 @@ describe('Picker heading count', () => {
   })
 })
 
-describe('Picker caller dress (Analytics keeps its own button and a taller list)', () => {
-  it('takes the caller’s button and list classes', async () => {
-    render(
+describe('Picker analytics look (Analytics keeps summer’s button and a ~10-row list)', () => {
+  function Analytics() {
+    return (
       <Picker
         label="Sessions"
         value="all"
         onChange={() => undefined}
-        buttonClassName="listbox-button min-w-[180px]"
-        listClassName="my-list max-h-96"
+        look="analytics"
         faceText="All Summer · not used here"
         options={[{ value: 'all', label: 'All Summer' }]}
       />
     )
+  }
+
+  it('draws the .listbox-button face at min-w-[180px], not the kit face', () => {
+    render(<Analytics />)
     const button = screen.getByRole('button', { name: /Sessions/ })
-    expect(button).toHaveClass('listbox-button', 'min-w-[180px]')
+    expect(button).toHaveClass(
+      'listbox-button',
+      'min-w-[180px]',
+      'disabled:cursor-not-allowed',
+      'disabled:opacity-50'
+    )
+    expect(button).not.toHaveClass('h-[26px]')
     expect(button).toHaveTextContent('All Summer · not used here')
-    await userEvent.click(button)
-    expect(screen.getByRole('listbox')).toHaveClass('my-list', 'max-h-96')
+  })
+
+  it('opens a list 270px tall, otherwise the kit list', async () => {
+    render(<Analytics />)
+    await userEvent.click(screen.getByRole('button', { name: /Sessions/ }))
+    const list = screen.getByRole('listbox')
+    expect(list).toHaveClass('max-h-[270px]', 'bg-card')
+    expect(list).not.toHaveClass('max-h-[260px]')
   })
 })
 

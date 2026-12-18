@@ -19,6 +19,7 @@ import { useState } from 'react'
 
 import { useJotformPull, useSaveJotformForm } from '../../../hooks/useJotformAdmin'
 import type { JotformFormRowData } from '../../../types/jotform'
+import { NativeSelect } from '../../../kit/NativeSelect'
 import { JOTFORM_ROLE_LABELS } from './jotformRoles'
 import {
   AMBER_NOTE,
@@ -201,8 +202,9 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
                   {label}
                   {!edited && <RoleBadge meta={meta[role]} />}
                 </span>
-                <select
-                  className={FIELD}
+                <NativeSelect
+                  look="lodgingField"
+                  className="w-full"
                   aria-label={`${label} question for ${row.session_name}`}
                   value={fieldMap[role] ?? ''}
                   onChange={(event) => {
@@ -216,7 +218,7 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
                       {shortQuestion(question.text ?? '')}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
             )
           })}

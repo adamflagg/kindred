@@ -23,6 +23,7 @@ import { TABLE_LOOK } from '../../kit/tableLooks'
 import { PHASE_LABELS } from './phaseDescriptions'
 import type { PersonSearchItem, OriginalRequestItem } from './types'
 import { LoadingBlock, Spinner } from '../../kit/States'
+import { NativeSelect } from '../../kit/NativeSelect'
 
 const LOOK = TABLE_LOOK.trace
 
@@ -331,11 +332,11 @@ export function NewTraceModal({
                   aria-label="Session filter"
                   className="border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 w-32 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
                 />
-                <select
+                <NativeSelect
+                  look="traceFilter"
                   value={browseFieldFilter}
                   onChange={(e) => setBrowseFieldFilter(e.target.value)}
                   aria-label="Source field filter"
-                  className="border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
                 >
                   <option value="">All fields</option>
                   <option value="bunk_request_form">bunk_request_form</option>
@@ -343,17 +344,17 @@ export function NewTraceModal({
                   <option value="bunking_notes">bunking_notes</option>
                   <option value="internal_notes">internal_notes</option>
                   <option value="socialize_with">socialize_with</option>
-                </select>
-                <select
+                </NativeSelect>
+                <NativeSelect
+                  look="traceFilter"
                   value={browseProcessedFilter}
                   onChange={(e) => setBrowseProcessedFilter(e.target.value)}
                   aria-label="Processed status filter"
-                  className="border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
                 >
                   <option value="all">All statuses</option>
                   <option value="processed">Processed</option>
                   <option value="unprocessed">Unprocessed</option>
-                </select>
+                </NativeSelect>
               </div>
 
               {/* Loading / Error / Empty states */}
@@ -445,11 +446,11 @@ export function NewTraceModal({
               <label htmlFor="session-select" className="text-sm font-medium">
                 Session
               </label>
-              <select
+              <NativeSelect
+                look="traceFilter"
                 id="session-select"
                 value={selectedSession ?? ''}
                 onChange={(e) => setSelectedSession(e.target.value ? Number(e.target.value) : null)}
-                className="border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
               >
                 <option value="">All sessions</option>
                 {availableSessions.map((sid) => (
@@ -457,17 +458,17 @@ export function NewTraceModal({
                     {sid}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             <div className="flex items-center gap-2">
               <label htmlFor="stop-after-phase" className="text-sm font-medium">
                 Stop after
               </label>
-              <select
+              <NativeSelect
+                look="traceFilter"
                 id="stop-after-phase"
                 value={stopAtPhase ?? ''}
                 onChange={(e) => setStopAtPhase(e.target.value || null)}
-                className="border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
               >
                 <option value="">Full pipeline</option>
                 {PHASE_ORDER.map((phase) => (
@@ -475,7 +476,7 @@ export function NewTraceModal({
                     {PHASE_LABELS[phase]}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           </div>
 

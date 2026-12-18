@@ -9,6 +9,7 @@ import { pb } from '../lib/pocketbase'
 import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { invalidateRequestQueries } from '../utils/queryKeys'
 import { Spinner } from '../kit/States'
+import { NativeSelect } from '../kit/NativeSelect'
 
 interface MergeRequestsModalProps {
   isOpen: boolean
@@ -301,17 +302,18 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
           <label htmlFor="final-type" className="mb-2 block text-sm font-medium">
             Final Request Type:
           </label>
-          <select
+          <NativeSelect
+            look="requestType"
             id="final-type"
             aria-label="Final request type"
             value={finalType}
             onChange={(e) => setFinalType(e.target.value as BunkRequestsRequestTypeOptions)}
-            className="border-border bg-background w-full rounded-lg border px-3 py-2"
+            className="w-full"
           >
             <option value={BunkRequestsRequestTypeOptions.bunk_with}>Bunk With</option>
             <option value={BunkRequestsRequestTypeOptions.not_bunk_with}>Not Bunk With</option>
             <option value={BunkRequestsRequestTypeOptions.age_preference}>Age Preference</option>
-          </select>
+          </NativeSelect>
         </div>
 
         {/* Combined source fields preview */}

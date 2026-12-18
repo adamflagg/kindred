@@ -41,6 +41,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Plus } from 'lucide-react'
 
+import {
+  SearchPanel,
+  SearchPanelEmpty,
+  SearchPanelInput,
+  SearchPanelList,
+  SearchPanelRow,
+} from '../../kit/SearchPanel'
+
 import type { FriendGroupRow } from '../../types/friendGroups'
 import type { RosterPartyRow } from '../../types/lodging'
 import { householdLabel, pickableHouseholds } from './friendGroups'
@@ -153,13 +161,12 @@ export function AddHouseholdPicker({
       {open &&
         dropdownPos !== null &&
         createPortal(
-          <div
+          <SearchPanel
             ref={dropdownRef}
             data-panel="add-household-picker"
-            className="bg-background fixed z-50 w-[260px] rounded-lg border shadow-lg"
             style={{ top: dropdownPos.top, left: dropdownPos.left }}
           >
-            <input
+            <SearchPanelInput
               autoFocus
               type="text"
               value={filter}
@@ -167,28 +174,23 @@ export function AddHouseholdPicker({
                 setFilter(e.target.value)
               }}
               placeholder="Filter households…"
-              className="w-full rounded-t-lg border-b px-3 py-2 text-sm outline-none"
             />
-            <div role="listbox" className="max-h-48 overflow-y-auto">
+            <SearchPanelList>
               {eligible.length === 0 ? (
-                <p className="text-muted-foreground px-3 py-2 text-sm">
+                <SearchPanelEmpty>
                   {filter.trim() === ''
                     ? 'Every household on this weekend is already in this group.'
                     : 'No households match that filter.'}
-                </p>
+                </SearchPanelEmpty>
               ) : (
                 eligible.map((party) => {
                   const otherGroup = householdToGroup.get(party.household_cm_id ?? 0)
                   return (
-                    <button
+                    <SearchPanelRow
                       key={party.household_cm_id}
-                      type="button"
-                      role="option"
-                      aria-selected={false}
                       onClick={() => {
                         handleSelect(party)
                       }}
-                      className="hover:bg-muted w-full px-3 py-1.5 text-left text-sm"
                     >
                       <span className="block truncate">{householdLabel(party)}</span>
                       {/* Named, not hidden. The add is allowed and warned
@@ -200,12 +202,12 @@ export function AddHouseholdPicker({
                           Already in “{otherGroup.name || 'Unnamed group'}”
                         </span>
                       )}
-                    </button>
+                    </SearchPanelRow>
                   )
                 })
               )}
-            </div>
-          </div>,
+            </SearchPanelList>
+          </SearchPanel>,
           document.body
         )}
     </div>

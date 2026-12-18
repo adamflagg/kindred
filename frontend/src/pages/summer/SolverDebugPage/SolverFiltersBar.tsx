@@ -8,6 +8,7 @@ import {
   COMPACT_COLUMNS,
   DEFAULT_VISIBLE_COLUMNS,
 } from './solverColumns'
+import { NativeSelect } from '../../../kit/NativeSelect'
 
 export interface SolverFiltersBarSession {
   cm_id: number
@@ -99,9 +100,9 @@ export function SolverFiltersBar({
 
   return (
     <div className="relative mb-4 flex items-center gap-3 text-sm">
-      <select
+      <NativeSelect
+        look="solverFilter"
         aria-label="Filter by session"
-        className="rounded-lg border border-gray-200 bg-white px-3 py-1.5"
         value={filters.sessionId ?? ''}
         onChange={(e) => {
           const next: SolverRunsFilters = { ...filters }
@@ -120,10 +121,10 @@ export function SolverFiltersBar({
             {s.year ? ` — ${s.year}` : ''}
           </option>
         ))}
-      </select>
-      <select
+      </NativeSelect>
+      <NativeSelect
+        look="solverFilter"
         aria-label="Filter by source"
-        className="rounded-lg border border-gray-200 bg-white px-3 py-1.5"
         value={filters.sourceKind ?? ''}
         onChange={(e) => {
           const next: SolverRunsFilters = { ...filters }
@@ -139,10 +140,10 @@ export function SolverFiltersBar({
         <option value="">All sources</option>
         <option value="production">CM only</option>
         <option value="scenario">Scenarios only</option>
-      </select>
-      <select
+      </NativeSelect>
+      <NativeSelect
+        look="solverFilter"
         aria-label="Filter by sweep"
-        className="rounded-lg border border-gray-200 bg-white px-3 py-1.5"
         value={currentSweepValue(filters)}
         onChange={(e) => {
           const next: SolverRunsFilters = { ...filters }
@@ -165,10 +166,10 @@ export function SolverFiltersBar({
             {s.count !== undefined ? ` (${s.count})` : ''}
           </option>
         ))}
-      </select>
-      <select
+      </NativeSelect>
+      <NativeSelect
+        look="solverFilter"
         aria-label="Filter by date"
-        className="rounded-lg border border-gray-200 bg-white px-3 py-1.5"
         value={currentDateRange(filters)}
         onChange={(e) => {
           const range = e.target.value as DateRange
@@ -185,7 +186,7 @@ export function SolverFiltersBar({
         <option value="7d">Last 7 days</option>
         <option value="30d">Last 30 days</option>
         <option value="all">All time</option>
-      </select>
+      </NativeSelect>
       <label className="flex items-center gap-1.5 text-gray-600">
         <input
           type="checkbox"

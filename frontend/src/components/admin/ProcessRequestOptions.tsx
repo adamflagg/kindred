@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Brain, AlertTriangle, ChevronDown } from 'lucide-react'
+import { Brain, AlertTriangle } from 'lucide-react'
+import { NativeSelect } from '../../kit/NativeSelect'
 import { Spinner } from '../../kit/States'
 import { Modal } from '../../kit/Modal'
 import { pb } from '../../lib/pocketbase'
@@ -138,22 +139,20 @@ export default function ProcessRequestOptions({
             <label htmlFor="session-select" className="mb-1.5 block text-sm font-medium">
               Session
             </label>
-            <div className="relative">
-              <select
-                id="session-select"
-                value={session}
-                onChange={(e) => setSession(e.target.value)}
-                disabled={isProcessing}
-                className="border-border bg-background text-foreground focus:ring-primary/30 focus:border-primary w-full cursor-pointer appearance-none rounded-lg border px-4 py-2.5 focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {sessionOptions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2" />
-            </div>
+            <NativeSelect
+              look="processSession"
+              className="w-full"
+              id="session-select"
+              value={session}
+              onChange={(e) => setSession(e.target.value)}
+              disabled={isProcessing}
+            >
+              {sessionOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </NativeSelect>
           </div>
 
           {/* Source Fields — fieldset/legend, not a <label>, because the

@@ -12,6 +12,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Plus } from 'lucide-react'
 
+import { SearchPanel, SearchPanelList, SearchPanelRow } from '../../kit/SearchPanel'
+
 import type { FriendGroupRow } from '../../types/friendGroups'
 import { useOverlayEscape } from '../../hooks/useOverlayEscape'
 
@@ -91,39 +93,27 @@ export function AddToGroupPicker({ groups, onSelect, disabled }: AddToGroupPicke
       {open &&
         dropdownPos !== null &&
         createPortal(
-          <div
+          <SearchPanel
+            look="lift"
             ref={dropdownRef}
             data-panel="add-to-group-picker"
-            className="bg-background fixed z-50 w-[260px] -translate-y-full rounded-lg border shadow-lg"
             style={{ top: dropdownPos.top, left: dropdownPos.left }}
           >
-            <div
-              role="listbox"
-              aria-label="Choose a friend group"
-              className="max-h-48 overflow-y-auto"
-            >
+            <SearchPanelList aria-label="Choose a friend group">
               {groups.map((group) => (
-                <button
+                <SearchPanelRow
                   key={group.group_id}
-                  type="button"
-                  role="option"
-                  aria-selected={false}
+                  swatch={group.color ?? ''}
                   onClick={() => {
                     handleSelect(group.group_id)
                   }}
-                  className="hover:bg-muted flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="h-2.5 w-2.5 flex-shrink-0 rounded-full"
-                    style={{ backgroundColor: group.color }}
-                  />
                   {/* eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- '' is a real stored value meaning "unnamed", exactly as in WeekendFriendGroups.tsx's own group-name fallback */}
                   <span className="truncate">{group.name || 'Unnamed group'}</span>
-                </button>
+                </SearchPanelRow>
               ))}
-            </div>
-          </div>,
+            </SearchPanelList>
+          </SearchPanel>,
           document.body
         )}
     </div>

@@ -16,8 +16,13 @@
  * whose name matches is pre-selected, never linked on its own. Filers who
  * match a registration that is not enrolled are listed apart, needing nothing.
  */
-import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react'
-import { ChevronDown, FileCheck2 } from 'lucide-react'
+import {
+  ListPicker,
+  ListPickerButton,
+  ListPickerOption,
+  ListPickerOptions,
+} from '../../../kit/ListPicker'
+import { FileCheck2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { useJotformSubmissionAction, useJotformWeekendQueue } from '../../../hooks/useJotformAdmin'
@@ -37,7 +42,6 @@ import {
   AMBER_NOTE,
   AMBER_PILL,
   BUTTON_SECONDARY,
-  FIELD_INLINE,
   GROUP_HEADING,
   MUTED_PILL,
 } from './lodgingStyles'
@@ -112,43 +116,31 @@ function RowPicker({
 }) {
   const selected = choices.find((choice) => choice.value === value)
   return (
-    <Listbox value={value} onChange={onChange}>
-      <div className="relative">
-        <ListboxButton
-          aria-label={label}
-          className={`${FIELD_INLINE} flex w-56 cursor-pointer items-center gap-2 text-left`}
-        >
-          <span className="min-w-0 flex-1 truncate">{selected?.label ?? placeholder}</span>
-          <ChevronDown className="text-muted-foreground h-4 w-4 flex-shrink-0" />
-        </ListboxButton>
-        <ListboxOptions transition className="listbox-options w-max min-w-full">
-          <ListboxOption value="" className="listbox-option py-1.5">
-            {placeholder}
-          </ListboxOption>
-          {choices.map((choice) => (
-            <ListboxOption
-              key={choice.value}
-              value={choice.value}
-              className="listbox-option flex items-center gap-1.5 py-1.5"
-            >
-              <span>{choice.label}</span>
-              {choice.formNote !== undefined && (
-                <Tooltip
-                  content={choice.formNote}
-                  aria-label={choice.formNote}
-                  className="text-muted-foreground inline-flex"
-                >
-                  <FileCheck2 className="h-3.5 w-3.5" />
-                </Tooltip>
-              )}
-              {choice.detail !== undefined && (
-                <span className="text-muted-foreground text-xs">{choice.detail}</span>
-              )}
-            </ListboxOption>
-          ))}
-        </ListboxOptions>
-      </div>
-    </Listbox>
+    <ListPicker value={value} onChange={onChange}>
+      <ListPickerButton face="row" aria-label={label} className="w-56">
+        {selected?.label ?? placeholder}
+      </ListPickerButton>
+      <ListPickerOptions className="w-max min-w-full">
+        <ListPickerOption value="">{placeholder}</ListPickerOption>
+        {choices.map((choice) => (
+          <ListPickerOption key={choice.value} value={choice.value} look="rich">
+            <span>{choice.label}</span>
+            {choice.formNote !== undefined && (
+              <Tooltip
+                content={choice.formNote}
+                aria-label={choice.formNote}
+                className="text-muted-foreground inline-flex"
+              >
+                <FileCheck2 className="h-3.5 w-3.5" />
+              </Tooltip>
+            )}
+            {choice.detail !== undefined && (
+              <span className="text-muted-foreground text-xs">{choice.detail}</span>
+            )}
+          </ListPickerOption>
+        ))}
+      </ListPickerOptions>
+    </ListPicker>
   )
 }
 

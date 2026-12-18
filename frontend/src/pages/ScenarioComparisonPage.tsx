@@ -10,7 +10,6 @@ import {
   Users,
   UserCheck,
   Home,
-  ChevronDown,
   LayoutGrid,
   Filter,
   AlertTriangle,
@@ -25,12 +24,12 @@ import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
 import { SwitchButton } from '../kit/SwitchButton'
 import { BackBand } from '../kit/PageBand'
 import {
-  Listbox,
-  ListboxButton,
-  ListboxOptions,
-  ListboxOption,
-  ListboxLabel,
-} from '@headlessui/react'
+  ListPicker,
+  ListPickerButton,
+  ListPickerHeading,
+  ListPickerOption,
+  ListPickerOptions,
+} from '../kit/ListPicker'
 import { pb } from '../lib/pocketbase'
 import type {
   SavedScenariosResponse,
@@ -827,44 +826,33 @@ export default function ScenarioComparisonPage() {
           <div className="flex flex-col items-center gap-4 lg:flex-row lg:gap-8">
             {/* Left Scenario */}
             <div className="w-full flex-1">
-              <Listbox value={leftScenarioId} onChange={setLeftScenarioId}>
-                <ListboxLabel className="text-muted-foreground mb-2 block text-xs font-semibold tracking-wider uppercase">
-                  Compare From (Before)
-                </ListboxLabel>
-                <div className="relative">
-                  <ListboxButton className="listbox-button font-medium">
-                    <span className="truncate">
-                      {leftScenarioId === 'production'
-                        ? 'CampMinder (Production)'
-                        : (scenarios.find((s) => s.id === leftScenarioId)?.name ?? 'Select...')}
-                    </span>
-                    <ChevronDown className="text-muted-foreground h-5 w-5 flex-shrink-0" />
-                  </ListboxButton>
-                  <ListboxOptions transition className="listbox-options w-full">
-                    <ListboxOption
-                      value="production"
-                      className="listbox-option border-2 border-dashed border-amber-400 bg-amber-50/40 font-semibold dark:bg-amber-900/20"
+              <ListPicker
+                value={leftScenarioId}
+                onChange={setLeftScenarioId}
+                caption="Compare From (Before)"
+              >
+                <ListPickerButton face="compare">
+                  {leftScenarioId === 'production'
+                    ? 'CampMinder (Production)'
+                    : (scenarios.find((s) => s.id === leftScenarioId)?.name ?? 'Select...')}
+                </ListPickerButton>
+                <ListPickerOptions className="w-full">
+                  <ListPickerOption value="production" look="draft">
+                    ⬩ CampMinder (Production)
+                  </ListPickerOption>
+                  {scenarios.length > 0 && <ListPickerHeading>Draft Scenarios</ListPickerHeading>}
+                  {scenarios.map((s) => (
+                    <ListPickerOption
+                      key={s.id}
+                      value={s.id}
+                      disabled={s.id === rightScenarioId}
+                      look="roomy"
                     >
-                      ⬩ CampMinder (Production)
-                    </ListboxOption>
-                    {scenarios.length > 0 && (
-                      <div className="text-muted-foreground border-border mt-1 border-t px-4 py-1.5 text-xs font-semibold tracking-wider uppercase">
-                        Draft Scenarios
-                      </div>
-                    )}
-                    {scenarios.map((s) => (
-                      <ListboxOption
-                        key={s.id}
-                        value={s.id}
-                        disabled={s.id === rightScenarioId}
-                        className="listbox-option"
-                      >
-                        {s.name}
-                      </ListboxOption>
-                    ))}
-                  </ListboxOptions>
-                </div>
-              </Listbox>
+                      {s.name}
+                    </ListPickerOption>
+                  ))}
+                </ListPickerOptions>
+              </ListPicker>
             </div>
 
             {/* Arrow indicator */}
@@ -876,47 +864,39 @@ export default function ScenarioComparisonPage() {
 
             {/* Right Scenario */}
             <div className="w-full flex-1">
-              <Listbox value={rightScenarioId} onChange={setRightScenarioId}>
-                <ListboxLabel className="text-muted-foreground mb-2 block text-xs font-semibold tracking-wider uppercase">
-                  Compare To (After)
-                </ListboxLabel>
-                <div className="relative">
-                  <ListboxButton className="listbox-button font-medium">
-                    <span className={clsx('truncate', !rightScenarioId && 'text-muted-foreground')}>
-                      {!rightScenarioId
-                        ? 'Select a scenario...'
-                        : rightScenarioId === 'production'
-                          ? 'CampMinder (Production)'
-                          : (scenarios.find((s) => s.id === rightScenarioId)?.name ?? 'Select...')}
-                    </span>
-                    <ChevronDown className="text-muted-foreground h-5 w-5 flex-shrink-0" />
-                  </ListboxButton>
-                  <ListboxOptions transition className="listbox-options w-full">
-                    <ListboxOption
-                      value="production"
-                      disabled={leftScenarioId === 'production'}
-                      className="listbox-option border-2 border-dashed border-amber-400 bg-amber-50/40 font-semibold dark:bg-amber-900/20"
+              <ListPicker
+                value={rightScenarioId}
+                onChange={setRightScenarioId}
+                caption="Compare To (After)"
+              >
+                <ListPickerButton face="compare" muted={!rightScenarioId}>
+                  {!rightScenarioId
+                    ? 'Select a scenario...'
+                    : rightScenarioId === 'production'
+                      ? 'CampMinder (Production)'
+                      : (scenarios.find((s) => s.id === rightScenarioId)?.name ?? 'Select...')}
+                </ListPickerButton>
+                <ListPickerOptions className="w-full">
+                  <ListPickerOption
+                    value="production"
+                    look="draft"
+                    disabled={leftScenarioId === 'production'}
+                  >
+                    ⬩ CampMinder (Production)
+                  </ListPickerOption>
+                  {scenarios.length > 0 && <ListPickerHeading>Draft Scenarios</ListPickerHeading>}
+                  {scenarios.map((s) => (
+                    <ListPickerOption
+                      key={s.id}
+                      value={s.id}
+                      disabled={s.id === leftScenarioId}
+                      look="roomy"
                     >
-                      ⬩ CampMinder (Production)
-                    </ListboxOption>
-                    {scenarios.length > 0 && (
-                      <div className="text-muted-foreground border-border mt-1 border-t px-4 py-1.5 text-xs font-semibold tracking-wider uppercase">
-                        Draft Scenarios
-                      </div>
-                    )}
-                    {scenarios.map((s) => (
-                      <ListboxOption
-                        key={s.id}
-                        value={s.id}
-                        disabled={s.id === leftScenarioId}
-                        className="listbox-option"
-                      >
-                        {s.name}
-                      </ListboxOption>
-                    ))}
-                  </ListboxOptions>
-                </div>
-              </Listbox>
+                      {s.name}
+                    </ListPickerOption>
+                  ))}
+                </ListPickerOptions>
+              </ListPicker>
             </div>
           </div>
         </div>
