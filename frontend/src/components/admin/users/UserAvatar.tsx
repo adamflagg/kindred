@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Avatar } from '../../../kit/Avatar'
 import type { RecordModel } from 'pocketbase'
 import { pb } from '../../../lib/pocketbase'
 
@@ -37,27 +37,15 @@ export function UserAvatar({ user, size = 28 }: { user: RecordModel; size?: numb
   const name = rawName === '' ? (email.split('@')[0] ?? '') : rawName
   const file = String(user['avatar'] ?? '')
   const src = file ? pb.files.getURL(user, file, { thumb: '56x56' }) : ''
-  // Keyed by URL: a new photo gets its own chance to load.
-  const [failedSrc, setFailedSrc] = useState<string | null>(null)
-  const avatar = src !== '' && src !== failedSrc
   return (
-    <span
-      data-testid="user-avatar"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}
-      className={`flex flex-shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold ${
-        avatar ? '' : getAvatarColor(email)
-      }`}
-    >
-      {avatar ? (
-        <img
-          src={src}
-          alt=""
-          className="h-full w-full object-cover"
-          onError={() => setFailedSrc(src)}
-        />
-      ) : (
-        (name === '' ? email : name).charAt(0).toUpperCase()
-      )}
-    </span>
+    <Avatar
+      variant="user"
+      testId="user-avatar"
+      size={size}
+      src={src}
+      alt=""
+      toneClass={getAvatarColor(email)}
+      fallback={(name === '' ? email : name).charAt(0).toUpperCase()}
+    />
   )
 }
