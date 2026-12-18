@@ -7,6 +7,7 @@
 
 import { MapPin, Building2, Heart, Map } from 'lucide-react'
 import type { GeoCategoryExtended } from './geoCategory'
+import { ToolbarDivider, ToolbarRow } from '../../../kit/ToolbarParts'
 
 export interface GeoLayerTogglesProps {
   activeLayers: Set<GeoCategoryExtended>
@@ -36,7 +37,7 @@ export function GeoLayerToggles({
   onToggleRegions,
 }: GeoLayerTogglesProps) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <ToolbarRow variant="geoLayers">
       {/* Data layer toggles */}
       {LAYERS.map((layer) => {
         const Icon = layer.icon
@@ -59,7 +60,7 @@ export function GeoLayerToggles({
       })}
 
       {/* Divider */}
-      <div className="bg-border hidden h-5 w-px sm:block" />
+      <ToolbarDivider variant="geo" />
 
       {/* Secondary toggles */}
       <label className="flex cursor-pointer items-center gap-1.5 text-sm">
@@ -71,6 +72,6 @@ export function GeoLayerToggles({
         />
         <span className="text-muted-foreground">Region zones</span>
       </label>
-    </div>
+    </ToolbarRow>
   )
 }

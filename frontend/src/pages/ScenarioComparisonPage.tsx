@@ -69,6 +69,7 @@ import { SpinnerRing } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Chip } from '../kit/Chip'
 import { Card, MovePill } from '../kit/CardSurface'
+import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 
 const LOOK = TABLE_LOOK.scenarioChanges
 
@@ -987,9 +988,9 @@ export default function ScenarioComparisonPage() {
 
             {/* Area Filter (for split view) */}
             {viewMode === 'split' && (
-              <div className="mb-4 flex items-center gap-2">
+              <ToolbarRow variant="scenarioFilter">
                 <Filter className="text-muted-foreground h-4 w-4" />
-                <span className="text-muted-foreground mr-2 text-sm">Area:</span>
+                <ToolbarText variant="filterLabelSm">Area:</ToolbarText>
                 {availableBunkAreas.map((area) => (
                   <SwitchButton
                     key={area}
@@ -1006,14 +1007,14 @@ export default function ScenarioComparisonPage() {
                           : 'AG'}
                   </SwitchButton>
                 ))}
-              </div>
+              </ToolbarRow>
             )}
 
             {/* Change Filter (for changes view) */}
             {viewMode === 'changes' && (
-              <div className="mb-4 flex flex-wrap items-center gap-2">
+              <ToolbarRow variant="scenarioFilterWrap">
                 <Filter className="text-muted-foreground h-4 w-4" />
-                <span className="text-muted-foreground mr-2 text-sm">Show:</span>
+                <ToolbarText variant="filterLabelSm">Show:</ToolbarText>
                 {[
                   { id: 'all' as ChangeFilter, label: 'All Changes' },
                   {
@@ -1068,7 +1069,7 @@ export default function ScenarioComparisonPage() {
                       <span>{getExportButtonLabel(changeFilter)}</span>
                     </button>
                   )}
-              </div>
+              </ToolbarRow>
             )}
 
             {/* Split View */}

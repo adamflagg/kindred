@@ -1,10 +1,10 @@
-import { Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { UNLISTED_MIN, useAidIntakeUnlisted } from '../../../hooks/camperships/useAidIntake'
-import { KIT_BODY, KIT_BTN2, KIT_POPEN_META, KIT_SEARCH, KIT_SMALL } from '../../../kit/tokens'
+import { KIT_BODY, KIT_BTN2, KIT_POPEN_META, KIT_SMALL } from '../../../kit/tokens'
 import { EditorForm } from '../../../kit/EditorLayout'
 import { RowAction } from '../../../kit/RowAction'
+import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { AddRequestEditor } from './AddRequestEditor'
 import { enrolledWords, sessionIndex, targetFromRow } from './intakeModel'
 import type { FormIntakeRowOut } from './intakeTypes'
@@ -69,24 +69,21 @@ export function FindUnlistedPanel({
     <div data-testid="find-unlisted" className="mb-2.5">
       <EditorForm heading="phead" title="Find a camper not listed">
         <div className="flex items-center gap-2">
-          <div className="relative w-[220px] flex-none">
-            <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
-            <input
-              ref={box}
-              type="search"
-              aria-label="A camper's name"
-              placeholder="A camper's name"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
-                setPicked(null)
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') onClose()
-              }}
-              className={KIT_SEARCH}
-            />
-          </div>
+          <ToolbarSearch
+            variant="kitFixed"
+            ref={box}
+            type="search"
+            aria-label="A camper's name"
+            placeholder="A camper's name"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setPicked(null)
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') onClose()
+            }}
+          />
           <button type="button" className={KIT_BTN2} onClick={onClose}>
             Close
           </button>

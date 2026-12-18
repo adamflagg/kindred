@@ -9,9 +9,9 @@ import {
   KIT_SEG_BUTTON,
   KIT_SEG_OFF,
   KIT_SEG_ON,
-  KIT_TOOLBAR_STATUS,
 } from '../../../../kit/tokens'
 
+import { ToolbarStatus } from '../../../../kit/Toolbar'
 import { useSeasonChrome } from '../seasonChrome'
 import { HOLD_WORDS, frozenFact, receiptTitle } from './leadWords'
 
@@ -36,12 +36,6 @@ export type LeadState =
   | { kind: 'registrar'; version: number | null }
   | { kind: 'receipt'; words: string; version: number; backHref: string }
   | { kind: 'none' }
-
-/** The status slot's warning tone: a hold, or the discard question. */
-const STATUS_WARN = KIT_TOOLBAR_STATUS.replace(
-  'text-muted-foreground',
-  'text-amber-700 dark:text-amber-400'
-)
 
 export function LeadLine({
   state,
@@ -105,12 +99,9 @@ export function LeadLine({
           {seg(state.show === 'draft', draftWord, state.draftHref)}
           {seg(state.show === 'approved', inEffect, state.approvedHref)}
         </span>
-        <span
-          className={holdWords !== null || asking ? STATUS_WARN : KIT_TOOLBAR_STATUS}
-          title={fact}
-        >
+        <ToolbarStatus title={fact} tone={holdWords !== null || asking ? 'warn' : 'muted'}>
           {fact}
-        </span>
+        </ToolbarStatus>
         {doneSeason}
         {children}
         {folds}
@@ -124,9 +115,7 @@ export function LeadLine({
         : `The approved rules: v${String(state.version)}, in effect.`
     return (
       <div className="flex min-w-0 flex-nowrap items-center gap-2 whitespace-nowrap">
-        <span className={KIT_TOOLBAR_STATUS} title={words}>
-          {words}
-        </span>
+        <ToolbarStatus title={words}>{words}</ToolbarStatus>
         {doneSeason}
         {folds}
       </div>
@@ -136,9 +125,9 @@ export function LeadLine({
     // Owner item 13: one line, the status and a small link; the old 16px link wrapped the whole bar.
     return (
       <div className="flex min-w-0 flex-nowrap items-center gap-2 whitespace-nowrap">
-        <span className={KIT_TOOLBAR_STATUS} title={receiptTitle(state.version, state.words)}>
+        <ToolbarStatus title={receiptTitle(state.version, state.words)}>
           {state.words}
-        </span>
+        </ToolbarStatus>
         <Link
           to={state.backHref}
           className={`${KIT_LINK_SM} shrink-0`}

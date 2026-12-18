@@ -5,12 +5,14 @@
  * Sierra Lodge aesthetic with warm, nature-inspired styling.
  */
 
-import { Filter, RefreshCw, Search, Trash2, X } from 'lucide-react'
+import { Filter, RefreshCw, Trash2 } from 'lucide-react'
 import { SOURCE_FIELD_LABELS } from './types'
 import type { SourceFieldType } from './types'
 import { Spinner } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Card } from '../../kit/CardSurface'
+import { ToolbarText } from '../../kit/ToolbarParts'
+import { ToolbarSearch } from '../../kit/ToolbarSearch'
 
 interface Session {
   id: string
@@ -50,30 +52,20 @@ export function ParseAnalysisFilters({
   return (
     <Card tint="parchment-strong" pad="4" className="flex flex-wrap items-center gap-4">
       {/* Filter icon */}
-      <div className="text-forest-600 dark:text-forest-400 flex items-center gap-2">
+      <ToolbarText variant="filtersHead">
         <Filter className="h-4 w-4" />
-        <span className="text-sm font-semibold">Filters</span>
-      </div>
+        <ToolbarText variant="semiboldSm">Filters</ToolbarText>
+      </ToolbarText>
 
       {/* Search input */}
-      <div className="relative">
-        <Search className="text-bark-400 pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search requester..."
-          className="dark:bg-bark-800 border-bark-200 dark:border-bark-700 hover:border-forest-400 dark:hover:border-forest-600 focus:ring-forest-500/20 focus:border-forest-500 placeholder:text-bark-400 dark:placeholder:text-bark-500 w-48 rounded-xl border-2 bg-white py-2.5 pr-8 pl-9 text-sm font-medium transition-all duration-200 focus:ring-2 focus:outline-none"
-        />
-        {searchQuery && (
-          <button
-            onClick={() => onSearchChange('')}
-            className="hover:bg-bark-100 dark:hover:bg-bark-700 text-bark-400 hover:text-bark-600 dark:hover:text-bark-300 absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-1 transition-colors"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        )}
-      </div>
+      <ToolbarSearch
+        variant="parse"
+        type="text"
+        value={searchQuery}
+        onChange={(e) => onSearchChange(e.target.value)}
+        placeholder="Search requester..."
+        clear={searchQuery ? { onClick: () => onSearchChange('') } : undefined}
+      />
 
       {/* Session dropdown */}
       <NativeSelect

@@ -7,7 +7,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { FilterChip, Toolbar, ToolbarLabel } from './Toolbar'
+import { FilterChip, Toolbar, ToolbarLabel, ToolbarLead, ToolbarStatus } from './Toolbar'
+import { KIT_FLABEL, KIT_TOOLBAR_LEAD, KIT_TOOLBAR_STATUS } from './tokens'
 
 describe('Toolbar', () => {
   it('lays lead, left, status and right on one row that never wraps, the right group pushed to the edge', () => {
@@ -126,5 +127,66 @@ describe('FilterChip with a label action', () => {
     expect(onClear).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: /Clear/ }))
     expect(onClear).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ToolbarStatus', () => {
+  it('reads muted with its words as the title', () => {
+    render(<ToolbarStatus>Copied</ToolbarStatus>)
+    const el = screen.getByText('Copied')
+    expect(el.className).toBe(KIT_TOOLBAR_STATUS)
+    expect(el).toHaveAttribute('title', 'Copied')
+  })
+
+  it('turns amber with tone warn', () => {
+    render(<ToolbarStatus tone="warn">Refused</ToolbarStatus>)
+    const cls = screen.getByText('Refused').className
+    expect(cls).toContain('text-amber-700 dark:text-amber-400')
+    expect(cls).not.toContain('text-muted-foreground')
+  })
+
+  it.each([
+    ['okStrong', 'text-forest-700 dark:text-forest-300 font-semibold'],
+    ['warnStrong', 'text-amber-700 dark:text-amber-300 font-semibold'],
+  ] as const)("draws the requests slot's %s ink", (tone, ink) => {
+    render(<ToolbarStatus tone={tone}>Words</ToolbarStatus>)
+    expect(screen.getByText('Words').className).toBe(
+      KIT_TOOLBAR_STATUS.replace('text-muted-foreground', ink)
+    )
+  })
+
+  it('takes a title of its own', () => {
+    render(<ToolbarStatus title="The long sentence">Short</ToolbarStatus>)
+    expect(screen.getByText('Short')).toHaveAttribute('title', 'The long sentence')
+  })
+})
+
+describe('ToolbarLead', () => {
+  it('is the semibold lead with an optional title', () => {
+    render(<ToolbarLead>13 lines open</ToolbarLead>)
+    const el = screen.getByText('13 lines open')
+    expect(el.className).toBe(KIT_TOOLBAR_LEAD)
+    expect(el).not.toHaveAttribute('title')
+  })
+
+  it('sized adds 12.5/18', () => {
+    render(<ToolbarLead variant="sized">5 rules</ToolbarLead>)
+    expect(screen.getByText('5 rules').className).toBe(
+      `${KIT_TOOLBAR_LEAD} text-[12.5px] leading-[18px]`
+    )
+  })
+})
+
+describe('ToolbarLabel split', () => {
+  it('puts the label classes on the inner span', () => {
+    render(
+      <ToolbarLabel text="Program" variant="split">
+        <span>picker</span>
+      </ToolbarLabel>
+    )
+    const inner = screen.getByText('Program')
+    expect(inner.className).toBe(KIT_FLABEL)
+    expect(inner.parentElement?.className).toBe('inline-flex items-center gap-1.5')
+    expect(inner.parentElement?.tagName).toBe('SPAN')
   })
 })

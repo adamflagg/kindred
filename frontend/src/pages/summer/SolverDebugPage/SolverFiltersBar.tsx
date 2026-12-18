@@ -10,6 +10,7 @@ import {
   DEFAULT_VISIBLE_COLUMNS,
 } from './solverColumns'
 import { NativeSelect } from '../../../kit/NativeSelect'
+import { ToolbarRow } from '../../../kit/ToolbarParts'
 
 export interface SolverFiltersBarSession {
   cm_id: number
@@ -100,7 +101,7 @@ export function SolverFiltersBar({
     )
 
   return (
-    <div className="relative mb-4 flex items-center gap-3 text-sm">
+    <ToolbarRow variant="solverFilters">
       <NativeSelect
         look="solverFilter"
         aria-label="Filter by session"
@@ -256,6 +257,6 @@ export function SolverFiltersBar({
           </MenuPanel>
         ) : null}
       </div>
-    </div>
+    </ToolbarRow>
   )
 }

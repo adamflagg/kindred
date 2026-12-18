@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from 'react'
 import { SplitPane } from '../../../kit/SplitPane'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
 import { IconTile } from '../../../kit/Tiles'
+import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { useLocation, useNavigate } from 'react-router'
 import { AlertCircle, MapPin } from 'lucide-react'
 import { SUB_TABS, SUB_TAB_TO_CATEGORY, getActiveSubTab, geoBasePath } from '../geoConstants'
@@ -209,7 +210,7 @@ export function GeoManagementPage() {
       />
 
       {/* Global bottom bar */}
-      <div className="border-border bg-muted/30 flex items-center justify-between border-t px-4 py-2">
+      <ToolbarRow variant="geoFooter">
         <label className="text-muted-foreground flex items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -220,10 +221,10 @@ export function GeoManagementPage() {
           />
           Active enrollees only
         </label>
-        <span className="text-muted-foreground text-sm">
+        <ToolbarText variant="mutedSm">
           {totalGaps} {totalGaps === 1 ? 'gap' : 'gaps'} remaining
-        </span>
-      </div>
+        </ToolbarText>
+      </ToolbarRow>
 
       {/* Resolve dialog */}
       <ResolveDialog

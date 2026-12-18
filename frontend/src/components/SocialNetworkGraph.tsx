@@ -68,6 +68,7 @@ interface SocialNetworkGraphProps {
 import type { LayoutWorkerOutput } from '../workers/layoutWorker'
 import { makeLayoutToken, isStaleLayoutMessage } from '../workers/layoutWorkerGuards'
 import { LoadingBlock } from '../kit/States'
+import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 
 // Module-level constant: request edges are always-on (not user-toggleable).
 // Hoisted outside the component so the reference is stable across renders —
@@ -762,80 +763,78 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
                 : 'card-lodge'
             )}
           >
-            <div className="border-border relative z-30 border-b px-4 py-2">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="font-display text-foreground flex min-w-0 shrink items-center gap-2 font-semibold">
-                  <Network className="text-primary h-5 w-5 shrink-0" />
-                  <span className="truncate">
-                    Social Network Graph{isExpanded ? ' - Expanded View' : ''}
-                  </span>
-                </h3>
+            <ToolbarRow variant="graphHead">
+              <ToolbarText variant="graphTitle">
+                <Network className="text-primary h-5 w-5 shrink-0" />
+                <span className="truncate">
+                  Social Network Graph{isExpanded ? ' - Expanded View' : ''}
+                </span>
+              </ToolbarText>
 
-                {/* Right control cluster: gender + display + canvas controls */}
-                <div className="flex flex-1 items-center justify-end gap-2">
-                  {allBunksWithGender.length > 0 && (
-                    <GenderTabBar
-                      gender={gender}
-                      agAvailable={agAvailable}
-                      onSelect={(scope) => {
-                        setDropped(new Set())
-                        setGender(scope)
-                      }}
-                    />
-                  )}
-
-                  <GraphDisplayMenu
-                    showBubbles={showBubbles}
-                    onToggleBubbles={setShowBubbles}
-                    showUnits={showUnits}
-                    onToggleUnits={setShowUnits}
-                    crossScope={filter.edgeMode === 'cross-scope'}
-                    onToggleCrossScope={(next) => setEdgeMode(next ? 'cross-scope' : 'strict')}
+              {/* Right control cluster: gender + display + canvas controls */}
+              <div className="flex flex-1 items-center justify-end gap-2">
+                {allBunksWithGender.length > 0 && (
+                  <GenderTabBar
+                    gender={gender}
+                    agAvailable={agAvailable}
+                    onSelect={(scope) => {
+                      setDropped(new Set())
+                      setGender(scope)
+                    }}
                   />
+                )}
 
-                  <GraphControls
-                    showLabels={showLabels}
-                    onToggleLabels={toggleLabels}
-                    showHelp={showHelp}
-                    onToggleHelp={() => setShowHelp(!showHelp)}
-                    isExpanded={isExpanded}
-                    onToggleExpand={handleExpandToggle}
-                    onZoomIn={handleZoomIn}
-                    onZoomOut={handleZoomOut}
-                    onFit={handleFit}
-                    onDownload={handleDownload}
-                    filterButton={
-                      <div className="relative">
-                        <GraphFilterButton
-                          ref={filterButtonRef}
-                          count={resolved.bunks.length + resolved.units.length}
-                          open={filterOpen}
-                          onToggle={() => setFilterOpen((v) => !v)}
-                          label="Cabins"
-                        />
-                        <GraphFilterPopover
-                          open={filterOpen}
-                          onClose={() => setFilterOpen(false)}
-                          triggerRef={filterButtonRef}
-                          selectedUnits={genderActive ? [] : filter.units}
-                          selectedBunks={resolved.bunks}
-                          allBunks={popoverBunks}
-                          disableUnitSelect={genderActive}
-                          onAddUnit={addUnit}
-                          onRemoveUnit={removeUnit}
-                          onAddBunk={(b) => handleDropOrAddBunk(b.toLowerCase(), false)}
-                          onRemoveBunk={(b) => handleDropOrAddBunk(b.toLowerCase(), true)}
-                          onClear={() => {
-                            setDropped(new Set())
-                            clearFilter()
-                          }}
-                        />
-                      </div>
-                    }
-                  />
-                </div>
+                <GraphDisplayMenu
+                  showBubbles={showBubbles}
+                  onToggleBubbles={setShowBubbles}
+                  showUnits={showUnits}
+                  onToggleUnits={setShowUnits}
+                  crossScope={filter.edgeMode === 'cross-scope'}
+                  onToggleCrossScope={(next) => setEdgeMode(next ? 'cross-scope' : 'strict')}
+                />
+
+                <GraphControls
+                  showLabels={showLabels}
+                  onToggleLabels={toggleLabels}
+                  showHelp={showHelp}
+                  onToggleHelp={() => setShowHelp(!showHelp)}
+                  isExpanded={isExpanded}
+                  onToggleExpand={handleExpandToggle}
+                  onZoomIn={handleZoomIn}
+                  onZoomOut={handleZoomOut}
+                  onFit={handleFit}
+                  onDownload={handleDownload}
+                  filterButton={
+                    <div className="relative">
+                      <GraphFilterButton
+                        ref={filterButtonRef}
+                        count={resolved.bunks.length + resolved.units.length}
+                        open={filterOpen}
+                        onToggle={() => setFilterOpen((v) => !v)}
+                        label="Cabins"
+                      />
+                      <GraphFilterPopover
+                        open={filterOpen}
+                        onClose={() => setFilterOpen(false)}
+                        triggerRef={filterButtonRef}
+                        selectedUnits={genderActive ? [] : filter.units}
+                        selectedBunks={resolved.bunks}
+                        allBunks={popoverBunks}
+                        disableUnitSelect={genderActive}
+                        onAddUnit={addUnit}
+                        onRemoveUnit={removeUnit}
+                        onAddBunk={(b) => handleDropOrAddBunk(b.toLowerCase(), false)}
+                        onRemoveBunk={(b) => handleDropOrAddBunk(b.toLowerCase(), true)}
+                        onClear={() => {
+                          setDropped(new Set())
+                          clearFilter()
+                        }}
+                      />
+                    </div>
+                  }
+                />
               </div>
-            </div>
+            </ToolbarRow>
 
             {degradeBanner && (
               <div className="border-border flex items-center gap-2 border-b bg-amber-50 px-4 py-2 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">

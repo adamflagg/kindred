@@ -1,18 +1,8 @@
-import { KIT_TOOLBAR_STATUS } from '../../../kit/tokens'
+import { ToolbarStatus } from '../../../kit/Toolbar'
 import type { RequestsStatus } from './requestsStatus'
 
 // A tone REPLACES the slot's muted ink: with both on the element, the muted one won and a result read grey.
-const TONE = {
-  muted: KIT_TOOLBAR_STATUS,
-  ok: KIT_TOOLBAR_STATUS.replace(
-    'text-muted-foreground',
-    'text-forest-700 dark:text-forest-300 font-semibold'
-  ),
-  warn: KIT_TOOLBAR_STATUS.replace(
-    'text-muted-foreground',
-    'text-amber-700 dark:text-amber-300 font-semibold'
-  ),
-} as const
+const TONE = { muted: 'muted', ok: 'okStrong', warn: 'warnStrong' } as const
 
 /**
  * Requests' one status slot (design-language §5–6): the words of requestsStatus, truncating, the full
@@ -30,9 +20,9 @@ export function StatusSlot({
   const dismiss = status.dismiss
   return (
     <span className="flex min-w-0 items-center gap-1.5">
-      <span className={TONE[status.tone]} title={status.title}>
+      <ToolbarStatus tone={TONE[status.tone]} title={status.title}>
         {status.text}
-      </span>
+      </ToolbarStatus>
       {dismiss !== undefined && (
         <button
           type="button"

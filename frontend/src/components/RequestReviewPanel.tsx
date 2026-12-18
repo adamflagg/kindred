@@ -12,7 +12,6 @@ import {
   XCircle,
   ChevronDown,
   ChevronUp,
-  Search,
   AlertCircle,
   Plus,
   GitMerge,
@@ -70,6 +69,8 @@ import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnH
 import { DialogFrame } from '../kit/DialogFrame'
 import { Chip } from '../kit/Chip'
 import { LoadingBlock } from '../kit/States'
+import { ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
+import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { SwitchButton } from '../kit/SwitchButton'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Card } from '../kit/CardSurface'
@@ -980,137 +981,126 @@ export default function RequestReviewPanel({
     <>
       <Card className="overflow-hidden">
         {/* Compact Header Bar - Always visible */}
-        <div className="border-border border-b p-3 sm:p-4">
-          <div className="flex items-center gap-3">
-            {/* Title with review badge */}
-            <div className="flex flex-shrink-0 items-center gap-2">
-              <Filter className="text-primary h-5 w-5" />
-              <h2 className="font-display text-foreground hidden text-lg font-semibold sm:block">
-                Requests
-              </h2>
-              {reviewCount > 0 && (
-                <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-800.d-amber-900_40.amber-200">
-                  {reviewCount}
-                </Chip>
-              )}
-            </div>
-
-            {/* Search - Always visible */}
-            <div className="relative max-w-xs flex-1">
-              <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 transform" />
-              <input
-                type="text"
-                placeholder="Search..."
-                value={filters.searchQuery}
-                onChange={(e) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    searchQuery: e.target.value,
-                  }))
-                }
-                className="input-lodge w-full py-2 pl-9 text-sm"
-              />
-            </div>
-
-            {/* Create Button */}
-            <button
-              onClick={() => createDialog.open(true)}
-              className="btn-primary flex touch-manipulation items-center gap-2 px-3 py-2 text-sm"
-            >
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Create</span>
-            </button>
-
-            {/* Undo Button — appears when undo stack is non-empty */}
-            {undoStack.canUndo && (
-              <button
-                onClick={() => {
-                  const entry = undoStack.pop()
-                  if (!entry) return
-                  entry.inverse().then(
-                    () => {
-                      toast.success(entry.label)
-                    },
-                    () => {
-                      // On failure, push it back so user can retry
-                      undoStack.push(entry)
-                      toast.error('Undo failed — try again')
-                    }
-                  )
-                }}
-                disabled={updateRequestMutation.isPending}
-                className="btn-secondary flex touch-manipulation items-center gap-1.5 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
-                title={undoStack.peek()?.label ?? 'Undo last action'}
-                aria-label={`Undo (${undoStack.stackSize})`}
-              >
-                <Undo2 className="h-4 w-4" />
-                <span>Undo ({undoStack.stackSize})</span>
-              </button>
+        <ToolbarRow variant="requestsHead">
+          {/* Title with review badge */}
+          <div className="flex flex-shrink-0 items-center gap-2">
+            <Filter className="text-primary h-5 w-5" />
+            <ToolbarText variant="requestsTitle">Requests</ToolbarText>
+            {reviewCount > 0 && (
+              <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-800.d-amber-900_40.amber-200">
+                {reviewCount}
+              </Chip>
             )}
-
-            {/* Total count */}
-            <div className="text-muted-foreground hidden flex-shrink-0 text-xs sm:block">
-              {sortedRequests.length} total
-            </div>
           </div>
-        </div>
+
+          {/* Search - Always visible */}
+          <ToolbarSearch
+            variant="requests"
+            type="text"
+            placeholder="Search..."
+            value={filters.searchQuery}
+            onChange={(e) =>
+              setFilters((prev) => ({
+                ...prev,
+                searchQuery: e.target.value,
+              }))
+            }
+          />
+
+          {/* Create Button */}
+          <button
+            onClick={() => createDialog.open(true)}
+            className="btn-primary flex touch-manipulation items-center gap-2 px-3 py-2 text-sm"
+          >
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">Create</span>
+          </button>
+
+          {/* Undo Button — appears when undo stack is non-empty */}
+          {undoStack.canUndo && (
+            <button
+              onClick={() => {
+                const entry = undoStack.pop()
+                if (!entry) return
+                entry.inverse().then(
+                  () => {
+                    toast.success(entry.label)
+                  },
+                  () => {
+                    // On failure, push it back so user can retry
+                    undoStack.push(entry)
+                    toast.error('Undo failed — try again')
+                  }
+                )
+              }}
+              disabled={updateRequestMutation.isPending}
+              className="btn-secondary flex touch-manipulation items-center gap-1.5 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+              title={undoStack.peek()?.label ?? 'Undo last action'}
+              aria-label={`Undo (${undoStack.stackSize})`}
+            >
+              <Undo2 className="h-4 w-4" />
+              <span>Undo ({undoStack.stackSize})</span>
+            </button>
+          )}
+
+          {/* Total count */}
+          <ToolbarText variant="requestsCount">{sortedRequests.length} total</ToolbarText>
+        </ToolbarRow>
 
         {/* Filter Bar — always visible, single row */}
-        <div className="border-border border-b px-4 py-2">
-          <div className="flex flex-wrap items-center gap-4">
-            {/* Status checkboxes — first */}
-            <div className="flex items-center gap-2">
-              <span className="text-muted-foreground text-xs font-semibold">Status:</span>
-              {['pending', 'declined', 'resolved'].map((status) => {
-                const isSelected = filters.statuses.includes(status)
-                return (
-                  <SwitchButton
-                    key={status}
-                    look="check-caps"
-                    on={isSelected}
-                    onClick={() => {
-                      setFilters((prev) => ({
-                        ...prev,
-                        statuses: isSelected
-                          ? prev.statuses.filter((s) => s !== status)
-                          : [...prev.statuses, status],
-                      }))
-                    }}
-                    aria-pressed={isSelected}
-                  >
-                    {status}
-                  </SwitchButton>
-                )
-              })}
-            </div>
-
-            {/* Request type checkboxes — second */}
-            <div className="flex items-center gap-2">
-              <span className="text-muted-foreground text-xs font-semibold">Type:</span>
-              {requestTypes.map((type) => {
-                const isSelected = filters.requestTypes.includes(type)
-                return (
-                  <SwitchButton
-                    key={type}
-                    look="check"
-                    on={isSelected}
-                    onClick={() => {
-                      setFilters((prev) => ({
-                        ...prev,
-                        requestTypes: isSelected
-                          ? prev.requestTypes.filter((t) => t !== type)
-                          : [...prev.requestTypes, type],
-                      }))
-                    }}
-                    aria-pressed={isSelected}
-                  >
-                    {getRequestTypeLabel(type)}
-                  </SwitchButton>
-                )
-              })}
-            </div>
+        <ToolbarRow variant="requestsFilters">
+          {/* Status checkboxes — first */}
+          <div className="flex items-center gap-2">
+            <ToolbarText variant="chipGroupLabel">Status:</ToolbarText>
+            {['pending', 'declined', 'resolved'].map((status) => {
+              const isSelected = filters.statuses.includes(status)
+              return (
+                <SwitchButton
+                  key={status}
+                  look="check-caps"
+                  on={isSelected}
+                  onClick={() => {
+                    setFilters((prev) => ({
+                      ...prev,
+                      statuses: isSelected
+                        ? prev.statuses.filter((s) => s !== status)
+                        : [...prev.statuses, status],
+                    }))
+                  }}
+                  aria-pressed={isSelected}
+                >
+                  {status}
+                </SwitchButton>
+              )
+            })}
           </div>
-        </div>
+
+          {/* Request type checkboxes — second */}
+          <div className="flex items-center gap-2">
+            <ToolbarText variant="chipGroupLabel">Type:</ToolbarText>
+            {requestTypes.map((type) => {
+              const isSelected = filters.requestTypes.includes(type)
+              return (
+                <SwitchButton
+                  key={type}
+                  look="check"
+                  on={isSelected}
+                  onClick={() => {
+                    setFilters((prev) => ({
+                      ...prev,
+                      requestTypes: isSelected
+                        ? prev.requestTypes.filter((t) => t !== type)
+                        : [...prev.requestTypes, type],
+                    }))
+                  }}
+                  aria-pressed={isSelected}
+                >
+                  {getRequestTypeLabel(type)}
+                </SwitchButton>
+              )
+            })}
+          </div>
+        </ToolbarRow>
 
         {/* Request List */}
         <div className="overflow-hidden">
@@ -1623,63 +1613,53 @@ export default function RequestReviewPanel({
       </Card>
 
       {/* Sticky Bottom Bulk Action Bar - Fixed position, slides up when requests selected */}
-      <div
+      <ToolbarRow
+        variant="bulkRequests"
         role="toolbar"
         aria-label={`Bulk actions for ${selectedRequests.size} selected requests`}
-        className={clsx(
-          'fixed right-0 bottom-0 left-0 z-50',
-          'bg-background/95 border-border border-t shadow-lg backdrop-blur-sm',
-          'transition-transform duration-300 ease-out will-change-transform',
-          selectedRequests.size > 0 ? 'translate-y-0' : 'translate-y-full'
-        )}
+        className={selectedRequests.size > 0 ? 'translate-y-0' : 'translate-y-full'}
       >
-        <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
-          <div className="flex items-center justify-between gap-4">
-            {/* Selection info */}
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="text-foreground flex items-center gap-2 text-sm font-medium">
-                <Users className="text-primary h-4 w-4 flex-shrink-0" />
-                <span>{selectedRequests.size} selected</span>
-              </div>
-              {selectedRequests.size > 0 && (
-                <span className="text-muted-foreground hidden truncate text-sm sm:block">
-                  • {getSelectedNamesPreview()}
-                </span>
-              )}
-            </div>
-
-            {/* Action buttons */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleBulkApprove}
-                disabled={selectedRequests.size === 0}
-                className="bg-forest-600 hover:bg-forest-700 flex min-h-[44px] touch-manipulation items-center gap-2 rounded-xl px-4 py-2 font-medium text-white shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <CheckCircle className="h-4 w-4" />
-                <span className="hidden sm:inline">Approve</span>
-              </button>
-              {mergeEligibility.canMerge && (
-                <button
-                  onClick={() => openMergeFor(selectedRequests)}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 flex min-h-[44px] touch-manipulation items-center gap-2 rounded-xl px-4 py-2 font-medium shadow-sm transition-colors"
-                  title="Merge these two requests into one"
-                >
-                  <GitMerge className="h-4 w-4" />
-                  <span className="hidden sm:inline">Merge</span>
-                </button>
-              )}
-              <button
-                onClick={handleBulkReject}
-                disabled={selectedRequests.size === 0}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90 flex min-h-[44px] touch-manipulation items-center gap-2 rounded-xl px-4 py-2 font-medium shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <XCircle className="h-4 w-4" />
-                <span className="hidden sm:inline">Reject</span>
-              </button>
-            </div>
-          </div>
+        {/* Selection info */}
+        <div className="flex min-w-0 items-center gap-3">
+          <ToolbarText variant="bulkCount">
+            <Users className="text-primary h-4 w-4 flex-shrink-0" />
+            <span>{selectedRequests.size} selected</span>
+          </ToolbarText>
+          {selectedRequests.size > 0 && (
+            <ToolbarText variant="bulkPreview">• {getSelectedNamesPreview()}</ToolbarText>
+          )}
         </div>
-      </div>
+
+        {/* Action buttons */}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleBulkApprove}
+            disabled={selectedRequests.size === 0}
+            className="bg-forest-600 hover:bg-forest-700 flex min-h-[44px] touch-manipulation items-center gap-2 rounded-xl px-4 py-2 font-medium text-white shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <CheckCircle className="h-4 w-4" />
+            <span className="hidden sm:inline">Approve</span>
+          </button>
+          {mergeEligibility.canMerge && (
+            <button
+              onClick={() => openMergeFor(selectedRequests)}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 flex min-h-[44px] touch-manipulation items-center gap-2 rounded-xl px-4 py-2 font-medium shadow-sm transition-colors"
+              title="Merge these two requests into one"
+            >
+              <GitMerge className="h-4 w-4" />
+              <span className="hidden sm:inline">Merge</span>
+            </button>
+          )}
+          <button
+            onClick={handleBulkReject}
+            disabled={selectedRequests.size === 0}
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90 flex min-h-[44px] touch-manipulation items-center gap-2 rounded-xl px-4 py-2 font-medium shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <XCircle className="h-4 w-4" />
+            <span className="hidden sm:inline">Reject</span>
+          </button>
+        </div>
+      </ToolbarRow>
 
       <ConfirmActionPopover
         isOpen={!!confirmPopover}

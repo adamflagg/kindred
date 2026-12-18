@@ -1,12 +1,14 @@
 import { Card } from '../../../kit/CardSurface'
 import { useMemo, useState } from 'react'
-import { ChevronRight, Lock, Search, X } from 'lucide-react'
+import { ChevronRight, Lock } from 'lucide-react'
 import { format, formatDistanceToNow } from 'date-fns'
 import type { RecordModel } from 'pocketbase'
 import { useAuth } from '../../../contexts/AuthContext'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { Permission } from '../../../constants/permissions'
 import { PagerInline } from '../../../kit/PagerInline'
+import { FilterPill, ToolbarRow } from '../../../kit/ToolbarParts'
+import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import {
@@ -66,20 +68,17 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
 
   return (
     <div data-testid="users-table" className="space-y-3">
-      <div data-testid="users-toolbar" className="flex flex-wrap items-center gap-2.5">
-        <div className="relative">
-          <Search className="text-muted-foreground absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              url.setPage(1)
-            }}
-            placeholder="Search name or email"
-            className="bg-card border-border h-[34px] w-60 rounded-lg border pr-3 pl-8 text-sm"
-          />
-        </div>
+      <ToolbarRow variant="users" data-testid="users-toolbar">
+        <ToolbarSearch
+          variant="users"
+          type="text"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            url.setPage(1)
+          }}
+          placeholder="Search name or email"
+        />
         <div className={SWITCH_WELL.count}>
           {BUCKETS.map(([id, label]) => {
             // A role filter replaces the bucket, so no bucket reads as active beside it.
@@ -101,15 +100,17 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
           })}
         </div>
         {roleFilter && (
-          <span
+          <FilterPill
+            variant="usersRole"
             data-testid="role-filter"
-            className="bg-primary/12 text-primary inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm"
+            clear={{
+              type: 'button',
+              'aria-label': 'Clear role filter',
+              onClick: () => url.setRole(null),
+            }}
           >
             Role: <b>{roleFilter.name}</b>
-            <button type="button" aria-label="Clear role filter" onClick={() => url.setRole(null)}>
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </span>
+          </FilterPill>
         )}
         {canSeeLastLogin && (
           <KeyRow
@@ -155,7 +156,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
           pages={paged.pages}
           onPageChange={url.setPage}
         />
-      </div>
+      </ToolbarRow>
 
       {data.users.length === 0 ? (
         <div className="text-muted-foreground bg-card border-border rounded-xl border p-8 text-center text-sm">

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { GenderBasis } from '../../types/velocity'
 import { GenderBasisPicker } from './GenderBasisPicker'
 import { Card } from '../../kit/CardSurface'
+import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 
 interface VelocityControlsProps {
   priorYearOptions: number[]
@@ -27,10 +28,10 @@ export function VelocityControls({
 }: VelocityControlsProps) {
   return (
     <Card pad="4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <ToolbarRow variant="velocityControls">
         {priorYearOptions.length > 0 && (
           <div>
-            <h3 className="text-foreground mb-2 text-sm font-medium">Compare with prior years</h3>
+            <ToolbarText variant="groupHeading">Compare with prior years</ToolbarText>
             <div className="flex flex-wrap gap-3">
               {priorYearOptions.slice(0, 5).map((year) => {
                 const disabled =
@@ -56,9 +57,9 @@ export function VelocityControls({
               })}
             </div>
             {splitByGender && (
-              <p className="text-muted-foreground mt-1 text-xs">
+              <ToolbarText variant="hintXs">
                 Limited to 1 prior year when gender split is on
-              </p>
+              </ToolbarText>
             )}
           </div>
         )}
@@ -80,7 +81,7 @@ export function VelocityControls({
             <GenderBasisPicker value={genderBasis} onChange={onGenderBasisChange} />
           )}
         </div>
-      </div>
+      </ToolbarRow>
     </Card>
   )
 }

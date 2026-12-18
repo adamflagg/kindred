@@ -1,6 +1,7 @@
 import { Card } from '../../kit/CardSurface'
 import { Spinner, SpinnerRing } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
+import { ToolbarDivider, ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { useState, useMemo } from 'react'
 import { format } from 'date-fns'
 import { Play, Zap, RefreshCw, Settings2, X, ChevronRight, Cog } from 'lucide-react'
@@ -509,9 +510,9 @@ export function SyncTab() {
         {/* Main Toolbar */}
         <Card surface="kit" className="overflow-hidden">
           {/* Controls Row */}
-          <div className="flex flex-col gap-4 p-3 sm:p-4 lg:flex-row lg:items-center">
+          <ToolbarRow variant="syncControls">
             {/* Selection Group */}
-            <div className="bg-muted/50 dark:bg-muted/30 border-border/50 flex items-center gap-2 rounded-xl border p-1.5">
+            <ToolbarRow variant="syncWell">
               {/* Mode Toggle */}
               <div className={SWITCH_WELL.inset}>
                 <SwitchButton
@@ -532,7 +533,7 @@ export function SyncTab() {
                 </SwitchButton>
               </div>
 
-              <div className="bg-border/50 h-6 w-px" />
+              <ToolbarDivider variant="well" />
 
               <NativeSelect
                 value={syncYear}
@@ -553,7 +554,7 @@ export function SyncTab() {
                 ))}
               </NativeSelect>
 
-              <div className="bg-border/50 h-6 w-px" />
+              <ToolbarDivider variant="well" />
 
               {syncMode === 'full' ? (
                 <NativeSelect
@@ -590,10 +591,10 @@ export function SyncTab() {
                   ))}
                 </NativeSelect>
               )}
-            </div>
+            </ToolbarRow>
 
             {/* Options Group */}
-            <div className="lg:border-border/50 flex items-center gap-4 lg:border-l lg:pl-4">
+            <ToolbarRow variant="syncChecks">
               {/* Include custom values - only for full mode with all/persons */}
               {syncMode === 'full' && (syncService === 'all' || syncService === 'persons') && (
                 <label className="hover:text-foreground flex cursor-pointer items-center gap-2 text-sm transition-colors">
@@ -610,9 +611,9 @@ export function SyncTab() {
 
               {/* Phase description - only in phase mode */}
               {syncMode === 'phase' && (
-                <span className="text-muted-foreground text-sm">
+                <ToolbarText variant="mutedSm">
                   {SYNC_PHASES.find((p) => p.id === selectedPhase)?.description}
-                </span>
+                </ToolbarText>
               )}
 
               {/* Debug - always available */}
@@ -626,7 +627,7 @@ export function SyncTab() {
                 />
                 <span className="text-muted-foreground">Debug</span>
               </label>
-            </div>
+            </ToolbarRow>
 
             {/* Action Group */}
             <div className="flex gap-2 lg:ml-auto">
@@ -697,19 +698,19 @@ export function SyncTab() {
                 </button>
               )}
             </div>
-          </div>
+          </ToolbarRow>
         </Card>
 
         {/* Unified Sync Pipeline - combines queue + currently processing */}
         {/* Season line left, Refresh Cache right, one row; the pipeline fills the middle */}
-        <div className="flex items-center justify-between gap-3">
+        <ToolbarRow variant="syncPipeline">
           {syncStatus._season_source && (
-            <p className="text-muted-foreground text-sm whitespace-nowrap">
+            <ToolbarText variant="seasonLine">
               Season {syncStatus._configured_year ?? currentYear} ·{' '}
               {syncStatus._season_source === 'override'
                 ? 'pinned by CAMPMINDER_SEASON_ID'
                 : 'rolls over each Oct 15'}
-            </p>
+            </ToolbarText>
           )}
           {(hasQueuedItems || runningJobs.length > 0) && (
             <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1">
@@ -866,7 +867,7 @@ export function SyncTab() {
               Refresh Cache
             </button>
           </div>
-        </div>
+        </ToolbarRow>
       </div>
 
       {/* Phase-based Sync Types Sections */}

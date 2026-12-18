@@ -118,7 +118,7 @@
     "components/admin/users/RoleDrawer.tsx": 2,
     "components/admin/users/styles.ts": 1,
     "components/admin/users/UsersTable.tsx": 2,
-    "components/AllCampersView.tsx": 10,
+    "components/AllCampersView.tsx": 7,
     "components/BunkCard.tsx": 6,
     "components/BunkingLegend.tsx": 16,
     "components/BunkRequestRow.tsx": 3,
@@ -157,7 +157,7 @@
     "components/OptimizeBunksButton.tsx": 4,
     "components/PdfExport/LazyPdfExportButton.tsx": 3,
     "components/pipeline-debug/NewTraceModal.tsx": 20,
-    "components/pipeline-debug/PipelineBatchList.tsx": 4,
+    "components/pipeline-debug/PipelineBatchList.tsx": 3,
     "components/pipeline-debug/sidebar/RequestContext.tsx": 4,
     "components/pipeline-debug/sidebar/StageNav.tsx": 1,
     "components/PostValidationResultsModal.tsx": 79,
@@ -203,6 +203,7 @@
     "kit/SwitchButton.tsx": 7,
     "kit/tableLooks.ts": 25,
     "kit/Tiles.tsx": 19,
+    "kit/ToolbarSearch.tsx": 4,
     "layouts/AppLayout.tsx": 1,
     "pages/CamperPopout/index.tsx": 8,
     "pages/camperships/AidSeasonPage.tsx": 1,
@@ -285,7 +286,8 @@
     "kit/registry/tiles.tsx#card": 23,
     "kit/registry/tiles.tsx#chart-frame": 7,
     "kit/registry/tiles.tsx#hero": 1,
-    "kit/registry/tiles.tsx#tile": 19
+    "kit/registry/tiles.tsx#tile": 19,
+    "kit/registry/toolbars.tsx#toolbar": 76
   },
   "capturedFamilies": [
     "avatar",
@@ -311,6 +313,7 @@
     "table",
     "tile",
     "timeline",
-    "toast"
+    "toast",
+    "toolbar"
   ]
 }

@@ -1,12 +1,11 @@
-import { Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { Picker } from '../../../kit/Picker'
 import { PopPickerBox, PopPickerButton, PopPickerPanel, PopPickerRow } from '../../../kit/PopPicker'
 import { Segmented } from '../../../kit/Segmented'
 import { Toolbar, ToolbarLabel } from '../../../kit/Toolbar'
+import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { KIT_DATE, KIT_FLABEL } from '../../../kit/tokens'
-import { KIT_SEARCH_INPUT } from '../../../kit/kitStyles'
 import { formatShortDate } from '../../../kit/dates'
 import type { ApiAidHistoryKindCount } from '../../../types/api-types'
 import {
@@ -41,26 +40,23 @@ function SearchBox({ initial, onSearch }: { initial: string; onSearch: (text: st
     if (trimmed !== initial) onSearch(trimmed)
   }
   return (
-    <form
-      className="relative flex-none"
-      style={{ width: 220 }}
-      onSubmit={(event) => {
-        event.preventDefault()
-        commit()
+    <ToolbarSearch
+      variant="kitForm"
+      form={{
+        style: { width: 220 },
+        onSubmit: (event) => {
+          event.preventDefault()
+          commit()
+        },
       }}
-    >
-      <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 h-3.5 w-3.5 -translate-y-1/2" />
-      <input
-        type="search"
-        aria-label="Search"
-        value={text}
-        maxLength={200}
-        placeholder="Reason, person or record id"
-        onChange={(event) => setText(event.target.value)}
-        onBlur={commit}
-        className={KIT_SEARCH_INPUT}
-      />
-    </form>
+      type="search"
+      aria-label="Search"
+      value={text}
+      maxLength={200}
+      placeholder="Reason, person or record id"
+      onChange={(event) => setText(event.target.value)}
+      onBlur={commit}
+    />
   )
 }
 

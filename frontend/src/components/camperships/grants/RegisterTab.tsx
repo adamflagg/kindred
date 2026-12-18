@@ -14,20 +14,13 @@ import { aidHref, type AidView } from '../view/asOf'
 import { Picker } from '../../../kit/Picker'
 import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
 import { ProgramWordsNote } from '../shell/ProgramWordsNote'
-import {
-  KIT_BTN,
-  KIT_CUT,
-  KIT_LINK_CELL,
-  KIT_OK_INK,
-  KIT_PMETA,
-  KIT_TOOLBAR_STATUS,
-} from '../../../kit/tokens'
+import { KIT_BTN, KIT_CUT, KIT_LINK_CELL, KIT_OK_INK, KIT_PMETA } from '../../../kit/tokens'
 import { moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { CancelMark, StatusPill } from '../../../kit/Pills'
 import type { PickerOption } from '../../../kit/pickerWords'
 import { Segmented } from '../../../kit/Segmented'
-import { Toolbar, ToolbarLabel } from '../../../kit/Toolbar'
+import { Toolbar, ToolbarLabel, ToolbarStatus } from '../../../kit/Toolbar'
 import { CommitmentForm } from './CommitmentForm'
 import { CommitmentRow } from './CommitmentRow'
 import { RegisterOpenRow } from './RegisterOpenRow'
@@ -441,9 +434,7 @@ export function RegisterTab({ view }: { view: AidView }) {
               searchWidth={190}
               toolbarStatus={
                 shown === null ? undefined : (
-                  <span className={KIT_TOOLBAR_STATUS} title={shown.words}>
-                    ✓ {shown.words}
-                  </span>
+                  <ToolbarStatus title={shown.words}>{`✓ ${shown.words}`}</ToolbarStatus>
                 )
               }
               toolbarActions={

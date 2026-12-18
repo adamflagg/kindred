@@ -43,6 +43,7 @@ import clsx from 'clsx'
 
 import type { FriendGroupRow } from '../../types/friendGroups'
 import type { RosterPartyRow } from '../../types/lodging'
+import { ToolbarDivider, ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { AddToGroupPicker } from './AddToGroupPicker'
 import {
   defaultFriendGroupName,
@@ -143,82 +144,69 @@ export function FriendGroupActionBar({
   const canCreate = selected.length >= 2 && !isPending
 
   return (
-    <div
-      data-testid="friend-group-action-bar"
-      className="bg-background shadow-lodge-lg fixed right-0 bottom-0 left-0 z-40 border-t"
-    >
-      <div className="container mx-auto px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <Users className="text-primary h-5 w-5" />
-              <span className="font-medium">
-                {selected.length} household{selected.length === 1 ? '' : 's'} selected
-              </span>
-            </div>
-            {selected.length < 2 && (
-              <span className="text-muted-foreground text-sm">(select at least 2)</span>
-            )}
-          </div>
+    <ToolbarRow variant="bulkFriend" data-testid="friend-group-action-bar">
+      <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2">
+          <Users className="text-primary h-5 w-5" />
+          <ToolbarText variant="selectedCount">
+            {selected.length} household{selected.length === 1 ? '' : 's'} selected
+          </ToolbarText>
+        </div>
+        {selected.length < 2 && <ToolbarText variant="mutedSm">(select at least 2)</ToolbarText>}
+      </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <input
-              type="text"
-              aria-label="Group name"
-              value={name}
-              onChange={(event) => {
-                onNameChange(event.target.value)
-              }}
-              placeholder={autoName || 'Group name'}
-              className="bg-background focus:ring-primary/50 w-44 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none"
-            />
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          type="text"
+          aria-label="Group name"
+          value={name}
+          onChange={(event) => {
+            onNameChange(event.target.value)
+          }}
+          placeholder={autoName || 'Group name'}
+          className="bg-background focus:ring-primary/50 w-44 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none"
+        />
 
-            <div className="bg-border h-6 w-px" aria-hidden="true" />
+        <ToolbarDivider variant="bar" aria-hidden="true" />
 
-            <fieldset className="flex items-center gap-1.5">
-              {/* KEPT (kindred#2379): frontend/CLAUDE.md's own trap note
+        <fieldset className="flex items-center gap-1.5">
+          {/* KEPT (kindred#2379): frontend/CLAUDE.md's own trap note
                   groups `sr-only` on a `<legend>` with `<input>` as a native-
                   control case, not AT scaffolding to sweep. */}
-              <legend className="sr-only">Group colour</legend>
-              {FRIEND_GROUP_COLORS.map((candidate) => (
-                <ColorSwatch
-                  key={candidate}
-                  color={candidate}
-                  checked={color === candidate}
-                  onChange={onColorChange}
-                  groupName="friend-group-color"
-                />
-              ))}
-            </fieldset>
+          <legend className="sr-only">Group colour</legend>
+          {FRIEND_GROUP_COLORS.map((candidate) => (
+            <ColorSwatch
+              key={candidate}
+              color={candidate}
+              checked={color === candidate}
+              onChange={onColorChange}
+              groupName="friend-group-color"
+            />
+          ))}
+        </fieldset>
 
-            <div className="bg-border h-6 w-px" aria-hidden="true" />
+        <ToolbarDivider variant="bar" aria-hidden="true" />
 
-            <button
-              type="button"
-              onClick={onClear}
-              className="hover:bg-muted rounded-lg border px-3 py-1.5 text-sm transition-colors"
-            >
-              Clear
-            </button>
-            {groups.length > 0 && (
-              <AddToGroupPicker
-                groups={groups}
-                onSelect={onAddToGroup}
-                disabled={isAddingToGroup}
-              />
-            )}
-            <button
-              type="button"
-              onClick={onCreate}
-              disabled={!canCreate}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Heart className="h-4 w-4" />
-              {isPending ? 'Creating…' : 'Create Group'}
-            </button>
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={onClear}
+          className="hover:bg-muted rounded-lg border px-3 py-1.5 text-sm transition-colors"
+        >
+          Clear
+        </button>
+        {groups.length > 0 && (
+          <AddToGroupPicker groups={groups} onSelect={onAddToGroup} disabled={isAddingToGroup} />
+        )}
+        <button
+          type="button"
+          onClick={onCreate}
+          disabled={!canCreate}
+          className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Heart className="h-4 w-4" />
+          {isPending ? 'Creating…' : 'Create Group'}
+        </button>
       </div>
-    </div>
+    </ToolbarRow>
   )
 }

@@ -9,6 +9,7 @@ import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { useGroupConflictConfirm } from '../hooks/useGroupConflictConfirm'
 import { GroupConflictDialog } from './GroupConflictDialog'
 import { resolveCamperName } from '../utils/camperName'
+import { ToolbarDivider, ToolbarRow, ToolbarText } from '../kit/ToolbarParts'
 
 interface LockGroupActionBarProps {
   pendingCampers: Camper[]
@@ -297,12 +298,10 @@ function LockGroupActionBar({
 
   return (
     <Fragment>
-      <div
+      <ToolbarRow
+        variant="bulkLock"
         data-panel="lock-action-bar"
-        className={clsx(
-          'bg-background shadow-lodge-lg fixed right-0 bottom-0 left-0 z-40 border-t',
-          isAddMode && 'border-l-4'
-        )}
+        className={isAddMode ? 'border-l-4' : undefined}
         style={
           isAddMode && selectedGroup
             ? {
@@ -312,107 +311,99 @@ function LockGroupActionBar({
             : undefined
         }
       >
-        <div className="container mx-auto px-4 py-3">
-          <div className="flex items-center justify-between gap-4">
-            {/* Left: Selection info */}
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                <Users className="text-primary h-5 w-5" />
-                <span className="font-medium">
-                  {isAddMode && selectedGroup ? (
-                    <>
-                      Add {pendingCampers.length} to{' '}
-                      <span style={{ color: selectedGroup.color }}>
-                        {selectedGroup.name || 'Unnamed Group'}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      {pendingCampers.length} camper{pendingCampers.length !== 1 ? 's' : ''}{' '}
-                      selected
-                    </>
-                  )}
-                </span>
-              </div>
-              {!isAddMode && pendingCampers.length < 2 && (
-                <span className="text-muted-foreground text-sm">(select at least 2)</span>
-              )}
-              {isOverLimit && (
-                <span className="text-destructive text-sm">(max {maxGroupSize})</span>
-              )}
-              {hasValidationErrors && (
-                <div className="text-destructive flex items-center gap-2 text-sm">
-                  <AlertTriangle className="h-4 w-4" />
-                  <span>{validation.errors[0]}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Right: Name input, color picker and actions */}
-            <div className="flex items-center gap-3">
-              {!isAddMode && (
+        {/* Left: Selection info */}
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <Users className="text-primary h-5 w-5" />
+            <ToolbarText variant="selectedCount">
+              {isAddMode && selectedGroup ? (
                 <>
-                  {/* Optional group name input - shows auto-generated name as placeholder */}
-                  <input
-                    type="text"
-                    value={groupName}
-                    onChange={(e) => setGroupName(e.target.value)}
-                    placeholder={defaultName || 'Group name'}
-                    className="bg-background focus:ring-primary/50 w-44 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none"
-                  />
-
-                  <div className="bg-border h-6 w-px" />
-
-                  {/* Inline color picker */}
-                  <div className="flex items-center gap-1.5">
-                    {GROUP_COLORS.map((color) => (
-                      <button
-                        key={color}
-                        onClick={() => setSelectedColor(color)}
-                        className={clsx(
-                          'h-6 w-6 rounded-full transition-all',
-                          selectedColor === color &&
-                            'ring-foreground scale-110 ring-2 ring-offset-2'
-                        )}
-                        style={{ backgroundColor: color }}
-                      />
-                    ))}
-                  </div>
-
-                  <div className="bg-border h-6 w-px" />
+                  Add {pendingCampers.length} to{' '}
+                  <span style={{ color: selectedGroup.color }}>
+                    {selectedGroup.name || 'Unnamed Group'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  {pendingCampers.length} camper{pendingCampers.length !== 1 ? 's' : ''} selected
                 </>
               )}
-
-              <button
-                onClick={onClearPending}
-                className="hover:bg-muted rounded-lg border px-3 py-1.5 text-sm transition-colors"
-              >
-                Clear
-              </button>
-              {isAddMode && selectedGroup ? (
-                <button
-                  onClick={() => void handleAddToExisting()}
-                  disabled={pendingCampers.length === 0 || isAddingToExisting}
-                  className="text-primary-foreground inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                  style={{ backgroundColor: selectedGroup.color }}
-                >
-                  <Heart className="h-4 w-4" />
-                  Add to group
-                </button>
-              ) : (
-                <button
-                  onClick={handleCreateGroup}
-                  disabled={!canCreate}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Heart className="h-4 w-4" />
-                  {createGroupMutation.isPending ? 'Creating...' : 'Create Group'}
-                </button>
-              )}
-            </div>
+            </ToolbarText>
           </div>
+          {!isAddMode && pendingCampers.length < 2 && (
+            <ToolbarText variant="mutedSm">(select at least 2)</ToolbarText>
+          )}
+          {isOverLimit && <ToolbarText variant="dangerSm">(max {maxGroupSize})</ToolbarText>}
+          {hasValidationErrors && (
+            <ToolbarText variant="dangerLine">
+              <AlertTriangle className="h-4 w-4" />
+              <span>{validation.errors[0]}</span>
+            </ToolbarText>
+          )}
         </div>
-      </div>
+
+        {/* Right: Name input, color picker and actions */}
+        <div className="flex items-center gap-3">
+          {!isAddMode && (
+            <>
+              {/* Optional group name input - shows auto-generated name as placeholder */}
+              <input
+                type="text"
+                value={groupName}
+                onChange={(e) => setGroupName(e.target.value)}
+                placeholder={defaultName || 'Group name'}
+                className="bg-background focus:ring-primary/50 w-44 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:outline-none"
+              />
+
+              <ToolbarDivider variant="bar" />
+
+              {/* Inline color picker */}
+              <div className="flex items-center gap-1.5">
+                {GROUP_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    onClick={() => setSelectedColor(color)}
+                    className={clsx(
+                      'h-6 w-6 rounded-full transition-all',
+                      selectedColor === color && 'ring-foreground scale-110 ring-2 ring-offset-2'
+                    )}
+                    style={{ backgroundColor: color }}
+                  />
+                ))}
+              </div>
+
+              <ToolbarDivider variant="bar" />
+            </>
+          )}
+
+          <button
+            onClick={onClearPending}
+            className="hover:bg-muted rounded-lg border px-3 py-1.5 text-sm transition-colors"
+          >
+            Clear
+          </button>
+          {isAddMode && selectedGroup ? (
+            <button
+              onClick={() => void handleAddToExisting()}
+              disabled={pendingCampers.length === 0 || isAddingToExisting}
+              className="text-primary-foreground inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              style={{ backgroundColor: selectedGroup.color }}
+            >
+              <Heart className="h-4 w-4" />
+              Add to group
+            </button>
+          ) : (
+            <button
+              onClick={handleCreateGroup}
+              disabled={!canCreate}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Heart className="h-4 w-4" />
+              {createGroupMutation.isPending ? 'Creating...' : 'Create Group'}
+            </button>
+          )}
+        </div>
+      </ToolbarRow>
       <GroupConflictDialog
         isOpen={conflictConfirm.dialogState.isOpen}
         camperName={conflictCamperName}

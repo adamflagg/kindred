@@ -12,14 +12,14 @@ import { labelWords } from '../household/householdModel'
 import { aidHref, type AidView } from '../view/asOf'
 import { Picker } from '../../../kit/Picker'
 import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
-import { KIT_FLABEL, KIT_PMETA } from '../../../kit/tokens'
+import { KIT_PMETA } from '../../../kit/tokens'
 import { FamilyLinkCell } from './FamilyLinkCell'
 import { familyLabel } from './familyLabel'
 import { moneyCsv } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import type { PickerOption } from '../../../kit/pickerWords'
 import { StatusPill } from '../../../kit/Pills'
-import { Toolbar } from '../../../kit/Toolbar'
+import { Toolbar, ToolbarLabel } from '../../../kit/Toolbar'
 import { sentenceCase } from '../../../kit/words'
 import {
   familiesWords,
@@ -159,8 +159,7 @@ export function LedgerFamilies({
     value: string | null,
     options: ReadonlyArray<PickerOption<string>>
   ) => (
-    <span className="inline-flex items-center gap-1.5">
-      <span className={KIT_FLABEL}>{label}</span>
+    <ToolbarLabel variant="split" text={label}>
       <Picker
         label={label}
         value={value ?? ''}
@@ -168,7 +167,7 @@ export function LedgerFamilies({
         onChange={(next) => setParam(name, next)}
         className="w-24 [&>button]:min-w-0 [&>button]:flex-1"
       />
-    </span>
+    </ToolbarLabel>
   )
   const pickers = (
     <>

@@ -17,7 +17,7 @@
 import { formatCount } from '../../utils/numberFormat'
 import { Fragment, useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router'
-import { X, Download, Search, ArrowUpDown } from 'lucide-react'
+import { X, Download, ArrowUpDown } from 'lucide-react'
 import { SortIcon } from './SortIcon'
 import {
   SortableColumnHeader,
@@ -31,7 +31,9 @@ import { Chip } from '../../kit/Chip'
 import { csvFilename, type RowsMode } from './exportFilename'
 import { Segmented } from '../../kit/Segmented'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../kit/DefinitionNotes'
-import { KIT_BTN2, KIT_FLABEL } from '../../kit/tokens'
+import { KIT_BTN2 } from '../../kit/tokens'
+import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
+import { ToolbarSearch } from '../../kit/ToolbarSearch'
 import { GROUP_ROW_BAND } from '../../kit/kitStyles'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { groupByHousehold, householdCountWords } from './householdGroups'
@@ -710,32 +712,29 @@ export function DrillDownModal({
       </div>
 
       {/* Search, and the Rows switch */}
-      <div className="border-border flex items-center gap-3 border-b px-6 py-3">
-        <div className="relative flex-1">
-          <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder={
-              isWaitlistDrilldown
-                ? 'Search by name, city, session, enrolled...'
-                : isRetentionDrilldown
+      <ToolbarRow variant="drillDown">
+        <ToolbarSearch
+          variant="drillDown"
+          type="text"
+          placeholder={
+            isWaitlistDrilldown
+              ? 'Search by name, city, session, enrolled...'
+              : isRetentionDrilldown
+                ? 'Search by name, city, session...'
+                : isCancellationSpecial
                   ? 'Search by name, city, session...'
-                  : isCancellationSpecial
-                    ? 'Search by name, city, session...'
-                    : 'Search by name, school, city, session...'
-            }
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="bg-background border-input focus:ring-ring w-full rounded-md border py-2 pr-4 pl-10 text-sm focus:ring-2 focus:outline-none"
-          />
-        </div>
+                  : 'Search by name, school, city, session...'
+          }
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+        />
         {showRowsSwitch && (
           <>
-            <span className={KIT_FLABEL}>Rows</span>
+            <ToolbarText variant="flabel">Rows</ToolbarText>
             <Segmented label="Rows" value={mode} options={ROWS_OPTIONS} onChange={changeRowsMode} />
           </>
         )}
-        <span className={KIT_FLABEL}>Group</span>
+        <ToolbarText variant="flabel">Group</ToolbarText>
         <Segmented
           label="Group"
           value={groupMode}
@@ -765,7 +764,7 @@ export function DrillDownModal({
             Close All
           </button>
         </span>
-      </div>
+      </ToolbarRow>
 
       {/* Table */}
       <div className="flex-1 overflow-auto">
