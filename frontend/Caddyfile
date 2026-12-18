@@ -62,6 +62,9 @@
 
 	# Health check (standard path for load balancers)
 	handle /health {
+		# The API speaks plain request/response only; never pass a connection
+		# upgrade through to it.
+		request_header -Upgrade
 		reverse_proxy 127.0.0.1:{$FASTAPI_PORT:8000}
 	}
 
@@ -72,6 +75,9 @@
 
 	# FastAPI catch-all for /api/* (solver, scenarios, validation, social-graph, config, etc.)
 	handle /api/* {
+		# The API speaks plain request/response only; never pass a connection
+		# upgrade through to it.
+		request_header -Upgrade
 		reverse_proxy 127.0.0.1:{$FASTAPI_PORT:8000} {
 			header_down Cache-Control no-store
 		}
