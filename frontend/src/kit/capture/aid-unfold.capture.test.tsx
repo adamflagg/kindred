@@ -11,7 +11,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, it, vi, type MockInstance } from 'vitest'
 
 import type { AidView } from '../../components/camperships/view/asOf'
-import { TRACE_CAPPED_BY_ASK, traceStep } from '../../components/camperships/common/fixtures'
+import { TRACE_CAPPED_BY_ASK, traceStep } from '../../components/camperships/fixtures/aidFixtures'
 import type { EditorPreview } from '../../components/camperships/editor/RequestEditor'
 import type { WalkEditorProps } from '../../components/camperships/editor/useEditorWalk'
 import { CardEditor } from '../../components/camperships/household/CardEditor'

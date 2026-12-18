@@ -8,7 +8,7 @@ import {
   TRACE_ROUND2_CAPPED,
   TRACE_TOP_UP,
   traceStep,
-} from '../common/fixtures'
+} from '../fixtures/aidFixtures'
 import type { AidTraceStep } from '../receipt/receiptModel'
 import { chipLimit, chipText, receiptChips } from './receiptChips'
 

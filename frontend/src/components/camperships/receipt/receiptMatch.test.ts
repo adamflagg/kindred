@@ -1,7 +1,7 @@
 /** The receipt with the camp's match: its own Round 1 line, and the late-match wording on Round 2's bound. */
 import { describe, expect, it } from 'vitest'
 
-import { TRACE_CAPPED_BY_ASK, traceStep } from '../common/fixtures'
+import { TRACE_CAPPED_BY_ASK, traceStep } from '../fixtures/aidFixtures'
 import {
   bindingPhrase,
   receiptSections,

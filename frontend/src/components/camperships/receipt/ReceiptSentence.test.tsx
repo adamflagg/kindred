@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { BINDING_TEXT } from '../../../kit/kitStyles'
 import type { ReceiptLabelOut } from '../../../types/api-generated'
-import { TRACE_CAPPED_BY_ASK } from '../common/fixtures'
+import { TRACE_CAPPED_BY_ASK } from '../fixtures/aidFixtures'
 import { ReceiptLabelLine, ReceiptSentence } from './ReceiptSentence'
 
 describe('ReceiptSentence', () => {
