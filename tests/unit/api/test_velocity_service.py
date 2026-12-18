@@ -681,23 +681,22 @@ class TestVelocitySessionFilter:
         assert result.prior_years == []
 
     @staticmethod
-    def _wire_teen_parts(repo) -> None:
+    def _wire_teen_parts(repo: Any) -> None:
         """A teen program: one session in 2024, a parent and two routes (parts) in 2025, one new id in 2026."""
-        tli = {"session_type": "tli", "start_date": None, "end_date": None}
         sessions = {
             2026: {
                 1001: _sess(1001, "Session 1", 2026),
-                9100013: _sess(9100013, "Teen Program", 2026, **{**tli, "start_date": "2026-06-20"}),
+                9100013: _sess(9100013, "Teen Program", 2026, "tli", start_date="2026-06-20", end_date=None),
             },
             2025: {
                 1001: _sess(1001, "Session 1", 2025),
-                9100010: _sess(9100010, "Teen Program 2025", 2025, **{**tli, "start_date": "2025-06-20"}),
-                9100011: _sess(9100011, "Teen Route North", 2025, **{**tli, "start_date": "2025-06-21"}),
-                9100012: _sess(9100012, "Teen Route South", 2025, **{**tli, "start_date": "2025-06-22"}),
+                9100010: _sess(9100010, "Teen Program 2025", 2025, "tli", start_date="2025-06-20", end_date=None),
+                9100011: _sess(9100011, "Teen Route North", 2025, "tli", start_date="2025-06-21", end_date=None),
+                9100012: _sess(9100012, "Teen Route South", 2025, "tli", start_date="2025-06-22", end_date=None),
             },
             2024: {
                 1001: _sess(1001, "Session 1", 2024),
-                9100009: _sess(9100009, "Teen Program 2024", 2024, **{**tli, "start_date": "2024-06-20"}),
+                9100009: _sess(9100009, "Teen Program 2024", 2024, "tli", start_date="2024-06-20", end_date=None),
             },
         }
         for year_sessions in sessions.values():
