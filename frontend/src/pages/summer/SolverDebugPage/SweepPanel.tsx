@@ -4,6 +4,7 @@ import { DisclosureButton } from '../../../kit/Disclosure'
 import { useEffect, useId, useRef, useState } from 'react'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
 
 const SWEEP_PANEL_STORAGE_KEY = 'solver-debug.sweep-panel-expanded'
 
@@ -263,10 +264,7 @@ export function SweepPanel({
 
           <div className="mb-4 grid grid-cols-12 items-end gap-4">
             <div className="col-span-3">
-              <label
-                htmlFor={sessionId}
-                className="text-xs font-medium tracking-wide text-gray-600 uppercase"
-              >
+              <label htmlFor={sessionId} className={KIT_CAPTION_LOOKS.upper}>
                 Session
               </label>
               <NativeSelect
@@ -285,10 +283,7 @@ export function SweepPanel({
               </NativeSelect>
             </div>
             <div className="col-span-4">
-              <label
-                htmlFor={sourceId}
-                className="text-xs font-medium tracking-wide text-gray-600 uppercase"
-              >
+              <label htmlFor={sourceId} className={KIT_CAPTION_LOOKS.upper}>
                 Source
               </label>
               <NativeSelect
@@ -361,10 +356,7 @@ export function SweepPanel({
               </button>
             </div>
             <div className="col-span-12">
-              <label
-                htmlFor={labelId}
-                className="text-xs font-medium tracking-wide text-gray-600 uppercase"
-              >
+              <label htmlFor={labelId} className={KIT_CAPTION_LOOKS.upper}>
                 Label (optional)
               </label>
               <input

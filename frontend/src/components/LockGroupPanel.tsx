@@ -25,6 +25,7 @@ import type { Camper } from '../types/app-types'
 import { isAgSession } from '../utils/sessionTypePredicates'
 import { askConfirm } from '../kit/confirm'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
 
 type BunkArea = 'all' | 'boys' | 'girls' | 'all-gender'
 
@@ -732,7 +733,7 @@ function LockGroupPanel({
                         <div className="mb-4">
                           <label
                             htmlFor={`group-name-${group.id}`}
-                            className="mb-2 block text-sm font-medium"
+                            className={`${KIT_CAPTION_LOOKS.stackPlain} mb-2`}
                           >
                             Group Name
                           </label>

@@ -11,6 +11,7 @@ import { LoadingBlock, Spinner } from '../kit/States'
 import { NativeSelect } from '../kit/NativeSelect'
 import { Chip } from '../kit/Chip'
 import { Checkbox } from '../kit/Checkbox'
+import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
 
 interface SourceLinkData {
   original_request_id: string
@@ -396,7 +397,7 @@ function SplitRequestForm({
                         <div className="mt-3">
                           <label
                             htmlFor={`type-${link.original_request_id}`}
-                            className="mb-1 block text-xs font-medium"
+                            className={`${KIT_CAPTION_LOOKS.stackXs} mb-1`}
                           >
                             New Request Type:
                           </label>

@@ -12,6 +12,7 @@ import { NativeSelect } from '../kit/NativeSelect'
 import { SearchResults, SearchResultsEmpty, SearchResultsRow } from '../kit/SearchPanel'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
 
 interface CreateRequestModalProps {
   sessionId: number
@@ -222,7 +223,10 @@ export default function CreateRequestModal({
           <div className="space-y-6">
             {/* Request Type */}
             <div>
-              <label htmlFor="create-request-type" className="mb-2 block text-sm font-semibold">
+              <label
+                htmlFor="create-request-type"
+                className={`${KIT_CAPTION_LOOKS.stackBold} mb-2`}
+              >
                 Request Type
               </label>
               <NativeSelect
@@ -244,7 +248,7 @@ export default function CreateRequestModal({
             <div>
               <label
                 htmlFor="create-request-requester"
-                className="mb-2 block text-sm font-semibold"
+                className={`${KIT_CAPTION_LOOKS.stackBold} mb-2`}
               >
                 Requester
               </label>
@@ -289,7 +293,10 @@ export default function CreateRequestModal({
             {/* Target (for non-age preference) */}
             {requestType !== 'age_preference' && (
               <div>
-                <label htmlFor="create-request-target" className="mb-2 block text-sm font-semibold">
+                <label
+                  htmlFor="create-request-target"
+                  className={`${KIT_CAPTION_LOOKS.stackBold} mb-2`}
+                >
                   Target Person
                 </label>
                 <div className="relative">
@@ -336,7 +343,7 @@ export default function CreateRequestModal({
               <div>
                 <label
                   htmlFor="create-request-age-preference"
-                  className="mb-2 block text-sm font-semibold"
+                  className={`${KIT_CAPTION_LOOKS.stackBold} mb-2`}
                 >
                   Age Preference
                 </label>
@@ -354,7 +361,10 @@ export default function CreateRequestModal({
 
             {/* Notes */}
             <div>
-              <label htmlFor="create-request-notes" className="mb-2 block text-sm font-semibold">
+              <label
+                htmlFor="create-request-notes"
+                className={`${KIT_CAPTION_LOOKS.stackBold} mb-2`}
+              >
                 Notes (Optional)
               </label>
               <textarea
