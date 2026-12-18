@@ -9,6 +9,7 @@ import {
   type PageTabBarLook,
   type PageTabLook,
 } from '../PageTab'
+import { SWITCH_WELL, SwitchButton, type SwitchLook, type SwitchWellLook } from '../SwitchButton'
 
 const noop = () => undefined
 const LABELS = ['Overview', 'Details', 'History'] as const
@@ -155,14 +156,14 @@ export const entries: KitEntry[] = [
     'sub',
     'provisional',
     ['components/metrics/MetricsSubNav.tsx'],
-    [],
+    ['switch.well'],
     'same item as switch.well plus icon and flex; the well has w-fit (nearest also switch.well)'
   ),
   look(
     'raised',
     'provisional',
     ['components/ManageLayout.tsx'],
-    [],
+    ['switch.mini', 'switch.raised-lead'],
     'raised card on a muted well, responsive sizes (nearest also switch.mini, switch.raised-lead)'
   ),
   look(
@@ -370,5 +371,275 @@ export const entries: KitEntry[] = [
     'group label before a jump strip'
   ),
 ]
+
+/** The well a look's call sites draw around it; none where the group sits in a toolbar row. */
+const WELL_OF: Readonly<Record<SwitchLook, SwitchWellLook | null>> = {
+  well: 'well',
+  'well-icon': 'well-wrap',
+  'well-small': 'well-wrap',
+  outline: 'outline',
+  joined: 'joined',
+  loose: null,
+  compact: 'inset',
+  'tint-left': 'tint',
+  'tint-right': 'tint',
+  grid: 'grid',
+  count: 'count',
+  'icon-count': null,
+  mini: 'mini',
+  'tone-amber': 'bark',
+  'tone-forest': 'bark',
+  'raised-lead': 'raised',
+  stone: null,
+  check: null,
+  'check-caps': null,
+}
+
+const SWITCH_LABELS = ['All', 'Open', 'Closed'] as const
+const SWITCH_COUNTS = [12, 3, 0] as const
+const WITH_SWITCH_COUNT: readonly SwitchLook[] = ['count', 'stone']
+const WITH_SWITCH_ICON: readonly SwitchLook[] = [
+  'well-icon',
+  'tint-left',
+  'tint-right',
+  'tone-amber',
+  'tone-forest',
+]
+
+/** Three switches, the second on, in the well its call sites use. */
+function switches(variant: SwitchLook): ReactNode {
+  const items = SWITCH_LABELS.map((label, i) => (
+    <SwitchButton
+      key={label}
+      look={variant}
+      on={i === 1}
+      onClick={noop}
+      icon={WITH_SWITCH_ICON.includes(variant) ? Info : undefined}
+      count={WITH_SWITCH_COUNT.includes(variant) ? SWITCH_COUNTS[i] : undefined}
+      lead={variant === 'raised-lead' ? `Version ${label}` : undefined}
+    >
+      {variant === 'icon-count' ? SWITCH_COUNTS[i] : label}
+    </SwitchButton>
+  ))
+  const well = WELL_OF[variant]
+  return createElement('div', well ? { className: SWITCH_WELL[well] } : null, items)
+}
+
+function swLook(variant: SwitchLook, origin: string[], nearest: string[], note: string): KitEntry {
+  return {
+    id: `switch.${variant}`,
+    family: 'switch',
+    export: 'SwitchButton',
+    variant,
+    status: 'provisional',
+    origin: origin.map((p) => SRC + p),
+    nearest,
+    note,
+    specimen: () => switches(variant),
+  }
+}
+
+function swWell(key: SwitchWellLook, origin: string[], nearest: string[], note: string): KitEntry {
+  return {
+    id: `switch.wells-${key}`,
+    family: 'switch',
+    export: 'SWITCH_WELL',
+    variant: key,
+    status: 'provisional',
+    origin: origin.map((p) => SRC + p),
+    nearest,
+    note,
+    specimen: () =>
+      createElement(
+        'div',
+        { className: SWITCH_WELL[key] },
+        <SwitchButton look="well" on onClick={noop}>
+          {`Well ${key}`}
+        </SwitchButton>,
+        <SwitchButton look="well" on={false} onClick={noop}>
+          Other
+        </SwitchButton>
+      ),
+  }
+}
+
+export const switchEntries: KitEntry[] = [
+  swLook(
+    'well',
+    ['components/session/AreaFilterBar.tsx'],
+    ['page-tabs.sub', 'switch.well-icon'],
+    'muted well, primary fill when on'
+  ),
+  swLook(
+    'well-icon',
+    ['components/weekend/HouseholdRosterTable.tsx'],
+    ['switch.well'],
+    'multi-select with a leading icon'
+  ),
+  swLook(
+    'well-small',
+    ['components/weekend/HouseholdYearMembersModal.tsx'],
+    ['switch.well', 'switch.count'],
+    'xs text, px-2.5 py-1'
+  ),
+  swLook(
+    'outline',
+    ['components/graph/GenderTabBar.tsx'],
+    ['switch.well'],
+    'background well, no shadow'
+  ),
+  swLook(
+    'joined',
+    ['pages/metrics/trends/VelocityPage.tsx'],
+    ['switch.segmented'],
+    'joined bordered buttons'
+  ),
+  swLook(
+    'loose',
+    ['pages/ScenarioComparisonPage.tsx'],
+    ['switch.grid'],
+    'no well; muted idle fill'
+  ),
+  swLook(
+    'compact',
+    ['components/admin/SyncTab.tsx', 'components/admin/audit/AuditLogTab.tsx'],
+    ['switch.segmented', 'switch.mini'],
+    'small rounded-md buttons'
+  ),
+  swLook(
+    'tint-left',
+    ['components/admin/geo/CanonicalReferenceList.tsx'],
+    ['switch.tint-right'],
+    'left corner of a tinted pair'
+  ),
+  swLook(
+    'tint-right',
+    ['components/admin/geo/CanonicalReferenceList.tsx'],
+    ['switch.tint-left'],
+    'right corner of a tinted pair'
+  ),
+  swLook(
+    'grid',
+    ['components/FeedbackModal.tsx'],
+    ['switch.loose'],
+    'two-column grid of rounded-xl buttons'
+  ),
+  swLook(
+    'count',
+    ['components/admin/users/UsersTable.tsx'],
+    ['switch.segmented'],
+    'count inside, 13px'
+  ),
+  swLook(
+    'icon-count',
+    ['components/weekend/FloatingUnplacedBadge.tsx', 'components/weekend/AssignFamilyModal.tsx'],
+    ['switch.well-icon'],
+    'icon-only chips, dim at zero'
+  ),
+  swLook(
+    'mini',
+    ['components/weekend/FloatingUnplacedBadge.tsx'],
+    ['switch.compact', 'page-tabs.raised'],
+    'tiny raised-when-on switch'
+  ),
+  swLook(
+    'tone-amber',
+    ['components/debug/ParseAnalysisDetail.tsx'],
+    ['switch.tone-forest'],
+    '10px, amber when on'
+  ),
+  swLook(
+    'tone-forest',
+    ['components/debug/ParseAnalysisDetail.tsx'],
+    ['switch.tone-amber'],
+    '10px, forest when on'
+  ),
+  swLook(
+    'raised-lead',
+    ['components/camperships/household/ReceiptVersions.tsx'],
+    ['page-tabs.raised'],
+    'multi-part version label'
+  ),
+  swLook(
+    'stone',
+    ['components/SolverDebugImpossibilityModal.tsx'],
+    ['switch.check'],
+    'raw stone, no dark partners'
+  ),
+  swLook(
+    'check',
+    ['components/RequestReviewPanel.tsx'],
+    ['switch.check-caps'],
+    'check icon when on'
+  ),
+  swLook(
+    'check-caps',
+    ['components/RequestReviewPanel.tsx'],
+    ['switch.check'],
+    'check icon when on, capitalised'
+  ),
+  swWell(
+    'well',
+    ['components/session/AreaFilterBar.tsx'],
+    ['switch.wells-well-wrap'],
+    'muted well'
+  ),
+  swWell(
+    'well-wrap',
+    [
+      'components/weekend/HouseholdRosterTable.tsx',
+      'components/weekend/HouseholdYearMembersModal.tsx',
+    ],
+    ['switch.wells-well'],
+    'muted well that wraps'
+  ),
+  swWell(
+    'outline',
+    ['components/graph/GenderTabBar.tsx'],
+    ['switch.wells-well'],
+    'background well, hidden below sm'
+  ),
+  swWell(
+    'joined',
+    ['pages/metrics/trends/VelocityPage.tsx'],
+    ['switch.wells-outline'],
+    'bordered strip of joined buttons'
+  ),
+  swWell('inset', ['components/admin/SyncTab.tsx'], ['switch.wells-well-55'], 'background inset'),
+  swWell(
+    'well-55',
+    ['components/admin/audit/AuditLogTab.tsx'],
+    ['switch.wells-well-wrap'],
+    'muted well at 55 percent'
+  ),
+  swWell(
+    'tint',
+    ['components/admin/geo/CanonicalReferenceList.tsx'],
+    ['switch.wells-outline'],
+    'stone-bordered pair'
+  ),
+  swWell('grid', ['components/FeedbackModal.tsx'], ['switch.wells-well'], 'two-column grid'),
+  swWell(
+    'count',
+    ['components/admin/users/UsersTable.tsx'],
+    ['switch.wells-well'],
+    'muted well for count switches'
+  ),
+  swWell(
+    'mini',
+    ['components/weekend/FloatingUnplacedBadge.tsx'],
+    ['switch.wells-well'],
+    'tiny well pushed right'
+  ),
+  swWell('bark', ['components/debug/ParseAnalysisDetail.tsx'], ['switch.wells-mini'], 'bark well'),
+  swWell(
+    'raised',
+    ['components/camperships/household/ReceiptVersions.tsx'],
+    ['switch.wells-well-55'],
+    'tinted well for raised switches'
+  ),
+]
+
+entries.push(...switchEntries)
 
 export const captured: readonly KitFamily[] = []
