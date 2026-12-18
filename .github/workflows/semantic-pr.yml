@@ -14,8 +14,9 @@ on:
       - edited
       - synchronize
       - reopened
-      # The `type-override` label waives the type-vs-files step; adding or
-      # removing it must re-run the check.
+      # The `type-override` label waives the type-vs-files step and the
+      # `feat` guide-pairing rule in Docs impact; adding or removing it must
+      # re-run the check.
       - labeled
       - unlabeled
 
@@ -130,6 +131,10 @@ jobs:
         GUIDE_READ_TOKEN: ${{ secrets.GUIDE_READ_TOKEN }}
         GH_TOKEN: ${{ github.token }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
+        # Public, and current: a title edit or a label change re-runs this job.
+        # A `feat` must pair a guide branch; `type-override` waives that.
+        PR_TITLE: ${{ github.event.pull_request.title }}
+        PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
       # The body and branch are read at run time, never through step env: step
       # env is printed in the public log header. Without the guide secrets
       # (Dependabot and forks get none) it skips; with them, a read failure
@@ -157,7 +162,10 @@ jobs:
         if [ "$ahead" -gt 0 ]; then paired=true; fi
         # The failing check is named `Validate PR title`; say that the docs
         # answer, not the title, is what is missing.
-        if ! env -u GUIDE_READ_TOKEN -u GUIDE_REPO python3 -m scripts.guide.impact_check --changed-file "$RUNNER_TEMP/changed.txt" --body-file "$RUNNER_TEMP/body.md" --paired-has-commits "$paired"; then
+        # Exit 3 is a feat with no guide branch; the script prints that annotation.
+        rc=0
+        env -u GUIDE_READ_TOKEN -u GUIDE_REPO python3 -m scripts.guide.impact_check --changed-file "$RUNNER_TEMP/changed.txt" --body-file "$RUNNER_TEMP/body.md" --paired-has-commits "$paired" --title="$PR_TITLE" --labels-json="$PR_LABELS" || rc=$?
+        if [ "$rc" -eq 1 ]; then
           echo "::error::Docs impact failed -- a staff-visible change needs a guide branch of the same name, or a 'Docs: none — <reason>' line in the PR body. A body edit re-runs this check; after pushing a guide branch, re-run the latest run."
-          exit 1
         fi
+        exit "$rc"
