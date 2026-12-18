@@ -10,6 +10,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from bunking.session_lineage import LineageRow
+from tests.unit.api.conftest import wire_session_lineages
+
 
 @dataclass
 class MockPerson:
@@ -452,6 +455,7 @@ class TestRetentionServiceCalculateRetention:
         mock_repo.fetch_bunk_assignments.return_value = []
         mock_repo.fetch_summer_enrollment_history.return_value = []
 
+        wire_session_lineages(mock_repo, dict.fromkeys((2025, 2026), mock_repo.fetch_sessions.return_value))
         service = RetentionService(mock_repo)
         result = await service.calculate_retention(
             base_year=2025,
@@ -511,6 +515,7 @@ class TestRetentionServiceCalculateRetention:
         mock_repo.fetch_bunk_assignments.return_value = []
         mock_repo.fetch_summer_enrollment_history.return_value = []
 
+        wire_session_lineages(mock_repo, dict.fromkeys((2025, 2026), mock_repo.fetch_sessions.return_value))
         service = RetentionService(mock_repo)
         result = await service.calculate_retention(
             base_year=2025,
@@ -522,11 +527,11 @@ class TestRetentionServiceCalculateRetention:
         assert result.returned_count == 1
 
     @pytest.mark.asyncio
-    async def test_session_cm_id_resolves_alias_across_years(self) -> None:
-        """When session_cm_id only exists in compare year, resolve alias to find base year equivalent.
+    async def test_session_cm_id_resolves_through_its_lineage_row_across_years(self) -> None:
+        """When session_cm_id only exists in compare year, its lineage row finds the base year equivalent.
 
         Scenario: User picks "Taste of Camp 2" (cm_id=2000) from the 2026 dropdown.
-        2025 has "Session 2b" (cm_id=1001) which is aliased to "Taste of Camp 2".
+        2025 has "Session 2b" (cm_id=1001), the same session under another id: a lineage row says so.
         The service should find the base year equivalent and include those campers.
         """
         from api.services.retention_service import RetentionService
@@ -588,6 +593,20 @@ class TestRetentionServiceCalculateRetention:
         mock_repo.fetch_bunk_assignments.return_value = []
         mock_repo.fetch_summer_enrollment_history.return_value = []
 
+        wire_session_lineages(
+            mock_repo,
+            {
+                2025: {
+                    1000: MockSession(cm_id=1000, name="Session 2", session_type="main"),
+                    1001: MockSession(cm_id=1001, name="Session 2b", session_type="embedded"),
+                },
+                2026: {
+                    1000: MockSession(cm_id=1000, name="Session 2", session_type="main"),
+                    2000: MockSession(cm_id=2000, name="Taste of Camp 2", session_type="embedded"),
+                },
+            },
+            (LineageRow(2025, 1001, "SUM:taste-2"), LineageRow(2026, 2000, "SUM:taste-2")),
+        )
         service = RetentionService(mock_repo)
         result = await service.calculate_retention(
             base_year=2025,
@@ -595,7 +614,7 @@ class TestRetentionServiceCalculateRetention:
             session_cm_id=2000,  # "Taste of Camp 2" - only exists in 2026
         )
 
-        # Base year: person 1 should be included (Session 2b aliases to Taste of Camp 2)
+        # Base year: person 1 should be included (Session 2b is Taste of Camp 2 by its lineage row)
         # Person 2 should NOT be included (Session 2 is a different session)
         assert result.base_year_total == 1
         # Compare year: person 1 in Taste of Camp 2 (cm_id=2000)
@@ -689,6 +708,158 @@ class TestRetentionServiceCalculateRetention:
         assert result.by_session[0].session_name == "Session 1"
         # Both campers should be counted under the main session
         assert result.by_session[0].base_count == 2
+
+
+def _attendee(person_id: int, year: int, cm_id: int, name: str, session_type: str = "main") -> MockAttendee:
+    return MockAttendee(
+        person_id=person_id,
+        year=year,
+        expand={"session": MockSession(cm_id=cm_id, name=name, session_type=session_type)},
+    )
+
+
+def _teen(cm_id: int, name: str, year: int) -> MockSession:
+    """A teen program session inside that year's summer window (``_lineage_repo`` adds the main session)."""
+    return MockSession(cm_id, name, "tli", start_date=f"{year}-06-20", end_date=f"{year}-07-20")
+
+
+def _lineage_repo(
+    sessions_by_year: dict[int, dict[int, MockSession]],
+    attendees_by_year: dict[int, list[MockAttendee]],
+    rows: tuple[LineageRow, ...] = (),
+) -> AsyncMock:
+    """A repo serving each season's sessions and attendees, with the lineage reads from the same sessions."""
+    repo = AsyncMock()
+    # Each season's main session defines its summer window, which gates the teen programs.
+    sessions_by_year = {
+        year: {9100099: MockSession(9100099, "Session Z", "main", start_date=f"{year}-06-15", end_date=f"{year}-08-10")}
+        | sessions
+        for year, sessions in sessions_by_year.items()
+    }
+
+    async def fetch_sessions(year: int, session_types: list[str] | None = None) -> dict[int, MockSession]:
+        return {
+            k: v
+            for k, v in sessions_by_year.get(year, {}).items()
+            if session_types is None or v.session_type in session_types
+        }
+
+    async def fetch_attendees(year: int, *args: Any, **kwargs: Any) -> list[MockAttendee]:
+        return attendees_by_year.get(year, [])
+
+    repo.fetch_sessions.side_effect = fetch_sessions
+    repo.fetch_attendees.side_effect = fetch_attendees
+    repo.fetch_persons.return_value = {pid: MockPerson(cm_id=pid, gender="F") for pid in range(1, 40)}
+    repo.fetch_bunk_assignments.return_value = []
+    repo.fetch_summer_enrollment_history.return_value = []
+    wire_session_lineages(repo, sessions_by_year, rows)
+    return repo
+
+
+class TestRetentionSessionPickByLineage:
+    """The picked session (from the compare year's list) is found in the base year by its session lineage."""
+
+    @pytest.mark.asyncio
+    async def test_a_new_id_with_last_years_name_and_no_row_has_no_base(self) -> None:
+        """The name no longer pairs (session lineages PR2): with no row, the base year has no such session."""
+        from api.services.retention_service import RetentionService
+
+        repo = _lineage_repo(
+            {
+                2025: {9100030: MockSession(9100030, "Session B", "main")},
+                2026: {9100031: MockSession(9100031, "Session B", "main")},
+            },
+            {2025: [_attendee(1, 2025, 9100030, "Session B")], 2026: [_attendee(1, 2026, 9100031, "Session B")]},
+        )
+
+        result = await RetentionService(repo).calculate_retention(2025, 2026, session_cm_id=9100031)
+
+        assert result.base_year_total == 0
+
+    @pytest.mark.asyncio
+    async def test_a_pick_of_one_part_reads_every_part_and_the_base_whole(self) -> None:
+        """TLI is one program (2026-10-14 ruling): picking one 2026 route reads both routes, and 2025's one session."""
+        from api.services.retention_service import RetentionService
+
+        repo = _lineage_repo(
+            {
+                2025: {9100009: _teen(9100009, "Teen Program", 2025)},
+                2026: {
+                    9100011: _teen(9100011, "Teen Route North", 2026),
+                    9100012: _teen(9100012, "Teen Route South", 2026),
+                },
+            },
+            {
+                2025: [_attendee(pid, 2025, 9100009, "Teen Program", "tli") for pid in (1, 2, 3)],
+                2026: [
+                    _attendee(1, 2026, 9100011, "Teen Route North", "tli"),
+                    _attendee(2, 2026, 9100012, "Teen Route South", "tli"),
+                    _attendee(4, 2026, 9100012, "Teen Route South", "tli"),
+                ],
+            },
+            (
+                LineageRow(2025, 9100009, "TEEN:tli"),
+                LineageRow(2026, 9100011, "TEEN:tli", role="part"),
+                LineageRow(2026, 9100012, "TEEN:tli", role="part"),
+            ),
+        )
+
+        result = await RetentionService(repo).calculate_retention(2025, 2026, session_cm_id=9100011)
+
+        assert result.base_year_total == 3
+        assert result.returned_count == 2
+
+    @pytest.mark.asyncio
+    async def test_a_base_year_in_parts_reads_every_part(self) -> None:
+        from api.services.retention_service import RetentionService
+
+        repo = _lineage_repo(
+            {
+                2025: {
+                    9100010: _teen(9100010, "Teen Program 2025", 2025),
+                    9100011: _teen(9100011, "Teen Route North", 2025),
+                    9100012: _teen(9100012, "Teen Route South", 2025),
+                },
+                2026: {9100013: _teen(9100013, "Teen Program", 2026)},
+            },
+            {
+                2025: [
+                    _attendee(1, 2025, 9100011, "Teen Route North", "tli"),
+                    _attendee(2, 2025, 9100012, "Teen Route South", "tli"),
+                ],
+                2026: [_attendee(2, 2026, 9100013, "Teen Program", "tli")],
+            },
+            (
+                LineageRow(2025, 9100010, "TEEN:tli", role="part"),
+                LineageRow(2025, 9100011, "TEEN:tli", role="part"),
+                LineageRow(2025, 9100012, "TEEN:tli", role="part"),
+                LineageRow(2026, 9100013, "TEEN:tli"),
+            ),
+        )
+
+        result = await RetentionService(repo).calculate_retention(2025, 2026, session_cm_id=9100013)
+
+        assert result.base_year_total == 2
+        assert result.returned_count == 1
+        assert [r.prior_session for r in result.by_prior_session] == ["Teen Route North", "Teen Route South"]
+
+    @pytest.mark.asyncio
+    async def test_a_placeholder_pick_reads_nothing(self) -> None:
+        from api.services.retention_service import RetentionService
+
+        repo = _lineage_repo(
+            {
+                2025: {9100020: MockSession(9100020, "Session C", "main")},
+                2026: {9100020: MockSession(9100020, "Session C", "main")},
+            },
+            {2025: [_attendee(1, 2025, 9100020, "Session C")], 2026: [_attendee(1, 2026, 9100020, "Session C")]},
+            (LineageRow(2026, 9100020, "MAIN:session-c", role="placeholder"),),
+        )
+
+        result = await RetentionService(repo).calculate_retention(2025, 2026, session_cm_id=9100020)
+
+        assert result.base_year_total == 0
+        assert result.returned_count == 0
 
 
 class TestRetentionSessionChartSemantics:
@@ -1071,11 +1242,11 @@ class TestRetentionSessionChartSemantics:
 
     @pytest.mark.asyncio
     async def test_by_prior_session_specific_session_cm_id(self) -> None:
-        """by_prior_session shows only the specific session when session_cm_id is set.
+        """by_prior_session shows only the picked session's 2025 session when session_cm_id is set.
 
-        When the dropdown selects a specific session (e.g. Session 1 with cm_id=1001),
-        only the 2025 session with that cm_id should appear in by_prior_session.
-        Other 2025 sessions are excluded.
+        The dropdown lists 2026's sessions: it selects Session 1 (cm_id=2001), which 2025 ran as cm_id=1001 (a
+        lineage row ties the two). Only that 2025 session appears in by_prior_session; other 2025 sessions are
+        excluded.
         """
         from api.services.retention_service import RetentionService
 
@@ -1134,12 +1305,23 @@ class TestRetentionSessionChartSemantics:
         mock_repo.fetch_bunk_assignments.return_value = []
         mock_repo.fetch_summer_enrollment_history.return_value = []
 
+        wire_session_lineages(
+            mock_repo,
+            {
+                2025: {
+                    1001: MockSession(cm_id=1001, name="Session 1", session_type="main"),
+                    1002: MockSession(cm_id=1002, name="Session 2", session_type="main"),
+                },
+                2026: {2001: MockSession(cm_id=2001, name="Session 1", session_type="main")},
+            },
+            (LineageRow(2025, 1001, "MAIN:session-1"), LineageRow(2026, 2001, "MAIN:session-1")),
+        )
         service = RetentionService(mock_repo)
         # Specific session dropdown: Session 1 (cm_id=1001 in 2025)
         result = await service.calculate_retention(
             base_year=2025,
             compare_year=2026,
-            session_cm_id=1001,
+            session_cm_id=2001,
         )
 
         # by_prior_session should only show Session 1 from 2025
@@ -1775,6 +1957,16 @@ class TestRetentionSessionFlow:
         mock_repo.fetch_bunk_assignments.return_value = []
         mock_repo.fetch_summer_enrollment_history.return_value = []
 
+        wire_session_lineages(
+            mock_repo,
+            {
+                2025: {
+                    1000: MockSession(cm_id=1000, name="Session 1", session_type="main"),
+                    1001: MockSession(cm_id=1001, name="Session 2", session_type="main"),
+                },
+                2026: {1000: MockSession(cm_id=1000, name="Session 1", session_type="main")},
+            },
+        )
         service = RetentionService(mock_repo)
         # Filter to Session 1 only
         result = await service.calculate_retention(

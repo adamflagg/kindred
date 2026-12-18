@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from api.utils.session_metrics import SessionPick
 from bunking.logging_config import get_logger
 from bunking.session_lineage import SessionLineages, rows_from_records
 
@@ -28,3 +29,14 @@ async def load_session_lineages(repo: Any) -> SessionLineages:
     if not rows:
         logger.warning("session_lineages is empty: sessions pair by id continuity only, a renamed session reads as new")
     return SessionLineages(rows, sessions)
+
+
+async def load_session_pick(repo: Any, picked_year: int, session_cm_id: int | None) -> SessionPick | None:
+    """A summer metrics page's picked session, with the resolver loaded for it; None when nothing is picked.
+
+    ``picked_year`` is the season whose session list the pick came from (each endpoint knows which: the viewed year).
+    The table and every season's sessions are read only when a session is picked, once per request.
+    """
+    if session_cm_id is None:
+        return None
+    return SessionPick(year=picked_year, cm_id=int(session_cm_id), lineages=await load_session_lineages(repo))

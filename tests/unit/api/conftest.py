@@ -1,8 +1,10 @@
 """Shared fixtures for API unit tests."""
 
 import os
-from collections.abc import Iterator
-from unittest.mock import MagicMock
+from collections.abc import Iterable, Iterator
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock
 
 # Set auth bypass BEFORE any test module imports trigger settings loading.
 # pytest loads conftest.py before test modules in the same directory,
@@ -81,6 +83,8 @@ def create_mock_session(
     session.end_date = end_date
     session.parent_id = parent_id
     session.sort_order = sort_order
+    # A live session: the lineage resolver reads a set `retired_at` as retired, and a MagicMock attribute is set.
+    session.retired_at = ""
     return session
 
 
@@ -205,3 +209,42 @@ def create_mock_status_history(
     if person:
         record.expand["person"] = person
     return record
+
+
+def wire_session_lineages(
+    repo: Any,
+    sessions_by_year: dict[int, dict[int, Any]],
+    rows: Iterable[Any] = (),
+) -> None:
+    """Serve the session lineage reads (`fetch_session_lineage_rows`, `fetch_lineage_sessions`) from in-test data.
+
+    `sessions_by_year` is every season's sessions keyed by cm_id; each is re-read as a plain record stamped with the
+    season it is filed under, so a mock session needs no `year` or `retired_at`. `rows` are
+    `bunking.session_lineage.LineageRow`s built in the test, never the private file.
+    """
+    lineage_sessions = [
+        SimpleNamespace(
+            year=year,
+            cm_id=int(cm_id),
+            name=getattr(session, "name", ""),
+            session_type=getattr(session, "session_type", None),
+            start_date=getattr(session, "start_date", None),
+            end_date=getattr(session, "end_date", None),
+            retired_at="",
+        )
+        for year, sessions in sessions_by_year.items()
+        for cm_id, session in sessions.items()
+    ]
+    records = [
+        SimpleNamespace(
+            year=row.year,
+            session_cm_id=row.session_cm_id,
+            lineage_key=row.lineage_key,
+            role=row.role,
+            lineage_season=row.lineage_season or 0,
+            note=row.note,
+        )
+        for row in rows
+    ]
+    repo.fetch_session_lineage_rows = AsyncMock(return_value=records)
+    repo.fetch_lineage_sessions = AsyncMock(return_value=lineage_sessions)

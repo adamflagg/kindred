@@ -25224,7 +25224,7 @@ export type GetHistoricalTrendsApiMetricsHistoricalGetData = {
     /**
      * Session Cm Id
      *
-     * Filter to specific session by CampMinder ID. Matched in each year by cm_id, then alias group, then exact name.
+     * Filter to specific session by CampMinder ID, picked from the newest year's list. Matched in each year by its session lineage.
      */
     session_cm_id?: number | null
     /**

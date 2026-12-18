@@ -252,8 +252,8 @@ async def get_historical_trends(
     session_types: str | None = Query("main,ag,embedded,quest", description="Comma-separated session types to filter"),
     session_cm_id: int | None = Query(
         None,
-        description="Filter to specific session by CampMinder ID. Matched in each year by cm_id, then alias group, "
-        "then exact name.",
+        description="Filter to specific session by CampMinder ID, picked from the newest year's list. Matched in "
+        "each year by its session lineage.",
     ),
     duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
         None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
@@ -266,8 +266,9 @@ async def get_historical_trends(
     Default: last 5 years from current year (based on CAMPMINDER_SEASON_ID).
 
     When session_cm_id is provided, each year is matched with the shared session
-    resolver (``match_session_in_year``): cm_id first, then the alias group, then exact
-    name, so renamed sessions line up. AG cabins are folded in through their parent.
+    resolver: the pick is (the newest year holding the id, the id), and every year finds
+    "the same session" by its session lineage (``docs/reference/session-lineages.md``), so a
+    renamed session lines up through its lineage row. AG cabins are folded in through their parent.
     """
     check_duration_session_exclusive(duration, session_cm_id)
 

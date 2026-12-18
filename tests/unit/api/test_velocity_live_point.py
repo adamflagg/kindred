@@ -14,7 +14,7 @@ import pytest
 
 from api.schemas.velocity import VelocityResponse
 from api.services.velocity_service import VelocityService
-from tests.unit.api.conftest import create_mock_session
+from tests.unit.api.conftest import create_mock_session, wire_session_lineages
 
 YEAR = 2027
 # Priority date 2026-11-03; "today" is 41 days in, a live season.
@@ -95,6 +95,7 @@ def repo() -> Any:
     r.fetch_snapshots_start = AsyncMock(return_value="2026-10-01 10:00:00.000Z")
     # Nothing changed since 3 a.m.: the same counts the last snapshot stored.
     r.fetch_attendees = AsyncMock(return_value=campers(1001, 20, 1) + campers(1002, 10, 100) + campers(1003, 3, 200))
+    wire_session_lineages(r, {YEAR: r.fetch_sessions.return_value})
     return r
 
 

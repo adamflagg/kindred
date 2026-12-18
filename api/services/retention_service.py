@@ -25,15 +25,16 @@ from api.schemas.metrics import (
     RetentionMetricsResponse,
     SessionFlowItem,
 )
-from api.utils.session_aliases import get_alias_group
 from api.utils.session_metrics import (
     BUNK_SESSION_TYPES,
     DISPLAY_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
+    SessionPick,
     compute_first_summer_years,
     fetch_summer_windows,
     get_person_from_expand,
     get_session_from_expand,
+    match_lineage_in_year,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
 )
@@ -55,6 +56,7 @@ from .extractors import (
 )
 from .reconstruction import attendees_at_cutoff
 from .same_point import read_live_same_point, registration_anchor
+from .session_lineage_loader import load_session_pick
 
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
@@ -183,21 +185,26 @@ class RetentionService:
             else cohort_ids_compare & duration_session_ids_compare
         )
 
-        # Resolve session_cm_id per year via alias system. When a session is
-        # renamed across years (e.g. "Session 2b" → "Taste of Camp 2"), the
-        # picker's cm_id may only exist in one year. Resolve to the equivalent
-        # cm_id in the other year so both sides filter correctly.
-        base_session_cm_id, compare_session_cm_id = self._resolve_session_cm_ids(
-            session_cm_id, sessions_base_all, sessions_compare_all
+        # A picked session is the compare year's (the picker lists it; a prior-season read maps the pick onto
+        # its own compare year first). Its session lineage finds it in each year: a renamed session under its
+        # new id, and every part of a program that runs in parts (TLI is one program, 2026-10-14 ruling).
+        base_session_ids, compare_session_ids = self._resolve_session_cm_ids(
+            await load_session_pick(self.repo, compare_year, session_cm_id),
+            base_year,
+            compare_year,
+            sessions_base_all,
+            sessions_compare_all,
+        )
+        picked_ids_base = filtered_ids_base if base_session_ids is None else filtered_ids_base & base_session_ids
+        picked_ids_compare = (
+            filtered_ids_compare if compare_session_ids is None else filtered_ids_compare & compare_session_ids
         )
 
         # Get unique person IDs for base year, filtered by cohort (+ specific session)
-        person_ids_base, _ = self._filter_base_attendees(attendees_base, None, base_session_cm_id, filtered_ids_base)
+        person_ids_base, _ = self._filter_base_attendees(attendees_base, None, None, picked_ids_base)
 
         # Compare-year person IDs, filtered the same way
-        person_ids_compare, _ = self._filter_base_attendees(
-            attendees_compare, None, compare_session_cm_id, filtered_ids_compare
-        )
+        person_ids_compare, _ = self._filter_base_attendees(attendees_compare, None, None, picked_ids_compare)
 
         # "Unfiltered" pools: full summer cohort (window-gated teens included), no cm_id filter.
         # Attendees with no resolvable session (expand missing / cm_id None) are excluded from
@@ -247,9 +254,7 @@ class RetentionService:
         returned_ids_grade = person_ids_base_grade & person_ids_compare
 
         # Base year attendee sessions (cohort + specific session) for session flow
-        _, attendee_sessions_base_filtered = self._filter_base_attendees(
-            attendees_base, None, base_session_cm_id, filtered_ids_base
-        )
+        _, attendee_sessions_base_filtered = self._filter_base_attendees(attendees_base, None, None, picked_ids_base)
 
         # Calculate returned campers
         returned_ids = person_ids_base & person_ids_compare
@@ -355,7 +360,7 @@ class RetentionService:
             attendees_base,
             person_ids_compare_unfiltered,
             sessions_base_all,
-            session_cm_id=base_session_cm_id,
+            picked_cm_ids=base_session_ids,
             aged_out_person_ids=aged_out_person_ids,
             session_cm_ids=filtered_ids_base,
         )
@@ -468,73 +473,32 @@ class RetentionService:
 
     @staticmethod
     def _resolve_session_cm_ids(
-        session_cm_id: int | None,
+        pick: SessionPick | None,
+        base_year: int,
+        compare_year: int,
         sessions_base: dict[int, Any],
         sessions_compare: dict[int, Any],
-    ) -> tuple[int | None, int | None]:
-        """Resolve a session cm_id to per-year equivalents using alias mapping.
+    ) -> tuple[set[int] | None, set[int] | None]:
+        """The picked session's cm_ids in each year, by its session lineage; (None, None) when nothing is picked.
 
-        The session picker uses compare-year cm_ids. When a session is renamed
-        across years (e.g. "Session 2b" in 2025 → "Taste of Camp 2" in 2026),
-        the picker's cm_id only exists in one year. This resolves the alias
-        so each year filters by its own cm_id.
+        A rename is found under its new id (a lineage row ties the two); a program in parts gives every part. A
+        year without the session gives an empty set, so that side counts nobody, never the whole year.
 
         Args:
-            session_cm_id: The cm_id from the session picker (compare-year based), or None.
+            pick: The picked session (its compare-year id), or None.
+            base_year, compare_year: The two seasons.
             sessions_base: All base year sessions keyed by cm_id.
             sessions_compare: All compare year sessions keyed by cm_id.
 
         Returns:
-            Tuple of (base_session_cm_id, compare_session_cm_id).
+            Tuple of (base year cm_ids, compare year cm_ids).
         """
-        if session_cm_id is None:
+        if pick is None:
             return None, None
-
-        # Build name→cm_id lookup for each year
-        name_to_cmid_base: dict[str, int] = {}
-        for cmid, session in sessions_base.items():
-            name = getattr(session, "name", None)
-            if name:
-                name_to_cmid_base[name] = cmid
-
-        name_to_cmid_compare: dict[str, int] = {}
-        for cmid, session in sessions_compare.items():
-            name = getattr(session, "name", None)
-            if name:
-                name_to_cmid_compare[name] = cmid
-
-        # Start with the picker value for both sides
-        base_cm_id: int | None = session_cm_id
-        compare_cm_id: int | None = session_cm_id
-
-        # Look up session name from whichever year has this cm_id
-        session_name: str | None = None
-        if session_cm_id in sessions_compare:
-            session_name = getattr(sessions_compare[session_cm_id], "name", None)
-        elif session_cm_id in sessions_base:
-            session_name = getattr(sessions_base[session_cm_id], "name", None)
-
-        if session_name is None:
-            return base_cm_id, compare_cm_id
-
-        # Get all equivalent names (canonical + aliases)
-        alias_names = get_alias_group(session_name)
-
-        # Resolve base year: find cm_id for any alias name present in base year
-        if session_cm_id not in sessions_base:
-            for name in alias_names:
-                if name in name_to_cmid_base:
-                    base_cm_id = name_to_cmid_base[name]
-                    break
-
-        # Resolve compare year: find cm_id for any alias name present in compare year
-        if session_cm_id not in sessions_compare:
-            for name in alias_names:
-                if name in name_to_cmid_compare:
-                    compare_cm_id = name_to_cmid_compare[name]
-                    break
-
-        return base_cm_id, compare_cm_id
+        return (
+            match_lineage_in_year(sessions_base, pick, base_year),
+            match_lineage_in_year(sessions_compare, pick, compare_year),
+        )
 
     def _build_retention_breakdown[T, M](
         self,
@@ -678,7 +642,7 @@ class RetentionService:
         attendees_base: list[Any],
         person_ids_compare: set[int],
         sessions_base_all: dict[int, Any],
-        session_cm_id: int | None = None,
+        picked_cm_ids: set[int] | None = None,
         aged_out_person_ids: set[int] | None = None,
         session_cm_ids: set[int] | None = None,
     ) -> list[RetentionByPriorSession]:
@@ -692,7 +656,7 @@ class RetentionService:
             attendees_base: Raw base year attendee records (all types, unfiltered).
             person_ids_compare: Compare year person IDs (unfiltered).
             sessions_base_all: All base year sessions (unfiltered).
-            session_cm_id: If set, only show the prior session with this cm_id.
+            picked_cm_ids: If set, only show these prior sessions (the picked session's, by its lineage).
             aged_out_person_ids: Person IDs to exclude (aged out of eligible sessions).
             session_cm_ids: Cohort cm_id set; if set, only include attendees in these
                 sessions (window-gated + optional duration filter).
@@ -746,7 +710,7 @@ class RetentionService:
             session_type = getattr(session, "session_type", None)
             if session_type not in DISPLAY_SESSION_TYPES:
                 continue
-            if session_cm_id is not None and out_sid != session_cm_id:
+            if picked_cm_ids is not None and out_sid not in picked_cm_ids:
                 continue
 
             base_count = len(pid_sets["base"])

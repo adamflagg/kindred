@@ -2,7 +2,7 @@
 
 Owner rulings this pins (2026-10-14 and 2026-10-15 ~22:00 PT):
 - Session fill lists this year's sessions only (#14: a session not offered this year is not drawn), each
-  compared with its own match last year (#15: matched by ``match_session_in_year``, teens by program), so
+  compared with its own match last year (#15: matched by its session lineage, teens by program), so
   the fill total compares only matched sessions. The prior-year figure per matched session lives in one
   function, ``prior_figure_for_session``.
 - PR 8b, the embedded add (#15, #50, #51): a prior-year embedded session with no match this year folds, by
@@ -42,7 +42,13 @@ from api.services.today_service import (
     prior_figure_for_program,
     prior_figure_for_session,
 )
-from tests.unit.api.conftest import create_mock_attendee, create_mock_session, create_mock_status_history
+from bunking.session_lineage import LineageRow, SessionLineages
+from tests.unit.api.conftest import (
+    create_mock_attendee,
+    create_mock_session,
+    create_mock_status_history,
+    wire_session_lineages,
+)
 
 # ---------------------------------------------------------------------------
 # Factories
@@ -188,49 +194,146 @@ PRIOR_COUNTS: dict[tuple[int, str], int] = {
 # ---------------------------------------------------------------------------
 
 
+# 2026 Taste of Camp 1 and 2027 Taste of Camp are one session under two ids: the lineage rows say so (in-test,
+# fictional), a row at the start of each id's run.
+TASTE_ROWS = (LineageRow(2026, 1000101, "SUM:taste-1"), LineageRow(2027, 1000901, "SUM:taste-1"))
+
+
+def _lineages(
+    rows: tuple[LineageRow, ...] = TASTE_ROWS,
+    prior: dict[int, Any] | None = None,
+    current: dict[int, Any] | None = None,
+) -> SessionLineages:
+    sessions = [*(prior or _prior_2026()).values(), *(current or _current_2027()).values()]
+    return SessionLineages(rows, sessions)
+
+
+def _matched() -> dict[int, tuple[int, ...]]:
+    return match_prior_sessions(_current_2027(), _prior_2026(), _lineages(), 2027)
+
+
 class TestMatchPriorSessions:
-    def test_matches_by_id_then_alias_group(self) -> None:
-        matched = match_prior_sessions(_current_2027(), _prior_2026())
-        assert matched[1000200] == 1000200  # same id
-        assert matched[1000901] == 1000101  # Taste of Camp ↔ Taste of Camp 1 (alias group)
-        assert matched[1000401] == 1000401
+    def test_matches_by_kept_id_and_by_lineage_row(self) -> None:
+        matched = _matched()
+        assert matched[1000200] == (1000200,)  # same id
+        assert matched[1000901] == (1000101,)  # Taste of Camp ↔ Taste of Camp 1 (lineage row)
+        assert matched[1000401] == (1000401,)
 
     def test_ag_and_teen_sessions_are_not_matched_one_by_one(self) -> None:
         """AG cabins ride with their parent; teens match by program, not by session."""
-        matched = match_prior_sessions(_current_2027(), _prior_2026())
+        matched = _matched()
         assert 1000211 not in matched
         assert 1000501 not in matched
 
-    def test_an_id_match_wins_a_prior_session_over_a_rename(self) -> None:
-        """Two current sessions landing on one prior session: the one keeping its id keeps it."""
+    def test_a_rename_without_a_row_no_longer_pairs(self) -> None:
+        """No row ties 2027 Taste of Camp to anything: it reads as new, whatever its name. The kept id still pairs."""
         prior = {1000101: create_mock_session(1000101, "Taste of Camp 1", year=2026, session_type="embedded")}
         current = {
             1000101: create_mock_session(1000101, "Taste of Camp 1", year=2027, session_type="embedded"),
             1000901: create_mock_session(1000901, "Taste of Camp", year=2027, session_type="embedded"),
         }
-        matched = match_prior_sessions(current, prior)
-        assert matched == {1000101: 1000101}
+        matched = match_prior_sessions(current, prior, _lineages((), prior, current), 2027)
+        assert matched == {1000101: (1000101,)}
+
+    def test_a_session_last_year_in_parts_pairs_with_every_part(self) -> None:
+        """Last year's program ran as two parts; this year's one session's figure is both of them."""
+        prior = {
+            9100001: create_mock_session(9100001, "Quest North A", year=2026, session_type="quest"),
+            9100002: create_mock_session(9100002, "Quest North B", year=2026, session_type="quest"),
+        }
+        current = {9100003: create_mock_session(9100003, "Quest North", year=2027, session_type="quest")}
+        rows = (
+            LineageRow(2026, 9100001, "QST:north", role="part"),
+            LineageRow(2026, 9100002, "QST:north", role="part"),
+            LineageRow(2027, 9100003, "QST:north"),
+        )
+        assert match_prior_sessions(current, prior, _lineages(rows, prior, current), 2027) == {
+            9100003: (9100001, 9100002)
+        }
+
+    def test_parts_this_year_share_last_years_session_on_one_row(self) -> None:
+        prior = {9100003: create_mock_session(9100003, "Quest North", year=2026, session_type="quest")}
+        current = {
+            9100001: create_mock_session(9100001, "Quest North A", year=2027, session_type="quest"),
+            9100002: create_mock_session(9100002, "Quest North B", year=2027, session_type="quest"),
+        }
+        rows = (
+            LineageRow(2026, 9100003, "QST:north"),
+            LineageRow(2027, 9100001, "QST:north", role="part"),
+            LineageRow(2027, 9100002, "QST:north", role="part"),
+        )
+        # One row only (owner ruling): the lowest id, so last year's session is never counted twice.
+        assert match_prior_sessions(current, prior, _lineages(rows, prior, current), 2027) == {9100001: (9100003,)}
+
+    def test_a_shared_last_year_session_lands_on_the_row_that_kept_its_id(self) -> None:
+        """Two rows this year match one session last year: it counts on the row with its own id, not both."""
+        prior = {9100001: create_mock_session(9100001, "Quest North", year=2026, session_type="quest")}
+        current = {
+            9100001: create_mock_session(9100001, "Quest North A", year=2027, session_type="quest"),
+            9100002: create_mock_session(9100002, "Quest North B", year=2027, session_type="quest"),
+        }
+        rows = (
+            LineageRow(2026, 9100001, "QST:north"),
+            LineageRow(2027, 9100001, "QST:north", role="part"),
+            LineageRow(2027, 9100002, "QST:north", role="part"),
+        )
+        assert match_prior_sessions(current, prior, _lineages(rows, prior, current), 2027) == {9100001: (9100001,)}
+
+    def test_a_kept_id_beats_a_lower_id(self) -> None:
+        prior = {9100002: create_mock_session(9100002, "Quest North", year=2026, session_type="quest")}
+        current = {
+            9100001: create_mock_session(9100001, "Quest North A", year=2027, session_type="quest"),
+            9100002: create_mock_session(9100002, "Quest North B", year=2027, session_type="quest"),
+        }
+        rows = (
+            LineageRow(2026, 9100002, "QST:north"),
+            LineageRow(2027, 9100001, "QST:north", role="part"),
+            LineageRow(2027, 9100002, "QST:north", role="part"),
+        )
+        assert match_prior_sessions(current, prior, _lineages(rows, prior, current), 2027) == {9100002: (9100002,)}
+
+    def test_a_shared_last_year_session_with_no_kept_id_goes_to_the_lowest_id(self) -> None:
+        prior = {9100003: create_mock_session(9100003, "Quest North", year=2026, session_type="quest")}
+        current = {
+            9100002: create_mock_session(9100002, "Quest North B", year=2027, session_type="quest"),
+            9100001: create_mock_session(9100001, "Quest North A", year=2027, session_type="quest"),
+        }
+        rows = (
+            LineageRow(2026, 9100003, "QST:north"),
+            LineageRow(2027, 9100001, "QST:north", role="part"),
+            LineageRow(2027, 9100002, "QST:north", role="part"),
+        )
+        matched = match_prior_sessions(current, prior, _lineages(rows, prior, current), 2027)
+        assert matched == {9100001: (9100003,)}
+        assert sum(len(ids) for ids in matched.values()) == 1  # counts once in the fill total
+
+    def test_a_placeholder_has_no_match(self) -> None:
+        """An empty shell asks for nothing, even with a kept id."""
+        prior = {9100004: create_mock_session(9100004, "Session A", year=2026)}
+        current = {9100004: create_mock_session(9100004, "Session A", year=2027)}
+        rows = (LineageRow(2027, 9100004, "MAIN:session-a", role="placeholder"),)
+        assert match_prior_sessions(current, prior, _lineages(rows, prior, current), 2027) == {}
 
 
 class TestPriorFigureForSession:
     def test_no_match_reads_none(self) -> None:
-        assert prior_figure_for_session(None, _prior_2026(), PRIOR_COUNTS) is None
+        assert prior_figure_for_session((), _prior_2026(), PRIOR_COUNTS) is None
 
     def test_a_session_counts_itself_and_its_ag_cabins(self) -> None:
         """Session 2 in 2026: 256 in the session itself plus 12 in its AG cabin."""
-        assert prior_figure_for_session(1000200, _prior_2026(), PRIOR_COUNTS) == 268
+        assert prior_figure_for_session((1000200,), _prior_2026(), PRIOR_COUNTS) == 268
 
     def test_nothing_is_added_unless_sessions_are_folded_in(self) -> None:
         """Taste of Camp 2 and Session 2b sit inside 2026's Session 2; they count only when passed as folded."""
-        assert prior_figure_for_session(1000200, _prior_2026(), PRIOR_COUNTS) == 256 + 12
+        assert prior_figure_for_session((1000200,), _prior_2026(), PRIOR_COUNTS) == 256 + 12
 
     def test_a_part_reads_one_cabin_group(self) -> None:
-        assert prior_figure_for_session(1000200, _prior_2026(), PRIOR_COUNTS, part="F") == 130
-        assert prior_figure_for_session(1000200, _prior_2026(), PRIOR_COUNTS, part="M") == 126
-        assert prior_figure_for_session(1000200, _prior_2026(), PRIOR_COUNTS, part="AG") == 12
+        assert prior_figure_for_session((1000200,), _prior_2026(), PRIOR_COUNTS, part="F") == 130
+        assert prior_figure_for_session((1000200,), _prior_2026(), PRIOR_COUNTS, part="M") == 126
+        assert prior_figure_for_session((1000200,), _prior_2026(), PRIOR_COUNTS, part="AG") == 12
 
     def test_a_matched_session_with_nobody_reads_zero(self) -> None:
-        assert prior_figure_for_session(1000401, _prior_2026(), {}) == 0
+        assert prior_figure_for_session((1000401,), _prior_2026(), {}) == 0
 
 
 class TestPriorFigureForProgram:
@@ -252,7 +355,7 @@ def _embedded(cm_id: int, name: str, start: str, end: str, session_type: str = "
 
 
 def _matched_prior_ids() -> set[int]:
-    return set(match_prior_sessions(_current_2027(), _prior_2026()).values())
+    return {prior_sid for prior_ids in _matched().values() for prior_sid in prior_ids}
 
 
 class TestFoldEmbeddedSessions:
@@ -305,41 +408,48 @@ class TestFoldedPriorFigure:
 
     def test_a_folded_figure_adds_the_embedded_sessions(self) -> None:
         """2026 Session 2 268 · Taste of Camp 2 58 · 2b 66 (the signed-off tooltip's example)."""
-        assert prior_figure_for_session(1000200, _prior_2026(), PRIOR_COUNTS, folded=self.FOLDED) == 392
+        assert prior_figure_for_session((1000200,), _prior_2026(), PRIOR_COUNTS, folded=self.FOLDED) == 392
 
     def test_each_cabin_group_adds_the_same_group(self) -> None:
         prior = _prior_2026()
-        assert prior_figure_for_session(1000200, prior, PRIOR_COUNTS, part="F", folded=self.FOLDED) == 193
-        assert prior_figure_for_session(1000200, prior, PRIOR_COUNTS, part="M", folded=self.FOLDED) == 187
-        assert prior_figure_for_session(1000200, prior, PRIOR_COUNTS, part="AG", folded=self.FOLDED) == 12
+        assert prior_figure_for_session((1000200,), prior, PRIOR_COUNTS, part="F", folded=self.FOLDED) == 193
+        assert prior_figure_for_session((1000200,), prior, PRIOR_COUNTS, part="M", folded=self.FOLDED) == 187
+        assert prior_figure_for_session((1000200,), prior, PRIOR_COUNTS, part="AG", folded=self.FOLDED) == 12
 
     def test_an_embedded_sessions_ag_cabins_fold_with_it(self) -> None:
         prior = _prior_2026()
         prior[1000206] = create_mock_session(1000206, "Session 2b AG", year=2026, session_type="ag", parent_id=1000202)
         counts = {**PRIOR_COUNTS, (1000206, "F"): 4}
-        assert prior_figure_for_session(1000200, prior, counts, part="AG", folded=self.FOLDED) == 16
-        assert prior_figure_for_session(1000200, prior, counts, folded=self.FOLDED) == 396
+        assert prior_figure_for_session((1000200,), prior, counts, part="AG", folded=self.FOLDED) == 16
+        assert prior_figure_for_session((1000200,), prior, counts, folded=self.FOLDED) == 396
 
 
 class TestPriorBreakdown:
     FOLDED = (1000102, 1000202)
 
     def test_the_main_session_first_then_what_folded_in(self) -> None:
-        parts = prior_breakdown(1000200, self.FOLDED, _prior_2026(), PRIOR_COUNTS)
+        parts = prior_breakdown((1000200,), self.FOLDED, _prior_2026(), PRIOR_COUNTS)
         assert parts is not None
         assert [(p.name, p.prior) for p in parts] == [("Session 2", 268), ("Taste of Camp 2", 58), ("Session 2b", 66)]
 
     def test_a_cabin_group_breaks_down_its_own_figures(self) -> None:
-        parts = prior_breakdown(1000200, self.FOLDED, _prior_2026(), PRIOR_COUNTS, part="F")
+        parts = prior_breakdown((1000200,), self.FOLDED, _prior_2026(), PRIOR_COUNTS, part="F")
         assert parts is not None
         assert [(p.name, p.prior) for p in parts] == [("Session 2", 130), ("Taste of Camp 2", 30), ("Session 2b", 33)]
 
+    def test_a_session_in_parts_breaks_down_by_part(self) -> None:
+        """Last year's match in two parts: the figure is both, and the tooltip names each."""
+        parts = prior_breakdown((1000200, 1000401), (), _prior_2026(), PRIOR_COUNTS)
+        assert parts is not None
+        assert [(p.name, p.prior) for p in parts] == [("Session 2", 268), ("Quest 1", 21)]
+        assert prior_figure_for_session((1000200, 1000401), _prior_2026(), PRIOR_COUNTS) == 289
+
     def test_nothing_folded_has_no_breakdown(self) -> None:
-        assert prior_breakdown(1000200, (), _prior_2026(), PRIOR_COUNTS) is None
+        assert prior_breakdown((1000200,), (), _prior_2026(), PRIOR_COUNTS) is None
 
     def test_a_group_the_folded_sessions_add_nothing_to_has_no_breakdown(self) -> None:
         """No embedded AG cabins: the AG figure is unchanged, so it is a plain figure."""
-        assert prior_breakdown(1000200, self.FOLDED, _prior_2026(), PRIOR_COUNTS, part="AG") is None
+        assert prior_breakdown((1000200,), self.FOLDED, _prior_2026(), PRIOR_COUNTS, part="AG") is None
 
 
 class TestFoldedFillRows:
@@ -350,6 +460,7 @@ class TestFoldedFillRows:
             goals={},
             prior_sessions=_prior_2026(),
             prior_counts=PRIOR_COUNTS,
+            matched=_matched(),
         )
         return {r.session_name: r for r in rows}
 
@@ -423,6 +534,7 @@ class TestBuildSessionFillRows:
             goals=goals if goals is not None else {},
             prior_sessions=_prior_2026(),
             prior_counts=PRIOR_COUNTS,
+            matched=_matched(),
         )
 
     def test_rows_follow_session_order(self) -> None:
@@ -486,6 +598,7 @@ class TestBuildSessionFillRows:
             goals={},
             prior_sessions=_prior_2026(),
             prior_counts=PRIOR_COUNTS,
+            matched=_matched(),
         )
         assert next(r for r in rows if r.session_name == "Session 5").prior is None
 
@@ -505,6 +618,7 @@ class TestBuildSessionFillRows:
             goals={},
             prior_sessions=_prior_2026(),
             prior_counts=PRIOR_COUNTS,
+            matched=_matched(),
         )
         assert next(r for r in rows if r.session_name == "Session 2").beds is None
 
@@ -547,6 +661,7 @@ def _repo_for_fill(prior_dated: list[Any], reg_dates: dict[int, dict[str, str]])
     repo.fetch_capacity_config = AsyncMock(return_value=8)
     repo.fetch_attendees_with_persons = AsyncMock(return_value=[])
     repo.fetch_availability_config = AsyncMock(return_value=[])
+    wire_session_lineages(repo, {2026: prior, 2027: current}, TASTE_ROWS)
     return repo
 
 
@@ -778,6 +893,71 @@ class TestRecentSignupsScope:
         assert result.since == "2027-02-03"
         assert result.today == "2027-02-09"
 
+    @pytest.mark.asyncio
+    async def test_a_pick_of_one_tli_part_lists_every_part_of_its_season(self) -> None:
+        """TLI is one program (2026-10-14 ruling): the pick is (year, cm_id), its lineage reaches every part."""
+        sessions = {
+            9100060: create_mock_session(
+                9100060, "Session 1", year=2027, start_date="2027-06-15", end_date="2027-08-10"
+            ),
+            9100010: create_mock_session(
+                9100010, "Teen Leaders", year=2027, session_type="tli", start_date="2027-06-20", end_date="2027-07-20"
+            ),
+            9100011: create_mock_session(
+                9100011,
+                "Teen Leaders North",
+                year=2027,
+                session_type="tli",
+                start_date="2027-06-20",
+                end_date="2027-07-20",
+            ),
+            9100012: create_mock_session(
+                9100012,
+                "Teen Leaders South",
+                year=2027,
+                session_type="tli",
+                start_date="2027-06-20",
+                end_date="2027-07-20",
+            ),
+        }
+
+        def enrolled(pid: int, sid: int, first: str, last: str) -> Any:
+            a = create_mock_attendee(
+                pid,
+                sid,
+                year=2027,
+                gender="F",
+                first_name=first,
+                last_name=last,
+                enrollment_date="2027-02-09T18:00:00Z",
+            )
+            a.expand["session"] = sessions[sid]
+            return a
+
+        repo = MagicMock()
+        repo.fetch_sessions = AsyncMock(return_value=dict(sessions))
+        repo.fetch_status_history = AsyncMock(return_value=[])
+        repo.fetch_attendees_with_persons = AsyncMock(
+            side_effect=lambda year, status_filter=None: (
+                [enrolled(1000001, 9100011, "Emma", "Johnson"), enrolled(1000002, 9100012, "Liam", "Garcia")]
+                if status_filter == "enrolled"
+                else []
+            )
+        )
+        wire_session_lineages(
+            repo,
+            {2027: sessions},
+            (
+                LineageRow(2027, 9100010, "TLI:teen-leaders"),
+                LineageRow(2027, 9100011, "TLI:teen-leaders", role="part"),
+                LineageRow(2027, 9100012, "TLI:teen-leaders", role="part"),
+            ),
+        )
+
+        result = await TodayService(repo).recent_signups(2027, ["tli"], session_cm_id=9100011, today=TODAY)
+
+        assert sorted(ln.first_name for ln in result.lines) == ["Emma", "Liam"]
+
 
 def _became_waitlisted(pid: int, sid: int, at: str, *, old: str = "applied", new: str = "waitlisted") -> Any:
     """An attendee_status_history row: the camper's status changed to ``new`` at ``at`` (detected_at)."""
@@ -976,6 +1156,7 @@ def _folding_service() -> TodayService:
         return dict(current if year == 2027 else prior)
 
     repo.fetch_sessions = AsyncMock(side_effect=fetch_sessions)
+    wire_session_lineages(repo, {2026: prior, 2027: current}, TASTE_ROWS)
     service = TodayService(repo)
     service._availability = AsyncMock(return_value=_availability_2027())  # type: ignore[method-assign]
     return service

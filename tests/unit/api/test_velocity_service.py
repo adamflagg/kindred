@@ -34,7 +34,8 @@ from api.services.velocity_service import (
     _week_start,
     rollup_daily_to_weekly,
 )
-from tests.unit.api.conftest import create_mock_session
+from bunking.session_lineage import LineageRow
+from tests.unit.api.conftest import create_mock_session, wire_session_lineages
 
 # ============================================================================
 # Test Data Factories
@@ -200,9 +201,11 @@ def _sess(cm_id: int, name: str, year: int, session_type: str = "main", **kw: An
     )
 
 
-def _wire_years(repo, sessions, snapshots=None, attendees=None, transitions=None):
+def _wire_years(repo, sessions, snapshots=None, attendees=None, transitions=None, lineage_rows=()):
     """Wire a mock repo like the SQL one: per-year data, session_types and session_cm_id
-    honoured on sessions/snapshots, attendees returned for the whole year."""
+    honoured on sessions/snapshots, attendees returned for the whole year, and the session
+    lineage reads from the same sessions plus any in-test lineage rows."""
+    wire_session_lineages(repo, sessions, lineage_rows)
     snapshots = snapshots or {}
     attendees = attendees or {}
     transitions = transitions or {}
@@ -595,6 +598,7 @@ class TestVelocitySessionFilter:
             create_mock_snapshot("2026-01-12", 1002, 2026, enrolled=25),
         ]
 
+        wire_session_lineages(mock_repository, {2026: mock_repository.fetch_sessions.return_value})
         result = await service.get_velocity(year=2026, session_cm_id=1001)
 
         # Combined should reflect only session 1001
@@ -630,8 +634,8 @@ class TestVelocitySessionFilter:
         assert [s.session_cm_id for s in result.prior_year_session_summaries] == [1001]
 
     @pytest.mark.asyncio
-    async def test_prior_overlay_resolves_renamed_session_via_alias(self, service, mock_repository):
-        """2026 "Taste of Camp 1" (new cm_id) is 2025's "Taste of Camp" (alias group)."""
+    async def test_prior_overlay_resolves_renamed_session_through_its_lineage_row(self, service, mock_repository):
+        """2026 "Taste of Camp 1" (new cm_id) is 2025's "Taste of Camp" through a lineage row."""
         _wire_years(
             mock_repository,
             sessions={
@@ -648,6 +652,7 @@ class TestVelocitySessionFilter:
                     create_mock_snapshot("2025-01-06", 1000104, 2025, enrolled=90),
                 ],
             },
+            lineage_rows=(LineageRow(2025, 1000103, "SUM:taste"), LineageRow(2026, 1000802, "SUM:taste")),
         )
 
         result = await service.get_velocity(year=2026, session_cm_id=1000802, compare_years=[2025])
@@ -655,6 +660,112 @@ class TestVelocitySessionFilter:
         assert [p.year for p in result.prior_years] == [2025]
         assert result.prior_years[0].weekly[-1].enrolled == 11
         assert [s.session_cm_id for s in result.prior_year_session_summaries] == [1000103]
+
+    @pytest.mark.asyncio
+    async def test_prior_overlay_absent_for_a_new_id_with_last_years_name_and_no_row(self, service, mock_repository):
+        """The exact-name fallback is gone (session lineages PR2): an unreviewed new id has no prior line."""
+        _wire_years(
+            mock_repository,
+            sessions={
+                2026: {9100031: _sess(9100031, "Session B", 2026)},
+                2025: {9100030: _sess(9100030, "Session B", 2025)},
+            },
+            snapshots={
+                2026: [create_mock_snapshot("2026-01-05", 9100031, 2026, enrolled=20)],
+                2025: [create_mock_snapshot("2025-01-06", 9100030, 2025, enrolled=11)],
+            },
+        )
+
+        result = await service.get_velocity(year=2026, session_cm_id=9100031, compare_years=[2025])
+
+        assert result.prior_years == []
+
+    @staticmethod
+    def _wire_teen_parts(repo: Any) -> None:
+        """A teen program: one session in 2024, a parent and two routes (parts) in 2025, one new id in 2026."""
+        sessions = {
+            2026: {
+                1001: _sess(1001, "Session 1", 2026),
+                9100013: _sess(9100013, "Teen Program", 2026, "tli", start_date="2026-06-20", end_date=None),
+            },
+            2025: {
+                1001: _sess(1001, "Session 1", 2025),
+                9100010: _sess(9100010, "Teen Program 2025", 2025, "tli", start_date="2025-06-20", end_date=None),
+                9100011: _sess(9100011, "Teen Route North", 2025, "tli", start_date="2025-06-21", end_date=None),
+                9100012: _sess(9100012, "Teen Route South", 2025, "tli", start_date="2025-06-22", end_date=None),
+            },
+            2024: {
+                1001: _sess(1001, "Session 1", 2024),
+                9100009: _sess(9100009, "Teen Program 2024", 2024, "tli", start_date="2024-06-20", end_date=None),
+            },
+        }
+        for year_sessions in sessions.values():
+            for session in year_sessions.values():
+                if session.end_date is None:
+                    session.end_date = f"{session.start_date[:4]}-07-20"
+        _wire_years(
+            repo,
+            sessions=sessions,
+            snapshots={
+                2026: [create_mock_snapshot("2026-01-05", 9100013, 2026, enrolled=30)],
+                2025: [
+                    create_mock_snapshot("2025-01-06", 9100010, 2025, enrolled=1),
+                    create_mock_snapshot("2025-01-06", 9100011, 2025, enrolled=10),
+                    create_mock_snapshot("2025-01-06", 9100012, 2025, enrolled=12),
+                ],
+                2024: [create_mock_snapshot("2024-01-08", 9100009, 2024, enrolled=25)],
+            },
+            lineage_rows=(
+                LineageRow(2024, 9100009, "TEEN:tli"),
+                LineageRow(2025, 9100010, "TEEN:tli", role="part"),
+                LineageRow(2025, 9100011, "TEEN:tli", role="part"),
+                LineageRow(2025, 9100012, "TEEN:tli", role="part"),
+                LineageRow(2026, 9100013, "TEEN:tli"),
+            ),
+        )
+
+    @pytest.mark.asyncio
+    async def test_a_session_whose_prior_season_ran_in_parts_compares_with_every_part(self, service, mock_repository):
+        """TLI is one program (2026-10-14 ruling): 2026's one session's prior line is 2025's parent plus routes."""
+        self._wire_teen_parts(mock_repository)
+
+        result = await service.get_velocity(year=2026, session_cm_id=9100013, compare_years=[2025])
+
+        assert [p.year for p in result.prior_years] == [2025]
+        assert result.prior_years[0].weekly[-1].enrolled == 1 + 10 + 12
+        match = {s.session_cm_id: s.current_session_cm_id for s in result.prior_year_session_summaries}
+        assert match == {9100010: 9100013, 9100011: 9100013, 9100012: 9100013}
+
+    @pytest.mark.asyncio
+    async def test_a_pick_of_one_part_reads_every_part_and_the_prior_whole(self, service, mock_repository):
+        """A pick of the 2025 parent (nobody enrolled) reads both routes too, and 2024's one session is its prior."""
+        self._wire_teen_parts(mock_repository)
+
+        result = await service.get_velocity(year=2025, session_cm_id=9100010, compare_years=[2024])
+
+        assert result.combined.weekly[-1].enrolled == 1 + 10 + 12
+        assert [p.year for p in result.prior_years] == [2024]
+        assert result.prior_years[0].weekly[-1].enrolled == 25
+
+    @pytest.mark.asyncio
+    async def test_a_placeholder_pick_has_no_prior_line(self, service, mock_repository):
+        """An empty shell is never "the same session" as anything, even under a kept id."""
+        _wire_years(
+            mock_repository,
+            sessions={
+                2026: {9100020: _sess(9100020, "Session C", 2026)},
+                2025: {9100020: _sess(9100020, "Session C", 2025)},
+            },
+            snapshots={
+                2026: [create_mock_snapshot("2026-01-05", 9100020, 2026, enrolled=0)],
+                2025: [create_mock_snapshot("2025-01-06", 9100020, 2025, enrolled=40)],
+            },
+            lineage_rows=(LineageRow(2026, 9100020, "MAIN:session-c", role="placeholder"),),
+        )
+
+        result = await service.get_velocity(year=2026, session_cm_id=9100020, compare_years=[2025])
+
+        assert result.prior_years == []
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("metric", ["enrollment", "cancellation"])
@@ -1749,6 +1860,7 @@ class TestCancellationVelocityCurves:
         ]
 
         # Scoped to Session 1 — only person 101 has a cancellation in Session 1
+        wire_session_lineages(mock_repository, {2026: mock_repository.fetch_sessions.return_value})
         result = await service.get_velocity(year=2026, metric="cancellation", session_cm_id=1001)
 
         assert result.session_swap_count == 1
@@ -1773,6 +1885,7 @@ class TestCancellationVelocityCurves:
             create_mock_attendee_with_date(102, 1002, "2026-01-10", status="enrolled"),
         ]
 
+        wire_session_lineages(mock_repository, {2026: mock_repository.fetch_sessions.return_value})
         result = await service.get_velocity(year=2026, metric="cancellation", session_cm_id=1001)
 
         assert result.session_swap_count == 2
@@ -3129,6 +3242,7 @@ class TestEnrollmentGenderFromSnapshots:
             ),
         ]
 
+        wire_session_lineages(mock_repository, {2026: mock_repository.fetch_sessions.return_value})
         result = await service.get_velocity(year=2026, session_cm_id=1001, split_by_gender=True)
 
         m_curve = next(c for c in result.by_gender if c.gender == "M")
@@ -5405,7 +5519,7 @@ class TestVelocityPriorSessionMatch:
     """Row 20: each prior session names the current-year session it is the same as."""
 
     @pytest.mark.asyncio
-    async def test_current_session_cm_id_same_id_alias_and_unmatched(self, service, mock_repository):
+    async def test_current_session_cm_id_same_id_lineage_row_and_unmatched(self, service, mock_repository):
         from datetime import date
 
         _wire_years(
@@ -5426,11 +5540,33 @@ class TestVelocityPriorSessionMatch:
                 2026: [create_mock_snapshot("2025-11-02", sid, 2026, enrolled=10) for sid in (1001, 1000802, 7001)],
                 2025: [create_mock_snapshot("2024-11-02", sid, 2025, enrolled=8) for sid in (1001, 1000103, 2001)],
             },
+            lineage_rows=(LineageRow(2025, 1000103, "SUM:taste"), LineageRow(2026, 1000802, "SUM:taste")),
         )
         result = await service.get_velocity(year=2026, compare_years=[2025], today=date(2026, 1, 20))
 
         match = {s.session_cm_id: s.current_session_cm_id for s in result.prior_year_session_summaries}
         assert match == {1001: 1001, 1000103: 1000802, 2001: None}
+
+    @pytest.mark.asyncio
+    async def test_a_rename_without_a_row_names_no_current_session(self, service, mock_repository):
+        """Session lineages PR2: a new id is not last year's session by its name; only a lineage row pairs it."""
+        from datetime import date
+
+        _wire_years(
+            mock_repository,
+            sessions={
+                2026: {9100031: _sess(9100031, "Session B", 2026)},
+                2025: {9100030: _sess(9100030, "Session B", 2025)},
+            },
+            snapshots={
+                2026: [create_mock_snapshot("2025-11-02", 9100031, 2026, enrolled=10)],
+                2025: [create_mock_snapshot("2024-11-02", 9100030, 2025, enrolled=8)],
+            },
+        )
+        result = await service.get_velocity(year=2026, compare_years=[2025], today=date(2026, 1, 20))
+
+        match = {s.session_cm_id: s.current_session_cm_id for s in result.prior_year_session_summaries}
+        assert match == {9100030: None}
 
 
 class TestVelocityCancellationCoverage:

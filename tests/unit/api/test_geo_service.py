@@ -128,6 +128,7 @@ def _make_session_record(
     record.end_date = end_date
     record.session_type = session_type
     record.year = year
+    record.retired_at = ""  # live: the session lineage resolver reads a set retired_at as retired
     return record
 
 
@@ -2973,14 +2974,18 @@ class TestGeoSessionScopeUsesResolver:
             mk(1401, "family", "Family Camp", "2025-09-04", "2025-09-07"),
         ]
 
-    def _wire(self, mock_pb: MagicMock) -> list[str]:
-        sessions = self._sessions()
+    def _wire(
+        self, mock_pb: MagicMock, sessions: list[Mock] | None = None, lineage_rows: list[Any] | None = None
+    ) -> list[str]:
+        sessions = sessions if sessions is not None else self._sessions()
         filters: list[str] = []
 
         def router(name: str) -> MagicMock:
             coll = MagicMock()
             if name == "camp_sessions":
                 coll.get_full_list.return_value = sessions
+            elif name == "session_lineages":
+                coll.get_full_list.return_value = lineage_rows or []
             else:
 
                 def grab(**kwargs: Any) -> list[Mock]:
@@ -3008,6 +3013,35 @@ class TestGeoSessionScopeUsesResolver:
         await GeoService(pb)._fetch_active_person_pb_ids(2025, ["main", "ag"], session_cm_id=1001)
 
         assert self._ids(filters[0]) == {1001, 1101}
+
+    @pytest.mark.asyncio
+    async def test_a_pick_of_one_tli_part_covers_every_part_of_its_season(self) -> None:
+        """TLI is one program (2026-10-14 ruling): the pick is (year, cm_id) and reaches every part by its lineage."""
+        from types import SimpleNamespace
+
+        from api.services.geo_service import GeoService
+
+        def mk(cm_id: int, stype: str, start: str, end: str) -> Mock:
+            rec = _make_session_record(cm_id, start, end, stype, 2025)
+            rec.name = f"Session {cm_id}"
+            rec.parent_id = None
+            return rec
+
+        sessions = [
+            mk(9100060, "main", "2025-06-15", "2025-08-10"),
+            mk(9100010, "tli", "2025-06-20", "2025-07-20"),
+            mk(9100011, "tli", "2025-06-20", "2025-07-20"),
+            mk(9100012, "tli", "2025-06-20", "2025-07-20"),
+        ]
+        rows = [
+            SimpleNamespace(year=2025, session_cm_id=cm_id, lineage_key="TLI:teen-leaders", role=role)
+            for cm_id, role in ((9100010, "member"), (9100011, "part"), (9100012, "part"))
+        ]
+        pb = MagicMock()
+        filters = self._wire(pb, sessions, rows)
+        await GeoService(pb)._fetch_active_person_pb_ids(2025, ["tli"], session_cm_id=9100011)
+
+        assert self._ids(filters[0]) == {9100010, 9100011, 9100012}
 
     @pytest.mark.asyncio
     async def test_active_teen_types_are_summer_window_gated(self) -> None:

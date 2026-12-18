@@ -149,8 +149,21 @@ row has reviewed. It only logs; it never stops a boot or a sync.
 | `not_loaded` | The table is empty: WARN `session lineages not loaded; renamed sessions read as new`, once. |
 
 Each unreviewed finding is one WARN with `year`, `cm_id`, `name` and `kind`;
-a closing INFO line carries the counts. Admin > Sync shows the same findings on the Sessions card, read from `GET /api/custom/lineage/audit` (gated on `bunking.manage`; it returns session ids and names from `camp_sessions`, never file values, and only a count of rows without a session). "Reviewed" means a row exists. To
+a closing INFO line carries the counts. `GET /api/custom/lineage/audit` returns the same findings (gated on `bunking.manage`; it returns session ids and names from `camp_sessions`, never file values, and only a count of rows without a session). Admin > Sync's Sessions card reads it for one thing only: an amber **Session matching list not loaded** line when the table is empty. It lists no unmatched sessions; the log WARNs above are where they are named. "Reviewed" means a row exists. To
 record that a new session is genuinely new, add a row for it with its own key.
+
+## Who reads it
+
+**Summer metrics** (`api/utils/session_metrics.py`): a picked session is
+`SessionPick(year, cm_id)`, the season whose list it was picked from and its id.
+`match_lineage_in_year` finds it in any other season, and every page that
+compares seasons goes through it: the scope of every pick-a-session page, Today's
+rows, Velocity's prior line and session summaries, Forecast's row priors, and
+Retention's pick. A pick of one `part` reaches every part at that position (a
+program in parts is one program), so several sessions can answer, and their
+figures add up. A session with no row and a new id reads as new, whatever its
+name: name matching is gone, and the audit's log WARN names the session so a row
+can be added.
 
 ## Checking the file
 

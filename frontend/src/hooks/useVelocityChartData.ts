@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import type { PriorYearSessionSummary, VelocityResponse } from '../types/velocity'
-import { resolveSessionAlias } from '../utils/sessionAliases'
+import type { VelocityResponse } from '../types/velocity'
+import { buildPriorSessionMap } from './mergePriorSummaries'
 import {
   sortSessionDataByCampThenQuest,
   buildSessionDateLookup,
@@ -341,20 +341,12 @@ export function useVelocityChartData(
   }, [dailyChartData])
 
   // Comparison year's session summaries, keyed by the current session they match
-  // (`current_session_cm_id`), falling back to the canonical name when there is no match id.
-  const priorSessionMap = useMemo(() => {
-    const map = new Map<number | string, PriorYearSessionSummary>()
-    if (comparisonYear == null) return map
-    for (const summary of data?.prior_year_session_summaries ?? []) {
-      if (summary.year !== comparisonYear) continue
-      if (summary.current_session_cm_id != null) {
-        map.set(summary.current_session_cm_id, summary)
-      } else if (summary.session_name) {
-        map.set(resolveSessionAlias(summary.session_name), summary)
-      }
-    }
-    return map
-  }, [data?.prior_year_session_summaries, comparisonYear])
+  // (`current_session_cm_id`), falling back to the canonical name when there is no match id; several
+  // prior sessions matching one current session (a parent plus routes) are summed.
+  const priorSessionMap = useMemo(
+    () => buildPriorSessionMap(data?.prior_year_session_summaries ?? [], comparisonYear),
+    [data?.prior_year_session_summaries, comparisonYear]
+  )
 
   // Build prior year week map for delta table, from the comparison year
   const priorWeekMap = useMemo(() => {

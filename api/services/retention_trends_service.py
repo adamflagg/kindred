@@ -30,6 +30,7 @@ from api.utils.session_metrics import (
     compute_first_summer_years,
     fetch_summer_windows,
     filter_attendees_by_session,
+    newest_year_with_session,
     resolve_scope_ids,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
@@ -49,6 +50,7 @@ from .extractors import (
 )
 from .reconstruction import attendees_at_cutoff
 from .same_point import read_live_same_point, registration_anchor
+from .session_lineage_loader import load_session_pick
 
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
@@ -110,25 +112,22 @@ class RetentionTrendsService:
         # Fetch data for all years in parallel
         data_by_year = await self._fetch_all_years_data(years)
 
-        # The picked session's name, from the newest year that has its cm_id, so a
-        # renamed session is found in earlier years (#3208 row 9).
-        reference_name: str | None = None
+        # The pick is (the newest year holding its id, the id): the picker lists the viewed season, `current_year`.
+        # Every year finds "the same session" by its lineage, so a renamed session lines up (#3208 row 9).
+        pick = None
         if session_cm_id is not None:
-            for year in reversed(years):
-                picked = data_by_year[year]["sessions"].get(session_cm_id)
-                if picked is not None:
-                    reference_name = getattr(picked, "name", None)
-                    break
+            picked_year = newest_year_with_session({y: data_by_year[y]["sessions"] for y in years}, session_cm_id)
+            pick = await load_session_pick(self.repo, picked_year or current_year, session_cm_id)
 
         # Scope each year through the one session resolver: type membership, the
-        # teen summer window, duration, and the picked session (matched by id, alias
-        # or name, with its AG cabins).
+        # teen summer window, duration, and the picked session (matched by its
+        # lineage, with its AG cabins).
         for year in years:
             year_data = data_by_year[year]
             attendees = year_data["attendees"]
             sessions = year_data["sessions"]
 
-            cohort_ids = resolve_scope_ids(sessions, session_types, session_cm_id, duration, reference_name)
+            cohort_ids = resolve_scope_ids(sessions, session_types, pick, duration, year=year)
             year_data["cohort_ids"] = cohort_ids
 
             attendees = filter_attendees_by_session(attendees, None, session_cm_ids=cohort_ids)

@@ -5,10 +5,11 @@ summer enrollment metrics across registration and retention services.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from api.utils.session_aliases import get_alias_group
+from bunking.session_lineage import SessionLineages
 
 # Session types for UI display: session dropdowns, session breakdown charts
 # These are sessions that appear in user-facing session selection.
@@ -198,44 +199,51 @@ def resolve_cohort_session_ids(sessions: dict[int, Any], requested_types: list[s
 _MATCHABLE_SESSION_TYPES = tuple(t for t in DISPLAY_SESSION_TYPES if t != "ag")
 
 
-def match_session_in_year(
-    sessions: Mapping[int, Any],
-    session_cm_id: int,
-    reference_name: str | None = None,
-) -> int | None:
-    """Find "the same session" in one year's sessions, or None.
+@dataclass(frozen=True)
+class SessionPick:
+    """A session picked on a summer metrics page: the season whose list it was picked from, and its cm_id.
 
-    Matches by cm_id first (CampMinder keeps most session ids across years), then
-    by the alias group of ``reference_name`` (renamed sessions get new ids, see
-    ``session_aliases.py``), then by exact name. Only summer display types other
-    than AG are candidates, so a Family Camp, adult, B*Mitzvah or Hebrew session
-    can never be the match, whatever its id or name (#2435 / #2455).
-
-    Args:
-        sessions: One year's sessions keyed by cm_id.
-        session_cm_id: The picked session's cm_id (from whichever year it was picked in).
-        reference_name: The picked session's name, used when the id is absent this year.
+    CampMinder reuses ids across seasons, so a bare id is ambiguous: ``(year, cm_id)`` names one session. The
+    lineage resolver answers "the same session" in every other season (``docs/reference/session-lineages.md``).
+    Build ``lineages`` once per request (``api.services.session_lineage_loader.load_session_pick``).
     """
-    candidates = {
-        int(cm_id): s for cm_id, s in sessions.items() if getattr(s, "session_type", None) in _MATCHABLE_SESSION_TYPES
-    }
-    if int(session_cm_id) in candidates:
-        return int(session_cm_id)
-    if not reference_name:
-        return None
-    for name in (*get_alias_group(reference_name), reference_name):
-        for cm_id, s in candidates.items():
-            if getattr(s, "name", None) == name:
-                return cm_id
-    return None
+
+    year: int
+    cm_id: int
+    lineages: SessionLineages
+
+
+def match_lineage_in_year(sessions: Mapping[int, Any], pick: SessionPick, year: int) -> set[int]:
+    """The cm_ids in ``year``'s ``sessions`` that are the picked session; empty when there is none.
+
+    ``same_session_in`` gives every member/part of the pick's lineage at position ``year``, so a pick of one part (or
+    of a season's single session) reaches every part at that position: "TLI is one program" (2026-10-14 ruling).
+    A placeholder or duplicate pick, and a pick that is not a live session of its own season, match nothing. Only the
+    summer types a pick can match are kept (AG rides with its parent, see ``resolve_scope_ids``).
+
+    Summer metrics count by CampMinder season, so a match is kept only when it is FILED in ``year``. The resolver
+    returns sessions by lineage position, which differs from the filed year only through ``lineage_season``, and
+    that is used for the winter retreat alone (type ``teen``, which is not a summer type and cannot be picked on
+    these pages). The check keeps a neighbouring season's session out even if that ever changes.
+    """
+    matched: set[int] = set()
+    for session in pick.lineages.same_session_in(pick.year, pick.cm_id, year):
+        cm_id = int(session.cm_id)
+        if int(session.year) != year:
+            continue
+        target = sessions.get(cm_id)
+        if target is not None and getattr(target, "session_type", None) in _MATCHABLE_SESSION_TYPES:
+            matched.add(cm_id)
+    return matched
 
 
 def resolve_scope_ids(
     sessions: Mapping[int, Any],
     session_types: Sequence[str] | None,
-    session_cm_id: int | None = None,
+    pick: SessionPick | None = None,
     duration: str | None = None,
-    reference_name: str | None = None,
+    *,
+    year: int | None = None,
 ) -> set[int]:
     """The session cm_ids a summer metric counts for one year: the one session resolver.
 
@@ -246,17 +254,17 @@ def resolve_scope_ids(
        other non-summer programs never enter), with the teen summer window
        applied to SCIT/TLI (``resolve_cohort_session_ids``).
     2. The duration category, when given.
-    3. A single session, when given: matched in this year by
-       :func:`match_session_in_year`, plus its AG cabins. No match means an empty
-       scope, never the whole year.
+    3. A picked session, when given: "the same session" in this year by its
+       lineage (:func:`match_lineage_in_year`), plus each match's AG cabins. No
+       match means an empty scope, never the whole year.
 
     Args:
         sessions: ALL of the year's sessions keyed by cm_id. Must include the
             ``main`` sessions, which define the teen summer window.
         session_types: Requested types; None means all summer.
-        session_cm_id: Optional picked session.
+        pick: Optional picked session (its own season and cm_id, with the resolver).
         duration: Optional duration category ("1-week", ...).
-        reference_name: The picked session's name, for matching in another year.
+        year: The season ``sessions`` belong to. Required with ``pick``.
     """
     if session_types is None:
         scope = resolve_cohort_session_ids(dict(sessions), None)
@@ -269,13 +277,30 @@ def resolve_scope_ids(
     if duration:
         scope &= resolve_duration_sessions(dict(sessions), duration)
 
-    if session_cm_id is not None:
-        matched = match_session_in_year(sessions, session_cm_id, reference_name)
-        if matched is None:
+    if pick is not None:
+        if year is None:
+            raise ValueError("resolve_scope_ids needs the year it reads when a session is picked")
+        matched = match_lineage_in_year(sessions, pick, year)
+        if not matched:
             return set()
-        scope &= {matched, *find_ag_sessions_for_parent(dict(sessions), matched)}
+        with_ag = set(matched)
+        for cm_id in matched:
+            with_ag |= find_ag_sessions_for_parent(dict(sessions), cm_id)
+        scope &= with_ag
 
     return scope
+
+
+def newest_year_with_session(sessions_by_year: Mapping[int, Mapping[int, Any]], cm_id: int) -> int | None:
+    """The newest season in ``sessions_by_year`` whose sessions hold ``cm_id``, None when none does.
+
+    For an endpoint that reads a span of seasons ending at the viewed one (Trends, Retention trends): the picker lists
+    the viewed season, so the newest season holding the id is the one it was picked in.
+    """
+    for year in sorted(sessions_by_year, reverse=True):
+        if cm_id in sessions_by_year[year]:
+            return year
+    return None
 
 
 async def fetch_summer_windows(repo: Any, years: Iterable[int]) -> dict[int, tuple[str, str] | None]:

@@ -44,12 +44,14 @@ from api.services.reconstruction import (
     reconstruct_daily_multi,
 )
 from api.services.same_point import read_live_same_point, season_end
+from api.services.session_lineage_loader import load_session_lineages
 from api.services.today_service import fold_embedded_sessions
 from api.utils.session_metrics import (
+    SessionPick,
     build_ag_parent_map,
     get_person_from_expand,
     get_session_from_expand,
-    match_session_in_year,
+    match_lineage_in_year,
     resolve_scope_ids,
 )
 from api.utils.session_swap import detect_session_swaps
@@ -57,6 +59,8 @@ from bunking.gender_identity import IDENTITY_GROUPS, NO_ANSWER, identity_group
 from bunking.logging_config import get_logger
 
 if TYPE_CHECKING:
+    from bunking.session_lineage import SessionLineages
+
     from .metrics_repository import MetricsRepository
 
 
@@ -688,11 +692,23 @@ class VelocityService:
         # teen summer window. It scopes by type, window, duration and the picked
         # session (with its AG cabins); every build below sees only that scope.
         all_sessions = await self.repo.fetch_sessions(year)
-        scope = resolve_scope_ids(all_sessions, session_types, session_cm_id, duration)
+        # The pick is (year, session_cm_id): the picker lists `year`'s sessions. Its lineage finds it in every
+        # compare year, and a pick of one TLI part reaches every part of a season (2026-10-14 ruling). The compare
+        # years' session summaries name their current session by lineage too, so a compare read loads it as well.
+        lineages: SessionLineages | None = None
+        if session_cm_id is not None or compare_years:
+            lineages = await load_session_lineages(self.repo)
+        pick = (
+            SessionPick(year=year, cm_id=int(session_cm_id), lineages=lineages)
+            if session_cm_id is not None and lineages is not None
+            else None
+        )
+        scope = resolve_scope_ids(all_sessions, session_types, pick, duration, year=year)
         sessions = {sid: s for sid, s in all_sessions.items() if sid in scope}
-        picked = all_sessions.get(session_cm_id) if session_cm_id is not None else None
-        reference_name = getattr(picked, "name", None)
         ag_parent_map = build_ag_parent_map(sessions)
+        # The scope IS the pick (every part of it, with its AG cabins), so the curve builders narrow by `sessions`
+        # and never by one id: a pick of one part draws the whole program.
+        curve_session: int | None = None
 
         # Ruling 10: "today" is the camp date (9am PT boundary), as Forecast reads it, not the UTC date.
         ref_today = today or get_camp_today()
@@ -722,10 +738,10 @@ class VelocityService:
         # Build curves for the primary year (dispatch by metric type)
         if metric == "cancellation":
             result = await self._build_cancellation_curves(
-                ctx, sessions, ag_parent_map, session_cm_id, cancellations=cancellations
+                ctx, sessions, ag_parent_map, curve_session, cancellations=cancellations
             )
         else:
-            result = await self._build_curves(ctx, sessions, ag_parent_map, session_cm_id, snapshots=snapshots)
+            result = await self._build_curves(ctx, sessions, ag_parent_map, curve_session, snapshots=snapshots)
 
         combined = result.combined
         by_session = result.by_session
@@ -741,7 +757,7 @@ class VelocityService:
                 ctx,
                 sessions,
                 ag_parent_map,
-                session_cm_id,
+                curve_session,
                 metric=metric,
                 cancellations=cancellations,
                 snapshots=snapshots,
@@ -749,14 +765,14 @@ class VelocityService:
         elif split_by_gender:
             if metric == "cancellation":
                 by_gender, session_gender_breakdown = await self._build_cancellation_gender_curves(
-                    ctx, sessions, ag_parent_map, session_cm_id, cancellations=cancellations
+                    ctx, sessions, ag_parent_map, curve_session, cancellations=cancellations
                 )
             else:
                 by_gender, session_gender_breakdown = await self._build_gender_curves(
                     ctx,
                     sessions,
                     ag_parent_map,
-                    session_cm_id,
+                    curve_session,
                     combined_daily=combined.daily,
                     snapshots=snapshots,
                 )
@@ -809,15 +825,12 @@ class VelocityService:
                 prior_year_season_starts[prior_year] = prior_season_start.strftime("%Y-%m-%d")
                 prior_season_end = _season_end(prior_season_start)
                 prior_all = await self.repo.fetch_sessions(prior_year)
-                prior_scope = resolve_scope_ids(prior_all, session_types, session_cm_id, duration, reference_name)
+                prior_scope = resolve_scope_ids(prior_all, session_types, pick, duration, year=prior_year)
                 prior_sessions = {sid: s for sid, s in prior_all.items() if sid in prior_scope}
-                prior_cm_id: int | None = None
-                if session_cm_id is not None:
-                    # "No match means no line": a picked session the prior year does not
-                    # have is absent from the response, never padded with the whole year.
-                    prior_cm_id = match_session_in_year(prior_all, session_cm_id, reference_name)
-                    if prior_cm_id is None or not prior_sessions:
-                        continue
+                if session_cm_id is not None and not prior_sessions:
+                    # "No match means no line": a picked session the prior year does not have (by its
+                    # lineage) is absent from the response, never padded with the whole year.
+                    continue
                 prior_ag_map = build_ag_parent_map(prior_sessions)
                 prior_ctx = SeasonContext(
                     year=prior_year,
@@ -831,14 +844,14 @@ class VelocityService:
                         prior_ctx,
                         prior_sessions,
                         prior_ag_map,
-                        session_cm_id=prior_cm_id,
+                        session_cm_id=curve_session,
                     )
                 else:
                     prior_result = await self._build_curves(
                         prior_ctx,
                         prior_sessions,
                         prior_ag_map,
-                        session_cm_id=prior_cm_id,
+                        session_cm_id=curve_session,
                     )
                 # Decision 45: prior registrations are dated the NEXT day, so on the priority day (offset 0)
                 # the prior year is read through its second day too. Only the prior side moves.
@@ -877,7 +890,11 @@ class VelocityService:
                 )
 
                 # Build prior year session summaries
-                current_by_prior_sid = self._current_session_by_prior_sid(sessions, prior_all)
+                current_by_prior_sid = (
+                    self._current_session_by_prior_sid(sessions, prior_all, lineages, year, prior_year)
+                    if lineages is not None
+                    else {}
+                )
                 summaries = self._build_prior_session_summaries(
                     prior_year,
                     prior_result,
@@ -890,9 +907,9 @@ class VelocityService:
                 # PR 12, ruling #97: where each retired embedded session would fold (Today's rule, reused).
                 folds_into: dict[int, int] = {}
                 for host, folded in fold_embedded_sessions(prior_sessions, set(current_by_prior_sid)).items():
-                    current_host = current_by_prior_sid.get(host)
-                    if current_host is not None:
-                        folds_into.update(dict.fromkeys(folded, current_host))
+                    current_hosts = current_by_prior_sid.get(host)
+                    if current_hosts:
+                        folds_into.update(dict.fromkeys(folded, min(current_hosts)))
                 for summary in summaries:
                     if summary.session_cm_id is not None:
                         summary.folds_into_session_cm_id = folds_into.get(summary.session_cm_id)
@@ -900,7 +917,7 @@ class VelocityService:
 
                 if identity:
                     prior_gender_curves, _, prior_fallbacks = await self._build_identity_curves(
-                        prior_ctx, prior_sessions, prior_ag_map, prior_cm_id, metric=metric
+                        prior_ctx, prior_sessions, prior_ag_map, curve_session, metric=metric
                     )
                     prior_year_by_gender.extend(prior_gender_curves)
                     if prior_fallbacks:
@@ -911,14 +928,14 @@ class VelocityService:
                             prior_ctx,
                             prior_sessions,
                             prior_ag_map,
-                            session_cm_id=prior_cm_id,
+                            session_cm_id=curve_session,
                         )
                     else:
                         prior_gender_curves, _ = await self._build_gender_curves(
                             prior_ctx,
                             prior_sessions,
                             prior_ag_map,
-                            session_cm_id=prior_cm_id,
+                            session_cm_id=curve_session,
                             combined_daily=prior_result.combined.daily,
                         )
                     prior_year_by_gender.extend(prior_gender_curves)
@@ -1081,21 +1098,26 @@ class VelocityService:
         return parse_date_only(raw) if isinstance(raw, str) and raw else None
 
     @staticmethod
-    def _current_session_by_prior_sid(sessions: dict[int, Any], prior_all: dict[int, Any]) -> dict[int, int]:
-        """Map each prior-year session to the current-year session it is "the same session" as.
+    def _current_session_by_prior_sid(
+        sessions: dict[int, Any],
+        prior_all: dict[int, Any],
+        lineages: SessionLineages,
+        year: int,
+        prior_year: int,
+    ) -> dict[int, set[int]]:
+        """Map each prior-year session to the current-year sessions it is "the same session" as.
 
-        Walks the current year's in-scope non-AG sessions and asks the one session
-        matcher (cm_id, then alias group, then exact name) which prior session each is.
-        A session whose own id matches wins over a rename that lands on the same prior one.
+        Walks ``year``'s in-scope non-AG sessions and asks each one's session lineage which
+        ``prior_year`` sessions it is (``match_lineage_in_year``). A program that runs in parts
+        maps several sessions on one side to one (or several) on the other.
         """
-        current = {sid: s for sid, s in sessions.items() if getattr(s, "session_type", None) != "ag"}
-        matched: dict[int, int] = {}
-        for sid, s in sorted(current.items()):
-            prior_sid = match_session_in_year(prior_all, sid, getattr(s, "name", None))
-            if prior_sid is None:
+        matched: dict[int, set[int]] = {}
+        for sid, s in sorted(sessions.items()):
+            if getattr(s, "session_type", None) == "ag":
                 continue
-            if prior_sid == sid or prior_sid not in matched:
-                matched[prior_sid] = sid
+            pick = SessionPick(year=year, cm_id=int(sid), lineages=lineages)
+            for prior_sid in match_lineage_in_year(prior_all, pick, prior_year):
+                matched.setdefault(prior_sid, set()).add(int(sid))
         return matched
 
     @staticmethod
@@ -2678,7 +2700,7 @@ class VelocityService:
         prior_result: _CurveResult,
         current_max_wn: int | None,
         current_day_offset: int | None = None,
-        current_by_prior_sid: dict[int, int] | None = None,
+        current_by_prior_sid: dict[int, set[int]] | None = None,
         phase_offsets: tuple[int, ...] = (0,),
         history_from: int | None = None,
     ) -> list[PriorYearSessionSummary]:
@@ -2716,7 +2738,8 @@ class VelocityService:
                     year=prior_year,
                     session_name=curve.session_name,
                     session_cm_id=sid,
-                    current_session_cm_id=current_by_prior_sid.get(sid) if sid is not None else None,
+                    # The field names one session: the lowest id when this year's program runs in parts.
+                    current_session_cm_id=min(current_by_prior_sid[sid]) if sid in current_by_prior_sid else None,
                     enrolled_at_current_week=enrolled_at_current_week,
                     final_enrolled=final_enrolled,
                 )

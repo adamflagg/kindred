@@ -28,7 +28,7 @@ Frontend Pages → React Query hooks → FastAPI Router → Domain Services → 
 | `drilldown_service.py` | `/drilldown` | Chart click-through to attendee lists |
 | `session_availability_service.py` | (separate router) | Per-session capacity vs enrollment |
 
-**Shared utilities**: `breakdown_calculator.py` (generic retention/registration aggregation), `extractors.py` (demographic field extraction), `session_context.py` / `session_utils.py` (session type filtering), and `api/utils/session_metrics.py`, the one session resolver every metric uses (#3210): session-type constants, the summer teen window, AG parent folding, and `match_session_in_year` / `resolve_scope_ids` for a session renamed between years
+**Shared utilities**: `breakdown_calculator.py` (generic retention/registration aggregation), `extractors.py` (demographic field extraction), `session_context.py` / `session_utils.py` (session type filtering), and `api/utils/session_metrics.py`, the one session resolver every metric uses (#3210): session-type constants, the summer teen window, AG parent folding, and `SessionPick` / `match_lineage_in_year` / `resolve_scope_ids`, which find a picked session in another season by its session lineage (`docs/reference/session-lineages.md`): a kept id, or a lineage row for a renamed one. Today's rows, Velocity's prior line and session summaries, Forecast's row priors and Retention's pick all pair seasons through it
 
 ## Frontend (`frontend/src/pages/metrics/`)
 

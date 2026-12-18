@@ -7,6 +7,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from api.services.day1_service import Day1Service
+from bunking.session_lineage import LineageRow
+from tests.unit.api.conftest import wire_session_lineages
 
 
 def _make_attendee(
@@ -399,9 +401,14 @@ _DAY1 = "2025-11-12"
 _SUMMER_TYPES = ["main", "embedded", "ag", "quest"]
 
 
-def _repo_by_year(sessions_by_year: dict[int, dict[int, Any]], attendees_by_year: dict[int, list[Any]]) -> AsyncMock:
+def _repo_by_year(
+    sessions_by_year: dict[int, dict[int, Any]],
+    attendees_by_year: dict[int, list[Any]],
+    lineage_rows: tuple[LineageRow, ...] = (),
+) -> AsyncMock:
     repo = AsyncMock()
     repo.fetch_registration_dates.return_value = _REG_DATES
+    wire_session_lineages(repo, sessions_by_year, lineage_rows)
 
     async def _sessions(year, *_a, **_k):
         return sessions_by_year.get(year, {})
@@ -440,7 +447,9 @@ async def test_single_session_pick_counts_only_that_session_and_its_ag():
 
 
 @pytest.mark.asyncio
-async def test_renamed_session_matches_prior_years_via_alias():
+async def test_renamed_session_matches_prior_years_through_its_lineage_row():
+    """The picked session is this year's (2026); a lineage row ties its new id to the earlier one (session lineages
+    PR2: the alias list is gone). 2025 keeps the 2024 id, so it inherits the key with no row of its own."""
     cur = {1000802: _make_session(1000802, "embedded", name="Taste of Camp 1"), 1002: _make_session(1002, "main")}
     prior = {1000103: _make_session(1000103, "embedded", name="Taste of Camp"), 1002: _make_session(1002, "main")}
     repo = _repo_by_year(
@@ -450,12 +459,25 @@ async def test_renamed_session_matches_prior_years_via_alias():
             2025: [_att(1000103, "embedded")] * 3 + [_att(1002)] * 5,
             2024: [_att(1000103, "embedded")] * 4,
         },
+        (LineageRow(2024, 1000103, "SUM:taste"), LineageRow(2026, 1000802, "SUM:taste")),
     )
     result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=1000802)
 
     assert _total(result) == 2
     assert _total(result, "prior1") == 3
     assert _total(result, "prior2") == 4
+
+
+@pytest.mark.asyncio
+async def test_a_new_id_with_last_years_name_and_no_lineage_row_is_a_new_session():
+    """The exact-name fallback is gone (session lineages PR2): an unreviewed new id reads as new, 0 last year."""
+    cur = {9100031: _make_session(9100031, "main", name="Session B")}
+    prior = {9100030: _make_session(9100030, "main", name="Session B")}
+    repo = _repo_by_year({2026: cur, 2025: prior}, {2026: [_att(9100031)], 2025: [_att(9100030)] * 4})
+    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=9100031)
+
+    assert _total(result) == 1
+    assert _total(result, "prior1") == 0
 
 
 @pytest.mark.asyncio

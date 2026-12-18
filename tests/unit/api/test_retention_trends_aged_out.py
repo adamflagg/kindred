@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from api.services.retention_trends_service import RetentionTrendsService
+from tests.unit.api.conftest import wire_session_lineages
 
 # ============================================================================
 # Helpers
@@ -310,6 +311,7 @@ def _build_repo(data_by_year: dict[int, dict[str, Any]]) -> AsyncMock:
     repo.fetch_persons = AsyncMock(side_effect=fetch_persons)
     repo.fetch_sessions = AsyncMock(side_effect=fetch_sessions)
     repo.fetch_summer_enrollment_history = AsyncMock(return_value=[])
+    wire_session_lineages(repo, {year: data.get("sessions", {}) for year, data in data_by_year.items()})
     return repo
 
 

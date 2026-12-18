@@ -19,8 +19,10 @@ from api.schemas.day1 import (
 from api.services.camp_calendar import PRIORITY_DAY_DAYS, REGISTRATION_TIERS, day1_window, get_camp_today
 from api.services.metrics_repository import MetricsRepository
 from api.services.reconstruction import ENROLLMENT_STATUSES, parse_date_only
+from api.services.session_lineage_loader import load_session_pick
 from api.utils.session_metrics import (
     SUMMER_TEEN_TYPES,
+    SessionPick,
     get_session_from_expand,
     resolve_scope_ids,
 )
@@ -54,21 +56,19 @@ class Day1Service:
                 summer behaviour (At Camp + Quest); teens (scit/tli) are counted
                 whenever the request is scoped (``session_types``, a single
                 session, or a duration).
-            session_cm_id: Optional single session (with its AG cabins). Prior
-                years match it with the session resolver (cm_id, alias group,
-                exact name), so renamed sessions line up; no match counts 0.
+            session_cm_id: Optional single session (with its AG cabins), picked from
+                ``year``'s list. Prior years find it by its session lineage, so a
+                renamed session lines up through its lineage row; no match counts 0.
             duration: Optional duration category ("1-week", ...).
             today: Override for the current camp date (for testing). Defaults to get_camp_today().
         """
-        reference_name: str | None = None
-        if session_cm_id is not None:
-            picked = (await self.repository.fetch_sessions(year)).get(session_cm_id)
-            reference_name = getattr(picked, "name", None) or None
+        # The picker lists `year`'s sessions, so the pick is (year, session_cm_id).
+        pick = await load_session_pick(self.repository, year, session_cm_id)
 
         current, prior_1, prior_2 = await asyncio.gather(
-            self._count_year(year, session_types, session_cm_id, duration, reference_name),
-            self._count_year(year - 1, session_types, session_cm_id, duration, reference_name),
-            self._count_year(year - 2, session_types, session_cm_id, duration, reference_name),
+            self._count_year(year, session_types, pick, duration),
+            self._count_year(year - 1, session_types, pick, duration),
+            self._count_year(year - 2, session_types, pick, duration),
         )
         # Ruling 4 (owner, 2026-10-14): on a phase's opening date (day 0 only) this year holds just
         # that day until the next morning's sync, while every prior year holds both days. Only the
@@ -86,9 +86,8 @@ class Day1Service:
         self,
         year: int,
         session_types: list[str] | None = None,
-        session_cm_id: int | None = None,
+        pick: SessionPick | None = None,
         duration: str | None = None,
-        reference_name: str | None = None,
     ) -> list[Day1TierData]:
         """Count Day 1 registrations for a single year.
 
@@ -112,10 +111,10 @@ class Day1Service:
         # folded in. The param-less path keeps the historical At Camp + Quest scope.
         # Teens count whenever the resolver scopes the request, because its scope
         # includes them: only the param-less path keeps teens out.
-        scoped = session_types is not None or session_cm_id is not None or bool(duration)
+        scoped = session_types is not None or pick is not None or bool(duration)
         count_teens = scoped
         if scoped:
-            scope = resolve_scope_ids(sessions, session_types, session_cm_id, duration, reference_name)
+            scope = resolve_scope_ids(sessions, session_types, pick, duration, year=year)
             attendees = [
                 att
                 for att in attendees

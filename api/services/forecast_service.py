@@ -27,9 +27,10 @@ from api.services.reconstruction import (
     reconstruct_enrollment_with_gender,
 )
 from api.services.same_point import SamePointUnavailableReason, read_live_same_point
-from api.utils.session_aliases import resolve_session_alias
+from api.services.session_lineage_loader import load_session_lineages, load_session_pick
 from api.utils.session_metrics import (
     SUMMER_TEEN_TYPES,
+    SessionPick,
     build_ag_parent_map,
     get_person_from_expand,
     get_session_from_expand,
@@ -44,6 +45,7 @@ from bunking.logging_config import get_logger
 
 if TYPE_CHECKING:
     from api.services.metrics_repository import MetricsRepository
+    from bunking.session_lineage import SessionLineages
 
 logger = get_logger(__name__)
 
@@ -314,18 +316,15 @@ class ForecastService:
                 self.repository.fetch_budget_config(year),
             )
 
-        # Fetch prior year comparison data
+        # Fetch prior year comparison data: counts by prior session, paired with this year's rows by lineage
+        lineages = await self._load_lineages()
         prior_counts, two_year_counts = await self._fetch_prior_year_counts(
             year, session_types, prior_offset, duration, week0_window
         )
 
         # Whole-scope prior totals by type (resolved with last year's own scope)
-        reference_name = None
-        if session_cm_id is not None:
-            picked = sessions.get(session_cm_id)
-            reference_name = getattr(picked, "name", None) if picked is not None else None
         prior_by_type = await self._fetch_scope_prior_by_type(
-            year, session_types, session_cm_id, duration, reference_name, prior_offset, week0_window
+            year, session_types, session_cm_id, duration, prior_offset, week0_window
         )
         section_priors = self._build_section_priors(session_types, prior_by_type)
 
@@ -333,8 +332,8 @@ class ForecastService:
         ag_parent_map = build_ag_parent_map(sessions)
 
         # AG priors resolve per parent, not per row (decision 43)
-        ag_priors = self._resolve_ag_priors(prior_counts, sessions)
-        ag_two_year_priors = self._resolve_ag_priors(two_year_counts, sessions)
+        ag_priors = self._resolve_ag_priors(prior_counts, sessions, lineages, year, year - 1)
+        ag_two_year_priors = self._resolve_ag_priors(two_year_counts, sessions, lineages, year, year - 2)
 
         # Build per-session forecasts (AG sessions as separate rows)
         session_forecasts: list[SessionForecast] = []
@@ -393,9 +392,8 @@ class ForecastService:
                 prior_year_count = ag_priors.get(sid)
                 two_year_prior_count = ag_two_year_priors.get(sid)
             else:
-                canonical_name = resolve_session_alias(session_name)
-                prior_year_count = prior_counts.get(canonical_name)
-                two_year_prior_count = two_year_counts.get(canonical_name)
+                prior_year_count = self._prior_by_lineage(prior_counts, lineages, year, sid, year - 1)
+                two_year_prior_count = self._prior_by_lineage(two_year_counts, lineages, year, sid, year - 2)
             participants_vs_prior_year = enrolled - prior_year_count if prior_year_count is not None else None
 
             session_forecasts.append(
@@ -468,13 +466,50 @@ class ForecastService:
             return None
         return date.fromisoformat(parse_date_only(anchor_str))
 
+    async def _load_lineages(self) -> SessionLineages | None:
+        """The session lineage resolver for the row priors; None (logged) when it cannot be read, so the forecast
+        still returns, with no prior-year comparison, as a failed prior read does."""
+        try:
+            return await load_session_lineages(self.repository)
+        except Exception:
+            logger.warning("Failed to load session lineages, continuing without comparison", exc_info=True)
+            return None
+
+    @staticmethod
+    def _matched_in(lineages: SessionLineages | None, year: int, cm_id: int, target_year: int) -> list[int]:
+        """``year``'s session ``cm_id`` in ``target_year``, by its lineage (several when it ran in parts)."""
+        if lineages is None:
+            return []
+        return [
+            int(s.cm_id) for s in lineages.same_session_in(year, int(cm_id), target_year) if int(s.year) == target_year
+        ]
+
+    def _prior_by_lineage(
+        self,
+        counts: dict[str, int],
+        lineages: SessionLineages | None,
+        year: int,
+        cm_id: int,
+        target_year: int,
+    ) -> int | None:
+        """A row's prior count: its lineage's sessions in ``target_year``, summed (parts add up).
+
+        ``counts`` holds every session offered in scope that year (0 when nobody is counted, ruling 7), so a match
+        outside that scope is skipped, and a row with no match in it reads None ("new").
+        """
+        found = [
+            counts[key]
+            for sid in self._matched_in(lineages, year, cm_id, target_year)
+            if (key := f"cm:{sid}") in counts
+        ]
+        return sum(found) if found else None
+
     async def _fetch_scope_prior_by_type(
         self,
         year: int,
         session_types: list[str],
         session_cm_id: int | None,
         duration: str | None,
-        reference_name: str | None,
         offset: int | None,
         week0_window: bool,
     ) -> tuple[dict[str, int], dict[str, int]]:
@@ -482,10 +517,19 @@ class ForecastService:
 
         The prior scope is resolved the way this year's is (``resolve_scope_ids``):
         summer types only, teens window-gated, AG cabins as members, retired
-        sessions included. A type with no in-scope session is absent (no
-        comparison), a type with sessions but no attendees is 0. Failures leave
-        that year empty so the forecast still returns.
+        sessions included. A picked session is ``year``'s (the picker lists the
+        forecast year) and is found in each prior year by its session lineage.
+        A type with no in-scope session is absent (no comparison), a type with
+        sessions but no attendees is 0. Failures leave that year empty (or both,
+        when the lineage table cannot be read) so the forecast still returns.
         """
+        try:
+            pick = await load_session_pick(self.repository, year, session_cm_id)
+        except Exception:
+            logger.warning(
+                "Failed to load session lineages for the prior scope, continuing without comparison", exc_info=True
+            )
+            return {}, {}
         results: list[dict[str, int]] = []
         for offset_years in (1, 2):
             try:
@@ -493,9 +537,8 @@ class ForecastService:
                     await self._count_scope_by_type(
                         year - offset_years,
                         session_types,
-                        session_cm_id,
+                        pick,
                         duration,
-                        reference_name,
                         offset,
                         week0_window,
                     )
@@ -513,9 +556,8 @@ class ForecastService:
         self,
         prior_year: int,
         session_types: list[str],
-        session_cm_id: int | None,
+        pick: SessionPick | None,
         duration: str | None,
-        reference_name: str | None,
         offset: int | None,
         week0_window: bool,
     ) -> dict[str, int]:
@@ -524,7 +566,7 @@ class ForecastService:
         all_sessions = await self.repository.fetch_sessions(prior_year, fetch_types)
         if not all_sessions:
             return {}
-        scope_ids = resolve_scope_ids(all_sessions, session_types, session_cm_id, duration, reference_name)
+        scope_ids = resolve_scope_ids(all_sessions, session_types, pick, duration, year=prior_year)
         scope = {sid: all_sessions[sid] for sid in scope_ids if sid in all_sessions}
         if not scope:
             return {}
@@ -626,7 +668,7 @@ class ForecastService:
         duration: str | None = None,
         week0_window: bool = True,
     ) -> tuple[dict[str, int], dict[str, int]]:
-        """Fetch prior year and two-year-prior enrollment counts by canonical session name.
+        """Fetch prior year and two-year-prior enrollment counts by prior session (``_prior_count_keys``).
 
         When day_offset is set, uses reconstruction at the same offset relative to
         each prior year's own registration anchor. When None, uses live attendee data.
@@ -639,8 +681,8 @@ class ForecastService:
                 prior-year sessions matching this duration are included.
 
         Returns:
-            Tuple of (prior_year_counts, two_year_prior_counts), each mapping
-            canonical session name to enrolled count. Empty dicts on failure.
+            Tuple of (prior_year_counts, two_year_prior_counts), each mapping a
+            prior-count key (``_prior_count_keys``) to enrolled count. Empty dicts on failure.
         """
         try:
             if day_offset is not None:
@@ -677,8 +719,8 @@ class ForecastService:
             two_year_duration_ids = resolve_duration_sessions(two_year_sessions, duration)
             two_year_sessions = {sid: s for sid, s in two_year_sessions.items() if sid in two_year_duration_ids}
 
-        prior_counts = self._count_by_session_name(prior_sessions, prior_attendees)
-        two_year_counts = self._count_by_session_name(two_year_sessions, two_year_attendees)
+        prior_counts = self._count_by_session(prior_sessions, prior_attendees)
+        two_year_counts = self._count_by_session(two_year_sessions, two_year_attendees)
         return prior_counts, two_year_counts
 
     async def _reconstruct_prior_year_counts(
@@ -724,7 +766,7 @@ class ForecastService:
                     week0_window=week0_window,
                 )
 
-                # Convert cm_id → prior-count keys (canonical name; AG also cm_id/parent)
+                # Convert cm_id → prior-count keys (the session; AG its cm_id, name and parent)
                 # Ruling 7: every offered session contributes its keys, with 0 when nobody is
                 # counted (all cancelled, or no event in the window), so a match reads 0, not "---".
                 for cm_id, session_obj in prior_sessions.items():
@@ -740,12 +782,12 @@ class ForecastService:
 
         return prior_counts, two_year_counts
 
-    def _count_by_session_name(
+    def _count_by_session(
         self,
         sessions: dict[int, Any],
         attendees: list[Any],
     ) -> dict[str, int]:
-        """Count enrolled attendees by session name (each session uses its own name)."""
+        """Count enrolled attendees under each session's prior-count keys (``_prior_count_keys``)."""
         cm_id_to_keys: dict[int, list[str]] = {
             sid: self._prior_count_keys(sid, session, sessions) for sid, session in sessions.items()
         }
@@ -763,41 +805,41 @@ class ForecastService:
         return counts
 
     @staticmethod
-    def _ag_parent_key(session: Any, sessions: dict[int, Any]) -> str | None:
-        """Prior-count key for an AG session's PARENT (None when the parent is unknown).
-
-        AG cabin names carry a grade band that changes most years, so AG rows are
-        matched across years by the alias-canonical name of their parent session.
-        """
+    def _ag_parent_id(session: Any, sessions: dict[int, Any]) -> int | None:
+        """An AG session's PARENT, when that parent is among ``sessions`` (None otherwise)."""
         parent_id = getattr(session, "parent_id", None)
-        parent = sessions.get(int(parent_id)) if parent_id else None
-        if parent is None:
-            return None
-        parent_name = resolve_session_alias(getattr(parent, "name", ""))
-        return f"ag-parent:{parent_name}" if parent_name else None
+        return int(parent_id) if parent_id and int(parent_id) in sessions else None
 
     def _prior_count_keys(self, cm_id: int, session: Any, sessions: dict[int, Any]) -> list[str]:
         """Keys under which a prior-year session's enrolled count is accumulated.
 
-        Non-AG: the alias-canonical name (unchanged). AG: cm_id, exact (canonical)
-        name, and the parent key, so the current row can pick the right match.
+        Non-AG: the session itself (``cm:<id>``); this year's rows find it by lineage. AG: its cm_id, its exact
+        name, and its parent (``ag-parent:<parent id>``, found by the parent's lineage), so the current row can
+        pick the right match. AG cabin names carry a grade band that changes most years, hence the parent.
         """
-        canonical = resolve_session_alias(getattr(session, "name", ""))
         if getattr(session, "session_type", "") != "ag":
-            return [canonical] if canonical else []
+            return [f"cm:{cm_id}"]
         keys = [f"ag-cm:{cm_id}"]
-        if canonical:
-            keys.append(f"ag-name:{canonical}")
-        parent_key = self._ag_parent_key(session, sessions)
-        if parent_key:
-            keys.append(parent_key)
+        name = getattr(session, "name", "")
+        if name:
+            keys.append(f"ag-name:{name}")
+        parent_id = self._ag_parent_id(session, sessions)
+        if parent_id is not None:
+            keys.append(f"ag-parent:{parent_id}")
         return keys
 
-    def _resolve_ag_priors(self, counts: dict[str, int], sessions: dict[int, Any]) -> dict[int, int | None]:
+    def _resolve_ag_priors(
+        self,
+        counts: dict[str, int],
+        sessions: dict[int, Any],
+        lineages: SessionLineages | None,
+        year: int,
+        target_year: int,
+    ) -> dict[int, int | None]:
         """Prior count for every current-year AG row, resolved per PARENT (decision 43).
 
-        A lone AG row under its parent takes the SUM of the prior year's AG cabins
-        under the matching parent. With several AG rows under one parent each keeps
+        A lone AG row under its parent takes the SUM of the ``target_year`` AG cabins
+        under the parent's lineage match. With several AG rows under one parent each keeps
         its own cm_id, then exact-name, match. The remainder (the parent-level sum
         minus the matched cabins) goes to the FIRST unmatched sibling in the order the
         page shows them (see _page_row_compare), so the rows add up to the section
@@ -814,8 +856,19 @@ class ForecastService:
             cm_id = getattr(session, "cm_id", None)
             if cm_id is not None and f"ag-cm:{cm_id}" in counts:
                 return counts[f"ag-cm:{cm_id}"]
-            canonical = resolve_session_alias(getattr(session, "name", ""))
-            return counts.get(f"ag-name:{canonical}") if canonical else None
+            name = getattr(session, "name", "")
+            return counts.get(f"ag-name:{name}") if name else None
+
+        def parent_sum_of(session: Any) -> int | None:
+            parent_id = self._ag_parent_id(session, sessions)
+            if parent_id is None:
+                return None
+            found = [
+                counts[key]
+                for prior_parent in self._matched_in(lineages, year, parent_id, target_year)
+                if (key := f"ag-parent:{prior_parent}") in counts
+            ]
+            return sum(found) if found else None
 
         def page_order(a: int, b: int) -> int:
             return _page_row_compare(sessions[a], sessions[b])
@@ -824,8 +877,7 @@ class ForecastService:
         for unordered_ids in by_parent.values():
             # A stable sort over the API row order (sessions order), as the page's toSorted is
             sibling_ids = sorted(unordered_ids, key=cmp_to_key(page_order))
-            parent_key = self._ag_parent_key(sessions[sibling_ids[0]], sessions)
-            parent_sum = counts.get(parent_key) if parent_key else None
+            parent_sum = parent_sum_of(sessions[sibling_ids[0]])
             if len(sibling_ids) == 1 and parent_sum is not None:
                 resolved[sibling_ids[0]] = parent_sum
                 continue
