@@ -197,6 +197,7 @@
     "kit/charts/chartLook.ts": 9,
     "kit/Disclosure.tsx": 14,
     "kit/kitStyles.ts": 1,
+    "kit/PageBand.tsx": 16,
     "kit/PageTab.tsx": 9,
     "kit/stateStyles.ts": 6,
     "kit/SwitchButton.tsx": 7,
@@ -231,6 +232,7 @@
   "provisional": {
     "kit/registry/charts.tsx#chart": 24,
     "kit/registry/charts.tsx#legend": 20,
+    "kit/registry/chrome.tsx#page-head": 9,
     "kit/registry/other.tsx#avatar": 9,
     "kit/registry/other.tsx#disclosure": 9,
     "kit/registry/other.tsx#kbd": 2,
