@@ -1,5 +1,7 @@
 import { Clock, MapPin } from 'lucide-react'
+import type { ComponentProps } from 'react'
 
+import { Card } from '../CardSurface'
 import { ChartEmpty, ChartFrame } from '../ChartFrame'
 import {
   BandFigure,
@@ -59,7 +61,172 @@ function make(
   }
 }
 
+const CARD_SITES = [
+  'frontend/src/pages/LoginPage.tsx',
+  'frontend/src/components/session/SessionHeader.tsx',
+  'frontend/src/pages/metrics/trends/VelocityPage.tsx',
+]
+const CARD_SITES_FLAT = [
+  'frontend/src/pages/metrics/today/TodayPage.tsx',
+  'frontend/src/components/admin/users/RolesMatrix.tsx',
+]
+const CARD_SITES_PANEL = [
+  'frontend/src/components/camper/IdentityPanel.tsx',
+  'frontend/src/components/weekend/HouseholdJourneyCard.tsx',
+]
+const CARD_SITES_STONE = [
+  'frontend/src/components/CampersView.tsx',
+  'frontend/src/components/SessionList.tsx',
+  'frontend/src/pages/WeekendSessionList.tsx',
+]
+const CARD_SITES_CAMPERSHIPS = [
+  'frontend/src/components/camperships/household/HouseholdCards.tsx',
+  'frontend/src/components/camperships/season/scenarios/SandboxIncomeCard.tsx',
+]
+const CARD_SITES_DEBUG = [
+  'frontend/src/components/debug/ParseAnalysisList.tsx',
+  'frontend/src/components/debug/PromptEditorTab.tsx',
+]
+const CARD_SITES_GLOW = ['frontend/src/pages/ProgramLandingPage.tsx']
+
+function card(
+  id: string,
+  variant: string,
+  origin: string[],
+  nearest: string[],
+  note: string,
+  props: Omit<ComponentProps<typeof Card>, 'children'>
+): KitEntry {
+  return {
+    id,
+    family: 'card',
+    export: 'Card',
+    variant,
+    status: 'provisional',
+    origin,
+    nearest,
+    note,
+    specimen: () => <Card {...props}>Card content</Card>,
+  }
+}
+
+const CARD_ENTRIES: KitEntry[] = [
+  card(
+    'card.lodge',
+    'lodge',
+    CARD_SITES,
+    ['card.flat', 'card.kit', 'card.fold-card'],
+    'card-lodge; pad 4 on most, 3-4 on headers, 8-10 on login',
+    { surface: 'lodge', pad: '4' }
+  ),
+  card(
+    'card.flat',
+    'flat',
+    CARD_SITES_FLAT,
+    ['card.flat-bare', 'card.kit', 'card.lodge'],
+    'border-border bg-card rounded-xl; sections and tables, hover variant pads 4-5',
+    { surface: 'flat' }
+  ),
+  card(
+    'card.flat-bare',
+    'flat-bare',
+    ['frontend/src/components/admin/users/PermissionsTab.tsx'],
+    ['card.flat'],
+    'flat without border-border (keeps the default border ink)',
+    { surface: 'flat-bare' }
+  ),
+  card(
+    'card.kit',
+    'kit',
+    ['frontend/src/components/admin/SyncTab.tsx'],
+    ['card.flat', 'card.sandbox', 'card.fold-card'],
+    'flat with shadow-lodge-sm',
+    { surface: 'kit' }
+  ),
+  card(
+    'card.panel',
+    'panel',
+    CARD_SITES_PANEL,
+    ['card.panel-white', 'card.stone'],
+    'rounded-2xl panel, shadow-sm',
+    { surface: 'panel' }
+  ),
+  card(
+    'card.panel-white',
+    'panel-white',
+    ['frontend/src/components/CamperDetail.tsx'],
+    ['card.panel', 'card.stone'],
+    'white in light, bg-card in dark; pad 6',
+    { surface: 'panel-white', pad: '6' }
+  ),
+  card(
+    'card.stone',
+    'stone',
+    CARD_SITES_STONE.slice(0, 1),
+    ['card.stone-xl', 'card.panel'],
+    'stone-200 border in light, border token in dark; rounded-2xl',
+    { surface: 'stone' }
+  ),
+  card(
+    'card.stone-xl',
+    'stone-xl',
+    CARD_SITES_STONE.slice(1),
+    ['card.stone'],
+    'stone-200 / stone-700 borders; rounded-xl; summer and weekend lists',
+    { surface: 'stone-xl' }
+  ),
+  card(
+    'card.household',
+    'household',
+    CARD_SITES_CAMPERSHIPS.slice(0, 1),
+    ['card.sandbox', 'card.flat'],
+    'carries its own padding and 13px text',
+    { surface: 'household' }
+  ),
+  card(
+    'card.sandbox',
+    'sandbox',
+    CARD_SITES_CAMPERSHIPS.slice(1),
+    ['card.household', 'card.kit', 'card.fold-card'],
+    'carries its own padding, 10px radius and 13.5px text',
+    { surface: 'sandbox' }
+  ),
+  card(
+    'card.tint-parchment',
+    'parchment',
+    CARD_SITES_DEBUG.slice(0, 1),
+    ['card.lodge', 'card.tint-parchment-strong'],
+    'debug/pipeline list tint',
+    { tint: 'parchment', pad: '3' }
+  ),
+  card(
+    'card.tint-parchment-strong',
+    'parchment-strong',
+    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
+    ['card.tint-parchment'],
+    'debug filter bar tint',
+    { tint: 'parchment-strong', pad: '4' }
+  ),
+  card(
+    'card.tint-rose',
+    'rose',
+    CARD_SITES_DEBUG.slice(1),
+    ['card.lodge'],
+    'rose fill with important borders',
+    { tint: 'rose', pad: '4' }
+  ),
+  card(
+    'card.glow',
+    'glow',
+    CARD_SITES_GLOW,
+    ['card.lodge'],
+    'landing program tile (useGlowGroup)',
+    { glow: true, pad: '5-6' }
+  ),
+]
+
 export const entries: KitEntry[] = [
+  ...CARD_ENTRIES,
   make(
     'tile.metric',
     'metric',
