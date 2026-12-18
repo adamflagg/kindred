@@ -13,6 +13,7 @@ import { NativeSelect } from '../../kit/NativeSelect'
 import { Card } from '../../kit/CardSurface'
 import { ToolbarText } from '../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../kit/ToolbarSearch'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 interface Session {
   id: string
@@ -109,7 +110,7 @@ export function ParseAnalysisFilters({
         <button
           onClick={onReparseSelected}
           disabled={isReparsing || selectedCount === 0}
-          className="btn-primary !rounded-xl !px-5 !py-2.5 disabled:cursor-not-allowed disabled:opacity-50"
+          className={BUTTON_LOOK.lodgePrimaryRoundedLg}
         >
           {isReparsing ? (
             <>

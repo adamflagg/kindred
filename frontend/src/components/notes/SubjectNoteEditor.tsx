@@ -6,6 +6,7 @@ import { PlanNotePill } from './PlanNotePill'
 import { displayScenarioName, editedLine, NOTE_LABEL, NOTE_MAX } from './subjectNoteModel'
 import type { SubjectNoteEditorModel } from './useSubjectNoteEditor'
 import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 function NoteBox({
   layer,
@@ -163,7 +164,7 @@ export function SubjectNoteEditor({
         <button
           type="button"
           onClick={model.discard}
-          className="btn-ghost ml-auto !px-2.5 !py-1 !text-[12.5px]"
+          className={`${BUTTON_LOOK.lodgeGhostCompact} ml-auto`}
         >
           Cancel
         </button>
@@ -173,7 +174,7 @@ export function SubjectNoteEditor({
           onClick={() => {
             void model.save()
           }}
-          className="btn-primary !rounded-[.6rem] !px-3 !py-1 !text-[12.5px]"
+          className={BUTTON_LOOK.lodgePrimaryCompact}
         >
           Save
         </button>

@@ -9,6 +9,7 @@ import { useCurrentYear } from '../hooks/useCurrentYear'
 import { queryKeys } from '../utils/queryKeys'
 import { Spinner } from '../kit/States'
 import { DialogFrame } from '../kit/DialogFrame'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 interface BunkRequestsUploadProps {
   compact?: boolean
@@ -118,9 +119,7 @@ export default function BunkRequestsUpload({
       {/* Upload Button */}
       <button
         onClick={() => fileInputRef.current?.click()}
-        className={
-          compact ? 'btn-secondary px-3 py-1.5' : 'btn-secondary nav-btn-icon-only px-4 py-2'
-        }
+        className={compact ? BUTTON_LOOK.lodgeSecondaryCompact : BUTTON_LOOK.lodgeSecondaryNav}
         title="Camper report: API Bunking Info"
       >
         <Upload className="h-4 w-4 flex-shrink-0" />
@@ -190,7 +189,7 @@ export default function BunkRequestsUpload({
                   fileInputRef.current.value = ''
                 }
               }}
-              className="btn-ghost py-2.5"
+              className={BUTTON_LOOK.lodgeGhostTall}
               disabled={uploadMutation.isPending}
             >
               Cancel
@@ -198,7 +197,7 @@ export default function BunkRequestsUpload({
             <button
               onClick={handleUpload}
               disabled={uploadMutation.isPending}
-              className="btn-primary"
+              className={BUTTON_LOOK.lodgePrimary}
             >
               {uploadMutation.isPending ? (
                 <>

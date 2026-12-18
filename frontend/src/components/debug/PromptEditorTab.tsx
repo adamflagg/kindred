@@ -21,6 +21,7 @@ import { Keycap } from '../../kit/Keycap'
 import { LoadingBlock, Spinner } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
 import { askConfirm } from '../../kit/confirm'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 /**
  * Format a prompt name for display
@@ -316,7 +317,11 @@ export function PromptEditorTab() {
         <button
           onClick={handleSave}
           disabled={!hasUnsavedChanges || updatePromptMutation.isPending}
-          className={`btn-primary flex items-center gap-2 !rounded-xl disabled:cursor-not-allowed disabled:opacity-50 ${saveSuccess ? '!bg-forest-600 !border-forest-600' : ''} `}
+          className={
+            saveSuccess
+              ? BUTTON_LOOK.lodgePrimaryRoundedIconSaved
+              : BUTTON_LOOK.lodgePrimaryRoundedIcon
+          }
         >
           {updatePromptMutation.isPending ? (
             <>

@@ -14,6 +14,7 @@ import { SpinnerRing } from '../kit/States'
 import { Chip } from '../kit/Chip'
 import type { ChipTone } from '../kit/chipLooks'
 import { Checkbox } from '../kit/Checkbox'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 // Optimization levels with their configurations
 export interface OptimizationLevel {
@@ -284,7 +285,7 @@ export default function OptimizeBunksButton({
           ref={buttonRef}
           onClick={handleMainClick}
           disabled={isDisabled}
-          className={`btn-primary border-primary-foreground/20 flex items-center gap-1.5 rounded-none rounded-l-xl border-r px-3 py-2 text-sm disabled:cursor-not-allowed`}
+          className={BUTTON_LOOK.lodgeSplitMain}
           aria-label={`Optimize bunks using ${selectedLevel.name} mode (${formatTime(selectedLevel.timeLimit)})`}
         >
           {isSolving ? <SpinnerRing variant="onPrimary" size="4" /> : <Wand2 className="h-4 w-4" />}
@@ -296,7 +297,7 @@ export default function OptimizeBunksButton({
         <button
           onClick={handleDropdownToggle}
           disabled={isDisabled}
-          className={`btn-primary hover:bg-primary/80 flex items-center gap-1 rounded-none rounded-r-xl px-2 py-2 disabled:cursor-not-allowed`}
+          className={BUTTON_LOOK.lodgeSplitCaret}
           aria-expanded={isOpen}
           aria-haspopup="listbox"
           aria-label="Select optimization level"
