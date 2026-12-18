@@ -342,6 +342,33 @@ describe('useSessionAttributionQueue', () => {
       expect(row?.candidates.find((c) => c.sessionCmId === 1309519)?.isSuggested).toBe(true)
     })
 
+    it("carries the server's family name onto the row, and leaves it unset when the server sent none", async () => {
+      fetchSessionAttributionConflicts.mockResolvedValue({
+        ...DEMOTING_EVIDENCE,
+        rows: [{ ...DEMOTING_EVIDENCE.rows[0], family_name: 'The Johnson Family' }],
+      })
+      const { result } = renderHook(() => useSessionAttributionQueue(), {
+        wrapper: wrapper(YEAR_CONTEXT),
+      })
+      await waitFor(() => {
+        expect(result.current.items[0]?.familyName).toBe('The Johnson Family')
+      })
+    })
+
+    it('leaves familyName unset when the server named nobody', async () => {
+      fetchSessionAttributionConflicts.mockResolvedValue({
+        ...DEMOTING_EVIDENCE,
+        rows: [{ ...DEMOTING_EVIDENCE.rows[0], family_name: '' }],
+      })
+      const { result } = renderHook(() => useSessionAttributionQueue(), {
+        wrapper: wrapper(YEAR_CONTEXT),
+      })
+      await waitFor(() => {
+        expect(result.current.items[0]?.demotion).toBeDefined()
+      })
+      expect(result.current.items[0]?.familyName).toBeUndefined()
+    })
+
     it('names BOTH weekends in the demotion, so the row can explain itself', async () => {
       fetchSessionAttributionConflicts.mockResolvedValue(DEMOTING_EVIDENCE)
       const { result } = renderHook(() => useSessionAttributionQueue(), {

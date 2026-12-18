@@ -2273,6 +2273,11 @@ class SessionAttributionConflictRow(BaseModel):
     source_field: str = ""
     household_cm_id: int = 0
     person_cm_id: int = 0
+    # The household's family name from the children enrolled in THIS row's candidate weekends, by the one rule
+    # (`bunking/households/family_name.py`, kindred#3007): the same answer the weekend card gives for that household
+    # on that weekend ("The Johnson & Rivera Family"). "" for a person-grain row or when no enrolled child carries a
+    # surname -- the client falls back to the id.
+    family_name: str = ""
     # The unit codes the raw value resolved to through `lodging_unit_aliases`,
     # before any container was expanded -- so the UI can say which building was
     # named. Empty when nothing resolved, which is a work-queue item rather

@@ -137,27 +137,6 @@ export function useHouseholdJourney(householdCmId: number | null) {
 }
 
 /**
- * A household's family name for a caller with NO roster context — the
- * cabin-weekend attribution admin tab (kindred#2650 owner finding: a raw
- * household id "is not helpful, needs to show the family name"). This
- * surface has no roster, so it fetches the one household's OWN journey (this
- * file's `useHouseholdJourney`, already used for kindred#2073's card) and
- * prints its `family_name` -- the label `HouseholdJourneyCard` heads with,
- * derived on the server from the ONE rule (kindred#3007,
- * `bunking/households/family_name.py`), never recomputed here.
- *
- * `undefined` while loading, on error, or when the server sends no name (no
- * shown year's child carries a surname) — callers fall back to the raw id,
- * matching
- * `SessionAttributionRow`'s existing fallback contract.
- */
-export function useHouseholdFamilyLabel(householdCmId: number): string | undefined {
-  const { data } = useHouseholdJourney(householdCmId > 0 ? householdCmId : null)
-  const label = data?.family_name ?? ''
-  return label.length > 0 ? label : undefined
-}
-
-/**
  * The medical narrative. Deliberately opt-in: `enabled` is false unless the
  * caller both holds `bunking.manage` and has a household to look up, so it is
  * never fetched speculatively and never sits in the query cache for someone

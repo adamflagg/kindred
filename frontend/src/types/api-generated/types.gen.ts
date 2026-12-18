@@ -18139,6 +18139,10 @@ export type SessionAttributionConflictRow = {
    */
   person_cm_id?: number
   /**
+   * Family Name
+   */
+  family_name?: string
+  /**
    * Resolved Unit Codes
    */
   resolved_unit_codes?: Array<string>

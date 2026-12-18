@@ -100,6 +100,12 @@ export interface SessionAttributionQueueItem {
   sourceField: string
   householdCmId: number
   personCmId: number
+  /**
+   * The household's name from the children enrolled in this row's candidate weekends, computed by the server with
+   * the one rule (kindred#3007). `undefined` until the occupancy evidence loads, for a person row, or when no
+   * enrolled child carries a surname; the row then shows the household id.
+   */
+  familyName?: string | undefined
   occurrences: number
   firstSeen: string
   lastSeen: string
@@ -206,6 +212,7 @@ function buildItem(
   return {
     conflictInEveryCandidate: evidence?.conflictInEveryCandidate,
     demotion,
+    familyName: evidence?.familyName === '' ? undefined : evidence?.familyName,
     id: row.id,
     rawValue: row.raw_value,
     sourceField: row.source_field,

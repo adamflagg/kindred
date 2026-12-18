@@ -9,7 +9,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { queryKeys } from '../utils/queryKeys'
 import {
-  useHouseholdFamilyLabel,
   useHouseholdJourney,
   useHouseholdMedical,
   usePersonNeedNarrative,
@@ -379,64 +378,5 @@ describe('useHouseholdJourney', () => {
     renderHook(() => useHouseholdJourney(0), { wrapper })
 
     expect(fetchHouseholdJourney).not.toHaveBeenCalled()
-  })
-})
-
-/**
- * The admin cabin-weekend attribution tab (kindred#2650) has no roster in
- * scope, unlike the board — this is its resolver, built on the SAME
- * `useHouseholdJourney` fetch `HouseholdJourneyCard`'s heading uses, and it
- * prints the SAME server-derived `family_name` (kindred#3007): one rule,
- * `bunking/households/family_name.py`, never recomputed in the browser.
- */
-describe('useHouseholdFamilyLabel', () => {
-  it("names the household with the journey's family name, not from the rows' children", async () => {
-    fetchHouseholdJourney.mockResolvedValue({
-      household_cm_id: 2000001,
-      family_name: 'The Garcia & Johnson Family',
-      years: [
-        {
-          year: 2026,
-          children: [{ person_cm_id: 9001, display_name: 'Riley Johnson', last_name: 'Johnson' }],
-        },
-      ],
-    })
-
-    const { result } = renderHook(() => useHouseholdFamilyLabel(2000001), { wrapper })
-
-    await waitFor(() => expect(result.current).toBe('The Garcia & Johnson Family'))
-  })
-
-  it('resolves to undefined while the journey is still loading', () => {
-    fetchHouseholdJourney.mockReturnValue(new Promise(() => {}))
-
-    const { result } = renderHook(() => useHouseholdFamilyLabel(2000001), { wrapper })
-
-    expect(result.current).toBeUndefined()
-  })
-
-  it('resolves to undefined when the journey sends no family name — SessionAttributionRow falls back to the id', async () => {
-    fetchHouseholdJourney.mockResolvedValue({
-      household_cm_id: 2000001,
-      family_name: '',
-      years: [
-        {
-          year: 2026,
-          children: [{ person_cm_id: 9001, display_name: 'Riley Johnson', last_name: 'Johnson' }],
-        },
-      ],
-    })
-
-    const { result } = renderHook(() => useHouseholdFamilyLabel(2000001), { wrapper })
-
-    await waitFor(() => expect(fetchHouseholdJourney).toHaveBeenCalled())
-    expect(result.current).toBeUndefined()
-  })
-
-  it('fetches nothing, and resolves to undefined, for a person-scoped row (no household)', () => {
-    const { result } = renderHook(() => useHouseholdFamilyLabel(0), { wrapper })
-
-    expect(fetchHouseholdJourney).not.toHaveBeenCalled()
-    expect(result.current).toBeUndefined()
   })
 })

@@ -144,6 +144,7 @@ def _repo(
     placements: dict[int, list[Any]] | None = None,
     write_ins: dict[int, list[Any]] | None = None,
     aliases: list[Any] | None = None,
+    attendees: dict[str, list[Any]] | None = None,
 ) -> MagicMock:
     """A repository whose per-weekend reads answer per session_cm_id.
 
@@ -153,6 +154,7 @@ def _repo(
     """
     placements = placements or {}
     write_ins = write_ins or {}
+    attendees = attendees or {}
     repo = MagicMock(spec=LodgingRepository)
     repo.calls = []
 
@@ -173,7 +175,22 @@ def _repo(
     repo.fetch_slot_merges = _record("merges", lambda *_: [])
     repo.fetch_assignments = _record("assignments", lambda _y, cm_id: placements.get(cm_id, []))
     repo.fetch_write_ins = _record("write_ins", lambda _y, cm_id: write_ins.get(cm_id, []))
+    repo.fetch_attendees_for_session = _record("attendees", lambda _y, pb_id: attendees.get(pb_id, []))
     return repo
+
+
+def _child(cm_id: int, last_name: str, household_pb_id: str, age: float) -> SimpleNamespace:
+    """An enrolled attendee row, person expanded -- the shape `fetch_attendees_for_session` returns."""
+    person = SimpleNamespace(
+        id=f"p_{cm_id}",
+        cm_id=cm_id,
+        last_name=last_name,
+        first_name="Kid",
+        age=age,
+        birthdate="",
+        household=household_pb_id,
+    )
+    return SimpleNamespace(id=f"at_{cm_id}", expand={"person": person})
 
 
 def _row(response: Any, index: int = 0) -> Any:
@@ -603,3 +620,54 @@ class TestOneOccupantPerParty:
         # occupant list cannot pass this test by saying nothing at all.
         assert candidate.verdict == "conflict"
         assert [(o.label, o.leaf_code) for o in candidate.occupants] == [("The Garcia Family", BIRCH_1.code)]
+
+
+class TestTheFamilyNameIsTheWeekendsOwn:
+    """kindred#3007, owner 2026-12-17: "enrolled IN THE SESSION TOGETHER". A queue row names its household from the
+    children enrolled in the row's candidate weekends, by the one rule -- never from a sibling seen only at another
+    weekend (the old journey label joined every shown year's children)."""
+
+    @pytest.mark.asyncio
+    async def test_a_sibling_enrolled_only_at_another_weekend_is_left_out(self) -> None:
+        repo = _repo(
+            issues=[_issue("Maple Upper 1", candidates=(FC1, FC2))],
+            attendees={
+                FC1_PB: [_child(1, "Johnson", "h_amb", 12.0)],
+                FC2_PB: [_child(1, "Johnson", "h_amb", 12.0)],
+                # Not a candidate of this row: a sibling there must not name the household.
+                FC3_PB: [_child(2, "Rivera", "h_amb", 9.0)],
+            },
+        )
+
+        row = _row(await LodgingAttributionService(repo).build_conflicts(YEAR))
+
+        assert row.family_name == "The Johnson Family"
+
+    @pytest.mark.asyncio
+    async def test_it_is_the_weekend_cards_own_answer(self) -> None:
+        """Same rule as the card: oldest first, joined, wrapped."""
+        repo = _repo(
+            issues=[_issue("Maple Upper 1", candidates=(FC1, FC2))],
+            attendees={
+                FC1_PB: [_child(2, "Rivera", "h_amb", 9.0), _child(1, "Johnson", "h_amb", 12.0)],
+                # Another household's child never joins.
+                FC2_PB: [_child(3, "Garcia", "h_hold", 8.0)],
+            },
+        )
+
+        row = _row(await LodgingAttributionService(repo).build_conflicts(YEAR))
+
+        assert row.family_name == "The Johnson & Rivera Family"
+
+    @pytest.mark.asyncio
+    async def test_a_person_row_and_a_household_with_no_enrolled_child_are_unnamed(self) -> None:
+        repo = _repo(
+            issues=[
+                _issue("Maple Upper 1", issue_id="iss_p", household_cm_id=0, person_cm_id=555),
+                _issue("Shared Hall", issue_id="iss_h"),
+            ],
+        )
+
+        response = await LodgingAttributionService(repo).build_conflicts(YEAR)
+
+        assert [r.family_name for r in response.rows] == ["", ""]

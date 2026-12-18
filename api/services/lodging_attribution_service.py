@@ -70,6 +70,7 @@ from api.services.lodging_roster_service import (
     _BathroomIndex,
     _capacity_by_code,
     _i,
+    _party_child,
     _resolve_write_in_covers,
     _s,
     placement_grain,
@@ -85,7 +86,7 @@ from api.services.lodging_rules import (
     conflict_aware_suggestion,
     conflict_in_every_candidate,
 )
-from bunking.households.family_name import household_display_name
+from bunking.households.family_name import family_label, family_surnames, household_display_name
 
 
 class _WeekendBoard:
@@ -179,10 +180,67 @@ class LodgingAttributionService:
         wanted = {cm_id for issue in issues for cm_id in self._candidate_cm_ids(issue) if cm_id in name_by_cm_id}
         boards = await self._weekend_boards(year, sorted(wanted), units, label_by_household_cm_id)
 
+        children_by_session = await self._children_by_session(year, sorted(wanted), ordered, households)
+
         rows = [
-            self._row(issue, year, boards, resolver, session_cm_ids, name_by_cm_id, cm_id_by_pb_id) for issue in issues
+            self._row(issue, year, boards, resolver, session_cm_ids, name_by_cm_id, cm_id_by_pb_id, children_by_session)
+            for issue in issues
         ]
         return SessionAttributionConflictsResponse(year=year, rows=rows)
+
+    async def _children_by_session(
+        self,
+        year: int,
+        session_cm_ids: list[int],
+        sessions: list[Any],
+        households: dict[str, Any],
+    ) -> dict[int, dict[int, list[Any]]]:
+        """Per candidate weekend, each household's enrolled children (household cm_id -> persons).
+
+        The family name's input (kindred#3007, owner 2026-12-17: "enrolled IN THE SESSION TOGETHER"): the roster
+        groups a weekend's active-enrolled attendees by the person's household the same way
+        (`_build_household_parties`), so a queue row and that weekend's card read the same children. One read per
+        weekend, not per row, under the board reads' own semaphore.
+        """
+        pb_id_by_cm_id = {_i(s, "cm_id"): _s(s, "id") for s in sessions}
+        household_cm_id_by_pb_id = {_s(h, "id"): _i(h, "cm_id") for h in households.values()}
+        gate = asyncio.Semaphore(SUMMARY_ENTRY_CONCURRENCY)
+
+        async def _one(session_cm_id: int) -> tuple[int, dict[int, list[Any]]]:
+            async with gate:
+                attendees = await self.repository.fetch_attendees_for_session(year, pb_id_by_cm_id[session_cm_id])
+            by_household: dict[int, list[Any]] = {}
+            for attendee in attendees:
+                person = (getattr(attendee, "expand", None) or {}).get("person")
+                if person is None:
+                    continue
+                household_cm_id = household_cm_id_by_pb_id.get(_s(person, "household"), 0)
+                if household_cm_id:
+                    by_household.setdefault(household_cm_id, []).append(person)
+            return session_cm_id, by_household
+
+        async with asyncio.TaskGroup() as tg:
+            tasks = [tg.create_task(_one(cm_id)) for cm_id in session_cm_ids if cm_id in pb_id_by_cm_id]
+        return dict(task.result() for task in tasks)
+
+    @staticmethod
+    def _family_name(
+        household_cm_id: int, candidate_cm_ids: list[int], children_by_session: dict[int, dict[int, list[Any]]]
+    ) -> str:
+        """The household's children enrolled in the row's candidate weekends, named by the one rule.
+
+        A row is ambiguous BETWEEN weekends, so its children are those enrolled in any of them (each child once --
+        `family_surnames` dedups by CampMinder id); with one candidate this is exactly that weekend card's name. A
+        sibling enrolled only at a weekend that is not a candidate never joins.
+        """
+        if household_cm_id <= 0:
+            return ""
+        children = [
+            _party_child(person)
+            for cm_id in candidate_cm_ids
+            for person in children_by_session.get(cm_id, {}).get(household_cm_id, [])
+        ]
+        return family_label(family_surnames(children), wrapper=True)
 
     @staticmethod
     def _candidate_cm_ids(issue: Any) -> list[int]:
@@ -344,6 +402,7 @@ class LodgingAttributionService:
         session_cm_ids: list[int],
         name_by_cm_id: dict[int, str],
         cm_id_by_pb_id: dict[str, int],
+        children_by_session: dict[int, dict[int, list[Any]]],
     ) -> SessionAttributionConflictRow:
         """One queue row's evidence.
 
@@ -415,6 +474,11 @@ class LodgingAttributionService:
             source_field=_s(issue, "source_field"),
             household_cm_id=household_cm_id,
             person_cm_id=person_cm_id,
+            family_name=(
+                self._family_name(household_cm_id, ordered_candidates, children_by_session)
+                if grain == "household"
+                else ""
+            ),
             resolved_unit_codes=list(unit_codes),
             resolved_unit_names=unit_names,
             resolved_leaf_codes=leaf_codes,
