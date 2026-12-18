@@ -1195,13 +1195,22 @@ def test_a_never_applied_familys_line_with_an_unknown_program_keeps_the_tie(fami
 
 
 def test_a_never_applied_familys_non_camper_line_does_not_close_a_summer_commitment() -> None:
-    """The tie was also how such a line fulfilled a commitment on the camper (_fulfilments); with the skip it cannot."""
-    commitment = _commitment(household_cm_id=NEVER_APPLIED, person_cm_id=OLIVIA)
-    row, _ = _never_applied(
-        Enrollment(OLIVIA, S1, "summer", 2),
-        line={"program_family": "adult_weekend", "attributed_session_cm_id": AW1},
-        commitments=(commitment,),
+    """The tie was also how such a line fulfilled a commitment on the camper (_fulfilments); with the skip it cannot,
+    so the commitment keeps counting and the line stays at household level."""
+    inputs = _inputs(
+        lines=(_line(9201, household_cm_id=NEVER_APPLIED, attributed_person_cm_id=0, program_family="adult_weekend"),),
+        commitments=(_commitment(household_cm_id=NEVER_APPLIED, person_cm_id=OLIVIA),),
+        enrollments=ENROLLED + (Enrollment(OLIVIA, S1, "summer", 2),),
+        household_people={HOUSEHOLD: frozenset({EMMA, LIAM}), NEVER_APPLIED: frozenset({OLIVIA})},
     )
+    rows = build_register(inputs)
+    assert (_one(rows, kind="commitment").counts, _one(rows, kind="ledger").counts) == (True, False)
+    assert _one(rows, kind="ledger").fulfils_commitment_id == ""
+
+
+def test_a_never_applied_familys_non_camper_line_stays_unplaced_in_a_closed_season() -> None:
+    """The skip holds in every year, unlike the applied family's widened tie (which starts in 2027)."""
+    row, _ = _never_applied(Enrollment(OLIVIA, S1, "summer", 2), line={"program_family": "adult_weekend"}, year=2025)
     assert (row.person_cm_id, row.camper_basis, row.counts) == (0, "none", False)
 
 
