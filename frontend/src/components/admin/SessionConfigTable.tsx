@@ -220,7 +220,10 @@ export function SessionConfigTable() {
             .map((x) => x.cm_id)
           const writable = all.filter((m) => readOnlyOf(m) === null)
           const members = writable.length > 0 ? writable : all
-          const first = priceOf(members[0] ?? cmId)
+          // In a locked season the fee already set can't change, so the row shows it even when the first member has
+          // none yet; Save then gives it to the members with no fee (owner, scan decision 3 on #3549).
+          const shownFrom = locked ? members.find((m) => holdsAFee(priceOf(m))) : undefined
+          const first = priceOf(shownFrom ?? members[0] ?? cmId)
           const pricesDiffer = members.some(
             (m) => (priceOf(m)?.price ?? null) !== (first?.price ?? null)
           )
@@ -311,7 +314,20 @@ export function SessionConfigTable() {
     if (!pricesEditable) return []
     const origRows = buildRows(sessions, gradeRecords, budgetRecords, facts)
     return rows.flatMap((r) => {
-      if (r.readOnly !== null || r.feesLocked) return []
+      if (r.readOnly !== null) return []
+      // A locked row keeps the fee already set; a member with no fee yet takes the row's shown fee (a teen row's
+      // CIT/SIT share one fee), which the server accepts as a first fee after Round 1.
+      if (r.feesLocked) {
+        if (!r.pricesDiffer || PRICE_FIELDS.every((f) => r[f] === null)) return []
+        return r.priceCmIds
+          .filter((cmId) => !holdsAFee(facts.prices.find((p) => p.cm_id === cmId)))
+          .map((cmId) => ({
+            cm_id: cmId,
+            price: r.price,
+            family_rate_standard: r.family_rate_standard,
+            family_rate_infant: r.family_rate_infant,
+          }))
+      }
       const orig = origRows.find((o) => o.rowKey === r.rowKey)
       const edited = PRICE_FIELDS.some((f) => r[f] !== orig?.[f])
       if (!edited && !r.pricesDiffer) return []

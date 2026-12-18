@@ -236,6 +236,33 @@ describe('SessionConfigTable — teen rows', () => {
       expect(screen.queryByText(/save config/i)).toBeNull()
     })
 
+    // Scan finding on round 5 (owner, scan decision 3: a session with no fee yet takes its first after Round 1):
+    // a locked teen row keeps the fee already set, and Save gives that fee to the member that has none.
+    it.each([
+      ['CIT priced, SIT not', 1500, null, 1236368],
+      ['SIT priced, CIT not', null, 1500, 1236361],
+    ])(
+      'in a locked season gives the set fee to the member with none (%s)',
+      async (_label, cit, sit, unpriced) => {
+        const user = userEvent.setup()
+        mockPrices(cit, sit, true)
+        renderWithProviders(<SessionConfigTable />)
+        await screen.findByText(/fees differ/i)
+        const fee = screen.getByRole('spinbutton', { name: /SCIT.*Fee/ })
+        expect(fee).toBeDisabled()
+        expect(fee).toHaveValue(1500)
+        await user.click(await screen.findByText(/save config/i))
+        await waitFor(() => {
+          const puts = priceGets()
+          expect(puts).toHaveLength(1)
+          const body = JSON.parse((puts[0]![1] as RequestInit).body as string) as {
+            prices: Array<{ cm_id: number; price: number | null }>
+          }
+          expect(body.prices.map((r) => [r.cm_id, r.price])).toEqual([[unpriced, 1500]])
+        })
+      }
+    )
+
     it('does not enable Save or send a price PUT in a locked season', async () => {
       mockPrices(1500, 1600, true)
       renderWithProviders(<SessionConfigTable />)
