@@ -2,8 +2,11 @@ import { Globe, Tent, User } from 'lucide-react'
 
 import { DisclosureButton, DisclosureDetails, DisclosureSection } from '../Disclosure'
 import { Avatar, AvatarMini, InitialTile, type InitialTileSize } from '../Avatar'
+import { Keycap } from '../Keycap'
 import { KeyValueBlock, KeyValueGroup, KeyValueList, KeyValueRow } from '../KeyValue'
 import { LanderGroup, LanderRow, LanderStatusHead, type LanderTone } from '../Lander'
+import { PagerInline } from '../PagerInline'
+import { SplitPane } from '../SplitPane'
 import { TimelineDot, TimelineGrid, TimelineRail, type TimelineRow } from '../Timeline'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
@@ -567,6 +570,60 @@ export const entries: KitEntry[] = [
       <DisclosureDetails variant="plain" summary="Config snapshot">
         <span>Detail</span>
       </DisclosureDetails>
+    ),
+  },
+  {
+    id: 'kbd.in-field',
+    family: 'kbd',
+    export: 'Keycap',
+    variant: 'inField',
+    status: 'provisional',
+    origin: ['frontend/src/components/camperships/shell/JumpBox.tsx'],
+    nearest: ['kbd.inline'],
+    note: 'bordered, absolute right-2',
+    specimen: () => <Keycap variant="inField">/</Keycap>,
+  },
+  {
+    id: 'kbd.inline',
+    family: 'kbd',
+    export: 'Keycap',
+    variant: 'inline',
+    status: 'provisional',
+    origin: ['frontend/src/components/debug/PromptEditorTab.tsx'],
+    nearest: ['kbd.in-field'],
+    note: 'bark fill',
+    specimen: () => <Keycap variant="inline">Ctrl+S</Keycap>,
+  },
+  {
+    id: 'layout.split',
+    family: 'layout',
+    export: 'SplitPane',
+    status: 'provisional',
+    origin: ['frontend/src/components/admin/geo/GeoManagementPage.tsx'],
+    nearest: [],
+    note: 'two scroll columns, rule between',
+    specimen: () => <SplitPane left={<span>Left column</span>} right={<span>Right column</span>} />,
+  },
+  {
+    id: 'pager.inline',
+    family: 'pager',
+    export: 'PagerInline',
+    status: 'provisional',
+    origin: ['frontend/src/components/admin/users/UsersTable.tsx'],
+    nearest: ['table.pagination'],
+    note: 'chevron ends, bold range, no rows-per-page, unclassed gap',
+    specimen: () => (
+      <PagerInline
+        count={
+          <>
+            <b>1–20</b> of <b>45</b>
+          </>
+        }
+        page={2}
+        pages={3}
+        onPageChange={() => undefined}
+        placementClass="ml-auto"
+      />
     ),
   },
 ]
