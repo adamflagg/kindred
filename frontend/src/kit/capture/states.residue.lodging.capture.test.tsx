@@ -16,7 +16,7 @@ import { normalisedOuterHtml } from './renderSnapshot'
 const state = vi.hoisted(() => ({
   queue: [] as unknown[],
   sessions: [] as unknown[],
-  areas: 'ok' as 'ok' | 'never' | 'error',
+  areas: 'ok',
 }))
 vi.mock('../../hooks/useSessionAttributionQueue', () => ({
   useSessionAttributionQueue: () => ({

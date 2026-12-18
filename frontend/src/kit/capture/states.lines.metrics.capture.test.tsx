@@ -42,6 +42,10 @@ vi.mock('../../hooks/useMetrics', async (orig) => ({
   ...(await orig<typeof import('../../hooks/useMetrics')>()),
   useHistoricalTrends: () => NOTHING,
 }))
+vi.mock('../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../test/lineageFixtures')
+  return { useSessionLineages: vi.fn(() => loadedLineages()) }
+})
 vi.mock('../../hooks/useSeasonHasRows', () => ({
   useSeasonHasRows: () => ({ hasRows: true, isLoading: false, error: null, refetch: () => {} }),
 }))
