@@ -44,7 +44,7 @@ export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
 /** What replaces each raw part, for the failure message. */
 export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   nativeSelect: 'Picker (NativeSelect is a captured raw select and still counts)',
-  listboxImport: 'Picker / PickerMulti',
+  listboxImport: 'Picker / PickerMulti (ListPicker is a captured raw Listbox and still counts)',
   rawTable: 'DataTable',
   csvBypass: 'CsvButton (or DataTable, which uses it)',
   darkUnpaired: 'a kit token (kit/tokens.ts, kit/kitStyles.ts) or a dark: partner',
@@ -88,6 +88,8 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/Picker.tsx': { listboxImport: 1 },
   // a captured raw select: counted at each use instead, so capture never lowers nativeSelect
   'kit/NativeSelect.tsx': { nativeSelect: 1 },
+  // a captured raw Listbox: counted at each import of it instead
+  'kit/ListPicker.tsx': { listboxImport: 1 },
   'kit/States.tsx': { rawSpinner: 1 },
   'kit/stateStyles.ts': { rawSpinner: 7 },
   'kit/TitleSwitcher.tsx': { listboxImport: 1 },
@@ -126,6 +128,9 @@ export function exemptHits(measure: SourceMeasure, path: string, hits: number): 
 /** An import of Listbox (or ListboxButton, ListboxOptions, …) from Headless UI. */
 const LISTBOX_IMPORT =
   /import\s*(?:type\s*)?\{[^}]*\bListbox\w*\b[^}]*\}\s*from\s*['"]@headlessui\/react['"]/
+/** An import of the captured ListPicker parts, which stand for a raw Listbox until C2 folds them into Picker. */
+const CAPTURED_LISTBOX_IMPORT =
+  /import\s*(?:type\s*)?\{[^}]*\bListPicker\w*\b[^}]*\}\s*from\s*['"][^'"]*\bkit\/ListPicker['"]/
 const NATIVE_SELECT = /<(?:select|NativeSelect)[\s>/]/g
 const RAW_TABLE = /<table[\s>]/g
 const NATIVE_DETAILS = /<details[\s>]/g
@@ -451,7 +456,7 @@ export function countHits(measure: SourceMeasure, source: string, path: string):
     case 'nativeSelect':
       return jsx ? (code.match(NATIVE_SELECT)?.length ?? 0) : 0
     case 'listboxImport':
-      return LISTBOX_IMPORT.test(code) ? 1 : 0
+      return LISTBOX_IMPORT.test(code) || CAPTURED_LISTBOX_IMPORT.test(code) ? 1 : 0
     case 'rawTable':
       return jsx ? (code.match(RAW_TABLE)?.length ?? 0) : 0
     case 'csvBypass':

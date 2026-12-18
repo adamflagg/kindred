@@ -53,6 +53,20 @@ describe('countHits', () => {
     )
   })
 
+  it('counts an import of the captured ListPicker as a Listbox import', () => {
+    expect(
+      countHits(
+        'listboxImport',
+        "import { ListPicker, ListPickerButton } from '../kit/ListPicker'",
+        'a.tsx'
+      )
+    ).toBe(1)
+  })
+
+  it('does not count the ListPicker kit file itself', () => {
+    expect(exemptHits('listboxImport', 'kit/ListPicker.tsx', 1)).toBe(0)
+  })
+
   it('counts each raw table, and not a word that starts with table', () => {
     expect(countHits('rawTable', '<table className="x">\n<table>', 'a.tsx')).toBe(2)
     expect(countHits('rawTable', '<tableau />', 'a.tsx')).toBe(0)
