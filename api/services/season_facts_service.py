@@ -8,8 +8,10 @@ from decimal import Decimal
 from typing import Any, Protocol
 
 from api.schemas.season_facts import SeasonFactsOut, SessionPriceOut
+from api.services.season_facts_repository import inherited_prices
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
 from bunking.financial_aid.rules.validation import SessionRef, with_ag_children_of
+from bunking.session_fees import AG_SESSION_TYPE
 
 
 class SeasonLockedError(Exception):
@@ -32,7 +34,9 @@ def _holds_a_price(row: SessionPrice | None) -> bool:
 
 def _check(prices: Sequence[SessionPrice], types: dict[int, str | None]) -> None:
     """Refuse a row that cannot be right: Family Camp is priced per person (two rates, no single price), every other
-    session takes one price and no rates, so nothing invisible on the screen can be saved."""
+    session takes one price and no rates, so nothing invisible on the screen can be saved. An AG session takes no fee
+    at all: its fee is its parent's (owner, 2026-12-18; refused rather than ignored, so a write never looks saved
+    when it was not). A blank AG row passes."""
     seen: set[int] = set()
     for row in prices:
         if row.cm_id in seen:
@@ -56,6 +60,10 @@ def _check(prices: Sequence[SessionPrice], types: dict[int, str | None]) -> None
                 )
         elif row.family_rate_standard is not None:
             raise PriceValidationError(f"Only Family Camp takes an infant fee (session {row.cm_id})")
+        if types[row.cm_id] == AG_SESSION_TYPE and _holds_a_price(row):
+            raise PriceValidationError(
+                f"Session {row.cm_id} is an AG session: its fee comes from its parent session, so it takes none here"
+            )
 
 
 async def approved_not_running(rules_service: Any, year: int) -> frozenset[int]:
@@ -98,8 +106,10 @@ class SeasonFactsService:
 
     async def read(self, year: int) -> SeasonFactsOut:
         facts = await self._repo.fetch(year)
-        prices = sorted(await self._repo.fetch_prices(year), key=lambda p: p.cm_id)
         refs = await self._repo.fetch_session_refs(year)
+        # An AG session shows its parent's fee, and names the parent (owner, 2026-12-18): the screen shows it read-only.
+        prices = inherited_prices(sorted(await self._repo.fetch_prices(year), key=lambda p: p.cm_id), refs)
+        inherits_from = {r.cm_id: r.parent_id for r in refs if r.session_type == AG_SESSION_TYPE}
         # A placeholder/duplicate lineage row marks a holder session (it never takes a price, and is never listed).
         # An AG session under a holder or a not-running main is one too (the rule the aid validation applies).
         holders = with_ag_children_of(await self._repo.fetch_holder_cm_ids(year), refs)
@@ -119,6 +129,7 @@ class SeasonFactsService:
                     not_running=p.cm_id in not_running,
                     placeholder=p.cm_id in holders,
                     cancelled=p.cm_id in cancelled,
+                    inherits_from=inherits_from.get(p.cm_id),
                 )
                 for p in prices
             ],

@@ -15,7 +15,11 @@ import { useCurrentYear } from '../../hooks/useCurrentYear'
 import { useSeasonFacts, useSetSessionPrices } from '../../hooks/useSeasonFacts'
 import { useSessionLineages } from '../../hooks/useSessionLineages'
 import { LoadError } from '../../kit/QueryGuard'
-import { queryKeys, userDataOptions } from '../../utils/queryKeys'
+import {
+  invalidateRegistrationConfigQueries,
+  queryKeys,
+  userDataOptions,
+} from '../../utils/queryKeys'
 import { invalidateServerCaches } from '../../utils/queryClient'
 import type { ConfigRecord } from '../../types/pocketbase-types'
 import {
@@ -83,7 +87,7 @@ function useConfigByCategory(category: string, year: number, extraFilter?: strin
   const filter = filterParts.join(' && ')
 
   return useQuery({
-    queryKey: ['populate-config', category, year, extraFilter ?? ''],
+    queryKey: queryKeys.populateConfig(category, year, extraFilter ?? ''),
     queryFn: async () => {
       return await pb.collection('config').getFullList<ConfigRecord>({ filter })
     },
@@ -150,6 +154,7 @@ export function PopulateFromPreviousYear() {
         name: rec['name'] as string,
         session_type: rec['session_type'] as string,
         year: rec['year'] as number,
+        parent_id: (rec['parent_id'] as number | null | undefined) ?? null,
       }
     })
 
@@ -160,6 +165,7 @@ export function PopulateFromPreviousYear() {
         name: rec['name'] as string,
         session_type: rec['session_type'] as string,
         year: rec['year'] as number,
+        parent_id: (rec['parent_id'] as number | null | undefined) ?? null,
       }
     })
 
@@ -185,8 +191,10 @@ export function PopulateFromPreviousYear() {
         .filter((p) => p.not_running || p.cancelled || p.placeholder)
         .map((p) => p.cm_id)
     )
+    // An AG session's fee is its parent's (owner, 2026-12-18), and AG sessions are never lineages: they take no fee
+    // of their own, so they are no fee target (nor an unmatched one).
     const priceTargets = sessionData(liveOnly(curAllSessions ?? [])).filter(
-      (s) => !noFeeThisYear.has(s.cm_id)
+      (s) => !noFeeThisYear.has(s.cm_id) && s.session_type !== 'ag'
     )
     const priceMatches = matchSessions(priceTargets, sessionData(prevAllSessions ?? []), lineages)
 
@@ -261,14 +269,14 @@ export function PopulateFromPreviousYear() {
         if (item.existingValue !== null) continue
         if (item.existingRecordId) {
           await pb.collection('config').update(item.existingRecordId, {
-            value: item.previousValue,
+            value: item.writeValue,
           })
         } else {
           await pb.collection('config').create({
             category: 'session_availability',
             subcategory: String(currentYear),
             config_key: item.newConfigKey,
-            value: item.previousValue,
+            value: item.writeValue,
           })
         }
         created++
@@ -289,15 +297,16 @@ export function PopulateFromPreviousYear() {
       for (const item of preview.budgetItems) {
         if (item.existingValue !== null) continue
         if (item.existingRecordId) {
+          // A row holding only the old fee takes the goal in place and keeps the fee (`writeValue` merges them).
           await pb.collection('config').update(item.existingRecordId, {
-            value: item.previousValue,
+            value: item.writeValue,
           })
         } else {
           await pb.collection('config').create({
             category: 'budget',
             subcategory: String(currentYear),
             config_key: item.newConfigKey,
-            value: item.previousValue,
+            value: item.writeValue,
           })
         }
         created++
@@ -311,18 +320,8 @@ export function PopulateFromPreviousYear() {
 
       // Invalidate all registration config queries
       await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.registrationDatesConfig(currentYear),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.gradeEligibilityConfig(currentYear),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.sessionBudgetConfig(currentYear),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.gradeEligibilityThreshold(currentYear),
-        }),
+        // Every read of these rows: the page's tables and this preview's own copy.
+        invalidateRegistrationConfigQueries(queryClient, currentYear),
         // Grade ranges/thresholds populated above live under the same
         // `session_availability` config category the Session Availability
         // metrics endpoint reads. Without this, the board can show stale
@@ -332,10 +331,6 @@ export function PopulateFromPreviousYear() {
         }),
         queryClient.invalidateQueries({ queryKey: queryKeys.forecastRoot() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.todayRoot() }),
-        // Invalidate our own queries so preview refreshes
-        queryClient.invalidateQueries({
-          queryKey: ['populate-config'],
-        }),
       ])
 
       // Prices go through the prices endpoint (one PUT, all or nothing), never into config rows. The server clears
@@ -453,6 +448,19 @@ export function PopulateFromPreviousYear() {
               Session fees are locked: Round 1 has posted, so none are imported. A session with no
               fee yet takes its first in the table below.
             </p>
+          )}
+          {preview.priceSkipped.length > 0 && (
+            <div className="text-sm text-amber-600 dark:text-amber-400">
+              <AlertTriangle className="mr-1 inline h-3 w-3" />
+              Not imported, set these fees in the table below:
+              <ul className="text-muted-foreground mt-1 ml-5 list-disc text-xs">
+                {preview.priceSkipped.map((s, i) => (
+                  <li key={`${i}:${s.sessionName}`}>
+                    {s.sessionName}: {s.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           {preview.priceItems.length > 0 && (
             <PreviewSection title="Session Fees">

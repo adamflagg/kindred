@@ -1280,4 +1280,171 @@ describe('PopulateFromPreviousYear', () => {
     }
     expect(body.prices.map((p) => p.cm_id)).toEqual([1001, 1002])
   })
+
+  // ── Registration follow-ups (2026-12-18) ──
+
+  const openAndApply = async () => {
+    const user = userEvent.setup()
+    const Component = await getComponent()
+    render(<Component />, { wrapper: createWrapper() })
+    await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /preview/i }))
+    const apply = await screen.findByRole('button', { name: /^apply/i })
+    return { user, apply }
+  }
+
+  it('never carries an AG fee: AG sessions are not fee targets, kept id or new', async () => {
+    // AG sessions ride with their parent (`parent_id`): their fee is the parent's (owner, 2026-12-18).
+    const ag = (cm_id: number, year: number) => ({
+      cm_id,
+      name: `AG Cabin ${cm_id}`,
+      session_type: 'ag',
+      parent_id: 1002,
+      year,
+      start_date: `${year}-06-20`,
+    })
+    setupMocks({
+      prevSessions: [...makePrevSessions(), ag(2001, 2025)],
+      curSessions: [...makeCurSessions(), ag(2001, 2026), ag(2002, 2026)],
+    })
+    serveFacts({
+      previous: [
+        priceRow(1001, 3400),
+        priceRow(1002, 6800),
+        { ...priceRow(2001, 6800), inherits_from: 1002 },
+      ],
+      current: [
+        priceRow(1001),
+        priceRow(1002),
+        { ...priceRow(2001), inherits_from: 1002 },
+        { ...priceRow(2002), inherits_from: 1002 },
+      ],
+    })
+    mockCreate.mockResolvedValue({ id: 'new_rec' })
+    const { user, apply } = await openAndApply()
+    const fees = screen.getByRole('heading', { name: /session fees/i }).parentElement!
+    expect(fees.textContent).not.toContain('AG Cabin')
+    await user.click(apply)
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
+      prices: Array<{ cm_id: number }>
+    }
+    expect(body.prices.map((p) => p.cm_id)).toEqual([1001, 1002])
+  })
+
+  it('skips a half-filled Family Camp row, lists it with the reason, and carries the rest (a)', async () => {
+    setupMocks({
+      prevOtherSessions: [
+        { cm_id: 4001, name: 'Family Weekend 1', session_type: 'family', year: 2025 },
+        { cm_id: 4002, name: 'Family Weekend 2', session_type: 'family', year: 2025 },
+      ],
+      curOtherSessions: [
+        { cm_id: 4001, name: 'Family Weekend 1', session_type: 'family', year: 2026 },
+        { cm_id: 4002, name: 'Family Weekend 2', session_type: 'family', year: 2026 },
+      ],
+    })
+    serveFacts({
+      previous: [
+        priceRow(1001, 3400),
+        priceRow(1002, 6800),
+        priceRow(4001, null, { family_rate_standard: 450, family_rate_infant: 120 }),
+        priceRow(4002, null, { family_rate_standard: 450 }),
+      ],
+      current: [priceRow(1001), priceRow(1002), priceRow(4001), priceRow(4002)],
+    })
+    mockCreate.mockResolvedValue({ id: 'new_rec' })
+    const { user, apply } = await openAndApply()
+    expect(screen.getByText(/not imported/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /Family Weekend 2: last year had a fee but no infant fee; Family Camp needs both/
+      )
+    ).toBeInTheDocument()
+    await user.click(apply)
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
+      prices: Array<{ cm_id: number }>
+    }
+    expect(body.prices.map((p) => p.cm_id)).toEqual([1001, 1002, 4001])
+  })
+
+  it('fills a budget row that holds only the old fee in place, keeping the fee, never a second row (c)', async () => {
+    setupMocks({
+      curBudgetConfig: [
+        {
+          id: 'cur_budget1',
+          category: 'budget',
+          subcategory: '2026',
+          config_key: 'session_1001',
+          value: { session_fee: 3500 },
+        },
+      ],
+    })
+    mockCreate.mockResolvedValue({ id: 'new_rec' })
+    mockUpdate.mockResolvedValue({ id: 'cur_budget1' })
+    const { user, apply } = await openAndApply()
+    await user.click(apply)
+    await waitFor(() =>
+      expect(mockUpdate).toHaveBeenCalledWith('cur_budget1', {
+        value: { session_fee: 3500, participant_goal: 150 },
+      })
+    )
+    expect(
+      mockCreate.mock.calls.some(
+        (c) => (c[0] as { config_key: string }).config_key === 'session_1001'
+      )
+    ).toBe(false)
+  })
+
+  it('carries the SCIT and TLI grade ranges (d)', async () => {
+    const teenGrades = { min_grade: 11, max_grade: 12, capacity_override: null }
+    setupMocks({
+      prevGradeConfig: [
+        ...makePrevGradeConfig(),
+        {
+          id: 'prev_grade_scit',
+          category: 'session_availability',
+          subcategory: '2025',
+          config_key: 'type_scit',
+          value: teenGrades,
+        },
+      ],
+    })
+    mockCreate.mockResolvedValue({ id: 'new_rec' })
+    const { user, apply } = await openAndApply()
+    await user.click(apply)
+    await waitFor(() =>
+      expect(mockCreate).toHaveBeenCalledWith({
+        category: 'session_availability',
+        subcategory: '2026',
+        config_key: 'type_scit',
+        value: teenGrades,
+      })
+    )
+  })
+
+  it("reads this year's config under the keys every writer refreshes (b)", async () => {
+    setupMocks()
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    })
+    const mockYearContext: CurrentYearContextType = {
+      currentYear: 2026,
+      setCurrentYear: vi.fn(),
+      availableYears: [2026, 2025, 2024],
+      isTransitioning: false,
+      isYearReady: true,
+    }
+    const Component = await getComponent()
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CurrentYearContext value={mockYearContext}>
+          <Component />
+        </CurrentYearContext>
+      </QueryClientProvider>
+    )
+    await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
+    for (const category of ['registration', 'session_availability', 'budget'])
+      expect(queryClient.getQueryState(queryKeys.populateConfig(category, 2026, ''))).toBeDefined()
+  })
 })

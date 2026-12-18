@@ -261,6 +261,24 @@ describe('RegistrationDatesConfig', () => {
     mockFetch.mockRestore()
   })
 
+  it("a date save refreshes Import from last year's cached copy, so Apply never adds the date twice", async () => {
+    const mockFetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'))
+    mockGetFullList.mockResolvedValue([])
+    mockCreate.mockResolvedValue({ id: 'new_1' })
+    const user = userEvent.setup()
+    render(<RegistrationDatesConfig />, { wrapper: createWrapper(2026) })
+    const spy = vi.spyOn(lastClient, 'invalidateQueries')
+
+    await user.type(await screen.findByLabelText(/priority/i), '2025-11-09')
+    await user.click(screen.getByRole('button', { name: /save/i }))
+
+    await waitFor(() => {
+      const keys = spy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey))
+      expect(keys).toContain(JSON.stringify(['populate-config']))
+    })
+    mockFetch.mockRestore()
+  })
+
   it('waits for the server cache clear before reporting the save', async () => {
     vi.mocked(toast.success).mockClear()
     let releaseClear: (r: Response) => void = () => {}

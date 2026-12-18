@@ -76,6 +76,21 @@ async def configured_season_year(pb: Any) -> int:
     raise SeasonYearUnknownError("The dashboard's season couldn't be read, so no change is accepted; try again shortly")
 
 
+async def strict_synced_years(pb: Any) -> list[int]:
+    """The seasons the sync keeps current (`_synced_years` on the sync status), read strictly: unlike
+    lodging_cache_warm.synced_season_years, an unreadable or empty answer raises SeasonYearUnknownError and never
+    falls back to a guess, because a caller uses it to refuse a request."""
+    try:
+        status = await pb_read(pb.send, "/api/custom/sync/status", {"method": "GET"})
+        years = [int(y) for y in (status or {}).get("_synced_years") or [] if int(y)]
+    except Exception as exc:  # re-raised below as the one error the router maps
+        logger.warning(f"Sync status unreadable ({exc})")
+        years = []
+    if not years:
+        raise SeasonYearUnknownError("The synced seasons couldn't be read; try again shortly")
+    return years
+
+
 class SeasonSetting(NamedTuple):
     """The dashboard's season and whether it is pinned (CAMPMINDER_SEASON_ID): a pinned season never rolls over on
     Oct 15, so it never closes the prior season on schedule (Decide walk #50, coordinator 12-08)."""

@@ -18915,6 +18915,10 @@ export type SessionPriceOut = {
    * Cancelled
    */
   cancelled: boolean
+  /**
+   * Inherits From
+   */
+  inherits_from?: number | null
 }
 
 /**

@@ -5,7 +5,7 @@ import { Spinner, LoadingBlock } from '../../kit/States'
 import toast from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
-import { queryKeys } from '../../utils/queryKeys'
+import { invalidateRegistrationConfigQueries } from '../../utils/queryKeys'
 import { PHASE_DATE_KEYS, useRegistrationDates } from '../../hooks/useRegistrationDates'
 import { useSeasonFacts, useSetAidDeadline } from '../../hooks/useSeasonFacts'
 import { KIT_BTN, KIT_DATE_FIELD } from '../../kit/tokens'
@@ -117,9 +117,8 @@ export function RegistrationDatesConfig() {
         }
       }
 
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.registrationDatesConfig(currentYear),
-      })
+      // This form's read, and Import from last year's copy of the same rows.
+      await invalidateRegistrationConfigQueries(queryClient, currentYear)
       // Invalidate server-side metrics cache so velocity graph picks up new phase dates
       await invalidateServerCaches()
       // Invalidate client-side metrics queries for immediate UI refresh

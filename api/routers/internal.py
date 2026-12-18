@@ -8,7 +8,9 @@ network, and Caddy blocks external access.
 """
 
 import asyncio
+import contextlib
 import logging
+from collections.abc import Iterator
 from dataclasses import asdict
 from typing import Any
 
@@ -19,7 +21,7 @@ from pydantic import BaseModel, Field
 from api.constants.geo import GeoCategory
 from api.routers.metrics import invalidate_server_caches
 from api.schemas.financial_aid_decisions import LedgerTicksOut
-from api.services.aid_season_state import season_done
+from api.services.aid_season_state import SeasonYearUnknownError, season_done
 from api.services.financial_aid_casework_service import FinancialAidCaseworkService
 from api.services.financial_aid_decisions_repository import FinancialAidDecisionsRepository
 from api.services.financial_aid_decisions_service import FinancialAidDecisionsService
@@ -132,6 +134,42 @@ class ProcessRequestsResponse(BaseModel):
     phase1_failed: int = 0
 
 
+# One run per season at a time. uvicorn runs a single worker (Dockerfile.api), so an in-process lock is enough; with
+# more workers it would have to move into PocketBase. PocketBase refuses a second staff request for a season the same
+# way (markSyncRunningForYear); this also covers direct callers and a retry after the caller's HTTP timeout, which is
+# shorter than a run.
+_season_locks: dict[int, asyncio.Lock] = {}
+
+# The log levels a run sets are process-wide. Overlapping runs (two seasons) share one baseline: the first run in
+# records it, the last one out puts it back.
+_LOGGERS_TUNED = ("bunking", "httpx", "httpcore", "openai")
+_active_runs = 0
+_baseline_levels: dict[str, int] = {}
+
+
+@contextlib.contextmanager
+def _run_log_levels(*, trace: bool, debug: bool) -> Iterator[None]:
+    """Apply a run's log levels (same as the process_requests.py CLI) and restore them when the last run ends.
+
+    The levels are process-wide: while two seasons' runs overlap, the run that started last sets them."""
+    global _active_runs
+    if _active_runs == 0:
+        _baseline_levels.update({name: logging.getLogger(name).level for name in _LOGGERS_TUNED})
+    _active_runs += 1
+    try:
+        log_level = TRACE if trace else logging.DEBUG if debug else logging.INFO
+        logging.getLogger("bunking").setLevel(log_level)
+        if not trace:
+            for name in ("httpx", "httpcore", "openai"):
+                logging.getLogger(name).setLevel(logging.WARNING)
+        yield
+    finally:
+        _active_runs -= 1
+        if _active_runs == 0:
+            for name, level in _baseline_levels.items():
+                logging.getLogger(name).setLevel(level)
+
+
 async def run_process_requests(
     *,
     year: int,
@@ -146,44 +184,34 @@ async def run_process_requests(
     trigger: TriggerType = "manual",
 ) -> dict[str, Any]:
     """Run the bunk request processor. Extracted for testability."""
-    # Configure logging level (same as process_requests.py CLI)
-    if trace:
-        log_level = TRACE
-    elif debug:
-        log_level = logging.DEBUG
-    else:
-        log_level = logging.INFO
-    logging.getLogger("bunking").setLevel(log_level)
-    if not trace:
-        logging.getLogger("httpx").setLevel(logging.WARNING)
-        logging.getLogger("httpcore").setLevel(logging.WARNING)
-        logging.getLogger("openai").setLevel(logging.WARNING)
+    with _run_log_levels(trace=trace, debug=debug):
+        # Validate source fields
+        validated_fields = None
+        if source_fields:
+            validated_fields = validate_source_fields(source_fields)
 
-    # Validate source fields
-    validated_fields = None
-    if source_fields:
-        validated_fields = validate_source_fields(source_fields)
+        # Authenticate with PocketBase
+        config = load_configuration()
+        pb_client = PocketBase(config["pb_url"])
+        await asyncio.to_thread(
+            pb_client.collection("_superusers").auth_with_password, config["pb_email"], config["pb_password"]
+        )
 
-    # Authenticate with PocketBase
-    config = load_configuration()
-    pb_client = PocketBase(config["pb_url"])
-    pb_client.collection("_superusers").auth_with_password(config["pb_email"], config["pb_password"])
+        session_repo = SessionRepository(pb_client)
+        session_cm_ids = await asyncio.to_thread(session_repo.resolve_session_cm_ids, session, year)
 
-    session_repo = SessionRepository(pb_client)
-    session_cm_ids = await asyncio.to_thread(session_repo.resolve_session_cm_ids, session, year)
-
-    return await process_bunk_requests(
-        data_source="database",
-        year=year,
-        session_cm_ids=session_cm_ids,
-        test_limit=limit if limit > 0 else None,
-        clear_existing=clear_existing,
-        force=force,
-        source_fields=validated_fields,
-        debug=debug,
-        collect_traces=collect_traces,
-        trigger=trigger,
-    )
+        return await process_bunk_requests(
+            data_source="database",
+            year=year,
+            session_cm_ids=session_cm_ids,
+            test_limit=limit if limit > 0 else None,
+            clear_existing=clear_existing,
+            force=force,
+            source_fields=validated_fields,
+            debug=debug,
+            collect_traces=collect_traces,
+            trigger=trigger,
+        )
 
 
 @router.post("/process-requests", response_model=ProcessRequestsResponse)
@@ -199,40 +227,58 @@ async def process_requests(body: ProcessRequestsRequest) -> JSONResponse:
     )
 
     try:
-        result = await run_process_requests(
-            year=body.year,
-            session=body.session,
-            source_fields=body.source_fields,
-            limit=body.limit,
-            clear_existing=body.clear_existing,
-            force=body.force,
-            debug=body.debug,
-            trace=body.trace,
-            collect_traces=body.collect_traces,
-            trigger=body.trigger,
+        synced = await dependencies.synced_seasons()
+    except SeasonYearUnknownError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if body.year not in synced:
+        raise HTTPException(
+            status_code=422,
+            detail=f"process-requests covers the synced seasons {' and '.join(str(y) for y in synced)}",
         )
 
-        stats = result.get("statistics", {})
-        phase1_failed = stats.get("phase1_failed", 0)
-        phase1_successful = stats.get("phase1_successful", 0)
-        phase1_first_error = stats.get("phase1_first_error")
-
-        # Build warnings for AI parse failures (denominator is AI-only, excludes pre-parsed)
-        warnings: list[str] = list(result.get("warnings", []))
-        if phase1_failed > 0 and phase1_first_error:
-            ai_total = phase1_failed + phase1_successful
-            warnings.append(f"{phase1_failed}/{ai_total} AI parse requests failed: {phase1_first_error}")
-
+    lock = _season_locks.setdefault(body.year, asyncio.Lock())
+    if lock.locked():
         return JSONResponse(
-            status_code=200,
-            content={
-                "success": result.get("success", False),
-                **run_totals(result),
-                "already_processed": result.get("already_processed", 0),
-                "warnings": warnings,
-                "phase1_failed": phase1_failed,
-            },
+            status_code=409,
+            content={"success": False, "error": f"process-requests is already running for {body.year}"},
         )
+
+    try:
+        async with lock:
+            result = await run_process_requests(
+                year=body.year,
+                session=body.session,
+                source_fields=body.source_fields,
+                limit=body.limit,
+                clear_existing=body.clear_existing,
+                force=body.force,
+                debug=body.debug,
+                trace=body.trace,
+                collect_traces=body.collect_traces,
+                trigger=body.trigger,
+            )
+
+            stats = result.get("statistics", {})
+            phase1_failed = stats.get("phase1_failed", 0)
+            phase1_successful = stats.get("phase1_successful", 0)
+            phase1_first_error = stats.get("phase1_first_error")
+
+            # Build warnings for AI parse failures (denominator is AI-only, excludes pre-parsed)
+            warnings: list[str] = list(result.get("warnings", []))
+            if phase1_failed > 0 and phase1_first_error:
+                ai_total = phase1_failed + phase1_successful
+                warnings.append(f"{phase1_failed}/{ai_total} AI parse requests failed: {phase1_first_error}")
+
+            return JSONResponse(
+                status_code=200,
+                content={
+                    "success": result.get("success", False),
+                    **run_totals(result),
+                    "already_processed": result.get("already_processed", 0),
+                    "warnings": warnings,
+                    "phase1_failed": phase1_failed,
+                },
+            )
 
     except Exception as e:
         logger.error(f"Process requests failed: {e}", exc_info=True)

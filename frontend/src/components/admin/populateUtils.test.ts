@@ -181,6 +181,103 @@ describe('matchSessions', () => {
     expect(matchSessions(current, previous, mapOf([]))[0]!.matchType).toBe('unmatched')
   })
 
+  describe("a lone AG session pairs under its parent's match", () => {
+    const ag = (cm_id: number, parent_id: number | null, year: number, name = `AG ${cm_id}`) => ({
+      ...makeSession(cm_id, name, 'ag', year),
+      parent_id,
+    })
+    const nonAg = (list: SessionData[]) => list.filter((s) => s.session_type !== 'ag')
+
+    it("pairs it with last year's AG of the parent matched by id", () => {
+      const current = [makeSession(9100001, 'Session A', 'main', 2026), ag(9100501, 9100001, 2026)]
+      const previous = [makeSession(9100001, 'Session A', 'main', 2025), ag(9100401, 9100001, 2025)]
+
+      const result = matchSessions(current, previous, mapOf(nonAg([...current, ...previous])))
+      const agMatch = result.find((m) => m.currentSession.cm_id === 9100501)!
+
+      expect(agMatch.previousSession?.cm_id).toBe(9100401)
+      expect(agMatch.matchType).toBe('alias')
+    })
+
+    it('pairs it when the parent matched through the lineage under a new id', () => {
+      const current = [makeSession(9100002, 'Session B', 'main', 2026), ag(9100502, 9100002, 2026)]
+      const previous = [makeSession(9100003, 'Session B', 'main', 2025), ag(9100402, 9100003, 2025)]
+      const lineages = mapOf(
+        [],
+        [
+          { year: 2025, cm_id: 9100003, key: 'SUM:B' },
+          { year: 2026, cm_id: 9100002, key: 'SUM:B' },
+        ]
+      )
+
+      const result = matchSessions(current, previous, lineages)
+      const parent = result.find((m) => m.currentSession.cm_id === 9100002)!
+      const agMatch = result.find((m) => m.currentSession.cm_id === 9100502)!
+
+      expect(parent.previousSession?.cm_id).toBe(9100003)
+      expect(agMatch.previousSession?.cm_id).toBe(9100402)
+    })
+
+    it('leaves it unmatched when its parent has no match', () => {
+      const current = [makeSession(9100004, 'Session C', 'main', 2026), ag(9100503, 9100004, 2026)]
+      const previous = [makeSession(9100005, 'Session D', 'main', 2025), ag(9100403, 9100005, 2025)]
+
+      const result = matchSessions(current, previous, mapOf(nonAg([...current, ...previous])))
+
+      expect(result.find((m) => m.currentSession.cm_id === 9100503)!.matchType).toBe('unmatched')
+    })
+
+    it("leaves it unmatched when last year's parent had two AG sessions (ambiguous)", () => {
+      const current = [makeSession(9100001, 'Session A', 'main', 2026), ag(9100501, 9100001, 2026)]
+      const previous = [
+        makeSession(9100001, 'Session A', 'main', 2025),
+        ag(9100401, 9100001, 2025),
+        ag(9100402, 9100001, 2025),
+      ]
+
+      const result = matchSessions(current, previous, mapOf(nonAg([...current, ...previous])))
+
+      expect(result.find((m) => m.currentSession.cm_id === 9100501)!.matchType).toBe('unmatched')
+    })
+
+    it('leaves two lone-less siblings unmatched rather than guess which takes the one prior', () => {
+      const current = [
+        makeSession(9100001, 'Session A', 'main', 2026),
+        ag(9100501, 9100001, 2026),
+        ag(9100502, 9100001, 2026),
+      ]
+      const previous = [makeSession(9100001, 'Session A', 'main', 2025), ag(9100401, 9100001, 2025)]
+
+      const result = matchSessions(current, previous, mapOf(nonAg([...current, ...previous])))
+
+      expect(result.filter((m) => m.matchType === 'unmatched')).toHaveLength(2)
+    })
+
+    it('does not take an AG that already paired by id', () => {
+      const current = [
+        makeSession(9100001, 'Session A', 'main', 2026),
+        ag(9100401, 9100001, 2026),
+        ag(9100501, 9100001, 2026),
+      ]
+      const previous = [makeSession(9100001, 'Session A', 'main', 2025), ag(9100401, 9100001, 2025)]
+
+      const result = matchSessions(current, previous, mapOf(nonAg([...current, ...previous])))
+
+      expect(result.find((m) => m.currentSession.cm_id === 9100401)!.matchType).toBe('cm_id')
+      expect(result.find((m) => m.currentSession.cm_id === 9100501)!.matchType).toBe('unmatched')
+    })
+
+    it('drops the summary unmatched count by the paired AG', () => {
+      const current = [makeSession(9100001, 'Session A', 'main', 2026), ag(9100501, 9100001, 2026)]
+      const previous = [makeSession(9100001, 'Session A', 'main', 2025), ag(9100401, 9100001, 2025)]
+      const matches = matchSessions(current, previous, mapOf(nonAg([...current, ...previous])))
+
+      const preview = buildPreview(matches, [], [], [], [], [], [], 2026)
+
+      expect(preview.summary.unmatchedSessions).toBe(0)
+    })
+  })
+
   it('handles empty current sessions', () => {
     const result = matchSessions([], [makeSession(9100001, 'Session A', 'main', 2025)], mapOf([]))
     expect(result).toHaveLength(0)
@@ -908,5 +1005,174 @@ describe('buildPreview prices are shaped by the current session type', () => {
   it('skips a family target whose last year held only a price, and another type whose last year held only rates', () => {
     expect(run('family', price(7001, 900))).toEqual([])
     expect(run('adult', price(7001, null, 440, 110))).toEqual([])
+  })
+})
+
+// ── Import-from-last-year follow-ups (registration follow-ups, 2026-12-18) ─────────────────────────
+
+describe('buildPreview skips a half-filled Family Camp row and says why (a)', () => {
+  const price = (
+    cm_id: number,
+    std: number | null = null,
+    infant: number | null = null
+  ): SessionPriceRow => ({
+    cm_id,
+    price: null,
+    family_rate_standard: std,
+    family_rate_infant: infant,
+  })
+  const family = (cm_id: number): SessionMatch => ({
+    currentSession: makeSession(cm_id, `Family Weekend ${cm_id}`, 'family', 2026),
+    previousSession: makeSession(cm_id, `Family Weekend ${cm_id}`, 'family', 2025),
+    matchType: 'cm_id',
+  })
+
+  it('carries the whole rows and skips the one holding only a fee or only an infant fee', () => {
+    const result = buildPreview(
+      [family(4001), family(4002), family(4003)],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      2026,
+      {
+        previous: [price(4001, 440, 110), price(4002, 440, null), price(4003, null, 110)],
+        current: [price(4001), price(4002), price(4003)],
+        locked: false,
+      }
+    )
+    expect(result.priceItems.map((i) => i.targetCmId)).toEqual([4001])
+    expect(result.priceSkipped).toEqual([
+      {
+        sessionName: 'Family Weekend 4002',
+        reason: 'last year had a fee but no infant fee; Family Camp needs both',
+      },
+      {
+        sessionName: 'Family Weekend 4003',
+        reason: 'last year had an infant fee but no fee; Family Camp needs both',
+      },
+    ])
+    expect(result.summary.toCreate).toBe(1)
+  })
+
+  it('skips nothing when every row is whole', () => {
+    const result = buildPreview([family(4001)], [], [], [], [], [], [], 2026, {
+      previous: [price(4001, 440, 110)],
+      current: [price(4001)],
+      locked: false,
+    })
+    expect(result.priceSkipped).toEqual([])
+  })
+})
+
+describe('buildPreview counts a budget row as set only for the goal it holds (c)', () => {
+  const matches: SessionMatch[] = [
+    {
+      currentSession: makeSession(1001, 'Session 1', 'main', 2026),
+      previousSession: makeSession(1001, 'Session 1', 'main', 2025),
+      matchType: 'cm_id',
+    },
+  ]
+
+  it("carries the goal into a row that holds only the old session_fee, keeping the row's other keys", () => {
+    const prev = [makeConfig('budget', '2025', 'session_1001', { participant_goal: 150 })]
+    const cur = [
+      makeConfig('budget', '2026', 'session_1001', { session_fee: 3500 }, 'budget_rec_fee'),
+    ]
+    const result = buildPreview(matches, [], [], prev, [], [], cur, 2026)
+    const item = result.budgetItems[0]!
+    expect(item.existingValue).toBeNull() // not set: it holds no goal
+    expect(item.existingRecordId).toBe('budget_rec_fee') // updated in place, never a second row
+    expect(item.writeValue).toEqual({ session_fee: 3500, participant_goal: 150 })
+    expect(result.summary.toCreate).toBe(1)
+  })
+
+  it('the same for a teen program row', () => {
+    const prev = [makeConfig('budget', '2025', 'type_scit', { participant_goal: 50 })]
+    const cur = [
+      makeConfig('budget', '2026', 'type_scit', { session_fee: 1500 }, 'budget_rec_scit'),
+    ]
+    const item = buildPreview(matches, [], [], prev, [], [], cur, 2026).budgetItems[0]!
+    expect(item.existingValue).toBeNull()
+    expect(item.existingRecordId).toBe('budget_rec_scit')
+    expect(item.writeValue).toEqual({ session_fee: 1500, participant_goal: 50 })
+  })
+
+  it('a row that holds a goal is already set', () => {
+    const prev = [makeConfig('budget', '2025', 'session_1001', { participant_goal: 150 })]
+    const cur = [
+      makeConfig('budget', '2026', 'session_1001', { participant_goal: 0, session_fee: 3500 }),
+    ]
+    const item = buildPreview(matches, [], [], prev, [], [], cur, 2026).budgetItems[0]!
+    expect(item.existingValue).toEqual({ participant_goal: 0, session_fee: 3500 })
+  })
+
+  it('a new row writes the goal alone', () => {
+    const prev = [
+      makeConfig('budget', '2025', 'session_1001', { participant_goal: 150, session_fee: 9 }),
+    ]
+    const item = buildPreview(matches, [], [], prev, [], [], [], 2026).budgetItems[0]!
+    expect(item.existingRecordId).toBeNull()
+    expect(item.writeValue).toEqual({ participant_goal: 150 })
+  })
+})
+
+describe('buildPreview carries SCIT and TLI grade ranges (d)', () => {
+  const grades = { min_grade: 11, max_grade: 12, capacity_override: null }
+
+  it('carries a teen program grade row to the same key', () => {
+    const prev = [
+      makeConfig('session_availability', '2025', 'type_scit', grades),
+      makeConfig('session_availability', '2025', 'type_tli', { ...grades, min_grade: 10 }),
+    ]
+    const result = buildPreview([], [], prev, [], [], [], [], 2026)
+    expect(result.gradeItems.map((i) => [i.sessionName, i.newConfigKey, i.writeValue])).toEqual([
+      ['SCIT', 'type_scit', grades],
+      ['TLI', 'type_tli', { ...grades, min_grade: 10 }],
+    ])
+    expect(result.gradeItems.every((i) => i.existingValue === null)).toBe(true)
+    expect(result.summary.toCreate).toBe(2)
+  })
+
+  it('leaves a teen grade row already set this year', () => {
+    const prev = [makeConfig('session_availability', '2025', 'type_scit', grades)]
+    const cur = [
+      makeConfig('session_availability', '2026', 'type_scit', {
+        min_grade: 12,
+        max_grade: 12,
+        capacity_override: null,
+      }),
+    ]
+    const item = buildPreview([], [], prev, [], [], cur, [], 2026).gradeItems[0]!
+    expect(item.existingValue).toEqual({ min_grade: 12, max_grade: 12, capacity_override: null })
+  })
+
+  it('fills an empty teen grade row in place', () => {
+    const prev = [makeConfig('session_availability', '2025', 'type_tli', grades)]
+    const cur = [
+      makeConfig(
+        'session_availability',
+        '2026',
+        'type_tli',
+        { min_grade: null, max_grade: null, capacity_override: null },
+        'grade_rec_tli'
+      ),
+    ]
+    const item = buildPreview([], [], prev, [], [], cur, [], 2026).gradeItems[0]!
+    expect(item.existingValue).toBeNull()
+    expect(item.existingRecordId).toBe('grade_rec_tli')
+  })
+
+  it('skips an empty teen grade row from last year', () => {
+    const prev = [
+      makeConfig('session_availability', '2025', 'type_scit', {
+        min_grade: null,
+        max_grade: null,
+        capacity_override: null,
+      }),
+    ]
+    expect(buildPreview([], [], prev, [], [], [], [], 2026).gradeItems).toEqual([])
   })
 })

@@ -190,6 +190,10 @@ func callAPIProcessor(ctx context.Context, apiURL string, req *apiProcessorReque
 		return Stats{}, fmt.Errorf("reading response: %w", err)
 	}
 
+	if resp.StatusCode == http.StatusConflict {
+		// FastAPI runs one process-requests job per season; a second one is refused, not queued.
+		return Stats{}, fmt.Errorf("process-requests is already running in FastAPI for %d", req.Year)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return Stats{}, fmt.Errorf("process-requests API returned %d: %s", resp.StatusCode, string(respBody))
 	}

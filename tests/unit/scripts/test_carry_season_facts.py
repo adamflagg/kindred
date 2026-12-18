@@ -566,3 +566,44 @@ def test_main_drop_session_fee_is_a_mode_of_its_own(
     assert seen == [("drop", False)]
     monkeypatch.delenv("POCKETBASE_URL")
     assert carry.main(["--year", "2031", "--drop-session-fee", "--write"]) == 2
+
+
+# --- An AG session's fee is its parent's (owner, 2026-12-18): the carry never writes one, nor asks for one ---
+
+
+@pytest.mark.asyncio
+async def test_carry_never_writes_or_reports_an_ag_sessions_fee(monkeypatch: pytest.MonkeyPatch) -> None:
+    stores: dict[int, FakeStore] = {}
+    await _cost_season(stores, 2031, {"500": "4000", "501": "4000"})  # the rules priced the AG session too
+    config = FakePrices(
+        {2031: {500: _blank(500), 501: _blank(501), 502: _priced(502, "3000")}},
+        types={2031: {500: "main", 501: "ag", 502: "ag"}},
+    )
+    budget = FakeBudget(
+        {2031: {"session_501": {"participant_goal": 9, "session_fee": 4000}, "session_502": {"session_fee": 2000}}}
+    )
+    _wire_prices(monkeypatch, stores, config, budget)
+    report = await carry.carry_prices(object(), [2031], write=True)
+    assert config.price_writes == [(2031, [_priced(500, "4000")])]
+    assert {e.cm_id for e in report.entries} == {500}  # no AG entry: written, conflict or otherwise
+    assert "501" not in carry.format_report(report)
+    assert "502" not in carry.format_report(report)
+
+
+@pytest.mark.asyncio
+async def test_drop_fee_never_waits_on_an_ag_sessions_price(monkeypatch: pytest.MonkeyPatch) -> None:
+    stores: dict[int, FakeStore] = {}
+    config = FakePrices({2031: {500: _priced(500, "4000"), 501: _blank(501)}}, types={2031: {500: "main", 501: "ag"}})
+    budget = FakeBudget(
+        {
+            2031: {
+                "session_500": {"participant_goal": 90, "session_fee": 4000},
+                "session_501": {"participant_goal": 9, "session_fee": 4000},
+            }
+        }
+    )
+    _wire_prices(monkeypatch, stores, config, budget)
+    report = await carry.drop_session_fee(object(), [2031], write=True)
+    assert report.refused == ()
+    assert budget.rows[2031]["session_501"] == {"participant_goal": 9}
+    assert len(report.dropped) == 2
