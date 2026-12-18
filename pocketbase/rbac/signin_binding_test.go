@@ -559,7 +559,10 @@ func TestSignInBindingRealCookieJarOverHTTPS(t *testing.T) {
 
 // TestSignInBindingFormPostRedirect: PocketBase also accepts the redirect as
 // a form POST (response_mode=form_post). The binding reads state from the
-// body without consuming it, so PocketBase's handler still can.
+// body without consuming it, so PocketBase's handler still can. Sending the
+// cookie models a same-site provider: a browser leaves a Lax cookie off a
+// cross-site POST, so a cross-site form_post provider is refused, the same
+// as the no-cookie case here.
 func TestSignInBindingFormPostRedirect(t *testing.T) {
 	srv := signInServer(t, SignInBindingConfig{}, true)
 	post := func(conn *realtimeConn, cookies ...*http.Cookie) *reply {

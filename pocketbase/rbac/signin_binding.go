@@ -87,9 +87,9 @@ type signInBinding struct {
 
 // SignInBindingConfig configures RegisterSignInBinding.
 type SignInBindingConfig struct {
-	// AllowedOrigins is the origin list PocketBase answers (main.go passes it
-	// on as --origins). Empty means every origin, as it does for PocketBase's
-	// CORS; Sec-Fetch-Site still applies.
+	// AllowedOrigins is the origin list PocketBase's CORS answers (main.go's
+	// servedOrigins). Empty means every origin, as it does for CORS;
+	// Sec-Fetch-Site still applies wherever the browser sends it.
 	AllowedOrigins []string
 }
 
@@ -157,6 +157,10 @@ func checkSignInBinding(e *core.RequestEvent) error {
 
 	state := e.Request.URL.Query().Get("state")
 	if e.Request.Method == http.MethodPost {
+		// response_mode=form_post. A browser sends the Lax cookie on this POST
+		// only when the identity provider is on the same site as the
+		// dashboard; a cross-site form_post provider arrives without it and is
+		// refused. Kindred's provider answers in query mode (the GET above).
 		// The router makes the body re-readable, so PocketBase can bind it again.
 		form := struct {
 			State string `form:"state" json:"state"`

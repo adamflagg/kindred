@@ -119,7 +119,7 @@ ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
 
 `POCKETBASE_ALLOWED_ORIGINS` is a comma-separated list of the origins PocketBase itself answers; the binary turns it into `serve --origins=...` (the runtime image has no shell to expand it). Unset or empty keeps PocketBase's default of answering every origin. Each origin is written exactly as the browser sends it (`scheme://host[:port]`, no trailing slash), and the list is separate from `ALLOWED_ORIGINS` and `ALLOWED_ORIGINS_REGEX`. An `--origins` flag given on the command line wins; `serve` must be the first argument.
 
-Sign-in reads the same list (`pocketbase/rbac/signin_binding.go`): it ties each sign-in to the browser that started it with a short-lived cookie, and starts one only from a listed origin. A dashboard served over plain http (dev on a LAN address) gets no fetch-metadata headers from the browser, so there the list is the only check that sign-in was started by the dashboard; unset, it lets any origin through. A flag given on the command line does not reach that check.
+Sign-in reads the same list (`pocketbase/rbac/signin_binding.go`): it ties each sign-in to the browser that started it with a short-lived cookie, and starts one only from a listed origin. A dashboard served over plain http (dev on a LAN address) gets no fetch-metadata headers from the browser, so there the list is the only check that sign-in was started by the dashboard; unset, it lets any origin through. A `--origins` flag given on the command line replaces the list there too.
 
 There is no session-secret or session-timeout variable: PocketBase issues and expires the auth tokens.
 
