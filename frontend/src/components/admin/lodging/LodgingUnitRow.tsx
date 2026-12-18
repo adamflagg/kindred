@@ -27,6 +27,9 @@ import type { LodgingUnitRecord } from '../../../types/lodging'
 import { normaliseBeds, totalBedCount } from '../../../types/beds'
 import { ACTION_LINK, MUTED_PILL, PILL } from './lodgingStyles'
 import { AMENITY_FLAGS } from './unitAmenities'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.lodging
 
 /** Indent per tree depth, in pixels. Inline, not a Tailwind class — depth is unbounded, so no fixed set of classes covers it. */
 const INDENT_STEP_PX = 20
@@ -56,13 +59,13 @@ export function LodgingUnitRow({
 
   return (
     <tr
-      className={`border-border/50 border-b transition-colors ${
+      className={`${LOOK.unitRow} ${
         // forest-700, not forest-950: the scale stops at 900, so a `forest-950`
         // class generates nothing and the row keeps its light tint in the dark.
         isSelected ? 'bg-forest-50/70 dark:bg-forest-700/40' : 'hover:bg-muted/30'
       }`}
     >
-      <td className="py-1.5 pr-2">
+      <td className={LOOK.tdCheck}>
         <input
           type="checkbox"
           aria-label={`Select ${unit.name}`}
@@ -71,13 +74,13 @@ export function LodgingUnitRow({
         />
       </td>
       <td
-        className="py-1.5 font-medium"
+        className={LOOK.tdLabel}
         data-testid="unit-name"
         style={depth > 0 ? { paddingLeft: `${depth * INDENT_STEP_PX}px` } : undefined}
       >
         {unit.name}
       </td>
-      <td className="py-1.5 tabular-nums">
+      <td className={LOOK.tdNum}>
         {/* 0 means UNKNOWN — PocketBase stores unset numbers as 0. */}
         {unit.sleeps > 0 ? unit.sleeps : <span className="text-muted-foreground">—</span>}
         {bedCount > 0 && (
@@ -86,13 +89,13 @@ export function LodgingUnitRow({
           </span>
         )}
       </td>
-      <td className="py-1.5">
+      <td className={LOOK.td}>
         {/* "Staff housing", not "Held for staff" (kindred#2078) — the same
             permanent role the Allocation select names, and deliberately not
             the board's per-weekend write-in. */}
         {unit.inventory_class === 'staff_default' ? 'Staff housing' : 'Available to guests'}
       </td>
-      <td className="py-1.5">
+      <td className={LOOK.td}>
         <div className="flex flex-wrap items-center gap-1.5">
           {unit.is_container && <span className={MUTED_PILL}>Building</span>}
           {!unit.is_active && <span className={MUTED_PILL}>Inactive</span>}
@@ -121,7 +124,7 @@ export function LodgingUnitRow({
           )}
         </div>
       </td>
-      <td className="py-1.5 text-right whitespace-nowrap">
+      <td className={LOOK.tdActions}>
         {!unit.is_confirmed && (
           <button
             type="button"

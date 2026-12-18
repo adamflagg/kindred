@@ -48,6 +48,15 @@ const CALL_SITES: readonly CallSite[] = [
   { file: 'components/pipeline-debug/NewTraceModal.tsx', looks: ['trace'] },
   { file: 'components/pipeline-debug/PipelineBatchList.tsx', looks: ['pipelineGrid'] },
   { file: 'components/pipeline-debug/panels/DispositionDetail.tsx', looks: ['disposition'] },
+  // Family Camp (Task 8)
+  { file: 'components/weekend/HouseholdRosterTable.tsx', looks: ['roster'] },
+  { file: 'components/weekend/HouseholdRosterRow.tsx', looks: ['roster'] },
+  { file: 'components/admin/lodging/LodgingAliasesPanel.tsx', looks: ['lodging'] },
+  { file: 'components/admin/lodging/LodgingUnitsPanel.tsx', looks: ['lodging'] },
+  { file: 'components/admin/lodging/UnitsTableHeader.tsx', looks: ['lodging'] },
+  { file: 'components/admin/lodging/UnitAreaGroup.tsx', looks: ['lodging'] },
+  { file: 'components/admin/lodging/LodgingUnitRow.tsx', looks: ['lodging'] },
+  { file: 'components/admin/lodging/WeekendStatusPanel.tsx', looks: ['lodgingStatus'] },
 ]
 
 const SRC = resolve(__dirname, '../..')

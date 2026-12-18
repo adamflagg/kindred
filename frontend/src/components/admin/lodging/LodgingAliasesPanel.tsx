@@ -22,9 +22,12 @@ import { deleteLodgingAlias } from '../../../services/lodgingCrud'
 import type { LodgingAliasRecord } from '../../../types/lodging'
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { ACTION_LINK, BUTTON_PRIMARY, FIELD_INLINE, HEADER_ROW } from './lodgingStyles'
+import { ACTION_LINK, BUTTON_PRIMARY, FIELD_INLINE } from './lodgingStyles'
 import { formatAliasYears } from './aliasRules'
 import { LodgingAliasForm } from './LodgingAliasForm'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.lodging
 
 export function LodgingAliasesPanel() {
   const queryClient = useQueryClient()
@@ -203,23 +206,23 @@ export function LodgingAliasesPanel() {
                   {String(visibleAliases(aliases, filter).length)} of {String(aliases.length)}
                 </span>
               </div>
-              <table className="w-full text-left text-sm">
+              <table className={LOOK.table}>
                 <thead>
-                  <tr className={HEADER_ROW}>
-                    <th className="pb-2">Cabin string</th>
-                    <th className="pb-2">Resolves to</th>
-                    <th className="pb-2">Years</th>
-                    <th className="pb-2">Source field</th>
-                    <th className="pb-2" />
+                  <tr className={LOOK.headRow}>
+                    <th className={LOOK.th}>Cabin string</th>
+                    <th className={LOOK.th}>Resolves to</th>
+                    <th className={LOOK.th}>Years</th>
+                    <th className={LOOK.th}>Source field</th>
+                    <th className={LOOK.th} />
                   </tr>
                 </thead>
                 <tbody>
                   {visibleAliases(aliases, filter).map((alias) => {
                     const members = alias.expand?.member_units ?? []
                     return (
-                      <tr key={alias.id} className="border-border/50 border-b">
-                        <td className="py-1.5 font-mono text-xs">{alias.alias_string}</td>
-                        <td className="py-1.5">
+                      <tr key={alias.id} className={LOOK.row}>
+                        <td className={LOOK.tdMono}>{alias.alias_string}</td>
+                        <td className={LOOK.td}>
                           <p>{members.map((unit) => unit.name).join(', ')}</p>
                           <p className="text-muted-foreground text-xs">
                             {members.length > 1
@@ -227,13 +230,11 @@ export function LodgingAliasesPanel() {
                               : 'Single unit'}
                           </p>
                         </td>
-                        <td className="py-1.5">
+                        <td className={LOOK.td}>
                           {formatAliasYears(alias.valid_from_year, alias.valid_to_year)}
                         </td>
-                        <td className="text-muted-foreground py-1.5 text-xs">
-                          {alias.source_field}
-                        </td>
-                        <td className="py-1.5 text-right">
+                        <td className={LOOK.tdMuted}>{alias.source_field}</td>
+                        <td className={LOOK.tdEnd}>
                           <button
                             type="button"
                             onClick={() => {

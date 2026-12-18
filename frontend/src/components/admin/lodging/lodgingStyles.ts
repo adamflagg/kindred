@@ -52,7 +52,5 @@ export const AMBER_PILL = `bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark
 /** A one-line amber note, as the unit editors draw one. */
 export const AMBER_NOTE = 'text-xs text-amber-700 dark:text-amber-400'
 
-/** A table's header row, and the heading over a group of rows. */
-export const HEADER_ROW =
-  'border-border text-muted-foreground border-b text-xs font-semibold tracking-wide uppercase'
+/** The heading over a group of rows. */
 export const GROUP_HEADING = 'text-muted-foreground text-xs font-semibold tracking-wide uppercase'

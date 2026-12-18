@@ -14,6 +14,7 @@
  * constant is not a signal.
  */
 import { Clock, Repeat, Star } from 'lucide-react'
+import { TABLE_LOOK } from '../../kit/tableLooks'
 import { Fragment } from 'react'
 
 import type { AccessibilityFlags, LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
@@ -24,6 +25,8 @@ import { namedAdults, partyIdentityLabel } from './householdIdentity'
 import type { AttentionLevel } from './rosterAttention'
 import { ATTENTION_LABEL, partyAttention } from './rosterAttention'
 import { ShareRequestPanel } from './ShareRequestPanel'
+
+const LOOK = TABLE_LOOK.roster
 
 export interface HouseholdRosterRowProps {
   party: RosterPartyRow
@@ -103,7 +106,7 @@ export function HouseholdRosterRow({ party, showRequests, unit, onOpen }: Househ
     // lives in the first cell instead, which keeps row/cell semantics intact
     // and still satisfies `clickoutsidePredicate`'s `isInteractive` check
     // (`button` is already in its selector list).
-    <tr className="border-border/40 border-b align-top">
+    <tr className={LOOK.row}>
       <td>
         {/* THE EXPLICIT OPEN CONTROL (kindred#2222). The cell used to be one
             `<button>` wrapping every line, including the Returning/
@@ -231,7 +234,7 @@ export function HouseholdRosterRow({ party, showRequests, unit, onOpen }: Househ
         </div>
       </td>
 
-      <td className="py-3 pr-4">
+      <td className={LOOK.td}>
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={`text-sm ${isAssigned ? 'text-foreground font-medium' : 'text-muted-foreground italic'}`}
@@ -258,12 +261,12 @@ export function HouseholdRosterRow({ party, showRequests, unit, onOpen }: Househ
       </td>
 
       {showRequests && (
-        <td className="py-3 pr-4">
+        <td className={LOOK.td}>
           <ShareRequestPanel party={party} />
         </td>
       )}
 
-      <td className="py-3 pr-3">
+      <td className={LOOK.tdEnd}>
         {/* Chips only. The medical narrative is `FamilyDetailsPanel`'s, one
             household at a time — see HousingNeedDetails (kindred#1889). */}
         <AccessibilityFlagList flags={party.flags ?? NO_FLAGS} />

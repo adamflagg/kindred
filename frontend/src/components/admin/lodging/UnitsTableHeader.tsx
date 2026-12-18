@@ -9,8 +9,10 @@
  * keeps the sort control singular while each area still collapses on its own.
  */
 import { SortableColumnHeader } from '../../../kit/SortableColumnHeader'
-import { HEADER_ROW } from './lodgingStyles'
 import { UNIT_SORT_COLUMNS, type UnitSort } from './unitSort'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.lodging
 
 export interface UnitsTableHeaderProps {
   sort: UnitSort
@@ -20,8 +22,8 @@ export interface UnitsTableHeaderProps {
 export function UnitsTableHeader({ sort, onToggleSort }: UnitsTableHeaderProps) {
   return (
     <thead>
-      <tr className={HEADER_ROW}>
-        <th className="pb-2" />
+      <tr className={LOOK.headRow}>
+        <th className={LOOK.th} />
         {UNIT_SORT_COLUMNS.map((col) => (
           <SortableColumnHeader
             key={col.field}
@@ -34,7 +36,7 @@ export function UnitsTableHeader({ sort, onToggleSort }: UnitsTableHeaderProps) 
             buttonClassName="hover:text-foreground focus-visible:ring-forest-500 select-none focus-visible:ring-2 focus-visible:outline-none"
           />
         ))}
-        <th className="pb-2" />
+        <th className={LOOK.th} />
       </tr>
     </thead>
   )

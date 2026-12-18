@@ -38,7 +38,10 @@ import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { formatSessionDates, sortWeekendsByDate } from '../../weekend'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Spinner } from '../../../kit/States'
-import { ACTION_LINK, HEADER_ROW, MUTED_PILL, PILL } from './lodgingStyles'
+import { ACTION_LINK, MUTED_PILL, PILL } from './lodgingStyles'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.lodgingStatus
 
 interface StatusWrite {
   session: WeekendSession
@@ -107,19 +110,19 @@ export function WeekendStatusPanel() {
           }
           return (
             <div className="card-lodge overflow-x-auto p-4">
-              <table className="w-full text-sm">
+              <table className={LOOK.table}>
                 <thead>
-                  <tr className={HEADER_ROW}>
-                    <th scope="col" className="py-2 pr-4 text-left">
+                  <tr className={LOOK.headRow}>
+                    <th scope="col" className={LOOK.th}>
                       Weekend
                     </th>
-                    <th scope="col" className="py-2 pr-4 text-left">
+                    <th scope="col" className={LOOK.th}>
                       Dates
                     </th>
-                    <th scope="col" className="py-2 pr-4 text-left">
+                    <th scope="col" className={LOOK.th}>
                       Status
                     </th>
-                    <th scope="col" className="py-2 text-right" />
+                    <th scope="col" className={LOOK.thEnd} />
                   </tr>
                 </thead>
                 <tbody>
@@ -133,17 +136,14 @@ export function WeekendStatusPanel() {
                       write.isPending &&
                       write.variables.session.session_cm_id === session.session_cm_id
                     return (
-                      <tr
-                        key={session.session_cm_id}
-                        className="border-border/60 border-b last:border-b-0"
-                      >
-                        <th scope="row" className="py-2 pr-4 text-left font-medium">
+                      <tr key={session.session_cm_id} className={LOOK.row}>
+                        <th scope="row" className={LOOK.rowHead}>
                           {session.name}
                         </th>
-                        <td className="text-muted-foreground py-2 pr-4">
+                        <td className={LOOK.tdMuted}>
                           {formatSessionDates(session.start_date, session.end_date)}
                         </td>
-                        <td className="py-2 pr-4">
+                        <td className={LOOK.td}>
                           {isCancelled ? (
                             <span
                               className={`bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 ${PILL}`}
@@ -154,7 +154,7 @@ export function WeekendStatusPanel() {
                             <span className={MUTED_PILL}>Running</span>
                           )}
                         </td>
-                        <td className="py-2 text-right">
+                        <td className={LOOK.tdEnd}>
                           <button
                             type="button"
                             disabled={write.isPending}
