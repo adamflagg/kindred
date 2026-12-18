@@ -3,6 +3,7 @@
 // unmigrated code. Mocks follow toolbars.lodging.capture.test.tsx and CabinWeekendModal.test.tsx.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, it, vi } from 'vitest'
@@ -15,6 +16,7 @@ import { normalisedOuterHtml } from './renderSnapshot'
 const state = vi.hoisted(() => ({
   queue: [] as unknown[],
   sessions: [] as unknown[],
+  areas: 'ok' as 'ok' | 'never' | 'error',
 }))
 vi.mock('../../hooks/useSessionAttributionQueue', () => ({
   useSessionAttributionQueue: () => ({
@@ -34,7 +36,12 @@ vi.mock('../../hooks/useWeekendRoster', () => ({
 }))
 vi.mock('../../services/lodgingCrud', () => ({
   listLodgingUnits: () => Promise.resolve([]),
-  listLodgingAreas: () => Promise.resolve([]),
+  listLodgingAreas: () =>
+    state.areas === 'never'
+      ? new Promise(() => {})
+      : state.areas === 'error'
+        ? Promise.reject(new Error('Boom'))
+        : Promise.resolve([]),
   deactivateLodgingUnit: vi.fn(),
   confirmLodgingUnits: vi.fn(),
   createLodgingUnit: vi.fn(),
@@ -59,6 +66,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   state.queue = []
   state.sessions = []
+  state.areas = 'ok'
 })
 function wrapper({ children }: { children: ReactNode }) {
   return (
@@ -131,5 +139,23 @@ describe('state capture (07b residue): lodging admin lines', () => {
       'weekend-status-panel-no-weekends',
       normalisedOuterHtml(screen.getByText(/No family or adult weekends in 2026 yet/))
     )
+  })
+
+  it('LodgingUnitsPanel editor areas loading is unchanged', async () => {
+    state.areas = 'never'
+    render(<LodgingUnitsPanel />, { wrapper })
+    await userEvent.click(await screen.findByRole('button', { name: /New unit/ }))
+    const el = await screen.findByText('Loading areas…')
+    expectFixture('state', 'lodging-units-panel-areas-loading', normalisedOuterHtml(el))
+  })
+
+  it('LodgingUnitsPanel editor areas failed is unchanged', async () => {
+    state.areas = 'error'
+    render(<LodgingUnitsPanel />, { wrapper })
+    await userEvent.click(await screen.findByRole('button', { name: /New unit/ }))
+    const el = await screen.findByText(
+      'The areas could not be loaded, so a unit cannot be edited right now.'
+    )
+    expectFixture('state', 'lodging-units-panel-areas-failed', normalisedOuterHtml(el))
   })
 })
