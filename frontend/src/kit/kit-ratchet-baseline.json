@@ -262,7 +262,7 @@
   "provisional": {
     "kit/registry/charts.tsx#chart": 24,
     "kit/registry/charts.tsx#legend": 20,
-    "kit/registry/chips.tsx#chip": 120,
+    "kit/registry/chips.tsx#chip": 119,
     "kit/registry/chrome.tsx#nav": 17,
     "kit/registry/chrome.tsx#page-head": 24,
     "kit/registry/other.tsx#avatar": 9,
@@ -293,6 +293,7 @@
     "card",
     "chart",
     "chart-frame",
+    "chip",
     "dialog",
     "disclosure",
     "drawer",
