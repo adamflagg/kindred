@@ -1401,12 +1401,9 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
     shape: 'r-1x0-10.5-b+align-1+border+border-current',
     export: 'Chip',
     tones: ['nobg.green-700.d-nobg.green-300', 'nobg.red-600.d-nobg.red-400'],
-    origin: [
-      'frontend/src/components/camperships/household/ReceiptVersions.tsx',
-      'frontend/src/components/camperships/household/householdStyles.ts',
-    ],
+    origin: ['frontend/src/components/camperships/household/ReceiptVersions.tsx'],
     nearest: [],
-    note: '2 call-site files',
+    note: '1 call-site file',
   },
   {
     shape: 'r-2x0.5-xs-sb+f+tracking-wide+upper',
