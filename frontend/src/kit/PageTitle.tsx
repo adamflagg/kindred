@@ -2,6 +2,8 @@ import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Trees } from 'lucide-react'
 
+import { Card } from './CardSurface'
+
 /**
  * Page titles: the plain heading that opens a page (no forest band). PROVISIONAL (kit capture 10):
  * captured as-is from the debug pages (`debug`), the Analytics header (`metrics`), the Geographic
@@ -77,13 +79,13 @@ export function PageTitle(props: PageTitleProps) {
     )
   }
   return (
-    <div className="card-lodge mb-6 p-4 sm:p-6">
+    <Card pad="4-6" className="mb-6">
       <h1 className="font-display flex items-center gap-3 text-2xl font-bold sm:text-3xl">
         <Icon className="text-primary h-6 w-6 sm:h-7 sm:w-7" />
         {title}
       </h1>
       <p className="text-muted-foreground mt-2">{subtitle}</p>
-    </div>
+    </Card>
   )
 }
 

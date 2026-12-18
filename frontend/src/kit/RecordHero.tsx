@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router'
 
+import { Card } from './CardSurface'
+
 /**
  * Record heads: the dark hero that opens a camper record (`RecordHero` with its line and fact
  * parts) and the light card head for a person with no enrolment (`RecordCardHead`). PROVISIONAL
@@ -121,7 +123,7 @@ export function RecordCardHead({
   readonly children?: ReactNode
 }) {
   return (
-    <div className="dark:bg-card border-border rounded-2xl border bg-white p-6 shadow-sm">
+    <Card surface="panel-white" pad="6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <Link
@@ -135,6 +137,6 @@ export function RecordCardHead({
           {children}
         </div>
       </div>
-    </div>
+    </Card>
   )
 }
