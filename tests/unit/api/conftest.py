@@ -22,17 +22,23 @@ TEST_INTERNAL_SECRET = "t" * 40
 INTERNAL_HEADERS = {"X-Kindred-Internal-Secret": TEST_INTERNAL_SECRET}
 
 
-@pytest.fixture(autouse=True)
-def _internal_api_secret(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Every /api/internal/* call needs the shared secret. API tests run with a fixed one; a test of an internal
-    route passes `headers=INTERNAL_HEADERS` (import it from tests.unit.api.conftest), and a test of the check itself
-    sets or unsets its own value."""
+def set_internal_secret(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    """Set the shared secret on the cached settings object. The cache itself is left alone on purpose: clearing it
+    makes the next create_app() re-read the environment, which other suites alter (AUTH_MODE), and that changed the
+    auth mode of tests that never touch this secret."""
+    from pydantic import SecretStr
+
     from api.settings import get_settings
 
-    monkeypatch.setenv("INTERNAL_API_SECRET", TEST_INTERNAL_SECRET)
-    get_settings.cache_clear()
-    yield
-    get_settings.cache_clear()
+    monkeypatch.setattr(get_settings(), "internal_api_secret", SecretStr(value))
+
+
+@pytest.fixture(autouse=True)
+def _internal_api_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every /api/internal/* call needs the shared secret. API tests run with a fixed one; a test of an internal
+    route passes `headers=INTERNAL_HEADERS` (import it from tests.unit.api.conftest), and a test of the check itself
+    sets or unsets its own value with set_internal_secret."""
+    set_internal_secret(monkeypatch, TEST_INTERNAL_SECRET)
 
 
 @pytest.fixture(autouse=True)

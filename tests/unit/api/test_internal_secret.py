@@ -12,8 +12,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.main import create_app
-from api.settings import get_settings
 from bunking.auth_middleware import AuthMiddleware
+from tests.unit.api.conftest import set_internal_secret
 
 HEADER = "X-Kindred-Internal-Secret"
 SECRET = "s" * 40
@@ -33,11 +33,7 @@ _RESULT = {
 
 
 def _set_secret(monkeypatch: pytest.MonkeyPatch, value: str | None) -> None:
-    if value is None:
-        monkeypatch.delenv("INTERNAL_API_SECRET", raising=False)
-    else:
-        monkeypatch.setenv("INTERNAL_API_SECRET", value)
-    get_settings.cache_clear()
+    set_internal_secret(monkeypatch, value or "")
 
 
 @pytest.fixture
