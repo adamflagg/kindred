@@ -3,7 +3,7 @@ import { Loader2, RefreshCw, RotateCcw } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { describe, expect, it } from 'vitest'
 import { normalisedHtml } from './capture/renderSnapshot'
-import { LoadingBlock, Spinner, SpinnerRing } from './States'
+import { LoadingBlock, Spinner, SpinnerRing, StateLine } from './States'
 import {
   LOADING_BLOCK,
   SPINNER_RING,
@@ -12,6 +12,7 @@ import {
   type LoadingBlockVariant,
   type SpinnerRingVariant,
   type SpinnerSize,
+  type StateLineTone,
 } from './stateStyles'
 
 function html(ui: ReactElement): string {
@@ -393,5 +394,73 @@ describe('LoadingBlock', () => {
         </div>
       )
     )
+  })
+})
+
+const TODAY_LINE: Record<StateLineTone, string | undefined> = {
+  bare: undefined,
+  muted: 'text-muted-foreground',
+  mutedSm: 'text-muted-foreground text-sm',
+  mutedSmItalic: 'text-muted-foreground text-sm italic',
+  mutedXs: 'text-muted-foreground text-xs',
+  gray: 'text-gray-500',
+  barkSm: 'text-bark-500 dark:text-bark-400 text-sm',
+  red500Sm: 'text-sm text-red-500',
+  red600SmPaired: 'text-sm text-red-600 dark:text-red-400',
+  red700Paired: 'text-red-700 dark:text-red-300',
+  destructive: 'text-destructive',
+  destructiveSm: 'text-destructive text-sm',
+}
+
+describe('StateLine', () => {
+  it.each(Object.keys(TODAY_LINE) as StateLineTone[])("%s equals today's line", (tone) => {
+    expect(html(<StateLine tone={tone}>Nothing here</StateLine>)).toBe(
+      html(<p className={TODAY_LINE[tone]}>Nothing here</p>)
+    )
+  })
+
+  it('as="li" and as="span" render those tags', () => {
+    expect(
+      html(
+        <StateLine tone="mutedSm" as="li">
+          Words
+        </StateLine>
+      )
+    ).toBe(html(<li className="text-muted-foreground text-sm">Words</li>))
+    expect(
+      html(
+        <StateLine tone="muted" as="span">
+          Words
+        </StateLine>
+      )
+    ).toBe(html(<span className="text-muted-foreground">Words</span>))
+  })
+
+  it('bare renders no class attribute', () => {
+    const { container } = render(
+      <StateLine tone="bare" as="div">
+        Words
+      </StateLine>
+    )
+    expect(container.firstElementChild?.hasAttribute('class')).toBe(false)
+  })
+
+  it('className appends', () => {
+    expect(
+      html(
+        <StateLine tone="mutedSm" className="py-12 text-center">
+          Words
+        </StateLine>
+      )
+    ).toBe(html(<p className="text-muted-foreground py-12 text-center text-sm">Words</p>))
+  })
+
+  it('testId lands as data-testid', () => {
+    const { container } = render(
+      <StateLine tone="mutedSm" testId="housing-need-loading">
+        Words
+      </StateLine>
+    )
+    expect(container.firstElementChild?.getAttribute('data-testid')).toBe('housing-need-loading')
   })
 })

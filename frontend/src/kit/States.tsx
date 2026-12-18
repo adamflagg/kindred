@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import {
   LOADING_BLOCK,
   SPINNER_RING,
+  STATE_LINE,
   SPINNER_SIZE,
   SPINNER_TONE,
   type LoadingBlockLook,
@@ -10,6 +11,7 @@ import {
   type SpinnerRingVariant,
   type SpinnerSize,
   type SpinnerTone,
+  type StateLineTone,
 } from './stateStyles'
 
 const SPINNER_ICON = { loader: Loader2, refresh: RefreshCw, rotate: RotateCcw } as const
@@ -100,6 +102,32 @@ export function LoadingBlock({
     <Outer className={join(look.outer, className)} data-testid={testId}>
       {look.inner ? <div className={look.inner}>{body}</div> : body}
     </Outer>
+  )
+}
+
+/**
+ * A lone text line that stands in for a region (kit `state` family). The tone (colour, size,
+ * italic) is the kit's; the tag and placement (`className`: margin, padding, text-center, flex)
+ * are the caller's. `bare` renders no class attribute when there is no `className`.
+ */
+export function StateLine({
+  tone,
+  as = 'p',
+  className,
+  testId,
+  children,
+}: {
+  tone: StateLineTone
+  as?: 'p' | 'div' | 'span' | 'li'
+  className?: string | undefined
+  testId?: string
+  children: ReactNode
+}) {
+  const Tag = as
+  return (
+    <Tag className={join(STATE_LINE[tone], className) || undefined} data-testid={testId}>
+      {children}
+    </Tag>
   )
 }
 

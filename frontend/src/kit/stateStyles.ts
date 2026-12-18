@@ -222,3 +222,33 @@ export const LOADING_BLOCK = {
 } as const satisfies Record<string, LoadingBlockLook>
 
 export type LoadingBlockVariant = keyof typeof LOADING_BLOCK
+
+/** A lone text line standing in for a region (loading, failed, empty). One tone per look today. */
+export type StateLineTone =
+  | 'bare'
+  | 'muted'
+  | 'mutedSm'
+  | 'mutedSmItalic'
+  | 'mutedXs'
+  | 'gray'
+  | 'barkSm'
+  | 'red500Sm'
+  | 'red600SmPaired'
+  | 'red700Paired'
+  | 'destructive'
+  | 'destructiveSm'
+
+export const STATE_LINE: Readonly<Record<StateLineTone, string | undefined>> = {
+  bare: undefined,
+  muted: 'text-muted-foreground',
+  mutedSm: 'text-muted-foreground text-sm',
+  mutedSmItalic: 'text-muted-foreground text-sm italic',
+  mutedXs: 'text-muted-foreground text-xs',
+  gray: 'text-gray-500',
+  barkSm: 'text-bark-500 dark:text-bark-400 text-sm',
+  red500Sm: 'text-sm text-red-500',
+  red600SmPaired: 'text-sm text-red-600 dark:text-red-400',
+  red700Paired: 'text-red-700 dark:text-red-300',
+  destructive: 'text-destructive',
+  destructiveSm: 'text-destructive text-sm',
+}
