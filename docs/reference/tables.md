@@ -242,6 +242,9 @@ Session definitions with dates and type information.
 | `start_grade_id` | number | Grade range start |
 | `end_grade_id` | number | Grade range end |
 | `gender_id` | number | Gender restriction |
+| `price` | number | Session price (Kindred-owned, 1500000281). Blank = no price entered, never 0. Not touched by the CampMinder sync |
+| `family_rate_standard` | number | Family Camp rate, standard attendee (Kindred-owned, same rules as `price`) |
+| `family_rate_infant` | number | Family Camp rate, infant (Kindred-owned, same rules as `price`) |
 
 **Unique**: `(cm_id, year)`
 
