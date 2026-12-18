@@ -1,3 +1,4 @@
+import { formatShortDate } from '../../kit/dates'
 import { Fragment } from 'react'
 import type { RetentionTrendsResponse, YearMetrics } from '../../types/metrics'
 import { useTableSort } from '../../hooks/useTableSort'
@@ -43,12 +44,6 @@ type Field =
   | 'retention'
   | 'retentionChange'
 
-const MONTH_DAY = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-})
-
 const VS_FINAL_NOTE =
   'Total against the year before, always, however the table is sorted. “Final” is that year’s end-of-season total, because families come off waitlists until the day before a session starts.'
 
@@ -56,7 +51,7 @@ const RETENTION_NOTE =
   'Retention: of the campers enrolled the year before, the share enrolled this year. Not the Returning column, which counts campers by CampMinder years at camp. Retention change is in points, against the year before.'
 
 function liveNote(live: LiveCompare, retention?: RetentionTrendsResponse): string {
-  const day = MONTH_DAY.format(new Date(`${live.asOf}T00:00:00Z`))
+  const day = formatShortDate(live.asOf)
   const base = `${String(live.year)} is still registering, so it is compared with ${String(live.priorYear)} at the same registration day (${day}). Earlier rows compare final to final.`
   // #90: the live row's retention reads against the year before on that day, not its final
   const before = retentionByYear(retention).get(live.priorYear)

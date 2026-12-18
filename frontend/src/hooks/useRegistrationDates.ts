@@ -8,6 +8,7 @@
  * (`useSeasonFacts`), not here.
  */
 
+import { formatDateLook } from '../kit/dateFormats'
 import { useQuery } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { queryKeys, userDataOptions } from '../utils/queryKeys'
@@ -44,5 +45,5 @@ export function formatPriorityDate(stored: string): string | null {
   if (!m) return null
   // A calendar day, not an instant: build it in local time so no timezone shifts the weekday.
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
-  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+  return formatDateLook(d, 'usWeekdayLongMonthDay')
 }

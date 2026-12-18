@@ -8,6 +8,7 @@
  */
 import { useMemo, useState } from 'react'
 import { User, Cake, School, MapPin, Building2, Users } from 'lucide-react'
+import { formatLongDate } from '../../kit/dates'
 import { formatAge } from '../../utils/age'
 import { formatGenderFull } from '../../utils/genderUtils'
 import { formatGradeName } from '../../utils/gradeUtils'
@@ -114,16 +115,7 @@ export function IdentityPanel({
                 <span>Birthday</span>
               </div>
               <div className="text-sm font-medium">
-                {camper.birthdate
-                  ? new Date(camper.birthdate).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                      // The stored day parses as UTC midnight; read it back
-                      // in UTC or it prints the day before west of UTC.
-                      timeZone: 'UTC',
-                    })
-                  : 'Not provided'}
+                {camper.birthdate ? formatLongDate(camper.birthdate) : 'Not provided'}
               </div>
               <div className="text-muted-foreground text-xs">
                 {formatAge(getDisplayAgeForYear(camper, viewingYear, ageSessionStart) ?? 0)}

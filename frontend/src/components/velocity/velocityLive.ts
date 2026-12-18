@@ -11,6 +11,8 @@
  * - #111: hidden when the last good sync is more than 2 hours old (the chip turns amber) and while the
  *   nightly runs, when only the stored count shows.
  */
+import { formatShortDate } from '../../kit/dates'
+import { formatDateLook } from '../../kit/dateFormats'
 import type { LiveLabelLine } from '../../kit/charts/LiveMark'
 import { formatCount, formatSignedCount } from '../../utils/numberFormat'
 import type { VelocityResponse } from '../../types/velocity'
@@ -102,19 +104,13 @@ export function livePoint(
 
 /** #106: "as of 2:05 pm sync". */
 export function syncTimeLabel(at: string): string {
-  const time = new Date(parseTime(at))
-    .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-    .toLowerCase()
+  const time = formatDateLook(new Date(parseTime(at)), 'usClock').toLowerCase()
   return `as of ${time} sync`
 }
 
 /** 'Dec 14' from '2026-12-14' (a calendar date, so no timezone shift). */
 function shortDate(date: string): string {
-  return new Date(`${date.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  })
+  return formatShortDate(date)
 }
 
 /** When the stored count was taken: "3 a.m.", or "Dec 14, 3 a.m." after a missed nightly (staleStoredDate). */

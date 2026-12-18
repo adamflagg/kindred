@@ -33,7 +33,6 @@ export {
   resolvePartyUnit,
 } from './rosterAttention'
 export type { AttentionLevel, AttentionSection, PartyAttention } from './rosterAttention'
-export { formatSessionDates } from './sessionDates'
 export { ShareRequestPanel } from './ShareRequestPanel'
 export { reservationBadge, shareabilityBadge } from './unitBadges'
 export type { UnitBadge } from './unitBadges'

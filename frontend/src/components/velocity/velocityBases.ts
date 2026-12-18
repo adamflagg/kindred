@@ -9,6 +9,7 @@
  * Owner, 2026-10-15: "label it but note 2025 and prior, not just 2025, if that is the case." So
  * when the lines on screen do not share one basis, a numbered note says which is which.
  */
+import { formatLongDate } from '../../kit/dates'
 
 export interface BasisPoint {
   /** YYYY-MM-DD */
@@ -27,15 +28,8 @@ export interface VelocityBases {
   text: string
 }
 
-const LONG_DATE = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
-
 function formatDay(isoDate: string): string {
-  return LONG_DATE.format(new Date(`${isoDate}T00:00:00Z`))
+  return formatLongDate(isoDate)
 }
 
 function joinYears(years: readonly number[]): string {

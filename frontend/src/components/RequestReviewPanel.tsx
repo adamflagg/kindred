@@ -1,3 +1,4 @@
+import { formatDateLook } from '../kit/dateFormats'
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { formatSourceField } from '../utils/formatSourceField'
 import { safeSourceFromField } from '../utils/sourceFromField'
@@ -1405,7 +1406,8 @@ export default function RequestReviewPanel({
                                     </span>
                                   )}
                                   <span>
-                                    Created: {new Date(request.created).toLocaleDateString()}
+                                    Created:{' '}
+                                    {formatDateLook(new Date(request.created), 'localeDate')}
                                   </span>
                                 </div>
                               </div>

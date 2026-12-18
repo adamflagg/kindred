@@ -26,9 +26,7 @@ import { shortDate } from '../../components/weekend/bunkingRequest'
 import { clockTime, whenLabel, whenTitle } from '../../components/admin/audit/auditSentences'
 import { editedLine } from '../../components/notes/subjectNoteModel'
 import { formatPriorityDate } from '../../hooks/useRegistrationDates'
-import { formatPileMoment } from '../../components/camperships/season/scenarios/controlsModel'
-import { formatPrintStamp } from '../../components/metrics/printStamp'
-import { formatSessionDates } from '../../components/weekend/sessionDates'
+import { formatCampMoment, formatDayRange, formatPrintStamp } from '../dateFormats'
 
 const DAYS = ['2026-01-05', '2026-07-04', '2026-12-31']
 const STAMPS = ['2026-07-04 07:00:00.000Z', '2026-07-04T23:30:00Z', '2026-12-31 08:15:00.000Z']
@@ -175,11 +173,11 @@ describe.each(ZONES)('date helpers in %s', (zone, tag) => {
     ])
   })
 
-  it('controlsModel formatPileMoment', () => {
+  it('controlsModel formatCampMoment', () => {
     golden(
       'controls-model',
       tag,
-      [...STAMPS, 'bad'].map((s) => formatPileMoment(s))
+      [...STAMPS, 'bad'].map((s) => formatCampMoment(s))
     )
   })
 
@@ -193,11 +191,11 @@ describe.each(ZONES)('date helpers in %s', (zone, tag) => {
 
   it('sessionDates', () => {
     golden('session-dates', tag, [
-      formatSessionDates('2026-09-04 07:00:00.000Z', '2026-09-07 07:00:00.000Z'),
-      formatSessionDates('2026-09-04', '2026-09-04'),
-      formatSessionDates('2026-08-30', '2026-09-02'),
-      formatSessionDates('2026-12-30', '2027-01-02'),
-      formatSessionDates(undefined, '2026-09-02'),
+      formatDayRange('2026-09-04 07:00:00.000Z', '2026-09-07 07:00:00.000Z'),
+      formatDayRange('2026-09-04', '2026-09-04'),
+      formatDayRange('2026-08-30', '2026-09-02'),
+      formatDayRange('2026-12-30', '2027-01-02'),
+      formatDayRange(undefined, '2026-09-02'),
     ])
   })
 })

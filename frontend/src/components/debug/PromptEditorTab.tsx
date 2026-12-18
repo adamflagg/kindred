@@ -7,6 +7,7 @@
  * Design: Sierra Lodge aesthetic with warm, nature-inspired tones
  */
 
+import { formatDateLook } from '../../kit/dateFormats'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, Check, ChevronDown, Clock, FileText, Save } from 'lucide-react'
 import { EditorView, basicSetup } from 'codemirror'
@@ -40,13 +41,7 @@ function formatPromptName(name: string): string {
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return 'Unknown'
   try {
-    return new Date(dateStr).toLocaleString(undefined, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
+    return formatDateLook(new Date(dateStr), 'localeYearMonthDayTime2')
   } catch {
     return 'Unknown'
   }

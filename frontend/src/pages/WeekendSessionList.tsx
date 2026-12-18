@@ -32,14 +32,9 @@ import {
   Users,
 } from 'lucide-react'
 
+import { formatDayRange } from '../kit/dateFormats'
 import { QueryGuard } from '../kit/QueryGuard'
-import {
-  formatSessionDates,
-  groupWeekends,
-  splitWeekendName,
-  weekendRef,
-  todayKey,
-} from '../components/weekend'
+import { groupWeekends, splitWeekendName, weekendRef, todayKey } from '../components/weekend'
 import type { WeekendStatus } from '../components/weekend'
 import { getCampNameShort } from '../config/branding'
 import { useCurrentYear } from '../hooks/useCurrentYear'
@@ -169,7 +164,7 @@ function WeekendRow({
   // same way: dimmed, stone-toned, and with the placement nag suppressed.
   const isMuted = isCompleted || isCancelled
   const isAdult = session.session_type === 'adult'
-  const dates = formatSessionDates(session.start_date, session.end_date)
+  const dates = formatDayRange(session.start_date, session.end_date)
   const short = sessionName(session.name, session.session_type, 'identity')
   // The second line under the title — not a form of the name, so it is read
   // off the same split the identity form uses.

@@ -1,3 +1,4 @@
+import { formatDateLook } from '../kit/dateFormats'
 import { Suspense, useCallback, useMemo, useState } from 'react'
 import {
   BUNK_LEVEL_ISSUE_TYPES,
@@ -1361,7 +1362,7 @@ export function PostCheckContents({
         <div className="bg-muted/30 border-border/50 flex shrink-0 items-center justify-between border-t px-5 py-4">
           <div className="flex items-center gap-3">
             <span className="text-muted-foreground text-xs">
-              {new Date(results.validated_at).toLocaleString()}
+              {formatDateLook(new Date(results.validated_at), 'localeDateTime')}
             </span>
             <LazyPdfExportButton
               sessionName={sessionName ?? String(sessionCmId)}

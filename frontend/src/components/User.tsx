@@ -1,9 +1,9 @@
+import { formatDateLook } from '../kit/dateFormats'
 import { useNavigate } from 'react-router'
 import { useAuth } from '../contexts/AuthContext'
 import { User as UserIcon, Mail, Activity, AlertTriangle, LogOut, Clock } from 'lucide-react'
 import { Card } from '../kit/CardSurface'
 import { SpinnerRing } from '../kit/States'
-import { formatDistanceToNow } from 'date-fns'
 import { pb } from '../lib/pocketbase'
 import { PageTitle } from '../kit/PageTitle'
 
@@ -130,9 +130,7 @@ export default function User() {
                   label="Last Login"
                   value={
                     user['last_login']
-                      ? formatDistanceToNow(new Date(user['last_login'] as string), {
-                          addSuffix: true,
-                        })
+                      ? formatDateLook(new Date(user['last_login'] as string), 'fnsAgo')
                       : 'Never'
                   }
                   hasBorder={false}

@@ -1,3 +1,4 @@
+import { formatDateLook } from '../kit/dateFormats'
 /**
  * Utility for formatting sync/processed date display in RawDataPanel.
  *
@@ -15,7 +16,7 @@ export interface DateDisplayResult {
 }
 
 function toLocaleDateString(iso: string): string {
-  return new Date(iso).toLocaleDateString()
+  return formatDateLook(new Date(iso), 'localeDate')
 }
 
 function isSameDay(a: string, b: string): boolean {

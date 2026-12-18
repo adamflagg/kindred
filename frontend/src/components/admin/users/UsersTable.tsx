@@ -1,7 +1,7 @@
+import { formatDateLook } from '../../../kit/dateFormats'
 import { Card } from '../../../kit/CardSurface'
 import { useMemo, useState } from 'react'
 import { ChevronRight, Lock } from 'lucide-react'
-import { format, formatDistanceToNow } from 'date-fns'
 import type { RecordModel } from 'pocketbase'
 import { useAuth } from '../../../contexts/AuthContext'
 import { usePermissions } from '../../../hooks/usePermissions'
@@ -265,15 +265,15 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                           <span className="flex items-center gap-1.5">
                             <KeySwatch shape="pip" tone={FRESH_DOT[fresh] ?? ''} />
                             {lastSeen
-                              ? formatDistanceToNow(new Date(lastSeen.replace(' ', 'T')), {
-                                  addSuffix: true,
-                                })
+                              ? formatDateLook(new Date(lastSeen.replace(' ', 'T')), 'fnsAgo')
                               : 'Never'}
                           </span>
                         </td>
                       )}
                       <td className={`${LOOK.td} text-muted-foreground`}>
-                        {created ? format(new Date(created.replace(' ', 'T')), 'MMM d, yyyy') : ''}
+                        {created
+                          ? formatDateLook(new Date(created.replace(' ', 'T')), 'fnsMonthDayYear')
+                          : ''}
                       </td>
                       <td className={`${LOOK.td} text-muted-foreground text-right`}>
                         {manageable ? (

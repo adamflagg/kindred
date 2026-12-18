@@ -1,3 +1,4 @@
+import { formatDateLook } from '../kit/dateFormats'
 export function formatTimestamp(iso: string, now: Date = new Date()): string {
   const then = new Date(iso)
   const deltaMs = now.getTime() - then.getTime()
@@ -9,11 +10,6 @@ export function formatTimestamp(iso: string, now: Date = new Date()): string {
     const hours = Math.max(1, Math.round(minutes / 60))
     return `${hours} hour${hours === 1 ? '' : 's'} ago`
   }
-  const formatted = then.toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
+  const formatted = formatDateLook(then, 'usMonthDayTime')
   return formatted.replace(', ', ' at ')
 }

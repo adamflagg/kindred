@@ -1,3 +1,4 @@
+import { formatDateLook } from '../../kit/dateFormats'
 import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
 import { Spinner } from '../../kit/States'
@@ -75,12 +76,7 @@ function formatDate(dateStr: string) {
   if (!dateStr) return 'Never'
   try {
     const date = new Date(dateStr)
-    return date.toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })
+    return formatDateLook(date, 'localeMonthDayTime2Date')
   } catch {
     return dateStr
   }

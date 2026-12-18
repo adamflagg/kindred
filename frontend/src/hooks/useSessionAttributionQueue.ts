@@ -48,7 +48,7 @@ import type {
 } from '../components/admin/lodging/attributionEvidence'
 import { invalidateLodgingRegistryQueries, queryKeys, userDataOptions } from '../utils/queryKeys'
 import { sessionName } from '../utils/sessionName'
-import { formatSessionDates } from '../components/weekend/sessionDates'
+import { formatDayRange } from '../kit/dateFormats'
 import { useApiWithAuth } from './useApiWithAuth'
 import { useSessionAttributionConflicts } from './useSessionAttributionConflicts'
 import { useYear } from './useCurrentYear'
@@ -182,7 +182,7 @@ function buildItem(
       short: session
         ? sessionName(session.name, session.session_type, 'identity')
         : `#${String(cmId)}`,
-      dateRange: session ? formatSessionDates(session.start_date, session.end_date) : '',
+      dateRange: session ? formatDayRange(session.start_date, session.end_date) : '',
       isSuggested: bestGuessCmId !== undefined && bestGuessCmId === cmId,
       // Spread rather than assigned undefined: `exactOptionalPropertyTypes` is
       // on, and "no evidence yet" is the ABSENCE of the key, not a key holding

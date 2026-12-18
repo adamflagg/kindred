@@ -1,6 +1,7 @@
 /**
  * Panel showing parsed bunk requests with expandable details
  */
+import { formatDateLook } from '../../kit/dateFormats'
 import { useState } from 'react'
 import { Users, ChevronDown, ChevronRight, Hash, Zap, Bug } from 'lucide-react'
 import type { EnhancedBunkRequest } from '../../hooks/camper/useAllBunkRequests'
@@ -306,10 +307,10 @@ function RequestDetails({ request }: { request: EnhancedBunkRequest }) {
           {request.confidence_score ? `${(request.confidence_score * 100).toFixed(2)}%` : 'N/A'}
         </KeyValueRow>
         <KeyValueRow variant="stacked" label="Created">
-          {request.created ? new Date(request.created).toLocaleString() : 'N/A'}
+          {request.created ? formatDateLook(new Date(request.created), 'localeDateTime') : 'N/A'}
         </KeyValueRow>
         <KeyValueRow variant="stacked" label="Updated">
-          {request.updated ? new Date(request.updated).toLocaleString() : 'N/A'}
+          {request.updated ? formatDateLook(new Date(request.updated), 'localeDateTime') : 'N/A'}
         </KeyValueRow>
       </div>
 
