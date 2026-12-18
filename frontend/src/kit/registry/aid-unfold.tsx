@@ -9,6 +9,8 @@ import { SentenceParts } from '../SentenceParts'
 import { BurnUp } from '../BurnUp'
 import { Meter, ShareBar } from '../Cards'
 import { WeekCard } from '../WeekCard'
+import { ReportTable } from '../ReportTable'
+import { textValue, countValue, moneyValue, type ReportColumn, type ReportRow } from '../report'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -33,6 +35,31 @@ const worn = (classes: string, words: string) =>
 /** A specimen row (the registry source passes no class strings as JSX attributes). */
 const Row = ({ children }: { children: ReactNode }) =>
   createElement('div', { className: 'flex flex-wrap gap-2' }, children)
+
+const REPORT_COLUMNS: ReportColumn[] = [
+  { key: 'name', header: 'Household' },
+  { key: 'count', header: 'Requests' },
+  { key: 'dollars', header: 'Awarded' },
+]
+const REPORT_ROWS: ReportRow[] = [
+  { key: 'a', kind: 'body', cells: [textValue('Johnson'), countValue(2), moneyValue(1200)] },
+  { key: 'total', kind: 'total', cells: [textValue('All'), countValue(2), moneyValue(1200)] },
+]
+const reportSpecimen = () => (
+  <ReportTable
+    heading={{
+      title: 'By household',
+      season: 2027,
+      figuresOn: '2027-06-03',
+      live: true,
+      basis: null,
+    }}
+    columns={REPORT_COLUMNS}
+    rows={REPORT_ROWS}
+    csvFilename="specimen.csv"
+    link="/specimen"
+  />
+)
 
 export const entries: KitEntry[] = [
   make(
@@ -250,5 +277,24 @@ export const entries: KitEntry[] = [
       />
     )
   ),
+  make(
+    'table.report',
+    'table',
+    'ReportTable',
+    [`${COMMON}ReportTable.tsx`, `${COMMON}reportStyles.ts`],
+    ['table.data-table'],
+    'Reports dialect: separated borders, bands, decided columns, Copy + CSV headed by title, season, as-of',
+    reportSpecimen
+  ),
+  make(
+    'csv.report-export',
+    'csv',
+    'useReportExport',
+    [`${COMMON}useReportExport.ts`],
+    ['csv.csv-button'],
+    'Copy and Download CSV for a ReportTable, usable from a page controls row',
+    reportSpecimen
+  ),
 ]
+
 export const captured: readonly KitFamily[] = []
