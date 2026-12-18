@@ -35,6 +35,6 @@
     "forceConsistentCasingInFileNames": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["src"],
+  "include": ["src", "scripts/kit-fingerprint.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }
