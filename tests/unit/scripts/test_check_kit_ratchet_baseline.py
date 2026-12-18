@@ -24,6 +24,9 @@ def _baseline(captured: list[str] | None = None, **measures: dict[str, int]) -> 
         "rawTable": {},
         "csvBypass": {},
         "darkUnpaired": {},
+        "nativeDetails": {},
+        "rawKbd": {},
+        "rawDl": {},
         "provisional": {},
         "capturedFamilies": captured if captured is not None else [],
     }
@@ -85,7 +88,8 @@ def test_a_boolean_count_fails(tmp_path: Path) -> None:
             "head",
             _baseline(),
             '{"nativeSelect": {"a.tsx": true}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}, '
-            '"darkUnpaired": {}, "provisional": {}, "capturedFamilies": []}',
+            '"darkUnpaired": {}, "nativeDetails": {}, "rawKbd": {}, "rawDl": {}, "provisional": {}, '
+            '"capturedFamilies": []}',
         ),
         ("base", '{"nativeSelect": {"a.tsx": true}}', _baseline()),
     ):
@@ -230,3 +234,25 @@ def test_a_base_that_predates_provisional_passes_with_a_notice(tmp_path: Path) -
     result = _run(tmp_path, base, head)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "provisional is new" in result.stdout
+
+
+def test_details_kbd_and_dl_join_against_a_base_that_predates_them(tmp_path: Path) -> None:
+    # Plan 13's PR: main's baseline has no nativeDetails, rawKbd or rawDl yet.
+    base = _baseline(rawTable={"a.tsx": 1})
+    for measure in ("nativeDetails", "rawKbd", "rawDl"):
+        del base[measure]
+    head = _baseline(rawTable={"a.tsx": 1}, nativeDetails={"b.tsx": 2}, rawKbd={}, rawDl={"c.tsx": 1})
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+    for measure in ("nativeDetails", "rawKbd", "rawDl"):
+        assert f"::notice::kit ratchet: {measure} is new" in result.stdout
+
+
+def test_a_raised_details_kbd_or_dl_total_fails(tmp_path: Path) -> None:
+    for measure in ("nativeDetails", "rawKbd", "rawDl"):
+        base, head = _baseline(), _baseline()
+        base[measure] = {"a.tsx": 1}
+        head[measure] = {"a.tsx": 2}
+        result = _run(tmp_path, base, head)
+        assert result.returncode == 1, measure
+        assert measure in result.stdout

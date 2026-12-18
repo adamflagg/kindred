@@ -26,13 +26,11 @@ import {
   Ban,
   Calendar,
   CheckCircle2,
-  ChevronRight,
   Home,
   PlayCircle,
   Tent,
   Users,
 } from 'lucide-react'
-import { Link } from 'react-router'
 
 import { QueryGuard } from '../components/QueryGuard'
 import {
@@ -45,6 +43,7 @@ import {
 import type { WeekendStatus } from '../components/weekend'
 import { getCampNameShort } from '../config/branding'
 import { useCurrentYear } from '../hooks/useCurrentYear'
+import { LanderFigure, LanderGroup, LanderRow, LanderStatusHead } from '../kit/Lander'
 import { RetiredMark } from '../kit/RetiredMark'
 import { useWeekendSummary } from '../hooks/useWeekendRoster'
 import type { RosterCountSummary, WeekendSession } from '../types/lodging'
@@ -116,21 +115,27 @@ const STATUS_ICON: Record<WeekendStatus, typeof Tent> = {
 
 function StatusSectionHeader({ status, count }: { status: WeekendStatus; count: number }) {
   const style = STATUS_STYLE[status]
-  const Icon = STATUS_ICON[status]
   return (
-    <div className={`flex items-center gap-3 border-b px-4 py-2.5 ${style.bg} ${style.border}`}>
-      <div className={`flex h-7 w-7 items-center justify-center rounded-lg ${style.iconBg}`}>
-        <Icon className={`h-4 w-4 ${style.text}`} />
-      </div>
-      <div className="min-w-0">
-        <h2 className={`text-sm font-bold ${style.text}`}>
-          {style.label}
-          <span className="ml-2 font-semibold tabular-nums opacity-70">{count}</span>
-        </h2>
-        <p className="text-muted-foreground text-xs">{style.subtitle}</p>
-      </div>
-    </div>
+    <LanderStatusHead
+      variant="weekend"
+      tone={style}
+      icon={STATUS_ICON[status]}
+      label={style.label}
+      subtitle={style.subtitle}
+      count={count}
+    />
   )
+}
+
+/** The row link's extras: the hover pair, dimmed when there is nothing to do. */
+function weekendLinkClass(isMuted: boolean): string {
+  return `hover:bg-forest-50/50 dark:hover:bg-forest-800/40 ${isMuted ? 'opacity-70 hover:opacity-100' : ''}`
+}
+
+function weekendTileClass(isMuted: boolean, isAdult: boolean): string {
+  if (isMuted) return 'bg-stone-100 dark:bg-stone-700/80'
+  if (isAdult) return 'bg-amber-100 dark:bg-amber-800/60'
+  return 'bg-forest-100 dark:bg-forest-800/60'
 }
 
 function WeekendRow({
@@ -167,118 +172,106 @@ function WeekendRow({
   const { qualifier } = splitWeekendName(session.name)
 
   return (
-    <Link
+    <LanderRow
+      variant="weekend"
       to={`/weekend/${weekendRef(session, siblings)}`}
-      className={`group hover:bg-forest-50/50 dark:hover:bg-forest-800/40 block transition-all duration-200 ${
-        isMuted ? 'opacity-70 hover:opacity-100' : ''
-      }`}
-    >
-      <div className="flex items-center gap-3 px-3 py-3 sm:gap-4 sm:px-4">
-        <div
-          className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl sm:h-10 sm:w-10 ${
-            isMuted
-              ? 'bg-stone-100 dark:bg-stone-700/80'
-              : isAdult
-                ? 'bg-amber-100 dark:bg-amber-800/60'
-                : 'bg-forest-100 dark:bg-forest-800/60'
-          }`}
-        >
-          {isCancelled ? (
-            <Ban className="h-4 w-4 text-stone-500 sm:h-5 sm:w-5 dark:text-stone-400" />
-          ) : isCompleted ? (
-            <CheckCircle2 className="h-4 w-4 text-stone-500 sm:h-5 sm:w-5 dark:text-stone-400" />
-          ) : isAdult ? (
-            <Users className="h-4 w-4 text-amber-600 sm:h-5 sm:w-5 dark:text-amber-400" />
-          ) : (
-            <Tent className="text-forest-600 dark:text-forest-400 h-4 w-4 sm:h-5 sm:w-5" />
-          )}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3
-              className={`font-display group-hover:text-primary truncate text-base font-semibold transition-colors sm:text-lg ${
-                isMuted ? 'text-stone-600 dark:text-stone-400' : 'text-foreground'
-              }`}
-            >
-              {short}
-            </h3>
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                isAdult
-                  ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
-                  : 'bg-forest-100 text-forest-700 dark:bg-forest-900/50 dark:text-forest-300'
-              }`}
-            >
-              {isAdult ? 'Adult' : 'Family'}
-            </span>
-            {status === 'in-progress' && (
-              <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-700 dark:bg-green-900/50 dark:text-green-300">
-                LIVE
-              </span>
-            )}
-            {/* The row carries the badge as well as the section header: a
-                deep-linked row read on its own must still say the weekend is
-                off, and the section header scrolls away on a long year. */}
-            {isCancelled && (
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
-                CANCELLED
-              </span>
-            )}
-            {/* OD-08: CampMinder no longer returns this weekend. Listed and marked, not
-                hidden: only the weekend switcher hides it. A deliberate divergence from
-                summer's SessionList, which hides a retired session: this lander already
-                badges rather than hides a cancelled weekend (header comment, #2092), and a
-                retired weekend still holds lodging rows and a deep link that must resolve
-                (owner-approved in the first scan of #3431). */}
-            <RetiredMark retiredAt={session.retired_at} />
-          </div>
-          <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-            {dates.length > 0 && (
-              <span className="inline-flex items-center gap-1.5">
-                <Calendar className="h-3 w-3 flex-shrink-0" />
-                {dates}
-              </span>
-            )}
-            {/* The half of the CampMinder name that says what the weekend is,
-                given the row's spare width rather than crammed into the title. */}
-            {qualifier.length > 0 && <span className="truncate">{qualifier}</span>}
-          </div>
-        </div>
-
-        {stats && (
+      className={weekendLinkClass(isMuted)}
+      tileClass={weekendTileClass(isMuted, isAdult)}
+      icon={
+        isCancelled ? (
+          <Ban className="h-4 w-4 text-stone-500 sm:h-5 sm:w-5 dark:text-stone-400" />
+        ) : isCompleted ? (
+          <CheckCircle2 className="h-4 w-4 text-stone-500 sm:h-5 sm:w-5 dark:text-stone-400" />
+        ) : isAdult ? (
+          <Users className="h-4 w-4 text-amber-600 sm:h-5 sm:w-5 dark:text-amber-400" />
+        ) : (
+          <Tent className="text-forest-600 dark:text-forest-400 h-4 w-4 sm:h-5 sm:w-5" />
+        )
+      }
+      figures={
+        stats && (
           <>
             {/* Parties placed */}
-            <div className="hidden w-[150px] flex-shrink-0 items-center justify-end gap-1.5 text-sm sm:flex">
+            <LanderFigure column="placed">
               <Users className="text-primary h-4 w-4 flex-shrink-0" />
               <span className="tabular-nums">
                 <span className="font-semibold">{stats.placed}</span>
                 <span className="text-muted-foreground">/{stats.parties}</span>
               </span>
               <span className="text-muted-foreground text-xs">placed</span>
-            </div>
+            </LanderFigure>
 
             {/* Spaces — what a party occupies whole */}
-            <div className="hidden w-[120px] flex-shrink-0 items-center justify-center gap-1.5 text-sm sm:flex">
+            <LanderFigure column="spaces">
               <Home className="text-bark-500 dark:text-bark-400 h-4 w-4 flex-shrink-0" />
               <span className="tabular-nums">{stats.spaces}</span>
               <span className="text-muted-foreground text-xs">spaces</span>
-            </div>
+            </LanderFigure>
 
-            <div className="hidden w-[110px] items-center justify-end sm:flex">
+            <LanderFigure column="needCabin">
               {stats.unplaced > 0 && !isMuted && (
                 <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
                   <AlertCircle className="h-3 w-3" />
                   {stats.unplaced} need a cabin
                 </span>
               )}
-            </div>
+            </LanderFigure>
           </>
-        )}
-
-        <ChevronRight className="text-muted-foreground group-hover:text-primary h-5 w-5 flex-shrink-0 transition-colors" />
+        )
+      }
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3
+            className={`font-display group-hover:text-primary truncate text-base font-semibold transition-colors sm:text-lg ${
+              isMuted ? 'text-stone-600 dark:text-stone-400' : 'text-foreground'
+            }`}
+          >
+            {short}
+          </h3>
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+              isAdult
+                ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
+                : 'bg-forest-100 text-forest-700 dark:bg-forest-900/50 dark:text-forest-300'
+            }`}
+          >
+            {isAdult ? 'Adult' : 'Family'}
+          </span>
+          {status === 'in-progress' && (
+            <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-700 dark:bg-green-900/50 dark:text-green-300">
+              LIVE
+            </span>
+          )}
+          {/* The row carries the badge as well as the section header: a
+                deep-linked row read on its own must still say the weekend is
+                off, and the section header scrolls away on a long year. */}
+          {isCancelled && (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+              CANCELLED
+            </span>
+          )}
+          {/* OD-08: CampMinder no longer returns this weekend. Listed and marked, not
+                hidden: only the weekend switcher hides it. A deliberate divergence from
+                summer's SessionList, which hides a retired session: this lander already
+                badges rather than hides a cancelled weekend (header comment, #2092), and a
+                retired weekend still holds lodging rows and a deep link that must resolve
+                (owner-approved in the first scan of #3431). */}
+          <RetiredMark retiredAt={session.retired_at} />
+        </div>
+        <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+          {dates.length > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <Calendar className="h-3 w-3 flex-shrink-0" />
+              {dates}
+            </span>
+          )}
+          {/* The half of the CampMinder name that says what the weekend is,
+                given the row's spare width rather than crammed into the title. */}
+          {qualifier.length > 0 && <span className="truncate">{qualifier}</span>}
+        </div>
       </div>
-    </Link>
+    </LanderRow>
   )
 }
 
@@ -381,17 +374,14 @@ export default function WeekendSessionList() {
                   <div key={status}>
                     <StatusSectionHeader status={status} count={group.length} />
                     {group.map((session) => (
-                      <div
-                        key={session.session_cm_id}
-                        className="border-b border-stone-200/80 last:border-b-0 dark:border-stone-700/80"
-                      >
+                      <LanderGroup key={session.session_cm_id}>
                         <WeekendRow
                           session={session}
                           siblings={sessions}
                           status={status}
                           stats={statsByCmId.get(session.session_cm_id)}
                         />
-                      </div>
+                      </LanderGroup>
                     ))}
                   </div>
                 )

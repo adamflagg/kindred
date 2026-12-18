@@ -8,9 +8,10 @@
 
 import type { Phase2IntentTrace } from '../types'
 import { ActionButtons } from './ActionButtons'
-import { DataRow, Badge, PanelSection } from './DataRow'
+import { Badge } from './DataRow'
+import { KeyValueRow, KeyValueGroup } from '../../../kit/KeyValue'
 import { confidenceColor } from './panelUtils'
-import { CollapsibleSection } from './CollapsibleSection'
+import { DisclosureSection } from '../../../kit/Disclosure'
 import { IntentTabs } from './IntentTabs'
 import { PhaseHeader } from './PhaseHeader'
 
@@ -27,11 +28,10 @@ function IntentPanel({ intent }: { intent: Phase2IntentTrace }) {
   return (
     <div className="space-y-4">
       {/* INPUT */}
-      <PanelSection label="Input">
-        <DataRow
-          label="Target Name"
-          value={intent.target_name || <em className="text-muted-foreground">unnamed</em>}
-        />
+      <KeyValueGroup label="Input">
+        <KeyValueRow variant="debug" label="Target Name">
+          {intent.target_name || <em className="text-muted-foreground">unnamed</em>}
+        </KeyValueRow>
         <div className="flex items-start gap-3 py-1">
           <span className="text-muted-foreground shrink-0 text-xs font-medium">Fast Paths</span>
           <div className="flex flex-wrap gap-1">
@@ -47,10 +47,10 @@ function IntentPanel({ intent }: { intent: Phase2IntentTrace }) {
             {JSON.stringify(intent.fast_path_result, null, 2)}
           </pre>
         )}
-      </PanelSection>
+      </KeyValueGroup>
 
       {/* ACTION */}
-      <PanelSection label="Action">
+      <KeyValueGroup label="Action">
         <div className="space-y-1">
           {intent.pipeline_strategies_tried.length === 0 ? (
             <p className="text-muted-foreground text-sm italic">No strategies ran</p>
@@ -78,22 +78,18 @@ function IntentPanel({ intent }: { intent: Phase2IntentTrace }) {
             <p className="mb-1 text-xs font-medium text-blue-700 dark:text-blue-400">
               Social Graph Enhanced
             </p>
-            <DataRow
-              label="Connection Strength"
-              value={String(intent.social_graph_details.connection_strength ?? '-')}
-            />
-            <DataRow
-              label="Shared Friends"
-              value={String(intent.social_graph_details.shared_friends ?? '-')}
-            />
-            <DataRow
-              label="Smart Resolved"
-              value={intent.social_graph_details.smart_resolved ? 'Yes' : 'No'}
-            />
-            <DataRow
-              label="Reranked"
-              value={intent.social_graph_details.candidates_reranked ? 'Yes' : 'No'}
-            />
+            <KeyValueRow variant="debug" label="Connection Strength">
+              {String(intent.social_graph_details.connection_strength ?? '-')}
+            </KeyValueRow>
+            <KeyValueRow variant="debug" label="Shared Friends">
+              {String(intent.social_graph_details.shared_friends ?? '-')}
+            </KeyValueRow>
+            <KeyValueRow variant="debug" label="Smart Resolved">
+              {intent.social_graph_details.smart_resolved ? 'Yes' : 'No'}
+            </KeyValueRow>
+            <KeyValueRow variant="debug" label="Reranked">
+              {intent.social_graph_details.candidates_reranked ? 'Yes' : 'No'}
+            </KeyValueRow>
           </div>
         )}
         {(intent.staff_filtered ||
@@ -105,33 +101,32 @@ function IntentPanel({ intent }: { intent: Phase2IntentTrace }) {
             {intent.spread_filter_applied && <Badge label="Spread Filter" color="amber" />}
           </div>
         )}
-      </PanelSection>
+      </KeyValueGroup>
 
       {/* OUTPUT */}
-      <PanelSection label="Output">
+      <KeyValueGroup label="Output">
         <div className="bg-muted rounded-lg p-3">
-          <DataRow
-            label="Person"
-            value={
-              intent.final_result.person_name ?? (
-                <em className="text-muted-foreground">Not resolved</em>
-              )
-            }
-          />
-          <DataRow label="CM ID" value={String(intent.final_result.person_cm_id ?? '—')} mono />
-          <DataRow
-            label="Confidence"
-            value={
+          <KeyValueRow variant="debug" label="Person">
+            {intent.final_result.person_name ?? (
+              <em className="text-muted-foreground">Not resolved</em>
+            )}
+          </KeyValueRow>
+          <KeyValueRow variant="debug" label="CM ID" mono>
+            {String(intent.final_result.person_cm_id ?? '—')}
+          </KeyValueRow>
+          <KeyValueRow variant="debug" label="Confidence">
+            {
               <Badge
                 label={`${Math.round(intent.final_result.confidence * 100)}%`}
                 color={confidenceColor(intent.final_result.confidence)}
               />
             }
-          />
-          <DataRow label="Method" value={intent.final_result.method} />
-          <DataRow
-            label="Status"
-            value={
+          </KeyValueRow>
+          <KeyValueRow variant="debug" label="Method">
+            {intent.final_result.method}
+          </KeyValueRow>
+          <KeyValueRow variant="debug" label="Status">
+            {
               <Badge
                 label={
                   intent.final_result.is_resolved
@@ -149,12 +144,12 @@ function IntentPanel({ intent }: { intent: Phase2IntentTrace }) {
                 }
               />
             }
-          />
+          </KeyValueRow>
         </div>
-      </PanelSection>
+      </KeyValueGroup>
 
       {/* ADDITIONAL DATA */}
-      <CollapsibleSection title={`All Candidates (${intent.all_candidates.length})`}>
+      <DisclosureSection title={`All Candidates (${intent.all_candidates.length})`}>
         <div className="space-y-2">
           {intent.all_candidates.map((c, idx) => (
             <div key={idx} className="border-border rounded border p-2 text-xs">
@@ -175,14 +170,14 @@ function IntentPanel({ intent }: { intent: Phase2IntentTrace }) {
             </div>
           ))}
         </div>
-      </CollapsibleSection>
+      </DisclosureSection>
 
       {Object.keys(intent.final_result.confidence_factors).length > 0 && (
-        <CollapsibleSection title="Confidence Factors">
+        <DisclosureSection title="Confidence Factors">
           <pre className="text-foreground text-xs">
             {JSON.stringify(intent.final_result.confidence_factors, null, 2)}
           </pre>
-        </CollapsibleSection>
+        </DisclosureSection>
       )}
     </div>
   )
@@ -207,8 +202,13 @@ export function Phase2Detail({
         metrics={
           data.length > 0 ? (
             <>
-              <DataRow label="Intents" value={String(data.length)} />
-              <DataRow label="Resolved" value={`${resolvedCount}/${data.length}`} />
+              <KeyValueRow variant="debug" label="Intents">
+                {String(data.length)}
+              </KeyValueRow>
+              <KeyValueRow
+                variant="debug"
+                label="Resolved"
+              >{`${resolvedCount}/${data.length}`}</KeyValueRow>
             </>
           ) : null
         }

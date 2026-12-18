@@ -404,7 +404,7 @@ describe('CamperDetailsPanel', () => {
   })
 
   // Owner ruling 2026-09-22, option G2: the board modal's Camp Journey renders
-  // the SAME rows component as the camper record (`camper/JourneyRows`) — one
+  // the SAME rows component as the camper record (`kit/Timeline`) — one
   // grid for the current-year enrollments AND the prior years, so every cabin
   // lines up. Since kindred#2812 this year's rows are the camper record's own
   // build too (status letter, "Unassigned", "Now"), not the board's enrollments.

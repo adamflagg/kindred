@@ -8,8 +8,9 @@
 
 import type { Phase3IntentTrace } from '../types'
 import { ActionButtons } from './ActionButtons'
-import { DataRow, Badge, PanelSection } from './DataRow'
-import { CollapsibleSection } from './CollapsibleSection'
+import { Badge } from './DataRow'
+import { KeyValueRow, KeyValueGroup } from '../../../kit/KeyValue'
+import { DisclosureSection } from '../../../kit/Disclosure'
 import { IntentTabs } from './IntentTabs'
 import { PhaseHeader } from './PhaseHeader'
 
@@ -41,24 +42,24 @@ function IntentPanel({ intent }: { intent: Phase3IntentTrace }) {
   return (
     <div className="space-y-4">
       {/* INPUT */}
-      <PanelSection label="Input">
-        <DataRow
-          label="Target"
-          value={intent.target_name || <em className="text-muted-foreground">unnamed</em>}
-        />
-        <DataRow label="Candidates Sent" value={String(intent.candidates_sent.length)} />
-      </PanelSection>
+      <KeyValueGroup label="Input">
+        <KeyValueRow variant="debug" label="Target">
+          {intent.target_name || <em className="text-muted-foreground">unnamed</em>}
+        </KeyValueRow>
+        <KeyValueRow variant="debug" label="Candidates Sent">
+          {String(intent.candidates_sent.length)}
+        </KeyValueRow>
+      </KeyValueGroup>
 
       {/* ACTION */}
-      <PanelSection label="Action">
-        <DataRow
-          label="AI Ran"
-          value={
-            <Badge label={intent.ran ? 'Yes' : 'Skipped'} color={intent.ran ? 'green' : 'gray'} />
-          }
-        />
+      <KeyValueGroup label="Action">
+        <KeyValueRow variant="debug" label="AI Ran">
+          {<Badge label={intent.ran ? 'Yes' : 'Skipped'} color={intent.ran ? 'green' : 'gray'} />}
+        </KeyValueRow>
         {intent.ran && intent.ai_selection !== null && (
-          <DataRow label="AI Selection" value={String(intent.ai_selection)} mono />
+          <KeyValueRow variant="debug" label="AI Selection" mono>
+            {String(intent.ai_selection)}
+          </KeyValueRow>
         )}
         {intent.ran && intent.ai_reasoning && (
           <div className="bg-muted rounded-lg p-3">
@@ -67,12 +68,14 @@ function IntentPanel({ intent }: { intent: Phase3IntentTrace }) {
           </div>
         )}
         {intent.ran && intent.ai_reasoning_summary && (
-          <DataRow label="AI Summary" value={intent.ai_reasoning_summary} />
+          <KeyValueRow variant="debug" label="AI Summary">
+            {intent.ai_reasoning_summary}
+          </KeyValueRow>
         )}
-      </PanelSection>
+      </KeyValueGroup>
 
       {/* OUTPUT */}
-      <PanelSection label="Output">
+      <KeyValueGroup label="Output">
         <div className="flex flex-wrap gap-2">
           <Badge label={intent.result} color={resultColor(intent.result)} />
           {intent.reranked && <Badge label="Reranked" color="blue" />}
@@ -80,28 +83,30 @@ function IntentPanel({ intent }: { intent: Phase3IntentTrace }) {
         </div>
         {intent.ran && (
           <div className="bg-muted rounded-lg p-3">
-            <DataRow
-              label="Confidence Before"
-              value={intent.confidence_before !== null ? String(intent.confidence_before) : '—'}
-            />
+            <KeyValueRow variant="debug" label="Confidence Before">
+              {intent.confidence_before !== null ? String(intent.confidence_before) : '—'}
+            </KeyValueRow>
             {intent.ai_confidence != null && (
-              <DataRow label="AI Confidence" value={String(intent.ai_confidence)} />
+              <KeyValueRow variant="debug" label="AI Confidence">
+                {String(intent.ai_confidence)}
+              </KeyValueRow>
             )}
-            <DataRow
-              label="Confidence After"
-              value={intent.confidence_after !== null ? String(intent.confidence_after) : '—'}
-            />
+            <KeyValueRow variant="debug" label="Confidence After">
+              {intent.confidence_after !== null ? String(intent.confidence_after) : '—'}
+            </KeyValueRow>
             {intent.jw_score != null && (
-              <DataRow label="JW Score" value={String(intent.jw_score)} />
+              <KeyValueRow variant="debug" label="JW Score">
+                {String(intent.jw_score)}
+              </KeyValueRow>
             )}
           </div>
         )}
-      </PanelSection>
+      </KeyValueGroup>
 
       {/* ADDITIONAL DATA */}
       {intent.ran && (
         <>
-          <CollapsibleSection title={`Candidates Sent (${intent.candidates_sent.length})`}>
+          <DisclosureSection title={`Candidates Sent (${intent.candidates_sent.length})`}>
             {intent.candidates_sent.length === 0 ? (
               <p className="text-muted-foreground text-xs">No candidates</p>
             ) : (
@@ -132,14 +137,14 @@ function IntentPanel({ intent }: { intent: Phase3IntentTrace }) {
                 })}
               </div>
             )}
-          </CollapsibleSection>
+          </DisclosureSection>
 
           {Object.keys(intent.ai_context).length > 0 && (
-            <CollapsibleSection title="AI Context">
+            <DisclosureSection title="AI Context">
               <pre className="text-foreground max-h-48 overflow-auto text-xs">
                 {JSON.stringify(intent.ai_context, null, 2)}
               </pre>
-            </CollapsibleSection>
+            </DisclosureSection>
           )}
         </>
       )}
@@ -180,8 +185,13 @@ export function Phase3Detail({
         metrics={
           data.length > 0 && ranCount > 0 ? (
             <>
-              <DataRow label="Intents" value={String(data.length)} />
-              <DataRow label="Matched" value={`${resolvedCount}/${ranCount}`} />
+              <KeyValueRow variant="debug" label="Intents">
+                {String(data.length)}
+              </KeyValueRow>
+              <KeyValueRow
+                variant="debug"
+                label="Matched"
+              >{`${resolvedCount}/${ranCount}`}</KeyValueRow>
             </>
           ) : null
         }

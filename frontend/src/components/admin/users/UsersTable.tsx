@@ -1,16 +1,11 @@
 import { useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Lock, Search, X } from 'lucide-react'
+import { ChevronRight, Lock, Search, X } from 'lucide-react'
 import { format, formatDistanceToNow } from 'date-fns'
 import type { RecordModel } from 'pocketbase'
 import { useAuth } from '../../../contexts/AuthContext'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { Permission } from '../../../constants/permissions'
-import {
-  PAGE_BUTTON,
-  PAGER_BUTTON,
-  PAGER_BUTTON_CURRENT,
-  pageWindow,
-} from '../../../kit/paginationParts'
+import { PagerInline } from '../../../kit/PagerInline'
 import {
   bucketCounts,
   canOpenUserDrawer,
@@ -130,57 +125,23 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
             </span>
           </span>
         )}
-        <div
-          data-testid="users-pager"
-          className={`text-muted-foreground flex items-center gap-2 pr-3.5 text-sm ${
-            canSeeLastLogin ? 'border-border border-l pl-3' : 'ml-auto'
-          }`}
-        >
-          <span className="tabular-nums">
-            {paged.items.length === 0 ? (
+        <PagerInline
+          testId="users-pager"
+          placementClass={canSeeLastLogin ? 'border-border border-l pl-3' : 'ml-auto'}
+          count={
+            paged.items.length === 0 ? (
               'Nobody matches'
             ) : (
               <>
                 <b>{`${String(paged.start + 1)}–${String(paged.start + paged.items.length)}`}</b> of{' '}
                 <b>{filtered.length}</b>
               </>
-            )}
-          </span>
-          {paged.pages > 1 && (
-            <>
-              <button
-                type="button"
-                className={PAGER_BUTTON}
-                disabled={paged.page <= 1}
-                onClick={() => url.setPage(paged.page - 1)}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              {pageWindow(paged.page, paged.pages).map((p, i) =>
-                p === 'gap' ? (
-                  <span key={`gap-${String(i)}`}>…</span>
-                ) : (
-                  <button
-                    key={p}
-                    type="button"
-                    className={p === paged.page ? PAGER_BUTTON_CURRENT : PAGE_BUTTON}
-                    onClick={() => url.setPage(p)}
-                  >
-                    {p}
-                  </button>
-                )
-              )}
-              <button
-                type="button"
-                className={PAGER_BUTTON}
-                disabled={paged.page >= paged.pages}
-                onClick={() => url.setPage(paged.page + 1)}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </>
-          )}
-        </div>
+            )
+          }
+          page={paged.page}
+          pages={paged.pages}
+          onPageChange={url.setPage}
+        />
       </div>
 
       {data.users.length === 0 ? (

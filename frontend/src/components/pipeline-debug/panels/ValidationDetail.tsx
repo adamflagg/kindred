@@ -8,7 +8,8 @@
 
 import type { ValidationTrace } from '../types'
 import { ActionButtons } from './ActionButtons'
-import { DataRow, Badge, PanelSection } from './DataRow'
+import { Badge } from './DataRow'
+import { KeyValueRow, KeyValueGroup } from '../../../kit/KeyValue'
 import { PhaseHeader } from './PhaseHeader'
 import { renderUnknownValue } from './panelUtils'
 
@@ -48,11 +49,15 @@ export function ValidationDetail({
         phase="validation"
         status={status}
         statusLabel={statusLabel}
-        metrics={<DataRow label="Total Filtered" value={String(totalRejected)} />}
+        metrics={
+          <KeyValueRow variant="debug" label="Total Filtered">
+            {String(totalRejected)}
+          </KeyValueRow>
+        }
       />
 
       {/* ACTION */}
-      <PanelSection label="Action">
+      <KeyValueGroup label="Action">
         {/* Type validation */}
         <div className="border-border rounded-lg border p-3">
           <div className="mb-2 flex items-center justify-between">
@@ -141,10 +146,10 @@ export function ValidationDetail({
             </div>
           )}
         </div>
-      </PanelSection>
+      </KeyValueGroup>
 
       {/* OUTPUT */}
-      <PanelSection label="Output">
+      <KeyValueGroup label="Output">
         {totalRejected === 0 ? (
           <p className="text-sm text-green-700 dark:text-green-400">
             All intents passed validation
@@ -168,7 +173,7 @@ export function ValidationDetail({
             )}
           </div>
         )}
-      </PanelSection>
+      </KeyValueGroup>
 
       <ActionButtons
         onRerunPhase={onRerunPhase}

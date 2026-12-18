@@ -1,6 +1,7 @@
 import type { DedupSaveTrace, DispositionTrace } from '../types'
 import { ActionButtons } from './ActionButtons'
-import { DataRow, Badge, PanelSection } from './DataRow'
+import { Badge } from './DataRow'
+import { KeyValueRow, KeyValueGroup } from '../../../kit/KeyValue'
 
 interface DedupDetailProps {
   data: DedupSaveTrace
@@ -28,7 +29,7 @@ export function DedupDetail({
         </p>
       </div>
 
-      <PanelSection label="Checks">
+      <KeyValueGroup label="Checks">
         <div className="grid grid-cols-2 gap-2">
           <div className="border-border rounded-lg border p-2">
             <p className="text-muted-foreground mb-1 text-xs">Self-Reference</p>
@@ -47,13 +48,17 @@ export function DedupDetail({
         </div>
 
         {data.was_duplicate && data.kept_over && (
-          <DataRow label="Kept Over" value={data.kept_over} />
+          <KeyValueRow variant="debug" label="Kept Over">
+            {data.kept_over}
+          </KeyValueRow>
         )}
-      </PanelSection>
+      </KeyValueGroup>
 
-      <PanelSection label="Saved Requests">
-        <DataRow label="Total" value={String(final_bunk_requests.length)} />
-      </PanelSection>
+      <KeyValueGroup label="Saved Requests">
+        <KeyValueRow variant="debug" label="Total">
+          {String(final_bunk_requests.length)}
+        </KeyValueRow>
+      </KeyValueGroup>
 
       <ActionButtons
         onRerunPhase={onRerunPhase}

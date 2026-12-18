@@ -290,6 +290,38 @@ A season older than the prior season N−1 of the configured season N is closed 
 - **The Gender field** reads "Girls" and "Boys" (`GENDER_FIELD_LABEL`) wherever a chart still reads it: Velocity's split defaults to it, because cabins fill by it.
 - **No identity answer.** Analytics counts such a camper by the Gender field (owner ruling 58) and says how many in a visible numbered line under the chart, plus a page-foot note. There is no note when the count is 0. The lines are in `components/metrics/genderIdentityNotes.tsx`.
 
+
+## Avatars
+
+- Captured, provisional (C1): `Avatar` (`user`, `navBar`, `navMenu`), `InitialTile`, `AvatarMini` (`kit/Avatar.tsx`); new code uses them until C2 settles a final piece.
+
+## Timelines
+
+- Captured, provisional (C1): `TimelineGrid`, `TimelineRail`, `TimelineDot` (`kit/Timeline.tsx`); new code uses them until C2 settles a final piece.
+
+## Session landers
+
+- Captured, provisional (C1): `LanderGroup`, `LanderStatusHead`, `LanderRow` (its `figures` slot), `LanderFigure`, `LanderFigureStrip` (`kit/Lander.tsx`); new code uses them until C2 settles a final piece.
+
+## Key/value rows
+
+- Captured, provisional (C1): `KeyValueRow` (`debug`, `stacked`, `split`), `KeyValueList`, `KeyValueGroup`, `KeyValueBlock` (`kit/KeyValue.tsx`); new code uses them until C2 settles a final piece.
+
+## Disclosures
+
+- Captured, provisional (C1): `DisclosureSection`, `DisclosureButton`, `DisclosureDetails` (`kit/Disclosure.tsx`); new code uses them until C2 settles a final piece.
+
+## Keycaps
+
+- Captured, provisional (C1): `Keycap` (`kit/Keycap.tsx`); new code uses it until C2 settles a final piece.
+
+## Split panes
+
+- Captured, provisional (C1): `SplitPane` (`kit/SplitPane.tsx`); new code uses it until C2 settles a final piece.
+
+## Inline pager
+
+- Captured, provisional (C1): `PagerInline` (`kit/PagerInline.tsx`); new code uses `Pagination` unless it needs the inline count-and-chevrons form.
 ---
 
 ## Adding to the kit
@@ -318,6 +350,9 @@ Owner rulings, 2026-12-10 (they replace the earlier "three futures" for other mo
 | `rawTable` | each `<table>` | `DataTable` (`totalFormat` for counts and percentages) |
 | `csvBypass` | a `downloadCsv(` call without the kit CSV button | `CsvButton` |
 | `darkUnpaired` | a light palette colour (`bg`/`text`/`border`/`ring`/`divide`/`outline`/`fill`/`stroke`, a Tailwind family or white/black) with no `dark:` partner of the same prefix and family in its class unit (JSX attribute, call, or template) | a kit token (`kit/tokens.ts`, `kit/kitStyles.ts`) or a `dark:` partner |
+| `nativeDetails` | each `<details>` | `DisclosureDetails` |
+| `rawKbd` | each `<kbd>` | `Keycap` |
+| `rawDl` | each `<dl>` | `KeyValueList` |
 | `provisional` | provisional registry entries, per registry file and family | a final kit piece (C2); a family's count only falls once it is captured |
 
 Raw type sizes, raw colours themselves (only their missing dark partner counts today), spacing, corners and pixel-exact values join after the look-setting pass; checkboxes, radios, toggles, confirms, toasts, charts and spinners join once the kit has them.

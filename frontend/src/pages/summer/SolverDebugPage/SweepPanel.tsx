@@ -1,4 +1,5 @@
-import { ChevronDown, ChevronRight, Zap } from 'lucide-react'
+import { Zap } from 'lucide-react'
+import { DisclosureButton } from '../../../kit/Disclosure'
 import { useEffect, useId, useRef, useState } from 'react'
 
 const SWEEP_PANEL_STORAGE_KEY = 'solver-debug.sweep-panel-expanded'
@@ -211,15 +212,11 @@ export function SweepPanel({
             </button>
           ) : null}
         </div>
-        <button
-          type="button"
-          onClick={() => setExpanded((e) => !e)}
-          className="text-gray-500 hover:text-gray-700"
-          aria-expanded={expanded}
-          aria-label={expanded ? 'Collapse' : 'Expand'}
-        >
-          {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-        </button>
+        <DisclosureButton
+          variant="iconOnly"
+          open={expanded}
+          onToggle={() => setExpanded((e) => !e)}
+        />
       </div>
 
       {/* In-flight banner — always visible (status info, not config) */}

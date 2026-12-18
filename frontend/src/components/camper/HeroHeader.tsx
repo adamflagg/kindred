@@ -2,6 +2,7 @@
  * Hero header for camper detail page
  * Displays avatar, name, quick stats bar, and CampMinder link
  */
+import { InitialTile } from '../../kit/Avatar'
 import { Link } from 'react-router'
 import { ArrowLeft, ExternalLink, MapPin, Calendar, Home, TreePine } from 'lucide-react'
 import { CampMinderIcon } from '../icons'
@@ -75,13 +76,9 @@ export function HeroHeader({
       <div className="px-6 pt-4 pb-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
           {/* Avatar */}
-          <div
-            className={`h-20 w-20 rounded-2xl sm:h-24 sm:w-24 ${getAvatarColor(camper.gender)} flex flex-shrink-0 items-center justify-center shadow-lg ring-4 ring-white/20`}
-          >
-            <span className="font-display text-3xl font-bold text-white sm:text-4xl">
-              {getInitial(camper.first_name ?? '')}
-            </span>
-          </div>
+          <InitialTile size="hero" toneClass={getAvatarColor(camper.gender)}>
+            {getInitial(camper.first_name ?? '')}
+          </InitialTile>
 
           {/* Name and details */}
           <div className="min-w-0 flex-1">

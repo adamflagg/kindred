@@ -10,7 +10,14 @@ import ts from 'typescript'
 import type { KitEntry } from './registry/types'
 
 export type SourceMeasure =
-  'nativeSelect' | 'listboxImport' | 'rawTable' | 'csvBypass' | 'darkUnpaired'
+  | 'nativeSelect'
+  | 'listboxImport'
+  | 'rawTable'
+  | 'csvBypass'
+  | 'darkUnpaired'
+  | 'nativeDetails'
+  | 'rawKbd'
+  | 'rawDl'
 export type Measure = SourceMeasure | 'provisional'
 
 export const SOURCE_MEASURES: readonly SourceMeasure[] = [
@@ -19,6 +26,9 @@ export const SOURCE_MEASURES: readonly SourceMeasure[] = [
   'rawTable',
   'csvBypass',
   'darkUnpaired',
+  'nativeDetails',
+  'rawKbd',
+  'rawDl',
 ]
 
 export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
@@ -30,6 +40,9 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   rawTable: 'DataTable',
   csvBypass: 'CsvButton (or DataTable, which uses it)',
   darkUnpaired: 'a kit token (kit/tokens.ts, kit/kitStyles.ts) or a dark: partner',
+  nativeDetails: 'DisclosureDetails',
+  rawKbd: 'Keycap',
+  rawDl: 'KeyValueList',
   provisional: 'a final kit piece (C2 merges it or marks it final)',
 }
 
@@ -62,6 +75,9 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/DataTable.tsx': { rawTable: 2 },
   'kit/Picker.tsx': { listboxImport: 1 },
   'kit/TitleSwitcher.tsx': { listboxImport: 1 },
+  'kit/Disclosure.tsx': { nativeDetails: 3 },
+  'kit/Keycap.tsx': { rawKbd: 1 },
+  'kit/KeyValue.tsx': { rawDl: 1 },
 }
 
 /** INDEX 2026-12-17: final pieces' plan-00 debt; C2 pays it down. Total capped, shrink-only. */
@@ -94,6 +110,9 @@ const LISTBOX_IMPORT =
   /import\s*(?:type\s*)?\{[^}]*\bListbox\w*\b[^}]*\}\s*from\s*['"]@headlessui\/react['"]/
 const NATIVE_SELECT = /<select[\s>]/g
 const RAW_TABLE = /<table[\s>]/g
+const NATIVE_DETAILS = /<details[\s>]/g
+const RAW_KBD = /<kbd[\s>]/g
+const RAW_DL = /<dl[\s>]/g
 /** downloadCsv imported from utils/csvExport, under its own name or another (`downloadCsv as save`). */
 const IMPORTS_DOWNLOAD_CSV =
   /import\s*\{[^}]*\bdownloadCsv\b[^}]*\}\s*from\s*['"][^'"]*\butils\/csvExport['"]/
@@ -392,7 +411,7 @@ let last: {
   darkUnpaired?: number
 } | null = null
 
-/** How many of one raw part a file holds. The JSX parts (<select>, <table>) count only in .tsx files. */
+/** How many of one raw part a file holds. The JSX parts (<select>, <table>, <details>, <kbd>, <dl>) count only in .tsx files. */
 export function countHits(measure: SourceMeasure, source: string, path: string): number {
   if (last?.source !== source || last.path !== path) {
     const file = parse(source, path)
@@ -414,6 +433,12 @@ export function countHits(measure: SourceMeasure, source: string, path: string):
         : 0
     case 'darkUnpaired':
       return (last.darkUnpaired ??= countDarkUnpaired(last.file))
+    case 'nativeDetails':
+      return jsx ? (code.match(NATIVE_DETAILS)?.length ?? 0) : 0
+    case 'rawKbd':
+      return jsx ? (code.match(RAW_KBD)?.length ?? 0) : 0
+    case 'rawDl':
+      return jsx ? (code.match(RAW_DL)?.length ?? 0) : 0
   }
 }
 

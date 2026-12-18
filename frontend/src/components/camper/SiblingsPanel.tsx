@@ -1,6 +1,7 @@
 /**
  * Sidebar panel showing enrolled siblings with links
  */
+import { InitialTile } from '../../kit/Avatar'
 import { Fragment } from 'react'
 import { Link } from 'react-router'
 import { Users, Home, Calendar, ChevronRight } from 'lucide-react'
@@ -62,13 +63,9 @@ export function SiblingsPanel({
                 className="bg-muted/30 hover:bg-muted/50 hover:border-border group flex items-center gap-3 rounded-xl border border-transparent p-3 transition-all"
               >
                 {/* Sibling avatar */}
-                <div
-                  className={`h-10 w-10 rounded-xl ${getAvatarColor(sibling.gender || '')} flex flex-shrink-0 items-center justify-center`}
-                >
-                  <span className="font-display text-sm font-bold text-white">
-                    {getInitial(sibling.first_name)}
-                  </span>
-                </div>
+                <InitialTile size="sibling" toneClass={getAvatarColor(sibling.gender || '')}>
+                  {getInitial(sibling.first_name)}
+                </InitialTile>
 
                 {/* Sibling info */}
                 <div className="min-w-0 flex-1">

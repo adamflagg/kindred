@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react'
+import { SplitPane } from '../../../kit/SplitPane'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { AlertCircle, MapPin } from 'lucide-react'
 import { SUB_TABS, SUB_TAB_TO_CATEGORY, getActiveSubTab, geoBasePath } from '../geoConstants'
@@ -138,112 +139,117 @@ export function GeoManagementPage() {
       </div>
 
       {/* Split panels */}
-      <div className="grid min-h-0 flex-1 grid-cols-2">
-        <div
-          data-testid="left-panel"
-          className="border-border space-y-4 overflow-y-auto border-r p-3"
-        >
-          {/* Stat summary cards */}
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              data-testid="stat-unresolved"
-              onClick={() => setNonCanonicalsOpen((prev) => !prev)}
-              className={`flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all ${
-                nonCanonicalsCount > 0
-                  ? 'bg-red-50 ring-1 ring-red-200 dark:bg-red-950/30 dark:ring-red-800'
-                  : 'bg-muted/50'
-              }`}
-            >
-              <div
-                className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${
-                  nonCanonicalsCount > 0 ? 'bg-red-100 dark:bg-red-900/50' : 'bg-background'
+      <SplitPane
+        leftTestId="left-panel"
+        rightTestId="right-panel"
+        left={
+          <>
+            {/* Stat summary cards */}
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                data-testid="stat-unresolved"
+                onClick={() => setNonCanonicalsOpen((prev) => !prev)}
+                className={`flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all ${
+                  nonCanonicalsCount > 0
+                    ? 'bg-red-50 ring-1 ring-red-200 dark:bg-red-950/30 dark:ring-red-800'
+                    : 'bg-muted/50'
                 }`}
               >
-                <AlertCircle
-                  className={`h-5 w-5 ${
-                    nonCanonicalsCount > 0
-                      ? 'text-red-600 dark:text-red-400'
-                      : 'text-muted-foreground'
-                  }`}
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-muted-foreground text-xs tracking-wide uppercase">Unresolved</p>
-                <p
-                  className={`text-lg font-semibold ${
-                    nonCanonicalsCount > 0 ? 'text-red-700 dark:text-red-300' : ''
+                <div
+                  className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${
+                    nonCanonicalsCount > 0 ? 'bg-red-100 dark:bg-red-900/50' : 'bg-background'
                   }`}
                 >
-                  {nonCanonicalsCount}
-                </p>
-              </div>
-            </button>
+                  <AlertCircle
+                    className={`h-5 w-5 ${
+                      nonCanonicalsCount > 0
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-muted-foreground'
+                    }`}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-muted-foreground text-xs tracking-wide uppercase">
+                    Unresolved
+                  </p>
+                  <p
+                    className={`text-lg font-semibold ${
+                      nonCanonicalsCount > 0 ? 'text-red-700 dark:text-red-300' : ''
+                    }`}
+                  >
+                    {nonCanonicalsCount}
+                  </p>
+                </div>
+              </button>
 
-            <button
-              data-testid="stat-missing-coords"
-              onClick={() => setCoordsOpen((prev) => !prev)}
-              className={`flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all ${
-                coordsCount > 0
-                  ? 'bg-amber-50 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800'
-                  : 'bg-muted/50'
-              }`}
-            >
-              <div
-                className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${
-                  coordsCount > 0 ? 'bg-amber-100 dark:bg-amber-900/50' : 'bg-background'
+              <button
+                data-testid="stat-missing-coords"
+                onClick={() => setCoordsOpen((prev) => !prev)}
+                className={`flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all ${
+                  coordsCount > 0
+                    ? 'bg-amber-50 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800'
+                    : 'bg-muted/50'
                 }`}
               >
-                <MapPin
-                  className={`h-5 w-5 ${
-                    coordsCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'
-                  }`}
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-muted-foreground text-xs tracking-wide uppercase">
-                  Missing Coords
-                </p>
-                <p
-                  className={`text-lg font-semibold ${
-                    coordsCount > 0 ? 'text-amber-700 dark:text-amber-300' : ''
+                <div
+                  className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${
+                    coordsCount > 0 ? 'bg-amber-100 dark:bg-amber-900/50' : 'bg-background'
                   }`}
                 >
-                  {coordsCount}
-                </p>
-              </div>
-            </button>
-          </div>
+                  <MapPin
+                    className={`h-5 w-5 ${
+                      coordsCount > 0
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-muted-foreground'
+                    }`}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-muted-foreground text-xs tracking-wide uppercase">
+                    Missing Coords
+                  </p>
+                  <p
+                    className={`text-lg font-semibold ${
+                      coordsCount > 0 ? 'text-amber-700 dark:text-amber-300' : ''
+                    }`}
+                  >
+                    {coordsCount}
+                  </p>
+                </div>
+              </button>
+            </div>
 
-          {/* Collapsible sections */}
-          {isLoading ? (
-            <div className="flex items-center justify-center py-12">
-              <span className="text-muted-foreground text-sm">Loading gaps...</span>
-            </div>
-          ) : isError ? (
-            <div className="flex items-center justify-center py-12">
-              <span className="text-sm text-red-500">Failed to load gap data</span>
-            </div>
-          ) : gaps ? (
-            <>
-              <NonCanonicalsPanel
-                grouped={gaps.non_canonical_grouped}
-                ungrouped={gaps.non_canonical_ungrouped}
-                onResolve={handleOpenResolve}
-                isOpen={nonCanonicalsOpen}
-                onToggle={() => setNonCanonicalsOpen((prev) => !prev)}
-              />
-              <AddCoordsPanel
-                gaps={gaps.canonical_no_coords}
-                onAdd={(name) => handleOpenResolve(name, 'canonical_no_coords')}
-                onBatchResolve={handleBatchResolve}
-                isBatchResolving={batchResolve.isPending}
-                isOpen={coordsOpen}
-                onToggle={() => setCoordsOpen((prev) => !prev)}
-              />
-            </>
-          ) : null}
-        </div>
-        <div data-testid="right-panel" className="overflow-y-auto p-3">
+            {/* Collapsible sections */}
+            {isLoading ? (
+              <div className="flex items-center justify-center py-12">
+                <span className="text-muted-foreground text-sm">Loading gaps...</span>
+              </div>
+            ) : isError ? (
+              <div className="flex items-center justify-center py-12">
+                <span className="text-sm text-red-500">Failed to load gap data</span>
+              </div>
+            ) : gaps ? (
+              <>
+                <NonCanonicalsPanel
+                  grouped={gaps.non_canonical_grouped}
+                  ungrouped={gaps.non_canonical_ungrouped}
+                  onResolve={handleOpenResolve}
+                  isOpen={nonCanonicalsOpen}
+                  onToggle={() => setNonCanonicalsOpen((prev) => !prev)}
+                />
+                <AddCoordsPanel
+                  gaps={gaps.canonical_no_coords}
+                  onAdd={(name) => handleOpenResolve(name, 'canonical_no_coords')}
+                  onBatchResolve={handleBatchResolve}
+                  isBatchResolving={batchResolve.isPending}
+                  isOpen={coordsOpen}
+                  onToggle={() => setCoordsOpen((prev) => !prev)}
+                />
+              </>
+            ) : null}
+          </>
+        }
+        right={
           <CanonicalReferenceList
             category={category}
             year={year}
@@ -256,8 +262,8 @@ export function GeoManagementPage() {
             approvePending={approveMutation.isPending}
             rejectPending={rejectMutation.isPending}
           />
-        </div>
-      </div>
+        }
+      />
 
       {/* Global bottom bar */}
       <div className="border-border bg-muted/30 flex items-center justify-between border-t px-4 py-2">

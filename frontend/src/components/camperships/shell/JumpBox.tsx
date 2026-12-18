@@ -8,6 +8,7 @@ import { useYear } from '../../../hooks/useCurrentYear'
 import type { ApiAidJumpHousehold } from '../../../types/api-types'
 import { aidHref } from '../common/asOf'
 import { searchJumpIndex, type JumpMatch } from '../common/jumpSearch'
+import { Keycap } from '../../../kit/Keycap'
 import { isPageKey } from '../../../kit/keyboard'
 
 const NO_HOUSEHOLDS: readonly ApiAidJumpHousehold[] = []
@@ -104,9 +105,7 @@ export function JumpBox() {
         onKeyDown={onKeyDown}
         className="border-border bg-card focus:ring-primary/50 w-full rounded-lg border py-1 pr-7 pl-8 text-xs focus:ring-2 focus:outline-none disabled:opacity-60"
       />
-      <kbd className="border-border text-muted-foreground absolute top-1/2 right-2 -translate-y-1/2 rounded border px-1 font-mono text-xs">
-        /
-      </kbd>
+      <Keycap variant="inField">/</Keycap>
       {open && matches.length > 0 && (
         <ul className="card-lodge shadow-lodge-lg absolute right-0 z-50 mt-1 w-80 p-1">
           {matches.map((match, index) => (

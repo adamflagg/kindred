@@ -1,6 +1,7 @@
 import type { BatchSignalsTrace, DispositionTrace } from '../types'
 import { ActionButtons } from './ActionButtons'
-import { DataRow, Badge, PanelSection } from './DataRow'
+import { Badge } from './DataRow'
+import { KeyValueRow, KeyValueGroup } from '../../../kit/KeyValue'
 
 interface BatchSignalsDetailProps {
   data: BatchSignalsTrace
@@ -28,7 +29,7 @@ export function BatchSignalsDetail({
         </p>
       </div>
 
-      <PanelSection label="Reciprocal Detection">
+      <KeyValueGroup label="Reciprocal Detection">
         <div className="grid grid-cols-2 gap-2">
           <div className="border-border rounded-lg border p-2">
             <p className="text-muted-foreground mb-1 text-xs">Reciprocal</p>
@@ -49,16 +50,21 @@ export function BatchSignalsDetail({
 
         {data.reciprocal.detected && data.reciprocal.boost_applied && (
           <div className="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
-            <DataRow label="Boost Applied" value="Yes" />
+            <KeyValueRow variant="debug" label="Boost Applied">
+              Yes
+            </KeyValueRow>
             {data.reciprocal.boost_amount !== null && (
-              <DataRow label="Boost Amount" value={`+${data.reciprocal.boost_amount}`} />
+              <KeyValueRow
+                variant="debug"
+                label="Boost Amount"
+              >{`+${data.reciprocal.boost_amount}`}</KeyValueRow>
             )}
           </div>
         )}
-      </PanelSection>
+      </KeyValueGroup>
 
       {reciprocalBRs.length > 0 && (
-        <PanelSection label="Reciprocal BRs in Batch">
+        <KeyValueGroup label="Reciprocal BRs in Batch">
           <div className="space-y-1">
             {reciprocalBRs.map((br, idx) => (
               <div key={idx} className="text-muted-foreground flex items-center gap-2 text-xs">
@@ -69,7 +75,7 @@ export function BatchSignalsDetail({
               </div>
             ))}
           </div>
-        </PanelSection>
+        </KeyValueGroup>
       )}
 
       <ActionButtons

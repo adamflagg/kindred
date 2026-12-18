@@ -7,6 +7,7 @@ import type { EnhancedBunkRequest } from '../../hooks/camper/useAllBunkRequests'
 import { formatSourceField } from '../../utils/formatSourceField'
 import { getSourceFieldClasses } from '../../utils/sourceFieldColors'
 import FirstPickBadge from './FirstPickBadge'
+import { KeyValueRow } from '../../kit/KeyValue'
 
 interface ParsedRequestsPanelProps {
   requests: EnhancedBunkRequest[]
@@ -267,44 +268,37 @@ function RequestDetails({ request }: { request: EnhancedBunkRequest }) {
 
       {/* Technical details grid */}
       <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-        <DetailField label="Record ID" value={request.id || 'N/A'} mono color={undefined} />
-        <DetailField
-          label="Requester ID"
-          value={String(request.requester_id || 'N/A')}
-          color={undefined}
-        />
-        <DetailField
-          label="Requestee ID"
-          value={
-            request.requestee_id && request.requestee_id > 0
-              ? String(request.requestee_id)
-              : request.requestee_id
-                ? `Unresolved (${request.requestee_id})`
-                : 'None'
-          }
-          color={undefined}
-        />
-        <DetailField
+        <KeyValueRow variant="stacked" label="Record ID" mono>
+          {request.id || 'N/A'}
+        </KeyValueRow>
+        <KeyValueRow variant="stacked" label="Requester ID">
+          {String(request.requester_id || 'N/A')}
+        </KeyValueRow>
+        <KeyValueRow variant="stacked" label="Requestee ID">
+          {request.requestee_id && request.requestee_id > 0
+            ? String(request.requestee_id)
+            : request.requestee_id
+              ? `Unresolved (${request.requestee_id})`
+              : 'None'}
+        </KeyValueRow>
+        <KeyValueRow
+          variant="stacked"
           label="Requested Name"
-          value={request.requestedPersonName ?? 'N/A'}
-          color={undefined}
           warning={request.requestee_id != null && request.requestee_id < 0}
-          suffix={
-            request.requestee_id != null && request.requestee_id < 0 ? ' (needs resolution)' : ''
-          }
-        />
-        <DetailField
-          label="Session ID"
-          value={String(request.session_id || 'N/A')}
-          color={undefined}
-        />
-        <DetailField label="Year" value={String(request.year || 'N/A')} color={undefined} />
-        <DetailField
+        >
+          {request.requestedPersonName ?? 'N/A'}
+          {request.requestee_id != null && request.requestee_id < 0 ? ' (needs resolution)' : ''}
+        </KeyValueRow>
+        <KeyValueRow variant="stacked" label="Session ID">
+          {String(request.session_id || 'N/A')}
+        </KeyValueRow>
+        <KeyValueRow variant="stacked" label="Year">
+          {String(request.year || 'N/A')}
+        </KeyValueRow>
+        <KeyValueRow
+          variant="stacked"
           label="Confidence"
-          value={
-            request.confidence_score ? `${(request.confidence_score * 100).toFixed(2)}%` : 'N/A'
-          }
-          color={
+          valueClass={
             (request.confidence_score ?? 0) >= 0.95
               ? 'text-green-600 dark:text-green-400'
               : (request.confidence_score ?? 0) >= 0.85
@@ -313,17 +307,15 @@ function RequestDetails({ request }: { request: EnhancedBunkRequest }) {
                   ? 'text-red-600 dark:text-red-400'
                   : undefined
           }
-        />
-        <DetailField
-          label="Created"
-          value={request.created ? new Date(request.created).toLocaleString() : 'N/A'}
-          color={undefined}
-        />
-        <DetailField
-          label="Updated"
-          value={request.updated ? new Date(request.updated).toLocaleString() : 'N/A'}
-          color={undefined}
-        />
+        >
+          {request.confidence_score ? `${(request.confidence_score * 100).toFixed(2)}%` : 'N/A'}
+        </KeyValueRow>
+        <KeyValueRow variant="stacked" label="Created">
+          {request.created ? new Date(request.created).toLocaleString() : 'N/A'}
+        </KeyValueRow>
+        <KeyValueRow variant="stacked" label="Updated">
+          {request.updated ? new Date(request.updated).toLocaleString() : 'N/A'}
+        </KeyValueRow>
       </div>
 
       {/* Flags row */}
@@ -404,34 +396,6 @@ function ReasoningDisplay({ request }: { request: EnhancedBunkRequest }) {
     <div className="mb-4 flex items-start gap-2">
       <Zap className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-500" />
       <p className="text-muted-foreground text-sm leading-relaxed italic">{reasoning}</p>
-    </div>
-  )
-}
-
-function DetailField({
-  label,
-  value,
-  mono,
-  color,
-  warning,
-  suffix,
-}: {
-  label: string
-  value: string
-  mono?: boolean
-  color: string | undefined
-  warning?: boolean
-  suffix?: string
-}) {
-  return (
-    <div>
-      <span className="text-muted-foreground block">{label}</span>
-      <span
-        className={`${mono ? 'font-mono' : 'font-medium'} ${color ?? 'text-foreground'} ${warning ? 'text-amber-600 italic dark:text-amber-400' : ''}`}
-      >
-        {value}
-        {suffix}
-      </span>
     </div>
   )
 }

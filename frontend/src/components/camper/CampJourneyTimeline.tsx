@@ -4,7 +4,7 @@
  */
 import { TreePine } from 'lucide-react'
 import { journeyCountLabel } from '../../utils/journeyCountLabel'
-import { JourneyRows, type JourneyVariant } from './JourneyRows'
+import { TimelineGrid, type TimelineGridVariant } from '../../kit/Timeline'
 import { journeyDisplayState, journeyRowsFromHistory } from './journeyRowModel'
 import type { HistoricalRecord, JourneyCounts } from '../../hooks/camper/types'
 
@@ -26,9 +26,9 @@ interface CampJourneyTimelineProps {
   error?: Error | null
   /**
    * `full` on the camper record page; `compact` in a sidebar (the
-   * Women's/Men's Weekend guest sidebar) — see `JourneyRows`.
+   * Women's/Men's Weekend guest sidebar) — see `TimelineGrid`.
    */
-  variant?: JourneyVariant
+  variant?: TimelineGridVariant
 }
 
 export function CampJourneyTimeline({
@@ -62,10 +62,10 @@ export function CampJourneyTimeline({
             {/* Q8 (owner, 2026-09-22 late): rows that are here show NOW —
                 the camper record's current-year rows arrive before the prior
                 years, and a spinner used to hide them until the rest came.
-                The rows are shared with the board modal (`JourneyRows`,
+                The rows are shared with the board modal (`TimelineGrid`,
                 owner ruling 2026-09-22 G2: one grid, so every cabin lines
                 up). */}
-            <JourneyRows rows={journeyRowsFromHistory(history, currentYear)} variant={variant} />
+            <TimelineGrid rows={journeyRowsFromHistory(history, currentYear)} variant={variant} />
             {/* A failed prior-year read still says so (CR #1), under the
                 rows it could not complete. */}
             {error && !isLoading && (

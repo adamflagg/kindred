@@ -1,5 +1,5 @@
 /**
- * The row model `JourneyRows` renders — one shape for every camper-journey
+ * The row model `TimelineGrid` renders — one shape for every camper-journey
  * surface (the camper record, the Women's/Men's Weekend sidebar, and the
  * summer board's camper modal), so the rules for WHAT a row shows live in one
  * place and each surface only decides WHERE its rows come from.
@@ -8,37 +8,11 @@ import { sessionName } from '../../utils/sessionName'
 import { getStatusIndicator } from '../../utils/enrollmentFilter'
 import { isFamilySessionType } from '../../utils/sessionTypePredicates'
 import { weekendSubtitle } from '../weekend/weekendNames'
+import type { TimelineRow, TimelineRowStatus } from '../../kit/Timeline'
 import type { HistoricalRecord } from '../../hooks/camper/types'
 
-export interface JourneyRowStatus {
-  letter: string
-  colorClass: string
-  /** The raw attendee status, shown on hover. */
-  title: string | undefined
-}
-
-export interface JourneyRow {
-  key: string
-  year: number
-  /** False for the second and later rows of the same year (multi-session). */
-  showYear: boolean
-  isCurrentYear: boolean
-  /** The session's display name. */
-  session: string
-  /**
-   * Which family weekend it was — its program, or the holiday. Rendered UNDER
-   * the session name (owner ruling 2026-09-22, G2), never beside it.
-   */
-  subtitle: string | undefined
-  /** Housing label; `undefined` renders an empty cabin cell. */
-  cabin: string | undefined
-  /** The as-typed string, when it disagrees with `cabin` (tooltip only). */
-  cabinRecorded: string | undefined
-  /** Non-enrolled status letter. A row with a status shows no cabin. */
-  status: JourneyRowStatus | undefined
-  /** The "Now" badge — the first current-year row, when it is enrolled. */
-  showNow: boolean
-}
+export type JourneyRowStatus = TimelineRowStatus
+export type JourneyRow = TimelineRow
 
 /** The status letter for an attendee status, or `undefined` when enrolled. */
 export function journeyRowStatus(attendeeStatus: string | undefined): JourneyRowStatus | undefined {

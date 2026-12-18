@@ -25,6 +25,7 @@ import { type ReactNode, useState } from 'react'
 
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
+import { KeyValueList, KeyValueRow } from '../../kit/KeyValue'
 import { Tooltip } from '../../kit/Tooltip'
 import { guestsAndBeds, occupancyClaim } from './adultCapacity'
 import { namedAdults, partyIdentityLabel } from './householdIdentity'
@@ -411,15 +412,13 @@ function DetailCard({ entry, hue, onOpenParty, wholeBuildingKeys, isAdult }: Det
       <h4 className="text-foreground text-xs font-bold" style={{ color: hue }}>
         {unit.name}
       </h4>
-      <dl className="flex flex-col gap-0.5 text-xs">
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Area</dt>
-          <dd>{unit.area_name}</dd>
-        </div>
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Sleeps</dt>
-          <dd>{capacityKnown ? capacity : <em>unknown</em>}</dd>
-        </div>
+      <KeyValueList>
+        <KeyValueRow variant="split" label="Area">
+          {unit.area_name}
+        </KeyValueRow>
+        <KeyValueRow variant="split" label="Sleeps">
+          {capacityKnown ? capacity : <em>unknown</em>}
+        </KeyValueRow>
         {/* A SIZING HINT, not a verdict. This comment used to say the number
             "counts every adult in the household whether or not they attend,
             so it runs high" — no longer true since #1925 and #2046: the
@@ -440,40 +439,43 @@ function DetailCard({ entry, hue, onOpenParty, wholeBuildingKeys, isAdult }: Det
             them. A recorded write-in count is exactly the kind of fact this
             hint exists to show. */}
         {(parties.length > 0 || writeInSized > 0) && claim.kind === 'beds' && capacityKnown && (
-          <div className="flex justify-between gap-3">
-            <dt className="text-muted-foreground">Beds</dt>
-            <dd className={overCapacity ? 'font-semibold text-amber-700' : ''}>
-              {`${String(spotsNeeded + writeInSized)} of ${String(capacity)}`}
-            </dd>
-          </div>
+          <KeyValueRow
+            variant="split"
+            label="Beds"
+            valueClass={overCapacity ? 'font-semibold text-amber-700' : ''}
+          >
+            {`${String(spotsNeeded + writeInSized)} of ${String(capacity)}`}
+          </KeyValueRow>
         )}
         {/* kindred#2765 — an adult weekend counts GUESTS. A shared cabin reads
             `N of 8`, amber past it, as the board card reads `N/8`; any other
             unit makes no claim and states guests and beds as neutral text. */}
         {(parties.length > 0 || writeInSized > 0) && claim.kind !== 'beds' && (
-          <div className="flex justify-between gap-3">
-            <dt className="text-muted-foreground">Guests</dt>
-            <dd className={overCapacity ? 'font-semibold text-amber-700' : ''}>
-              {claim.kind === 'guests'
-                ? `${String(spotsNeeded + writeInSized)} of ${String(claim.limit)}`
-                : guestsAndBeds(spotsNeeded + writeInSized, capacity)}
-            </dd>
-          </div>
+          <KeyValueRow
+            variant="split"
+            label="Guests"
+            valueClass={overCapacity ? 'font-semibold text-amber-700' : ''}
+          >
+            {claim.kind === 'guests'
+              ? `${String(spotsNeeded + writeInSized)} of ${String(claim.limit)}`
+              : guestsAndBeds(spotsNeeded + writeInSized, capacity)}
+          </KeyValueRow>
         )}
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Occupied by</dt>
-          <dd className="flex flex-col items-end gap-0.5">
-            {parties.length > 0 || writeIns.length > 0 ? (
-              <>
-                {writeInOccupants(writeIns)}
-                {occupantButtons(parties, onOpenParty)}
-              </>
-            ) : (
-              <em>empty</em>
-            )}
-          </dd>
-        </div>
-      </dl>
+        <KeyValueRow
+          variant="split"
+          label="Occupied by"
+          valueClass="flex flex-col items-end gap-0.5"
+        >
+          {parties.length > 0 || writeIns.length > 0 ? (
+            <>
+              {writeInOccupants(writeIns)}
+              {occupantButtons(parties, onOpenParty)}
+            </>
+          ) : (
+            <em>empty</em>
+          )}
+        </KeyValueRow>
+      </KeyValueList>
 
       <Amenities unit={unit} />
 
@@ -774,11 +776,10 @@ function ClusterSummary({
       <h4 className="text-xs font-bold" style={{ color: hue }}>
         {prefix === '' ? `${String(rooms)} rooms` : prefix}
       </h4>
-      <dl className="flex flex-col gap-0.5 text-xs">
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted-foreground">Rooms</dt>
-          <dd>{`${String(rooms)} · ${String(taken)} taken, ${String(rooms - taken)} open`}</dd>
-        </div>
+      <KeyValueList>
+        <KeyValueRow variant="split" label="Rooms">
+          {`${String(rooms)} · ${String(taken)} taken, ${String(rooms - taken)} open`}
+        </KeyValueRow>
         {/* ⚠️ GATED, the way `DetailCard`'s own Beds row is (kindred#2540
             final scan, FINDING 3). Rendered unconditionally, a cluster written
             into WHOLESALE printed `Beds 0 of 8` directly beneath `Rooms 4 · 4
@@ -793,7 +794,7 @@ function ClusterSummary({
             and `DetailCard` omits the row outright -- this matches the latter
             rather than inventing a third phrasing. */}
         {(families.length > 0 || writeInSized > 0) && (
-          <div className="flex justify-between gap-3">
+          <>
             {/* "Beds", not "Sleeps"/"placed" (kindred#2540 fix-round CHEAP 9).
               `placed` folds in a write-in's recorded count (`writeInSized`
               above), and the "Occupied by" list beneath draws that occupant
@@ -804,8 +805,7 @@ function ClusterSummary({
               inventing a third phrasing. */}
             {/* kindred#2765: a building on an adult weekend makes no capacity
                 claim, so it states guests and beds as neutral text. */}
-            <dt className="text-muted-foreground">{isAdult ? 'Guests' : 'Beds'}</dt>
-            <dd>
+            <KeyValueRow variant="split" label={isAdult ? 'Guests' : 'Beds'}>
               {isAdult ? (
                 guestsAndBeds(placed, capacity)
               ) : capacity === null ? (
@@ -813,10 +813,10 @@ function ClusterSummary({
               ) : (
                 `${String(placed)} of ${String(capacity)}`
               )}
-            </dd>
-          </div>
+            </KeyValueRow>
+          </>
         )}
-      </dl>
+      </KeyValueList>
 
       {/* A BLOCK, not a right-aligned `dd`: a chip naming four people needs the
           popover's full width, and wrapping it into a 6rem column would put one

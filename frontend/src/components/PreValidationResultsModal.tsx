@@ -24,6 +24,7 @@ import { formatGradeOrdinal } from '../utils/gradeUtils'
 
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { ErrorBoundary } from './ErrorBoundary'
+import { DisclosureDetails } from '../kit/Disclosure'
 
 interface CapacityBreakdownItem {
   campers: number
@@ -156,13 +157,12 @@ function EntirelyImpossibleMpSection({
 }) {
   if (campers.length === 0) return null
   return (
-    <details open className="rounded-lg border border-red-200 bg-red-50 p-3">
-      <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-red-900 [&::-webkit-details-marker]:hidden">
-        <span>{campers.length} camper(s) will get zero parent requests honored</span>
-        <span className="rounded-full bg-red-400 px-2 py-0.5 text-xs font-bold text-white">
-          {campers.length}
-        </span>
-      </summary>
+    <DisclosureDetails
+      variant="danger"
+      open
+      summary={<>{campers.length} camper(s) will get zero parent requests honored</>}
+      count={campers.length}
+    >
       <div className="mt-2 space-y-2 border-t border-red-200 pt-2">
         {campers.map((c) => (
           <div key={c.cm_id} className="text-sm">
@@ -174,7 +174,7 @@ function EntirelyImpossibleMpSection({
           </div>
         ))}
       </div>
-    </details>
+    </DisclosureDetails>
   )
 }
 
@@ -410,8 +410,6 @@ export default function PreValidationResultsModal({
   const conflictWarnings = parsedWarnings.filter((w) => w.type === 'conflict')
   const otherWarnings = parsedWarnings.filter((w) => w.type === 'other')
 
-  const summaryClass = 'cursor-pointer list-none [&::-webkit-details-marker]:hidden'
-
   const headerContent = (
     <div
       className={`flex items-center gap-3 py-4 pr-14 pl-5 ${
@@ -588,25 +586,19 @@ export default function PreValidationResultsModal({
                   : items
               if (visibleItems.length === 0) return null
               return (
-                <details
+                <DisclosureDetails
                   key={code}
+                  variant="warn"
                   open
-                  className="rounded-lg border border-amber-200 bg-amber-50 p-3"
+                  summary={friendlyReasonLabel(code)}
+                  count={visibleItems.length}
                 >
-                  <summary
-                    className={`flex items-center justify-between font-semibold text-amber-900 ${summaryClass}`}
-                  >
-                    <span>{friendlyReasonLabel(code)}</span>
-                    <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-white">
-                      {visibleItems.length}
-                    </span>
-                  </summary>
                   <ImpossibilityItems
                     items={visibleItems}
                     sessionLookup={sessionLookup}
                     onSelectCamper={setSelectedCamperId}
                   />
-                </details>
+                </DisclosureDetails>
               )
             })}
           </>

@@ -1,16 +1,6 @@
 import { useState, useMemo } from 'react'
 import { format } from 'date-fns'
-import {
-  Play,
-  Loader2,
-  Zap,
-  RefreshCw,
-  Settings2,
-  X,
-  ChevronRight,
-  ChevronDown,
-  Cog,
-} from 'lucide-react'
+import { Play, Loader2, Zap, RefreshCw, Settings2, X, ChevronRight, Cog } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useYear } from '../../hooks/useCurrentYear'
 import { EARLIEST_AVAILABLE_YEAR } from '../../contexts/CurrentYearContext'
@@ -54,6 +44,7 @@ import {
   type SyncPhase,
 } from './syncTypes'
 import clsx from 'clsx'
+import { DisclosureButton } from '../../kit/Disclosure'
 
 const ALL_SYNC_TYPES = [...CURRENT_YEAR_SYNC_TYPES, ...GLOBAL_SYNC_TYPES]
 
@@ -902,17 +893,14 @@ export function SyncTab() {
           <div key={phase.id} className="space-y-3">
             {/* Phase header with collapse toggle and "Run Phase" button */}
             <div className="flex items-center justify-between">
-              <button
-                onClick={togglePhase}
-                className="text-muted-foreground hover:text-foreground flex items-center gap-2 transition-colors"
-              >
-                <ChevronDown
-                  className={clsx('h-4 w-4 transition-transform', isCollapsed && '-rotate-90')}
-                />
-                <PhaseIcon className="h-4 w-4" />
-                <span className="text-sm font-medium">{phase.name}</span>
-                <span className="text-muted-foreground/70 text-xs">({types.length} jobs)</span>
-              </button>
+              <DisclosureButton
+                variant="phase"
+                open={!isCollapsed}
+                onToggle={togglePhase}
+                icon={PhaseIcon}
+                title={phase.name}
+                note={`${String(types.length)} jobs`}
+              />
               <button
                 onClick={() =>
                   runPhaseSync.mutate({
@@ -945,20 +933,14 @@ export function SyncTab() {
 
       {/* Global Sync Types Section - Collapsible */}
       <div className="border-border/50 mt-6 border-t pt-4">
-        <button
-          onClick={() => setGlobalsExpanded(!globalsExpanded)}
-          className="text-muted-foreground hover:text-foreground flex w-full items-center gap-2 transition-colors"
-        >
-          <Globe className="h-4 w-4" />
-          <span className="text-sm font-medium">Global Definitions</span>
-          <span className="text-muted-foreground/70 text-xs">(auto-synced if missing)</span>
-          <ChevronDown
-            className={clsx(
-              'ml-auto h-4 w-4 transition-transform',
-              globalsExpanded && 'rotate-180'
-            )}
-          />
-        </button>
+        <DisclosureButton
+          variant="rowEnd"
+          open={globalsExpanded}
+          onToggle={() => setGlobalsExpanded(!globalsExpanded)}
+          icon={Globe}
+          title="Global Definitions"
+          note="auto-synced if missing"
+        />
 
         {globalsExpanded && (
           <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5">

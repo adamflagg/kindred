@@ -44,6 +44,7 @@ import { useState } from 'react'
 import { useHouseholdJourney } from '../../hooks/useWeekendRoster'
 import type { HouseholdJourney, HouseholdJourneyRow } from '../../types/lodging'
 import { QueryGuard } from '../QueryGuard'
+import { TimelineDot, TimelineRail } from '../../kit/Timeline'
 import { Tooltip } from '../../kit/Tooltip'
 import { isAttendingAdultName } from './householdIdentity'
 import { HouseholdYearMembersModal } from './HouseholdYearMembersModal'
@@ -254,9 +255,8 @@ function JourneyRows({
   }
 
   return (
-    <div className="relative">
+    <TimelineRail line="gradient">
       {/* Left-aligned timeline line — CampJourneyTimeline's, unchanged. */}
-      <div className="from-forest-300 via-forest-400 to-forest-300 dark:from-forest-700 dark:via-forest-600 dark:to-forest-700 absolute top-1 bottom-1 left-[5px] w-0.5 bg-gradient-to-b" />
 
       <div className="space-y-2">
         {years.map((row) => {
@@ -286,12 +286,9 @@ function JourneyRows({
               data-year={String(year)}
               className={`relative flex items-center gap-3 ${isCurrentYear ? '' : 'opacity-75'}`}
             >
-              <div
-                className={`relative z-10 h-3 w-3 flex-shrink-0 rounded-full ${
-                  isCurrentYear
-                    ? 'bg-forest-600 ring-forest-100 dark:ring-forest-900 ring-2'
-                    : 'bg-forest-400 dark:bg-forest-600'
-                }`}
+              <TimelineDot
+                tone={isCurrentYear ? 'current' : 'pastFull'}
+                className="flex-shrink-0"
               />
 
               <span
@@ -401,7 +398,7 @@ function JourneyRows({
           )
         })}
       </div>
-    </div>
+    </TimelineRail>
   )
 }
 

@@ -8,6 +8,9 @@ const empty = (): Baseline => ({
   rawTable: {},
   csvBypass: {},
   darkUnpaired: {},
+  nativeDetails: {},
+  rawKbd: {},
+  rawDl: {},
   provisional: {},
 })
 
@@ -410,5 +413,40 @@ describe('compare (provisional)', () => {
     expect(problems).toHaveLength(1)
     expect(problems[0]).toContain('provisional kit/registry/tiles.tsx#tile')
     expect(problems[0]).toContain('KIT_RATCHET_WRITE=1')
+  })
+})
+
+describe('countHits (plan 13: details, kbd, dl)', () => {
+  it('nativeDetails counts each <details, not one in a comment', () => {
+    expect(
+      countHits('nativeDetails', '<details open className="x">a</details>\n// <details>', 'a.tsx')
+    ).toBe(1)
+  })
+
+  it('rawKbd counts each <kbd', () => {
+    expect(
+      countHits('rawKbd', '<p><kbd>/</kbd> or <kbd className="x">Esc</kbd></p>', 'a.tsx')
+    ).toBe(2)
+  })
+
+  it('rawDl counts <dl but not <dd or <dt', () => {
+    expect(countHits('rawDl', '<dl><dt>a</dt><dd>b</dd></dl>', 'a.tsx')).toBe(1)
+    expect(countHits('rawDl', '<dlx />', 'a.tsx')).toBe(0)
+  })
+
+  it('a <dl> named in a JSX comment is not counted', () => {
+    expect(countHits('rawDl', '<div>{/* not a <dl> */}</div>', 'a.tsx')).toBe(0)
+  })
+
+  it('counts the three only in .tsx files', () => {
+    expect(countHits('nativeDetails', "const html = '<details>'", 'a.ts')).toBe(0)
+    expect(countHits('rawKbd', "const html = '<kbd>'", 'a.ts')).toBe(0)
+    expect(countHits('rawDl', "const html = '<dl>'", 'a.ts')).toBe(0)
+  })
+
+  it('the replacement files are exempt', () => {
+    expect(exemptHits('nativeDetails', 'kit/Disclosure.tsx', 3)).toBe(0)
+    expect(exemptHits('rawKbd', 'kit/Keycap.tsx', 1)).toBe(0)
+    expect(exemptHits('rawDl', 'kit/KeyValue.tsx', 1)).toBe(0)
   })
 })

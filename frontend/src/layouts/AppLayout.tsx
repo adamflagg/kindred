@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { Avatar } from '../kit/Avatar'
 import { Link, useLocation, Outlet, useNavigate } from 'react-router'
 import { useTheme } from '../hooks/useTheme'
 import { useAuth } from '../contexts/AuthContext'
@@ -443,17 +444,12 @@ export const AppLayout = () => {
                       onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                       className="flex items-center gap-2 rounded-xl px-2 py-1.5 transition-all hover:bg-white/10"
                     >
-                      <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/30 bg-white/20">
-                        {user['avatar'] ? (
-                          <img
-                            src={pb.files.getURL(user, user['avatar'])}
-                            alt={(user['name'] ?? user['email']) as string}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <User className="h-4 w-4 text-white" />
-                        )}
-                      </div>
+                      <Avatar
+                        variant="navBar"
+                        src={user['avatar'] ? pb.files.getURL(user, user['avatar']) : ''}
+                        alt={(user['name'] ?? user['email']) as string}
+                        fallback={<User className="h-4 w-4 text-white" />}
+                      />
                       <div className="hidden text-left lg:block">
                         <div className="text-sm leading-tight font-semibold text-white">
                           {/* eslint-disable @typescript-eslint/prefer-nullish-coalescing -- intentional || for display name fallback on empty string */}
@@ -476,17 +472,12 @@ export const AppLayout = () => {
                         {/* User info header */}
                         <div className="border-border mb-2 border-b px-3 py-3">
                           <div className="flex items-center gap-3">
-                            <div className="bg-primary/10 border-primary/20 flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border">
-                              {user['avatar'] ? (
-                                <img
-                                  src={pb.files.getURL(user, user['avatar'])}
-                                  alt={(user['name'] ?? user['email']) as string}
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                <User className="text-primary h-5 w-5" />
-                              )}
-                            </div>
+                            <Avatar
+                              variant="navMenu"
+                              src={user['avatar'] ? pb.files.getURL(user, user['avatar']) : ''}
+                              alt={(user['name'] ?? user['email']) as string}
+                              fallback={<User className="text-primary h-5 w-5" />}
+                            />
                             <div className="min-w-0 flex-1">
                               <p className="text-foreground truncate font-semibold">
                                 {/* eslint-disable @typescript-eslint/prefer-nullish-coalescing -- intentional || for display name fallback on empty string */}
