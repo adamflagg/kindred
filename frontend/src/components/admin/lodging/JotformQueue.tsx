@@ -29,7 +29,7 @@ import type {
   JotformWriteInChoice,
   JotformWriteInLinkSuggestionRow,
 } from '../../../types/jotform'
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { Tooltip } from '../../../kit/Tooltip'
 import { shortDate } from '../../weekend/bunkingRequest'
 import {

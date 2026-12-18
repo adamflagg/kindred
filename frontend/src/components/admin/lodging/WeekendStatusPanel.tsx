@@ -36,7 +36,7 @@ import { setWeekendSessionStatus } from '../../../services/lodgingCrud'
 import type { WeekendSession, WeekendSessionStatusValue } from '../../../types/lodging'
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { formatSessionDates, sortWeekendsByDate } from '../../weekend'
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { ACTION_LINK, HEADER_ROW, MUTED_PILL, PILL } from './lodgingStyles'
 
 interface StatusWrite {

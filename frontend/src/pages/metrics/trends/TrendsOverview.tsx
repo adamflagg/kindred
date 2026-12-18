@@ -49,8 +49,8 @@ import {
 } from '../../../components/metrics/genderIdentityNotes'
 import { groupCounts } from '../../../components/metrics/genderNotes'
 import { genderGroupSegments } from '../../../components/metrics/genderColors'
-import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
 import { CHART_GREY, YEAR_PALETTE } from '../../../kit/charts/chartLook'
+import { Busy, LoadError } from '../../../kit/QueryGuard'
 
 interface GroupedChartItem {
   name: string
@@ -239,7 +239,7 @@ export default function TrendsOverview() {
 
   if (error || trendsError) {
     return (
-      <MetricsLoadError
+      <LoadError
         label="historical"
         error={(error ?? trendsError) as Error}
         onRetry={() => {
@@ -327,7 +327,7 @@ export default function TrendsOverview() {
   }
 
   return (
-    <MetricsBusy busy={isPlaceholderData} what={String(currentYear)}>
+    <Busy busy={isPlaceholderData} what={String(currentYear)}>
       <div className="space-y-6">
         {/* Summary Cards */}
         <div
@@ -652,6 +652,6 @@ export default function TrendsOverview() {
             )
           })()}
       </div>
-    </MetricsBusy>
+    </Busy>
   )
 }

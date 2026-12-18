@@ -6,7 +6,7 @@ import { useProgram } from '../contexts/ProgramContext'
 import { usePermissions } from '../hooks/usePermissions'
 import ProgramLandingPage from '../pages/ProgramLandingPage'
 import { getProgramHomeUrl } from '../utils/programUrls'
-import { FullPageSpinner } from './FullPageSpinner'
+import { FullPageSpinner } from '../kit/States'
 
 /**
  * `/`: open the saved program, or show the picker. A saved program the user can no longer open

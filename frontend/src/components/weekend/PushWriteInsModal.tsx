@@ -63,7 +63,7 @@ import {
   type PushResult,
 } from '../../services/lodgingApi'
 import { invalidateLodgingRegistryQueries, queryKeys } from '../../utils/queryKeys'
-import { QueryGuard } from '../QueryGuard'
+import { QueryGuard } from '../../kit/QueryGuard'
 import { Modal } from '../../kit/Modal'
 import { PushDecisionDeck } from './PushDecisionDeck'
 import { decisionsNeeded, pushableRows } from './pushCounts'

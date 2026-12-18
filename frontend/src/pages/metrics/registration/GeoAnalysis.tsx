@@ -27,7 +27,7 @@ import {
   type GeoMapLayer,
 } from '../../../components/metrics/geo'
 import { useGeoOverrideCoords } from '../../../hooks/useGeoOverrideCoords'
-import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { describeGeoCompareBasis, samePointUnavailable } from './overviewCompareBasis'
 import { aggregateCityCountsByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
@@ -241,7 +241,7 @@ export default function GeoAnalysis() {
         <p className="text-muted-foreground mt-1">Explore where your campers come from</p>
       </div>
 
-      <MetricsQueryGuard
+      <QueryGuard
         onRetry={() => void refetch()}
         isPlaceholderData={busy}
         loadingLabel={String(busyYear)}
@@ -432,7 +432,7 @@ export default function GeoAnalysis() {
             </>
           )
         }}
-      </MetricsQueryGuard>
+      </QueryGuard>
 
       {/* Drilldown Modal */}
       <DrilldownModal />

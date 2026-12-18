@@ -2,7 +2,7 @@ import { ListChecks } from 'lucide-react'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
-import { QueryGuard } from '../../components/QueryGuard'
+import { QueryGuard } from '../../kit/QueryGuard'
 import { AddRequestEditor } from '../../components/camperships/intake/AddRequestEditor'
 import {
   formChangeToReview,

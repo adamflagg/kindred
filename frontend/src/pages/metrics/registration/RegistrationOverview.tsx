@@ -76,8 +76,8 @@ import type {
   SessionLengthBySessionBreakdown,
 } from '../../../types/metrics'
 import type { SessionDateLookup, SessionTypeLookup } from '../../../utils/sessionUtils'
-import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
 import { CATEGORY_PALETTE, CHART_GREY } from '../../../kit/charts/chartLook'
+import { Busy, LoadError } from '../../../kit/QueryGuard'
 
 interface StackedChartItem {
   name: string
@@ -230,7 +230,7 @@ export default function RegistrationOverview() {
   }
 
   if (error) {
-    return <MetricsLoadError label="registration" error={error} onRetry={() => void refetch()} />
+    return <LoadError label="registration" error={error} onRetry={() => void refetch()} />
   }
 
   if (!data) {
@@ -334,7 +334,7 @@ export default function RegistrationOverview() {
   )
 
   return (
-    <MetricsBusy busy={busy} what={String(busyYear)}>
+    <Busy busy={busy} what={String(busyYear)}>
       <div className="space-y-6">
         <CompareBasisLine basis={compareBasis} unavailableLine={unavailableLine} />
 
@@ -941,6 +941,6 @@ export default function RegistrationOverview() {
         {/* Drill-down Modal */}
         <DrilldownModal />
       </div>
-    </MetricsBusy>
+    </Busy>
   )
 }

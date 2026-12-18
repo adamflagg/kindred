@@ -102,3 +102,45 @@ export function LoadingBlock({
     </Outer>
   )
 }
+
+// KEPT — deliberately NOT deleted by kindred#2379, despite that issue naming
+// this exact line: `role="status"` is not an AT announcement here (no AT
+// users, per frontend/CLAUDE.md), it is the query handle `ProtectedRoute`,
+// `AdminRoute`, and `RequirePermission`'s tests use for "still loading" — see
+// this file's own regression test (kindred#2348) and its comment.
+export const FullPageSpinner = () => (
+  <div className="flex min-h-screen items-center justify-center" role="status">
+    <Spinner size="12" tone="primary" />
+  </div>
+)
+
+// Loading skeleton component for route transitions
+export function PageSkeleton() {
+  return (
+    <div className="animate-pulse space-y-6 p-6">
+      {/* Header skeleton */}
+      <div className="card-lodge p-6">
+        <div className="flex items-center gap-4">
+          <div className="bg-muted h-12 w-12 rounded-xl" />
+          <div className="flex-1 space-y-2">
+            <div className="bg-muted h-6 w-48 rounded-lg" />
+            <div className="bg-muted h-4 w-32 rounded-lg" />
+          </div>
+        </div>
+      </div>
+      {/* Content skeleton */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {[...Array(8)].map((_, i) => (
+          <div key={i} className="card-lodge space-y-3 p-4">
+            <div className="bg-muted h-5 w-3/4 rounded-lg" />
+            <div className="bg-muted h-4 w-1/2 rounded-lg" />
+            <div className="space-y-2">
+              <div className="bg-muted h-3 rounded-lg" />
+              <div className="bg-muted h-3 w-5/6 rounded-lg" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

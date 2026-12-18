@@ -14,7 +14,7 @@ import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useBunkStaff } from '../../../hooks/useBunkStaff'
 import { buildSessionDateLookup } from '../../../utils/sessionUtils'
 import { SessionBunkHeatmap } from '../../../components/metrics/SessionBunkHeatmap'
-import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 export default function BunkRetentionPage() {
   const { currentYear } = useCurrentYear()
   const { campSessions } = useMetricsSession()
@@ -45,7 +45,7 @@ export default function BunkRetentionPage() {
         </div>
       </div>
 
-      <MetricsQueryGuard
+      <QueryGuard
         onRetry={() => void refetch()}
         isPlaceholderData={isPlaceholderData}
         loadingLabel={String(currentYear)}
@@ -71,7 +71,7 @@ export default function BunkRetentionPage() {
             </p>
           )
         }
-      </MetricsQueryGuard>
+      </QueryGuard>
     </div>
   )
 }

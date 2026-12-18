@@ -61,7 +61,7 @@ import {
 import { solverService } from '../services/solver'
 import type { ValidationStatistics } from '../services/solver'
 export type { ValidationStatistics } from '../services/solver'
-import { QueryGuard } from '../components/QueryGuard'
+import { QueryGuard } from '../kit/QueryGuard'
 import type { Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildMovedRows, MOVED_CSV_HEADERS } from '../utils/csvExportHelpers'

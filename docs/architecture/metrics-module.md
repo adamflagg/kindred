@@ -44,7 +44,7 @@ Three sections via `MetricsLayout.tsx` with sticky two-level navigation. Above e
 
 **Hooks**: `hooks/useMetrics.ts` — one hook per endpoint (`useRetentionMetrics`, `useRegistrationMetrics`, `useHistoricalTrends`, etc.); velocity has its own (`useVelocity.ts`, `useVelocityChartData.ts`). All use React Query with `keepPreviousData` for smooth filter transitions.
 
-**Components**: `components/metrics/` — `MetricCard`, `BreakdownChart`, `RetentionRateLineChart`, `DrillDownModal`, `ComparisonSummaryTable`, `SessionDetailsTable`, `MetricsQueryGuard`, `AnalyticsFreshness`, `SeasonEmptyState`, etc.
+**Components**: `components/metrics/` — `MetricCard`, `BreakdownChart`, `RetentionRateLineChart`, `DrillDownModal`, `ComparisonSummaryTable`, `SessionDetailsTable`, `AnalyticsFreshness`, `SeasonEmptyState`, etc.
 
 ## Key Data Dependencies
 

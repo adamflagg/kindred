@@ -1,5 +1,5 @@
 import { Users as UsersIcon, ShieldCheck, KeyRound, Shield } from 'lucide-react'
-import { QueryGuard } from './QueryGuard'
+import { QueryGuard } from '../kit/QueryGuard'
 import { usePermissionRegistry } from '../hooks/usePermissionRegistry'
 import { useUsersPageUrl, type UsersTab } from './admin/users/useUsersPageUrl'
 import { useUsersPageData } from './admin/users/useUsersPageData'

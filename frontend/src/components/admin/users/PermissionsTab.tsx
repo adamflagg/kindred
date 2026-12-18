@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Check, ChevronDown, ChevronUp, Pencil, RotateCcw, ShieldAlert } from 'lucide-react'
 import type { RecordModel } from 'pocketbase'
 import { useAuth } from '../../../contexts/AuthContext'
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { Permission } from '../../../constants/permissions'
 import {

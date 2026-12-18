@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../contexts/AuthContext'
-import { FullPageSpinner } from './FullPageSpinner'
+import { FullPageSpinner } from '../kit/States'
 
 export const ProtectedRoute = () => {
   const { user, isLoading, isBypassMode } = useAuth()

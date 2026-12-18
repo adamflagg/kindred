@@ -2,7 +2,7 @@ import { DollarSign } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
 import { useLocation, useParams } from 'react-router'
 
-import { QueryGuard } from '../../components/QueryGuard'
+import { QueryGuard } from '../../kit/QueryGuard'
 import { AMBER_NOTE } from '../../components/admin/lodging/lodgingStyles'
 import { type AidAsOf, type AidView } from '../../components/camperships/view/asOf'
 import { formatLongDate } from '../../kit/dates'

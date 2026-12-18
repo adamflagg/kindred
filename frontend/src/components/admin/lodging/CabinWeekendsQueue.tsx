@@ -12,7 +12,7 @@ import { useState } from 'react'
 
 import { useSessionAttributionQueue } from '../../../hooks/useSessionAttributionQueue'
 import type { SessionAttributionQueueItem } from '../../../hooks/useSessionAttributionQueue'
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { BUTTON_SECONDARY } from './lodgingStyles'
 import { SessionAttributionRow } from './SessionAttributionRow'
 

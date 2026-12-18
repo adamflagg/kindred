@@ -41,7 +41,7 @@ import { schoolChartName, sessionChartName, synagogueChartName } from '../../../
 import type { DrilldownFilter } from '../../../types/metrics'
 import { Loader2 } from 'lucide-react'
 import { formatCount, formatPercent, formatRate } from '../../../utils/numberFormat'
-import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
+import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { RetentionGenderTable } from '../../../components/metrics/RetentionGenderTable'
 import { GenderFallbackLine } from '../../../components/metrics/genderIdentityNotes'
 import { genderNote } from '../../../components/metrics/genderNotes'
@@ -146,7 +146,7 @@ export default function RetentionOverview() {
   }
 
   if (error) {
-    return <MetricsLoadError label="retention" error={error} onRetry={() => void refetch()} />
+    return <LoadError label="retention" error={error} onRetry={() => void refetch()} />
   }
 
   if (!data) {
@@ -236,7 +236,7 @@ export default function RetentionOverview() {
   const regionOutliers = computeRetentionOutliers(regionBars, data.overall_retention_rate)
 
   return (
-    <MetricsBusy busy={isPlaceholderData || priorPlaceholder === true} what={String(currentYear)}>
+    <Busy busy={isPlaceholderData || priorPlaceholder === true} what={String(currentYear)}>
       <div className="space-y-6">
         {basis && <BasisSentence basis={basis} />}
         {unavailableText && <p className="text-muted-foreground text-sm">{unavailableText}</p>}
@@ -554,7 +554,7 @@ export default function RetentionOverview() {
         {/* Drilldown Modal */}
         <DrilldownModal />
       </div>
-    </MetricsBusy>
+    </Busy>
   )
 }
 

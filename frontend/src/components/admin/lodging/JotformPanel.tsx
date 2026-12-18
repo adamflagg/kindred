@@ -21,7 +21,7 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useJotformForms, useJotformQueue } from '../../../hooks/useJotformAdmin'
 import { sessionName } from '../../../utils/sessionName'
 import { isFamilyAdultSessionType } from '../../../utils/sessionTypePredicates'
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { JotformFormCard } from './JotformFormCard'
 import { TAB_NAV, TAB_PILL_ACTIVE, TAB_PILL_IDLE } from '../../../kit/kitStyles'
 

@@ -30,7 +30,7 @@ import {
   isPriorityDayOffset,
   readsThroughNextDay,
 } from '../../../utils/priorityDay'
-import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
+import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { useTableSort } from '../../../hooks/useTableSort'
 import { MetricSortHeader } from '../../../components/metrics/MetricSortHeader'
@@ -402,7 +402,7 @@ export default function ForecastPage() {
   }
 
   if (error) {
-    return <MetricsLoadError label="forecast" error={error} onRetry={() => void refetch()} />
+    return <LoadError label="forecast" error={error} onRetry={() => void refetch()} />
   }
 
   if (!data) return null
@@ -444,7 +444,7 @@ export default function ForecastPage() {
     data.prior_basis === 'same_point' && readsThroughNextDay(thisYearOffset, data.prior_day_offset)
 
   return (
-    <MetricsBusy busy={isPlaceholderData} what={String(currentYear)}>
+    <Busy busy={isPlaceholderData} what={String(currentYear)}>
       <div className="space-y-6">
         <div data-tour="reg-forecast-snapshot">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -554,6 +554,6 @@ export default function ForecastPage() {
 
         {priorityDay && <DefinitionNotes notes={PRIORITY_DAY_NOTES} />}
       </div>
-    </MetricsBusy>
+    </Busy>
   )
 }

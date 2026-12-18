@@ -13,11 +13,10 @@ import { AddCoordsPanel } from '../../components/admin/geo/AddCoordsPanel'
 import { CampJourneyTimeline } from '../../components/camper/CampJourneyTimeline'
 import { SiblingsPanel } from '../../components/camper/SiblingsPanel'
 import CsvPipelineIndicator from '../../components/CsvPipelineIndicator'
-import { FullPageSpinner } from '../../components/FullPageSpinner'
-import { QueryGuard } from '../../components/QueryGuard'
 import SessionUploadChangesModal from '../../components/session/SessionUploadChangesModal'
 import YearSelector from '../../components/YearSelector'
-import { MetricsBusy, MetricsLoadError } from '../../components/metrics/MetricsQueryGuard'
+import { Busy, LoadError, QueryGuard } from '../QueryGuard'
+import { FullPageSpinner } from '../States'
 import { CurrentYearContext } from '../../hooks/useCurrentYear'
 import { CardState } from '../../pages/metrics/today/todayParts'
 import { expectFixture } from './fixture'
@@ -110,14 +109,14 @@ describe('state capture: guard and shared pieces', () => {
     expectFixture('state', 'query-guard-busy', normalisedHtml(container))
   })
   it('LoadError without retry', () => {
-    const { container } = render(<MetricsLoadError label="season" error={new Error('Boom')} />)
+    const { container } = render(<LoadError label="season" error={new Error('Boom')} />)
     expectFixture('state', 'load-error-without-retry', normalisedHtml(container))
   })
   it('Busy without a label', () => {
     const { container } = render(
-      <MetricsBusy busy what={undefined}>
+      <Busy busy what={undefined}>
         <span>Body</span>
-      </MetricsBusy>
+      </Busy>
     )
     expectFixture('state', 'busy-without-label', normalisedHtml(container))
   })
@@ -147,7 +146,7 @@ describe('state capture: guard and shared pieces', () => {
   })
 })
 
-/** `PageSkeleton` is a private function in App.tsx (whole app, router, auth), so it is pinned by
+/** `PageSkeleton` renders only inside the whole app (router, auth), so it is pinned by
  *  its whitespace-collapsed source: a verbatim move is render-identical by construction. */
 function pageSkeletonSource(file: string): string {
   const text = readFileSync(file, 'utf8')
@@ -162,7 +161,7 @@ function pageSkeletonSource(file: string): string {
 
 describe('state capture: route skeleton', () => {
   it('PageSkeleton source is unchanged', () => {
-    const app = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'App.tsx')
+    const app = join(dirname(fileURLToPath(import.meta.url)), '..', 'States.tsx')
     expectFixture('state', 'app-page-skeleton', pageSkeletonSource(app))
   })
 })

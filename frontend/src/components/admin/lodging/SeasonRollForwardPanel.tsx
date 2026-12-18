@@ -25,7 +25,7 @@ import toast from 'react-hot-toast'
 import { useApiWithAuth } from '../../../hooks/useApiWithAuth'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { invalidateLodgingRegistryQueries, queryKeys } from '../../../utils/queryKeys'
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from './lodgingStyles'
 
 type FetchWithAuth = (url: string, options?: RequestInit) => Promise<Response>

@@ -31,7 +31,7 @@ import { useMemo } from 'react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useDay1 } from '../../../hooks/useDay1'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
-import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
 import {
   PRIORITY_DAY_NOTE,
@@ -418,7 +418,7 @@ export default function Day1Page() {
         </p>
       </div>
 
-      <MetricsQueryGuard
+      <QueryGuard
         onRetry={() => void refetch()}
         isPlaceholderData={isPlaceholderData}
         loadingLabel={String(currentYear)}
@@ -450,7 +450,7 @@ export default function Day1Page() {
             <DefinitionNotes notes={PRIORITY_DAY_NOTES} />
           </div>
         )}
-      </MetricsQueryGuard>
+      </QueryGuard>
     </div>
   )
 }

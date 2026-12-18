@@ -11,7 +11,7 @@ import type { SubNavItem } from '../../components/metrics/MetricsSubNav'
 import { MetricsSessionProvider } from '../../contexts/MetricsSessionContext'
 import { RETENTION_SUB_NAV, REGISTRATION_SUB_NAV, TRENDS_SUB_NAV } from './metricsNav'
 import { SeasonEmptyState } from '../../components/metrics/SeasonEmptyState'
-import { MetricsLoadError } from '../../components/metrics/MetricsQueryGuard'
+import { LoadError } from '../../kit/QueryGuard'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
 import { useSeasonHasRows } from '../../hooks/useSeasonHasRows'
 import { useAnalyticsFreshness } from '../../hooks/useAnalyticsFreshness'
@@ -89,7 +89,7 @@ function SeasonGatedOutlet() {
 
   // Fails closed: a count that errored shows an error, never a normal-looking page (ub:PR#3219:0).
   if (error) {
-    return <MetricsLoadError label="season" error={error} onRetry={refetch} />
+    return <LoadError label="season" error={error} onRetry={refetch} />
   }
   if (hasRows === undefined) {
     return (

@@ -20,7 +20,7 @@ import {
   PipelineDetailPanel,
   NewTraceModal,
 } from '../../components/pipeline-debug'
-import { QueryGuard } from '../../components/QueryGuard'
+import { QueryGuard } from '../../kit/QueryGuard'
 import { usePipelineRuns, useToggleRunPin } from '../../hooks/usePipelineRuns'
 import { usePipelineSummary } from '../../hooks/usePipelineSummary'
 import { usePipelineTrace } from '../../hooks/usePipelineTrace'

@@ -45,7 +45,7 @@ import {
   queryKeys,
   userDataOptions,
 } from '../../../utils/queryKeys'
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { AliasUnitPicker } from './AliasUnitPicker'
 import {
   aliasLookupKey,

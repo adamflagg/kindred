@@ -11,7 +11,7 @@ import {
 } from '../../../hooks/useSessionAvailability'
 import { splitCampAndQuest } from '../../../utils/sessionUtils'
 import { sessionName } from '../../../utils/sessionName'
-import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { WaitlistTooltip } from '../../../components/metrics/WaitlistTooltip'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useTableSort } from '../../../hooks/useTableSort'
@@ -654,7 +654,7 @@ export default function SessionAvailability() {
   }
 
   return (
-    <MetricsQueryGuard
+    <QueryGuard
       onRetry={() => void refetch()}
       isPlaceholderData={isPlaceholderData}
       loadingLabel={String(currentYear)}
@@ -836,6 +836,6 @@ export default function SessionAvailability() {
           </div>
         )
       }}
-    </MetricsQueryGuard>
+    </QueryGuard>
   )
 }

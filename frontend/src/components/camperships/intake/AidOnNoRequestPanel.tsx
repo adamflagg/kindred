@@ -1,7 +1,7 @@
 import { useCallback, useContext, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { Permission } from '../../../constants/permissions'
 import { useAidAidOnNoRequest, useAidIntakeForms } from '../../../hooks/camperships/useAidIntake'
 import { usePermissions } from '../../../hooks/usePermissions'

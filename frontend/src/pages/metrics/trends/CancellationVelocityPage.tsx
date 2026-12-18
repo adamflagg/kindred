@@ -76,7 +76,7 @@ import {
 import { VelocityGenderNotes } from '../../../components/velocity/VelocityGenderNotes'
 import { historyGapNotes } from '../../../components/velocity/velocityHistoryGap'
 import { LINE, genderNote } from '../../../components/metrics/genderNotes'
-import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
+import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
 
@@ -187,7 +187,7 @@ export default function CancellationVelocityPage() {
   }
 
   if (error) {
-    return <MetricsLoadError label="cancellation" error={error} onRetry={() => void refetch()} />
+    return <LoadError label="cancellation" error={error} onRetry={() => void refetch()} />
   }
 
   if (!data || data.combined.weekly.length === 0) {
@@ -435,7 +435,7 @@ export default function CancellationVelocityPage() {
   const useDailyChart = chartData.dailyChartData.length > 0
 
   return (
-    <MetricsBusy busy={isPlaceholderData} what={String(currentYear)}>
+    <Busy busy={isPlaceholderData} what={String(currentYear)}>
       <div className="space-y-6">
         {/* Controls — no extraControls (no viewMode toggle for cancellation) */}
         <div data-tour="cancel-velocity-controls" data-app-chrome>
@@ -1052,6 +1052,6 @@ export default function CancellationVelocityPage() {
           />
         </div>
       </div>
-    </MetricsBusy>
+    </Busy>
   )
 }

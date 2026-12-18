@@ -9,7 +9,7 @@ import cytoscapeSvg from 'cytoscape-svg'
 import { useYear } from '../hooks/useCurrentYear'
 import { useBunkNames } from '../hooks/useBunkNames'
 import { Network } from 'lucide-react'
-import { QueryGuard } from './QueryGuard'
+import { QueryGuard } from '../kit/QueryGuard'
 import CamperDetailsPanel from './CamperDetailsPanel'
 import clsx from 'clsx'
 import {

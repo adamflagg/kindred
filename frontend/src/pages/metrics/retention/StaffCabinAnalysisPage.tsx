@@ -15,7 +15,7 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useStaffRetentionData } from '../../../hooks/useStaffRetentionData'
 import type { StaffRetentionRow } from '../../../hooks/useStaffRetentionData'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
-import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { SortableColumnHeader, type SortDirection } from '../../../kit/SortableColumnHeader'
 import { BunkCellTooltip } from '../../../components/metrics/BunkStaffTooltip'
 import type { BunkStaffInfo } from '../../../hooks/useBunkStaff'
@@ -146,7 +146,7 @@ export default function StaffCabinAnalysisPage() {
     }
   }, [hoveredCell, staffRows, bunkStaff])
 
-  // Wrap data for MetricsQueryGuard: it needs a truthy data object
+  // Wrap data for QueryGuard: it needs a truthy data object
   const guardData = staffRows.length > 0 ? { staffRows, sessions } : undefined
 
   return (
@@ -164,7 +164,7 @@ export default function StaffCabinAnalysisPage() {
         </div>
       </div>
 
-      <MetricsQueryGuard
+      <QueryGuard
         isLoading={isLoading}
         error={error}
         data={guardData}
@@ -330,7 +330,7 @@ export default function StaffCabinAnalysisPage() {
             />
           </div>
         )}
-      </MetricsQueryGuard>
+      </QueryGuard>
     </div>
   )
 }

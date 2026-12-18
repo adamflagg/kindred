@@ -41,7 +41,7 @@ import {
   sortSessionDataByCampThenQuest,
 } from '../../../utils/sessionUtils'
 import type { WaitlistSessionBreakdown } from '../../../types/metrics'
-import { MetricsQueryGuard } from '../../../components/metrics/MetricsQueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { CHART_HUE } from '../../../kit/charts/chartLook'
 
@@ -204,7 +204,7 @@ export default function WaitlistAnalysis() {
   )
 
   return (
-    <MetricsQueryGuard
+    <QueryGuard
       onRetry={() => void refetch()}
       isPlaceholderData={busy}
       loadingLabel={String(busyYear)}
@@ -684,6 +684,6 @@ export default function WaitlistAnalysis() {
           </div>
         )
       }}
-    </MetricsQueryGuard>
+    </QueryGuard>
   )
 }

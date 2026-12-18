@@ -6,7 +6,7 @@ import { Loader2 } from 'lucide-react'
 import { HELP_HEADER } from '../../../kit/kitStyles'
 import { Tooltip } from '../../../kit/Tooltip'
 import type { ApiTodayPriorPart } from '../../../types/api-types'
-import { MetricsBusy, MetricsLoadError } from '../../../components/metrics/MetricsQueryGuard'
+import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { formatCount } from '../../../utils/numberFormat'
 import { DELTA_INK, deltaInk, type DeltaKind } from '../../../utils/deltaTokens'
 import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../../utils/priorityDay'
@@ -85,14 +85,14 @@ export function CardState<T>({
       </div>
     )
   }
-  if (query.error) return <MetricsLoadError label={label} error={query.error} onRetry={onRetry} />
+  if (query.error) return <LoadError label={label} error={query.error} onRetry={onRetry} />
   if (query.data === undefined) {
     return <div className="text-muted-foreground py-8 text-center text-sm">No {label} data yet</div>
   }
   return (
-    <MetricsBusy busy={query.isPlaceholderData} what={busyWhat}>
+    <Busy busy={query.isPlaceholderData} what={busyWhat}>
       {children(query.data)}
-    </MetricsBusy>
+    </Busy>
   )
 }
 

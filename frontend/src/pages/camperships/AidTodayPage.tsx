@@ -2,7 +2,7 @@ import { Inbox } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 
-import { QueryGuard } from '../../components/QueryGuard'
+import { QueryGuard } from '../../kit/QueryGuard'
 import {
   developmentCsvName,
   liveColumnIndex,

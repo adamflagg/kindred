@@ -2,7 +2,7 @@ import { ListChecks } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { QueryGuard } from '../../components/QueryGuard'
+import { QueryGuard } from '../../kit/QueryGuard'
 import { aidHref } from '../../components/camperships/view/asOf'
 import type { TableRowNav } from '../../kit/DataTable'
 import { campToday } from '../../kit/dates'

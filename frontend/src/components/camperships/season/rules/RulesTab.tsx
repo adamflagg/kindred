@@ -34,7 +34,7 @@ import type {
   ApiAidValidationIssue,
 } from '../../../../types/api-types'
 import { AMBER_NOTE } from '../../../admin/lodging/lodgingStyles'
-import { QueryGuard } from '../../../QueryGuard'
+import { QueryGuard } from '../../../../kit/QueryGuard'
 import { aidHref } from '../../view/asOf'
 import { KIT_BTN, KIT_LINK, KIT_META, KIT_SMALL } from '../../../../kit/tokens'
 import { DefinitionNotes } from '../../../../kit/DefinitionNotes'

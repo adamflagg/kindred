@@ -7,7 +7,7 @@ import type {
   ApiAidLedgerLine,
   ApiAidLedgerTotal,
 } from '../../../types/api-types'
-import { QueryGuard } from '../../QueryGuard'
+import { QueryGuard } from '../../../kit/QueryGuard'
 import { labelWords } from '../household/householdModel'
 import { aidHref, type AidView } from '../view/asOf'
 import { DataTable, type DataColumn } from '../../../kit/DataTable'
