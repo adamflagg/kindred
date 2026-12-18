@@ -72,6 +72,7 @@
  * group — which both diverged from summer for no stated reason and could
  * half-apply, since the drain 422'd on the floor after the add had landed.
  */
+import { Chip } from '../../kit/Chip'
 import { Trash2, X } from 'lucide-react'
 import clsx from 'clsx'
 import { Fragment, useMemo, useRef, useState } from 'react'
@@ -224,9 +225,9 @@ function FriendGroupCard({
         {/* The seam, made visible. A group a machine proposed must never read
             as one a staff member authored. Nothing writes this today. */}
         {group.source === 'proposed' && (
-          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+          <Chip shape="full-2x0.5-xs" tone="amber-100.amber-800.d-amber-900_50.amber-300">
             Proposed
-          </span>
+          </Chip>
         )}
         {canManage && !isEditing && (
           <span className="ml-auto flex items-center gap-1.5">

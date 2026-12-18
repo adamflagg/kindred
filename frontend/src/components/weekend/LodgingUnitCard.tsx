@@ -11,6 +11,7 @@
  * renders as an em dash: the API already maps PocketBase's stored 0 to null,
  * and "sleeps 0" would be a lie about a cabin nobody has measured.
  */
+import { Chip } from '../../kit/Chip'
 import {
   useDraggable,
   useDroppable,
@@ -1615,17 +1616,17 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
           className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm"
         >
           {needsReconfirm && (
-            <span className="border-border text-muted-foreground rounded-full border px-1.5 py-0.5 text-xs font-medium">
+            <Chip shape="full-1.5x0.5-xs-m+border" tone="nobg.muted-foreground.b-border.nodark">
               Reconfirm space
-            </span>
+            </Chip>
           )}
           {/* A deactivated room only reaches the board when somebody is still
               in it — hiding it would drop them. Kept for that unlikely case,
               and parked for staff input along with the sharing chips. */}
           {unit.is_active === false && (
-            <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-xs font-medium text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+            <Chip shape="full-1.5x0.5-xs-m" tone="slate-200.slate-800.d-slate-800.slate-200">
               Inactive
-            </span>
+            </Chip>
           )}
         </div>
       )}

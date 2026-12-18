@@ -20,6 +20,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { LodgingUnitRow, WriteInCoverRow } from '../../types/lodging'
+import { CHIP_TONES, type ChipTone } from '../../kit/chipLooks'
 import { availabilityAction, reservationBadge, shareabilityBadge } from './unitBadges'
 
 function unit(overrides: Partial<LodgingUnitRow> = {}): LodgingUnitRow {
@@ -75,7 +76,7 @@ describe('reservationBadge', () => {
   it('badges a building row so nobody reads an aggregate as a bookable room', () => {
     expect(reservationBadge(unit({ is_container: true }))).toEqual({
       label: 'Building',
-      className: 'bg-muted text-muted-foreground',
+      tone: 'muted.muted-foreground.nodark',
     })
   })
 
@@ -123,7 +124,8 @@ describe('reservationBadge', () => {
     )
 
     expect(badge?.label).toBe('Write-in')
-    expect(badge?.className).toBe(
+    expect(badge?.tone).toBe('slate-200.slate-800.d-slate-800.slate-200')
+    expect(CHIP_TONES[badge?.tone as ChipTone]).toBe(
       'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200'
     )
   })
@@ -134,7 +136,8 @@ describe('reservationBadge', () => {
     )
 
     expect(badge?.label).toBe('Staff')
-    expect(badge?.className).toBe(
+    expect(badge?.tone).toBe('violet-100.violet-800.d-violet-950_40.violet-300')
+    expect(CHIP_TONES[badge?.tone as ChipTone]).toBe(
       'bg-violet-100 text-violet-800 dark:bg-violet-950/40 dark:text-violet-300'
     )
   })
@@ -149,7 +152,8 @@ describe('reservationBadge', () => {
     )
 
     expect(badge?.label).toBe('Released')
-    expect(badge?.className).toBe(
+    expect(badge?.tone).toBe('emerald-100.emerald-800.d-emerald-950_40.emerald-300')
+    expect(CHIP_TONES[badge?.tone as ChipTone]).toBe(
       'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
     )
   })

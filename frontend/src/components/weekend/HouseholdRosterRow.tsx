@@ -19,12 +19,12 @@ import { Fragment } from 'react'
 
 import type { AccessibilityFlags, LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
-import { Tooltip } from '../../kit/Tooltip'
 import { AccessibilityFlagList } from './AccessibilityFlagList'
 import { namedAdults, partyIdentityLabel } from './householdIdentity'
 import type { AttentionLevel } from './rosterAttention'
 import { ATTENTION_LABEL, partyAttention } from './rosterAttention'
 import { ShareRequestPanel } from './ShareRequestPanel'
+import { Chip, ChipTip } from '../../kit/Chip'
 
 const LOOK = TABLE_LOOK.roster
 
@@ -165,10 +165,13 @@ export function HouseholdRosterRow({ party, showRequests, unit, onOpen }: Househ
                 {partyIdentityLabel(party)}
               </span>
               {party.is_returning === true && (
-                <span className="text-forest-700 dark:text-forest-300 bg-forest-100 dark:bg-forest-900/50 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold">
+                <Chip
+                  shape="full-2x0.5-xs-sb+f+gap-1"
+                  tone="forest-100.forest-700.d-forest-900_50.forest-300"
+                >
                   <Repeat className="h-3 w-3 flex-shrink-0" />
                   Returning
-                </span>
+                </Chip>
               )}
               {/* Both grains since kindred#2767 (owner ruling 2026-09-23, one
                   returning rule): the server computes `is_returning` for an
@@ -176,10 +179,13 @@ export function HouseholdRosterRow({ party, showRequests, unit, onOpen }: Househ
                   session by the guest's own id, so `false` is a real "no" at
                   either grain and First-time is a claim the API made. */}
               {party.is_returning !== true && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+                <Chip
+                  shape="full-2x0.5-xs-sb+f+gap-1"
+                  tone="amber-100.amber-700.d-amber-900_50.amber-300"
+                >
                   <Star className="h-3 w-3 flex-shrink-0" />
                   First-time
-                </span>
+                </Chip>
               )}
             </span>
             {/* Only the two states that name a real failure get words. "No cabin
@@ -244,12 +250,13 @@ export function HouseholdRosterRow({ party, showRequests, unit, onOpen }: Househ
           {party.is_merged_slot === true && (
             // Outside the row button, so this one CAN be a real trigger
             // (kindred#2177).
-            <Tooltip
+            <ChipTip
               content="Two rooms combined into one slot"
-              className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-semibold"
+              shape="full-2x0.5-xs-sb"
+              tone="muted.muted-foreground.nodark"
             >
               Merged
-            </Tooltip>
+            </ChipTip>
           )}
         </div>
         {(party.arrival_eta ?? '').length > 0 && (

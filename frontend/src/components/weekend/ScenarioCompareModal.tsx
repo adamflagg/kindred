@@ -118,6 +118,7 @@ import { displayTruncatedAge } from '../../utils/age'
 import { queryKeys } from '../../utils/queryKeys'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { QueryGuard } from '../../kit/QueryGuard'
+import { Chip } from '../../kit/Chip'
 import { Modal } from '../../kit/Modal'
 import { StatTile } from '../../kit/Tiles'
 import { boardPlacementNamer, placementUnitNamer } from './boardLayout'
@@ -125,7 +126,7 @@ import { BunkingRequestMark } from './BunkingRequestMark'
 import { linkedRequest } from './bunkingRequest'
 import { childrenRunLabel } from './householdIdentity'
 import { partyKey } from './partyKey'
-import { VERDICT_TONE, type Verdict } from './verdictTone'
+import { VERDICT_CHIP_TONE, VERDICT_TONE, type Verdict } from './verdictTone'
 
 /**
  * The five overview buckets. `both_unassigned` is not a fifth VERDICT — it is
@@ -353,11 +354,9 @@ function PartyRow({
           </>
         )}
       </span>
-      <span
-        className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${VERDICT_TONE[verdict]}`}
-      >
+      <Chip shape="full-2x0.5-xs-sb+border" tone={VERDICT_CHIP_TONE[verdict]}>
         {party.both_unassigned === true ? 'Both unassigned' : ROW_LABEL[verdict]}
-      </span>
+      </Chip>
     </div>
   )
 }
@@ -458,11 +457,9 @@ function WriteInRow({ building, isAdult }: { building: CompareWriteIn; isAdult: 
         )}
       </span>
       <span className="text-sm">{building.label}</span>
-      <span
-        className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${VERDICT_TONE[building.cls]}`}
-      >
+      <Chip shape="full-2x0.5-xs-sb+border" tone={VERDICT_CHIP_TONE[building.cls]}>
         {ROW_LABEL[building.cls]}
-      </span>
+      </Chip>
     </div>
   )
 }

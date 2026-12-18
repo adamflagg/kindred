@@ -37,12 +37,14 @@
  * it no longer does, and 1500000162 left no such row behind for it to be
  * wrong about.
  */
+import type { ChipTone } from '../../kit/chipLooks'
 import type { LodgingUnitRow } from '../../types/lodging'
 import { hasWriteIn } from './writeIn'
 
 export interface UnitBadge {
   label: string
-  className: string
+  /** The chip's colour, a kit `ChipTone` key. */
+  tone: ChipTone
   /**
    * OPTIONAL long form, rendered as the chip's tooltip (`ui/Tooltip` since
    * kindred#2177, a bare `title` attribute before it). Only the warning chip
@@ -85,11 +87,11 @@ export function writeInBadgeApplies(unit: LodgingUnitRow): boolean {
 }
 
 export function reservationBadge(unit: LodgingUnitRow): UnitBadge | null {
-  const staff = {
+  const staff: UnitBadge = {
     label: 'Staff',
-    className: 'bg-violet-100 text-violet-800 dark:bg-violet-950/40 dark:text-violet-300',
+    tone: 'violet-100.violet-800.d-violet-950_40.violet-300',
   }
-  const building = { label: 'Building', className: 'bg-muted text-muted-foreground' }
+  const building: UnitBadge = { label: 'Building', tone: 'muted.muted-foreground.nodark' }
   // A SPLIT container is pure grouping: `drawnUnits` descends past it, so
   // nothing draws this badge for one and there is no action for it to agree
   // with. It answers "Building" and stops.
@@ -112,7 +114,7 @@ export function reservationBadge(unit: LodgingUnitRow): UnitBadge | null {
   if (unit.inventory_class === 'staff_default' && unit.family_available_override === true) {
     return {
       label: 'Released',
-      className: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300',
+      tone: 'emerald-100.emerald-800.d-emerald-950_40.emerald-300',
     }
   }
   // A family cabin somebody has been WRITTEN INTO for this weekend.
@@ -140,7 +142,7 @@ export function reservationBadge(unit: LodgingUnitRow): UnitBadge | null {
   if (writeInBadgeApplies(unit)) {
     return {
       label: 'Write-in',
-      className: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+      tone: 'slate-200.slate-800.d-slate-800.slate-200',
     }
   }
   // AFTER both override branches and BEFORE `staff`, so the only behaviour a
@@ -179,13 +181,13 @@ export function shareabilityBadge(unit: LodgingUnitRow): UnitBadge | null {
   if (unit.shareability === 'shareable') {
     return {
       label: 'Shared OK',
-      className: 'bg-sky-100 text-sky-800 dark:bg-sky-950/40 dark:text-sky-300',
+      tone: 'sky-100.sky-800.d-sky-950_40.sky-300',
     }
   }
   if (unit.shareability === 'single_party') return null
   return {
     label: 'Sharing unset',
-    className: 'border-border text-muted-foreground border',
+    tone: 'nobg.muted-foreground.b-border.nodark.bw',
   }
 }
 

@@ -1,10 +1,10 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-import { AMBER_PILL } from '../../admin/lodging/lodgingStyles'
 import type { AidAsOf } from '../view/asOf'
 import { PageBand } from '../../../kit/PageBand'
 import { campToday, formatLongDate, formatShortDate } from '../../../kit/dates'
+import { Chip } from '../../../kit/Chip'
 
 interface AidPageBandProps {
   icon: LucideIcon
@@ -31,9 +31,13 @@ function AsOfPill({ asOf, title }: { asOf: AidAsOf; title?: string | undefined }
       ? `As of ${formatLongDate(asOf.date)}${asOf.axis === 'recorded' ? ' · as recorded' : ''}`
       : `Not a past date: ${asOf.raw} · showing live`
   return (
-    <span className={`${AMBER_PILL} font-sans`} title={title}>
+    <Chip
+      shape="full-2x0.5-xs-m+font-sans"
+      tone="amber-100.amber-700.d-amber-900_50.amber-300"
+      title={title}
+    >
       {text}
-    </span>
+    </Chip>
   )
 }
 

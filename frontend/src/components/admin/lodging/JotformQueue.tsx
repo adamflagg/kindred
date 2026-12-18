@@ -37,15 +37,10 @@ import type {
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Tooltip } from '../../../kit/Tooltip'
 import { shortDate } from '../../weekend/bunkingRequest'
-import {
-  ACTION_LINK,
-  AMBER_NOTE,
-  AMBER_PILL,
-  BUTTON_SECONDARY,
-  GROUP_HEADING,
-  MUTED_PILL,
-} from './lodgingStyles'
+import { ACTION_LINK, AMBER_NOTE, BUTTON_SECONDARY, GROUP_HEADING } from './lodgingStyles'
 import { Card } from '../../../kit/CardSurface'
+import { Chip } from '../../../kit/Chip'
+import type { ChipTone } from '../../../kit/chipLooks'
 
 /** Hears what a staff action did, for the line under the tab's lists. */
 type OnDone = (outcome: JotformActionOutcome) => void
@@ -367,10 +362,10 @@ function UnmatchedItem({
 
 // A repeat filer whose request changed is the one staff need to read, so it
 // carries the amber pill and sorts first; an identical re-filing is muted.
-const CHANGE_PILL: Readonly<Record<string, { label: string; className: string }>> = {
-  identical: { label: 'Identical', className: MUTED_PILL },
-  list: { label: 'Changed', className: AMBER_PILL },
-  prose: { label: 'Changed', className: AMBER_PILL },
+const CHANGE_PILL: Readonly<Record<string, { label: string; tone: ChipTone }>> = {
+  identical: { label: 'Identical', tone: 'muted.muted-foreground.nodark' },
+  list: { label: 'Changed', tone: 'amber-100.amber-700.d-amber-900_50.amber-300' },
+  prose: { label: 'Changed', tone: 'amber-100.amber-700.d-amber-900_50.amber-300' },
 }
 
 const changedFirst = (kind: string | null | undefined) =>
@@ -387,7 +382,11 @@ function DuplicateGroup({ group }: { group: JotformDuplicateGroupRow }) {
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-foreground truncate font-semibold">{group.guest_name}</span>
-        {pill !== undefined && <span className={`${pill.className} shrink-0`}>{pill.label}</span>}
+        {pill !== undefined && (
+          <Chip shape="full-2x0.5-xs-m" tone={pill.tone} className="shrink-0">
+            {pill.label}
+          </Chip>
+        )}
       </div>
       <ul className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs">
         {(group.submissions ?? []).map((sub) => {

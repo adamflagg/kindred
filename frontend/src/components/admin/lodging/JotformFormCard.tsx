@@ -21,16 +21,9 @@ import { useJotformPull, useSaveJotformForm } from '../../../hooks/useJotformAdm
 import type { JotformFormRowData } from '../../../types/jotform'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { JOTFORM_ROLE_LABELS } from './jotformRoles'
-import {
-  AMBER_NOTE,
-  AMBER_PILL,
-  BUTTON_PRIMARY,
-  FIELD,
-  LABEL,
-  MUTED_PILL,
-  SECTION,
-} from './lodgingStyles'
+import { AMBER_NOTE, BUTTON_PRIMARY, FIELD, LABEL, SECTION } from './lodgingStyles'
 import { Card } from '../../../kit/CardSurface'
+import { Chip } from '../../../kit/Chip'
 
 type RoleMeta = NonNullable<JotformFormRowData['field_map_meta']>[string]
 
@@ -63,10 +56,19 @@ const SOURCE_LABELS: Readonly<Record<string, string>> = {
 /** One role's badge: a flag (amber) wins over where the question came from. */
 function RoleBadge({ meta }: { meta: RoleMeta | undefined }) {
   const flag = FLAG_LABELS[meta?.flag ?? '']
-  if (flag !== undefined) return <span className={AMBER_PILL}>{flag}</span>
+  if (flag !== undefined)
+    return (
+      <Chip shape="full-2x0.5-xs-m" tone="amber-100.amber-700.d-amber-900_50.amber-300">
+        {flag}
+      </Chip>
+    )
   // A staff role with no question is "staff chose none": nothing to badge.
   const source = (meta?.question_id ?? '') !== '' ? SOURCE_LABELS[meta?.source ?? ''] : undefined
-  return source !== undefined ? <span className={MUTED_PILL}>{source}</span> : null
+  return source !== undefined ? (
+    <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+      {source}
+    </Chip>
+  ) : null
 }
 
 /**
@@ -147,7 +149,9 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-foreground font-semibold">{row.session_name}</h3>
-        <span className={MUTED_PILL}>{`${String(row.submission_count ?? 0)} submissions`}</span>
+        <Chip shape="full-2x0.5-xs-m" tone="muted.muted-foreground.nodark">
+          {`${String(row.submission_count ?? 0)} submissions`}
+        </Chip>
       </div>
       <p className="text-muted-foreground text-xs">
         {lastPull !== '' ? `Last pull: ${lastPull}` : 'Not pulled yet'}

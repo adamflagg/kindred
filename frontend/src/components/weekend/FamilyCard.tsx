@@ -107,6 +107,8 @@ import type { LodgingUnitRow, PartyChildRow, RosterPartyRow } from '../../types/
 import type { CardNoteSlots } from '../../types/noteSlots'
 import { displayCampMinderAge, displayTruncatedAge } from '../../utils/age'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
+import { Chip, ChipTip } from '../../kit/Chip'
+import type { ChipTone } from '../../kit/chipLooks'
 import { Tooltip } from '../../kit/Tooltip'
 import { SHARE_WORDING, shareWordingChip } from './boardLayout'
 import { resolveBunkingRequestRuns } from './bunkingRequest'
@@ -117,7 +119,7 @@ import {
   partyHeadcount,
 } from './householdIdentity'
 import { MarkRuns } from './MarkRun'
-import { GLYPH_BASE, NeedGlyphMark, WARN_TONE } from './NeedGlyph'
+import { GLYPH_BASE, NeedGlyphMark } from './NeedGlyph'
 import { resolveNeedGlyphs } from './needGlyphs'
 import { partyKey } from './partyKey'
 import { ShareMarks } from './ShareMarks'
@@ -190,19 +192,23 @@ export interface FamilyCardProps {
  * used to sit beside it, and two reds for one meaning is how a palette stops
  * meaning anything.
  */
-type ChipTone = 'warn'
+type WordTone = 'warn'
 
-const CHIP_TONE: Record<ChipTone, string> = {
-  warn: WARN_TONE,
+/**
+ * The tone key spells `WARN_TONE`'s tokens (the glyphs keep reading `WARN_TONE`; this is its kit copy, pinned
+ * by a test so the two cannot drift).
+ */
+const WORD_CHIP_TONE: Record<WordTone, ChipTone> = {
+  warn: 'red-100.red-800.d-red-950_50.red-300',
 }
 
-function Chip({
+function WordChip({
   label,
   tone,
   title,
 }: {
   label: string
-  tone: ChipTone
+  tone: WordTone
   /**
    * A chip's per-party detail, shown on hover/focus rather than baked into
    * the label. No current chip on this card passes one (the "Answers
@@ -230,19 +236,23 @@ function Chip({
    */
   title?: string
 }) {
-  const chipClassName = `inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap ${CHIP_TONE[tone]}`
   // No icon slot. The one chip that carried one ("Whole building", a `Home`)
   // is struck; every need that wants an icon is a glyph now, and a word chip
   // that grows one would be the two vocabularies collapsing back together.
   const content = label
+  const shape = 'full-1.5x0.5-xs-sb+f+nowrap'
   if (title !== undefined && title.length > 0) {
     return (
-      <Tooltip content={title} className={chipClassName}>
+      <ChipTip content={title} shape={shape} tone={WORD_CHIP_TONE[tone]}>
         {content}
-      </Tooltip>
+      </ChipTip>
     )
   }
-  return <span className={chipClassName}>{content}</span>
+  return (
+    <Chip shape={shape} tone={WORD_CHIP_TONE[tone]}>
+      {content}
+    </Chip>
+  )
 }
 
 /**
@@ -713,7 +723,7 @@ function FamilyCardChips({
             false positive the slot flag was moved off the gate to avoid.
             Wording matches the slot: the form has no refusal option. */}
         {sharedSlot && party.share?.eligibility === 'declined' && (
-          <Chip label={shareWordingChip(SHARE_WORDING.declined)} tone="warn" />
+          <WordChip label={shareWordingChip(SHARE_WORDING.declined)} tone="warn" />
         )}
       </span>
 
