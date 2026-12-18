@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { entries } from './forms'
+import { captured, entries } from './forms'
+import { CAPTURED_FAMILIES } from './index'
 
 const CHECKBOX_IDS = [
   'checkbox.native',
@@ -31,6 +32,11 @@ const CHECKBOX_IDS = [
 ]
 
 describe('forms registry (checkbox)', () => {
+  it('checkbox is a captured family (09a finishes it; field and editor follow in 09b and 09c)', () => {
+    expect(captured).toEqual(['checkbox'])
+    expect(CAPTURED_FAMILIES).toContain('checkbox')
+  })
+
   it('registers every captured checkbox, radio, swatch, tick and toggle as provisional', () => {
     const mine = entries.filter((e) => e.family === 'checkbox')
     expect(mine.map((e) => e.id).sort()).toEqual([...CHECKBOX_IDS].sort())

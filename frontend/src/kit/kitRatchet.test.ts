@@ -6,6 +6,8 @@ import {
   countProvisional,
   exemptHits,
   KIT_REPLACEMENT,
+  MEASURES,
+  SOURCE_MEASURES,
   type Baseline,
 } from './kitRatchet'
 
@@ -25,6 +27,7 @@ const empty = (): Baseline => ({
   rawCard: {},
   windowConfirm: {},
   toastImport: {},
+  nativeCheck: {},
   provisional: {},
 })
 
@@ -738,5 +741,51 @@ describe('countHits (plan 08: native confirms and direct toast imports)', () => 
     expect(KIT_REPLACEMENT.toastImport).toBe(
       'toast (kit/toast.ts) and KitToaster (kit/Toaster.tsx)'
     )
+  })
+})
+
+describe('countHits nativeCheck', () => {
+  it('counts each native checkbox and radio input', () => {
+    expect(
+      countHits('nativeCheck', '<input type="checkbox" /><input type="radio" />', 'a.tsx')
+    ).toBe(2)
+    expect(countHits('nativeCheck', "<input type='checkbox' />", 'a.tsx')).toBe(1)
+    expect(countHits('nativeCheck', "<input type={'radio'} />", 'a.tsx')).toBe(1)
+    expect(countHits('nativeCheck', '<input type={ "checkbox" } />', 'a.tsx')).toBe(1)
+  })
+
+  it('does not count a type named in a comment or a .ts file', () => {
+    expect(
+      countHits('nativeCheck', 'const x = <div>{/* <input type="checkbox"> */}</div>', 'a.tsx')
+    ).toBe(0)
+    expect(countHits('nativeCheck', 'const s = \'type="checkbox"\'', 'a.ts')).toBe(0)
+  })
+
+  it('does not count the kit Checkbox call', () => {
+    expect(countHits('nativeCheck', '<Checkbox look="rounded" />', 'a.tsx')).toBe(0)
+    expect(countHits('nativeCheck', '<Radio look="accent" />', 'a.tsx')).toBe(0)
+  })
+
+  it("does not count the kit checkbox pieces' own native boxes", () => {
+    expect(exemptHits('nativeCheck', 'kit/Checkbox.tsx', 2)).toBe(0)
+    expect(exemptHits('nativeCheck', 'kit/Tick.tsx', 1)).toBe(0)
+    expect(exemptHits('nativeCheck', 'kit/DataTable.tsx', 2)).toBe(0)
+    expect(exemptHits('nativeCheck', 'kit/EditorLayout.tsx', 1)).toBe(0)
+    expect(exemptHits('nativeCheck', 'components/A.tsx', 1)).toBe(1)
+  })
+
+  it('keeps DataTable exempt for its tables too', () => {
+    expect(exemptHits('rawTable', 'kit/DataTable.tsx', 2)).toBe(0)
+  })
+
+  it('names the kit replacement', () => {
+    expect(KIT_REPLACEMENT.nativeCheck).toBe(
+      'Checkbox / Radio (kit/Checkbox.tsx), ColorSwatchRadio, TickCheck or Toggle'
+    )
+  })
+
+  it('is the last source measure', () => {
+    expect(SOURCE_MEASURES.at(-1)).toBe('nativeCheck')
+    expect(MEASURES.at(-1)).toBe('provisional')
   })
 })
