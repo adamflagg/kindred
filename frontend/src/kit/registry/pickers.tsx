@@ -27,6 +27,14 @@ import {
   SearchResultsRow,
 } from '../SearchPanel'
 
+import {
+  PopPickerBox,
+  PopPickerButton,
+  PopPickerFieldRow,
+  PopPickerPanel,
+  PopPickerRow,
+} from '../PopPicker'
+
 const SRC = 'frontend/src/'
 
 function native(
@@ -169,6 +177,34 @@ const resultsSpecimen = (empty?: boolean) => () => (
     )}
   </SearchResults>
 )
+
+/** A whole PopPicker, open in place: box, button, panel and rows. */
+const popSpecimen =
+  (
+    look: 'kit' | 'inline',
+    panel: 'choices' | 'dates' | 'inline',
+    row: 'choice' | 'clear' | 'inline',
+    field?: boolean
+  ) =>
+  () => (
+    <PopPickerBox look={look} style={{ minHeight: 140 }}>
+      <PopPickerButton look={look} type="button">
+        Emma Johnson
+      </PopPickerButton>
+      <PopPickerPanel look={panel}>
+        <PopPickerRow look={row} type="button" picked>
+          Liam Garcia
+        </PopPickerRow>
+        {field ? (
+          <PopPickerFieldRow>Olivia Chen</PopPickerFieldRow>
+        ) : (
+          <PopPickerRow look={row} type="button">
+            Olivia Chen
+          </PopPickerRow>
+        )}
+      </PopPickerPanel>
+    </PopPickerBox>
+  )
 
 export const entries: KitEntry[] = [
   native(
@@ -645,6 +681,111 @@ export const entries: KitEntry[] = [
     ['picker.search-results-row'],
     'A rounded row; picked draws the forest ring, else hover:bg-muted/50.',
     searchPickSpecimen
+  ),
+  list(
+    'picker.pop-box',
+    'PopPickerBox',
+    'kit',
+    [
+      'components/camperships/reports/RequestSetPicker.tsx',
+      'components/camperships/season/HistoryFilters.tsx',
+    ],
+    ['picker.pop-box-inline'],
+    'kit: relative inline-flex flex-none, the Camperships pickers box.',
+    popSpecimen('kit', 'choices', 'choice')
+  ),
+  list(
+    'picker.pop-box-inline',
+    'PopPickerBox',
+    'inline',
+    ['components/EditableRequestType.tsx'],
+    ['picker.pop-box'],
+    'inline: a bare relative box, the request-row type cell.',
+    popSpecimen('inline', 'inline', 'inline')
+  ),
+  list(
+    'picker.pop-button',
+    'PopPickerButton',
+    'kit',
+    [
+      'components/camperships/reports/RequestSetPicker.tsx',
+      'components/camperships/season/HistoryFilters.tsx',
+    ],
+    ['picker.picker', 'picker.list-button-kit-season'],
+    'kit: KIT_PICKER face, truncating words, muted chevron.',
+    popSpecimen('kit', 'choices', 'choice')
+  ),
+  list(
+    'picker.pop-button-inline',
+    'PopPickerButton',
+    'inline',
+    ['components/EditableRequestType.tsx'],
+    ['picker.list-button-filter-plain'],
+    'inline: borderless request-row face; disabled dims with cursor-not-allowed opacity-50.',
+    popSpecimen('inline', 'inline', 'inline')
+  ),
+  list(
+    'picker.pop-panel-choices',
+    'PopPickerPanel',
+    'choices',
+    ['components/camperships/reports/RequestSetPicker.tsx'],
+    ['picker.pop-panel-dates', 'picker.list-options-kit'],
+    'choices: p-1 card, at least as wide as its button.',
+    popSpecimen('kit', 'choices', 'choice')
+  ),
+  list(
+    'picker.pop-panel-dates',
+    'PopPickerPanel',
+    'dates',
+    ['components/camperships/season/HistoryFilters.tsx'],
+    ['picker.pop-panel-choices'],
+    'dates: p-1.5 card, as wide as its content.',
+    popSpecimen('kit', 'dates', 'clear')
+  ),
+  list(
+    'picker.pop-panel-inline',
+    'PopPickerPanel',
+    'inline',
+    ['components/EditableRequestType.tsx'],
+    ['picker.search-panel'],
+    'inline: bg-popover w-48 card around a py-1 div.',
+    popSpecimen('inline', 'inline', 'inline')
+  ),
+  list(
+    'picker.pop-row-choice',
+    'PopPickerRow',
+    'choice',
+    ['components/camperships/reports/RequestSetPicker.tsx'],
+    ['picker.list-option-kit', 'picker.pop-row-field'],
+    'choice: the picker option button, tick gutter at pl-[22px].',
+    popSpecimen('kit', 'choices', 'choice')
+  ),
+  list(
+    'picker.pop-row-field',
+    'PopPickerFieldRow',
+    undefined,
+    ['components/camperships/reports/RequestSetPicker.tsx'],
+    ['picker.pop-row-choice'],
+    'A label row: the choice row plus cursor-default, holds a date input.',
+    popSpecimen('kit', 'choices', 'choice', true)
+  ),
+  list(
+    'picker.pop-row-clear',
+    'PopPickerRow',
+    'clear',
+    ['components/camperships/season/HistoryFilters.tsx'],
+    ['picker.list-option-action'],
+    'clear: the Any date reset, muted ink over a top rule.',
+    popSpecimen('kit', 'dates', 'clear')
+  ),
+  list(
+    'picker.pop-row-inline',
+    'PopPickerRow',
+    'inline',
+    ['components/EditableRequestType.tsx'],
+    ['picker.search-row', 'picker.list-option-snug'],
+    'inline: full-width request-row option; picked takes bg-muted font-medium.',
+    popSpecimen('inline', 'inline', 'inline')
   ),
 ]
 export const captured: readonly KitFamily[] = []
