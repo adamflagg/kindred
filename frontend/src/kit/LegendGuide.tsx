@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { HelpCircle } from 'lucide-react'
 
+import { BUTTON_LOOK } from './buttonLooks'
 import { Modal } from './Modal'
 
 /** One section of the Visual Guide: an icon and title head, then `content`
@@ -80,7 +81,7 @@ function VisualGuideModal({ isOpen, onClose, sections }: VisualGuideModalProps) 
       }
       footer={
         <div className="bg-muted/50 border-border flex justify-end border-t px-6 py-4">
-          <button onClick={onClose} className="btn-primary">
+          <button onClick={onClose} className={BUTTON_LOOK.lodgePrimary}>
             Got it
           </button>
         </div>
@@ -108,7 +109,11 @@ export function LegendGuideButton({ sections }: { sections: readonly LegendGuide
 
   return (
     <>
-      <button onClick={() => setIsOpen(true)} className="btn-ghost p-2" title="Show visual guide">
+      <button
+        onClick={() => setIsOpen(true)}
+        className={BUTTON_LOOK.lodgeGhostIcon}
+        title="Show visual guide"
+      >
         <HelpCircle className="h-5 w-5" />
       </button>
       <VisualGuideModal isOpen={isOpen} onClose={() => setIsOpen(false)} sections={sections} />
