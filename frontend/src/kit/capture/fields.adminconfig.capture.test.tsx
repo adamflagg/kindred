@@ -18,4 +18,17 @@ describe('field capture: admin config inputs', () => {
     )
     expectFixture('field', 'config-inputs-inputs', fieldSites(container))
   })
+
+  // The range input alone (above) misses the wrapper and the readout that RangeField also
+  // draws, so this pins the whole slider body: wrapper, input, and the suffix/precision readout.
+  it('ConfigInputs.slider', () => {
+    const { container } = render(
+      <Slider
+        value="0.75"
+        onChange={vi.fn()}
+        config={{ min: 0, max: 1, step: 0.05, suffix: '%', precision: 2 }}
+      />
+    )
+    expectFixture('field', 'config-inputs-slider', fieldSites(container, { withParent: true }))
+  })
 })
