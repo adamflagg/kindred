@@ -1,4 +1,11 @@
-import { CheckCircle, ChevronDown, ChevronRight, ChevronUp } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+} from 'lucide-react'
 import type { ComponentType, CSSProperties, ReactNode, Ref } from 'react'
 
 import { KIT_CARD_HEADING, KIT_SMALL } from './tokens'
@@ -373,6 +380,78 @@ export function AlertFoldDone({
     >
       <CheckCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
       <span className="text-sm font-medium text-emerald-700 dark:text-emerald-300">{children}</span>
+    </div>
+  )
+}
+
+export type MoveTone = 'unchanged' | 'moved-in' | 'moved-out'
+
+const MOVE_PILL = 'relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-all'
+
+const MOVE_TONE: Record<MoveTone, string> = {
+  unchanged: 'bg-muted/50',
+  'moved-in': 'bg-forest-100 dark:bg-forest-900/30 ring-forest-300 dark:ring-forest-700 ring-1',
+  'moved-out': 'bg-red-50 opacity-75 ring-1 ring-red-200 dark:bg-red-900/20 dark:ring-red-800',
+}
+
+/**
+ * A camper's row in a bunk compare column (ScenarioComparisonPage `CamperPill`), captured as-is:
+ * muted when unchanged, forest-ringed when moved in (origin after a left arrow), red and dimmed
+ * with the name struck when moved out (destination after a right arrow). The module decides the
+ * tone and the words, and owns the hover; `mark` (the friend-group dot) leads, `children` trail.
+ */
+export function MovePill({
+  tone,
+  name,
+  grade,
+  direction,
+  mark,
+  ref,
+  testId,
+  onMouseEnter,
+  onMouseLeave,
+  children,
+}: {
+  readonly tone: MoveTone
+  readonly name: ReactNode
+  readonly grade: ReactNode
+  /** Where the camper came from (moved-in) or went (moved-out); unchanged shows none. */
+  readonly direction?: ReactNode
+  readonly mark?: ReactNode
+  readonly ref?: Ref<HTMLDivElement>
+  /** Becomes `data-testid`. */
+  readonly testId?: string
+  readonly onMouseEnter?: () => void
+  readonly onMouseLeave?: () => void
+  readonly children?: ReactNode
+}) {
+  const showDirection = Boolean(direction)
+  return (
+    <div
+      ref={ref}
+      {...(testId !== undefined && { 'data-testid': testId })}
+      className={`${MOVE_PILL} ${MOVE_TONE[tone]}`}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+    >
+      {mark}
+      <span className={tone === 'moved-out' ? 'font-medium line-through' : 'font-medium'}>
+        {name}
+      </span>
+      <span className="text-muted-foreground text-xs">{grade}</span>
+      {showDirection && tone === 'moved-in' && (
+        <span className="text-forest-600 dark:text-forest-400 ml-auto flex items-center gap-1 text-xs">
+          <ArrowLeft className="h-3 w-3" />
+          <span className="opacity-80">{direction}</span>
+        </span>
+      )}
+      {showDirection && tone === 'moved-out' && (
+        <span className="ml-auto flex items-center gap-1 text-xs text-red-600 dark:text-red-400">
+          <ArrowRight className="h-3 w-3" />
+          <span className="opacity-80">{direction}</span>
+        </span>
+      )}
+      {children}
     </div>
   )
 }

@@ -9,6 +9,7 @@ import {
   Card,
   CardHead,
   FoldSection,
+  MovePill,
   PanelBand,
   PanelFold,
   type CardPad,
@@ -20,7 +21,7 @@ function root(container: HTMLElement): HTMLElement {
   return container.firstElementChild as HTMLElement
 }
 
-const SURFACES: readonly (readonly [CardSurface, string])[] = [
+const SURFACES: ReadonlyArray<readonly [CardSurface, string]> = [
   ['lodge', 'card-lodge'],
   ['flat', 'border-border bg-card rounded-xl border'],
   ['flat-bare', 'bg-card rounded-xl border'],
@@ -42,7 +43,7 @@ const SURFACES: readonly (readonly [CardSurface, string])[] = [
   ],
 ]
 
-const PADS: readonly (readonly [CardPad, string])[] = [
+const PADS: ReadonlyArray<readonly [CardPad, string]> = [
   ['2', 'p-2'],
   ['3', 'p-3'],
   ['3-4', 'p-3 sm:p-4'],
@@ -320,5 +321,86 @@ describe('AlertFoldDone', () => {
     expect(screen.getByText('All resolved').getAttribute('class')).toBe(
       'text-sm font-medium text-emerald-700 dark:text-emerald-300'
     )
+  })
+})
+
+describe('MovePill', () => {
+  it('unchanged draws the muted row with name and grade, no direction', () => {
+    const { container } = render(<MovePill tone="unchanged" name="Ava Martinez" grade="5th" />)
+    const pill = root(container)
+    expect(pill.className).toBe(
+      'relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-all bg-muted/50'
+    )
+    expect(pill.children).toHaveLength(2)
+    expect((pill.children[0] as HTMLElement).className).toBe('font-medium')
+    expect((pill.children[1] as HTMLElement).className).toBe('text-muted-foreground text-xs')
+  })
+
+  it('moved-in rings forest and shows the origin with a left arrow', () => {
+    const { container } = render(
+      <MovePill tone="moved-in" name="Ava Martinez" grade="5th" direction="G-2" />
+    )
+    const pill = root(container)
+    expect(pill.className).toContain(
+      'bg-forest-100 dark:bg-forest-900/30 ring-forest-300 dark:ring-forest-700 ring-1'
+    )
+    const dir = pill.lastElementChild as HTMLElement
+    expect(dir.className).toBe(
+      'text-forest-600 dark:text-forest-400 ml-auto flex items-center gap-1 text-xs'
+    )
+    expect(dir.querySelector('svg')?.getAttribute('class')).toContain('lucide-arrow-left')
+    expect(dir.querySelector('span.opacity-80')?.textContent).toBe('G-2')
+  })
+
+  it('moved-out dims, strikes the name and shows the destination with a right arrow', () => {
+    const { container } = render(
+      <MovePill tone="moved-out" name="Ava Martinez" grade="5th" direction="G-4" />
+    )
+    const pill = root(container)
+    expect(pill.className).toContain(
+      'bg-red-50 opacity-75 ring-1 ring-red-200 dark:bg-red-900/20 dark:ring-red-800'
+    )
+    expect((pill.children[0] as HTMLElement).className).toBe('font-medium line-through')
+    const dir = pill.lastElementChild as HTMLElement
+    expect(dir.className).toBe(
+      'ml-auto flex items-center gap-1 text-xs text-red-600 dark:text-red-400'
+    )
+    expect(dir.querySelector('svg')?.getAttribute('class')).toContain('lucide-arrow-right')
+  })
+
+  it('puts the mark first and the trailing slot last; forwards ref, testId and hover handlers', () => {
+    const ref = createRef<HTMLDivElement>()
+    const enter = vi.fn()
+    const leave = vi.fn()
+    const { container } = render(
+      <MovePill
+        tone="unchanged"
+        name="Ava Martinez"
+        grade="5th"
+        ref={ref}
+        testId="camper-pill"
+        mark={<span data-mark="" />}
+        onMouseEnter={enter}
+        onMouseLeave={leave}
+      >
+        <span data-trailing="" />
+      </MovePill>
+    )
+    const pill = root(container)
+    expect(ref.current).toBe(pill)
+    expect(pill.getAttribute('data-testid')).toBe('camper-pill')
+    expect(pill.firstElementChild?.hasAttribute('data-mark')).toBe(true)
+    expect(pill.lastElementChild?.hasAttribute('data-trailing')).toBe(true)
+    fireEvent.mouseEnter(pill)
+    fireEvent.mouseLeave(pill)
+    expect(enter).toHaveBeenCalledOnce()
+    expect(leave).toHaveBeenCalledOnce()
+  })
+
+  it('unchanged shows no direction even when one is given', () => {
+    const { container } = render(
+      <MovePill tone="unchanged" name="Ava Martinez" grade="5th" direction="G-2" />
+    )
+    expect(root(container).children).toHaveLength(2)
   })
 })

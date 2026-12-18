@@ -7,6 +7,7 @@ import {
   Card,
   CardHead,
   FoldSection,
+  MovePill,
   PanelBand,
   PanelFold,
 } from '../CardSurface'
@@ -124,7 +125,7 @@ const CARD_ENTRIES: KitEntry[] = [
     'lodge',
     CARD_SITES,
     ['card.flat', 'card.kit', 'card.fold-card'],
-    'card-lodge; pad 4 on most, 3-4 on headers, 8-10 on login',
+    'card-lodge; pad 4 on most, 3-4 on headers (kit/SessionHead draws it for summer and the weekend), 4-6 on My Account (kit/PageTitle account), 8-10 on login',
     { surface: 'lodge', pad: '4' }
   ),
   card(
@@ -164,7 +165,7 @@ const CARD_ENTRIES: KitEntry[] = [
     'panel-white',
     ['frontend/src/components/CamperDetail.tsx'],
     ['card.panel', 'card.stone'],
-    'white in light, bg-card in dark; pad 6',
+    'white in light, bg-card in dark; pad 6; drawn for CamperDetail through kit/RecordHero RecordCardHead',
     { surface: 'panel-white', pad: '6' }
   ),
   card(
@@ -345,6 +346,39 @@ const HEAD_ENTRIES: KitEntry[] = [
     nearest: ['card.alert-fold'],
     note: 'emerald "all done" box',
     specimen: () => <AlertFoldDone>All resolved</AlertFoldDone>,
+  },
+  {
+    id: 'card.move-pill-unchanged',
+    family: 'card',
+    export: 'MovePill',
+    variant: 'unchanged',
+    status: 'provisional',
+    origin: ['frontend/src/pages/ScenarioComparisonPage.tsx'],
+    nearest: ['card.move-pill-moved-in', 'card.household'],
+    note: 'scenario compare camper row: muted row; name and grade',
+    specimen: () => <MovePill tone="unchanged" name="Ava Martinez" grade="5th" />,
+  },
+  {
+    id: 'card.move-pill-moved-in',
+    family: 'card',
+    export: 'MovePill',
+    variant: 'moved-in',
+    status: 'provisional',
+    origin: ['frontend/src/pages/ScenarioComparisonPage.tsx'],
+    nearest: ['card.move-pill-unchanged', 'card.move-pill-moved-out'],
+    note: 'scenario compare camper row: forest ring; origin after a left arrow',
+    specimen: () => <MovePill tone="moved-in" name="Ava Martinez" grade="5th" direction="G-2" />,
+  },
+  {
+    id: 'card.move-pill-moved-out',
+    family: 'card',
+    export: 'MovePill',
+    variant: 'moved-out',
+    status: 'provisional',
+    origin: ['frontend/src/pages/ScenarioComparisonPage.tsx'],
+    nearest: ['card.move-pill-unchanged', 'card.move-pill-moved-in'],
+    note: 'scenario compare camper row: red, dimmed, name struck; destination after a right arrow',
+    specimen: () => <MovePill tone="moved-out" name="Ava Martinez" grade="5th" direction="G-4" />,
   },
 ]
 
