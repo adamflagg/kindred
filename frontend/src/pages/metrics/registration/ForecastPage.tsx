@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, type ReactNode } from 'react'
-import { MINUS, formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
+import { formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useForecast } from '../../../hooks/useForecast'
@@ -21,6 +21,7 @@ import { buildForecastSections } from '../../../utils/forecastUtils'
 import { resolveWeekOffset } from '../../../utils/resolveWeekOffset'
 import type { SessionForecast } from '../../../types/forecast'
 import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
+import { formatDollarsLocale, formatSignedDollarsLocale } from '../../../kit/moneyFormats'
 import {
   PRIORITY_DAY_NOTE,
   PRIORITY_DAY_NOTES,
@@ -114,22 +115,6 @@ function deltaColor(value: number | null): string {
 function fmtSigned(value: number | null): string {
   if (value === null) return '---'
   return formatSignedCount(value)
-}
-
-function fmtSignedCurrency(value: number | null): string {
-  if (value === null) return '---'
-  const abs = Math.abs(value).toLocaleString(undefined, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  })
-  if (value > 0) return `+$${abs}`
-  if (value < 0) return `${MINUS}$${abs}`
-  return `$${abs}`
-}
-
-function fmtCurrency(value: number | null): string {
-  if (value === null) return '---'
-  return `$${value.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 }
 
 function fmtPct(value: number | null): string {
@@ -247,13 +232,13 @@ function SessionRow({
         </>
       )}
       <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
-        {fmtCurrency(session.budget_revenue)}
+        {formatDollarsLocale(session.budget_revenue)}
       </td>
       <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
-        {fmtCurrency(session.actual_revenue)}
+        {formatDollarsLocale(session.actual_revenue)}
       </td>
       <td className={`hidden ${LOOK.tdNum} lg:table-cell ${deltaColor(session.revenue_delta)}`}>
-        {fmtSignedCurrency(session.revenue_delta)}
+        {formatSignedDollarsLocale(session.revenue_delta)}
       </td>
       <td className={`hidden ${LOOK.tdNum} lg:table-cell ${pctColor(session.revenue_pct)}`}>
         {fmtPct(session.revenue_pct)}

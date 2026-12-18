@@ -33,7 +33,6 @@ import type {
   ApiAidRulesSection,
   ApiAidValidationIssue,
 } from '../../../../types/api-types'
-import { AMBER_NOTE } from '../../../admin/lodging/lodgingStyles'
 import { QueryGuard } from '../../../../kit/QueryGuard'
 import { aidHref } from '../../view/asOf'
 import { KIT_BTN, KIT_LINK, KIT_META, KIT_SMALL } from '../../../../kit/tokens'
@@ -85,6 +84,7 @@ import { SaveTurnProvider } from './SaveTurnProvider'
 import { CardBody, SectionCard } from './SectionCard'
 import { TierGridCard, TierGridTable, type GridPart } from './TierGridCard'
 import { TiersEditor } from './TiersEditor'
+import { TEXT_LOOK } from '../../../../kit/textLooks'
 
 const PATH = '/aid/season/rules'
 const NO_CANCELLED: ReadonlySet<number> = new Set()
@@ -231,7 +231,7 @@ function NoRulesYet({
           {start.isPending ? 'Starting…' : `Start ${String(year)} from ${String(year - 1)}'s Rules`}
         </button>
       )}
-      {error !== null && <p className={AMBER_NOTE}>{error}</p>}
+      {error !== null && <p className={TEXT_LOOK.amberNote}>{error}</p>}
     </div>
   )
 }

@@ -11,7 +11,6 @@ import type {
   ApiAidSectionSaveIn,
 } from '../../../../types/api-types'
 import { useOverlayEscape } from '../../../../hooks/useOverlayEscape'
-import { AMBER_NOTE } from '../../../admin/lodging/lodgingStyles'
 import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_SMALL } from '../../../../kit/tokens'
 import type { CellControl } from './CardTables'
 import { savePrecondition } from './precondition'
@@ -34,6 +33,7 @@ import {
 } from './sectionEdit'
 import { SectionView } from './SectionView'
 import { useSectionDraft } from './useSectionDraft'
+import { TEXT_LOOK } from '../../../../kit/textLooks'
 
 interface Opened {
   /** The draft as read when the editor opened (or when the person put their edit on a newer one). */
@@ -168,7 +168,7 @@ export function RulesSectionEditor({
       <p className="text-muted-foreground text-sm">Loading the rules draft as it is now…</p>
     ) : (
       <div className="space-y-1" data-testid="rules-open-failed">
-        <p className={AMBER_NOTE}>{`Couldn't load the rules draft: ${openError}`}</p>
+        <p className={TEXT_LOOK.amberNote}>{`Couldn't load the rules draft: ${openError}`}</p>
         <div className="flex gap-2">
           <button
             type="button"
@@ -256,7 +256,7 @@ export function RulesSectionEditor({
       notes.push(
         <div key="refused" className="space-y-1" data-testid="rules-conflict">
           {/* The UI's own sentence leads; the server's 409 text is the detail (plan review M4). */}
-          <p className={AMBER_NOTE}>
+          <p className={TEXT_LOOK.amberNote}>
             Someone else changed the rules draft since you opened this section. Nothing was saved;
             your typing is kept.
           </p>
@@ -446,7 +446,7 @@ function Moved({
         </ul>
       )}
       {both.length > 0 && (
-        <p className={AMBER_NOTE}>
+        <p className={TEXT_LOOK.amberNote}>
           You both changed {both.map((change) => fieldName(change.path)).join('; ')}: saving puts
           yours in place of theirs.
         </p>

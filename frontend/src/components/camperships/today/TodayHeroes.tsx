@@ -13,6 +13,7 @@ import { aidHref, type AidView } from '../view/asOf'
 import { KIT_SMALL } from '../../../kit/tokens'
 import { HeroBar, HeroCard, HeroKeys, type HeroSegment } from '../../../kit/HeroBar'
 import { formatMoneyCompact } from '../../../kit/money'
+import { formatRoundDollars } from '../../../kit/moneyFormats'
 import { Money } from '../../../kit/MoneyText'
 import { StatusPill } from '../../../kit/Pills'
 import { CLOSED_CHIP_TITLE } from '../requests/strip'
@@ -20,7 +21,6 @@ import {
   budgetSegments,
   developmentSegments,
   helpedParts,
-  money,
   offerShare,
   overPools,
   registrarFlags,
@@ -123,7 +123,9 @@ function PoolRow({ pool, view }: { readonly pool: ApiAidBudgetPool; readonly vie
   const { segments, total, allocated } = budgetSegments(pool.total, pool.below)
   const remaining = pool.total.remaining
   const marker =
-    allocated === null ? undefined : { at: allocated, title: `Allocated ${money(allocated)}` }
+    allocated === null
+      ? undefined
+      : { at: allocated, title: `Allocated ${formatRoundDollars(allocated)}` }
   return (
     <div data-testid="pool-row" className={POOL_ROW}>
       <Link
@@ -145,11 +147,11 @@ function PoolRow({ pool, view }: { readonly pool: ApiAidBudgetPool; readonly vie
         {allocated === null || remaining === null ? (
           <StatusPill tone="muted">No allocation</StatusPill>
         ) : remaining >= 0 ? (
-          <StatusPill tone="ok" title={`${money(remaining)} remaining`}>
+          <StatusPill tone="ok" title={`${formatRoundDollars(remaining)} remaining`}>
             {formatMoneyCompact(remaining)} remaining
           </StatusPill>
         ) : (
-          <StatusPill tone="amber" title={`${money(-remaining)} over`}>
+          <StatusPill tone="amber" title={`${formatRoundDollars(-remaining)} over`}>
             {formatMoneyCompact(-remaining)} over
           </StatusPill>
         )}
@@ -170,12 +172,14 @@ export function FinanceHero({
   const remaining = budget.total.total.remaining
   const over = overPools(budget)
   const marker =
-    allocated === null ? undefined : { at: allocated, title: `Allocated ${money(allocated)}` }
+    allocated === null
+      ? undefined
+      : { at: allocated, title: `Allocated ${formatRoundDollars(allocated)}` }
   const negative = remaining !== null && remaining < 0
   return (
     <HeroCard
       title="Budget, all pools"
-      description={`${allocated === null ? 'No allocation yet' : `${money(allocated)} allocated`} · every request waiting for an offer is priced under the rules`}
+      description={`${allocated === null ? 'No allocation yet' : `${formatRoundDollars(allocated)} allocated`} · every request waiting for an offer is priced under the rules`}
       figure={
         remaining === null ? (
           '—'
@@ -188,7 +192,7 @@ export function FinanceHero({
       figureLabel={
         negative
           ? 'over'
-          : `remaining after everything waiting is offered${over.map((p) => ` · ${p.label} is ${money(p.over)} over`).join('')}`
+          : `remaining after everything waiting is offered${over.map((p) => ` · ${p.label} is ${formatRoundDollars(p.over)} over`).join('')}`
       }
     >
       <HeroBar segments={segments} total={total} reveal={reveal} {...(marker ? { marker } : {})} />
@@ -244,7 +248,7 @@ export function DevelopmentHero({
   return (
     <HeroCard
       title="Where this season's aid came from"
-      description={`${money(given)} given so far in ${String(view.year)} · live · no family is named on this page`}
+      description={`${formatRoundDollars(given)} given so far in ${String(view.year)} · live · no family is named on this page`}
       figureFirst
       figure={helped === null ? '—' : String(helped)}
       figureUnit="helped"
@@ -256,7 +260,7 @@ export function DevelopmentHero({
       <HeroBar segments={main} reveal={reveal} />
       <div className="mt-2.5 mb-1 text-[12.5px] font-semibold">
         <i className="mr-1.5 inline-block size-[9px] rounded-[2px] bg-sky-800" />
-        {`Outside ${money(built.outside)}, by funder`}
+        {`Outside ${formatRoundDollars(built.outside)}, by funder`}
       </div>
       <HeroBar segments={funders} mid />
       <HeroKeys segments={funders} />
