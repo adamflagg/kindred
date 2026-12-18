@@ -2,6 +2,7 @@ import type { FC } from 'react'
 import { Tag } from 'lucide-react'
 import { parseVersion } from '../utils/versionParser'
 import { useDeployedVersions } from '../hooks/useDeployedVersions'
+import { NAV_MENU_ICON } from '../kit/AppNav'
 
 interface VersionMenuRowProps {
   /** Called when either link is clicked, so the host menu can close. */
@@ -35,7 +36,7 @@ export const VersionMenuRow: FC<VersionMenuRowProps> = ({ onNavigate }) => {
           onClick={onNavigate}
           className="flex flex-1 items-center gap-3"
         >
-          <Tag className="text-muted-foreground h-4 w-4" />
+          <Tag className={NAV_MENU_ICON} />
           <span className={isBareSha ? 'font-mono' : undefined}>{parsed.display}</span>
         </a>
         {parsed.ahead ? (

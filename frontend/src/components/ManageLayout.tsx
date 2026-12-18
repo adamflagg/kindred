@@ -2,6 +2,7 @@ import { Outlet, useLocation } from 'react-router'
 import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
 import { ClipboardList, AlertCircle } from 'lucide-react'
 import { ErrorBoundary } from './ErrorBoundary'
+import { PageBand } from '../kit/PageBand'
 import { usePermissions } from '../hooks/usePermissions'
 import { MANAGE_TABS, canSeeTab, type ManageTabConfig } from '../config/manageTabs'
 
@@ -23,19 +24,12 @@ function ManageLayoutInner() {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="from-forest-700 to-forest-800 rounded-xl bg-gradient-to-r px-4 py-4 sm:px-6 sm:py-5">
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="rounded-lg bg-white/10 p-1.5 sm:p-2">
-            <ClipboardList className="h-5 w-5 text-amber-400 sm:h-6 sm:w-6" />
-          </div>
-          <div>
-            <h1 className="font-display text-lg font-bold text-white sm:text-xl">Management</h1>
-            <p className="text-forest-200 text-xs sm:text-sm">
-              Staff tools, sync operations and configuration
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageBand
+        variant="lander"
+        icon={ClipboardList}
+        title="Management"
+        subtitle="Staff tools, sync operations and configuration"
+      />
 
       {/* Tabs — only shown if user has access to 2+ sections */}
       {showTabs && (

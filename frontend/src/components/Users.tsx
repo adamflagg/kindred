@@ -1,6 +1,7 @@
 import { Users as UsersIcon, ShieldCheck, KeyRound, Shield } from 'lucide-react'
 import { QueryGuard } from '../kit/QueryGuard'
 import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
+import { PageBand } from '../kit/PageBand'
 import { usePermissionRegistry } from '../hooks/usePermissionRegistry'
 import { useUsersPageUrl, type UsersTab } from './admin/users/useUsersPageUrl'
 import { useUsersPageData } from './admin/users/useUsersPageData'
@@ -20,34 +21,29 @@ export default function Users() {
   ]
   return (
     <div className="space-y-3.5">
-      <div className="from-forest-700 to-forest-800 flex flex-wrap items-center gap-3 rounded-xl bg-gradient-to-r py-3 pr-3.5 pl-4.5">
-        <div className="mr-auto flex items-center gap-3">
-          <div className="rounded-lg bg-white/10 p-1.5">
-            <Shield className="h-5 w-5 text-amber-400" />
+      <PageBand
+        variant="bar"
+        icon={Shield}
+        title="System Access"
+        subtitle="Who can sign in, and what each role lets them do"
+        stats={
+          <div className={PAGE_TAB_BAR['on-band']}>
+            {tabs.map(([id, Icon, label, count]) => (
+              <PageTab
+                key={id}
+                look="on-band"
+                type="button"
+                active={url.tab === id}
+                onClick={() => url.setTab(id)}
+                icon={Icon}
+                count={count}
+              >
+                {label}
+              </PageTab>
+            ))}
           </div>
-          <div>
-            <h1 className="font-display text-xl font-bold text-white">System Access</h1>
-            <p className="text-forest-200 text-sm">
-              Who can sign in, and what each role lets them do
-            </p>
-          </div>
-        </div>
-        <div className={PAGE_TAB_BAR['on-band']}>
-          {tabs.map(([id, Icon, label, count]) => (
-            <PageTab
-              key={id}
-              look="on-band"
-              type="button"
-              active={url.tab === id}
-              onClick={() => url.setTab(id)}
-              icon={Icon}
-              count={count}
-            >
-              {label}
-            </PageTab>
-          ))}
-        </div>
-      </div>
+        }
+      />
       <QueryGuard
         isLoading={data.isLoading}
         error={data.error}

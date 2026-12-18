@@ -11,17 +11,21 @@
 import { Eye } from 'lucide-react'
 import { usePermissions } from '../hooks/usePermissions'
 import { viewAsLabel } from '../auth/viewAs'
+import { PreviewStrip } from '../kit/AppNav'
 
 export function ViewAsPreviewNote() {
   const { viewAs } = usePermissions()
   if (viewAs === null) return null
   return (
-    <div className="text-forest-900 flex items-center gap-2 border-b border-amber-600 bg-amber-500 px-3 py-1.5 text-xs font-bold">
-      <Eye className="h-3.5 w-3.5 flex-shrink-0" />
-      <span>
-        Previewing as {viewAsLabel(viewAs)} · this pop-out keeps the preview it opened with — close
-        and reopen it to change
-      </span>
-    </div>
+    <PreviewStrip
+      variant="popout"
+      icon={Eye}
+      message={
+        <>
+          Previewing as {viewAsLabel(viewAs)} · this pop-out keeps the preview it opened with —
+          close and reopen it to change
+        </>
+      }
+    />
   )
 }

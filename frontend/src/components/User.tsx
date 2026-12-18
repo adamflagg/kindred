@@ -4,6 +4,7 @@ import { User as UserIcon, Mail, Activity, AlertTriangle, LogOut, Clock } from '
 import { SpinnerRing } from '../kit/States'
 import { formatDistanceToNow } from 'date-fns'
 import { pb } from '../lib/pocketbase'
+import { PageTitle } from '../kit/PageTitle'
 
 function ProfileRow({
   icon,
@@ -66,13 +67,12 @@ export default function User() {
   return (
     <div>
       {/* Header Section */}
-      <div className="card-lodge mb-6 p-4 sm:p-6">
-        <h1 className="font-display flex items-center gap-3 text-2xl font-bold sm:text-3xl">
-          <UserIcon className="text-primary h-6 w-6 sm:h-7 sm:w-7" />
-          My Account
-        </h1>
-        <p className="text-muted-foreground mt-2">View and manage your profile information</p>
-      </div>
+      <PageTitle
+        variant="account"
+        icon={UserIcon}
+        title="My Account"
+        subtitle="View and manage your profile information"
+      />
 
       <div className="mx-auto max-w-3xl">
         {/* Main Profile Section */}
