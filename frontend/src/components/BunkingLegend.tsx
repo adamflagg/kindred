@@ -1,6 +1,4 @@
-import { useState } from 'react'
 import {
-  HelpCircle,
   Lock,
   AlertTriangle,
   Users,
@@ -19,118 +17,16 @@ import {
   Star,
 } from 'lucide-react'
 
-import { Modal } from '../kit/Modal'
+import { LegendGuideButton, LegendGuideEntry, type LegendGuideSection } from '../kit/LegendGuide'
 import { BATHHOUSE_BLUE, CONSENT_AMBER } from './weekend/mapColors'
 
-/** What one legend row and one legend section share: an icon and a title.
- *  A row's body is `children` (rendered inline by `LegendEntry` below); a
- *  section's is `content` (one or more rows, rendered by `VisualGuideModal`).
- *  Different field names because the two nest — a section's `content` IS a
- *  list of entries — so reusing `children` for both would blur which level
- *  a given JSX blob belongs to. */
-interface LegendIconTitle {
-  icon: React.ReactNode
-  title: string
-}
-
-interface LegendEntryProps extends LegendIconTitle {
-  children: React.ReactNode
-  iconClass?: string
-}
-
-function LegendEntry({ icon, title, children, iconClass }: LegendEntryProps) {
-  return (
-    <div className="flex items-start gap-4">
-      <div className={`flex w-12 flex-shrink-0 justify-center ${iconClass ?? ''}`}>{icon}</div>
-      <div>
-        <p className="text-foreground font-medium">{title}</p>
-        {children}
-      </div>
-    </div>
-  )
-}
-
-interface LegendSection extends LegendIconTitle {
-  content: React.ReactNode
-}
-
-interface VisualGuideModalProps {
-  isOpen: boolean
-  onClose: () => void
-  sections: LegendSection[]
-}
-
-/**
- * The shared "Visual Guide" shell — header, section list and "Got it"
- * footer — behind whichever `HelpCircle` button mounts it.
- *
- * Parameterised on `sections` rather than forked (kindred#1997): summer and
- * the weekend document entirely different signals — friend groups and AG
- * grade ratios have no weekend equivalent — but the modal chrome, the
- * section shape and the `LegendEntry` primitive are the one shell both use.
- * Copying this file to give the weekend its own guide would be the thing
- * CLAUDE.md §4 names by name.
- *
- * Built on `ui/Modal` (kindred#2156) rather than hand-rolled chrome, so the
- * guide inherits Modal's Escape-key listener, its `document.body` portal
- * and a named close button — none of which this component provided when it
- * painted its own `fixed inset-0` shell. Traded away deliberately: the
- * card's `animate-fade-in`/`animate-scale-in` open animation, which Modal
- * doesn't have and isn't gaining one here — adding a pass-through animation
- * prop to `Modal.tsx` would edit the same file kindred#2025 is adding a
- * focus trap to in parallel, turning two independent PRs into a merge
- * conflict for a cosmetic difference.
- */
-function VisualGuideModal({ isOpen, onClose, sections }: VisualGuideModalProps) {
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      size="lg"
-      noPadding
-      scrollable
-      ariaLabelledBy="visual-guide-title"
-      header={
-        <div className="bg-muted/50 border-border flex items-center border-b px-6 py-4">
-          <h2
-            id="visual-guide-title"
-            className="font-display text-foreground flex items-center gap-2 text-xl font-bold"
-          >
-            <HelpCircle className="text-primary h-5 w-5" />
-            Visual Guide
-          </h2>
-        </div>
-      }
-      footer={
-        <div className="bg-muted/50 border-border flex justify-end border-t px-6 py-4">
-          <button onClick={onClose} className="btn-primary">
-            Got it
-          </button>
-        </div>
-      }
-    >
-      <div className="space-y-8 p-6">
-        {sections.map((section) => (
-          <section key={section.title}>
-            <h3 className="text-muted-foreground mb-4 flex items-center gap-2 text-sm font-medium tracking-wider uppercase">
-              {section.icon}
-              {section.title}
-            </h3>
-            <div className="space-y-4">{section.content}</div>
-          </section>
-        ))}
-      </div>
-    </Modal>
-  )
-}
-
-const CAMPER_SECTIONS: LegendSection[] = [
+const CAMPER_SECTIONS: LegendGuideSection[] = [
   {
     icon: <Users className="h-4 w-4" />,
     title: 'Camper Indicators',
     content: (
       <>
-        <LegendEntry
+        <LegendGuideEntry
           icon={<AlertTriangle className="h-5 w-5 text-orange-500" />}
           title="Unsatisfied Requests"
         >
@@ -138,9 +34,9 @@ const CAMPER_SECTIONS: LegendSection[] = [
             Orange triangle indicates this camper has bunk requests but none are satisfied in their
             current placement
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <span className="inline-flex items-center gap-0.5 text-amber-500">
               <span className="text-xs font-semibold">3</span>
@@ -153,9 +49,9 @@ const CAMPER_SECTIONS: LegendSection[] = [
             Lock icon with number shows camper is in a friend group. The number indicates group
             size. Color matches the group's assigned color.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <div className="pending-lock-glow h-6 w-10 rounded-lg border-2 border-amber-400 bg-amber-400/10" />
           }
@@ -165,9 +61,9 @@ const CAMPER_SECTIONS: LegendSection[] = [
             Amber glowing border indicates camper is selected for a new friend group. Use Ctrl+Click
             to add more campers.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <span
               className="text-sm font-medium"
@@ -181,9 +77,9 @@ const CAMPER_SECTIONS: LegendSection[] = [
           <p className="text-muted-foreground text-sm">
             Camper names glow in their friend group's color for easy visual identification
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <>
               <div className="h-5 w-3 rounded border-2 border-blue-300 bg-blue-100 dark:border-blue-700 dark:bg-blue-900/30" />
@@ -198,9 +94,9 @@ const CAMPER_SECTIONS: LegendSection[] = [
             Card background color reflects gender identity: blue = boy/man, pink = girl/woman,
             purple = all other identities
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={<History className="text-muted-foreground h-5 w-5" />}
           title="Prior-Year History"
         >
@@ -208,7 +104,7 @@ const CAMPER_SECTIONS: LegendSection[] = [
             Dim text on the right of the card shows where this camper bunked last year
             (e.g.&nbsp;"S1 B-4"). Blank if this is the camper's first year.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
       </>
     ),
   },
@@ -217,7 +113,7 @@ const CAMPER_SECTIONS: LegendSection[] = [
     title: 'Bunk Indicators',
     content: (
       <>
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <div className="bg-muted h-2 w-10 overflow-hidden rounded-full">
               <div className="bg-primary h-2 rounded-full" style={{ width: '60%' }} />
@@ -247,9 +143,9 @@ const CAMPER_SECTIONS: LegendSection[] = [
               <span className="text-muted-foreground">Over</span>
             </span>
           </div>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <div className="bg-muted flex h-8 w-8 items-center justify-center rounded-lg">
               <Network className="text-muted-foreground h-4 w-4" />
@@ -261,9 +157,9 @@ const CAMPER_SECTIONS: LegendSection[] = [
             Opens a network visualization showing friendship requests between campers in this bunk.
             Green edges = mutual requests, amber = one-way.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <div className="border-destructive/50 bg-destructive/5 flex h-8 w-10 items-center justify-center rounded-lg border-2">
               <span className="text-sm">⚠️</span>
@@ -290,9 +186,9 @@ const CAMPER_SECTIONS: LegendSection[] = [
               More than 2 different grades in bunk
             </li>
           </ul>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={<div className="ring-primary bg-primary/5 h-8 w-10 rounded-lg ring-2" />}
           title="Active Drop Target"
         >
@@ -300,9 +196,9 @@ const CAMPER_SECTIONS: LegendSection[] = [
             Primary-colored ring highlights the bunk currently being dragged over, showing it will
             accept the camper on release
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={<div className="bg-muted/50 h-8 w-10 rounded-lg opacity-40" />}
           title="Invalid Drop Target"
         >
@@ -310,7 +206,7 @@ const CAMPER_SECTIONS: LegendSection[] = [
             Grayed out bunks cannot accept the camper being dragged (wrong gender or grade mismatch
             for AG sessions)
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
       </>
     ),
   },
@@ -319,7 +215,7 @@ const CAMPER_SECTIONS: LegendSection[] = [
     title: 'Working Modes',
     content: (
       <>
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
               Draft
@@ -331,9 +227,9 @@ const CAMPER_SECTIONS: LegendSection[] = [
             Working in a draft scenario. Drag-and-drop is enabled. Changes won't affect live
             assignments until published.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
               Live
@@ -345,38 +241,23 @@ const CAMPER_SECTIONS: LegendSection[] = [
             Viewing live CampMinder data. Drag-and-drop is disabled. Select a scenario or create a
             new one to make edits.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
       </>
     ),
   },
 ]
 
-/** The open/close state and trigger both `BunkingLegendButton` and
- *  `WeekendLegendButton` share; only the `sections` they open differ. */
-function LegendButton({ sections }: { sections: LegendSection[] }) {
-  const [isOpen, setIsOpen] = useState(false)
-
-  return (
-    <>
-      <button onClick={() => setIsOpen(true)} className="btn-ghost p-2" title="Show visual guide">
-        <HelpCircle className="h-5 w-5" />
-      </button>
-      <VisualGuideModal isOpen={isOpen} onClose={() => setIsOpen(false)} sections={sections} />
-    </>
-  )
-}
-
 export function BunkingLegendButton() {
-  return <LegendButton sections={CAMPER_SECTIONS} />
+  return <LegendGuideButton sections={CAMPER_SECTIONS} />
 }
 
-const WEEKEND_SECTIONS: LegendSection[] = [
+const WEEKEND_SECTIONS: LegendGuideSection[] = [
   {
     icon: <Home className="h-4 w-4" />,
     title: 'Room Indicators',
     content: (
       <>
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <div className="border-muted-foreground/70 h-5 w-5 rounded-[3px] border-2 border-dashed" />
           }
@@ -386,9 +267,9 @@ const WEEKEND_SECTIONS: LegendSection[] = [
             Dashed square marks permanent staff housing — never family inventory, and never occupied
             by a roster party.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <span
               style={{ backgroundColor: BATHHOUSE_BLUE }}
@@ -400,9 +281,9 @@ const WEEKEND_SECTIONS: LegendSection[] = [
           <p className="text-muted-foreground text-sm">
             Blue dot marks a room within walking distance of a bathhouse.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <span aria-hidden="true" className="flex items-center gap-0.5">
               <span className="h-3 w-3 rounded-full bg-emerald-400" />
@@ -422,9 +303,9 @@ const WEEKEND_SECTIONS: LegendSection[] = [
             hue from another. (It used to ring a shared room too; that ring was removed because it
             fired on every cabin built to hold several families.)
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <div
               style={{ boxShadow: `0 0 0 2px #fff, 0 0 0 4.5px ${CONSENT_AMBER}` }}
@@ -437,7 +318,7 @@ const WEEKEND_SECTIONS: LegendSection[] = [
             Amber ring marks a shared room where a family answered "prefers not to share" — the
             placement needs a look before the weekend.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
       </>
     ),
   },
@@ -476,13 +357,13 @@ const GUIDE_CIRCLE = 'inline-flex h-5 w-5 items-center justify-center rounded-fu
  * theirs are accurate -- only that the board's are now, and that reworking the
  * map's is its own pass against `LodgingMap`'s own §6.3 encoding list.
  */
-const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
+const WEEKEND_BOARD_SECTIONS: LegendGuideSection[] = [
   {
     icon: <Users className="h-4 w-4" />,
     title: 'On a family card',
     content: (
       <>
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <span
               className={`${GUIDE_CIRCLE} bg-forest-100 text-forest-800 dark:bg-forest-950/50 dark:text-forest-300`}
@@ -498,9 +379,9 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
             <em>will not share</em>, and a dotted outline means they never answered. Grey is
             deliberate — a refusal is not an alarm, and red belongs to unmet needs.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <span className="flex items-center">
               <span
@@ -522,9 +403,9 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
             to share with, kids of similar ages, or another family to be <em>near</em>. Green is a
             sharing ask, indigo a proximity one. Hover any of them for the names they wrote.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <span className="flex items-center gap-0.5">
               <span className={`${GUIDE_CHIP} border-border`}>
@@ -543,9 +424,9 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
             <strong>red</strong> it does not. A room nobody has recorded the answer for reads red
             too: the guide will not claim a cabin meets a need on missing evidence.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <span className={`${GUIDE_CHIP} border-border`}>
               <Baby className="h-3.5 w-3.5 text-pink-500 dark:text-pink-400" />
@@ -557,9 +438,9 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
             A fact about the family, not an ask — so it never turns red. Where the child is also
             under the bed rule, the tooltip says they do not count toward the room's capacity.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <span className="flex items-center gap-1">
               <Repeat className="h-5 w-5 text-green-700 dark:text-green-300" />
@@ -573,7 +454,7 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
             amber star for their first. Amber is the card's "notice this household" tone — the
             single-parent mark on line 2 wears it too.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
       </>
     ),
   },
@@ -582,7 +463,7 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
     title: 'On a cabin card',
     content: (
       <>
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <div className="border-muted-foreground/70 h-5 w-5 rounded-[3px] border-2 border-dashed" />
           }
@@ -593,9 +474,9 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
             room being empty, not about what kind of room it is; a cabin someone is written into is
             not empty and loses the dashes.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <span className="flex items-center gap-0.5">
               <Bath className="text-muted-foreground h-4 w-4" />
@@ -611,9 +492,9 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
             heat, step-free, not-weatherized and AC. A room can offer more than it shows, so the
             three are a summary and not an inventory.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={<span className="text-destructive text-sm font-semibold tabular-nums">5/4</span>}
           title="Placed of capacity"
         >
@@ -622,9 +503,9 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
             is the whole warning, there is no separate pill. A dash for the capacity means nobody
             has measured the beds.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <div
               style={{ boxShadow: `0 0 0 2px #fff, 0 0 0 4.5px ${CONSENT_AMBER}` }}
@@ -639,9 +520,9 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
             a line of its own. Two families in their own rooms of one combined house are not sharing
             and draw no ring.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <span aria-hidden="true" className="flex items-center gap-0.5">
               <span className="h-3 w-3 rounded-full bg-emerald-400" />
@@ -656,7 +537,7 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
             gives that area's marks. A secondary channel only: nothing depends on telling one hue
             from another.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
       </>
     ),
   },
@@ -665,7 +546,7 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
     title: 'While you drag a family',
     content: (
       <>
-        <LegendEntry
+        <LegendGuideEntry
           icon={<div className="bg-primary/20 border-border h-5 w-5 rounded-[3px] border" />}
           title="This room answers what they asked for"
         >
@@ -673,9 +554,9 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
             A forest wash while a family is in hand. A lighter wash at rest, before any drag, means
             something different and simpler: the room is empty.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={
             <div className="border-border h-5 w-5 rounded-[3px] border [background-image:repeating-linear-gradient(45deg,transparent_0_4px,hsl(var(--foreground)_/_0.06)_4px_7px)]" />
           }
@@ -686,9 +567,9 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
             Tight lines mean the room answers none of what they asked; wider lines mean it answers
             some. Graded on bathroom, power and fridge only.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
 
-        <LegendEntry
+        <LegendGuideEntry
           icon={<div className="border-border h-5 w-5 rounded-[3px] border opacity-40" />}
           title="Not a valid target"
         >
@@ -696,7 +577,7 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
             Faded and unclickable, only while merging rooms: this one cannot join the merge. Fading
             is the board's one way of saying <em>you may not</em>, and nothing else uses it.
           </p>
-        </LegendEntry>
+        </LegendGuideEntry>
       </>
     ),
   },
@@ -708,5 +589,7 @@ const WEEKEND_BOARD_SECTIONS: LegendSection[] = [
  * own. Optional so a caller with no tab in hand still renders something.
  */
 export function WeekendLegendButton({ view }: { view?: string }) {
-  return <LegendButton sections={view === 'housing' ? WEEKEND_BOARD_SECTIONS : WEEKEND_SECTIONS} />
+  return (
+    <LegendGuideButton sections={view === 'housing' ? WEEKEND_BOARD_SECTIONS : WEEKEND_SECTIONS} />
+  )
 }

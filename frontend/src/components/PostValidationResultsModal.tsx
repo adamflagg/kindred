@@ -28,6 +28,8 @@ import { useNavigate, useLocation } from 'react-router'
 import { sessionNameToUrl } from '../utils/sessionUtils'
 import toast from 'react-hot-toast'
 import { Modal } from '../kit/Modal'
+import { TrackBar } from '../kit/charts/Bars'
+import type { TrackTone } from '../kit/charts/chartLook'
 import { LazyPdfExportButton } from './PdfExport/LazyPdfExportButton'
 import { formatSourceField } from '../utils/formatSourceField'
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
@@ -1149,23 +1151,14 @@ export function PostCheckContents({
                   {Object.entries(statistics.capacity_by_gender ?? {}).map(([g, cap]) => {
                     const pct =
                       cap.capacity > 0 ? Math.round((cap.assigned / cap.capacity) * 100) : 0
-                    const barColor =
-                      cap.assigned > cap.capacity
-                        ? 'bg-red-500'
-                        : pct >= 90
-                          ? 'bg-amber-500'
-                          : 'bg-emerald-500'
+                    const tone: TrackTone =
+                      cap.assigned > cap.capacity ? 'red' : pct >= 90 ? 'amber' : 'emerald'
                     return (
                       <div key={g} className="flex items-center gap-2 py-1.5">
                         <span className="w-14 text-xs font-medium text-stone-700 capitalize">
                           {g}
                         </span>
-                        <div className="h-2 flex-1 overflow-hidden rounded bg-stone-200">
-                          <div
-                            className={`h-full ${barColor}`}
-                            style={{ width: `${Math.min(pct, 100)}%` }}
-                          />
-                        </div>
+                        <TrackBar variant="capacity" pct={Math.min(pct, 100)} tone={tone} />
                         <span className="min-w-[80px] text-right text-xs text-stone-600">
                           {cap.assigned} / {cap.capacity}
                         </span>

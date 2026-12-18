@@ -1,5 +1,7 @@
 import React from 'react'
-import clsx from 'clsx'
+
+import { TrackBar } from '../kit/charts/Bars'
+import type { TrackTone } from '../kit/charts/chartLook'
 
 interface BunkUtilizationBarProps {
   utilization: number
@@ -12,26 +14,18 @@ export const BunkUtilizationBar = React.memo(function BunkUtilizationBar({
   occupancy,
   capacity,
 }: BunkUtilizationBarProps) {
-  const barColor =
+  const tone: TrackTone =
     occupancy > capacity
-      ? 'bg-red-500'
+      ? 'red'
       : utilization >= 90
-        ? 'bg-orange-500'
+        ? 'orange'
         : utilization >= 70
-          ? 'bg-yellow-500'
-          : 'bg-green-500'
+          ? 'yellow'
+          : 'green'
 
   return (
     <div className="mb-3">
-      <div className="bg-muted h-2 w-full rounded-full">
-        <div
-          className={clsx('h-2 rounded-full transition-all', barColor)}
-          style={{
-            width: `${Math.min(100, utilization)}%`,
-            willChange: 'width',
-          }}
-        />
-      </div>
+      <TrackBar variant="utilization" pct={Math.min(100, utilization)} tone={tone} />
     </div>
   )
 })
