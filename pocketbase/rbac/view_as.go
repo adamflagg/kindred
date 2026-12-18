@@ -91,6 +91,13 @@ const viewAsPersonaEmailDomain = "view-as.invalid"
 // it to refuse assigning roles to a stand-in.
 var viewAsPersonaIDPattern = regexp.MustCompile(`^va[0-9a-f]{13}$`)
 
+// isViewAsStandIn reports whether rec is a preview stand-in row, by id shape or
+// by the reserved email domain.
+func isViewAsStandIn(rec *core.Record) bool {
+	return viewAsPersonaIDPattern.MatchString(rec.Id) ||
+		strings.HasSuffix(strings.ToLower(rec.Email()), "@"+viewAsPersonaEmailDomain)
+}
+
 // viewAsPersonaID derives a stand-in's record id from its permission set, so a
 // persona always maps to the same row: "va" + 13 hex chars = the 15 [a-z0-9]
 // chars PocketBase ids require. perms must already be sorted (parseViewAs does).

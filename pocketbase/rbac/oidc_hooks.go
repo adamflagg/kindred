@@ -74,6 +74,10 @@ const signUpIdentityGuardPriority = -100
 //     is not a lookup key, so overwriting it keeps sign-up working. The
 //     frontend never sends createData, so nothing legitimate depends on it.
 //
+// A sign-in that resolves to a view-as stand-in row is refused whatever email
+// the IdP asserts: a stand-in is only ever reached through the preview
+// middleware, never by signing in, and no identity may be linked to it.
+//
 // A sign-in to an existing UNverified row whose email is not the IdP's is
 // refused too. Only a client-chosen sign-up email leaves such a row behind
 // (PocketBase verifies a row whose email matched the IdP's), and without this
@@ -100,6 +104,10 @@ func registerSignUpIdentityGuard(app core.App) {
 				}
 				e.CreateData = map[string]any{}
 				e.Set(signUpIDPEmailKey, idpEmail)
+			} else if e.Record != nil && isViewAsStandIn(e.Record) {
+				slog.Warn("Refused an OAuth2 sign-in that resolved to a preview stand-in account",
+					"user_id", e.Record.Id, "provider", e.ProviderName, "idp_subject", idpSubject)
+				return apis.NewForbiddenError("This account cannot be signed in to.", nil)
 			} else if e.Record != nil && !e.Record.Verified() && !strings.EqualFold(e.Record.Email(), idpEmail) {
 				slog.Warn("Refused an OAuth2 sign-in to an unverified account whose email is not the identity provider's",
 					"user_id", e.Record.Id, "provider", e.ProviderName, "idp_subject", idpSubject)
