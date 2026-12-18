@@ -16,14 +16,15 @@ import {
   Link2,
   Users,
 } from 'lucide-react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 
 import { CabinConflictQueue } from './CabinConflictQueue'
 import { CabinWeekendsQueue } from './CabinWeekendsQueue'
 import { JotformPanel } from './JotformPanel'
 import { LodgingAliasesPanel } from './LodgingAliasesPanel'
 import { LodgingUnitsPanel } from './LodgingUnitsPanel'
-import { TAB_NAV, TAB_PILL_ACTIVE, TAB_PILL_IDLE } from '../../../kit/kitStyles'
+import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
+import { KIT_TABBAR } from '../../../kit/tokens'
 import { SeasonRollForwardPanel } from './SeasonRollForwardPanel'
 import { UnresolvedAliasQueue } from './UnresolvedAliasQueue'
 import { WeekendStatusPanel } from './WeekendStatusPanel'
@@ -68,21 +69,21 @@ export function LodgingSettingsTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      <nav className={TAB_NAV} aria-label="Lodging settings sections">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <nav className={KIT_TABBAR} aria-label="Lodging settings sections">
+        <div className={PAGE_TAB_BAR.row}>
           {SECTIONS.map((entry) => {
-            const Icon = entry.icon
             const isActive = entry.id === active
             return (
-              <Link
+              <PageTab
                 key={entry.id}
+                look="pill"
                 to={`/manage/lodging/${entry.id}`}
+                active={isActive}
                 aria-current={isActive ? 'page' : undefined}
-                className={isActive ? TAB_PILL_ACTIVE : TAB_PILL_IDLE}
+                icon={entry.icon}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                <span>{entry.label}</span>
-              </Link>
+                {entry.label}
+              </PageTab>
             )
           })}
         </div>

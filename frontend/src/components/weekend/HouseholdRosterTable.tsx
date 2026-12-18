@@ -16,6 +16,7 @@ import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import type { NeedFilterKey } from './AccessibilityFlagList'
 import { NEED_FILTER_OPTIONS } from './AccessibilityFlagList'
 import { FamilyDetailsPanel } from './FamilyDetailsPanel'
+import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
 import { HouseholdRosterRow } from './HouseholdRosterRow'
 import { partyKey } from './partyKey'
 import { attentionSections, indexUnitsByCode, resolvePartyUnit } from './rosterAttention'
@@ -234,27 +235,23 @@ export function HouseholdRosterTable({
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="bg-muted/50 dark:bg-muted/30 border-border/50 flex flex-wrap items-center gap-1 rounded-xl border p-1">
+        <div className={SWITCH_WELL['well-wrap']}>
           {NEED_FILTER_OPTIONS.map((option) => {
-            const Icon = option.icon
             const isSelected = selectedNeeds.has(option.key)
             return (
-              <button
+              <SwitchButton
                 key={option.key}
+                look="well-icon"
                 type="button"
                 aria-pressed={isSelected}
+                on={isSelected}
+                icon={option.icon}
                 onClick={() => {
                   toggleNeed(option.key)
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200 ${
-                  isSelected
-                    ? 'bg-primary text-primary-foreground shadow-lodge-sm'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-muted/80'
-                }`}
               >
-                <Icon className="h-3.5 w-3.5 flex-shrink-0" />
                 {option.label}
-              </button>
+              </SwitchButton>
             )
           })}
         </div>

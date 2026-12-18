@@ -73,6 +73,42 @@ const CALL_SITES: CallSite[] = [
     uses: ['SwitchButton'],
     gone: ['bg-forest-100 dark:bg-forest-900/50 text-forest-800'],
   },
+  // Family Camp
+  {
+    file: 'pages/WeekendRosterPage.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR', 'KIT_TABBAR'],
+    gone: ['hover:bg-forest-50/50', 'border-border/50 border-b py-2'],
+  },
+  {
+    file: 'components/admin/lodging/LodgingSettingsTab.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR', 'KIT_TABBAR'],
+    gone: ['TAB_PILL_ACTIVE', 'TAB_NAV'],
+  },
+  {
+    file: 'components/admin/lodging/JotformPanel.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR', 'KIT_TABBAR'],
+    gone: ['TAB_PILL_ACTIVE', 'TAB_NAV'],
+  },
+  {
+    file: 'components/weekend/HouseholdRosterTable.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['shadow-lodge-sm', 'bg-muted/50 dark:bg-muted/30'],
+  },
+  {
+    file: 'components/weekend/HouseholdYearMembersModal.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['shadow-lodge-sm', 'bg-muted/50 dark:bg-muted/30'],
+  },
+  {
+    file: 'components/weekend/FloatingUnplacedBadge.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['shadow-lodge-sm', 'bg-muted ml-auto'],
+  },
+  {
+    file: 'components/weekend/AssignFamilyModal.tsx',
+    uses: ['SwitchButton'],
+    gone: ['shadow-lodge-sm', 'disabled:hover:bg-transparent'],
+  },
 ]
 
 function importsFromKit(source: string, name: string): boolean {

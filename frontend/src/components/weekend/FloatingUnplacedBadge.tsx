@@ -16,6 +16,7 @@ import type { CardNoteSlots } from '../../types/noteSlots'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { FloatingQueueBadge } from '../../kit/FloatingQueueBadge'
 import { UNPLACED_DROPPABLE_ID } from './dragPlacement'
+import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
 import { FamilyCard } from './FamilyCard'
 import { partyIdentityLabel, partySearchText } from './householdIdentity'
 import { partyKey } from './partyKey'
@@ -194,9 +195,11 @@ export function FloatingUnplacedBadge({
             const isActive = group === spec.key
             const count = counts[spec.key]
             return (
-              <button
+              <SwitchButton
                 key={spec.key}
+                look="icon-count"
                 type="button"
+                on={isActive}
                 // Icon + count, no text label (owner pick 2026-08-24), so the
                 // label is the button's only name -- a test handle per
                 // frontend/CLAUDE.md, not an accessibility posture.
@@ -211,44 +214,36 @@ export function FloatingUnplacedBadge({
                 onClick={() => {
                   setGroup((current) => (current === spec.key ? null : spec.key))
                 }}
-                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium tabular-nums transition-colors ${
-                  isActive
-                    ? 'bg-primary text-primary-foreground shadow-lodge-sm'
-                    : 'text-muted-foreground hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent'
-                }`}
               >
                 <Icon
                   className={`h-3.5 w-3.5 flex-shrink-0 ${isActive ? '' : spec.hueClassName}`}
                 />
                 {spec.worded === true && <span>{spec.label}</span>}
                 {count}
-              </button>
+              </SwitchButton>
             )
           })}
           {isAdultWeekend && (
             // Segmented, worded, right-anchored (owner picks 2026-09-27 from
             // the kindred#2859 mock). Both states stay visible because there
             // are only two -- a flip button would hide the one you are not on.
-            <div className="bg-muted ml-auto inline-flex flex-shrink-0 rounded-lg p-0.5">
+            <div className={SWITCH_WELL.mini}>
               {AGE_ORDERS.map(({ key, label }) => {
                 const isActive = ageOrder === key
                 return (
-                  <button
+                  <SwitchButton
                     key={key}
+                    look="mini"
                     type="button"
+                    on={isActive}
                     aria-pressed={isActive}
                     title={`${label} first`}
                     onClick={() => {
                       setAgeOrder(key)
                     }}
-                    className={`rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                      isActive
-                        ? 'bg-card text-foreground shadow-lodge-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
                   >
                     {label}
-                  </button>
+                  </SwitchButton>
                 )
               })}
             </div>

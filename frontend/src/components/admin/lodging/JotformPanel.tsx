@@ -23,7 +23,8 @@ import { sessionName } from '../../../utils/sessionName'
 import { isFamilyAdultSessionType } from '../../../utils/sessionTypePredicates'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { JotformFormCard } from './JotformFormCard'
-import { TAB_NAV, TAB_PILL_ACTIVE, TAB_PILL_IDLE } from '../../../kit/kitStyles'
+import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
+import { KIT_TABBAR } from '../../../kit/tokens'
 
 const SESSION_PARAM = 'session'
 
@@ -95,23 +96,24 @@ export function JotformPanel() {
           }
           return (
             <div className="flex flex-col gap-4">
-              <nav className={TAB_NAV} aria-label="Adult weekends">
-                <div className="flex flex-wrap items-center gap-1.5">
+              <nav className={KIT_TABBAR} aria-label="Adult weekends">
+                <div className={PAGE_TAB_BAR.row}>
                   {rows.map((entry) => {
                     const isActive = entry.session_cm_id === row.session_cm_id
                     return (
-                      <Link
+                      <PageTab
                         key={entry.session_cm_id}
+                        look="pill"
                         to={{ search: `?${SESSION_PARAM}=${String(entry.session_cm_id)}` }}
+                        active={isActive}
                         aria-current={isActive ? 'page' : undefined}
-                        className={isActive ? TAB_PILL_ACTIVE : TAB_PILL_IDLE}
                       >
                         {/* An Adult Reg tab reads short ("FC4 Adults"); the form card below
                             keeps CampMinder's full name as its heading. */}
                         {isFamilyAdultSessionType(entry.session_type)
                           ? sessionName(entry.session_name, entry.session_type, 'tiny')
                           : entry.session_name}
-                      </Link>
+                      </PageTab>
                     )
                   })}
                 </div>

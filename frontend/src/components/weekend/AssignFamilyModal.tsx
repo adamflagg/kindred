@@ -107,6 +107,7 @@ import {
   placementCandidates,
   type PlacementCandidate,
 } from './placementCandidates'
+import { SwitchButton } from '../../kit/SwitchButton'
 import { effectiveSleeps, partySpots } from './rosterAttention'
 import { PARTY_SIZE_CHOICES, coveringWriteIns, writeInDemand } from './writeIn'
 
@@ -1069,9 +1070,11 @@ export function AssignFamilyModal({
               const isActive = group === spec.key
               const count = groupCounts[spec.key]
               return (
-                <button
+                <SwitchButton
                   key={spec.key}
+                  look="icon-count"
                   type="button"
+                  on={isActive}
                   // Icon + count, no text label — the popout's locked style.
                   // The label is the button's only name, a test handle per
                   // frontend/CLAUDE.md rather than an accessibility posture.
@@ -1082,24 +1085,19 @@ export function AssignFamilyModal({
                   // not say the group is empty. The active chip stays live at
                   // zero so a pin can always be undone.
                   disabled={(count === 0 && !isActive) || isSaving}
-                  onClick={() => {
-                    setGroup((current) => (current === spec.key ? null : spec.key))
-                  }}
                   // Geometry is the Unplaced popout's, verbatim — same radius,
                   // padding, icon size and active treatment. One chip row means
                   // one chip, and the popout is the reference (owner ruling,
                   // 2026-08-24). Do not re-tune it on this side alone.
-                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium tabular-nums transition-colors ${
-                    isActive
-                      ? 'bg-primary text-primary-foreground shadow-lodge-sm'
-                      : 'text-muted-foreground hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent'
-                  }`}
+                  onClick={() => {
+                    setGroup((current) => (current === spec.key ? null : spec.key))
+                  }}
                 >
                   <Icon
                     className={`h-3.5 w-3.5 flex-shrink-0 ${isActive ? '' : spec.hueClassName}`}
                   />
                   {count}
-                </button>
+                </SwitchButton>
               )
             })}
           </div>

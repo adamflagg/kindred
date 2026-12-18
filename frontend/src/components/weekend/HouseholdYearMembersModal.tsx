@@ -52,6 +52,7 @@ import { Link } from 'react-router'
 import type { HouseholdJourneyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
 import { formatGradeName } from '../../utils/gradeUtils'
+import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
 import { Modal } from '../../kit/Modal'
 import { isAttendingAdultName } from './householdIdentity'
 import { sessionName } from '../../utils/sessionName'
@@ -225,10 +226,7 @@ export function HouseholdYearMembersModal({
             per `frontend/CLAUDE.md`, accessibility here is deliberately
             minimal, and `aria-pressed` is what the sibling control states. */}
         {showsTabs && (
-          <div
-            data-testid="year-members-weekend-tabs"
-            className="bg-muted/50 dark:bg-muted/30 border-border/50 flex flex-wrap items-center gap-1 rounded-xl border p-1"
-          >
+          <div data-testid="year-members-weekend-tabs" className={SWITCH_WELL['well-wrap']}>
             {[null, ...sessions.map((session) => session.session_cm_id ?? 0)].map((cmId) => {
               const isSelected = activeCmId === cmId
               const label =
@@ -240,21 +238,18 @@ export function HouseholdYearMembersModal({
                       'tiny'
                     )
               return (
-                <button
+                <SwitchButton
                   key={cmId === null ? 'all' : String(cmId)}
+                  look="well-small"
                   type="button"
                   aria-pressed={isSelected}
+                  on={isSelected}
                   onClick={() => {
                     setSelectedCmId(cmId)
                   }}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-all duration-200 ${
-                    isSelected
-                      ? 'bg-primary text-primary-foreground shadow-lodge-sm'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-muted/80'
-                  }`}
                 >
                   {label}
-                </button>
+                </SwitchButton>
               )
             })}
           </div>
