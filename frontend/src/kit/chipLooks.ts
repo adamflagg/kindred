@@ -8,6 +8,9 @@
  */
 
 export const CHIP_SHAPES = {
+  'full-0x0-inherit+animate-pulse+h-2+w-2': 'h-2 w-2 animate-pulse rounded-full',
+  'full-0x0-inherit+animate-pulse+h-2.5+w-2.5': 'h-2.5 w-2.5 animate-pulse rounded-full',
+  'full-0x0-inherit+h-2+w-2': 'h-2 w-2 rounded-full',
   'full-1.5x0.5-10-b': 'rounded-full px-1.5 py-0.5 text-[10px] font-bold',
   'full-1.5x0.5-10-m': 'rounded-full px-1.5 py-0.5 text-[10px] font-medium',
   'full-1.5x0.5-10-sb+sm-px-2+sm-text-xs':
@@ -139,6 +142,7 @@ export const CHIP_TONES = {
   'amber-50.amber-700.d-amber-900_30.amber-300':
     'text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-900/30',
   'amber-50.amber-900.nodark': 'bg-amber-50 text-amber-900',
+  'amber-500.noink.nodark': 'bg-amber-500',
   'amber-500.white.nodark': 'bg-amber-500 text-white',
   'amber-500_10.amber-600.d-nobg.amber-400': 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
   'amber-500_15.amber-600.nodark': 'bg-amber-500/15 text-amber-600',
@@ -160,6 +164,7 @@ export const CHIP_TONES = {
   'blue-100.blue-800.d-blue-900_30.blue-300':
     'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
   'blue-100.blue-800.nodark.pulse': 'bg-blue-100 text-blue-800 animate-pulse',
+  'blue-500.noink.nodark': 'bg-blue-500',
   'blue-50.blue-600.d-blue-950_30.blue-400':
     'bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400',
   'blue-50.blue-900.nodark': 'bg-blue-50 text-blue-900',
@@ -209,6 +214,7 @@ export const CHIP_TONES = {
     'bg-green-50 dark:bg-green-950/30 text-green-600 dark:text-green-400',
   'green-50.green-800.b-green-300.nodark.hov':
     'border-green-300 bg-green-50 text-green-800 hover:bg-green-100',
+  'green-500.noink.nodark': 'bg-green-500',
   'green-600.white.nodark': 'bg-green-600 text-white',
   'indigo-100.indigo-800.b-indigo-200.d-indigo-900_40.indigo-300':
     'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-700',
@@ -225,12 +231,14 @@ export const CHIP_TONES = {
   'orange-200_80.orange-900.nodark': 'bg-orange-200/80 text-orange-900',
   'orange-50.orange-600.d-orange-950_30.orange-400':
     'bg-orange-50 dark:bg-orange-950/30 text-orange-600 dark:text-orange-400',
+  'orange-500.noink.nodark.pulse': 'animate-pulse bg-orange-500',
   'pink-100.pink-800.d-pink-900_30.pink-300':
     'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300',
   'pink-100.pink-800.nodark': 'bg-pink-100 text-pink-800',
   'pink-400_20.pink-200.nodark': 'bg-pink-400/20 text-pink-200',
   'pink-50.pink-700.b-pink-200.d-pink-900_40.pink-300':
     'bg-pink-50 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300 border-pink-200 dark:border-pink-700',
+  'primary.noink.nodark': 'bg-primary',
   'primary.primary-foreground.nodark': 'bg-primary text-primary-foreground',
   'primary_10.primary.nodark': 'bg-primary/10 text-primary',
   'primary_15.primary.nodark': 'bg-primary/15 text-primary',
@@ -259,6 +267,7 @@ export const CHIP_TONES = {
     'bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400',
   'red-50.red-700.b-red-300.nodark.hov': 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100',
   'red-50.red-900.nodark': 'bg-red-50 text-red-900',
+  'red-500.noink.nodark.pulse': 'animate-pulse bg-red-500',
   'red-500_15.red-600.nodark': 'bg-red-500/15 text-red-600',
   'red-600.white.nodark': 'bg-red-600 text-white',
   'rose-100.rose-700.d-rose-900_40.rose-300':

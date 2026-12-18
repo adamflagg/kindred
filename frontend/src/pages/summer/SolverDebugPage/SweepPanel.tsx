@@ -1,5 +1,5 @@
 import { Zap } from 'lucide-react'
-import { ChipButton } from '../../../kit/Chip'
+import { Chip, ChipButton } from '../../../kit/Chip'
 import { DisclosureButton } from '../../../kit/Disclosure'
 import { useEffect, useId, useRef, useState } from 'react'
 import { NativeSelect } from '../../../kit/NativeSelect'
@@ -224,7 +224,11 @@ export function SweepPanel({
       {/* In-flight banner — always visible (status info, not config) */}
       {inFlightSweep ? (
         <div className="bg-forest-50 border-forest-200 flex flex-wrap items-center gap-3 border-b px-4 py-3 text-sm">
-          <div className="h-2 w-2 animate-pulse rounded-full bg-amber-500" />
+          <Chip
+            as="div"
+            shape="full-0x0-inherit+animate-pulse+h-2+w-2"
+            tone="amber-500.noink.nodark"
+          />
           <span className="text-forest-700 font-medium">
             Sweep {inFlightSweep.sweep_id} in progress
           </span>

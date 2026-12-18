@@ -71,12 +71,44 @@ function specimenOf(row: ShapeRow): () => ReactNode {
 
 const SHAPE_ROWS: readonly ShapeRow[] = [
   {
+    shape: 'full-0x0-inherit+animate-pulse+h-2+w-2',
+    export: 'Chip',
+    tones: ['amber-500.noink.nodark'],
+    origin: ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
+    nearest: ['chip.full-0x0-inherit-h-2-w-2', 'chip.full-0x0-inherit-animate-pulse-h-2p5-w-2p5'],
+    note: '1 call-site file: a wordless status dot (sweep in flight)',
+  },
+  {
+    shape: 'full-0x0-inherit+animate-pulse+h-2.5+w-2.5',
+    export: 'Chip',
+    tones: ['primary.noink.nodark'],
+    origin: ['frontend/src/components/session/SessionHeader.tsx'],
+    nearest: ['chip.full-0x0-inherit-animate-pulse-h-2-w-2', 'chip.full-0x0-inherit-h-2-w-2'],
+    note: '1 call-site file: a wordless status dot (solver running on the scenario)',
+  },
+  {
+    shape: 'full-0x0-inherit+h-2+w-2',
+    export: 'Chip',
+    tones: [
+      'blue-500.noink.nodark',
+      'green-500.noink.nodark',
+      'orange-500.noink.nodark.pulse',
+      'red-500.noink.nodark.pulse',
+    ],
+    origin: ['frontend/src/components/OptimizeBunksButton.tsx'],
+    nearest: [
+      'chip.full-0x0-inherit-animate-pulse-h-2-w-2',
+      'chip.full-0x0-inherit-animate-pulse-h-2p5-w-2p5',
+    ],
+    note: '1 call-site file: a wordless status dot (the selected solve level, by warmth)',
+  },
+  {
     shape: 'full-1.5x0.5-10-b',
     export: 'Chip',
     tones: ['white_60.noink.d-black_20.noink'],
-    origin: ['frontend/src/components/CamperDetailsPanel.tsx'],
+    origin: ['frontend/src/kit/Disclosure.tsx'],
     nearest: ['chip.full-1p5x0p5-10-m', 'chip.r-1p5x0p5-10-b'],
-    note: '1 call-site file',
+    note: '1 call-site file: the accent DisclosureButton count (the camper details panel sections, moved into the kit by capture 13)',
   },
   {
     shape: 'full-1.5x0.5-10-m',
@@ -275,9 +307,9 @@ const SHAPE_ROWS: readonly ShapeRow[] = [
     shape: 'full-2x0.5-xs-b',
     export: 'Chip',
     tones: ['red-400.white.nodark', 'amber-400.white.nodark'],
-    origin: ['frontend/src/components/PreValidationResultsModal.tsx'],
+    origin: ['frontend/src/kit/Disclosure.tsx'],
     nearest: ['chip.full-2x0p5-xs', 'chip.full-2x0-xs-b-border'],
-    note: '1 call-site file',
+    note: '1 call-site file: the danger and warn DisclosureDetails counts (the pre-validation modal, moved into the kit by capture 13)',
   },
   {
     shape: 'full-2x0.5-xs-m',

@@ -104,7 +104,7 @@ function sessionChipTone(sessionName: string): ChipTone {
     hash = hash & hash // Convert to 32-bit integer
   }
   const index = Math.abs(hash) % SESSION_CHIP_TONES.length
-  return SESSION_CHIP_TONES[index] ?? 'slate-100.slate-700.b-slate-200.d-slate-800_60.slate-300'
+  return SESSION_CHIP_TONES[index] ?? 'stone-100.stone-700.b-stone-200.nodark'
 }
 
 // Bunk area color with dark mode support

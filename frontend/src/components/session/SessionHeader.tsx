@@ -23,6 +23,7 @@ import ValidateBunkingButton from '../ValidateBunkingButton'
 import { BunkingLegendButton } from '../BunkingLegend'
 import ModeBadge from '../ModeBadge'
 import OptimizeBunksButton from '../OptimizeBunksButton'
+import { Chip } from '../../kit/Chip'
 import { SessionHead } from '../../kit/SessionHead'
 import { TitleSwitcher } from '../../kit/TitleSwitcher'
 
@@ -200,7 +201,12 @@ export default function SessionHeader({
               </ListPickerOptions>
             </ListPicker>
             {showPulse && (
-              <div className="bg-primary absolute -top-1.5 -right-1.5 h-2.5 w-2.5 animate-pulse rounded-full" />
+              <Chip
+                as="div"
+                shape="full-0x0-inherit+animate-pulse+h-2.5+w-2.5"
+                tone="primary.noink.nodark"
+                className="absolute -top-1.5 -right-1.5"
+              />
             )}
           </div>
 

@@ -1,6 +1,8 @@
 import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
+import { Chip } from './Chip'
+
 /**
  * Disclosures. PROVISIONAL (kit capture 13): captured as-is from the pipeline debug
  * CollapsibleSection (section), the camper details panel (accent), the geo detail lists (band),
@@ -71,9 +73,9 @@ export function DisclosureButton({
           {Icon ? <Icon className="h-4 w-4" /> : null}
           <span className="text-xs font-bold tracking-wider uppercase">{title}</span>
           {note !== undefined && (
-            <span className="rounded-full bg-white/60 px-1.5 py-0.5 text-[10px] font-bold dark:bg-black/20">
+            <Chip shape="full-1.5x0.5-10-b" tone="white_60.noink.d-black_20.noink">
               {note}
-            </span>
+            </Chip>
           )}
         </div>
         <ChevronDown
@@ -173,9 +175,9 @@ export function DisclosureDetails({
       <details open={open} className="rounded-lg border border-red-200 bg-red-50 p-3">
         <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-red-900 [&::-webkit-details-marker]:hidden">
           <span>{summary}</span>
-          <span className="rounded-full bg-red-400 px-2 py-0.5 text-xs font-bold text-white">
+          <Chip shape="full-2x0.5-xs-b" tone="red-400.white.nodark">
             {count}
-          </span>
+          </Chip>
         </summary>
         {children}
       </details>
@@ -185,9 +187,9 @@ export function DisclosureDetails({
     <details open={open} className="rounded-lg border border-amber-200 bg-amber-50 p-3">
       <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-amber-900 [&::-webkit-details-marker]:hidden">
         <span>{summary}</span>
-        <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-white">
+        <Chip shape="full-2x0.5-xs-b" tone="amber-400.white.nodark">
           {count}
-        </span>
+        </Chip>
       </summary>
       {children}
     </details>

@@ -89,7 +89,6 @@ const warmthStyles = {
     text: 'text-blue-600 dark:text-blue-400',
     bg: 'bg-blue-50 dark:bg-blue-950/30',
     iconBg: 'bg-blue-100 dark:bg-blue-900/50',
-    dot: 'bg-blue-500',
   },
   warm: {
     glow: 'shadow-[0_0_15px_rgba(34,197,94,0.3)]',
@@ -98,7 +97,6 @@ const warmthStyles = {
     text: 'text-green-600 dark:text-green-400',
     bg: 'bg-green-50 dark:bg-green-950/30',
     iconBg: 'bg-green-100 dark:bg-green-900/50',
-    dot: 'bg-green-500',
   },
   hot: {
     glow: 'shadow-[0_0_20px_rgba(251,146,60,0.4)]',
@@ -107,7 +105,6 @@ const warmthStyles = {
     text: 'text-orange-600 dark:text-orange-400',
     bg: 'bg-orange-50 dark:bg-orange-950/30',
     iconBg: 'bg-orange-100 dark:bg-orange-900/50',
-    dot: 'animate-pulse bg-orange-500',
   },
   blazing: {
     glow: 'shadow-[0_0_25px_rgba(239,68,68,0.5)]',
@@ -116,7 +113,6 @@ const warmthStyles = {
     text: 'text-red-600 dark:text-red-400',
     bg: 'bg-red-50 dark:bg-red-950/30',
     iconBg: 'bg-red-100 dark:bg-red-900/50',
-    dot: 'animate-pulse bg-red-500',
   },
 }
 
@@ -126,6 +122,14 @@ const WARMTH_CHIP_TONE = {
   warm: 'green-50.green-600.d-green-950_30.green-400',
   hot: 'orange-50.orange-600.d-orange-950_30.orange-400',
   blazing: 'red-50.red-600.d-red-950_30.red-400',
+} as const satisfies Record<keyof typeof warmthStyles, ChipTone>
+
+// The selected level's dot, by warmth (hot and blazing pulse).
+const WARMTH_DOT_TONE = {
+  cool: 'blue-500.noink.nodark',
+  warm: 'green-500.noink.nodark',
+  hot: 'orange-500.noink.nodark.pulse',
+  blazing: 'red-500.noink.nodark.pulse',
 } as const satisfies Record<keyof typeof warmthStyles, ChipTone>
 
 function formatTime(seconds: number): string {
@@ -373,8 +377,11 @@ export default function OptimizeBunksButton({
 
                       {/* Selection indicator */}
                       {isSelected && (
-                        <div
-                          className={`h-2 w-2 flex-shrink-0 rounded-full ${warmthStyles[level.warmth].dot}`}
+                        <Chip
+                          as="div"
+                          shape="full-0x0-inherit+h-2+w-2"
+                          tone={WARMTH_DOT_TONE[level.warmth]}
+                          className="flex-shrink-0"
                         />
                       )}
                     </button>

@@ -38,4 +38,20 @@ describe('chipLooks', () => {
     expect(CHIP_SHAPES['full-2x0.5-xs-m']).toBe('rounded-full px-2 py-0.5 text-xs font-medium')
     expect(CHIP_TONES['muted.muted-foreground.nodark']).toBe('bg-muted text-muted-foreground')
   })
+
+  it('holds the 03a status dots (SweepPanel, SessionHeader, OptimizeBunksButton) exactly as written', () => {
+    expect(CHIP_SHAPES['full-0x0-inherit+animate-pulse+h-2+w-2']).toBe(
+      'h-2 w-2 animate-pulse rounded-full'
+    )
+    expect(CHIP_SHAPES['full-0x0-inherit+animate-pulse+h-2.5+w-2.5']).toBe(
+      'h-2.5 w-2.5 animate-pulse rounded-full'
+    )
+    expect(CHIP_SHAPES['full-0x0-inherit+h-2+w-2']).toBe('h-2 w-2 rounded-full')
+    expect(CHIP_TONES['amber-500.noink.nodark']).toBe('bg-amber-500')
+    expect(CHIP_TONES['primary.noink.nodark']).toBe('bg-primary')
+    expect(CHIP_TONES['blue-500.noink.nodark']).toBe('bg-blue-500')
+    expect(CHIP_TONES['green-500.noink.nodark']).toBe('bg-green-500')
+    expect(CHIP_TONES['orange-500.noink.nodark.pulse']).toBe('animate-pulse bg-orange-500')
+    expect(CHIP_TONES['red-500.noink.nodark.pulse']).toBe('animate-pulse bg-red-500')
+  })
 })
