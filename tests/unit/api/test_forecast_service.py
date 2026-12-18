@@ -2723,15 +2723,15 @@ class TestForecastRevenueUsesSessionPrice:
             [create_mock_attendee(i, 1001) for i in range(50)],
         )
         # A stale fee left in the budget row must be ignored.
-        mock_repository.fetch_budget_config.return_value = {1001: {"participant_goal": 100, "session_fee": 5250}}
-        mock_repository.fetch_session_prices.return_value = {1001: Decimal(6695)}
+        mock_repository.fetch_budget_config.return_value = {1001: {"participant_goal": 100, "session_fee": 4100}}
+        mock_repository.fetch_session_prices.return_value = {1001: Decimal(5900)}
 
         result = await service.calculate_forecast(year=2026)
 
         s1 = result.sessions[0]
-        assert s1.price == 6695.0
-        assert s1.budget_revenue == 100 * 6695.0
-        assert s1.actual_revenue == 50 * 6695.0
+        assert s1.price == 5900.0
+        assert s1.budget_revenue == 100 * 5900.0
+        assert s1.actual_revenue == 50 * 5900.0
 
     @pytest.mark.asyncio
     async def test_a_session_with_no_price_has_no_revenue(self, service, mock_repository):
@@ -2740,7 +2740,7 @@ class TestForecastRevenueUsesSessionPrice:
             {1001: create_mock_session(1001, "Session 1")},
             [create_mock_attendee(i, 1001) for i in range(5)],
         )
-        mock_repository.fetch_budget_config.return_value = {1001: {"participant_goal": 100, "session_fee": 5250}}
+        mock_repository.fetch_budget_config.return_value = {1001: {"participant_goal": 100, "session_fee": 4100}}
         mock_repository.fetch_session_prices.return_value = {}
 
         result = await service.calculate_forecast(year=2026)

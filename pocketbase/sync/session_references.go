@@ -116,6 +116,10 @@ func sessionReferenced(app core.App, session *core.Record) bool {
 // findSessionReference returns "collection.field" of the first reference to session it finds, or ""
 // when nothing references it.
 func findSessionReference(app core.App, session *core.Record) (string, error) {
+	// The price first: it reads the record already in hand, so a priced orphan skips every query below.
+	if sessionIsPriced(session) {
+		return "camp_sessions.price", nil
+	}
 	collections, err := app.FindAllCollections()
 	if err != nil {
 		return "", fmt.Errorf("listing collections: %w", err)
@@ -163,9 +167,6 @@ func findSessionReference(app core.App, session *core.Record) (string, error) {
 		if found {
 			return r.collection + "." + r.field, nil
 		}
-	}
-	if sessionIsPriced(session) {
-		return "camp_sessions.price", nil
 	}
 	return "", nil
 }

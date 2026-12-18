@@ -870,9 +870,9 @@ class TestFetchSessionPrices:
         # camp_sessions.price came from a PocketBase migration (#3048); the fixture's positional inserts predate it.
         # PocketBase stores a blank number as 0, so the column defaults to 0 and only Session 1 is priced.
         sql_db.execute("ALTER TABLE camp_sessions ADD COLUMN price REAL NOT NULL DEFAULT 0")
-        sql_db.execute("UPDATE camp_sessions SET price = 6695 WHERE id = 'ses_s1'")
+        sql_db.execute("UPDATE camp_sessions SET price = 5900 WHERE id = 'ses_s1'")
         repo = _make_repo(sql_db)
-        assert await repo.fetch_session_prices(2025) == {1000001: Decimal(6695)}
+        assert await repo.fetch_session_prices(2025) == {1000001: Decimal(5900)}
         assert await repo.fetch_session_prices(2024) == {}
 
 
