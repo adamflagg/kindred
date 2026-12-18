@@ -1,6 +1,14 @@
-import type { ReactNode } from 'react'
+import { createElement, type ReactNode } from 'react'
 
 import { DialogFrame, type DialogFrameVariant } from '../DialogFrame'
+import { MenuPanel, type MenuPanelVariant } from '../MenuPanel'
+import {
+  menuDividerClass,
+  menuItemClass,
+  type MenuDividerVariant,
+  type MenuItemVariant,
+} from '../menuStyles'
+import { PopoverCard, type PopoverCardVariant } from '../PopoverCard'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -8,6 +16,8 @@ import type { KitEntry } from './types'
 // frames render inside a relative, clipped box (the gallery cell's transform keeps `fixed` inside it).
 
 const COMPONENTS = 'frontend/src/components'
+const LAYOUTS = 'frontend/src/layouts'
+const PAGES = 'frontend/src/pages'
 
 function box(children: ReactNode): ReactNode {
   return <div style={{ position: 'relative', height: 256, overflow: 'hidden' }}>{children}</div>
@@ -34,6 +44,136 @@ function frame(
         <DialogFrame variant={variant} onScrimClick={() => {}} {...extra}>
           <p>Emma Johnson</p>
         </DialogFrame>
+      ),
+  }
+}
+
+function card(
+  variant: PopoverCardVariant,
+  origin: string[],
+  nearest: string[],
+  note: string
+): KitEntry {
+  return {
+    id: `popover.card-${variant}`,
+    family: 'popover',
+    export: 'PopoverCard',
+    variant,
+    status: 'provisional',
+    origin,
+    nearest,
+    note,
+    specimen: () =>
+      box(
+        <PopoverCard variant={variant} style={{ top: 8, left: 8 }}>
+          <p>Emma Johnson</p>
+        </PopoverCard>
+      ),
+  }
+}
+
+function menu(
+  variant: MenuPanelVariant,
+  origin: string[],
+  nearest: string[],
+  note: string
+): KitEntry {
+  return {
+    id: `popover.menu-${variant}`,
+    family: 'popover',
+    export: 'MenuPanel',
+    variant,
+    status: 'provisional',
+    origin,
+    nearest,
+    note,
+    specimen: () =>
+      box(
+        <MenuPanel variant={variant}>
+          <p>Emma Johnson</p>
+        </MenuPanel>
+      ),
+  }
+}
+
+const ITEM_ORIGIN: Record<MenuItemVariant, string[]> = {
+  account: [`${LAYOUTS}/AppLayout.tsx`],
+  'account-muted': [`${LAYOUTS}/AppLayout.tsx`],
+  'account-danger': [`${LAYOUTS}/AppLayout.tsx`],
+  program: [`${LAYOUTS}/AppLayout.tsx`],
+  'view-as': [`${COMPONENTS}/ViewAsSwitcher.tsx`],
+  'view-as-heading': [`${COMPONENTS}/ViewAsSwitcher.tsx`],
+  context: [`${COMPONENTS}/CamperCard.tsx`],
+  'context-warn': [`${COMPONENTS}/CamperCard.tsx`],
+  'context-split': [`${COMPONENTS}/CamperCard.tsx`],
+  'graph-export': [`${COMPONENTS}/graph/GraphControls.tsx`],
+  'graph-option': [`${COMPONENTS}/graph/GraphDisplayMenu.tsx`],
+  'map-writein': [`${COMPONENTS}/weekend/MapUnitPopover.tsx`],
+  'map-family': [`${COMPONENTS}/weekend/MapUnitPopover.tsx`],
+}
+
+const ITEM_NEAREST: Record<MenuItemVariant, MenuItemVariant[]> = {
+  account: ['account-muted', 'program'],
+  'account-muted': ['account'],
+  'account-danger': ['account'],
+  program: ['account'],
+  'view-as': ['context'],
+  'view-as-heading': ['view-as'],
+  context: ['context-warn', 'view-as'],
+  'context-warn': ['context'],
+  'context-split': ['context'],
+  'graph-export': ['graph-option'],
+  'graph-option': ['graph-export'],
+  'map-writein': ['map-family'],
+  'map-family': ['map-writein'],
+}
+
+function item(variant: MenuItemVariant): KitEntry {
+  return {
+    id: `popover.item-${variant}`,
+    family: 'popover',
+    export: 'menuItemClass',
+    variant,
+    status: 'provisional',
+    origin: ITEM_ORIGIN[variant],
+    nearest: ITEM_NEAREST[variant].map((v) => `popover.item-${v}`),
+    note: 'menu row classes',
+    specimen: () =>
+      createElement(
+        'div',
+        { style: { width: 240 } },
+        createElement(
+          'button',
+          { className: menuItemClass(variant), type: 'button' },
+          'Emma Johnson'
+        )
+      ),
+  }
+}
+
+const DIVIDER_ORIGIN: Record<MenuDividerVariant, string[]> = {
+  nav: [`${LAYOUTS}/AppLayout.tsx`],
+  context: [`${COMPONENTS}/CamperCard.tsx`],
+  'view-as': [`${COMPONENTS}/ViewAsSwitcher.tsx`],
+  'view-as-fixed': [`${COMPONENTS}/ViewAsSwitcher.tsx`],
+}
+
+function divider(variant: MenuDividerVariant): KitEntry {
+  const all: MenuDividerVariant[] = ['nav', 'context', 'view-as', 'view-as-fixed']
+  return {
+    id: `popover.divider-${variant}`,
+    family: 'popover',
+    export: 'menuDividerClass',
+    variant,
+    status: 'provisional',
+    origin: DIVIDER_ORIGIN[variant],
+    nearest: all.filter((v) => v !== variant).map((v) => `popover.divider-${v}`),
+    note: 'menu rule',
+    specimen: () =>
+      createElement(
+        'div',
+        { style: { width: 240 } },
+        createElement('div', { className: menuDividerClass(variant) })
       ),
   }
 }
@@ -102,6 +242,134 @@ export const entries: KitEntry[] = [
     'near-full-screen workspace, Activity-kept',
     { open: true }
   ),
+  card(
+    'note',
+    [`${COMPONENTS}/notes/SubjectNotePopover.tsx`],
+    ['popover.card-holders'],
+    'frameless shell, editor draws the card'
+  ),
+  card(
+    'holders',
+    [`${COMPONENTS}/admin/users/HoldersPopover.tsx`],
+    ['popover.card-friend-group'],
+    'rounded-[10px], p-1.5 list card'
+  ),
+  card(
+    'friend-group',
+    [`${PAGES}/ScenarioComparisonPage.tsx`],
+    ['popover.card-holders'],
+    'border/60, pointer-events-none'
+  ),
+  card(
+    'map',
+    [`${COMPONENTS}/weekend/MapUnitPopover.tsx`],
+    ['popover.card-holders'],
+    'border-2 in the area hue'
+  ),
+  card(
+    'context-menu',
+    [`${COMPONENTS}/CamperCard.tsx`],
+    ['popover.menu-context-submenu'],
+    'card-lodge at the cursor'
+  ),
+  card(
+    'optimize-menu',
+    [`${COMPONENTS}/OptimizeBunksButton.tsx`],
+    ['popover.card-context-menu'],
+    'border-2 card, animate-in'
+  ),
+  menu('nav-left', [`${LAYOUTS}/AppLayout.tsx`], ['popover.menu-nav-right'], 'w-52, left edge'),
+  menu('nav-right', [`${LAYOUTS}/AppLayout.tsx`], ['popover.menu-nav-left'], 'w-64, right edge'),
+  menu(
+    'view-as',
+    [`${COMPONENTS}/ViewAsSwitcher.tsx`],
+    ['popover.menu-nav-right'],
+    'w-72 column, capped height'
+  ),
+  menu(
+    'view-as-low',
+    [`${COMPONENTS}/ViewAsSwitcher.tsx`],
+    ['popover.menu-view-as'],
+    'mt-[4.6rem]'
+  ),
+  menu(
+    'graph-display',
+    [`${COMPONENTS}/graph/GraphDisplayMenu.tsx`],
+    ['popover.menu-graph-export'],
+    'shadow-lodge-md, p-2'
+  ),
+  menu(
+    'graph-export',
+    [`${COMPONENTS}/graph/GraphControls.tsx`],
+    ['popover.menu-graph-display'],
+    'w-44, no padding'
+  ),
+  menu(
+    'graph-filter',
+    [`${COMPONENTS}/graph/filter/GraphFilterPopover.tsx`],
+    ['popover.menu-graph-display'],
+    'bg-background, w-80'
+  ),
+  menu(
+    'csv-pipeline',
+    [`${COMPONENTS}/CsvPipelineIndicator.tsx`],
+    ['popover.menu-graph-filter'],
+    'bg-white with no dark partner'
+  ),
+  menu(
+    'scenario',
+    [`${COMPONENTS}/camperships/season/scenarios/ScenarioPopover.tsx`],
+    ['popover.menu-graph-filter'],
+    'Camperships card, align prop'
+  ),
+  menu(
+    'scenario-editor',
+    [`${COMPONENTS}/camperships/season/scenarios/ScenarioPopover.tsx`],
+    ['popover.menu-scenario'],
+    'float only, editor draws the card'
+  ),
+  menu(
+    'context-submenu',
+    [`${COMPONENTS}/CamperCard.tsx`],
+    ['popover.card-context-menu'],
+    'flies out left-full'
+  ),
+  menu(
+    'solver-columns',
+    [`${PAGES}/summer/SolverDebugPage/SolverFiltersBar.tsx`],
+    ['popover.menu-csv-pipeline'],
+    'gray palette, bg-white with no dark partner, 6px drop'
+  ),
+  menu(
+    'history-dates',
+    [`${COMPONENTS}/camperships/season/HistoryFilters.tsx`],
+    ['popover.card-holders'],
+    'rounded-[10px], p-1.5, w-max, z-[70]'
+  ),
+  menu(
+    'hub-tip',
+    [`${COMPONENTS}/LockGroupsHub.tsx`],
+    ['popover.menu-nav-left'],
+    'card-lodge opening upward (bottom-full), fade-in'
+  ),
+  ...(
+    [
+      'account',
+      'account-muted',
+      'account-danger',
+      'program',
+      'view-as',
+      'view-as-heading',
+      'context',
+      'context-warn',
+      'context-split',
+      'graph-export',
+      'graph-option',
+      'map-writein',
+      'map-family',
+    ] as const
+  ).map(item),
+  ...(['nav', 'context', 'view-as', 'view-as-fixed'] as const).map(divider),
 ]
 
 export const captured: readonly KitFamily[] = []
