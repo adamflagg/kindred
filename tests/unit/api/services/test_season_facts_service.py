@@ -665,6 +665,17 @@ async def test_a_holder_carries_forward_over_two_seasons() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_duplicate_marks_its_own_season_only_and_never_carries_forward() -> None:
+    """A `duplicate` is a second copy of a session in that one season, not a holder: CampMinder reuses the id for the
+    real session next season (a teen winter retreat marked duplicate one season runs the next with no row of its
+    own), so carrying it would hide a running session."""
+    pb = _holder_pb([_lrow(2026, 9100001, "duplicate")], [_ses(2026, 9100001, "teen"), _ses(2027, 9100001, "teen")])
+    repo = SeasonFactsRepository(pb)
+    assert await repo.fetch_holder_cm_ids(2027) == frozenset()
+    assert await repo.fetch_holder_cm_ids(2026) == frozenset({9100001})
+
+
+@pytest.mark.asyncio
 async def test_a_reused_id_of_another_type_does_not_carry_a_holder() -> None:
     pb = _holder_pb(
         [_lrow(2026, 9100001, "placeholder")], [_ses(2026, 9100001, "other"), _ses(2027, 9100001, "family")]

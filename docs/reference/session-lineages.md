@@ -80,11 +80,12 @@ file does not stop an older build.
 name a session of any type (a holder session that never takes a price, say, even
 when it is not a lineage type), and the check script does not flag them there. A
 marker row for a year also keeps that session off Manage › Registration's price
-table. That marker carries forward: a session with no row of its own in a season
-is still a holder there when last season's session with the same CampMinder id
-and the same session type was one, and so on back. A row of its own in a season
-(any role) ends the chain, and so does a season where the id is missing or its
-type changed.
+table. A `placeholder` marker carries forward: a session with no row of its own
+in a season is still a holder there when last season's session with the same
+CampMinder id and the same session type was a placeholder, and so on back. A row
+of its own in a season (any role) ends the chain, and so does a season where the
+id is missing or its type changed. A `duplicate` marks its own season only and
+never carries: CampMinder reuses the id for the real session the next season.
 
 ### `lineage_season`
 
