@@ -571,7 +571,9 @@ def test_flags_copied_secret_under_a_token_key_it_does_not_know(tmp_path, scan_m
 # ---------------------------------------------------------------------------
 
 
-def _make_db_with_sessions(path: Path, *, cm_id: int, parent_id: int = 0, config_key: str = "", fee: int = 5000):
+def _make_db_with_sessions(
+    path: Path, *, cm_id: int, parent_id: int = 0, config_key: str = "", fee: int = 5000
+) -> None:
     conn = sqlite3.connect(path)
     conn.execute("CREATE TABLE camp_sessions (id TEXT PRIMARY KEY, cm_id NUMERIC, parent_id NUMERIC)")
     conn.execute("INSERT INTO camp_sessions VALUES ('s1', ?, ?)", (cm_id, parent_id))
