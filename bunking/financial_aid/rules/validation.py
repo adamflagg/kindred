@@ -730,15 +730,15 @@ def _check_cost(rules: AidRules, context: ValidationContext | None, issues: _Iss
                 else f"any of its {len(per_person)} per-person sessions"
             )
             code, path = "family_rate_missing", "cost.family_rates"
-            message = f"{label}: no per-person rates for {its} ({names})"
+            message = f"{label}: no per-person fee for {its} ({names})"
         elif missing_pp == missing:
             code, path, message = (
                 "family_rate_missing",
                 "cost.family_rates",
-                f"{label}: no per-person rates for {names}",
+                f"{label}: no per-person fee for {names}",
             )
         elif not missing_pp:
-            code, path, message = "tuition_missing", "cost.tuition", f"{label}: no tuition for {names}"
+            code, path, message = "tuition_missing", "cost.tuition", f"{label}: no fee for {names}"
         else:
             code, path, message = "price_missing", "cost", f"{label}: no fee for {names}"
         issues.warn("cost", code, path, message, missing)

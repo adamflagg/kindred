@@ -106,7 +106,7 @@ def test_a_missing_family_rate_names_the_session_by_its_name_not_its_id() -> Non
 
 def test_a_missing_tuition_names_the_session_by_its_name_when_known() -> None:
     cost = resolve_cost(req(session_cm_id=1000999, session_name="Session 9"), fictional_rules())
-    assert cost.missing == "no tuition for Session 9"
+    assert cost.missing == "no fee for Session 9"
 
 
 def test_a_typed_program_needs_an_override() -> None:

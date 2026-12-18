@@ -132,13 +132,13 @@ def test_e3_income_below_first_band_is_kept() -> None:
 def test_e4_cost_unknown_hold_capitalises_the_cause() -> None:
     rules = with_lever(fictional_rules(), "awards.minimum_when_cost_unknown", False)
     assert _messages(_calc(rules, session_cm_id=1000999))["cost_unknown"] == (
-        "No tuition for session 1000999; Round 1 cannot be computed"
+        "No fee for session 1000999; Round 1 cannot be computed"
     )
 
 
 def test_e5_cost_unknown_note_capitalises_the_cause() -> None:
     assert _messages(_calc(session_cm_id=1000999))["cost_unknown"] == (
-        "No tuition for session 1000999; the minimum award was used"
+        "No fee for session 1000999; the minimum award was used"
     )
 
 

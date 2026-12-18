@@ -63,7 +63,7 @@ def resolve_cost(request: RequestInputs, rules: AidRules) -> CostResolution:
         if price is None and request.ag_parent_cm_id is not None:
             price = rules.cost.tuition.get(request.ag_parent_cm_id)  # no own price: the AG parent's (spec §8)
         if price is None:
-            return _unknown(f"no tuition for {_session_words(request)}")
+            return _unknown(f"no fee for {_session_words(request)}")
         return CostResolution(amount=price, source="catalog")
     if program.cost_source == "per_person":
         return _per_person(request, rules)

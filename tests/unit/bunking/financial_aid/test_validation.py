@@ -700,7 +700,7 @@ def test_a_missing_tuition_names_the_group_and_the_sessions_and_carries_their_id
     )
     context = _named((1000101, "Session One"), (1000102, "Session Two"))
     issue = next(i for i in validate_rules(rules, context).warnings if i.code == "tuition_missing")
-    assert issue.message == "Camp: no tuition for Session One and Session Two"
+    assert issue.message == "Camp: no fee for Session One and Session Two"
     assert (issue.session_cm_ids, issue.path) == ([1000101, 1000102], "cost.tuition")
 
 
@@ -714,7 +714,7 @@ def test_three_names_join_with_commas_and_and_an_unnamed_session_falls_back_to_i
     )
     context = _named((1000101, "Session One"), (1000102, "Session Two"), (1000123, None))
     message = next(i.message for i in validate_rules(rules, context).warnings if i.code == "tuition_missing")
-    assert message == "Camp: no tuition for Session One, Session Two and session 1000123"
+    assert message == "Camp: no fee for Session One, Session Two and session 1000123"
 
 
 def test_more_than_five_names_read_as_the_first_three_and_a_count() -> None:
@@ -727,13 +727,13 @@ def test_more_than_five_names_read_as_the_first_three_and_a_count() -> None:
         },
     )
     message = next(i.message for i in validate_rules(rules).warnings if i.code == "tuition_missing")
-    assert message == "Camp: no tuition for session 1000101, session 1000102, session 1000131 and 3 more"
+    assert message == "Camp: no fee for session 1000101, session 1000102, session 1000131 and 3 more"
 
 
 def test_without_a_context_every_missing_session_is_named_by_its_id() -> None:
     rules = with_lever(fictional_rules(), "cost.tuition", {"1000101": "2000"})
     message = next(i.message for i in validate_rules(rules).warnings if i.code == "tuition_missing")
-    assert message.startswith("Camp: no tuition for session 1000102")
+    assert message.startswith("Camp: no fee for session 1000102")
     assert "[" not in message
 
 
@@ -742,14 +742,14 @@ def test_a_group_whose_only_per_person_session_has_no_rate_says_so() -> None:
     issue = next(
         i for i in validate_rules(rules, _named((1000201, "Session Three"))).warnings if i.code == "family_rate_missing"
     )
-    assert issue.message == "Weekends: no per-person rates for its one per-person session (Session Three)"
+    assert issue.message == "Weekends: no per-person fee for its one per-person session (Session Three)"
     assert issue.session_cm_ids == [1000201]
 
 
 def test_some_per_person_sessions_missing_are_named() -> None:
     rules = with_levers(fictional_rules(), {"programs.family_camp.session_cm_ids": [1000201, 1000202]})
     issue = next(i for i in validate_rules(rules).warnings if i.code == "family_rate_missing")
-    assert issue.message == "Weekends: no per-person rates for session 1000202"
+    assert issue.message == "Weekends: no per-person fee for session 1000202"
 
 
 def test_a_group_with_no_running_session_priced_says_no_price_yet() -> None:
@@ -808,7 +808,7 @@ def test_a_typed_program_never_needs_a_price() -> None:
 def test_a_session_type_claim_counts_toward_its_group() -> None:
     context = _context(SessionRef(cm_id=1000777, session_type="main", name="Session Nine"))
     issue = next(i for i in validate_rules(fictional_rules(), context).warnings if i.code == "tuition_missing")
-    assert issue.message == "Camp: no tuition for Session Nine"
+    assert issue.message == "Camp: no fee for Session Nine"
 
 
 def test_an_ag_session_with_a_parent_is_never_listed_as_missing_tuition() -> None:

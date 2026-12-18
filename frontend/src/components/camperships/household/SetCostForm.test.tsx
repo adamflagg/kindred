@@ -43,12 +43,12 @@ function renderClear(over: Parameters<typeof gridRow>[0]) {
 }
 
 describe('SetCostForm (cost override v2)', () => {
-  it('says what saving does, against the catalog price', async () => {
+  it('says what saving does, against the catalog fee', async () => {
     renderSet({ rules_cost: 6695, rules_cost_from: 'catalog' })
     expect(screen.getByText('Type the cost to see it here')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Cost'), '1275')
     expect(screen.getByTestId('set-cost-lead')).toHaveTextContent(
-      '$1,275 instead of $6,695, the catalog price'
+      '$1,275 instead of $6,695, the catalog fee'
     )
     expect(
       screen.getByText('Rounds not yet posted are worked out again on this cost.')
@@ -65,7 +65,7 @@ describe('SetCostForm (cost override v2)', () => {
     renderSet({ rules_cost: 1700, rules_cost_from: 'per_person' })
     await userEvent.type(screen.getByLabelText('Cost'), '1275')
     expect(screen.getByTestId('set-cost-lead')).toHaveTextContent(
-      '$1,275 instead of $1,700, from the per-person rates'
+      '$1,275 instead of $1,700, from the per-person fee'
     )
   })
 
@@ -219,17 +219,17 @@ describe('ClearCostForm', () => {
     expect(screen.getByText(/A round is already posted/)).toHaveClass('text-amber-700')
   })
 
-  it('clears back to the catalog price, or to no price yet', () => {
+  it('clears back to the catalog fee, or to no price yet', () => {
     renderClear({ rules_cost: 6695, rules_cost_from: 'catalog' })
     expect(screen.getByTestId('clear-cost-lead')).toHaveTextContent(
-      'Back to $6,695, the catalog price'
+      'Back to $6,695, the catalog fee'
     )
   })
 
   it('names the per-person rates, and no price yet', () => {
     renderClear({ rules_cost: 1700, rules_cost_from: 'per_person' })
     expect(screen.getByTestId('clear-cost-lead')).toHaveTextContent(
-      'Back to $1,700, from the per-person rates'
+      'Back to $1,700, from the per-person fee'
     )
   })
 
