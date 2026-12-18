@@ -32,12 +32,7 @@ function addsUp(t: ApiAidHouseholdTotals, grants: number | null): boolean {
     return false
   // OD-36 = B: the excess of aid over cost is named in the note under the band, so the equation is still drawn.
   const over = toCents(t.aid_over_cost ?? 0)
-  // A full-cost type's extra is part of the camp's award, so it adds to what the aid and grants cover (CS-5).
-  const extra = toCents(t.award_extra ?? 0)
-  return (
-    toCents(t.cost) - toCents(t.decided) - toCents(grants) + over + extra ===
-    toCents(t.family_share)
-  )
+  return toCents(t.cost) - toCents(t.decided) - toCents(grants) + over === toCents(t.family_share)
 }
 
 /**
@@ -112,12 +107,6 @@ export function HouseholdTotals({
           {totals.family_share === 0
             ? `aid is ${formatMoney(overCost)} over cost, so the share is shown as $0`
             : `aid is ${formatMoney(overCost)} over cost where it passes a request's cost, so those shares are shown as $0`}
-        </p>
-      )}
-      {(totals.award_extra ?? 0) > 0 && (
-        <p className="text-forest-200 text-[11px]">
-          includes {formatMoney(totals.award_extra ?? 0)} extra in the{' '}
-          {totals.award_extra_label ?? 'award type'} award
         </p>
       )}
       {beyond > 0 && (
