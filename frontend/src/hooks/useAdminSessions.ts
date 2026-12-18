@@ -6,16 +6,10 @@ import { queryKeys, userDataOptions } from '../utils/queryKeys'
 import { useAuth } from '../contexts/AuthContext'
 import { liveOnly } from '../utils/retired'
 import {
-  SUMMER_CAMP_TYPES,
-  TEEN_PROGRAM_TYPES,
   getSummerWindow,
-  isSummerTeenSession,
-  isTeenProgram,
+  registrationSection,
+  type RegistrationSection,
 } from '../utils/sessionTypePredicates'
-
-// Camp + quest + teen programs. Teens are window-gated below so off-season
-// scit/tli (fall Family-Camp CIT, year-round Teen Interns) never reach the table.
-const ADMIN_SESSION_TYPES: readonly string[] = [...SUMMER_CAMP_TYPES, ...TEEN_PROGRAM_TYPES]
 
 /** A camp_sessions row as the table reads it. */
 export type AdminSession = Record<string, unknown> & {
@@ -25,48 +19,33 @@ export type AdminSession = Record<string, unknown> & {
   start_date: string
   end_date: string
   retired_at?: string | null
-  /** True for a session the table shows only because an approved aid program claims it: price inputs, no goal. */
-  aidOnly?: true
 }
 
+/** An AdminSession with the Manage > Registration section it is listed under. */
+export type AdminSessionWithSection = AdminSession & { section: RegistrationSection }
+
 /**
- * The sessions Manage › Registration shows: camp, quest and in-window teen sessions (as before), plus every session
- * an approved aid program claims this season (`claimed`: the cm_ids the season-facts read marks `aid_claimed`, which
- * the server works out from the approved programs with validation's own rule). Claimed sessions outside the table's
- * own list (Family Camp weekends, a session CampMinder no longer returns, an off-season teen session) come back
- * flagged `aidOnly`.
+ * Every session Manage > Registration lists: all session types, live (not retired), and not on the season's
+ * not-running list (`notRunning`: the cm_ids the season-facts read marks `not_running`; undefined removes none).
+ * Each carries its `section` (utils/sessionTypePredicates `registrationSection`).
  *
- * The read is the year's whole `camp_sessions` and the shaping is a `select`, so the key stays one per year and the
- * claims only change what is picked from it.
+ * The read is the year's whole `camp_sessions` and the shaping is a `select`, so the key stays one per year.
  */
-export function useAdminSessions(year: number, claimed?: ReadonlySet<number>) {
+export function useAdminSessions(year: number, notRunning?: ReadonlySet<number>) {
   const { isLoading } = useAuth()
 
   const select = useCallback(
-    (all: AdminSession[]): AdminSession[] => {
-      const sessions = all.filter((s) => ADMIN_SESSION_TYPES.includes(s.session_type))
+    (all: AdminSession[]): AdminSessionWithSection[] => {
       // The window is a fact about the season, so every main bounds it, retired or not. Only then is a session
       // CampMinder no longer returns hidden: the table offers sessions to configure (PERSON-RETIRE, OD-08 "the
       // mix"; utils/retired.ts).
-      const summerWindow = getSummerWindow(sessions)
-      const gated = liveOnly(sessions).filter(
-        (s) =>
-          !isTeenProgram(s as { session_type?: string | null }) ||
-          isSummerTeenSession(
-            s as { session_type?: string | null; start_date?: string; end_date?: string },
-            summerWindow
-          )
+      const summerWindow = getSummerWindow(all)
+      const running = liveOnly(all).filter((s) => !notRunning?.has(s.cm_id))
+      return sortSessionsByDate(
+        running.map((s) => ({ ...s, section: registrationSection(s, summerWindow) }))
       )
-      const onTable = new Set(gated.map((s) => s.cm_id))
-      const extra: AdminSession[] =
-        claimed === undefined
-          ? []
-          : all
-              .filter((s) => !onTable.has(s.cm_id) && claimed.has(s.cm_id))
-              .map((s) => ({ ...s, aidOnly: true as const }))
-      return sortSessionsByDate([...gated, ...extra])
     },
-    [claimed]
+    [notRunning]
   )
 
   return useQuery({

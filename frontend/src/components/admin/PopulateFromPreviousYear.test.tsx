@@ -52,16 +52,14 @@ const priceRow = (
   extra: {
     family_rate_standard?: number | null
     family_rate_infant?: number | null
-    aid_claimed?: boolean
-    per_person?: boolean
+    not_running?: boolean
   } = {}
 ) => ({
   cm_id,
   price,
   family_rate_standard: extra.family_rate_standard ?? null,
   family_rate_infant: extra.family_rate_infant ?? null,
-  aid_claimed: extra.aid_claimed ?? false,
-  per_person: extra.per_person ?? false,
+  not_running: extra.not_running ?? false,
 })
 
 /** Serve GET /api/season-facts/{year}: last year priced, this year blank unless `current` says otherwise. */
@@ -944,33 +942,38 @@ describe('PopulateFromPreviousYear', () => {
     expect(putCalls()).toHaveLength(0)
   })
 
-  it("import carries last year's Family Camp rates as a pair, for an aid-claimed session", async () => {
-    // A Family Camp weekend is neither a summer nor a teen type: it reaches the preview only because last year's
-    // season facts mark it aid-claimed.
-    setupMocks({
-      prevOtherSessions: [
-        { cm_id: 4001, name: 'Family Weekend', session_type: 'family', year: 2025 },
-        { cm_id: 4002, name: 'Unclaimed Weekend', session_type: 'family', year: 2025 },
-      ],
-      curOtherSessions: [
-        { cm_id: 4001, name: 'Family Weekend', session_type: 'family', year: 2026 },
-        { cm_id: 4002, name: 'Unclaimed Weekend', session_type: 'family', year: 2026 },
-      ],
-    })
+  it("import carries every section's prices, shaped by the session's type, and skips a not-running target", async () => {
+    const other = (year: number) => [
+      { cm_id: 4001, name: 'Family Weekend 1', session_type: 'family', year },
+      { cm_id: 4002, name: 'Family Weekend 2', session_type: 'family', year },
+      { cm_id: 4003, name: 'Adult Weekend', session_type: 'adult', year },
+      { cm_id: 4004, name: 'Bar Mitzvah Weekend', session_type: 'bmitzvah', year },
+      { cm_id: 4005, name: 'Winter Retreat', session_type: 'teen', year },
+      { cm_id: 4006, name: 'Cancelled Weekend', session_type: 'adult', year },
+    ]
+    setupMocks({ prevOtherSessions: other(2025), curOtherSessions: other(2026) })
     serveFacts({
       previous: [
         priceRow(1001, 3400),
         priceRow(1002, 6800),
-        priceRow(4001, null, {
-          family_rate_standard: 450,
-          family_rate_infant: 120,
-          aid_claimed: true,
-          per_person: true,
-        }),
-        // Priced, but no program claims it: not carried.
+        priceRow(4001, null, { family_rate_standard: 450, family_rate_infant: 120 }),
+        // A price on a family session cannot be carried (the server takes rates there): skipped.
         priceRow(4002, 999),
+        priceRow(4003, 300),
+        priceRow(4004, 250),
+        priceRow(4005, 700),
+        priceRow(4006, 310),
       ],
-      current: [priceRow(1001), priceRow(1002), priceRow(4001), priceRow(4002)],
+      current: [
+        priceRow(1001),
+        priceRow(1002),
+        priceRow(4001),
+        priceRow(4002),
+        priceRow(4003),
+        priceRow(4004),
+        priceRow(4005),
+        priceRow(4006, null, { not_running: true }),
+      ],
     })
     mockCreate.mockResolvedValue({ id: 'new_rec' })
     const user = userEvent.setup()
@@ -980,18 +983,23 @@ describe('PopulateFromPreviousYear', () => {
     await waitFor(() => expect(screen.getByText(/populate from 2025/i)).toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: /preview/i }))
     expect(await screen.findByRole('heading', { name: /session prices/i })).toBeInTheDocument()
-    expect(screen.getByText('Family Weekend')).toBeInTheDocument()
-    expect(screen.queryByText('Unclaimed Weekend')).toBeNull()
+    expect(screen.getByText('Family Weekend 1')).toBeInTheDocument()
+    expect(screen.queryByText('Family Weekend 2')).toBeNull()
+    expect(screen.queryByText('Cancelled Weekend')).toBeNull()
     await user.click(await screen.findByRole('button', { name: /^apply/i }))
 
     await waitFor(() => expect(putCalls()).toHaveLength(1))
     const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
       prices: unknown[]
     }
+    const none = { family_rate_standard: null, family_rate_infant: null }
     expect(body.prices).toEqual([
-      { cm_id: 1001, price: 3400, family_rate_standard: null, family_rate_infant: null },
-      { cm_id: 1002, price: 6800, family_rate_standard: null, family_rate_infant: null },
+      { cm_id: 1001, price: 3400, ...none },
+      { cm_id: 1002, price: 6800, ...none },
       { cm_id: 4001, price: null, family_rate_standard: 450, family_rate_infant: 120 },
+      { cm_id: 4003, price: 300, ...none },
+      { cm_id: 4004, price: 250, ...none },
+      { cm_id: 4005, price: 700, ...none },
     ])
   })
 })

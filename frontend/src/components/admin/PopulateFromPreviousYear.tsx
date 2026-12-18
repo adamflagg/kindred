@@ -26,7 +26,7 @@ import {
   type PreviewRegDateItem,
   type PreviewSessionItem,
 } from './populateUtils'
-import { SUMMER_CAMP_TYPES, TEEN_PROGRAM_TYPES } from '../../utils/sessionTypePredicates'
+import { SUMMER_CAMP_TYPES } from '../../utils/sessionTypePredicates'
 import { liveOnly } from '../../utils/retired'
 
 function useSummerSessions(year: number) {
@@ -152,10 +152,9 @@ export function PopulateFromPreviousYear() {
 
     const matches = matchSessions(curSessionData, prevSessionData)
 
-    // Prices live on every session, so they match over more than the summer list: last year's summer and teen
-    // sessions, plus every session last year's season facts mark aid-claimed (Family Camp weekends and the like,
-    // whose rates import carries as a pair). They match this year's live sessions, whatever their type, by cm_id
-    // then by canonical name and type.
+    // Prices live on every session, so they match over more than the summer list: last year's sessions of every
+    // type (retired or not, as a source) against this year's live sessions that are not on the not-running list,
+    // by cm_id then by canonical name and type. buildPreview shapes each carried row by the target's type.
     const sessionData = (rows: readonly unknown[]): SessionData[] =>
       rows.map((s) => {
         const rec = s as Record<string, unknown>
@@ -166,14 +165,13 @@ export function PopulateFromPreviousYear() {
           year: rec['year'] as number,
         }
       })
-    const claimedLastYear = new Set(
-      (prevFacts?.prices ?? []).filter((p) => p.aid_claimed).map((p) => p.cm_id)
+    const notRunningThisYear = new Set(
+      (curFacts?.prices ?? []).filter((p) => p.not_running).map((p) => p.cm_id)
     )
-    const pricedTypes: readonly string[] = [...SUMMER_CAMP_TYPES, ...TEEN_PROGRAM_TYPES]
-    const previousPriced = sessionData(prevAllSessions ?? []).filter(
-      (s) => pricedTypes.includes(s.session_type) || claimedLastYear.has(s.cm_id)
+    const priceTargets = sessionData(liveOnly(curAllSessions ?? [])).filter(
+      (s) => !notRunningThisYear.has(s.cm_id)
     )
-    const priceMatches = matchSessions(sessionData(liveOnly(curAllSessions ?? [])), previousPriced)
+    const priceMatches = matchSessions(priceTargets, sessionData(prevAllSessions ?? []))
 
     return buildPreview(
       matches,

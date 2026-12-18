@@ -704,3 +704,50 @@ describe('buildPreview prices', () => {
     expect(result.summary.toCreate).toBe(0)
   })
 })
+
+describe('buildPreview prices are shaped by the current session type', () => {
+  const price = (
+    cm_id: number,
+    p: number | null = null,
+    std: number | null = null,
+    infant: number | null = null
+  ): SessionPriceRow => ({
+    cm_id,
+    price: p,
+    family_rate_standard: std,
+    family_rate_infant: infant,
+  })
+  const same = (cm_id: number, type: string): SessionMatch => ({
+    currentSession: makeSession(cm_id, `Session ${cm_id}`, type, 2026),
+    previousSession: makeSession(cm_id, `Session ${cm_id}`, type, 2025),
+    matchType: 'cm_id',
+  })
+  const run = (type: string, previous: SessionPriceRow) =>
+    buildPreview([same(7001, type)], [], [], [], [], [], [], 2026, {
+      previous: [previous],
+      current: [price(7001)],
+      locked: false,
+    }).priceItems
+
+  it.each(['adult', 'family_adult', 'bmitzvah', 'teen', 'scit', 'other'])(
+    'a %s target carries only the price, never rates',
+    (type) => {
+      const items = run(type, price(7001, 900, 440, 110))
+      expect(items.map((i) => i.previous)).toEqual([
+        { price: 900, family_rate_standard: null, family_rate_infant: null },
+      ])
+    }
+  )
+
+  it('a family target carries only the two rates, never a price', () => {
+    const items = run('family', price(7001, 900, 440, 110))
+    expect(items.map((i) => i.previous)).toEqual([
+      { price: null, family_rate_standard: 440, family_rate_infant: 110 },
+    ])
+  })
+
+  it('skips a family target whose last year held only a price, and another type whose last year held only rates', () => {
+    expect(run('family', price(7001, 900))).toEqual([])
+    expect(run('adult', price(7001, null, 440, 110))).toEqual([])
+  })
+})

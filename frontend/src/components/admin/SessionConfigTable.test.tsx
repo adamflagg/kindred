@@ -21,8 +21,8 @@ vi.mock('../../hooks/useCurrentYear', () => ({
   useCurrentYear: () => ({ currentYear: 2026 }),
 }))
 
-// Prices read and write through the season-facts endpoint (fetchWithAuth), which also says which sessions an
-// approved aid program claims (`aid_claimed`, `per_person`), so the screen reads no aid rules of its own.
+// Prices read and write through the season-facts endpoint (fetchWithAuth), which also says which sessions are not
+// running this year (`not_running`), so the screen reads no aid rules of its own.
 const { mockFetchWithAuth } = vi.hoisted(() => ({ mockFetchWithAuth: vi.fn() }))
 vi.mock('../../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({
@@ -40,20 +40,18 @@ interface PriceRow {
   price: number | null
   family_rate_standard: number | null
   family_rate_infant: number | null
-  aid_claimed: boolean
-  per_person: boolean
+  not_running: boolean
 }
 const priceRow = (
   cm_id: number,
   price: number | null = null,
-  claim: { aid_claimed?: boolean; per_person?: boolean } = {}
+  extra: { not_running?: boolean } = {}
 ): PriceRow => ({
   cm_id,
   price,
   family_rate_standard: null,
   family_rate_infant: null,
-  aid_claimed: claim.aid_claimed ?? false,
-  per_person: claim.per_person ?? false,
+  not_running: extra.not_running ?? false,
 })
 
 /** Serve GET /api/season-facts/2026; a PUT answers with the same facts. */
@@ -124,7 +122,7 @@ const mockSessions = [
     year: 2026,
     parent_id: null,
   },
-  // Not on the table unless an approved aid program claims them.
+  // Every running session is listed; this one is a Family Camp weekend.
   {
     cm_id: 4001,
     name: 'Family Weekend',
@@ -1038,8 +1036,8 @@ describe('SessionConfigTable', () => {
       expect(document.getElementById('col-cap-override')).toHaveTextContent('Cap. Override')
       expect(document.getElementById('col-participant-goal')).toHaveTextContent('Participant Goal')
       expect(document.getElementById('col-price')).toHaveTextContent('Price')
-      expect(document.getElementById('col-family-standard')).toHaveTextContent(/standard/)
-      expect(document.getElementById('col-family-infant')).toHaveTextContent(/infant/)
+      expect(document.getElementById('col-family-person-fee')).toHaveTextContent('Person fee')
+      expect(document.getElementById('col-family-infant-fee')).toHaveTextContent('Infant fee')
     })
 
     it('session name cells are row headers with id attributes', async () => {
@@ -1183,15 +1181,17 @@ describe('SessionConfigTable prices', () => {
     const user = userEvent.setup()
     serveFacts({
       locked: false,
-      prices: [priceRow(1001, 3500), priceRow(4001, null, { aid_claimed: true, per_person: true })],
+      prices: [priceRow(1001, 3500), priceRow(4001)],
     })
     loadTable()
-    const standard = await screen.findByRole('spinbutton', { name: /Family Weekend.*standard/i })
-    const infant = screen.getByRole('spinbutton', { name: /Family Weekend.*infant/i })
-    // A per-person row has the two rates and no single price.
+    const standard = await screen.findByRole('spinbutton', { name: /Family Weekend.*Person fee/i })
+    const infant = screen.getByRole('spinbutton', { name: /Family Weekend.*Infant fee/i })
+    // A Family Camp row has the two rates and no single price.
     expect(screen.queryByRole('spinbutton', { name: /Family Weekend.*Price/ })).toBeNull()
     // An ordinary row has one price and no rates.
-    expect(screen.queryByRole('spinbutton', { name: /Taste of Camp.*standard/i })).toBeNull()
+    expect(
+      screen.queryByRole('spinbutton', { name: /Taste of Camp.*(Person|Infant) fee/i })
+    ).toBeNull()
 
     await user.type(standard, '450')
     expect(screen.getByText(/both rates, or neither/i)).toBeInTheDocument()
@@ -1261,42 +1261,26 @@ describe('SessionConfigTable prices', () => {
     expect(putCalls()).toHaveLength(0)
   })
 
-  it('aid-only sessions appear with only the price columns', async () => {
+  it('lists a retired session nowhere and a not-running session nowhere', async () => {
     serveFacts({
       locked: false,
-      prices: [
-        priceRow(1001, 3500),
-        priceRow(1004, null, { aid_claimed: true }),
-        priceRow(4001, null, { aid_claimed: true, per_person: true }),
-      ],
-    })
-    loadTable()
-    await screen.findByText('Family Weekend')
-    expect(screen.getByText('Session 4')).toBeInTheDocument()
-    // No grade selects, no capacity override, no participant goal on an aid-only row.
-    for (const name of ['Family Weekend', 'Session 4']) {
-      expect(screen.queryByRole('combobox', { name: new RegExp(name) })).toBeNull()
-      expect(screen.queryByRole('spinbutton', { name: new RegExp(`${name}.*Cap`) })).toBeNull()
-      expect(
-        screen.queryByRole('spinbutton', { name: new RegExp(`${name}.*Participant Goal`) })
-      ).toBeNull()
-    }
-    // The retired main takes one price; the Family Camp weekend takes its two rates.
-    expect(screen.getByRole('spinbutton', { name: /Session 4.*Price/ })).toBeInTheDocument()
-    expect(
-      screen.getByRole('spinbutton', { name: /Family Weekend.*standard/i })
-    ).toBeInTheDocument()
-  })
-
-  it('leaves a session no program claims off the table', async () => {
-    // Only the table's own session is claimed; the other rows exist but no program claims them.
-    serveFacts({
-      locked: false,
-      prices: [priceRow(1001, 3500, { aid_claimed: true }), priceRow(1004), priceRow(4001)],
+      prices: [priceRow(1001, 3500), priceRow(4001, null, { not_running: true })],
     })
     loadTable()
     await screen.findByText('Taste of Camp')
     expect(screen.queryByText('Family Weekend')).toBeNull()
     expect(screen.queryByText('Session 4')).toBeNull()
+  })
+
+  it('lists a running family session with its fee inputs and no grades or goal', async () => {
+    loadTable()
+    await screen.findByText('Family Weekend')
+    expect(screen.queryByRole('combobox', { name: /Family Weekend/ })).toBeNull()
+    expect(
+      screen.queryByRole('spinbutton', { name: /Family Weekend.*Participant Goal/ })
+    ).toBeNull()
+    expect(
+      screen.getByRole('spinbutton', { name: /Family Weekend.*Person fee/ })
+    ).toBeInTheDocument()
   })
 })

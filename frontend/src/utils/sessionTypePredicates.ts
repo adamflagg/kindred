@@ -354,6 +354,62 @@ export function isSummerTeenSession(
 }
 
 // ============================================================================
+// Manage > Registration sections
+// ============================================================================
+
+/** The sections Manage > Registration groups every running session into. */
+export type RegistrationSection =
+  'camp' | 'quest' | 'ag' | 'teen' | 'family' | 'adult' | 'downTheMountain'
+
+/**
+ * The section of Manage > Registration a session belongs to. scit/tli count as Teen programs only inside the
+ * summer window (`window`, from getSummerWindow); outside it they are year-round programs, so Down the Mountain.
+ * A string that is not a known literal also goes to Down the Mountain rather than disappearing from the table.
+ */
+export function registrationSection(
+  session: { session_type?: string | null; start_date?: string; end_date?: string },
+  window: [string, string] | null
+): RegistrationSection {
+  const t = session.session_type as SessionTypeLiteral | null | undefined
+  switch (t) {
+    case 'main':
+    case 'embedded':
+      return 'camp'
+    case 'quest':
+      return 'quest'
+    case 'ag':
+      return 'ag'
+    case 'teen':
+      return 'teen'
+    case 'scit':
+    case 'tli':
+      return isSummerTeenSession(session, window) ? 'teen' : 'downTheMountain'
+    case 'family':
+      return 'family'
+    case 'adult':
+    case 'family_adult':
+      return 'adult'
+    case 'bmitzvah':
+    case 'school':
+    case 'hebrew':
+    case 'other':
+      return 'downTheMountain'
+    case null:
+    case undefined:
+      return 'downTheMountain'
+    default:
+      // A value outside the known literals (never `never` at runtime) still lists, under Down the Mountain.
+      assertNeverSessionTypeLoose(t)
+      return 'downTheMountain'
+  }
+}
+
+/** Compile-time exhaustiveness for registrationSection without throwing on an unknown runtime string. */
+function assertNeverSessionTypeLoose(_x: never): void {
+  // intentionally empty: see registrationSection
+}
+
+// ============================================================================
 // Re-export Session type for convenience (consumers can import from one place)
 // ============================================================================
 export type { Session }

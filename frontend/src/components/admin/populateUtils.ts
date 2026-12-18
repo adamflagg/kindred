@@ -70,7 +70,7 @@ export interface PreviewPriceItem {
 
 /** What the price half of the preview reads: both years' season facts, and whether this year's lock holds. */
 export interface PricesInput {
-  /** Matches over summer AND teen sessions (prices live on every session). Default: the grade/budget matches. */
+  /** Matches over sessions of every type (prices live on every session). Default: the grade/budget matches. */
   matches?: SessionMatch[]
   previous: SessionPriceRow[]
   current: SessionPriceRow[]
@@ -131,6 +131,24 @@ function carriedBudgetValue(value: unknown): { participant_goal: number } | null
 const hasPrice = (r: Omit<SessionPriceRow, 'cm_id'> | undefined): boolean =>
   r !== undefined &&
   (r.price !== null || r.family_rate_standard !== null || r.family_rate_infant !== null)
+
+/**
+ * A price row as the target session's type takes it: Family Camp holds the two per-person rates and no price, every
+ * other type holds a price and no rates. The server refuses the other shapes (a price on a family session, rates
+ * anywhere else), so import never sends one.
+ */
+function shapedFor(
+  sessionType: string,
+  r: Omit<SessionPriceRow, 'cm_id'> | undefined
+): Omit<SessionPriceRow, 'cm_id'> {
+  if (sessionType === 'family')
+    return {
+      price: null,
+      family_rate_standard: r?.family_rate_standard ?? null,
+      family_rate_infant: r?.family_rate_infant ?? null,
+    }
+  return { price: r?.price ?? null, family_rate_standard: null, family_rate_infant: null }
+}
 
 // ── Registration date field labels ───────────────────────────────────
 
@@ -363,19 +381,16 @@ export function buildPreview(
     const curByCmId = new Map(prices.current.map((r) => [r.cm_id, r]))
     for (const m of prices.matches ?? matches) {
       if (!m.previousSession || m.matchType === 'unmatched') continue
-      const previous = prevByCmId.get(m.previousSession.cm_id)
-      if (previous === undefined || !hasPrice(previous)) continue
+      const targetType = m.currentSession.session_type
+      const previous = shapedFor(targetType, prevByCmId.get(m.previousSession.cm_id))
+      if (!hasPrice(previous)) continue
       priceItems.push({
         sessionName: m.currentSession.name,
         matchType: m.matchType,
         previousSessionName: m.matchType === 'alias' ? m.previousSession.name : null,
-        previous: {
-          price: previous.price,
-          family_rate_standard: previous.family_rate_standard,
-          family_rate_infant: previous.family_rate_infant,
-        },
+        previous,
         targetCmId: m.currentSession.cm_id,
-        existing: hasPrice(curByCmId.get(m.currentSession.cm_id)),
+        existing: hasPrice(shapedFor(targetType, curByCmId.get(m.currentSession.cm_id))),
       })
     }
   }
