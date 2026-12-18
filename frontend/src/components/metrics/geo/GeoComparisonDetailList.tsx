@@ -15,7 +15,7 @@ import { mergeDataForComparison } from '../../../utils/comparisonUtils'
 import type { GeoCategoryExtended } from './geoCategory'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { useTableSort } from '../../../hooks/useTableSort'
-import { MetricSortHeader } from '../MetricSortHeader'
+import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TableExportButtons } from '../TableExportButtons'
 import { csvFilename } from '../exportFilename'
 import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../../utils/priorityDay'
@@ -137,7 +137,7 @@ export function GeoComparisonDetailList({
             <table className="w-full text-sm">
               <thead className="bg-muted sticky top-0 z-10">
                 <tr className="border-border border-b">
-                  <MetricSortHeader
+                  <TableSortHeader
                     bare
                     label={singular}
                     align="left"
@@ -145,21 +145,21 @@ export function GeoComparisonDetailList({
                     onSort={() => sort.toggle('name')}
                     className="text-muted-foreground px-4 py-2 text-left font-medium"
                   />
-                  <MetricSortHeader
+                  <TableSortHeader
                     bare
                     label={String(primaryYear)}
                     direction={sort.direction('primary')}
                     onSort={() => sort.toggle('primary')}
                     className="text-muted-foreground w-20 px-4 py-2 text-right font-medium"
                   />
-                  <MetricSortHeader
+                  <TableSortHeader
                     bare
                     label={String(compareYear)}
                     direction={sort.direction('compare')}
                     onSort={() => sort.toggle('compare')}
                     className="text-muted-foreground w-20 px-4 py-2 text-right font-medium"
                   />
-                  <MetricSortHeader
+                  <TableSortHeader
                     bare
                     label="Change"
                     direction={sort.direction('change')}

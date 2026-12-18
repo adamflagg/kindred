@@ -22,7 +22,7 @@ import {
   type YearRow,
 } from './yearByYearRows'
 import { changeArrow, formatSignedPoints } from '../../utils/retentionCompare'
-import { MetricSortHeader } from './MetricSortHeader'
+import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
 
@@ -195,7 +195,7 @@ export function YearByYearTable({
   const newest = natural.at(-1)?.year ?? 0
 
   const h = (label: string, field: Field, align: 'left' | 'right' = 'right', mark?: number) => (
-    <MetricSortHeader
+    <TableSortHeader
       label={label}
       align={align}
       direction={sort.direction(field)}

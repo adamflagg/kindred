@@ -12,7 +12,7 @@ import { mergeDataForComparison } from '../../utils/comparisonUtils'
 import { formatCount, formatSignedCount, formatSignedPercent } from '../../utils/numberFormat'
 import { deltaInk } from '../../utils/deltaTokens'
 import { useTableSort } from '../../hooks/useTableSort'
-import { MetricSortHeader } from './MetricSortHeader'
+import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
 
@@ -124,23 +124,23 @@ export function ComparisonSummaryTable({
             <tr className="border-border bg-muted/30 border-b">
               {sortable ? (
                 <>
-                  <MetricSortHeader
+                  <TableSortHeader
                     label={categoryLabel}
                     align="left"
                     direction={sort.direction('name')}
                     onSort={() => sort.toggle('name')}
                   />
-                  <MetricSortHeader
+                  <TableSortHeader
                     label={String(primaryYear)}
                     direction={sort.direction('primary')}
                     onSort={() => sort.toggle('primary')}
                   />
-                  <MetricSortHeader
+                  <TableSortHeader
                     label={String(compareYear)}
                     direction={sort.direction('compare')}
                     onSort={() => sort.toggle('compare')}
                   />
-                  <MetricSortHeader
+                  <TableSortHeader
                     label="Change"
                     direction={sort.direction('change')}
                     onSort={() => sort.toggle('change')}

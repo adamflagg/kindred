@@ -5,7 +5,7 @@ import { buildSessionDetailRows, sessionDetailTotals } from './sessionDetailRows
 import { formatCount, formatPercent, formatSignedCount } from '../../utils/numberFormat'
 import { deltaInk } from '../../utils/deltaTokens'
 import { useTableSort } from '../../hooks/useTableSort'
-import { MetricSortHeader } from './MetricSortHeader'
+import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
 
@@ -105,35 +105,35 @@ export function SessionDetailsTable({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-border bg-muted/30 border-b">
-              <MetricSortHeader
+              <TableSortHeader
                 label="Session"
                 align="left"
                 direction={sort.direction('name')}
                 onSort={() => sort.toggle('name')}
               />
-              <MetricSortHeader
+              <TableSortHeader
                 label="Enrolled"
                 direction={sort.direction('enrolled')}
                 onSort={() => sort.toggle('enrolled')}
               />
-              <MetricSortHeader
+              <TableSortHeader
                 label="Capacity"
                 direction={sort.direction('capacity')}
                 onSort={() => sort.toggle('capacity')}
               />
-              <MetricSortHeader
+              <TableSortHeader
                 label="Utilization"
                 direction={sort.direction('utilization')}
                 onSort={() => sort.toggle('utilization')}
               />
               {comparing && (
                 <>
-                  <MetricSortHeader
+                  <TableSortHeader
                     label={`${String(compareYear)} Enrolled`}
                     direction={sort.direction('prior')}
                     onSort={() => sort.toggle('prior')}
                   />
-                  <MetricSortHeader
+                  <TableSortHeader
                     label="Delta"
                     direction={sort.direction('delta')}
                     onSort={() => sort.toggle('delta')}

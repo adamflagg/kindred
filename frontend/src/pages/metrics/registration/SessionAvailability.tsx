@@ -15,7 +15,7 @@ import { QueryGuard } from '../../../kit/QueryGuard'
 import { WaitlistTooltip } from '../../../components/metrics/WaitlistTooltip'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useTableSort } from '../../../hooks/useTableSort'
-import { MetricSortHeader } from '../../../components/metrics/MetricSortHeader'
+import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import type { SortValue } from '../../../utils/tableSort'
@@ -448,7 +448,7 @@ function SessionsTable({
       <table className="w-full border-separate border-spacing-0 text-xs">
         <thead>
           <tr>
-            <MetricSortHeader
+            <TableSortHeader
               bare
               rowSpan={2}
               label="Session"
@@ -457,7 +457,7 @@ function SessionsTable({
               onSort={() => sort.toggle('name')}
               className="bg-muted/50 text-muted-foreground border-border sticky left-0 z-10 border-r border-b px-3 py-2 text-left font-medium"
             />
-            <MetricSortHeader
+            <TableSortHeader
               bare
               colSpan={GRADES.length + 1}
               label="Girls' Availability"
@@ -468,7 +468,7 @@ function SessionsTable({
               className="border-border border-r border-b bg-pink-50 px-2 py-2 text-center font-medium dark:bg-pink-950/30"
             />
             <th rowSpan={2} className="w-3 border-b" aria-hidden="true" />
-            <MetricSortHeader
+            <TableSortHeader
               bare
               colSpan={GRADES.length + 1}
               label="Boys' Availability"
@@ -488,7 +488,7 @@ function SessionsTable({
                 {gradeLabel(g)}
               </th>
             ))}
-            <MetricSortHeader
+            <TableSortHeader
               bare
               label="WL"
               align="center"
@@ -505,7 +505,7 @@ function SessionsTable({
                 {gradeLabel(g)}
               </th>
             ))}
-            <MetricSortHeader
+            <TableSortHeader
               bare
               label="WL"
               align="center"

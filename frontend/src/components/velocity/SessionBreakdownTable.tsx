@@ -3,7 +3,7 @@ import type { VelocityCurve, PriorYearSessionSummary } from '../../types/velocit
 import { sessionPriorOf } from './velocityCompare'
 import { useTableSort } from '../../hooks/useTableSort'
 import type { SortValue } from '../../utils/tableSort'
-import { MetricSortHeader } from '../metrics/MetricSortHeader'
+import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from '../metrics/TableExportButtons'
 
 export interface SessionColumnDef {
@@ -65,7 +65,7 @@ export function SessionBreakdownTable({
           <tr className="border-border bg-muted/30 border-b">
             {columns.map((col, i) =>
               sortable && col.value ? (
-                <MetricSortHeader
+                <TableSortHeader
                   key={col.header}
                   label={col.header}
                   align={col.className?.includes('text-right') ? 'right' : 'left'}

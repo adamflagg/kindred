@@ -9,7 +9,7 @@ import type { GeoDataItem } from './GeoMap'
 import type { GeoCategoryExtended } from './geoCategory'
 import type { DrilldownFilter } from '../../../types/metrics'
 import { useTableSort } from '../../../hooks/useTableSort'
-import { MetricSortHeader } from '../MetricSortHeader'
+import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TableExportButtons } from '../TableExportButtons'
 import { csvFilename } from '../exportFilename'
 
@@ -101,7 +101,7 @@ export function GeoDetailList({
             <table className="w-full text-sm">
               <thead className="bg-muted sticky top-0 z-10">
                 <tr className="border-border border-b">
-                  <MetricSortHeader
+                  <TableSortHeader
                     bare
                     label={CATEGORY_LABELS[category]}
                     align="left"
@@ -109,14 +109,14 @@ export function GeoDetailList({
                     onSort={() => sort.toggle('name')}
                     className="text-muted-foreground px-4 py-2 text-left font-medium"
                   />
-                  <MetricSortHeader
+                  <TableSortHeader
                     bare
                     label="Count"
                     direction={sort.direction('count')}
                     onSort={() => sort.toggle('count')}
                     className="text-muted-foreground w-20 px-4 py-2 text-right font-medium"
                   />
-                  <MetricSortHeader
+                  <TableSortHeader
                     bare
                     label="%"
                     direction={sort.direction('percentage')}

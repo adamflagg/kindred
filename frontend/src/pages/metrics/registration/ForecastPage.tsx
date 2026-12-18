@@ -32,7 +32,7 @@ import {
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { useTableSort } from '../../../hooks/useTableSort'
-import { MetricSortHeader } from '../../../components/metrics/MetricSortHeader'
+import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import type { SortValue } from '../../../utils/tableSort'
@@ -152,7 +152,7 @@ function ForecastTableHeader({
     hide = false,
     suffix?: ReactNode
   ) => (
-    <MetricSortHeader
+    <TableSortHeader
       bare
       label={label}
       labelSuffix={suffix}
