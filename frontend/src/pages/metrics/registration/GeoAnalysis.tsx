@@ -12,6 +12,7 @@
 import { CompareBasisLine } from './CompareBasisLine'
 import { useState, useMemo, useCallback } from 'react'
 import { Globe } from 'lucide-react'
+import { PageTitle } from '../../../kit/PageTitle'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
@@ -233,13 +234,12 @@ export default function GeoAnalysis() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-foreground flex items-center gap-2 text-2xl font-bold">
-          <Globe className="text-primary h-6 w-6" />
-          Geographic Analysis
-        </h1>
-        <p className="text-muted-foreground mt-1">Explore where your campers come from</p>
-      </div>
+      <PageTitle
+        variant="geo"
+        icon={Globe}
+        title="Geographic Analysis"
+        subtitle="Explore where your campers come from"
+      />
 
       <QueryGuard
         onRetry={() => void refetch()}

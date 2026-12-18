@@ -5,7 +5,7 @@
  * delegates rendering to extracted UI components.
  */
 import { useEffect, useMemo } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Calendar } from 'lucide-react'
 import { pb } from '../lib/pocketbase'
@@ -31,6 +31,7 @@ import type { EnhancedBunkRequest } from '../hooks/camper/useAllBunkRequests'
 import { emptyCamperSatisfaction, type SatisfactionEntry } from '../types/satisfaction'
 import { buildSatisfactionLookup } from '../utils/satisfactionLookup'
 import { isRetired } from '../utils/retired'
+import { RecordCardHead } from '../kit/RecordHero'
 import { RetiredMark } from '../kit/RetiredMark'
 
 // Import extracted UI components
@@ -411,30 +412,22 @@ export default function CamperDetail() {
     if (displayPerson) {
       return (
         <div className="space-y-6">
-          <div className="dark:bg-card border-border rounded-2xl border bg-white p-6 shadow-sm">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <Link
-                  to="/campers"
-                  className="text-muted-foreground hover:text-primary mb-2 inline-block text-sm font-medium"
-                >
-                  ← Back to All Campers
-                </Link>
-                <h1 className="text-foreground text-2xl font-bold tracking-tight sm:text-3xl">
-                  {displayPerson.first_name} {displayPerson.last_name}
-                </h1>
-                <p className="text-muted-foreground mt-2 text-lg">
-                  Person ID: {displayPerson.cm_id}
-                </p>
-                {/* PERSON-RETIRE (OD-08): a person CampMinder no longer returns is marked here too. */}
-                {person && isRetired(person.retired_at) && (
-                  <div className="mt-2">
-                    <RetiredMark retiredAt={person.retired_at} />
-                  </div>
-                )}
+          <RecordCardHead
+            back={{ to: '/campers', label: '← Back to All Campers' }}
+            title={
+              <>
+                {displayPerson.first_name} {displayPerson.last_name}
+              </>
+            }
+            subtitle={<>Person ID: {displayPerson.cm_id}</>}
+          >
+            {/* PERSON-RETIRE (OD-08): a person CampMinder no longer returns is marked here too. */}
+            {person && isRetired(person.retired_at) && (
+              <div className="mt-2">
+                <RetiredMark retiredAt={person.retired_at} />
               </div>
-            </div>
-          </div>
+            )}
+          </RecordCardHead>
 
           <div className="bg-card border-border rounded-2xl border p-6 shadow-sm">
             <p className="text-muted-foreground">

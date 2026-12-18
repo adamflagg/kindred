@@ -12,6 +12,7 @@ import { useParams, useNavigate } from 'react-router'
 import { Link } from 'react-router'
 import { Bug, GitGraph, ArrowLeft, Plus } from 'lucide-react'
 import { DebugTabs } from '../../components/debug/DebugTabs'
+import { PageTitle } from '../../kit/PageTitle'
 import { useYear } from '../../hooks/useCurrentYear'
 import {
   PipelineRunSelector,
@@ -175,13 +176,13 @@ export default function PipelineDebugPage() {
     return (
       <div className="space-y-6">
         {/* Header */}
-        <div className="flex items-center gap-4" data-tour="debug-header">
-          <div className="shadow-lodge flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 ring-4 shadow-amber-500/25 ring-amber-100 dark:ring-amber-900/30">
-            <Bug className="text-forest-900 h-7 w-7" />
-          </div>
-          <div className="flex-1">
-            <h1 className="font-display text-foreground text-2xl font-bold">Pipeline Debug</h1>
-            <p className="text-muted-foreground mt-1 text-sm">
+        <PageTitle
+          variant="debug"
+          tour="debug-header"
+          icon={Bug}
+          title="Pipeline Debug"
+          subtitle={
+            <>
               Trace: <span className="font-mono text-xs">{traceId}</span>
               {traceQuery.data && (
                 <span className="ml-2">
@@ -195,27 +196,31 @@ export default function PipelineDebugPage() {
                   <span className="font-mono text-xs">#{traceQuery.data.requester_cm_id}</span>
                 </span>
               )}
-            </p>
-          </div>
-          <button
-            onClick={() => setIsNewTraceOpen(true)}
-            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-sm transition-colors hover:border-gray-200 dark:hover:border-gray-700"
-          >
-            <Plus className="h-4 w-4" />
-            New Trace
-          </button>
-          <button
-            onClick={() => {
-              setSelectedStage(STAGE_ORDER[0] as PipelineStage)
-              setStalePhases(new Set())
-              void navigate('/summer/debug/pipeline')
-            }}
-            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to batch view
-          </button>
-        </div>
+            </>
+          }
+          action={
+            <>
+              <button
+                onClick={() => setIsNewTraceOpen(true)}
+                className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-sm transition-colors hover:border-gray-200 dark:hover:border-gray-700"
+              >
+                <Plus className="h-4 w-4" />
+                New Trace
+              </button>
+              <button
+                onClick={() => {
+                  setSelectedStage(STAGE_ORDER[0] as PipelineStage)
+                  setStalePhases(new Set())
+                  void navigate('/summer/debug/pipeline')
+                }}
+                className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Back to batch view
+              </button>
+            </>
+          }
+        />
 
         <DebugTabs />
 
@@ -288,24 +293,22 @@ export default function PipelineDebugPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4" data-tour="debug-header">
-        <div className="shadow-lodge flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 ring-4 shadow-amber-500/25 ring-amber-100 dark:ring-amber-900/30">
-          <Bug className="text-forest-900 h-7 w-7" />
-        </div>
-        <div className="flex-1">
-          <h1 className="font-display text-foreground text-2xl font-bold">Pipeline Debug</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Trace and debug the full bunk request processing pipeline
-          </p>
-        </div>
-        <button
-          onClick={() => setIsNewTraceOpen(true)}
-          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-sm transition-colors hover:border-gray-200 dark:hover:border-gray-700"
-        >
-          <Plus className="h-4 w-4" />
-          New Trace
-        </button>
-      </div>
+      <PageTitle
+        variant="debug"
+        tour="debug-header"
+        icon={Bug}
+        title="Pipeline Debug"
+        subtitle="Trace and debug the full bunk request processing pipeline"
+        action={
+          <button
+            onClick={() => setIsNewTraceOpen(true)}
+            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-sm transition-colors hover:border-gray-200 dark:hover:border-gray-700"
+          >
+            <Plus className="h-4 w-4" />
+            New Trace
+          </button>
+        }
+      />
 
       <DebugTabs />
 

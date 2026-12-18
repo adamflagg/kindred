@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { PrintFrame } from '../../kit/PrintFrame'
 import { formatPrintStamp } from './printStamp'
 
 /**
@@ -22,40 +23,9 @@ export function AnalyticsPrintFrame({
   scope: string
   children: ReactNode
 }) {
-  const stampRef = useRef<HTMLSpanElement>(null)
-
-  useEffect(() => {
-    let wasDark = false
-    const before = () => {
-      const root = document.documentElement
-      wasDark = root.classList.contains('dark')
-      root.classList.remove('dark')
-      if (stampRef.current) stampRef.current.textContent = formatPrintStamp(new Date())
-    }
-    const after = () => {
-      if (wasDark) document.documentElement.classList.add('dark')
-      wasDark = false
-    }
-    window.addEventListener('beforeprint', before)
-    window.addEventListener('afterprint', after)
-    return () => {
-      window.removeEventListener('beforeprint', before)
-      window.removeEventListener('afterprint', after)
-      after()
-    }
-  }, [])
-
   return (
-    <div data-print-analytics className="analytics-sheet">
-      <div className="analytics-sheet-head">
-        <div data-print-head className="analytics-print-head">
-          <strong>Kindred</strong> · {path}
-          <br />
-          Season {season} · {scope} · Printed{' '}
-          <span ref={stampRef}>{formatPrintStamp(new Date())}</span>
-        </div>
-      </div>
-      <div className="analytics-sheet-body">{children}</div>
-    </div>
+    <PrintFrame path={path} season={season} scope={scope} stamp={formatPrintStamp}>
+      {children}
+    </PrintFrame>
   )
 }

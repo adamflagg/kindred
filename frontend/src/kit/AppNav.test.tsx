@@ -1,0 +1,253 @@
+import { render, screen } from '@testing-library/react'
+import { Eye } from 'lucide-react'
+import { MemoryRouter } from 'react-router'
+import { describe, expect, it } from 'vitest'
+
+import {
+  AppBar,
+  NAV_MENU_ICON,
+  NavIconButton,
+  NavLinkItem,
+  NavLinkRow,
+  NavMenuCheck,
+  NavMenuHead,
+  NavMenuTrigger,
+  PreviewStrip,
+  PreviewStripButton,
+  StickyNav,
+  SubBar,
+  SubBarField,
+  SubBarGroup,
+} from './AppNav'
+import { entries } from './registry/chrome'
+
+const set = (s: string) => new Set(s.split(/\s+/).filter(Boolean))
+const classSet = (el: Element) =>
+  new Set([...set(el.getAttribute('class') ?? '')].filter((c) => !c.startsWith('lucide')))
+const expectClasses = (el: Element, expected: string) => expect(classSet(el)).toEqual(set(expected))
+
+describe('AppNav (nav capture)', () => {
+  it('AppBar: nav.backdrop-lodge, max-w-7xl container, h-16 row, left and right groups', () => {
+    const { container } = render(<AppBar left={<span>L</span>} right={<span>R</span>} />)
+    const nav = container.firstElementChild!
+    expect(nav.tagName).toBe('NAV')
+    expectClasses(nav, 'backdrop-lodge border-border/50 relative border-b')
+    const box = nav.firstElementChild!
+    expectClasses(box, 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8')
+    const row = box.firstElementChild!
+    expectClasses(row, 'flex h-16 justify-between')
+    expectClasses(row.children[0]!, 'flex items-center gap-2 sm:gap-4')
+    expectClasses(row.children[1]!, 'flex items-center gap-2')
+    expect(row.children[0]!.textContent).toBe('L')
+    expect(row.children[1]!.textContent).toBe('R')
+  })
+
+  it('NavLinkItem: nav-link-lodge, plus active when active', () => {
+    render(
+      <MemoryRouter>
+        <NavLinkItem to="/a" active>
+          A
+        </NavLinkItem>
+        <NavLinkItem to="/b" active={false}>
+          B
+        </NavLinkItem>
+      </MemoryRouter>
+    )
+    expect(screen.getByText('A').getAttribute('class')).toBe('nav-link-lodge active')
+    expect(screen.getByText('B').getAttribute('class')).toBe('nav-link-lodge ')
+  })
+
+  it('NavLinkRow: flex gap-1', () => {
+    const { container } = render(<NavLinkRow>x</NavLinkRow>)
+    expectClasses(container.firstElementChild!, 'flex gap-1')
+  })
+
+  it('NavMenuTrigger program and user: classes; chevron rotate-180 only when open; user name block hidden below lg', () => {
+    const { container, rerender } = render(
+      <NavMenuTrigger variant="program" open={false} onClick={() => {}}>
+        <span>Summer</span>
+      </NavMenuTrigger>
+    )
+    const btn = container.querySelector('button')!
+    expectClasses(
+      btn,
+      'inline-flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20'
+    )
+    expectClasses(btn.querySelector('svg')!, 'h-3 w-3 transition-transform')
+    rerender(
+      <NavMenuTrigger variant="program" open onClick={() => {}}>
+        <span>Summer</span>
+      </NavMenuTrigger>
+    )
+    expect(container.querySelector('svg')!.getAttribute('class')).toContain('rotate-180')
+
+    const u = render(
+      <NavMenuTrigger
+        variant="user"
+        open={false}
+        onClick={() => {}}
+        avatar={<i data-testid="av" />}
+        name="Ada"
+        detail="ada@example.test"
+      />
+    )
+    const ub = u.container.querySelector('button')!
+    expectClasses(
+      ub,
+      'flex items-center gap-2 rounded-xl px-2 py-1.5 transition-all hover:bg-white/10'
+    )
+    expect(ub.children[0]).toBe(screen.getByTestId('av'))
+    expectClasses(ub.children[1]!, 'hidden text-left lg:block')
+    expectClasses(ub.children[1]!.children[0]!, 'text-sm leading-tight font-semibold text-white')
+    expectClasses(ub.children[1]!.children[1]!, 'text-xs leading-tight text-white/70')
+    expectClasses(ub.children[2]!, 'h-3 w-3 text-white/70 transition-transform')
+  })
+
+  it('NavMenuHead: border-b head row, avatar slot, truncate name and detail', () => {
+    const { container } = render(
+      <NavMenuHead avatar={<i data-testid="av" />} name="Ada" detail="ada@example.test" />
+    )
+    const head = container.firstElementChild!
+    expectClasses(head, 'border-border mb-2 border-b px-3 py-3')
+    const row = head.firstElementChild!
+    expectClasses(row, 'flex items-center gap-3')
+    expect(row.children[0]).toBe(screen.getByTestId('av'))
+    expectClasses(row.children[1]!, 'min-w-0 flex-1')
+    expectClasses(row.children[1]!.children[0]!, 'text-foreground truncate font-semibold')
+    expectClasses(row.children[1]!.children[1]!, 'text-muted-foreground truncate text-xs')
+  })
+
+  it('NAV_MENU_ICON value, NavMenuCheck (Check only when on)', () => {
+    expect(NAV_MENU_ICON).toBe('text-muted-foreground h-4 w-4')
+    const { container, rerender } = render(<NavMenuCheck on />)
+    expectClasses(container.firstElementChild!, 'text-primary w-4 flex-shrink-0')
+    expect(container.querySelector('svg')!.getAttribute('class')).toContain('h-4 w-4')
+    rerender(<NavMenuCheck on={false} />)
+    expect(container.querySelector('svg')).toBeNull()
+  })
+
+  it('NavIconButton: h-10 w-10 classes and aria-label', () => {
+    render(
+      <NavIconButton onClick={() => {}} label="Help menu">
+        <i />
+      </NavIconButton>
+    )
+    const b = screen.getByLabelText('Help menu')
+    expectClasses(
+      b,
+      'flex h-10 w-10 items-center justify-center rounded-xl p-0 text-white/70 transition-all hover:bg-white/10 hover:text-white'
+    )
+  })
+
+  it('SubBar: data-app-chrome root, h-12 row, left gap-4 and right min-w-0 gap-2', () => {
+    const { container } = render(<SubBar left={<span>L</span>} right={<span>R</span>} />)
+    const root = container.firstElementChild!
+    expect(root.hasAttribute('data-app-chrome')).toBe(true)
+    expectClasses(root, 'bg-muted/20 border-border/30 border-b')
+    const box = root.firstElementChild!
+    expectClasses(box, 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8')
+    const row = box.firstElementChild!
+    expectClasses(row, 'flex h-12 items-center justify-between')
+    expectClasses(row.children[0]!, 'flex items-center gap-4')
+    expectClasses(row.children[1]!, 'flex min-w-0 items-center gap-2')
+  })
+
+  it('SubBarField: gap-3 with the uppercase label', () => {
+    const { container } = render(<SubBarField label="Season">ctl</SubBarField>)
+    expectClasses(container.firstElementChild!, 'flex items-center gap-3')
+    expectClasses(
+      container.firstElementChild!.firstElementChild!,
+      'text-muted-foreground text-xs font-semibold tracking-wider uppercase'
+    )
+  })
+
+  it('SubBarGroup freshness and aid classes', () => {
+    const a = render(<SubBarGroup variant="freshness">x</SubBarGroup>)
+    expectClasses(
+      a.container.firstElementChild!,
+      'text-muted-foreground flex items-center gap-3 text-xs'
+    )
+    const b = render(<SubBarGroup variant="aid">x</SubBarGroup>)
+    expectClasses(b.container.firstElementChild!, 'ml-4 flex min-w-0 items-center gap-3.5')
+  })
+
+  it('StickyNav: base classes; printHidden adds print:hidden; appChrome adds data-app-chrome', () => {
+    const { container, rerender } = render(<StickyNav>x</StickyNav>)
+    const el = () => container.firstElementChild!
+    expectClasses(el(), 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm')
+    expect(el().hasAttribute('data-app-chrome')).toBe(false)
+    rerender(
+      <StickyNav printHidden appChrome>
+        x
+      </StickyNav>
+    )
+    expectClasses(el(), 'bg-background/95 sticky top-0 z-10 backdrop-blur-sm print:hidden')
+    expect(el().hasAttribute('data-app-chrome')).toBe(true)
+  })
+
+  it('PreviewStrip shell: testId, dark: partners, h-7 container, truncate message, flex-1 spacer then actions', () => {
+    const { container } = render(
+      <PreviewStrip
+        variant="shell"
+        icon={Eye}
+        message="Viewing"
+        actions={<button>Go</button>}
+        testId="view-as-strip"
+      />
+    )
+    const root = container.firstElementChild!
+    expect(root.getAttribute('data-testid')).toBe('view-as-strip')
+    expectClasses(
+      root,
+      'text-forest-900 border-b border-amber-600 bg-amber-500 text-xs font-semibold dark:border-amber-700 dark:bg-amber-600'
+    )
+    const row = root.firstElementChild!
+    expectClasses(row, 'mx-auto flex h-7 max-w-7xl items-center gap-2 px-4 sm:px-6 lg:px-8')
+    expectClasses(row.children[0]!, 'h-3.5 w-3.5 flex-shrink-0')
+    expectClasses(row.children[1]!, 'truncate')
+    expectClasses(row.children[2]!, 'flex-1')
+    expect(row.children[3]!.tagName).toBe('BUTTON')
+  })
+
+  it('PreviewStrip popout: one row, font-bold, plain span', () => {
+    const { container } = render(<PreviewStrip variant="popout" icon={Eye} message="Previewing" />)
+    const root = container.firstElementChild!
+    expectClasses(
+      root,
+      'text-forest-900 flex items-center gap-2 border-b border-amber-600 bg-amber-500 px-3 py-1.5 text-xs font-bold'
+    )
+    expectClasses(root.children[0]!, 'h-3.5 w-3.5 flex-shrink-0')
+    expect(root.children[1]!.tagName).toBe('SPAN')
+    expect(root.children[1]!.hasAttribute('class')).toBe(false)
+  })
+
+  it('PreviewStripButton classes', () => {
+    render(<PreviewStripButton onClick={() => {}}>Switch</PreviewStripButton>)
+    expectClasses(
+      screen.getByRole('button'),
+      'flex items-center gap-1 rounded px-2 py-0.5 hover:bg-amber-400 dark:hover:bg-amber-500'
+    )
+  })
+
+  it('registry has an entry for all 14 runtime exports', () => {
+    const exported = [
+      'AppBar',
+      'NavLinkRow',
+      'NavLinkItem',
+      'NavMenuTrigger',
+      'NavMenuHead',
+      'NAV_MENU_ICON',
+      'NavMenuCheck',
+      'NavIconButton',
+      'SubBar',
+      'SubBarField',
+      'SubBarGroup',
+      'StickyNav',
+      'PreviewStrip',
+      'PreviewStripButton',
+    ]
+    const have = new Set(entries.filter((e) => e.family === 'nav').map((e) => e.export))
+    for (const name of exported) expect(have.has(name)).toBe(true)
+    expect(entries.filter((e) => e.family === 'nav')).toHaveLength(17)
+  })
+})

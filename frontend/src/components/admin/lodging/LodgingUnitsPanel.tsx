@@ -42,6 +42,7 @@ import type { LodgingUnitRecord } from '../../../types/lodging'
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Modal } from '../../../kit/Modal'
+import { UnitHead } from '../../../kit/PanelHead'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from './lodgingStyles'
 import { LodgingAreasDrawer } from './LodgingAreasDrawer'
 import { LodgingUnitForm } from './LodgingUnitForm'
@@ -252,42 +253,34 @@ export function LodgingUnitsPanel() {
                same shape: dark gradient, amber glyph in a translucent chip,
                white display title over a forest-200 subtitle. A staffer opening
                this from the units table should recognise it as the same product
-               they run a summer session from. */
-            <div className="from-forest-700 to-forest-800 bg-gradient-to-r px-6 py-5 pr-14">
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-white/10 p-2">
-                  <Home className="h-6 w-6 text-amber-400" />
-                </div>
-                <div>
-                  {/* Named, and the id is threaded to Modal's ariaLabelledBy:
-                      Modal only falls back to its own `modal-title` in SIMPLE
-                      TITLE mode, so a custom header without this leaves the
-                      dialog with no accessible name at all. */}
-                  <h2
-                    id="lodging-unit-dialog-title"
-                    className="font-display text-xl font-bold text-white"
-                  >
-                    {editing === 'new' ? 'Add a unit' : editing.name}
-                  </h2>
-                  {/* The area, because the row it came from is now behind a
-                      backdrop and "which of the four rooms in that building is
-                      this one" is the first question. Several buildings number
-                      their rooms identically, so the name alone does not say.
+               they run a summer session from (kit `UnitHead`).
 
-                      The original wording named a real unit, which put a camp
-                      name in a public repo and made
-                      verify-no-hardcoded-lodging.sh red on main -- its filter
-                      exempts test files but not JSX comments in application
-                      source. Fixed at the source rather than by narrowing the
-                      guard, following the precedent set in kindred#1909. */}
-                  <p className="text-forest-200 text-sm">
-                    {editing === 'new'
-                      ? 'A cabin, tent, yurt or room'
-                      : (areasQuery.items.find((a) => a.id === editing.area)?.name ?? 'No area')}
-                  </p>
-                </div>
-              </div>
-            </div>
+               Named, and the id is threaded to Modal's ariaLabelledBy:
+               Modal only falls back to its own `modal-title` in SIMPLE
+               TITLE mode, so a custom header without this leaves the
+               dialog with no accessible name at all.
+
+               The subtitle is the area, because the row it came from is now
+               behind a backdrop and "which of the four rooms in that building
+               is this one" is the first question. Several buildings number
+               their rooms identically, so the name alone does not say.
+
+               The original wording named a real unit, which put a camp
+               name in a public repo and made
+               verify-no-hardcoded-lodging.sh red on main -- its filter
+               exempts test files but not JSX comments in application
+               source. Fixed at the source rather than by narrowing the
+               guard, following the precedent set in kindred#1909. */
+            <UnitHead
+              icon={Home}
+              titleId="lodging-unit-dialog-title"
+              title={editing === 'new' ? 'Add a unit' : editing.name}
+              subtitle={
+                editing === 'new'
+                  ? 'A cabin, tent, yurt or room'
+                  : (areasQuery.items.find((a) => a.id === editing.area)?.name ?? 'No area')
+              }
+            />
           }
           size="xl"
           noPadding

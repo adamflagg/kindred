@@ -56,6 +56,7 @@ import { useKeptRows } from '../../kit/useKeptRows'
 import type { RequestsStatus } from '../../components/camperships/requests/requestsStatus'
 import { StatusSlot } from '../../components/camperships/requests/StatusSlot'
 import { AidDefinitionNotes } from '../../components/camperships/shell/AidDefinitionNotes'
+import { BandLink } from '../../kit/PageBand'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { PageHead } from '../../kit/PageHead'
 import { Permission } from '../../constants/permissions'
@@ -695,13 +696,9 @@ export default function AidFormIntakePage() {
             asOf={LIVE}
             closed={forms.data?.season_done === true}
             stats={
-              <Link
-                to={aidHref('/aid/requests', view)}
-                className="text-forest-200 text-sm whitespace-nowrap hover:underline"
-                title="Back to the Requests pipeline"
-              >
+              <BandLink to={aidHref('/aid/requests', view)} title="Back to the Requests pipeline">
                 ‹ Requests
-              </Link>
+              </BandLink>
             }
           />
         }

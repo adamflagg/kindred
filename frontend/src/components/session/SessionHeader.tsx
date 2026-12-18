@@ -18,6 +18,7 @@ import ValidateBunkingButton from '../ValidateBunkingButton'
 import { BunkingLegendButton } from '../BunkingLegend'
 import ModeBadge from '../ModeBadge'
 import OptimizeBunksButton from '../OptimizeBunksButton'
+import { SessionHead } from '../../kit/SessionHead'
 import { TitleSwitcher } from '../../kit/TitleSwitcher'
 
 export interface SessionHeaderProps {
@@ -103,132 +104,130 @@ export default function SessionHeader({
   }
 
   return (
-    <div className="mb-4">
-      <div className="card-lodge p-3 sm:p-4">
-        {/* Single row: session + mode/scenario on left, action buttons pushed right */}
-        <div className="flex items-center gap-3">
-          {/* Session selector — shared with the weekend roster header. */}
-          <TitleSwitcher
-            icon={Tent}
-            label={getFormattedSessionName(session, allSessions)}
-            value={session.cm_id.toString()}
-            options={selectableSessions.map((s) => ({
-              value: s.cm_id.toString(),
-              label: getFormattedSessionName(s, allSessions),
-            }))}
-            onChange={onSessionChange}
-            optionsClassName="min-w-[160px]"
-          />
-
-          {/* Mode + Scenario controls (manage permission required) */}
-          <ModeBadge isProductionMode={isProductionMode} scenarioName={currentScenario?.name} />
-
+    <SessionHead
+      variant="summer"
+      actions={
+        <>
           {canManage && (
-            <>
-              <div className="relative">
-                <Listbox
-                  value={currentScenario?.id ?? 'production'}
-                  onChange={handleScenarioChange}
-                  disabled={scenarioLoading || isSolving || isApplyingResults}
-                >
-                  <ListboxButton
-                    className="listbox-button-compact max-w-[130px] min-w-[130px]"
-                    title={currentScenario?.name ?? 'CampMinder'}
-                  >
-                    <span className="flex-1 truncate text-left">
-                      {currentScenario?.name ?? 'CampMinder'}
-                    </span>
-                    <ChevronDown className="text-muted-foreground h-4 w-4 flex-shrink-0" />
-                  </ListboxButton>
-                  <ListboxOptions transition className="listbox-options w-auto min-w-[160px]">
-                    <ListboxOption value="production" className="listbox-option py-1.5">
-                      CampMinder
-                    </ListboxOption>
-                    {scenarios.map((scenario) => (
-                      <ListboxOption
-                        key={scenario.id}
-                        value={scenario.id}
-                        className="listbox-option py-1.5"
-                      >
-                        {scenario.name}
-                      </ListboxOption>
-                    ))}
-                    <ListboxOption
-                      value="new"
-                      className="listbox-option text-primary border-border mt-1 border-t py-1.5 pt-2 font-medium"
-                    >
-                      + New Scenario
-                    </ListboxOption>
-                  </ListboxOptions>
-                </Listbox>
-                {showPulse && (
-                  <div className="bg-primary absolute -top-1.5 -right-1.5 h-2.5 w-2.5 animate-pulse rounded-full" />
-                )}
-              </div>
-
-              <button
-                onClick={onShowScenarioManagement}
-                className="btn-ghost text-muted-foreground hover:text-foreground p-1.5"
-                title="Manage Scenarios"
-              >
-                <Settings className="h-4 w-4" />
-              </button>
-
-              {scenarios.length > 0 && (
-                <Link
-                  to={`/summer/session/${sessionNameToUrl(session.name)}/compare`}
-                  className="btn-ghost text-muted-foreground hover:text-foreground p-1.5"
-                  title="Compare scenarios"
-                >
-                  <GitCompare className="h-4 w-4" />
-                </Link>
-              )}
-            </>
+            <PreValidateRequestsButton
+              sessionCmId={session.cm_id}
+              year={currentYear}
+              className="px-3 py-2 text-sm"
+            />
           )}
+          {canManage && !isProductionMode && (
+            <OptimizeBunksButton
+              isSolving={isSolving}
+              isApplyingResults={isApplyingResults}
+              onRunSolver={onRunSolver}
+              respectLocks={respectLocks}
+              onRespectLocksChange={onRespectLocksChange}
+              {...(lockedCount !== undefined && { lockedCount })}
+              {...(unlockedCount !== undefined && { unlockedCount })}
+            />
+          )}
+          {/* OD-59 (owner 12-08): validating needs BUNKING_MANAGE on the server, so only a manager sees it. */}
+          {canManage && (
+            <ValidateBunkingButton
+              sessionCmId={session.cm_id}
+              year={currentYear}
+              sessionName={session.name}
+              className="px-3 py-2 text-sm"
+            />
+          )}
+          {canManage && !isProductionMode && currentScenario && (
+            <button
+              onClick={onShowClearDialog}
+              className="btn-secondary flex items-center gap-1.5 px-3 py-2 text-sm"
+              title="Clear all bunk assignments"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span className="hidden sm:inline">Clear</span>
+            </button>
+          )}
+          <BunkingLegendButton />
+        </>
+      }
+    >
+      {/* Single row: session + mode/scenario on left, action buttons pushed right */}
+      {/* Session selector — shared with the weekend roster header. */}
+      <TitleSwitcher
+        icon={Tent}
+        label={getFormattedSessionName(session, allSessions)}
+        value={session.cm_id.toString()}
+        options={selectableSessions.map((s) => ({
+          value: s.cm_id.toString(),
+          label: getFormattedSessionName(s, allSessions),
+        }))}
+        onChange={onSessionChange}
+        optionsClassName="min-w-[160px]"
+      />
 
-          {/* Right: Action buttons - ml-auto pushes to far right */}
-          <div className="ml-auto flex items-center gap-2">
-            {canManage && (
-              <PreValidateRequestsButton
-                sessionCmId={session.cm_id}
-                year={currentYear}
-                className="px-3 py-2 text-sm"
-              />
-            )}
-            {canManage && !isProductionMode && (
-              <OptimizeBunksButton
-                isSolving={isSolving}
-                isApplyingResults={isApplyingResults}
-                onRunSolver={onRunSolver}
-                respectLocks={respectLocks}
-                onRespectLocksChange={onRespectLocksChange}
-                {...(lockedCount !== undefined && { lockedCount })}
-                {...(unlockedCount !== undefined && { unlockedCount })}
-              />
-            )}
-            {/* OD-59 (owner 12-08): validating needs BUNKING_MANAGE on the server, so only a manager sees it. */}
-            {canManage && (
-              <ValidateBunkingButton
-                sessionCmId={session.cm_id}
-                year={currentYear}
-                sessionName={session.name}
-                className="px-3 py-2 text-sm"
-              />
-            )}
-            {canManage && !isProductionMode && currentScenario && (
-              <button
-                onClick={onShowClearDialog}
-                className="btn-secondary flex items-center gap-1.5 px-3 py-2 text-sm"
-                title="Clear all bunk assignments"
+      {/* Mode + Scenario controls (manage permission required) */}
+      <ModeBadge isProductionMode={isProductionMode} scenarioName={currentScenario?.name} />
+
+      {canManage && (
+        <>
+          <div className="relative">
+            <Listbox
+              value={currentScenario?.id ?? 'production'}
+              onChange={handleScenarioChange}
+              disabled={scenarioLoading || isSolving || isApplyingResults}
+            >
+              <ListboxButton
+                className="listbox-button-compact max-w-[130px] min-w-[130px]"
+                title={currentScenario?.name ?? 'CampMinder'}
               >
-                <Trash2 className="h-4 w-4" />
-                <span className="hidden sm:inline">Clear</span>
-              </button>
+                <span className="flex-1 truncate text-left">
+                  {currentScenario?.name ?? 'CampMinder'}
+                </span>
+                <ChevronDown className="text-muted-foreground h-4 w-4 flex-shrink-0" />
+              </ListboxButton>
+              <ListboxOptions transition className="listbox-options w-auto min-w-[160px]">
+                <ListboxOption value="production" className="listbox-option py-1.5">
+                  CampMinder
+                </ListboxOption>
+                {scenarios.map((scenario) => (
+                  <ListboxOption
+                    key={scenario.id}
+                    value={scenario.id}
+                    className="listbox-option py-1.5"
+                  >
+                    {scenario.name}
+                  </ListboxOption>
+                ))}
+                <ListboxOption
+                  value="new"
+                  className="listbox-option text-primary border-border mt-1 border-t py-1.5 pt-2 font-medium"
+                >
+                  + New Scenario
+                </ListboxOption>
+              </ListboxOptions>
+            </Listbox>
+            {showPulse && (
+              <div className="bg-primary absolute -top-1.5 -right-1.5 h-2.5 w-2.5 animate-pulse rounded-full" />
             )}
-            <BunkingLegendButton />
           </div>
-        </div>
-      </div>
-    </div>
+
+          <button
+            onClick={onShowScenarioManagement}
+            className="btn-ghost text-muted-foreground hover:text-foreground p-1.5"
+            title="Manage Scenarios"
+          >
+            <Settings className="h-4 w-4" />
+          </button>
+
+          {scenarios.length > 0 && (
+            <Link
+              to={`/summer/session/${sessionNameToUrl(session.name)}/compare`}
+              className="btn-ghost text-muted-foreground hover:text-foreground p-1.5"
+              title="Compare scenarios"
+            >
+              <GitCompare className="h-4 w-4" />
+            </Link>
+          )}
+        </>
+      )}
+    </SessionHead>
   )
 }

@@ -107,13 +107,21 @@ function attrsOf(node: ts.Node): ts.JsxAttributes | null {
   return null
 }
 
-/** The element, or one it sits in within this file, carries data-app-chrome. */
+/**
+ * The element, or one it sits in within this file, carries data-app-chrome: written out, or through
+ * the kit StickyNav's `appChrome` prop (which renders it).
+ */
 function inChrome(node: ts.Node, sf: ts.SourceFile): boolean {
   for (let at: ts.Node | undefined = node; at; at = at.parent) {
     const attrs = attrsOf(at)
     if (
       attrs?.properties.some(
-        (p) => ts.isJsxAttribute(p) && p.name.getText(sf) === 'data-app-chrome'
+        (p) =>
+          ts.isJsxAttribute(p) &&
+          (p.name.getText(sf) === 'data-app-chrome' ||
+            (p.name.getText(sf) === 'appChrome' &&
+              (ts.isJsxElement(at) || ts.isJsxSelfClosingElement(at)) &&
+              tagOf(at, sf) === 'StickyNav'))
       )
     )
       return true

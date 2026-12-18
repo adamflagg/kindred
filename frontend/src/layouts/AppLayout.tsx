@@ -1,6 +1,18 @@
 import { Spinner } from '../kit/States'
 import { useState, useEffect, useRef } from 'react'
 import { Avatar } from '../kit/Avatar'
+import {
+  AppBar,
+  NavLinkRow,
+  NavLinkItem,
+  NavMenuTrigger,
+  NavMenuHead,
+  NAV_MENU_ICON,
+  NavIconButton,
+  SubBar,
+  SubBarField,
+  SubBarGroup,
+} from '../kit/AppNav'
 import { Link, useLocation, Outlet, useNavigate } from 'react-router'
 import { useTheme } from '../hooks/useTheme'
 import { useAuth } from '../contexts/AuthContext'
@@ -110,7 +122,7 @@ function WeekendFreshness({
   if (housingSyncedAt === undefined && upload?.uploaded_at === undefined) return null
 
   return (
-    <div className="text-muted-foreground flex items-center gap-3 text-xs">
+    <SubBarGroup variant="freshness">
       {housingSyncedAt !== undefined && (
         <FreshnessChip
           noun="Housing"
@@ -149,7 +161,7 @@ function WeekendFreshness({
           }`}
         />
       )}
-    </div>
+    </SubBarGroup>
   )
 }
 
@@ -318,306 +330,267 @@ export const AppLayout = () => {
             menu, opened from the user menu's "View as…" item. */}
         <ViewAsSwitcher open={isViewAsOpen} onOpenChange={setIsViewAsOpen} />
         {/* Primary Navigation */}
-        <nav className="backdrop-lodge border-border/50 relative border-b">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex h-16 justify-between">
-              <div className="flex items-center gap-2 sm:gap-4">
-                {/* Logo with subtle white outline for visibility on dark nav */}
-                <Link
-                  to={
-                    activeProgram === 'aid'
-                      ? '/aid'
-                      : activeProgram === 'analytics'
-                        ? '/analytics'
-                        : activeProgram === 'weekend'
-                          ? '/weekend/'
-                          : '/summer/sessions'
-                  }
-                  className="flex flex-shrink-0 items-center"
+        <AppBar
+          left={
+            <>
+              {/* Logo with subtle white outline for visibility on dark nav */}
+              <Link
+                to={
+                  activeProgram === 'aid'
+                    ? '/aid'
+                    : activeProgram === 'analytics'
+                      ? '/analytics'
+                      : activeProgram === 'weekend'
+                        ? '/weekend/'
+                        : '/summer/sessions'
+                }
+                className="flex flex-shrink-0 items-center"
+              >
+                <BrandedLogo
+                  size="small"
+                  className="drop-shadow-[0_0_1px_rgba(255,255,255,0.9)] drop-shadow-[0_0_2px_rgba(255,255,255,0.6)]"
+                />
+              </Link>
+
+              {/* Program Switcher */}
+              <div className="relative" ref={programMenuRef}>
+                <NavMenuTrigger
+                  variant="program"
+                  open={isProgramMenuOpen}
+                  onClick={() => setIsProgramMenuOpen(!isProgramMenuOpen)}
                 >
-                  <BrandedLogo
-                    size="small"
-                    className="drop-shadow-[0_0_1px_rgba(255,255,255,0.9)] drop-shadow-[0_0_2px_rgba(255,255,255,0.6)]"
-                  />
-                </Link>
+                  {(() => {
+                    const active = PROGRAM_BUTTONS.find((b) => b.program === activeProgram)
+                    if (!active) return null
+                    const Icon = active.icon
+                    return (
+                      <>
+                        <Icon className={`h-4 w-4 ${active.triggerColorClass}`} />
+                        <span>{active.label}</span>
+                      </>
+                    )
+                  })()}
+                </NavMenuTrigger>
 
-                {/* Program Switcher */}
-                <div className="relative" ref={programMenuRef}>
-                  <button
-                    onClick={() => setIsProgramMenuOpen(!isProgramMenuOpen)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20"
-                  >
-                    {(() => {
-                      const active = PROGRAM_BUTTONS.find((b) => b.program === activeProgram)
-                      if (!active) return null
-                      const Icon = active.icon
+                {isProgramMenuOpen && (
+                  <div className="card-lodge shadow-lodge-lg animate-scale-in absolute top-full left-0 z-50 mt-2 w-52 p-2">
+                    {programButtons.map((btn) => {
+                      const Icon = btn.icon
                       return (
-                        <>
-                          <Icon className={`h-4 w-4 ${active.triggerColorClass}`} />
-                          <span>{active.label}</span>
-                        </>
+                        <button
+                          key={btn.program}
+                          onClick={() => handleProgramSwitch(btn.program)}
+                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                            activeProgram === btn.program ? btn.activeClass : btn.inactiveClass
+                          }`}
+                        >
+                          <Icon className="h-4 w-4" />
+                          {btn.dropdownLabel}
+                        </button>
                       )
-                    })()}
-                    <ChevronDown
-                      className={`h-3 w-3 transition-transform ${isProgramMenuOpen ? 'rotate-180' : ''}`}
-                    />
-                  </button>
-
-                  {isProgramMenuOpen && (
-                    <div className="card-lodge shadow-lodge-lg animate-scale-in absolute top-full left-0 z-50 mt-2 w-52 p-2">
-                      {programButtons.map((btn) => {
-                        const Icon = btn.icon
-                        return (
-                          <button
-                            key={btn.program}
-                            onClick={() => handleProgramSwitch(btn.program)}
-                            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
-                              activeProgram === btn.program ? btn.activeClass : btn.inactiveClass
-                            }`}
-                          >
-                            <Icon className="h-4 w-4" />
-                            {btn.dropdownLabel}
-                          </button>
-                        )
-                      })}
-                      <div className="bg-border my-2 h-px" />
-                      <button
-                        onClick={() => {
-                          clearProgram()
-                          setIsProgramMenuOpen(false)
-                          void navigate('/')
-                        }}
-                        className="hover:bg-muted/50 text-muted-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors"
-                      >
-                        <ChevronDown className="h-4 w-4 rotate-90" />
-                        Switch Programs
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Desktop navigation */}
-                <div className="flex gap-1">
-                  {activeProgram === 'summer' && (
-                    <Link
-                      to="/summer/sessions"
-                      className={`nav-link-lodge ${isActiveRoute('/session') ? 'active' : ''}`}
+                    })}
+                    <div className="bg-border my-2 h-px" />
+                    <button
+                      onClick={() => {
+                        clearProgram()
+                        setIsProgramMenuOpen(false)
+                        void navigate('/')
+                      }}
+                      className="hover:bg-muted/50 text-muted-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors"
                     >
-                      Sessions
-                    </Link>
-                  )}
-                  {activeProgram === 'analytics' && (
-                    <Link
-                      to="/analytics"
-                      className={`nav-link-lodge ${isActiveRoute('/analytics') ? 'active' : ''}`}
-                    >
-                      Dashboard
-                    </Link>
-                  )}
-                  {activeProgram === 'aid' ? (
-                    <AidNavLinks />
-                  ) : (
-                    <Link
-                      to="/campers"
-                      className={`nav-link-lodge ${isActiveRoute('/camper') ? 'active' : ''}`}
-                    >
-                      Campers
-                    </Link>
-                  )}
-                  {activeProgram === 'summer' && isAdmin && (
-                    <Link
-                      to="/summer/debug"
-                      className={`nav-link-lodge ${isActiveRoute('/debug') ? 'active' : ''}`}
-                    >
-                      Debug
-                    </Link>
-                  )}
-                </div>
+                      <ChevronDown className="h-4 w-4 rotate-90" />
+                      Switch Programs
+                    </button>
+                  </div>
+                )}
               </div>
 
-              {/* Right side items */}
-              <div className="flex items-center gap-2">
-                {/* User Menu Dropdown */}
-                {isAuthenticated && user && (
-                  <div className="relative" ref={userMenuRef}>
-                    <button
-                      onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                      className="flex items-center gap-2 rounded-xl px-2 py-1.5 transition-all hover:bg-white/10"
-                    >
+              {/* Desktop navigation */}
+              <NavLinkRow>
+                {activeProgram === 'summer' && (
+                  <NavLinkItem to="/summer/sessions" active={isActiveRoute('/session')}>
+                    Sessions
+                  </NavLinkItem>
+                )}
+                {activeProgram === 'analytics' && (
+                  <NavLinkItem to="/analytics" active={isActiveRoute('/analytics')}>
+                    Dashboard
+                  </NavLinkItem>
+                )}
+                {activeProgram === 'aid' ? (
+                  <AidNavLinks />
+                ) : (
+                  <NavLinkItem to="/campers" active={isActiveRoute('/camper')}>
+                    Campers
+                  </NavLinkItem>
+                )}
+                {activeProgram === 'summer' && isAdmin && (
+                  <NavLinkItem to="/summer/debug" active={isActiveRoute('/debug')}>
+                    Debug
+                  </NavLinkItem>
+                )}
+              </NavLinkRow>
+            </>
+          }
+          right={
+            <>
+              {/* User Menu Dropdown */}
+              {isAuthenticated && user && (
+                <div className="relative" ref={userMenuRef}>
+                  <NavMenuTrigger
+                    variant="user"
+                    open={isUserMenuOpen}
+                    onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                    avatar={
                       <Avatar
                         variant="navBar"
                         src={user['avatar'] ? pb.files.getURL(user, user['avatar']) : ''}
                         alt={(user['name'] ?? user['email']) as string}
                         fallback={<User className="h-4 w-4 text-white" />}
                       />
-                      <div className="hidden text-left lg:block">
-                        <div className="text-sm leading-tight font-semibold text-white">
-                          {/* eslint-disable @typescript-eslint/prefer-nullish-coalescing -- intentional || for display name fallback on empty string */}
-                          {(user['name'] as string) ||
-                            (user['email'] as string).split('@')[0] ||
-                            'User'}
-                          {/* eslint-enable @typescript-eslint/prefer-nullish-coalescing */}
-                        </div>
-                        <div className="text-xs leading-tight text-white/70">
-                          {typeof user['email'] === 'string' ? user['email'] : 'Profile'}
-                        </div>
-                      </div>
-                      <ChevronDown
-                        className={`h-3 w-3 text-white/70 transition-transform ${isUserMenuOpen ? 'rotate-180' : ''}`}
-                      />
-                    </button>
+                    }
+                    name={
+                      // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- intentional || for display name fallback on empty string
+                      (user['name'] as string) || (user['email'] as string).split('@')[0] || 'User'
+                    }
+                    detail={typeof user['email'] === 'string' ? user['email'] : 'Profile'}
+                  />
 
-                    {isUserMenuOpen && (
-                      <div className="card-lodge shadow-lodge-lg animate-scale-in absolute top-full right-0 z-50 mt-2 w-64 p-2">
-                        {/* User info header */}
-                        <div className="border-border mb-2 border-b px-3 py-3">
-                          <div className="flex items-center gap-3">
-                            <Avatar
-                              variant="navMenu"
-                              src={user['avatar'] ? pb.files.getURL(user, user['avatar']) : ''}
-                              alt={(user['name'] ?? user['email']) as string}
-                              fallback={<User className="text-primary h-5 w-5" />}
-                            />
-                            <div className="min-w-0 flex-1">
-                              <p className="text-foreground truncate font-semibold">
-                                {/* eslint-disable @typescript-eslint/prefer-nullish-coalescing -- intentional || for display name fallback on empty string */}
-                                {(user['name'] as string) ||
-                                  (user['email'] as string).split('@')[0] ||
-                                  'User'}
-                                {/* eslint-enable @typescript-eslint/prefer-nullish-coalescing */}
-                              </p>
-                              <p className="text-muted-foreground truncate text-xs">
-                                {user['email']}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Menu items */}
-                        <Link
-                          to="/user"
-                          onClick={() => setIsUserMenuOpen(false)}
-                          className="hover:bg-muted/50 text-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors"
-                        >
-                          <Settings className="text-muted-foreground h-4 w-4" />
-                          My Account
-                        </Link>
-                        <Link
-                          to="/users"
-                          onClick={() => setIsUserMenuOpen(false)}
-                          className={userMenuItemClass(isActiveRoute('/users'))}
-                        >
-                          <Users className="text-muted-foreground h-4 w-4" />
-                          Users
-                        </Link>
-                        {canAccessManage && (
-                          <Link
-                            to="/manage"
-                            onClick={() => setIsUserMenuOpen(false)}
-                            className={userMenuItemClass(isActiveRoute('/manage'))}
-                          >
-                            <Wrench className="text-muted-foreground h-4 w-4" />
-                            Manage
-                          </Link>
-                        )}
-                        {canViewAs && (
-                          <button
-                            onClick={() => {
-                              setIsUserMenuOpen(false)
-                              setIsViewAsOpen(true)
-                            }}
-                            className={userMenuItemClass(false)}
-                          >
-                            <Eye className="text-muted-foreground h-4 w-4" />
-                            View as…
-                          </button>
-                        )}
-
-                        <div className="bg-border my-2 h-px" />
-
-                        <button
-                          onClick={handleLogout}
-                          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
-                        >
-                          <LogOut className="h-4 w-4" />
-                          Sign Out
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Help Menu */}
-                <div className="relative" ref={helpMenuRef}>
-                  <button
-                    onClick={() => setIsHelpMenuOpen(!isHelpMenuOpen)}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl p-0 text-white/70 transition-all hover:bg-white/10 hover:text-white"
-                    aria-label="Help menu"
-                  >
-                    <HelpCircle className="h-5 w-5" />
-                  </button>
-
-                  {isHelpMenuOpen && (
+                  {isUserMenuOpen && (
                     <div className="card-lodge shadow-lodge-lg animate-scale-in absolute top-full right-0 z-50 mt-2 w-64 p-2">
-                      <StaffGuideMenuItem onNavigate={() => setIsHelpMenuOpen(false)} />
+                      {/* User info header */}
+                      <NavMenuHead
+                        avatar={
+                          <Avatar
+                            variant="navMenu"
+                            src={user['avatar'] ? pb.files.getURL(user, user['avatar']) : ''}
+                            alt={(user['name'] ?? user['email']) as string}
+                            fallback={<User className="text-primary h-5 w-5" />}
+                          />
+                        }
+                        name={
+                          (user['name'] as string) ||
+                          // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- intentional || for display name fallback on empty string
+                          (user['email'] as string).split('@')[0] ||
+                          'User'
+                        }
+                        detail={user['email']}
+                      />
 
-                      <button
-                        onClick={() => {
-                          setIsHelpMenuOpen(false)
-                          setIsFeedbackOpen(true)
-                        }}
+                      {/* Menu items */}
+                      <Link
+                        to="/user"
+                        onClick={() => setIsUserMenuOpen(false)}
                         className="hover:bg-muted/50 text-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors"
                       >
-                        <MessageSquareWarning className="text-muted-foreground h-4 w-4" />
-                        Report a Problem
-                      </button>
-
-                      {tourId && (
+                        <Settings className={NAV_MENU_ICON} />
+                        My Account
+                      </Link>
+                      <Link
+                        to="/users"
+                        onClick={() => setIsUserMenuOpen(false)}
+                        className={userMenuItemClass(isActiveRoute('/users'))}
+                      >
+                        <Users className={NAV_MENU_ICON} />
+                        Users
+                      </Link>
+                      {canAccessManage && (
+                        <Link
+                          to="/manage"
+                          onClick={() => setIsUserMenuOpen(false)}
+                          className={userMenuItemClass(isActiveRoute('/manage'))}
+                        >
+                          <Wrench className={NAV_MENU_ICON} />
+                          Manage
+                        </Link>
+                      )}
+                      {canViewAs && (
                         <button
                           onClick={() => {
-                            setIsHelpMenuOpen(false)
-                            replay()
+                            setIsUserMenuOpen(false)
+                            setIsViewAsOpen(true)
                           }}
-                          className="hover:bg-muted/50 text-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors"
+                          className={userMenuItemClass(false)}
                         >
-                          <HelpCircle className="text-muted-foreground h-4 w-4" />
-                          Tour This Page
+                          <Eye className={NAV_MENU_ICON} />
+                          View as…
                         </button>
                       )}
 
-                      {/* Owner ruling 2026-10-12: the version lives here, not in the user menu. */}
-                      <VersionMenuRow onNavigate={() => setIsHelpMenuOpen(false)} />
+                      <div className="bg-border my-2 h-px" />
+
+                      <button
+                        onClick={handleLogout}
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        Sign Out
+                      </button>
                     </div>
                   )}
                 </div>
+              )}
 
-                {/* Theme toggle */}
-                <button
-                  onClick={toggleTheme}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl p-0 text-white/70 transition-all hover:bg-white/10 hover:text-white"
-                  aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                >
-                  {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-                </button>
+              {/* Help Menu */}
+              <div className="relative" ref={helpMenuRef}>
+                <NavIconButton onClick={() => setIsHelpMenuOpen(!isHelpMenuOpen)} label="Help menu">
+                  <HelpCircle className="h-5 w-5" />
+                </NavIconButton>
+
+                {isHelpMenuOpen && (
+                  <div className="card-lodge shadow-lodge-lg animate-scale-in absolute top-full right-0 z-50 mt-2 w-64 p-2">
+                    <StaffGuideMenuItem onNavigate={() => setIsHelpMenuOpen(false)} />
+
+                    <button
+                      onClick={() => {
+                        setIsHelpMenuOpen(false)
+                        setIsFeedbackOpen(true)
+                      }}
+                      className="hover:bg-muted/50 text-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors"
+                    >
+                      <MessageSquareWarning className={NAV_MENU_ICON} />
+                      Report a Problem
+                    </button>
+
+                    {tourId && (
+                      <button
+                        onClick={() => {
+                          setIsHelpMenuOpen(false)
+                          replay()
+                        }}
+                        className="hover:bg-muted/50 text-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors"
+                      >
+                        <HelpCircle className={NAV_MENU_ICON} />
+                        Tour This Page
+                      </button>
+                    )}
+
+                    {/* Owner ruling 2026-10-12: the version lives here, not in the user menu. */}
+                    <VersionMenuRow onNavigate={() => setIsHelpMenuOpen(false)} />
+                  </div>
+                )}
               </div>
-            </div>
-          </div>
-        </nav>
+
+              {/* Theme toggle */}
+              <NavIconButton
+                onClick={toggleTheme}
+                label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              >
+                {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+              </NavIconButton>
+            </>
+          }
+        />
       </div>
 
       {/* Secondary Navigation Bar */}
-      <div data-app-chrome className="bg-muted/20 border-border/30 border-b">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-12 items-center justify-between">
-            {/* Left side: Year context + sync status (summer only) */}
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-3">
-                <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                  Season
-                </span>
-                <YearSelector aid={activeProgram === 'aid'} />
-              </div>
-              {/*
+      <SubBar
+        left={
+          <>
+            <SubBarField label="Season">
+              <YearSelector aid={activeProgram === 'aid'} />
+            </SubBarField>
+            {/*
                 WEEKEND'S FRESHNESS STACK — kindred#2570 + kindred#2478 §4.
                 The four-for-four mirror of summer's pair below: Housing first,
                 request text second, each verb naming its own noun. Grey always,
@@ -630,13 +603,13 @@ export const AppLayout = () => {
                 Same outcome; stating the permission where the markup is read is
                 the small divergence worth having.
               */}
-              {activeProgram === 'weekend' && canSeeSync && syncStatus && (
-                <WeekendFreshness syncStatus={syncStatus} session={weekendSession} />
-              )}
-              {activeProgram === 'aid' && <AidFreshness />}
-              {/* "Enrollments synced 7h ago": the viewed season's attendees run (PR 4, pick 3A). */}
-              {activeProgram === 'analytics' && <AnalyticsFreshness />}
-              {/*
+            {activeProgram === 'weekend' && canSeeSync && syncStatus && (
+              <WeekendFreshness syncStatus={syncStatus} session={weekendSession} />
+            )}
+            {activeProgram === 'aid' && <AidFreshness />}
+            {/* "Enrollments synced 7h ago": the viewed season's attendees run (PR 4, pick 3A). */}
+            {activeProgram === 'analytics' && <AnalyticsFreshness />}
+            {/*
                 SUMMER'S PAIR. `Assignments synced` reads `bunk_assignments`
                 and NOT the last job of GetRefreshBunkingJobs, even though that
                 group's terminator (`stranded_assignment_cleanup`) would be the
@@ -652,19 +625,19 @@ export const AppLayout = () => {
                 `bunk_requests.end_time` is DELIBERATELY ABSENT from this gate —
                 see the request-text span below.
               */}
-              {activeProgram === 'summer' &&
-                syncStatus &&
-                (assignmentsRun?.end_time ?? syncStatus._bunk_requests_upload?.uploaded_at) && (
-                  <div className="text-muted-foreground flex items-center gap-3 text-xs">
-                    {assignmentsRun?.end_time && (
-                      <FreshnessChip
-                        noun="Assignments"
-                        verb="synced"
-                        at={assignmentsRun.end_time}
-                        title={buildSyncTooltip('bunk assignments', assignmentsRun)}
-                      />
-                    )}
-                    {/*
+            {activeProgram === 'summer' &&
+              syncStatus &&
+              (assignmentsRun?.end_time ?? syncStatus._bunk_requests_upload?.uploaded_at) && (
+                <SubBarGroup variant="freshness">
+                  {assignmentsRun?.end_time && (
+                    <FreshnessChip
+                      noun="Assignments"
+                      verb="synced"
+                      at={assignmentsRun.end_time}
+                      title={buildSyncTooltip('bunk assignments', assignmentsRun)}
+                    />
+                  )}
+                  {/*
                       ⛔ NO FALLBACK TO `bunk_requests.end_time`, ON EITHER
                       SURFACE. This span used to fall back to "Requests synced
                       {N} ago" off the sync job's completion, and that reported
@@ -690,60 +663,61 @@ export const AppLayout = () => {
 
                       Render the upload branch or NOTHING.
                     */}
-                    {syncStatus._bunk_requests_upload?.uploaded_at && (
-                      <FreshnessChip
-                        noun="Requests"
-                        verb="uploaded"
-                        at={syncStatus._bunk_requests_upload.uploaded_at}
-                        title={`Uploaded ${format(
-                          new Date(syncStatus._bunk_requests_upload.uploaded_at),
-                          'MMM d, h:mm a'
-                        )} • ${syncStatus._bunk_requests_upload.filename} • ${buildSyncTooltip(
-                          'bunk requests',
-                          syncStatus.bunk_requests ?? { status: 'idle' }
-                        )}`}
-                      />
-                    )}
-                  </div>
-                )}
-            </div>
-
-            {/* Right side: Program-specific actions. min-w-0 lets a crowded Camperships bar shrink it instead of widening the page. */}
-            <div className="flex min-w-0 items-center gap-2">
-              {activeProgram === 'aid' && <AidSecondaryBarRight />}
-              {activeProgram === 'summer' && hasPermission(Permission.BUNKING_MANAGE) && (
-                <>
-                  <CsvPipelineIndicator />
-                  <BunkRequestsUpload />
-                  <button
-                    onClick={() => {
-                      toast(`Refreshing bunks & assignments for ${currentYear}...`, {
-                        icon: '🔄',
-                        duration: 2000,
-                      })
-                      void bunkingRun.start()
-                      refreshBunkingMutation.mutate()
-                    }}
-                    // `POST /refresh-bunking` answers in milliseconds while the
-                    // chain runs for ~4.7 s, so `isPending` drops long before
-                    // there is anything to come back to. Gating on it alone
-                    // re-arms the button mid-run and a second press starts a
-                    // second chain over the same three tables.
-                    disabled={refreshBunkingMutation.isPending || bunkingRun.isRunning}
-                    className="btn-primary nav-btn-icon-only px-4 py-2"
-                    title="Refresh bunks, plans & assignments from CampMinder"
-                  >
-                    {refreshBunkingMutation.isPending || bunkingRun.isRunning ? (
-                      <Spinner size="4" className="flex-shrink-0" />
-                    ) : (
-                      <RefreshCw className="h-4 w-4 flex-shrink-0" />
-                    )}
-                    <span className="nav-text-short">Refresh</span>
-                    <span className="nav-text-full">Refresh Bunking</span>
-                  </button>
-                </>
+                  {syncStatus._bunk_requests_upload?.uploaded_at && (
+                    <FreshnessChip
+                      noun="Requests"
+                      verb="uploaded"
+                      at={syncStatus._bunk_requests_upload.uploaded_at}
+                      title={`Uploaded ${format(
+                        new Date(syncStatus._bunk_requests_upload.uploaded_at),
+                        'MMM d, h:mm a'
+                      )} • ${syncStatus._bunk_requests_upload.filename} • ${buildSyncTooltip(
+                        'bunk requests',
+                        syncStatus.bunk_requests ?? { status: 'idle' }
+                      )}`}
+                    />
+                  )}
+                </SubBarGroup>
               )}
-              {/*
+          </>
+        }
+        right={
+          <>
+            {/* Right side: Program-specific actions. The bar's right group is min-w-0 so a crowded Camperships bar shrinks instead of widening the page. */}
+            {activeProgram === 'aid' && <AidSecondaryBarRight />}
+            {activeProgram === 'summer' && hasPermission(Permission.BUNKING_MANAGE) && (
+              <>
+                <CsvPipelineIndicator />
+                <BunkRequestsUpload />
+                <button
+                  onClick={() => {
+                    toast(`Refreshing bunks & assignments for ${currentYear}...`, {
+                      icon: '🔄',
+                      duration: 2000,
+                    })
+                    void bunkingRun.start()
+                    refreshBunkingMutation.mutate()
+                  }}
+                  // `POST /refresh-bunking` answers in milliseconds while the
+                  // chain runs for ~4.7 s, so `isPending` drops long before
+                  // there is anything to come back to. Gating on it alone
+                  // re-arms the button mid-run and a second press starts a
+                  // second chain over the same three tables.
+                  disabled={refreshBunkingMutation.isPending || bunkingRun.isRunning}
+                  className="btn-primary nav-btn-icon-only px-4 py-2"
+                  title="Refresh bunks, plans & assignments from CampMinder"
+                >
+                  {refreshBunkingMutation.isPending || bunkingRun.isRunning ? (
+                    <Spinner size="4" className="flex-shrink-0" />
+                  ) : (
+                    <RefreshCw className="h-4 w-4 flex-shrink-0" />
+                  )}
+                  <span className="nav-text-short">Refresh</span>
+                  <span className="nav-text-full">Refresh Bunking</span>
+                </button>
+              </>
+            )}
+            {/*
                 UPLOAD BUNK NOTES — kindred#2478 §4: "staff want to be able to
                 upload without moving out of the family app mode." The same
                 component summer renders, with the label threaded through both
@@ -756,11 +730,11 @@ export const AppLayout = () => {
                 It is program-agnostic (one global CSV pipeline) and renders
                 null unless an import is in flight.
               */}
-              {activeProgram === 'weekend' && hasPermission(Permission.BUNKING_MANAGE) && (
-                <>
-                  <CsvPipelineIndicator />
-                  <BunkRequestsUpload label="Upload Bunk Notes" />
-                  {/*
+            {activeProgram === 'weekend' && hasPermission(Permission.BUNKING_MANAGE) && (
+              <>
+                <CsvPipelineIndicator />
+                <BunkRequestsUpload label="Upload Bunk Notes" />
+                {/*
                     REFRESH HOUSING — kindred#2478 §4. Upload first, refresh
                     second, mirroring summer's row above; each freshness line
                     above is reset by the action beneath it.
@@ -772,23 +746,22 @@ export const AppLayout = () => {
                     line no longer shares this condition — it shows on adult
                     weekends since kindred#2760.
                   */}
-                  {/*
+                {/*
                     `useWeekendShellSession` returns `isAdultWeekend: false`
                     while `session` is undefined, so `!isAdultWeekend` alone
                     renders the button through the whole loading window — on an
                     adult weekend too, where it must never appear. Wait for the
                     session to resolve before deciding.
                   */}
-                  {weekendSession && !isAdultWeekend && (
-                    <RefreshHousingButton session={weekendSession} />
-                  )}
-                </>
-              )}
-              {/* Export button removed from metrics nav - export functionality will move inside metrics page if needed */}
-            </div>
-          </div>
-        </div>
-      </div>
+                {weekendSession && !isAdultWeekend && (
+                  <RefreshHousingButton session={weekendSession} />
+                )}
+              </>
+            )}
+            {/* Export button removed from metrics nav - export functionality will move inside metrics page if needed */}
+          </>
+        }
+      />
 
       {/* Cache status bar */}
       <div data-app-chrome>

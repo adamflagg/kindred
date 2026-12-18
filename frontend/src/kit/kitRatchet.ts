@@ -20,6 +20,8 @@ export type SourceMeasure =
   | 'rawDl'
   | 'chartColor'
   | 'rawSpinner'
+  | 'rawNavLink'
+  | 'rawPageBand'
 export type Measure = SourceMeasure | 'provisional'
 
 export const SOURCE_MEASURES: readonly SourceMeasure[] = [
@@ -33,6 +35,8 @@ export const SOURCE_MEASURES: readonly SourceMeasure[] = [
   'rawDl',
   'chartColor',
   'rawSpinner',
+  'rawNavLink',
+  'rawPageBand',
 ]
 
 export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
@@ -49,6 +53,8 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   rawDl: 'KeyValueList',
   chartColor: 'a kit chart colour (kit/charts/chartLook.ts: CHART_HUE, CHART_INK, the palettes)',
   rawSpinner: 'Spinner / SpinnerRing / LoadingBlock (kit/States.tsx)',
+  rawNavLink: 'NavLinkItem (kit/AppNav.tsx)',
+  rawPageBand: 'PageBand / PageBandFrame (kit/PageBand.tsx)',
   provisional: 'a final kit piece (C2 merges it or marks it final)',
 }
 
@@ -86,6 +92,8 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/Disclosure.tsx': { nativeDetails: 3 },
   'kit/Keycap.tsx': { rawKbd: 1 },
   'kit/KeyValue.tsx': { rawDl: 1 },
+  'kit/AppNav.tsx': { rawNavLink: 1 },
+  'kit/PageBand.tsx': { rawPageBand: 4 },
 }
 
 /** INDEX 2026-12-17: final pieces' plan-00 debt; C2 pays it down. Total capped, shrink-only. */
@@ -121,6 +129,10 @@ const RAW_TABLE = /<table[\s>]/g
 const NATIVE_DETAILS = /<details[\s>]/g
 const RAW_KBD = /<kbd[\s>]/g
 const RAW_DL = /<dl[\s>]/g
+/** The nav link class (index.css), drawn by kit NavLinkItem. */
+const RAW_NAV_LINK = /\bnav-link-lodge\b/g
+/** A forest page band's outer string: the rounded-xl (lander, aid, frame) or flex (bar) form. */
+const RAW_PAGE_BAND = /\bfrom-forest-700 to-forest-800 (?:rounded-xl|flex)\b/g
 /** downloadCsv imported from utils/csvExport, under its own name or another (`downloadCsv as save`). */
 const IMPORTS_DOWNLOAD_CSV =
   /import\s*\{[^}]*\bdownloadCsv\b[^}]*\}\s*from\s*['"][^'"]*\butils\/csvExport['"]/
@@ -457,6 +469,10 @@ export function countHits(measure: SourceMeasure, source: string, path: string):
       return DRAWS_CHART.test(code) ? (code.match(COLOUR_LITERAL)?.length ?? 0) : 0
     case 'rawSpinner':
       return code.match(RAW_SPINNER)?.length ?? 0
+    case 'rawNavLink':
+      return code.match(RAW_NAV_LINK)?.length ?? 0
+    case 'rawPageBand':
+      return code.match(RAW_PAGE_BAND)?.length ?? 0
   }
 }
 

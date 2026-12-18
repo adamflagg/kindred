@@ -64,6 +64,7 @@ import { collapseAgEnrollments, buildAgParentPairs } from '../hooks/camper/agCol
 import type { SiblingWithEnrollment } from '../hooks/camper/types'
 import { TimelineGrid } from '../kit/Timeline'
 import { InitialTile } from '../kit/Avatar'
+import { PanelHeadFrame } from '../kit/PanelHead'
 import { DisclosureButton } from '../kit/Disclosure'
 import { journeyDisplayState, journeyRowsFromHistory } from './camper/journeyRowModel'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
@@ -1424,7 +1425,7 @@ export default function CamperDetailsPanel({
     return (
       <div className="bg-card shadow-lodge-lg flex h-full flex-col overflow-hidden rounded-2xl">
         {/* Compact Header */}
-        <div className="from-forest-700 via-forest-800 to-forest-900 flex-shrink-0 bg-gradient-to-br p-4 text-white">
+        <PanelHeadFrame variant="embedded">
           <div className="flex items-start gap-3">
             <InitialTile size="panelHead" toneClass={getAvatarColor(camper.gender)}>
               {getInitial(camper.first_name)}
@@ -1478,7 +1479,7 @@ export default function CamperDetailsPanel({
               </div>
             </div>
           </div>
-        </div>
+        </PanelHeadFrame>
 
         <div className="flex-1 overflow-y-auto">{renderContent()}</div>
         {renderFooter()}
@@ -1506,72 +1507,70 @@ export default function CamperDetailsPanel({
       >
         <div className="flex h-full flex-col">
           {/* Premium Header */}
-          <div className="from-forest-700 via-forest-800 to-forest-900 flex-shrink-0 bg-gradient-to-br text-white">
-            <div className="p-5">
-              <div className="flex items-start gap-4">
-                {/* Avatar */}
-                <InitialTile size="panelHero" toneClass={getAvatarColor(camper.gender)}>
-                  {getInitial(camper.first_name)}
-                </InitialTile>
+          <PanelHeadFrame variant="slide-in">
+            <div className="flex items-start gap-4">
+              {/* Avatar */}
+              <InitialTile size="panelHero" toneClass={getAvatarColor(camper.gender)}>
+                {getInitial(camper.first_name)}
+              </InitialTile>
 
-                {/* Name and info */}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-xl font-bold tracking-tight">
-                        {camper.first_name}
-                        {camper.preferred_name && camper.preferred_name !== camper.first_name && (
-                          <span className="font-normal text-white/90 italic">
-                            {' '}
-                            "{camper.preferred_name.replace(/^["']|["']$/g, '')}"{' '}
-                          </span>
-                        )}
-                        {(!camper.preferred_name || camper.preferred_name === camper.first_name) &&
-                          ' '}
-                        {camper.last_name}
-                      </h2>
-                      <StatusBadge status={camper.attendee_status} />
-                    </div>
-                    <button
-                      onClick={handleClose}
-                      aria-label="Close panel"
-                      className="-mr-1 rounded-xl p-2 transition-colors hover:bg-white/10"
-                    >
-                      <X className="h-5 w-5" />
-                    </button>
+              {/* Name and info */}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xl font-bold tracking-tight">
+                      {camper.first_name}
+                      {camper.preferred_name && camper.preferred_name !== camper.first_name && (
+                        <span className="font-normal text-white/90 italic">
+                          {' '}
+                          "{camper.preferred_name.replace(/^["']|["']$/g, '')}"{' '}
+                        </span>
+                      )}
+                      {(!camper.preferred_name || camper.preferred_name === camper.first_name) &&
+                        ' '}
+                      {camper.last_name}
+                    </h2>
+                    <StatusBadge status={camper.attendee_status} />
                   </div>
+                  <button
+                    onClick={handleClose}
+                    aria-label="Close panel"
+                    className="-mr-1 rounded-xl p-2 transition-colors hover:bg-white/10"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
 
-                  <div className="text-forest-100 mt-1 flex items-center gap-2 text-sm">
-                    <span>
-                      {camper.gender === 'M'
-                        ? 'Male'
-                        : camper.gender === 'F'
-                          ? 'Female'
-                          : 'Non-Binary'}
-                    </span>
-                    <span>•</span>
-                    <span>{camper.pronouns ?? 'No Preference'}</span>
-                    <span>•</span>
-                    <span>
-                      {formatAge(getDisplayAgeForYear(camper, currentYear, ageSessionStart) ?? 0)}
-                    </span>
-                  </div>
-                  <div className="text-forest-100 mt-0.5 flex items-center gap-2 text-sm">
-                    <span>{gradeAndSchool}</span>
-                  </div>
-                  <div className="mt-2">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${getGenderBadgeClasses(
-                        getGenderCategory(getGenderIdentityDisplay(camper))
-                      )} bg-opacity-20 backdrop-blur-sm`}
-                    >
-                      {getGenderIdentityDisplay(camper)}
-                    </span>
-                  </div>
+                <div className="text-forest-100 mt-1 flex items-center gap-2 text-sm">
+                  <span>
+                    {camper.gender === 'M'
+                      ? 'Male'
+                      : camper.gender === 'F'
+                        ? 'Female'
+                        : 'Non-Binary'}
+                  </span>
+                  <span>•</span>
+                  <span>{camper.pronouns ?? 'No Preference'}</span>
+                  <span>•</span>
+                  <span>
+                    {formatAge(getDisplayAgeForYear(camper, currentYear, ageSessionStart) ?? 0)}
+                  </span>
+                </div>
+                <div className="text-forest-100 mt-0.5 flex items-center gap-2 text-sm">
+                  <span>{gradeAndSchool}</span>
+                </div>
+                <div className="mt-2">
+                  <span
+                    className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${getGenderBadgeClasses(
+                      getGenderCategory(getGenderIdentityDisplay(camper))
+                    )} bg-opacity-20 backdrop-blur-sm`}
+                  >
+                    {getGenderIdentityDisplay(camper)}
+                  </span>
                 </div>
               </div>
             </div>
-          </div>
+          </PanelHeadFrame>
 
           {/* Scrollable Content */}
           <div className="flex-1 overflow-y-auto">{renderContent()}</div>

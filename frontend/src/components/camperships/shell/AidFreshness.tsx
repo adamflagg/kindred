@@ -9,6 +9,7 @@ import {
 } from '../../../hooks/useSyncStatusAPI'
 import { freshnessRun } from '../../../utils/syncFreshness'
 import { buildSyncTooltip } from '../../../utils/syncTooltip'
+import { SubBarGroup } from '../../../kit/AppNav'
 import { FreshnessChip } from '../../FreshnessChip'
 
 /**
@@ -53,7 +54,7 @@ export function AidFreshness() {
     ['Ledger', 'aid ledger', freshnessRun(jobs.aid_postings)],
   ]
   return (
-    <div className="text-muted-foreground flex items-center gap-3 text-xs">
+    <SubBarGroup variant="freshness">
       {lines.map(([label, kind, job]) =>
         job?.end_time ? (
           <FreshnessChip
@@ -65,6 +66,6 @@ export function AidFreshness() {
           />
         ) : null
       )}
-    </div>
+    </SubBarGroup>
   )
 }

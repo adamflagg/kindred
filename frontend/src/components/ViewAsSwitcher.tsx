@@ -12,7 +12,8 @@
  * lives in auth/viewAs.ts; PocketBase and FastAPI enforce it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Eye, X } from 'lucide-react'
+import { ChevronDown, Eye, X } from 'lucide-react'
+import { NavMenuCheck, PreviewStrip, PreviewStripButton } from '../kit/AppNav'
 import { usePermissions } from '../hooks/usePermissions'
 import { useCanViewAs } from '../hooks/useCanViewAs'
 import { useRoles } from '../hooks/useRoles'
@@ -42,12 +43,6 @@ const itemClass =
   'hover:bg-muted/50 text-foreground flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm transition-colors'
 const sectionClass =
   'text-muted-foreground flex-shrink-0 px-3 pt-1.5 pb-1 text-xs font-bold tracking-wider uppercase'
-
-function CheckSlot({ on }: { on: boolean }) {
-  return (
-    <span className="text-primary w-4 flex-shrink-0">{on && <Check className="h-4 w-4" />}</span>
-  )
-}
 
 interface ViewAsSwitcherProps {
   /** Controlled open state; the menu is uncontrolled when omitted. */
@@ -111,34 +106,30 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
       {label !== null && (
         // Owner ruling 2026-10-01: while previewing, an amber strip above the nav
         // carries the state (replacing the pill that used to sit in the bar).
-        <div
-          data-testid="view-as-strip"
-          className="text-forest-900 border-b border-amber-600 bg-amber-500 text-xs font-semibold dark:border-amber-700 dark:bg-amber-600"
-        >
-          <div className="mx-auto flex h-7 max-w-7xl items-center gap-2 px-4 sm:px-6 lg:px-8">
-            <Eye className="h-3.5 w-3.5 flex-shrink-0" />
-            <span className="truncate">
+        <PreviewStrip
+          variant="shell"
+          testId="view-as-strip"
+          icon={Eye}
+          message={
+            <>
               Viewing as <strong className="font-extrabold">{label}</strong>: you see what they see
-            </span>
-            <span className="flex-1" />
-            <button
-              onClick={toggleMenu}
-              className="flex items-center gap-1 rounded px-2 py-0.5 hover:bg-amber-400 dark:hover:bg-amber-500"
-            >
-              Switch
-              <ChevronDown
-                className={`h-3 w-3 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-              />
-            </button>
-            <button
-              onClick={() => switchTo(null)}
-              className="flex items-center gap-1 rounded px-2 py-0.5 hover:bg-amber-400 dark:hover:bg-amber-500"
-            >
-              Exit preview
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
+            </>
+          }
+          actions={
+            <>
+              <PreviewStripButton onClick={toggleMenu}>
+                Switch
+                <ChevronDown
+                  className={`h-3 w-3 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                />
+              </PreviewStripButton>
+              <PreviewStripButton onClick={() => switchTo(null)}>
+                Exit preview
+                <X className="h-3.5 w-3.5" />
+              </PreviewStripButton>
+            </>
+          }
+        />
       )}
 
       {/* Zero-height anchor on the content's right edge: under the strip while
@@ -162,7 +153,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                   viewAs === null ? 'Your real access' : 'Exit preview — back to your real access'
                 }
               >
-                <CheckSlot on={viewAs === null} />
+                <NavMenuCheck on={viewAs === null} />
                 <span className="font-semibold">Admin</span>
                 <span className="bg-primary/15 text-primary rounded-md px-1.5 py-0.5 text-[10px] font-extrabold uppercase">
                   you
@@ -200,7 +191,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                       role.permissions.length > 0 ? role.permissions.join(' · ') : 'No permissions'
                     }
                   >
-                    <CheckSlot on={viewAs?.source === 'role' && viewAs.roleId === role.id} />
+                    <NavMenuCheck on={viewAs?.source === 'role' && viewAs.roleId === role.id} />
                     <span className="truncate font-semibold">{role.name}</span>
                   </button>
                 ))}
@@ -213,7 +204,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                   className={itemClass}
                   title="What a new staff member sees before anyone grants them access"
                 >
-                  <CheckSlot on={viewAs?.source === 'none'} />
+                  <NavMenuCheck on={viewAs?.source === 'none'} />
                   <span className="font-semibold">No role</span>
                 </button>
                 <button
@@ -221,7 +212,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                   className={itemClass}
                   title="Any combination of permissions"
                 >
-                  <CheckSlot on={viewAs?.source === 'custom'} />
+                  <NavMenuCheck on={viewAs?.source === 'custom'} />
                   <span className="font-semibold">Custom…</span>
                 </button>
                 {isCustomOpen && (

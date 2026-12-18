@@ -20,6 +20,8 @@ const empty = (): Baseline => ({
   rawDl: {},
   chartColor: {},
   rawSpinner: {},
+  rawNavLink: {},
+  rawPageBand: {},
   provisional: {},
 })
 
@@ -560,5 +562,40 @@ describe('chartColor', () => {
     expect(KIT_REPLACEMENT.chartColor).toBe(
       'a kit chart colour (kit/charts/chartLook.ts: CHART_HUE, CHART_INK, the palettes)'
     )
+  })
+})
+
+describe('countHits (plan 10: nav links and page bands)', () => {
+  it('counts each nav-link-lodge class, not one named in a comment', () => {
+    const source = [
+      "const a = <Link className={`nav-link-lodge ${on ? 'active' : ''}`} />",
+      'const b = <a className="nav-link-lodge" />',
+      '// the old nav-link-lodge row',
+      '{/* nav-link-lodge */}',
+      'const c = <a className="nav-link-lodged" />',
+    ].join('\n')
+    expect(countHits('rawNavLink', source, 'a.tsx')).toBe(2)
+    expect(countHits('rawNavLink', "export const NAV = 'nav-link-lodge'", 'a.ts')).toBe(1)
+  })
+
+  it('counts a forest page band (rounded-xl or flex form), not a drawer head (bg-gradient-to-r px-6 form) or a via- gradient', () => {
+    const bands = [
+      '<div className="from-forest-700 to-forest-800 rounded-xl bg-gradient-to-r px-4 py-4" />',
+      '<div className="from-forest-700 to-forest-800 flex flex-wrap items-center gap-3 rounded-xl" />',
+      "const FRAME = 'from-forest-700 to-forest-800 rounded-xl bg-gradient-to-r px-6 py-5'",
+    ].join('\n')
+    expect(countHits('rawPageBand', bands, 'a.tsx')).toBe(3)
+    const notBands = [
+      '<div className="from-forest-700 to-forest-800 bg-gradient-to-r px-6 py-5 pr-14" />',
+      '<div className="from-forest-700 via-forest-800 to-forest-900 bg-gradient-to-br p-4" />',
+      '// from-forest-700 to-forest-800 rounded-xl, named in a comment',
+    ].join('\n')
+    expect(countHits('rawPageBand', notBands, 'a.tsx')).toBe(0)
+  })
+
+  it('exempts the kit replacement files from rawNavLink and rawPageBand', () => {
+    expect(exemptHits('rawNavLink', 'kit/AppNav.tsx', 1)).toBe(0)
+    expect(exemptHits('rawPageBand', 'kit/PageBand.tsx', 4)).toBe(0)
+    expect(exemptHits('rawPageBand', 'components/SessionList.tsx', 1)).toBe(1)
   })
 })
