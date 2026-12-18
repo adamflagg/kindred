@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { GenderBasis } from '../../types/velocity'
 import { GenderBasisPicker } from './GenderBasisPicker'
 import { Card } from '../../kit/CardSurface'
-import { ToolbarText } from '../../kit/ToolbarParts'
+import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 
 interface VelocityControlsProps {
   priorYearOptions: number[]
@@ -28,7 +28,7 @@ export function VelocityControls({
 }: VelocityControlsProps) {
   return (
     <Card pad="4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <ToolbarRow variant="velocityControls">
         {priorYearOptions.length > 0 && (
           <div>
             <ToolbarText variant="groupHeading">Compare with prior years</ToolbarText>
@@ -81,7 +81,7 @@ export function VelocityControls({
             <GenderBasisPicker value={genderBasis} onChange={onGenderBasisChange} />
           )}
         </div>
-      </div>
+      </ToolbarRow>
     </Card>
   )
 }

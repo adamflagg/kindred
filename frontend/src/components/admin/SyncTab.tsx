@@ -510,7 +510,7 @@ export function SyncTab() {
         {/* Main Toolbar */}
         <Card surface="kit" className="overflow-hidden">
           {/* Controls Row */}
-          <div className="flex flex-col gap-4 p-3 sm:p-4 lg:flex-row lg:items-center">
+          <ToolbarRow variant="syncControls">
             {/* Selection Group */}
             <ToolbarRow variant="syncWell">
               {/* Mode Toggle */}
@@ -698,7 +698,7 @@ export function SyncTab() {
                 </button>
               )}
             </div>
-          </div>
+          </ToolbarRow>
         </Card>
 
         {/* Unified Sync Pipeline - combines queue + currently processing */}

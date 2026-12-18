@@ -24,7 +24,7 @@ import { LoadingBlock } from '../../kit/States'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Card } from '../../kit/CardSurface'
-import { ToolbarText } from '../../kit/ToolbarParts'
+import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../kit/ToolbarSearch'
 
 /** Fixed height for the virtualized scroll viewport. */
@@ -176,7 +176,7 @@ export function PipelineBatchList({
     <div className="space-y-3">
       {/* Filter bar */}
       <Card tint="parchment" pad="3">
-        <div className="flex flex-wrap items-center gap-3">
+        <ToolbarRow variant="pipelineFilters">
           {/* Name search */}
           <ToolbarSearch
             variant="pipeline"
@@ -322,7 +322,7 @@ export function PipelineBatchList({
               <span className="text-muted-foreground/70"> of {items.length}</span>
             )}
           </div>
-        </div>
+        </ToolbarRow>
       </Card>
 
       {/* Grid-based virtualized list (not HTML table — avoids table/tbody

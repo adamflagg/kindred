@@ -111,16 +111,10 @@ const ROWS: ReadonlyArray<
     'Solver debug filter row, text-sm',
   ],
   [
-    'pipelineCard',
+    'pipelineFilters',
     ['frontend/src/components/pipeline-debug/PipelineBatchList.tsx'],
-    ['toolbar.row-parse-card'],
-    'Pipeline batch filter card: parchment tint, inner wrapping row',
-  ],
-  [
-    'parseCard',
-    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
-    ['toolbar.row-pipeline-card'],
-    'Parse analysis filter card: one level, gap-4, p-4',
+    ['card.tint-parchment', 'toolbar.row-users'],
+    'Pipeline batch filter row, wrapping gap-3; the parchment card around it is Card (tint parchment, pad 3)',
   ],
   [
     'roster',
@@ -135,10 +129,10 @@ const ROWS: ReadonlyArray<
     'Friend-group bulk bar: as the lock bar but its row wraps',
   ],
   [
-    'velocityCard',
+    'velocityControls',
     ['frontend/src/components/velocity/VelocityControls.tsx'],
-    [],
-    'Velocity controls card: items-start, wrapping',
+    ['card.lodge'],
+    'Velocity controls row: items-start, wrapping; the card around it is Card (pad 4)',
   ],
   [
     'geoLayers',
@@ -162,10 +156,10 @@ const ROWS: ReadonlyArray<
     'Drill-down modal toolbar: border-b, px-6 py-3',
   ],
   [
-    'syncCard',
+    'syncControls',
     ['frontend/src/components/admin/SyncTab.tsx'],
-    ['toolbar.row-audit-card'],
-    'Sync controls card: rounded-xl shell, then a column/row inner',
+    ['card.kit'],
+    'Sync controls row: padded, a column then a row from lg; the card around it is Card (surface kit)',
   ],
   [
     'syncWell',
@@ -186,12 +180,6 @@ const ROWS: ReadonlyArray<
     'Sync pipeline row: season line and actions',
   ],
   [
-    'auditCard',
-    ['frontend/src/components/admin/audit/AuditLogTab.tsx'],
-    ['toolbar.row-users', 'toolbar.row-sync-card'],
-    'Audit toolbar card: rounded-xl border, wrapping gap-2.5',
-  ],
-  [
     'auditCountLine',
     ['frontend/src/components/admin/audit/AuditLogTab.tsx'],
     [],
@@ -200,8 +188,8 @@ const ROWS: ReadonlyArray<
   [
     'users',
     ['frontend/src/components/admin/users/UsersTable.tsx'],
-    ['toolbar.row-audit-card'],
-    'Users toolbar row: wrapping gap-2.5, no box',
+    ['card.kit'],
+    'Users toolbar row: wrapping gap-2.5, no box; the audit toolbar is the same row drawn as Card (surface kit, pad 3)',
   ],
   [
     'rolesHead',

@@ -44,14 +44,8 @@ const ROWS: ReadonlyArray<readonly [ToolbarRowVariant, readonly string[]]> = [
     ],
   ],
   ['solverFilters', ['relative mb-4 flex items-center gap-3 text-sm']],
-  [
-    'pipelineCard',
-    ['card-lodge bg-parchment-100/30 dark:bg-bark-900/20 p-3', 'flex flex-wrap items-center gap-3'],
-  ],
-  [
-    'parseCard',
-    ['card-lodge bg-parchment-100/50 dark:bg-bark-900/30 flex flex-wrap items-center gap-4 p-4'],
-  ],
+  // the inner row only: the parchment card is kit Card's (card.tint-parchment), used around this row
+  ['pipelineFilters', ['flex flex-wrap items-center gap-3']],
   ['roster', ['mb-3 flex flex-wrap items-center justify-between gap-3']],
   [
     'bulkFriend',
@@ -61,17 +55,13 @@ const ROWS: ReadonlyArray<readonly [ToolbarRowVariant, readonly string[]]> = [
       'flex flex-wrap items-center justify-between gap-4',
     ],
   ],
-  ['velocityCard', ['card-lodge p-4', 'flex flex-wrap items-start justify-between gap-4']],
+  // the inner row only: the lodge card is kit Card's (card.lodge), used around this row
+  ['velocityControls', ['flex flex-wrap items-start justify-between gap-4']],
   ['geoLayers', ['flex flex-wrap items-center gap-x-4 gap-y-2']],
   ['zoom', ['mb-3 flex flex-wrap items-center gap-3 text-sm']],
   ['drillDown', ['border-border flex items-center gap-3 border-b px-6 py-3']],
-  [
-    'syncCard',
-    [
-      'bg-card border-border shadow-lodge-sm overflow-hidden rounded-xl border',
-      'flex flex-col gap-4 p-3 sm:p-4 lg:flex-row lg:items-center',
-    ],
-  ],
+  // the inner row only: the card is kit Card's (card.kit), used around this row
+  ['syncControls', ['flex flex-col gap-4 p-3 sm:p-4 lg:flex-row lg:items-center']],
   [
     'syncWell',
     [
@@ -80,12 +70,6 @@ const ROWS: ReadonlyArray<readonly [ToolbarRowVariant, readonly string[]]> = [
   ],
   ['syncChecks', ['lg:border-border/50 flex items-center gap-4 lg:border-l lg:pl-4']],
   ['syncPipeline', ['flex items-center justify-between gap-3']],
-  [
-    'auditCard',
-    [
-      'bg-card border-border shadow-lodge-sm flex flex-wrap items-center gap-2.5 rounded-xl border p-3',
-    ],
-  ],
   ['auditCountLine', ['text-muted-foreground flex justify-between px-0.5 pt-2 text-sm']],
   ['users', ['flex flex-wrap items-center gap-2.5']],
   ['rolesHead', ['mb-3 flex items-center justify-between gap-3']],

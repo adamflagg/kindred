@@ -23,6 +23,7 @@ import { QueryGuard } from '../../../kit/QueryGuard'
 import { Modal } from '../../../kit/Modal'
 import { Pagination } from '../../../kit/Pagination'
 import { NativeSelect } from '../../../kit/NativeSelect'
+import { Card } from '../../../kit/CardSurface'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
 import { ToolbarSearch } from '../../../kit/ToolbarSearch'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
@@ -305,7 +306,7 @@ export function AuditLogTab() {
 
   return (
     <div className="space-y-2">
-      <ToolbarRow variant="auditCard">
+      <Card surface="kit" pad="3" className="flex flex-wrap items-center gap-2.5">
         <ToolbarSearch
           variant="audit"
           type="search"
@@ -350,7 +351,7 @@ export function AuditLogTab() {
             Sign-ins
           </SwitchButton>
         </div>
-      </ToolbarRow>
+      </Card>
       <ToolbarText variant="auditHint">
         Search matches who did it, who or what it was done to (name or email), role names,
         collection names, record ids and field names. It doesn&apos;t search the before/after
