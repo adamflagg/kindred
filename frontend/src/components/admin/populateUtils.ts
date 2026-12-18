@@ -326,9 +326,10 @@ export function matchSessions(
     const candidates = previousSessions.filter(
       (p) => !used.has(p) && p.session_type === 'ag' && p.parent_id === prevParent.cm_id
     )
-    if (candidates.length !== 1) return m
-    used.add(candidates[0]!)
-    return { currentSession: m.currentSession, previousSession: candidates[0]!, matchType: 'alias' }
+    const [only] = candidates
+    if (candidates.length !== 1 || !only) return m
+    used.add(only)
+    return { currentSession: m.currentSession, previousSession: only, matchType: 'alias' }
   })
 }
 
