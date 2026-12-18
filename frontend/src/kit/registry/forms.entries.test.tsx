@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { KIT_FIELD_LOOKS, KIT_FIELD_MARKS } from '../fieldLooks'
 import { captured, entries } from './forms'
 import { CAPTURED_FAMILIES } from './index'
 
@@ -90,6 +92,39 @@ describe('forms registry (checkbox)', () => {
       for (const f of e.origin) {
         expect(existsSync(resolve(__dirname, '../../../..', f)), `${e.id}: ${f}`).toBe(true)
       }
+    }
+  })
+})
+
+const kebab = (k: string) => k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
+
+describe('forms registry (field)', () => {
+  const mine = entries.filter((e) => e.family === 'field')
+
+  it('registers every field look, mark and the range field as provisional', () => {
+    const want = [
+      ...Object.keys(KIT_FIELD_LOOKS).map((k) => `field.${kebab(k)}`),
+      ...Object.keys(KIT_FIELD_MARKS).map((k) => `field.mark-${kebab(k)}`),
+      'field.range',
+    ]
+    expect(mine.map((e) => e.id).sort()).toEqual(want.sort())
+    expect(mine.every((e) => e.status === 'provisional')).toBe(true)
+  })
+
+  it('every field entry names a close neighbour that exists, and a real origin', () => {
+    const ids = new Set(entries.map((e) => e.id))
+    for (const e of mine) {
+      for (const n of e.nearest) expect(ids.has(n), `${e.id} -> ${n}`).toBe(true)
+      if (e.id !== 'field.range') expect(e.origin.length, e.id).toBeGreaterThan(0)
+    }
+    for (const e of mine.filter((m) => m.id !== 'field.range'))
+      expect(e.nearest.length, e.id).toBeGreaterThan(0)
+  })
+
+  it('renders every field specimen with a real field element', () => {
+    for (const e of mine) {
+      const html = renderToStaticMarkup(<>{e.specimen()}</>)
+      expect(html, e.id).toMatch(/<(input|textarea)\b/)
     }
   })
 })
