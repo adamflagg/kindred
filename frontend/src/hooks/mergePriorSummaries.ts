@@ -32,11 +32,8 @@ export function buildPriorSessionMap(
   for (const summary of summaries) {
     if (summary.year !== comparisonYear) continue
     const key =
-      summary.current_session_cm_id != null
-        ? summary.current_session_cm_id
-        : summary.session_name
-          ? resolveSessionAlias(summary.session_name)
-          : null
+      summary.current_session_cm_id ??
+      (summary.session_name ? resolveSessionAlias(summary.session_name) : null)
     if (key == null) continue
     const existing = map.get(key)
     map.set(key, existing ? mergePriorSummaries(existing, summary) : summary)
