@@ -31,7 +31,7 @@ from tests.unit.api.services.decisions_fakes import T0, FakeDecisionsStore, Fake
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
 from tests.unit.api.services.rules_fakes import FakeStore
 from tests.unit.api.services.scenarios_fakes import FakeScenarioStore
-from tests.unit.api.services.season_facts_fakes import FakeFacts
+from tests.unit.api.services.season_facts_fakes import FakeFacts, prices_of
 from tests.unit.bunking.financial_aid.fixtures import with_levers
 
 EMMA = "reqemma00000001"
@@ -128,7 +128,9 @@ async def _world(
         return await service.season(year)
 
     store = FakeScenarioStore()
-    service = FinancialAidScenariosService(store, rules, capture, season_read=season_read, facts=FakeFacts())
+    # The season record prices what this season's document prices (#3048: pricing reads the record's prices).
+    facts = FakeFacts(prices={YEAR: prices_of(this_season or intake_rules())})
+    service = FinancialAidScenariosService(store, rules, capture, season_read=season_read, facts=facts)
     return World(service, store, rules, reads)
 
 

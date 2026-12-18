@@ -291,7 +291,7 @@ async def _date_raised_holds(year: int) -> int:
     try:
         return await FinancialAidDecisionsService(
             FinancialAidDecisionsRepository(pb),
-            FinancialAidRulesService(AidRulesRepository(pb)),
+            _pricing_rules(),  # the season's facts (#3236, #3048): the holds staff reads show, from the same prices
             GrantsService(GrantsRepository(pb)).register_rows,
         ).record_raised_holds(year)
     except Exception:

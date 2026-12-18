@@ -1690,6 +1690,7 @@ def _rules_approving() -> FinancialAidRulesService:
         AidRulesRepository(pb),
         effects=SeasonApprovalEffects(_rules(), season_on, SeasonFactsRepository(pb)),
         configured_year=lambda: configured_season_year(pb),
+        facts=SeasonFactsRepository(pb),  # approval validates with the season's prices, as the editor does (#3048)
     )
 
 

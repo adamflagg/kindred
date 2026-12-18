@@ -116,7 +116,7 @@ from bunking.financial_aid.rules.schema import (
     MilestonesSection,
     Round2Table,
 )
-from bunking.financial_aid.rules.season_facts import SeasonFacts
+from bunking.financial_aid.rules.season_facts import SeasonFacts, season_fact_fields, with_season_facts
 from bunking.financial_aid.scenarios.describe import CARD_TITLES
 from bunking.logging_config import get_logger
 from bunking.pocketbase_batch import BatchRequestFailedError
@@ -448,14 +448,29 @@ class SeasonFactsSource(Protocol):
     async def fetch(self, year: int) -> SeasonFacts: ...
 
 
+def _fact_content(facts: SeasonFacts) -> dict[SectionName, dict[str, Any]]:
+    """The fields `season_fact_fields` sets, as a section's D76 content holds them (its JSON dump): the same values
+    `with_season_facts` writes for pricing, from the one list, so the read-only page and pricing cannot drift."""
+    content: dict[SectionName, dict[str, Any]] = {}
+    for name, fields in season_fact_fields(facts).items():
+        model = AidRules.model_fields[name].annotation
+        if not (isinstance(model, type) and issubclass(model, BaseModel)):
+            raise TypeError(f"The rules section {name} is not a model")  # every section is one: a typing guard
+        content[name] = model.model_construct(**fields).model_dump(mode="json", include=set(fields))
+    return content
+
+
 def _with_season_facts(sections: tuple[ApprovedSection, ...], facts: SeasonFacts) -> tuple[ApprovedSection, ...]:
-    """D76's sections with the season's deadline written into milestones, approved there or not: the deadline is a
-    season fact with no approval step, so the read-only page shows it whatever the rules versions hold."""
-    # Hand-codes the fact fields `season_facts.with_season_facts` also sets: PR B must change both together.
-    deadline = facts.application_deadline.isoformat() if facts.application_deadline is not None else None
+    """D76's sections with the season's facts (#3236, #3048) written over their content.
+
+    The deadline shows whatever the rules versions hold: milestones holds nothing else, and the deadline has no
+    approval step. Cost also holds settings that do (override reasons, not running), so a cost section approved
+    nowhere keeps no content -- the Rules page reads that as "waiting" -- and an approved one shows the record's
+    prices over the document's."""
+    content = _fact_content(facts)
     return tuple(
-        replace(section, content={**(section.content or {}), "application_deadline": deadline})
-        if section.section == "milestones"
+        replace(section, content={**(section.content or {}), **content[section.section]})
+        if section.section in content and (section.content is not None or section.section == "milestones")
         else section
         for section in sections
     )
@@ -892,10 +907,11 @@ class FinancialAidRulesService:
         facts: SeasonFactsSource | None = None,
     ) -> None:
         self._store = store
-        # The season's facts (#3236), read by approved_view alone. Every other read here is the STORED document: the
-        # draft diff, validation, approval and locks compare stored documents. Pricing reads hydrate at their own
-        # boundary (api/services/season_facts_rules.py). None (intake's read-only service, scripts, tests): no
-        # approved_view caller.
+        # The season's facts (#3236, #3048), read by approved_view and by validation (so a price missing from the
+        # record is warned). Every other read here is the STORED document: the draft diff, `changed_sections`,
+        # approval's section comparisons and locks compare stored documents. Pricing reads hydrate at their own
+        # boundary (api/services/season_facts_rules.py). None (intake's read-only service, scripts, tests): stored
+        # documents everywhere.
         self._facts = facts
         # Spec §11.1: None (intake's read-only service, internal routes, tests) means no season is ever done.
         self._configured_year = configured_year
@@ -1051,7 +1067,6 @@ class FinancialAidRulesService:
     ) -> tuple[ApprovedSection, ...]:
         if self._facts is None:
             return sections
-        # approved_view's hydrate: same fact fields as `season_facts.with_season_facts`; PR B must change both.
         return _with_season_facts(sections, await self._facts.fetch(year))
 
     async def approved_view(self, year: int, version: int | None = None) -> ApprovedRules:
@@ -1142,8 +1157,20 @@ class FinancialAidRulesService:
 
     async def validate_document(self, document: AidRules) -> ValidationReport:
         """Validation against the season's synced sessions. A season with none synced
-        warns (no_sessions_to_check) rather than passing the coverage check silently."""
-        return validate_rules(document, await self._context(document.year))
+        warns (no_sessions_to_check) rather than passing the coverage check silently. The document is validated
+        with the season's facts written over it (#3048), so a price missing from the record is warned."""
+        [hydrated] = await self._for_validation(document)
+        return validate_rules(hydrated, await self._context(document.year))
+
+    async def _for_validation(self, *documents: AidRules) -> list[AidRules]:
+        """`documents` (one season's) as validation sees them: with the season's facts written over each (#3048), so
+        `tuition_missing` reflects the record. ONE facts read for all, so a before/after pair sees the same prices.
+        Only validation: diffs, `changed_sections` and what is stored stay on the documents as saved. No facts
+        source (intake's read-only service, scripts, tests): as saved."""
+        if self._facts is None or not documents:
+            return list(documents)
+        facts = await self._facts.fetch(documents[0].year)
+        return [with_season_facts(document, facts) for document in documents]
 
     async def _context(self, year: int) -> ValidationContext:
         return ValidationContext(sessions=await self._store.fetch_session_refs(year))
@@ -1182,8 +1209,9 @@ class FinancialAidRulesService:
         current = await self.load(year, version)
         await self._assert_latest(year, current.version)
         context = await self._context(year)
-        before = validate_rules(current.document, context)
-        report = validate_rules(document, context)
+        was, now = await self._for_validation(current.document, document)
+        before = validate_rules(was, context)
+        report = validate_rules(now, context)
         if "milestones" in changed_sections(current.document, document):
             raise MilestonesNotEditableError(MILESTONES_NOT_EDITABLE)
         outcome = apply_edit(current.document, document, current.section_status, before=before, after=report)
@@ -1331,7 +1359,8 @@ class FinancialAidRulesService:
     ) -> SectionSaveResult:
         year = current.year
         context = await self._context(year)
-        before = validate_rules(current.document, context)
+        was, now = await self._for_validation(current.document, candidate)
+        before = validate_rules(was, context)
         changed = changed_sections(current.document, candidate)
         if "milestones" in changed:  # every save path ends here: save_section(s), save_sections and promote
             raise MilestonesNotEditableError(MILESTONES_NOT_EDITABLE)
@@ -1343,7 +1372,7 @@ class FinancialAidRulesService:
             and await self._budget_total_locked(year)
         ):
             raise BudgetTotalLockedError(BUDGET_TOTAL_LOCKED)
-        after = validate_rules(candidate, context)
+        after = validate_rules(now, context)
         in_use = await self._sections_in_use(current)
         parent = await self._same_year_parent(current)
         locked = [name for name in changed if current.section_status[name].state == "locked"]

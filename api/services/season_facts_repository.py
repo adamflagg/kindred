@@ -1,4 +1,4 @@
-"""The season's facts, read and written as config rows (#3236).
+"""The season's facts, read and written as config rows (#3236) and the season's camp_sessions prices (#3048).
 
 The aid application deadline is a `config` row beside the three registration dates: category `registration`,
 subcategory the year, value "YYYY-MM-DD". It is written as the superuser client; PocketBase's rules refuse every
@@ -52,6 +52,18 @@ class SeasonFactsCorruptError(Exception):
         self.raw = raw
 
 
+def _deadline(year: int, rows: list[Any]) -> date | None:
+    value = getattr(rows[0], "value", None) if rows else None
+    if not value:
+        return None
+    try:
+        if not isinstance(value, str):
+            raise TypeError(type(value).__name__)
+        return date.fromisoformat(value)
+    except (TypeError, ValueError) as exc:
+        raise SeasonFactsCorruptError(year, value) from exc
+
+
 class SeasonFactsRepository:
     def __init__(self, pb: Any) -> None:
         self.pb = pb
@@ -63,17 +75,10 @@ class SeasonFactsRepository:
         return rows
 
     async def fetch(self, year: int) -> SeasonFacts:
-        """The season's facts; no row, or a blank value, is no deadline."""
-        rows = await self._rows(year)
-        value = getattr(rows[0], "value", None) if rows else None
-        if not value:
-            return SeasonFacts(year=year, application_deadline=None)
-        try:
-            if not isinstance(value, str):
-                raise TypeError(type(value).__name__)
-            return SeasonFacts(year=year, application_deadline=date.fromisoformat(value))
-        except (TypeError, ValueError) as exc:
-            raise SeasonFactsCorruptError(year, value) from exc
+        """The season's facts: its deadline (no row, or a blank value, is no deadline) and the price of every
+        camp_sessions row of the year, retired ones included (a request on a retired session still prices)."""
+        rows, prices = await asyncio.gather(self._rows(year), self.fetch_prices(year))
+        return SeasonFacts(year=year, application_deadline=_deadline(year, rows), prices={p.cm_id: p for p in prices})
 
     async def round_one_posted(self, year: int) -> bool:
         """Whether some request of the season has Round 1 posted, as the season's decision events fold (an

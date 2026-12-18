@@ -102,3 +102,20 @@ async def test_the_overnight_jobs_price_with_the_season_facts() -> None:
         assert type(built.call_args.args[1]) is SeasonFactsRules
         await internal.record_grant_placements(internal.GrantPlacementsRun(year=YEAR))
         assert type(built.call_args.args[1]) is SeasonFactsRules
+
+
+@pytest.mark.asyncio
+async def test_dating_the_raised_holds_prices_with_the_season_facts() -> None:
+    """#3048 (B4's reader sweep): the intake's hold-dating prices the season, so a hold a missing price raises must be
+    the one the staff reads show: the record's prices, never the document's."""
+    built = MagicMock()
+    built.return_value.record_raised_holds = AsyncMock(return_value=0)
+    with patch.object(internal, "FinancialAidDecisionsService", built):
+        await internal._date_raised_holds(YEAR)
+    assert type(built.call_args.args[1]) is SeasonFactsRules
+
+
+def test_the_approve_routes_validation_reads_the_season_facts() -> None:
+    """#3048: approving validates the document with the season's prices, as the editor's own reads do."""
+    call = _built(fa, "FinancialAidRulesService", fa._rules_approving)
+    assert isinstance(call.kwargs["facts"], SeasonFactsRepository)

@@ -149,10 +149,14 @@ async def test_a_converted_round_one_lock_does_not_lock_the_season() -> None:
         assert await SeasonFactsRepository(MagicMock()).round_one_posted(YEAR) is False
 
 
-def _pb_with(rows: list[Any]) -> tuple[MagicMock, MagicMock]:
+def _pb_with(rows: list[Any], sessions: list[Any] | None = None) -> tuple[MagicMock, MagicMock]:
+    """A client whose `config` collection holds `rows` and whose `camp_sessions` holds `sessions` (none by default)."""
     pb = MagicMock()
-    collection = pb.collection.return_value
+    collection = MagicMock()
     collection.get_full_list.return_value = rows
+    camp_sessions = MagicMock()
+    camp_sessions.get_full_list.return_value = list(sessions or [])
+    pb.collection.side_effect = lambda name: {"config": collection, "camp_sessions": camp_sessions}[name]
     return pb, collection
 
 
@@ -341,3 +345,45 @@ async def test_a_blank_price_is_stored_as_zero_and_a_stored_zero_reads_blank() -
     collection.update.assert_called_once_with(
         "s1", {"price": 950.25, "family_rate_standard": 0, "family_rate_infant": 0}
     )
+
+
+@pytest.mark.asyncio
+async def test_fetch_carries_every_session_price_of_the_season() -> None:
+    """#3048: the facts every pricing read hydrates with carry the season's session prices by cm_id, blanks as None."""
+    sessions = [
+        SimpleNamespace(id="s0", cm_id=1001, price=4200, family_rate_standard=0, family_rate_infant=0),
+        SimpleNamespace(id="s1", cm_id=1002, price=0, family_rate_standard=900, family_rate_infant=300),
+    ]
+    pb, _ = _pb_with([_row("2027-03-01")], sessions)
+    facts = await SeasonFactsRepository(pb).fetch(YEAR)
+    assert facts == SeasonFacts(
+        year=YEAR,
+        application_deadline=DAY,
+        prices={
+            1001: SessionPrice(cm_id=1001, price=D("4200"), family_rate_standard=None, family_rate_infant=None),
+            1002: SessionPrice(cm_id=1002, price=None, family_rate_standard=D("900"), family_rate_infant=D("300")),
+        },
+    )
+
+
+@pytest.mark.asyncio
+async def test_retired_sessions_keep_their_prices() -> None:
+    """Review Focus 3: a session CampMinder stopped returning is retired, not deleted (B2), and a request on it still
+    prices, so the facts read every camp_sessions row of the year, retired ones included."""
+    sessions = [
+        SimpleNamespace(id="s0", cm_id=1001, price=4200, family_rate_standard=0, family_rate_infant=0, retired_at=""),
+        SimpleNamespace(
+            id="s9",
+            cm_id=1009,
+            price=3900,
+            family_rate_standard=0,
+            family_rate_infant=0,
+            retired_at="2027-01-05 00:00:00.000Z",
+        ),
+    ]
+    pb, _ = _pb_with([], sessions)
+    facts = await SeasonFactsRepository(pb).fetch(YEAR)
+    assert facts.prices[1009].price == D("3900")
+    assert set(facts.prices) == {1001, 1009}
+    flt = pb.collection("camp_sessions").get_full_list.call_args.kwargs["query_params"]["filter"]
+    assert flt == "year = 2027"
