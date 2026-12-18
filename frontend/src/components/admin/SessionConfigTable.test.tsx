@@ -530,6 +530,43 @@ describe('SessionConfigTable', () => {
     })
   })
 
+  it('a goal save keeps every other key the budget row holds (the old fee waits for the carry)', async () => {
+    const user = userEvent.setup()
+    mockGetFullList
+      .mockResolvedValueOnce(mockSessions)
+      .mockResolvedValueOnce(mockGradeConfigRecords)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          ...mockBudgetConfigRecords[0],
+          value: { participant_goal: 150, session_fee: 4100, note: 'kept' },
+        },
+        mockBudgetConfigRecords[1],
+      ])
+    mockUpdate.mockResolvedValue({})
+    mockCreate.mockResolvedValue({})
+
+    renderWithProviders(<SessionConfigTable />)
+    await waitFor(() => {
+      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+    })
+
+    const inputs = screen.getAllByRole('spinbutton')
+    await user.clear(inputs[2]!)
+    await user.type(inputs[2]!, '175')
+    await user.click(screen.getByText(/save/i))
+
+    await waitFor(() => {
+      const budgetUpdate = mockUpdate.mock.calls.find((call) => call[0] === 'budget1')
+      expect(budgetUpdate).toBeDefined()
+      expect((budgetUpdate![1] as { value: unknown }).value).toEqual({
+        participant_goal: 175,
+        session_fee: 4100,
+        note: 'kept',
+      })
+    })
+  })
+
   it('renders header and description', async () => {
     mockGetFullList
       .mockResolvedValueOnce(mockSessions)
@@ -1174,15 +1211,35 @@ describe('SessionConfigTable prices', () => {
     ])
   })
 
-  it('refuses a price of zero or less before saving', async () => {
+  it('refuses a negative price before saving', async () => {
+    const user = userEvent.setup()
+    loadTable()
+    const price = await screen.findByRole('spinbutton', { name: /Taste of Camp.*Price/ })
+    await waitFor(() => expect(price).toHaveValue(3500))
+    await user.clear(price)
+    await user.type(price, '-5')
+    expect(screen.getByText(/more than 0/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /save config/i })).toBeDisabled()
+  })
+
+  it('a price of 0 reads as blank: no price, and the save goes ahead (blank = 0 ruling)', async () => {
     const user = userEvent.setup()
     loadTable()
     const price = await screen.findByRole('spinbutton', { name: /Taste of Camp.*Price/ })
     await waitFor(() => expect(price).toHaveValue(3500))
     await user.clear(price)
     await user.type(price, '0')
-    expect(screen.getByText(/more than 0/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /save config/i })).toBeDisabled()
+    expect(screen.queryByText(/more than 0/i)).toBeNull()
+    const save = screen.getByRole('button', { name: /save config/i })
+    expect(save).toBeEnabled()
+    await user.click(save)
+    await waitFor(() => expect(putCalls()).toHaveLength(1))
+    const body = JSON.parse((putCalls()[0]![1] as RequestInit).body as string) as {
+      prices: PriceRow[]
+    }
+    expect(body.prices).toEqual([
+      { cm_id: 1001, price: null, family_rate_standard: null, family_rate_infant: null },
+    ])
   })
 
   it('a locked season shows prices read-only', async () => {

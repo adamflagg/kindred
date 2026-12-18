@@ -8,7 +8,7 @@ import type { ApiAidRulesDraft, ApiAidValidationIssue } from '../../../../types/
 import { ProgramsCostsCard, combinedStatus, type ProgramsCostsCardProps } from './ProgramsCostsCard'
 import { ProgramsCostsEditor } from './ProgramsCostsEditor'
 import { CATALOG, GROUPS, pcDoc, pricesOf } from './programsCostsFixtures'
-import type { ProgramsCostsDoc, SeasonPrice } from './programsCostsModel'
+import { priceWords, type ProgramsCostsDoc, type SeasonPrice } from './programsCostsModel'
 import { rulesDraft } from './rulesFixtures'
 import type { StatusWords } from './rulesModel'
 
@@ -225,7 +225,11 @@ describe('ProgramsCostsCard', () => {
     ]
     render(<ProgramsCostsCard {...props({ prices })} />)
     expect(within(screen.getByTestId('pc-row-1000101')).getByText('$7,000')).toBeInTheDocument()
-    expect(within(screen.getByTestId('pc-row-1000101')).queryByText('$6,695')).toBeNull()
+    expect(
+      within(screen.getByTestId('pc-row-1000101')).queryByText(
+        priceWords(pcDoc().cost.tuition?.['1000101'] ?? null)
+      )
+    ).toBeNull()
     expect(within(screen.getByTestId('pc-row-1000202')).getByText('$480')).toBeInTheDocument()
     expect(within(screen.getByTestId('pc-row-1000202')).getByText('$0')).toBeInTheDocument()
     // Blank on the record reads as no price, never the document's inert value.
@@ -248,6 +252,29 @@ describe('ProgramsCostsCard', () => {
       "Couldn't load the season's prices: boom"
     )
   })
+  it('while the season’s prices load, nothing reads as missing: no "No price yet", no price pills', () => {
+    const issues: ApiAidValidationIssue[] = [
+      {
+        section: 'cost',
+        code: 'tuition_missing',
+        severity: 'warning',
+        path: 'cost',
+        message: 'Starter Session has no price.',
+        session_cm_ids: [1000104],
+      },
+    ]
+    const { rerender } = render(<ProgramsCostsCard {...props({ prices: undefined, issues })} />)
+    expect(screen.queryByText('No price yet')).toBeNull()
+    expect(screen.queryByText(/with no price|No prices yet/)).toBeNull()
+    expect(screen.getByTestId('pc-prices-note')).toHaveTextContent(
+      'Prices are on their way from the season record'
+    )
+    // Once loaded, the missing price and its pill show as before.
+    rerender(<ProgramsCostsCard {...props({ prices: [], issues })} />)
+    expect(screen.getAllByText('No price yet').length).toBeGreaterThan(0)
+    expect(screen.getByText(/with no price|No prices yet/)).toBeInTheDocument()
+  })
+
   it('lists a group move or a Not running flip under Changed since, one per line, and none for the registrar', () => {
     const draft = pcDoc()
     draft.cost.tuition = { ...draft.cost.tuition, '1000101': '6895' }
@@ -499,20 +526,20 @@ describe('ProgramsCostsEditor', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
     expect(send).not.toHaveBeenCalled()
   })
-  it('shows a price of 6695 as $6,695 and 6695.5 as $6,695.50, read-only', () => {
+  it('shows a price of 5900 as $5,900 and 5900.5 as $5,900.50, read-only', () => {
     mockSave()
     renderEditor({
       prices: [
-        { cm_id: 1000101, price: 6695, family_rate_standard: null, family_rate_infant: null },
-        { cm_id: 1000102, price: 6695.5, family_rate_standard: null, family_rate_infant: null },
+        { cm_id: 1000101, price: 5900, family_rate_standard: null, family_rate_infant: null },
+        { cm_id: 1000102, price: 5900.5, family_rate_standard: null, family_rate_infant: null },
       ],
     })
     expect(
       within(screen.getByTestId('pc-row-1000101')).getByTestId('pc-price-t')
-    ).toHaveTextContent('$6,695')
+    ).toHaveTextContent('$5,900')
     expect(
       within(screen.getByTestId('pc-row-1000102')).getByTestId('pc-price-t')
-    ).toHaveTextContent('$6,695.50')
+    ).toHaveTextContent('$5,900.50')
   })
   it('puts Save, Cancel and the reason on one row (§24)', async () => {
     mockSave()

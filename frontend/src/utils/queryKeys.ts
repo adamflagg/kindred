@@ -963,7 +963,9 @@ interface ScenarioRefresh {
  * frozen snapshot, keeping only the identity of the season's rules version (`price_document`), so
  * the answer is fixed by its key (year, trail row, snapshot): a changed draft or a re-freeze already
  * has a new key, and refetching the old one costs the server five season replays for a figure that
- * cannot move (lead ruling, review I1). A read that adds a request set must key what that set reads
+ * cannot move (lead ruling, review I1). One input is not in the key: the session prices, which the
+ * server fills from today's season facts (#3048). So a price save (`useSetSessionPrices`) invalidates
+ * the whole scenarios prefix, sensitivity included. A read that adds a request set must key what that set reads
  * too (the Round 1 deadline is the season fact, read through the approved rules), or let the writes that move it
  * refresh it.
  */

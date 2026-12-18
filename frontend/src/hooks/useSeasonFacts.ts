@@ -73,8 +73,8 @@ export function useSetAidDeadline(year: number) {
  * A 409 (Round 1 has posted) and a 422 (a lone family rate, a value of zero or less, an unknown session) reject with
  * the server's own sentence. Prices price the forecast and every aid screen, so on settle every read of one refreshes:
  * this key; the forecast and Today, which read the session price server-side (the server clears its own metrics
- * cache on the write); and the aid reads, which `invalidateAidMoneyQueries` covers (the approved rules and the
- * scenario reads price from the same session rows).
+ * cache on the write); the aid reads, which `invalidateAidMoneyQueries` covers (the approved rules and the
+ * scenario reads price from the same session rows); and the what-if sensitivity read, which that refresh skips.
  */
 export function useSetSessionPrices(year: number) {
   const { fetchWithAuth } = useApiWithAuth()
@@ -99,6 +99,9 @@ export function useSetSessionPrices(year: number) {
         queryClient.invalidateQueries({ queryKey: queryKeys.forecastRoot() }),
         queryClient.invalidateQueries({ queryKey: queryKeys.todayRoot() }),
         invalidateAidMoneyQueries(queryClient),
+        // The whole scenarios prefix, sensitivity included: its key holds no prices, and the server prices each
+        // what-if with today's session prices, so the refresh that skips it (SCENARIO_REFRESH) would leave it stale.
+        queryClient.invalidateQueries({ queryKey: queryKeys.aidScenariosPrefix() }),
       ]).then(() => undefined),
   })
 }

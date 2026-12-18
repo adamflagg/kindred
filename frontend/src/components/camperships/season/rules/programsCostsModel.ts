@@ -271,8 +271,8 @@ const alike = (a: CardRow, b: CardRow) =>
 
 /**
  * The read card's rows with a group's SCIT sessions on ONE row (owner 2026-10-10, "approved to combine SCIT"): the
- * season's sessions of a shared type that read the same (`alike`, and `same` for what the card adds: a change since
- * the version in effect, a price warning). Ones that differ stay rows of their own, side by side in the session
+ * season's sessions of a shared type that read the same (`alike`, and `same` for what the card adds: a price
+ * warning). Ones that differ stay rows of their own, side by side in the session
  * order. By session type, never by id. The editor keeps every session its own row.
  */
 export function shareRows(
@@ -405,11 +405,9 @@ export interface ChangeLine {
   readonly lead: string
   readonly was: string | null
   readonly now: string
-  /** A price: the card says it on the row itself, so Changed since lists only moves and Not running flips. */
-  readonly price?: true
 }
 
-/** A price as a change words it, old → new: "$6,695", or "No price yet" when none is stored. */
+/** A price as the card words it: "$4,100", or "No price yet" when none is stored. */
 export const priceWords = (value: string | null) =>
   value === null ? 'No price yet' : `$${moneyText(value)}`
 
@@ -421,8 +419,8 @@ export const agWords = (n: number) =>
 
 const NOT_OPEN_WORDS = 'Not open to aid'
 
-/** What changed since the approved rules, in session words (spec §5.2 D): prices, then groups, then Not running.
- * Price lines carry `price: true`: the card draws them under their rows, and Changed since lists only the rest. */
+/** What changed since the approved rules, in session words (spec §5.2 D): group moves, then Not running. Never a
+ * price: both sides read the season record's prices (#3048), so a price is never a change since the version in effect. */
 export function changesSince(
   approved: ProgramsCostsDoc,
   draft: ProgramsCostsDoc,
@@ -443,36 +441,6 @@ export function changesSince(
       ? NOT_OPEN_WORDS
       : (groups.find((g) => g.pool === row.group)?.label ?? row.group)
   const lines: ChangeLine[] = []
-  for (const row of order) {
-    const old = was.get(row.session.cmId)
-    const name = row.session.name
-    if (old === undefined) continue
-    // A row the card draws says its own price change; one it doesn't (not running, not open to aid) leaves the
-    // line to Changed since, so the pill never counts a change shown nowhere.
-    const drawn: { price?: true } = row.group !== NOT_OPEN && !row.notRunning ? { price: true } : {}
-    // A program priced on the request draws no tuition, so a stored one changing is no change staff can see.
-    if (old.tuition !== row.tuition && row.kind !== 'typed')
-      lines.push({
-        lead: name,
-        was: priceWords(old.tuition),
-        now: priceWords(row.tuition),
-        ...drawn,
-      })
-    if (old.standard !== row.standard)
-      lines.push({
-        lead: `${name} standard`,
-        was: priceWords(old.standard),
-        now: priceWords(row.standard),
-        ...drawn,
-      })
-    if (old.infant !== row.infant)
-      lines.push({
-        lead: `${name} infant`,
-        was: priceWords(old.infant),
-        now: priceWords(row.infant),
-        ...drawn,
-      })
-  }
   for (const row of order) {
     const old = was.get(row.session.cmId)
     if (old !== undefined && old.group !== row.group) {

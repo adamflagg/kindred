@@ -1,0 +1,61 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { renderHook, act } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { queryKeys } from '../utils/queryKeys'
+import { useSetAidDeadline, useSetSessionPrices } from './useSeasonFacts'
+
+const { mockFetchWithAuth } = vi.hoisted(() => ({ mockFetchWithAuth: vi.fn() }))
+vi.mock('./useApiWithAuth', () => ({
+  useApiWithAuth: () => ({
+    fetchWithAuth: (...args: unknown[]) => mockFetchWithAuth(...args),
+    isAuthenticated: true,
+    isAuthLoading: false,
+  }),
+}))
+
+const FACTS = { year: 2027, application_deadline: null, locked: false, prices: [] }
+
+/** A client holding a cached what-if sensitivity read, so a test can see whether a write marks it stale. */
+function clientWithSensitivity() {
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  })
+  const key = queryKeys.aidScenarioSensitivity(2027, 'trail1', 'snap1')
+  qc.setQueryData(key, { rows: [] })
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+  )
+  return { qc, key, wrapper }
+}
+
+describe('season facts writes and the what-if sensitivity read', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockFetchWithAuth.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve(FACTS),
+    })
+  })
+
+  it('a price save refreshes sensitivity: its key is not its prices, which the server reads from the season', async () => {
+    const { qc, key, wrapper } = clientWithSensitivity()
+    const { result } = renderHook(() => useSetSessionPrices(2027), { wrapper })
+    await act(async () => {
+      await result.current.mutateAsync([
+        { cm_id: 1000101, price: 4100, family_rate_standard: null, family_rate_infant: null },
+      ])
+    })
+    expect(qc.getQueryState(key)?.isInvalidated).toBe(true)
+  })
+
+  it('a deadline save leaves sensitivity alone (its answer is fixed by its key)', async () => {
+    const { qc, key, wrapper } = clientWithSensitivity()
+    const { result } = renderHook(() => useSetAidDeadline(2027), { wrapper })
+    await act(async () => {
+      await result.current.mutateAsync('2027-03-01')
+    })
+    expect(qc.getQueryState(key)?.isInvalidated).toBe(false)
+  })
+})

@@ -133,6 +133,48 @@ describe('SessionConfigTable — teen rows', () => {
     await waitFor(() => expect(screen.getByDisplayValue('1500')).toBeInTheDocument()) // SCIT price, one for CIT and SIT
   })
 
+  it('notes on the SCIT row when the CIT and SIT prices differ (a save writes one price to both)', async () => {
+    const price = (cm_id: number, p: number | null) => ({
+      cm_id,
+      price: p,
+      family_rate_standard: null,
+      family_rate_infant: null,
+    })
+    mockFetchWithAuth.mockImplementation(() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          Promise.resolve({
+            year: 2026,
+            application_deadline: null,
+            locked: false,
+            prices: [price(1236361, 1500), price(1236368, 1600), price(1274420, null)],
+          }),
+      })
+    )
+    mockGetFullList
+      .mockResolvedValueOnce(sessions)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(budget)
+    renderWithProviders(<SessionConfigTable />)
+
+    expect(await screen.findByText(/prices differ/i)).toBeInTheDocument()
+    expect(screen.getByRole('rowheader', { name: /SCIT/ })).toHaveTextContent(/prices differ/i)
+  })
+
+  it('shows no note when the CIT and SIT prices agree', async () => {
+    mockGetFullList
+      .mockResolvedValueOnce(sessions)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(budget)
+    renderWithProviders(<SessionConfigTable />)
+    await waitFor(() => expect(screen.getByDisplayValue('1500')).toBeInTheDocument())
+    expect(screen.queryByText(/prices differ/i)).toBeNull()
+  })
+
   it('shows editable grade selects for teen rows', async () => {
     mockGetFullList
       .mockResolvedValueOnce(sessions)

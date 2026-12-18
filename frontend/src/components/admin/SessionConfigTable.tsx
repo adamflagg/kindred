@@ -10,6 +10,7 @@ import { useSeasonFacts, useSetSessionPrices } from '../../hooks/useSeasonFacts'
 import { queryKeys, userDataOptions } from '../../utils/queryKeys'
 import { invalidateServerCaches } from '../../utils/queryClient'
 import type { ConfigRecord } from '../../types/pocketbase-types'
+import { StatusPill } from '../../kit/Pills'
 import {
   isQuestSession,
   isAgSession,
@@ -47,6 +48,8 @@ interface SessionRow {
   aidOnly: boolean
   /** An aid program prices this session per person: two rates instead of one price. */
   perPerson: boolean
+  /** A teen row whose sessions hold different stored prices: it shows the first, and a save writes it to all. */
+  pricesDiffer: boolean
 }
 
 type PriceField = 'price' | 'family_rate_standard' | 'family_rate_infant'
@@ -174,6 +177,10 @@ export function SessionConfigTable() {
             .filter((x) => x.session_type === sType && x['aidOnly'] !== true)
             .map((x) => x.cm_id)
           const first = priceOf(members[0] ?? cmId)
+          const pricesDiffer = members.some((m) => {
+            const p = priceOf(m)
+            return PRICE_FIELDS.some((f) => (p?.[f] ?? null) !== (first?.[f] ?? null))
+          })
 
           const gradeRec = gradeData?.find((r) => r.config_key === `type_${sType}`)
           const gradeVal = gradeRec?.value as GradeConfig | null
@@ -195,6 +202,7 @@ export function SessionConfigTable() {
             priceCmIds: members,
             aidOnly: false,
             perPerson: false,
+            pricesDiffer,
           })
           continue
         }
@@ -216,6 +224,7 @@ export function SessionConfigTable() {
             priceCmIds: [cmId],
             aidOnly: true,
             perPerson: perPersonOf(cmId),
+            pricesDiffer: false,
           })
           continue
         }
@@ -241,6 +250,7 @@ export function SessionConfigTable() {
           priceCmIds: [cmId],
           aidOnly: false,
           perPerson: perPersonOf(cmId),
+          pricesDiffer: false,
         })
       }
 
@@ -262,11 +272,10 @@ export function SessionConfigTable() {
     'min_grade' | 'max_grade' | 'capacity_override' | 'participant_goal' | PriceField
 
   const handleChange = (rowKey: string, field: EditableField, value: string) => {
-    setRows((prev) =>
-      prev.map((r) =>
-        r.rowKey === rowKey ? { ...r, [field]: value === '' ? null : Number(value) } : r
-      )
-    )
+    // A price of 0 is no price (blank = 0 ruling): it reads as blank, as the server stores it.
+    const isPrice = (PRICE_FIELDS as readonly string[]).includes(field)
+    const parsed = value === '' || (isPrice && Number(value) === 0) ? null : Number(value)
+    setRows((prev) => prev.map((r) => (r.rowKey === rowKey ? { ...r, [field]: parsed } : r)))
   }
 
   const hasChanges = useMemo(() => {
@@ -371,11 +380,19 @@ export function SessionConfigTable() {
 
         if (row.participant_goal === null && !existingBudget) continue
 
+        const stored = existingBudget?.value
         const budgetPayload = {
           category: 'budget',
           subcategory: String(currentYear),
           config_key: budgetKey,
-          value: { participant_goal: row.participant_goal },
+          // Merge, never replace: the row may still hold keys this screen does not edit (the old
+          // `session_fee`, until the season carry drops it on the owner's say-so).
+          value: {
+            ...(stored !== null && typeof stored === 'object'
+              ? (stored as Record<string, unknown>)
+              : {}),
+            participant_goal: row.participant_goal,
+          },
         }
         if (existingBudget?.id) {
           await pb.collection('config').update(existingBudget.id, budgetPayload)
@@ -464,6 +481,16 @@ export function SessionConfigTable() {
       <tr key={row.rowKey} className="border-border border-b">
         <th scope="row" id={idBase} className="py-2 pr-4 text-left font-medium">
           {row.name}
+          {row.pricesDiffer && (
+            <div>
+              <StatusPill
+                tone="amber"
+                title="These sessions hold different prices. The row shows the first; a save writes it to them all."
+              >
+                prices differ
+              </StatusPill>
+            </div>
+          )}
           {priceProblem(row) !== null && (
             <p className="text-xs font-normal text-red-600 dark:text-red-400">
               {priceProblem(row)}
