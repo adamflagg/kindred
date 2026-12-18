@@ -10,6 +10,7 @@ import { useState, useCallback, useMemo, type ReactNode } from 'react'
 import type { DrilldownFilter } from '../../types/metrics'
 import { getNiceTicks, useChartTooltip, calculateBarSizing } from './chartUtils'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
+import { ChartFrame, ChartEmpty } from '../ChartFrame'
 
 interface ChartDataItem {
   name: string
@@ -77,20 +78,15 @@ export function HorizontalBarChart({
 
   if (data.length === 0) {
     return (
-      <div className={`card-lodge p-4 ${className}`}>
-        {title && <h3 className="text-foreground mb-4 text-base font-semibold">{title}</h3>}
-        <div className="text-muted-foreground flex items-center justify-center" style={{ height }}>
-          No data available
-        </div>
+      <ChartFrame body="block" head="stack" title={title} className={className}>
+        <ChartEmpty height={height}>No data available</ChartEmpty>
         {footer}
-      </div>
+      </ChartFrame>
     )
   }
 
   return (
-    <div className={`card-lodge p-4 ${className}`}>
-      {title && <h3 className="text-foreground mb-4 text-base font-semibold">{title}</h3>}
-
+    <ChartFrame body="block" head="stack" title={title} className={className}>
       <div className="relative flex flex-col" style={{ height }}>
         {/* Bars area - vertically centered when not filling card */}
         <div
@@ -224,6 +220,6 @@ export function HorizontalBarChart({
         )}
       </div>
       {footer}
-    </div>
+    </ChartFrame>
   )
 }

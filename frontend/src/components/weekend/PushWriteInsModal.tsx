@@ -65,6 +65,7 @@ import {
 import { invalidateLodgingRegistryQueries, queryKeys } from '../../utils/queryKeys'
 import { QueryGuard } from '../../kit/QueryGuard'
 import { Modal } from '../../kit/Modal'
+import { StatTile } from '../../kit/Tiles'
 import { PushDecisionDeck } from './PushDecisionDeck'
 import { decisionsNeeded, pushableRows } from './pushCounts'
 import { VERDICT_TONE } from './verdictTone'
@@ -191,15 +192,13 @@ function ReportTile({
 }) {
   const meta = TILE_META[cls]
   return (
-    <div className={`flex flex-col gap-1 rounded-2xl border-2 p-3 ${meta.className}`}>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-xs font-bold tracking-wider uppercase opacity-80">{meta.label}</span>
-        <span className="text-xl font-bold tabular-nums">{buildings.length}</span>
-      </div>
-      {buildings.length > 0 && (
-        <p className="truncate text-xs opacity-80">{tileSummaryLines(cls, buildings).join(', ')}</p>
-      )}
-    </div>
+    <StatTile
+      variant="caps-row"
+      toneClass={meta.className}
+      label={meta.label}
+      value={buildings.length}
+      summary={buildings.length > 0 ? tileSummaryLines(cls, buildings).join(', ') : undefined}
+    />
   )
 }
 
@@ -285,12 +284,7 @@ const RESULT_FIELDS: readonly ResultField[] = ['added', 'removed', 'replaced', '
 
 function ResultTile({ field, value }: { field: ResultField; value: number }) {
   const meta = RESULT_TILE_META[field]
-  return (
-    <div className={`flex flex-col gap-1 rounded-2xl border-2 p-3 ${meta.className}`}>
-      <span className="text-xs font-bold tracking-wider uppercase opacity-80">{meta.label}</span>
-      <span className="text-xl font-bold tabular-nums">{value}</span>
-    </div>
-  )
+  return <StatTile variant="caps" toneClass={meta.className} label={meta.label} value={value} />
 }
 
 /** One label + names group under the result tiles — owner ruling 2026-08-24

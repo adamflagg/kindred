@@ -11,8 +11,7 @@
  */
 
 import type { ReactNode } from 'react'
-import { TrendingUp, TrendingDown, Minus, ChevronRight } from 'lucide-react'
-import { DefRef } from '../../kit/DefinitionNotes'
+import { StatTile } from '../../kit/Tiles'
 import { formatSignedCount, formatValue } from '../../utils/numberFormat'
 import { DELTA_INK } from '../../utils/deltaTokens'
 
@@ -67,12 +66,6 @@ export function MetricCard({
       ? { up: DELTA_INK.neutral, down: DELTA_INK.neutral, neutral: DELTA_INK.neutral }
       : { up: DELTA_INK.good, down: DELTA_INK.bad, neutral: DELTA_INK.neutral }
 
-  const TrendIcon = {
-    up: TrendingUp,
-    down: TrendingDown,
-    neutral: Minus,
-  }
-
   // Calculate auto delta if compareValue is provided
   let autoTrend: 'up' | 'down' | 'neutral' | undefined
   let autoTrendValue: string | undefined
@@ -100,60 +93,22 @@ export function MetricCard({
   const displayTrend = trend ?? resolvedTrend
   const displayTrendValue = trendValue ?? autoTrendValue
 
-  // Handle keyboard events for accessibility
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (onClick && (e.key === 'Enter' || e.key === ' ')) {
-      e.preventDefault()
-      onClick()
-    }
-  }
-
-  // Build className with optional interactive styles
-  const cardClassName = [
-    'card-lodge p-4',
-    onClick ? 'group cursor-pointer hover:bg-muted/30 transition-colors' : '',
-    className,
-  ]
-    .filter(Boolean)
-    .join(' ')
-
   return (
-    <div
-      className={cardClassName}
-      onClick={onClick}
-      onKeyDown={handleKeyDown}
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick ? 0 : undefined}
-    >
-      <p className="text-muted-foreground text-sm font-medium">
-        {title}
-        {note !== undefined && <DefRef n={note} />}
-      </p>
-      <div className="mt-2 flex items-baseline gap-2">
-        <p className="text-foreground text-2xl font-bold tabular-nums">{formatValue(value)}</p>
-        {badge ? (
-          <span className="flex items-center text-sm font-medium tabular-nums">{badge}</span>
-        ) : (
-          displayTrend &&
-          displayTrendValue && (
-            <span
-              className={`flex items-center gap-0.5 text-sm font-medium ${trendColors[displayTrend]}`}
-            >
-              {(() => {
-                const Icon = TrendIcon[displayTrend]
-                return <Icon className="h-4 w-4" />
-              })()}
-              {displayTrendValue}
-            </span>
-          )
-        )}
-        {onClick && (
-          // D-CUE (owner, 2026-10-15): a card that opens a list says so, always; forest on hover.
-          <ChevronRight className="text-muted-foreground group-hover:text-forest-700 dark:group-hover:text-forest-300 ml-auto h-4 w-4 flex-shrink-0 self-center" />
-        )}
-      </div>
-      {subtitle && <p className="text-muted-foreground mt-1 text-sm">{subtitle}</p>}
-      {detail && <p className="text-muted-foreground mt-0.5 text-xs tabular-nums">{detail}</p>}
-    </div>
+    <StatTile
+      variant="metric"
+      label={title}
+      note={note}
+      value={formatValue(value)}
+      trend={
+        displayTrend && displayTrendValue
+          ? { direction: displayTrend, text: displayTrendValue, ink: trendColors[displayTrend] }
+          : undefined
+      }
+      badge={badge}
+      subtitle={subtitle}
+      detail={detail}
+      onOpen={onClick}
+      className={className || undefined}
+    />
   )
 }

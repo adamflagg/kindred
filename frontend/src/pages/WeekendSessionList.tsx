@@ -45,6 +45,7 @@ import { getCampNameShort } from '../config/branding'
 import { useCurrentYear } from '../hooks/useCurrentYear'
 import { LanderFigure, LanderGroup, LanderRow, LanderStatusHead } from '../kit/Lander'
 import { RetiredMark } from '../kit/RetiredMark'
+import { BandFigure } from '../kit/Tiles'
 import { useWeekendSummary } from '../hooks/useWeekendRoster'
 import type { RosterCountSummary, WeekendSession } from '../types/lodging'
 import { sessionName } from '../utils/sessionName'
@@ -327,24 +328,27 @@ export default function WeekendSessionList() {
               parties" about a year nobody has counted yet. */}
           <div className="flex items-center gap-4 sm:gap-6">
             {summaryQuery.data !== undefined && (
-              <div className="text-right">
-                <div className="font-display text-xl font-bold text-white tabular-nums sm:text-2xl">
-                  {totalParties}
-                </div>
-                <div className="text-forest-300 text-xs">
-                  <span className="hidden sm:inline">total </span>parties
-                </div>
-              </div>
+              <BandFigure
+                value={totalParties}
+                label={
+                  <>
+                    <span className="hidden sm:inline">total </span>parties
+                  </>
+                }
+                labelSize="xs"
+              />
             )}
             {totalUnplaced > 0 && (
-              <div className="text-right">
-                <div className="font-display text-xl font-bold text-amber-400 tabular-nums sm:text-2xl">
-                  {totalUnplaced}
-                </div>
-                <div className="text-forest-300 text-xs">
-                  <span className="hidden sm:inline">need a </span>cabin
-                </div>
-              </div>
+              <BandFigure
+                value={totalUnplaced}
+                label={
+                  <>
+                    <span className="hidden sm:inline">need a </span>cabin
+                  </>
+                }
+                ink="amber"
+                labelSize="xs"
+              />
             )}
           </div>
         </div>

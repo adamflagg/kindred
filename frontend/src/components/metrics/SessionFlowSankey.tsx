@@ -7,6 +7,7 @@
  */
 
 import { formatCount } from '../../utils/numberFormat'
+import { ChartFrame } from '../../kit/ChartFrame'
 import { useState, useMemo } from 'react'
 import { Sankey, Tooltip, ResponsiveContainer } from 'recharts'
 import type { SankeyData } from '../../utils/retentionTransforms'
@@ -99,8 +100,7 @@ export function SessionFlowSankey({ data, title }: SessionFlowSankeyProps) {
   }, [data, cmIdColorMap])
 
   return (
-    <div className="card-lodge p-4">
-      <h3 className="text-foreground mb-4 text-base font-semibold">{title}</h3>
+    <ChartFrame body="block" head="stack" title={title}>
       <ResponsiveContainer width="100%" height={height}>
         <Sankey
           data={data}
@@ -198,6 +198,6 @@ export function SessionFlowSankey({ data, title }: SessionFlowSankeyProps) {
           <Tooltip content={<SankeyTooltip sankeyData={data} />} />
         </Sankey>
       </ResponsiveContainer>
-    </div>
+    </ChartFrame>
   )
 }

@@ -28,7 +28,8 @@ import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
-import { useMemo } from 'react'
+import { useMemo, type ComponentProps } from 'react'
+import { TierHeroCard, type TierHeroTone } from '../../../kit/Tiles'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useDay1 } from '../../../hooks/useDay1'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
@@ -44,26 +45,23 @@ import type { Day1Response, Day1TierData, Day1YearData } from '../../../types/da
 
 const LOOK = TABLE_LOOK.yearGrid
 
-/** Tier display configuration: label, gradient classes, and text accent */
-const TIER_CONFIG: Record<
-  string,
-  { gradient: string; accent: string; bg: string; border: string }
-> = {
+/**
+ * Tier display configuration: the hero card's tone (the gradient and accent live in the kit's
+ * `TierHeroCard`), plus the tone's tinted `bg`/`border` classes kept here verbatim.
+ */
+const TIER_CONFIG: Record<string, { tone: TierHeroTone; bg: string; border: string }> = {
   priority: {
-    gradient: 'from-purple-600 to-purple-800 dark:from-purple-700 dark:to-purple-900',
-    accent: 'text-purple-200',
+    tone: 'purple',
     bg: 'bg-purple-50 dark:bg-purple-950/30',
     border: 'border-purple-200 dark:border-purple-800',
   },
   early: {
-    gradient: 'from-blue-500 to-blue-700 dark:from-blue-600 dark:to-blue-800',
-    accent: 'text-blue-200',
+    tone: 'blue',
     bg: 'bg-blue-50 dark:bg-blue-950/30',
     border: 'border-blue-200 dark:border-blue-800',
   },
   open: {
-    gradient: 'from-emerald-500 to-emerald-700 dark:from-emerald-600 dark:to-emerald-800',
-    accent: 'text-emerald-200',
+    tone: 'emerald',
     bg: 'bg-emerald-50 dark:bg-emerald-950/30',
     border: 'border-emerald-200 dark:border-emerald-800',
   },
@@ -115,18 +113,16 @@ function formatDelta(
 }
 
 const DEFAULT_TIER_CONFIG = {
-  gradient: 'from-emerald-500 to-emerald-700 dark:from-emerald-600 dark:to-emerald-800',
-  accent: 'text-emerald-200',
+  tone: 'emerald' as TierHeroTone,
   bg: 'bg-emerald-50 dark:bg-emerald-950/30',
   border: 'border-emerald-200 dark:border-emerald-800',
 }
 
-interface HeroCardProps {
-  tier: Day1TierData
+/** The words and numbers of one tier's hero card; the kit's `TierHeroCard` draws them. */
+function tierHeroProps(
+  tier: Day1TierData,
   priorYears: Day1YearData[]
-}
-
-function HeroCard({ tier, priorYears }: HeroCardProps) {
+): ComponentProps<typeof TierHeroCard> {
   const config = TIER_CONFIG[tier.tier] ?? DEFAULT_TIER_CONFIG
   const upcoming = isFutureTier(tier)
   const atCamp = getCategoryCount(tier, 'at_camp')
@@ -148,77 +144,38 @@ function HeroCard({ tier, priorYears }: HeroCardProps) {
     })
     .filter(Boolean)
 
-  return (
-    <div
-      className={`relative overflow-hidden rounded-xl bg-gradient-to-br ${config.gradient} p-5 text-white shadow-lg ${upcoming ? 'opacity-60' : ''}`}
-    >
-      {/* Header */}
-      <div className="mb-3 flex items-start justify-between">
-        <div>
-          <h3 className="text-lg font-bold">{tier.tier_label}</h3>
-          <p className={`text-sm ${config.accent}`}>{fmtDate(tier.date)}</p>
-        </div>
-        <span className={`rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium`}>
-          First 2 days
-        </span>
-      </div>
+  const breakdown: Array<{ label: string; value: string }> = []
+  if (atCamp !== null) breakdown.push({ label: 'At Camp', value: fmtCount(atCamp) })
+  if (quest !== null) breakdown.push({ label: 'Quest', value: fmtCount(quest) })
+  if (teen !== null && teen > 0) breakdown.push({ label: 'Teens', value: fmtCount(teen) })
 
-      {upcoming ? (
-        <div className="py-4 text-center">
-          <p className="text-xl font-semibold text-white/80">Upcoming</p>
-          <p className={`mt-1 text-sm ${config.accent}`}>Registration not yet open</p>
-        </div>
-      ) : (
-        <>
-          {/* Total */}
-          <div className="mb-3">
-            <p className="text-4xl font-bold tabular-nums">{fmtCount(tier.total.count)}</p>
-          </div>
+  // Delta vs prior year; on the opening day it would read behind (ruling 4)
+  let change: ComponentProps<typeof TierHeroCard>['change']
+  if (delta.text && priorYear) {
+    change = tier.opening_day
+      ? { kind: 'pending', text: PRIORITY_DAY_PENDING }
+      : {
+          kind: 'delta',
+          ink: delta.color,
+          text: (
+            <>
+              {delta.text} vs {priorYear.year}
+            </>
+          ),
+        }
+  }
 
-          {/* Breakdown */}
-          <div className="mb-3 flex gap-4 text-sm">
-            {atCamp !== null && (
-              <div>
-                <span className={config.accent}>At Camp</span>{' '}
-                <span className="font-semibold">{fmtCount(atCamp)}</span>
-              </div>
-            )}
-            {quest !== null && (
-              <div>
-                <span className={config.accent}>Quest</span>{' '}
-                <span className="font-semibold">{fmtCount(quest)}</span>
-              </div>
-            )}
-            {teen !== null && teen > 0 && (
-              <div>
-                <span className={config.accent}>Teens</span>{' '}
-                <span className="font-semibold">{fmtCount(teen)}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Delta vs prior year; on the opening day it would read behind (ruling 4) */}
-          {delta.text &&
-            priorYear &&
-            (tier.opening_day ? (
-              // The kit's muted grey is unreadable on the gradient, so the card's own accent stands in.
-              <p className={`text-xs font-normal whitespace-nowrap ${config.accent}`}>
-                {PRIORITY_DAY_PENDING}
-              </p>
-            ) : (
-              <p className={`text-sm font-medium ${delta.color}`}>
-                {delta.text} vs {priorYear.year}
-              </p>
-            ))}
-
-          {/* Prior year totals */}
-          {priorSummaries.length > 0 && (
-            <p className={`mt-1 text-xs ${config.accent}`}>{priorSummaries.join(' \u00B7 ')}</p>
-          )}
-        </>
-      )}
-    </div>
-  )
+  return {
+    tone: config.tone,
+    title: tier.tier_label,
+    date: fmtDate(tier.date),
+    chip: 'First 2 days',
+    upcoming: upcoming ? { title: 'Upcoming', note: 'Registration not yet open' } : undefined,
+    figure: fmtCount(tier.total.count),
+    breakdown,
+    change,
+    footnote: priorSummaries.length > 0 ? priorSummaries.join(' \u00B7 ') : undefined,
+  }
 }
 
 /** Column header labels for the comparison table */
@@ -425,7 +382,7 @@ export default function Day1Page() {
             {/* Hero cards */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3" data-tour="reg-day1-summary">
               {day1Data.tiers.map((tier) => (
-                <HeroCard key={tier.tier} tier={tier} priorYears={day1Data.prior_years} />
+                <TierHeroCard key={tier.tier} {...tierHeroProps(tier, day1Data.prior_years)} />
               ))}
             </div>
 

@@ -13,6 +13,8 @@
  * - Week-over-week delta table with prior-year columns
  */
 
+import { StatTile } from '../../../kit/Tiles'
+import { ChartFrame } from '../../../kit/ChartFrame'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 import { Fragment, useMemo, useState } from 'react'
@@ -563,81 +565,89 @@ export default function VelocityPage() {
         {/* Summary Comparison Cards */}
         {summaryCards && hasPriorYear && (
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-            <div className="card-lodge p-3">
-              <p className="text-muted-foreground text-xs font-medium">
-                Enrolled ({currentYear}, Wk {summaryCards.currentWeekNumber})
-              </p>
-              <p className="text-foreground text-xl font-bold">
-                {formatCount(summaryCards.currentEnrolled)}
-              </p>
-              <p className="text-muted-foreground text-xs">
-                camper-sessions
-                {live ? ' · as of the hourly sync' : data.live ? ` · ${storedWhen} count` : ''}
-              </p>
-            </div>
-            <div className="card-lodge p-3">
-              <p className="text-muted-foreground text-xs font-medium">
-                {summaryCards.priorYear} at Wk {summaryCards.currentWeekNumber}
-                {priorityDayMark}
-                {basesMark}
-              </p>
-              <p className="text-foreground text-xl font-bold">
-                {formatCount(summaryCards.priorAtWeek)}
-              </p>
-            </div>
-            <div className="card-lodge p-3">
-              <p className="text-muted-foreground text-xs font-medium">
-                vs {summaryCards.priorYear}
-                {basesMark}
-              </p>
-              <p className={`text-xl font-bold ${deltaColorClass(summaryCards.delta)}`}>
-                {deltaPending && summaryCards.delta != null ? (
+            <StatTile
+              variant="compact"
+              label={
+                <>
+                  Enrolled ({currentYear}, Wk {summaryCards.currentWeekNumber})
+                </>
+              }
+              value={formatCount(summaryCards.currentEnrolled)}
+              sub={
+                <>
+                  camper-sessions
+                  {live ? ' · as of the hourly sync' : data.live ? ` · ${storedWhen} count` : ''}
+                </>
+              }
+            />
+            <StatTile
+              variant="compact"
+              label={
+                <>
+                  {summaryCards.priorYear} at Wk {summaryCards.currentWeekNumber}
+                  {priorityDayMark}
+                  {basesMark}
+                </>
+              }
+              value={formatCount(summaryCards.priorAtWeek)}
+            />
+            <StatTile
+              variant="compact"
+              label={
+                <>
+                  vs {summaryCards.priorYear}
+                  {basesMark}
+                </>
+              }
+              valueInk={deltaColorClass(summaryCards.delta)}
+              value={
+                deltaPending && summaryCards.delta != null ? (
                   <span className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</span>
                 ) : summaryCards.delta != null ? (
                   formatSignedCount(summaryCards.delta)
                 ) : (
                   '—'
-                )}
-              </p>
-            </div>
-            <div className="card-lodge p-3">
-              <p className="text-muted-foreground text-xs font-medium">
-                {summaryCards.priorYear} Final
-              </p>
-              <p className="text-foreground text-xl font-bold">
-                {formatCount(summaryCards.priorFinal)}
-              </p>
-            </div>
-            <div className="card-lodge p-3">
-              <p className="text-muted-foreground text-xs font-medium">Cancelled to Date</p>
-              <p className="text-foreground text-xl font-bold">
-                {formatCount(summaryCards.cancelledToDate)}
-              </p>
-              {data.live && (
-                <p className="text-muted-foreground text-xs">{storedWhen} count (not live)</p>
-              )}
-            </div>
-            <div className="card-lodge p-3">
-              <p className="text-muted-foreground text-xs font-medium">
-                {summaryCards.priorYear} Cancelled at Wk {summaryCards.currentWeekNumber}
-                {priorityDayMark}
-              </p>
-              <p className="text-foreground text-xl font-bold">
-                {formatCount(summaryCards.priorCancelledAtWeek)}
-              </p>
-            </div>
+                )
+              }
+            />
+            <StatTile
+              variant="compact"
+              label={<>{summaryCards.priorYear} Final</>}
+              value={formatCount(summaryCards.priorFinal)}
+            />
+            <StatTile
+              variant="compact"
+              label="Cancelled to Date"
+              value={formatCount(summaryCards.cancelledToDate)}
+              sub={data.live ? `${storedWhen} count (not live)` : undefined}
+            />
+            <StatTile
+              variant="compact"
+              label={
+                <>
+                  {summaryCards.priorYear} Cancelled at Wk {summaryCards.currentWeekNumber}
+                  {priorityDayMark}
+                </>
+              }
+              value={formatCount(summaryCards.priorCancelledAtWeek)}
+            />
           </div>
         )}
 
         {pageNotes.length > 0 && <DefinitionNotes notes={pageNotes} />}
 
         {/* Enrollment Velocity Chart */}
-        <div data-tour="velocity-chart" className="card-lodge p-4">
-          <h3 className="text-foreground mb-2 text-base font-semibold">
-            {VIEW_MODE_LABELS[viewMode]} Enrollment - {currentYear}
-            {genderNoteN !== undefined && <DefRef n={genderNoteN} />}
-          </h3>
-
+        <ChartFrame
+          body="block"
+          head="tight"
+          tour="velocity-chart"
+          title={
+            <>
+              {VIEW_MODE_LABELS[viewMode]} Enrollment - {currentYear}
+              {genderNoteN !== undefined && <DefRef n={genderNoteN} />}
+            </>
+          }
+        >
           {/* Phase marker legend */}
           {chartData.phaseLines.length > 0 && (
             <KeyRow
@@ -1244,7 +1254,7 @@ export default function VelocityPage() {
               seasons={fallbackSeasons}
             />
           )}
-        </div>
+        </ChartFrame>
 
         {paceUnavailableLine && comparisonYear != null && chartData.sortedBySession.length > 1 && (
           <p className="text-muted-foreground text-sm">{paceUnavailableLine}</p>

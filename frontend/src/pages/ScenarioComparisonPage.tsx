@@ -10,9 +10,6 @@ import {
   Users,
   UserCheck,
   Home,
-  TrendingUp,
-  TrendingDown,
-  Minus,
   ChevronDown,
   LayoutGrid,
   Filter,
@@ -64,6 +61,7 @@ import { solverService } from '../services/solver'
 import type { ValidationStatistics } from '../services/solver'
 export type { ValidationStatistics } from '../services/solver'
 import { QueryGuard } from '../kit/QueryGuard'
+import { IconTile, ScoreFigure, ScorePanel } from '../kit/Tiles'
 import type { Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildMovedRows, MOVED_CSV_HEADERS } from '../utils/csvExportHelpers'
@@ -979,37 +977,41 @@ export default function ScenarioComparisonPage() {
 
             {/* Metrics Summary */}
             <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-              <MetricCard
+              <IconTile
+                variant="top"
                 label="Total Campers"
                 value={comparison.metrics.totalCampers.right}
-                sublabel={`${comparison.metrics.totalCampers.left} before`}
+                sub={`${comparison.metrics.totalCampers.left} before`}
                 icon={Users}
-                color="forest"
+                chip="forest"
               />
-              <MetricCard
+              <IconTile
+                variant="top"
                 label="Moved"
                 value={comparison.metrics.movedCount}
                 icon={ArrowLeftRight}
-                color="amber"
+                chip="amber"
                 trend={comparison.metrics.movedCount > 0 ? 'neutral' : undefined}
               />
-              <MetricCard
+              <IconTile
+                variant="top"
                 label="Change Rate"
                 value={`${comparison.metrics.changePercentage}%`}
-                sublabel={`${comparison.metrics.unchangedCount} unchanged`}
+                sub={`${comparison.metrics.unchangedCount} unchanged`}
                 icon={UserCheck}
-                color="bark"
+                chip="bark"
               />
-              <MetricCard
+              <IconTile
+                variant="top"
                 label="New Assignments"
                 value={comparison.metrics.newlyAssignedCount}
-                sublabel={
+                sub={
                   comparison.metrics.newlyUnassignedCount > 0
                     ? `${comparison.metrics.newlyUnassignedCount} unassigned`
                     : undefined
                 }
                 icon={Percent}
-                color="green"
+                chip="green"
               />
             </div>
 
@@ -1191,36 +1193,6 @@ export default function ScenarioComparisonPage() {
   )
 }
 
-// One percentage stat tile inside ValidationScoreCard.
-function StatBlock({
-  label,
-  pct,
-  satisfied,
-  total,
-}: {
-  label: string
-  pct: number
-  satisfied: number
-  total: number
-}) {
-  let pctColorClass: string
-  if (pct >= 80) pctColorClass = 'text-forest-600'
-  else if (pct >= 60) pctColorClass = 'text-amber-600'
-  else pctColorClass = 'text-red-600'
-
-  return (
-    <div>
-      <div className="text-muted-foreground text-xs tracking-wider uppercase">{label}</div>
-      <div className="flex items-baseline gap-1">
-        <span className={clsx('text-xl font-bold', pctColorClass)}>{pct}%</span>
-        <span className="text-muted-foreground text-xs">
-          ({satisfied}/{total})
-        </span>
-      </div>
-    </div>
-  )
-}
-
 // ValidationSection — QueryGuard boundary for validation score comparison.
 // Handles loading / error / empty / success states so that ValidationScoreCard
 // only needs to render the success case.
@@ -1306,10 +1278,9 @@ export function ValidationScoreCard({
   // a neutral placeholder within the already-visible success card.
   if (!validation) {
     return (
-      <div className="border-muted rounded-xl border-2 border-dashed p-4">
-        <div className="text-muted-foreground mb-2 truncate text-sm font-medium">{label}</div>
-        <div className="text-muted-foreground/60 text-sm">Not available</div>
-      </div>
+      <ScorePanel title={label} tone="missing">
+        Not available
+      </ScorePanel>
     )
   }
 
@@ -1327,151 +1298,55 @@ export function ValidationScoreCard({
   const staffPct = Math.round((stats.staff_request_satisfaction_rate ?? 0) * 100)
 
   return (
-    <div
-      className={clsx(
-        'rounded-xl border-2 p-4',
-        isProduction
-          ? 'border-dashed border-amber-400 bg-amber-50/40 dark:bg-amber-900/20'
-          : side === 'left'
-            ? 'border-bark-200 bg-bark-50 dark:border-bark-700 dark:bg-bark-900/20'
-            : 'border-forest-200 bg-forest-50 dark:border-forest-700 dark:bg-forest-900/20'
-      )}
+    <ScorePanel
+      title={label}
+      tone={isProduction ? 'production' : side === 'left' ? 'bark' : 'forest'}
     >
-      <div className="mb-3 truncate text-sm font-semibold">{label}</div>
-      <div className="grid grid-cols-2 gap-3 text-sm">
-        {/* Two-tier camper-level MP coverage — hero tiles */}
-        <div>
-          <div className="text-muted-foreground text-xs tracking-wider uppercase">
-            At least one request
-          </div>
-          <div className="flex items-baseline gap-1">
-            <span
-              className={clsx(
-                'text-xl font-bold',
-                atLeastOnePct >= 80
-                  ? 'text-forest-600'
-                  : atLeastOnePct >= 60
-                    ? 'text-amber-600'
-                    : 'text-red-600'
-              )}
-            >
-              {atLeastOnePct}%
-            </span>
-            <span className="text-muted-foreground text-xs">
-              {stats.mp_campers_with_at_least_one_satisfied ?? 0} / {mpTotal} campers
-            </span>
-          </div>
-        </div>
-        <div>
-          <div className="text-muted-foreground text-xs tracking-wider uppercase">All requests</div>
-          <div className="flex items-baseline gap-1">
-            <span
-              className={clsx(
-                'text-xl font-bold',
-                allMpPct >= 80
-                  ? 'text-forest-600'
-                  : allMpPct >= 60
-                    ? 'text-amber-600'
-                    : 'text-red-600'
-              )}
-            >
-              {allMpPct}%
-            </span>
-            <span className="text-muted-foreground text-xs">
-              {stats.mp_campers_with_all_satisfied ?? 0} / {mpTotal} campers
-            </span>
-          </div>
-        </div>
-        {/* Staff requests */}
-        <StatBlock
-          label="Staff requests"
-          pct={staffPct}
-          satisfied={stats.satisfied_staff_requests ?? 0}
-          total={stats.staff_requests ?? 0}
-        />
-        {/* Families to call (negative request violations) */}
-        <div>
-          <div className="text-muted-foreground text-xs tracking-wider uppercase">
-            Families to call
-          </div>
-          <div
-            className={clsx(
-              'text-xl font-bold',
-              (stats.negative_request_violations ?? 0) > 0 ? 'text-red-600' : 'text-forest-600'
-            )}
-          >
-            {stats.negative_request_violations ?? 0}
-          </div>
-        </div>
-        {/* Isolated campers */}
-        <div>
-          <div className="text-muted-foreground text-xs tracking-wider uppercase">
-            Isolated campers
-          </div>
-          <div
-            className={clsx(
-              'text-xl font-bold',
-              (stats.isolation_risks ?? 0) > 0 ? 'text-amber-600' : 'text-forest-600'
-            )}
-          >
-            {stats.isolation_risks ?? 0}
-          </div>
-        </div>
-      </div>
-    </div>
+      {/* Two-tier camper-level MP coverage — hero tiles */}
+      <ScoreFigure
+        label="At least one request"
+        value={`${atLeastOnePct}%`}
+        ink={pctInk(atLeastOnePct)}
+        aside={`${stats.mp_campers_with_at_least_one_satisfied ?? 0} / ${mpTotal} campers`}
+      />
+      <ScoreFigure
+        label="All requests"
+        value={`${allMpPct}%`}
+        ink={pctInk(allMpPct)}
+        aside={`${stats.mp_campers_with_all_satisfied ?? 0} / ${mpTotal} campers`}
+      />
+      {/* Staff requests */}
+      <ScoreFigure
+        label="Staff requests"
+        value={`${staffPct}%`}
+        ink={pctInk(staffPct)}
+        aside={
+          <>
+            ({stats.satisfied_staff_requests ?? 0}/{stats.staff_requests ?? 0})
+          </>
+        }
+      />
+      {/* Families to call (negative request violations) */}
+      <ScoreFigure
+        label="Families to call"
+        value={stats.negative_request_violations ?? 0}
+        ink={(stats.negative_request_violations ?? 0) > 0 ? 'bad' : 'good'}
+      />
+      {/* Isolated campers */}
+      <ScoreFigure
+        label="Isolated campers"
+        value={stats.isolation_risks ?? 0}
+        ink={(stats.isolation_risks ?? 0) > 0 ? 'warn' : 'good'}
+      />
+    </ScorePanel>
   )
 }
 
-// Metric Card Component
-interface MetricCardProps {
-  label: string
-  value: string | number
-  sublabel?: string | undefined
-  icon: React.ElementType
-  color: 'forest' | 'amber' | 'green' | 'red' | 'bark'
-  trend?: 'up' | 'down' | 'neutral' | undefined
-}
-
-function MetricCard({ label, value, sublabel, icon: Icon, color, trend }: MetricCardProps) {
-  const colorClasses = {
-    forest: 'bg-forest-100 dark:bg-forest-900/30 text-forest-600 dark:text-forest-400',
-    amber: 'bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400',
-    green: 'bg-forest-100 dark:bg-forest-900/30 text-forest-600 dark:text-forest-400',
-    red: 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400',
-    bark: 'bg-bark-100 dark:bg-bark-800/30 text-bark-600 dark:text-bark-400',
-  }
-
-  return (
-    <div className="card-lodge p-4">
-      <div className="mb-2 flex items-start justify-between">
-        <div
-          className={clsx(
-            'flex h-10 w-10 items-center justify-center rounded-xl',
-            colorClasses[color]
-          )}
-        >
-          <Icon className="h-5 w-5" />
-        </div>
-        {trend && (
-          <div
-            className={clsx(
-              'flex items-center gap-1 text-xs font-medium',
-              trend === 'up' && 'text-forest-600',
-              trend === 'down' && 'text-red-600',
-              trend === 'neutral' && 'text-amber-600'
-            )}
-          >
-            {trend === 'up' && <TrendingUp className="h-3 w-3" />}
-            {trend === 'down' && <TrendingDown className="h-3 w-3" />}
-            {trend === 'neutral' && <Minus className="h-3 w-3" />}
-          </div>
-        )}
-      </div>
-      <div className="stat-card-value text-2xl">{value}</div>
-      <div className="text-muted-foreground mt-1 text-xs">{label}</div>
-      {sublabel && <div className="text-muted-foreground/70 mt-0.5 text-xs">{sublabel}</div>}
-    </div>
-  )
+// Threshold -> ink for a satisfaction percentage.
+function pctInk(pct: number): 'good' | 'warn' | 'bad' {
+  if (pct >= 80) return 'good'
+  if (pct >= 60) return 'warn'
+  return 'bad'
 }
 
 // Bunk Comparison Card (Split View)

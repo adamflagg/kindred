@@ -1,4 +1,5 @@
 import { Users, Home, TrendingUp, AlertCircle } from 'lucide-react'
+import { StatDivider, StatItem, StatStrip } from '../kit/Tiles'
 import type { Bunk, Camper } from '../types/app-types'
 
 type AreaFilter = 'all' | 'boys' | 'girls' | 'all-gender'
@@ -80,21 +81,21 @@ export default function SessionStatsCompact({
   const utilization = totalCapacity > 0 ? (assignedCampers.length / totalCapacity) * 100 : 0
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+    <StatStrip>
       {/* Total Campers */}
-      <div className="flex items-center gap-2">
+      <StatItem>
         <Users className="text-primary h-4 w-4" />
         <span className="font-semibold">{filteredCampers.length}</span>
         <span className="text-muted-foreground">campers</span>
         <span className="text-muted-foreground">({assignedCampers.length} assigned)</span>
-      </div>
+      </StatItem>
 
-      <span className="text-border hidden sm:inline">|</span>
+      <StatDivider />
 
       {/* Sex Breakdown with silhouette icons */}
-      <div className="flex items-center gap-3">
+      <StatItem gap={3}>
         {/* Male silhouette */}
-        <div className="flex items-center gap-1">
+        <StatItem gap={1}>
           <svg
             className="h-4 w-4 text-blue-600 dark:text-blue-400"
             viewBox="0 0 24 24"
@@ -104,9 +105,9 @@ export default function SessionStatsCompact({
             <path d="M12 8c-2.5 0-4 1.5-4 3v5h2v6h4v-6h2v-5c0-1.5-1.5-3-4-3z" />
           </svg>
           <span className="font-semibold tabular-nums">{sexBreakdown.boys}</span>
-        </div>
+        </StatItem>
         {/* Female silhouette */}
-        <div className="flex items-center gap-1">
+        <StatItem gap={1}>
           <svg
             className="h-4 w-4 text-pink-600 dark:text-pink-400"
             viewBox="0 0 24 24"
@@ -116,38 +117,38 @@ export default function SessionStatsCompact({
             <path d="M12 8c-3 0-5 1.5-5 3l2 7h2v4h2v-4h2l2-7c0-1.5-2-3-5-3z" />
           </svg>
           <span className="font-semibold tabular-nums">{sexBreakdown.girls}</span>
-        </div>
-      </div>
+        </StatItem>
+      </StatItem>
 
-      <span className="text-border hidden sm:inline">|</span>
+      <StatDivider />
 
       {/* Bunks */}
-      <div className="flex items-center gap-2">
+      <StatItem>
         <Home className="text-primary h-4 w-4" />
         <span className="font-semibold">{filteredBunks.length}</span>
         <span className="text-muted-foreground">bunks</span>
-      </div>
+      </StatItem>
 
-      <span className="text-border hidden sm:inline">|</span>
+      <StatDivider />
 
       {/* Beds Filled */}
-      <div className="flex items-center gap-2">
+      <StatItem>
         <TrendingUp className="text-accent-foreground h-4 w-4" />
         <span className="font-semibold">{utilization.toFixed(1)}%</span>
         <span className="text-muted-foreground">beds filled</span>
-      </div>
+      </StatItem>
 
       {/* Unassigned - highlighted if > 0 */}
       {unassignedCampers.length > 0 && (
         <>
-          <span className="text-border hidden sm:inline">|</span>
-          <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+          <StatDivider />
+          <StatItem tone="amber">
             <AlertCircle className="h-4 w-4" />
             <span className="font-semibold">{unassignedCampers.length}</span>
             <span>unassigned</span>
-          </div>
+          </StatItem>
         </>
       )}
-    </div>
+    </StatStrip>
   )
 }
