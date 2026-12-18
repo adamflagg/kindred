@@ -4,7 +4,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeAll, describe, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, it, vi } from 'vitest'
 
 import { ParseAnalysisFilters } from '../../components/debug/ParseAnalysisFilters'
 import { NewTraceModal } from '../../components/pipeline-debug/NewTraceModal'
@@ -30,6 +30,17 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
 beforeAll(() => {
   Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, value: 600 })
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, value: 1024 })
+})
+
+const originalTz = process.env['TZ']
+
+beforeEach(() => {
+  // pipeline-run-selector formats 10:30Z as 03:30 AM, so the zone is part of the fixture; CI runs in UTC.
+  process.env['TZ'] = 'America/Los_Angeles'
+})
+afterEach(() => {
+  if (originalTz === undefined) delete process.env['TZ']
+  else process.env['TZ'] = originalTz
 })
 
 const q = (sel: string) => document.querySelector(sel)
