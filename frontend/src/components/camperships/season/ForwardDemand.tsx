@@ -11,7 +11,6 @@ import { TABLE_LOOK } from '../../../kit/tableLooks'
 
 const GRID = TABLE_LOOK.ruled
 
-const TOT_NUM = `${TFOOT_CELL} text-right tabular-nums`
 const GROUP_META = 'text-muted-foreground ml-2 text-xs font-normal'
 
 /** Held requests open the Held view, on the pool (none on a total); a past date and No pool open nothing. */
@@ -97,13 +96,13 @@ export function ForwardDemand({ groups, view }: { groups: readonly DemandGroup[]
               <td className={`${TFOOT_CELL} text-left`} title={line.title}>
                 {`${totalWho} · ${line.label.replace(', not yet appealed', '')}`}
               </td>
-              <td className={TOT_NUM}>
+              <td className={GRID.footNum}>
                 <Cell href={line.href}>{countWords(line.requests)}</Cell>
               </td>
-              <td className={TOT_NUM}>{demandMoney(line.asked)}</td>
-              <td className={TOT_NUM}>{demandMoney(line.computed)}</td>
-              <td className={TOT_NUM}>{demandMoney(line.unmet)}</td>
-              <td className={TOT_NUM}>
+              <td className={GRID.footNum}>{demandMoney(line.asked)}</td>
+              <td className={GRID.footNum}>{demandMoney(line.computed)}</td>
+              <td className={GRID.footNum}>{demandMoney(line.unmet)}</td>
+              <td className={GRID.footNum}>
                 <Cell href={heldHref(total.pool, line.held, view)}>{heldWords(line)}</Cell>
               </td>
             </tr>
