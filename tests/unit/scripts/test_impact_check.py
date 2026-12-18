@@ -277,6 +277,8 @@ def _run_impact(
     fail: str = "",
     title: str = "fix(frontend): x",
     labels: str = "[]",
+    compare: str = "0",
+    repo: str = "ok",
 ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
     """Run the Docs impact step's run script with a fake gh. `fail` names the gh call
     ("view", "files") that exits non-zero; every call is logged."""
@@ -292,7 +294,17 @@ def _run_impact(
         'case "$1 $2" in\n'
         f'  "pr view") [ "{fail}" = view ] && exit 1; cat "{tmp_path}/body.txt" ;;\n'
         f'  "api --paginate") [ "{fail}" = files ] && exit 1; cat "{tmp_path}/files.txt" ;;\n'
-        "  api*) echo 0 ;;\n"
+        # The guide compare call. A number is the branch's ahead_by; "404" and
+        # "502" mimic gh's failure shape: the JSON error body on stdout, the
+        # status on stderr, exit 1.
+        # The repo probe (no /compare/ in the path): "ok" or a 404, which is what a
+        # token that cannot see the private guide repo gets.
+        f'  "api repos/owner/guide") [ "{repo}" = ok ] && echo 1 && exit 0; echo \'{{"message":"Not Found","status":"404"}}\'; echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;\n'
+        f'  api*) case "{compare}" in\n'
+        '    404) echo \'{"message":"Not Found","status":"404"}\'; echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;\n'
+        '    502) echo \'{"message":"Bad Gateway","status":"502"}\'; echo "gh: Bad Gateway (HTTP 502) repos/owner/guide/compare/main...x" >&2; exit 1 ;;\n'
+        f'    *) echo "{compare}" ;;\n'
+        "  esac ;;\n"
         "esac\n"
     )
     gh.chmod(0o755)
@@ -415,3 +427,65 @@ def test_the_feat_exit_code_is_not_argparses_usage_error_code():
     from scripts.guide.impact_check import FEAT_EXIT
 
     assert FEAT_EXIT not in (0, 1, 2)
+
+
+# --- the guide-branch lookup: no branch is a 404; anything else fails closed --
+#
+# It used to read every failure of the compare call as "no guide branch". A rate
+# limit or an expired token then told a paired `feat` to retype itself, and a
+# paired staff-visible change to add a `Docs: none` line it did not need.
+
+FEAT_PAIRED_UI = {"body": "", "files": "frontend/src/App.tsx\n", "title": "feat(frontend): a new page"}
+
+
+def test_a_guide_branch_with_commits_pairs_the_change(tmp_path):
+    proc, _ = _run_impact(tmp_path, secrets=True, compare="2", **FEAT_PAIRED_UI)
+    assert proc.returncode == 0, proc.stdout
+    assert "paired guide branch has changes" in proc.stdout
+
+
+def test_a_missing_guide_branch_reads_as_unpaired(tmp_path):
+    """GitHub answers 404 when the branch does not exist: that is the ordinary
+    unpaired case, not an error."""
+    proc, _ = _run_impact(
+        tmp_path, secrets=True, compare="404", body="Docs: none — tooling only\n", files="frontend/src/App.tsx\n"
+    )
+    assert proc.returncode == 0, proc.stdout
+    assert "docs impact: pass (Docs: none line present)" in proc.stdout
+
+
+def test_a_missing_guide_branch_still_fails_a_feat(tmp_path):
+    proc, _ = _run_impact(tmp_path, secrets=True, compare="404", **FEAT_PAIRED_UI)
+    assert proc.returncode == 3, proc.stdout
+    assert "A feat pairs a guide branch" in proc.stdout
+
+
+@pytest.mark.parametrize("files", ["frontend/src/App.tsx\n", "tests/unit/a.py\n"])
+def test_an_unreadable_guide_branch_fails_closed(tmp_path, files):
+    proc, _ = _run_impact(tmp_path, secrets=True, compare="502", body="", files=files, title="feat(frontend): x")
+    assert proc.returncode == 1, proc.stdout
+    assert "docs impact: could not read the guide branch; re-run the failed jobs" in proc.stdout
+    assert "A feat pairs a guide branch" not in proc.stdout, "an API failure is not a verdict on the type"
+    assert "Docs impact failed" not in proc.stdout
+
+
+def test_an_unreadable_guide_branch_prints_nothing_gh_said(tmp_path):
+    """gh's error text can carry the private guide repo's path; none of it is echoed."""
+    proc, _ = _run_impact(tmp_path, secrets=True, compare="502", files="frontend/src/App.tsx\n")
+    assert "Bad Gateway" not in proc.stdout + proc.stderr
+    assert "owner/guide" not in proc.stdout + proc.stderr
+
+
+def test_a_404_for_a_repo_the_token_cannot_see_fails_closed(tmp_path):
+    """GitHub answers 404 for a private repo the token cannot read, the same as for a
+    missing branch. Only a readable repo makes the 404 mean "no guide branch"."""
+    proc, _ = _run_impact(tmp_path, secrets=True, compare="404", repo="404", **FEAT_PAIRED_UI)
+    assert proc.returncode == 1, proc.stdout
+    assert "docs impact: could not read the guide branch; re-run the failed jobs" in proc.stdout
+    assert "A feat pairs a guide branch" not in proc.stdout
+
+
+def test_a_compare_answer_that_is_not_a_number_fails_closed(tmp_path):
+    proc, _ = _run_impact(tmp_path, secrets=True, compare="null", **FEAT_PAIRED_UI)
+    assert proc.returncode == 1, proc.stdout
+    assert "docs impact: could not read the guide branch; re-run the failed jobs" in proc.stdout
