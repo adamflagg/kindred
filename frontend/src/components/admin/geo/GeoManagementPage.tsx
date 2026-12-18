@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import { SplitPane } from '../../../kit/SplitPane'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
+import { useLocation, useNavigate } from 'react-router'
 import { AlertCircle, MapPin } from 'lucide-react'
 import { SUB_TABS, SUB_TAB_TO_CATEGORY, getActiveSubTab, geoBasePath } from '../geoConstants'
 import {
@@ -113,27 +114,21 @@ export function GeoManagementPage() {
       </div>
 
       {/* Horizontal tab bar */}
-      <div
-        data-testid="category-tabs"
-        className="border-border flex items-center gap-1 border-b px-4"
-      >
+      <div data-testid="category-tabs" className={PAGE_TAB_BAR['underline-filled']}>
         {SUB_TABS.map((tab) => {
           const Icon = tab.icon
           const isActive = activeSubTab === tab.id
           return (
-            <Link
+            <PageTab
               key={tab.id}
+              look="underline-filled"
               to={`${basePath}/${tab.slug}`}
+              active={isActive}
               data-active={isActive}
-              className={`flex items-center gap-2 rounded-t-lg px-4 py-2.5 text-sm font-medium transition-colors ${
-                isActive
-                  ? 'bg-forest-100 text-forest-800 dark:bg-forest-800 dark:text-forest-200 border-forest-500 border-b-2'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground border-b-2 border-transparent'
-              }`}
+              icon={Icon}
             >
-              <Icon className="h-4 w-4" />
               {tab.label}
-            </Link>
+            </PageTab>
           )
         })}
       </div>

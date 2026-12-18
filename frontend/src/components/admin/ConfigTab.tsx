@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
+import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
 import { AlertCircle, Save, RotateCcw, Search, X } from 'lucide-react'
 import { Spinner, SpinnerRing } from '../../kit/States'
 import toast from 'react-hot-toast'
@@ -131,26 +132,23 @@ export function ConfigTab() {
     <div className="flex flex-col gap-4 lg:flex-row lg:gap-6">
       {/* Mobile Category Tabs */}
       <div className="lg:hidden">
-        <div className="-mx-1 flex scrollbar-none gap-2 overflow-x-auto px-1 pb-2">
+        <div className={PAGE_TAB_BAR['tint-strip']}>
           {CONFIG_CATEGORIES.map((category) => {
             const Icon = category.icon
             const isActive = activeCategory === category.id
             const sectionCount = categorizedSections[category.id]?.length ?? 0
 
             return (
-              <Link
+              <PageTab
                 key={category.id}
+                look="tint-strip"
                 to={category.path}
-                className={`flex flex-shrink-0 items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors ${
-                  isActive
-                    ? 'bg-forest-100 dark:bg-forest-900/40 text-forest-800 dark:text-forest-200'
-                    : 'bg-muted/50 dark:bg-muted text-muted-foreground hover:bg-muted'
-                }`}
+                active={isActive}
+                icon={Icon}
+                count={sectionCount > 0 ? sectionCount : undefined}
               >
-                <Icon className="h-4 w-4" />
                 {category.name}
-                {sectionCount > 0 && <span className="text-sm opacity-60">({sectionCount})</span>}
-              </Link>
+              </PageTab>
             )
           })}
         </div>
@@ -158,32 +156,23 @@ export function ConfigTab() {
 
       {/* Desktop Sidebar */}
       <div className="hidden w-56 flex-shrink-0 lg:block">
-        <div className="sticky top-4 space-y-1.5">
+        <div className={PAGE_TAB_BAR['tint-side']}>
           {CONFIG_CATEGORIES.map((category) => {
             const Icon = category.icon
             const isActive = activeCategory === category.id
             const sectionCount = categorizedSections[category.id]?.length ?? 0
 
             return (
-              <Link
+              <PageTab
                 key={category.id}
+                look="tint-side"
                 to={category.path}
-                className={`block w-full rounded-lg px-4 py-3.5 text-left transition-colors ${
-                  isActive
-                    ? 'bg-forest-100 dark:bg-forest-900/40 text-forest-800 dark:text-forest-200'
-                    : 'text-muted-foreground hover:bg-muted/50 dark:hover:bg-muted'
-                }`}
+                active={isActive}
+                icon={Icon}
+                meta={<>{sectionCount} sections</>}
               >
-                <div className="flex items-center gap-3">
-                  <Icon className="h-5 w-5" />
-                  <div className="flex-1">
-                    <div className="text-base font-semibold">{category.name}</div>
-                    <div className="text-muted-foreground mt-0.5 text-sm">
-                      {sectionCount} sections
-                    </div>
-                  </div>
-                </div>
-              </Link>
+                {category.name}
+              </PageTab>
             )
           })}
 

@@ -125,6 +125,52 @@ const CALL_SITES: CallSite[] = [
     uses: ['SwitchButton', 'SWITCH_WELL'],
     gone: ["'bg-primary text-primary-foreground'", 'border-border flex overflow-hidden'],
   },
+  // admin/Manage and shared chrome
+  {
+    file: 'components/ManageLayout.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['bg-muted/50 dark:bg-muted flex w-full', 'shadow-sm'],
+  },
+  {
+    file: 'components/Users.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['TAB_BASE', 'TAB_ON', 'TAB_OFF'],
+  },
+  {
+    file: 'components/admin/geo/GeoManagementPage.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['border-forest-500 border-b-2', 'border-border flex items-center gap-1 border-b px-4'],
+  },
+  {
+    file: 'components/admin/ConfigTab.tsx',
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
+    gone: ['whitespace-nowrap transition-colors', 'sticky top-4 space-y-1.5'],
+  },
+  {
+    file: 'components/admin/SyncTab.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['bg-background flex rounded-lg p-0.5', "'bg-primary text-primary-foreground'"],
+  },
+  {
+    file: 'components/admin/audit/AuditLogTab.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['GROUP_BUTTON_ON', 'GROUP_BUTTON_OFF'],
+  },
+  {
+    file: 'components/admin/geo/CanonicalReferenceList.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['rounded-l-md px-2 py-1', 'rounded-r-md px-2 py-1'],
+  },
+  {
+    file: 'components/admin/users/UsersTable.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['rounded-lg px-2.5 py-1 text-[13px]', 'bg-muted/50 border-border/50 flex gap-1'],
+  },
+  {
+    file: 'components/FeedbackModal.tsx',
+    uses: ['SwitchButton', 'SWITCH_WELL'],
+    gone: ['rounded-xl px-3 py-2 text-sm font-medium transition-colors', 'grid grid-cols-2 gap-2'],
+  },
 ]
 
 function importsFromKit(source: string, name: string): boolean {

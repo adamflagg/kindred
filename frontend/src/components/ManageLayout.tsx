@@ -1,4 +1,5 @@
-import { Link, Outlet, useLocation } from 'react-router'
+import { Outlet, useLocation } from 'react-router'
+import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
 import { ClipboardList, AlertCircle } from 'lucide-react'
 import { ErrorBoundary } from './ErrorBoundary'
 import { usePermissions } from '../hooks/usePermissions'
@@ -38,22 +39,19 @@ function ManageLayoutInner() {
 
       {/* Tabs — only shown if user has access to 2+ sections */}
       {showTabs && (
-        <div className="bg-muted/50 dark:bg-muted flex w-full flex-wrap gap-1.5 rounded-lg p-1.5 sm:w-fit">
+        <div className={PAGE_TAB_BAR['raised-well']}>
           {visibleTabs.map((tab) => {
             const Icon = tab.icon
             return (
-              <Link
+              <PageTab
                 key={tab.id}
+                look="raised"
                 to={tab.path}
-                className={`flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors sm:flex-none sm:px-5 sm:text-base ${
-                  isTabActive(tab)
-                    ? 'bg-card text-forest-800 dark:text-forest-200 shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
+                active={isTabActive(tab)}
+                icon={Icon}
               >
-                <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
                 {tab.label}
-              </Link>
+              </PageTab>
             )
           })}
         </div>

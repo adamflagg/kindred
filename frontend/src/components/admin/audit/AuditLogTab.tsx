@@ -23,11 +23,9 @@ import {
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Modal } from '../../../kit/Modal'
 import { Pagination } from '../../../kit/Pagination'
+import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import {
   CHIP,
-  GROUP,
-  GROUP_BUTTON_OFF,
-  GROUP_BUTTON_ON,
   LINK_BUTTON,
   MONO_NOTE,
   NEW_VALUE,
@@ -320,16 +318,17 @@ export function AuditLogTab() {
             className={SEARCH_INPUT}
           />
         </div>
-        <div className={GROUP}>
+        <div className={SWITCH_WELL['well-55']}>
           {typeButtons.map((type) => (
-            <button
+            <SwitchButton
               key={type}
+              look="compact"
               type="button"
+              on={activeType === type}
               onClick={() => apply({ types: selectType(type) })}
-              className={activeType === type ? GROUP_BUTTON_ON : GROUP_BUTTON_OFF}
             >
               {type === 'all' ? 'All' : TYPE_LABEL[type]}
-            </button>
+            </SwitchButton>
           ))}
         </div>
         <select
@@ -345,15 +344,16 @@ export function AuditLogTab() {
             </option>
           ))}
         </select>
-        <div className={GROUP}>
-          <button
+        <div className={SWITCH_WELL['well-55']}>
+          <SwitchButton
+            look="compact"
             type="button"
             title="Include sign-ins"
+            on={query.signIns}
             onClick={() => apply({ signIns: !query.signIns })}
-            className={query.signIns ? GROUP_BUTTON_ON : GROUP_BUTTON_OFF}
           >
             Sign-ins
-          </button>
+          </SwitchButton>
         </div>
       </div>
       <p className="text-muted-foreground px-0.5 text-xs">

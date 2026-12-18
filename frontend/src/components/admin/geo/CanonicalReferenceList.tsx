@@ -15,6 +15,7 @@ import {
   X,
   GitMerge,
 } from 'lucide-react'
+import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import { useAllCanonicals, useCanonicalSources } from '../../../hooks/useGeoData'
 import type { CanonicalEntry, SourcesResponse } from '../../../services/geoService'
 import { sourceLabel, sourceBadgeClasses, formatLocation, type GeoCategory } from '../geoConstants'
@@ -92,31 +93,25 @@ export function CanonicalReferenceList({
           )}
           <div className="flex-1" />
           {/* Sort toggle */}
-          <div className="flex items-center gap-0.5 rounded-md border border-stone-200 dark:border-stone-700">
-            <button
+          <div className={SWITCH_WELL.tint}>
+            <SwitchButton
+              look="tint-left"
               type="button"
+              on={sortMode === 'popular'}
               onClick={() => setSortMode('popular')}
-              className={`flex items-center gap-1 rounded-l-md px-2 py-1 text-xs transition-colors ${
-                sortMode === 'popular'
-                  ? 'bg-forest-100 text-forest-700 dark:bg-forest-800 dark:text-forest-300'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
+              icon={ArrowDownWideNarrow}
             >
-              <ArrowDownWideNarrow className="h-3.5 w-3.5" />
               Popular
-            </button>
-            <button
+            </SwitchButton>
+            <SwitchButton
+              look="tint-right"
               type="button"
+              on={sortMode === 'alpha'}
               onClick={() => setSortMode('alpha')}
-              className={`flex items-center gap-1 rounded-r-md px-2 py-1 text-xs transition-colors ${
-                sortMode === 'alpha'
-                  ? 'bg-forest-100 text-forest-700 dark:bg-forest-800 dark:text-forest-300'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
+              icon={ArrowDownAZ}
             >
-              <ArrowDownAZ className="h-3.5 w-3.5" />
               A-Z
-            </button>
+            </SwitchButton>
           </div>
         </div>
       )}

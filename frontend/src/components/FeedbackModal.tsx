@@ -4,6 +4,7 @@ import { Camera } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { Modal } from '../kit/Modal'
+import { SwitchButton, SWITCH_WELL } from '../kit/SwitchButton'
 import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
 import { useDeployedVersions } from '../hooks/useDeployedVersions'
@@ -147,24 +148,17 @@ export function FeedbackModal({ isOpen, onClose }: FeedbackModalProps) {
         >
           Category
         </span>
-        <div
-          role="group"
-          aria-labelledby="feedback-category-label"
-          className="grid grid-cols-2 gap-2"
-        >
+        <div role="group" aria-labelledby="feedback-category-label" className={SWITCH_WELL.grid}>
           {CATEGORIES.map((cat) => (
-            <button
+            <SwitchButton
               key={cat.value}
+              look="grid"
               type="button"
+              on={category === cat.value}
               onClick={() => setCategory(cat.value)}
-              className={`rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
-                category === cat.value
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted/50 text-foreground hover:bg-muted'
-              }`}
             >
               {cat.label}
-            </button>
+            </SwitchButton>
           ))}
         </div>
       </div>

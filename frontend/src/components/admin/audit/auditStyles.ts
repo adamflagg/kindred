@@ -12,12 +12,6 @@ export const TOOLBAR =
   'bg-card border-border shadow-lodge-sm flex flex-wrap items-center gap-2.5 rounded-xl border p-3'
 export const SEARCH_INPUT =
   'bg-muted/40 border-border focus:ring-primary/20 w-full rounded-lg border py-2 pr-3 pl-9 text-sm focus:ring-2 focus:outline-none'
-/** SyncTab's segmented group, and its buttons. */
-export const GROUP =
-  'bg-muted/55 dark:bg-muted/30 border-border flex flex-wrap gap-0.5 rounded-xl border p-1'
-const GROUP_BUTTON = 'rounded-md px-3 py-1.5 text-xs font-medium transition-colors'
-export const GROUP_BUTTON_ON = `${GROUP_BUTTON} bg-primary text-primary-foreground`
-export const GROUP_BUTTON_OFF = `${GROUP_BUTTON} text-muted-foreground hover:text-foreground`
 export const PERSON_SELECT =
   'bg-background border-border rounded-lg border px-3 py-2 text-sm font-medium focus:outline-none'
 
