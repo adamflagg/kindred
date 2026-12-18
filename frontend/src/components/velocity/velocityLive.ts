@@ -11,6 +11,7 @@
  * - #111: hidden when the last good sync is more than 2 hours old (the chip turns amber) and while the
  *   nightly runs, when only the stored count shows.
  */
+import type { LiveLabelLine } from '../../kit/charts/LiveMark'
 import { formatCount, formatSignedCount } from '../../utils/numberFormat'
 import type { VelocityResponse } from '../../types/velocity'
 
@@ -133,13 +134,6 @@ export function storedCountAsOf(storedDate: string): string {
 export function sinceStoredLabel(added: number, storedDate?: string | null): string | null {
   if (added === 0) return null
   return `${formatSignedCount(added)} since ${storedCountWhen(storedDate)}`
-}
-
-export interface LiveLabelLine {
-  text: string
-  /** strong: the foreground ink; good/bad: the change inks (DELTA_INK); ink: muted. */
-  tone: 'strong' | 'good' | 'bad' | 'ink'
-  weight: 400 | 600 | 700
 }
 
 /**

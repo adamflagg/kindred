@@ -1,5 +1,5 @@
 /**
- * CssStackedHorizontalBarChart - Pure CSS stacked horizontal bar chart.
+ * StackedHorizontalBarChart - Pure CSS stacked horizontal bar chart.
  *
  * Generic component handling all stacked horizontal bar patterns:
  * - Waitlist grade (2 segments: no enrollment / has enrollment)
@@ -11,8 +11,8 @@
  */
 
 import { useState, useMemo } from 'react'
-import { getNiceTicks, useChartTooltip, calculateBarSizing } from './cssChartUtils'
-import { ChartLegend } from './ChartLegend'
+import { getNiceTicks, useChartTooltip, calculateBarSizing } from './chartUtils'
+import { ChartLegend } from '../Legend'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
 
 export interface StackedSegment {
@@ -40,7 +40,7 @@ interface CssStackedHorizontalBarChartProps {
   className?: string
 }
 
-export function CssStackedHorizontalBarChart({
+export function StackedHorizontalBarChart({
   data,
   segments,
   title,

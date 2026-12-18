@@ -5,19 +5,19 @@
 import { describe, it, expect } from 'vitest'
 import { render, fireEvent } from '@testing-library/react'
 
-import { CssHorizontalBarChart } from './CssHorizontalBarChart'
-import { CssStackedHorizontalBarChart } from './CssStackedHorizontalBarChart'
-import { CssVerticalBarChart } from './CssVerticalBarChart'
-import { CssVerticalStackedBarChart } from './CssVerticalStackedBarChart'
-import { CssVerticalGroupedBarChart } from './CssVerticalGroupedBarChart'
+import { HorizontalBarChart } from './HorizontalBarChart'
+import { StackedHorizontalBarChart } from './StackedHorizontalBarChart'
+import { VerticalBarChart } from './VerticalBarChart'
+import { VerticalStackedBarChart } from './VerticalStackedBarChart'
+import { VerticalGroupedBarChart } from './VerticalGroupedBarChart'
 
 const text = (c: HTMLElement) => c.textContent
 
-describe('CssHorizontalBarChart numbers', () => {
+describe('HorizontalBarChart numbers', () => {
   const data = [{ name: 'Alpha', value: 1293, percentage: 67.94 }]
 
   it('separates the value label and the axis ticks', () => {
-    const { container } = render(<CssHorizontalBarChart data={data} />)
+    const { container } = render(<HorizontalBarChart data={data} />)
     const spans = Array.from(container.querySelectorAll<HTMLElement>('.tabular-nums')).map((e) =>
       e.textContent.trim()
     )
@@ -26,7 +26,7 @@ describe('CssHorizontalBarChart numbers', () => {
   })
 
   it('writes the tooltip count and percentage in the shared format', () => {
-    const { container } = render(<CssHorizontalBarChart data={data} />)
+    const { container } = render(<HorizontalBarChart data={data} />)
     const row = container.querySelector('.rounded.flex') as HTMLElement
     fireEvent.mouseEnter(row)
     fireEvent.mouseMove(row, { clientX: 10, clientY: 10 })
@@ -35,7 +35,7 @@ describe('CssHorizontalBarChart numbers', () => {
   })
 })
 
-describe('CssStackedHorizontalBarChart numbers', () => {
+describe('StackedHorizontalBarChart numbers', () => {
   const segments = [
     { key: 'enrolled', label: 'Enrolled', color: '#4CAF50' },
     { key: 'waitlisted', label: 'Waitlisted', color: '#FFC107' },
@@ -43,7 +43,7 @@ describe('CssStackedHorizontalBarChart numbers', () => {
   const data = [{ name: 'Session A', total: 1293, enrolled: 1000, waitlisted: 293 }]
 
   it('separates the row total and writes tooltip shares to one decimal', () => {
-    const { container } = render(<CssStackedHorizontalBarChart data={data} segments={segments} />)
+    const { container } = render(<StackedHorizontalBarChart data={data} segments={segments} />)
     expect(text(container)).toContain('1,293')
     const row = container.querySelector('.rounded.flex') as HTMLElement
     fireEvent.mouseEnter(row)
@@ -54,15 +54,15 @@ describe('CssStackedHorizontalBarChart numbers', () => {
   })
 })
 
-describe('CssVerticalBarChart numbers', () => {
+describe('VerticalBarChart numbers', () => {
   it('separates the default bar label and the axis ticks', () => {
-    const { container } = render(<CssVerticalBarChart data={[{ name: 'Alpha', value: 2400 }]} />)
+    const { container } = render(<VerticalBarChart data={[{ name: 'Alpha', value: 2400 }]} />)
     expect(text(container)).toContain('2,400')
     expect(text(container)).not.toMatch(/(^|[^,\d])2400/)
   })
 })
 
-describe('CssVerticalStackedBarChart numbers', () => {
+describe('VerticalStackedBarChart numbers', () => {
   const segments = [
     { key: 'female_count', label: 'Female', color: 'red' },
     { key: 'male_count', label: 'Male', color: 'blue' },
@@ -70,7 +70,7 @@ describe('CssVerticalStackedBarChart numbers', () => {
   const data = [{ name: 'Grade 3', total: 1293, male_count: 1000, female_count: 293 }]
 
   it('separates the total label and writes tooltip shares to one decimal', () => {
-    const { container } = render(<CssVerticalStackedBarChart data={data} segments={segments} />)
+    const { container } = render(<VerticalStackedBarChart data={data} segments={segments} />)
     expect(text(container)).toContain('1,293')
     const bars = container.querySelector('.border-l') as HTMLElement
     const column = bars.querySelector(':scope > div:not([class*="absolute"])') as HTMLElement
@@ -82,7 +82,7 @@ describe('CssVerticalStackedBarChart numbers', () => {
   })
 })
 
-describe('CssVerticalGroupedBarChart numbers', () => {
+describe('VerticalGroupedBarChart numbers', () => {
   const series = [
     { key: 'a', label: 'This year', color: 'red' },
     { key: 'b', label: 'Last year', color: 'blue' },
@@ -90,7 +90,7 @@ describe('CssVerticalGroupedBarChart numbers', () => {
   const data = [{ name: 'Session A', a: 1293, b: 12 }]
 
   it('separates tooltip values and axis ticks', () => {
-    const { container } = render(<CssVerticalGroupedBarChart data={data} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={data} series={series} />)
     const bars = container.querySelector('.border-l') as HTMLElement
     const column = bars.querySelector(':scope > .items-center') as HTMLElement
     fireEvent.mouseEnter(column)

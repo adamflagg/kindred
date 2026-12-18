@@ -1,13 +1,13 @@
 /**
- * CssVerticalRetentionBarChart - Retention-specific wrapper around CssVerticalBarChart.
+ * CssVerticalRetentionBarChart - Retention-specific wrapper around VerticalBarChart.
  *
- * Thin wrapper that maps RetentionRateBarItem[] to CssVerticalBarItem[] and applies
+ * Thin wrapper that maps RetentionRateBarItem[] to VerticalBarItem[] and applies
  * retention-specific options: conditional coloring (green/amber/red), 0-100% Y-axis,
  * percentage labels, and a retention tooltip.
  */
 
 import { useCallback, useMemo } from 'react'
-import { CssVerticalBarChart, type CssVerticalBarItem } from './CssVerticalBarChart'
+import { VerticalBarChart, type VerticalBarItem } from '../../kit/charts/VerticalBarChart'
 import { sortRetentionBarData, type RetentionSortBy } from '../../utils/retentionTransforms'
 import type { RetentionRateBarItem } from '../../types/metrics'
 import { chartAxisLabels } from '../../utils/chartLabels'
@@ -24,7 +24,7 @@ interface CssVerticalRetentionBarChartProps {
   sortBy?: RetentionSortBy
   showCounts?: boolean
   onBarClick?: (item: RetentionRateBarItem) => void
-  /** Bar width as percentage of column (1-100). Passed through to CssVerticalBarChart. */
+  /** Bar width as percentage of column (1-100). Passed through to VerticalBarChart. */
   barWidthPercent?: number
   /**
    * Shortens a name for the x-axis only (P-20 option B). Names that would then
@@ -61,9 +61,9 @@ export function CssVerticalRetentionBarChart({
 }: CssVerticalRetentionBarChartProps) {
   const sorted = useMemo(() => sortRetentionBarData(data, sortBy, topN), [data, sortBy, topN])
 
-  // Map RetentionRateBarItem[] to CssVerticalBarItem[]
+  // Map RetentionRateBarItem[] to VerticalBarItem[]
   // Shortened over the bars shown (after topN), so a cut bar can't force a full name.
-  const barData: CssVerticalBarItem[] = useMemo(() => {
+  const barData: VerticalBarItem[] = useMemo(() => {
     const axisLabels = shortenLabel
       ? chartAxisLabels(
           sorted.map((item) => item.name),
@@ -79,12 +79,12 @@ export function CssVerticalRetentionBarChart({
   }, [sorted, shortenLabel])
 
   const colorFn = useCallback(
-    (item: CssVerticalBarItem) => getBarColor(item['retentionRate'] as number),
+    (item: VerticalBarItem) => getBarColor(item['retentionRate'] as number),
     []
   )
 
   const labelFormat = useCallback(
-    (item: CssVerticalBarItem) => {
+    (item: VerticalBarItem) => {
       const rate = item.value
       if (showCounts) {
         const returned = item['returnedCount'] as number
@@ -97,7 +97,7 @@ export function CssVerticalRetentionBarChart({
   )
 
   const renderTooltip = useCallback(
-    (item: CssVerticalBarItem) => {
+    (item: VerticalBarItem) => {
       const returned = item['returnedCount'] as number
       const base = item['baseCount'] as number
       return (
@@ -126,7 +126,7 @@ export function CssVerticalRetentionBarChart({
   )
 
   const renderSubLabel = useCallback(
-    (item: CssVerticalBarItem) =>
+    (item: VerticalBarItem) =>
       compare ? (
         <RetentionChange
           rate={item['retentionRate'] as number}
@@ -142,7 +142,7 @@ export function CssVerticalRetentionBarChart({
   )
 
   const handleBarClick = useCallback(
-    (item: CssVerticalBarItem) => {
+    (item: VerticalBarItem) => {
       if (!onBarClick) return
       // Find the original RetentionRateBarItem from the sorted list
       const original = sorted.find((d) => d.name === item.name)
@@ -152,7 +152,7 @@ export function CssVerticalRetentionBarChart({
   )
 
   return (
-    <CssVerticalBarChart
+    <VerticalBarChart
       data={barData}
       title={title}
       height={height}

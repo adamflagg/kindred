@@ -27,11 +27,11 @@ import { useComparisonCancellationData } from '../../../hooks/useComparisonCance
 import { MetricCard } from '../../../components/metrics/MetricCard'
 import { CancellationGenderChart } from '../../../components/metrics/CancellationGenderChart'
 import {
-  CssStackedHorizontalBarChart,
+  StackedHorizontalBarChart,
   type StackedBarDataItem,
   type StackedSegment,
-} from '../../../components/metrics/CssStackedHorizontalBarChart'
-import { SESSION_LABEL_WIDTH } from '../../../components/metrics/cssChartUtils'
+} from '../../../kit/charts/StackedHorizontalBarChart'
+import { SESSION_LABEL_WIDTH } from '../../../kit/charts/chartUtils'
 import { transformGenderData } from '../../../utils/metricsTransforms'
 import { GENDER_DISPLAY_COLORS } from '../../../components/metrics/genderColors'
 import {
@@ -496,7 +496,7 @@ export default function CancellationAnalysis() {
             {data.by_session.length > 0 && primarySession && (
               <>
                 <div className={comparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
-                  <CssStackedHorizontalBarChart
+                  <StackedHorizontalBarChart
                     data={primarySession.data}
                     segments={CANCEL_SEGMENTS}
                     title={
@@ -519,7 +519,7 @@ export default function CancellationAnalysis() {
                     }}
                   />
                   {comparing && compSessionData && (
-                    <CssStackedHorizontalBarChart
+                    <StackedHorizontalBarChart
                       data={compSessionData.data}
                       segments={CANCEL_SEGMENTS}
                       title={`${compareYear} Cancellations by Session`}
@@ -560,7 +560,7 @@ export default function CancellationAnalysis() {
                     {data.by_grade.length > 0 && primaryGrade.length > 0 && (
                       <>
                         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                          <CssStackedHorizontalBarChart
+                          <StackedHorizontalBarChart
                             data={primaryGrade}
                             segments={CANCEL_SEGMENTS}
                             title={`${currentYear} Grade Distribution`}
@@ -580,7 +580,7 @@ export default function CancellationAnalysis() {
                             }}
                           />
                           {compGrade.length > 0 && (
-                            <CssStackedHorizontalBarChart
+                            <StackedHorizontalBarChart
                               data={compGrade}
                               segments={CANCEL_SEGMENTS}
                               title={`${compareYear} Grade Distribution`}
@@ -639,7 +639,7 @@ export default function CancellationAnalysis() {
                 ) : (
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     {data.by_grade.length > 0 && primaryGrade.length > 0 && (
-                      <CssStackedHorizontalBarChart
+                      <StackedHorizontalBarChart
                         data={primaryGrade}
                         segments={CANCEL_SEGMENTS}
                         title="Grade Distribution"

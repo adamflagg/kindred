@@ -20,7 +20,7 @@ import {
 import type { RetentionTrendYear } from '../../types/metrics'
 import { ChartCard } from './ChartCard'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
-import { calculateVerticalLayout } from './cssChartUtils'
+import { calculateVerticalLayout } from '../../kit/charts/chartUtils'
 import {
   FIFTY_PERCENT_LINE,
   GRID_TICKS,

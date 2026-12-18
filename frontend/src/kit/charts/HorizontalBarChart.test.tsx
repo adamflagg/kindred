@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 
-import { CssHorizontalBarChart } from './CssHorizontalBarChart'
+import { HorizontalBarChart } from './HorizontalBarChart'
 
 // ---------------------------------------------------------------------------
 // Test data
@@ -15,26 +15,26 @@ const sampleData = [
 // ---------------------------------------------------------------------------
 // Rendering basics
 // ---------------------------------------------------------------------------
-describe('CssHorizontalBarChart rendering', () => {
+describe('HorizontalBarChart rendering', () => {
   it('should render the title when provided', () => {
-    render(<CssHorizontalBarChart data={sampleData} title="Test Chart" />)
+    render(<HorizontalBarChart data={sampleData} title="Test Chart" />)
     expect(screen.getByText('Test Chart')).toBeInTheDocument()
   })
 
   it('should render without a title when not provided', () => {
-    const { container } = render(<CssHorizontalBarChart data={sampleData} />)
+    const { container } = render(<HorizontalBarChart data={sampleData} />)
     expect(container.querySelectorAll<HTMLElement>('h3').length).toBe(0)
   })
 
   it('should render one row per data item', () => {
-    render(<CssHorizontalBarChart data={sampleData} title="Rows" />)
+    render(<HorizontalBarChart data={sampleData} title="Rows" />)
     expect(screen.getByText('Alpha')).toBeInTheDocument()
     expect(screen.getByText('Beta')).toBeInTheDocument()
     expect(screen.getByText('Gamma')).toBeInTheDocument()
   })
 
   it('should display value labels in the value column', () => {
-    const { container } = render(<CssHorizontalBarChart data={sampleData} title="Values" />)
+    const { container } = render(<HorizontalBarChart data={sampleData} title="Values" />)
     // Value labels are in the tabular-nums spans at the end of each row
     const valueSpans = container.querySelectorAll<HTMLElement>('.tabular-nums')
     const values = Array.from(valueSpans).map((el) => el.textContent.trim())
@@ -44,12 +44,12 @@ describe('CssHorizontalBarChart rendering', () => {
   })
 
   it('should show empty state when data is empty', () => {
-    render(<CssHorizontalBarChart data={[]} title="Empty" />)
+    render(<HorizontalBarChart data={[]} title="Empty" />)
     expect(screen.getByText('No data available')).toBeInTheDocument()
   })
 
   it('should apply custom className', () => {
-    const { container } = render(<CssHorizontalBarChart data={sampleData} className="extra" />)
+    const { container } = render(<HorizontalBarChart data={sampleData} className="extra" />)
     expect(container.querySelector('.extra')).not.toBeNull()
   })
 })
@@ -57,13 +57,13 @@ describe('CssHorizontalBarChart rendering', () => {
 // ---------------------------------------------------------------------------
 // Bar sizing
 // ---------------------------------------------------------------------------
-describe('CssHorizontalBarChart bar sizing', () => {
+describe('HorizontalBarChart bar sizing', () => {
   it('should scale bar widths relative to max value', () => {
     const data = [
       { name: 'Half', value: 50 },
       { name: 'Full', value: 100 },
     ]
-    const { container } = render(<CssHorizontalBarChart data={data} title="Scale" />)
+    const { container } = render(<HorizontalBarChart data={data} title="Scale" />)
     const fills = container.querySelectorAll<HTMLElement>('.rounded.transition-all')
     // The "Full" bar should be wider than the "Half" bar
     const halfWidth = parseFloat(fills[0]?.style.width ?? '0')
@@ -73,7 +73,7 @@ describe('CssHorizontalBarChart bar sizing', () => {
 
   it('should use custom label and value widths', () => {
     const { container } = render(
-      <CssHorizontalBarChart data={sampleData} labelWidth={120} valueWidth={60} />
+      <HorizontalBarChart data={sampleData} labelWidth={120} valueWidth={60} />
     )
     const labels = container.querySelectorAll<HTMLElement>('.truncate')
     expect(labels[0]?.style.width).toBe('120px')
@@ -83,12 +83,12 @@ describe('CssHorizontalBarChart bar sizing', () => {
 // ---------------------------------------------------------------------------
 // Click handler
 // ---------------------------------------------------------------------------
-describe('CssHorizontalBarChart click', () => {
+describe('HorizontalBarChart click', () => {
   it('should call onBarClick with drilldown filter when both onBarClick and breakdownType are set', () => {
     const onClick = vi.fn()
     const data = [{ name: 'Test City', value: 50, id: 'city-1' }]
     const { container } = render(
-      <CssHorizontalBarChart data={data} title="Click" breakdownType="city" onBarClick={onClick} />
+      <HorizontalBarChart data={data} title="Click" breakdownType="city" onBarClick={onClick} />
     )
     const row = container.querySelector('.cursor-pointer') as HTMLElement
     fireEvent.click(row)
@@ -101,13 +101,13 @@ describe('CssHorizontalBarChart click', () => {
   })
 
   it('should not be clickable when onBarClick is missing', () => {
-    const { container } = render(<CssHorizontalBarChart data={sampleData} breakdownType="city" />)
+    const { container } = render(<HorizontalBarChart data={sampleData} breakdownType="city" />)
     expect(container.querySelector('.cursor-pointer')).toBeNull()
   })
 
   it('should not be clickable when breakdownType is missing', () => {
     const onClick = vi.fn()
-    const { container } = render(<CssHorizontalBarChart data={sampleData} onBarClick={onClick} />)
+    const { container } = render(<HorizontalBarChart data={sampleData} onBarClick={onClick} />)
     expect(container.querySelector('.cursor-pointer')).toBeNull()
   })
 
@@ -115,7 +115,7 @@ describe('CssHorizontalBarChart click', () => {
     const onClick = vi.fn()
     const data = [{ name: 'No Id', value: 30 }]
     const { container } = render(
-      <CssHorizontalBarChart data={data} breakdownType="school" onBarClick={onClick} />
+      <HorizontalBarChart data={data} breakdownType="school" onBarClick={onClick} />
     )
     fireEvent.click(container.querySelector('.cursor-pointer')!)
     expect(onClick.mock.calls[0]![0]).toMatchObject({
@@ -128,25 +128,25 @@ describe('CssHorizontalBarChart click', () => {
 // ---------------------------------------------------------------------------
 // X-axis ticks
 // ---------------------------------------------------------------------------
-describe('CssHorizontalBarChart x-axis', () => {
+describe('HorizontalBarChart x-axis', () => {
   it('should render x-axis tick labels', () => {
-    render(<CssHorizontalBarChart data={sampleData} title="Axis" />)
+    render(<HorizontalBarChart data={sampleData} title="Axis" />)
     // getNiceTicks(100) should include 0
     expect(screen.getByText('0')).toBeInTheDocument()
   })
 })
 
-describe('CssHorizontalBarChart footer', () => {
+describe('HorizontalBarChart footer', () => {
   it('renders a footer line inside the card, below the bars', () => {
     const { container } = render(
-      <CssHorizontalBarChart data={sampleData} title="Tenure" footer={<p>Footer line</p>} />
+      <HorizontalBarChart data={sampleData} title="Tenure" footer={<p>Footer line</p>} />
     )
     const card = container.firstElementChild as HTMLElement
     expect(card).toContainElement(screen.getByText('Footer line'))
   })
 
   it('renders no footer when none is given', () => {
-    render(<CssHorizontalBarChart data={sampleData} title="Tenure" />)
+    render(<HorizontalBarChart data={sampleData} title="Tenure" />)
     expect(screen.queryByText('Footer line')).toBeNull()
   })
 })

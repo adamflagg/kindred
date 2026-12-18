@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 
-import { ChartLegend } from './ChartLegend'
+import { ChartLegend } from './Legend'
 
 // ---------------------------------------------------------------------------
 // Rendering

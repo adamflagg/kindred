@@ -18,7 +18,8 @@ import {
 import { useMemo, type ReactNode } from 'react'
 import type { YearMetrics } from '../../types/metrics'
 import { ChartCard } from './ChartCard'
-import { getNiceTicks, calculateVerticalLayout, computeCoverageBands } from './cssChartUtils'
+import { getNiceTicks, calculateVerticalLayout } from '../../kit/charts/chartUtils'
+import { computeCoverageBands } from './coverageBands'
 import { formatLabelListValue, formatLabelListPercent } from '../../utils/chartFormatters'
 import {
   GENDER_IDENTITY_GROUPS,

@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 
-import type { StackedSegment, StackedBarDataItem } from './CssStackedHorizontalBarChart'
-import { CssStackedHorizontalBarChart } from './CssStackedHorizontalBarChart'
+import type { StackedSegment, StackedBarDataItem } from './StackedHorizontalBarChart'
+import { StackedHorizontalBarChart } from './StackedHorizontalBarChart'
 
 // ---------------------------------------------------------------------------
 // Test data
@@ -21,23 +21,21 @@ const sampleData: StackedBarDataItem[] = [
 // ---------------------------------------------------------------------------
 // Rendering basics
 // ---------------------------------------------------------------------------
-describe('CssStackedHorizontalBarChart rendering', () => {
+describe('StackedHorizontalBarChart rendering', () => {
   it('should render the title when provided', () => {
-    render(
-      <CssStackedHorizontalBarChart data={sampleData} segments={segments} title="Stacked Test" />
-    )
+    render(<StackedHorizontalBarChart data={sampleData} segments={segments} title="Stacked Test" />)
     expect(screen.getByText('Stacked Test')).toBeInTheDocument()
   })
 
   it('should render without a title when not provided', () => {
     const { container } = render(
-      <CssStackedHorizontalBarChart data={sampleData} segments={segments} />
+      <StackedHorizontalBarChart data={sampleData} segments={segments} />
     )
     expect(container.querySelectorAll('h3').length).toBe(0)
   })
 
   it('should render one row per data item', () => {
-    render(<CssStackedHorizontalBarChart data={sampleData} segments={segments} title="Rows" />)
+    render(<StackedHorizontalBarChart data={sampleData} segments={segments} title="Rows" />)
     expect(screen.getByText('Session A')).toBeInTheDocument()
     expect(screen.getByText('Session B')).toBeInTheDocument()
     expect(screen.getByText('Session C')).toBeInTheDocument()
@@ -45,7 +43,7 @@ describe('CssStackedHorizontalBarChart rendering', () => {
 
   it('should display total labels', () => {
     const { container } = render(
-      <CssStackedHorizontalBarChart data={sampleData} segments={segments} title="Totals" />
+      <StackedHorizontalBarChart data={sampleData} segments={segments} title="Totals" />
     )
     const valueSpans = container.querySelectorAll('.tabular-nums')
     const values = Array.from(valueSpans).map((el) => el.textContent.trim())
@@ -55,13 +53,13 @@ describe('CssStackedHorizontalBarChart rendering', () => {
   })
 
   it('should show empty state when data is empty', () => {
-    render(<CssStackedHorizontalBarChart data={[]} segments={segments} title="Empty" />)
+    render(<StackedHorizontalBarChart data={[]} segments={segments} title="Empty" />)
     expect(screen.getByText('No data available')).toBeInTheDocument()
   })
 
   it('should apply custom className', () => {
     const { container } = render(
-      <CssStackedHorizontalBarChart data={sampleData} segments={segments} className="custom" />
+      <StackedHorizontalBarChart data={sampleData} segments={segments} className="custom" />
     )
     expect(container.querySelector('.custom')).not.toBeNull()
   })
@@ -70,9 +68,9 @@ describe('CssStackedHorizontalBarChart rendering', () => {
 // ---------------------------------------------------------------------------
 // Legend
 // ---------------------------------------------------------------------------
-describe('CssStackedHorizontalBarChart legend', () => {
+describe('StackedHorizontalBarChart legend', () => {
   it('should render legend items for active segments only', () => {
-    render(<CssStackedHorizontalBarChart data={sampleData} segments={segments} />)
+    render(<StackedHorizontalBarChart data={sampleData} segments={segments} />)
     expect(screen.getByText('Enrolled')).toBeInTheDocument()
     expect(screen.getByText('Waitlisted')).toBeInTheDocument()
   })
@@ -81,7 +79,7 @@ describe('CssStackedHorizontalBarChart legend', () => {
     const dataNoWaitlist: StackedBarDataItem[] = [
       { name: 'A', total: 10, enrolled: 10, waitlisted: 0 },
     ]
-    render(<CssStackedHorizontalBarChart data={dataNoWaitlist} segments={segments} />)
+    render(<StackedHorizontalBarChart data={dataNoWaitlist} segments={segments} />)
     expect(screen.getByText('Enrolled')).toBeInTheDocument()
     expect(screen.queryByText('Waitlisted')).toBeNull()
   })
@@ -90,14 +88,14 @@ describe('CssStackedHorizontalBarChart legend', () => {
 // ---------------------------------------------------------------------------
 // Click handler
 // ---------------------------------------------------------------------------
-describe('CssStackedHorizontalBarChart click', () => {
+describe('StackedHorizontalBarChart click', () => {
   it('should call onBarClick with the data item', () => {
     const onClick = vi.fn()
     const data: StackedBarDataItem[] = [
       { name: 'Click Me', total: 40, enrolled: 30, waitlisted: 10 },
     ]
     const { container } = render(
-      <CssStackedHorizontalBarChart data={data} segments={segments} onBarClick={onClick} />
+      <StackedHorizontalBarChart data={data} segments={segments} onBarClick={onClick} />
     )
     const row = container.querySelector('.cursor-pointer') as HTMLElement
     fireEvent.click(row)
@@ -110,7 +108,7 @@ describe('CssStackedHorizontalBarChart click', () => {
 
   it('should not be clickable when onBarClick is not provided', () => {
     const { container } = render(
-      <CssStackedHorizontalBarChart data={sampleData} segments={segments} />
+      <StackedHorizontalBarChart data={sampleData} segments={segments} />
     )
     expect(container.querySelector('.cursor-pointer')).toBeNull()
   })
@@ -119,10 +117,10 @@ describe('CssStackedHorizontalBarChart click', () => {
 // ---------------------------------------------------------------------------
 // Stacked segment rendering
 // ---------------------------------------------------------------------------
-describe('CssStackedHorizontalBarChart segments', () => {
+describe('StackedHorizontalBarChart segments', () => {
   it('should render colored segment divs within each bar', () => {
     const data: StackedBarDataItem[] = [{ name: 'Mixed', total: 100, enrolled: 70, waitlisted: 30 }]
-    const { container } = render(<CssStackedHorizontalBarChart data={data} segments={segments} />)
+    const { container } = render(<StackedHorizontalBarChart data={data} segments={segments} />)
     const segDivs = container.querySelectorAll('[style*="background-color"]')
     // Should have at least the 2 segment divs (enrolled + waitlisted) + legend swatches
     const barSegments = Array.from(segDivs).filter((el) => el.classList.contains('h-full'))
@@ -133,7 +131,7 @@ describe('CssStackedHorizontalBarChart segments', () => {
     const data: StackedBarDataItem[] = [
       { name: 'Only Enrolled', total: 50, enrolled: 50, waitlisted: 0 },
     ]
-    const { container } = render(<CssStackedHorizontalBarChart data={data} segments={segments} />)
+    const { container } = render(<StackedHorizontalBarChart data={data} segments={segments} />)
     const barSegments = Array.from(
       container.querySelectorAll('[style*="background-color"]')
     ).filter((el) => el.classList.contains('h-full'))

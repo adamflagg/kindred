@@ -1,5 +1,5 @@
 /**
- * CssVerticalBarChart - Generic pure CSS vertical column chart.
+ * VerticalBarChart - Generic pure CSS vertical column chart.
  *
  * Single bar per column with configurable colors, labels, tooltips, and Y-axis.
  * Uses shared utilities from cssChartUtils for layout, tooltip, and axis rendering.
@@ -19,11 +19,11 @@ import {
   ColumnHoverOverlay,
   HorizontalGridlines,
   VerticalTooltipShell,
-} from './cssChartUtils'
-import type { YAxisWidth } from './cssChartUtils'
+} from './chartUtils'
+import type { YAxisWidth } from './chartUtils'
 import { formatCount } from '../../utils/numberFormat'
 
-export interface CssVerticalBarItem {
+export interface VerticalBarItem {
   name: string
   value: number
   /** Shorter text for the x-axis only; `name` stays the item's name everywhere else (P-20). */
@@ -33,18 +33,18 @@ export interface CssVerticalBarItem {
 }
 
 interface CssVerticalBarChartProps {
-  data: CssVerticalBarItem[]
+  data: VerticalBarItem[]
   title?: string
   height?: number
   yAxisWidth?: YAxisWidth
   yAxisFormat?: ((tick: number) => string) | undefined
   yAxisMax?: number
   yAxisTicks?: number[]
-  labelFormat?: ((item: CssVerticalBarItem) => string) | undefined
-  colorFn?: ((item: CssVerticalBarItem) => string) | undefined
+  labelFormat?: ((item: VerticalBarItem) => string) | undefined
+  colorFn?: ((item: VerticalBarItem) => string) | undefined
   rotateLabels?: boolean
-  renderTooltip?: ((item: CssVerticalBarItem) => ReactNode) | undefined
-  onBarClick?: ((item: CssVerticalBarItem) => void) | undefined
+  renderTooltip?: ((item: VerticalBarItem) => ReactNode) | undefined
+  onBarClick?: ((item: VerticalBarItem) => void) | undefined
   /** Bar width as percentage of column (1-100). Default: 100 (full width). */
   barWidthPercent?: number | undefined
   className?: string
@@ -53,12 +53,12 @@ interface CssVerticalBarChartProps {
   /** Beside the title, right-aligned (Retention's "Change vs same point last year¹"). */
   headerRight?: ReactNode
   /** A second, smaller line under each bar's label (Retention's change, #3207 PR 11). */
-  renderSubLabel?: ((item: CssVerticalBarItem) => ReactNode) | undefined
+  renderSubLabel?: ((item: VerticalBarItem) => ReactNode) | undefined
 }
 
 const DEFAULT_COLOR = 'hsl(200, 70%, 50%)'
 
-export function CssVerticalBarChart({
+export function VerticalBarChart({
   data,
   title,
   height = 300,
@@ -91,7 +91,7 @@ export function CssVerticalBarChart({
     handleColumnEnter,
     handleColumnMove,
     handleColumnLeave,
-  } = useVerticalColumnTooltip<CssVerticalBarItem>()
+  } = useVerticalColumnTooltip<VerticalBarItem>()
 
   const isClickable = !!onBarClick
 

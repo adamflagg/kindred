@@ -1,5 +1,5 @@
 /**
- * TDD Tests for CssVerticalStackedBarChart component.
+ * TDD Tests for VerticalStackedBarChart component.
  *
  * Tests written FIRST before implementation (TDD).
  * Generic vertical stacked bar chart using segments prop.
@@ -7,8 +7,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 
-import type { VerticalStackedSegment } from './CssVerticalStackedBarChart'
-import { CssVerticalStackedBarChart } from './CssVerticalStackedBarChart'
+import type { VerticalStackedSegment } from './VerticalStackedBarChart'
+import { VerticalStackedBarChart } from './VerticalStackedBarChart'
 
 // ---------------------------------------------------------------------------
 // Test data
@@ -29,23 +29,21 @@ const singleItem = [{ name: 'Solo', total: 10, male_count: 6, female_count: 4 }]
 // ---------------------------------------------------------------------------
 // Rendering basics
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart rendering', () => {
+describe('VerticalStackedBarChart rendering', () => {
   it('should render the title when provided', () => {
-    render(<CssVerticalStackedBarChart data={sampleData} segments={segments} title="My Chart" />)
+    render(<VerticalStackedBarChart data={sampleData} segments={segments} title="My Chart" />)
     expect(screen.getByText('My Chart')).toBeInTheDocument()
   })
 
   it('should render without a title when not provided', () => {
-    const { container } = render(
-      <CssVerticalStackedBarChart data={sampleData} segments={segments} />
-    )
+    const { container } = render(<VerticalStackedBarChart data={sampleData} segments={segments} />)
     const headings = container.querySelectorAll<HTMLElement>('h3')
     expect(headings.length).toBe(0)
   })
 
   it('should apply custom className', () => {
     const { container } = render(
-      <CssVerticalStackedBarChart data={sampleData} segments={segments} className="my-custom" />
+      <VerticalStackedBarChart data={sampleData} segments={segments} className="my-custom" />
     )
     expect(container.querySelector('.my-custom')).toBeInTheDocument()
   })
@@ -54,9 +52,9 @@ describe('CssVerticalStackedBarChart rendering', () => {
 // ---------------------------------------------------------------------------
 // Empty state
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart empty state', () => {
+describe('VerticalStackedBarChart empty state', () => {
   it('should show "No data available" when data is empty', () => {
-    render(<CssVerticalStackedBarChart data={[]} segments={segments} />)
+    render(<VerticalStackedBarChart data={[]} segments={segments} />)
     expect(screen.getByText('No data available')).toBeInTheDocument()
   })
 })
@@ -64,20 +62,16 @@ describe('CssVerticalStackedBarChart empty state', () => {
 // ---------------------------------------------------------------------------
 // Stacked bar rendering
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart bar rendering', () => {
+describe('VerticalStackedBarChart bar rendering', () => {
   it('should render one column per data item', () => {
-    const { container } = render(
-      <CssVerticalStackedBarChart data={sampleData} segments={segments} />
-    )
+    const { container } = render(<VerticalStackedBarChart data={sampleData} segments={segments} />)
     // Each column container has flex-col and items-center classes
     const columns = container.querySelectorAll<HTMLElement>('.flex-col.items-center')
     expect(columns.length).toBe(sampleData.length)
   })
 
   it('should render segment divs with correct background colors', () => {
-    const { container } = render(
-      <CssVerticalStackedBarChart data={singleItem} segments={segments} />
-    )
+    const { container } = render(<VerticalStackedBarChart data={singleItem} segments={segments} />)
     // Find the stacked bar container (has flex-col and overflow-hidden and rounded-t)
     const stackedBar = container.querySelector('.rounded-t.overflow-hidden') as HTMLElement
     expect(stackedBar).not.toBeNull()
@@ -87,9 +81,7 @@ describe('CssVerticalStackedBarChart bar rendering', () => {
   })
 
   it('should use flex proportional sizing for segments', () => {
-    const { container } = render(
-      <CssVerticalStackedBarChart data={singleItem} segments={segments} />
-    )
+    const { container } = render(<VerticalStackedBarChart data={singleItem} segments={segments} />)
     const stackedBar = container.querySelector('.rounded-t.overflow-hidden') as HTMLElement
     const segmentDivs = stackedBar.querySelectorAll<HTMLElement>(':scope > div')
     // Each segment should have a flex value
@@ -100,23 +92,21 @@ describe('CssVerticalStackedBarChart bar rendering', () => {
 
   it('should skip segments with zero value', () => {
     const zeroData = [{ name: 'Test', total: 10, male_count: 10, female_count: 0 }]
-    const { container } = render(<CssVerticalStackedBarChart data={zeroData} segments={segments} />)
+    const { container } = render(<VerticalStackedBarChart data={zeroData} segments={segments} />)
     const stackedBar = container.querySelector('.rounded-t.overflow-hidden') as HTMLElement
     const segmentDivs = stackedBar.querySelectorAll<HTMLElement>(':scope > div')
     expect(segmentDivs.length).toBe(1) // only male_count > 0
   })
 
   it('should set minHeight 4px for non-zero total', () => {
-    const { container } = render(
-      <CssVerticalStackedBarChart data={singleItem} segments={segments} />
-    )
+    const { container } = render(<VerticalStackedBarChart data={singleItem} segments={segments} />)
     const stackedBar = container.querySelector('.rounded-t.overflow-hidden') as HTMLElement
     expect(stackedBar.style.minHeight).toBe('4px')
   })
 
   it('should set minHeight 0px for zero-total items', () => {
     const zeroData = [{ name: 'Zero', total: 0, male_count: 0, female_count: 0 }]
-    const { container } = render(<CssVerticalStackedBarChart data={zeroData} segments={segments} />)
+    const { container } = render(<VerticalStackedBarChart data={zeroData} segments={segments} />)
     const stackedBar = container.querySelector('.rounded-t.overflow-hidden') as HTMLElement
     expect(stackedBar.style.minHeight).toBe('0px')
   })
@@ -125,9 +115,9 @@ describe('CssVerticalStackedBarChart bar rendering', () => {
 // ---------------------------------------------------------------------------
 // Y-axis
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart Y-axis', () => {
+describe('VerticalStackedBarChart Y-axis', () => {
   it('should auto-compute ticks via getNiceTicks in normal mode', () => {
-    render(<CssVerticalStackedBarChart data={sampleData} segments={segments} />)
+    render(<VerticalStackedBarChart data={sampleData} segments={segments} />)
     // Data max total is 30, getNiceTicks should produce ticks including 0
     expect(screen.getByText('0')).toBeInTheDocument()
   })
@@ -136,9 +126,9 @@ describe('CssVerticalStackedBarChart Y-axis', () => {
 // ---------------------------------------------------------------------------
 // Percent mode
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart percent mode', () => {
+describe('VerticalStackedBarChart percent mode', () => {
   it('should show percentage ticks in percent mode', () => {
-    render(<CssVerticalStackedBarChart data={sampleData} segments={segments} percentMode />)
+    render(<VerticalStackedBarChart data={sampleData} segments={segments} percentMode />)
     expect(screen.getByText('0%')).toBeInTheDocument()
     expect(screen.getByText('25%')).toBeInTheDocument()
     expect(screen.getByText('50%')).toBeInTheDocument()
@@ -149,7 +139,7 @@ describe('CssVerticalStackedBarChart percent mode', () => {
   it('should not show total labels by default in percent mode', () => {
     const data = [{ name: 'Grade 3', total: 17, male_count: 10, female_count: 7 }]
     const { container } = render(
-      <CssVerticalStackedBarChart data={data} segments={segments} percentMode />
+      <VerticalStackedBarChart data={data} segments={segments} percentMode />
     )
     // Total label (17) should NOT appear
     const labels = container.querySelectorAll<HTMLElement>('.tabular-nums')
@@ -163,9 +153,7 @@ describe('CssVerticalStackedBarChart percent mode', () => {
 
   it('should show total labels in percent mode when showTotalLabel is true', () => {
     const data = [{ name: 'Grade 3', total: 17, male_count: 10, female_count: 7 }]
-    render(
-      <CssVerticalStackedBarChart data={data} segments={segments} percentMode showTotalLabel />
-    )
+    render(<VerticalStackedBarChart data={data} segments={segments} percentMode showTotalLabel />)
     expect(screen.getByText('17')).toBeInTheDocument()
   })
 })
@@ -173,16 +161,16 @@ describe('CssVerticalStackedBarChart percent mode', () => {
 // ---------------------------------------------------------------------------
 // Labels above bars
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart labels', () => {
+describe('VerticalStackedBarChart labels', () => {
   it('should show total as default label above each bar in normal mode', () => {
     const data = [{ name: 'Item', total: 37, male_count: 20, female_count: 17 }]
-    render(<CssVerticalStackedBarChart data={data} segments={segments} />)
+    render(<VerticalStackedBarChart data={data} segments={segments} />)
     expect(screen.getByText('37')).toBeInTheDocument()
   })
 
   it('should use custom labelFormat when provided', () => {
     render(
-      <CssVerticalStackedBarChart
+      <VerticalStackedBarChart
         data={singleItem}
         segments={segments}
         labelFormat={(item) => `N=${String(item['total'])}`}
@@ -195,9 +183,9 @@ describe('CssVerticalStackedBarChart labels', () => {
 // ---------------------------------------------------------------------------
 // X-axis labels
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart X-axis', () => {
+describe('VerticalStackedBarChart X-axis', () => {
   it('should render X-axis labels from data names', () => {
-    render(<CssVerticalStackedBarChart data={sampleData} segments={segments} />)
+    render(<VerticalStackedBarChart data={sampleData} segments={segments} />)
     expect(screen.getByText('Grade 3')).toBeInTheDocument()
     expect(screen.getByText('Grade 4')).toBeInTheDocument()
     expect(screen.getByText('Grade 5')).toBeInTheDocument()
@@ -205,7 +193,7 @@ describe('CssVerticalStackedBarChart X-axis', () => {
 
   it('should rotate labels when rotateLabels is true', () => {
     const { container } = render(
-      <CssVerticalStackedBarChart data={sampleData} segments={segments} rotateLabels />
+      <VerticalStackedBarChart data={sampleData} segments={segments} rotateLabels />
     )
     const xAxisWrapper = container.querySelector('[style*="height: 72px"]')
     expect(xAxisWrapper).toBeInTheDocument()
@@ -215,9 +203,9 @@ describe('CssVerticalStackedBarChart X-axis', () => {
 // ---------------------------------------------------------------------------
 // Legend
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart legend', () => {
+describe('VerticalStackedBarChart legend', () => {
   it('should render legend with segment labels', () => {
-    render(<CssVerticalStackedBarChart data={sampleData} segments={segments} />)
+    render(<VerticalStackedBarChart data={sampleData} segments={segments} />)
     expect(screen.getByText('Female')).toBeInTheDocument()
     expect(screen.getByText('Male')).toBeInTheDocument()
   })
@@ -232,7 +220,7 @@ describe('CssVerticalStackedBarChart legend', () => {
       { name: 'Cat 1', total: 10, a: 7, b: 3, c: 0 },
       { name: 'Cat 2', total: 8, a: 5, b: 3, c: 0 },
     ]
-    render(<CssVerticalStackedBarChart data={data} segments={threeSegments} />)
+    render(<VerticalStackedBarChart data={data} segments={threeSegments} />)
     expect(screen.getByText('Active')).toBeInTheDocument()
     expect(screen.getByText('Inactive')).toBeInTheDocument()
     // 'Empty' has 0 across all items — should NOT appear in legend
@@ -248,7 +236,7 @@ describe('CssVerticalStackedBarChart legend', () => {
       { name: 'Cat 1', total: 10, a: 10, b: 0 },
       { name: 'Cat 2', total: 5, a: 2, b: 3 }, // b is non-zero here
     ]
-    render(<CssVerticalStackedBarChart data={data} segments={threeSegments} />)
+    render(<VerticalStackedBarChart data={data} segments={threeSegments} />)
     expect(screen.getByText('Active')).toBeInTheDocument()
     expect(screen.getByText('Sparse')).toBeInTheDocument() // has data in Cat 2
   })
@@ -257,20 +245,18 @@ describe('CssVerticalStackedBarChart legend', () => {
 // ---------------------------------------------------------------------------
 // Click handling
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart click handling', () => {
+describe('VerticalStackedBarChart click handling', () => {
   it('should add cursor-pointer class when onBarClick is provided', () => {
     const onClick = vi.fn()
     const { container } = render(
-      <CssVerticalStackedBarChart data={singleItem} segments={segments} onBarClick={onClick} />
+      <VerticalStackedBarChart data={singleItem} segments={segments} onBarClick={onClick} />
     )
     const column = container.querySelector('.cursor-pointer')
     expect(column).toBeInTheDocument()
   })
 
   it('should not have cursor-pointer when onBarClick is not provided', () => {
-    const { container } = render(
-      <CssVerticalStackedBarChart data={singleItem} segments={segments} />
-    )
+    const { container } = render(<VerticalStackedBarChart data={singleItem} segments={segments} />)
     const column = container.querySelector('.cursor-pointer')
     expect(column).toBeNull()
   })
@@ -278,7 +264,7 @@ describe('CssVerticalStackedBarChart click handling', () => {
   it('should call onBarClick with the item record when a column is clicked', () => {
     const onClick = vi.fn()
     const { container } = render(
-      <CssVerticalStackedBarChart data={singleItem} segments={segments} onBarClick={onClick} />
+      <VerticalStackedBarChart data={singleItem} segments={segments} onBarClick={onClick} />
     )
     const column = container.querySelector('.cursor-pointer') as HTMLElement
     fireEvent.click(column)
@@ -294,10 +280,10 @@ describe('CssVerticalStackedBarChart click handling', () => {
 // ---------------------------------------------------------------------------
 // Tooltip
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart tooltip', () => {
+describe('VerticalStackedBarChart tooltip', () => {
   it('should not render tooltip content initially', () => {
     render(
-      <CssVerticalStackedBarChart
+      <VerticalStackedBarChart
         data={sampleData}
         segments={segments}
         renderTooltip={(item) => <span data-testid="tt">{String(item['name'])}</span>}
@@ -310,16 +296,14 @@ describe('CssVerticalStackedBarChart tooltip', () => {
 // ---------------------------------------------------------------------------
 // Column sizing integration
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart column sizing', () => {
+describe('VerticalStackedBarChart column sizing', () => {
   it('should pass column sizing to x-axis in sparse mode for alignment', () => {
     const sparseData = [
       { name: 'A', total: 10, male_count: 6, female_count: 4 },
       { name: 'B', total: 15, male_count: 8, female_count: 7 },
       { name: 'C', total: 12, male_count: 5, female_count: 7 },
     ]
-    const { container } = render(
-      <CssVerticalStackedBarChart data={sparseData} segments={segments} />
-    )
+    const { container } = render(<VerticalStackedBarChart data={sparseData} segments={segments} />)
     // X-axis should use justify-center to match sparse bar layout
     const xAxisWrapper = container.querySelector('.border-t.justify-center')
     expect(xAxisWrapper).toBeInTheDocument()
@@ -334,9 +318,7 @@ describe('CssVerticalStackedBarChart column sizing', () => {
       { name: 'B', total: 15, male_count: 8, female_count: 7 },
       { name: 'C', total: 12, male_count: 5, female_count: 7 },
     ]
-    const { container } = render(
-      <CssVerticalStackedBarChart data={sparseData} segments={segments} />
-    )
+    const { container } = render(<VerticalStackedBarChart data={sparseData} segments={segments} />)
     // Sparse mode columns (in bars area, which has border-l) should have maxWidth style
     const barsArea = container.querySelector('.border-l') as HTMLElement
     const columns = barsArea.querySelectorAll<HTMLElement>(':scope > [style*="max-width: 120px"]')
@@ -354,7 +336,7 @@ describe('CssVerticalStackedBarChart column sizing', () => {
       male_count: 5 + i,
       female_count: 5,
     }))
-    const { container } = render(<CssVerticalStackedBarChart data={data} segments={segments} />)
+    const { container } = render(<VerticalStackedBarChart data={data} segments={segments} />)
     const barsArea = container.querySelector('.border-l') as HTMLElement
     expect(barsArea.style.gap).toBe('')
   })
@@ -366,9 +348,7 @@ describe('CssVerticalStackedBarChart column sizing', () => {
       male_count: 5 + i,
       female_count: 5,
     }))
-    const { container } = render(
-      <CssVerticalStackedBarChart data={normalData} segments={segments} />
-    )
+    const { container } = render(<VerticalStackedBarChart data={normalData} segments={segments} />)
     // Normal mode should NOT have maxWidth on columns
     const columnsWithMaxWidth = container.querySelectorAll<HTMLElement>(
       '[style*="max-width: 120px"]'
@@ -381,9 +361,7 @@ describe('CssVerticalStackedBarChart column sizing', () => {
       { name: 'A', total: 10, male_count: 6, female_count: 4 },
       { name: 'B', total: 15, male_count: 8, female_count: 7 },
     ]
-    const { container } = render(
-      <CssVerticalStackedBarChart data={sparseData} segments={segments} />
-    )
+    const { container } = render(<VerticalStackedBarChart data={sparseData} segments={segments} />)
     // ColumnHoverOverlay uses bg-foreground/[0.06] — should not be present in sparse
     const overlay = container.querySelector('.bg-foreground\\/\\[0\\.06\\]')
     expect(overlay).toBeNull()
@@ -394,9 +372,7 @@ describe('CssVerticalStackedBarChart column sizing', () => {
       { name: 'A', total: 10, male_count: 6, female_count: 4 },
       { name: 'B', total: 15, male_count: 8, female_count: 7 },
     ]
-    const { container } = render(
-      <CssVerticalStackedBarChart data={sparseData} segments={segments} />
-    )
+    const { container } = render(<VerticalStackedBarChart data={sparseData} segments={segments} />)
     const barsArea = container.querySelector('.border-l') as HTMLElement
     const columns = barsArea.querySelectorAll(':scope > [style*="max-width"]')
     // Hover over first column
@@ -410,12 +386,12 @@ describe('CssVerticalStackedBarChart column sizing', () => {
 // ---------------------------------------------------------------------------
 // Tooltip zero filtering
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart tooltip zero filtering', () => {
+describe('VerticalStackedBarChart tooltip zero filtering', () => {
   it('should not show zero-value segments in default tooltip', () => {
     // Data where one segment is zero
     const dataWithZero = [{ name: 'Test', total: 10, male_count: 10, female_count: 0 }]
     const { container } = render(
-      <CssVerticalStackedBarChart data={dataWithZero} segments={segments} />
+      <VerticalStackedBarChart data={dataWithZero} segments={segments} />
     )
     // Trigger tooltip by hovering over a column
     const column = container.querySelector('.flex-col.items-center.justify-end')
@@ -436,7 +412,7 @@ describe('CssVerticalStackedBarChart tooltip zero filtering', () => {
 // ---------------------------------------------------------------------------
 // maxColumnWidth prop
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart maxColumnWidth prop', () => {
+describe('VerticalStackedBarChart maxColumnWidth prop', () => {
   it('should constrain and center columns when maxColumnWidth is provided', () => {
     const normalData = Array.from({ length: 5 }, (_, i) => ({
       name: `Y${i}`,
@@ -445,7 +421,7 @@ describe('CssVerticalStackedBarChart maxColumnWidth prop', () => {
       female_count: 4,
     }))
     const { container } = render(
-      <CssVerticalStackedBarChart data={normalData} segments={segments} maxColumnWidth={100} />
+      <VerticalStackedBarChart data={normalData} segments={segments} maxColumnWidth={100} />
     )
     const barsArea = container.querySelector('.border-l') as HTMLElement
     // Should have maxWidth on columns
@@ -462,9 +438,7 @@ describe('CssVerticalStackedBarChart maxColumnWidth prop', () => {
       male_count: 6 + i,
       female_count: 4,
     }))
-    const { container } = render(
-      <CssVerticalStackedBarChart data={normalData} segments={segments} />
-    )
+    const { container } = render(<VerticalStackedBarChart data={normalData} segments={segments} />)
     const barsArea = container.querySelector('.border-l') as HTMLElement
     const columns = barsArea.querySelectorAll<HTMLElement>(':scope > [style*="max-width"]')
     // Normal mode (5 items) has no maxWidth by default
@@ -475,7 +449,7 @@ describe('CssVerticalStackedBarChart maxColumnWidth prop', () => {
 // ---------------------------------------------------------------------------
 // No imports from GenderByGradeBreakdown or DrilldownFilter
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart is generic (no hardcoded types)', () => {
+describe('VerticalStackedBarChart is generic (no hardcoded types)', () => {
   it('should accept data with arbitrary segment keys', () => {
     const customSegments: VerticalStackedSegment[] = [
       { key: 'apples', label: 'Apples', color: 'green' },
@@ -486,7 +460,7 @@ describe('CssVerticalStackedBarChart is generic (no hardcoded types)', () => {
       { name: 'February', total: 80, apples: 30, oranges: 50 },
     ]
     const { container } = render(
-      <CssVerticalStackedBarChart data={customData} segments={customSegments} />
+      <VerticalStackedBarChart data={customData} segments={customSegments} />
     )
     expect(container.querySelector('.card-lodge')).toBeInTheDocument()
     expect(screen.getByText('January')).toBeInTheDocument()
@@ -499,17 +473,13 @@ describe('CssVerticalStackedBarChart is generic (no hardcoded types)', () => {
 // ---------------------------------------------------------------------------
 // Legend spacing (rotated vs straight labels)
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart legend spacing', () => {
+describe('VerticalStackedBarChart legend spacing', () => {
   it.each([
     { rotateLabels: true, expectedClass: 'mt-3', label: 'rotated labels' },
     { rotateLabels: false, expectedClass: 'mt-1', label: 'straight labels' },
   ])('uses $expectedClass on legend with $label', ({ rotateLabels, expectedClass }) => {
     render(
-      <CssVerticalStackedBarChart
-        data={sampleData}
-        segments={segments}
-        rotateLabels={rotateLabels}
-      />
+      <VerticalStackedBarChart data={sampleData} segments={segments} rotateLabels={rotateLabels} />
     )
     const femaleLabel = screen.getByText('Female')
     const legendWrapper = femaleLabel.closest(`.${expectedClass}`)
@@ -520,10 +490,10 @@ describe('CssVerticalStackedBarChart legend spacing', () => {
 // ---------------------------------------------------------------------------
 // #2898: a note line under the chart, and the hatched Another identity segment
 // ---------------------------------------------------------------------------
-describe('CssVerticalStackedBarChart footer and hatch (#2898)', () => {
+describe('VerticalStackedBarChart footer and hatch (#2898)', () => {
   it('renders the footer under the chart', () => {
     render(
-      <CssVerticalStackedBarChart
+      <VerticalStackedBarChart
         data={sampleData}
         segments={segments}
         footer={<p>762 campers counted by the Gender field.</p>}
@@ -534,7 +504,7 @@ describe('CssVerticalStackedBarChart footer and hatch (#2898)', () => {
 
   it('hatches a segment marked hatch, in the bars and the legend', () => {
     const { container } = render(
-      <CssVerticalStackedBarChart
+      <VerticalStackedBarChart
         data={[{ name: 'Grade 3', total: 3, a: 2, b: 1 }]}
         segments={[
           { key: 'a', label: 'Girl/woman', color: '#d9266b' },

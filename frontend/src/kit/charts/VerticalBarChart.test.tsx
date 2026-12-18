@@ -1,5 +1,5 @@
 /**
- * TDD Tests for CssVerticalBarChart component.
+ * TDD Tests for VerticalBarChart component.
  *
  * Tests written FIRST before implementation (TDD).
  * Generic single-bar-per-column CSS chart.
@@ -7,38 +7,38 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 
-import type { CssVerticalBarItem } from './CssVerticalBarChart'
-import { CssVerticalBarChart } from './CssVerticalBarChart'
-import { CssVerticalRetentionBarChart } from './CssVerticalRetentionBarChart'
+import type { VerticalBarItem } from './VerticalBarChart'
+import { VerticalBarChart } from './VerticalBarChart'
+import { CssVerticalRetentionBarChart } from '../../components/metrics/CssVerticalRetentionBarChart'
 
 // ---------------------------------------------------------------------------
 // Test data
 // ---------------------------------------------------------------------------
-const sampleData: CssVerticalBarItem[] = [
+const sampleData: VerticalBarItem[] = [
   { name: 'Alpha', value: 40 },
   { name: 'Beta', value: 70 },
   { name: 'Gamma', value: 100 },
 ]
 
-const singleItem: CssVerticalBarItem[] = [{ name: 'Solo', value: 50 }]
+const singleItem: VerticalBarItem[] = [{ name: 'Solo', value: 50 }]
 
 // ---------------------------------------------------------------------------
 // Rendering basics
 // ---------------------------------------------------------------------------
-describe('CssVerticalBarChart rendering', () => {
+describe('VerticalBarChart rendering', () => {
   it('should render the title when provided', () => {
-    render(<CssVerticalBarChart data={sampleData} title="My Chart" />)
+    render(<VerticalBarChart data={sampleData} title="My Chart" />)
     expect(screen.getByText('My Chart')).toBeInTheDocument()
   })
 
   it('should render without a title when not provided', () => {
-    const { container } = render(<CssVerticalBarChart data={sampleData} />)
+    const { container } = render(<VerticalBarChart data={sampleData} />)
     const headings = container.querySelectorAll<HTMLElement>('h3')
     expect(headings.length).toBe(0)
   })
 
   it('should apply custom className', () => {
-    const { container } = render(<CssVerticalBarChart data={sampleData} className="my-custom" />)
+    const { container } = render(<VerticalBarChart data={sampleData} className="my-custom" />)
     expect(container.querySelector('.my-custom')).toBeInTheDocument()
   })
 })
@@ -46,9 +46,9 @@ describe('CssVerticalBarChart rendering', () => {
 // ---------------------------------------------------------------------------
 // Empty state
 // ---------------------------------------------------------------------------
-describe('CssVerticalBarChart empty state', () => {
+describe('VerticalBarChart empty state', () => {
   it('should show "No data available" when data is empty', () => {
-    render(<CssVerticalBarChart data={[]} />)
+    render(<VerticalBarChart data={[]} />)
     expect(screen.getByText('No data available')).toBeInTheDocument()
   })
 })
@@ -56,17 +56,17 @@ describe('CssVerticalBarChart empty state', () => {
 // ---------------------------------------------------------------------------
 // Bar rendering
 // ---------------------------------------------------------------------------
-describe('CssVerticalBarChart bar rendering', () => {
+describe('VerticalBarChart bar rendering', () => {
   it('should render one column per data item', () => {
-    const { container } = render(<CssVerticalBarChart data={sampleData} />)
+    const { container } = render(<VerticalBarChart data={sampleData} />)
     // Each column is a flex-col child of the bars area
     const bars = container.querySelectorAll<HTMLElement>('.flex-col.items-center')
     expect(bars.length).toBe(sampleData.length)
   })
 
   it('should apply custom color from colorFn', () => {
-    const colorFn = (item: CssVerticalBarItem) => (item.value > 50 ? 'red' : 'green')
-    const { container } = render(<CssVerticalBarChart data={sampleData} colorFn={colorFn} />)
+    const colorFn = (item: VerticalBarItem) => (item.value > 50 ? 'red' : 'green')
+    const { container } = render(<VerticalBarChart data={sampleData} colorFn={colorFn} />)
     const bars = container.querySelectorAll<HTMLElement>('.rounded-t')
     // Alpha: 40 => green, Beta: 70 => red, Gamma: 100 => red
     expect(bars[0]!.style.backgroundColor).toBe('green')
@@ -75,14 +75,14 @@ describe('CssVerticalBarChart bar rendering', () => {
   })
 
   it('should set minHeight 4px for non-zero values', () => {
-    const { container } = render(<CssVerticalBarChart data={singleItem} />)
+    const { container } = render(<VerticalBarChart data={singleItem} />)
     const bar = container.querySelector('.rounded-t') as HTMLElement
     expect(bar.style.minHeight).toBe('4px')
   })
 
   it('should set minHeight 0px for zero-value items', () => {
-    const zeroData: CssVerticalBarItem[] = [{ name: 'Zero', value: 0 }]
-    const { container } = render(<CssVerticalBarChart data={zeroData} />)
+    const zeroData: VerticalBarItem[] = [{ name: 'Zero', value: 0 }]
+    const { container } = render(<VerticalBarChart data={zeroData} />)
     const bar = container.querySelector('.rounded-t') as HTMLElement
     expect(bar.style.minHeight).toBe('0px')
   })
@@ -91,10 +91,10 @@ describe('CssVerticalBarChart bar rendering', () => {
 // ---------------------------------------------------------------------------
 // Y-axis
 // ---------------------------------------------------------------------------
-describe('CssVerticalBarChart Y-axis', () => {
+describe('VerticalBarChart Y-axis', () => {
   it('should use fixed yAxisTicks when provided', () => {
     render(
-      <CssVerticalBarChart
+      <VerticalBarChart
         data={sampleData}
         yAxisTicks={[0, 25, 50, 75, 100]}
         yAxisFormat={(t) => `${t}%`}
@@ -107,14 +107,14 @@ describe('CssVerticalBarChart Y-axis', () => {
 
   it('should auto-compute ticks via getNiceTicks when yAxisTicks not provided', () => {
     // Data max is 100, so getNiceTicks(100) should produce ticks including 0
-    render(<CssVerticalBarChart data={sampleData} />)
+    render(<VerticalBarChart data={sampleData} />)
     expect(screen.getByText('0')).toBeInTheDocument()
   })
 
   it('should use yAxisMax when provided to scale bars', () => {
     // With yAxisMax=200, a value of 100 should be at half the drawing height
     render(
-      <CssVerticalBarChart
+      <VerticalBarChart
         data={[{ name: 'A', value: 100 }]}
         yAxisMax={200}
         yAxisTicks={[0, 100, 200]}
@@ -127,16 +127,16 @@ describe('CssVerticalBarChart Y-axis', () => {
 // ---------------------------------------------------------------------------
 // X-axis labels
 // ---------------------------------------------------------------------------
-describe('CssVerticalBarChart X-axis', () => {
+describe('VerticalBarChart X-axis', () => {
   it('should render X-axis labels from data names', () => {
-    render(<CssVerticalBarChart data={sampleData} />)
+    render(<VerticalBarChart data={sampleData} />)
     expect(screen.getByText('Alpha')).toBeInTheDocument()
     expect(screen.getByText('Beta')).toBeInTheDocument()
     expect(screen.getByText('Gamma')).toBeInTheDocument()
   })
 
   it('should rotate labels when rotateLabels is true', () => {
-    const { container } = render(<CssVerticalBarChart data={sampleData} rotateLabels />)
+    const { container } = render(<VerticalBarChart data={sampleData} rotateLabels />)
     // Rotated mode sets height: 72px on the x-axis container
     const xAxisWrapper = container.querySelector('[style*="height: 72px"]')
     expect(xAxisWrapper).toBeInTheDocument()
@@ -146,17 +146,17 @@ describe('CssVerticalBarChart X-axis', () => {
 // ---------------------------------------------------------------------------
 // Labels above bars
 // ---------------------------------------------------------------------------
-describe('CssVerticalBarChart label format', () => {
+describe('VerticalBarChart label format', () => {
   it('should show value as default label above each bar', () => {
     // Use a value unlikely to appear in auto-computed Y-axis ticks
-    const data: CssVerticalBarItem[] = [{ name: 'Item', value: 37 }]
-    render(<CssVerticalBarChart data={data} />)
+    const data: VerticalBarItem[] = [{ name: 'Item', value: 37 }]
+    render(<VerticalBarChart data={data} />)
     // Default label: String(value)
     expect(screen.getByText('37')).toBeInTheDocument()
   })
 
   it('should use custom labelFormat when provided', () => {
-    render(<CssVerticalBarChart data={singleItem} labelFormat={(item) => `${item.value}%`} />)
+    render(<VerticalBarChart data={singleItem} labelFormat={(item) => `${item.value}%`} />)
     expect(screen.getByText('50%')).toBeInTheDocument()
   })
 })
@@ -164,10 +164,10 @@ describe('CssVerticalBarChart label format', () => {
 // ---------------------------------------------------------------------------
 // Tooltip
 // ---------------------------------------------------------------------------
-describe('CssVerticalBarChart tooltip', () => {
+describe('VerticalBarChart tooltip', () => {
   it('should not render tooltip content initially', () => {
     render(
-      <CssVerticalBarChart
+      <VerticalBarChart
         data={sampleData}
         renderTooltip={(item) => <span data-testid="tt">{item.name}</span>}
       />
@@ -179,23 +179,23 @@ describe('CssVerticalBarChart tooltip', () => {
 // ---------------------------------------------------------------------------
 // Click handling
 // ---------------------------------------------------------------------------
-describe('CssVerticalBarChart click handling', () => {
+describe('VerticalBarChart click handling', () => {
   it('should add cursor-pointer class when onBarClick is provided', () => {
     const onClick = vi.fn()
-    const { container } = render(<CssVerticalBarChart data={singleItem} onBarClick={onClick} />)
+    const { container } = render(<VerticalBarChart data={singleItem} onBarClick={onClick} />)
     const column = container.querySelector('.cursor-pointer')
     expect(column).toBeInTheDocument()
   })
 
   it('should not have cursor-pointer when onBarClick is not provided', () => {
-    const { container } = render(<CssVerticalBarChart data={singleItem} />)
+    const { container } = render(<VerticalBarChart data={singleItem} />)
     const column = container.querySelector('.cursor-pointer')
     expect(column).toBeNull()
   })
 
   it('should call onBarClick with the correct item when a column is clicked', () => {
     const onClick = vi.fn()
-    const { container } = render(<CssVerticalBarChart data={singleItem} onBarClick={onClick} />)
+    const { container } = render(<VerticalBarChart data={singleItem} onBarClick={onClick} />)
     const column = container.querySelector('.cursor-pointer') as HTMLElement
     fireEvent.click(column)
     expect(onClick).toHaveBeenCalledWith(singleItem[0])
@@ -205,14 +205,14 @@ describe('CssVerticalBarChart click handling', () => {
 // ---------------------------------------------------------------------------
 // Column sizing integration
 // ---------------------------------------------------------------------------
-describe('CssVerticalBarChart column sizing', () => {
+describe('VerticalBarChart column sizing', () => {
   it('should apply maxWidth to columns in sparse mode (<=4 items)', () => {
-    const sparseData: CssVerticalBarItem[] = [
+    const sparseData: VerticalBarItem[] = [
       { name: 'A', value: 10 },
       { name: 'B', value: 20 },
       { name: 'C', value: 15 },
     ]
-    const { container } = render(<CssVerticalBarChart data={sparseData} />)
+    const { container } = render(<VerticalBarChart data={sparseData} />)
     // Scope to bars area (border-l) to exclude x-axis labels
     const barsArea = container.querySelector('.border-l') as HTMLElement
     const columns = barsArea.querySelectorAll<HTMLElement>(':scope > [style*="max-width: 120px"]')
@@ -224,21 +224,21 @@ describe('CssVerticalBarChart column sizing', () => {
     { label: 'normal', count: 6 },
     { label: 'dense', count: 12 },
   ])('should have no flex gap in $label mode', ({ count }) => {
-    const data: CssVerticalBarItem[] = Array.from({ length: count }, (_, i) => ({
+    const data: VerticalBarItem[] = Array.from({ length: count }, (_, i) => ({
       name: `Item ${i}`,
       value: 10 + i,
     }))
-    const { container } = render(<CssVerticalBarChart data={data} />)
+    const { container } = render(<VerticalBarChart data={data} />)
     const barsArea = container.querySelector('.border-l') as HTMLElement
     expect(barsArea.style.gap).toBe('')
   })
 
   it('should not apply maxWidth in normal mode (5-9 items)', () => {
-    const normalData: CssVerticalBarItem[] = Array.from({ length: 6 }, (_, i) => ({
+    const normalData: VerticalBarItem[] = Array.from({ length: 6 }, (_, i) => ({
       name: `Item ${i}`,
       value: 10 + i,
     }))
-    const { container } = render(<CssVerticalBarChart data={normalData} />)
+    const { container } = render(<VerticalBarChart data={normalData} />)
     const columnsWithMaxWidth = container.querySelectorAll<HTMLElement>(
       '[style*="max-width: 120px"]'
     )
@@ -246,22 +246,22 @@ describe('CssVerticalBarChart column sizing', () => {
   })
 
   it('should not render ColumnHoverOverlay in sparse mode', () => {
-    const sparseData: CssVerticalBarItem[] = [
+    const sparseData: VerticalBarItem[] = [
       { name: 'A', value: 10 },
       { name: 'B', value: 20 },
     ]
-    const { container } = render(<CssVerticalBarChart data={sparseData} />)
+    const { container } = render(<VerticalBarChart data={sparseData} />)
     // ColumnHoverOverlay uses bg-foreground/[0.06] — should not be present in sparse
     const overlay = container.querySelector('.bg-foreground\\/\\[0\\.06\\]')
     expect(overlay).toBeNull()
   })
 
   it('should highlight column on hover in sparse mode', () => {
-    const sparseData: CssVerticalBarItem[] = [
+    const sparseData: VerticalBarItem[] = [
       { name: 'A', value: 10 },
       { name: 'B', value: 20 },
     ]
-    const { container } = render(<CssVerticalBarChart data={sparseData} />)
+    const { container } = render(<VerticalBarChart data={sparseData} />)
     const barsArea = container.querySelector('.border-l') as HTMLElement
     const columns = barsArea.querySelectorAll(':scope > [style*="max-width"]')
     fireEvent.mouseEnter(columns[0]!)
@@ -273,15 +273,15 @@ describe('CssVerticalBarChart column sizing', () => {
 // ---------------------------------------------------------------------------
 // Bar width percent
 // ---------------------------------------------------------------------------
-describe('CssVerticalBarChart barWidthPercent', () => {
+describe('VerticalBarChart barWidthPercent', () => {
   it('should set bar width style when barWidthPercent is provided', () => {
-    const { container } = render(<CssVerticalBarChart data={singleItem} barWidthPercent={60} />)
+    const { container } = render(<VerticalBarChart data={singleItem} barWidthPercent={60} />)
     const bar = container.querySelector('.rounded-t') as HTMLElement
     expect(bar.style.width).toBe('60%')
   })
 
   it('should apply barWidthPercent to all bars', () => {
-    const { container } = render(<CssVerticalBarChart data={sampleData} barWidthPercent={55} />)
+    const { container } = render(<VerticalBarChart data={sampleData} barWidthPercent={55} />)
     const bars = container.querySelectorAll<HTMLElement>('.rounded-t')
     expect(bars.length).toBe(sampleData.length)
     for (const bar of bars) {
@@ -293,9 +293,9 @@ describe('CssVerticalBarChart barWidthPercent', () => {
 // ---------------------------------------------------------------------------
 // Extra fields pass-through
 // ---------------------------------------------------------------------------
-describe('CssVerticalBarChart extra fields', () => {
-  it('should allow extra fields on CssVerticalBarItem for tooltip access', () => {
-    const dataWithExtras: CssVerticalBarItem[] = [
+describe('VerticalBarChart extra fields', () => {
+  it('should allow extra fields on VerticalBarItem for tooltip access', () => {
+    const dataWithExtras: VerticalBarItem[] = [
       { name: 'Test', value: 80, retentionRate: 0.8, baseCount: 100 },
     ]
     // Compile-time check: extra fields are allowed via index signature
@@ -372,7 +372,7 @@ describe('CssVerticalRetentionBarChart wrapper', () => {
     expect(arg.returnedCount).toBe(30)
   })
 
-  it('should pass barWidthPercent through to CssVerticalBarChart', () => {
+  it('should pass barWidthPercent through to VerticalBarChart', () => {
     const data = [
       { name: 'A', retentionRate: 0.5, baseCount: 100, returnedCount: 50 },
       { name: 'B', retentionRate: 0.7, baseCount: 80, returnedCount: 56 },
@@ -390,17 +390,15 @@ describe('CssVerticalRetentionBarChart wrapper', () => {
 // ---------------------------------------------------------------------------
 // Axis label (P-20 option B): a shorter axis text, the full name everywhere else
 // ---------------------------------------------------------------------------
-describe('CssVerticalBarChart axisLabel', () => {
+describe('VerticalBarChart axisLabel', () => {
   it('writes axisLabel on the axis instead of the name', () => {
-    render(
-      <CssVerticalBarChart data={[{ name: 'Harbor School', axisLabel: 'Harbor', value: 40 }]} />
-    )
+    render(<VerticalBarChart data={[{ name: 'Harbor School', axisLabel: 'Harbor', value: 40 }]} />)
     expect(screen.getByText('Harbor')).toBeInTheDocument()
     expect(screen.queryByText('Harbor School')).not.toBeInTheDocument()
   })
 
   it('falls back to the name when there is no axisLabel', () => {
-    render(<CssVerticalBarChart data={[{ name: 'Fairview', value: 40 }]} />)
+    render(<VerticalBarChart data={[{ name: 'Fairview', value: 40 }]} />)
     expect(screen.getByText('Fairview')).toBeInTheDocument()
   })
 })

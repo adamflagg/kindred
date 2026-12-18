@@ -9,7 +9,7 @@ import { DefRef } from '../../kit/DefinitionNotes'
 import type { AgeBandBreakdown, DrilldownFilter } from '../../types/metrics'
 import { ageBandLabel, transformAgeData } from '../../utils/metricsTransforms'
 import { formatCount } from '../../utils/numberFormat'
-import { CssVerticalBarChart, type CssVerticalBarItem } from './CssVerticalBarChart'
+import { VerticalBarChart, type VerticalBarItem } from '../../kit/charts/VerticalBarChart'
 
 // The grade chart's bar colour; None (no birthdate) is muted, as the mock draws it.
 const BAR_COLOR = 'hsl(160, 100%, 35%)'
@@ -41,16 +41,14 @@ export function AgeChart({
   const total = bars.reduce((sum, b) => sum + b.value, 0)
 
   return (
-    <CssVerticalBarChart
+    <VerticalBarChart
       data={bars}
       {...(title !== undefined ? { title } : {})}
       height={height}
       labelFormat={(item) => formatCount(item.value)}
       colorFn={(item) => (item.id === 'none' ? NONE_COLOR : BAR_COLOR)}
       onBarClick={
-        onBarClick
-          ? (item: CssVerticalBarItem) => onBarClick(ageFilter(String(item.id)))
-          : undefined
+        onBarClick ? (item: VerticalBarItem) => onBarClick(ageFilter(String(item.id))) : undefined
       }
       footer={
         bars.length > 0 ? (

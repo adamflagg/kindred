@@ -19,11 +19,11 @@ import { waitlistCompareView } from './waitlistCompare'
 import { MetricCard } from '../../../components/metrics/MetricCard'
 import { WaitlistGenderChart } from '../../../components/metrics/WaitlistGenderChart'
 import {
-  CssStackedHorizontalBarChart,
+  StackedHorizontalBarChart,
   type StackedBarDataItem,
   type StackedSegment,
-} from '../../../components/metrics/CssStackedHorizontalBarChart'
-import { SESSION_LABEL_WIDTH } from '../../../components/metrics/cssChartUtils'
+} from '../../../kit/charts/StackedHorizontalBarChart'
+import { SESSION_LABEL_WIDTH } from '../../../kit/charts/chartUtils'
 import { sessionName } from '../../../utils/sessionName'
 import { transformGenderData } from '../../../utils/metricsTransforms'
 import { GENDER_DISPLAY_COLORS } from '../../../components/metrics/genderColors'
@@ -360,7 +360,7 @@ export default function WaitlistAnalysis() {
             {data.by_session.length > 0 && primarySession && (
               <div data-tour="reg-waitlist-sessions">
                 <div className={isComparing ? 'grid grid-cols-1 gap-6 lg:grid-cols-2' : ''}>
-                  <CssStackedHorizontalBarChart
+                  <StackedHorizontalBarChart
                     data={primarySession.data}
                     segments={primarySession.segments}
                     title={
@@ -381,7 +381,7 @@ export default function WaitlistAnalysis() {
                     }
                   />
                   {isComparing && compSession && (
-                    <CssStackedHorizontalBarChart
+                    <StackedHorizontalBarChart
                       data={compSession.data}
                       segments={compSession.segments}
                       title={`${compareYear} Waitlist by Session`}
@@ -420,7 +420,7 @@ export default function WaitlistAnalysis() {
                     {data.by_grade.length > 0 && primaryGrade.length > 0 && (
                       <>
                         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                          <CssStackedHorizontalBarChart
+                          <StackedHorizontalBarChart
                             data={primaryGrade}
                             segments={WAITLIST_GRADE_SEGMENTS}
                             title={`${currentYear} Grade Distribution`}
@@ -441,7 +441,7 @@ export default function WaitlistAnalysis() {
                             }}
                           />
                           {compGrade.length > 0 && (
-                            <CssStackedHorizontalBarChart
+                            <StackedHorizontalBarChart
                               data={compGrade}
                               segments={WAITLIST_GRADE_SEGMENTS}
                               title={`${compareYear} Grade Distribution`}
@@ -500,7 +500,7 @@ export default function WaitlistAnalysis() {
                 ) : (
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     {data.by_grade.length > 0 && primaryGrade.length > 0 && (
-                      <CssStackedHorizontalBarChart
+                      <StackedHorizontalBarChart
                         data={primaryGrade}
                         segments={WAITLIST_GRADE_SEGMENTS}
                         title="Grade Distribution"

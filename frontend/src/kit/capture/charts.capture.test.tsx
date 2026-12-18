@@ -4,14 +4,14 @@ import { render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import { AgeChart } from '../../components/metrics/AgeChart'
-import { ChartLegend } from '../../components/metrics/ChartLegend'
-import { CssHorizontalBarChart } from '../../components/metrics/CssHorizontalBarChart'
-import { CssStackedHorizontalBarChart } from '../../components/metrics/CssStackedHorizontalBarChart'
-import { CssVerticalBarChart } from '../../components/metrics/CssVerticalBarChart'
-import { CssVerticalGroupedBarChart } from '../../components/metrics/CssVerticalGroupedBarChart'
+import { ChartLegend } from '../Legend'
+import { HorizontalBarChart } from '../charts/HorizontalBarChart'
+import { StackedHorizontalBarChart } from '../charts/StackedHorizontalBarChart'
+import { VerticalBarChart } from '../charts/VerticalBarChart'
+import { VerticalGroupedBarChart } from '../charts/VerticalGroupedBarChart'
 import { CssVerticalRetentionBarChart } from '../../components/metrics/CssVerticalRetentionBarChart'
-import { CssVerticalStackedBarChart } from '../../components/metrics/CssVerticalStackedBarChart'
-import { SESSION_LABEL_WIDTH } from '../../components/metrics/cssChartUtils'
+import { VerticalStackedBarChart } from '../charts/VerticalStackedBarChart'
+import { SESSION_LABEL_WIDTH } from '../charts/chartUtils'
 import { BunkUtilizationBar } from '../../components/BunkUtilizationBar'
 import { VelocityPaceCard } from '../../components/velocity/VelocityPaceCard'
 import type { PaceModel, PaceRow } from '../../components/velocity/velocityPace'
@@ -31,7 +31,7 @@ afterEach(() => {
 describe('chart capture: CSS bar charts', () => {
   it('vertical-bar', () => {
     const { container } = render(
-      <CssVerticalBarChart
+      <VerticalBarChart
         title="Campers by grade"
         data={[
           { name: 'Third grade through fifth', value: 40 },
@@ -49,7 +49,7 @@ describe('chart capture: CSS bar charts', () => {
 
   it('vertical-grouped', () => {
     const { container } = render(
-      <CssVerticalGroupedBarChart
+      <VerticalGroupedBarChart
         title="Enrolled by session"
         series={[
           { key: 'a', label: 'Last year', color: 'hsl(200, 70%, 50%)' },
@@ -67,7 +67,7 @@ describe('chart capture: CSS bar charts', () => {
 
   it('vertical-stacked', () => {
     const { container } = render(
-      <CssVerticalStackedBarChart
+      <VerticalStackedBarChart
         title="Gender by session"
         segments={[
           { key: 'f', label: 'Female', color: 'hsl(330, 70%, 55%)' },
@@ -86,7 +86,7 @@ describe('chart capture: CSS bar charts', () => {
 
   it('horizontal-bar', () => {
     const { container } = render(
-      <CssHorizontalBarChart
+      <HorizontalBarChart
         title="Campers by town"
         breakdownType="city"
         onBarClick={() => undefined}
@@ -102,7 +102,7 @@ describe('chart capture: CSS bar charts', () => {
 
   it('stacked-horizontal', () => {
     const { container } = render(
-      <CssStackedHorizontalBarChart
+      <StackedHorizontalBarChart
         title="Cancellations by session"
         labelWidth={SESSION_LABEL_WIDTH}
         onBarClick={() => undefined}

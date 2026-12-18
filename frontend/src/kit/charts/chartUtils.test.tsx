@@ -11,7 +11,7 @@ import { renderHook } from '@testing-library/react'
 import { type MouseEvent, createRef } from 'react'
 
 // Existing exports (sanity check)
-import { getNiceTicks, calculateBarSizing, useChartTooltip } from './cssChartUtils'
+import { getNiceTicks, calculateBarSizing, useChartTooltip } from './chartUtils'
 
 // New vertical exports
 import {
@@ -22,8 +22,8 @@ import {
   VerticalXAxis,
   ColumnHoverOverlay,
   VerticalTooltipShell,
-} from './cssChartUtils'
-import type { VerticalChartLayout, ColumnSizing } from './cssChartUtils'
+} from './chartUtils'
+import type { VerticalChartLayout, ColumnSizing } from './chartUtils'
 
 // ---------------------------------------------------------------------------
 // calculateColumnSizing

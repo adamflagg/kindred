@@ -26,9 +26,9 @@ import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSu
 import { MetricCard } from '../../../components/metrics/MetricCard'
 import { SessionDetailsTable } from '../../../components/metrics/SessionDetailsTable'
 import { BreakdownChart } from '../../../components/metrics/BreakdownChart'
-import { CssHorizontalBarChart } from '../../../components/metrics/CssHorizontalBarChart'
-import { SESSION_LABEL_WIDTH } from '../../../components/metrics/cssChartUtils'
-import { CssVerticalStackedBarChart } from '../../../components/metrics/CssVerticalStackedBarChart'
+import { HorizontalBarChart } from '../../../kit/charts/HorizontalBarChart'
+import { SESSION_LABEL_WIDTH } from '../../../kit/charts/chartUtils'
+import { VerticalStackedBarChart } from '../../../kit/charts/VerticalStackedBarChart'
 import { buildSessionComparisonData } from '../../../utils/sessionComparisonData'
 import {
   buildSessionDateLookup,
@@ -97,7 +97,7 @@ interface StackedChartItem {
 }
 
 /**
- * Build CssVerticalStackedBarChart data from SessionLengthBySessionBreakdown.
+ * Build VerticalStackedBarChart data from SessionLengthBySessionBreakdown.
  */
 function buildSessionLengthCssData(
   slsData: SessionLengthBySessionBreakdown[],
@@ -478,7 +478,7 @@ export default function RegistrationOverview() {
                 }
               />
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <CssVerticalStackedBarChart
+                <VerticalStackedBarChart
                   key={`gender-grade-${selectedSessionCmId ?? 'all'}`}
                   title={`${currentYear} Gender by Grade`}
                   data={gradeRows}
@@ -493,7 +493,7 @@ export default function RegistrationOverview() {
                     setFilter({ type: 'grade', value, label })
                   }}
                 />
-                <CssVerticalStackedBarChart
+                <VerticalStackedBarChart
                   title={`${compareYear} Gender by Grade`}
                   data={compGradeRows}
                   segments={genderGroupSegments(compGradeRows)}
@@ -514,7 +514,7 @@ export default function RegistrationOverview() {
                 sideTable="Gender"
                 footer={pieFallbackLine(data.gender_fallback_count)}
               />
-              <CssVerticalStackedBarChart
+              <VerticalStackedBarChart
                 key={`gender-grade-${selectedSessionCmId ?? 'all'}`}
                 title="Gender by Grade"
                 data={gradeRows}
@@ -560,14 +560,14 @@ export default function RegistrationOverview() {
               compareData={transformNewVsReturningData(compData.new_vs_returning)}
             />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <CssHorizontalBarChart
+              <HorizontalBarChart
                 title={`${currentYear} Grade`}
                 data={gradeChartData}
                 height={300}
                 breakdownType="grade"
                 onBarClick={setFilter}
               />
-              <CssHorizontalBarChart
+              <HorizontalBarChart
                 title={`${compareYear} Grade`}
                 data={transformGradeData(compData.by_grade)}
                 height={300}
@@ -607,7 +607,7 @@ export default function RegistrationOverview() {
               breakdownType="returning_status"
               onSegmentClick={handleNewVsReturningClick}
             />
-            <CssHorizontalBarChart
+            <HorizontalBarChart
               key={`grade-${selectedSessionCmId ?? 'all'}`}
               title="Enrollment by Grade"
               data={gradeChartData}
@@ -631,7 +631,7 @@ export default function RegistrationOverview() {
             {compareYear !== null && compData ? (
               <>
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                  <CssHorizontalBarChart
+                  <HorizontalBarChart
                     title={`${currentYear} Session`}
                     data={sessionChartData}
                     height={300}
@@ -640,7 +640,7 @@ export default function RegistrationOverview() {
                     onBarClick={setFilter}
                     percentageLabel="Capacity"
                   />
-                  <CssHorizontalBarChart
+                  <HorizontalBarChart
                     title={`${compareYear} Session`}
                     data={transformSessionData(
                       compData.by_session,
@@ -675,7 +675,7 @@ export default function RegistrationOverview() {
                     )
                     if (!result) return null
                     return (
-                      <CssVerticalStackedBarChart
+                      <VerticalStackedBarChart
                         data={result.chartData}
                         segments={result.segments}
                         title={`${currentYear} Session Length`}
@@ -700,7 +700,7 @@ export default function RegistrationOverview() {
                     )
                     if (!result) return null
                     return (
-                      <CssVerticalStackedBarChart
+                      <VerticalStackedBarChart
                         data={result.chartData}
                         segments={result.segments}
                         title={`${compareYear} Session Length`}
@@ -713,7 +713,7 @@ export default function RegistrationOverview() {
                 </div>
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                   {genderByLengthData.length > 0 && (
-                    <CssVerticalStackedBarChart
+                    <VerticalStackedBarChart
                       title={`${currentYear} Gender by Session Length`}
                       data={genderByLengthData}
                       segments={genderGroupSegments(genderByLengthData)}
@@ -735,7 +735,7 @@ export default function RegistrationOverview() {
                     />
                   )}
                   {compGenderByLengthData.length > 0 && (
-                    <CssVerticalStackedBarChart
+                    <VerticalStackedBarChart
                       title={`${compareYear} Gender by Session Length`}
                       data={compGenderByLengthData}
                       segments={genderGroupSegments(compGenderByLengthData)}
@@ -768,7 +768,7 @@ export default function RegistrationOverview() {
               </>
             ) : (
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <CssHorizontalBarChart
+                <HorizontalBarChart
                   key={`session-${selectedSessionCmId ?? 'all'}`}
                   title="Enrollment by Session"
                   data={sessionChartData}
@@ -786,7 +786,7 @@ export default function RegistrationOverview() {
                   )
                   if (!result) return null
                   return (
-                    <CssVerticalStackedBarChart
+                    <VerticalStackedBarChart
                       data={result.chartData}
                       segments={result.segments}
                       title="Enrollment by Session Length"
@@ -804,7 +804,7 @@ export default function RegistrationOverview() {
                   )
                 })()}
                 {genderByLengthData.length > 0 && (
-                  <CssVerticalStackedBarChart
+                  <VerticalStackedBarChart
                     key={`gender-session-length-${selectedSessionCmId ?? 'all'}`}
                     title="Gender by Session Length"
                     data={genderByLengthData}
@@ -835,7 +835,7 @@ export default function RegistrationOverview() {
         {compareYear !== null && compData ? (
           <>
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <CssHorizontalBarChart
+              <HorizontalBarChart
                 title={`${currentYear} ${summerYearsData.length > 0 ? 'Summers at Camp' : 'Years at Camp'}`}
                 data={yearsChartData}
                 height={300}
@@ -845,7 +845,7 @@ export default function RegistrationOverview() {
                   <AverageSummersLine average={data.average_summers_at_camp} note={tenureNoteN} />
                 }
               />
-              <CssHorizontalBarChart
+              <HorizontalBarChart
                 title={`${compareYear} ${(compData.by_summer_years?.length ?? 0) > 0 ? 'Summers at Camp' : 'Years at Camp'}`}
                 data={
                   (compData.by_summer_years?.length ?? 0) > 0
@@ -883,14 +883,14 @@ export default function RegistrationOverview() {
             {firstSummerYearData.length > 0 && (
               <>
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                  <CssHorizontalBarChart
+                  <HorizontalBarChart
                     title={`${currentYear} First Summer Year`}
                     data={firstSummerYearData}
                     height={300}
                     breakdownType="first_summer_year"
                     onBarClick={handleFirstSummerYearClick}
                   />
-                  <CssHorizontalBarChart
+                  <HorizontalBarChart
                     title={`${compareYear} First Summer Year`}
                     data={transformFirstSummerYearData(compData.by_first_summer_year)}
                     height={300}
@@ -908,7 +908,7 @@ export default function RegistrationOverview() {
           </>
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <CssHorizontalBarChart
+            <HorizontalBarChart
               key={`years-${selectedSessionCmId ?? 'all'}`}
               title={
                 summerYearsData.length > 0
@@ -924,7 +924,7 @@ export default function RegistrationOverview() {
               }
             />
             {firstSummerYearData.length > 0 && (
-              <CssHorizontalBarChart
+              <HorizontalBarChart
                 key={`first-year-${selectedSessionCmId ?? 'all'}`}
                 title="Enrollment by First Summer Year"
                 data={firstSummerYearData}

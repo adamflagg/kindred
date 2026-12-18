@@ -1,5 +1,5 @@
 /**
- * CssVerticalStackedBarChart - Generic pure CSS vertical stacked bar chart.
+ * VerticalStackedBarChart - Generic pure CSS vertical stacked bar chart.
  *
  * Configurable via `segments` prop for stacked layers. Supports normal mode
  * (auto-scaled Y-axis) and percent mode (100% stacked, Y-axis 0-100%).
@@ -20,10 +20,10 @@ import {
   ColumnHoverOverlay,
   HorizontalGridlines,
   VerticalTooltipShell,
-} from './cssChartUtils'
-import { ChartLegend } from './ChartLegend'
+} from './chartUtils'
+import { ChartLegend } from '../Legend'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
-import { GENDER_HATCH_IMAGE } from '../../kit/genderIdentity'
+import { GENDER_HATCH_IMAGE } from '../genderIdentity'
 
 export interface VerticalStackedSegment {
   key: string
@@ -60,7 +60,7 @@ interface CssVerticalStackedBarChartProps {
   footer?: ReactNode
 }
 
-export function CssVerticalStackedBarChart({
+export function VerticalStackedBarChart({
   data,
   segments,
   title,

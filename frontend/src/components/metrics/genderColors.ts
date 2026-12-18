@@ -15,7 +15,7 @@ import {
   genderIdentityColor,
 } from '../../kit/genderIdentity'
 import { groupCounts } from './genderNotes'
-import type { VerticalStackedSegment } from './CssVerticalStackedBarChart'
+import type { VerticalStackedSegment } from '../../kit/charts/VerticalStackedBarChart'
 
 /** A label's colour (F and M, the Gender field, wear Girl/woman's and Boy/man's). */
 export const getGenderColor = genderIdentityColor

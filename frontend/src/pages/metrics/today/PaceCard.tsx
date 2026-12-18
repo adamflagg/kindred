@@ -17,7 +17,7 @@ import { niceTop } from '../../../kit/BurnUp'
 import { KIT_CARD_HEADING, KIT_EMPTY, KIT_LINK_SM, KIT_SMALL } from '../../../kit/tokens'
 import { formatCount } from '../../../utils/numberFormat'
 import type { VelocityResponse } from '../../../types/velocity'
-import { LiveDots, LiveLabelText } from '../../../components/velocity/LiveMark'
+import { LiveDots, LiveLabelText } from '../../../kit/charts/LiveMark'
 import {
   liveLabelLines,
   storedCountAsOf,

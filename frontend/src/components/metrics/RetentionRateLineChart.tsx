@@ -21,7 +21,7 @@ import { sortRetentionBarData } from '../../utils/retentionTransforms'
 import type { RetentionRateBarItem } from '../../types/metrics'
 import { ChartCard } from './ChartCard'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
-import { calculateVerticalLayout } from './cssChartUtils'
+import { calculateVerticalLayout } from '../../kit/charts/chartUtils'
 import {
   changeArrow,
   changeInk,

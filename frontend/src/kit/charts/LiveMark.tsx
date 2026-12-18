@@ -4,7 +4,13 @@
  * point (liveLabelLines). Colour comes from the inks, so dark mode follows.
  */
 import { DELTA_INK } from '../../utils/deltaTokens'
-import type { LiveLabelLine } from './velocityLive'
+
+export interface LiveLabelLine {
+  text: string
+  /** strong: the foreground ink; good/bad: the change inks (DELTA_INK); ink: muted. */
+  tone: 'strong' | 'good' | 'bad' | 'ink'
+  weight: 400 | 600 | 700
+}
 
 const TONE_CLASS: Record<LiveLabelLine['tone'], string> = {
   strong: 'text-foreground',

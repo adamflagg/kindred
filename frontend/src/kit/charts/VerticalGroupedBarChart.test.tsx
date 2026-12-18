@@ -1,5 +1,5 @@
 /**
- * TDD Tests for CssVerticalGroupedBarChart component.
+ * TDD Tests for VerticalGroupedBarChart component.
  *
  * Tests written FIRST before implementation (TDD).
  * Generic grouped (multi-bar-per-column) CSS vertical bar chart.
@@ -7,11 +7,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 
-import type {
-  GroupedBarSeries,
-  CssVerticalGroupedBarChartProps,
-} from './CssVerticalGroupedBarChart'
-import { CssVerticalGroupedBarChart } from './CssVerticalGroupedBarChart'
+import type { GroupedBarSeries, VerticalGroupedBarChartProps } from './VerticalGroupedBarChart'
+import { VerticalGroupedBarChart } from './VerticalGroupedBarChart'
 
 // ---------------------------------------------------------------------------
 // Test data
@@ -21,34 +18,32 @@ const series: GroupedBarSeries[] = [
   { key: 'female', label: 'Female', color: 'hsl(350, 70%, 50%)' },
 ]
 
-const sampleData: CssVerticalGroupedBarChartProps['data'] = [
+const sampleData: VerticalGroupedBarChartProps['data'] = [
   { name: 'Grade 3', male: 12, female: 8 },
   { name: 'Grade 4', male: 15, female: 10 },
   { name: 'Grade 5', male: 20, female: 18 },
 ]
 
-const singleItem: CssVerticalGroupedBarChartProps['data'] = [{ name: 'Solo', male: 30, female: 25 }]
+const singleItem: VerticalGroupedBarChartProps['data'] = [{ name: 'Solo', male: 30, female: 25 }]
 
 // ---------------------------------------------------------------------------
 // Rendering basics
 // ---------------------------------------------------------------------------
-describe('CssVerticalGroupedBarChart rendering', () => {
+describe('VerticalGroupedBarChart rendering', () => {
   it('should render the title when provided', () => {
-    render(
-      <CssVerticalGroupedBarChart data={sampleData} series={series} title="My Grouped Chart" />
-    )
+    render(<VerticalGroupedBarChart data={sampleData} series={series} title="My Grouped Chart" />)
     expect(screen.getByText('My Grouped Chart')).toBeInTheDocument()
   })
 
   it('should render without a title when not provided', () => {
-    const { container } = render(<CssVerticalGroupedBarChart data={sampleData} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={sampleData} series={series} />)
     const headings = container.querySelectorAll<HTMLElement>('h3')
     expect(headings.length).toBe(0)
   })
 
   it('should apply custom className', () => {
     const { container } = render(
-      <CssVerticalGroupedBarChart data={sampleData} series={series} className="my-custom" />
+      <VerticalGroupedBarChart data={sampleData} series={series} className="my-custom" />
     )
     expect(container.querySelector('.my-custom')).toBeInTheDocument()
   })
@@ -57,9 +52,9 @@ describe('CssVerticalGroupedBarChart rendering', () => {
 // ---------------------------------------------------------------------------
 // Empty state
 // ---------------------------------------------------------------------------
-describe('CssVerticalGroupedBarChart empty state', () => {
+describe('VerticalGroupedBarChart empty state', () => {
   it('should show "No data available" when data is empty', () => {
-    render(<CssVerticalGroupedBarChart data={[]} series={series} />)
+    render(<VerticalGroupedBarChart data={[]} series={series} />)
     expect(screen.getByText('No data available')).toBeInTheDocument()
   })
 })
@@ -67,16 +62,16 @@ describe('CssVerticalGroupedBarChart empty state', () => {
 // ---------------------------------------------------------------------------
 // Bar rendering
 // ---------------------------------------------------------------------------
-describe('CssVerticalGroupedBarChart bar rendering', () => {
+describe('VerticalGroupedBarChart bar rendering', () => {
   it('should render N bars per column (one per series)', () => {
-    const { container } = render(<CssVerticalGroupedBarChart data={sampleData} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={sampleData} series={series} />)
     // Each bar has z-[1] class — N series * M data items
     const bars = container.querySelectorAll<HTMLElement>('.z-\\[1\\].transition-all')
     expect(bars.length).toBe(sampleData.length * series.length)
   })
 
   it('should apply series colors to bars', () => {
-    const { container } = render(<CssVerticalGroupedBarChart data={singleItem} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={singleItem} series={series} />)
     const bars = container.querySelectorAll<HTMLElement>('.z-\\[1\\].transition-all')
     // First bar: male color hsl(200, 70%, 50%) => rgb(38, 157, 217)
     expect(bars[0]!.style.backgroundColor).toBe('rgb(38, 157, 217)')
@@ -85,7 +80,7 @@ describe('CssVerticalGroupedBarChart bar rendering', () => {
   })
 
   it('should set minHeight 4px for non-zero values', () => {
-    const { container } = render(<CssVerticalGroupedBarChart data={singleItem} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={singleItem} series={series} />)
     const bars = container.querySelectorAll<HTMLElement>('.z-\\[1\\].transition-all')
     expect(bars[0]!.style.minHeight).toBe('4px')
     expect(bars[1]!.style.minHeight).toBe('4px')
@@ -93,7 +88,7 @@ describe('CssVerticalGroupedBarChart bar rendering', () => {
 
   it('should not render bars for zero-value data', () => {
     const zeroData = [{ name: 'Zero', male: 0, female: 0 }]
-    const { container } = render(<CssVerticalGroupedBarChart data={zeroData} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={zeroData} series={series} />)
     const bars = container.querySelectorAll<HTMLElement>('.z-\\[1\\].transition-all')
     expect(bars.length).toBe(0)
   })
@@ -102,10 +97,10 @@ describe('CssVerticalGroupedBarChart bar rendering', () => {
 // ---------------------------------------------------------------------------
 // Y-axis
 // ---------------------------------------------------------------------------
-describe('CssVerticalGroupedBarChart Y-axis', () => {
+describe('VerticalGroupedBarChart Y-axis', () => {
   it('should use yAxisMax when provided', () => {
     render(
-      <CssVerticalGroupedBarChart
+      <VerticalGroupedBarChart
         data={sampleData}
         series={series}
         yAxisMax={100}
@@ -118,14 +113,14 @@ describe('CssVerticalGroupedBarChart Y-axis', () => {
 
   it('should auto-compute ticks when yAxisMax is not provided', () => {
     // Data max across all series is 20, so ticks should include 0
-    render(<CssVerticalGroupedBarChart data={sampleData} series={series} />)
+    render(<VerticalGroupedBarChart data={sampleData} series={series} />)
     expect(screen.getByText('0')).toBeInTheDocument()
   })
 
   it('should compute max across all series keys', () => {
     // The max value in our sample data is 20 (Grade 5, male)
     // getNiceTicks(20) should give [0, 5, 10, 15, 20]
-    render(<CssVerticalGroupedBarChart data={sampleData} series={series} />)
+    render(<VerticalGroupedBarChart data={sampleData} series={series} />)
     expect(screen.getByText('20')).toBeInTheDocument()
   })
 })
@@ -133,9 +128,9 @@ describe('CssVerticalGroupedBarChart Y-axis', () => {
 // ---------------------------------------------------------------------------
 // X-axis labels
 // ---------------------------------------------------------------------------
-describe('CssVerticalGroupedBarChart X-axis', () => {
+describe('VerticalGroupedBarChart X-axis', () => {
   it('should render X-axis labels from data names', () => {
-    render(<CssVerticalGroupedBarChart data={sampleData} series={series} />)
+    render(<VerticalGroupedBarChart data={sampleData} series={series} />)
     expect(screen.getByText('Grade 3')).toBeInTheDocument()
     expect(screen.getByText('Grade 4')).toBeInTheDocument()
     expect(screen.getByText('Grade 5')).toBeInTheDocument()
@@ -143,7 +138,7 @@ describe('CssVerticalGroupedBarChart X-axis', () => {
 
   it('should rotate labels when rotateLabels is true', () => {
     const { container } = render(
-      <CssVerticalGroupedBarChart data={sampleData} series={series} rotateLabels />
+      <VerticalGroupedBarChart data={sampleData} series={series} rotateLabels />
     )
     const xAxisWrapper = container.querySelector('[style*="height: 72px"]')
     expect(xAxisWrapper).toBeInTheDocument()
@@ -155,14 +150,14 @@ describe('CssVerticalGroupedBarChart X-axis', () => {
       male: i * 2,
       female: i * 3,
     }))
-    const { container } = render(<CssVerticalGroupedBarChart data={manyItems} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={manyItems} series={series} />)
     // Auto-rotate kicks in for >8 items — rotated axis has height: 72px
     const xAxisWrapper = container.querySelector('[style*="height: 72px"]')
     expect(xAxisWrapper).toBeInTheDocument()
   })
 
   it('should not auto-rotate labels when data has 8 or fewer items', () => {
-    const { container } = render(<CssVerticalGroupedBarChart data={sampleData} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={sampleData} series={series} />)
     // 3 items < 8 — should NOT have rotated 80px axis
     const xAxisWrapper = container.querySelector('[style*="height: 60px"]')
     expect(xAxisWrapper).toBeNull()
@@ -172,9 +167,9 @@ describe('CssVerticalGroupedBarChart X-axis', () => {
 // ---------------------------------------------------------------------------
 // Legend
 // ---------------------------------------------------------------------------
-describe('CssVerticalGroupedBarChart legend', () => {
+describe('VerticalGroupedBarChart legend', () => {
   it('should render a legend with all series labels', () => {
-    render(<CssVerticalGroupedBarChart data={sampleData} series={series} />)
+    render(<VerticalGroupedBarChart data={sampleData} series={series} />)
     expect(screen.getByText('Male')).toBeInTheDocument()
     expect(screen.getByText('Female')).toBeInTheDocument()
   })
@@ -183,10 +178,10 @@ describe('CssVerticalGroupedBarChart legend', () => {
 // ---------------------------------------------------------------------------
 // Tooltip
 // ---------------------------------------------------------------------------
-describe('CssVerticalGroupedBarChart tooltip', () => {
+describe('VerticalGroupedBarChart tooltip', () => {
   it('should not render tooltip content initially', () => {
     render(
-      <CssVerticalGroupedBarChart
+      <VerticalGroupedBarChart
         data={sampleData}
         series={series}
         renderTooltip={(item: Record<string, unknown>) => (
@@ -201,7 +196,7 @@ describe('CssVerticalGroupedBarChart tooltip', () => {
     // Default tooltip shows item.name and each series value
     // We can't easily trigger the full tooltip in jsdom, but we verify
     // the component renders without error when no renderTooltip is provided
-    const { container } = render(<CssVerticalGroupedBarChart data={sampleData} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={sampleData} series={series} />)
     expect(container.querySelector('.card-lodge')).toBeInTheDocument()
   })
 })
@@ -209,18 +204,18 @@ describe('CssVerticalGroupedBarChart tooltip', () => {
 // ---------------------------------------------------------------------------
 // Click handling
 // ---------------------------------------------------------------------------
-describe('CssVerticalGroupedBarChart click handling', () => {
+describe('VerticalGroupedBarChart click handling', () => {
   it('should add cursor-pointer class when onBarClick is provided', () => {
     const onClick = vi.fn()
     const { container } = render(
-      <CssVerticalGroupedBarChart data={singleItem} series={series} onBarClick={onClick} />
+      <VerticalGroupedBarChart data={singleItem} series={series} onBarClick={onClick} />
     )
     const column = container.querySelector('.cursor-pointer')
     expect(column).toBeInTheDocument()
   })
 
   it('should not have cursor-pointer when onBarClick is not provided', () => {
-    const { container } = render(<CssVerticalGroupedBarChart data={singleItem} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={singleItem} series={series} />)
     const column = container.querySelector('.cursor-pointer')
     expect(column).toBeNull()
   })
@@ -228,7 +223,7 @@ describe('CssVerticalGroupedBarChart click handling', () => {
   it('should call onBarClick with item and seriesKey when a bar is clicked', () => {
     const onClick = vi.fn()
     const { container } = render(
-      <CssVerticalGroupedBarChart data={singleItem} series={series} onBarClick={onClick} />
+      <VerticalGroupedBarChart data={singleItem} series={series} onBarClick={onClick} />
     )
     // Click the first individual bar (rounded-t)
     const bars = container.querySelectorAll<HTMLElement>('.z-\\[1\\].transition-all')
@@ -242,7 +237,7 @@ describe('CssVerticalGroupedBarChart click handling', () => {
   it('should pass the correct seriesKey for each bar', () => {
     const onClick = vi.fn()
     const { container } = render(
-      <CssVerticalGroupedBarChart data={singleItem} series={series} onBarClick={onClick} />
+      <VerticalGroupedBarChart data={singleItem} series={series} onBarClick={onClick} />
     )
     const bars = container.querySelectorAll<HTMLElement>('.z-\\[1\\].transition-all')
     // Click second bar (female)
@@ -254,14 +249,14 @@ describe('CssVerticalGroupedBarChart click handling', () => {
 // ---------------------------------------------------------------------------
 // Column sizing integration
 // ---------------------------------------------------------------------------
-describe('CssVerticalGroupedBarChart column sizing', () => {
+describe('VerticalGroupedBarChart column sizing', () => {
   it('should apply maxWidth to inner visual div in sparse mode (<=4 items)', () => {
     const sparseData = [
       { name: 'A', male: 10, female: 8 },
       { name: 'B', male: 15, female: 12 },
       { name: 'C', male: 12, female: 10 },
     ]
-    const { container } = render(<CssVerticalGroupedBarChart data={sparseData} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={sparseData} series={series} />)
     // maxWidth should be on inner visual div, not on the outer flex-1 wrapper
     const innerDivsWithMaxWidth = container.querySelectorAll<HTMLElement>(
       '[style*="max-width: 120px"]'
@@ -280,7 +275,7 @@ describe('CssVerticalGroupedBarChart column sizing', () => {
       { name: 'A', male: 10, female: 8 },
       { name: 'B', male: 15, female: 12 },
     ]
-    const { container } = render(<CssVerticalGroupedBarChart data={sparseData} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={sparseData} series={series} />)
     const barsArea = container.querySelector('.border-l') as HTMLElement
     expect(barsArea.style.gap).toBe('')
   })
@@ -291,7 +286,7 @@ describe('CssVerticalGroupedBarChart column sizing', () => {
       male: 10 + i,
       female: 8 + i,
     }))
-    const { container } = render(<CssVerticalGroupedBarChart data={normalData} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={normalData} series={series} />)
     const columnsWithMaxWidth = container.querySelectorAll<HTMLElement>(
       '[style*="max-width: 120px"]'
     )
@@ -303,7 +298,7 @@ describe('CssVerticalGroupedBarChart column sizing', () => {
       { name: 'A', male: 10, female: 8 },
       { name: 'B', male: 15, female: 12 },
     ]
-    const { container } = render(<CssVerticalGroupedBarChart data={sparseData} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={sparseData} series={series} />)
     const overlay = container.querySelector('.bg-foreground\\/\\[0\\.06\\]')
     expect(overlay).toBeNull()
   })
@@ -312,9 +307,9 @@ describe('CssVerticalGroupedBarChart column sizing', () => {
 // ---------------------------------------------------------------------------
 // Height prop
 // ---------------------------------------------------------------------------
-describe('CssVerticalGroupedBarChart height', () => {
+describe('VerticalGroupedBarChart height', () => {
   it('should use default height of 300', () => {
-    const { container } = render(<CssVerticalGroupedBarChart data={sampleData} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={sampleData} series={series} />)
     // Default height 300, barsHeight = 300 - 34 = 266
     const barsArea = container.querySelector('[style*="height: 266px"]')
     expect(barsArea).toBeInTheDocument()
@@ -322,7 +317,7 @@ describe('CssVerticalGroupedBarChart height', () => {
 
   it('should use custom height when provided', () => {
     const { container } = render(
-      <CssVerticalGroupedBarChart data={sampleData} series={series} height={400} />
+      <VerticalGroupedBarChart data={sampleData} series={series} height={400} />
     )
     // Custom height 400, barsHeight = 400 - 34 = 366
     const barsArea = container.querySelector('[style*="height: 366px"]')
@@ -333,7 +328,7 @@ describe('CssVerticalGroupedBarChart height', () => {
 // ---------------------------------------------------------------------------
 // groupGap prop (Fix 3: inter-group spacing)
 // ---------------------------------------------------------------------------
-describe('CssVerticalGroupedBarChart groupGap prop', () => {
+describe('VerticalGroupedBarChart groupGap prop', () => {
   it('should absorb groupGap into column padding instead of flex gap', () => {
     const sparseData = [
       { name: '2024', male: 100, female: 80 },
@@ -341,7 +336,7 @@ describe('CssVerticalGroupedBarChart groupGap prop', () => {
       { name: '2026', male: 120, female: 95 },
     ]
     const { container } = render(
-      <CssVerticalGroupedBarChart data={sparseData} series={series} groupGap={16} />
+      <VerticalGroupedBarChart data={sparseData} series={series} groupGap={16} />
     )
     const barsArea = container.querySelector('.border-l') as HTMLElement
     // No flex gap — absorbed into column padding for contiguous hover areas
@@ -355,7 +350,7 @@ describe('CssVerticalGroupedBarChart groupGap prop', () => {
       { name: '2026', male: 120, female: 95 },
     ]
     const { container } = render(
-      <CssVerticalGroupedBarChart data={sparseData} series={series} groupGap={16} />
+      <VerticalGroupedBarChart data={sparseData} series={series} groupGap={16} />
     )
     // X-axis is the border-t flex container (not gridlines which are border-dashed)
     const xAxis = container.querySelector('.border-t:not(.border-dashed)') as HTMLElement
@@ -366,10 +361,10 @@ describe('CssVerticalGroupedBarChart groupGap prop', () => {
 // ---------------------------------------------------------------------------
 // barWidthPercent prop (Fix 2: thinner bars)
 // ---------------------------------------------------------------------------
-describe('CssVerticalGroupedBarChart barWidthPercent prop', () => {
+describe('VerticalGroupedBarChart barWidthPercent prop', () => {
   it('should apply max-width percentage to each bar when barWidthPercent is provided', () => {
     const { container } = render(
-      <CssVerticalGroupedBarChart data={sampleData} series={series} barWidthPercent={75} />
+      <VerticalGroupedBarChart data={sampleData} series={series} barWidthPercent={75} />
     )
     const bars = container.querySelectorAll<HTMLElement>('.z-\\[1\\].transition-all')
     // All bars should have maxWidth style
@@ -379,7 +374,7 @@ describe('CssVerticalGroupedBarChart barWidthPercent prop', () => {
   })
 
   it('should not apply max-width to bars when barWidthPercent is not provided', () => {
-    const { container } = render(<CssVerticalGroupedBarChart data={sampleData} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={sampleData} series={series} />)
     const bars = container.querySelectorAll<HTMLElement>('.z-\\[1\\].transition-all')
     for (const bar of bars) {
       expect(bar.style.maxWidth).toBe('')
@@ -390,7 +385,7 @@ describe('CssVerticalGroupedBarChart barWidthPercent prop', () => {
 // ---------------------------------------------------------------------------
 // Y-axis scaling: axisMax must match top tick to prevent overflow
 // ---------------------------------------------------------------------------
-describe('CssVerticalGroupedBarChart y-axis scaling', () => {
+describe('VerticalGroupedBarChart y-axis scaling', () => {
   it('should scale bars to nice tick max, not raw data max', () => {
     // Data max is 210. getNiceTicks(210) → [0, 50, 100, 150, 200, 250].
     // Bars should be scaled to 250, not 210, so the tallest bar is < drawingHeight.
@@ -398,7 +393,7 @@ describe('CssVerticalGroupedBarChart y-axis scaling', () => {
       { name: 'A', male: 210, female: 190 },
       { name: 'B', male: 180, female: 170 },
     ]
-    const { container } = render(<CssVerticalGroupedBarChart data={data} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={data} series={series} />)
     const bars = container.querySelectorAll<HTMLElement>('.z-\\[1\\].transition-all')
     const heights = Array.from(bars).map((b) => parseFloat(b.style.height))
     const tallestBar = Math.max(...heights)
@@ -416,7 +411,7 @@ describe('CssVerticalGroupedBarChart y-axis scaling', () => {
       { name: 'A', male: 210, female: 190 },
       { name: 'B', male: 180, female: 170 },
     ]
-    render(<CssVerticalGroupedBarChart data={data} series={series} />)
+    render(<VerticalGroupedBarChart data={data} series={series} />)
     // The y-axis should show 250 (the nice tick max), not just 200
     expect(screen.getByText('250')).toBeInTheDocument()
   })
@@ -425,14 +420,14 @@ describe('CssVerticalGroupedBarChart y-axis scaling', () => {
 // ---------------------------------------------------------------------------
 // Contiguous hover areas (two-div column structure)
 // ---------------------------------------------------------------------------
-describe('CssVerticalGroupedBarChart contiguous hover areas', () => {
+describe('VerticalGroupedBarChart contiguous hover areas', () => {
   it('should make all column outer wrappers flex-1 in sparse mode', () => {
     const sparseData = [
       { name: 'A', male: 10, female: 8 },
       { name: 'B', male: 15, female: 12 },
       { name: 'C', male: 12, female: 10 },
     ]
-    const { container } = render(<CssVerticalGroupedBarChart data={sparseData} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={sparseData} series={series} />)
     const barsArea = container.querySelector('.border-l') as HTMLElement
     // Direct non-absolute children are column wrappers — all should be flex-1
     const columnWrappers = Array.from(barsArea.children).filter(
@@ -450,7 +445,7 @@ describe('CssVerticalGroupedBarChart contiguous hover areas', () => {
       { name: 'B', male: 15, female: 12 },
     ]
     const { container } = render(
-      <CssVerticalGroupedBarChart data={data} series={series} maxColumnWidth={100} />
+      <VerticalGroupedBarChart data={data} series={series} maxColumnWidth={100} />
     )
     const barsArea = container.querySelector('.border-l') as HTMLElement
     const columnWrappers = Array.from(barsArea.children).filter(
@@ -468,7 +463,7 @@ describe('CssVerticalGroupedBarChart contiguous hover areas', () => {
       male: 10 + i,
       female: 8 + i,
     }))
-    const { container } = render(<CssVerticalGroupedBarChart data={normalData} series={series} />)
+    const { container } = render(<VerticalGroupedBarChart data={normalData} series={series} />)
     const barsArea = container.querySelector('.border-l') as HTMLElement
     const columnWrappers = Array.from(barsArea.children).filter(
       (el) => !el.classList.contains('pointer-events-none') && !el.classList.contains('absolute')

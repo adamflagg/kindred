@@ -1,5 +1,5 @@
 /**
- * CssVerticalGroupedBarChart - Generic pure CSS vertical grouped bar chart.
+ * VerticalGroupedBarChart - Generic pure CSS vertical grouped bar chart.
  *
  * Renders N bars side-by-side per X-axis column. Uses shared utilities
  * from cssChartUtils for layout, tooltip, and axis rendering.
@@ -19,8 +19,8 @@ import {
   ColumnHoverOverlay,
   HorizontalGridlines,
   VerticalTooltipShell,
-} from './cssChartUtils'
-import { ChartLegend } from './ChartLegend'
+} from './chartUtils'
+import { ChartLegend } from '../Legend'
 import { formatCount } from '../../utils/numberFormat'
 
 export interface GroupedBarSeries {
@@ -29,7 +29,7 @@ export interface GroupedBarSeries {
   color: string
 }
 
-export interface CssVerticalGroupedBarChartProps {
+export interface VerticalGroupedBarChartProps {
   data: Array<{ name: string; [key: string]: string | number | null }>
   series: GroupedBarSeries[]
   title?: string
@@ -49,7 +49,7 @@ export interface CssVerticalGroupedBarChartProps {
   maxColumnWidth?: number
 }
 
-export function CssVerticalGroupedBarChart({
+export function VerticalGroupedBarChart({
   data,
   series,
   title,
@@ -63,7 +63,7 @@ export function CssVerticalGroupedBarChart({
   groupGap,
   barWidthPercent,
   maxColumnWidth,
-}: CssVerticalGroupedBarChartProps) {
+}: VerticalGroupedBarChartProps) {
   // Auto-rotate when >8 categories and not explicitly set
   const shouldRotate = rotateLabels ?? data.length > 8
   const xAxisHeight = shouldRotate ? X_AXIS_HEIGHT_ROTATED : X_AXIS_HEIGHT_STRAIGHT

@@ -1,5 +1,5 @@
 /**
- * CssHorizontalBarChart - Pure CSS flexbox horizontal bar chart.
+ * HorizontalBarChart - Pure CSS flexbox horizontal bar chart.
  *
  * Replaces Recharts BarChart (layout="vertical") with native CSS bars
  * that flow naturally in card containers without manual height/width tuning.
@@ -8,7 +8,7 @@
 
 import { useState, useCallback, useMemo, type ReactNode } from 'react'
 import type { DrilldownFilter } from '../../types/metrics'
-import { getNiceTicks, useChartTooltip, calculateBarSizing } from './cssChartUtils'
+import { getNiceTicks, useChartTooltip, calculateBarSizing } from './chartUtils'
 import { formatCount, formatPercent } from '../../utils/numberFormat'
 
 interface ChartDataItem {
@@ -36,7 +36,7 @@ interface CssHorizontalBarChartProps {
   footer?: ReactNode
 }
 
-export function CssHorizontalBarChart({
+export function HorizontalBarChart({
   data,
   title,
   color = 'hsl(160, 100%, 35%)',
