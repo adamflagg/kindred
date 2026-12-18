@@ -9,6 +9,7 @@ import {
   VerticalXAxis,
   VerticalYAxis,
 } from '../charts/chartUtils'
+import { DivergingBar, FillMeter, RatioBar, SpendMeter, TrackBar } from '../charts/Bars'
 import { HorizontalBarChart } from '../charts/HorizontalBarChart'
 import { LiveDots, LiveLabelText } from '../charts/LiveMark'
 import { StackedHorizontalBarChart } from '../charts/StackedHorizontalBarChart'
@@ -291,6 +292,102 @@ const keyEntries: KitEntry[] = [
 ]
 
 export const entries: KitEntry[] = [
+  {
+    id: 'chart.track-bar-utilization',
+    family: 'chart',
+    export: 'TrackBar',
+    variant: 'utilization',
+    status: 'provisional',
+    origin: ['frontend/src/components/BunkUtilizationBar.tsx'],
+    nearest: ['chart.track-bar-capacity'],
+    note: 'bunk utilisation track, h-2 full width',
+    specimen: () => <TrackBar variant="utilization" pct={62} tone="green" />,
+  },
+  {
+    id: 'chart.track-bar-capacity',
+    family: 'chart',
+    export: 'TrackBar',
+    variant: 'capacity',
+    status: 'provisional',
+    origin: ['frontend/src/components/PostValidationResultsModal.tsx'],
+    nearest: ['chart.track-bar-utilization'],
+    note: 'stone track, h-2 flex-1',
+    specimen: () => <TrackBar variant="capacity" pct={48} tone="amber" />,
+  },
+  {
+    id: 'chart.track-bar-share',
+    family: 'chart',
+    export: 'TrackBar',
+    variant: 'share',
+    status: 'provisional',
+    origin: ['frontend/src/pages/metrics/registration/CancellationAnalysis.tsx'],
+    nearest: ['chart.track-bar-capacity'],
+    note: 'tall share track, h-5',
+    specimen: () => <TrackBar variant="share" pct={35} tone="primary" />,
+  },
+  {
+    id: 'chart.track-bar-progress',
+    family: 'chart',
+    export: 'TrackBar',
+    variant: 'progress',
+    status: 'provisional',
+    origin: ['frontend/src/components/weekend/RefreshHousingButton.tsx'],
+    nearest: ['chart.track-bar-utilization'],
+    note: 'progressbar track, w-40',
+    specimen: () => (
+      <TrackBar variant="progress" pct={42} tone="emerald" label="Housing progress" />
+    ),
+  },
+  {
+    id: 'chart.ratio-bar',
+    family: 'chart',
+    export: 'RatioBar',
+    status: 'provisional',
+    origin: ['frontend/src/pages/metrics/today/TodayPage.tsx'],
+    nearest: ['chart.fill-meter'],
+    note: 'two-part flex ratio',
+    specimen: () => <RatioBar pct={30} />,
+  },
+  {
+    id: 'chart.fill-meter',
+    family: 'chart',
+    export: 'FillMeter',
+    status: 'provisional',
+    origin: ['frontend/src/pages/metrics/today/SessionFillCard.tsx'],
+    nearest: ['chart.ratio-bar'],
+    note: 'forest fill with striped overage',
+    specimen: () => <FillMeter pct={110} over={10} />,
+  },
+  {
+    id: 'chart.diverging-bar',
+    family: 'chart',
+    export: 'DivergingBar',
+    status: 'provisional',
+    origin: ['frontend/src/components/velocity/VelocityPaceCard.tsx'],
+    nearest: [],
+    note: 'centre-zero pace bar',
+    specimen: () => <DivergingBar value={8} scale={20} show />,
+  },
+  {
+    id: 'chart.spend-meter',
+    family: 'chart',
+    export: 'SpendMeter',
+    status: 'provisional',
+    origin: ['frontend/src/components/camperships/season/scenarios/SpendTable.tsx'],
+    nearest: ['chart.fill-meter'],
+    note: 'round fills, over stripe, ghost tick',
+    specimen: () => (
+      <SpendMeter
+        title="Spent so far"
+        fills={[
+          { round: 1, leftPct: 0, widthPct: 40 },
+          { round: 2, leftPct: 40, widthPct: 20 },
+        ]}
+        over={null}
+        ghostPct={55}
+      />
+    ),
+  },
   {
     id: 'chart.vertical-bar',
     family: 'chart',
