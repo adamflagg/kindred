@@ -1,3 +1,4 @@
+import { Checkbox } from '../../../kit/Checkbox'
 import { Picker } from '../../../kit/Picker'
 import type { PickerOption } from '../../../kit/pickerWords'
 import { Segmented } from '../../../kit/Segmented'
@@ -116,8 +117,7 @@ export function ShowIdsToggle({
 }) {
   return (
     <label className="flex items-center gap-1.5 text-[12.5px] whitespace-nowrap">
-      <input
-        type="checkbox"
+      <Checkbox
         checked={showIds}
         onChange={(event) => onChange('ids', event.target.checked ? '1' : null)}
       />

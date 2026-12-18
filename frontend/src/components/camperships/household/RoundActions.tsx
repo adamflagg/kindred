@@ -1,3 +1,4 @@
+import { TickCheck } from '../../../kit/Tick'
 import { useState } from 'react'
 
 import {
@@ -13,7 +14,7 @@ import { formatMoney } from '../../../kit/money'
 import { cancelled } from '../requests/ticks'
 import type { RoundLine } from './householdModel'
 import { HH_AMBER_NOTE as AMBER_NOTE, HH_NOTE as MUTED } from '../../../kit/kitStyles'
-import { HH_BUTTON, HH_BUTTON_PRIMARY, HH_TICK, HH_TICK_BOX } from './householdStyles'
+import { HH_BUTTON, HH_BUTTON_PRIMARY } from './householdStyles'
 import { ReasonForm } from './ReasonForm'
 
 /**
@@ -23,47 +24,6 @@ import { ReasonForm } from './ReasonForm'
 const UNDO_WARNING =
   'The overnight sync won\'t mark it posted again: it will show in Not reconciled as "Unmarked by hand".'
 
-/**
- * A checklist box (D6): the real checkbox stays the control, drawn as the mock's 14px forest box with
- * a white ✓; the date beside its label is muted.
- */
-function TickBox({
-  label,
-  date,
-  checked,
-  disabled,
-  onChange,
-}: {
-  label: string
-  date?: string | null | undefined
-  checked: boolean
-  disabled: boolean
-  onChange: (checked: boolean) => void
-}) {
-  return (
-    <label className={HH_TICK}>
-      <span className="relative inline-flex">
-        <input
-          type="checkbox"
-          checked={checked}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.checked)}
-          className={HH_TICK_BOX}
-        />
-        {checked && (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 flex items-center justify-center text-[11px] leading-none text-white"
-          >
-            ✓
-          </span>
-        )}
-      </span>
-      {label}
-      {date ? <span className="text-muted-foreground">{` ${date}`}</span> : null}
-    </label>
-  )
-}
 const asRound = (n: number): 1 | 2 | 3 | null => (n === 1 || n === 2 || n === 3 ? n : null)
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "Couldn't save")
 
@@ -164,14 +124,14 @@ export function RoundChecklist({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-        <TickBox
+        <TickCheck
           label="Posted"
-          date={line.posted && line.postedOn ? formatShortDate(line.postedOn) : null}
+          aside={line.posted && line.postedOn ? formatShortDate(line.postedOn) : null}
           checked={line.posted}
           disabled={!line.posted || editing}
           onChange={() => setUndoing(true)}
         />
-        <TickBox
+        <TickCheck
           label="Accepted"
           checked={line.accepted}
           // The server refuses checking Accepted on any cancellation (#3023), never unchecking it. A

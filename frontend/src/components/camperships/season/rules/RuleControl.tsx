@@ -1,3 +1,4 @@
+import { Checkbox } from '../../../../kit/Checkbox'
 import { useState } from 'react'
 
 import { Picker } from '../../../../kit/Picker'
@@ -90,8 +91,7 @@ export function RuleControl({
   switch (spec.kind) {
     case 'yesno':
       body = (
-        <input
-          type="checkbox"
+        <Checkbox
           aria-label={name}
           checked={raw === 'true'}
           onChange={(event) => onChange(String(event.target.checked))}
@@ -171,8 +171,7 @@ export function RuleControl({
         <span className="inline-flex flex-wrap items-center gap-x-3">
           {spec.options.map((option) => (
             <label key={option.key} className="inline-flex items-center gap-1">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={chosen.includes(option.key)}
                 onChange={(event) =>
                   onChange(

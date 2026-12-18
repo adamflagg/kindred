@@ -1,3 +1,4 @@
+import { Checkbox } from '../../../kit/Checkbox'
 import { useMemo, useState } from 'react'
 
 import { aidSection, visibleSections, visibleTabs } from '../../../config/aidNav'
@@ -115,7 +116,7 @@ export function DevelopmentReport({ view }: { view: AidView }) {
             />
             {SHOW_REBUILD_SWITCH && data && rebuildReason(data) !== null && (
               <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
-                <input type="checkbox" disabled checked={false} readOnly />
+                <Checkbox disabled checked={false} readOnly />
                 Show the dashboard&apos;s rebuild for 2022–2025
               </label>
             )}

@@ -14,7 +14,6 @@ const NAMES = [
   'BOX_CHANGED',
   'BOX_BAD',
   'SETTING_CHANGED',
-  'CHECK_CHANGED',
   'UP_INK',
   'FIT_DONE',
   'FIT_WARN',

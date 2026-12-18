@@ -1,3 +1,4 @@
+import { Checkbox } from '../../../../kit/Checkbox'
 import { Card } from '../../../../kit/CardSurface'
 import { KIT_AMBER_NOTE, KIT_CARD_HEADING } from '../../../../kit/tokens'
 import { TABLE_LOOK } from '../../../../kit/tableLooks'
@@ -14,13 +15,8 @@ import {
   type SandboxBinding,
 } from './sandboxModel'
 import { TITLE_WORDS } from './scenarioNotes'
-import { CHECK_CHANGED } from './scenarioStyles'
 
 const GRID = TABLE_LOOK.ruled
-
-/** The kit's check (`.cf-ck`): the forest accent, 13px; greyed only without `rules`, as the boxes are. */
-const CHECK =
-  'accent-primary size-[13px] cursor-pointer align-middle disabled:cursor-not-allowed disabled:opacity-50'
 
 /** Equity (§S5 F2): each criterion's Enabled and its weight per equity class, the columns named as the pools (owner
  * B34). An unchecked criterion greys its row, live, and keeps its weights. Counts when, Reads, Most tiers and Rounding
@@ -69,10 +65,10 @@ export function SandboxEquityCard({ binding }: { binding: SandboxBinding }) {
                 >
                   <td className={GRID.tdName}>{row.label}</td>
                   <td className={GRID.tdMid}>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       aria-label={`${row.label} enabled`}
-                      className={`${CHECK} ${binding.was(key) !== null ? CHECK_CHANGED : ''}`}
+                      look="kitCheck"
+                      changed={binding.was(key) !== null}
                       checked={row.enabled}
                       disabled={!binding.canEdit}
                       onChange={(event) => {

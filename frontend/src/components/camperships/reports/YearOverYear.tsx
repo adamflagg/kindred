@@ -1,3 +1,4 @@
+import { Checkbox } from '../../../kit/Checkbox'
 import { useCallback, useMemo } from 'react'
 import { useSearchParams } from 'react-router'
 
@@ -125,8 +126,7 @@ export function YearOverYear({ view }: { view: AidView }) {
             className={`${CHECK} ${KIT_FLABEL} text-foreground`}
             title={`Count applications received by the Round 1 deadline${deadline === null ? '' : `, ${formatLongDate(deadline)}`} (the default)`}
           >
-            <input
-              type="checkbox"
+            <Checkbox
               checked={onDeadline}
               onChange={(event) => onThroughDeadline(event.target.checked)}
             />
