@@ -1,4 +1,5 @@
 import CamperCard from './CamperCard'
+import { AvatarMini } from '../kit/Avatar'
 import type { Camper } from '../types/app-types'
 
 interface GroupDragOverlayProps {
@@ -56,19 +57,11 @@ function GroupDragOverlay({ activeCamper, groupMembers, groupColor }: GroupDragO
       {groupMembers.length <= 5 && (
         <div className="absolute right-0 -bottom-2 left-0 z-40 flex justify-center gap-1">
           {groupMembers.slice(1, 4).map((member) => (
-            <div
-              key={member.id}
-              className="bg-muted border-background flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs font-medium shadow-sm"
-              title={member.name}
-            >
+            <AvatarMini key={member.id} title={member.name}>
               {member.name.charAt(0)}
-            </div>
+            </AvatarMini>
           ))}
-          {groupMembers.length > 4 && (
-            <div className="bg-muted border-background flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs font-medium shadow-sm">
-              +{groupMembers.length - 4}
-            </div>
-          )}
+          {groupMembers.length > 4 && <AvatarMini>+{groupMembers.length - 4}</AvatarMini>}
         </div>
       )}
     </div>

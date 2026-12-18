@@ -5,7 +5,6 @@ import {
   X,
   Calendar,
   Heart,
-  ChevronDown,
   ChevronRight,
   MapPin,
   TreePine,
@@ -63,7 +62,9 @@ import { useSiblings } from '../hooks/camper/useSiblings'
 import { EMPTY_JOURNEY_COUNTS, journeyCountLabel } from '../utils/journeyCountLabel'
 import { collapseAgEnrollments, buildAgParentPairs } from '../hooks/camper/agCollapse'
 import type { SiblingWithEnrollment } from '../hooks/camper/types'
-import { JourneyRows } from './camper/JourneyRows'
+import { TimelineGrid } from '../kit/Timeline'
+import { InitialTile } from '../kit/Avatar'
+import { DisclosureButton } from '../kit/Disclosure'
 import { journeyDisplayState, journeyRowsFromHistory } from './camper/journeyRowModel'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { useYear } from '../hooks/useCurrentYear'
@@ -212,42 +213,6 @@ const SECTION_HEADER_COLOR_CLASSES = {
   pink: 'bg-pink-50 dark:bg-pink-900/60 text-pink-700 dark:text-pink-100',
   stone: 'bg-stone-100 dark:bg-stone-700/60 text-stone-700 dark:text-stone-100',
 } as const
-
-function SectionHeader({
-  title,
-  icon: Icon,
-  isExpanded,
-  onToggle,
-  badge,
-  accentColor = 'forest',
-}: {
-  title: string
-  icon: React.ElementType
-  isExpanded: boolean
-  onToggle: () => void
-  badge?: string | number
-  accentColor?: keyof typeof SECTION_HEADER_COLOR_CLASSES
-}) {
-  return (
-    <button
-      onClick={onToggle}
-      className={`flex w-full items-center justify-between rounded-xl p-2.5 transition-all duration-200 hover:scale-[1.01] ${SECTION_HEADER_COLOR_CLASSES[accentColor]}`}
-    >
-      <div className="flex items-center gap-2">
-        <Icon className="h-4 w-4" />
-        <span className="text-xs font-bold tracking-wider uppercase">{title}</span>
-        {badge !== undefined && (
-          <span className="rounded-full bg-white/60 px-1.5 py-0.5 text-[10px] font-bold dark:bg-black/20">
-            {badge}
-          </span>
-        )}
-      </div>
-      <ChevronDown
-        className={`h-4 w-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
-      />
-    </button>
-  )
-}
 
 /**
  * True for a session type germane to BUNKING on the board's Siblings line 2
@@ -1069,13 +1034,14 @@ export default function CamperDetailsPanel({
         {/* Bunking Preferences - Compact view (R3: Parent → Staff → Age partition) */}
         {bunkRequests.length > 0 && (
           <section>
-            <SectionHeader
+            <DisclosureButton
+              variant="accent"
+              open={expandedSections.requests}
+              onToggle={() => toggleSection('requests')}
               title="Bunking Preferences"
               icon={Heart}
-              isExpanded={expandedSections.requests}
-              onToggle={() => toggleSection('requests')}
-              badge={bunkRequests.length}
-              accentColor="forest"
+              note={bunkRequests.length}
+              toneClass={SECTION_HEADER_COLOR_CLASSES.forest}
             />
             {expandedSections.requests &&
               (parentRows.length > 0 || staffRows.length > 0 || ageRows.length > 0) && (
@@ -1152,23 +1118,24 @@ export default function CamperDetailsPanel({
             drift between the two, the gap a mutation check caught. */}
         {journeyState !== 'empty' && (
           <section>
-            <SectionHeader
+            <DisclosureButton
+              variant="accent"
+              open={expandedSections.history}
+              onToggle={() => toggleSection('history')}
               title="Camp Journey"
               icon={TreePine}
-              isExpanded={expandedSections.history}
-              onToggle={() => toggleSection('history')}
-              badge={camper.years_at_camp ?? historicalData.length + 1}
-              accentColor="forest"
+              note={camper.years_at_camp ?? historicalData.length + 1}
+              toneClass={SECTION_HEADER_COLOR_CLASSES.forest}
             />
             {expandedSections.history &&
               (journeyState === 'rows' ? (
-                // The same rows as the camper record (`camper/JourneyRows`,
+                // The same rows as the camper record (`kit/Timeline`,
                 // owner ruling 2026-09-22 G2; the same current-year build since
                 // kindred#2812): this year and the prior years in ONE grid —
                 // `compact`, like every sidebar: one type size down, a family
                 // weekend's bare title only.
                 <div className="mt-2">
-                  <JourneyRows rows={journeyRows} variant="compact" />
+                  <TimelineGrid rows={journeyRows} variant="compact" />
                   {/* A failed prior-year read still says so (CR #1), under the
                       rows it could not complete — same as CampJourneyTimeline. */}
                   {journeyError !== null && !journeyLoading && (
@@ -1196,13 +1163,14 @@ export default function CamperDetailsPanel({
         {/* Siblings */}
         {siblings.length > 0 && (
           <section>
-            <SectionHeader
+            <DisclosureButton
+              variant="accent"
+              open={expandedSections.siblings}
+              onToggle={() => toggleSection('siblings')}
               title="Siblings"
               icon={Users}
-              isExpanded={expandedSections.siblings}
-              onToggle={() => toggleSection('siblings')}
-              badge={siblings.length}
-              accentColor="pink"
+              note={siblings.length}
+              toneClass={SECTION_HEADER_COLOR_CLASSES.pink}
             />
             {expandedSections.siblings && (
               <div className="mt-2 space-y-2">
@@ -1213,13 +1181,9 @@ export default function CamperDetailsPanel({
                     onClick={handleClose}
                     className="bg-muted/30 hover:bg-muted/50 hover:border-border group flex items-center gap-2.5 rounded-xl border border-transparent p-2.5 transition-all"
                   >
-                    <div
-                      className={`h-8 w-8 rounded-lg ${getAvatarColor(sibling.gender)} flex flex-shrink-0 items-center justify-center shadow-sm`}
-                    >
-                      <span className="font-display text-xs font-bold text-white">
-                        {getInitial(sibling.first_name)}
-                      </span>
-                    </div>
+                    <InitialTile size="siblingSm" toneClass={getAvatarColor(sibling.gender)}>
+                      {getInitial(sibling.first_name)}
+                    </InitialTile>
                     <div className="min-w-0 flex-1">
                       <div className="text-foreground group-hover:text-forest-700 dark:group-hover:text-forest-300 flex items-center gap-1.5 truncate text-sm font-medium">
                         <span>
@@ -1334,12 +1298,13 @@ export default function CamperDetailsPanel({
             and the full-page bunk-csv view. */}
         {originalBunkData?.share_bunk_with?.trim() && (
           <section>
-            <SectionHeader
+            <DisclosureButton
+              variant="accent"
+              open={expandedSections.bunkRequestForm}
+              onToggle={() => toggleSection('bunkRequestForm')}
               title="Bunk Request Form"
               icon={MessageSquareQuote}
-              isExpanded={expandedSections.bunkRequestForm}
-              onToggle={() => toggleSection('bunkRequestForm')}
-              accentColor="amber"
+              toneClass={SECTION_HEADER_COLOR_CLASSES.amber}
             />
             {expandedSections.bunkRequestForm && (
               <div className="mt-2 pl-1">
@@ -1354,12 +1319,13 @@ export default function CamperDetailsPanel({
         {/* Do NOT Share Bunk With — parent-sourced negative preference, expanded by default. */}
         {originalBunkData?.do_not_share_bunk_with?.trim() && (
           <section>
-            <SectionHeader
+            <DisclosureButton
+              variant="accent"
+              open={expandedSections.doNotShareBunkWith}
+              onToggle={() => toggleSection('doNotShareBunkWith')}
               title="Do NOT Share Bunk With"
               icon={MessageSquareQuote}
-              isExpanded={expandedSections.doNotShareBunkWith}
-              onToggle={() => toggleSection('doNotShareBunkWith')}
-              accentColor="amber"
+              toneClass={SECTION_HEADER_COLOR_CLASSES.amber}
             />
             {expandedSections.doNotShareBunkWith && (
               <div className="mt-2 pl-1">
@@ -1380,12 +1346,13 @@ export default function CamperDetailsPanel({
           if (!hasInternalNotes && !hasBunkingNotes) return null
           return (
             <section>
-              <SectionHeader
+              <DisclosureButton
+                variant="accent"
+                open={expandedSections.staffNotes}
+                onToggle={() => toggleSection('staffNotes')}
                 title="Staff Notes"
                 icon={MessageSquareQuote}
-                isExpanded={expandedSections.staffNotes}
-                onToggle={() => toggleSection('staffNotes')}
-                accentColor="amber"
+                toneClass={SECTION_HEADER_COLOR_CLASSES.amber}
               />
               {expandedSections.staffNotes && (
                 <div className="mt-2 space-y-2 pl-1">
@@ -1465,13 +1432,9 @@ export default function CamperDetailsPanel({
         {/* Compact Header */}
         <div className="from-forest-700 via-forest-800 to-forest-900 flex-shrink-0 bg-gradient-to-br p-4 text-white">
           <div className="flex items-start gap-3">
-            <div
-              className={`h-12 w-12 rounded-xl ${getAvatarColor(camper.gender)} flex flex-shrink-0 items-center justify-center shadow-lg ring-2 ring-white/20`}
-            >
-              <span className="font-display text-lg font-bold text-white">
-                {getInitial(camper.first_name)}
-              </span>
-            </div>
+            <InitialTile size="panelHead" toneClass={getAvatarColor(camper.gender)}>
+              {getInitial(camper.first_name)}
+            </InitialTile>
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2">
@@ -1553,13 +1516,9 @@ export default function CamperDetailsPanel({
             <div className="p-5">
               <div className="flex items-start gap-4">
                 {/* Avatar */}
-                <div
-                  className={`h-16 w-16 rounded-2xl ${getAvatarColor(camper.gender)} flex flex-shrink-0 items-center justify-center shadow-lg ring-4 ring-white/20`}
-                >
-                  <span className="font-display text-2xl font-bold text-white">
-                    {getInitial(camper.first_name)}
-                  </span>
-                </div>
+                <InitialTile size="panelHero" toneClass={getAvatarColor(camper.gender)}>
+                  {getInitial(camper.first_name)}
+                </InitialTile>
 
                 {/* Name and info */}
                 <div className="min-w-0 flex-1">
