@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from 'react'
 import type { KitEntry } from './types'
 import type { KitFamily } from './families'
 import { Chip, ChipButton, ChipLink } from '../Chip'
+import { FreshnessChip } from '../FreshnessChip'
 import { CHIP_SHAPES, CHIP_TONES, type ChipShape, type ChipTone } from '../chipLooks'
 
 /**
@@ -932,6 +933,20 @@ const ALL_ORIGINS = [...new Set(SHAPE_ROWS.flatMap((r) => r.origin))]
 
 export const entries: KitEntry[] = [
   ...SHAPE_ROWS.map(rowToEntry),
+  {
+    id: 'chip.freshness',
+    family: 'chip',
+    export: 'FreshnessChip',
+    status: 'provisional',
+    origin: ['frontend/src/components/FreshnessChip.tsx'],
+    nearest: [],
+    note: "the secondary bar's freshness line: icon + words, grey or amber; moved whole",
+    specimen: () =>
+      wrap(
+        <FreshnessChip noun="Camper data" verb="synced" at="2026-07-01T06:00:00Z" title="a" />,
+        <FreshnessChip noun="Requests" verb="uploaded" at="2026-06-28T12:00:00Z" title="b" warn />
+      ),
+  },
   {
     id: 'chip.shapes',
     family: 'chip',

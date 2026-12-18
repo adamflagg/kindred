@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, it, vi } from 'vitest'
 
 import { BunkingLegendButton } from '../../components/BunkingLegend'
-import { FreshnessChip } from '../../components/FreshnessChip'
+import { FreshnessChip } from '../FreshnessChip'
 import ModeBadge from '../../components/ModeBadge'
 import { PlanNotePill } from '../../components/notes/PlanNotePill'
 import { StatusBadge } from '../../components/StatusBadge'
