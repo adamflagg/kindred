@@ -309,7 +309,7 @@ Owner rulings, 2026-12-10 (they replace the earlier "three futures" for other mo
 - **Aid-only screen pieces are ordinary Camperships code**, built from kit parts: `components/camperships/common/` (report table, receipts, request editor, household and origin chips) and `shell/` (the aid band, tabs and notes).
 - **The kit depends on no module.** `kit/kitBoundary.guard.test.ts` fails on a kit file that imports from a module folder (`components/`, `pages/`, `layouts/`, `config/`, `hooks/`, `contexts/`, `services/`, `providers/`, `tours/` or `help/`), a dynamic `import()` included.
 
-**The ratchet.** `kit/kitRatchet.guard.test.ts` holds every file outside the kit to its count of raw parts in `kit/kit-ratchet-baseline.json`. CI (`scripts/ci/check_kit_ratchet_baseline.py`) keeps each measure's total from rising against main. A cleanup lowers the count in the same PR (`KIT_RATCHET_WRITE=1 npx vitest run src/kit/kitRatchet.guard.test.ts` rewrites it). Camperships stays at zero native selects and Listboxes. A raw part is counted only once the kit offers its replacement:
+**The ratchet.** `kit/kitRatchet.guard.test.ts` holds every app file, kit pieces included, to its count of raw parts in `kit/kit-ratchet-baseline.json`. CI (`scripts/ci/check_kit_ratchet_baseline.py`) keeps each measure's total from rising against main. A cleanup lowers the count in the same PR (`KIT_RATCHET_WRITE=1 npx vitest run src/kit/kitRatchet.guard.test.ts` rewrites it). Camperships stays at zero native selects and Listboxes. A raw part is counted only once the kit offers its replacement:
 
 | Measure | Counts | Use instead |
 |---------|--------|-------------|
@@ -318,5 +318,10 @@ Owner rulings, 2026-12-10 (they replace the earlier "three futures" for other mo
 | `rawTable` | each `<table>` | `DataTable` (`totalFormat` for counts and percentages) |
 | `csvBypass` | a `downloadCsv(` call without the kit CSV button | `CsvButton` |
 | `darkUnpaired` | a light palette colour (`bg`/`text`/`border`/`ring`/`divide`/`outline`/`fill`/`stroke`, a Tailwind family or white/black) with no `dark:` partner of the same prefix and family in its class unit (JSX attribute, call, or template) | a kit token (`kit/tokens.ts`, `kit/kitStyles.ts`) or a `dark:` partner |
+| `provisional` | provisional registry entries, per registry file and family | a final kit piece (C2); a family's count only falls once it is captured |
 
 Raw type sizes, raw colours themselves (only their missing dark partner counts today), spacing, corners and pixel-exact values join after the look-setting pass; checkboxes, radios, toggles, confirms, toasts, charts and spinners join once the kit has them.
+
+### Capture and consolidation (C1/C2)
+
+The registry (`kit/registry/`, one file per family plus `seed.tsx`, combined in `kit/registry/index.ts`) holds one entry per kit component and look, each with a specimen rendered from fictional data. An entry is `final` (a settled kit piece) or `provisional` (a look captured as-is from a module in C1, to be merged into a final piece in C2), and a family joins `CAPTURED_FAMILIES` when its registry file lists it in `captured`. A capture is proved twice: DOM fixtures of every migrated call site (`kit/capture/renderSnapshot.ts`, `kit/capture/fixture.ts`) show the markup is unchanged, and `frontend/scripts/kit-css-proof.sh` shows the production CSS digest is unchanged. The dev server's `/kit-gallery.html` (`kit/gallery/`) shows every entry in light and dark with its measured type, padding, corners and colours. `frontend/scripts/kit-fingerprint.ts` lists near-identical looks across families as C2 candidates.

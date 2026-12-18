@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { compare, countHits, type Baseline } from './kitRatchet'
+import { compare, countHits, countProvisional, exemptHits, type Baseline } from './kitRatchet'
 
 const empty = (): Baseline => ({
   nativeSelect: {},
@@ -8,6 +8,7 @@ const empty = (): Baseline => ({
   rawTable: {},
   csvBypass: {},
   darkUnpaired: {},
+  provisional: {},
 })
 
 describe('countHits', () => {
@@ -362,5 +363,52 @@ describe('compare', () => {
     expect(problems).toEqual([
       expect.stringContaining('csvBypass a.tsx: 1 found, baseline allows 0'),
     ])
+  })
+})
+
+const entry = (family: string, status: 'final' | 'provisional') => ({ family, status }) as never
+
+describe('countProvisional', () => {
+  it('counts provisional entries per registry file and family, and leaves out final ones and zeros', () => {
+    expect(
+      countProvisional({
+        'kit/registry/tiles.tsx': {
+          entries: [
+            entry('tile', 'provisional'),
+            entry('tile', 'provisional'),
+            entry('hero', 'final'),
+            entry('card', 'provisional'),
+          ],
+        },
+        'kit/registry/seed.tsx': { entries: [entry('chip', 'final')] },
+      })
+    ).toEqual({ 'kit/registry/tiles.tsx#card': 1, 'kit/registry/tiles.tsx#tile': 2 })
+  })
+})
+
+describe('exemptHits', () => {
+  it("does not count a replacement primitive's own raw part", () => {
+    expect(exemptHits('rawTable', 'kit/DataTable.tsx', 2)).toBe(0)
+  })
+
+  it('counts what a kit file holds beyond its exemption', () => {
+    expect(exemptHits('darkUnpaired', 'kit/HeroBar.tsx', 21)).toBe(2)
+  })
+
+  it('counts everything in a file with no exemption', () => {
+    expect(exemptHits('nativeSelect', 'kit/Tile.tsx', 1)).toBe(1)
+    expect(exemptHits('rawTable', 'components/A.tsx', 3)).toBe(3)
+  })
+})
+
+describe('compare (provisional)', () => {
+  it('asks for a rewrite, not the kit, when a provisional count differs', () => {
+    const problems = compare(
+      { ...empty(), provisional: { 'kit/registry/tiles.tsx#tile': 1 } },
+      { ...empty(), provisional: { 'kit/registry/tiles.tsx#tile': 2 } }
+    )
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain('provisional kit/registry/tiles.tsx#tile')
+    expect(problems[0]).toContain('KIT_RATCHET_WRITE=1')
   })
 })

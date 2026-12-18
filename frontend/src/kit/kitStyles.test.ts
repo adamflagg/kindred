@@ -7,15 +7,21 @@ import { describe, expect, it } from 'vitest'
 
 import * as aid from './moneyInk'
 import * as kit from './kitStyles'
+import { PROVISIONAL_EXPORTS } from './registry'
 
 const styles = { ...aid, ...kit }
 
 // Ruling 2026-10-01 (plan review): two- and three-digit shades, so `amber-50` is checked too.
 const PALETTE = /(?<!dark:)\b(bg|text|border)-(red|amber|emerald|sky|purple|stone)-\d{2,3}\b/g
 
-function classStrings(): Array<[string, string]> {
+/** Class strings by name; a top-level export in `skip` (a provisional kit capture) is left out with every key under it. */
+function classStrings(
+  source: Record<string, unknown> = styles,
+  skip: ReadonlySet<string> = PROVISIONAL_EXPORTS
+): Array<[string, string]> {
   const out: Array<[string, string]> = []
-  for (const [name, value] of Object.entries(styles) as Array<[string, unknown]>) {
+  for (const [name, value] of Object.entries(source)) {
+    if (skip.has(name)) continue
     if (typeof value === 'string') out.push([name, value])
     else if (value !== null && typeof value === 'object')
       for (const [key, v] of Object.entries(value))
@@ -32,6 +38,16 @@ const PALETTE_BEARING = classStrings().filter(
 function hasDarkPartner(classes: string, prefix: string, colour: string): boolean {
   return new RegExp(`dark:${prefix}-(${colour}-|\\[[^\\]]*-${colour}-)`).test(classes)
 }
+
+describe('classStrings', () => {
+  it('skips a provisional export and every key under it', () => {
+    expect(
+      classStrings({ A: 'bg-red-100', B: { k: 'bg-red-100' }, C: 'x' }, new Set(['B'])).map(
+        ([n]) => n
+      )
+    ).toEqual(['A', 'C'])
+  })
+})
 
 describe('hasDarkPartner (the check itself)', () => {
   it('rejects a dark partner of another colour or another prefix', () => {

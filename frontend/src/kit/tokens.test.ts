@@ -8,8 +8,44 @@ import { TAB_NAV, TAB_PILL_ACTIVE, TAB_PILL_IDLE } from './kitStyles'
 import { KIT_SEARCH_INPUT } from './DataTable'
 import * as cs from './tokens'
 import * as kit from './kitStyles'
+import { PROVISIONAL_EXPORTS } from './registry'
 
 // The aid-only aliases (CS_STRIP, CS_CHIP…) live in camperships/common/aidTokens.ts; aidTokens.test.ts pins them.
+
+const PALETTE = /(?<!dark:)\b(bg|text|border)-(red|amber|emerald|sky|purple|stone)-\d{2,3}\b/g
+
+/** Names of string exports holding a palette colour with no dark: partner; a provisional export is skipped (kit capture). */
+function unpairedTokens(
+  entries: Iterable<readonly [string, unknown]>,
+  skip: ReadonlySet<string>
+): string[] {
+  const out: string[] = []
+  for (const [name, value] of entries) {
+    if (typeof value !== 'string' || skip.has(name)) continue
+    for (const [, prefix, colour] of value.matchAll(PALETTE)) {
+      if (
+        !new RegExp(`dark:${prefix ?? ''}-(${colour ?? ''}-|\\[[^\\]]*-${colour ?? ''}-)`).test(
+          value
+        )
+      ) {
+        out.push(name)
+        break
+      }
+    }
+  }
+  return out
+}
+
+describe('unpairedTokens', () => {
+  it('skips a provisional export, and only that one', () => {
+    const entries = [
+      ['KIT_X', 'bg-red-100'],
+      ['KIT_Y', 'text-amber-700'],
+    ] as const
+    expect(unpairedTokens(entries, new Set(['KIT_X']))).toEqual(['KIT_Y'])
+    expect(unpairedTokens(entries, new Set())).toEqual(['KIT_X', 'KIT_Y'])
+  })
+})
 
 describe('tokens.ts aliases slice 1 (spec §1.1)', () => {
   it.each([
@@ -77,15 +113,7 @@ describe('tokens.ts aliases slice 1 (spec §1.1)', () => {
   })
 
   it('pairs every raw palette colour with its dark: partner', () => {
-    const palette = /(?<!dark:)\b(bg|text|border)-(red|amber|emerald|sky|purple|stone)-\d{2,3}\b/g
-    for (const value of Object.values(cs)) {
-      if (typeof value !== 'string') continue
-      for (const [, prefix, colour] of value.matchAll(palette)) {
-        expect(value).toMatch(
-          new RegExp(`dark:${prefix ?? ''}-(${colour ?? ''}-|\\[[^\\]]*-${colour ?? ''}-)`)
-        )
-      }
-    }
+    expect(unpairedTokens(Object.entries(cs), PROVISIONAL_EXPORTS)).toEqual([])
   })
 })
 

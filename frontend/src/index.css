@@ -6,6 +6,13 @@
 
 @import 'tailwindcss';
 
+/* The kit's dev-only parts (registry specimens, capture fixtures, the gallery) are not app sources: their strings must not add CSS. */
+@source not './kit/registry';
+@source not './kit/capture';
+@source not './kit/gallery';
+@source not '../kit-gallery.html';
+@source not '../scripts/kit-fingerprint.ts';
+
 /* Configure dark mode to use .dark class instead of prefers-color-scheme */
 @variant dark (&:where(.dark, .dark *));
 

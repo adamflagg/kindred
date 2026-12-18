@@ -17,13 +17,15 @@ REPO_ROOT = Path(__file__).parents[3]
 SCRIPT = REPO_ROOT / "scripts" / "ci" / "check_kit_ratchet_baseline.py"
 
 
-def _baseline(**measures: dict[str, int]) -> dict[str, dict[str, int]]:
-    base: dict[str, dict[str, int]] = {
+def _baseline(captured: list[str] | None = None, **measures: dict[str, int]) -> dict[str, object]:
+    base: dict[str, object] = {
         "nativeSelect": {},
         "listboxImport": {},
         "rawTable": {},
         "csvBypass": {},
         "darkUnpaired": {},
+        "provisional": {},
+        "capturedFamilies": captured if captured is not None else [],
     }
     base.update(measures)
     return base
@@ -83,7 +85,7 @@ def test_a_boolean_count_fails(tmp_path: Path) -> None:
             "head",
             _baseline(),
             '{"nativeSelect": {"a.tsx": true}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}, '
-            '"darkUnpaired": {}}',
+            '"darkUnpaired": {}, "provisional": {}, "capturedFamilies": []}',
         ),
         ("base", '{"nativeSelect": {"a.tsx": true}}', _baseline()),
     ):
@@ -136,3 +138,95 @@ def test_a_head_that_drops_a_base_measure_fails(tmp_path: Path) -> None:
     result = _run(tmp_path, base, _baseline())
     assert result.returncode == 1
     assert "retiredMeasure" in result.stdout
+
+
+def _prov(**counts: int) -> dict[str, int]:
+    """Registry keys written as file_family=count, e.g. chips_chip=2 -> kit/registry/chips.tsx#chip."""
+    return {f"kit/registry/{k.split('_')[0]}.tsx#{k.split('_')[1]}": v for k, v in counts.items()}
+
+
+def test_provisional_may_rise_for_a_family_not_captured_on_main(tmp_path: Path) -> None:
+    base = _baseline(provisional=_prov(tiles_tile=3))
+    head = _baseline(provisional=_prov(tiles_tile=4))
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_provisional_may_rise_in_the_pr_that_captures_the_family(tmp_path: Path) -> None:
+    base = _baseline(provisional=_prov(tiles_tile=3))
+    head = _baseline(captured=["tile"], provisional=_prov(tiles_tile=4))
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_provisional_may_not_rise_for_a_family_captured_on_main(tmp_path: Path) -> None:
+    base = _baseline(captured=["tile"], provisional=_prov(tiles_tile=3))
+    head = _baseline(captured=["tile"], provisional=_prov(tiles_tile=4))
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 1
+    assert "captured family tile rose from 3 to 4" in result.stdout
+
+
+def test_provisional_may_fall_for_a_captured_family(tmp_path: Path) -> None:
+    base = _baseline(captured=["tile"], provisional=_prov(tiles_tile=3))
+    head = _baseline(captured=["tile"], provisional=_prov(tiles_tile=1))
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_a_frozen_family_is_summed_across_registry_files(tmp_path: Path) -> None:
+    base = _baseline(captured=["chip"], provisional=_prov(chips_chip=2))
+    over = _baseline(captured=["chip"], provisional=_prov(chips_chip=1, **{"aid-unfold_chip": 2}))
+    assert _run(tmp_path, base, over).returncode == 1
+    even = _baseline(captured=["chip"], provisional=_prov(chips_chip=1, **{"aid-unfold_chip": 1}))
+    result = _run(tmp_path, base, even)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_a_captured_family_may_not_be_dropped(tmp_path: Path) -> None:
+    base = _baseline(captured=["tile"])
+    result = _run(tmp_path, base, _baseline())
+    assert result.returncode == 1
+    assert "the head drops captured family tile" in result.stdout
+
+
+def test_provisional_is_not_held_by_the_plain_totals_rule(tmp_path: Path) -> None:
+    base = _baseline(provisional=_prov(tiles_tile=1))
+    head = _baseline(provisional=_prov(tiles_tile=5))
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "total rose" not in result.stdout
+    assert "provisional=5" in result.stdout
+
+
+def test_the_head_must_list_captured_families(tmp_path: Path) -> None:
+    head = _baseline()
+    del head["capturedFamilies"]
+    result = _run(tmp_path, _baseline(), head)
+    assert result.returncode == 1
+
+
+def test_captured_families_must_be_unique_strings(tmp_path: Path) -> None:
+    for bad in (["tile", "tile"], [1], "tile"):
+        head = _baseline()
+        head["capturedFamilies"] = bad
+        result = _run(tmp_path, _baseline(), head)
+        assert result.returncode == 1, bad
+        assert "capturedFamilies" in result.stdout
+
+
+def test_a_provisional_key_must_name_a_registry_file_and_family(tmp_path: Path) -> None:
+    for key in ("tiles.tsx", "kit/registry/tiles.tsx"):
+        result = _run(tmp_path, _baseline(), _baseline(provisional={key: 1}))
+        assert result.returncode == 1, key
+        assert "provisional" in result.stdout
+
+
+def test_a_base_that_predates_provisional_passes_with_a_notice(tmp_path: Path) -> None:
+    base = _baseline()
+    del base["provisional"]
+    del base["capturedFamilies"]
+    head = _baseline(provisional=_prov(tiles_tile=2))
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "provisional is new" in result.stdout
