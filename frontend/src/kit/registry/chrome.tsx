@@ -1,6 +1,6 @@
 import { ClipboardList, Shield, Tent } from 'lucide-react'
 
-import { BackBand, BandLink, BandStat, BandText, PageBand, PageBandFrame } from '../PageBand'
+import { BackBand, BandLink, BandText, PageBand, PageBandFrame } from '../PageBand'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -26,7 +26,7 @@ export const entries: KitEntry[] = [
         icon={Tent}
         title="Pine Sessions"
         subtitle="2026 Summer Season"
-        stats={<BandStat variant="tiny-label" tone="white" value={120} label="campers" />}
+        stats={<span>120 campers</span>}
       />
     ),
   },
@@ -87,28 +87,6 @@ export const entries: KitEntry[] = [
     ),
   },
   {
-    id: 'page-head.band-stat-tiny',
-    family: 'page-head',
-    export: 'BandStat',
-    variant: 'tiny-label',
-    status: 'provisional',
-    origin: [SESSION_LIST],
-    nearest: ['page-head.band-stat-xs'],
-    note: 'label text-[10px] sm:text-xs; C2 hint: plan 02 figure tiles',
-    specimen: () => <BandStat variant="tiny-label" tone="white" value={120} label="campers" />,
-  },
-  {
-    id: 'page-head.band-stat-xs',
-    family: 'page-head',
-    export: 'BandStat',
-    variant: 'xs-label',
-    status: 'provisional',
-    origin: [WEEKEND_LIST],
-    nearest: ['page-head.band-stat-tiny'],
-    note: 'label text-xs; otherwise identical (accidental difference); C2 hint: plan 02 figure tiles',
-    specimen: () => <BandStat variant="xs-label" tone="amber" value={4} label="cabin" />,
-  },
-  {
     id: 'page-head.band-link',
     family: 'page-head',
     export: 'BandLink',
@@ -131,7 +109,7 @@ export const entries: KitEntry[] = [
     export: 'BandText',
     status: 'provisional',
     origin: ['frontend/src/pages/camperships/AidSeasonPage.tsx'],
-    nearest: ['page-head.band-link', 'page-head.band-stat-xs'],
+    nearest: ['page-head.band-link'],
     note: 'right-aligned two-line text in the band',
     specimen: () => (
       <BandText>

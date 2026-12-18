@@ -137,42 +137,6 @@ export function PageBandFrame({ children }: { readonly children: ReactNode }) {
   )
 }
 
-/** A band figure: a number over a small label. The two label sizes are an accident, kept. */
-export function BandStat({
-  variant,
-  tone,
-  value,
-  label,
-}: {
-  readonly variant: 'tiny-label' | 'xs-label'
-  readonly tone: 'white' | 'amber'
-  readonly value: ReactNode
-  readonly label: ReactNode
-}) {
-  return (
-    <div className="text-right">
-      <div
-        className={
-          tone === 'amber'
-            ? 'font-display text-xl font-bold text-amber-400 tabular-nums sm:text-2xl'
-            : 'font-display text-xl font-bold text-white tabular-nums sm:text-2xl'
-        }
-      >
-        {value}
-      </div>
-      <div
-        className={
-          variant === 'tiny-label'
-            ? 'text-forest-300 text-[10px] sm:text-xs'
-            : 'text-forest-300 text-xs'
-        }
-      >
-        {label}
-      </div>
-    </div>
-  )
-}
-
 /** A link in the band's right slot. */
 export function BandLink({
   to,

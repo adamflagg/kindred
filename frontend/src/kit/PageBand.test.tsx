@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import { entries } from './registry/chrome'
-import { BackBand, BandLink, BandStat, BandText, PageBand, PageBandFrame } from './PageBand'
+import { BackBand, BandLink, BandText, PageBand, PageBandFrame } from './PageBand'
 
 const set = (s: string) => new Set(s.split(/\s+/).filter(Boolean))
 const classSet = (el: Element) => set(el.getAttribute('class') ?? '')
@@ -117,26 +117,6 @@ describe('PageBand (page-head capture)', () => {
     expect(screen.getByText('row')).toBeTruthy()
   })
 
-  it('BandStat: white/amber value classes; tiny-label vs xs-label label classes', () => {
-    const { container, rerender } = render(
-      <BandStat variant="tiny-label" tone="white" value={12} label="campers" />
-    )
-    const root = container.firstElementChild!
-    expectIcon(root, 'text-right')
-    expectIcon(
-      root.children[0]!,
-      'font-display text-xl font-bold text-white tabular-nums sm:text-2xl'
-    )
-    expectClasses(root.children[1]!, 'text-forest-300 text-[10px] sm:text-xs')
-    rerender(<BandStat variant="xs-label" tone="amber" value={3} label="cabin" />)
-    const next = container.firstElementChild!
-    expectClasses(
-      next.children[0]!,
-      'font-display text-xl font-bold text-amber-400 tabular-nums sm:text-2xl'
-    )
-    expectClasses(next.children[1]!, 'text-forest-300 text-xs')
-  })
-
   it('BandLink: forest-200 text-sm whitespace-nowrap hover:underline Link with title', () => {
     render(
       <MemoryRouter>
@@ -183,7 +163,7 @@ describe('PageBand (page-head capture)', () => {
 
 describe('chrome registry (PageBand)', () => {
   it('every chrome export from PageBand.tsx has a registry entry with family page-head', () => {
-    const exported = ['PageBand', 'PageBandFrame', 'BandStat', 'BandLink', 'BandText', 'BackBand']
+    const exported = ['PageBand', 'PageBandFrame', 'BandLink', 'BandText', 'BackBand']
     for (const name of exported) {
       const found = entries.filter((e) => e.export === name)
       expect(found.length, name).toBeGreaterThan(0)
