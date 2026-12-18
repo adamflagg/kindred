@@ -65,6 +65,13 @@ describe('normalisedHtml', () => {
     for (const [x, y] of pairs) expect(normalisedHtml(el(x))).not.toBe(normalisedHtml(el(y)))
   })
 
+  it('does not collapse non-breaking or other unicode spaces', () => {
+    expect(normalisedHtml(el('<b>a\u00a0\u00a0b</b>'))).not.toBe(normalisedHtml(el('<b>a b</b>')))
+    expect(normalisedHtml(el('<b>a\u00a0b</b>'))).not.toBe(normalisedHtml(el('<b>a b</b>')))
+    expect(normalisedHtml(el('<b>a\u202fb</b>'))).not.toBe(normalisedHtml(el('<b>a b</b>')))
+    expect(normalisedHtml(el('<b>a  b</b>'))).toBe(normalisedHtml(el('<b>a b</b>')))
+  })
+
   it('keeps whitespace verbatim where it renders', () => {
     expect(normalisedHtml(el('<pre>a  b</pre>'))).not.toBe(normalisedHtml(el('<pre>a b</pre>')))
     expect(normalisedHtml(el('<div class="whitespace-pre-wrap"><span>a  b</span></div>'))).not.toBe(

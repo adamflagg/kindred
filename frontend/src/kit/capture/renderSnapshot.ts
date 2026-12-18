@@ -10,6 +10,11 @@ export interface NormaliseOptions {
 /** React 18 (`:r1:`), 19.1 (`«r1»`) and 19.2+ (`_r_1_`) useId shapes. */
 export const GENERATED_ID = /:r[0-9a-z]+:|«r[0-9a-z]+»|_r_[0-9a-z]+_/g
 
+/** HTML/CSS document whitespace only. JS `\s` also matches nbsp and other unicode
+ *  spaces, which CSS never collapses, so it must not be used here. */
+const DOC_WS = /[ \t\n\r\f]+/
+const DOC_WS_G = /[ \t\n\r\f]+/g
+
 const VOID = new Set([
   'area',
   'base',
@@ -75,7 +80,7 @@ function liveState(el: Element): Array<[string, string]> {
 function rendersWhitespace(el: Element, inherited: boolean): boolean {
   if (inherited || PRE_TAGS.has(el.localName)) return true
   const cls = el.getAttribute('class')
-  return (cls?.split(/\s+/) ?? []).some((t) => PRE_CLASSES.has(t))
+  return (cls?.split(DOC_WS) ?? []).some((t) => PRE_CLASSES.has(t))
 }
 
 function openTag(el: Element, ctx: Ctx): string {
@@ -84,11 +89,11 @@ function openTag(el: Element, ctx: Ctx): string {
     if (ctx.drop.has(a.name)) continue
     let value = a.value
     if (a.name === 'class') {
-      const tokens = Array.from(new Set(value.split(/\s+/).filter(Boolean))).sort()
+      const tokens = Array.from(new Set(value.split(DOC_WS).filter(Boolean))).sort()
       if (tokens.length === 0) continue
       value = tokens.join(' ')
     } else if (a.name === 'style') {
-      value = value.replace(/\s+/g, ' ').trim()
+      value = value.replace(DOC_WS_G, ' ').replace(/^ | $/g, '')
     }
     attrs.push([a.name, value])
   }
@@ -108,7 +113,7 @@ function serialiseChildren(node: Node, ctx: Ctx, pre: boolean): string {
 function serialiseNode(node: Node, ctx: Ctx, pre: boolean): string {
   if (node.nodeType === Node.TEXT_NODE) {
     const text = node.textContent ?? ''
-    return escText(pre ? text : text.replace(/\s+/g, ' '))
+    return escText(pre ? text : text.replace(DOC_WS_G, ' '))
   }
   if (node.nodeType !== Node.ELEMENT_NODE) return ''
   return serialiseElement(node as Element, ctx, pre)
