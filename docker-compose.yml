@@ -43,6 +43,9 @@ services:
       - TZ=${TZ:-America/Los_Angeles}
       - GITHUB_FEEDBACK_TOKEN=${GITHUB_FEEDBACK_TOKEN:-}
       - GITHUB_FEEDBACK_REPO=${GITHUB_FEEDBACK_REPO:-}
+      # Comma-separated origins PocketBase answers (its --origins flag).
+      # Unset or empty: PocketBase answers every origin, as before.
+      - POCKETBASE_ALLOWED_ORIGINS=${POCKETBASE_ALLOWED_ORIGINS:-}
     healthcheck:
       test: [CMD, /usr/local/bin/healthcheck, "http://127.0.0.1:8090/api/health"]
       interval: 10s
