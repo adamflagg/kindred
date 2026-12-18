@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import { SplitPane } from '../../../kit/SplitPane'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
+import { IconTile } from '../../../kit/Tiles'
 import { useLocation, useNavigate } from 'react-router'
 import { AlertCircle, MapPin } from 'lucide-react'
 import { SUB_TABS, SUB_TAB_TO_CATEGORY, getActiveSubTab, geoBasePath } from '../geoConstants'
@@ -141,77 +142,24 @@ export function GeoManagementPage() {
           <>
             {/* Stat summary cards */}
             <div className="grid grid-cols-2 gap-3">
-              <button
-                data-testid="stat-unresolved"
+              <IconTile
+                variant="toggle"
+                icon={AlertCircle}
+                label="Unresolved"
+                value={nonCanonicalsCount}
+                alert={nonCanonicalsCount > 0 ? 'red' : null}
                 onClick={() => setNonCanonicalsOpen((prev) => !prev)}
-                className={`flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all ${
-                  nonCanonicalsCount > 0
-                    ? 'bg-red-50 ring-1 ring-red-200 dark:bg-red-950/30 dark:ring-red-800'
-                    : 'bg-muted/50'
-                }`}
-              >
-                <div
-                  className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${
-                    nonCanonicalsCount > 0 ? 'bg-red-100 dark:bg-red-900/50' : 'bg-background'
-                  }`}
-                >
-                  <AlertCircle
-                    className={`h-5 w-5 ${
-                      nonCanonicalsCount > 0
-                        ? 'text-red-600 dark:text-red-400'
-                        : 'text-muted-foreground'
-                    }`}
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-muted-foreground text-xs tracking-wide uppercase">
-                    Unresolved
-                  </p>
-                  <p
-                    className={`text-lg font-semibold ${
-                      nonCanonicalsCount > 0 ? 'text-red-700 dark:text-red-300' : ''
-                    }`}
-                  >
-                    {nonCanonicalsCount}
-                  </p>
-                </div>
-              </button>
-
-              <button
-                data-testid="stat-missing-coords"
+                testId="stat-unresolved"
+              />
+              <IconTile
+                variant="toggle"
+                icon={MapPin}
+                label="Missing Coords"
+                value={coordsCount}
+                alert={coordsCount > 0 ? 'amber' : null}
                 onClick={() => setCoordsOpen((prev) => !prev)}
-                className={`flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all ${
-                  coordsCount > 0
-                    ? 'bg-amber-50 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800'
-                    : 'bg-muted/50'
-                }`}
-              >
-                <div
-                  className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${
-                    coordsCount > 0 ? 'bg-amber-100 dark:bg-amber-900/50' : 'bg-background'
-                  }`}
-                >
-                  <MapPin
-                    className={`h-5 w-5 ${
-                      coordsCount > 0
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-muted-foreground'
-                    }`}
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-muted-foreground text-xs tracking-wide uppercase">
-                    Missing Coords
-                  </p>
-                  <p
-                    className={`text-lg font-semibold ${
-                      coordsCount > 0 ? 'text-amber-700 dark:text-amber-300' : ''
-                    }`}
-                  >
-                    {coordsCount}
-                  </p>
-                </div>
-              </button>
+                testId="stat-missing-coords"
+              />
             </div>
 
             {/* Collapsible sections */}
