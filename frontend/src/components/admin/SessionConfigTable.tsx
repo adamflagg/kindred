@@ -439,7 +439,7 @@ export function SessionConfigTable() {
     )
   }
 
-  const queryError = sessionsError || gradeError || thresholdError || budgetError || factsError
+  const queryError = sessionsError ?? gradeError ?? thresholdError ?? budgetError ?? factsError
   if (queryError) {
     return (
       <div className="flex items-center justify-center py-8 text-red-600 dark:text-red-400">
