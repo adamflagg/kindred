@@ -454,8 +454,8 @@ export function PopulateFromPreviousYear() {
               <AlertTriangle className="mr-1 inline h-3 w-3" />
               Not imported, set these fees in the table below:
               <ul className="text-muted-foreground mt-1 ml-5 list-disc text-xs">
-                {preview.priceSkipped.map((s) => (
-                  <li key={s.sessionName}>
+                {preview.priceSkipped.map((s, i) => (
+                  <li key={`${i}:${s.sessionName}`}>
                     {s.sessionName}: {s.reason}
                   </li>
                 ))}

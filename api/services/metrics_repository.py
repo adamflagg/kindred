@@ -539,8 +539,8 @@ class MetricsRepository:
         """The price of each priced session of the year, keyed by cm_id (#3048).
 
         An AG session's price is its parent's (``inherit_ag_fees``). PocketBase stores a blank number as 0, so a 0
-        (or no value) is "no price entered" and the session is
-        absent: the forecast shows no revenue for it rather than a revenue of 0. A failed read is logged and reads
+        (or no value) is "no price entered" and the session is absent: the forecast shows no revenue for it
+        rather than a revenue of 0. A failed read is logged and reads
         as no prices (no revenue), as ``fetch_budget_config`` does, so the forecast still answers.
         """
         try:
