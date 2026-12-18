@@ -60,11 +60,41 @@ function AlsoBold({ text, terms }: { text: string; terms: readonly string[] }) {
   return <>{parts}</>
 }
 
+/** The note marks the kit captured from call sites that drew their own (kit capture C1, provisional). */
+export type DefRefLook = 'kit' | 'em80' | 'chartTitle' | 'onPrimary' | 'onForestBand'
+
+const DEF_REF_LOOK: Readonly<Record<Exclude<DefRefLook, 'kit'>, string>> = {
+  em80: 'text-[0.8em]',
+  chartTitle: 'ml-0.5 text-[0.6em]',
+  onPrimary:
+    'static ml-px align-super text-[0.72em] leading-[0] font-medium tabular-nums opacity-75',
+  onForestBand: 'text-forest-200 ml-px align-[4px] text-[9px] leading-none font-bold',
+}
+
 /**
  * A figure's note number, beside its label: "Decided ¹" (§12: 0.72em, raised, 500). `title` carries
  * the note's words, so the mark explains itself without a trip to the notes.
  */
-export function DefRef({ n, title }: { n: number; title?: string | undefined }) {
+export function DefRef({
+  n,
+  title,
+  look = 'kit',
+}: {
+  n: number
+  title?: string | undefined
+  look?: DefRefLook
+}) {
+  if (look !== 'kit') {
+    return (
+      <sup
+        aria-hidden={look === 'chartTitle' ? true : undefined}
+        className={DEF_REF_LOOK[look]}
+        title={title}
+      >
+        {n}
+      </sup>
+    )
+  }
   return (
     <sup className={title ? `${KIT_SUP} cursor-help` : KIT_SUP} title={title}>
       {n}

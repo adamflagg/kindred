@@ -221,3 +221,31 @@ describe('DefinitionNotes: extra bold terms (ux3 statistics-7)', () => {
     ])
   })
 })
+
+describe('DefRef captured looks', () => {
+  it.each([
+    ['em80', 'text-[0.8em]'],
+    ['chartTitle', 'ml-0.5 text-[0.6em]'],
+    [
+      'onPrimary',
+      'static ml-px align-super text-[0.72em] leading-[0] font-medium tabular-nums opacity-75',
+    ],
+    ['onForestBand', 'text-forest-200 ml-px align-[4px] text-[9px] leading-none font-bold'],
+  ] as const)('%s draws its exact sup', (look, classes) => {
+    const { container } = render(<DefRef n={1} look={look} />)
+    expect(container.querySelector('sup')?.className).toBe(classes)
+  })
+
+  it('chartTitle is aria-hidden', () => {
+    const { container } = render(<DefRef n={2} look="chartTitle" />)
+    expect(container.querySelector('sup')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('the kit look keeps KIT_SUP and cursor-help with a title', () => {
+    const { container } = render(<DefRef n={2} title="Words" />)
+    const sup = container.querySelector('sup')
+    expect(sup).toHaveClass('text-muted-foreground', 'cursor-help')
+    expect(sup).toHaveAttribute('title', 'Words')
+    expect(sup).not.toHaveAttribute('aria-hidden')
+  })
+})

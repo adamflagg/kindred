@@ -1,9 +1,19 @@
 import { ChevronDown, Copy, Download } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
+import { BUTTON_LOOK } from './buttonLooks'
+import { DefRef } from './DefinitionNotes'
 import { KIT_BTN_CSV } from './tokens'
 
 const ICON = 'text-muted-foreground h-3.5 w-3.5 flex-none'
+
+/**
+ * The looks the kit captured from call sites that drew their own download button (kit capture C1,
+ * provisional): `kit` is the designed button; the rest render the raw DOM exactly, so the C2 merge
+ * can fold them into it.
+ */
+export type CsvLook =
+  'kit' | 'ghostLabel' | 'ghostIcon' | 'mutedPill' | 'primaryNote' | 'hhDownload'
 
 /**
  * Download CSV (design-language §4; kit CF.csv): the small 26px button, the same on every page and
@@ -17,12 +27,20 @@ export function CsvButton({
   label = 'Download CSV',
   title,
   disabled = false,
+  look = 'kit',
+  className,
+  note,
 }: {
   readonly onDownload: () => void
   readonly menu?: ReactNode
   readonly label?: string
   readonly title?: string
   readonly disabled?: boolean
+  readonly look?: CsvLook
+  /** Placement only, captured looks only. */
+  readonly className?: string
+  /** `primaryNote` only: the footnote number beside the label. */
+  readonly note?: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
@@ -45,6 +63,57 @@ export function CsvButton({
     }
   }, [open])
 
+  if (look === 'ghostLabel') {
+    return (
+      <button onClick={onDownload} className={BUTTON_LOOK.lodgeGhostIconText} title={title}>
+        <Download className="h-4 w-4" />
+        <span className="hidden sm:inline">{label}</span>
+      </button>
+    )
+  }
+  if (look === 'ghostIcon') {
+    return (
+      <button onClick={onDownload} className={BUTTON_LOOK.lodgeGhostIcon} title={title}>
+        <Download className="h-4 w-4" />
+      </button>
+    )
+  }
+  if (look === 'mutedPill') {
+    return (
+      <button
+        onClick={onDownload}
+        className={`${BUTTON_LOOK.mutedPill} ${className}`}
+        title={title}
+      >
+        <Download className="h-4 w-4" />
+        <span>{label}</span>
+      </button>
+    )
+  }
+  if (look === 'primaryNote') {
+    return (
+      <button
+        onClick={onDownload}
+        disabled={disabled}
+        className={BUTTON_LOOK.solidCsv}
+        title={title}
+      >
+        <Download className="h-4 w-4" />
+        <span>
+          {label}
+          {note !== undefined && <DefRef n={note} look="onPrimary" />}
+        </span>
+      </button>
+    )
+  }
+  if (look === 'hhDownload') {
+    return (
+      <button type="button" className={BUTTON_LOOK.hhButton} onClick={onDownload}>
+        <Download className="h-3.5 w-3.5" />
+        {label}
+      </button>
+    )
+  }
   if (!hasMenu) {
     return (
       <button
