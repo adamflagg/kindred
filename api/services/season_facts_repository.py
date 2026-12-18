@@ -131,6 +131,10 @@ class SeasonFactsRepository:
             for r in sorted(rows, key=lambda r: int(r.cm_id))
         ]
 
+    async def fetch_session_types(self, year: int) -> dict[int, str]:
+        """Each camp_sessions row's session_type by cm_id (the carry-over expands a teen program's fee over these)."""
+        return {int(r.cm_id): str(getattr(r, "session_type", "") or "") for r in await self._session_rows(year)}
+
     async def write_prices(self, year: int, prices: Sequence[SessionPrice]) -> None:
         """Write only the three price fields on each named row (blank is stored as 0). Never checks the lock or
         the rows: the service does."""
