@@ -1,3 +1,4 @@
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useState } from 'react'
 import { Chip } from '../../../kit/Chip'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -21,15 +22,7 @@ import { mergeDescriptions, roleEditImpact, roleHolders, type UserLike } from '.
 import { pbErrorText } from './pbErrorText'
 import { UserAvatar } from './UserAvatar'
 import { CanDoArea, CanDoItem } from './CanDo'
-import {
-  BTN_GHOST_SM,
-  BTN_PRIMARY_MD,
-  BTN_PRIMARY_SM,
-  OK_TEXT,
-  SECTION_COUNT,
-  SECTION_HEAD,
-  WARN_TEXT,
-} from './styles'
+import { OK_TEXT, SECTION_COUNT, SECTION_HEAD, WARN_TEXT } from './styles'
 import type { UsersPageProps } from './types'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 
@@ -219,7 +212,7 @@ function DrawerBody({
               </ul>
               <button
                 type="button"
-                className={`${BTN_GHOST_SM} mt-1.5 -ml-2.5 !text-[13px]`}
+                className={`${BUTTON_LOOK.quietSm13} mt-1.5 -ml-2.5`}
                 onClick={() => url.setRole(role.id)}
               >
                 <UsersIcon className="h-4 w-4" />
@@ -250,7 +243,11 @@ function DrawerBody({
           )}
         </section>
         {isAdmin && (
-          <button type="button" className={`${BTN_PRIMARY_MD} self-start`} onClick={startEdit}>
+          <button
+            type="button"
+            className={`${BUTTON_LOOK.lodgePrimary13} self-start`}
+            onClick={startEdit}
+          >
             <Pencil className="h-3.5 w-3.5" />
             Edit role
           </button>
@@ -486,14 +483,14 @@ function DrawerBody({
               <button
                 type="button"
                 disabled={busy}
-                className={`${BTN_PRIMARY_SM} !bg-rose-700 !text-white dark:!bg-rose-300 dark:!text-rose-950`}
+                className={BUTTON_LOOK.dangerSm}
                 onClick={() => deleteMutation.mutate(role.id)}
               >
                 Delete role
               </button>
               <button
                 type="button"
-                className={BTN_GHOST_SM}
+                className={BUTTON_LOOK.quietSm}
                 onClick={() => setConfirmDelete(false)}
               >
                 Keep it
@@ -543,14 +540,14 @@ function DrawerBody({
             </div>
           )}
           <div className="flex justify-end gap-1.5">
-            <button type="button" onClick={cancel} className={BTN_GHOST_SM}>
+            <button type="button" onClick={cancel} className={BUTTON_LOOK.quietSm}>
               {isNew ? 'Cancel' : 'Discard'}
             </button>
             <button
               type="button"
               onClick={onSave}
               disabled={!ok || busy}
-              className={BTN_PRIMARY_SM}
+              className={BUTTON_LOOK.solidSm}
             >
               <Check className="h-3.5 w-3.5" />
               {isNew ? 'Create role' : 'Save changes'}

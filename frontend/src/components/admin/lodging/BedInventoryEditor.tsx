@@ -13,12 +13,12 @@
  * rows wrapped. The add control sits in the same wrap so the whole inventory
  * reads as one assembled set, which is what it is.
  */
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { BED_TYPES, bedTypeLabel, type BedInventory, type BedType } from '../../../types/beds'
 import { NativeSelect } from '../../../kit/NativeSelect'
-import { BUTTON_SECONDARY } from './lodgingStyles'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 
 export interface BedInventoryEditorProps {
@@ -117,7 +117,7 @@ export function BedInventoryEditor({ beds, onChange }: BedInventoryEditorProps) 
             </option>
           ))}
         </NativeSelect>
-        <button type="button" onClick={addBed} className={`${BUTTON_SECONDARY} px-2.5 py-1`}>
+        <button type="button" onClick={addBed} className={BUTTON_LOOK.outlineMdTight}>
           <Plus className="h-3.5 w-3.5" />
           Add bed
         </button>

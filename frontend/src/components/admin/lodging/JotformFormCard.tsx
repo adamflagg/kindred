@@ -16,13 +16,14 @@
  * mapping and never show it.
  */
 import { Checkbox } from '../../../kit/Checkbox'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useState } from 'react'
 
 import { useJotformPull, useSaveJotformForm } from '../../../hooks/useJotformAdmin'
 import type { JotformFormRowData } from '../../../types/jotform'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { JOTFORM_ROLE_LABELS } from './jotformRoles'
-import { AMBER_NOTE, BUTTON_PRIMARY, FIELD, LABEL, SECTION } from './lodgingStyles'
+import { AMBER_NOTE, FIELD, LABEL, SECTION } from './lodgingStyles'
 import { Card } from '../../../kit/CardSurface'
 import { Chip } from '../../../kit/Chip'
 
@@ -238,7 +239,7 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
         </span>
         <button
           type="button"
-          className={BUTTON_PRIMARY}
+          className={BUTTON_LOOK.solidMd}
           disabled={busy || formRef.trim() === ''}
           onClick={() => {
             void saveAndPull()

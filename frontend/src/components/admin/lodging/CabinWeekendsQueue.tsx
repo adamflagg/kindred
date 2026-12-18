@@ -8,12 +8,12 @@
  * component adds only the stale-rows toggle, defaulted hidden per the
  * approved design.
  */
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useState } from 'react'
 
 import { useSessionAttributionQueue } from '../../../hooks/useSessionAttributionQueue'
 import type { SessionAttributionQueueItem } from '../../../hooks/useSessionAttributionQueue'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { BUTTON_SECONDARY } from './lodgingStyles'
 import { SessionAttributionRow } from './SessionAttributionRow'
 
 const NOTHING_WAITING = 'No cabins are waiting on a weekend.'
@@ -81,7 +81,7 @@ export function CabinWeekendsQueue() {
                   onClick={() => {
                     setShowStale((current) => !current)
                   }}
-                  className={BUTTON_SECONDARY}
+                  className={BUTTON_LOOK.outlineMd}
                 >
                   {showStale ? 'Hide outdated' : `Show ${String(staleCount)} outdated`}
                 </button>

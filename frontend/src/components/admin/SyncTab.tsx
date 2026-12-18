@@ -1,3 +1,4 @@
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 import { Card } from '../../kit/CardSurface'
 import { Chip } from '../../kit/Chip'
 import { Spinner, SpinnerRing } from '../../kit/States'
@@ -635,7 +636,7 @@ export function SyncTab() {
                 <button
                   onClick={() => cancelRunningSync.mutate()}
                   disabled={cancelRunningSync.isPending}
-                  className="btn-secondary w-full lg:w-auto"
+                  className={`${BUTTON_LOOK.lodgeSecondary} w-full lg:w-auto`}
                   title="Cancel the currently running sync"
                 >
                   {cancelRunningSync.isPending ? (
@@ -662,7 +663,7 @@ export function SyncTab() {
                     })
                   }}
                   disabled={unifiedSync.isPending}
-                  className="btn-primary w-full min-w-[130px] lg:w-auto"
+                  className={`${BUTTON_LOOK.lodgePrimary} w-full min-w-[130px] lg:w-auto`}
                 >
                   {unifiedSync.isPending ? (
                     <>
@@ -684,7 +685,7 @@ export function SyncTab() {
                     })
                   }}
                   disabled={runPhaseSync.isPending}
-                  className="btn-primary w-full min-w-[130px] lg:w-auto"
+                  className={`${BUTTON_LOOK.lodgePrimary} w-full min-w-[130px] lg:w-auto`}
                 >
                   {runPhaseSync.isPending ? (
                     <>
@@ -874,7 +875,7 @@ export function SyncTab() {
                   duration: 3000,
                 })
               }}
-              className="btn-ghost text-sm"
+              className={BUTTON_LOOK.lodgeGhostSm}
               title="Clear cached data and force refresh from server"
             >
               <RefreshCw className="h-4 w-4" />

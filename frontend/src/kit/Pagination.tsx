@@ -4,7 +4,7 @@
  * kept generic: the labels for the two ends and the rows-per-page choices are
  * props, and it renders nothing when there is nothing to page.
  *
- * Buttons are the secondary button (lodgingStyles.ts BUTTON_SECONDARY), sized
+ * Buttons are the secondary button (buttonLooks.ts BUTTON_LOOK.outlineMd), sized
  * down; the current page takes the primary fill.
  */
 import { BAR, PAGE_BUTTON, PAGER_BUTTON, PAGER_BUTTON_CURRENT, pageWindow } from './paginationParts'

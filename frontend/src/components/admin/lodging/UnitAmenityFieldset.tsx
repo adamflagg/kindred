@@ -15,6 +15,7 @@
  * assertion over the whole set.
  */
 import { Checkbox } from '../../../kit/Checkbox'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 
@@ -27,7 +28,7 @@ import type {
 import { shareabilityDrift } from './shareabilityDrift'
 import { AMENITY_FLAGS, type UnitAmenities } from './unitAmenities'
 import { NativeSelect } from '../../../kit/NativeSelect'
-import { ACTION_LINK, BUTTON_SECONDARY, FIELD, LABEL } from './lodgingStyles'
+import { FIELD, LABEL } from './lodgingStyles'
 
 /**
  * How each classification is said in a sentence, so the advisory reads as
@@ -202,7 +203,7 @@ export function UnitAmenityFieldset({
                 DISABLED IS THE ORDINARY STATE, not an edge case: nine of the
                 ten groups on site already cover every room under their parent,
                 so there is usually nothing left to add. It takes
-                BUTTON_SECONDARY's own `disabled:opacity-50` — the admin form's
+                BUTTON_LOOK.outlineMd's own `disabled:opacity-50` — the admin form's
                 idiom — and deliberately NOT opacity-40, which the weekend
                 board reserves for its refusal signal. */}
             <li className="inline-flex items-center gap-1.5">
@@ -231,7 +232,7 @@ export function UnitAmenityFieldset({
                 onClick={() => {
                   if (selectedPeer !== '') onAddSharePeer(selectedPeer)
                 }}
-                className={`${BUTTON_SECONDARY} px-2.5 py-1`}
+                className={BUTTON_LOOK.outlineMdTight}
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add room
@@ -249,7 +250,7 @@ export function UnitAmenityFieldset({
               No other room shares this bathroom, so nothing is shared.{' '}
               <button
                 type="button"
-                className={ACTION_LINK}
+                className={BUTTON_LOOK.actionLink}
                 onClick={() => {
                   onChange({ ...value, bathroom_group: '' })
                 }}

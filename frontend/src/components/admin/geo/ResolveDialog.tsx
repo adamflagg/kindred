@@ -11,6 +11,7 @@
  *   Lat/lng input fields for adding coordinates to an existing canonical.
  */
 
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Search, Plus, MapPin } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
@@ -204,7 +205,7 @@ export function ResolveDialog({
 
           <div className="flex justify-end pt-2">
             <button
-              className="btn-primary px-4 py-2 text-sm"
+              className={BUTTON_LOOK.lodgePrimaryMd}
               onClick={() => void handleSaveCoords()}
               disabled={coordsSaveDisabled}
             >
@@ -315,7 +316,7 @@ export function ResolveDialog({
             </button>
 
             <button
-              className="btn-primary px-4 py-2 text-sm"
+              className={BUTTON_LOOK.lodgePrimaryMd}
               onClick={() => void handleSaveMapping()}
               disabled={!selectedEntry || createOverride.isPending}
             >
@@ -374,14 +375,11 @@ export function ResolveDialog({
           </div>
 
           <div className="flex justify-end gap-3 pt-2">
-            <button
-              className="btn-ghost px-4 py-2 text-sm"
-              onClick={() => setShowCreateForm(false)}
-            >
+            <button className={BUTTON_LOOK.lodgeGhostMd} onClick={() => setShowCreateForm(false)}>
               Back
             </button>
             <button
-              className="btn-primary px-4 py-2 text-sm"
+              className={BUTTON_LOOK.lodgePrimaryMd}
               onClick={() => void handleCreateNew()}
               disabled={!newCanonicalName.trim() || createOverride.isPending}
             >

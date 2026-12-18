@@ -10,6 +10,7 @@
  * member_units is multi-valued: one member is an atomic room, two or more
  * denote a merge.
  */
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -22,7 +23,6 @@ import { deleteLodgingAlias } from '../../../services/lodgingCrud'
 import type { LodgingAliasRecord } from '../../../types/lodging'
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { ACTION_LINK, BUTTON_PRIMARY } from './lodgingStyles'
 import { formatAliasYears } from './aliasRules'
 import { LodgingAliasForm } from './LodgingAliasForm'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
@@ -133,7 +133,7 @@ export function LodgingAliasesPanel() {
           onClick={() => {
             setEditing('new')
           }}
-          className={`${BUTTON_PRIMARY} flex-shrink-0`}
+          className={`${BUTTON_LOOK.solidMd} flex-shrink-0`}
         >
           <Plus className="h-4 w-4" />
           New alias
@@ -242,7 +242,7 @@ export function LodgingAliasesPanel() {
                               setEditing(alias)
                             }}
                             aria-label={`Edit ${alias.alias_string}`}
-                            className={`text-primary mr-3 ${ACTION_LINK}`}
+                            className={`${BUTTON_LOOK.actionLinkPrimary} mr-3`}
                           >
                             Edit
                           </button>
@@ -250,7 +250,7 @@ export function LodgingAliasesPanel() {
                             type="button"
                             onClick={() => void handleDelete(alias)}
                             aria-label={`Delete ${alias.alias_string}`}
-                            className={`text-muted-foreground hover:text-foreground ${ACTION_LINK}`}
+                            className={BUTTON_LOOK.actionLinkMuted}
                           >
                             Delete
                           </button>

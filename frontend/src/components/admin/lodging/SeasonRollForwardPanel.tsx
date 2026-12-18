@@ -17,6 +17,7 @@
  * there is no exclusion step for that, because inventing one here would be a
  * second way to express a state the registry already has.
  */
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 import { useState } from 'react'
@@ -27,7 +28,6 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { invalidateLodgingRegistryQueries, queryKeys } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { Spinner } from '../../../kit/States'
-import { BUTTON_PRIMARY, BUTTON_SECONDARY } from './lodgingStyles'
 import { Card } from '../../../kit/CardSurface'
 
 type FetchWithAuth = (url: string, options?: RequestInit) => Promise<Response>
@@ -196,7 +196,7 @@ export function SeasonRollForwardPanel() {
                 }}
                 aria-expanded={expanded}
                 aria-controls={UNIT_CODES_ID}
-                className={BUTTON_SECONDARY}
+                className={BUTTON_LOOK.outlineMd}
               >
                 Details
                 {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -231,7 +231,7 @@ export function SeasonRollForwardPanel() {
                 // pending state would render "Carrying forward…" while still
                 // announcing "Carry N forward". The visible text already says
                 // everything the label did.
-                className={BUTTON_PRIMARY}
+                className={BUTTON_LOOK.solidMd}
               >
                 {applyMutation.isPending ? (
                   <>

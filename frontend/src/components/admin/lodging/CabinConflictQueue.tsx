@@ -16,6 +16,7 @@
  * the sync writes these rows on its own schedule rather than through a
  * mutation here.
  */
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import toast from '../../../kit/toast'
@@ -34,7 +35,6 @@ import {
   userDataOptions,
 } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { BUTTON_SECONDARY } from './lodgingStyles'
 import { Card } from '../../../kit/CardSurface'
 
 const NOTHING_WAITING = 'No cabin conflicts.'
@@ -111,7 +111,7 @@ export function CabinConflictQueue() {
                     type="button"
                     disabled={dismissing === item.id}
                     onClick={() => void handleDismiss(item)}
-                    className={BUTTON_SECONDARY}
+                    className={BUTTON_LOOK.outlineMd}
                   >
                     Dismiss
                   </button>

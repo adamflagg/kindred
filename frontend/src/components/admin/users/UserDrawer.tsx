@@ -1,3 +1,4 @@
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { useId, useState } from 'react'
 import { Chip } from '../../../kit/Chip'
 import { Check, Info, Lock } from 'lucide-react'
@@ -19,14 +20,7 @@ import {
 import { useSaveUserRoles } from './useSaveUserRoles'
 import { pbErrorText } from './pbErrorText'
 import { CanDoArea, CanDoItem, CanDoNothing } from './CanDo'
-import {
-  BTN_GHOST_SM,
-  BTN_PRIMARY_SM,
-  OK_TEXT,
-  SECTION_COUNT,
-  SECTION_HEAD,
-  WARN_TEXT,
-} from './styles'
+import { OK_TEXT, SECTION_COUNT, SECTION_HEAD, WARN_TEXT } from './styles'
 import type { UsersPageProps } from './types'
 
 interface UserDrawerProps {
@@ -353,14 +347,19 @@ function DrawerBody({
             </div>
           )}
           <div className="flex justify-end gap-1.5">
-            <button type="button" onClick={discard} disabled={!dirty} className={BTN_GHOST_SM}>
+            <button
+              type="button"
+              onClick={discard}
+              disabled={!dirty}
+              className={BUTTON_LOOK.quietSm}
+            >
               Discard
             </button>
             <button
               type="button"
               onClick={onSave}
               disabled={!dirty || save.isPending}
-              className={BTN_PRIMARY_SM}
+              className={BUTTON_LOOK.solidSm}
             >
               <Check className="h-3.5 w-3.5" />
               Save changes

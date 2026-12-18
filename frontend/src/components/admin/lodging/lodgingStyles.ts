@@ -34,17 +34,6 @@ export const LABEL = 'text-muted-foreground mb-1 block text-xs font-medium'
 export const SECTION =
   'border-border/60 text-muted-foreground mt-1 border-t pt-3 text-xs font-semibold tracking-wide uppercase first:mt-0 first:border-t-0 first:pt-0 sm:col-span-2'
 
-/** The one action that commits something. */
-export const BUTTON_PRIMARY =
-  'bg-primary text-primary-foreground shadow-lodge-sm inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-opacity disabled:opacity-50'
-
-/** Everything alongside it. */
-export const BUTTON_SECONDARY =
-  'border-border text-muted-foreground hover:text-foreground hover:bg-muted/50 inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50'
-
-/** An inline row action — Edit, Delete, Confirm. */
-export const ACTION_LINK = 'text-xs font-medium hover:underline'
-
 /** A one-line amber note, as the unit editors draw one. */
 export const AMBER_NOTE = 'text-xs text-amber-700 dark:text-amber-400'
 

@@ -1,3 +1,4 @@
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { Card } from '../../../kit/CardSurface'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, ChevronUp, Pencil, RotateCcw, ShieldAlert } from 'lucide-react'
@@ -24,7 +25,6 @@ import { ScreenLink } from './CanDo'
 import { HoldersPopover } from './HoldersPopover'
 import { UserDrawer } from './UserDrawer'
 import { Chip, ChipButton } from '../../../kit/Chip'
-import { BTN_GHOST_SM, BTN_PRIMARY_SM } from './styles'
 import type { UsersPageProps } from './types'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
@@ -213,7 +213,7 @@ function PermissionsBody({
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              className={BTN_PRIMARY_SM}
+                              className={BUTTON_LOOK.solidSm}
                               disabled={save.isPending}
                               onClick={() => commit(m)}
                             >
@@ -222,7 +222,7 @@ function PermissionsBody({
                             </button>
                             <button
                               type="button"
-                              className={BTN_GHOST_SM}
+                              className={BUTTON_LOOK.quietSm}
                               onClick={() => {
                                 setEditing(null)
                                 setRowError(null)
