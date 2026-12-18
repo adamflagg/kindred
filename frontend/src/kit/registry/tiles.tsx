@@ -1,6 +1,6 @@
-import { Clock } from 'lucide-react'
+import { Clock, MapPin } from 'lucide-react'
 
-import { StatTile } from '../Tiles'
+import { IconTile, StatTile } from '../Tiles'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -12,6 +12,9 @@ const CANCEL_VELOCITY = 'frontend/src/pages/metrics/trends/CancellationVelocityP
 const CANCEL = 'frontend/src/pages/metrics/registration/CancellationAnalysis.tsx'
 const WAITLIST = 'frontend/src/pages/metrics/registration/WaitlistAnalysis.tsx'
 const COMPARE = 'frontend/src/components/weekend/ScenarioCompareModal.tsx'
+const GEO_CARDS = 'frontend/src/components/metrics/geo/GeoSummaryCards.tsx'
+const SCENARIO = 'frontend/src/pages/ScenarioComparisonPage.tsx'
+const GEO_ADMIN = 'frontend/src/components/admin/geo/GeoManagementPage.tsx'
 const PUSH = 'frontend/src/components/weekend/PushWriteInsModal.tsx'
 
 function make(
@@ -20,12 +23,13 @@ function make(
   origin: string[],
   nearest: string[],
   note: string,
-  specimen: KitEntry['specimen']
+  specimen: KitEntry['specimen'],
+  exportName = 'StatTile'
 ): KitEntry {
   return {
     id,
     family: 'tile',
-    export: 'StatTile',
+    export: exportName,
     variant,
     status: 'provisional',
     origin,
@@ -108,6 +112,69 @@ export const entries: KitEntry[] = [
     ['tile.caps'],
     'caps tile with label and figure on one baseline row, optional truncating summary',
     () => <StatTile variant="caps-row" toneClass="" label="Added" value={2} summary="Oak, Pine" />
+  ),
+  make(
+    'tile.icon-side',
+    'side',
+    [GEO_CARDS],
+    ['tile.metric', 'tile.icon-top'],
+    'owner: the coloured icon chip is its unique value',
+    () => <IconTile variant="side" icon={MapPin} tint="blue" value="12" label="Cities" />,
+    'IconTile'
+  ),
+  make(
+    'tile.icon-name',
+    'side-name',
+    [GEO_CARDS],
+    ['tile.icon-side'],
+    '18px truncating name instead of a count',
+    () => (
+      <IconTile
+        variant="side-name"
+        icon={MapPin}
+        tint="primary"
+        name="Riverside Elementary"
+        label="9% of campers"
+      />
+    ),
+    'IconTile'
+  ),
+  make(
+    'tile.icon-top',
+    'top',
+    [SCENARIO],
+    ['tile.icon-side', 'tile.metric'],
+    '40px chip above a stat-card-value figure',
+    () => (
+      <IconTile
+        variant="top"
+        icon={MapPin}
+        chip="forest"
+        value="128"
+        label="Total Campers"
+        sub="all sessions"
+        trend="up"
+      />
+    ),
+    'IconTile'
+  ),
+  make(
+    'tile.icon-toggle',
+    'toggle',
+    [GEO_ADMIN],
+    ['tile.icon-side'],
+    'button; red/amber when non-zero, no card-lodge',
+    () => (
+      <IconTile
+        variant="toggle"
+        icon={MapPin}
+        label="Unresolved"
+        value={3}
+        alert="red"
+        onClick={() => undefined}
+      />
+    ),
+    'IconTile'
   ),
 ]
 

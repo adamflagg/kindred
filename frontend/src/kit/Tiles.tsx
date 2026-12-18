@@ -64,6 +64,85 @@ export type StatTileProps =
       readonly summary?: ReactNode
     }
 
+export type IconTint = 'blue' | 'emerald' | 'amber' | 'primary'
+export type IconChipTone = 'forest' | 'amber' | 'green' | 'red' | 'bark'
+export type IconTileProps =
+  | {
+      readonly variant: 'side'
+      readonly icon: TileIcon
+      readonly tint: IconTint
+      readonly value: ReactNode
+      readonly label: ReactNode
+    }
+  | {
+      readonly variant: 'side-name'
+      readonly icon: TileIcon
+      readonly tint: IconTint
+      readonly name: string
+      readonly label: ReactNode
+    }
+  | {
+      readonly variant: 'top'
+      readonly icon: TileIcon
+      readonly chip: IconChipTone
+      readonly value: ReactNode
+      readonly label: ReactNode
+      readonly sub?: ReactNode
+      readonly trend?: TrendDirection | undefined
+    }
+  | {
+      readonly variant: 'toggle'
+      readonly icon: TileIcon
+      readonly label: ReactNode
+      readonly value: ReactNode
+      readonly alert: 'red' | 'amber' | null
+      readonly onClick: () => void
+      readonly testId?: string
+    }
+
+const ICON_TINT = {
+  blue: { chip: 'rounded-lg bg-blue-500/10 p-2', icon: 'h-5 w-5 text-blue-500' },
+  emerald: { chip: 'rounded-lg bg-emerald-500/10 p-2', icon: 'h-5 w-5 text-emerald-500' },
+  amber: { chip: 'rounded-lg bg-amber-500/10 p-2', icon: 'h-5 w-5 text-amber-500' },
+  primary: { chip: 'bg-primary/10 rounded-lg p-2', icon: 'text-primary h-5 w-5' },
+} as const
+
+const FOREST_CHIP = 'bg-forest-100 dark:bg-forest-900/30 text-forest-600 dark:text-forest-400'
+const ICON_CHIP = {
+  forest: FOREST_CHIP,
+  amber: 'bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400',
+  green: FOREST_CHIP,
+  red: 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400',
+  bark: 'bg-bark-100 dark:bg-bark-800/30 text-bark-600 dark:text-bark-400',
+} as const
+
+const TOP_TREND_INK = {
+  up: 'text-forest-600',
+  down: 'text-red-600',
+  neutral: 'text-amber-600',
+} as const
+
+const TOGGLE_ALERT = {
+  red: {
+    box: 'bg-red-50 ring-1 ring-red-200 dark:bg-red-950/30 dark:ring-red-800',
+    chip: 'bg-red-100 dark:bg-red-900/50',
+    icon: 'text-red-600 dark:text-red-400',
+    value: 'text-red-700 dark:text-red-300',
+  },
+  amber: {
+    box: 'bg-amber-50 ring-1 ring-amber-200 dark:bg-amber-950/30 dark:ring-amber-800',
+    chip: 'bg-amber-100 dark:bg-amber-900/50',
+    icon: 'text-amber-600 dark:text-amber-400',
+    value: 'text-amber-700 dark:text-amber-300',
+  },
+} as const
+const TOGGLE_CALM = {
+  box: 'bg-muted/50',
+  chip: 'bg-background',
+  icon: 'text-muted-foreground',
+  value: '',
+} as const
+
 const TREND_ICON = { up: TrendingUp, down: TrendingDown, neutral: Minus } as const
 
 const TINTED = {
@@ -201,6 +280,97 @@ export function StatTile(props: StatTileProps) {
           </div>
           {summary !== undefined && <p className="truncate text-xs opacity-80">{summary}</p>}
         </div>
+      )
+    }
+  }
+}
+
+export function IconTile(props: IconTileProps) {
+  switch (props.variant) {
+    case 'side': {
+      const { icon: Icon, tint, value, label } = props
+      return (
+        <div className="card-lodge p-4">
+          <div className="flex items-center gap-3">
+            <div className={ICON_TINT[tint].chip}>
+              <Icon className={ICON_TINT[tint].icon} />
+            </div>
+            <div>
+              <div className="text-foreground text-2xl font-bold">{value}</div>
+              <div className="text-muted-foreground text-sm">{label}</div>
+            </div>
+          </div>
+        </div>
+      )
+    }
+    case 'side-name': {
+      const { icon: Icon, tint, name, label } = props
+      return (
+        <div className="card-lodge p-4">
+          <div className="flex items-center gap-3">
+            <div className={ICON_TINT[tint].chip}>
+              <Icon className={ICON_TINT[tint].icon} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-foreground truncate text-lg font-bold" title={name}>
+                {name}
+              </div>
+              <div className="text-muted-foreground text-sm">{label}</div>
+            </div>
+          </div>
+        </div>
+      )
+    }
+    case 'top': {
+      const { icon: Icon, chip, value, label, sub, trend } = props
+      const TrendIcon = trend ? TREND_ICON[trend] : null
+      return (
+        <div className="card-lodge p-4">
+          <div className="mb-2 flex items-start justify-between">
+            <div
+              className={`flex h-10 w-10 items-center justify-center rounded-xl ${ICON_CHIP[chip]}`}
+            >
+              <Icon className="h-5 w-5" />
+            </div>
+            {trend && TrendIcon && (
+              <div
+                className={`flex items-center gap-1 text-xs font-medium ${TOP_TREND_INK[trend]}`}
+              >
+                <TrendIcon className="h-3 w-3" />
+              </div>
+            )}
+          </div>
+          <div className="stat-card-value text-2xl">{value}</div>
+          <div className="text-muted-foreground mt-1 text-xs">{label}</div>
+          {sub && <div className="text-muted-foreground/70 mt-0.5 text-xs">{sub}</div>}
+        </div>
+      )
+    }
+    case 'toggle': {
+      const { icon: Icon, label, value, alert, onClick, testId } = props
+      const tone = alert ? TOGGLE_ALERT[alert] : TOGGLE_CALM
+      return (
+        <button
+          data-testid={testId}
+          onClick={onClick}
+          className={`flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all ${tone.box}`}
+        >
+          <div
+            className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg ${tone.chip}`}
+          >
+            <Icon className={`h-5 w-5 ${tone.icon}`} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-muted-foreground text-xs tracking-wide uppercase">{label}</p>
+            <p
+              className={
+                tone.value ? `text-lg font-semibold ${tone.value}` : 'text-lg font-semibold'
+              }
+            >
+              {value}
+            </p>
+          </div>
+        </button>
       )
     }
   }

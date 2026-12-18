@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { Clock } from 'lucide-react'
+import { Clock, MapPin } from 'lucide-react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { StatTile } from './Tiles'
+import { IconTile, StatTile } from './Tiles'
 
 function root(container: HTMLElement): HTMLElement {
   return container.firstElementChild as HTMLElement
@@ -215,5 +215,111 @@ describe('StatTile', () => {
     expect(screen.getByText('Oak, Pine').className).toBe('truncate text-xs opacity-80')
     rerender(<StatTile variant="caps-row" toneClass="tone-y" label="Added" value={0} />)
     expect(container.querySelector('p')).toBeNull()
+  })
+})
+
+describe('IconTile', () => {
+  it('side draws the tinted chip left of the figure', () => {
+    const { container } = render(
+      <IconTile variant="side" icon={MapPin} tint="blue" value="12" label="Cities" />
+    )
+    expect(root(container).className).toBe('card-lodge p-4')
+    const chip = container.querySelector('.rounded-lg') as HTMLElement
+    expect(chip.className).toBe('rounded-lg bg-blue-500/10 p-2')
+    expect(chip.querySelector('svg')?.getAttribute('class')).toContain('h-5 w-5 text-blue-500')
+    expect(screen.getByText('12').className).toBe('text-foreground text-2xl font-bold')
+    expect(screen.getByText('Cities').className).toBe('text-muted-foreground text-sm')
+  })
+
+  it('side-name truncates the name and titles it', () => {
+    const { container } = render(
+      <IconTile
+        variant="side-name"
+        icon={MapPin}
+        tint="primary"
+        name="Riverside Elementary"
+        label="9% of campers"
+      />
+    )
+    const name = screen.getByText('Riverside Elementary')
+    expect(name.className).toBe('text-foreground truncate text-lg font-bold')
+    expect(name.getAttribute('title')).toBe('Riverside Elementary')
+    expect((name.parentElement as HTMLElement).className).toBe('min-w-0')
+    expect(container.querySelector('.bg-primary\\/10')).not.toBeNull()
+  })
+
+  it('top maps green to the forest chip and neutral trend to amber', () => {
+    const { container } = render(
+      <IconTile
+        variant="top"
+        icon={MapPin}
+        chip="green"
+        value="128"
+        label="Total Campers"
+        sub="all sessions"
+        trend="neutral"
+      />
+    )
+    const chip = container.querySelector('.rounded-xl') as HTMLElement
+    expect(chip.className).toBe(
+      'flex h-10 w-10 items-center justify-center rounded-xl bg-forest-100 dark:bg-forest-900/30 text-forest-600 dark:text-forest-400'
+    )
+    const trend = container.querySelector('.text-amber-600') as HTMLElement
+    expect(trend.className).toBe('flex items-center gap-1 text-xs font-medium text-amber-600')
+    expect(screen.getByText('128').className).toBe('stat-card-value text-2xl')
+    expect(screen.getByText('Total Campers').className).toBe('text-muted-foreground mt-1 text-xs')
+    expect(screen.getByText('all sessions').className).toBe(
+      'text-muted-foreground/70 mt-0.5 text-xs'
+    )
+  })
+
+  it('toggle with alert red tints box, chip, icon and value; without alert uses bg-muted/50 and no value ink', () => {
+    const onClick = vi.fn()
+    const { container, rerender } = render(
+      <IconTile
+        variant="toggle"
+        icon={MapPin}
+        label="Unresolved"
+        value={3}
+        alert="red"
+        onClick={onClick}
+        testId="stat-x"
+      />
+    )
+    const button = screen.getByTestId('stat-x')
+    expect(button.className).toBe(
+      'flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all bg-red-50 ring-1 ring-red-200 dark:bg-red-950/30 dark:ring-red-800'
+    )
+    expect(container.querySelector('.bg-red-100')).not.toBeNull()
+    expect(container.querySelector('svg')?.getAttribute('class')).toBe(
+      'lucide lucide-map-pin h-5 w-5 text-red-600 dark:text-red-400'
+    )
+    expect(screen.getByText('3').className).toBe(
+      'text-lg font-semibold text-red-700 dark:text-red-300'
+    )
+    fireEvent.click(button)
+    expect(onClick).toHaveBeenCalledTimes(1)
+    rerender(
+      <IconTile
+        variant="toggle"
+        icon={MapPin}
+        label="Unresolved"
+        value={0}
+        alert={null}
+        onClick={onClick}
+        testId="stat-x"
+      />
+    )
+    expect(screen.getByTestId('stat-x').className).toBe(
+      'flex cursor-pointer items-center gap-3 rounded-xl p-3 text-left transition-all bg-muted/50'
+    )
+    expect(screen.getByText('0').className).toBe('text-lg font-semibold')
+  })
+
+  it('toggle has no type attribute', () => {
+    render(
+      <IconTile variant="toggle" icon={MapPin} label="L" value={1} alert={null} onClick={vi.fn()} />
+    )
+    expect(screen.getByRole('button').hasAttribute('type')).toBe(false)
   })
 })
