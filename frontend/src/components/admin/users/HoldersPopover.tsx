@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { RecordModel } from 'pocketbase'
 import { useOverlayEscape } from '../../../hooks/useOverlayEscape'
 import { useAnchoredOverlay } from '../../../kit/useAnchoredOverlay'
+import { PopoverCard } from '../../../kit/PopoverCard'
 import { UserAvatar } from './UserAvatar'
 import { grantedVia, permissionHolders } from './usersPageModel'
 import type { UsersPageData } from './types'
@@ -96,12 +97,11 @@ export function HoldersPopover({
   if (empty) return null
 
   return createPortal(
-    <div
+    <PopoverCard
+      variant="holders"
       ref={ref}
       data-testid="perm-holders"
-      className={`bg-card border-border fixed z-50 rounded-[10px] border p-1.5 shadow-lg ${
-        clipped ? 'invisible' : ''
-      }`}
+      invisible={clipped}
       style={{
         width: WIDTH,
         top: `${String(position?.top ?? -9999)}px`,
@@ -148,7 +148,7 @@ export function HoldersPopover({
           )
         })}
       </ul>
-    </div>,
+    </PopoverCard>,
     document.body
   )
 }

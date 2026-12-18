@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { FoldSection } from '../../kit/CardSurface'
 import { type ConfigSection, type ConfigWithMetadata } from '../../hooks/useSolverConfig'
 import { inferScaleType } from '../../utils/scaleContext'
+import { HoverTip, TipCard } from '../../kit/HoverTip'
 import {
   COMPONENT_MAP,
   inferComponentType,
   ImpactBadge,
   ScaleContextBar,
   ScaleTooltip,
-  PortalTooltip,
   TextInput,
   Info,
 } from './ConfigInputs'
@@ -80,15 +80,9 @@ export function SectionCard({
               )}
               {/* Existing tooltip */}
               {item.metadata?.tooltip && (
-                <PortalTooltip
-                  content={
-                    <div className="bg-popover text-popover-foreground border-border rounded-lg border p-3 text-sm leading-relaxed shadow-lg">
-                      {item.metadata.tooltip}
-                    </div>
-                  }
-                >
+                <HoverTip content={<TipCard>{item.metadata.tooltip}</TipCard>}>
                   <Info className="text-muted-foreground h-4 w-4 flex-shrink-0 cursor-help" />
-                </PortalTooltip>
+                </HoverTip>
               )}
             </div>
             {item.description && (

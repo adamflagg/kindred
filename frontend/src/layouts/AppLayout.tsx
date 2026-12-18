@@ -56,6 +56,8 @@ import { getProgramFromPath, getProgramHomeUrl } from '../utils/programUrls'
 import { pb } from '../lib/pocketbase'
 import { StaffGuideMenuItem } from '../help/StaffGuideMenuItem'
 import { VersionMenuRow } from '../components/VersionInfo'
+import { MenuPanel } from '../kit/MenuPanel'
+import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
 import { MANAGE_TABS, canSeeTab } from '../config/manageTabs'
 import { AidNavLinks } from '../components/camperships/shell/AidNavLinks'
 import { PROGRAM_BUTTONS } from '../config/programButtons'
@@ -317,10 +319,6 @@ export const AppLayout = () => {
     return location.pathname.includes(path)
   }
 
-  // The route you are on gets a subtle fill, as the bar's links used to.
-  const userMenuItemClass = (active: boolean) =>
-    `hover:bg-muted/50 text-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${active ? 'bg-muted/50' : ''}`
-
   return (
     <div className={`min-h-screen ${activeProgram === 'aid' ? '' : 'bg-background'}`}>
       {/* One sticky block: the admin preview strip (only while previewing) sits
@@ -373,35 +371,36 @@ export const AppLayout = () => {
                 </NavMenuTrigger>
 
                 {isProgramMenuOpen && (
-                  <div className="card-lodge shadow-lodge-lg animate-scale-in absolute top-full left-0 z-50 mt-2 w-52 p-2">
+                  <MenuPanel variant="nav-left">
                     {programButtons.map((btn) => {
                       const Icon = btn.icon
                       return (
                         <button
                           key={btn.program}
                           onClick={() => handleProgramSwitch(btn.program)}
-                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                          className={menuItemClass(
+                            'program',
                             activeProgram === btn.program ? btn.activeClass : btn.inactiveClass
-                          }`}
+                          )}
                         >
                           <Icon className="h-4 w-4" />
                           {btn.dropdownLabel}
                         </button>
                       )
                     })}
-                    <div className="bg-border my-2 h-px" />
+                    <div className={menuDividerClass('nav')} />
                     <button
                       onClick={() => {
                         clearProgram()
                         setIsProgramMenuOpen(false)
                         void navigate('/')
                       }}
-                      className="hover:bg-muted/50 text-muted-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors"
+                      className={menuItemClass('account-muted')}
                     >
                       <ChevronDown className="h-4 w-4 rotate-90" />
                       Switch Programs
                     </button>
-                  </div>
+                  </MenuPanel>
                 )}
               </div>
 
@@ -457,7 +456,7 @@ export const AppLayout = () => {
                   />
 
                   {isUserMenuOpen && (
-                    <div className="card-lodge shadow-lodge-lg animate-scale-in absolute top-full right-0 z-50 mt-2 w-64 p-2">
+                    <MenuPanel variant="nav-right">
                       {/* User info header */}
                       <NavMenuHead
                         avatar={
@@ -481,7 +480,7 @@ export const AppLayout = () => {
                       <Link
                         to="/user"
                         onClick={() => setIsUserMenuOpen(false)}
-                        className="hover:bg-muted/50 text-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors"
+                        className={menuItemClass('account')}
                       >
                         <Settings className={NAV_MENU_ICON} />
                         My Account
@@ -489,7 +488,10 @@ export const AppLayout = () => {
                       <Link
                         to="/users"
                         onClick={() => setIsUserMenuOpen(false)}
-                        className={userMenuItemClass(isActiveRoute('/users'))}
+                        className={menuItemClass(
+                          'account',
+                          isActiveRoute('/users') ? 'bg-muted/50' : undefined
+                        )}
                       >
                         <Users className={NAV_MENU_ICON} />
                         Users
@@ -498,7 +500,10 @@ export const AppLayout = () => {
                         <Link
                           to="/manage"
                           onClick={() => setIsUserMenuOpen(false)}
-                          className={userMenuItemClass(isActiveRoute('/manage'))}
+                          className={menuItemClass(
+                            'account',
+                            isActiveRoute('/manage') ? 'bg-muted/50' : undefined
+                          )}
                         >
                           <Wrench className={NAV_MENU_ICON} />
                           Manage
@@ -510,23 +515,20 @@ export const AppLayout = () => {
                             setIsUserMenuOpen(false)
                             setIsViewAsOpen(true)
                           }}
-                          className={userMenuItemClass(false)}
+                          className={menuItemClass('account')}
                         >
                           <Eye className={NAV_MENU_ICON} />
                           View as…
                         </button>
                       )}
 
-                      <div className="bg-border my-2 h-px" />
+                      <div className={menuDividerClass('nav')} />
 
-                      <button
-                        onClick={handleLogout}
-                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
-                      >
+                      <button onClick={handleLogout} className={menuItemClass('account-danger')}>
                         <LogOut className="h-4 w-4" />
                         Sign Out
                       </button>
-                    </div>
+                    </MenuPanel>
                   )}
                 </div>
               )}
@@ -538,7 +540,7 @@ export const AppLayout = () => {
                 </NavIconButton>
 
                 {isHelpMenuOpen && (
-                  <div className="card-lodge shadow-lodge-lg animate-scale-in absolute top-full right-0 z-50 mt-2 w-64 p-2">
+                  <MenuPanel variant="nav-right">
                     <StaffGuideMenuItem onNavigate={() => setIsHelpMenuOpen(false)} />
 
                     <button
@@ -546,7 +548,7 @@ export const AppLayout = () => {
                         setIsHelpMenuOpen(false)
                         setIsFeedbackOpen(true)
                       }}
-                      className="hover:bg-muted/50 text-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors"
+                      className={menuItemClass('account')}
                     >
                       <MessageSquareWarning className={NAV_MENU_ICON} />
                       Report a Problem
@@ -558,7 +560,7 @@ export const AppLayout = () => {
                           setIsHelpMenuOpen(false)
                           replay()
                         }}
-                        className="hover:bg-muted/50 text-foreground flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors"
+                        className={menuItemClass('account')}
                       >
                         <HelpCircle className={NAV_MENU_ICON} />
                         Tour This Page
@@ -567,7 +569,7 @@ export const AppLayout = () => {
 
                     {/* Owner ruling 2026-10-12: the version lives here, not in the user menu. */}
                     <VersionMenuRow onNavigate={() => setIsHelpMenuOpen(false)} />
-                  </div>
+                  </MenuPanel>
                 )}
               </div>
 

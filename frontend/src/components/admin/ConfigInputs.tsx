@@ -1,8 +1,8 @@
-import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react'
-import { createPortal } from 'react-dom'
+import { useState } from 'react'
 import { Clock, CheckCircle, XCircle, Info } from 'lucide-react'
 import { Spinner } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
+import { DarkTipCard, HelpMarkTip } from '../../kit/HoverTip'
 import { type SyncStatus } from '../../hooks/useSyncStatusAPI'
 import { type ScaleType, SCALE_DEFINITIONS, getImpactLevel } from '../../utils/scaleContext'
 
@@ -280,87 +280,6 @@ export function ScaleContextBar({ scaleType, value, metadata }: ScaleContextBarP
 
 // ============ TOOLTIP COMPONENTS ============
 
-export interface PortalTooltipProps {
-  children: React.ReactNode
-  content: React.ReactNode
-  className?: string
-}
-
-export function PortalTooltip({ children, content, className = 'w-64' }: PortalTooltipProps) {
-  const triggerRef = useRef<HTMLDivElement>(null)
-  const [isVisible, setIsVisible] = useState(false)
-  const [position, setPosition] = useState({ top: 0, left: 0 })
-
-  const updatePosition = useCallback(() => {
-    if (triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect()
-      const tooltipWidth = className.includes('w-72') ? 288 : 256
-      const tooltipHeight = 100
-      const padding = 8
-
-      let top = rect.top - tooltipHeight - padding
-      let left = rect.left + rect.width / 2 - tooltipWidth / 2
-
-      if (top < padding) {
-        top = rect.bottom + padding
-      }
-
-      if (left < padding) left = padding
-      if (left + tooltipWidth > window.innerWidth - padding) {
-        left = window.innerWidth - tooltipWidth - padding
-      }
-
-      setPosition({ top, left })
-    }
-  }, [className])
-
-  // useLayoutEffect for synchronous DOM measurements before paint
-  useLayoutEffect(() => {
-    if (isVisible) {
-      updatePosition()
-    }
-  }, [isVisible, updatePosition])
-
-  // Regular useEffect for event listeners
-  useEffect(() => {
-    if (isVisible) {
-      window.addEventListener('scroll', updatePosition, true)
-      window.addEventListener('resize', updatePosition)
-      return () => {
-        window.removeEventListener('scroll', updatePosition, true)
-        window.removeEventListener('resize', updatePosition)
-      }
-    }
-  }, [isVisible, updatePosition])
-
-  const tooltipContent = (
-    <div
-      className={`fixed z-[9999] ${className} pointer-events-none transition-opacity duration-150`}
-      style={{
-        top: position.top,
-        left: position.left,
-        opacity: isVisible ? 1 : 0,
-        visibility: isVisible ? 'visible' : 'hidden',
-      }}
-    >
-      {content}
-    </div>
-  )
-
-  return (
-    <div className="relative inline-flex">
-      <div
-        ref={triggerRef}
-        onMouseEnter={() => setIsVisible(true)}
-        onMouseLeave={() => setIsVisible(false)}
-      >
-        {children}
-      </div>
-      {createPortal(tooltipContent, document.body)}
-    </div>
-  )
-}
-
 export interface ScaleTooltipProps {
   scaleType: ScaleType
   value: number
@@ -369,50 +288,6 @@ export interface ScaleTooltipProps {
 
 export function ScaleTooltip({ scaleType, value, metadata }: ScaleTooltipProps) {
   const scale = SCALE_DEFINITIONS[scaleType]
-  const triggerRef = useRef<HTMLDivElement>(null)
-  const [isVisible, setIsVisible] = useState(false)
-  const [position, setPosition] = useState({ top: 0, left: 0 })
-
-  const updatePosition = useCallback(() => {
-    if (triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect()
-      const tooltipWidth = 288
-      const tooltipHeight = 120
-      const padding = 8
-
-      let top = rect.top - tooltipHeight - padding
-      let left = rect.left + rect.width / 2 - tooltipWidth / 2
-
-      if (top < padding) {
-        top = rect.bottom + padding
-      }
-
-      if (left < padding) left = padding
-      if (left + tooltipWidth > window.innerWidth - padding) {
-        left = window.innerWidth - tooltipWidth - padding
-      }
-
-      setPosition({ top, left })
-    }
-  }, [])
-
-  // useLayoutEffect for synchronous DOM measurements before paint
-  useLayoutEffect(() => {
-    if (scaleType === 'unknown' || !isVisible) return
-    updatePosition()
-  }, [isVisible, scale, scaleType, updatePosition])
-
-  // Regular useEffect for event listeners
-  useEffect(() => {
-    if (scaleType === 'unknown' || !isVisible) return
-
-    window.addEventListener('scroll', updatePosition, true)
-    window.addEventListener('resize', updatePosition)
-    return () => {
-      window.removeEventListener('scroll', updatePosition, true)
-      window.removeEventListener('resize', updatePosition)
-    }
-  }, [isVisible, scale, scaleType, updatePosition])
 
   if (scaleType === 'unknown') return null
 
@@ -422,42 +297,17 @@ export function ScaleTooltip({ scaleType, value, metadata }: ScaleTooltipProps) 
   const maxValue = typeof rawMax === 'number' ? rawMax : scale.max
   const impactText = scale.impactExplainer(value, minValue, maxValue)
 
-  const tooltipContent = (
-    <div
-      className="pointer-events-none fixed z-[9999] w-80 transition-opacity duration-150"
-      style={{
-        top: position.top,
-        left: position.left,
-        opacity: isVisible ? 1 : 0,
-        visibility: isVisible ? 'visible' : 'hidden',
-      }}
-    >
-      <div className="rounded-lg border border-stone-700 bg-stone-900 p-4 text-sm text-white shadow-xl dark:border-stone-300 dark:bg-stone-100 dark:text-stone-900">
-        <div className="mb-2 text-base font-semibold text-amber-300 dark:text-amber-600">
-          {scale.type.charAt(0).toUpperCase() + scale.type.slice(1)} Scale
-        </div>
-        <p className="mb-3 text-sm leading-relaxed text-stone-300 dark:text-stone-600">
-          {scale.description}
-        </p>
-        <div className="border-t border-stone-700 pt-3 dark:border-stone-300">
-          <p className="text-sm leading-relaxed text-white dark:text-stone-900">{impactText}</p>
-        </div>
-      </div>
-    </div>
-  )
-
   return (
-    <div className="relative ml-1.5 inline-flex">
-      <div
-        ref={triggerRef}
-        onMouseEnter={() => setIsVisible(true)}
-        onMouseLeave={() => setIsVisible(false)}
-        className="hover:border-forest-400 flex h-5 w-5 cursor-help items-center justify-center rounded-full border border-stone-200 bg-stone-100 transition-colors dark:border-stone-700 dark:bg-stone-800"
-      >
-        <span className="text-xs font-bold text-stone-500 dark:text-stone-400">?</span>
-      </div>
-      {createPortal(tooltipContent, document.body)}
-    </div>
+    <HelpMarkTip
+      deps={[scale, scaleType]}
+      content={
+        <DarkTipCard
+          title={`${scale.type.charAt(0).toUpperCase() + scale.type.slice(1)} Scale`}
+          body={scale.description}
+          footer={impactText}
+        />
+      }
+    />
   )
 }
 

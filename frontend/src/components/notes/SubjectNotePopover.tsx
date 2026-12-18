@@ -28,6 +28,7 @@ import { createPortal } from 'react-dom'
 
 import { useOverlayEscape } from '../../hooks/useOverlayEscape'
 import { useAnchoredOverlay } from '../../kit/useAnchoredOverlay'
+import { PopoverCard } from '../../kit/PopoverCard'
 import { cardFor } from './cardFor'
 import type { EditorTarget, SubjectNotesScopeValue } from './subjectNotesContext'
 import { NOTE_LABEL, subjectKey } from './subjectNoteModel'
@@ -226,13 +227,12 @@ export function SubjectNotePopover({
   }, [target.anchorEl, target.openedViaKeyboard, ref])
 
   return createPortal(
-    <div
+    <PopoverCard
+      variant="note"
       ref={ref}
       role="dialog"
       aria-label={NOTE_LABEL}
-      data-note-popover
       // Above the unplaced queue (z-[70]) and the slide-in panels (z-[60]).
-      className="animate-scale-in fixed z-[80]"
       style={{
         width: 340,
         maxWidth: 'calc(100vw - 16px)',
@@ -244,7 +244,7 @@ export function SubjectNotePopover({
       }}
     >
       <SubjectNoteEditor model={model} framed />
-    </div>,
+    </PopoverCard>,
     document.body
   )
 }
