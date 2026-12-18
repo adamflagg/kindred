@@ -267,32 +267,23 @@ export interface PanelLook {
   note?: { tag: 'p'; className: string }
 }
 
-const WEEKENDS_TILE = 'bg-muted/50 mb-4 flex h-16 w-16 items-center justify-center rounded-2xl'
-const WEEKENDS_ICON = 'text-muted-foreground h-8 w-8'
-const WEEKENDS_TITLE = {
-  tag: 'h2',
-  className: 'font-display mb-2 text-xl font-semibold',
-} as const
-const DEBUG_PARCHMENT = 'card-lodge bg-parchment-100/30 dark:bg-bark-900/20'
-const MUTED_P = { tag: 'p', className: 'text-muted-foreground' } as const
-
 export const EMPTY_PANEL = {
   weekends: {
     tag: 'div',
     outer:
       'dark:bg-card flex flex-col items-center justify-center rounded-xl border border-dashed border-stone-300 bg-white px-8 py-16 text-center dark:border-stone-600',
-    iconTile: WEEKENDS_TILE,
-    icon: WEEKENDS_ICON,
-    title: WEEKENDS_TITLE,
+    iconTile: 'bg-muted/50 mb-4 flex h-16 w-16 items-center justify-center rounded-2xl',
+    icon: 'text-muted-foreground h-8 w-8',
+    title: { tag: 'h2', className: 'font-display mb-2 text-xl font-semibold' },
     detail: { tag: 'p', className: 'text-muted-foreground max-w-sm text-sm' },
   },
   sessions: {
     tag: 'div',
     outer:
       'card-lodge flex flex-col items-center justify-center border-dashed px-8 py-16 text-center',
-    iconTile: WEEKENDS_TILE,
-    icon: WEEKENDS_ICON,
-    title: WEEKENDS_TITLE,
+    iconTile: 'bg-muted/50 mb-4 flex h-16 w-16 items-center justify-center rounded-2xl',
+    icon: 'text-muted-foreground h-8 w-8',
+    title: { tag: 'h2', className: 'font-display mb-2 text-xl font-semibold' },
     detail: { tag: 'p', className: 'text-muted-foreground max-w-sm' },
   },
   geo: {
@@ -300,7 +291,7 @@ export const EMPTY_PANEL = {
     outer: 'card-lodge p-8 text-center',
     icon: 'text-muted-foreground mx-auto mb-4 h-12 w-12',
     title: { tag: 'h2', className: 'text-foreground mb-2 text-lg font-semibold' },
-    detail: MUTED_P,
+    detail: { tag: 'p', className: 'text-muted-foreground' },
     note: { tag: 'p', className: 'text-muted-foreground mt-2 text-sm' },
   },
   roster: {
@@ -345,7 +336,7 @@ export const EMPTY_PANEL = {
     tag: 'div',
     outer: 'py-8 text-center',
     icon: 'text-muted-foreground mx-auto mb-3 h-12 w-12',
-    title: MUTED_P,
+    title: { tag: 'p', className: 'text-muted-foreground' },
     detail: { tag: 'p', className: 'text-muted-foreground mt-1 text-sm' },
   },
   groups: {
@@ -395,7 +386,8 @@ export const EMPTY_PANEL = {
   },
   debug: {
     tag: 'div',
-    outer: `${DEBUG_PARCHMENT} flex h-64 items-center justify-center`,
+    outer:
+      'card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-64 items-center justify-center',
     inner: 'text-muted-foreground flex flex-col items-center gap-4',
     iconTile: 'bg-bark-100 dark:bg-bark-800 flex h-14 w-14 items-center justify-center rounded-2xl',
     icon: 'text-bark-400 h-7 w-7',
@@ -405,7 +397,8 @@ export const EMPTY_PANEL = {
   },
   debugList: {
     tag: 'div',
-    outer: `${DEBUG_PARCHMENT} flex h-48 flex-col items-center justify-center gap-3`,
+    outer:
+      'card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-48 flex-col items-center justify-center gap-3',
     icon: 'text-bark-400 h-8 w-8',
     title: { tag: 'p', className: 'text-muted-foreground text-sm' },
   },
@@ -455,14 +448,11 @@ export type EmptyPanelVariant = keyof typeof EMPTY_PANEL
 export type ErrorIconKind = 'circle' | 'triangle' | 'refresh'
 export type ErrorPanelLook = PanelLook & { iconKind?: ErrorIconKind }
 
-const RED_BOX = 'rounded-xl border border-red-200 bg-red-50'
-const BOUNDARY_ICON = 'mt-0.5 h-6 w-6 flex-shrink-0'
-const CAMPER_FAIL = 'rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800'
-
 export const ERROR_PANEL = {
   config: {
     tag: 'div',
-    outer: `${RED_BOX} p-4 text-center sm:p-6 dark:border-red-800 dark:bg-red-950/30`,
+    outer:
+      'rounded-xl border border-red-200 bg-red-50 p-4 text-center sm:p-6 dark:border-red-800 dark:bg-red-950/30',
     iconKind: 'circle',
     icon: 'mx-auto mb-2 h-6 w-6 text-red-500 sm:h-8 sm:w-8 dark:text-red-400',
     title: { tag: 'p', className: 'text-sm text-red-700 dark:text-red-300' },
@@ -476,7 +466,8 @@ export const ERROR_PANEL = {
   },
   debug: {
     tag: 'div',
-    outer: `${DEBUG_PARCHMENT} flex h-48 flex-col items-center justify-center gap-3`,
+    outer:
+      'card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-48 flex-col items-center justify-center gap-3',
     iconKind: 'circle',
     icon: 'h-8 w-8 text-red-500',
     title: { tag: 'p', className: 'text-sm text-red-700 dark:text-red-300' },
@@ -491,7 +482,8 @@ export const ERROR_PANEL = {
   },
   login: {
     tag: 'div',
-    outer: `${RED_BOX} p-5 dark:border-red-800/50 dark:bg-red-900/20`,
+    outer:
+      'rounded-xl border border-red-200 bg-red-50 p-5 dark:border-red-800/50 dark:bg-red-900/20',
     inner: 'flex gap-3',
     body: 'flex-1',
     iconKind: 'circle',
@@ -501,7 +493,8 @@ export const ERROR_PANEL = {
   },
   manage: {
     tag: 'div',
-    outer: `${RED_BOX} p-4 sm:p-6 dark:border-red-800 dark:bg-red-950/30`,
+    outer:
+      'rounded-xl border border-red-200 bg-red-50 p-4 sm:p-6 dark:border-red-800 dark:bg-red-950/30',
     inner: 'flex items-start gap-3',
     body: 'min-w-0 flex-1',
     iconKind: 'circle',
@@ -518,7 +511,7 @@ export const ERROR_PANEL = {
     inner: 'flex items-start gap-3',
     body: 'flex-1',
     iconKind: 'triangle',
-    icon: `${BOUNDARY_ICON} text-red-600 dark:text-red-400`,
+    icon: 'mt-0.5 h-6 w-6 flex-shrink-0 text-red-600 dark:text-red-400',
     title: { tag: 'h2', className: 'mb-2 text-lg font-semibold text-red-800 dark:text-red-200' },
     detail: { tag: 'p', className: 'mb-4 text-sm text-red-700 dark:text-red-300' },
   },
@@ -528,7 +521,7 @@ export const ERROR_PANEL = {
     inner: 'flex items-start gap-3',
     body: 'flex-1',
     iconKind: 'refresh',
-    icon: `${BOUNDARY_ICON} text-blue-600 dark:text-blue-400`,
+    icon: 'mt-0.5 h-6 w-6 flex-shrink-0 text-blue-600 dark:text-blue-400',
     title: { tag: 'h2', className: 'mb-2 text-lg font-semibold text-blue-800 dark:text-blue-200' },
     detail: { tag: 'p', className: 'mb-4 text-sm text-blue-700 dark:text-blue-300' },
   },
@@ -547,13 +540,15 @@ export const ERROR_PANEL = {
   },
   alert: {
     tag: 'div',
-    outer: `flex items-center gap-2 ${RED_BOX} px-4 py-3 text-sm text-red-700`,
+    outer:
+      'flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700',
     iconKind: 'circle',
     icon: 'h-4 w-4',
   },
   solverRuns: {
     tag: 'div',
-    outer: `flex items-center justify-center ${RED_BOX} py-12 text-red-700`,
+    outer:
+      'flex items-center justify-center rounded-xl border border-red-200 bg-red-50 py-12 text-red-700',
     iconKind: 'circle',
     icon: 'mr-2 h-6 w-6',
   },
@@ -583,12 +578,13 @@ export const ERROR_PANEL = {
   },
   camperDetail: {
     tag: 'div',
-    outer: `m-4 ${CAMPER_FAIL}`,
+    outer: 'm-4 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800',
     title: { tag: 'p', className: undefined },
   },
   camperDetailDocked: {
     tag: 'div',
-    outer: `fixed inset-y-0 right-0 z-50 m-4 max-w-md ${CAMPER_FAIL}`,
+    outer:
+      'fixed inset-y-0 right-0 z-50 m-4 max-w-md rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800',
     title: { tag: 'p', className: undefined },
   },
   parentInput: {

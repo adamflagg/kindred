@@ -11,6 +11,7 @@ import {
   SPINNER_RING,
   SPINNER_SIZE,
   SPINNER_TONE,
+  STATE_LINE,
   type EmptyPanelVariant,
   type ErrorPanelVariant,
   type LoadingBlockVariant,
@@ -173,6 +174,41 @@ describe('stateStyles', () => {
     for (const look of Object.values(LOADING_BLOCK))
       for (const v of [look.outer, 'inner' in look ? look.inner : ''])
         expect(v).toMatch(/^[^${}]*$/)
+    for (const v of Object.values(STATE_LINE)) expect(v ?? '').toMatch(/^[^${}]*$/)
+    for (const look of [...Object.values(EMPTY_PANEL), ...Object.values(ERROR_PANEL)]) {
+      const parts: Array<{ className?: string | undefined } | undefined> = [
+        'title' in look ? look.title : undefined,
+        'detail' in look ? look.detail : undefined,
+        'note' in look ? look.note : undefined,
+      ]
+      for (const v of [
+        look.outer,
+        'inner' in look ? look.inner : '',
+        'iconTile' in look ? look.iconTile : '',
+        'icon' in look ? look.icon : '',
+        'body' in look ? look.body : '',
+        ...parts.map((p) => p?.className ?? ''),
+      ])
+        expect(v).toMatch(/^[^${}]*$/)
+    }
+  })
+
+  // Source-level: a runtime value cannot show whether it was assembled from a shared fragment. A
+  // fragment shared across different looks hides ratchet debt (index R6), so each line and panel
+  // look is written out whole, once per variant.
+  it('writes every line and panel look out whole, never from shared fragments', () => {
+    const [source] = Object.values(
+      import.meta.glob<string>('./stateStyles.ts', {
+        query: '?raw',
+        import: 'default',
+        eager: true,
+      })
+    )
+    if (source === undefined) throw new Error('stateStyles.ts source not found')
+    const tail = source.slice(source.indexOf('export const STATE_LINE'))
+    expect(tail).not.toContain('${')
+    expect(tail.match(/^const \w+/gm) ?? []).toEqual([])
+    expect(tail.match(/^\s*\w+: [A-Z][A-Z0-9_]*,?$/gm) ?? []).toEqual([])
   })
 })
 
