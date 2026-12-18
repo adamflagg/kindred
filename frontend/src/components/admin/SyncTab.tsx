@@ -1,6 +1,7 @@
+import { Spinner, SpinnerRing } from '../../kit/States'
 import { useState, useMemo } from 'react'
 import { format } from 'date-fns'
-import { Play, Loader2, Zap, RefreshCw, Settings2, X, ChevronRight, Cog } from 'lucide-react'
+import { Play, Zap, RefreshCw, Settings2, X, ChevronRight, Cog } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useYear } from '../../hooks/useCurrentYear'
 import { EARLIEST_AVAILABLE_YEAR } from '../../contexts/CurrentYearContext'
@@ -250,7 +251,7 @@ export function SyncTab() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <div className="spinner-lodge" />
+        <SpinnerRing variant="lodge" />
       </div>
     )
   }
@@ -455,7 +456,7 @@ export function SyncTab() {
               className="bg-muted/50 dark:bg-muted hover:bg-muted text-muted-foreground hover:text-foreground flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-colors disabled:opacity-50 sm:text-sm"
             >
               {isRunning || isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Spinner size="4" />
               ) : (
                 <>
                   <Play className="h-4 w-4" /> Run
@@ -484,7 +485,7 @@ export function SyncTab() {
             className="bg-muted/50 dark:bg-muted hover:bg-muted text-muted-foreground hover:text-foreground mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-colors disabled:opacity-50 sm:text-sm"
           >
             {isRunning || isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Spinner size="4" />
             ) : (
               <>
                 <Play className="h-4 w-4" /> Run
@@ -636,7 +637,7 @@ export function SyncTab() {
                 >
                   {cancelRunningSync.isPending ? (
                     <>
-                      <Loader2 className="h-5 w-5 animate-spin" />
+                      <Spinner size="5" />
                     </>
                   ) : (
                     <>
@@ -662,7 +663,7 @@ export function SyncTab() {
                 >
                   {unifiedSync.isPending ? (
                     <>
-                      <Loader2 className="h-5 w-5 animate-spin" /> Starting...
+                      <Spinner size="5" /> Starting...
                     </>
                   ) : (
                     <>
@@ -684,7 +685,7 @@ export function SyncTab() {
                 >
                   {runPhaseSync.isPending ? (
                     <>
-                      <Loader2 className="h-5 w-5 animate-spin" /> Starting...
+                      <Spinner size="5" /> Starting...
                     </>
                   ) : (
                     <>
@@ -733,7 +734,7 @@ export function SyncTab() {
                           'shadow-sm'
                         )}
                       >
-                        <Loader2 className="text-forest-600 dark:text-forest-400 h-3.5 w-3.5 animate-spin" />
+                        <Spinner size="3.5" tone="forestPaired" />
                         <span className="text-forest-800 dark:text-forest-200 text-sm font-medium whitespace-nowrap">
                           <span className="text-forest-600 dark:text-forest-400">{job.year}</span>
                           <span className="text-forest-400 dark:text-forest-600 mx-1.5">·</span>
@@ -912,11 +913,7 @@ export function SyncTab() {
                 disabled={runPhaseSync.isPending}
                 className="bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm transition-colors"
               >
-                {runPhaseSync.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Play className="h-4 w-4" />
-                )}
+                {runPhaseSync.isPending ? <Spinner size="4" /> : <Play className="h-4 w-4" />}
                 Run Phase{runJobCount !== undefined ? ` (${runJobCount})` : ''}
               </button>
             </div>
@@ -1041,7 +1038,7 @@ export function SyncTab() {
                     className="bg-muted/50 dark:bg-muted hover:bg-muted text-muted-foreground hover:text-foreground mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-colors disabled:opacity-50 sm:text-sm"
                   >
                     {isRunning || isPending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <Spinner size="4" />
                     ) : (
                       <>
                         <Play className="h-4 w-4" /> Run

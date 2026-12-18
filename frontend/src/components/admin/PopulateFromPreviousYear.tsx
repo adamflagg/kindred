@@ -1,3 +1,4 @@
+import { Spinner } from '../../kit/States'
 import { useState, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -6,7 +7,6 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardCopy,
-  Loader2,
   AlertTriangle,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -485,7 +485,7 @@ export function PopulateFromPreviousYear() {
             >
               {isApplying ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Applying...
+                  <Spinner size="4" /> Applying...
                 </>
               ) : preview.summary.toCreate === 0 ? (
                 'Nothing to populate'

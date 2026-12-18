@@ -1,4 +1,5 @@
-import { Calendar, Loader2, ChevronDown } from 'lucide-react'
+import { Calendar, ChevronDown } from 'lucide-react'
+import { Spinner, LoadingBlock } from '../kit/States'
 import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/react'
 import { useCurrentYear } from '../hooks/useCurrentYear'
 import { KIT_PICKER, KIT_PICKER_CHECK, KIT_PICKER_OPTION, KIT_PICKER_OPTIONS } from '../kit/tokens'
@@ -26,7 +27,7 @@ export default function YearSelector({ aid = false }: { aid?: boolean }) {
         <div className="flex items-center gap-2">
           {!aid && <Calendar className="text-primary h-4 w-4 flex-shrink-0" />}
           <div className="flex min-w-[80px] items-center justify-center py-1">
-            <Loader2 className="text-primary h-4 w-4 animate-spin" />
+            <Spinner size="4" tone="primary" />
           </div>
         </div>
       </div>
@@ -84,11 +85,7 @@ export default function YearSelector({ aid = false }: { aid?: boolean }) {
         </Listbox>
       </div>
 
-      {isTransitioning && (
-        <div className="bg-background/80 absolute inset-0 flex items-center justify-center rounded-xl">
-          <Loader2 className="text-primary h-4 w-4 animate-spin" />
-        </div>
-      )}
+      {isTransitioning && <LoadingBlock variant="veil" />}
     </div>
   )
 }

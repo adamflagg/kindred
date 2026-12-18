@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Brain, Loader2, AlertTriangle, ChevronDown } from 'lucide-react'
+import { Brain, AlertTriangle, ChevronDown } from 'lucide-react'
+import { Spinner } from '../../kit/States'
 import { Modal } from '../../kit/Modal'
 import { pb } from '../../lib/pocketbase'
 import { useYear } from '../../hooks/useCurrentYear'
@@ -312,7 +313,7 @@ export default function ProcessRequestOptions({
           >
             {isProcessing ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Spinner size="4" />
                 Processing...
               </>
             ) : (

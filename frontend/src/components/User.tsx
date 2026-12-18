@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router'
 import { useAuth } from '../contexts/AuthContext'
 import { User as UserIcon, Mail, Activity, AlertTriangle, LogOut, Clock } from 'lucide-react'
+import { SpinnerRing } from '../kit/States'
 import { formatDistanceToNow } from 'date-fns'
 import { pb } from '../lib/pocketbase'
 
@@ -44,7 +45,7 @@ export default function User() {
   if (isLoading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="border-primary h-12 w-12 animate-spin rounded-full border-b-2"></div>
+        <SpinnerRing variant="bottom" size="12" />
       </div>
     )
   }

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, Loader2, Save } from 'lucide-react'
+import { CalendarDays, Save } from 'lucide-react'
+import { Spinner, LoadingBlock } from '../../kit/States'
 import toast from 'react-hot-toast'
 import { pb } from '../../lib/pocketbase'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
@@ -129,12 +130,7 @@ export function RegistrationDatesConfig() {
   }
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-8">
-        <Loader2 className="text-muted-foreground h-5 w-5 animate-spin" />
-        <span className="text-muted-foreground ml-2 text-sm">Loading registration dates...</span>
-      </div>
-    )
+    return <LoadingBlock variant="admin">Loading registration dates...</LoadingBlock>
   }
 
   const hasChanges = dates.some((d) => {
@@ -217,7 +213,7 @@ export function RegistrationDatesConfig() {
           >
             {isSaving ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Saving...
+                <Spinner size="4" /> Saving...
               </>
             ) : (
               <>

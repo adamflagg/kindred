@@ -1,4 +1,5 @@
-import { AlertCircle, CheckCircle, ChevronDown, ChevronUp, Loader2, MapPin } from 'lucide-react'
+import { AlertCircle, CheckCircle, ChevronDown, ChevronUp, MapPin } from 'lucide-react'
+import { Spinner } from '../../../kit/States'
 import type { GapItem } from '../../../services/geoService'
 
 export interface AddCoordsPanelProps {
@@ -57,7 +58,7 @@ export function AddCoordsPanel({
         >
           {isBatchResolving ? (
             <>
-              <Loader2 className="h-3 w-3 animate-spin" />
+              <Spinner size="3" />
               Resolving...
             </>
           ) : (

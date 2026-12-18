@@ -1,7 +1,7 @@
+import { Spinner } from '../../kit/States'
 import {
   ExternalLink,
   FileSpreadsheet,
-  RefreshCw,
   AlertCircle,
   CheckCircle,
   Clock,
@@ -164,7 +164,7 @@ export function SheetsTab() {
             disabled={multiExport.isPending}
             className="bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${multiExport.isPending ? 'animate-spin' : ''}`} />
+            <Spinner icon="refresh" size="3.5" spinning={multiExport.isPending} />
             <span>{multiExport.isPending ? 'Exporting...' : 'Full Export'}</span>
           </button>
         </div>
@@ -173,7 +173,7 @@ export function SheetsTab() {
       {/* Loading State */}
       {isLoading && (
         <div className="flex items-center justify-center py-12">
-          <RefreshCw className="text-primary h-6 w-6 animate-spin" />
+          <Spinner icon="refresh" size="6" tone="primary" />
         </div>
       )}
 

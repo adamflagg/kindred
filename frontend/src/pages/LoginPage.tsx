@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../contexts/AuthContext'
 import { getAuthMethods } from '../lib/pocketbase'
-import { Loader2, LogIn, Trees, Mountain, AlertCircle } from 'lucide-react'
+import { LogIn, Trees, Mountain, AlertCircle } from 'lucide-react'
+import { Spinner } from '../kit/States'
 import { BrandedLogo } from '../components/BrandedLogo'
 import { getCampName, getPageDescription, getSsoDisplayName } from '../config/branding'
 
@@ -176,7 +177,7 @@ const LoginPage = () => {
               <div className="py-4 text-center">
                 <div className="relative inline-flex">
                   <div className="bg-primary/20 absolute inset-0 animate-pulse rounded-full blur-md" />
-                  <Loader2 className="text-primary relative h-10 w-10 animate-spin" />
+                  <Spinner size="10" tone="primary" className="relative" />
                 </div>
                 <p className="text-foreground mt-4 font-medium">
                   {providers.length === 1 && providers[0]
