@@ -14,7 +14,7 @@ import {
   stepValue,
   type AidTraceStep,
   type ReceiptSentencePart,
-} from '../common/receiptModel'
+} from '../receipt/receiptModel'
 
 export interface ReceiptChip {
   /** "R1", "R2", "R3"; null for the income lead and the extra money. */

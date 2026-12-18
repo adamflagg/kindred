@@ -23,7 +23,7 @@ import {
   REAL_REDUCE_COST_BASIS,
   REAL_ROUND2_CAP_NEGATIVE,
   traceStep,
-} from './fixtures'
+} from '../fixtures/aidFixtures'
 import { MINUS } from '../../../kit/money'
 import {
   bindingPhrase,

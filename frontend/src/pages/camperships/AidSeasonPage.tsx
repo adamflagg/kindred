@@ -2,7 +2,7 @@ import { CalendarCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Navigate, useParams, useSearchParams } from 'react-router'
 
-import { aidHref, type AidView } from '../../components/camperships/common/asOf'
+import { aidHref, type AidView } from '../../components/camperships/view/asOf'
 import { formatLongDate } from '../../kit/dates'
 import { KIT_SMALL } from '../../kit/tokens'
 import { Money } from '../../kit/MoneyText'

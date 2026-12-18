@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { aidCsvFilename } from './csv'
+import { aidCsvFilename } from './csvName'
 
 describe('aidCsvFilename (D70; Decision 7, RULED 2026-10-01)', () => {
   it('follows camperships-<surface>-<view>[-<filters>]-<season>[-as-of-<date>]', () => {

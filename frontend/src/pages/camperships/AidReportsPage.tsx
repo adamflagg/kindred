@@ -2,7 +2,7 @@ import { FileBarChart } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 
-import { aidHref, type AidView } from '../../components/camperships/common/asOf'
+import { aidHref, type AidView } from '../../components/camperships/view/asOf'
 import { DevelopmentReport } from '../../components/camperships/reports/DevelopmentReport'
 import { StatisticsTab } from '../../components/camperships/reports/StatisticsTab'
 import { YearOverYear } from '../../components/camperships/reports/YearOverYear'

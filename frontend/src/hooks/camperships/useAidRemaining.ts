@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { asOfQuery } from '../../components/camperships/common/asOf'
+import { asOfQuery } from '../../components/camperships/view/asOf'
 import { canOpenCamperships } from '../../config/programAccess'
 import { useAuth } from '../../contexts/AuthContext'
 import { fetchAidRemaining } from '../../services/camperships/aidApi'

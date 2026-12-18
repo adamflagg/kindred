@@ -6,7 +6,7 @@ import {
   choiceProblem,
   REASON_POLICY,
   type CancelReason,
-} from '../common/editor'
+} from '../editor/editor'
 import { EditorField, EditorGrid } from '../../../kit/EditorLayout'
 import { HH_GRID_TEXT } from './gridFields'
 import { HouseholdForm } from './ReasonForm'

@@ -4,8 +4,8 @@
  * totals row, never a sum of the rows (D21). A row is a ZIP, never a family (D90).
  */
 import type { ApiAidZip, ApiAidZipTable } from '../../../types/api-types'
-import type { AidView } from '../common/asOf'
-import { aidCsvFilename } from '../common/csv'
+import type { AidView } from '../view/asOf'
+import { aidCsvFilename } from '../export/csvName'
 import {
   countValue,
   moneyValue,

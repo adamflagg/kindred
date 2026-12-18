@@ -4,7 +4,7 @@ import { visibleSections, type AidSection } from '../../../config/aidNav'
 import { useAidAsOf } from '../../../hooks/camperships/useAidAsOf'
 import { useYear } from '../../../hooks/useCurrentYear'
 import { usePermissions } from '../../../hooks/usePermissions'
-import { aidHref } from '../common/asOf'
+import { aidHref } from '../view/asOf'
 
 const LIVE = { kind: 'live' } as const
 

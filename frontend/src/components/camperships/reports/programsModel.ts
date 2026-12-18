@@ -14,8 +14,8 @@ import type {
   ApiAidPrograms,
   ApiAidRoundBlock,
 } from '../../../types/api-types'
-import type { AidView } from '../common/asOf'
-import { aidCsvFilename } from '../common/csv'
+import type { AidView } from '../view/asOf'
+import { aidCsvFilename } from '../export/csvName'
 import { BASIS_WORDS } from './basis'
 import type { ReportHeading } from '../../../kit/report'
 import {
@@ -31,7 +31,7 @@ import {
 import type { AidRequestSet } from '../../../services/camperships/aidApi'
 import type { ReportAddress } from '../requests/reportFilter'
 import { requestSetParam } from '../season/scenarios/controlsModel'
-import { aidCellShortName } from '../common/sessionShort'
+import { aidCellShortName } from '../sessions/sessionShort'
 import { requestSetQuery } from './reportParams'
 import { SessionNameCell } from './SessionNameCell'
 import { sessionNameTitle } from './sessionNameTitle'

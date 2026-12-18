@@ -7,7 +7,7 @@ import {
 } from '../../../hooks/camperships/useAidPlacePreview'
 import { useAidLeaveLine, useAidPlaceLine } from '../../../hooks/camperships/useAidToPlaceWrites'
 import type { ApiAidPlacePreviewIn, ApiAidToPlaceLine } from '../../../types/api-types'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import {
   KIT_AMBER_NOTE,
   KIT_BTN,

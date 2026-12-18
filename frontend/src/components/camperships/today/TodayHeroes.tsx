@@ -9,13 +9,13 @@ import type {
   ApiAidTodayStages,
 } from '../../../types/api-types'
 import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import { KIT_SMALL } from '../../../kit/tokens'
 import { HeroBar, HeroCard, HeroKeys, type HeroSegment } from '../../../kit/HeroBar'
 import { formatMoneyCompact } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import { StatusPill } from '../../../kit/Pills'
-import { CLOSED_CHIP_TITLE } from '../common/words'
+import { CLOSED_CHIP_TITLE } from '../requests/strip'
 import {
   budgetSegments,
   developmentSegments,

@@ -3,11 +3,11 @@
  * and Add a Request…'s pre-fill, problems, body and effects. Pure; the server decided every figure and flag.
  */
 import type { PillTone } from '../../../kit/kitStyles'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import { formatCampDateTime, formatShortDate } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
-import { aidSessionName, aidTinyName } from '../common/sessionShort'
-import type { FormSource, MarkOrigin } from '../common/words'
+import { aidSessionName, aidTinyName } from '../sessions/sessionShort'
+import type { FormSource, MarkOrigin } from '../marks/words'
 import { whoWords } from '../household/historyWords'
 import { programLabel } from '../requests/programLabel'
 import type {

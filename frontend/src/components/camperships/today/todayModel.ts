@@ -10,7 +10,7 @@ import type {
   ApiAidTodayLine,
   ApiAidTodayStages,
 } from '../../../types/api-types'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import type { HeroSegment, HeroTone } from '../../../kit/HeroBar'
 import { formatMoneyCompact, formatMoneyFigure, formatWholeMoney } from '../../../kit/money'
 import { liveColumnIndex } from '../reports/developmentModel'

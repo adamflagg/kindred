@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 
 import type { ApiAidHistoryOperation } from '../../../types/api-types'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import {
   KIT_HIGHLIGHT_EDGE,
   KIT_LINK_SM,

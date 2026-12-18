@@ -1,7 +1,7 @@
 import type { ConfirmationOut } from '../../../types/api-generated'
 import { formatShortDate } from '../../../kit/dates'
 import { CM_PENDING_WORD } from '../requests/views'
-import { formatGap } from '../common/money'
+import { formatGap } from '../money/formatGap'
 import { formatMoney } from '../../../kit/money'
 import {
   FORM_SOURCE_WORDS,
@@ -9,7 +9,7 @@ import {
   ORIGIN_WORDS,
   type FormSource,
   type MarkOrigin,
-} from '../common/words'
+} from './words'
 import { StatusPill } from '../../../kit/Pills'
 
 /**

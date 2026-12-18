@@ -3,7 +3,7 @@ import { Receipt as ReceiptIcon } from 'lucide-react'
 
 import type { ApiAidHouseholdRequest } from '../../../types/api-types'
 import { NEGATIVE_INK } from '../../../kit/moneyInk'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import { BINDING_TEXT } from '../../../kit/kitStyles'
 import { ReceiptLabelLine } from '../receipt/ReceiptSentence'
 import {
@@ -14,7 +14,7 @@ import {
   stepValue,
   type AidTraceStep,
   type ReceiptSection,
-} from '../common/receiptModel'
+} from '../receipt/receiptModel'
 import { ReceiptChipLine } from './ReceiptChipLine'
 import { HH_DETAILS_BUTTON, HH_NOTE } from '../../../kit/kitStyles'
 import {

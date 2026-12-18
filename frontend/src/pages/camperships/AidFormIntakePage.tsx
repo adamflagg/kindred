@@ -47,7 +47,7 @@ import { rowFixes, type FixKind, type RowFix } from '../../components/campership
 import { CancelForm } from '../../components/camperships/household/CancelForm'
 import { SettleSessionForm } from '../../components/camperships/household/CaseworkForms'
 import type { RowActionSpec } from '../../kit/RowAction'
-import { aidHref, type AidAsOf, type AidView } from '../../components/camperships/common/asOf'
+import { aidHref, type AidAsOf, type AidView } from '../../components/camperships/view/asOf'
 import { KIT_BTN2, KIT_LINK_SM, KIT_POPEN_META, KIT_SMALL } from '../../kit/tokens'
 import { Segmented } from '../../kit/Segmented'
 import { keepInView } from '../../kit/table'

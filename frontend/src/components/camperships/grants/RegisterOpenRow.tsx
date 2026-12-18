@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { ApiAidGrantRow } from '../../../types/api-types'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import {
   KIT_LINK,
   KIT_LINK_SM,

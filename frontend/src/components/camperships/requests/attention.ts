@@ -6,7 +6,7 @@
  */
 import type { ApiAidGridRow, ApiAidQueue } from '../../../types/api-types'
 import { formatShortDate, parseIsoDay } from '../../../kit/dates'
-import { formatGap } from '../common/money'
+import { formatGap } from '../money/formatGap'
 import { formatMoney } from '../../../kit/money'
 import type { AttentionItem } from './NeedsAttentionCell'
 import { ROUND_STATUS_WORDS } from './stage'

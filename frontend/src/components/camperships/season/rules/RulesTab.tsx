@@ -35,7 +35,7 @@ import type {
 } from '../../../../types/api-types'
 import { AMBER_NOTE } from '../../../admin/lodging/lodgingStyles'
 import { QueryGuard } from '../../../QueryGuard'
-import { aidHref } from '../../common/asOf'
+import { aidHref } from '../../view/asOf'
 import { KIT_BTN, KIT_LINK, KIT_META, KIT_SMALL } from '../../../../kit/tokens'
 import { DefinitionNotes } from '../../../../kit/DefinitionNotes'
 import { SEASON_CARD } from '../seasonStyles'

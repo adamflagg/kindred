@@ -11,7 +11,7 @@ import type {
   ApiAidReceipt,
   ApiAidRequestOut,
 } from '../../../types/api-types'
-import { TRACE_CAPPED_BY_ASK } from '../common/fixtures'
+import { TRACE_CAPPED_BY_ASK } from '../fixtures/aidFixtures'
 import { ROW_EMMA, ROW_SAMUEL } from '../requests/gridFixtures'
 
 export function receiptOut(

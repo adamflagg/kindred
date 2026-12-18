@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
 import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import {
   KIT_LINK_CELL,
   KIT_LINK_SM,

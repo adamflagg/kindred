@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 
 import { SentenceParts } from '../../../kit/SentenceParts'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import type { ReceiptLabelOut } from '../../../types/api-generated'
 import {
   receiptLabel,
@@ -9,7 +9,7 @@ import {
   receiptRulesWords,
   receiptSentence,
   type AidTraceStep,
-} from '../common/receiptModel'
+} from './receiptModel'
 
 /** The receipt's sentence. It is also the editor row's one-line form (§6.5), so the two agree. */
 export function ReceiptSentence({

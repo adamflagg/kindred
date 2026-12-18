@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 import { PILL } from '../../../kit/kitStyles'
 import { OriginMark } from './RequestMarks'
-import { ORIGIN_WORDS } from '../common/words'
+import { ORIGIN_WORDS } from './words'
 
 describe('OriginMark', () => {
   it.each([

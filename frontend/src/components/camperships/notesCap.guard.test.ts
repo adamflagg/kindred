@@ -93,7 +93,6 @@ const SOURCES = import.meta.glob<string>(
     '../../pages/camperships/**/*.tsx',
     '!./**/*.test.tsx',
     '!../../pages/camperships/**/*.test.tsx',
-    '!./common/**',
     '!./shell/**',
   ],
   { query: '?raw', import: 'default', eager: true }

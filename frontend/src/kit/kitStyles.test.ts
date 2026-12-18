@@ -107,7 +107,7 @@ describe('the opened row’s detail tint', () => {
   })
 })
 
-// The Requests strip moved here from camperships/common/aidStyles.ts: each key keeps its string.
+// The Requests strip moved here from the Camperships aid styles: each key keeps its string.
 describe('REQUEST_STRIP', () => {
   it('keeps the strip strings', () => {
     expect(kit.REQUEST_STRIP.box).toContain('relative flex items-center gap-1 rounded-[10px]')

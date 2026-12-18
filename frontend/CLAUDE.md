@@ -29,6 +29,7 @@ React + TypeScript + Vite. Dev server on `:3000` (HMR); prod served via Caddy at
 - **One design language for the whole app.** `docs/reference/design-language.md` maps each rule to the kit export in `src/kit/` that implements it (`src/kit/CLAUDE.md`). Every module builds from the kit: same parts and same look (owner, 2026-12-10).
 - **A module that needs something different gets a named variant in `src/kit/`**, never a module kit and never a near-copy on a page.
 - **The kit ratchet** (`src/kit/kitRatchet.guard.test.ts`) holds every file to its count of raw selects, Listboxes, tables, CSV downloads and light palette colours with no `dark:` partner; a cleanup lowers `kit-ratchet-baseline.json` in the same PR.
+- **No common folders in any module** (owner 2026-12-17). A look goes into `src/kit/`, with module values as props or a small map in the module; logic stays in its module, in a folder named for what it is. `kit/kitBoundary.guard.test.ts` fails on any file under a folder named `common`.
 - **Weekend / Family Camp model summer's behaviour** — data, caching, RBAC, URLs (root `CLAUDE.md` §4); the look comes from the kit.
 
 ## Accessibility — deliberately minimal

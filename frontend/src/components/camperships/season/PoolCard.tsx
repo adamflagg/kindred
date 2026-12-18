@@ -1,7 +1,7 @@
 import type { ApiAidBudget } from '../../../types/api-types'
 import { FoldCard } from '../../../kit/Cards'
 import { Meter, type MeterSegment } from '../../../kit/Cards'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import { KIT_PILL } from '../../../kit/tokens'
 import { formatMoney } from '../../../kit/money'
 import { poolBar, withPreview, type PoolCardModel } from './budgetCards'

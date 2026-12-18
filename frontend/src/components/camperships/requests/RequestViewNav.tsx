@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import { REQUEST_STRIP, STRIP_BADGE } from '../../../kit/kitStyles'
 import { ClosedChip } from '../../../kit/Pills'
-import { CLOSED_CHIP_TITLE } from '../common/words'
+import { CLOSED_CHIP_TITLE } from './strip'
 import { FoldedBadges } from './FoldedBadges'
 import {
   BADGE_TITLES,

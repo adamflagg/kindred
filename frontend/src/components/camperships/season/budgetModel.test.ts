@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { ApiAidGridRow } from '../../../types/api-types'
 import { gridFiltersFrom } from '../household/queueWalk'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import { toCents } from '../../../kit/money'
 import { gridRow, roundOut } from '../requests/gridFixtures'
 import { filterRows, requestView } from '../requests/views'

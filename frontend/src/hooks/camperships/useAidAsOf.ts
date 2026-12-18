@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router'
 
-import { parseAsOf, type AidAsOf } from '../../components/camperships/common/asOf'
+import { parseAsOf, type AidAsOf } from '../../components/camperships/view/asOf'
 import { campToday } from '../../kit/dates'
 
 /** The page's as-of, read from its URL (D15). */

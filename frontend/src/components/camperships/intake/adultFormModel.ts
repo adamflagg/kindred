@@ -6,7 +6,7 @@
 import type { PillTone } from '../../../kit/kitStyles'
 import { formatCampDateTime } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
-import { aidCellShortName } from '../common/sessionShort'
+import { aidCellShortName } from '../sessions/sessionShort'
 import { programLabel } from '../requests/programLabel'
 import type {
   BecameOut,

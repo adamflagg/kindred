@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 
 import { useAidGrid } from '../../../hooks/camperships/useAidGrid'
 import { usePrefetchHousehold } from '../../../hooks/camperships/useAidHouseholdPage'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import { campToday } from '../../../kit/dates'
 import { isPageKey } from '../../../kit/keyboard'
 import { lensRows, resolveStrip, shownView } from '../requests/strip'

@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { useFreshAidGrants } from '../../../hooks/camperships/useAidGrants'
 import { useAidPlaceGrants } from '../../../hooks/camperships/useAidGrantWrites'
 import type { ApiAidNeedsCamper } from '../../../types/api-types'
-import { aidHref, type AidView } from '../common/asOf'
+import { aidHref, type AidView } from '../view/asOf'
 import {
   KIT_AMBER_NOTE,
   KIT_BTN,

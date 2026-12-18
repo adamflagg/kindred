@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 
 import type { ApiAidSeasonClosing } from '../../../types/api-types'
-import { aidHref } from '../common/asOf'
+import { aidHref } from '../view/asOf'
 import { KIT_BODY, KIT_LINK, KIT_WARN_INK, KIT_WARN_LINE } from '../../../kit/tokens'
 import { formatLongDate, formatShortDate } from '../../../kit/dates'
 import { REQUEST_VIEWS } from '../requests/views'

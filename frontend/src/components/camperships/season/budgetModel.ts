@@ -12,8 +12,8 @@ import type {
   ApiAidDecisionTypeLine,
   ApiAidRoundCounts,
 } from '../../../types/api-types'
-import { aidHref, type AidView } from '../common/asOf'
-import { aidCsvFilename } from '../common/csv'
+import { aidHref, type AidView } from '../view/asOf'
+import { aidCsvFilename } from '../export/csvName'
 import { formatMoney, toCents } from '../../../kit/money'
 import { figureLink } from '../requests/seasonFigure'
 import { REQUEST_VIEWS, type RequestViewKey } from '../requests/views'

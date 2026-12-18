@@ -84,3 +84,26 @@ describe('the kit depends on no module', () => {
     expect(offenders).toEqual([])
   })
 })
+
+/**
+ * No module keeps a `common/` folder (owner 2026-12-17): a look is a kit export even when only one
+ * module uses it, and logic stays in a folder named for what it is.
+ */
+const COMMON = import.meta.glob<string>(['../**/common/**/*.{ts,tsx}'], {
+  query: '?raw',
+  import: 'default',
+})
+const CAMPERSHIPS = import.meta.glob<string>(['../components/camperships/**/*.tsx'], {
+  query: '?raw',
+  import: 'default',
+})
+
+describe('no module keeps a common folder (owner 2026-12-17)', () => {
+  it('reaches the module folders (the glob is live)', () => {
+    expect(Object.keys(CAMPERSHIPS).length).toBeGreaterThan(0)
+  })
+
+  it('finds no file under a folder named common', () => {
+    expect(Object.keys(COMMON)).toEqual([])
+  })
+})

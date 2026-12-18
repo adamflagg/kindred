@@ -5,7 +5,7 @@ import { useAidHistoryOperation } from '../../../hooks/camperships/useAidHistory
 import { useAidSessionNames } from '../../../hooks/camperships/useAidSessionNames'
 import { hasStatus } from '../../../services/camperships/aidApi'
 import type { ApiAidHistoryOperation, ApiAidHistoryRow } from '../../../types/api-types'
-import type { AidView } from '../common/asOf'
+import type { AidView } from '../view/asOf'
 import {
   KIT_BAND,
   KIT_BAND_EDGE,

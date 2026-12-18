@@ -4,7 +4,7 @@ import { createRef, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { KIT_EDITOR_ON_WHITE } from '../../../kit/tokens'
-import type { EditorPreview } from '../common/RequestEditor'
+import type { EditorPreview } from '../editor/RequestEditor'
 import { gridRow, roundOut, ROW_OLIVIA } from '../requests/gridFixtures'
 import { CardEditor, type CardEditorHandle } from './CardEditor'
 import { householdPage, householdRequest } from './householdFixtures'

@@ -8,8 +8,8 @@ import {
   TRACE_ROUND2_CAPPED,
   TRACE_TOP_UP,
   traceStep,
-} from '../common/fixtures'
-import type { AidTraceStep } from '../common/receiptModel'
+} from '../fixtures/aidFixtures'
+import type { AidTraceStep } from '../receipt/receiptModel'
 import { chipLimit, chipText, receiptChips } from './receiptChips'
 
 const texts = (trace: readonly AidTraceStep[]) => receiptChips(trace).chips.map(chipText)
