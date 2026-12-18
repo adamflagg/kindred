@@ -1,11 +1,12 @@
-import { User } from 'lucide-react'
+import { Tent, User } from 'lucide-react'
 
 import { Avatar, AvatarMini, InitialTile, type InitialTileSize } from '../Avatar'
+import { LanderGroup, LanderRow, LanderStatusHead, type LanderTone } from '../Lander'
 import { TimelineDot, TimelineGrid, TimelineRail, type TimelineRow } from '../Timeline'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
-// Registry file: specimens are functions returning elements, no className, no network.
+// Registry file: specimens are functions returning elements, no class strings, no network.
 
 const tile = (
   id: string,
@@ -67,6 +68,16 @@ const journeyRows: readonly TimelineRow[] = [
     showNow: false,
   },
 ]
+
+const landerTone: LanderTone = {
+  bg: 'bg-forest-50 dark:bg-forest-900/50',
+  border: 'border-forest-200 dark:border-forest-700',
+  text: 'text-forest-700 dark:text-forest-200',
+  iconBg: 'bg-forest-100 dark:bg-forest-700',
+}
+
+// className is a required prop but a specimen passes no class strings (registry.guard), so it is spread.
+const noExtras = { className: '' }
 
 export const entries: KitEntry[] = [
   {
@@ -216,6 +227,105 @@ export const entries: KitEntry[] = [
     nearest: [],
     note: 'four tones; household adds flex-shrink-0',
     specimen: () => <TimelineDot tone="current" />,
+  },
+  {
+    id: 'lander.group',
+    family: 'lander',
+    export: 'LanderGroup',
+    status: 'provisional',
+    origin: [
+      'frontend/src/components/SessionList.tsx',
+      'frontend/src/pages/WeekendSessionList.tsx',
+    ],
+    nearest: [],
+    note: 'row-group rule, identical in both programs',
+    specimen: () => (
+      <LanderGroup>
+        <span>Session 2</span>
+      </LanderGroup>
+    ),
+  },
+  {
+    id: 'lander.head-summer',
+    family: 'lander',
+    export: 'LanderStatusHead',
+    variant: 'summer',
+    status: 'provisional',
+    origin: ['frontend/src/components/SessionList.tsx'],
+    nearest: ['lander.head-weekend', 'page-head.section-head'],
+    note: 'inline subtitle, count right',
+    specimen: () => (
+      <LanderStatusHead
+        variant="summer"
+        tone={landerTone}
+        icon={Tent}
+        label="Upcoming"
+        subtitle="Ready for bunking"
+        count={2}
+      />
+    ),
+  },
+  {
+    id: 'lander.head-weekend',
+    family: 'lander',
+    export: 'LanderStatusHead',
+    variant: 'weekend',
+    status: 'provisional',
+    origin: ['frontend/src/pages/WeekendSessionList.tsx'],
+    nearest: ['lander.head-summer'],
+    note: 'h-7 icon box, count after label, subtitle below',
+    specimen: () => (
+      <LanderStatusHead
+        variant="weekend"
+        tone={landerTone}
+        icon={Tent}
+        label="Upcoming"
+        subtitle="Ready for bunking"
+        count={2}
+      />
+    ),
+  },
+  {
+    id: 'lander.row-summer',
+    family: 'lander',
+    export: 'LanderRow',
+    variant: 'summer',
+    status: 'provisional',
+    origin: ['frontend/src/components/SessionList.tsx'],
+    nearest: ['lander.row-weekend'],
+    note: 'chevron h-4 → sm:h-5, nudges on hover',
+    specimen: () => (
+      <LanderRow
+        variant="summer"
+        to="/summer/session/session-2"
+        {...noExtras}
+        tileClass="bg-forest-100 dark:bg-forest-800/60"
+        icon={<Tent />}
+      >
+        <div>Session 2</div>
+      </LanderRow>
+    ),
+  },
+  {
+    id: 'lander.row-weekend',
+    family: 'lander',
+    export: 'LanderRow',
+    variant: 'weekend',
+    status: 'provisional',
+    origin: ['frontend/src/pages/WeekendSessionList.tsx'],
+    nearest: ['lander.row-summer'],
+    note: 'chevron h-5, colour-only hover',
+    specimen: () => (
+      <LanderRow
+        variant="weekend"
+        to="/weekend/family-camp-1"
+        {...noExtras}
+        tileClass="bg-forest-100 dark:bg-forest-800/60"
+        icon={<Tent />}
+      >
+        <div>Family Camp 1</div>
+      </LanderRow>
+    ),
   },
 ]
 export const captured: readonly KitFamily[] = []
