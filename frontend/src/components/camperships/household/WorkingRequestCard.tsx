@@ -20,7 +20,7 @@ import type { EditorExits } from './editorExits'
 import { ReleasedHolds } from './HoldActions'
 import { PairKeepForm } from './PairKeepForm'
 import { staffNames } from './historyWords'
-import { HH_BUTTON } from './householdStyles'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import { HH_DETAILS_BUTTON } from '../../../kit/kitStyles'
 import { OtherRequestLink } from './OtherRequestLink'
 import { ReasonForm } from './ReasonForm'
@@ -187,7 +187,12 @@ export function WorkingRequestCard({
   // A form that saved closes itself only if it is still the one open: an exit in between is not undone.
   const closeIfStill = (mine: Open) => () => setOpen((now) => (now === mine ? null : now))
   const button = (label: string, next: Open) => (
-    <button key={label} type="button" className={HH_BUTTON} onClick={() => switchTo(next)}>
+    <button
+      key={label}
+      type="button"
+      className={BUTTON_LOOK.hhButton}
+      onClick={() => switchTo(next)}
+    >
       {label}
     </button>
   )
@@ -220,7 +225,7 @@ export function WorkingRequestCard({
         // Kindred (scan row 3): say so before the save.
         <button
           type="button"
-          className={HH_BUTTON}
+          className={BUTTON_LOOK.hhButton}
           disabled={removeRefusal !== null}
           title={
             removeRefusal ??

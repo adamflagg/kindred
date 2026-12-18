@@ -1,8 +1,8 @@
-import { Download } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { ApiAidHouseholdPage } from '../../../types/api-types'
 import { buildCsvContent, downloadCsv } from '../../../utils/csvExport'
+import { CsvButton } from '../../../kit/CsvButton'
 import { withLinkLine } from '../../../kit/csv'
 import { PageTab, PAGE_TAB_BAR, PAGE_TAB_PART } from '../../../kit/PageTab'
 import { StatusPill } from '../../../kit/Pills'
@@ -23,7 +23,6 @@ import {
   type FormStripRender,
   type HouseholdGrantForms,
 } from './HouseholdSections'
-import { HH_BUTTON } from './householdStyles'
 import { HH_CARD } from '../../../kit/kitStyles'
 import { grantsTabMeta, incomeTabMeta, openFlagCount } from './incomeModel'
 
@@ -188,26 +187,20 @@ function Tabs({
         ))}
         {open === 'grants' && (
           <span className="ml-auto self-center pr-1.5">
-            <button
-              type="button"
-              className={HH_BUTTON}
-              onClick={() => download(postingsCsv(page), householdCsvName(page, 'postings'))}
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download Postings
-            </button>
+            <CsvButton
+              look="hhDownload"
+              label="Download Postings"
+              onDownload={() => download(postingsCsv(page), householdCsvName(page, 'postings'))}
+            />
           </span>
         )}
         {open === 'history' && lines.length > 0 && (
           <span className="ml-auto self-center pr-1.5">
-            <button
-              type="button"
-              className={HH_BUTTON}
-              onClick={() => download(historyCsv(page), householdCsvName(page, 'history'))}
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download History
-            </button>
+            <CsvButton
+              look="hhDownload"
+              label="Download History"
+              onDownload={() => download(historyCsv(page), householdCsvName(page, 'history'))}
+            />
           </span>
         )}
       </div>

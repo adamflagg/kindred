@@ -9,7 +9,8 @@ import { cardEdits } from './cardEdits'
 import { camperOf, joinNames } from './householdModel'
 import { fixLink, fixWords, UNRELEASABLE_CODES } from './holds'
 import { whoWords } from './historyWords'
-import { HH_BUTTON, HH_HOLD_ACTIONS, HH_LINK, HH_NOTE_WHOLE } from './householdStyles'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
+import { HH_HOLD_ACTIONS, HH_LINK, HH_NOTE_WHOLE } from './householdStyles'
 import { ReasonForm } from './ReasonForm'
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map()
@@ -81,12 +82,12 @@ export function HoldActions({
         </a>
       )}
       {live && code === 'manual_hold' && (
-        <button type="button" className={HH_BUTTON} onClick={() => setOpen(true)}>
+        <button type="button" className={BUTTON_LOOK.hhButton} onClick={() => setOpen(true)}>
           Lift…
         </button>
       )}
       {releasable && (
-        <button type="button" className={HH_BUTTON} onClick={() => setOpen(true)}>
+        <button type="button" className={BUTTON_LOOK.hhButton} onClick={() => setOpen(true)}>
           {keeps ? 'Keep This Request…' : 'Release…'}
         </button>
       )}
@@ -184,7 +185,7 @@ export function FormsHoldActions({
         </a>
       )}
       {releasable && (
-        <button type="button" className={HH_BUTTON} onClick={() => setOpen(true)}>
+        <button type="button" className={BUTTON_LOOK.hhButton} onClick={() => setOpen(true)}>
           Release…
         </button>
       )}

@@ -1,8 +1,8 @@
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import type { ApiAidHouseholdPage, ApiAidIncome } from '../../../types/api-types'
 import { disagreeWords, formChoices, formHint, type FormChoice } from './formsModel'
 import { HH_AMBER_NOTE, HH_NOTE } from '../../../kit/kitStyles'
 import {
-  HH_BUTTON,
   HH_FORMS_DONE,
   HH_FORMS_REASON_LABEL,
   HH_FORMS_STRIP,
@@ -38,7 +38,7 @@ function FormButtons({
         <button
           key={choice.personCmId}
           type="button"
-          className={HH_BUTTON}
+          className={BUTTON_LOOK.hhButton}
           disabled={control.busy}
           onClick={() => control.send(income, choice)}
         >

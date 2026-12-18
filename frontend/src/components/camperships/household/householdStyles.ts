@@ -51,15 +51,6 @@ export const HH_LINK_CM =
 export const HH_TOGGLE =
   'text-forest-700 dark:text-forest-300 cursor-pointer text-[12.5px] font-semibold'
 
-// ── Buttons (D4, D5, N6): 24px, 12.5px, forest-700 ────────────────────────────
-
-const BUTTON_SHAPE =
-  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-[7px] border px-2.5 py-[3px] text-[12.5px] leading-[1.5] font-semibold disabled:cursor-not-allowed disabled:opacity-50'
-/** A card action, a Download, a form's Back (the mock's .btn). */
-export const HH_BUTTON = `${BUTTON_SHAPE} bg-card border-border text-forest-700 hover:bg-muted dark:text-forest-300`
-/** Mark Posted, Approve, a form's submit (the mock's .btn.pri). */
-export const HH_BUTTON_PRIMARY = `${BUTTON_SHAPE} border-forest-700 bg-forest-700 text-white hover:bg-forest-800 dark:border-forest-500 dark:bg-forest-500 dark:hover:bg-forest-600`
-
 /** An uppercase sub-label inside a card (the mock's .eyebrow): "Grants", "Postings", "What priced it". */
 export const HH_EYEBROW =
   'text-muted-foreground text-[11.5px] font-bold tracking-[0.05em] uppercase'
