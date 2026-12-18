@@ -34,8 +34,8 @@ const CHECKBOX_IDS = [
 ]
 
 describe('forms registry (checkbox)', () => {
-  it('checkbox is a captured family (09a finishes it; field and editor follow in 09b and 09c)', () => {
-    expect(captured).toEqual(['checkbox'])
+  it('checkbox is a captured family (09a finishes it)', () => {
+    expect(captured).toContain('checkbox')
     expect(CAPTURED_FAMILIES).toContain('checkbox')
   })
 
@@ -100,6 +100,11 @@ const kebab = (k: string) => k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
 
 describe('forms registry (field)', () => {
   const mine = entries.filter((e) => e.family === 'field')
+
+  it('field is a captured family (09b finishes it; editor follows in 09c)', () => {
+    expect(captured).toEqual(['checkbox', 'field'])
+    expect(CAPTURED_FAMILIES).toContain('field')
+  })
 
   it('registers every field look, mark and the range field as provisional', () => {
     const want = [
