@@ -18,6 +18,7 @@ check 13 holds the artifact to both, with no list of the real values.
 import json
 import re
 import sqlite3
+import zlib
 
 from scripts.setup.synthetic.scan_leaks import (
     FICTIONAL_PARTICIPANT_GOALS,
@@ -160,7 +161,10 @@ def remap_session_ids(db_path: str) -> int:
         for cm_id, fictional in mapping.items():
             other = targets.setdefault(fictional, cm_id)
             if other != cm_id or fictional in real:
-                raise ValueError("two session ids collide on one fictional id; widen fictional_session_id")
+                raise ValueError(
+                    "two session ids collide on one fictional id: two real ids share their last six digits"
+                    " (widen fictional_session_id), or a real-id row duplicates one already remapped"
+                )
         for cm_id, fictional in mapping.items():
             for col in id_cols:
                 conn.execute(f"UPDATE camp_sessions SET [{col}] = ? WHERE [{col}] = ?", (fictional, cm_id))
@@ -174,9 +178,10 @@ def remap_session_ids(db_path: str) -> int:
 
 
 def fictionalize_session_budgets(db_path: str) -> int:
-    """Give each session budget row (``config`` category ``budget``, key ``session_<id>``) an invented fee and
-    enrolment goal, picked from the fictional ladders by the session id so a refresh is stable. Any other key
-    in the row is kept. Returns the number of rows changed."""
+    """Give every budget row (``config`` category ``budget``: ``session_<id>``, and the teen programs'
+    ``type_<name>``) an invented fee and enrolment goal, picked from the fictional ladders by the session id
+    (or, for any other key, a checksum of it) so a refresh is stable. Any other key in the row is kept.
+    Returns the number of rows changed."""
     conn = sqlite3.connect(db_path)
     changed = 0
     try:
@@ -185,15 +190,13 @@ def fictionalize_session_budgets(db_path: str) -> int:
         rows = conn.execute("SELECT rowid, config_key, value FROM config WHERE category = 'budget'").fetchall()
         for rowid, key, raw in rows:
             m = _SESSION_CONFIG_KEY_RE.match(str(key or ""))
-            if m is None:
-                continue
             try:
                 figures = json.loads(raw) if raw else {}
             except ValueError:
                 continue
             if not isinstance(figures, dict):
                 continue
-            pick = int(m.group(2))
+            pick = int(m.group(2)) if m else zlib.crc32(str(key or "").encode())
             updated = dict(figures)
             if "session_fee" in updated:
                 updated["session_fee"] = FICTIONAL_SESSION_FEES[pick % len(FICTIONAL_SESSION_FEES)]

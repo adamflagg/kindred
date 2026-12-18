@@ -31,10 +31,11 @@ Scans every data-table cell of a SQLite artifact and asserts the ABSENCE of leak
    lineage data (real session ids and keys); denylist-independent, named directly.
 13. ``real_session_id`` — a CampMinder session id below ``FICTIONAL_SESSION_ID_MIN``, in
    ``camp_sessions.cm_id`` / ``parent_id`` or a session-keyed ``config`` row
-   (``session_<id>`` / ``<id>``). ``real_session_fee`` — a session budget row whose fee is
-   not on ``FICTIONAL_SESSION_FEES``. Structural, so they run in every mode and need no
+   (``session_<id>`` / ``<id>``). ``real_session_fee`` — a budget row (any key) whose fee is
+   not on ``FICTIONAL_SESSION_FEES``; ``real_session_goal`` — one whose enrolment goal is not
+   on ``FICTIONAL_PARTICIPANT_GOALS``. Structural, so they run in every mode and need no
    list of the real ids or prices: the builder (``debrand.remap_session_ids`` and
-   ``debrand.fictionalize_session_budgets``) moves both into the fictional range.
+   ``debrand.fictionalize_session_budgets``) moves them all into the fictional range.
 
 The denylist/email/phone/camp scans run over the data tables (``_``-prefixed system
 tables are excluded — their schema vocabulary false-matches the name denylist). The
@@ -450,21 +451,27 @@ def session_figure_violations(conn: sqlite3.Connection, present: Set[str]) -> li
         if {"config_key", "category", "value"} <= cols:
             for category, key, value in conn.execute("SELECT category, config_key, value FROM config"):
                 m = _SESSION_CONFIG_KEY_RE.match(str(key or ""))
-                if m is None:
-                    continue
-                if int(m.group(1)) < FICTIONAL_SESSION_ID_MIN:
+                if m is not None and int(m.group(1)) < FICTIONAL_SESSION_ID_MIN:
                     violations.append(
                         Violation("real_session_id", "config", f"{category}: a session-keyed row below the range")
                     )
+                # Every budget row, whatever its key: teen programs are budgeted under ``type_<name>``.
                 if category != "budget":
                     continue
                 try:
                     figures = json.loads(value) if value else {}
                 except TypeError, ValueError:
                     figures = {}
-                fee = figures.get("session_fee") if isinstance(figures, dict) else None
+                if not isinstance(figures, dict):
+                    figures = {}
+                fee = figures.get("session_fee")
                 if fee is not None and _as_int(fee) not in FICTIONAL_SESSION_FEES:
                     violations.append(Violation("real_session_fee", "config", "budget: a fee off the fictional ladder"))
+                goal = figures.get("participant_goal")
+                if goal is not None and _as_int(goal) not in FICTIONAL_PARTICIPANT_GOALS:
+                    violations.append(
+                        Violation("real_session_goal", "config", "budget: a goal off the fictional ladder")
+                    )
     return violations
 
 

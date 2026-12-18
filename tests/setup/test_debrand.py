@@ -177,3 +177,21 @@ def test_budget_rows_get_fictional_fees_and_goals(debrand, tmp_path):
         assert value["session_fee"] in debrand.FICTIONAL_SESSION_FEES, value
         assert value["participant_goal"] in debrand.FICTIONAL_PARTICIPANT_GOALS, value
     assert set(values[0]) == {"participant_goal", "session_fee"}
+
+
+def test_budget_rows_keyed_by_session_type_get_fictional_figures_too(debrand, tmp_path):
+    """Teen programs keep their budget under ``type_<name>``; their price and goal are as real as a session's."""
+    db = tmp_path / "s.db"
+    _make_session_db(
+        db,
+        sessions=[],
+        config=[("budget", "type_scit", '{"participant_goal": 187, "session_fee": 6123}')],
+    )
+    debrand.fictionalize_session_budgets(str(db))
+    debrand.fictionalize_session_budgets(str(db))
+    conn = sqlite3.connect(db)
+    (raw,) = conn.execute("SELECT value FROM config").fetchone()
+    conn.close()
+    value = json.loads(raw)
+    assert value["session_fee"] in debrand.FICTIONAL_SESSION_FEES, value
+    assert value["participant_goal"] in debrand.FICTIONAL_PARTICIPANT_GOALS, value

@@ -572,7 +572,7 @@ def test_flags_copied_secret_under_a_token_key_it_does_not_know(tmp_path, scan_m
 
 
 def _make_db_with_sessions(
-    path: Path, *, cm_id: int, parent_id: int = 0, config_key: str = "", fee: int = 5000
+    path: Path, *, cm_id: int, parent_id: int = 0, config_key: str = "", fee: int = 5000, goal: int = 100
 ) -> None:
     conn = sqlite3.connect(path)
     conn.execute("CREATE TABLE camp_sessions (id TEXT PRIMARY KEY, cm_id NUMERIC, parent_id NUMERIC)")
@@ -581,7 +581,7 @@ def _make_db_with_sessions(
     if config_key:
         conn.execute(
             "INSERT INTO config VALUES ('c1', 'budget', ?, ?)",
-            (config_key, json.dumps({"participant_goal": 100, "session_fee": fee})),
+            (config_key, json.dumps({"participant_goal": goal, "session_fee": fee})),
         )
     conn.commit()
     conn.close()
@@ -612,6 +612,23 @@ def test_flags_a_budget_fee_off_the_fictional_ladder(tmp_path, scan_module):
     db = tmp_path / "artifact.db"
     _make_db_with_sessions(db, cm_id=9_000_404, config_key="session_9000404", fee=6123)
     assert [v.category for v in scan_module.scan(str(db))] == ["real_session_fee"]
+
+
+def test_flags_a_participant_goal_off_the_fictional_ladder(tmp_path, scan_module):
+    """The builder invents the goal as well as the fee, so the scan holds the artifact to both."""
+    db = tmp_path / "artifact.db"
+    _make_db_with_sessions(db, cm_id=9_000_404, config_key="session_9000404", goal=187)
+    violations = scan_module.scan(str(db))
+    assert [v.category for v in violations] == ["real_session_goal"], violations
+    assert "187" not in str(violations[0]), "the detail must not echo the figure"
+
+
+@pytest.mark.parametrize("key", ["type_scit", "type_tli"])
+def test_flags_a_fee_on_a_budget_row_keyed_by_session_type(tmp_path, scan_module, key):
+    """Teen programs keep their budget under a session-type key, not a session id; their figures are just as real."""
+    db = tmp_path / "artifact.db"
+    _make_db_with_sessions(db, cm_id=9_000_404, config_key=key, fee=6123, goal=187)
+    assert sorted(v.category for v in scan_module.scan(str(db))) == ["real_session_fee", "real_session_goal"]
 
 
 def test_fictional_session_ids_and_fees_pass(tmp_path, scan_module):
