@@ -267,7 +267,7 @@ async def test_teen_rows_carry_prior_by_type(service, repo):
 @pytest.mark.asyncio
 async def test_a_teen_program_with_one_shared_price(service, repo):
     _wire(service.repository, _summer_sessions(), _enrolled(), {"type:scit": {"participant_goal": 50}})
-    repo.fetch_session_prices.return_value = {1236361: Decimal(1800), 1236368: Decimal(1800)}
+    repo.fetch_session_prices.return_value = {9236361: Decimal(1800), 9236368: Decimal(1800)}
 
     result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
     scit = next(s for s in result.sessions if s.session_type == "scit")
@@ -280,7 +280,7 @@ async def test_a_teen_program_with_one_shared_price(service, repo):
 @pytest.mark.asyncio
 async def test_a_teen_program_with_differing_prices_has_no_budget_revenue(service, repo):
     _wire(service.repository, _summer_sessions(), _enrolled(), {"type:scit": {"participant_goal": 50}})
-    repo.fetch_session_prices.return_value = {1236361: Decimal(1800), 1236368: Decimal(2000)}
+    repo.fetch_session_prices.return_value = {9236361: Decimal(1800), 9236368: Decimal(2000)}
 
     result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
     scit = next(s for s in result.sessions if s.session_type == "scit")
@@ -296,7 +296,7 @@ async def test_a_teen_program_with_differing_prices_has_no_budget_revenue(servic
 async def test_a_teen_program_takes_the_fee_its_priced_sessions_share(service, repo):
     """Owner, round 5 (scan decision 1, "sure, do the fix"): an unpriced session no longer blanks the program."""
     _wire(service.repository, _summer_sessions(), _enrolled(), {"type:scit": {"participant_goal": 50}})
-    repo.fetch_session_prices.return_value = {1236361: Decimal(1800)}  # the SIT session has no price
+    repo.fetch_session_prices.return_value = {9236361: Decimal(1800)}  # the SIT session has no price
 
     result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
     scit = next(s for s in result.sessions if s.session_type == "scit")
@@ -323,7 +323,7 @@ async def test_a_teen_row_with_a_price_and_no_goal_adds_no_revenue_to_the_grand_
     """Owner, round 5 ("6 and 5 should agree"): a row with no budget revenue leaves its actual revenue out of the
     totals, teen rows like every other."""
     _wire(service.repository, _summer_sessions(), _enrolled(), {})
-    repo.fetch_session_prices.return_value = {1236361: Decimal(1800), 1236368: Decimal(1800)}
+    repo.fetch_session_prices.return_value = {9236361: Decimal(1800), 9236368: Decimal(1800)}
 
     result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
     scit = next(s for s in result.sessions if s.session_type == "scit")
@@ -354,7 +354,7 @@ async def test_a_teen_type_session_with_a_goal_and_a_price_stays_out_of_the_fore
         enrolled,
         {"type:scit": {"participant_goal": 50}, f"session_{retreat}": {"participant_goal": 30}},
     )
-    repo.fetch_session_prices.return_value = {1236361: Decimal(1800), 1236368: Decimal(1800), retreat: Decimal(900)}
+    repo.fetch_session_prices.return_value = {9236361: Decimal(1800), 9236368: Decimal(1800), retreat: Decimal(900)}
 
     result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
 

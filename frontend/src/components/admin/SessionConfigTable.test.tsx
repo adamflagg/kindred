@@ -555,7 +555,7 @@ describe('SessionConfigTable', () => {
 
     renderWithProviders(<SessionConfigTable />)
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     const inputs = screen.getAllByRole('spinbutton')
@@ -1062,7 +1062,7 @@ describe('SessionConfigTable', () => {
       // Check that each session name cell has an id
       const tasteHeader = rowHeaders.find((h) => h.textContent === 'Starter Camp')
       expect(tasteHeader).toBeDefined()
-      expect(tasteHeader!.querySelector('#session-1001')).toHaveTextContent('Taste of Camp')
+      expect(tasteHeader!.querySelector('#session-1001')).toHaveTextContent('Starter Camp')
     })
 
     it('selects have aria-labelledby referencing row and column headers', async () => {
@@ -1142,7 +1142,7 @@ describe('SessionConfigTable prices', () => {
     const user = userEvent.setup()
     const client = loadTable()
     const invalidateSpy = vi.spyOn(client, 'invalidateQueries')
-    const price = await screen.findByRole('spinbutton', { name: /^Taste of Camp Fee$/ })
+    const price = await screen.findByRole('spinbutton', { name: /^Starter Camp Fee$/ })
     await waitFor(() => expect(price).toHaveValue(3500))
 
     await user.clear(price)
@@ -1198,7 +1198,7 @@ describe('SessionConfigTable prices', () => {
     // A Family Camp row has the two rates and no single price.
     expect(screen.queryByRole('spinbutton', { name: /Family Weekend.*Price/ })).toBeNull()
     // An ordinary row has one price and no rates.
-    expect(screen.queryByRole('spinbutton', { name: /Taste of Camp.*Infant fee/i })).toBeNull()
+    expect(screen.queryByRole('spinbutton', { name: /Starter Camp.*Infant fee/i })).toBeNull()
 
     await user.type(standard, '450')
     expect(screen.getByText(/needs a fee and an infant fee, or neither/i)).toBeInTheDocument()
@@ -1221,7 +1221,7 @@ describe('SessionConfigTable prices', () => {
   it('refuses a negative price before saving', async () => {
     const user = userEvent.setup()
     loadTable()
-    const price = await screen.findByRole('spinbutton', { name: /^Taste of Camp Fee$/ })
+    const price = await screen.findByRole('spinbutton', { name: /^Starter Camp Fee$/ })
     await waitFor(() => expect(price).toHaveValue(3500))
     await user.clear(price)
     await user.type(price, '-5')
@@ -1232,7 +1232,7 @@ describe('SessionConfigTable prices', () => {
   it('a price of 0 reads as blank: no price, and the save goes ahead (blank = 0 ruling)', async () => {
     const user = userEvent.setup()
     loadTable()
-    const price = await screen.findByRole('spinbutton', { name: /^Taste of Camp Fee$/ })
+    const price = await screen.findByRole('spinbutton', { name: /^Starter Camp Fee$/ })
     await waitFor(() => expect(price).toHaveValue(3500))
     await user.clear(price)
     await user.type(price, '0')
@@ -1253,13 +1253,13 @@ describe('SessionConfigTable prices', () => {
     const user = userEvent.setup()
     serveFacts({ locked: true, prices: [priceRow(1001, 3500), priceRow(1002, 7000)] })
     loadTable()
-    const price = await screen.findByRole('spinbutton', { name: /^Taste of Camp Fee$/ })
+    const price = await screen.findByRole('spinbutton', { name: /^Starter Camp Fee$/ })
     await waitFor(() => expect(price).toHaveValue(3500))
     expect(price).toBeDisabled()
     expect(screen.getByText(/fees already set are read-only/i)).toBeInTheDocument()
 
     // The registration figures never lock: a goal still edits and saves.
-    const goal = screen.getByRole('spinbutton', { name: /Taste of Camp.*Participant Goal/ })
+    const goal = screen.getByRole('spinbutton', { name: /Starter Camp.*Participant Goal/ })
     expect(goal).toBeEnabled()
     await user.clear(goal)
     await user.type(goal, '175')
@@ -1274,7 +1274,7 @@ describe('SessionConfigTable prices', () => {
       prices: [priceRow(1001, 3500), priceRow(4001, null, { placeholder: true })],
     })
     loadTable()
-    await screen.findByText('Taste of Camp')
+    await screen.findByText('Starter Camp')
     expect(screen.queryByText('Family Weekend')).toBeNull()
     expect(screen.queryByText('Session 4')).toBeNull()
   })

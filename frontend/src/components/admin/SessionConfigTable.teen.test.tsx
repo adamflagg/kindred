@@ -107,7 +107,7 @@ describe('SessionConfigTable — teen rows', () => {
             year: 2026,
             application_deadline: null,
             locked: false,
-            prices: [price(1236361, 1500), price(1236368, 1500), price(1274420, null)],
+            prices: [price(9236361, 1500), price(9236368, 1500), price(9274420, null)],
           }),
       })
     )
@@ -149,7 +149,7 @@ describe('SessionConfigTable — teen rows', () => {
             year: 2026,
             application_deadline: null,
             locked: false,
-            prices: [price(1236361, 1500), price(1236368, 1600), price(1274420, null)],
+            prices: [price(9236361, 1500), price(9236368, 1600), price(9274420, null)],
           }),
       })
     )
@@ -181,7 +181,7 @@ describe('SessionConfigTable — teen rows', () => {
               year: 2026,
               application_deadline: null,
               locked,
-              prices: [price(1236361, citPrice), price(1236368, sitPrice), price(1274420, null)],
+              prices: [price(9236361, citPrice), price(9236368, sitPrice), price(9274420, null)],
             }),
         })
       )
@@ -209,7 +209,7 @@ describe('SessionConfigTable — teen rows', () => {
         const body = JSON.parse((puts[0]![1] as RequestInit).body as string) as {
           prices: Array<{ cm_id: number; price: number | null }>
         }
-        expect(body.prices.map((r) => [r.cm_id, r.price])).toEqual([[1236368, 1500]])
+        expect(body.prices.map((r) => [r.cm_id, r.price])).toEqual([[9236368, 1500]])
       })
     })
 
@@ -239,8 +239,8 @@ describe('SessionConfigTable — teen rows', () => {
     // Scan finding on round 5 (owner, scan decision 3: a session with no fee yet takes its first after Round 1):
     // a locked teen row keeps the fee already set, and Save gives that fee to the member that has none.
     it.each([
-      ['CIT priced, SIT not', 1500, null, 1236368],
-      ['SIT priced, CIT not', null, 1500, 1236361],
+      ['CIT priced, SIT not', 1500, null, 9236368],
+      ['SIT priced, CIT not', null, 1500, 9236361],
     ])(
       'in a locked season gives the set fee to the member with none (%s)',
       async (_label, cit, sit, unpriced) => {
@@ -376,8 +376,8 @@ describe('SessionConfigTable — teen rows', () => {
         prices: Array<{ cm_id: number; price: number | null }>
       }
       expect(body.prices.map((r) => [r.cm_id, r.price])).toEqual([
-        [1236361, 1600],
-        [1236368, 1600],
+        [9236361, 1600],
+        [9236368, 1600],
       ])
     })
   })
