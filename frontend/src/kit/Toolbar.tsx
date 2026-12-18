@@ -45,23 +45,16 @@ export function Toolbar({
     >
       {(lead !== undefined || left !== undefined) && (
         <div className={KIT_TOOLBAR_LEFT}>
-          {lead !== undefined && <span className={KIT_TOOLBAR_LEAD}>{lead}</span>}
+          {lead !== undefined && <ToolbarLead>{lead}</ToolbarLead>}
           {left}
         </div>
       )}
       {(Boolean(status) || right !== undefined) && (
         <div className={KIT_TOOLBAR_RIGHT}>
           {status && (
-            <span
-              className={
-                statusWarn
-                  ? `${KIT_TOOLBAR_STATUS.replace('text-muted-foreground', 'text-amber-700 dark:text-amber-400')}`
-                  : KIT_TOOLBAR_STATUS
-              }
-              title={statusTitle ?? status}
-            >
+            <ToolbarStatus tone={statusWarn ? 'warn' : 'muted'} title={statusTitle ?? status}>
               {status}
-            </span>
+            </ToolbarStatus>
           )}
           {right}
         </div>
@@ -70,11 +63,66 @@ export function Toolbar({
   )
 }
 
+/** The toolbar's status words (the slot Toolbar draws), muted, amber when a refusal; truncates, words in its title. */
+export type ToolbarStatusTone = 'muted' | 'warn' | 'okStrong' | 'warnStrong'
+
+const STATUS_TONES: Record<ToolbarStatusTone, string> = {
+  muted: KIT_TOOLBAR_STATUS,
+  warn: KIT_TOOLBAR_STATUS.replace('text-muted-foreground', 'text-amber-700 dark:text-amber-400'),
+  okStrong: KIT_TOOLBAR_STATUS.replace(
+    'text-muted-foreground',
+    'text-forest-700 dark:text-forest-300 font-semibold'
+  ),
+  warnStrong: KIT_TOOLBAR_STATUS.replace(
+    'text-muted-foreground',
+    'text-amber-700 dark:text-amber-300 font-semibold'
+  ),
+}
+
+export function ToolbarStatus({
+  children,
+  title,
+  tone = 'muted',
+}: {
+  readonly children: string
+  readonly title?: string
+  readonly tone?: ToolbarStatusTone
+}) {
+  return (
+    <span className={STATUS_TONES[tone]} title={title ?? children}>
+      {children}
+    </span>
+  )
+}
+
+/** The toolbar's lead count line; `sized` re-states 12.5/18 as Scenarios' lead does. */
+export function ToolbarLead({
+  children,
+  title,
+  variant = 'kit',
+}: {
+  readonly children: ReactNode
+  readonly title?: string
+  readonly variant?: 'kit' | 'sized'
+}) {
+  return (
+    <span
+      className={
+        variant === 'sized' ? `${KIT_TOOLBAR_LEAD} text-[12.5px] leading-[18px]` : KIT_TOOLBAR_LEAD
+      }
+      title={title}
+    >
+      {children}
+    </span>
+  )
+}
+
 /** A filter's label in the toolbar (kit .cf-lab): 12.5px muted, beside its control. */
 export function ToolbarLabel({
   text,
   children,
   plain = false,
+  variant = 'kit',
 }: {
   readonly text: string
   readonly children: ReactNode
@@ -83,7 +131,17 @@ export function ToolbarLabel({
    * of the choice's own words, since a label labels its first button.
    */
   readonly plain?: boolean
+  /** `split`: the label classes sit on the inner text span, the host a bare inline-flex span (GridFiltersBar, LedgerFamilies). */
+  readonly variant?: 'kit' | 'split'
 }) {
+  if (variant === 'split') {
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <span className={KIT_FLABEL}>{text}</span>
+        {children}
+      </span>
+    )
+  }
   const Host = plain ? 'span' : 'label'
   return (
     <Host className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
