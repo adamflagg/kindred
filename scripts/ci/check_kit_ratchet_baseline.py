@@ -29,7 +29,17 @@ import sys
 from pathlib import Path
 from typing import Any
 
-MEASURES = ("nativeSelect", "listboxImport", "rawTable", "csvBypass", "darkUnpaired", "provisional")
+MEASURES = (
+    "nativeSelect",
+    "listboxImport",
+    "rawTable",
+    "csvBypass",
+    "darkUnpaired",
+    "nativeDetails",
+    "rawKbd",
+    "rawDl",
+    "provisional",
+)
 CAPTURED_KEY = "capturedFamilies"
 PROVISIONAL_KEY = re.compile(r"^kit/registry/[a-z0-9-]+\.tsx#[a-z0-9-]+$")
 

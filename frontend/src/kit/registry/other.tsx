@@ -741,4 +741,13 @@ export const entries: KitEntry[] = [
     ),
   },
 ]
-export const captured: readonly KitFamily[] = []
+export const captured: readonly KitFamily[] = [
+  'avatar',
+  'timeline',
+  'lander',
+  'keyvalue',
+  'disclosure',
+  'kbd',
+  'layout',
+  'pager',
+]
