@@ -187,7 +187,7 @@
     "config/programButtons.ts": 5,
     "kit/AppNav.tsx": 12,
     "kit/Avatar.tsx": 10,
-    "kit/CardSurface.tsx": 1,
+    "kit/CardSurface.tsx": 14,
     "kit/charts/Bars.tsx": 1,
     "kit/charts/chartLook.ts": 9,
     "kit/chipLooks.ts": 101,
@@ -248,7 +248,7 @@
     "kit/registry/tables.tsx#table": 40,
     "kit/registry/tabs.tsx#page-tabs": 34,
     "kit/registry/tabs.tsx#switch": 31,
-    "kit/registry/tiles.tsx#card": 14,
+    "kit/registry/tiles.tsx#card": 20,
     "kit/registry/tiles.tsx#chart-frame": 7,
     "kit/registry/tiles.tsx#hero": 1,
     "kit/registry/tiles.tsx#tile": 19

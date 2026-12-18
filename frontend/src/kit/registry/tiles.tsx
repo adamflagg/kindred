@@ -1,7 +1,15 @@
-import { Clock, MapPin } from 'lucide-react'
+import { AlertCircle, Clock, MapPin, User } from 'lucide-react'
 import type { ComponentProps } from 'react'
 
-import { Card } from '../CardSurface'
+import {
+  AlertFold,
+  AlertFoldDone,
+  Card,
+  CardHead,
+  FoldSection,
+  PanelBand,
+  PanelFold,
+} from '../CardSurface'
 import { ChartEmpty, ChartFrame } from '../ChartFrame'
 import {
   BandFigure,
@@ -225,8 +233,124 @@ const CARD_ENTRIES: KitEntry[] = [
   ),
 ]
 
+const HEAD_ENTRIES: KitEntry[] = [
+  {
+    id: 'card.head',
+    family: 'card',
+    export: 'CardHead',
+    status: 'provisional',
+    origin: [
+      'frontend/src/pages/metrics/today/PaceCard.tsx',
+      'frontend/src/pages/metrics/today/RecentSignupsCard.tsx',
+      'frontend/src/pages/camperships/AidTodayPage.tsx',
+    ],
+    nearest: ['page-head.section-head', 'card.fold-card'],
+    note: 'Today/Camperships Today card head',
+    specimen: () => (
+      <CardHead title="Recent sign-ups" meta="last 7 days" right={<span>Enrolled on</span>} />
+    ),
+  },
+  {
+    id: 'card.fold-section',
+    family: 'card',
+    export: 'FoldSection',
+    status: 'provisional',
+    origin: ['frontend/src/components/admin/SectionCard.tsx'],
+    nearest: ['card.panel-fold', 'card.fold-card'],
+    note: 'admin config section',
+    specimen: () => (
+      <FoldSection
+        title="Session budget"
+        description="What each session may spend"
+        count={3}
+        open={false}
+        onToggle={() => {}}
+      >
+        <div />
+      </FoldSection>
+    ),
+  },
+  {
+    id: 'card.panel-band',
+    family: 'card',
+    export: 'PanelBand',
+    variant: 'forest',
+    status: 'provisional',
+    origin: [
+      'frontend/src/components/camper/SiblingsPanel.tsx',
+      'frontend/src/components/camper/CampJourneyTimeline.tsx',
+      'frontend/src/components/weekend/HouseholdJourneyCard.tsx',
+    ],
+    nearest: ['card.panel-fold', 'hero.tier'],
+    note: 'camper/household panel gradient head',
+    specimen: () => <PanelBand tone="forest" icon={<User />} title="Camp Journey" />,
+  },
+  {
+    id: 'card.panel-fold',
+    family: 'card',
+    export: 'PanelFold',
+    variant: 'muted',
+    status: 'provisional',
+    origin: [
+      'frontend/src/components/camper/IdentityPanel.tsx',
+      'frontend/src/components/camper/RawDataPanel.tsx',
+      'frontend/src/components/camper/ParsedRequestsPanel.tsx',
+    ],
+    nearest: ['card.fold-section', 'card.panel-band'],
+    note: 'camper panel fold head with icon chip',
+    specimen: () => (
+      <PanelFold
+        tone="muted"
+        chip={{ tint: 'sky', icon: User }}
+        title="Identity & Details"
+        open={false}
+        onToggle={() => {}}
+      />
+    ),
+  },
+  {
+    id: 'card.alert-fold',
+    family: 'card',
+    export: 'AlertFold',
+    variant: 'red',
+    status: 'provisional',
+    origin: [
+      'frontend/src/components/admin/geo/NonCanonicalsPanel.tsx',
+      'frontend/src/components/admin/geo/AddCoordsPanel.tsx',
+    ],
+    nearest: ['card.fold-section', 'tile.icon-toggle'],
+    note: 'geo admin gap panels',
+    specimen: () => (
+      <AlertFold
+        tone="red"
+        icon={AlertCircle}
+        title="Resolve Non-Canonicals"
+        count={2}
+        open={false}
+        onToggle={() => {}}
+      >
+        <div />
+      </AlertFold>
+    ),
+  },
+  {
+    id: 'card.alert-fold-done',
+    family: 'card',
+    export: 'AlertFoldDone',
+    status: 'provisional',
+    origin: [
+      'frontend/src/components/admin/geo/NonCanonicalsPanel.tsx',
+      'frontend/src/components/admin/geo/AddCoordsPanel.tsx',
+    ],
+    nearest: ['card.alert-fold'],
+    note: 'emerald "all done" box',
+    specimen: () => <AlertFoldDone>All resolved</AlertFoldDone>,
+  },
+]
+
 export const entries: KitEntry[] = [
   ...CARD_ENTRIES,
+  ...HEAD_ENTRIES,
   make(
     'tile.metric',
     'metric',

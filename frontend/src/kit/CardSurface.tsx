@@ -1,4 +1,7 @@
-import type { CSSProperties, ReactNode, Ref } from 'react'
+import { CheckCircle, ChevronDown, ChevronRight, ChevronUp } from 'lucide-react'
+import type { ComponentType, CSSProperties, ReactNode, Ref } from 'react'
+
+import { KIT_CARD_HEADING, KIT_SMALL } from './tokens'
 
 /**
  * Card surfaces (C1 capture, provisional): the box a panel or section sits in, copied class for
@@ -108,5 +111,268 @@ export function Card({
     >
       {children}
     </Tag>
+  )
+}
+
+type HeadIcon = ComponentType<{ readonly className?: string }>
+
+/** The Today card head: heading, a small note, and a right slot (C1 capture, provisional). */
+export function CardHead({
+  title,
+  meta,
+  right,
+}: {
+  readonly title: ReactNode
+  readonly meta?: ReactNode
+  readonly right?: ReactNode
+}) {
+  return (
+    <div className="flex items-baseline gap-2 px-3.5 pt-[9px]">
+      <h2 className={KIT_CARD_HEADING}>{title}</h2>
+      {meta !== undefined && <span className={KIT_SMALL}>{meta}</span>}
+      {right}
+    </div>
+  )
+}
+
+/**
+ * The admin config fold section (C1 capture, provisional). The button carries no `type` and no
+ * `aria-expanded`, as today's markup has none.
+ */
+export function FoldSection({
+  title,
+  description,
+  count,
+  open,
+  onToggle,
+  children,
+}: {
+  readonly title: string
+  readonly description?: string | undefined
+  readonly count: ReactNode
+  readonly open: boolean
+  readonly onToggle: () => void
+  readonly children: ReactNode
+}) {
+  return (
+    <Card surface="flat" className="overflow-hidden">
+      <button
+        className="bg-muted/30 dark:bg-muted/50 hover:bg-muted/50 dark:hover:bg-muted/70 flex w-full items-center justify-between px-5 py-4 transition-colors"
+        onClick={onToggle}
+      >
+        <div className="text-left">
+          <h3 className="text-foreground text-base font-semibold">{title}</h3>
+          {description && <p className="text-muted-foreground mt-1 text-sm">{description}</p>}
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-muted-foreground text-sm font-medium">{count}</span>
+          {open ? (
+            <ChevronDown className="text-muted-foreground h-5 w-5" />
+          ) : (
+            <ChevronRight className="text-muted-foreground h-5 w-5" />
+          )}
+        </div>
+      </button>
+      {open && <div className="divide-border divide-y">{children}</div>}
+    </Card>
+  )
+}
+
+const BAND_TONE = {
+  forest: 'from-forest-600 to-forest-700 bg-gradient-to-r px-5 py-4',
+  pink: 'bg-gradient-to-r from-pink-500 to-rose-500 px-5 py-4',
+} as const
+
+/** A panel's gradient head band; the body stays the caller's (C1 capture, provisional). */
+export function PanelBand({
+  tone,
+  icon,
+  title,
+  titleTestId,
+  children,
+}: {
+  readonly tone: 'forest' | 'pink'
+  readonly icon: ReactNode
+  readonly title: ReactNode
+  readonly titleTestId?: string
+  readonly children?: ReactNode
+}) {
+  return (
+    <div className={BAND_TONE[tone]}>
+      <h2
+        {...(titleTestId !== undefined && { 'data-testid': titleTestId })}
+        className="font-display flex items-center gap-2 text-lg font-bold text-white"
+      >
+        {icon}
+        {title}
+      </h2>
+      {children}
+    </div>
+  )
+}
+
+const FOLD_BUTTON = {
+  muted:
+    'bg-muted/30 hover:bg-muted/50 flex w-full items-center justify-between px-6 py-4 transition-colors',
+  bark: 'bg-bark-50 dark:bg-bark-900/60 hover:bg-bark-100 dark:hover:bg-bark-900/80 flex w-full items-center justify-between px-6 py-4 transition-colors',
+} as const
+
+const FOLD_CHIP = {
+  sky: 'rounded-lg bg-sky-100 p-2 dark:bg-sky-900/30',
+  purple: 'rounded-lg bg-purple-100 p-2 dark:bg-purple-900/30',
+  bark: 'bg-bark-100 dark:bg-bark-800 rounded-lg p-2',
+} as const
+
+const FOLD_ICON = {
+  sky: 'h-5 w-5 text-sky-600 dark:text-sky-400',
+  purple: 'h-5 w-5 text-purple-600 dark:text-purple-400',
+  bark: 'text-bark-600 dark:text-bark-300 h-5 w-5',
+} as const
+
+/** A camper panel's fold head: icon chip, title, optional sub line (C1 capture, provisional). */
+export function PanelFold({
+  tone,
+  chip,
+  title,
+  sub,
+  open,
+  onToggle,
+}: {
+  readonly tone: 'muted' | 'bark'
+  readonly chip: { readonly tint: 'sky' | 'purple' | 'bark'; readonly icon: HeadIcon }
+  readonly title: string
+  readonly sub?: ReactNode
+  readonly open: boolean
+  readonly onToggle: () => void
+}) {
+  const Icon = chip.icon
+  const heading = <h2 className="font-display text-foreground text-lg font-bold">{title}</h2>
+  return (
+    <button onClick={onToggle} className={FOLD_BUTTON[tone]}>
+      <div className="flex items-center gap-3">
+        <div className={FOLD_CHIP[chip.tint]}>
+          <Icon className={FOLD_ICON[chip.tint]} />
+        </div>
+        {sub !== undefined ? (
+          <div className="text-left">
+            {heading}
+            <p className="text-muted-foreground text-xs">{sub}</p>
+          </div>
+        ) : (
+          heading
+        )}
+      </div>
+      {open ? (
+        <ChevronDown className="text-muted-foreground h-5 w-5" />
+      ) : (
+        <ChevronRight className="text-muted-foreground h-5 w-5" />
+      )}
+    </button>
+  )
+}
+
+const ALERT_TONE = {
+  red: {
+    root: 'overflow-hidden rounded-xl border border-red-500/20',
+    head: 'flex w-full cursor-pointer items-center gap-2 bg-red-500/8 px-3 py-2.5 text-left transition-colors',
+    headRow: 'flex w-full items-center gap-2 bg-red-500/8 px-3 py-2.5 text-left transition-colors',
+    icon: 'h-4 w-4 text-red-500',
+    count:
+      'rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-900/30 dark:text-red-300',
+    body: 'divide-border/30 max-h-64 divide-y overflow-y-auto border-t border-red-500/20 bg-red-500/8',
+  },
+  amber: {
+    root: 'overflow-hidden rounded-xl border border-amber-500/20',
+    head: 'flex w-full cursor-pointer items-center gap-2 bg-amber-500/8 px-3 py-2.5 text-left transition-colors',
+    headRow:
+      'flex w-full items-center gap-2 bg-amber-500/8 px-3 py-2.5 text-left transition-colors',
+    icon: 'h-4 w-4 text-amber-500',
+    count:
+      'rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+    body: 'divide-border/30 max-h-64 divide-y overflow-y-auto border-t border-amber-500/20 bg-amber-500/8',
+  },
+} as const
+
+/**
+ * The geo admin gap fold (C1 capture, provisional). Without `action` the head is one button;
+ * with it the head is a row: title button, the action, then a hidden chevron button.
+ */
+export function AlertFold({
+  tone,
+  icon: Icon,
+  title,
+  count,
+  open,
+  onToggle,
+  action,
+  testId,
+  children,
+}: {
+  readonly tone: 'red' | 'amber'
+  readonly icon: HeadIcon
+  readonly title: string
+  readonly count: ReactNode
+  readonly open: boolean
+  readonly onToggle: () => void
+  readonly action?: ReactNode
+  readonly testId?: string
+  readonly children: ReactNode
+}) {
+  const t = ALERT_TONE[tone]
+  const chevron = open ? (
+    <ChevronUp className="text-muted-foreground h-4 w-4" />
+  ) : (
+    <ChevronDown className="text-muted-foreground h-4 w-4" />
+  )
+  const label = (
+    <>
+      <Icon className={t.icon} />
+      <span className="text-foreground text-sm font-semibold">{title}</span>
+      <span className={t.count}>{count}</span>
+    </>
+  )
+  return (
+    <div {...(testId !== undefined && { 'data-testid': testId })} className={t.root}>
+      {action === undefined ? (
+        <button onClick={onToggle} aria-expanded={open} className={t.head}>
+          {label}
+          <span className="ml-auto">{chevron}</span>
+        </button>
+      ) : (
+        <div className={t.headRow}>
+          <button
+            onClick={onToggle}
+            aria-expanded={open}
+            className="flex flex-1 cursor-pointer items-center gap-2 text-left"
+          >
+            {label}
+          </button>
+          {action}
+          <button onClick={onToggle} aria-hidden="true" tabIndex={-1} className="cursor-pointer">
+            {chevron}
+          </button>
+        </div>
+      )}
+      {open && <div className={t.body}>{children}</div>}
+    </div>
+  )
+}
+
+/** The emerald "all done" box that stands in for an empty gap fold (C1 capture, provisional). */
+export function AlertFoldDone({
+  testId,
+  children,
+}: {
+  readonly testId?: string
+  readonly children: ReactNode
+}) {
+  return (
+    <div
+      {...(testId !== undefined && { 'data-testid': testId })}
+      className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-950/30"
+    >
+      <CheckCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+      <span className="text-sm font-medium text-emerald-700 dark:text-emerald-300">{children}</span>
+    </div>
   )
 }
