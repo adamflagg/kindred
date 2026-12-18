@@ -3,6 +3,7 @@ import { createElement, useState, type ReactNode } from 'react'
 import { ConfirmPopover } from '../ConfirmPopover'
 import { CursorCard } from '../CursorCard'
 import { DialogFrame, type DialogFrameVariant } from '../DialogFrame'
+import { DarkTipCard, HelpMarkTip, HoverTip, TipCard } from '../HoverTip'
 import { MenuPanel, type MenuPanelVariant } from '../MenuPanel'
 import {
   menuDividerClass,
@@ -440,6 +441,54 @@ export const entries: KitEntry[] = [
         )}
       />
     ),
+  },
+  {
+    id: 'popover.hover-tip',
+    family: 'popover',
+    export: 'HoverTip',
+    status: 'provisional',
+    origin: [`${COMPONENTS}/admin/ConfigInputs.tsx`, `${COMPONENTS}/admin/SectionCard.tsx`],
+    nearest: ['popover.tooltip'],
+    note: 'mouse-only, always mounted',
+    specimen: () => (
+      <HoverTip content={<TipCard>Emma Johnson</TipCard>}>
+        <span>Hover me</span>
+      </HoverTip>
+    ),
+  },
+  {
+    id: 'popover.help-mark-tip',
+    family: 'popover',
+    export: 'HelpMarkTip',
+    status: 'provisional',
+    origin: [`${COMPONENTS}/admin/ConfigInputs.tsx`, `${COMPONENTS}/admin/SectionCard.tsx`],
+    nearest: ['popover.hover-tip'],
+    note: '"?" circle trigger, w-80',
+    specimen: () => (
+      <HelpMarkTip
+        content={<DarkTipCard title="Linear Scale" body="Liam Garcia" footer="Olivia Chen" />}
+      />
+    ),
+  },
+  {
+    id: 'popover.tip-card',
+    family: 'popover',
+    export: 'TipCard',
+    status: 'provisional',
+    origin: [`${COMPONENTS}/admin/SectionCard.tsx`],
+    nearest: ['popover.cursor-card'],
+    note: 'light card for HoverTip',
+    specimen: () => <TipCard>Emma Johnson</TipCard>,
+  },
+  {
+    id: 'popover.dark-tip-card',
+    family: 'popover',
+    export: 'DarkTipCard',
+    status: 'provisional',
+    origin: [`${COMPONENTS}/admin/ConfigInputs.tsx`],
+    nearest: ['popover.tip-card'],
+    note: 'inverted stone card',
+    specimen: () => <DarkTipCard title="Linear Scale" body="Liam Garcia" footer="Olivia Chen" />,
   },
 ]
 

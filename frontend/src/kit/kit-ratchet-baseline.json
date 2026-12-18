@@ -276,7 +276,7 @@
     "kit/registry/other.tsx#pager": 1,
     "kit/registry/other.tsx#timeline": 5,
     "kit/registry/overlays.tsx#dialog": 10,
-    "kit/registry/overlays.tsx#popover": 39,
+    "kit/registry/overlays.tsx#popover": 43,
     "kit/registry/pickers.tsx#picker": 66,
     "kit/registry/states.tsx#state": 46,
     "kit/registry/tables.tsx#table": 40,
