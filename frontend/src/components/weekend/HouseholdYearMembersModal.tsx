@@ -54,6 +54,7 @@ import { displayCampMinderAge } from '../../utils/age'
 import { formatGradeName } from '../../utils/gradeUtils'
 import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
 import { Modal } from '../../kit/Modal'
+import { ModalHead } from '../../kit/PanelHead'
 import { isAttendingAdultName } from './householdIdentity'
 import { sessionName } from '../../utils/sessionName'
 
@@ -198,14 +199,11 @@ export function HouseholdYearMembersModal({
   const headcount = adults.length + children.length
 
   const header = (
-    <div className="from-forest-700 via-forest-800 to-forest-900 bg-gradient-to-br p-4 pr-12 text-white">
-      <h2 id={TITLE_ID} className="truncate text-lg font-bold">
-        {familyLabel.length > 0 ? familyLabel : 'Household'}
-      </h2>
-      <p className="text-forest-100 mt-0.5 text-xs">
-        {`${String(row.year ?? 0)} · ${String(headcount)} ${headcount === 1 ? 'person' : 'people'}`}
-      </p>
-    </div>
+    <ModalHead
+      titleId={TITLE_ID}
+      title={familyLabel.length > 0 ? familyLabel : 'Household'}
+      subtitle={`${String(row.year ?? 0)} · ${String(headcount)} ${headcount === 1 ? 'person' : 'people'}`}
+    />
   )
 
   return (
