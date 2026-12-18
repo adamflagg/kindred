@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SessionLineageAudit } from '../../hooks/useSessionLineageAudit'
@@ -19,6 +19,13 @@ const base: SessionLineageAudit = {
 beforeEach(() => {
   audit.data = base
 })
+
+/** A detail row: the session on its own line, the reason on the line below, in one list item. */
+function expectRow(session: string, detail: string) {
+  const row = screen.getByText(session).closest('li')
+  expect(row).not.toBeNull()
+  expect(within(row!).getByText(detail)).toBeInTheDocument()
+}
 
 describe('SessionLineageAuditLine', () => {
   it('renders nothing while loading or when there is nothing to show', () => {
@@ -54,12 +61,10 @@ describe('SessionLineageAuditLine', () => {
     expect(screen.getByText('4 sessions not yet matched to last year')).toBeInTheDocument()
     expect(screen.queryByText(/Session A/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show' }))
-    expect(screen.getByText('2027 · Session A — new session')).toBeInTheDocument()
-    expect(screen.getByText('2027 · Session B — renamed')).toBeInTheDocument()
-    expect(screen.getByText('2027 · Session C — program type changed')).toBeInTheDocument()
-    expect(
-      screen.getByText('2027 · Retreat D — carries a winter-retreat season shift')
-    ).toBeInTheDocument()
+    expectRow('2027 · Session A', 'new session')
+    expectRow('2027 · Session B', 'renamed')
+    expectRow('2027 · Session C', 'program type changed')
+    expectRow('2027 · Retreat D', 'carries a winter-retreat season shift')
     fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
     expect(screen.queryByText(/Session A/)).not.toBeInTheDocument()
   })
@@ -77,10 +82,22 @@ describe('SessionLineageAuditLine', () => {
     expect(screen.getByText('2 sessions not yet matched to last year')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show' }))
     expect(screen.getAllByText(/Retreat A/)).toHaveLength(1)
-    expect(
-      screen.getByText('2027 · Retreat A — carries a winter-retreat season shift, renamed')
-    ).toBeInTheDocument()
-    expect(screen.getByText('2027 · Session B — new session')).toBeInTheDocument()
+    expectRow('2027 · Retreat A', 'carries a winter-retreat season shift, renamed')
+    expectRow('2027 · Session B', 'new session')
+  })
+
+  it('wraps detail rows rather than cutting them short in a narrow card', () => {
+    audit.data = {
+      ...base,
+      unreviewed: [{ year: 2027, cm_id: 9100001, name: 'Session A', kind: 'unreviewed_renamed' }],
+      length_changed: [
+        { year: 2027, cm_id: 9100002, name: 'Session B', prev_nights: 6, nights: 5 },
+      ],
+    }
+    const { container } = render(<SessionLineageAuditLine />)
+    for (const show of screen.getAllByRole('button', { name: 'Show' })) fireEvent.click(show)
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(container.querySelector('.truncate')).toBeNull()
   })
 
   it('uses the singular for one session', () => {
@@ -104,8 +121,8 @@ describe('SessionLineageAuditLine', () => {
     expect(screen.getByText('2 sessions changed length since last year')).toBeInTheDocument()
     expect(screen.queryByText(/not yet matched/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show' }))
-    expect(screen.getByText('2027 · Session A — 12 → 14 nights')).toBeInTheDocument()
-    expect(screen.getByText('2027 · Session B — 6 → 5 nights')).toBeInTheDocument()
+    expectRow('2027 · Session A', '12 → 14 nights')
+    expectRow('2027 · Session B', '6 → 5 nights')
   })
 
   it('shows both lines with independent toggles', () => {

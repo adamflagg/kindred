@@ -434,7 +434,6 @@ export function SyncTab() {
                     </div>
                   )
                 )}
-              {syncType.id === 'sessions' && <SessionLineageAuditLine />}
               <div className="text-muted-foreground truncate text-xs sm:text-sm">
                 {status.summary.duration !== undefined && formatDuration(status.summary.duration)}
                 {status.summary.duration !== undefined && status.end_time && ' · '}
@@ -444,6 +443,8 @@ export function SyncTab() {
           ) : (
             <div className="text-muted-foreground text-xs sm:text-sm">Not run yet</div>
           )}
+          {/* Outside the run branch: the not-loaded warning matters most before the first run. */}
+          {syncType.id === 'sessions' && <SessionLineageAuditLine />}
         </div>
 
         {/* Run button - special handling for process_requests, and none at all for jobs

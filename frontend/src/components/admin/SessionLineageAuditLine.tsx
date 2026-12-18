@@ -16,7 +16,11 @@ function plural(n: number): string {
   return n === 1 ? 'session' : 'sessions'
 }
 
-/** One summary line with an inline Show/Hide toggle over its detail rows. */
+/**
+ * One summary line with an inline Show/Hide toggle over its detail rows. Each row puts the session
+ * on one line and its detail on the next, and both wrap: the Sessions card is narrow in the Sync
+ * grid, and a cut-off row would hide the detail, which is the point of the list.
+ */
 function Expandable({
   tone,
   summary,
@@ -24,7 +28,7 @@ function Expandable({
 }: {
   tone: string
   summary: string
-  rows: Array<{ key: string; text: string }>
+  rows: Array<{ key: string; session: string; detail: string }>
 }) {
   const [open, setOpen] = useState(false)
   return (
@@ -39,12 +43,16 @@ function Expandable({
           {open ? 'Hide' : 'Show'}
         </button>
       </div>
-      {open &&
-        rows.map((r) => (
-          <div key={r.key} className="text-muted-foreground truncate">
-            {r.text}
-          </div>
-        ))}
+      {open && (
+        <ul className="text-muted-foreground mt-0.5 space-y-0.5 break-words">
+          {rows.map((r) => (
+            <li key={r.key}>
+              <div>{r.session}</div>
+              <div className="pl-3">{r.detail}</div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
@@ -86,7 +94,8 @@ export function SessionLineageAuditLine() {
           summary={`${unmatched.size} ${plural(unmatched.size)} not yet matched to last year`}
           rows={[...unmatched].map(([key, s]) => ({
             key,
-            text: `${s.year} · ${s.name} — ${s.reasons.join(', ')}`,
+            session: `${s.year} · ${s.name}`,
+            detail: s.reasons.join(', '),
           }))}
         />
       )}
@@ -96,7 +105,8 @@ export function SessionLineageAuditLine() {
           summary={`${data.length_changed.length} ${plural(data.length_changed.length)} changed length since last year`}
           rows={data.length_changed.map((f) => ({
             key: `${f.year}-${f.cm_id}`,
-            text: `${f.year} · ${f.name} — ${f.prev_nights} → ${f.nights} nights`,
+            session: `${f.year} · ${f.name}`,
+            detail: `${f.prev_nights} → ${f.nights} nights`,
           }))}
         />
       )}
