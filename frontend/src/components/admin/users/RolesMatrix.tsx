@@ -5,7 +5,7 @@ import { usePermissions } from '../../../hooks/usePermissions'
 import { roleHolders } from './usersPageModel'
 import { RoleDrawer } from './RoleDrawer'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
-import { NOT_CHECKED_PILL } from './styles'
+import { Chip } from '../../../kit/Chip'
 import type { UsersPageProps } from './types'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 
@@ -215,7 +215,13 @@ function GroupRows({
               {row.short}
             </button>
             {row.unused && (
-              <span className={`ml-1.5 ${NOT_CHECKED_PILL}`}>not checked anywhere</span>
+              <Chip
+                shape="md-1.5x0-xs-m+f+leading-18+nowrap"
+                tone="rose-100.rose-700.d-rose-900_30.rose-300"
+                className="ml-1.5"
+              >
+                not checked anywhere
+              </Chip>
             )}
             {row.named && (
               <span className="text-muted-foreground block font-mono text-[11px]">{row.code}</span>

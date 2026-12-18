@@ -120,7 +120,6 @@ export const CHIP_SHAPES = {
     'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold',
   'md-2x0.5-xs-sb+f+tnum': 'inline-flex rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums',
   'md-2x1-inherit+border+flex+gap-1.5': 'flex items-center gap-1.5 rounded-md border px-2 py-1',
-  'md-2x1-sm+f+gap-1': 'inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm',
   'r-1.5x0-10-b+leading-4': 'rounded px-1.5 text-[10px] leading-4 font-bold',
   'r-1.5x0-10-b+leading-4+tracking-0.04em+upper':
     'rounded px-1.5 text-[10px] leading-4 font-bold tracking-[0.04em] uppercase',
@@ -217,6 +216,7 @@ export const CHIP_TONES = {
   'amber-50.amber-900.b-amber-200.d-amber-900_20.amber-200':
     'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200',
   'amber-50.amber-900.nodark': 'bg-amber-50 text-amber-900',
+  'amber-400.noink.d-amber-500.noink': 'bg-amber-400 dark:bg-amber-500',
   'amber-500.noink.nodark': 'bg-amber-500',
   'amber-500.white.nodark': 'bg-amber-500 text-white',
   'amber-500_10.amber-600.d-nobg.amber-400': 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
@@ -446,6 +446,7 @@ export const CHIP_TONES = {
     'bg-stone-50 dark:bg-stone-800/60 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-600',
   'teal-100.teal-800.b-teal-200.d-teal-900_40.teal-300':
     'bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-700',
+  'teal-400.noink.d-teal-500.noink': 'bg-teal-400 dark:bg-teal-500',
   'teal-50.teal-700.b-teal-200.d-teal-900_20.teal-300':
     'border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-800 dark:bg-teal-900/20 dark:text-teal-300',
   'violet-100.violet-700.d-violet-900_40.violet-400':

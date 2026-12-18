@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ArrowUpRight, Check, Minus } from 'lucide-react'
-import { NOT_CHECKED_PILL, OK_TEXT, TAG_ADD, TAG_REMOVE, WARN_TEXT } from './styles'
+import { Chip } from '../../../kit/Chip'
+import { OK_TEXT, WARN_TEXT } from './styles'
 
 interface Screen {
   name: string
@@ -55,10 +56,32 @@ export function CanDoItem({ short, screens, via, state = null }: CanDoItemProps)
       <Icon className={`mt-0.5 h-[15px] w-[15px] flex-shrink-0 ${lost ? WARN_TEXT : OK_TEXT}`} />
       <span className="min-w-0">
         <span className={`font-semibold ${lost ? 'line-through' : ''}`}>{short}</span>
-        {state === 'gain' && <span className={`ml-1.5 ${TAG_ADD}`}>new</span>}
-        {lost && <span className={`ml-1.5 ${TAG_REMOVE}`}>removed</span>}
+        {state === 'gain' && (
+          <Chip
+            shape="r-1.5x0-10-b+leading-4+tracking-0.04em+upper"
+            tone="emerald-600_15.emerald-700.d-nobg.emerald-400"
+            className="ml-1.5"
+          >
+            new
+          </Chip>
+        )}
+        {lost && (
+          <Chip
+            shape="r-1.5x0-10-b+leading-4+tracking-0.04em+upper"
+            tone="rose-100.rose-700.d-rose-900_30.rose-300"
+            className="ml-1.5"
+          >
+            removed
+          </Chip>
+        )}
         {screens.length === 0 && (
-          <span className={`ml-1.5 ${NOT_CHECKED_PILL}`}>not checked anywhere</span>
+          <Chip
+            shape="md-1.5x0-xs-m+f+leading-18+nowrap"
+            tone="rose-100.rose-700.d-rose-900_30.rose-300"
+            className="ml-1.5"
+          >
+            not checked anywhere
+          </Chip>
         )}
         {via !== undefined && (
           <span className="text-muted-foreground block text-[13px]">via {via}</span>

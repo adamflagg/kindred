@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Chip } from '../../../kit/Chip'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Check,
@@ -23,12 +24,9 @@ import {
   BTN_GHOST_SM,
   BTN_PRIMARY_MD,
   BTN_PRIMARY_SM,
-  NOT_CHECKED_PILL,
   OK_TEXT,
   SECTION_COUNT,
   SECTION_HEAD,
-  TAG_ADD,
-  TAG_REMOVE,
   WARN_TEXT,
 } from './styles'
 import type { UsersPageProps } from './types'
@@ -364,9 +362,25 @@ function DrawerBody({
             <span className="flex flex-wrap items-center gap-1.5">
               <span className="text-sm font-semibold">{p.short}</span>
               {on !== was && (
-                <span className={on ? TAG_ADD : TAG_REMOVE}>{on ? 'adding' : 'removing'}</span>
+                <Chip
+                  shape="r-1.5x0-10-b+leading-4+tracking-0.04em+upper"
+                  tone={
+                    on
+                      ? 'emerald-600_15.emerald-700.d-nobg.emerald-400'
+                      : 'rose-100.rose-700.d-rose-900_30.rose-300'
+                  }
+                >
+                  {on ? 'adding' : 'removing'}
+                </Chip>
               )}
-              {unusedOf(p.code) && <span className={NOT_CHECKED_PILL}>not checked anywhere</span>}
+              {unusedOf(p.code) && (
+                <Chip
+                  shape="md-1.5x0-xs-m+f+leading-18+nowrap"
+                  tone="rose-100.rose-700.d-rose-900_30.rose-300"
+                >
+                  not checked anywhere
+                </Chip>
+              )}
               <span className="text-muted-foreground font-mono text-[10.5px]">{p.code}</span>
             </span>
             {p.desc && <span className="text-muted-foreground block">{p.desc}</span>}

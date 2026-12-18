@@ -116,7 +116,6 @@
     "components/admin/syncTypes.ts": 39,
     "components/admin/users/PermissionsTab.tsx": 1,
     "components/admin/users/RoleDrawer.tsx": 2,
-    "components/admin/users/styles.ts": 1,
     "components/admin/users/UsersTable.tsx": 2,
     "components/AllCampersView.tsx": 7,
     "components/BunkCard.tsx": 6,

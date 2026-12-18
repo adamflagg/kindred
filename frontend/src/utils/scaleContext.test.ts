@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { CHIP_TONES } from '../kit/chipLooks'
 import { inferScaleType, getImpactLevel, SCALE_DEFINITIONS, type ScaleType } from './scaleContext'
 
 describe('scaleContext', () => {
@@ -30,8 +31,7 @@ describe('scaleContext', () => {
             expect(level.threshold).toBeGreaterThan(0)
             expect(level.threshold).toBeLessThanOrEqual(1)
             expect(level.label).toBeTruthy()
-            expect(level.color).toBeTruthy()
-            expect(level.bgColor).toBeTruthy()
+            expect(level.tone in CHIP_TONES).toBe(true)
           })
         }
       })
@@ -157,11 +157,14 @@ describe('scaleContext', () => {
       expect(aboveMax?.label).toBe('Critical')
     })
 
-    it('should include color classes in result', () => {
+    it('should include a chip tone in result', () => {
       const level = getImpactLevel('penalty', 3000)
       expect(level).not.toBeNull()
-      expect(level?.color).toMatch(/text-/)
-      expect(level?.bgColor).toMatch(/bg-/)
+      expect(level?.tone).toBeDefined()
+      expect(level && level.tone in CHIP_TONES).toBe(true)
+      expect(CHIP_TONES[level!.tone]).toBe(
+        'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300'
+      )
     })
   })
 

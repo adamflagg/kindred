@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { Chip } from '../../../kit/Chip'
 import { Check, Info, Lock } from 'lucide-react'
 import { format, formatDistanceToNow } from 'date-fns'
 import type { RecordModel } from 'pocketbase'
@@ -23,8 +24,6 @@ import {
   OK_TEXT,
   SECTION_COUNT,
   SECTION_HEAD,
-  TAG_ADD,
-  TAG_REMOVE,
   WARN_TEXT,
 } from './styles'
 import type { UsersPageProps } from './types'
@@ -142,16 +141,32 @@ function DrawerBody({
   }
 
   const tag = (r: RoleLike) => {
-    if (diff.added.includes(r)) return <span className={TAG_ADD}>adding</span>
-    if (diff.removed.includes(r)) return <span className={TAG_REMOVE}>removing</span>
+    if (diff.added.includes(r))
+      return (
+        <Chip
+          shape="r-1.5x0-10-b+leading-4+tracking-0.04em+upper"
+          tone="emerald-600_15.emerald-700.d-nobg.emerald-400"
+        >
+          adding
+        </Chip>
+      )
+    if (diff.removed.includes(r))
+      return (
+        <Chip
+          shape="r-1.5x0-10-b+leading-4+tracking-0.04em+upper"
+          tone="rose-100.rose-700.d-rose-900_30.rose-300"
+        >
+          removing
+        </Chip>
+      )
     return null
   }
 
   const chips = (r: RoleLike) =>
     r.permissions.map((p) => (
-      <span key={p} className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-[10.5px]">
+      <Chip key={p} shape="r-1.5x0.5-10.5" tone="muted.muted-foreground.nodark">
         {shortOf(p)}
-      </span>
+      </Chip>
     ))
 
   /**

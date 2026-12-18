@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Clock, CheckCircle, XCircle, Info } from 'lucide-react'
+import { Chip } from '../../kit/Chip'
 import { Spinner } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { DarkTipCard, HelpMarkTip } from '../../kit/HoverTip'
@@ -241,11 +242,9 @@ export function ImpactBadge({ scaleType, value, metadata }: ImpactBadgeProps) {
   if (!level) return null
 
   return (
-    <span
-      className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold tracking-wide uppercase ${level.color} ${level.bgColor}`}
-    >
+    <Chip shape="r-2x0.5-xs-sb+f+tracking-wide+upper" tone={level.tone}>
       {level.label}
-    </span>
+    </Chip>
   )
 }
 

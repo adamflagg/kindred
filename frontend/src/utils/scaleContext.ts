@@ -3,6 +3,8 @@
  * Provides meaningful context for abstract numeric configuration values
  */
 
+import type { ChipTone } from '../kit/chipLooks'
+
 export type ScaleType =
   | 'penalty'
   | 'weight'
@@ -17,8 +19,7 @@ export type ScaleType =
 interface ScaleLevel {
   threshold: number
   label: string
-  color: string
-  bgColor: string
+  tone: ChipTone
 }
 
 export interface ScaleDefinition {
@@ -41,26 +42,22 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.15,
         label: 'Low',
-        color: 'text-sky-700 dark:text-sky-300',
-        bgColor: 'bg-sky-100 dark:bg-sky-900/50',
+        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
       },
       {
         threshold: 0.4,
         label: 'Moderate',
-        color: 'text-amber-700 dark:text-amber-300',
-        bgColor: 'bg-amber-100 dark:bg-amber-900/50',
+        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
       },
       {
         threshold: 0.7,
         label: 'High',
-        color: 'text-orange-700 dark:text-orange-300',
-        bgColor: 'bg-orange-100 dark:bg-orange-900/50',
+        tone: 'orange-100.orange-700.d-orange-900_50.orange-300',
       },
       {
         threshold: 1,
         label: 'Critical',
-        color: 'text-red-700 dark:text-red-300',
-        bgColor: 'bg-red-100 dark:bg-red-900/50',
+        tone: 'red-100.red-700.d-red-900_50.red-300',
       },
     ],
     description:
@@ -85,26 +82,22 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.3,
         label: 'Minor',
-        color: 'text-slate-600 dark:text-slate-300',
-        bgColor: 'bg-slate-100 dark:bg-slate-800',
+        tone: 'slate-100.slate-600.d-slate-800.slate-300',
       },
       {
         threshold: 0.6,
         label: 'Standard',
-        color: 'text-sky-700 dark:text-sky-300',
-        bgColor: 'bg-sky-100 dark:bg-sky-900/50',
+        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
       },
       {
         threshold: 0.85,
         label: 'Important',
-        color: 'text-amber-700 dark:text-amber-300',
-        bgColor: 'bg-amber-100 dark:bg-amber-900/50',
+        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
       },
       {
         threshold: 1,
         label: 'Priority',
-        color: 'text-forest-700 dark:text-forest-300',
-        bgColor: 'bg-forest-100 dark:bg-forest-900/50',
+        tone: 'forest-100.forest-700.d-forest-900_50.forest-300',
       },
     ],
     description:
@@ -125,26 +118,22 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.2,
         label: 'Small',
-        color: 'text-slate-600 dark:text-slate-300',
-        bgColor: 'bg-slate-100 dark:bg-slate-800',
+        tone: 'slate-100.slate-600.d-slate-800.slate-300',
       },
       {
         threshold: 0.4,
         label: 'Medium',
-        color: 'text-sky-700 dark:text-sky-300',
-        bgColor: 'bg-sky-100 dark:bg-sky-900/50',
+        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
       },
       {
         threshold: 0.7,
         label: 'Large',
-        color: 'text-amber-700 dark:text-amber-300',
-        bgColor: 'bg-amber-100 dark:bg-amber-900/50',
+        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
       },
       {
         threshold: 1,
         label: 'Major',
-        color: 'text-forest-700 dark:text-forest-300',
-        bgColor: 'bg-forest-100 dark:bg-forest-900/50',
+        tone: 'forest-100.forest-700.d-forest-900_50.forest-300',
       },
     ],
     description:
@@ -165,26 +154,22 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.5,
         label: 'Lenient',
-        color: 'text-sky-700 dark:text-sky-300',
-        bgColor: 'bg-sky-100 dark:bg-sky-900/50',
+        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
       },
       {
         threshold: 0.75,
         label: 'Moderate',
-        color: 'text-amber-700 dark:text-amber-300',
-        bgColor: 'bg-amber-100 dark:bg-amber-900/50',
+        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
       },
       {
         threshold: 0.9,
         label: 'Strict',
-        color: 'text-orange-700 dark:text-orange-300',
-        bgColor: 'bg-orange-100 dark:bg-orange-900/50',
+        tone: 'orange-100.orange-700.d-orange-900_50.orange-300',
       },
       {
         threshold: 1,
         label: 'Very Strict',
-        color: 'text-red-700 dark:text-red-300',
-        bgColor: 'bg-red-100 dark:bg-red-900/50',
+        tone: 'red-100.red-700.d-red-900_50.red-300',
       },
     ],
     description:
@@ -210,26 +195,22 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.33,
         label: 'Reduced',
-        color: 'text-slate-600 dark:text-slate-300',
-        bgColor: 'bg-slate-100 dark:bg-slate-800',
+        tone: 'slate-100.slate-600.d-slate-800.slate-300',
       },
       {
         threshold: 0.5,
         label: 'Normal',
-        color: 'text-sky-700 dark:text-sky-300',
-        bgColor: 'bg-sky-100 dark:bg-sky-900/50',
+        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
       },
       {
         threshold: 0.75,
         label: 'Elevated',
-        color: 'text-amber-700 dark:text-amber-300',
-        bgColor: 'bg-amber-100 dark:bg-amber-900/50',
+        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
       },
       {
         threshold: 1,
         label: 'High',
-        color: 'text-forest-700 dark:text-forest-300',
-        bgColor: 'bg-forest-100 dark:bg-forest-900/50',
+        tone: 'forest-100.forest-700.d-forest-900_50.forest-300',
       },
     ],
     description:
@@ -251,20 +232,17 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.3,
         label: 'Few',
-        color: 'text-slate-600 dark:text-slate-300',
-        bgColor: 'bg-slate-100 dark:bg-slate-800',
+        tone: 'slate-100.slate-600.d-slate-800.slate-300',
       },
       {
         threshold: 0.6,
         label: 'Some',
-        color: 'text-sky-700 dark:text-sky-300',
-        bgColor: 'bg-sky-100 dark:bg-sky-900/50',
+        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
       },
       {
         threshold: 1,
         label: 'Many',
-        color: 'text-amber-700 dark:text-amber-300',
-        bgColor: 'bg-amber-100 dark:bg-amber-900/50',
+        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
       },
     ],
     description: 'A count or quantity setting.',
@@ -279,20 +257,17 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.33,
         label: 'Low',
-        color: 'text-sky-700 dark:text-sky-300',
-        bgColor: 'bg-sky-100 dark:bg-sky-900/50',
+        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
       },
       {
         threshold: 0.66,
         label: 'Medium',
-        color: 'text-amber-700 dark:text-amber-300',
-        bgColor: 'bg-amber-100 dark:bg-amber-900/50',
+        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
       },
       {
         threshold: 1,
         label: 'High',
-        color: 'text-forest-700 dark:text-forest-300',
-        bgColor: 'bg-forest-100 dark:bg-forest-900/50',
+        tone: 'forest-100.forest-700.d-forest-900_50.forest-300',
       },
     ],
     description: 'A percentage value (0-100%).',
@@ -307,20 +282,17 @@ export const SCALE_DEFINITIONS: Record<ScaleType, ScaleDefinition> = {
       {
         threshold: 0.1,
         label: 'Short',
-        color: 'text-sky-700 dark:text-sky-300',
-        bgColor: 'bg-sky-100 dark:bg-sky-900/50',
+        tone: 'sky-100.sky-700.d-sky-900_50.sky-300',
       },
       {
         threshold: 0.3,
         label: 'Medium',
-        color: 'text-amber-700 dark:text-amber-300',
-        bgColor: 'bg-amber-100 dark:bg-amber-900/50',
+        tone: 'amber-100.amber-700.d-amber-900_50.amber-300',
       },
       {
         threshold: 1,
         label: 'Long',
-        color: 'text-forest-700 dark:text-forest-300',
-        bgColor: 'bg-forest-100 dark:bg-forest-900/50',
+        tone: 'forest-100.forest-700.d-forest-900_50.forest-300',
       },
     ],
     description: 'Duration in days.',
@@ -401,7 +373,7 @@ export function getImpactLevel(
   scaleType: ScaleType,
   value: number,
   metadata?: Record<string, unknown> | null
-): { label: string; color: string; bgColor: string } | null {
+): { label: string; tone: ChipTone } | null {
   const scale = SCALE_DEFINITIONS[scaleType]
   if (scale.levels.length === 0) return null
 
