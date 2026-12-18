@@ -86,7 +86,7 @@ function serveFacts(locked = false) {
           row(4001, null, { family_rate_standard: 440, family_rate_infant: 110 }),
           row(4002, null, { not_running: true }),
           row(6001, 300),
-          row(7001, 250),
+          row(7001, 300),
         ],
       })
     )

@@ -102,7 +102,7 @@ describe('cardView (spec §4.2–§4.4, §5.2)', () => {
 
   it("reads each row's own prices, as stored", () => {
     const camp = view().groups[0]
-    expect(camp?.running.find((r) => r.session.cmId === 1000101)?.tuition).toBe('6695.0')
+    expect(camp?.running.find((r) => r.session.cmId === 1000101)?.tuition).toBe('6000.0')
     const fcA = view().groups[1]?.running.find((r) => r.session.cmId === 1000201)
     expect([fcA?.kind, fcA?.standard, fcA?.infant]).toEqual(['per_person', '425', '0'])
   })

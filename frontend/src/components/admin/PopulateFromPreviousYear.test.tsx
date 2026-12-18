@@ -1022,7 +1022,7 @@ describe('PopulateFromPreviousYear', () => {
         // A price on a family session cannot be carried (the server takes rates there): skipped.
         priceRow(4002, 999),
         priceRow(4003, 300),
-        priceRow(4004, 250),
+        priceRow(4004, 300),
         priceRow(4005, 700),
         priceRow(4006, 310),
       ],
@@ -1060,7 +1060,7 @@ describe('PopulateFromPreviousYear', () => {
       { cm_id: 1002, price: 6800, ...none },
       { cm_id: 4001, price: null, family_rate_standard: 450, family_rate_infant: 120 },
       { cm_id: 4003, price: 300, ...none },
-      { cm_id: 4004, price: 250, ...none },
+      { cm_id: 4004, price: 300, ...none },
       { cm_id: 4005, price: 700, ...none },
     ])
   })

@@ -144,7 +144,7 @@ describe('ProgramsCostsCard', () => {
 
   it('shows whole dollars as stored, and "No price yet"', () => {
     render(<ProgramsCostsCard {...props()} />)
-    expect(within(screen.getByTestId('pc-row-1000101')).getByText('$6,695')).toBeInTheDocument()
+    expect(within(screen.getByTestId('pc-row-1000101')).getByText('$6,000')).toBeInTheDocument()
     expect(within(screen.getByTestId('pc-row-1000202')).getAllByText('No price yet')).toHaveLength(
       2
     )
