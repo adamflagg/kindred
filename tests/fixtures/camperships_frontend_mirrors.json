@@ -25,6 +25,7 @@
   "unreleasable": [
     "award_above_cost",
     "awaiting_approved_rules",
+    "grant_not_attached",
     "household_income_conflict",
     "manual_hold",
     "no_approved_rules",

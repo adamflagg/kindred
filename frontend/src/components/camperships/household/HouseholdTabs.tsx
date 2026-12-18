@@ -29,6 +29,12 @@ import { grantsTabMeta, incomeTabMeta, openFlagCount } from './incomeModel'
 type TabKey = 'income' | 'grants' | 'links' | 'history'
 
 const INCOME_HASH = '#income'
+// CS-30: the grant-before-offer hold's "Place on a Camper ↓" lands on the Grants tab, where that button is.
+const TAB_BY_HASH: Readonly<Record<string, TabKey>> = {
+  [INCOME_HASH]: 'income',
+  '#grants': 'grants',
+}
+const tabOfHash = (hash: string): TabKey | null => TAB_BY_HASH[hash] ?? null
 
 function download(table: CsvTable, filename: string) {
   downloadCsv(
@@ -47,11 +53,11 @@ const TAB_CARET = 'text-muted-foreground text-[11px] font-normal'
 const SMALL_PILL = '[&>span]:text-[11px]'
 
 /**
- * The default: a flag opens Income (as the receipt opens itself on a hold, D34), and so does a
- * link that lands at #income. Nothing else opens by itself: an Expected chip does not open Grants.
+ * The default: a link that lands at #income or #grants opens that tab; otherwise a flag opens Income (as the
+ * receipt opens itself on a hold, D34). Nothing else opens by itself: an Expected chip does not open Grants.
  */
 function defaultTab(page: ApiAidHouseholdPage, hash: string): TabKey | null {
-  return openFlagCount(page) > 0 || hash === INCOME_HASH ? 'income' : null
+  return tabOfHash(hash) ?? (openFlagCount(page) > 0 ? 'income' : null)
 }
 
 /**
@@ -60,7 +66,7 @@ function defaultTab(page: ApiAidHouseholdPage, hash: string): TabKey | null {
  *
  * ⚠ The open tab is component state, keyed by household, not a URL param, which CLAUDE.md asks of
  * tabs. Deliberately: the default is the data's (a flag opens Income; nothing open otherwise), and
- * `#income` already names the one place a link lands. A URL param would either pin a stale
+ * `#income` and `#grants` already name the places a link lands. A URL param would either pin a stale
  * default into every walked-to family's link or need clearing on each step of the queue walk.
  */
 export function HouseholdTabs(props: {
@@ -102,18 +108,21 @@ function Tabs({
   const [seenHash, setSeenHash] = useState(hash)
   if (hash !== seenHash) {
     setSeenHash(hash)
-    if (hash === INCOME_HASH) setOpen('income')
+    const landed = tabOfHash(hash)
+    if (landed !== null) setOpen(landed)
   }
 
-  // "Enter the Income ↓" is a plain #income link: a second click on the same hash changes no
-  // location, so the page listens for the click itself, opens Income and scrolls to it.
+  // "Enter the Income ↓" (and "Place on a Camper ↓") is a plain hash link: a second click on the same hash changes
+  // no location, so the page listens for the click itself, opens the tab and scrolls to it.
   useEffect(() => {
     function onClick(event: MouseEvent) {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
       const target = event.target instanceof Element ? event.target.closest('a') : null
       const href = target?.getAttribute('href') ?? ''
-      if (!href.endsWith(INCOME_HASH)) return
-      setOpen('income')
+      const at = href.lastIndexOf('#')
+      const landed = at < 0 ? null : tabOfHash(href.slice(at))
+      if (landed === null) return
+      setOpen(landed)
       card.current?.scrollIntoView({ block: 'start' })
     }
     document.addEventListener('click', onClick)

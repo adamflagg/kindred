@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from bunking.financial_aid.calculator.result import IssueSeverity
+from bunking.financial_aid.calculator.result import IssueCause, IssueSeverity
 
 RequestStatus = Literal["active", "unmatched_session", "duplicate_pending", "duplicate", "withdrawn"]
 # "" for a closed request; see api/services/financial_aid_payer_shares.py.
@@ -33,6 +33,9 @@ class IssueOut(BaseModel):
     code: str
     severity: IssueSeverity
     message: str
+    # CS-30: what a grant_not_attached hold waits on, "outside" and/or "match", so the banner links to where each
+    # line is placed. Empty on every other issue.
+    causes: list[IssueCause] = Field(default_factory=list)
 
 
 class PayerShareOut(BaseModel):

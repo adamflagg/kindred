@@ -8581,6 +8581,12 @@ export type HouseholdGrantRowOut = {
    */
   label_tiebreak?: string
   /**
+   * Holds Offer
+   *
+   * CS-30: an outside ledger line, not reversed and not pays-last, on no one: a line the grant_not_attached hold waits on (from 2027). The hold banner sends staff to place it on this page.
+   */
+  holds_offer?: boolean
+  /**
    * In Band
    *
    * True when the household band counts this grant (same rule as the band: it counts, its funder is outside, and it sits on at least one included request, i.e. live and not cancelled, so a grant on a withdrawn or duplicate request is left out). The band counts per request share: a grant split over an included and an excluded request reads true, and only its share on the included request is in the band
@@ -9570,6 +9576,10 @@ export type IssueOut = {
    * Message
    */
   message: string
+  /**
+   * Causes
+   */
+  causes?: Array<'outside' | 'match'>
 }
 
 /**

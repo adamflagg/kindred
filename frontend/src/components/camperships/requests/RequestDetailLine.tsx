@@ -16,9 +16,9 @@ import { cmDetail, type ColumnContext } from './views'
 const LINK = 'text-primary font-medium hover:underline'
 const MUTED = 'text-muted-foreground'
 
-/** Where on the household page a step is done: its income section, or the request's own card. */
+/** Where on the household page a step is done: its income section, its grants, or the request's own card. */
 const hashOf = (step: Extract<NextStep, { kind: 'link' }>, row: ApiAidGridRow) =>
-  step.at === 'income' ? 'income' : `request-${row.request_id}`
+  step.at === 'request' ? `request-${row.request_id}` : step.at
 
 /** The hand Posted write (#2996): resolves once written, rejects with the server's refusal. */
 export type MarkPosted = (

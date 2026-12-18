@@ -261,6 +261,12 @@ class HistoryEntryOut(BaseModel):
 class HouseholdGrantRowOut(GrantRowOut):
     """A register row as the household page shows it, with whether the band counted it."""
 
+    holds_offer: bool = Field(
+        default=False,
+        description="CS-30: an outside ledger line, not reversed and not pays-last, on no one: a line the "
+        "grant_not_attached hold waits on (from 2027). The hold banner sends staff to place it on this page.",
+    )
+
     in_band: bool = Field(
         description="True when the household band counts this grant (same rule as the band: it counts, its "
         "funder is outside, and it sits on at least one included request, i.e. live and not cancelled, so a "

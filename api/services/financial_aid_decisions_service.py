@@ -143,6 +143,15 @@ from api.services.financial_aid_cancellations import (
     needs_reason,
 )
 from api.services.financial_aid_corrections import REVERT
+from api.services.financial_aid_grant_hold import (
+    GRANT_HOLD_FIRST_SEASON,
+    NO_FACTS,
+    GrantHoldFacts,
+    Offer,
+    PendingLine,
+    grant_holds,
+    pending_lines,
+)
 from api.services.financial_aid_grant_placements import (
     PLACEMENT_ACTOR,
     PLACEMENT_REASON,
@@ -407,6 +416,58 @@ def decision_write(
     )
 
 
+def grant_offers(
+    requests: Iterable[RequestRecord],
+    items: Mapping[str, RequestToPrice],
+    priced: Mapping[str, PricedRequest],
+    rounds: Mapping[str, Mapping[int, RoundState]],
+    cancelled: Collection[str],
+    sessions: Mapping[int, SessionRow],
+    document: AidRules | None,
+) -> list[Offer]:
+    """What CS-30's hold reads of each request: its Round 1 as priced so far (without the hold), whether Round 1 is
+    posted and when it locked, and whether the rules offset grants for its program. A match-only request carries no
+    calculator, so it is never held."""
+    offsets = frozenset(document.grants.offset_programs) if document is not None else frozenset()
+    out: list[Offer] = []
+    for request in requests:
+        result = priced[request.id].result
+        round1 = None if result is None or result.r1 is None else result.r1 + (result.r1_match or ZERO)
+        state = rounds.get(request.id, {}).get(1)
+        session = sessions.get(request.session_cm_id)
+        family = program_family_for_session_type(session.session_type) if session is not None else ""
+        out.append(
+            Offer(
+                request_id=request.id,
+                household_cm_id=request.household_cm_id,
+                bucket=request.program_key,
+                program_family="" if family == "other" else family,
+                live=request.status in _LIVE and request.id not in cancelled and not items[request.id].match_only,
+                offsets_grants=priced[request.id].program_key in offsets,
+                round1=round1,
+                posted=state is not None and state.posted,
+                posted_at=state.locked_at if state is not None else None,
+            )
+        )
+    return out
+
+
+def hold_ungranted_offers(
+    year: int,
+    offers: Sequence[Offer],
+    pending: Sequence[PendingLine],
+    facts: GrantHoldFacts,
+    items: dict[str, RequestToPrice],
+    priced: dict[str, PricedRequest],
+    document: AidRules | None,
+) -> None:
+    """CS-30: each request the hold holds, its hold added and priced again, in place. The live season and a past date
+    both run it after pricing once without the hold (a $0 Round 1 has nothing to lower) and before the clawback."""
+    for rid, issue in grant_holds(year, offers, pending, facts.families).items():
+        items[rid] = replace(items[rid], issues=(*items[rid].issues, issue))
+        priced[rid] = price_request(items[rid], document)
+
+
 def _ohc_both(register: Iterable[RegisterRow], rounds: Mapping[str, Mapping[int, RoundState]]) -> frozenset[str]:
     """N12 (the plan's Settlements): the requests an outside One Happy Camper grant offsets that also carry the camp's
     match (recorded, held in a lock, or a late match posted). On them the match is priced and the grant's offset left
@@ -563,6 +624,7 @@ class DecisionsStore(Protocol):
     async def fetch_camp_lines(self, year: int, *, recorded_times: bool = False) -> list[CampLine]: ...
     async def fetch_season_lines(self, year: int) -> tuple[list[CampLine], list[SeasonLine]]: ...
     async def fetch_household_links(self, year: int) -> list[Any]: ...
+    async def fetch_grant_hold_facts(self, year: int) -> GrantHoldFacts: ...
     async def fetch_registered_attendees(self, year: int) -> list[AttendeeRow]: ...
     async def fetch_line_placements(self, year: int) -> dict[int, Placement]: ...
     async def fetch_line_splits(self, year: int) -> dict[int, tuple[SplitPart, ...]]: ...
@@ -866,7 +928,7 @@ def _money(value: Decimal | None) -> float | None:
 
 
 def _issue(issue: CalcIssue) -> IssueOut:
-    return IssueOut(code=issue.code, severity=issue.severity, message=issue.message)
+    return IssueOut(code=issue.code, severity=issue.severity, message=issue.message, causes=list(issue.causes))
 
 
 def sibling_ask_note(flags: Iterable[Mapping[str, Any]], using: Decimal | None = None) -> IssueOut | None:
@@ -2070,6 +2132,7 @@ class FinancialAidDecisionsService:
         season_cache: AidSeasonCache | None = None,
         season_done: SeasonDoneRead | None = None,
         match_intake: MatchIntake | None = None,
+        hold_posts: Sequence[DecisionEvent] | None = None,
     ) -> None:
         """`season_done`: whether a season is done (aid_season_state; CLOSED-SEASONS-DONE). The grid then reads as
         history (close_row) and says so. None: no season is ever done (internal routes, candidate pricing, tests).
@@ -2084,7 +2147,10 @@ class FinancialAidDecisionsService:
         frozen snapshot, and caching it would show staff a season priced on rules nobody approved.
 
         `match_intake`: casework's match-only planner (R-e), which only the ledger's nightly job uses. None: the job
-        records matches on requests but makes no match-only request."""
+        records matches on requests but makes no match-only request.
+
+        `hold_posts`: the decision events CS-30's hold reads its posts from, when pricing reads others. Only a scenario
+        priced as if nothing were posted passes them (the snapshot's real events). None: the hold reads pricing's."""
         if season_cache is not None and not log_placements:
             raise ValueError("a season priced with candidate rules must never be cached")
         self._season_cache = season_cache
@@ -2098,6 +2164,7 @@ class FinancialAidDecisionsService:
         self._labels = labels
         self._season_done = season_done
         self._match_intake = match_intake
+        self._hold_posts = hold_posts
 
     async def is_done(self, year: int) -> bool:
         """Whether `year` is a done season, for a read (aid_season_state.season_done); False with no reader."""
@@ -2191,11 +2258,13 @@ class FinancialAidDecisionsService:
             (sessions, shares, events, hold_events, register),
             ((camp_lines, season_lines), placements, splits, synced_at),
             cancel_events,
+            hold_facts,
         ) = await asyncio.gather(
             self._request_side(year, names=names),
             self._rounds_side(year),
             self._ledger_side(year),
             self._store.fetch_cancellations(year),
+            self._grant_hold_facts(year),
         )
         enrollments = side.enrollments
         rules = side.rules
@@ -2270,6 +2339,14 @@ class FinancialAidDecisionsService:
             _posted_ids(rounds),
             splits=splits,
         )
+        # CS-30: a grant the family had before its Round 1 offer, on no one, holds the offer. Priced once without it
+        # (a $0 Round 1 has nothing to lower), then again for each request it holds; UNRELEASABLE, so no release lifts it.
+        # A scenario priced as if nothing were posted still holds by the real posts (lead default 2026-12-17, the
+        # owner's to change): the hold reads the posts the live season reads, so it holds exactly what live holds.
+        posts = rounds if self._hold_posts is None else fold_rounds(self._hold_posts)
+        offers = grant_offers(side.requests, items, priced, posts, cancellations, session_map, document)
+        pending = pending_lines(register, ledger.unplaced_lines_by_household, hold_facts.fund_groups)
+        hold_ungranted_offers(year, offers, pending, hold_facts, items, priced, document)
         reversed_on: dict[str, date] = {}
         for request in side.requests:
             scope = request_scope(request, shares_of.get(request.id, ()))
@@ -2326,6 +2403,13 @@ class FinancialAidDecisionsService:
             cost_overrides=cost_overrides,
         )
         return season, side.names
+
+    async def _grant_hold_facts(self, year: int) -> GrantHoldFacts:
+        """CS-30's families and reporting groups, read only from the hold's first season: a 2026 season (and a scenario
+        snapshot frozen from one) reads nothing more."""
+        if year < GRANT_HOLD_FIRST_SEASON:
+            return NO_FACTS
+        return await self._store.fetch_grant_hold_facts(year)
 
     async def _match_fund_names(self, rounds: Mapping[str, Mapping[int, RoundState]]) -> dict[str, str]:
         """The names of the funds the season's Round 1s name as their match fund. One read of who pays, and only when a
@@ -2556,6 +2640,7 @@ class FinancialAidDecisionsService:
                 (log, app_log, share_log, grant_log, corrections, sessions),
                 (events, hold_events, cancel_events, logged, register, enrollments),
                 ledger_in,
+                hold_facts,
             ) = await asyncio.gather(
                 asyncio.gather(
                     self._store.fetch_change_log(year, AID_REQUESTS),
@@ -2578,6 +2663,7 @@ class FinancialAidDecisionsService:
                     ),
                 ),
                 self._past_ledger_side(year),
+                self._grant_hold_facts(year),  # today's families and reporting groups: undated, as live reads them
             )
             rules, gaps = await rules_read
         finally:
@@ -2612,6 +2698,7 @@ class FinancialAidDecisionsService:
             (r for rid, r in requests.items() if rid not in unrebuilt), applications, own
         )
         priced: dict[str, PricedRequest] = {}
+        items: dict[str, RequestToPrice] = {}  # what a rebuilt request was priced from, for CS-30's hold
         gapped: dict[str, str] = {}
         live_tiers: dict[str, int] = {}
         cost_only: dict[str, Decimal] = {}
@@ -2630,28 +2717,27 @@ class FinancialAidDecisionsService:
             hold = holds.get(request_id, NO_HOLDS)
             mine = own.get(request.application_id, [])
             if gap in (None, "grant_placement"):
-                full = price_request(
-                    with_holds(
-                        _to_price(
-                            request,
-                            applications.get(request.application_id),
-                            mine,
-                            session_map,
-                            shares,
-                            request.equity,  # intake's recorded copy as it stood (3c-2)
-                            rounds.get(request_id, {}),
-                            tuple(grants.get(request_id, [])) if gap is None else (),
-                            document,
-                            cancelled=cancelled,
-                            family=family.get(request_id),
-                            ohc_both=gap is None and request_id in ohc,
-                            ohc_grant_in_lock=gap is None and request_id in ohc_in_lock,
-                        ),
-                        hold,
+                item = with_holds(
+                    _to_price(
+                        request,
+                        applications.get(request.application_id),
+                        mine,
+                        session_map,
+                        shares,
+                        request.equity,  # intake's recorded copy as it stood (3c-2)
+                        rounds.get(request_id, {}),
+                        tuple(grants.get(request_id, [])) if gap is None else (),
+                        document,
+                        cancelled=cancelled,
+                        family=family.get(request_id),
+                        ohc_both=gap is None and request_id in ohc,
+                        ohc_grant_in_lock=gap is None and request_id in ohc_in_lock,
                     ),
-                    document,
+                    hold,
                 )
+                full = price_request(item, document)
                 if gap is None:
+                    items[request_id] = item
                     if cancelled:
                         # Decision 19, as live: a cancelled request keeps the program and pool live pricing gives it.
                         key, pool = _home(request, session_map, document)
@@ -2710,7 +2796,20 @@ class FinancialAidDecisionsService:
         # lines. Undated, still today's: a line's funder-type reclassification and Go's attribution.
         posted_unknown: frozenset[str] = frozenset()
         past_ledger: SeasonLedger | None = None
-        if ledger_in is not None:
+
+        def hold_offers(ledger: SeasonLedger) -> None:
+            """CS-30, as live: the dated register's lines and the dated ledger's unplaced lines, live by then, hold
+            the rebuilt requests, before the clawback reads them. A request that keeps 3c-1's figures is left out,
+            and so is its post: the family's first post can only come later, so the hold errs toward holding."""
+            offers = grant_offers(
+                [requests[rid] for rid in items], items, priced, rounds, in_kindred, session_map, document
+            )
+            pending = pending_lines(placed.rows, ledger.unplaced_lines_by_household, hold_facts.fund_groups, at=at)
+            hold_ungranted_offers(year, offers, pending, hold_facts, items, priced, document)
+
+        if ledger_in is None:
+            hold_offers(SeasonLedger())
+        else:
             ledger_gaps, posted_unknown, past_ledger = self._ledger_as_of(
                 ledger_in,
                 at,
@@ -2725,6 +2824,7 @@ class FinancialAidDecisionsService:
                 cancelled=frozenset(r for r in in_kindred if r in requests and requests[r].status in _LIVE)
                 | cancelled_now,
                 notes=year >= FIRST_TICKED_SEASON,
+                hold=hold_offers,
             )
             gaps = (*gaps, *ledger_gaps)
         grants_unplaced = bool(placed.households or placed.people or placed.requests)
@@ -2783,6 +2883,7 @@ class FinancialAidDecisionsService:
         *,
         cancelled: frozenset[str],
         notes: bool = False,
+        hold: Callable[[SeasonLedger], None] | None = None,
     ) -> tuple[list[NotRebuiltOut], frozenset[str], SeasonLedger]:
         """Clawbacks as of `at` (only a cancelled-by-then or closed request is clawed back, `clawback_eligible`;
         `cancelled` is the requests cancelled by the day, in Kindred or CampMinder), and with `notes` (a ticked season) D81's Note as live adds it (3c-2), applied
@@ -2790,7 +2891,7 @@ class FinancialAidDecisionsService:
         placements can't be replayed). On the campminder axis the lines cut on CampMinder's post and reversal
         dates; on recorded, also on when Kindred had recorded each line and its reversal (as_recorded, ruling
         C), so everything below reads that set. It also returns the ledger it placed, which `past_season` keeps as
-        `Season.past_ledger`."""
+        `Season.past_ledger`. `hold` (CS-30) runs on the placed ledger before any clawback, as live runs it."""
         camp_lines = inputs.camp_lines if axis == "campminder" else as_recorded(inputs.camp_lines, at)
         shares_of, bad_shares, bad_share_households = shares_as_of
         placements, splits, bad_txns, bad_people = _placements_as_of(inputs.overrides, inputs.override_log, at)
@@ -2803,6 +2904,8 @@ class FinancialAidDecisionsService:
             at,
             splits=splits,
         )
+        if hold is not None:
+            hold(ledger)
         behind = [line for line in camp_lines if line.transaction_cm_id in bad_txns]
         bad_households = {line.household_cm_id for line in behind}
         bad_people |= {line.person_cm_id for line in behind if line.person_cm_id > 0}

@@ -34,6 +34,7 @@ from api.schemas.financial_aid_decisions import PostedIn, PostedRow
 from api.services.financial_aid_cancellations import CancelEvent, EnrollmentState
 from api.services.financial_aid_decisions_repository import cancel_event, decision_event, hold_event
 from api.services.financial_aid_fund_terms import payer_index_from_records
+from api.services.financial_aid_grant_hold import GrantHoldFacts, aid_families, fund_groups
 from api.services.financial_aid_grant_placements import PlacementRecord, placement_record
 from api.services.financial_aid_grants_register import Placement, RegisterRow, RequestShare
 from api.services.financial_aid_intake_plan import application_fields, request_fields
@@ -104,6 +105,10 @@ class FakeDecisionsStore:
         self.camp_line_reads: list[bool] = []  # each fetch_camp_lines call's recorded_times, in order
         self.placements: dict[int, Placement] = {}
         self.links: list[Any] = []  # the season's aid_household_links rows (D26)
+        # CS-30's hold facts: None derives them as the repository does (families from `links`, reporting groups from
+        # the payer index); a test may set its own. Each read's year is kept.
+        self.grant_hold_facts: GrantHoldFacts | None = None
+        self.grant_hold_fact_reads: list[int] = []
         self.attendees: list[AttendeeRow] = []  # registered attendees: whose D170 money a line is (d170_person)
         self.additions: list[AdditionRecord] = []  # aid_request_additions rows, retired ones included (D170 reads them)
         self.splits: dict[int, tuple[SplitPart, ...]] = {}  # lines a person split across requests (SP11-rest)
@@ -254,6 +259,14 @@ class FakeDecisionsStore:
 
     async def fetch_household_links(self, year: int) -> list[Any]:
         return list(self.links)
+
+    async def fetch_grant_hold_facts(self, year: int) -> GrantHoldFacts:
+        self.grant_hold_fact_reads.append(year)
+        if self.grant_hold_facts is not None:
+            return self.grant_hold_facts
+        return GrantHoldFacts(
+            families=aid_families(self.links), fund_groups=fund_groups(await self.fetch_payer_index(), year)
+        )
 
     async def fetch_registered_attendees(self, year: int) -> list[AttendeeRow]:
         return list(self.attendees)

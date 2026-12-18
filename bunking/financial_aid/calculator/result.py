@@ -18,6 +18,8 @@ from .bound_sections import bound_section
 
 TraceValue = Decimal | int | str | bool | None
 IssueSeverity = Literal["error", "needs_input", "hold", "warn"]
+# What waits behind CS-30's grant_not_attached hold: an outside grant line, the camp's match line, or both.
+IssueCause = Literal["outside", "match"]
 CalcStatus = Literal["ok", "needs_input", "error"]
 
 
@@ -50,6 +52,7 @@ class CalcIssue(BaseModel):
     severity: IssueSeverity
     message: str
     step: str | None = None
+    causes: tuple[IssueCause, ...] = ()  # only grant_not_attached names any: where each waiting line is placed
 
 
 class CalcResult(BaseModel):

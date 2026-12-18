@@ -13,6 +13,7 @@ import {
 } from '../../components/camperships/grants/HouseholdGrantForms'
 import { needsCamperOnPage } from '../../components/camperships/grants/placeModel'
 import { IncomeCorrection } from '../../components/camperships/household/CaseworkForms'
+import { GrantHoldFix } from '../../components/camperships/household/GrantHoldFix'
 import { FormsHoldActions, HoldActions } from '../../components/camperships/household/HoldActions'
 import { HoldBanners } from '../../components/camperships/household/HoldBanners'
 import { RetiredNote } from '../../components/camperships/household/RetiredNote'
@@ -83,6 +84,12 @@ function HouseholdBody({
                         request={request}
                         view={view}
                         beforeLeave={exits.beforeLeave}
+                      />
+                    ) : code === 'grant_not_attached' ? (
+                      <GrantHoldFix
+                        page={page}
+                        causes={request.row.holds.find((h) => h.code === code)?.causes ?? []}
+                        view={view}
                       />
                     ) : undefined
                   }

@@ -67,6 +67,7 @@ from api.services.financial_aid_decisions_service import (
     PricingRules,
     is_included,
 )
+from api.services.financial_aid_grant_hold import waits_outside
 from api.services.financial_aid_grants_register import RegisterRow, counts_as_outside, outside_grants_by_request
 from api.services.financial_aid_grants_service import GrantsLoader, OneGrantsLoad
 from api.services.financial_aid_intake_types import (
@@ -200,12 +201,15 @@ def grant_rows_with_band_flag(
     reads False. The band takes a grant per request share: a grant split over a live and a withdrawn
     request reads True, and only its live share is in the band. `register` is the rows `grants` was built from."""
     live = {row.request_id for row in rows if included(row)}
-    outside = {(r.kind, r.transaction_cm_id, r.commitment_id) for r in register if counts_as_outside(r.counts, r.side)}
+    rows_in = list(register)
+    outside = {(r.kind, r.transaction_cm_id, r.commitment_id) for r in rows_in if counts_as_outside(r.counts, r.side)}
+    waiting = {(r.kind, r.transaction_cm_id, r.commitment_id) for r in rows_in if waits_outside(r)}
     return [
         HouseholdGrantRowOut(
             **g.model_dump(),
             in_band=(g.kind, g.transaction_cm_id, g.commitment_id) in outside
             and any(s.request_id in live for s in g.requests),
+            holds_offer=(g.kind, g.transaction_cm_id, g.commitment_id) in waiting,
         )
         for g in grants
     ]

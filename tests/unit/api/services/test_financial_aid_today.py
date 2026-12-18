@@ -339,6 +339,18 @@ def test_grants_needing_attention_count_needs_a_camper_and_waiting_commitments()
     assert [(r.code, r.items) for r in line.reasons] == [("needs_camper", 1), ("not_posted", 1)]
 
 
+def test_a_family_held_for_a_grant_on_no_one_shows_on_both_today_lines() -> None:
+    """CS-30 D6 (default a): the held family counts under Holds, by the new reason, and its line stays under Grants
+    needing attention · needs a camper, unchanged."""
+    rows = [_row("reqemma00000001", 1000001, _round(1, "held"), holds=[_hold("grant_not_attached")])]
+    needs = NeedsCamperOut(grant=_grant(person_cm_id=0), household_applied=True, suggestion=None, candidates=[])
+    out = build_today(_inputs(rows, grants=_grants(needs_camper=[needs])), casework=True, finance=False).casework
+    holds = _line(out, "holds")
+    assert (holds.families, [(r.code, r.items) for r in holds.reasons]) == (1, [("grant_not_attached", 1)])
+    grants = _line(out, "grants")
+    assert (grants.families, [(r.code, r.items) for r in grants.reasons]) == (1, [("needs_camper", 1)])
+
+
 def _known(grantor: str, day: date | None, *, txn: int = 9001, request: str = "reqemma00000001") -> RegisterRow:
     """A counted register row on `request`, known (D116: recorded_at) on `day` at noon camp time; None = undated."""
     at = datetime(day.year, day.month, day.day, 19, 0, tzinfo=UTC) if day is not None else None

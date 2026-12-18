@@ -1,3 +1,5 @@
+import type { ApiAidHouseholdPage } from '../../../types/api-types'
+
 /**
  * Holds that clear only when their cause is fixed: no release lifts them. This mirrors UNRELEASABLE
  * in bunking/financial_aid/decisions/holds.py, which holds.test.ts reads (Decision 25).
@@ -12,6 +14,7 @@ export const UNRELEASABLE_CODES: ReadonlySet<string> = new Set([
   'no_approved_rules',
   'not_priceable',
   'manual_hold',
+  'grant_not_attached',
 ])
 
 /**
@@ -38,4 +41,30 @@ export function fixLink(code: string, requestId: string): { label: string; href:
  */
 export function fixWords(code: string): string | null {
   return code === 'award_above_cost' ? 'Three fixes: the cost, the grants, or the amount.' : null
+}
+
+/** Where a grant-before-offer hold's waiting line is placed: this page's Grants tab, or To place for one family
+ * (`householdCmId`) or for every family (null). */
+export type GrantHoldLink =
+  { readonly kind: 'grants' } | { readonly kind: 'to_place'; readonly householdCmId: number | null }
+
+/**
+ * CS-30 D3: a grant-before-offer hold clears only when every line it waits on is attached. The server names what
+ * waits (`causes`) and marks the page's own waiting lines (`holds_offer`, the hold's own filter: an outside line on no
+ * one, not reversed, not pays-last). An outside line this page shows is placed from its Grants tab's own Place on a
+ * Camper… (no new dialog); the camp's match no request takes is placed in the family's To place. An outside line the
+ * page can't show sits on a linked household outside its payer-share scope: the family's To place lists only this
+ * household's needs-a-camper lines, so it links To place for every family, whose list carries it (and the match).
+ */
+export function grantHoldLinks(
+  page: Pick<ApiAidHouseholdPage, 'grants' | 'household_cm_id'>,
+  causes: readonly string[]
+): GrantHoldLink[] {
+  const outside = causes.includes('outside')
+  const match = causes.includes('match')
+  const family: GrantHoldLink = { kind: 'to_place', householdCmId: page.household_cm_id }
+  if (outside && !page.grants.some((g) => g.holds_offer === true)) {
+    return [{ kind: 'to_place', householdCmId: null }]
+  }
+  return [...(outside ? [{ kind: 'grants' } as const] : []), ...(match ? [family] : [])]
 }

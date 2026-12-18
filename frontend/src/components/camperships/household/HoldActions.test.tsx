@@ -59,6 +59,22 @@ describe('HoldActions (Decision 25)', () => {
     expect(screen.queryByRole('button', { name: 'Release…' })).toBeNull()
   })
 
+  // CS-30 D3: no release-without-attaching. The page hands the attach link in as `after` (GrantHoldFix).
+  it('offers no release for a grant-before-offer hold, only the attach link it is handed', () => {
+    render(
+      <HoldActions
+        request={withHold('grant_not_attached')}
+        code="grant_not_attached"
+        after={<a href="#grants">Place on a Camper ↓</a>}
+      />
+    )
+    expect(screen.queryByRole('button', { name: 'Release…' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Place on a Camper ↓' })).toHaveAttribute(
+      'href',
+      '#grants'
+    )
+  })
+
   // Item 4c (owner ruling 10-05): on a revived duplicate's hold only, Release… reads Keep This
   // Request…: the same release, the same note. No Keep the Other here.
   it('offers a revived duplicate Keep This Request…, which releases its hold with the note', async () => {
