@@ -18,6 +18,7 @@ from api.main import app
 from api.routers import internal
 from api.services.aid_season_state import SeasonYearUnknownError
 from bunking.logging_config import TRACE
+from tests.unit.api.conftest import INTERNAL_HEADERS
 
 client = TestClient(app)
 
@@ -29,7 +30,9 @@ _RESULT = {
 
 
 def _post(year: int) -> Any:
-    return client.post("/api/internal/process-requests", json={"year": year, "session": "all"})
+    return client.post(
+        "/api/internal/process-requests", json={"year": year, "session": "all"}, headers=INTERNAL_HEADERS
+    )
 
 
 class TestYearLimit:
