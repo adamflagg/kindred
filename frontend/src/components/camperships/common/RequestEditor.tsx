@@ -6,9 +6,9 @@ import { EditorField } from '../../../kit/EditorLayout'
 import { STATUS_TONE } from '../requests/statusTone'
 import { initialReason, parseMoneyInput, reasonMissing, type TextReasonPolicy } from './editor'
 import { Money } from '../../../kit/MoneyText'
-import { HouseholdChip } from './Pills'
+import { HouseholdChip } from '../../../kit/Pills'
 import { StatusPill } from '../../../kit/Pills'
-import { ReceiptSentence } from './Receipt'
+import { ReceiptSentence } from '../receipt/ReceiptSentence'
 import type { AidTraceStep } from './receiptModel'
 
 /**

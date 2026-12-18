@@ -1,8 +1,7 @@
 import { useMemo } from 'react'
 
-import { NEGATIVE_INK } from '../../../kit/moneyInk'
-import { BINDING_TEXT } from '../common/aidStyles'
-import type { AidTraceStep, ReceiptSentencePart } from '../common/receiptModel'
+import { SentenceParts } from '../../../kit/SentenceParts'
+import type { AidTraceStep } from '../common/receiptModel'
 import {
   HH_CHIP,
   HH_CHIP_FLOW,
@@ -11,15 +10,6 @@ import {
   HH_CHIP_TOTAL,
 } from './householdStyles'
 import { receiptChips } from './receiptChips'
-
-function Part({ part }: { part: ReceiptSentencePart }) {
-  if (part.kind === 'figure')
-    return (
-      <b className={part.negative ? `tabular-nums ${NEGATIVE_INK}` : 'tabular-nums'}>{part.text}</b>
-    )
-  if (part.kind === 'bound') return <span className={BINDING_TEXT}>{part.text}</span>
-  return <>{part.text}</>
-}
 
 /**
  * The household card's receipt line (household-v4.html section 2 (B)): one line of chips that
@@ -35,9 +25,7 @@ export function ReceiptChipLine({ trace }: { trace: readonly AidTraceStep[] }) {
           <span key={index} className={HH_CHIP}>
             {chip.round !== null && <span className={HH_CHIP_ROUND}>{chip.round}</span>}
             {chip.round !== null && ' '}
-            {chip.parts.map((part, at) => (
-              <Part key={at} part={part} />
-            ))}
+            <SentenceParts parts={chip.parts} />
           </span>
         ))}
       </span>

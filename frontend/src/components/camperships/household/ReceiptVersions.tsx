@@ -4,8 +4,8 @@ import { Receipt as ReceiptIcon } from 'lucide-react'
 import type { ApiAidHouseholdRequest } from '../../../types/api-types'
 import { NEGATIVE_INK } from '../../../kit/moneyInk'
 import type { AidView } from '../common/asOf'
-import { BINDING_TEXT } from '../common/aidStyles'
-import { ReceiptLabelLine } from '../common/Receipt'
+import { BINDING_TEXT } from '../../../kit/kitStyles'
+import { ReceiptLabelLine } from '../receipt/ReceiptSentence'
 import {
   bindingPhrase,
   receiptSections,
