@@ -23,12 +23,13 @@ from api.schemas.metrics import (
 from api.services.breakdown_calculator import calculate_percentage, compute_registration_breakdown
 from api.services.extractors import count_binary_fallbacks, extract_gender_identity, extract_grade
 from api.services.same_point import SamePointUnavailableReason, read_live_same_point
-from api.services.session_lineage_loader import load_session_pick
+from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
-    build_ag_parent_map,
+    SessionPick,
     get_session_from_expand,
+    lineage_row_map,
     resolve_scope_ids,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
@@ -104,9 +105,15 @@ class WaitlistService:
         year_sessions = {**all_sessions, **teen_sessions}
         # The picker lists `year`'s sessions, so the pick is (year, session_cm_id): "the same session" by its
         # lineage, so a pick of one TLI part reaches every part of the season (2026-10-14 ruling).
-        pick = await load_session_pick(self.repository, year, session_cm_id)
+        # The lineage also puts the parts of one program on one by-session row (#3550).
+        lineages = await load_session_lineages(self.repository)
+        pick = (
+            SessionPick(year=year, cm_id=int(session_cm_id), lineages=lineages) if session_cm_id is not None else None
+        )
         valid_session_ids = resolve_scope_ids(year_sessions, effective_types, pick, duration, year=year)
         filtered_sessions = {sid: s for sid, s in year_sessions.items() if sid in valid_session_ids}
+        # One row per program: an AG cabin on its parent's row, the parts of a program on one row.
+        row_of = lineage_row_map(filtered_sessions, lineages, year)
 
         # --- UC1 & UC2: Current waitlist ---
         waitlisted_attendees = await self.repository.fetch_attendees(year, status_filter="waitlisted")
@@ -135,12 +142,13 @@ class WaitlistService:
         waitlisted_by_session: dict[int, dict[str, int]] = defaultdict(
             lambda: {"waitlisted": 0, "no_enrollment": 0, "has_enrollment": 0, "accepted": 0, "declined": 0}
         )
-        # Track enrolled-in-session counts per waitlisted session
-        # Key: waitlist_session_id -> {enrolled_session_id: count}
+        # Track enrolled-in-session counts per waitlist row
+        # Key: waitlist row id -> {enrolled_session_id: count}
         enrolled_in_counts: dict[int, dict[int, int]] = defaultdict(lambda: defaultdict(int))
 
-        # Per-session dedup for breakdown, global dedup for summary
-        seen_per_session: dict[int, set[int]] = defaultdict(set)
+        # A row counts each person once (#3550), as the summary does: a person waitlisted in two parts of one
+        # program, or in an AG cabin and its parent, is one person on that program's row.
+        seen_per_row: dict[int, set[int]] = defaultdict(set)
         seen_for_summary: set[int] = set()
         for att in waitlisted_attendees:
             pid = int(getattr(att, "person_id", 0))
@@ -148,17 +156,16 @@ class WaitlistService:
             session_cmid = getattr(session_info, "cm_id", 0) if session_info else 0
 
             if session_cmid:
-                waitlisted_by_session[int(session_cmid)]["waitlisted"] += 1
-
-                # Per-session dedup for breakdown counts
-                if pid not in seen_per_session[int(session_cmid)]:
-                    seen_per_session[int(session_cmid)].add(pid)
+                row = row_of.get(int(session_cmid), int(session_cmid))
+                if pid not in seen_per_row[row]:
+                    seen_per_row[row].add(pid)
+                    waitlisted_by_session[row]["waitlisted"] += 1
                     if pid in enrolled_person_ids:
-                        waitlisted_by_session[int(session_cmid)]["has_enrollment"] += 1
-                        for enrolled_sid, _enrolled_name in enrolled_sessions_by_person.get(pid, []):
-                            enrolled_in_counts[int(session_cmid)][enrolled_sid] += 1
+                        waitlisted_by_session[row]["has_enrollment"] += 1
+                        for enrolled_sid in {sid for sid, _name in enrolled_sessions_by_person.get(pid, [])}:
+                            enrolled_in_counts[row][enrolled_sid] += 1
                     else:
-                        waitlisted_by_session[int(session_cmid)]["no_enrollment"] += 1
+                        waitlisted_by_session[row]["no_enrollment"] += 1
 
             # Global dedup for summary counts
             if pid in seen_for_summary:
@@ -181,6 +188,7 @@ class WaitlistService:
 
         # Count accepted/declined (unique by person, filtered by session)
         accepted_persons: set[int] = set()
+        accepted_per_row: dict[int, set[int]] = defaultdict(set)
         for record in accepted_history:
             pid = int(getattr(record, "person_id", 0))
             if not pid:
@@ -191,9 +199,13 @@ class WaitlistService:
                 continue
             accepted_persons.add(pid)
             if session_cmid:
-                waitlisted_by_session[session_cmid]["accepted"] += 1
+                row = row_of.get(session_cmid, session_cmid)
+                if pid not in accepted_per_row[row]:
+                    accepted_per_row[row].add(pid)
+                    waitlisted_by_session[row]["accepted"] += 1
 
         declined_persons: set[int] = set()
+        declined_per_row: dict[int, set[int]] = defaultdict(set)
         for record in declined_history:
             pid = int(getattr(record, "person_id", 0))
             if not pid:
@@ -204,7 +216,10 @@ class WaitlistService:
                 continue
             declined_persons.add(pid)
             if session_cmid:
-                waitlisted_by_session[session_cmid]["declined"] += 1
+                row = row_of.get(session_cmid, session_cmid)
+                if pid not in declined_per_row[row]:
+                    declined_per_row[row].add(pid)
+                    waitlisted_by_session[row]["declined"] += 1
 
         # --- Waitlist duration tracking ---
         # Fetch cancelled attendees so declined persons appear in duration lookup
@@ -224,35 +239,14 @@ class WaitlistService:
         acceptance_duration = self._compute_waitlist_duration(accepted_persons, attendee_by_person)
         decline_duration = self._compute_waitlist_duration(declined_persons, attendee_by_person)
 
-        # --- Merge AG session counts into parent main sessions ---
-        ag_parent_map = build_ag_parent_map(filtered_sessions)
-        merged_by_session: dict[int, dict[str, int]] = {}
-        merged_enrolled_in: dict[int, dict[int, int]] = defaultdict(lambda: defaultdict(int))
-
-        for sid, counts in waitlisted_by_session.items():
-            target_sid = ag_parent_map.get(sid, sid)
-            if target_sid not in merged_by_session:
-                merged_by_session[target_sid] = {
-                    "waitlisted": 0,
-                    "no_enrollment": 0,
-                    "has_enrollment": 0,
-                    "accepted": 0,
-                    "declined": 0,
-                }
-            for key in ("waitlisted", "no_enrollment", "has_enrollment", "accepted", "declined"):
-                merged_by_session[target_sid][key] += counts[key]
-            # Merge enrolled_in counts
-            for enrolled_sid, enrolled_count in enrolled_in_counts.get(sid, {}).items():
-                merged_enrolled_in[target_sid][enrolled_sid] += enrolled_count
-
         # --- Build per-session breakdown ---
         by_session: list[WaitlistSessionBreakdown] = []
-        for sid, counts in sorted(merged_by_session.items()):
+        for sid, counts in sorted(waitlisted_by_session.items()):
             session = filtered_sessions.get(sid)
             if session:
                 # Build enrolled_in list for this waitlist session
                 enrolled_in_list: list[WaitlistEnrolledSessionCount] = []
-                for enrolled_sid, enrolled_count in sorted(merged_enrolled_in.get(sid, {}).items()):
+                for enrolled_sid, enrolled_count in sorted(enrolled_in_counts.get(sid, {}).items()):
                     enrolled_session = all_sessions.get(enrolled_sid)
                     enrolled_name = (
                         getattr(enrolled_session, "name", f"Session {enrolled_sid}")

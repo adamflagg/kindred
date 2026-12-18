@@ -40,6 +40,9 @@ def mock_repository():
     repo.fetch_persons = AsyncMock(return_value={})
     repo.fetch_sessions = AsyncMock(return_value={})
     repo.fetch_status_history = AsyncMock(return_value=[])
+    # The session lineage reads (by-session rows put a program's parts on one row); tests that need rows wire them.
+    repo.fetch_session_lineage_rows = AsyncMock(return_value=[])
+    repo.fetch_lineage_sessions = AsyncMock(return_value=[])
     return repo
 
 
@@ -831,3 +834,90 @@ class TestSessionResolverScope:
         family_only = await cancellation_service.calculate_cancellations(year=2026, session_types=["family"])
         assert family_only.total_cancelled == 0
         assert family_only.by_session == []
+
+
+# ============================================================================
+# One row per program (#3550): a row counts each person once, like the summary
+# ============================================================================
+
+# Last season's program ran as a parent plus two routes: parts at one lineage position.
+_ROUTE_ROWS = (
+    LineageRow(2026, 9100021, "TEEN:quest", role="part"),
+    LineageRow(2026, 9100022, "TEEN:quest", role="part"),
+    LineageRow(2026, 9100023, "TEEN:quest", role="part"),
+)
+
+
+def _route_sessions() -> dict[int, Mock]:
+    return {
+        9100061: create_mock_session(9100061, "Session 1", 2026, "main", "2026-06-15", "2026-08-10"),
+        9100021: create_mock_session(9100021, "Quest", 2026, "tli", "2026-06-20", "2026-07-20"),
+        9100022: create_mock_session(9100022, "Quest North", 2026, "tli", "2026-06-20", "2026-07-20"),
+        9100023: create_mock_session(9100023, "Quest South", 2026, "tli", "2026-06-20", "2026-07-20"),
+    }
+
+
+def _cancelled(pid: int, sessions: dict[int, Mock], cm_id: int) -> Mock:
+    return create_mock_attendee(
+        pid, session_cm_id=cm_id, session=sessions[cm_id], status="cancelled", effective_date="2026-01-10"
+    )
+
+
+class TestOneRowPerProgram:
+    @pytest.mark.asyncio
+    async def test_a_person_cancelled_from_the_parent_and_a_route_counts_once_on_one_row(
+        self, cancellation_service, mock_repository, sample_persons
+    ):
+        sessions = _route_sessions()
+        cancelled = [
+            _cancelled(101, sessions, 9100021),
+            _cancelled(101, sessions, 9100022),
+            _cancelled(102, sessions, 9100023),
+        ]
+        _cancelled_repo(mock_repository, sessions, cancelled, _ROUTE_ROWS)
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await cancellation_service.calculate_cancellations(year=2026, session_types=["tli"])
+
+        assert result.total_cancelled == 2
+        rows = [(s.session_cm_id, s.session_name, s.total_cancelled, s.no_other_sessions) for s in result.by_session]
+        assert rows == [(9100021, "Quest", 2, 2)]
+
+    @pytest.mark.asyncio
+    async def test_a_person_cancelled_from_an_ag_cabin_and_its_parent_counts_once(
+        self, cancellation_service, mock_repository, sample_persons
+    ):
+        main = create_mock_session(9100031, "Session 2", 2026, "main", "2026-06-15", "2026-07-05")
+        ag = create_mock_session(9100032, "AG Session 2", 2026, "ag", "2026-06-15", "2026-07-05", parent_id=9100031)
+        sessions = {9100031: main, 9100032: ag}
+        cancelled = [_cancelled(101, sessions, 9100031), _cancelled(101, sessions, 9100032)]
+        _cancelled_repo(mock_repository, sessions, cancelled)
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await cancellation_service.calculate_cancellations(year=2026)
+
+        assert result.total_cancelled == 1
+        assert [(s.session_cm_id, s.total_cancelled, s.no_other_sessions) for s in result.by_session] == [
+            (9100031, 1, 1)
+        ]
+
+    @pytest.mark.asyncio
+    async def test_a_merged_row_reads_the_status_before_cancelling_from_any_part(
+        self, cancellation_service, mock_repository, sample_persons
+    ):
+        """The person's status before cancelling, on either part, classifies them once on the program's row."""
+        sessions = _route_sessions()
+        cancelled = [_cancelled(101, sessions, 9100021), _cancelled(101, sessions, 9100022)]
+        _cancelled_repo(mock_repository, sessions, cancelled, _ROUTE_ROWS)
+        history = Mock()
+        history.person_id = 101
+        history.old_status = "enrolled"
+        history.expand = {"session": sessions[9100022]}
+        mock_repository.fetch_status_history = AsyncMock(
+            side_effect=lambda year, old_status=None, new_statuses=None: [history] if old_status is None else []
+        )
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await cancellation_service.calculate_cancellations(year=2026, session_types=["tli"])
+
+        assert [(s.total_cancelled, s.was_enrolled) for s in result.by_session] == [(1, 1)]

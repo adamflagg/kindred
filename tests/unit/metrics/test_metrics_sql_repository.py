@@ -1188,6 +1188,7 @@ def lineage_db(sql_db: sqlite3.Connection) -> sqlite3.Connection:
     direct read may meet either (or a NULL), so the rows below blank them each way."""
     sql_db.executescript(
         """
+        DROP TABLE session_lineages;
         CREATE TABLE session_lineages (
             id TEXT PRIMARY KEY,
             year INTEGER NOT NULL,

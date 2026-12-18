@@ -733,8 +733,89 @@ class TestVelocitySessionFilter:
 
         assert [p.year for p in result.prior_years] == [2025]
         assert result.prior_years[0].weekly[-1].enrolled == 1 + 10 + 12
+        # One summary for last season's program (#3550): its parts sit on one row, the lowest id (none kept its id).
         match = {s.session_cm_id: s.current_session_cm_id for s in result.prior_year_session_summaries}
-        assert match == {9100010: 9100013, 9100011: 9100013, 9100012: 9100013}
+        assert match == {9100010: 9100013}
+        assert result.prior_year_session_summaries[0].final_enrolled == 1 + 10 + 12
+
+    @staticmethod
+    def _wire_parts_by_person(repo: Any, *, transitions: dict[int, list[Any]] | None = None) -> None:
+        """The teen program again, rebuilt from attendee records: last season one person cancelled from the parent
+        and from a route (and enrolled in the other route), and another was enrolled in both routes."""
+        TestVelocitySessionFilter._wire_teen_parts(repo)
+        sessions = {
+            2026: {
+                1001: _sess(1001, "Session 1", 2026),
+                9100013: _sess(9100013, "Teen Program", 2026, "tli", start_date="2026-06-20", end_date="2026-07-20"),
+            },
+            2025: {
+                1001: _sess(1001, "Session 1", 2025),
+                **{
+                    cm: _sess(cm, name, 2025, "tli", start_date="2025-06-20", end_date="2025-07-20")
+                    for cm, name in ((9100010, "Teen Program 2025"), (9100011, "Route North"), (9100012, "Route South"))
+                },
+            },
+        }
+        attendees = {
+            2025: [
+                create_mock_attendee_with_date(
+                    101, 9100010, "2025-01-20", effective_date="2025-01-05", status="cancelled"
+                ),
+                create_mock_attendee_with_date(
+                    101, 9100011, "2025-01-21", effective_date="2025-01-06", status="cancelled"
+                ),
+                create_mock_attendee_with_date(101, 9100012, "2025-01-06", effective_date="2025-01-06"),
+                create_mock_attendee_with_date(102, 9100011, "2025-01-07", effective_date="2025-01-07"),
+                create_mock_attendee_with_date(102, 9100012, "2025-01-07", effective_date="2025-01-07"),
+                create_mock_attendee_with_date(103, 9100012, "2025-01-08", effective_date="2025-01-08"),
+            ],
+        }
+        _wire_years(
+            repo,
+            sessions=sessions,
+            attendees=attendees,
+            transitions=transitions,
+            lineage_rows=(
+                LineageRow(2025, 9100010, "TEEN:tli", role="part"),
+                LineageRow(2025, 9100011, "TEEN:tli", role="part"),
+                LineageRow(2025, 9100012, "TEEN:tli", role="part"),
+                LineageRow(2026, 9100013, "TEEN:tli"),
+            ),
+        )
+
+    @pytest.mark.asyncio
+    async def test_last_seasons_program_in_parts_counts_each_person_once(self, service, mock_repository):
+        """#3550: a person cancelled from the parent and a route is one cancellation, and a person enrolled in both
+        routes is one camper, in the prior figures and in the one summary for the current session."""
+        self._wire_parts_by_person(mock_repository)
+
+        result = await service.get_velocity(year=2026, session_types=["tli"], compare_years=[2025])
+
+        assert [c.cancelled_final for c in result.prior_year_cancelled_to_date] == [1]
+        summaries = [
+            (s.session_cm_id, s.current_session_cm_id, s.final_enrolled) for s in result.prior_year_session_summaries
+        ]
+        assert summaries == [(9100010, 9100013, 3)]
+        assert result.prior_years[0].weekly[-1].enrolled == 3
+
+    @pytest.mark.asyncio
+    async def test_cancellation_velocity_counts_a_person_cancelled_from_two_parts_once(self, service, mock_repository):
+        transitions = {
+            2025: [
+                create_mock_status_transition(101, 9100010, "2025-01-20 10:00:00.000Z", year=2025),
+                create_mock_status_transition(101, 9100011, "2025-01-21 10:00:00.000Z", year=2025),
+                create_mock_status_transition(104, 9100012, "2025-01-22 10:00:00.000Z", year=2025),
+            ]
+        }
+        self._wire_parts_by_person(mock_repository, transitions=transitions)
+
+        result = await service.get_velocity(
+            year=2026, session_types=["tli"], compare_years=[2025], metric="cancellation"
+        )
+
+        assert [c.cancelled_final for c in result.prior_year_cancelled_to_date] == [2]
+        summaries = [(s.session_cm_id, s.final_enrolled) for s in result.prior_year_session_summaries]
+        assert summaries == [(9100010, 2)]
 
     @pytest.mark.asyncio
     async def test_a_pick_of_one_part_reads_every_part_and_the_prior_whole(self, service, mock_repository):

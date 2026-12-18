@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from bunking.session_lineage import SessionLineages
+from bunking.session_lineage import TARGET_ROLES, SessionLineages
 
 # Session types for UI display: session dropdowns, session breakdown charts
 # These are sessions that appear in user-facing session selection.
@@ -379,6 +379,49 @@ def build_ag_parent_map(sessions: dict[int, Any]) -> dict[int, int]:
             if parent_id:
                 ag_parent_map[int(sid)] = int(parent_id)
     return ag_parent_map
+
+
+def lineage_row_map(sessions: Mapping[int, Any], lineages: SessionLineages | None, year: int) -> dict[int, int]:
+    """Session cm_id -> the cm_id of the by-session row it counts on, for ``year``'s in-scope ``sessions``.
+
+    A by-session breakdown counts each person once per row, and a row is one program: the parts of a program
+    (``year``'s sessions of one lineage at one position, "TLI is one program", 2026-10-14) share a row, and an AG
+    cabin sits on its parent's row. So a person cancelled from two parts, or from an AG cabin and its parent, is one
+    person on that row. The row keeps the id of the part the program carries into the season before or after, else
+    the lowest id. Only ids that move are listed, as in :func:`build_ag_parent_map`; with no ``lineages`` only AG
+    cabins move.
+    """
+    row_of: dict[int, int] = {}
+    if lineages is not None:
+        for sid in sorted(sessions):
+            if sid in row_of or getattr(sessions[sid], "session_type", None) == "ag":
+                continue
+            lineage = lineages.lineage_of(year, int(sid))
+            if lineage is None or lineage.role not in TARGET_ROLES:
+                continue
+            group = {
+                int(s.cm_id)
+                for s in lineages.same_session_in(year, int(sid), lineage.position)
+                if int(s.year) == year and int(s.cm_id) in sessions
+            } | {int(sid)}
+            if len(group) < 2:
+                continue
+
+            def carried_on(cm_id: int, key: str = lineage.key) -> bool:
+                for season in (year - 1, year + 1):
+                    other = lineages.lineage_of(season, cm_id)
+                    if other is not None and other.key == key and other.role in TARGET_ROLES:
+                        return True
+                return False
+
+            kept = [cm_id for cm_id in group if carried_on(cm_id)]
+            row = min(kept) if kept else min(group)
+            for cm_id in group:
+                row_of[cm_id] = row
+    moved = {sid: row for sid, row in row_of.items() if sid != row}
+    for ag_sid, parent in build_ag_parent_map(dict(sessions)).items():
+        moved[ag_sid] = moved.get(parent, parent)
+    return moved
 
 
 def find_ag_sessions_for_parent(sessions: dict[int, Any], session_cm_id: int | None) -> set[int]:
