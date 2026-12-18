@@ -34,13 +34,18 @@ const tooltipRef = createRef<HTMLDivElement>()
 
 const KEY_ROWS: ReadonlyArray<{
   readonly variant: KeyRowVariant
-  readonly origin: string
+  readonly origin: readonly string[]
+  readonly nearest: readonly string[]
   readonly note: string
   readonly specimen: () => ReactNode
 }> = [
   {
     variant: 'heat',
-    origin: 'frontend/src/components/metrics/SessionBunkHeatmap.tsx',
+    origin: [
+      'frontend/src/components/metrics/SessionBunkHeatmap.tsx',
+      'frontend/src/pages/metrics/retention/StaffCabinAnalysisPage.tsx',
+    ],
+    nearest: ['legend.key-row-availability'],
     note: 'three-step heat legend under a grid',
     specimen: () => (
       <KeyRow
@@ -54,7 +59,8 @@ const KEY_ROWS: ReadonlyArray<{
   },
   {
     variant: 'availability',
-    origin: 'frontend/src/pages/metrics/registration/SessionAvailability.tsx',
+    origin: ['frontend/src/pages/metrics/registration/SessionAvailability.tsx'],
+    nearest: ['legend.key-row-heat'],
     note: 'four availability boxes, wrapping',
     specimen: () => (
       <KeyRow
@@ -68,7 +74,11 @@ const KEY_ROWS: ReadonlyArray<{
   },
   {
     variant: 'phase',
-    origin: 'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
+    origin: [
+      'frontend/src/pages/metrics/trends/VelocityPage.tsx',
+      'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
+    ],
+    nearest: ['legend.chart'],
     note: 'phase bands and lines, muted labels',
     specimen: () => (
       <KeyRow
@@ -90,7 +100,8 @@ const KEY_ROWS: ReadonlyArray<{
   },
   {
     variant: 'icons',
-    origin: 'frontend/src/components/SessionList.tsx',
+    origin: ['frontend/src/components/SessionList.tsx'],
+    nearest: [],
     note: 'centred icon key, smaller on narrow screens',
     specimen: () => (
       <KeyRow
@@ -107,7 +118,8 @@ const KEY_ROWS: ReadonlyArray<{
   },
   {
     variant: 'pace',
-    origin: 'frontend/src/pages/metrics/today/PaceCard.tsx',
+    origin: ['frontend/src/pages/metrics/today/PaceCard.tsx'],
+    nearest: ['legend.hero-keys'],
     note: 'pace lines, no-wrap items',
     specimen: () => (
       <KeyRow
@@ -121,7 +133,8 @@ const KEY_ROWS: ReadonlyArray<{
   },
   {
     variant: 'freshness',
-    origin: 'frontend/src/components/admin/users/UsersTable.tsx',
+    origin: ['frontend/src/components/admin/users/UsersTable.tsx'],
+    nearest: ['legend.key-row-heat'],
     note: 'inline span key pushed right, one space before the label',
     specimen: () => (
       <KeyRow
@@ -151,15 +164,33 @@ const KEY_SWATCHES: ReadonlyArray<{
 ]
 
 const SWATCH_ORIGIN: Record<KeySwatchShape, string[]> = {
-  heat: ['frontend/src/components/metrics/SessionBunkHeatmap.tsx'],
+  heat: [
+    'frontend/src/components/metrics/SessionBunkHeatmap.tsx',
+    'frontend/src/pages/metrics/retention/StaffCabinAnalysisPage.tsx',
+  ],
   box: ['frontend/src/pages/metrics/registration/SessionAvailability.tsx'],
-  band: ['frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'],
-  line: ['frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'],
-  dot: ['frontend/src/components/SessionList.tsx'],
+  band: [
+    'frontend/src/pages/metrics/trends/VelocityPage.tsx',
+    'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
+  ],
+  line: ['frontend/src/pages/metrics/trends/VelocityPage.tsx'],
+  dot: ['frontend/src/components/PostValidationResultsModal.tsx'],
   pip: ['frontend/src/components/admin/users/UsersTable.tsx'],
-  key: ['frontend/src/components/camperships/today/TodayHeroes.tsx'],
+  key: ['frontend/src/pages/metrics/today/TodayPage.tsx'],
   dash: ['frontend/src/pages/metrics/today/PaceCard.tsx'],
   icon: ['frontend/src/components/SessionList.tsx'],
+}
+
+const SWATCH_NEAREST: Record<KeySwatchShape, string[]> = {
+  heat: ['legend.swatch-box'],
+  box: ['legend.swatch-heat'],
+  band: ['legend.chart'],
+  line: [],
+  dot: ['legend.swatch-pip'],
+  pip: ['legend.swatch-dot'],
+  key: ['legend.hero-keys'],
+  dash: [],
+  icon: [],
 }
 
 const keyEntries: KitEntry[] = [
@@ -169,8 +200,8 @@ const keyEntries: KitEntry[] = [
     export: 'KeyRow',
     variant: r.variant,
     status: 'provisional',
-    origin: [r.origin],
-    nearest: [],
+    origin: [...r.origin],
+    nearest: [...r.nearest],
     note: r.note,
     specimen: r.specimen,
   })),
@@ -181,7 +212,7 @@ const keyEntries: KitEntry[] = [
     variant: w.shape,
     status: 'provisional',
     origin: SWATCH_ORIGIN[w.shape],
-    nearest: [],
+    nearest: SWATCH_NEAREST[w.shape],
     note: `${w.shape} key swatch`,
     specimen: () => (
       <KeySwatch
@@ -197,8 +228,8 @@ const keyEntries: KitEntry[] = [
     family: 'legend',
     export: 'HeroKeyRow',
     status: 'provisional',
-    origin: ['frontend/src/kit/HeroBar.tsx'],
-    nearest: [],
+    origin: ['frontend/src/pages/metrics/today/TodayPage.tsx'],
+    nearest: ['legend.hero-keys'],
     note: 'container for a hero bar key row',
     specimen: () => (
       <HeroKeyRow>
@@ -211,8 +242,8 @@ const keyEntries: KitEntry[] = [
     family: 'legend',
     export: 'HeroKeyButton',
     status: 'provisional',
-    origin: ['frontend/src/components/camperships/today/TodayHeroes.tsx'],
-    nearest: [],
+    origin: ['frontend/src/pages/metrics/today/TodayPage.tsx'],
+    nearest: ['legend.hero-keys'],
     note: 'clickable hero key: swatch, label, bold figure',
     specimen: () => (
       <HeroKeyButton tone="progress" label="In progress" figure="7" onClick={() => undefined} />
