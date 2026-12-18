@@ -35,7 +35,7 @@ describe('chip capture 03c: admin scale', () => {
     // One badge per level, labelled with that level (guards against a value tipping a level over).
     for (const type of types) {
       const labels = Array.from(container.querySelectorAll(`[data-scale="${type}"]`)).map((el) =>
-        el.textContent?.trim()
+        el.textContent.trim()
       )
       SCALE_DEFINITIONS[type].levels.forEach((level, i) => {
         expect(labels[i]).toContain(level.label)
