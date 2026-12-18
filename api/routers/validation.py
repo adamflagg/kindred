@@ -45,9 +45,11 @@ from ..constants.collections import (
 from ..constants.filters import ACTIVE_ENROLLED_FILTER
 from ..dependencies import pb
 from ..schemas import ValidateBunkingRequest
-from ..services.bunking_reads import fetch_prior_year_bunking
+from ..services.bunking_reads import fetch_prior_year_bunking, lineage_prior_sessions
 from ..services.data_fetcher import fetch_session_data_v2, prepare_direct_solver_input
+from ..services.metrics_repository import MetricsRepository
 from ..services.session_context import build_session_context
+from ..services.session_lineage_loader import load_session_lineages
 from ..utils.pb_error import pb_error_to_http
 from ..utils.session_metrics import get_person_from_expand, get_session_from_expand
 
@@ -368,15 +370,51 @@ async def validate_bunking(
                 att = AttendeeData(person_cm_id=person_cm_id, session_cm_id=session_cm_id_val)
                 attendees_for_validator.append(att)
 
+        # "The same session last year" for the level-regression check is the session lineage's answer, as in the
+        # solver's prior-year read. If the lineage cannot be read, every session compares by bare id, as before.
+        prior_sessions: dict[int, frozenset[tuple[int, int]]] | None = None
+        # The resolver's order of each prior session (parts earliest first), so a camper in several parts is compared
+        # with the later one, as the solver's read does, not with whichever row PocketBase returned last.
+        part_order: dict[tuple[int | None, int], int] = {}
+        try:
+            lineages = await load_session_lineages(MetricsRepository(pb))
+            prior_sessions = lineage_prior_sessions(lineages, ctx.year, {int(a.session_cm_id) for a in assignments})
+            part_order = {
+                (int(s.cm_id), int(s.year)): i
+                for cm_id in prior_sessions
+                for i, s in enumerate(lineages.prior(ctx.year, cm_id))
+            }
+        except Exception as e:
+            logger.warning(f"Session lineages unavailable, Check Bunking compares last year's bunks by bare id: {e}")
+
         # Fetch historical bunking data (prior year) for level regression validation
-        # Include session for same-session comparison (CampMinder reuses session IDs across years)
+        # Include session for same-session comparison
         # Only these campers' rows: the level-regression check looks at no one else.
         historical_bunking: list[HistoricalBunkingRecord] = []
         prior_year = ctx.year - 1
         try:
-            historical_bunking = await fetch_prior_year_bunking(
-                pb, {int(a.person_cm_id) for a in assignments}, prior_year
-            )
+            campers = {int(a.person_cm_id) for a in assignments}
+            historical_bunking = await fetch_prior_year_bunking(pb, campers, prior_year)
+            # A prior session filed in another year (a retreat filed a season late) is read from that year. A row of
+            # it is kept only for a camper whose own session it is the prior of: another year's row must not reach a
+            # session that compares by bare id (CampMinder reuses ids).
+            wanted_by_camper: dict[int, set[tuple[int, int]]] = {}
+            for a in assignments:
+                wanted_by_camper.setdefault(int(a.person_cm_id), set()).update(
+                    p for p in (prior_sessions or {}).get(int(a.session_cm_id), ()) if p[1] != prior_year
+                )
+            for other_year in sorted({p[1] for pairs in wanted_by_camper.values() for p in pairs}):
+                historical_bunking = [
+                    *historical_bunking,
+                    *(
+                        h
+                        for h in await fetch_prior_year_bunking(pb, campers, other_year)
+                        if (h.session_cm_id, h.year) in wanted_by_camper.get(int(h.person_cm_id), set())
+                    ),
+                ]
+            # The check compares a camper's LAST row in the same session: order the prior sessions' rows as the
+            # resolver does (stable, so every other row keeps its place).
+            historical_bunking.sort(key=lambda h: part_order.get((h.session_cm_id, h.year), -1))
             logger.info(f"Fetched {len(historical_bunking)} historical bunk assignments from {prior_year}")
         except Exception as e:
             logger.warning(f"Failed to fetch historical bunking data: {e}")
@@ -423,6 +461,7 @@ async def validate_bunking(
             historical_bunking=historical_bunking or None,
             impossible_request_ids=impossible_request_ids or None,
             impossible_mp_cohort=impossible_mp_cohort or None,
+            prior_sessions=prior_sessions,
         )
 
         return validation_result.model_dump()
