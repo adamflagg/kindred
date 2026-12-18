@@ -15,7 +15,7 @@ import type {
   ApiAidToPlaceSuggestion,
 } from '../../../types/api-types'
 import type { HouseholdLabel } from '../household/householdModel'
-import { aidCsvFilename } from '../common/csv'
+import { aidCsvFilename } from '../export/csvName'
 import { formatShortDate } from '../../../kit/dates'
 import { labelWords } from '../household/householdModel'
 import { familyLabel } from './familyLabel'

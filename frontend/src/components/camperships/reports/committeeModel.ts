@@ -13,7 +13,7 @@ import type {
   ApiAidPhaseRow,
 } from '../../../types/api-types'
 import type { AidView } from '../view/asOf'
-import { aidCsvFilename } from '../common/csv'
+import { aidCsvFilename } from '../export/csvName'
 import { formatShortDate } from '../../../kit/dates'
 import { formatMoney, moneyCsv } from '../../../kit/money'
 import { BASIS_WORDS, isMixedBasis } from './basis'

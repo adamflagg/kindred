@@ -5,7 +5,7 @@
  * and the mock's line of camp-aid shares. Pure: nothing is added up here (D21).
  */
 import type { ApiAidBudget, ApiAidProgramSplit, ApiAidSummary } from '../../../types/api-types'
-import { aidCsvFilename } from '../common/csv'
+import { aidCsvFilename } from '../export/csvName'
 import { formatMoney } from '../../../kit/money'
 
 /** The two program buckets the server uses for money no program owns (`program_bucket`). */

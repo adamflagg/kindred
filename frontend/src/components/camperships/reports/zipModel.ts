@@ -5,7 +5,7 @@
  */
 import type { ApiAidZip, ApiAidZipTable } from '../../../types/api-types'
 import type { AidView } from '../view/asOf'
-import { aidCsvFilename } from '../common/csv'
+import { aidCsvFilename } from '../export/csvName'
 import {
   countValue,
   moneyValue,

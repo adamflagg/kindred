@@ -12,7 +12,7 @@ import type {
   ApiAidFundTermsIn,
   ApiAidSourceRow,
 } from '../../../types/api-types'
-import { aidCsvFilename } from '../common/csv'
+import { aidCsvFilename } from '../export/csvName'
 import type { PickerOption } from '../../../kit/pickerWords'
 import { familyRank, programLabel } from '../requests/programLabel'
 
