@@ -72,6 +72,7 @@
  * group — which both diverged from summer for no stated reason and could
  * half-apply, since the drain 422'd on the floor after the add had landed.
  */
+import { ColorSwatchRadio } from '../../kit/Checkbox'
 import { Chip } from '../../kit/Chip'
 import { Trash2, X } from 'lucide-react'
 import clsx from 'clsx'
@@ -361,35 +362,17 @@ function FriendGroupCard({
                 case, not AT scaffolding to sweep. */}
             <legend className="sr-only">Group colour</legend>
             {FRIEND_GROUP_COLORS.map((candidate) => (
-              <label key={candidate} className="cursor-pointer">
-                {/* KEPT (kindred#2379): a real native radio — `sr-only`
-                    hides its default browser rendering while the coloured
-                    span below is the visible, clickable affordance. Delete
-                    the class and a raw grey radio button appears next to
-                    every swatch. */}
-                <input
-                  type="radio"
-                  name={`friend-group-color-${group.group_id}`}
-                  value={candidate}
-                  checked={draftColor === candidate}
-                  onChange={() => {
-                    setDraftColor(candidate)
-                  }}
-                  className="sr-only"
-                />
-                <span
-                  aria-hidden="true"
-                  className={clsx(
-                    'block h-5 w-5 rounded-full transition-all',
-                    draftColor === candidate && 'ring-foreground scale-110 ring-2 ring-offset-2'
-                  )}
-                  style={{ backgroundColor: candidate }}
-                />
-                {/* KEPT (kindred#2379): this is the radio's only accessible
-                    name and `WeekendFriendGroups.test.tsx`'s query handle —
-                    `within(card).getByRole('radio', { name: 'Indigo' })`. */}
-                <span className="sr-only">{FRIEND_GROUP_COLOR_NAMES[candidate] ?? candidate}</span>
-              </label>
+              <ColorSwatchRadio
+                key={candidate}
+                name={`friend-group-color-${group.group_id}`}
+                color={candidate}
+                label={FRIEND_GROUP_COLOR_NAMES[candidate] ?? candidate}
+                checked={draftColor === candidate}
+                onSelect={() => {
+                  setDraftColor(candidate)
+                }}
+                size="sm"
+              />
             ))}
           </fieldset>
           <button

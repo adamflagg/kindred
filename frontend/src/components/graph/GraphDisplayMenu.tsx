@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
 import { MenuPanel } from '../../kit/MenuPanel'
 import { menuItemClass } from '../../kit/menuStyles'
+import { Checkbox } from '../../kit/Checkbox'
 
 export interface GraphDisplayMenuProps {
   showBubbles: boolean
@@ -47,27 +48,24 @@ export default function GraphDisplayMenu({
       {open && (
         <MenuPanel variant="graph-display" role="menu">
           <label className={menuItemClass('graph-option')}>
-            <input
-              type="checkbox"
-              className="rounded"
+            <Checkbox
+              look="rounded"
               checked={showBubbles}
               onChange={(e) => onToggleBubbles(e.target.checked)}
             />
             Bunk bubbles
           </label>
           <label className={menuItemClass('graph-option')}>
-            <input
-              type="checkbox"
-              className="rounded"
+            <Checkbox
+              look="rounded"
               checked={showUnits}
               onChange={(e) => onToggleUnits(e.target.checked)}
             />
             Unit grouping
           </label>
           <label className={menuItemClass('graph-option')}>
-            <input
-              type="checkbox"
-              className="rounded"
+            <Checkbox
+              look="rounded"
               checked={crossScope}
               onChange={(e) => onToggleCrossScope(e.target.checked)}
             />

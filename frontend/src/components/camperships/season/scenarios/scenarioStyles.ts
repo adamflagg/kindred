@@ -20,8 +20,6 @@ export const BOX_BAD = 'border-red-600 dark:border-red-400'
 /** A value that differs from the rules in effect, in Compare (`.cv`): amber 700, a tint and an amber underline. */
 export const SETTING_CHANGED =
   'rounded-[3px] border-b-2 border-amber-500 bg-amber-100/70 px-[3px] font-bold text-amber-700 dark:border-amber-500 dark:bg-amber-900/45 dark:text-amber-300'
-/** A changed checkbox: a 2px amber outline. */
-export const CHECK_CHANGED = 'outline-2 outline-offset-1 outline-amber-500 dark:outline-amber-400'
 /** ▲ in Compare: forest. ▼ is POOL_NEGATIVE_INK (amber): the 10-09 mock beats the 10-06 forest/red ruling (owner Q10,
  * 2026-10-09). */
 export const UP_INK = 'text-forest-600 dark:text-forest-300'

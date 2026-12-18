@@ -1,3 +1,4 @@
+import { Radio } from '../../../kit/Checkbox'
 import { useId, useMemo, useRef, useState } from 'react'
 
 import { DataTable, type DataColumn } from '../../../kit/DataTable'
@@ -121,10 +122,10 @@ export function LinkResponseEditor({
         inCsv: false,
         value: () => '',
         render: (c) => (
-          <input
-            type="radio"
+          <Radio
             aria-label={`Link to ${c.camper_name ?? ''}`}
-            className="accent-primary m-0 align-[-1px]"
+            look="accent"
+            className="m-0 align-[-1px]"
             checked={c.person_cm_id === pick}
             onChange={() => setPick(c.person_cm_id)}
           />

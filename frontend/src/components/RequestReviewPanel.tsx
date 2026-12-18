@@ -74,6 +74,7 @@ import { ToolbarSearch } from '../kit/ToolbarSearch'
 import { SwitchButton } from '../kit/SwitchButton'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Card } from '../kit/CardSurface'
+import { Checkbox } from '../kit/Checkbox'
 
 export default function RequestReviewPanel({
   sessionId,
@@ -1108,13 +1109,12 @@ export default function RequestReviewPanel({
           <div className={LOOK.head}>
             <div className={LOOK.columns}>
               <div className={LOOK.headCheck}>
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={
                     selectedRequests.size === sortedRequests.length && sortedRequests.length > 0
                   }
                   onChange={toggleAllSelection}
-                  className="rounded"
+                  look="rounded"
                 />
               </div>
               <SortableColumnHeader

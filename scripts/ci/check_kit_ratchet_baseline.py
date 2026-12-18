@@ -45,6 +45,7 @@ MEASURES = (
     "rawCard",
     "windowConfirm",
     "toastImport",
+    "nativeCheck",
     "provisional",
 )
 CAPTURED_KEY = "capturedFamilies"

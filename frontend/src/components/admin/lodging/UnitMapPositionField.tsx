@@ -53,6 +53,7 @@
  * someone presses on the map. Opening this editor must never be what turns
  * "unpositioned" into "positioned at the top-left".
  */
+import { Checkbox } from '../../../kit/Checkbox'
 import { useEffect, useRef, useState } from 'react'
 import toast from '../../../kit/toast'
 
@@ -306,8 +307,7 @@ export function UnitMapPositionField({ unit, onPositionSaved }: UnitMapPositionF
             real <input> inside a real <label>, never re-invented as a div. */}
         <div className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
           <label className="inline-flex cursor-pointer items-center gap-1.5">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={editing}
               onChange={(event) => {
                 setEditing(event.target.checked)

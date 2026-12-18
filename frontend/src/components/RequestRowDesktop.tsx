@@ -14,6 +14,7 @@ import { Chip } from '../kit/Chip'
 import type { ChipTone } from '../kit/chipLooks'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
+import { Checkbox } from '../kit/Checkbox'
 
 const LOOK = TABLE_LOOK.requestGrid
 
@@ -160,12 +161,7 @@ function RequestRowDesktop({
   return (
     <div className={LOOK.columns}>
       <div className={LOOK.cell}>
-        <input
-          type="checkbox"
-          checked={isSelected}
-          onChange={handleToggleSelection}
-          className="rounded"
-        />
+        <Checkbox checked={isSelected} onChange={handleToggleSelection} look="rounded" />
         {/* The row's own click-to-expand affordance (a real, native button — see
             kindred#2094/#2095 house style) rather than a click handler on the
             surrounding row div. Living in the "checkbox+expand" column matches

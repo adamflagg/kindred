@@ -1,3 +1,4 @@
+import { TickMark } from '../../../kit/Tick'
 import { Fragment, type ReactNode } from 'react'
 
 import { Chip } from '../../../kit/Chip'
@@ -7,7 +8,7 @@ import { Money } from '../../../kit/MoneyText'
 import type { RoundLine } from './householdModel'
 import { HH_AMBER_NOTE, HH_LOCK, HH_NOTE, HH_PANEL_TD } from '../../../kit/kitStyles'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
-import { HH_ROUND_TONE, HH_TICK, HH_TICK_BOX, HH_TICK_BOX_ON } from './householdStyles'
+import { HH_ROUND_TONE } from './householdStyles'
 
 /** What a line's amount is (plan review number-meaning fix 3). A pending amount names itself. */
 const BASIS_WORDS = {
@@ -29,13 +30,12 @@ function Tick({
   when?: string | null | undefined
 }) {
   return (
-    <span data-testid={`tick-${label}-${String(round)}`} className={HH_TICK}>
-      <span className={`${HH_TICK_BOX} ${on ? HH_TICK_BOX_ON : ''}`}>{on ? '✓' : ''}</span>
-      {label}
-      {on && when ? (
-        <span className="text-muted-foreground">{` ${formatShortDate(when)}`}</span>
-      ) : null}
-    </span>
+    <TickMark
+      testId={`tick-${label}-${String(round)}`}
+      on={on}
+      label={label}
+      aside={on && when ? formatShortDate(when) : null}
+    />
   )
 }
 

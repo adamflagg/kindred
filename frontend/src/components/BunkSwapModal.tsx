@@ -4,6 +4,7 @@ import type { BunkWithCampers } from '../types/app-types'
 import { isEligibleSwapTarget } from '../utils/bunkSwap'
 import { extractSortKey } from '../utils/bunkNaming'
 import { DialogFrame } from '../kit/DialogFrame'
+import { Radio } from '../kit/Checkbox'
 
 interface BunkSwapModalProps {
   source: BunkWithCampers
@@ -70,8 +71,7 @@ export default function BunkSwapModal({
                   isSelected ? 'bg-primary/10' : 'hover:bg-muted/50'
                 }`}
               >
-                <input
-                  type="radio"
+                <Radio
                   name="bunk-swap-target"
                   value={b.id}
                   checked={isSelected}

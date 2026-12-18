@@ -50,6 +50,7 @@
  * seven channels before it stops being readable, which is the failure §6.2
  * spends its whole length avoiding.
  */
+import { Checkbox } from '../../kit/Checkbox'
 import { Info } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from '../../kit/toast'
@@ -1207,8 +1208,7 @@ export function LodgingMap({
               className="flex flex-wrap items-center gap-x-4 gap-y-1.5"
             >
               <label className="inline-flex cursor-pointer items-center gap-1.5">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={showEmpty}
                   onChange={(event) => {
                     setShowEmpty(event.target.checked)
@@ -1229,8 +1229,7 @@ export function LodgingMap({
                   OFF is the flush point — see the effect above — where a peek
                   from BEFORE editing started has long since closed anyway. */}
               <label className="inline-flex cursor-pointer items-center gap-1.5">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={editingPins}
                   onChange={(event) => {
                     setEditingPins(event.target.checked)

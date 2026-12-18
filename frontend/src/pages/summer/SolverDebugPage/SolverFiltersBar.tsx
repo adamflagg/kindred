@@ -11,6 +11,7 @@ import {
 } from './solverColumns'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { ToolbarRow } from '../../../kit/ToolbarParts'
+import { Checkbox } from '../../../kit/Checkbox'
 
 export interface SolverFiltersBarSession {
   cm_id: number
@@ -190,8 +191,7 @@ export function SolverFiltersBar({
         <option value="all">All time</option>
       </NativeSelect>
       <label className="flex items-center gap-1.5 text-gray-600">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={filters.hideFailed ?? false}
           onChange={(e) => onFiltersChange({ ...filters, hideFailed: e.target.checked })}
         />
@@ -243,8 +243,7 @@ export function SolverFiltersBar({
                   </div>
                   {ALL_COLUMNS.filter((c) => c.group === group).map((c) => (
                     <label key={c.key} className="flex items-center gap-2 py-0.5 text-xs">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={visibleColumns.includes(c.key)}
                         onChange={() => toggleColumn(c.key)}
                       />

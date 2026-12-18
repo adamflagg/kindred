@@ -2,6 +2,7 @@ import { Card } from '../../kit/CardSurface'
 import { Chip } from '../../kit/Chip'
 import { Spinner, SpinnerRing } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
+import { Checkbox } from '../../kit/Checkbox'
 import { ToolbarDivider, ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
 import { useState, useMemo } from 'react'
 import { format } from 'date-fns'
@@ -599,11 +600,10 @@ export function SyncTab() {
               {/* Include custom values - only for full mode with all/persons */}
               {syncMode === 'full' && (syncService === 'all' || syncService === 'persons') && (
                 <label className="hover:text-foreground flex cursor-pointer items-center gap-2 text-sm transition-colors">
-                  <input
-                    type="checkbox"
+                  <Checkbox
+                    look="roundedGray"
                     checked={includeCustomValues}
                     onChange={(e) => setIncludeCustomValues(e.target.checked)}
-                    className="rounded border-gray-300"
                     disabled={unifiedSync.isPending}
                   />
                   <span className="text-muted-foreground">Include CV</span>
@@ -619,11 +619,10 @@ export function SyncTab() {
 
               {/* Debug - always available */}
               <label className="hover:text-foreground flex cursor-pointer items-center gap-2 text-sm transition-colors">
-                <input
-                  type="checkbox"
+                <Checkbox
+                  look="roundedGray"
                   checked={syncDebug}
                   onChange={(e) => setSyncDebug(e.target.checked)}
-                  className="rounded border-gray-300"
                   disabled={unifiedSync.isPending || runPhaseSync.isPending}
                 />
                 <span className="text-muted-foreground">Debug</span>

@@ -1,3 +1,4 @@
+import { Checkbox } from '../../../kit/Checkbox'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 
@@ -483,8 +484,7 @@ export function FundersTab({ view }: { view: AidView }) {
                   className={`${KIT_FLABEL} inline-flex flex-none cursor-pointer items-center gap-1.5`}
                   title="Archived funders: hidden from the pickers, kept for history"
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={showArchived}
                     onChange={(event) => {
                       if (event.target.checked) {

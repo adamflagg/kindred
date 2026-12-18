@@ -25,6 +25,7 @@ export type SourceMeasure =
   | 'rawCard'
   | 'windowConfirm'
   | 'toastImport'
+  | 'nativeCheck'
 export type Measure = SourceMeasure | 'provisional'
 
 export const SOURCE_MEASURES: readonly SourceMeasure[] = [
@@ -43,6 +44,7 @@ export const SOURCE_MEASURES: readonly SourceMeasure[] = [
   'rawCard',
   'windowConfirm',
   'toastImport',
+  'nativeCheck',
 ]
 
 export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
@@ -64,6 +66,7 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   rawCard: 'Card (kit/CardSurface.tsx); a popover, dialog or state box uses its own kit piece',
   windowConfirm: 'askConfirm (kit/confirm.ts)',
   toastImport: 'toast (kit/toast.ts) and KitToaster (kit/Toaster.tsx)',
+  nativeCheck: 'Checkbox / Radio (kit/Checkbox.tsx), ColorSwatchRadio, TickCheck or Toggle',
   provisional: 'a final kit piece (C2 merges it or marks it final)',
 }
 
@@ -93,7 +96,7 @@ export type ExemptMap = Readonly<Record<string, Readonly<Partial<Record<SourceMe
 
 /** INDEX 2026-12-17: replacement primitives (their raw part is the kit's replacement); family plans add here; no total cap. */
 export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
-  'kit/DataTable.tsx': { rawTable: 2 },
+  'kit/DataTable.tsx': { rawTable: 2, nativeCheck: 2 },
   'kit/Picker.tsx': { listboxImport: 1 },
   // a captured raw select: counted at each use instead, so capture never lowers nativeSelect
   'kit/NativeSelect.tsx': { nativeSelect: 1 },
@@ -114,6 +117,10 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/confirm.ts': { windowConfirm: 1 },
   'kit/toast.ts': { toastImport: 1 },
   'kit/Toaster.tsx': { toastImport: 1 },
+  // nativeCheck: the kit's own boxes (Checkbox and Radio, TickCheck, EditorCheck; DataTable's row selects above).
+  'kit/Checkbox.tsx': { nativeCheck: 2 },
+  'kit/Tick.tsx': { nativeCheck: 1 },
+  'kit/EditorLayout.tsx': { nativeCheck: 1 },
 }
 
 /** INDEX 2026-12-17: final pieces' plan-00 debt; C2 pays it down. Total capped, shrink-only. */
@@ -169,6 +176,8 @@ const DRAWS_CHART = /\b(?:from|import)\s*['"](?:recharts|[^'"]*\bkit\/charts\/[^
 const COLOUR_LITERAL = /['"`](?:#[0-9a-fA-F]{3,8}\b|hsla?\(|rgba?\()/g
 /** A spinning mark: Tailwind's animate-spin or the lodge ring class. */
 const RAW_SPINNER = /\banimate-spin\b|\bspinner-lodge\b/g
+/** A native checkbox or radio: type="checkbox", type='radio', type={'checkbox'}. */
+const NATIVE_CHECK = /\btype=(?:"|'|\{\s*['"])(?:checkbox|radio)['"]/g
 
 /** Parse a file once; stripComments and the dark-mode count both read this tree. */
 function parse(source: string, path: string): ts.SourceFile {
@@ -525,7 +534,7 @@ let last: {
   darkUnpaired?: number
 } | null = null
 
-/** How many of one raw part a file holds. The JSX parts (<select>, <table>, <details>, <kbd>, <dl>) count only in .tsx files. */
+/** How many of one raw part a file holds. The JSX parts (<select>, <table>, <details>, <kbd>, <dl>, native checkboxes and radios) count only in .tsx files. */
 export function countHits(measure: SourceMeasure, source: string, path: string): number {
   if (last?.source !== source || last.path !== path) {
     const file = parse(source, path)
@@ -567,6 +576,8 @@ export function countHits(measure: SourceMeasure, source: string, path: string):
       return countWindowConfirm(last.file)
     case 'toastImport':
       return importsHotToast(last.file)
+    case 'nativeCheck':
+      return jsx ? (code.match(NATIVE_CHECK)?.length ?? 0) : 0
   }
 }
 

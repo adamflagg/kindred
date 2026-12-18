@@ -13,6 +13,7 @@
  * marker in its accessible name so it cannot be confused with its same-named
  * current-season twin — roll-forward copies `name` verbatim.
  */
+import { Checkbox } from '../../../kit/Checkbox'
 import { Home, Search, X } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 
@@ -103,8 +104,7 @@ export function AliasUnitPicker({
           indent ? 'pl-7' : 'pl-3'
         } ${checked ? 'font-semibold' : ''}`}
       >
-        <input
-          type="checkbox"
+        <Checkbox
           checked={checked}
           onChange={() => {
             toggle(unit.id)

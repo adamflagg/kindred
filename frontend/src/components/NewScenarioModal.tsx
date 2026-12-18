@@ -3,6 +3,7 @@ import { Package, FlaskConical } from 'lucide-react'
 import { useScenario } from '../hooks/useScenario'
 import { useYear } from '../hooks/useCurrentYear'
 import { Modal } from '../kit/Modal'
+import { Radio } from '../kit/Checkbox'
 
 interface Scenario {
   id: string
@@ -191,26 +192,24 @@ function NewScenarioForm({
           </span>
           <div role="radiogroup" aria-labelledby="copy-from-label" className="space-y-2">
             <label className="flex cursor-pointer items-center space-x-2">
-              <input
-                type="radio"
+              <Radio
                 name="copy-from"
                 value="none"
                 checked={copyFrom === 'none'}
                 onChange={(e) => setCopyFrom(e.target.value)}
-                className="text-primary focus:ring-primary h-4 w-4 focus:ring-2"
+                look="scenario"
               />
               <span className="text-sm">{emptyLabel}</span>
             </label>
 
             {canCopyFromProduction && (
               <label className="flex cursor-pointer items-center space-x-2">
-                <input
-                  type="radio"
+                <Radio
                   name="copy-from"
                   value="production"
                   checked={copyFrom === 'production'}
                   onChange={(e) => setCopyFrom(e.target.value)}
-                  className="text-primary focus:ring-primary h-4 w-4 focus:ring-2"
+                  look="scenario"
                 />
                 <span className="flex items-center gap-2 text-sm">
                   <Package className="text-primary h-4 w-4" />
@@ -225,13 +224,12 @@ function NewScenarioForm({
                 <div className="text-muted-foreground mb-1 text-xs">Copy from scenario:</div>
                 {sessionScenarios.map((scenario) => (
                   <label key={scenario.id} className="flex cursor-pointer items-center space-x-2">
-                    <input
-                      type="radio"
+                    <Radio
                       name="copy-from"
                       value={scenario.id}
                       checked={copyFrom === scenario.id}
                       onChange={(e) => setCopyFrom(e.target.value)}
-                      className="text-primary focus:ring-primary h-4 w-4 focus:ring-2"
+                      look="scenario"
                     />
                     <span className="flex items-center gap-2 text-sm">
                       <FlaskConical className="h-4 w-4 text-orange-500" />

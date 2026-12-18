@@ -1,3 +1,4 @@
+import { Checkbox } from '../../../../kit/Checkbox'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {
@@ -302,8 +303,7 @@ export function ApproveForm({
               <div key={section} className="flex min-w-0 flex-nowrap items-baseline gap-x-2">
                 {/* The changes sit beside the label, not in it: a checkbox's name stays its section's title. */}
                 <label className={`${KIT_FLABEL} inline-flex items-baseline gap-x-2`}>
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={ticked.has(section)}
                     disabled={working || errorsIn(section) > 0}
                     onChange={() => toggle(section)}

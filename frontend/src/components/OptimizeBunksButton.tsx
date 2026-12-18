@@ -13,6 +13,7 @@ import { PopoverCard } from '../kit/PopoverCard'
 import { SpinnerRing } from '../kit/States'
 import { Chip } from '../kit/Chip'
 import type { ChipTone } from '../kit/chipLooks'
+import { Checkbox } from '../kit/Checkbox'
 
 // Optimization levels with their configurations
 export interface OptimizationLevel {
@@ -392,11 +393,10 @@ export default function OptimizeBunksButton({
             {/* Lock toggle */}
             <div className="border-border border-t px-4 py-2.5">
               <label className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={respectLocks}
                   onChange={(e) => onRespectLocksChange(e.target.checked)}
-                  className="accent-primary h-3.5 w-3.5 rounded"
+                  look="accentSm"
                 />
                 <span className="text-muted-foreground text-xs">Respect locked assignments</span>
               </label>

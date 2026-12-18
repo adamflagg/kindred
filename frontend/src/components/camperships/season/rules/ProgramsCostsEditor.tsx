@@ -3,6 +3,7 @@
  * `$` boxes for the kind its pick lands on. Save sends only the sections the typing changed, each with the fingerprint
  * the fresh read holds (Review Focus 8); a section someone else changed since the editor opened is never overwritten.
  */
+import { Checkbox } from '../../../../kit/Checkbox'
 import { useMemo, useState } from 'react'
 
 import {
@@ -209,8 +210,7 @@ export function ProgramsCostsEditor({
     const head = (
       <>
         {inGroup && (
-          <input
-            type="checkbox"
+          <Checkbox
             checked={off}
             onChange={() => type(editKey(id, 'nr'), String(!off), String(original.notRunning))}
           />

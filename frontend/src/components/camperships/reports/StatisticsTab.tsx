@@ -1,3 +1,4 @@
+import { Checkbox } from '../../../kit/Checkbox'
 import { useCallback, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
@@ -234,8 +235,7 @@ export function StatisticsTab({ view }: { view: AidView }) {
             className={`${CHECK} ${FLABEL} ${bySession ? 'text-muted-foreground cursor-not-allowed opacity-45' : choice.decided ? DECIDED_INK : 'text-foreground'}`}
             title={bySession ? SESSION_DECIDED_WHY : (decidedNote ?? 'Include not yet offered')}
           >
-            <input
-              type="checkbox"
+            <Checkbox
               checked={!bySession && choice.decided}
               disabled={bySession}
               onChange={(event) => setParam('decided', event.target.checked ? '1' : null)}

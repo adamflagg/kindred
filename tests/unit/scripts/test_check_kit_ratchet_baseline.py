@@ -35,6 +35,7 @@ def _baseline(captured: list[str] | None = None, **measures: dict[str, int]) -> 
         "rawCard": {},
         "windowConfirm": {},
         "toastImport": {},
+        "nativeCheck": {},
         "provisional": {},
         "capturedFamilies": captured if captured is not None else [],
     }
@@ -97,7 +98,7 @@ def test_a_boolean_count_fails(tmp_path: Path) -> None:
             _baseline(),
             '{"nativeSelect": {"a.tsx": true}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}, '
             '"darkUnpaired": {}, "nativeDetails": {}, "rawKbd": {}, "rawDl": {}, "chartColor": {}, "rawSpinner": {}, '
-            '"rawNavLink": {}, "rawPageBand": {}, "rawCard": {}, "windowConfirm": {}, "toastImport": {}, '
+            '"rawNavLink": {}, "rawPageBand": {}, "rawCard": {}, "windowConfirm": {}, "toastImport": {}, "nativeCheck": {}, '
             '"provisional": {}, "capturedFamilies": []}',
         ),
         ("base", '{"nativeSelect": {"a.tsx": true}}', _baseline()),
@@ -206,6 +207,35 @@ def test_window_confirm_and_toast_import_join_against_a_base_that_predates_them(
     assert "::notice::kit ratchet: toastImport is new" in result.stdout
     assert "windowConfirm=0" in result.stdout
     assert "toastImport=1" in result.stdout
+
+
+def test_measures_include_native_check() -> None:
+    spec = importlib.util.spec_from_file_location("check_kit_ratchet_baseline", SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert "nativeCheck" in module.MEASURES
+
+
+def test_native_check_joins_against_a_base_that_predates_it(tmp_path: Path) -> None:
+    # The PR that adds nativeCheck (kit capture 09a): main's baseline has no nativeCheck yet, and the head
+    # lands it empty because every box outside the kit now draws from kit Checkbox / Radio.
+    base = _baseline(rawTable={"a.tsx": 1})
+    del base["nativeCheck"]
+    head = _baseline(rawTable={"a.tsx": 1})
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "::notice::kit ratchet: nativeCheck is new" in result.stdout
+    assert "nativeCheck=0" in result.stdout
+
+
+def test_a_head_without_native_check_fails(tmp_path: Path) -> None:
+    head = _baseline()
+    del head["nativeCheck"]
+    result = _run(tmp_path, _baseline(), head)
+    assert result.returncode == 1
+    assert "nativeCheck" in result.stdout
 
 
 def test_a_head_that_drops_a_base_measure_fails(tmp_path: Path) -> None:

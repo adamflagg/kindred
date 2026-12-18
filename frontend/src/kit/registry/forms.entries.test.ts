@@ -1,0 +1,95 @@
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { captured, entries } from './forms'
+import { CAPTURED_FAMILIES } from './index'
+
+const CHECKBOX_IDS = [
+  'checkbox.native',
+  'checkbox.accent',
+  'checkbox.accent-sm',
+  'checkbox.accent-md',
+  'checkbox.accent13',
+  'checkbox.kit-check',
+  'checkbox.rounded',
+  'checkbox.rounded-locked',
+  'checkbox.rounded-gray',
+  'checkbox.graph-tree',
+  'checkbox.graph-leaf',
+  'checkbox.geo-layer',
+  'checkbox.amber',
+  'checkbox.process',
+  'checkbox.lodge',
+  'checkbox.radio-native',
+  'checkbox.radio-scenario',
+  'checkbox.radio-hidden',
+  'checkbox.radio-accent',
+  'checkbox.swatch-md',
+  'checkbox.swatch-sm',
+  'checkbox.tick',
+  'checkbox.tick-mark',
+  'checkbox.toggle',
+]
+
+describe('forms registry (checkbox)', () => {
+  it('checkbox is a captured family (09a finishes it; field and editor follow in 09b and 09c)', () => {
+    expect(captured).toEqual(['checkbox'])
+    expect(CAPTURED_FAMILIES).toContain('checkbox')
+  })
+
+  it('registers every captured checkbox, radio, swatch, tick and toggle as provisional', () => {
+    const mine = entries.filter((e) => e.family === 'checkbox')
+    expect(mine.map((e) => e.id).sort()).toEqual([...CHECKBOX_IDS].sort())
+    expect(mine.every((e) => e.status === 'provisional')).toBe(true)
+  })
+
+  it('renders every specimen', () => {
+    for (const e of entries) expect(() => e.specimen(), e.id).not.toThrow()
+  })
+
+  it('lists every Table 1 call-site file as a real repo path in origin', () => {
+    const origin = (id: string) => entries.find((e) => e.id === id)?.origin ?? []
+    const P = 'frontend/src/'
+    const nativeSites = [
+      'pages/summer/SolverDebugPage/SolverFiltersBar.tsx',
+      'components/camperships/money/FundersTab.tsx',
+      'components/camperships/reports/StatisticsTab.tsx',
+      'components/camperships/reports/YearOverYear.tsx',
+      'components/camperships/reports/DevelopmentReport.tsx',
+      'components/camperships/season/HistoryFilters.tsx',
+      'components/camperships/season/rules/ApproveForm.tsx',
+      'components/camperships/season/rules/ProgramsCostsEditor.tsx',
+      'components/camperships/season/rules/RuleControl.tsx',
+      'components/camperships/requests/GridFiltersBar.tsx',
+      'components/admin/lodging/AliasUnitPicker.tsx',
+      'components/admin/lodging/LodgingUnitRow.tsx',
+      'components/admin/lodging/UnitMapPositionField.tsx',
+      'components/admin/lodging/LodgingUnitForm.tsx',
+      'components/admin/lodging/UnitAmenityFieldset.tsx',
+      'components/admin/lodging/JotformFormCard.tsx',
+      'components/weekend/LodgingMap.tsx',
+    ].map((f) => P + f)
+    expect(origin('checkbox.native')).toEqual(expect.arrayContaining(nativeSites))
+    expect(origin('checkbox.accent')).toContain(`${P}components/ViewAsPermissionPicker.tsx`)
+    expect(origin('checkbox.accent-sm')).toContain(`${P}pages/metrics/trends/TrendsOverview.tsx`)
+    expect(origin('checkbox.rounded')).toEqual(
+      expect.arrayContaining([
+        `${P}components/BunkSocialGraphModal.tsx`,
+        `${P}components/RequestRowDesktop.tsx`,
+        `${P}components/SplitRequestModal.tsx`,
+      ])
+    )
+    expect(origin('checkbox.lodge')).toContain(`${P}components/admin/geo/ResolveDialog.tsx`)
+    expect(origin('checkbox.radio-native')).toContain(
+      `${P}components/camperships/money/PlaceEditor.tsx`
+    )
+  })
+
+  it('every origin path exists in the tree', () => {
+    for (const e of entries) {
+      for (const f of e.origin) {
+        expect(existsSync(resolve(__dirname, '../../../..', f)), `${e.id}: ${f}`).toBe(true)
+      }
+    }
+  })
+})

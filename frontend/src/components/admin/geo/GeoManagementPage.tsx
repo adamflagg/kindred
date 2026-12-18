@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react'
 import { SplitPane } from '../../../kit/SplitPane'
+import { Checkbox } from '../../../kit/Checkbox'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
 import { IconTile } from '../../../kit/Tiles'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
@@ -212,11 +213,10 @@ export function GeoManagementPage() {
       {/* Global bottom bar */}
       <ToolbarRow variant="geoFooter">
         <label className="text-muted-foreground flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+          <Checkbox
+            look="lodge"
             checked={activeOnly}
             onChange={(e) => setActiveOnly(e.target.checked)}
-            className="checkbox-lodge"
             aria-label="Active enrollees only"
           />
           Active enrollees only

@@ -15,6 +15,7 @@ import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Search, Plus, MapPin } from 'lucide-react'
 import { Chip } from '../../../kit/Chip'
 import { Modal } from '../../../kit/Modal'
+import { Checkbox } from '../../../kit/Checkbox'
 import { SearchPickList, SearchPickRow } from '../../../kit/SearchPanel'
 import { useAllCanonicals, useCreateOverride } from '../../../hooks/useGeoData'
 import { sourceLabel, geoSourceTone, formatLocation, type GeoCategory } from '../geoConstants'
@@ -234,14 +235,13 @@ export function ResolveDialog({
 
           {/* Search all toggle */}
           <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
+            <Checkbox
+              look="lodge"
               checked={searchAll}
               onChange={(e) => {
                 setSearchAll(e.target.checked)
                 setSelectedEntry(null)
               }}
-              className="checkbox-lodge"
               aria-label="Search all"
             />
             <span className="text-muted-foreground">Search all</span>

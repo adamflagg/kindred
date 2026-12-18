@@ -1,3 +1,4 @@
+import { Checkbox } from '../../../../kit/Checkbox'
 import { useState } from 'react'
 
 import type { AidRequestSet } from '../../../../services/camperships/aidApi'
@@ -73,9 +74,9 @@ export function CompareTools({
         }}
       />
       <label className="text-foreground inline-flex cursor-pointer items-center gap-[5px] text-[12.5px] whitespace-nowrap">
-        <input
-          type="checkbox"
-          className="accent-primary m-0 h-[13px] w-[13px]"
+        <Checkbox
+          look="accent13"
+          className="m-0"
           checked={byTier}
           onChange={(event) => onByTier(event.target.checked)}
         />

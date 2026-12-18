@@ -1,3 +1,4 @@
+import { Checkbox } from '../../../kit/Checkbox'
 import { useEffect, useRef, useState } from 'react'
 
 import { Picker } from '../../../kit/Picker'
@@ -268,8 +269,7 @@ export function HistoryFilters({
             className={`${KIT_FLABEL.replace('text-muted-foreground', 'text-foreground')} inline-flex items-center gap-1.5`}
             title="Show the nightly intake runs from CampMinder (hidden by default)"
           >
-            <input
-              type="checkbox"
+            <Checkbox
               checked={filters.intake}
               onChange={(event) => onChange('intake', event.target.checked ? '1' : null)}
             />

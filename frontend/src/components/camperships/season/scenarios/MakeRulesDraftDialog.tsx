@@ -1,3 +1,4 @@
+import { Checkbox } from '../../../../kit/Checkbox'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
@@ -212,9 +213,9 @@ export function MakeRulesDraftDialog({
                       </ul>
                       {warning !== null && (
                         <label className={`${KIT_AMBER_NOTE} flex items-center gap-1.5`}>
-                          <input
-                            type="checkbox"
-                            className="accent-primary m-0 h-[13px] w-[13px]"
+                          <Checkbox
+                            look="accent13"
+                            className="m-0"
                             checked={acks.get(section.section) === token}
                             onChange={(event) =>
                               setAcks((previous) => {

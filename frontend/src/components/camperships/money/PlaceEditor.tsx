@@ -1,3 +1,4 @@
+import { Radio } from '../../../kit/Checkbox'
 import { useEffect, useRef, useState } from 'react'
 
 import {
@@ -279,8 +280,7 @@ export function PlaceEditor({
             {line.candidates.map((c) => (
               <li key={c.request_id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <label className="inline-flex items-center gap-1.5">
-                  <input
-                    type="radio"
+                  <Radio
                     name={`another-${String(txn)}`}
                     checked={chosen === c.request_id}
                     onChange={() => {
