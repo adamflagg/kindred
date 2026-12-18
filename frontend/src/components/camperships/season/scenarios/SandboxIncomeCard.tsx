@@ -15,20 +15,18 @@ import {
   fixFirstWords,
   type SandboxBinding,
 } from './sandboxModel'
+import { KIT_CAPTION_LOOKS } from '../../../../kit/captionLooks'
 
 const MODES = ['tier_shift', 'income_reduction', 'none'] as const
 
-/** A kit key–value row (the mock's `.cf-kv.flush`): key 13px/600, the value with its box, a hairline under every row
- * but the last. A `<label>`, so the key names its box. */
-const KV =
-  'flex min-h-7 items-center gap-2.5 border-b border-b-[color-mix(in_oklab,var(--color-border)_75%,var(--color-card))] py-0.5 text-[13px] last:border-b-0 dark:border-b-[color-mix(in_oklab,var(--color-border)_80%,var(--color-card))]'
+/** The key of a key–value row; the row's own face is `KIT_CAPTION_LOOKS.kv` (a `<label>`, so the key names its box). */
 const KV_KEY = 'text-[13px] font-semibold whitespace-nowrap'
 /** A group label (the mock's `.cf-kvg`): 12px/700 muted. */
 const KV_GROUP = 'text-muted-foreground mt-2 mb-px text-xs font-bold'
 
 function Kv({ name, children, aside }: { name: string; children: ReactNode; aside?: ReactNode }) {
   return (
-    <label className={KV}>
+    <label className={KIT_CAPTION_LOOKS.kv}>
       <span className={KV_KEY}>{name}</span>
       <span className="whitespace-nowrap tabular-nums">{children}</span>
       {aside}

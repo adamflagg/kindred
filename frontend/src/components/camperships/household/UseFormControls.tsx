@@ -2,14 +2,10 @@ import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 import type { ApiAidHouseholdPage, ApiAidIncome } from '../../../types/api-types'
 import { disagreeWords, formChoices, formHint, type FormChoice } from './formsModel'
 import { HH_AMBER_NOTE, HH_NOTE } from '../../../kit/kitStyles'
-import {
-  HH_FORMS_DONE,
-  HH_FORMS_REASON_LABEL,
-  HH_FORMS_STRIP,
-  HH_FORMS_STRIP_ROW,
-} from './householdStyles'
+import { HH_FORMS_DONE, HH_FORMS_STRIP, HH_FORMS_STRIP_ROW } from './householdStyles'
 import type { FormsControl, Outcome } from './useFormsControl'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
+import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
 
 function OutcomeLines({ outcome }: { outcome: Outcome }) {
   return (
@@ -86,7 +82,7 @@ export function UseFormStrip({
         </p>
       )}
       <div className={HH_FORMS_STRIP_ROW}>
-        <label className={HH_FORMS_REASON_LABEL}>
+        <label className={KIT_CAPTION_LOOKS.reason}>
           Reason (optional)
           <input
             type="text"
