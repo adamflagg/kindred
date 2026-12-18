@@ -40,7 +40,7 @@
  * `session_type IN ("family", "adult")` -- so those households read as enrolled
  * BECAUSE of the adult weekend. On the production snapshot every one of them
  * has no family-session attendee row in any state. Men's and Women's Weekend
- * and the Divorce & Discovery retreat are a SEPARATE PROGRAM, and adults-only
+ * and the Renewal & Reflection retreat are a SEPARATE PROGRAM, and adults-only
  * family camp is registered on paper and never reaches CampMinder, so there is
  * no adults-only family-camp cohort in `attendees` for an `adult` pairing to
  * rescue. The derivation now filters `session_type = "family"` alone, matching

@@ -135,10 +135,10 @@ func TestIssueRecorderKeepsPerHouseholdIssuesSeparate(t *testing.T) {
 
 	r.Record(Issue{Kind: issueAmbiguousSession, RawValue: "Ridge A",
 		SourceField: fieldNameFamilyCampCabin, Year: 2025, HouseholdCMID: 9001,
-		CandidateCMIDs: []int{1309514, 1354939}})
+		CandidateCMIDs: []int{9309514, 9354939}})
 	r.Record(Issue{Kind: issueAmbiguousSession, RawValue: "Ridge A",
 		SourceField: fieldNameFamilyCampCabin, Year: 2025, HouseholdCMID: 9002,
-		CandidateCMIDs: []int{1309514, 1354939}})
+		CandidateCMIDs: []int{9309514, 9354939}})
 
 	created, _, err := r.Flush(testNow)
 	if err != nil {
@@ -157,13 +157,13 @@ func TestIssueRecorderKeepsPerHouseholdIssuesSeparate(t *testing.T) {
 func TestIssueRecorderFlushKeepsAnEarlierSuggestion(t *testing.T) {
 	t.Parallel()
 	app := newSyncTestApp(t)
-	sess := addSession(t, app, 1309514, "Family Camp 1", "family",
+	sess := addSession(t, app, 9309514, "Family Camp 1", "family",
 		"2025-05-23 07:00:00.000Z", "2025-05-26 07:00:00.000Z", 2025)
 
 	first := NewIssueRecorder(app, 2025)
 	first.Record(Issue{Kind: issueAmbiguousSession, RawValue: "Ridge A",
 		SourceField: fieldNameFamilyCampCabin, Year: 2025, HouseholdCMID: 9001,
-		SuggestedSession: sess, CandidateCMIDs: []int{1309514, 1354939}})
+		SuggestedSession: sess, CandidateCMIDs: []int{9309514, 9354939}})
 	if _, _, err := first.Flush(testNow); err != nil {
 		t.Fatalf("first Flush: %v", err)
 	}
@@ -173,7 +173,7 @@ func TestIssueRecorderFlushKeepsAnEarlierSuggestion(t *testing.T) {
 	second := NewIssueRecorder(app, 2025)
 	second.Record(Issue{Kind: issueAmbiguousSession, RawValue: "Ridge A",
 		SourceField: fieldNameFamilyCampCabin, Year: 2025, HouseholdCMID: 9001,
-		CandidateCMIDs: []int{1309514, 1354939}})
+		CandidateCMIDs: []int{9309514, 9354939}})
 	if _, updated, err := second.Flush(testNow); err != nil {
 		t.Fatalf("second Flush: %v", err)
 	} else if updated != 1 {

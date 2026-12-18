@@ -238,7 +238,7 @@ class SessionRepository:
         Accepts "all" for all valid bunking sessions, or a numeric cm_id string
         for a specific session. The old friendly-name system (_extract_friendly_name,
         resolve_session_name) was removed — it caused name collisions when multiple
-        sessions mapped to the same short name (e.g., Taste of Camp 1 and 2 both
+        sessions mapped to the same short name (e.g., Starter Camp 1 and 2 both
         mapped to "1") and pulled in cross-year AG ghost sessions.
 
         Args:

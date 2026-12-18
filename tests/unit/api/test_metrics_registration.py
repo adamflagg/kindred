@@ -140,7 +140,7 @@ def sample_sessions_2026() -> list[Mock]:
         create_mock_session(2001, "Session 2", 2026, "main", "2026-06-15", "2026-07-05"),
         create_mock_session(2002, "Session 3", 2026, "main", "2026-07-07", "2026-07-27"),
         create_mock_session(2003, "Session 4", 2026, "main", "2026-07-29", "2026-08-18"),
-        create_mock_session(2004, "Taste of Camp", 2026, "embedded", "2026-06-20", "2026-06-23"),
+        create_mock_session(2004, "Starter Camp", 2026, "embedded", "2026-06-20", "2026-06-23"),
         create_mock_session(2005, "AG Session 2", 2026, "ag", "2026-06-15", "2026-07-05", parent_id=2001),
     ]
 
@@ -928,14 +928,14 @@ class TestSessionLengthBySessionBreakdown:
         - Session 2 (2001): June 15 - July 5 = 21 days = 3-week
         - Session 3 (2002): July 7 - July 27 = 21 days = 3-week
         - Session 4 (2003): July 29 - Aug 18 = 21 days = 3-week
-        - Taste of Camp (2004): June 20-23 = 4 days = 1-week
+        - Starter Camp (2004): June 20-23 = 4 days = 1-week
         - AG Session 2 (2005): June 15 - July 5 = 21 days = 3-week
 
         sample_attendees_2026 has:
         - 4 in Session 2
         - 2 in Session 3
         - 2 in Session 4
-        - 0 in Taste of Camp
+        - 0 in Starter Camp
         - 0 in AG Session 2
 
         Expected:
@@ -1031,7 +1031,7 @@ class TestSessionLengthBySessionBreakdown:
 
         # Create sessions of different lengths
         taste = create_mock_session(
-            1001, "Taste of Camp", 2026, "embedded", "2026-06-20", "2026-06-23"
+            1001, "Starter Camp", 2026, "embedded", "2026-06-20", "2026-06-23"
         )  # 4 days = 1-week
         session_2 = create_mock_session(2001, "Session 2", 2026, "main", "2026-06-15", "2026-07-05")  # 21 days = 3-week
         session_3 = create_mock_session(2002, "Session 3", 2026, "main", "2026-07-07", "2026-07-27")  # 21 days = 3-week
@@ -1061,10 +1061,10 @@ class TestSessionLengthBySessionBreakdown:
         assert "1-week" in categories
         assert "3-week" in categories
 
-        # 1-week: Taste of Camp with 2 attendees
+        # 1-week: Starter Camp with 2 attendees
         assert categories["1-week"].total == 2
         assert len(categories["1-week"].sessions) == 1
-        assert categories["1-week"].sessions[0].session_name == "Taste of Camp"
+        assert categories["1-week"].sessions[0].session_name == "Starter Camp"
         assert categories["1-week"].sessions[0].count == 2
 
         # 3-week: Session 2 (3) + Session 3 (1) = 4
@@ -1210,7 +1210,7 @@ class TestSessionLengthBySessionAGMerging:
         from api.services.registration_service import RegistrationService
 
         # 1-week session
-        taste = create_mock_session(1001, "Taste of Camp", 2026, "embedded", "2026-06-20", "2026-06-23")
+        taste = create_mock_session(1001, "Starter Camp", 2026, "embedded", "2026-06-20", "2026-06-23")
         # 3-week session with AG
         session_2 = create_mock_session(2001, "Session 2", 2026, "main", "2026-06-15", "2026-07-05")
         ag_session_2 = create_mock_session(2005, "AG Session 2", 2026, "ag", "2026-06-15", "2026-07-05", parent_id=2001)
@@ -1229,9 +1229,9 @@ class TestSessionLengthBySessionAGMerging:
 
         categories = {r.length_category: r for r in result}
 
-        # 1-week: Taste of Camp with 1 attendee
+        # 1-week: Starter Camp with 1 attendee
         assert categories["1-week"].total == 1
-        assert categories["1-week"].sessions[0].session_name == "Taste of Camp"
+        assert categories["1-week"].sessions[0].session_name == "Starter Camp"
 
         # 3-week: Session 2 with 2 attendees (1 main + 1 AG merged)
         assert categories["3-week"].total == 2
@@ -1349,9 +1349,9 @@ class TestSessionCapacityUtilization:
     def test_capacity_includes_all_bunks_for_embedded_sessions(self) -> None:
         """Embedded sessions should include ALL bunks in capacity (no AG filtering).
 
-        Taste of Camp (embedded) has 3 bunks - all should count.
+        Starter Camp (embedded) has 3 bunks - all should count.
         """
-        taste = create_mock_session(1001, "Taste of Camp", 2026, "embedded", "2026-06-20", "2026-06-23")
+        taste = create_mock_session(1001, "Starter Camp", 2026, "embedded", "2026-06-20", "2026-06-23")
         taste.pb_id = "session_1001"
 
         # Create bunks of different genders
@@ -1587,13 +1587,13 @@ class TestSessionCapacityUtilization:
     def test_embedded_session_includes_all_bunks(self) -> None:
         """Embedded sessions include all bunks including AG bunks.
 
-        Taste of Camp (embedded) with 3 bunks including 1 AG.
+        Starter Camp (embedded) with 3 bunks including 1 AG.
         All 3 should count toward capacity.
         """
         from api.services.registration_service import RegistrationService
 
         taste = create_mock_session(
-            1001, "Taste of Camp", 2026, "embedded", "2026-06-20", "2026-06-23", pb_id="session_1001"
+            1001, "Starter Camp", 2026, "embedded", "2026-06-20", "2026-06-23", pb_id="session_1001"
         )
 
         sessions_dict = {1001: taste}
@@ -2288,7 +2288,7 @@ class TestGenderBySessionLength:
         from api.services.registration_service import RegistrationService
 
         # 1-week session and 3-week session
-        taste = create_mock_session(1001, "Taste of Camp", 2026, "embedded", "2026-06-20", "2026-06-23")
+        taste = create_mock_session(1001, "Starter Camp", 2026, "embedded", "2026-06-20", "2026-06-23")
         session_2 = create_mock_session(2001, "Session 2", 2026, "main", "2026-06-15", "2026-07-05")
 
         sessions_dict = {1001: taste, 2001: session_2}

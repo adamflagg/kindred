@@ -22,7 +22,7 @@ function response(over: Partial<SessionAttributionConflicts> = {}): SessionAttri
         resolved_unit_names: ['HC Upstairs 1'],
         candidates: [
           {
-            session_cm_id: 1309514,
+            session_cm_id: 9309514,
             session_name: 'Family Camp 1: Memorial Day',
             verdict: 'conflict',
             occupants: [
@@ -36,15 +36,15 @@ function response(over: Partial<SessionAttributionConflicts> = {}): SessionAttri
             ],
           },
           {
-            session_cm_id: 1309515,
+            session_cm_id: 9309515,
             session_name: 'Family Camp 2: Spring',
             verdict: 'free',
             occupants: [],
           },
         ],
         conflict_in_every_candidate: false,
-        timestamp_suggested_session_cm_id: 1309514,
-        conflict_aware_suggested_session_cm_id: 1309515,
+        timestamp_suggested_session_cm_id: 9309514,
+        conflict_aware_suggested_session_cm_id: 9309515,
         demotion_applied: true,
       },
     ],
@@ -63,15 +63,15 @@ describe('rowEvidenceByIssueId', () => {
     // disagree with the row PocketBase stores. Both is what lets it say
     // "FC2, because FC1 is taken".
     const row = rowEvidenceByIssueId(response()).get('q1')
-    expect(row?.suggestedSessionCmId).toBe(1309515)
-    expect(row?.timestampSessionCmId).toBe(1309514)
+    expect(row?.suggestedSessionCmId).toBe(9309515)
+    expect(row?.timestampSessionCmId).toBe(9309514)
     expect(row?.demotionApplied).toBe(true)
   })
 
   it('carries each candidate weekend’s verdict and its occupants', () => {
     const row = rowEvidenceByIssueId(response()).get('q1')
-    expect(row?.byCandidate.get(1309514)?.verdict).toBe('conflict')
-    expect(row?.byCandidate.get(1309514)?.occupants).toEqual([
+    expect(row?.byCandidate.get(9309514)?.verdict).toBe('conflict')
+    expect(row?.byCandidate.get(9309514)?.occupants).toEqual([
       {
         kind: 'placement',
         label: 'The Garcia Family',
@@ -79,7 +79,7 @@ describe('rowEvidenceByIssueId', () => {
         containerName: '',
       },
     ])
-    expect(row?.byCandidate.get(1309515)?.verdict).toBe('free')
+    expect(row?.byCandidate.get(9309515)?.verdict).toBe('free')
   })
 
   it('reads a row whose optional fields all arrive absent, rather than throwing', () => {
@@ -113,7 +113,7 @@ describe('rowEvidenceByIssueId', () => {
           candidates: [
             { verdict: 'conflict' },
             { verdict: 'free' },
-            { session_cm_id: 1309515, verdict: 'no_data' },
+            { session_cm_id: 9309515, verdict: 'no_data' },
           ],
         },
       ],
@@ -121,7 +121,7 @@ describe('rowEvidenceByIssueId', () => {
     const row = evidence.get('q3')
     expect(row?.byCandidate.size).toBe(1)
     expect(row?.byCandidate.get(0)).toBeUndefined()
-    expect(row?.byCandidate.get(1309515)?.verdict).toBe('no_data')
+    expect(row?.byCandidate.get(9309515)?.verdict).toBe('no_data')
   })
 
   it('answers an empty map for an unfetched or failed response, so the row degrades', () => {

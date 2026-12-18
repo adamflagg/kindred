@@ -123,7 +123,7 @@ class TestGetValidBunkingSessionIds:
 
         # Mock sessions of different types
         sessions = [
-            Mock(cm_id=1000001, session_type="main"),  # Taste of Camp
+            Mock(cm_id=1000001, session_type="main"),  # Starter Camp
             Mock(cm_id=1000002, session_type="main"),  # Session 2
             Mock(cm_id=1000021, session_type="embedded"),  # Session 2a
             Mock(cm_id=1000022, session_type="embedded"),  # Session 2b

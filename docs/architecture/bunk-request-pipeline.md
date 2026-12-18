@@ -615,8 +615,8 @@ VALID_BUNKING_SESSION_TYPES = {"main", "embedded", "ag"}
 
 | Type | Sessions (2026) | Examples |
 |---|---|---|
-| `main` | 4 | Session 2, Session 3, Session 4, Taste of Camp 1 |
-| `embedded` | 3 | Session 2a, Session 3a, Taste of Camp 2 |
+| `main` | 4 | Session 2, Session 3, Session 4, Starter Camp 1 |
+| `embedded` | 3 | Session 2a, Session 3a, Starter Camp 2 |
 | `ag` | 3 | All-Gender Cabin sessions |
 
 Non-bunking types (35 sessions): `family`, `quest`, `bmitzvah`, `hebrew`, `teen`, `tli`, `training`, `adult`, `school`, `other`.

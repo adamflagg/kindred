@@ -25,14 +25,14 @@ def _pb_record(config_key: str, value: dict[str, Any]) -> SimpleNamespace:
 async def test_pb_repo_parses_session_and_type_keys():
     pb = MagicMock()
     pb.collection.return_value.get_full_list.return_value = [
-        _pb_record("session_1235404", {"participant_goal": 200, "session_fee": 5000}),
+        _pb_record("session_9235404", {"participant_goal": 200, "session_fee": 5000}),
         _pb_record("type_scit", {"participant_goal": 50, "session_fee": 1500}),
         _pb_record("type_tli", {"participant_goal": 40, "session_fee": 2000}),
     ]
     repo = MetricsRepository(pb)
     result = await repo.fetch_budget_config(2026)
 
-    assert result[1235404]["participant_goal"] == 200  # int key retained
+    assert result[9235404]["participant_goal"] == 200  # int key retained
     assert result["type:scit"] == {"participant_goal": 50, "session_fee": 1500}
     assert result["type:tli"]["session_fee"] == 2000
 
@@ -66,7 +66,7 @@ def _sql_conn_with_budget(rows: list[tuple[str, dict[str, Any]]]) -> sqlite3.Con
 async def test_sql_repo_parses_session_and_type_keys():
     conn = _sql_conn_with_budget(
         [
-            ("session_1235404", {"participant_goal": 200, "session_fee": 5000}),
+            ("session_9235404", {"participant_goal": 200, "session_fee": 5000}),
             ("type_scit", {"participant_goal": 50, "session_fee": 1500}),
             ("type_tli", {"participant_goal": 40, "session_fee": 2000}),
         ]
@@ -74,7 +74,7 @@ async def test_sql_repo_parses_session_and_type_keys():
     repo = MetricsSQLRepository(conn)
     result = await repo.fetch_budget_config(2026)
 
-    assert result[1235404]["participant_goal"] == 200
+    assert result[9235404]["participant_goal"] == 200
     assert result["type:scit"] == {"participant_goal": 50, "session_fee": 1500}
     assert result["type:tli"]["session_fee"] == 2000
 

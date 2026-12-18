@@ -243,7 +243,7 @@ async def test_a_camper_with_a_withdrawn_request_still_moves_in_place_and_the_wi
     application, still withdrawn: no application or request is created and nothing is withdrawn."""
     store = FakeAidStore()
     store.rules = intake_rules()
-    store.fa_rows = [fa_row(EMMA, OLD, summer="Taste of Camp 1", summer_ask=900.0, total_gross_income=60000.0)]
+    store.fa_rows = [fa_row(EMMA, OLD, summer="Starter Camp 1", summer_ask=900.0, total_gross_income=60000.0)]
     store.attendees = [AttendeeRow(EMMA, OLD, SESSION_2, 2), AttendeeRow(EMMA, OLD, TASTE_1, 2)]
     store.links = [link(OLD, "staff:family-1"), link(NEW, "staff:family-1")]
     await build(store)

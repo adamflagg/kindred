@@ -31,7 +31,7 @@ export const ADULT_SESSIONS: IntakeSessionOut[] = [
   },
   {
     session_cm_id: FC2K,
-    name: 'Family Camp 2: Keshet',
+    name: 'Family Camp 2: Pride',
     session_type: 'family',
     program_key: 'family_camp',
     program_family: 'family_camp',
@@ -251,7 +251,7 @@ export const EMMA_GF = response({
   row_key: '',
   name_typed: 'Emma Johnson',
   program_key: 'family_camp',
-  program_choice: 'Family Camp 2: Keshet (Aug 19-22)',
+  program_choice: 'Family Camp 2: Pride (Aug 19-22)',
   weekend_session_cm_id: FC2K,
   ask: 300,
   candidates: [

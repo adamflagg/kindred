@@ -174,16 +174,16 @@ describe('ComparisonSummaryTable', () => {
           title="Session Enrollment"
           primaryYear={2026}
           compareYear={2025}
-          primaryData={[{ name: 'Taste of Camp 1', value: 50, id: '1000001' }]}
-          compareData={[{ name: 'Taste of Camp', value: 45, id: '1000001' }]}
+          primaryData={[{ name: 'Starter Camp 1', value: 50, id: '1000001' }]}
+          compareData={[{ name: 'Starter Camp', value: 45, id: '1000001' }]}
           matchKey="id"
         />
       )
 
       // Primary name should be shown
-      expect(screen.getByText('Taste of Camp 1')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp 1')).toBeInTheDocument()
       // Should show the compare year's different name
-      expect(screen.getByText('(was: Taste of Camp)')).toBeInTheDocument()
+      expect(screen.getByText('(was: Starter Camp)')).toBeInTheDocument()
     })
 
     it('should NOT show "(was: X)" when names are the same', () => {
@@ -298,11 +298,11 @@ describe('ComparisonSummaryTable', () => {
         primaryYear={2026}
         compareYear={2025}
         primaryData={[
-          { name: '2026 Taste of Camp 1', value: 50, id: '1000001' },
+          { name: '2026 Starter Camp 1', value: 50, id: '1000001' },
           { name: '2026 Session 2', value: 80, id: '1000002' },
         ]}
         compareData={[
-          { name: '2025 Taste of Camp', value: 45, id: '1000001' },
+          { name: '2025 Starter Camp', value: 45, id: '1000001' },
           { name: '2025 Session 2', value: 75, id: '1000002' },
         ]}
         matchKey="id"
@@ -310,10 +310,10 @@ describe('ComparisonSummaryTable', () => {
     )
 
     // Should display primary year's name
-    expect(screen.getByText('2026 Taste of Camp 1')).toBeInTheDocument()
+    expect(screen.getByText('2026 Starter Camp 1')).toBeInTheDocument()
     expect(screen.getByText('2026 Session 2')).toBeInTheDocument()
     // Should NOT show compare year's different name as a separate row
-    expect(screen.queryByText('2025 Taste of Camp')).not.toBeInTheDocument()
+    expect(screen.queryByText('2025 Starter Camp')).not.toBeInTheDocument()
     // Values should be present
     expect(screen.getByText('50')).toBeInTheDocument()
     expect(screen.getByText('45')).toBeInTheDocument()

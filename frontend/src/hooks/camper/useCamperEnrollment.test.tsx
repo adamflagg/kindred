@@ -119,7 +119,7 @@ describe('useCamperEnrollment', () => {
       makeAttendee({
         id: 'att_2a',
         sessionPbId: 'sess_2a',
-        sessionCmId: 1356533,
+        sessionCmId: 9356533,
         sessionType: 'embedded',
       }),
     ])
@@ -127,7 +127,7 @@ describe('useCamperEnrollment', () => {
       makeAssignment({
         id: 'asn_fc6',
         sessionPbId: 'sess_fc6',
-        sessionCmId: 1309519,
+        sessionCmId: 9309519,
         sessionType: 'family',
         bunkPbId: 'bunk_pp',
         bunkCmId: 9000001,
@@ -143,7 +143,7 @@ describe('useCamperEnrollment', () => {
 
     expect(result.current.allAttendees).toHaveLength(1)
     const camper = expectDefined(result.current.allAttendees[0], 'first attendee')
-    expect(camper.session_cm_id).toBe(1356533)
+    expect(camper.session_cm_id).toBe(9356533)
     expect(camper.assigned_bunk_cm_id).toBeUndefined()
     expect(camper.assigned_bunk).toBe('')
   })
@@ -154,13 +154,13 @@ describe('useCamperEnrollment', () => {
       makeAttendee({
         id: 'att_2a',
         sessionPbId: 'sess_2a',
-        sessionCmId: 1356533,
+        sessionCmId: 9356533,
         sessionType: 'embedded',
       }),
       makeAttendee({
         id: 'att_3a',
         sessionPbId: 'sess_3a',
-        sessionCmId: 1344555,
+        sessionCmId: 9344555,
         sessionType: 'embedded',
       }),
     ])
@@ -168,7 +168,7 @@ describe('useCamperEnrollment', () => {
       makeAssignment({
         id: 'asn_fc6',
         sessionPbId: 'sess_fc6',
-        sessionCmId: 1309519,
+        sessionCmId: 9309519,
         sessionType: 'family',
         bunkPbId: 'bunk_pp',
         bunkCmId: 9000001,
@@ -194,7 +194,7 @@ describe('useCamperEnrollment', () => {
       makeAttendee({
         id: 'att_2',
         sessionPbId: 'sess_2',
-        sessionCmId: 1356533,
+        sessionCmId: 9356533,
         sessionType: 'main',
       }),
     ])
@@ -202,7 +202,7 @@ describe('useCamperEnrollment', () => {
       makeAssignment({
         id: 'asn_2',
         sessionPbId: 'sess_2',
-        sessionCmId: 1356533,
+        sessionCmId: 9356533,
         sessionType: 'main',
         bunkPbId: 'bunk_summer',
         bunkCmId: 7000001,
@@ -227,13 +227,13 @@ describe('useCamperEnrollment', () => {
       makeAttendee({
         id: 'att_2a',
         sessionPbId: 'sess_2a',
-        sessionCmId: 1356533,
+        sessionCmId: 9356533,
         sessionType: 'embedded',
       }),
       makeAttendee({
         id: 'att_3a',
         sessionPbId: 'sess_3a',
-        sessionCmId: 1344555,
+        sessionCmId: 9344555,
         sessionType: 'embedded',
       }),
     ])
@@ -241,7 +241,7 @@ describe('useCamperEnrollment', () => {
       makeAssignment({
         id: 'asn_2a',
         sessionPbId: 'sess_2a',
-        sessionCmId: 1356533,
+        sessionCmId: 9356533,
         sessionType: 'embedded',
         bunkPbId: 'bunk_5',
         bunkCmId: 7000005,
@@ -256,8 +256,8 @@ describe('useCamperEnrollment', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false))
 
     expect(result.current.allAttendees).toHaveLength(2)
-    const att2a = result.current.allAttendees.find((c) => c.session_cm_id === 1356533)
-    const att3a = result.current.allAttendees.find((c) => c.session_cm_id === 1344555)
+    const att2a = result.current.allAttendees.find((c) => c.session_cm_id === 9356533)
+    const att3a = result.current.allAttendees.find((c) => c.session_cm_id === 9344555)
     expect(expectDefined(att2a, 'session 2a attendee').assigned_bunk_cm_id).toBe(7000005)
     expect(expectDefined(att3a, 'session 3a attendee').assigned_bunk_cm_id).toBeUndefined()
   })
@@ -269,7 +269,7 @@ describe('useCamperEnrollment', () => {
       makeAttendee({
         id: 'att_2a',
         sessionPbId: 'sess_2a',
-        sessionCmId: 1356533,
+        sessionCmId: 9356533,
         sessionType: 'embedded',
       }),
     ])
@@ -302,7 +302,7 @@ describe('useCamperEnrollment', () => {
       makeAttendee({
         id: 'att_ag',
         sessionPbId: 'sess_2a_ag',
-        sessionCmId: 1356533,
+        sessionCmId: 9356533,
         sessionType: 'ag',
       }),
     ])
@@ -455,7 +455,7 @@ describe('useCamperEnrollment', () => {
       makeAttendee({
         id: 'att_ag',
         sessionPbId: 'sess_2a_ag',
-        sessionCmId: 1356533,
+        sessionCmId: 9356533,
         sessionType: 'ag',
       }),
       makeAttendee({
@@ -483,7 +483,7 @@ describe('useCamperEnrollment', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false))
 
     expect(result.current.allAttendees).toHaveLength(2)
-    const agCamper = result.current.allAttendees.find((c) => c.session_cm_id === 1356533)
+    const agCamper = result.current.allAttendees.find((c) => c.session_cm_id === 9356533)
     const familyCamper = result.current.allAttendees.find((c) => c.session_cm_id === 1500001)
     expect(expectDefined(agCamper, 'ag attendee').assigned_bunk_cm_id).toBe(7000099)
     expect(expectDefined(familyCamper, 'family attendee').assigned_bunk_cm_id).toBeUndefined()

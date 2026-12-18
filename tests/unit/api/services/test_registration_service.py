@@ -810,7 +810,7 @@ class TestRegistrationTeenCohortGating:
         )
         embedded_session = MockSession(
             cm_id=4002,
-            name="Taste of Camp",
+            name="Starter Camp",
             session_type="embedded",
             start_date="2026-06-20",
             end_date="2026-06-23",

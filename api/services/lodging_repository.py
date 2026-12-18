@@ -801,7 +801,7 @@ class LodgingRepository:
         identity thread across seasons (CLAUDE.md section 1).
 
         `session.session_type = "family"`, and adult weekends are NOT read.
-        Men's and Women's Weekend and the Divorce & Discovery retreat are a
+        Men's and Women's Weekend and the Renewal & Reflection retreat are a
         DIFFERENT PROGRAM that happens to enrol adults directly, so their
         attendee rows say nothing about family camp. kindred#2516 briefly
         proposed reading them, on the measurement that 34 of 2026's 425

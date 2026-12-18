@@ -44,7 +44,7 @@ class SessionDataIntegrityTester:
             "main": ["Session 1", "Session 2", "Session 3", "Session 4"],
             "ag": ["All-Gender Cabin-Session 2", "All-Gender Cabin-Session 3", "All-Gender Cabin-Session 4"],
             "embedded": ["Session 2a", "Session 2b", "Session 3a"],
-            "taste": ["Taste of Camp"],
+            "taste": ["Starter Camp"],
             "family": [],  # Family sessions vary
             "other": [],  # Quest, training, etc.
         }

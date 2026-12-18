@@ -147,7 +147,7 @@ describe('transformSessionData', () => {
     expect(transformSessionData(undefined, {})).toEqual([])
   })
 
-  it('sorts sessions by date and differentiates Taste of Camp sessions', () => {
+  it('sorts sessions by date and differentiates Starter Camp sessions', () => {
     const input = [
       {
         session_cm_id: 1001,
@@ -158,14 +158,14 @@ describe('transformSessionData', () => {
       },
       {
         session_cm_id: 1002,
-        session_name: 'Taste of Camp 2',
+        session_name: 'Starter Camp 2',
         count: 30,
         capacity: 40,
         utilization: 80,
       },
       {
         session_cm_id: 1003,
-        session_name: 'Taste of Camp 1',
+        session_name: 'Starter Camp 1',
         count: 25,
         capacity: 35,
         utilization: 75,
@@ -173,16 +173,16 @@ describe('transformSessionData', () => {
     ]
 
     const dateLookup = {
-      'Taste of Camp 1': '2026-06-01',
-      'Taste of Camp 2': '2026-06-08',
+      'Starter Camp 1': '2026-06-01',
+      'Starter Camp 2': '2026-06-08',
       'Session 2': '2026-06-15',
     }
 
     const result = transformSessionData(input, dateLookup)
 
     // Should be sorted by date, names preserved as-is
-    expect(result[0]!.name).toBe('Taste of Camp 1')
-    expect(result[1]!.name).toBe('Taste of Camp 2')
+    expect(result[0]!.name).toBe('Starter Camp 1')
+    expect(result[1]!.name).toBe('Starter Camp 2')
     expect(result[2]!.name).toBe('Session 2')
   })
 })
@@ -299,7 +299,7 @@ describe('transformRetentionSessionData', () => {
     expect(transformRetentionSessionData(undefined, {})).toEqual([])
   })
 
-  it('sorts sessions by date and differentiates Taste of Camp sessions', () => {
+  it('sorts sessions by date and differentiates Starter Camp sessions', () => {
     const input = [
       {
         session_name: 'Session 2',
@@ -308,13 +308,13 @@ describe('transformRetentionSessionData', () => {
         retention_rate: 0.7,
       },
       {
-        session_name: 'Taste of Camp 2',
+        session_name: 'Starter Camp 2',
         base_count: 30,
         returned_count: 24,
         retention_rate: 0.8,
       },
       {
-        session_name: 'Taste of Camp 1',
+        session_name: 'Starter Camp 1',
         base_count: 25,
         returned_count: 20,
         retention_rate: 0.8,
@@ -322,16 +322,16 @@ describe('transformRetentionSessionData', () => {
     ]
 
     const dateLookup = {
-      'Taste of Camp 1': '2026-06-01',
-      'Taste of Camp 2': '2026-06-08',
+      'Starter Camp 1': '2026-06-01',
+      'Starter Camp 2': '2026-06-08',
       'Session 2': '2026-06-15',
     }
 
     const result = transformRetentionSessionData(input, dateLookup)
 
     // Should be sorted by date, names preserved as-is
-    expect(result[0]!.name).toBe('Taste of Camp 1')
-    expect(result[1]!.name).toBe('Taste of Camp 2')
+    expect(result[0]!.name).toBe('Starter Camp 1')
+    expect(result[1]!.name).toBe('Starter Camp 2')
     expect(result[2]!.name).toBe('Session 2')
   })
 })
@@ -418,7 +418,7 @@ describe('transformPriorSessionData', () => {
     expect(transformPriorSessionData(undefined, {})).toEqual([])
   })
 
-  it('sorts sessions by date and differentiates Taste of Camp sessions', () => {
+  it('sorts sessions by date and differentiates Starter Camp sessions', () => {
     const input = [
       {
         prior_session: 'Session 2',
@@ -427,13 +427,13 @@ describe('transformPriorSessionData', () => {
         retention_rate: 0.8,
       },
       {
-        prior_session: 'Taste of Camp 2',
+        prior_session: 'Starter Camp 2',
         base_count: 30,
         returned_count: 24,
         retention_rate: 0.8,
       },
       {
-        prior_session: 'Taste of Camp 1',
+        prior_session: 'Starter Camp 1',
         base_count: 25,
         returned_count: 20,
         retention_rate: 0.8,
@@ -441,16 +441,16 @@ describe('transformPriorSessionData', () => {
     ]
 
     const dateLookup = {
-      'Taste of Camp 1': '2026-06-01',
-      'Taste of Camp 2': '2026-06-08',
+      'Starter Camp 1': '2026-06-01',
+      'Starter Camp 2': '2026-06-08',
       'Session 2': '2026-06-15',
     }
 
     const result = transformPriorSessionData(input, dateLookup)
 
     // Should be sorted by date, names preserved as-is
-    expect(result[0]!.name).toBe('Taste of Camp 1')
-    expect(result[1]!.name).toBe('Taste of Camp 2')
+    expect(result[0]!.name).toBe('Starter Camp 1')
+    expect(result[1]!.name).toBe('Starter Camp 2')
     expect(result[2]!.name).toBe('Session 2')
   })
 })

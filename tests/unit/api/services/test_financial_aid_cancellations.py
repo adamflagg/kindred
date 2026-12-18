@@ -29,7 +29,7 @@ from api.services.financial_aid_intake_types import RequestRecord, SessionRow
 
 SESSIONS = (
     SessionRow(1000101, "Session 2", "main"),
-    SessionRow(1000104, "Taste of Camp 1", "main"),
+    SessionRow(1000104, "Starter Camp 1", "main"),
     SessionRow(1000106, "Quest", "quest"),
     SessionRow(1000201, "Family Weekend 1", "family"),
 )
@@ -109,7 +109,7 @@ def test_a_staff_set_session_is_not_cancelled_when_the_camper_enrolled_elsewhere
 
 def test_a_staff_set_session_is_cancelled_by_a_cancellation_anywhere_in_the_program() -> None:
     """Final review (ruled): program-wide both ways. Staff set Session 2; the camper's only registration,
-    in Taste of Camp 1, was cancelled; nothing is enrolled anywhere: the request is cancelled."""
+    in Starter Camp 1, was cancelled; nothing is enrolled anywhere: the request is cancelled."""
     staff = request(resolution="staff")
     assert enrollment_cancelled(staff, [row(32, session=1000104)], TYPES) == (True, MAY2)
     assert enrollment_cancelled(staff, [row(32, session=1000201)], TYPES) == (False, None)  # another program

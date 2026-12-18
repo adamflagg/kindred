@@ -34,7 +34,7 @@ const sessions = [
     parent_id: null,
   },
   {
-    cm_id: 1236361,
+    cm_id: 9236361,
     name: 'Counselor In-Training',
     session_type: 'scit',
     start_date: '2026-06-07',
@@ -43,7 +43,7 @@ const sessions = [
     parent_id: null,
   },
   {
-    cm_id: 1236368,
+    cm_id: 9236368,
     name: 'Specialist In-Training',
     session_type: 'scit',
     start_date: '2026-06-07',
@@ -52,7 +52,7 @@ const sessions = [
     parent_id: null,
   },
   {
-    cm_id: 1274420,
+    cm_id: 9274420,
     name: 'Teen Leadership Institute',
     session_type: 'tli',
     start_date: '2026-07-10',

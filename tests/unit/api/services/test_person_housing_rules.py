@@ -202,7 +202,7 @@ class TestTwoWeekends:
         assert {(c.session_cm_id, c.cabin_name) for c in out} == {(WW, "Ridge L"), (DD, "River H")}
 
     def test_a_value_written_before_both_belongs_to_the_first(self) -> None:
-        """2025 Adults Unplugged + D&D — owner ruling 2026-09-22."""
+        """2025 Grown-Ups Offline + D&D — owner ruling 2026-09-22."""
         out = attribute_adult_cabins(
             [_value(2025, "El Cap", "2025-10-06T12:00")],
             [_weekend(2025, WW, "2025-10-12"), _weekend(2025, DD, "2025-10-26")],

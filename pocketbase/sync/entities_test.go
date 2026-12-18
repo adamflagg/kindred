@@ -146,7 +146,7 @@ func TestSessionTypeFromName(t *testing.T) {
 		{"Session 2", "main"},
 		{"Session 3", "main"},
 		{"Session 4", "main"},
-		{"Taste of Camp", "main"},
+		{"Starter Camp", "main"},
 		{"Session 2a", "embedded"},
 		{"Session 3b", "embedded"},
 		{"All-Gender Cabin", "ag"},
@@ -186,7 +186,7 @@ func getSessionTypeForTest(name string) string {
 	}
 
 	// Main sessions
-	mainSessions := []string{"Session 2", "Session 3", "Session 4", "Taste of Camp"}
+	mainSessions := []string{"Session 2", "Session 3", "Session 4", "Starter Camp"}
 	for _, main := range mainSessions {
 		if name == main {
 			return sessionTypeMain

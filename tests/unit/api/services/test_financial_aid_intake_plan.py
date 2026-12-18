@@ -276,7 +276,7 @@ def test_missing_billing_leaves_the_headcount_unknown_and_flagged() -> None:
 
 
 def test_an_unmatched_request_lists_its_candidates() -> None:
-    s = spec(text="Taste of Camp", session=0)
+    s = spec(text="Starter Camp", session=0)
     s = RequestSpec(
         s.household_cm_id,
         s.person_cm_id,
@@ -519,7 +519,7 @@ def test_a_session_other_than_the_one_the_answer_names_is_flagged_for_staff() ->
 
 def test_no_difference_flag_when_the_answer_names_the_session_or_names_none() -> None:
     same = spec(named=1000101)
-    none = spec(program="bmitzvah", text="Taste of Camp", session=1000104, enrolled=frozenset({1000104}))
+    none = spec(program="bmitzvah", text="Starter Camp", session=1000104, enrolled=frozenset({1000104}))
     unmatched = spec(program="summer", person=1000012, session=0, enrolled=frozenset(), named=1000101)
     plan = plan_intake([household(same, none, unmatched)], [], [], {})
     flags = [f["code"] for c in plan.request_creates for f in c.payload["flags"]]

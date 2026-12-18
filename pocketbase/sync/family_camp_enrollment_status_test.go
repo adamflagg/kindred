@@ -74,7 +74,7 @@ func enrollmentStatusesForYear(t *testing.T, app core.App, year int) map[string]
 // TestFamilyCampEnrollmentStatusExcludesAdultWeekends is the whole ruling in one
 // assertion: an adult weekend is NOT family camp.
 //
-// Men's and Women's Weekend and the Divorce & Discovery retreat are a SEPARATE
+// Men's and Women's Weekend and the Renewal & Reflection retreat are a SEPARATE
 // PROGRAM that enrolls adults directly. They are not family camp at a different
 // grain, and their attendee rows say nothing about whether a household attended
 // a family weekend. kindred#2619 ruled it, and api/services/lodging_repository.py

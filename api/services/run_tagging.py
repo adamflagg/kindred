@@ -64,7 +64,7 @@ def _shorten_session_name(session_name: str) -> str:
 async def _lookup_session_short_name(pb: Any, session_cm_id: int, year: int) -> str:
     """Look up a session's friendly name from PocketBase and shorten it.
 
-    Falls back to the raw ``{cm_id}`` (e.g. ``"1235406"``) when the lookup
+    Falls back to the raw ``{cm_id}`` (e.g. ``"9235406"``) when the lookup
     fails so the solver run still records — a cosmetic source-label
     divergence is preferable to a failed run.
     """

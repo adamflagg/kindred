@@ -52,7 +52,7 @@ def _admin() -> AuthUser:
 def _ctx(
     *,
     session_type: str = "main",
-    session_cm_id: int = 1235404,
+    session_cm_id: int = 9235404,
     year: int = 2026,
     session_pb_id: str = "sess_pb",
 ) -> Any:
@@ -101,7 +101,7 @@ class TestCreateScenarioWritesNoPhantomColumns:
         mock_pb.collection.return_value.get_full_list.return_value = []  # no source assignments
 
         app = _build_app()
-        body = {"name": "May 8", "session_cm_id": 1235404, "year": 2026, "copy_from_production": False}
+        body = {"name": "May 8", "session_cm_id": 9235404, "year": 2026, "copy_from_production": False}
         with (
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
@@ -127,7 +127,7 @@ class TestCreateScenarioWritesNoPhantomColumns:
         mock_pb.collection.return_value.get_full_list.return_value = []
 
         app = _build_app()
-        body = {"name": "May 8", "session_cm_id": 1235404, "year": 2026, "copy_from_production": False}
+        body = {"name": "May 8", "session_cm_id": 9235404, "year": 2026, "copy_from_production": False}
         with (
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
@@ -135,7 +135,7 @@ class TestCreateScenarioWritesNoPhantomColumns:
         ):
             resp = TestClient(app).post("/api/scenarios", json=body)
         assert resp.status_code == 200, resp.text
-        assert resp.json()["session_cm_id"] == 1235404
+        assert resp.json()["session_cm_id"] == 9235404
 
 
 class TestListScenariosFiltersThroughTheRelation:
@@ -148,19 +148,19 @@ class TestListScenariosFiltersThroughTheRelation:
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.build_session_context", AsyncMock(return_value=_ctx())),
         ):
-            resp = TestClient(app).get("/api/scenarios?session_id=1235404&year=2026")
+            resp = TestClient(app).get("/api/scenarios?session_id=9235404&year=2026")
         assert resp.status_code == 200, resp.text
 
         query_params = mock_pb.collection.return_value.get_full_list.call_args.kwargs["query_params"]
         assert "session_cm_id" not in query_params["filter"]
-        assert "session.cm_id = 1235404" in query_params["filter"]
+        assert "session.cm_id = 9235404" in query_params["filter"]
 
     def test_session_cm_id_in_the_response_comes_from_the_expanded_relation(self) -> None:
         mock_pb = MagicMock()
         # A real PocketBase Record keeps the bare relation id on `.session`
         # and the resolved record only under `.expand["session"]` -- see
         # `_expanded_session`'s docstring in api/routers/scenarios.py.
-        session_record = _rec(id="sess_pb", cm_id=1235404)
+        session_record = _rec(id="sess_pb", cm_id=9235404)
         mock_pb.collection.return_value.get_full_list.return_value = [
             _rec(
                 id="scn100000000000",
@@ -178,9 +178,9 @@ class TestListScenariosFiltersThroughTheRelation:
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.build_session_context", AsyncMock(return_value=_ctx())),
         ):
-            resp = TestClient(app).get("/api/scenarios?session_id=1235404&year=2026")
+            resp = TestClient(app).get("/api/scenarios?session_id=9235404&year=2026")
         assert resp.status_code == 200, resp.text
-        assert resp.json()[0]["session_cm_id"] == 1235404
+        assert resp.json()[0]["session_cm_id"] == 9235404
 
 
 # ---------------------------------------------------------------------------
@@ -201,7 +201,7 @@ class TestSummerCreationIsUnchanged:
             _rec(id="draft_1"),  # bunk_assignments_draft
         ]
         person = _rec(id="person_pb", cm_id=5001, expand=None)
-        session_rec = _rec(id="sess_pb", cm_id=1235404, expand=None)
+        session_rec = _rec(id="sess_pb", cm_id=9235404, expand=None)
         bunk = _rec(id="bunk_pb", cm_id=42, expand=None)
         assignment = _rec(
             id="assign_1",
@@ -218,7 +218,7 @@ class TestSummerCreationIsUnchanged:
         ]
 
         app = _build_app()
-        body = {"name": "May 8", "session_cm_id": 1235404, "year": 2026, "copy_from_production": True}
+        body = {"name": "May 8", "session_cm_id": 9235404, "year": 2026, "copy_from_production": True}
         with (
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
@@ -243,7 +243,7 @@ class TestSummerCreationIsUnchanged:
         mock_pb.collection.return_value.get_full_list.return_value = []
 
         app = _build_app()
-        body = {"name": "May 8", "session_cm_id": 1235404, "year": 2026, "copy_from_production": True}
+        body = {"name": "May 8", "session_cm_id": 9235404, "year": 2026, "copy_from_production": True}
         with (
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
@@ -273,7 +273,7 @@ class TestSummerCreationIsUnchanged:
             _rec(id="draft_1"),  # bunk_assignments_draft
         ]
         person = _rec(id="person_pb", cm_id=5001, expand=None)
-        session_rec = _rec(id="sess_pb", cm_id=1235404, expand=None)
+        session_rec = _rec(id="sess_pb", cm_id=9235404, expand=None)
         bunk = _rec(id="bunk_pb", cm_id=42, expand=None)
         assignment = _rec(
             id="assign_1",
@@ -294,7 +294,7 @@ class TestSummerCreationIsUnchanged:
         ctx.id_cache.get_bunk_plan_id = AsyncMock(return_value="bp_pb")
 
         app = _build_app()
-        body = {"name": "May 8", "session_cm_id": 1235404, "year": 2026, "copy_from_production": True}
+        body = {"name": "May 8", "session_cm_id": 9235404, "year": 2026, "copy_from_production": True}
         with (
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
@@ -401,7 +401,7 @@ class TestWeekendCreationRoutesThroughLodgingWriteService:
         mock_pb.collection.return_value.get_full_list.return_value = []
 
         app = _build_app()
-        body = {"name": "May 8", "session_cm_id": 1235404, "year": 2026, "copy_from_production": True}
+        body = {"name": "May 8", "session_cm_id": 9235404, "year": 2026, "copy_from_production": True}
         with (
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
@@ -499,7 +499,7 @@ class TestCopyFromScenarioValidatesTheSourceExists:
         app = _build_app()
         body = {
             "name": "Option B",
-            "session_cm_id": 1235404,
+            "session_cm_id": 9235404,
             "year": 2026,
             "copy_from_scenario": "scndeleted00000",
         }
@@ -549,7 +549,7 @@ class TestCopyFromScenarioValidatesTheSourceExists:
         app = _build_app()
         body = {
             "name": "Option B",
-            "session_cm_id": 1235404,
+            "session_cm_id": 9235404,
             "year": 2026,
             "copy_from_scenario": "scnsource000000",
         }
@@ -590,7 +590,7 @@ class TestSummerCopyFromScenarioCarriesLockedGroups:
         app = _build_app()
         body = {
             "name": "Option B",
-            "session_cm_id": 1235404,
+            "session_cm_id": 9235404,
             "year": 2026,
             "copy_from_scenario": "scnsource000000",
         }
@@ -628,7 +628,7 @@ class TestSummerCopyFromScenarioCarriesLockedGroups:
         app = _build_app()
         body = {
             "name": "Option B",
-            "session_cm_id": 1235404,
+            "session_cm_id": 9235404,
             "year": 2026,
             "copy_from_scenario": "scnsource000000",
         }
@@ -666,7 +666,7 @@ class TestSummerCopyFromScenarioCarriesLockedGroups:
         app = _build_app()
         body = {
             "name": "Injected",
-            "session_cm_id": 1235404,
+            "session_cm_id": 9235404,
             "year": 2026,
             "copy_from_scenario": malicious,
         }
@@ -701,7 +701,7 @@ class TestSummerCopyFromScenarioCarriesLockedGroups:
         ]
         malicious = 'x" || year > 0 || scenario = "'
         request = CreateScenarioRequest.model_construct(
-            name="Injected", session_cm_id=1235404, year=2026, copy_from_scenario=malicious
+            name="Injected", session_cm_id=9235404, year=2026, copy_from_scenario=malicious
         )
 
         asyncio.run(SummerScenarioWriteService(mock_pb).seed_summer_scenario(request, _ctx(), "scnnew000000000"))
@@ -725,7 +725,7 @@ class TestSummerCopyFromScenarioCarriesLockedGroups:
         app = _build_app()
         body = {
             "name": "Fresh from prod",
-            "session_cm_id": 1235404,
+            "session_cm_id": 9235404,
             "year": 2026,
             "copy_from_production": True,
         }
@@ -795,7 +795,7 @@ class TestAFailedSeedLeavesNoOrphanScenario:
         app = _build_app()
         body = {
             "name": "Option B",
-            "session_cm_id": 1235404,
+            "session_cm_id": 9235404,
             "year": 2026,
             "copy_from_scenario": "scnsource000000",
         }
@@ -822,7 +822,7 @@ class TestAFailedSeedLeavesNoOrphanScenario:
         mock_pb.collection.return_value.get_full_list.return_value = []
 
         app = _build_app()
-        body = {"name": "Blank", "session_cm_id": 1235404, "year": 2026, "copy_from_production": False}
+        body = {"name": "Blank", "session_cm_id": 9235404, "year": 2026, "copy_from_production": False}
         with (
             patch("api.routers.scenarios.pb", mock_pb),
             patch("api.routers.scenarios.graph_cache", MagicMock()),
@@ -947,7 +947,7 @@ class TestClearScenarioIsProgramAware:
         (pb_migrations/1500000022), so filtering it on one is a PocketBase
         "unknown field" error, not a wrong answer.
         """
-        summer_session = _rec(id="sess_pb", cm_id=1235404, session_type="main")
+        summer_session = _rec(id="sess_pb", cm_id=9235404, session_type="main")
         scenario = _rec(id="scn100000000000", name="May 7", session="sess_pb", expand={"session": summer_session})
 
         mock_pb = MagicMock()
@@ -1047,7 +1047,7 @@ class TestClearScenarioIsProgramAware:
     def test_summer_clear_still_deletes_bunk_assignments_draft(self) -> None:
         """Pins the EXISTING behaviour: a session_type this surface does not
         recognise as weekend must keep clearing bunk_assignments_draft."""
-        summer_session = _rec(id="sess_pb", cm_id=1235404, session_type="main")
+        summer_session = _rec(id="sess_pb", cm_id=9235404, session_type="main")
         scenario = _rec(id="scn100000000000", name="May 7", session="sess_pb", expand={"session": summer_session})
         assignment = _rec(id="assign_1")
 

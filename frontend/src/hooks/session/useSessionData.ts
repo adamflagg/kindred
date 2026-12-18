@@ -304,7 +304,7 @@ export function useBunkRequestsCount({
       }
 
       // Main session: count = self + AG children only. Embedded sub-sessions
-      // (Session 2a, Taste of Camp 2) are independent — they have their own
+      // (Session 2a, Starter Camp 2) are independent — they have their own
       // session view and their own count, so don't double-count them under
       // the parent. Matches the `relatedSessionIds` scoping on the Requests
       // tab.

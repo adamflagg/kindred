@@ -76,8 +76,8 @@ def _made_under_the_household_reading(store: FakeAidStore) -> None:
 
 
 def _dropped_backup() -> FakeAidStore:
-    """Noah's ask made a Taste of Camp 1 request (under the household reading: _made_under_the_household_reading); he
-    then cleared Quest's waitlist and cancelled Taste of Camp 1. Per camper his own summer form would hold a summer
+    """Noah's ask made a Starter Camp 1 request (under the household reading: _made_under_the_household_reading); he
+    then cleared Quest's waitlist and cancelled Starter Camp 1. Per camper his own summer form would hold a summer
     session of his, and a staff-held request's whole summer program says whether CampMinder cancelled it, so only a
     request made before the ruling can be left with nothing in summer holding him."""
     store = make_store()
@@ -106,7 +106,7 @@ async def test_a_waitlisted_session_with_no_request_on_it_is_not_listed() -> Non
     store = _dropped_backup()
     await build(store)
     noah = await _row(store, NOAH)
-    # Taste of Camp 1 (enrolled) holds the request; Quest is waitlisted with nothing on it: nothing to do.
+    # Starter Camp 1 (enrolled) holds the request; Quest is waitlisted with nothing on it: nothing to do.
     assert noah.left_sessions == []
 
 

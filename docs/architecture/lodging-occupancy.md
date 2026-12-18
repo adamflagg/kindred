@@ -58,7 +58,7 @@ that, and the precondition is worth knowing about if it changes:
 
 - **It has happened before.** One person attended two adult programs in the same
   season 10 times across 2022–2025. In 2025, for example, 3 people did so across
-  Adults Unplugged, Women's Weekend and Divorce & Discovery.
+  Grown-Ups Offline, Women's Weekend and Renewal & Reflection.
 - **The cabin value is one per season.** `Reportable Family Camp Cabin` (field
   223823) holds one person-grain value per season, so the ingest must attribute
   it to each weekend. The captured value-history rule (kindred#2784) does this

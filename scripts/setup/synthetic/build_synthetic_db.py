@@ -389,6 +389,8 @@ def build(real_db: Path, out: Path, branding: Path) -> int:
     anonymizer.anonymize_db(str(scratch))
     print("[5/9] de-branding (relabel + token scrub)")
     debrand.relabel_db(str(scratch))
+    debrand.remap_session_ids(str(scratch))
+    debrand.fictionalize_session_budgets(str(scratch))
     # Branding-derived brand strings + the staff_applications field identifiers; the
     # latter renames the field name inside PB's _collections JSON metadata.
     debrand.scrub_tokens(str(scratch), camp_replacements + list(_BRAND_SCHEMA_COLUMN_RENAMES))

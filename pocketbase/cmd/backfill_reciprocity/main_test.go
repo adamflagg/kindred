@@ -51,7 +51,7 @@ func TestBackfill_FixesStaleRow(t *testing.T) {
 	r.Set("request_type", "bunk_with")
 	r.Set("status", "resolved")
 	r.Set("year", 2026)
-	r.Set("session_id", 1235404)
+	r.Set("session_id", 9235404)
 	r.Set("is_reciprocal", true) // <-- STALE
 	if err = app.Save(r); err != nil {
 		t.Fatal(err)

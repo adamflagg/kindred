@@ -130,7 +130,7 @@ def test_a_numbered_b_mitzvah_or_hebrew_program_goes_by_its_number_before_its_st
 
 def test_a_number_in_a_quest_name_is_not_an_order_number() -> None:
     """Only Family Camp, B*Mitzvah and Hebrew go by a number in the name: a quest's "H20" is part of its name."""
-    sessions = [S(1, "Quest H20", "quest", "2027-07-05", "2027-07-24"), S(2, "Rock Quest", "quest", "2027-06-14")]
+    sessions = [S(1, "Quest Lakeshore", "quest", "2027-07-05", "2027-07-24"), S(2, "Rock Quest", "quest", "2027-06-14")]
     assert session_order(sessions) == [2, 1]
 
 

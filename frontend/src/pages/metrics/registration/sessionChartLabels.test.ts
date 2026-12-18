@@ -30,11 +30,11 @@ const AG_RAW = 'All-Gender Session 2 (7th & 8th grades)'
  * DM Sans), measured in Chromium on 2026-10-14. Each entry is [raw name, session type, px].
  */
 const LONGEST_REAL_LABELS: Array<[string, string, number]> = [
-  ['Women of the Wild Quest', 'quest', 163],
-  ['Northwest Canada Quest', 'quest', 160],
+  ['Trail Sisters Quest', 'quest', 163],
+  ['Northwest Trail Quest', 'quest', 160],
   ['Teen Leadership Institute', 'tli', 159],
-  ['A Taste of Camp 2021', 'main', 137],
-  ['TLI: Camp to Portland', 'tli', 136],
+  ['A Starter Camp 2021', 'main', 137],
+  ['TLI: Ridge Route A', 'tli', 136],
   ['Counselor In-Training', 'scit', 135],
   ['Specialist In-Training', 'scit', 131],
   ['All-Gender Cabin-Session 3 (9th & 10th grades)', 'ag', 73],
@@ -54,8 +54,8 @@ describe('session label width (no label is cut)', () => {
     expect(sessionName('Teen Leadership Institute', 'tli', 'short')).toBe(
       'Teen Leadership Institute'
     )
-    expect(sessionName('Northwest Canada Quest', 'quest', 'short')).toBe('Northwest Canada Quest')
-    expect(sessionName('Women of the Wild Quest', 'quest', 'short')).toBe('Women of the Wild Quest')
+    expect(sessionName('Northwest Trail Quest', 'quest', 'short')).toBe('Northwest Trail Quest')
+    expect(sessionName('Trail Sisters Quest', 'quest', 'short')).toBe('Trail Sisters Quest')
     expect(sessionName('All-Gender Cabin-Session 3 (9th & 10th grades)', 'ag', 'short')).toBe(
       'AG 3 (9-10)'
     )

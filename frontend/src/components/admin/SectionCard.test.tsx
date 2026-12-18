@@ -12,7 +12,7 @@ const makeItem = (overrides: Partial<ConfigWithMetadata> = {}): ConfigWithMetada
   id: 'rec123',
   category: 'budget',
   subcategory: '2026',
-  config_key: 'session_1344559',
+  config_key: 'session_9344559',
   value: 42,
   description: 'A test config',
   created: '2026-01-01T00:00:00Z' as unknown as IsoAutoDateString,

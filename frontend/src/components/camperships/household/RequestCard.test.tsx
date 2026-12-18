@@ -656,7 +656,7 @@ describe('a C1 round on the decision panel', () => {
     const row = {
       ...ROW_EMMA,
       cost: 1275,
-      rules_cost: 6695,
+      rules_cost: 6000,
       rules_cost_from: 'catalog' as const,
       cost_override: {
         amount: 1275,
@@ -672,7 +672,7 @@ describe('a C1 round on the decision panel', () => {
       screen.getByRole('button', { name: "set by staff (family's total from the form)" })
     )
     expect(screen.getByTestId('cost-set-detail')).toHaveTextContent(
-      'Oct 7: “From the form” · without it: $6,695'
+      'Oct 7: “From the form” · without it: $6,000'
     )
     // A View-only reader sees the set line, with no Clear or Set Cost….
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()

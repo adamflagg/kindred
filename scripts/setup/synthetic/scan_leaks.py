@@ -29,6 +29,13 @@ Scans every data-table cell of a SQLite artifact and asserts the ABSENCE of leak
    JSON object, so checks 9 and 10 cannot prove the secrets are gone. Fails closed.
 12. ``nonempty_session_lineages`` — the ``session_lineages`` table has rows. Private
    lineage data (real session ids and keys); denylist-independent, named directly.
+13. ``real_session_id`` — a CampMinder session id below ``FICTIONAL_SESSION_ID_MIN``, in
+   ``camp_sessions.cm_id`` / ``parent_id`` or a session-keyed ``config`` row
+   (``session_<id>`` / ``<id>``). ``real_session_fee`` — a budget row (any key) whose fee is
+   not on ``FICTIONAL_SESSION_FEES``; ``real_session_goal`` — one whose enrolment goal is not
+   on ``FICTIONAL_PARTICIPANT_GOALS``. Structural, so they run in every mode and need no
+   list of the real ids or prices: the builder (``debrand.remap_session_ids`` and
+   ``debrand.fictionalize_session_budgets``) moves them all into the fictional range.
 
 The denylist/email/phone/camp scans run over the data tables (``_``-prefixed system
 tables are excluded — their schema vocabulary false-matches the name denylist). The
@@ -141,6 +148,16 @@ MUST_BE_EMPTY_SYSTEM: tuple[str, ...] = (
 # Find email- and phone-shaped substrings inside any cell value (incl. JSON text).
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 _PHONE_RE = re.compile(r"(?<!\d)(?:\(\d{3}\)\s*|\d{3}[-.\s])?\d{3}[-.\s]\d{4}(?!\d)")
+
+# Fictional CampMinder session ids start here. Real session ids are seven-digit numbers far below
+# it, so any session id under it in the artifact came from real data (check 13).
+FICTIONAL_SESSION_ID_MIN = 9_000_000
+# A session-keyed config row: ``session_<cm_id>`` (budget) or a bare ``<cm_id>`` (availability).
+_SESSION_CONFIG_KEY_RE = re.compile(r"^(?:session_)?(\d+)$")
+# The only fees and goals a session budget row may carry in the artifact: round, invented figures,
+# never a real session's price or enrolment goal.
+FICTIONAL_SESSION_FEES: tuple[int, ...] = (4000, 4500, 5000, 5500, 6000)
+FICTIONAL_PARTICIPANT_GOALS: tuple[int, ...] = (50, 75, 100, 125, 150)
 
 # Denylist tokens shorter than this are ignored (too generic / false-positive prone).
 _MIN_DENY_TOKEN_LEN = 3
@@ -407,6 +424,57 @@ def auth_collection_violations(
     return violations
 
 
+def _as_int(value: object) -> int | None:
+    try:
+        return int(float(str(value)))
+    except ValueError:
+        return None
+
+
+def session_figure_violations(conn: sqlite3.Connection, present: Set[str]) -> list[Violation]:
+    """Check 13. A detail names where the figure sits, never the figure itself."""
+    violations: list[Violation] = []
+    if "camp_sessions" in present:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info([camp_sessions])")}
+        for col in ("cm_id", "parent_id"):
+            if col not in cols:
+                continue
+            (n,) = conn.execute(
+                f"SELECT count(*) FROM camp_sessions WHERE [{col}] > 0 AND [{col}] < ?", (FICTIONAL_SESSION_ID_MIN,)
+            ).fetchone()
+            if n:
+                violations.append(
+                    Violation("real_session_id", "camp_sessions", f"{col}: {n} id(s) below the fictional range")
+                )
+    if "config" in present:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info([config])")}
+        if {"config_key", "category", "value"} <= cols:
+            for category, key, value in conn.execute("SELECT category, config_key, value FROM config"):
+                m = _SESSION_CONFIG_KEY_RE.match(str(key or ""))
+                if m is not None and int(m.group(1)) < FICTIONAL_SESSION_ID_MIN:
+                    violations.append(
+                        Violation("real_session_id", "config", f"{category}: a session-keyed row below the range")
+                    )
+                # Every budget row, whatever its key: teen programs are budgeted under ``type_<name>``.
+                if category != "budget":
+                    continue
+                try:
+                    figures = json.loads(value) if value else {}
+                except TypeError, ValueError:
+                    figures = {}
+                if not isinstance(figures, dict):
+                    figures = {}
+                fee = figures.get("session_fee")
+                if fee is not None and _as_int(fee) not in FICTIONAL_SESSION_FEES:
+                    violations.append(Violation("real_session_fee", "config", "budget: a fee off the fictional ladder"))
+                goal = figures.get("participant_goal")
+                if goal is not None and _as_int(goal) not in FICTIONAL_PARTICIPANT_GOALS:
+                    violations.append(
+                        Violation("real_session_goal", "config", "budget: a goal off the fictional ladder")
+                    )
+    return violations
+
+
 def scan(
     db_path: str,
     *,
@@ -462,6 +530,9 @@ def scan(
                 violations.append(
                     Violation("nonempty_session_lineages", "session_lineages", f"{n} row(s) in lineage table")
                 )
+
+        # 13. session ids and session fees are fictional (structural; every mode).
+        violations.extend(session_figure_violations(conn, present))
 
         # 8. every aid_* table must be empty (campership SP2). Same shape and
         # reasoning as check 6: prefix-matched so a future aid_ table is covered,

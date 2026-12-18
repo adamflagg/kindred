@@ -47,7 +47,7 @@ class ModuleTester:
 
         # Session CM ID mapping
         self.session_map = {
-            1: 1000001,  # Taste of Camp
+            1: 1000001,  # Starter Camp
             2: 1000002,  # Session 2
             3: 1000003,  # Session 3
             4: 1000004,  # Session 4

@@ -514,7 +514,7 @@ class DrilldownService:
         The retention card derives its returned pool from
         ``resolve_cohort_session_ids(sessions_compare_all, session_types)`` —
         which applies the summer-window gate to teen (scit/tli) sessions — so an
-        off-season teen session (e.g. a Feb L.A. trip) does NOT count as a return.
+        off-season teen session (e.g. a Feb city trip) does NOT count as a return.
         We apply the IDENTICAL gate here so drilldown lists reconcile with the
         card's returned_count. ``session_types=None`` resolves to the full summer
         cohort, same as the card.

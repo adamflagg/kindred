@@ -86,7 +86,7 @@ async def test_lookup_session_short_name_numbered() -> None:
     from api.services.run_tagging import _lookup_session_short_name
 
     pb = _mock_pb_returning("Session 2 (Grades 6-8)")
-    result = await _lookup_session_short_name(pb, session_cm_id=1235406, year=2026)
+    result = await _lookup_session_short_name(pb, session_cm_id=9235406, year=2026)
     assert result == "2"
 
 
@@ -130,7 +130,7 @@ async def test_build_run_details_production_short_label() -> None:
         with patch("api.services.run_tagging.snapshot_solver_config", return_value={}):
             details = await build_run_details(
                 pb=pb,
-                session_cm_id=1235406,
+                session_cm_id=9235406,
                 year=2026,
                 scenario_id=None,
                 scenario_name=None,
@@ -155,7 +155,7 @@ async def test_build_run_details_scenario_short_label() -> None:
         with patch("api.services.run_tagging.snapshot_solver_config", return_value={}):
             details = await build_run_details(
                 pb=pb,
-                session_cm_id=1235406,
+                session_cm_id=9235406,
                 year=2026,
                 scenario_id="scen_xyz",
                 scenario_name="what-if-strict-grades",
@@ -178,7 +178,7 @@ async def test_build_run_details_scenario_no_name_falls_back_to_id() -> None:
         with patch("api.services.run_tagging.snapshot_solver_config", return_value={}):
             details = await build_run_details(
                 pb=pb,
-                session_cm_id=1235406,
+                session_cm_id=9235406,
                 year=2026,
                 scenario_id="scen_xyz",
                 scenario_name=None,
@@ -202,7 +202,7 @@ async def test_build_run_details_scenario_long_name_truncates() -> None:
         with patch("api.services.run_tagging.snapshot_solver_config", return_value={}):
             details = await build_run_details(
                 pb=pb,
-                session_cm_id=1235406,
+                session_cm_id=9235406,
                 year=2026,
                 scenario_id="scen_xyz",
                 scenario_name=long_name,

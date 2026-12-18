@@ -112,11 +112,11 @@ describe('mergeDataForComparison', () => {
   it('merges by matchKey when names differ between years', () => {
     // Session names include the year, so names differ but cm_id is the same
     const primary = [
-      { name: '2026 Taste of Camp 1', value: 50, id: '1000001' },
+      { name: '2026 Starter Camp 1', value: 50, id: '1000001' },
       { name: '2026 Session 2', value: 80, id: '1000002' },
     ]
     const compare = [
-      { name: '2025 Taste of Camp', value: 45, id: '1000001' },
+      { name: '2025 Starter Camp', value: 45, id: '1000001' },
       { name: '2025 Session 2', value: 75, id: '1000002' },
     ]
 
@@ -124,8 +124,8 @@ describe('mergeDataForComparison', () => {
     expect(result).toHaveLength(2)
     // Should use primary year's display name
     expect(result[0]).toEqual({
-      name: '2026 Taste of Camp 1',
-      compareName: '2025 Taste of Camp',
+      name: '2026 Starter Camp 1',
+      compareName: '2025 Starter Camp',
       primaryValue: 50,
       compareValue: 45,
       change: 5,
@@ -158,13 +158,13 @@ describe('mergeDataForComparison', () => {
   })
 
   it('sets compareName when matchKey merges items with different names', () => {
-    const primary = [{ name: 'Taste of Camp 1', value: 50, id: '1000001' }]
-    const compare = [{ name: 'Taste of Camp', value: 45, id: '1000001' }]
+    const primary = [{ name: 'Starter Camp 1', value: 50, id: '1000001' }]
+    const compare = [{ name: 'Starter Camp', value: 45, id: '1000001' }]
 
     const result = mergeDataForComparison(primary, compare, 'name', 'id')
     expect(result).toHaveLength(1)
-    expect(result[0]?.name).toBe('Taste of Camp 1')
-    expect(result[0]?.compareName).toBe('Taste of Camp')
+    expect(result[0]?.name).toBe('Starter Camp 1')
+    expect(result[0]?.compareName).toBe('Starter Camp')
   })
 
   it('does NOT set compareName when names are identical', () => {
@@ -213,17 +213,17 @@ describe('mergeDataForComparison', () => {
 
   describe('aliasMap parameter', () => {
     const aliasMap: Record<string, string> = {
-      'Taste of Camp': 'Taste of Camp 1',
-      'Session 2b': 'Taste of Camp 2',
+      'Starter Camp': 'Starter Camp 1',
+      'Session 2b': 'Starter Camp 2',
     }
 
     it('matches aliased compare names to primary names', () => {
       const primary = [
-        { name: 'Taste of Camp 1', value: 120 },
-        { name: 'Taste of Camp 2', value: 80 },
+        { name: 'Starter Camp 1', value: 120 },
+        { name: 'Starter Camp 2', value: 80 },
       ]
       const compare = [
-        { name: 'Taste of Camp', value: 100 },
+        { name: 'Starter Camp', value: 100 },
         { name: 'Session 2b', value: 70 },
       ]
 
@@ -231,25 +231,25 @@ describe('mergeDataForComparison', () => {
 
       expect(result).toHaveLength(2)
       expect(result[0]).toMatchObject({
-        name: 'Taste of Camp 1',
+        name: 'Starter Camp 1',
         primaryValue: 120,
         compareValue: 100,
       })
       expect(result[1]).toMatchObject({
-        name: 'Taste of Camp 2',
+        name: 'Starter Camp 2',
         primaryValue: 80,
         compareValue: 70,
       })
     })
 
     it('sets compareName when aliased name differs from primary name', () => {
-      const primary = [{ name: 'Taste of Camp 1', value: 120 }]
-      const compare = [{ name: 'Taste of Camp', value: 100 }]
+      const primary = [{ name: 'Starter Camp 1', value: 120 }]
+      const compare = [{ name: 'Starter Camp', value: 100 }]
 
       const result = mergeDataForComparison(primary, compare, 'name', undefined, aliasMap)
 
       expect(result).toHaveLength(1)
-      expect(result[0]?.compareName).toBe('Taste of Camp')
+      expect(result[0]?.compareName).toBe('Starter Camp')
     })
 
     it('does not set compareName when names already match', () => {
@@ -266,12 +266,12 @@ describe('mergeDataForComparison', () => {
       const primary = [
         { name: 'Session 2', value: 100 },
         { name: 'Session 3', value: 80 },
-        { name: 'Taste of Camp 1', value: 120 },
+        { name: 'Starter Camp 1', value: 120 },
       ]
       const compare = [
         { name: 'Session 2', value: 90 },
         { name: 'Session 3', value: 75 },
-        { name: 'Taste of Camp', value: 100 },
+        { name: 'Starter Camp', value: 100 },
       ]
 
       const result = mergeDataForComparison(primary, compare, 'name', undefined, aliasMap)
@@ -280,22 +280,22 @@ describe('mergeDataForComparison', () => {
       expect(result[0]).toMatchObject({ name: 'Session 2', primaryValue: 100, compareValue: 90 })
       expect(result[0]?.compareName).toBeUndefined()
       expect(result[2]).toMatchObject({
-        name: 'Taste of Camp 1',
+        name: 'Starter Camp 1',
         primaryValue: 120,
         compareValue: 100,
       })
-      expect(result[2]?.compareName).toBe('Taste of Camp')
+      expect(result[2]?.compareName).toBe('Starter Camp')
     })
 
-    // Both years under an old name (2024 vs 2023 both say "Taste of Camp"): aliasing only the
+    // Both years under an old name (2024 vs 2023 both say "Starter Camp"): aliasing only the
     // compare side split one session into a NEW row and a GONE row.
     it('keeps one row when both years carry the same aliased name', () => {
       const primary = [
-        { name: 'Taste of Camp', value: 120 },
+        { name: 'Starter Camp', value: 120 },
         { name: 'Session 2b', value: 70 },
       ]
       const compare = [
-        { name: 'Taste of Camp', value: 100 },
+        { name: 'Starter Camp', value: 100 },
         { name: 'Session 2b', value: 60 },
       ]
 
@@ -303,7 +303,7 @@ describe('mergeDataForComparison', () => {
 
       expect(result).toHaveLength(2)
       expect(result[0]).toMatchObject({
-        name: 'Taste of Camp',
+        name: 'Starter Camp',
         primaryValue: 120,
         compareValue: 100,
       })
@@ -312,25 +312,25 @@ describe('mergeDataForComparison', () => {
     })
 
     // The group runs in both directions: a current year back on the old name (2027's
-    // "Taste of Camp") matches the prior year's group key ("Taste of Camp 1").
+    // "Starter Camp") matches the prior year's group key ("Starter Camp 1").
     it('matches an aliased current name to a prior year under the group key', () => {
-      const primary = [{ name: 'Taste of Camp', value: 120 }]
-      const compare = [{ name: 'Taste of Camp 1', value: 100 }]
+      const primary = [{ name: 'Starter Camp', value: 120 }]
+      const compare = [{ name: 'Starter Camp 1', value: 100 }]
 
       const result = mergeDataForComparison(primary, compare, 'name', undefined, aliasMap)
 
       expect(result).toHaveLength(1)
       expect(result[0]).toMatchObject({
-        name: 'Taste of Camp',
+        name: 'Starter Camp',
         primaryValue: 120,
         compareValue: 100,
       })
-      expect(result[0]?.compareName).toBe('Taste of Camp 1')
+      expect(result[0]?.compareName).toBe('Starter Camp 1')
     })
 
     it('handles compare-only aliased items when no primary match exists', () => {
       const primary: Array<{ name: string; value: number }> = []
-      const compare = [{ name: 'Taste of Camp', value: 100 }]
+      const compare = [{ name: 'Starter Camp', value: 100 }]
 
       const result = mergeDataForComparison(primary, compare, 'name', undefined, aliasMap)
 

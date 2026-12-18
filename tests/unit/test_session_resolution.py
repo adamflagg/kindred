@@ -2,7 +2,7 @@
 
 resolve_session_cm_ids accepts "all" or a cm_id string. The friendly name system
 (_extract_friendly_name, get_valid_session_names, resolve_session_name) was removed
-because it caused name collisions (e.g., Taste of Camp 1 and 2 both mapping to "1")
+because it caused name collisions (e.g., Starter Camp 1 and 2 both mapping to "1")
 and cross-year AG ghost sessions.
 """
 
@@ -29,7 +29,7 @@ class TestResolveSessionCmIds:
         assert set(result) == {1000001, 1000002, 1000003}
 
     def test_all_includes_toc_sessions(self):
-        """'all' includes Taste of Camp sessions — the bug that triggered this rewrite."""
+        """'all' includes Starter Camp sessions — the bug that triggered this rewrite."""
         repo = SessionRepository(MagicMock())
         # Simulate: ToC 1 (main), ToC 2 (embedded), Session 2 (main), AG session
         repo.get_valid_bunking_session_ids = Mock(  # type: ignore[method-assign]
@@ -38,8 +38,8 @@ class TestResolveSessionCmIds:
 
         result = repo.resolve_session_cm_ids("all", 2026)
 
-        assert 1000001 in result  # Taste of Camp 1 — was missing before
-        assert 1000002 in result  # Taste of Camp 2
+        assert 1000001 in result  # Starter Camp 1 — was missing before
+        assert 1000002 in result  # Starter Camp 2
         assert 1000003 in result  # Session 2
         assert 1000011 in result  # AG session
 

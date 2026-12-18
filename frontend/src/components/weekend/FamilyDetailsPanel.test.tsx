@@ -921,7 +921,7 @@ describe('adult weekend guest journey', () => {
       history: [
         {
           year: 2024,
-          sessionName: 'Family Camp 8: JFAM Weekend w/ SFJCC (w/ kids 10 and under)',
+          sessionName: 'Family Camp 8: Sprouts Weekend w/ Cityside JCC (w/ kids 10 and under)',
           sessionType: 'family',
           bunkName: 'Cedar Lodge',
         },
@@ -931,7 +931,7 @@ describe('adult weekend guest journey', () => {
       render(<FamilyDetailsPanel party={guest()} year={2026} onClose={vi.fn()} />, { wrapper })
       const card = screen.getByTestId('person-journey')
       expect(within(card).getByText('Family Camp 8')).toBeInTheDocument()
-      expect(within(card).queryByText('JFAM')).toBeNull()
+      expect(within(card).queryByText('Sprouts')).toBeNull()
       expect(within(card).queryByText('Family')).toBeNull()
     } finally {
       personJourney.value = loaded

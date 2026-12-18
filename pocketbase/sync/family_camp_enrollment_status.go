@@ -56,7 +56,7 @@ const (
 // themselves, and from 2027 their "Adult Reg" sessions (kindred#3213).
 //
 // ⛔ AN ADULT WEEKEND IS STILL NOT FAMILY CAMP. Men's and Women's Weekend and the
-// Divorce & Discovery retreat are a SEPARATE PROGRAM that happens to enroll
+// Renewal & Reflection retreat are a SEPARATE PROGRAM that happens to enroll
 // adults directly; they are not family camp at a different grain (kindred#2619).
 //
 // family_adult IS family camp, by owner ruling (2026-10-14, kindred#3213): an

@@ -400,7 +400,7 @@ func TestIngestWritesAMultiRoomPlacementAsOneRow(t *testing.T) {
 }
 
 // cmIDWomensWeekend is the adult weekend the person-grain tests place people in.
-const cmIDWomensWeekend = 1335115
+const cmIDWomensWeekend = 9335115
 
 const testAdultSessionStart = "2025-10-16 07:00:00.000Z"
 const testAdultSessionEnd = "2025-10-19 07:00:00.000Z"

@@ -17,7 +17,7 @@ func TestTransformTransactionToPB(t *testing.T) {
 	lookupMaps := TransactionLookupMaps{
 		FinancialCategories: map[int]string{22650: "pb_cat_22650"},
 		PaymentMethods:      map[int]string{1: "pb_pm_1"},
-		Sessions:            map[int]string{1335115: "pb_session_1335115"},
+		Sessions:            map[int]string{9335115: "pb_session_9335115"},
 		SessionGroups:       map[int]string{100: "pb_group_100"},
 		Divisions:           map[int]string{85: "pb_div_85"},
 		Persons:             map[int]string{3451504: "pb_person_3451504"},
@@ -43,7 +43,7 @@ func TestTransformTransactionToPB(t *testing.T) {
 		"glAccountNote":          "Test GL note",
 		"transactionNote":        "Test transaction note",
 		"paymentMethodId":        float64(1),
-		"sessionId":              float64(1335115),
+		"sessionId":              float64(9335115),
 		"programId":              float64(500),
 		"sessionGroupId":         float64(100),
 		"divisionId":             float64(85),
@@ -95,7 +95,7 @@ func TestTransformTransactionToPB(t *testing.T) {
 	t.Run("relations", func(t *testing.T) {
 		verifyStringField(t, pbData, "financial_category", "pb_cat_22650")
 		verifyStringField(t, pbData, "payment_method", "pb_pm_1")
-		verifyStringField(t, pbData, "session", "pb_session_1335115")
+		verifyStringField(t, pbData, "session", "pb_session_9335115")
 		verifyStringField(t, pbData, "session_group", "pb_group_100")
 		verifyStringField(t, pbData, "division", "pb_div_85")
 		verifyStringField(t, pbData, "person", "pb_person_3451504")

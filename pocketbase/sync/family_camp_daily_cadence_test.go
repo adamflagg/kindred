@@ -132,7 +132,7 @@ func TestSessionResolver_AnyStatus_IncludesNonEnrolled(t *testing.T) {
 	app := cadenceTestApp(t)
 	const year = 2026
 
-	sessionPB := cadenceAddSession(t, app, 1309514, sessionTypeFamily, year)
+	sessionPB := cadenceAddSession(t, app, 9309514, sessionTypeFamily, year)
 
 	hh1 := cadenceAddHousehold(t, app, 501, year)
 	hh2 := cadenceAddHousehold(t, app, 502, year)
@@ -148,7 +148,7 @@ func TestSessionResolver_AnyStatus_IncludesNonEnrolled(t *testing.T) {
 
 	resolver := NewSessionResolver(app)
 
-	enrolledOnly, err := resolver.GetPersonIDsForSession("1309514", year)
+	enrolledOnly, err := resolver.GetPersonIDsForSession("9309514", year)
 	if err != nil {
 		t.Fatalf("GetPersonIDsForSession: %v", err)
 	}
@@ -157,7 +157,7 @@ func TestSessionResolver_AnyStatus_IncludesNonEnrolled(t *testing.T) {
 			"must stay enrolled-only", enrolledOnly)
 	}
 
-	anyStatus, err := resolver.GetPersonIDsForSessionAnyStatus("1309514", year)
+	anyStatus, err := resolver.GetPersonIDsForSessionAnyStatus("9309514", year)
 	if err != nil {
 		t.Fatalf("GetPersonIDsForSessionAnyStatus: %v", err)
 	}
@@ -165,7 +165,7 @@ func TestSessionResolver_AnyStatus_IncludesNonEnrolled(t *testing.T) {
 		t.Errorf("GetPersonIDsForSessionAnyStatus = %v, want [601 602 603]", anyStatus)
 	}
 
-	enrolledHH, err := resolver.GetHouseholdIDsForSession("1309514", year)
+	enrolledHH, err := resolver.GetHouseholdIDsForSession("9309514", year)
 	if err != nil {
 		t.Fatalf("GetHouseholdIDsForSession: %v", err)
 	}
@@ -173,7 +173,7 @@ func TestSessionResolver_AnyStatus_IncludesNonEnrolled(t *testing.T) {
 		t.Errorf("GetHouseholdIDsForSession (enrolled-only) = %v, want [501]", enrolledHH)
 	}
 
-	anyStatusHH, err := resolver.GetHouseholdIDsForSessionAnyStatus("1309514", year)
+	anyStatusHH, err := resolver.GetHouseholdIDsForSessionAnyStatus("9309514", year)
 	if err != nil {
 		t.Fatalf("GetHouseholdIDsForSessionAnyStatus: %v", err)
 	}

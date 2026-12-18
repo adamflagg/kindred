@@ -36,7 +36,7 @@ def sample_sessions_2025() -> list[Mock]:
         create_mock_session(1001, "Session 2", 2025, "main"),
         create_mock_session(1002, "Session 3", 2025, "main"),
         create_mock_session(1003, "Session 4", 2025, "main"),
-        create_mock_session(1004, "Taste of Camp 1", 2025, "main"),
+        create_mock_session(1004, "Starter Camp 1", 2025, "main"),
     ]
 
 
@@ -47,7 +47,7 @@ def sample_sessions_2026() -> list[Mock]:
         create_mock_session(2001, "Session 2", 2026, "main"),
         create_mock_session(2002, "Session 3", 2026, "main"),
         create_mock_session(2003, "Session 4", 2026, "main"),
-        create_mock_session(2004, "Taste of Camp 1", 2026, "main"),
+        create_mock_session(2004, "Starter Camp 1", 2026, "main"),
         create_mock_session(2005, "Session 2a", 2026, "embedded"),
     ]
 
@@ -100,7 +100,7 @@ def sample_attendees_2026(sample_sessions_2026: list[Mock]) -> list[Mock]:
         create_mock_attendee(104, 2002, 2026),  # Noah in Session 3
         # New in 2026
         create_mock_attendee(201, 2001, 2026),  # Sophia in Session 2 (new)
-        create_mock_attendee(202, 2004, 2026),  # Jackson in Taste of Camp (new)
+        create_mock_attendee(202, 2004, 2026),  # Jackson in Starter Camp (new)
     ]
 
 
@@ -348,7 +348,7 @@ class TestRegistrationMetrics:
 
         Session 2 (2001): Emma, Sophia = 2
         Session 3 (2002): Liam, Noah = 2
-        Taste of Camp 1 (2004): Jackson = 1
+        Starter Camp 1 (2004): Jackson = 1
         """
         by_session: dict[int, int] = {}
         for attendee in sample_attendees_2026:
@@ -357,7 +357,7 @@ class TestRegistrationMetrics:
 
         assert by_session[2001] == 2  # Session 2
         assert by_session[2002] == 2  # Session 3
-        assert by_session[2004] == 1  # Taste of Camp
+        assert by_session[2004] == 1  # Starter Camp
 
     def test_new_vs_returning(
         self,
@@ -412,7 +412,7 @@ class TestRegistrationMetrics:
         """Test session length categorization using actual dates.
 
         Categories are now dynamically calculated from session dates:
-        - Taste of Camp (4 days) = 1-week
+        - Starter Camp (4 days) = 1-week
         - Session 2a embedded (14 days) = 2-week
         - Session 2, 3 main (21 days) = 3-week
         - Session 4 (14 days) = 2-week
@@ -421,8 +421,8 @@ class TestRegistrationMetrics:
 
         # Create sessions with realistic dates
         sessions_with_dates = [
-            # Taste of Camp: 4 days (Jun 15-18)
-            create_mock_session(2004, "Taste of Camp 1", 2026, "main", start_date="2026-06-15", end_date="2026-06-18"),
+            # Starter Camp: 4 days (Jun 15-18)
+            create_mock_session(2004, "Starter Camp 1", 2026, "main", start_date="2026-06-15", end_date="2026-06-18"),
             # Session 2a embedded: 14 days (Jun 15-28)
             create_mock_session(2005, "Session 2a", 2026, "embedded", start_date="2026-06-15", end_date="2026-06-28"),
             # Session 2 main: 21 days (Jun 15 - Jul 5)
@@ -436,7 +436,7 @@ class TestRegistrationMetrics:
         # Calculate categories from dates
         categories = {s.name: get_session_length_category(s.start_date, s.end_date) for s in sessions_with_dates}
 
-        assert categories["Taste of Camp 1"] == "1-week"
+        assert categories["Starter Camp 1"] == "1-week"
         assert categories["Session 2a"] == "2-week"
         assert categories["Session 2"] == "3-week"
         assert categories["Session 3"] == "3-week"
@@ -557,10 +557,10 @@ class TestDynamicSessionLengthCalculation:
     """
 
     def test_one_to_four_days_is_one_week(self) -> None:
-        """Test 1-4 day sessions are categorized as 1-week (Taste of Camp)."""
+        """Test 1-4 day sessions are categorized as 1-week (Starter Camp)."""
         from api.utils.session_metrics import get_session_length_category
 
-        # 4 days (e.g., Taste of Camp: May 25-28)
+        # 4 days (e.g., Starter Camp: May 25-28)
         assert get_session_length_category("2025-05-25", "2025-05-28") == "1-week"
         # 1 day
         assert get_session_length_category("2025-06-01", "2025-06-01") == "1-week"
@@ -2440,7 +2440,7 @@ class TestRetentionByPriorSession:
             102: ["Session 2", "Session 3"],  # Did both sessions
             103: ["Session 3"],
             104: ["Session 4"],
-            105: ["Taste of Camp"],
+            105: ["Starter Camp"],
         }
 
     def test_retention_by_prior_session_breakdown(self, prior_year_sessions: dict[int, list[str]]) -> None:
@@ -2471,9 +2471,9 @@ class TestRetentionByPriorSession:
         assert by_prior_session["Session 4"]["base"] == 1
         assert by_prior_session["Session 4"]["returned"] == 0
 
-        # Taste of Camp: 105 was enrolled. Did not return -> 0%
-        assert by_prior_session["Taste of Camp"]["base"] == 1
-        assert by_prior_session["Taste of Camp"]["returned"] == 0
+        # Starter Camp: 105 was enrolled. Did not return -> 0%
+        assert by_prior_session["Starter Camp"]["base"] == 1
+        assert by_prior_session["Starter Camp"]["returned"] == 0
 
 
 class TestDemographicBreakdownsNoLimit:

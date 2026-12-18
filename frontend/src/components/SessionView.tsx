@@ -497,7 +497,7 @@ export default function SessionView() {
                 <RequestReviewPanel
                   sessionId={selectedSessionCmId}
                   // Only AG children bundle into the parent's request review.
-                  // Embedded sub-sessions (Session 2a, Taste of Camp 2) are
+                  // Embedded sub-sessions (Session 2a, Starter Camp 2) are
                   // independent — they share the parent's start or end date
                   // (which is exactly why date-overlap classified them as
                   // embedded), but they're shorter programs with their own

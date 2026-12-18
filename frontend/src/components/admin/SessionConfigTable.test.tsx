@@ -40,7 +40,7 @@ function renderWithProviders(ui: React.ReactElement) {
 const mockSessions = [
   {
     cm_id: 1001,
-    name: 'Taste of Camp',
+    name: 'Starter Camp',
     session_type: 'main',
     start_date: '2026-06-10',
     year: 2026,
@@ -158,7 +158,7 @@ describe('SessionConfigTable', () => {
     renderWithProviders(<SessionConfigTable />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
       expect(screen.getByText('Session 2')).toBeInTheDocument()
       expect(screen.getByText('Session 2a')).toBeInTheDocument()
     })
@@ -204,7 +204,7 @@ describe('SessionConfigTable', () => {
     renderWithProviders(<SessionConfigTable />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     const selects = screen.getAllByRole('combobox')
@@ -224,7 +224,7 @@ describe('SessionConfigTable', () => {
     renderWithProviders(<SessionConfigTable />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     const inputs = screen.getAllByRole('spinbutton')
@@ -267,7 +267,7 @@ describe('SessionConfigTable', () => {
     renderWithProviders(<SessionConfigTable />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     expect(screen.queryByText(/save/i)).not.toBeInTheDocument()
@@ -289,7 +289,7 @@ describe('SessionConfigTable', () => {
     renderWithProviders(<SessionConfigTable />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     expect(screen.queryByText(/save/i)).not.toBeInTheDocument()
@@ -317,7 +317,7 @@ describe('SessionConfigTable', () => {
     renderWithProviders(<SessionConfigTable />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     // Change a grade value
@@ -346,7 +346,7 @@ describe('SessionConfigTable', () => {
     renderWithProviders(<SessionConfigTable />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     // In combined table: inputs[0] = threshold, then each row has
@@ -381,7 +381,7 @@ describe('SessionConfigTable', () => {
     renderWithProviders(<SessionConfigTable />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     // Change a grade value
@@ -416,7 +416,7 @@ describe('SessionConfigTable', () => {
     renderWithProviders(<SessionConfigTable />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     const selects = screen.getAllByRole('combobox')
@@ -446,7 +446,7 @@ describe('SessionConfigTable', () => {
     renderWithProviders(<SessionConfigTable />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     // Change budget value for first session
@@ -537,7 +537,7 @@ describe('SessionConfigTable', () => {
     renderWithProviders(<SessionConfigTable />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     const selects = screen.getAllByRole('combobox')
@@ -564,7 +564,7 @@ describe('SessionConfigTable', () => {
     renderWithProviders(<SessionConfigTable />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     // All number inputs (except threshold which defaults to 80) should be empty
@@ -588,7 +588,7 @@ describe('SessionConfigTable', () => {
     renderWithProviders(<SessionConfigTable />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     const thresholdInput = screen.getByLabelText(/limited.*threshold/i)
@@ -629,7 +629,7 @@ describe('SessionConfigTable', () => {
     renderWithProviders(<SessionConfigTable />)
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     const thresholdInput = screen.getByLabelText(/limited.*threshold/i)
@@ -676,7 +676,7 @@ describe('SessionConfigTable', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     // Make a change to trigger save button
@@ -707,7 +707,7 @@ describe('SessionConfigTable', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     // Re-make the change (rows were rebuilt from fresh data)
@@ -750,7 +750,7 @@ describe('SessionConfigTable', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     // Make a change
@@ -784,7 +784,7 @@ describe('SessionConfigTable', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+      expect(screen.getByText('Starter Camp')).toBeInTheDocument()
     })
 
     // Re-make the change (rows were rebuilt from fresh data)
@@ -825,7 +825,7 @@ describe('SessionConfigTable', () => {
         <SessionConfigTable />
       </QueryClientProvider>
     )
-    await waitFor(() => expect(screen.getByText('Taste of Camp')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Starter Camp')).toBeInTheDocument())
 
     const selects = screen.getAllByRole('combobox')
     await user.selectOptions(selects[0]!, '3')
@@ -860,7 +860,7 @@ describe('SessionConfigTable', () => {
         <SessionConfigTable />
       </QueryClientProvider>
     )
-    await waitFor(() => expect(screen.getByText('Taste of Camp')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Starter Camp')).toBeInTheDocument())
 
     const selects = screen.getAllByRole('combobox')
     await user.selectOptions(selects[0]!, '3')
@@ -927,7 +927,7 @@ describe('SessionConfigTable', () => {
       renderWithProviders(<SessionConfigTable />)
 
       await waitFor(() => {
-        expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+        expect(screen.getByText('Starter Camp')).toBeInTheDocument()
       })
 
       expect(document.getElementById('col-min-grade')).toHaveTextContent('Min Grade')
@@ -941,14 +941,14 @@ describe('SessionConfigTable', () => {
       renderWithProviders(<SessionConfigTable />)
 
       await waitFor(() => {
-        expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+        expect(screen.getByText('Starter Camp')).toBeInTheDocument()
       })
 
       const rowHeaders = screen.getAllByRole('rowheader')
       expect(rowHeaders.length).toBeGreaterThanOrEqual(5) // all 5 sessions
 
       // Check that each session name cell has an id
-      const tasteHeader = rowHeaders.find((h) => h.textContent === 'Taste of Camp')
+      const tasteHeader = rowHeaders.find((h) => h.textContent === 'Starter Camp')
       expect(tasteHeader).toBeDefined()
       expect(tasteHeader!.id).toBe('session-1001')
     })
@@ -957,11 +957,11 @@ describe('SessionConfigTable', () => {
       renderWithProviders(<SessionConfigTable />)
 
       await waitFor(() => {
-        expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+        expect(screen.getByText('Starter Camp')).toBeInTheDocument()
       })
 
       const selects = screen.getAllByRole('combobox')
-      // First two selects belong to first session (Taste of Camp, cm_id=1001)
+      // First two selects belong to first session (Starter Camp, cm_id=1001)
       expect(selects[0]).toHaveAttribute('aria-labelledby', 'session-1001 col-min-grade')
       expect(selects[1]).toHaveAttribute('aria-labelledby', 'session-1001 col-max-grade')
     })
@@ -970,12 +970,12 @@ describe('SessionConfigTable', () => {
       renderWithProviders(<SessionConfigTable />)
 
       await waitFor(() => {
-        expect(screen.getByText('Taste of Camp')).toBeInTheDocument()
+        expect(screen.getByText('Starter Camp')).toBeInTheDocument()
       })
 
       const inputs = screen.getAllByRole('spinbutton')
       // inputs[0] = threshold (has its own label), then per row: cap override, participant goal, session fee
-      // First row (Taste of Camp, cm_id=1001): inputs[1], inputs[2], inputs[3]
+      // First row (Starter Camp, cm_id=1001): inputs[1], inputs[2], inputs[3]
       expect(inputs[1]).toHaveAttribute('aria-labelledby', 'session-1001 col-cap-override')
       expect(inputs[2]).toHaveAttribute('aria-labelledby', 'session-1001 col-participant-goal')
       expect(inputs[3]).toHaveAttribute('aria-labelledby', 'session-1001 col-session-fee')

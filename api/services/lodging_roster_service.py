@@ -3358,7 +3358,7 @@ class LodgingRosterService:
         #
         # ⚠️ AN ENROLLED CHILD IS THE ONLY CAMPMINDER EVIDENCE OF A FAMILY
         # ATTENDING, and adult weekends are NOT a second kind. Men's and
-        # Women's Weekend and Divorce & Discovery are a different program that
+        # Women's Weekend and Renewal & Reflection are a different program that
         # enrols adults directly; ADULTS-ONLY FAMILY CAMP IS PAPER ONLY and
         # never reaches CampMinder. So for a family camp to be visible here at
         # all, a child had to register, which means a family-session attendee

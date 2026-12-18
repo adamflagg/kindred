@@ -25,7 +25,7 @@ const SESSIONS: IntakeSessionOut[] = [
   { session_cm_id: S4, name: 'Session 4', session_type: 'main', program_key: 'summer' },
   {
     session_cm_id: TASTE_1,
-    name: 'Taste of Camp 1',
+    name: 'Starter Camp 1',
     session_type: 'embedded',
     program_key: 'summer',
   },

@@ -392,9 +392,9 @@ class _SharedTeenFixtures:
         base_main = _dated_session(1001, "Session 2", "main", "2025-06-15", "2025-07-05")
         base_scit = _dated_session(1002, "SCIT", "scit", "2025-06-15", "2025-07-05")
         # 2026 compare: main session (defines window) + an OFF-SEASON scit
-        # (Feb L.A. trip) that does NOT overlap the summer window.
+        # (Feb city trip) that does NOT overlap the summer window.
         compare_main = _dated_session(2001, "Session 2", "main", "2026-06-15", "2026-07-05")
-        compare_offseason_scit = _dated_session(2002, "SCIT L.A. Trip", "scit", "2026-02-10", "2026-02-14")
+        compare_offseason_scit = _dated_session(2002, "SCIT City Trip", "scit", "2026-02-10", "2026-02-14")
 
         # Person 1: rising-12th (grade 11) summer SCIT teen, tracked under teen scope.
         # Returns ONLY to the off-season scit -> NOT a summer return.

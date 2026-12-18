@@ -43,7 +43,7 @@ from bunking.rbac.permissions import ALL_PERMISSIONS
 PRODUCTION_COLLECTION = "bunk_assignments"
 DRAFT_COLLECTION = "bunk_assignments_draft"
 
-SESSION_CM_ID = 1235404
+SESSION_CM_ID = 9235404
 YEAR = 2026
 PERSON_CM_ID = 60001
 BUNK_CM_ID = 4276

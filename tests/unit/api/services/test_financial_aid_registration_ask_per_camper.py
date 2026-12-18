@@ -119,8 +119,8 @@ def test_a_siblings_summer_form_makes_no_request_from_a_campers_own_amount(sessi
 
 
 def test_noahs_amount_beside_his_sisters_summer_form_and_an_unfiled_family_camp_makes_nothing() -> None:
-    """Noah's preview case: his sister filed summer, he entered $1,500 at Taste of Camp 1's registration and is also in
-    Family Camp 3, which nobody filed. No request (and not a silent $1,500 Taste of Camp 1 one), nothing unclear."""
+    """Noah's preview case: his sister filed summer, he entered $1,500 at Starter Camp 1's registration and is also in
+    Family Camp 3, which nobody filed. No request (and not a silent $1,500 Starter Camp 1 one), nothing unclear."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2")],
         [dated(EMMA, SESSION_2, OTHER_DAY), dated(NOAH, TASTE_1), dated(NOAH, FC3, OTHER_DAY)],
@@ -170,9 +170,9 @@ def test_family_camp_stays_filed_per_household() -> None:
 
 
 def test_an_unfiled_family_camp_registration_no_longer_makes_a_summer_ask_ambiguous() -> None:
-    """Emma's own summer form is on Session 2 (its request holds it). She is also in Taste of Camp 1 (open) and in
+    """Emma's own summer form is on Session 2 (its request holds it). She is also in Starter Camp 1 (open) and in
     Family Camp 3, which nobody filed. Only her filed summer bucket counts: one open registration, so her amount, typed
-    at Taste of Camp 1's registration, makes that request."""
+    at Starter Camp 1's registration, makes that request."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2")],
         [dated(EMMA, SESSION_2, "2026-10-01"), dated(EMMA, TASTE_1), dated(EMMA, FC3, OTHER_DAY)],
@@ -185,7 +185,7 @@ def test_an_unfiled_family_camp_registration_no_longer_makes_a_summer_ask_ambigu
 
 def test_an_unfiled_registration_the_same_day_still_leaves_the_ask_unclear() -> None:
     """Conservative, as for a held registration the same day: the amount was typed the day she registered for both
-    Taste of Camp 1 and the unfiled Family Camp 3, so which one it was for is a guess. No request; it is unclear."""
+    Starter Camp 1 and the unfiled Family Camp 3, so which one it was for is a guess. No request; it is unclear."""
     result = run(
         [summer(EMMA, JOHNSON, "Session 2")],
         [dated(EMMA, SESSION_2, "2026-10-01"), dated(EMMA, TASTE_1), dated(EMMA, FC3)],
@@ -201,7 +201,7 @@ def test_an_unfiled_registration_the_same_day_still_leaves_the_ask_unclear() -> 
 
 @pytest.mark.asyncio
 async def test_a_campers_own_summer_form_still_makes_the_request_from_registration_on_another_summer_session() -> None:
-    """A preview case: the camper's own form names Session 2, and the amount entered at Taste of Camp 1's registration
+    """A preview case: the camper's own form names Session 2, and the amount entered at Starter Camp 1's registration
     makes that session's request "from registration"."""
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2")]
@@ -229,7 +229,7 @@ async def test_intake_makes_no_request_from_a_campers_amount_beside_a_siblings_f
 
 
 def _noah_store() -> FakeAidStore:
-    """Noah's preview case: his sister Emma's own form files summer; Noah entered $1,500 at Taste of Camp 1's
+    """Noah's preview case: his sister Emma's own form files summer; Noah entered $1,500 at Starter Camp 1's
     registration and is also in Family Camp 3, which nobody filed."""
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2"), camper_asker(NOAH, 1500.0)]
@@ -273,7 +273,7 @@ async def test_noah_is_counted_on_registration_ask_only_and_not_on_today_or_the_
 @pytest.mark.asyncio
 async def test_a_camper_with_no_own_form_gets_no_needs_a_look_for_the_bucket_even_without_an_amount() -> None:
     """A rule-made request the old sibling reading made (Quest) still shows and still asks to be checked; staff can
-    cancel it. Noah's other summer session, Taste of Camp 1, is a session no form of his asked about: no look."""
+    cancel it. Noah's other summer session, Starter Camp 1, is a session no form of his asked about: no look."""
     store = make_store()
     store.fa_rows = [summer(EMMA, JOHNSON, "Session 2")]
     register(store, EMMA, JOHNSON, SESSION_2, day=OTHER_DAY)
@@ -339,7 +339,7 @@ async def test_a_camper_with_no_household_still_needs_a_look_for_their_own_forms
 
 @pytest.mark.asyncio
 async def test_only_a_gap_in_a_bucket_the_campers_own_form_covers_is_marked_as_needing_a_look() -> None:
-    """Noah's own row answers summer (Session 2); Emma's answers B*Mitzvah. His Taste of Camp 1 needs a look, his
+    """Noah's own row answers summer (Session 2); Emma's answers B*Mitzvah. His Starter Camp 1 needs a look, his
     B*Mitzvah does not (no form of his own covers it): What to do, the amber chip and Mark Reviewed read the flag."""
     store = make_store()
     store.fa_rows = [summer(NOAH, JOHNSON, "Session 2"), bmitzvah_form(EMMA)]

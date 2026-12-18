@@ -596,7 +596,7 @@ def _requests() -> list[Any]:
 
     return [
         request(REQ_EMMA, JOHNSON, EMMA, SUMMER_SESSION, 4000.0),
-        request(REQ_LIAM, GARCIA, LIAM, TASTE_SESSION, 1500.0, program_option_text="Taste of Camp 1"),
+        request(REQ_LIAM, GARCIA, LIAM, TASTE_SESSION, 1500.0, program_option_text="Starter Camp 1"),
         request(REQ_OLIVIA, CHEN, OLIVIA, SUMMER_SESSION, 3000.0),
         request(
             REQ_SAM,

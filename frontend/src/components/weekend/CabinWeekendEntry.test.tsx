@@ -33,7 +33,7 @@ function itemFixture(over: Partial<SessionAttributionQueueItem> = {}): SessionAt
     firstSeen: '2026-08-18 00:00:00.000Z',
     lastSeen: '2026-08-23 00:00:00.000Z',
     resolvedUnitNames: [],
-    candidates: [{ sessionCmId: 1309515, short: 'FC2', dateRange: '', isSuggested: true }],
+    candidates: [{ sessionCmId: 9309515, short: 'FC2', dateRange: '', isSuggested: true }],
     isStale: false,
     ...over,
   }
@@ -42,7 +42,7 @@ function itemFixture(over: Partial<SessionAttributionQueueItem> = {}): SessionAt
 function renderEntry(props: Partial<ComponentProps<typeof CabinWeekendEntry>> = {}) {
   return render(
     <MemoryRouter>
-      <CabinWeekendEntry sessionCmId={1309515} weekendLabel="FC2" canManage {...props} />
+      <CabinWeekendEntry sessionCmId={9309515} weekendLabel="FC2" canManage {...props} />
     </MemoryRouter>
   )
 }
@@ -85,11 +85,11 @@ describe('CabinWeekendEntry', () => {
       data: [
         itemFixture({
           id: 'q1',
-          candidates: [{ sessionCmId: 1309515, short: 'FC2', dateRange: '', isSuggested: true }],
+          candidates: [{ sessionCmId: 9309515, short: 'FC2', dateRange: '', isSuggested: true }],
         }),
         itemFixture({
           id: 'q2',
-          candidates: [{ sessionCmId: 1366768, short: 'RSC', dateRange: '', isSuggested: true }],
+          candidates: [{ sessionCmId: 9366768, short: 'RSC', dateRange: '', isSuggested: true }],
         }),
       ],
       items: [],

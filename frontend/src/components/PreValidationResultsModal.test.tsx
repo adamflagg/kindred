@@ -254,7 +254,7 @@ describe('PreValidationResultsModal — staff modal updates (D1-D5)', () => {
         flat: [],
       }),
     }
-    const sessionLookup = (cm: number) => (cm === 1000002 ? 'Pioneer Period' : 'Taste of Camp')
+    const sessionLookup = (cm: number) => (cm === 1000002 ? 'Pioneer Period' : 'Starter Camp')
 
     render(
       <PreValidationResultsModal

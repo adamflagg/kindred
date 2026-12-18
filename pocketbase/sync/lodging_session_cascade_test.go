@@ -41,7 +41,7 @@ func newCascadeProbeApp(t *testing.T, cascade bool) (app core.App, sessionID, as
 	}
 
 	sess := core.NewRecord(sessions)
-	sess.Set("cm_id", 1309514)
+	sess.Set("cm_id", 9309514)
 	sess.Set("year", 2025)
 	if err := app.Save(sess); err != nil {
 		t.Fatalf("save session: %v", err)
@@ -49,7 +49,7 @@ func newCascadeProbeApp(t *testing.T, cascade bool) (app core.App, sessionID, as
 
 	assign := core.NewRecord(placements)
 	assign.Set("session", sess.Id)
-	assign.Set("session_cm_id", 1309514)
+	assign.Set("session_cm_id", 9309514)
 	assign.Set("household_cm_id", 9001)
 	if err := app.Save(assign); err != nil {
 		t.Fatalf("save assignment: %v", err)
@@ -86,8 +86,8 @@ func TestSessionDeleteIsBlockedWhileAssignmentsExist(t *testing.T) {
 	if got.GetString("session") != sessionID {
 		t.Errorf("assignment.session = %q, want %q", got.GetString("session"), sessionID)
 	}
-	if got.GetInt("session_cm_id") != 1309514 {
-		t.Errorf("session_cm_id = %d, want 1309514", got.GetInt("session_cm_id"))
+	if got.GetInt("session_cm_id") != 9309514 {
+		t.Errorf("session_cm_id = %d, want 9309514", got.GetInt("session_cm_id"))
 	}
 }
 
@@ -128,13 +128,13 @@ func TestSessionCMIDSurvivesAcrossYears(t *testing.T) {
 	}
 	// The same program, two seasons apart.
 	revived := core.NewRecord(sessions)
-	revived.Set("cm_id", 1309514)
+	revived.Set("cm_id", 9309514)
 	revived.Set("year", 2027)
 	if saveErr := app.Save(revived); saveErr != nil {
 		t.Fatalf("save revived session: %v", saveErr)
 	}
 
-	rows, err := app.FindRecordsByFilter("camp_sessions", "cm_id = 1309514", "year", 0, 0)
+	rows, err := app.FindRecordsByFilter("camp_sessions", "cm_id = 9309514", "year", 0, 0)
 	if err != nil {
 		t.Fatalf("find by cm_id: %v", err)
 	}

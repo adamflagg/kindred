@@ -40,7 +40,7 @@ function row(over: Partial<ApiTodaySessionRow>): ApiTodaySessionRow {
 
 const TOC = row({
   session_cm_id: 1000901,
-  session_name: 'Taste of Camp',
+  session_name: 'Starter Camp',
   session_type: 'embedded',
   enrolled: 109,
   waitlisted: 6,
@@ -124,7 +124,7 @@ describe('fillGroups', () => {
 
 describe('scopeRows', () => {
   it('lists the sessions as they come', () => {
-    expect(scopeRows([TOC, S2], false).map((r) => r.name)).toEqual(['Taste of Camp', 'Session 2'])
+    expect(scopeRows([TOC, S2], false).map((r) => r.name)).toEqual(['Starter Camp', 'Session 2'])
   })
 
   it('one session splits into its cabin groups, each goal set per session', () => {
@@ -303,12 +303,12 @@ describe('todayNotes', () => {
   })
 })
 
-// PR 8b: 2026's Taste of Camp 2 (58) and Session 2b (66) fold into 2026 Session 2 (268), as the signed-off mock
+// PR 8b: 2026's Starter Camp 2 (58) and Session 2b (66) fold into 2026 Session 2 (268), as the signed-off mock
 const S2_FOLDED = row({
   prior: 392,
   prior_parts: [
     { name: 'Session 2', prior: 268 },
-    { name: 'Taste of Camp 2', prior: 58 },
+    { name: 'Starter Camp 2', prior: 58 },
     { name: 'Session 2b', prior: 66 },
   ],
   parts: [
@@ -320,7 +320,7 @@ const S2_FOLDED = row({
       prior: 193,
       prior_parts: [
         { name: 'Session 2', prior: 130 },
-        { name: 'Taste of Camp 2', prior: 30 },
+        { name: 'Starter Camp 2', prior: 30 },
         { name: 'Session 2b', prior: 33 },
       ],
     },
@@ -332,7 +332,7 @@ const S2_FOLDED = row({
       prior: 187,
       prior_parts: [
         { name: 'Session 2', prior: 126 },
-        { name: 'Taste of Camp 2', prior: 28 },
+        { name: 'Starter Camp 2', prior: 28 },
         { name: 'Session 2b', prior: 33 },
       ],
     },
@@ -352,7 +352,7 @@ describe('the embedded add (#15, #50)', () => {
     expect(total.prior).toBe(104 + 392)
     expect(total.priorParts).toEqual([
       { name: '2 matched sessions', prior: 104 + 268 },
-      { name: 'Taste of Camp 2', prior: 58 },
+      { name: 'Starter Camp 2', prior: 58 },
       { name: 'Session 2b', prior: 66 },
     ])
   })
@@ -362,7 +362,7 @@ describe('the embedded add (#15, #50)', () => {
     expect(total.prior).toBe(193 + 187 + 12)
     expect(total.priorParts).toEqual([
       { name: 'Session 2', prior: 130 + 126 + 12 },
-      { name: 'Taste of Camp 2', prior: 58 },
+      { name: 'Starter Camp 2', prior: 58 },
       { name: 'Session 2b', prior: 66 },
     ])
   })
@@ -377,10 +377,10 @@ describe('the embedded add (#15, #50)', () => {
 
   it('a folded session drops a leading "Session " (wording A: "2b"); the main session keeps its name', () => {
     expect(foldName('Session 2b')).toBe('2b')
-    expect(foldName('Taste of Camp 2')).toBe('Taste of Camp 2')
+    expect(foldName('Starter Camp 2')).toBe('Starter Camp 2')
     expect(foldedLine(S2_FOLDED.prior_parts ?? [])).toEqual([
       ['Session 2', 268],
-      ['Taste of Camp 2', 58],
+      ['Starter Camp 2', 58],
       ['2b', 66],
     ])
   })

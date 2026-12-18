@@ -35,8 +35,8 @@ function itemFixture(over: Partial<SessionAttributionQueueItem> = {}): SessionAt
     lastSeen: '2026-08-23 00:00:00.000Z',
     resolvedUnitNames: [],
     candidates: [
-      { sessionCmId: 1309515, short: 'FC2', dateRange: '', isSuggested: true },
-      { sessionCmId: 1309519, short: 'FC6', dateRange: '', isSuggested: false },
+      { sessionCmId: 9309515, short: 'FC2', dateRange: '', isSuggested: true },
+      { sessionCmId: 9309519, short: 'FC6', dateRange: '', isSuggested: false },
     ],
     isStale: false,
     ...over,
@@ -62,7 +62,7 @@ function renderModal(over: Partial<ComponentProps<typeof CabinWeekendModal>> = {
       <CabinWeekendModal
         isOpen
         onClose={vi.fn()}
-        weekendCmId={1309515}
+        weekendCmId={9309515}
         weekendLabel="FC2"
         {...over}
       />
@@ -79,12 +79,12 @@ describe('CabinWeekendModal', () => {
         itemFixture({
           id: 'q1',
           rawValue: 'Ridge I',
-          candidates: [{ sessionCmId: 1309515, short: 'FC2', dateRange: '', isSuggested: true }],
+          candidates: [{ sessionCmId: 9309515, short: 'FC2', dateRange: '', isSuggested: true }],
         }),
         itemFixture({
           id: 'q2',
           rawValue: 'River C',
-          candidates: [{ sessionCmId: 1366768, short: 'RSC', dateRange: '', isSuggested: true }],
+          candidates: [{ sessionCmId: 9366768, short: 'RSC', dateRange: '', isSuggested: true }],
         }),
       ],
       items: [],
@@ -133,7 +133,7 @@ describe('CabinWeekendModal', () => {
         itemFixture({
           id: 'q2',
           rawValue: 'River C',
-          candidates: [{ sessionCmId: 1366768, short: 'RSC', dateRange: '', isSuggested: true }],
+          candidates: [{ sessionCmId: 9366768, short: 'RSC', dateRange: '', isSuggested: true }],
         }),
       ],
       items: [],
@@ -163,7 +163,7 @@ describe('CabinWeekendModal', () => {
 
     await user.click(screen.getByRole('button', { name: /This is FC2/ }))
 
-    expect(confirm).toHaveBeenCalledWith(item, 1309515)
+    expect(confirm).toHaveBeenCalledWith(item, 9309515)
   })
 
   it('closes on Done', async () => {

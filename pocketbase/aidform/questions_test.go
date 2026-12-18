@@ -126,7 +126,7 @@ func TestChoiceStartDate(t *testing.T) {
 		want  string
 	}{
 		{"Family Camp 1: Memorial Day Weekend (May 28- 31)", "2027-05-28"},
-		{"Family Camp 2: Keshet LGBTQ+ Weekend (August 19 - 22)", "2027-08-19"},
+		{"Family Camp 2: Pride LGBTQ+ Weekend (August 19 - 22)", "2027-08-19"},
 		{"Family Camp 3 (August 26 - 29)", "2027-08-26"},
 		{"Family Camp 4: Labor Day Weekend (September 3 - 6)", "2027-09-03"},
 		{"Prospective Families Weekend (September 24 - 26)", "2027-09-24"},

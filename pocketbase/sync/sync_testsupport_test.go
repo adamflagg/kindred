@@ -15,9 +15,9 @@ import (
 // session's cm id is now asserted as often as its PB record id -- and the two
 // disagreeing is exactly the bug the durable key exists to prevent.
 const (
-	cmIDFamilyCamp1  = 1309514
-	cmIDFamilyCamp6  = 1309519
-	cmIDWinterFamily = 1354939
+	cmIDFamilyCamp1  = 9309514
+	cmIDFamilyCamp6  = 9309519
+	cmIDWinterFamily = 9354939
 )
 
 // testSessionStart / testSessionEnd are a generic weekend window, shared by

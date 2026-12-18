@@ -74,7 +74,7 @@ Key Fields:
 - `is_active`: Whether currently offered
 
 Session Types:
-- **Taste of Camp**: 1-week introductory session for new campers
+- **Starter Camp**: 1-week introductory session for new campers
 - **Main Sessions** (2, 3, 4): Full multi-week summer sessions
 - **Embedded Sessions** (2a, 2b, 3a): Partial turnover periods where some campers stay, others change
 - **All-Gender Sessions**: Parallel sessions using only AG-prefixed bunks

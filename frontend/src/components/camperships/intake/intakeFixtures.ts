@@ -26,8 +26,8 @@ export const SESSIONS: IntakeSessionOut[] = [
   { session_cm_id: S2, name: 'Session 2', session_type: 'main', program_key: 'summer' },
   { session_cm_id: S3, name: 'Session 3', session_type: 'main', program_key: 'summer' },
   { session_cm_id: S4, name: 'Session 4', session_type: 'main', program_key: 'summer' },
-  { session_cm_id: T1, name: 'Taste of Camp 1', session_type: 'embedded', program_key: 'summer' },
-  { session_cm_id: T2, name: 'Taste of Camp 2', session_type: 'embedded', program_key: 'summer' },
+  { session_cm_id: T1, name: 'Starter Camp 1', session_type: 'embedded', program_key: 'summer' },
+  { session_cm_id: T2, name: 'Starter Camp 2', session_type: 'embedded', program_key: 'summer' },
   {
     session_cm_id: TLI,
     name: 'Teen Leadership Institute',

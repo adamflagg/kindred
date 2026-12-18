@@ -72,7 +72,7 @@ def sample_sessions() -> dict[int, Mock]:
     """Sample sessions for 2026 with various lengths."""
     return {
         # 1-week session (7 days: June 15-21)
-        1001: create_mock_session(1001, "Taste of Camp", 2026, "main", "2026-06-15", "2026-06-21"),
+        1001: create_mock_session(1001, "Starter Camp", 2026, "main", "2026-06-15", "2026-06-21"),
         # 2-week session (14 days: June 15-28)
         1002: create_mock_session(1002, "Session 2a", 2026, "embedded", "2026-06-15", "2026-06-28"),
         # 3-week session (21 days: June 15 - July 5)

@@ -217,7 +217,7 @@ describe('Requests › Form intake', () => {
     expect(within(tli).getByText('✓')).toBeInTheDocument()
     expect(within(tli).getByText('request')).toBeInTheDocument()
     // A chip's amount keeps its gap from the word: a leading plain space collapses at the start of a flex item
-    // ("request$585" in the preview), so it is a no-break space.
+    // ("request$600" in the preview), so it is a no-break space.
     const amounts = within(rowOf('Ava Chen-Okafor'))
       .getAllByText(/^\s*\$[\d,]+$/)
       .filter((e) => e.closest('[data-session-line]') !== null)
@@ -568,7 +568,7 @@ describe('B4: a button that does it, right here', () => {
     enrolled_session_cm_ids: [],
     became: [
       became({ request_id: 'reqliams300001', session_cm_id: S3_, ask: 2000 }),
-      became({ request_id: 'reqliamtwr0001', program_key: 'twr', session_cm_id: TWR, ask: 585 }),
+      became({ request_id: 'reqliamtwr0001', program_key: 'twr', session_cm_id: TWR, ask: 600 }),
     ],
     left_sessions: [
       { session_cm_id: S3_, status: 'not_registered', on: null, request_id: 'reqliams300001' },
