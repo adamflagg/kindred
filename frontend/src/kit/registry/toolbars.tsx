@@ -7,6 +7,7 @@ import {
   type ToolbarRowVariant,
   type ToolbarTextVariant,
 } from '../ToolbarParts'
+import { ToolbarSearch, type ToolbarSearchVariant } from '../ToolbarSearch'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -502,6 +503,108 @@ const PILL_ENTRIES: KitEntry[] = [
   ),
 ]
 
+const SEARCHES: ReadonlyArray<
+  readonly [ToolbarSearchVariant, readonly string[], readonly string[], string]
+> = [
+  [
+    'hero',
+    ['frontend/src/components/CampersView.tsx'],
+    ['toolbar.search-hero-unpaired-clear', 'toolbar.search-config'],
+    'Campers hero search: white box on the forest band, paired dark clear button',
+  ],
+  [
+    'heroUnpairedClear',
+    ['frontend/src/components/AllCampersView.tsx'],
+    ['toolbar.search-hero', 'toolbar.search-config'],
+    'All-campers hero search: same box, clear button without dark: partners (kept as today)',
+  ],
+  [
+    'requests',
+    ['frontend/src/components/RequestReviewPanel.tsx'],
+    ['toolbar.search-drill-down', 'toolbar.search-audit'],
+    'Requests panel search on the input-lodge look',
+  ],
+  [
+    'audit',
+    ['frontend/src/components/admin/audit/AuditLogTab.tsx'],
+    ['toolbar.search-drill-down', 'toolbar.search-users'],
+    'Audit log search: muted box, glyph top-aligned',
+  ],
+  [
+    'users',
+    ['frontend/src/components/admin/users/UsersTable.tsx'],
+    ['toolbar.search-audit', 'toolbar.search-drill-down'],
+    'Users search: 34px high, 15rem wide',
+  ],
+  [
+    'drillDown',
+    ['frontend/src/components/metrics/DrillDownModal.tsx'],
+    ['toolbar.search-audit', 'toolbar.search-requests'],
+    'Drill-down modal search',
+  ],
+  [
+    'parse',
+    ['frontend/src/components/debug/ParseAnalysisFilters.tsx'],
+    ['toolbar.search-pipeline', 'toolbar.search-config'],
+    'Parse analysis search: bark border, rounded-xl, with clear button',
+  ],
+  [
+    'pipeline',
+    ['frontend/src/components/pipeline-debug/PipelineBatchList.tsx'],
+    ['toolbar.search-parse', 'toolbar.search-kit-fixed'],
+    'Pipeline batch search: compact xs box',
+  ],
+  [
+    'config',
+    ['frontend/src/components/admin/ConfigTab.tsx'],
+    ['toolbar.search-hero', 'toolbar.search-parse'],
+    'Config tab search: large muted box with clear button',
+  ],
+  [
+    'canonical',
+    ['frontend/src/components/admin/geo/CanonicalReferenceList.tsx'],
+    ['toolbar.search-drill-down', 'toolbar.search-aliases'],
+    'Canonical list search: the module passes the glyph (Search while typing, Compass when empty)',
+  ],
+  [
+    'aliases',
+    ['frontend/src/components/admin/lodging/LodgingAliasesPanel.tsx'],
+    ['toolbar.search-canonical', 'toolbar.search-drill-down'],
+    'Lodging aliases filter: FIELD_INLINE restated, narrower',
+  ],
+  [
+    'kitForm',
+    ['frontend/src/components/camperships/season/HistoryFilters.tsx'],
+    ['toolbar.search-kit-fixed', 'toolbar.search-pipeline'],
+    'Camperships history search: a form carrying the grid search look',
+  ],
+  [
+    'kitFixed',
+    ['frontend/src/components/camperships/intake/FindUnlistedPanel.tsx'],
+    ['toolbar.search-kit-form', 'toolbar.search-pipeline'],
+    'Camperships find-unlisted search: 220px box with the grid search look',
+  ],
+]
+
+const SEARCH_ENTRIES: KitEntry[] = SEARCHES.map(([variant, origin, nearest, note]) =>
+  make(
+    `toolbar.search-${kebab(variant)}`,
+    'ToolbarSearch',
+    variant,
+    'provisional',
+    [...origin],
+    [...nearest],
+    note,
+    () => (
+      <ToolbarSearch
+        variant={variant}
+        placeholder="Search"
+        glyph={variant === 'canonical' ? <span>?</span> : undefined}
+      />
+    )
+  )
+)
+
 export const entries: KitEntry[] = [
   make(
     'toolbar.status',
@@ -595,6 +698,7 @@ export const entries: KitEntry[] = [
   ...TEXT_ENTRIES,
   ...DIVIDER_ENTRIES,
   ...PILL_ENTRIES,
+  ...SEARCH_ENTRIES,
 ]
 
 export const captured: readonly KitFamily[] = []
