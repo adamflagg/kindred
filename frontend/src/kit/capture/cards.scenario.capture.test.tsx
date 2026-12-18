@@ -6,7 +6,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
-import ScenarioComparisonPage from '../../pages/ScenarioComparisonPage'
+import ScenarioComparisonPage, { CamperPill } from '../../pages/ScenarioComparisonPage'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 
@@ -140,5 +140,46 @@ describe('card surfaces: scenario comparison', () => {
       .find((el) => el !== null)
     if (!card) throw new Error('bunk comparison card not found')
     expectFixture('card', 'scenario-comparison-page-1385', normalisedOuterHtml(card))
+  })
+  describe('camper pill', () => {
+    const ava = {
+      personId: 'p1',
+      personCmId: 1,
+      name: 'Ava Martinez',
+      firstName: 'Ava',
+      lastName: 'Martinez',
+      age: 11,
+      grade: 5,
+      gender: 'female',
+      bunkId: 'b1',
+      bunkName: 'G-1',
+      bunkPlanId: 'plan1',
+    }
+    const group = { id: 'g1', name: 'Pals', color: '#aa3366', memberCmIds: [1] }
+    const byId = new Map([[1, ava]])
+    const cases = [
+      ['unchanged', undefined, undefined],
+      ['moved-in', 'G-2', undefined],
+      ['moved-out', undefined, 'G-3'],
+    ] as const
+    for (const [status, origin, destination] of cases) {
+      it(`card-camper-pill-${status}`, () => {
+        render(
+          <CamperPill
+            camper={ava}
+            status={status}
+            origin={origin}
+            destination={destination}
+            group={group}
+            camperById={byId}
+          />
+        )
+        expectFixture(
+          'card',
+          `scenario-comparison-page-1526-${status}`,
+          normalisedOuterHtml(screen.getByTestId('camper-pill'))
+        )
+      })
+    }
   })
 })
