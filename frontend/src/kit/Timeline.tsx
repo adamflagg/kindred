@@ -92,18 +92,27 @@ export function TimelineRail({
 
 export function TimelineDot({
   tone,
+  dimmed,
   className,
   col,
 }: {
   readonly tone: TimelineDotTone
+  /**
+   * The journey grid's past-row dim. Given (true or false), it takes a slot after
+   * `rounded-full`, as JourneyRows wrote it; omitted, there is no slot (the household rail).
+   */
+  readonly dimmed?: boolean
+  /** Placement only (the household rail's `flex-shrink-0`), before `rounded-full`. */
   readonly className?: string
   /** Rendered as `data-col` (a test query handle). */
   readonly col?: string
 }) {
+  const place = className !== undefined ? `${className} ` : ''
+  const dim = dimmed === undefined ? '' : `${dimmed ? 'opacity-75' : ''} `
   return (
     <div
       {...(col !== undefined ? { 'data-col': col } : {})}
-      className={`relative z-10 h-3 w-3 ${className !== undefined ? `${className} ` : ''}rounded-full ${DOT_TONE[tone]}`}
+      className={`relative z-10 h-3 w-3 ${place}rounded-full ${dim}${DOT_TONE[tone]}`}
     />
   )
 }
@@ -126,7 +135,7 @@ export function TimelineGrid({
             <Fragment key={row.key}>
               <TimelineDot
                 col="dot"
-                className={dim}
+                dimmed={!row.isCurrentYear}
                 tone={row.isCurrentYear ? (row.status ? 'flagged' : 'current') : sz.pastDot}
               />
 

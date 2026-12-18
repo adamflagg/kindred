@@ -85,6 +85,29 @@ describe('Timeline', () => {
     expect(el.getAttribute('data-col')).toBe('dot')
   })
 
+  // Raw innerHTML goldens (FamilyDetailsPanel's) compare the class attribute verbatim,
+  // so each origin's token order, and JourneyRows' empty-dim double space, is kept.
+  it.each<[string, Parameters<typeof TimelineDot>[0], string]>([
+    [
+      'journey past row',
+      { tone: 'pastCompact', dimmed: true },
+      'relative z-10 h-3 w-3 rounded-full opacity-75 bg-forest-300 dark:bg-forest-700',
+    ],
+    [
+      'journey current row',
+      { tone: 'current', dimmed: false },
+      'relative z-10 h-3 w-3 rounded-full  bg-forest-600 ring-forest-100 dark:ring-forest-900 ring-2',
+    ],
+    [
+      'household row',
+      { tone: 'pastFull', className: 'flex-shrink-0' },
+      'relative z-10 h-3 w-3 flex-shrink-0 rounded-full bg-forest-400 dark:bg-forest-600',
+    ],
+  ])('dot: %s keeps its origin class string verbatim', (_name, props, exact) => {
+    const { container } = render(<TimelineDot {...props} />)
+    expect(container.firstElementChild!.getAttribute('class')).toBe(exact)
+  })
+
   it('dot: no data-col unless asked, extra class passes through', () => {
     const { container } = render(<TimelineDot tone="current" className="flex-shrink-0" />)
     const el = container.firstElementChild!

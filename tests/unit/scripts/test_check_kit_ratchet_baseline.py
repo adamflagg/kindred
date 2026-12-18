@@ -250,6 +250,9 @@ def test_details_kbd_and_dl_join_against_a_base_that_predates_them(tmp_path: Pat
 
 def test_a_raised_details_kbd_or_dl_total_fails(tmp_path: Path) -> None:
     for measure in ("nativeDetails", "rawKbd", "rawDl"):
-        result = _run(tmp_path, _baseline(**{measure: {"a.tsx": 1}}), _baseline(**{measure: {"a.tsx": 2}}))
+        base, head = _baseline(), _baseline()
+        base[measure] = {"a.tsx": 1}
+        head[measure] = {"a.tsx": 2}
+        result = _run(tmp_path, base, head)
         assert result.returncode == 1, measure
         assert measure in result.stdout
