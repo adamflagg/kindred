@@ -12,6 +12,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { X, Search } from 'lucide-react'
+import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
 import { useSearchPersons } from '../../hooks/useSearchPersons'
 import { useOriginalRequestsByCamper } from '../../hooks/useOriginalRequestsByCamper'
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
@@ -207,19 +208,16 @@ export function NewTraceModal({
         </div>
 
         {/* Tabs */}
-        <div className="border-bark-200 dark:border-bark-700 flex border-b px-6">
+        <div className={PAGE_TAB_BAR['underline-amber']}>
           {tabs.map((label, i) => (
-            <button
+            <PageTab
               key={label}
+              look="underline-amber"
+              active={activeTab === i}
               onClick={() => setActiveTab(i)}
-              className={`px-4 py-2 text-sm font-medium transition-colors ${
-                activeTab === i
-                  ? 'border-b-2 border-amber-500 text-amber-700 dark:text-amber-400'
-                  : 'text-bark-500 hover:text-bark-700 dark:text-bark-400 dark:hover:text-bark-200'
-              }`}
             >
               {label}
-            </button>
+            </PageTab>
           ))}
         </div>
 

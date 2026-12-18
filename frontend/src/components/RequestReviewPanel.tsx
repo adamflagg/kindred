@@ -70,6 +70,7 @@ import {
 import type { SortColumn } from './requestSort'
 import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnHeader'
 import { LoadingBlock } from '../kit/States'
+import { SwitchButton } from '../kit/SwitchButton'
 
 export default function RequestReviewPanel({
   sessionId,
@@ -1061,8 +1062,10 @@ export default function RequestReviewPanel({
               {['pending', 'declined', 'resolved'].map((status) => {
                 const isSelected = filters.statuses.includes(status)
                 return (
-                  <button
+                  <SwitchButton
                     key={status}
+                    look="check-caps"
+                    on={isSelected}
                     onClick={() => {
                       setFilters((prev) => ({
                         ...prev,
@@ -1072,16 +1075,9 @@ export default function RequestReviewPanel({
                       }))
                     }}
                     aria-pressed={isSelected}
-                    className={clsx(
-                      'rounded-full border px-3 py-1 text-xs font-medium capitalize transition-all',
-                      isSelected
-                        ? 'bg-forest-100 dark:bg-forest-900/50 text-forest-800 dark:text-forest-200 border-forest-300 dark:border-forest-700'
-                        : 'text-muted-foreground border-border hover:border-forest-300 dark:hover:border-forest-700 hover:text-foreground bg-transparent'
-                    )}
                   >
-                    {isSelected && <CheckCircle className="mr-1 inline h-3 w-3" />}
                     {status}
-                  </button>
+                  </SwitchButton>
                 )
               })}
             </div>
@@ -1092,8 +1088,10 @@ export default function RequestReviewPanel({
               {requestTypes.map((type) => {
                 const isSelected = filters.requestTypes.includes(type)
                 return (
-                  <button
+                  <SwitchButton
                     key={type}
+                    look="check"
+                    on={isSelected}
                     onClick={() => {
                       setFilters((prev) => ({
                         ...prev,
@@ -1103,16 +1101,9 @@ export default function RequestReviewPanel({
                       }))
                     }}
                     aria-pressed={isSelected}
-                    className={clsx(
-                      'rounded-full border px-3 py-1 text-xs font-medium transition-all',
-                      isSelected
-                        ? 'bg-forest-100 dark:bg-forest-900/50 text-forest-800 dark:text-forest-200 border-forest-300 dark:border-forest-700'
-                        : 'text-muted-foreground border-border hover:border-forest-300 dark:hover:border-forest-700 hover:text-foreground bg-transparent'
-                    )}
                   >
-                    {isSelected && <CheckCircle className="mr-1 inline h-3 w-3" />}
                     {getRequestTypeLabel(type)}
-                  </button>
+                  </SwitchButton>
                 )
               })}
             </div>

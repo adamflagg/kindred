@@ -17,6 +17,7 @@ import {
   Sparkles,
   User,
 } from 'lucide-react'
+import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
 import { ParseIntentCard } from './ParseIntentCard'
 import { formatSourceField } from './types'
 import type {
@@ -50,37 +51,27 @@ function SourceToggle({
   onChange: (mode: SourceViewMode) => void
 }) {
   return (
-    <div className="bg-bark-100 dark:bg-bark-800 inline-flex rounded-lg p-0.5">
-      <button
+    <div className={SWITCH_WELL.bark}>
+      <SwitchButton
+        look="tone-amber"
+        on={viewMode === 'debug'}
+        icon={FlaskConical}
         type="button"
         onClick={() => onChange('debug')}
         disabled={!hasDebug}
-        className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[10px] font-semibold transition-all ${
-          viewMode === 'debug'
-            ? 'bg-amber-100 text-amber-700 shadow-sm dark:bg-amber-900/60 dark:text-amber-400'
-            : hasDebug
-              ? 'text-bark-500 dark:text-bark-400 hover:text-amber-600 dark:hover:text-amber-400'
-              : 'text-bark-300 dark:text-bark-600 cursor-not-allowed opacity-50'
-        } `}
       >
-        <FlaskConical className="h-3 w-3" />
         Debug
-      </button>
-      <button
+      </SwitchButton>
+      <SwitchButton
+        look="tone-forest"
+        on={viewMode === 'production'}
+        icon={Database}
         type="button"
         onClick={() => onChange('production')}
         disabled={!hasProduction}
-        className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[10px] font-semibold transition-all ${
-          viewMode === 'production'
-            ? 'bg-forest-100 text-forest-700 dark:bg-forest-900/60 dark:text-forest-400 shadow-sm'
-            : hasProduction
-              ? 'text-bark-500 dark:text-bark-400 hover:text-forest-600 dark:hover:text-forest-400'
-              : 'text-bark-300 dark:text-bark-600 cursor-not-allowed opacity-50'
-        } `}
       >
-        <Database className="h-3 w-3" />
         Prod
-      </button>
+      </SwitchButton>
     </div>
   )
 }

@@ -5,6 +5,8 @@
  * Used by Phase2Detail and Phase3Detail.
  */
 
+import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
+
 interface IntentTabsProps<T extends { target_name: string }> {
   items: T[]
   activeTab: number
@@ -19,22 +21,19 @@ export function IntentTabs<T extends { target_name: string }>({
   if (items.length <= 1) return null
 
   return (
-    <div className="border-border flex gap-1 border-b">
+    <div className={PAGE_TAB_BAR['underline-blue']}>
       {items.map((item, idx) => (
-        <button
+        <PageTab
           key={idx}
+          look="underline-blue"
+          active={activeTab === idx}
           onClick={() => onTabChange(idx)}
           role="tab"
           aria-label={item.target_name}
           aria-selected={activeTab === idx}
-          className={`border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
-            activeTab === idx
-              ? 'border-blue-500 text-blue-700 dark:text-blue-400'
-              : 'text-muted-foreground hover:text-foreground border-transparent'
-          }`}
         >
           {item.target_name}
-        </button>
+        </PageTab>
       ))}
     </div>
   )

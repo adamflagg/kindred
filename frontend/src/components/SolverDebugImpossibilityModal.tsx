@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal } from '../kit/Modal'
 import { SortableColumnHeader } from '../kit/SortableColumnHeader'
+import { SwitchButton } from '../kit/SwitchButton'
 import type { ImpossibilityReport, ImpossibilityReportItem } from '../services/solver'
 import { CamperNameButton } from './impossibility/CamperNameButton'
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'
@@ -116,19 +117,16 @@ function FilterChip({
   onClick: () => void
 }) {
   return (
-    <button
+    <SwitchButton
+      look="stone"
+      on={active}
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={
-        active
-          ? 'rounded-full border border-stone-900 bg-stone-900 px-3 py-0.5 font-sans text-xs font-medium text-white'
-          : 'rounded-full border border-stone-300 bg-white px-3 py-0.5 font-sans text-xs font-medium text-stone-700 hover:bg-stone-50'
-      }
+      count={count}
     >
       {label}
-      <span className="ml-1.5 tabular-nums opacity-65">{count}</span>
-    </button>
+    </SwitchButton>
   )
 }
 
