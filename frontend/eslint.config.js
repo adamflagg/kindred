@@ -132,6 +132,12 @@ export default tseslint.config(
     },
   },
 
+  // Registry files are data (entries + specimens), never hot-reloaded as components
+  {
+    files: ['src/kit/registry/*.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
+
   // Test file overrides - non-null assertions are idiomatic in tests
   {
     files: ['**/*.test.{ts,tsx}', '**/__tests__/**'],

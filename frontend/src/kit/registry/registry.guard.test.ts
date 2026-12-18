@@ -46,8 +46,10 @@ describe('kit registry guard', () => {
     expect(COMPONENT_EXPORTS.size).toBeGreaterThanOrEqual(46)
   })
 
-  // Switched on in Task 2, once the seed exists.
-  it.todo('has an entry for every kit component export')
+  it('has an entry for every kit component export', () => {
+    const covered = new Set(KIT_REGISTRY.map((e) => e.export))
+    expect([...COMPONENT_EXPORTS].filter((n) => !covered.has(n)).sort()).toEqual([])
+  })
 
   it('names a real kit export in every entry', () => {
     expect(KIT_REGISTRY.filter((e) => !ALL_EXPORTS.has(e.export)).map((e) => e.id)).toEqual([])
