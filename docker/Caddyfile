@@ -196,6 +196,9 @@
 	# Health check (standard path for load balancers)
 	handle /health {
 		import no_store
+		# The API speaks plain request/response only; never pass a connection
+		# upgrade through to it.
+		request_header -Upgrade
 		reverse_proxy {$API_HOST:api}:8000
 	}
 
@@ -208,6 +211,9 @@
 	# FastAPI catch-all for /api/* (solver, scenarios, validation, social-graph, config, etc.)
 	handle /api/* {
 		import no_store
+		# The API speaks plain request/response only; never pass a connection
+		# upgrade through to it.
+		request_header -Upgrade
 		reverse_proxy {$API_HOST:api}:8000
 	}
 

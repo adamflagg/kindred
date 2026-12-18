@@ -448,6 +448,7 @@ jobs:
             # The behavioural check of docker/Caddyfile's superuser-API gate
             # (the `Caddy superuser API gate` step) -- a real input of the job.
             - 'scripts/ci/probe-caddy-superuser-gate.sh'
+            - 'scripts/ci/probe-caddy-api-upgrade.sh'
             # The behavioural check of docker/Caddyfile's Cache-Control policy
             # (the `Caddy cache headers` step) -- also reads frontend/public.
             - 'scripts/ci/probe-caddy-cache-headers.sh'
@@ -1195,6 +1196,12 @@ jobs:
     # at the Traefik layer. No bind mount: the script `docker cp`s the file in.
     - name: Caddy superuser API gate
       run: bash scripts/ci/probe-caddy-superuser-gate.sh
+
+    # Behavioural check that docker/Caddyfile never forwards an Upgrade header
+    # to the API upstream, against a stand-in upstream that reports the headers
+    # it received.
+    - name: Caddy API upgrade strip
+      run: bash scripts/ci/probe-caddy-api-upgrade.sh
 
     # Behavioural check of docker/Caddyfile's Cache-Control policy against stub
     # upstreams that send a long-lived header: every API, PocketBase and HTML
