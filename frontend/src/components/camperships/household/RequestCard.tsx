@@ -5,7 +5,7 @@ import type { ApiAidHouseholdPage, ApiAidHouseholdRequest } from '../../../types
 import { ExternalLink } from 'lucide-react'
 
 import { CampMinderIcon } from '../../icons'
-import { costReasonLower } from '../common/costReasons'
+import { costReasonLower } from './costReasons'
 import { formatCampDateTime } from '../../../kit/dates'
 import type { AidView } from '../view/asOf'
 import { Money } from '../../../kit/MoneyText'

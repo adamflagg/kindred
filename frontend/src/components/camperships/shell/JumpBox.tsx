@@ -7,7 +7,7 @@ import { useAidJumpIndex } from '../../../hooks/camperships/useAidJumpIndex'
 import { useYear } from '../../../hooks/useCurrentYear'
 import type { ApiAidJumpHousehold } from '../../../types/api-types'
 import { aidHref } from '../view/asOf'
-import { searchJumpIndex, type JumpMatch } from '../common/jumpSearch'
+import { searchJumpIndex, type JumpMatch } from './jumpSearch'
 import { Keycap } from '../../../kit/Keycap'
 import { isPageKey } from '../../../kit/keyboard'
 
