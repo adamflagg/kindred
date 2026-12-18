@@ -7,6 +7,7 @@
  */
 
 import { AlertCircle, Clock, Hash, MessageSquare, Target, Zap } from 'lucide-react'
+import { Chip } from '../../kit/Chip'
 import { REQUEST_TYPE_COLORS } from './types'
 import type { ParsedIntent } from './types'
 
@@ -65,12 +66,13 @@ export function ParseIntentCard({ intent, index }: ParseIntentCardProps) {
             <Hash className="text-forest-500 mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
             <div className="flex flex-wrap gap-1.5">
               {intent.keywords_found.map((keyword, i) => (
-                <span
+                <Chip
                   key={i}
-                  className="dark:bg-bark-700/50 text-foreground border-bark-200 dark:border-bark-600 inline-flex rounded-md border bg-white/80 px-2 py-0.5 text-xs font-medium"
+                  shape="md-2x0.5-xs-m+f+border"
+                  tone="white_80.foreground.b-bark-200.d-bark-700_50.noink"
                 >
                   {keyword}
-                </span>
+                </Chip>
               ))}
             </div>
           </div>

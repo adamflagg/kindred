@@ -1,5 +1,4 @@
 import { memo, useCallback } from 'react'
-import clsx from 'clsx'
 import { CheckCircle, CheckCheck, ChevronDown, ChevronRight, XCircle, Scissors } from 'lucide-react'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import EditableRequestType from './EditableRequestType'
@@ -10,8 +9,9 @@ import {
   shouldShowReasonInStatus,
   CONFIDENCE_AUTO_ACCEPT,
   CONFIDENCE_RESOLVED,
-  MUTUAL_BADGE_CLASSES,
 } from '../utils/dispositionColors'
+import { Chip } from '../kit/Chip'
+import type { ChipTone } from '../kit/chipLooks'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 
@@ -40,13 +40,11 @@ export interface RequestRowDesktopProps {
   onExpandRow: (id: string) => void
 }
 
-function getConfidenceColor(score: number) {
-  if (score >= CONFIDENCE_AUTO_ACCEPT)
-    return 'text-forest-700 bg-forest-50 dark:text-forest-300 dark:bg-forest-900/30'
-  if (score >= CONFIDENCE_RESOLVED)
-    return 'text-forest-600 bg-forest-50/70 dark:text-forest-400 dark:bg-forest-900/20'
-  if (score >= 0.5) return 'text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-900/30'
-  return 'text-bark-700 bg-bark-50 dark:text-bark-300 dark:bg-bark-900/30'
+function confidenceChipTone(score: number): ChipTone {
+  if (score >= CONFIDENCE_AUTO_ACCEPT) return 'forest-50.forest-700.d-forest-900_30.forest-300'
+  if (score >= CONFIDENCE_RESOLVED) return 'forest-50_70.forest-600.d-forest-900_20.forest-400'
+  if (score >= 0.5) return 'amber-50.amber-700.d-amber-900_30.amber-300'
+  return 'bark-50.bark-700.d-bark-900_30.bark-300'
 }
 
 function getConfidenceIndicator(score: number) {
@@ -59,27 +57,27 @@ function getStatusBadge(status: string) {
   switch (status) {
     case 'pending':
       return (
-        <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+        <Chip shape="full-2.5x1-xs-m" tone="amber-100.amber-800.d-amber-900_40.amber-200">
           Pending
-        </span>
+        </Chip>
       )
     case 'resolved':
       return (
-        <span className="bg-forest-100 text-forest-800 dark:bg-forest-900/40 dark:text-forest-200 rounded-full px-2.5 py-1 text-xs font-medium">
+        <Chip shape="full-2.5x1-xs-m" tone="forest-100.forest-800.d-forest-900_40.forest-200">
           Resolved
-        </span>
+        </Chip>
       )
     case 'declined':
       return (
-        <span className="bg-bark-100 text-bark-800 dark:bg-bark-900/40 dark:text-bark-200 rounded-full px-2.5 py-1 text-xs font-medium">
+        <Chip shape="full-2.5x1-xs-m" tone="bark-100.bark-800.d-bark-900_40.bark-200">
           Declined
-        </span>
+        </Chip>
       )
     default:
       return (
-        <span className="bg-muted text-muted-foreground rounded-full px-2.5 py-1 text-xs font-medium">
+        <Chip shape="full-2.5x1-xs-m" tone="muted.muted-foreground.nodark">
           {status}
-        </span>
+        </Chip>
       )
   }
 }
@@ -202,7 +200,15 @@ function RequestRowDesktop({
             </span>
           )}
         </button>
-        {request.is_reciprocal && <span className={MUTUAL_BADGE_CLASSES}>mutual</span>}
+        {request.is_reciprocal && (
+          <Chip
+            shape="full-1.5x0.5-10-m"
+            tone="forest-100.forest-700.d-forest-900_50.forest-300"
+            className="flex-shrink-0"
+          >
+            mutual
+          </Chip>
+        )}
       </div>
       <div className={LOOK.cellPlain}>
         <EditableRequestTarget
@@ -230,15 +236,10 @@ function RequestRowDesktop({
         <EditableRequestType value={request.request_type} onChange={handleTypeChange} />
       </div>
       <div className={LOOK.cellMid}>
-        <span
-          className={clsx(
-            'flex items-center rounded-full px-2 py-1 text-xs font-medium',
-            getConfidenceColor(request.confidence_score)
-          )}
-        >
+        <Chip shape="full-2x1-xs-m+flex" tone={confidenceChipTone(request.confidence_score)}>
           {getConfidenceIndicator(request.confidence_score)}
           {(request.confidence_score * 100).toFixed(0)}%
-        </span>
+        </Chip>
       </div>
       <div className={LOOK.cellStack}>
         {getStatusBadge(request.status)}

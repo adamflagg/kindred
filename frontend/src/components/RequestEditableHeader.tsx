@@ -1,6 +1,6 @@
 import EditableRequestType from './EditableRequestType'
 import EditableRequestTarget from './EditableRequestTarget'
-import { MUTUAL_BADGE_CLASSES } from '../utils/dispositionColors'
+import { Chip } from '../kit/Chip'
 import { computeTypeUpdate, computeTargetUpdate } from './requestEditableHelpers'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 
@@ -51,11 +51,19 @@ export function RequestEditableHeader({
           onViewCamper={onViewCamper}
         />
       </div>
-      {request.is_reciprocal && <span className={MUTUAL_BADGE_CLASSES}>mutual</span>}
+      {request.is_reciprocal && (
+        <Chip
+          shape="full-1.5x0.5-10-m"
+          tone="forest-100.forest-700.d-forest-900_50.forest-300"
+          className="flex-shrink-0"
+        >
+          mutual
+        </Chip>
+      )}
       {isCurrent && (
-        <span className="bg-primary/15 text-primary rounded-full px-1.5 py-0.5 text-[10px] font-medium">
+        <Chip shape="full-1.5x0.5-10-m" tone="primary_15.primary.nodark">
           Viewing
-        </span>
+        </Chip>
       )}
     </div>
   )

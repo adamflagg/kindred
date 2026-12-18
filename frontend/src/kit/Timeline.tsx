@@ -1,6 +1,8 @@
 import { Fragment, type ReactNode } from 'react'
 import { Home } from 'lucide-react'
 
+import { Chip } from './Chip'
+import type { ChipTone } from './chipLooks'
 import { Tooltip } from './Tooltip'
 
 /**
@@ -11,7 +13,7 @@ import { Tooltip } from './Tooltip'
 
 export interface TimelineRowStatus {
   readonly letter: string
-  readonly colorClass: string
+  readonly tone: ChipTone
   readonly title: string | undefined
 }
 
@@ -42,7 +44,8 @@ const VARIANTS = {
     subtitle: 'text-xs',
     cabin: 'text-sm',
     icon: 'h-3.5 w-3.5',
-    badge: 'text-[10px]',
+    statusShape: 'r-1x0.5-10-b+leading-none',
+    nowShape: 'r-1.5x0.5-10-b',
   },
   compact: {
     showSubtitle: false,
@@ -55,7 +58,8 @@ const VARIANTS = {
     subtitle: 'text-[10px]',
     cabin: 'text-xs',
     icon: 'h-3 w-3',
-    badge: 'text-[9px]',
+    statusShape: 'r-1x0.5-9-b+leading-none',
+    nowShape: 'r-1.5x0.5-9-b',
   },
 } as const
 
@@ -188,19 +192,14 @@ export function TimelineGrid({
 
               <div data-col="badge" className={dim}>
                 {row.status ? (
-                  <span
-                    className={`rounded px-1 py-0.5 leading-none font-bold ${sz.badge} ${row.status.colorClass}`}
-                    title={row.status.title}
-                  >
+                  <Chip shape={sz.statusShape} tone={row.status.tone} title={row.status.title}>
                     {row.status.letter}
-                  </span>
+                  </Chip>
                 ) : (
                   row.showNow && (
-                    <span
-                      className={`bg-forest-600 rounded px-1.5 py-0.5 font-bold text-white ${sz.badge}`}
-                    >
+                    <Chip shape={sz.nowShape} tone="forest-600.white.nodark">
                       Now
-                    </span>
+                    </Chip>
                   )
                 )}
               </div>

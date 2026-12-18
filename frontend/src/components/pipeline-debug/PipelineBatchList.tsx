@@ -15,13 +15,10 @@ import { useMemo, useState } from 'react'
 import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react'
 import type { PipelineSummaryItem, PipelineSummaryFilters } from './types'
 import { formatSourceField } from '../../utils/formatSourceField'
-import { getSourceFieldClasses } from '../../utils/sourceFieldColors'
-import {
-  getDispositionClasses,
-  getStatusClasses,
-  getConfidenceClasses,
-} from '../../utils/dispositionColors'
+import { sourceFieldTone } from '../../utils/sourceFieldColors'
+import { dispositionTone, statusTone, confidenceTone } from '../../utils/dispositionColors'
 import { useVirtualTable } from '../../hooks/useVirtualTable'
+import { Chip } from '../../kit/Chip'
 import { SortableColumnHeader } from '../../kit/SortableColumnHeader'
 import { LoadingBlock } from '../../kit/States'
 import { TABLE_LOOK } from '../../kit/tableLooks'
@@ -410,41 +407,39 @@ export function PipelineBatchList({
                     <div className={LOOK.cell}>{item.requester_name}</div>
                     <div className={LOOK.cellText}>{item.target_name}</div>
                     <div className={LOOK.cellPlain}>
-                      <span
-                        className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${getSourceFieldClasses(item.source_field)}`}
-                      >
+                      <Chip shape="r-1.5x0.5-10-sb+f" tone={sourceFieldTone(item.source_field)}>
                         {formatSourceField(item.source_field)}
-                      </span>
+                      </Chip>
                     </div>
                     <div className={LOOK.cellPlain}>
-                      <span
-                        className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${getStatusClasses(item.final_status)}`}
-                      >
+                      <Chip shape="md-2x0.5-xs-sb+f" tone={statusTone(item.final_status)}>
                         {item.final_status}
-                      </span>
+                      </Chip>
                     </div>
                     <div className={LOOK.cellFlex}>
                       {item.disposition_reason ? (
-                        <span
-                          className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${getDispositionClasses(item.disposition_reason)}`}
+                        <Chip
+                          shape="r-1.5x0.5-10-sb+f"
+                          tone={dispositionTone(item.disposition_reason)}
                         >
                           {item.disposition_reason}
-                        </span>
+                        </Chip>
                       ) : (
                         <span className="text-muted-foreground text-xs">{'\u2014'}</span>
                       )}
                       {item.is_reciprocal && (
-                        <span className="rounded bg-sky-100 px-1 py-0.5 text-[9px] font-bold text-sky-700 dark:bg-sky-900/40 dark:text-sky-400">
+                        <Chip shape="r-1x0.5-9-b" tone="sky-100.sky-700.d-sky-900_40.sky-400">
                           Recip
-                        </span>
+                        </Chip>
                       )}
                     </div>
                     <div className={LOOK.cellPlain}>
-                      <span
-                        className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${getConfidenceClasses(item.final_confidence)}`}
+                      <Chip
+                        shape="md-2x0.5-xs-sb+f+tnum"
+                        tone={confidenceTone(item.final_confidence)}
                       >
                         {item.final_confidence.toFixed(2)}
-                      </span>
+                      </Chip>
                     </div>
                     <div className={LOOK.cellMuted}>{item.resolution_method || '\u2014'}</div>
                     <div className={LOOK.cellSmall}>

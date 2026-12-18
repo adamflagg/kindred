@@ -16,11 +16,7 @@ import { useYear } from '../hooks/useCurrentYear'
 import { earliestSessionStart, getDisplayAgeForYear } from '../utils/displayAge'
 import { displayCampMinderAge } from '../utils/age'
 import { getSessionDisplayName, getParentSessionId } from '../utils/sessionDisplay'
-import {
-  getGenderIdentityDisplay,
-  getGenderCategory,
-  getGenderBadgeClasses,
-} from '../utils/genderUtils'
+import { getGenderIdentityDisplay, getGenderCategory, genderChipTone } from '../utils/genderUtils'
 import { sessionNameToUrl } from '../utils/sessionUtils'
 import { useVirtualTable } from '../hooks/useVirtualTable'
 import { createInclusionFilter, formatFilter } from '../utils/pocketbaseFilters'
@@ -55,6 +51,8 @@ import {
 import { buildCsvContent, downloadCsv, todayIso } from '../utils/csvExport'
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
+import { Chip, ChipLink } from '../kit/Chip'
+import type { ChipTone } from '../kit/chipLooks'
 import { LoadingBlock, SpinnerRing } from '../kit/States'
 import { PageBandFrame } from '../kit/PageBand'
 
@@ -87,38 +85,36 @@ function getPreferredName(camper: Camper): string | null {
 
 // Session colors - hash-based for stability across renames/additions
 // 8 visually distinct colors (no red/pink overlap) with dark mode support
-const SESSION_COLOR_PALETTE = [
-  'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700', // Green
-  'bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-700', // Blue
-  'bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-300 border-violet-200 dark:border-violet-700', // Purple
-  'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-700', // Orange
-  'bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-700', // Pink
-  'bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-700', // Teal
-  'bg-slate-100 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-600', // Gray
-  'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-700', // Deep blue
+const SESSION_CHIP_TONES: readonly ChipTone[] = [
+  'emerald-100.emerald-800.b-emerald-200.d-emerald-900_40.emerald-300', // Green
+  'sky-100.sky-800.b-sky-200.d-sky-900_40.sky-300', // Blue
+  'violet-100.violet-800.b-violet-200.d-violet-900_40.violet-300', // Purple
+  'amber-100.amber-800.b-amber-200.d-amber-900_40.amber-300', // Orange
+  'rose-100.rose-800.b-rose-200.d-rose-900_40.rose-300', // Pink
+  'teal-100.teal-800.b-teal-200.d-teal-900_40.teal-300', // Teal
+  'slate-100.slate-700.b-slate-200.d-slate-800_60.slate-300', // Gray
+  'indigo-100.indigo-800.b-indigo-200.d-indigo-900_40.indigo-300', // Deep blue
 ]
 
-function getSessionColor(sessionName: string): string {
+function sessionChipTone(sessionName: string): ChipTone {
   // Simple hash function - consistent color for any session name
   let hash = 0
   for (let i = 0; i < sessionName.length; i++) {
     hash = (hash << 5) - hash + sessionName.charCodeAt(i)
     hash = hash & hash // Convert to 32-bit integer
   }
-  const index = Math.abs(hash) % SESSION_COLOR_PALETTE.length
-  return SESSION_COLOR_PALETTE[index] ?? 'bg-stone-100 text-stone-700 border-stone-200'
+  const index = Math.abs(hash) % SESSION_CHIP_TONES.length
+  return SESSION_CHIP_TONES[index] ?? 'slate-100.slate-700.b-slate-200.d-slate-800_60.slate-300'
 }
 
 // Bunk area color with dark mode support
-function getBunkAreaColor(bunkName: string | undefined): string {
-  if (!bunkName) return ''
-  if (bunkName.startsWith('B-'))
-    return 'bg-sky-50 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-700'
-  if (bunkName.startsWith('G-'))
-    return 'bg-pink-50 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300 border-pink-200 dark:border-pink-700'
+function bunkAreaTone(bunkName: string | undefined): ChipTone | undefined {
+  if (!bunkName) return undefined
+  if (bunkName.startsWith('B-')) return 'sky-50.sky-700.b-sky-200.d-sky-900_40.sky-300'
+  if (bunkName.startsWith('G-')) return 'pink-50.pink-700.b-pink-200.d-pink-900_40.pink-300'
   if (bunkName.startsWith('AG-'))
-    return 'bg-purple-50 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-700'
-  return 'bg-stone-50 dark:bg-stone-800/60 text-stone-600 dark:text-stone-300 border-stone-200 dark:border-stone-600'
+    return 'purple-50.purple-700.b-purple-200.d-purple-900_40.purple-300'
+  return 'stone-50.stone-600.b-stone-200.d-stone-800_60.stone-300'
 }
 
 export default function AllCampersView() {
@@ -686,11 +682,12 @@ export default function AllCampersView() {
                             yrs
                           </span>
                           {genderIdentity && genderIdentity !== 'Unknown' && (
-                            <span
-                              className={`rounded-full px-1.5 py-0.5 text-xs ${getGenderBadgeClasses(getGenderCategory(genderIdentity), genderIdentity)}`}
+                            <Chip
+                              shape="full-1.5x0.5-xs"
+                              tone={genderChipTone(getGenderCategory(genderIdentity))}
                             >
                               {genderIdentity}
-                            </span>
+                            </Chip>
                           )}
                           <StatusBadge status={camper.attendee_status} />
                         </div>
@@ -698,22 +695,26 @@ export default function AllCampersView() {
 
                       {/* Session Badge(s) */}
                       <div className="hidden flex-shrink-0 items-center gap-1 sm:flex">
-                        <div
-                          className={`items-center rounded-lg border px-3 py-1.5 text-sm font-medium ${getSessionColor(sessionDisplayName)}`}
+                        <Chip
+                          as="div"
+                          shape="lg-3x1.5-sm-m+border"
+                          tone={sessionChipTone(sessionDisplayName)}
                         >
                           {sessionDisplayName}
-                        </div>
+                        </Chip>
                         {camper.additionalSessions?.map((as) => {
                           const addSessionName =
                             allSessions.find((s) => s.cm_id === as.session_cm_id)?.name ??
                             as.session_name
                           return (
-                            <div
+                            <Chip
+                              as="div"
                               key={as.session_cm_id}
-                              className={`items-center rounded-lg border px-3 py-1.5 text-sm font-medium ${getSessionColor(addSessionName)}`}
+                              shape="lg-3x1.5-sm-m+border"
+                              tone={sessionChipTone(addSessionName)}
                             >
                               {addSessionName}
-                            </div>
+                            </Chip>
                           )
                         })}
                       </div>
@@ -721,14 +722,15 @@ export default function AllCampersView() {
                       {/* Bunk Badge / Unassigned */}
                       <div className="w-28 flex-shrink-0 text-center">
                         {bunkName ? (
-                          <Link
+                          <ChipLink
                             to={`/summer/session/${sessionUrl}/board`}
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold transition-all duration-150 hover:shadow-md ${getBunkAreaColor(bunkName)}`}
+                            shape="lg-3x1.5-sm-sb+f+border+duration-150+gap-1.5+hover-shadow-md+transition-all"
+                            tone={bunkAreaTone(bunkName)}
                             title="View on bunk board"
                           >
                             <Home className="h-3.5 w-3.5" />
                             {bunkName}
-                          </Link>
+                          </ChipLink>
                         ) : (
                           <span className="text-sm text-stone-400 italic dark:text-stone-500">
                             Unassigned

@@ -1,3 +1,4 @@
+import type { ChipTone } from '../kit/chipLooks'
 import type { Camper } from '../types/app-types'
 import type { PersonsResponse } from '../types/pocketbase-types'
 
@@ -97,19 +98,18 @@ export function getGenderColorClasses(category: GenderCategory, _genderIdentity?
 }
 
 /**
- * Gets the appropriate badge color classes for a gender category
+ * Gets the chip tone for a gender category
  * @param category - The gender category
- * @param _genderIdentity - Unused, kept for API compatibility
- * @returns Tailwind badge color classes for the category
+ * @returns The chip tone for the category
  */
-export function getGenderBadgeClasses(category: GenderCategory, _genderIdentity?: string): string {
+export function genderChipTone(category: GenderCategory): ChipTone {
   switch (category) {
     case 'boys':
-      return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300'
+      return 'blue-100.blue-800.d-blue-900_30.blue-300'
     case 'girls':
-      return 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-300'
+      return 'pink-100.pink-800.d-pink-900_30.pink-300'
     case 'other':
-      return 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300'
+      return 'purple-100.purple-800.d-purple-900_30.purple-300'
   }
 }
 

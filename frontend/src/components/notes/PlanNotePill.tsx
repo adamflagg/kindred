@@ -1,5 +1,7 @@
 import { FlaskConical } from 'lucide-react'
 
+import { Chip } from '../../kit/Chip'
+
 /**
  * A plan-only note's label: the scenario's name in the app's own Draft
  * language (`ModeBadge`: emerald, FlaskConical). A standard note has no pill
@@ -7,13 +9,16 @@ import { FlaskConical } from 'lucide-react'
  */
 export function PlanNotePill({ name, small = false }: { name: string; small?: boolean }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-100 px-1.5 py-px font-semibold whitespace-nowrap text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 ${
-        small ? 'text-[10px]' : 'text-[10.5px]'
-      }`}
+    <Chip
+      shape={
+        small
+          ? 'full-1.5xpx-10-sb+f+border+gap-1+nowrap'
+          : 'full-1.5xpx-10.5-sb+f+border+gap-1+nowrap'
+      }
+      tone="emerald-100.emerald-700.b-emerald-300.d-emerald-950_50.emerald-300"
     >
       <FlaskConical className="h-3 w-3 flex-shrink-0" />
       {name}
-    </span>
+    </Chip>
   )
 }

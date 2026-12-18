@@ -1,20 +1,22 @@
-/** Shared disposition/status/confidence badge color classes.
+/** Shared disposition/status/confidence badge tones.
  *
  * Extracted from PipelineBatchList.tsx for reuse across
  * RequestReviewPanel and other components.
  */
+
+import type { ChipTone } from '../kit/chipLooks'
 
 // Confidence thresholds (must match backend config)
 export const CONFIDENCE_AUTO_ACCEPT = 0.95
 export const CONFIDENCE_RESOLVED = 0.85
 export const CONFIDENCE_WARNING = 0.7
 
-const BADGE_COLORS = {
-  success: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400',
-  warning: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400',
-  danger: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400',
-  neutral: 'bg-bark-100 text-bark-600 dark:bg-bark-700 dark:text-bark-300',
-} as const
+export const BADGE_TONE = {
+  success: 'emerald-100.emerald-700.d-emerald-900_40.emerald-400',
+  warning: 'amber-100.amber-700.d-amber-900_40.amber-400',
+  danger: 'rose-100.rose-700.d-rose-900_40.rose-400',
+  neutral: 'bark-100.bark-600.d-bark-700.bark-300',
+} as const satisfies Record<'success' | 'warning' | 'danger' | 'neutral', ChipTone>
 
 export const RESOLVED_REASONS = new Set([
   'exact_match',
@@ -56,42 +58,34 @@ export const DECLINED_REASONS = new Set([
   'stale_dated_note',
 ])
 
-/** Get Tailwind classes for a disposition reason badge. */
-export function getDispositionClasses(reason: string): string {
-  if (RESOLVED_REASONS.has(reason)) return BADGE_COLORS.success
-  if (PENDING_REASONS.has(reason)) return BADGE_COLORS.warning
-  if (DECLINED_REASONS.has(reason)) return BADGE_COLORS.danger
-  return BADGE_COLORS.neutral
+/** The chip tone for a disposition reason badge. */
+export function dispositionTone(reason: string): ChipTone {
+  if (RESOLVED_REASONS.has(reason)) return BADGE_TONE.success
+  if (PENDING_REASONS.has(reason)) return BADGE_TONE.warning
+  if (DECLINED_REASONS.has(reason)) return BADGE_TONE.danger
+  return BADGE_TONE.neutral
 }
 
-/** Get Tailwind classes for a status badge. Case-insensitive. */
-export function getStatusClasses(status: string): string {
+/** The chip tone for a status badge. Case-insensitive. */
+export function statusTone(status: string): ChipTone {
   switch (status.toUpperCase()) {
     case 'RESOLVED':
-      return BADGE_COLORS.success
+      return BADGE_TONE.success
     case 'PENDING':
-      return BADGE_COLORS.warning
+      return BADGE_TONE.warning
     case 'DECLINED':
-      return BADGE_COLORS.danger
+      return BADGE_TONE.danger
     default:
-      return BADGE_COLORS.neutral
+      return BADGE_TONE.neutral
   }
 }
 
-/** Get Tailwind classes for a confidence value badge. */
-export function getConfidenceClasses(confidence: number): string {
-  if (confidence >= CONFIDENCE_RESOLVED) return BADGE_COLORS.success
-  if (confidence >= CONFIDENCE_WARNING) return BADGE_COLORS.warning
-  return BADGE_COLORS.danger
+/** The chip tone for a confidence value badge. */
+export function confidenceTone(confidence: number): ChipTone {
+  if (confidence >= CONFIDENCE_RESOLVED) return BADGE_TONE.success
+  if (confidence >= CONFIDENCE_WARNING) return BADGE_TONE.warning
+  return BADGE_TONE.danger
 }
-
-/** Tailwind classes for the "mutual" reciprocal badge. */
-export const MUTUAL_BADGE_CLASSES =
-  'bg-forest-100 dark:bg-forest-900/50 text-forest-700 dark:text-forest-300 flex-shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium'
-
-/** Tailwind classes for the "Current request" badge shown on the currently expanded row in the camper-requests panel. */
-export const CURRENT_REQUEST_BADGE_CLASSES =
-  'bg-primary/15 text-primary flex-shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium'
 
 /** Friendly display names for disposition reasons. */
 const DISPOSITION_DISPLAY_NAMES: Record<string, string> = {

@@ -6,7 +6,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { BunkRequestRow } from './BunkRequestRow'
 import { AllCamperRequestsModal } from './AllCamperRequestsModal'
 import { queryKeys } from '../utils/queryKeys'
-import { CURRENT_REQUEST_BADGE_CLASSES } from '../utils/dispositionColors'
+import { Chip } from '../kit/Chip'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import { LoadingBlock } from '../kit/States'
 
@@ -165,7 +165,13 @@ export function CamperRequestSummary({
               isCurrent={isCurrent}
               badge={
                 isCurrent ? (
-                  <span className={CURRENT_REQUEST_BADGE_CLASSES}>Current request</span>
+                  <Chip
+                    shape="full-1.5x0.5-10-m"
+                    tone="primary_15.primary.nodark"
+                    className="flex-shrink-0"
+                  >
+                    Current request
+                  </Chip>
                 ) : undefined
               }
             />
