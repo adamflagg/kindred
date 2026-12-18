@@ -147,7 +147,9 @@ _baseline_levels: dict[str, int] = {}
 
 @contextlib.contextmanager
 def _run_log_levels(*, trace: bool, debug: bool) -> Iterator[None]:
-    """Apply a run's log levels (same as the process_requests.py CLI) and restore them when the last run ends."""
+    """Apply a run's log levels (same as the process_requests.py CLI) and restore them when the last run ends.
+
+    The levels are process-wide: while two seasons' runs overlap, the run that started last sets them."""
     global _active_runs
     if _active_runs == 0:
         _baseline_levels.update({name: logging.getLogger(name).level for name in _LOGGERS_TUNED})
@@ -189,7 +191,9 @@ async def run_process_requests(
         # Authenticate with PocketBase
         config = load_configuration()
         pb_client = PocketBase(config["pb_url"])
-        pb_client.collection("_superusers").auth_with_password(config["pb_email"], config["pb_password"])
+        await asyncio.to_thread(
+            pb_client.collection("_superusers").auth_with_password, config["pb_email"], config["pb_password"]
+        )
 
         session_repo = SessionRepository(pb_client)
         session_cm_ids = await asyncio.to_thread(session_repo.resolve_session_cm_ids, session, year)

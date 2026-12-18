@@ -347,9 +347,5 @@ func TestHistoricalFullRunNeverCallsProcessRequests(t *testing.T) {
 	if !syncJobMeta[idx].SyncedSeasonsOnly {
 		t.Error("process_requests must be SyncedSeasonsOnly so a historical full run skips it")
 	}
-	// GetDefaultUnifiedSyncJobs skips a SyncedSeasonsOnly job when isSyncedSeason is false
-	// (the IS_DOCKER gate is covered in registry_test.go).
-	if slices.Contains(GetDefaultUnifiedSyncJobs(true, false), "process_requests") {
-		t.Error("a historical full run must not queue process_requests")
-	}
+	// The skip itself, with the IS_DOCKER gate open, is pinned in registry_test.go.
 }
