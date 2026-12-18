@@ -16,9 +16,9 @@ from api.services.person_housing_rules import (
     AttributedCabin,
     CabinValue,
     attribute_adult_cabins,
+    last_year_session_cm_ids,
     live_cabins_for_year,
     overlay_live_cabins,
-    last_year_session_cm_ids,
     parse_instant,
     pick_year_cabin,
     weekend_last_day_ends,
@@ -377,12 +377,16 @@ class TestLastYearSessionCmIds:
             LineageRow(2027, 9100011, "FC1"),
         ]
         lineages = SessionLineages(rows, sessions)
-        assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100011, season=2026) == {9100001}
+        assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100011, season=2026) == frozenset(
+            {9100001}
+        )
 
     def test_a_kept_id_inherits(self) -> None:
         sessions = [_fc(2026, 9100001, "2026-06-05"), _fc(2027, 9100001, "2027-06-04")]
         lineages = SessionLineages([], sessions)
-        assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100001, season=2026) == {9100001}
+        assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100001, season=2026) == frozenset(
+            {9100001}
+        )
 
     def test_parts_are_all_preferred(self) -> None:
         sessions = [
@@ -396,10 +400,9 @@ class TestLastYearSessionCmIds:
             LineageRow(2027, 9100011, "FC1"),
         ]
         lineages = SessionLineages(rows, sessions)
-        assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100011, season=2026) == {
-            9100001,
-            9100002,
-        }
+        assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100011, season=2026) == frozenset(
+            {9100001, 9100002}
+        )
 
     def test_a_board_that_is_not_a_lineage_has_no_answer(self) -> None:
         hebrew = SimpleNamespace(
@@ -417,7 +420,7 @@ class TestLastYearSessionCmIds:
     def test_a_lineage_with_no_run_last_season_is_an_empty_set(self) -> None:
         sessions = [_fc(2027, 9100011, "2027-06-04")]
         lineages = SessionLineages([LineageRow(2027, 9100011, "FC9")], sessions)
-        assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100011, season=2026) == set()
+        assert last_year_session_cm_ids(lineages, board_year=2027, board_cm_id=9100011, season=2026) == frozenset()
 
 
 class TestPickYearCabinByLineage:

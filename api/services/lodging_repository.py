@@ -68,7 +68,6 @@ from api.constants.collections import (
     ATTENDEES,
     BUNK_ASSIGNMENTS,
     CAMP_SESSIONS,
-    SESSION_LINEAGES,
     CUSTOM_FIELD_DEFS,
     FAMILY_CAMP_ADULTS,
     FAMILY_CAMP_MEDICAL,
@@ -92,6 +91,7 @@ from api.constants.collections import (
     ORIGINAL_BUNK_REQUESTS,
     PERSON_CUSTOM_VALUES,
     PERSONS,
+    SESSION_LINEAGES,
     SYNC_RUNS,
 )
 from api.constants.filters import ACTIVE_ENROLLED_FILTER

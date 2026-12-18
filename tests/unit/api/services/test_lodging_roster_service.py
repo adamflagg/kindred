@@ -25,7 +25,7 @@ import asyncio
 import logging
 from datetime import date
 from types import SimpleNamespace
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
@@ -10894,10 +10894,10 @@ class TestLastYearFamilyLiveCabinsByLineage:
         return _last_year_family_live_cabins(
             enrolled,
             live,
-            self._Names(),
+            cast(Any, self._Names()),
             year=2026,
             board_session_cm_id=9100011,
-            lineages=lineages,  # type: ignore[arg-type]
+            lineages=lineages,
         )
 
     def test_the_renumbered_board_reads_its_lineage_weekend(self) -> None:
