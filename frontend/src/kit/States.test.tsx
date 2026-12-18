@@ -3,6 +3,7 @@ import { AlertCircle, AlertTriangle, Home, Loader2, RefreshCw, RotateCcw } from 
 import type { ComponentProps, ReactElement } from 'react'
 import { describe, expect, it } from 'vitest'
 import { normalisedHtml } from './capture/renderSnapshot'
+import { CAPTURED_FAMILIES } from './registry'
 import { EmptyPanel, ErrorPanel, LoadingBlock, Spinner, SpinnerRing, StateLine } from './States'
 import {
   EMPTY_PANEL,
@@ -1036,5 +1037,11 @@ describe('ErrorPanel', () => {
     )
     const body = container.querySelector('.flex-1')
     expect(body?.lastElementChild?.tagName).toBe('BUTTON')
+  })
+})
+
+describe('family state', () => {
+  it('is a captured family', () => {
+    expect(CAPTURED_FAMILIES).toContain('state')
   })
 })

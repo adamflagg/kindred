@@ -1086,4 +1086,4 @@ export const entries: KitEntry[] = [
   ...emptyEntries,
   ...errorEntries,
 ]
-export const captured: readonly KitFamily[] = []
+export const captured: readonly KitFamily[] = ['state']
