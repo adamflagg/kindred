@@ -128,7 +128,6 @@
     "components/camper/ParsedRequestsPanel.tsx": 1,
     "components/camper/SiblingsPanel.tsx": 1,
     "components/CamperDetailsPanel.tsx": 7,
-    "components/camperships/household/householdStyles.ts": 1,
     "components/camperships/household/HouseholdTotals.tsx": 1,
     "components/camperships/intake/IntakeBandLink.tsx": 1,
     "components/camperships/today/TodayHeroes.tsx": 1,
@@ -175,6 +174,7 @@
     "kit/AppNav.tsx": 12,
     "kit/AsideDrawer.tsx": 3,
     "kit/Avatar.tsx": 10,
+    "kit/buttonLooks.ts": 1,
     "kit/CardSurface.tsx": 14,
     "kit/charts/Bars.tsx": 1,
     "kit/charts/chartLook.ts": 9,
@@ -260,12 +260,22 @@
     "test/test-utils.tsx": 1
   },
   "nativeCheck": {},
+  "globalButtonClass": {
+    "kit/buttonLooks.ts": 39,
+    "kit/PageBand.tsx": 1
+  },
+  "rawSup": {
+    "kit/DefinitionNotes.tsx": 1
+  },
   "provisional": {
     "kit/registry/charts.tsx#chart": 24,
     "kit/registry/charts.tsx#legend": 20,
     "kit/registry/chips.tsx#chip": 119,
     "kit/registry/chrome.tsx#nav": 17,
     "kit/registry/chrome.tsx#page-head": 24,
+    "kit/registry/covered-sweep.tsx#button": 61,
+    "kit/registry/covered-sweep.tsx#csv": 5,
+    "kit/registry/covered-sweep.tsx#note": 4,
     "kit/registry/forms.tsx#checkbox": 24,
     "kit/registry/forms.tsx#field": 43,
     "kit/registry/other.tsx#avatar": 9,
@@ -298,6 +308,7 @@
     "chart-frame",
     "checkbox",
     "chip",
+    "csv",
     "dialog",
     "disclosure",
     "drawer",
@@ -309,6 +320,7 @@
     "layout",
     "legend",
     "nav",
+    "note",
     "page-head",
     "page-tabs",
     "pager",

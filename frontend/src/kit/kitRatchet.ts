@@ -26,6 +26,8 @@ export type SourceMeasure =
   | 'windowConfirm'
   | 'toastImport'
   | 'nativeCheck'
+  | 'globalButtonClass'
+  | 'rawSup'
 export type Measure = SourceMeasure | 'provisional'
 
 export const SOURCE_MEASURES: readonly SourceMeasure[] = [
@@ -45,6 +47,8 @@ export const SOURCE_MEASURES: readonly SourceMeasure[] = [
   'windowConfirm',
   'toastImport',
   'nativeCheck',
+  'globalButtonClass',
+  'rawSup',
 ]
 
 export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
@@ -67,6 +71,9 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   windowConfirm: 'askConfirm (kit/confirm.ts)',
   toastImport: 'toast (kit/toast.ts) and KitToaster (kit/Toaster.tsx)',
   nativeCheck: 'Checkbox / Radio (kit/Checkbox.tsx), ColorSwatchRadio, TickCheck or Toggle',
+  globalButtonClass:
+    'KIT_BTN / KIT_BTN2 / KIT_BTN_SM (kit/tokens.ts), or a captured BUTTON_LOOK key (kit/buttonLooks.ts)',
+  rawSup: 'DefRef (kit/DefinitionNotes.tsx)',
   provisional: 'a final kit piece (C2 merges it or marks it final)',
 }
 
@@ -121,6 +128,8 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/Checkbox.tsx': { nativeCheck: 2 },
   'kit/Tick.tsx': { nativeCheck: 1 },
   'kit/EditorLayout.tsx': { nativeCheck: 1 },
+  // DefRef's own kit mark only: its captured looks' <sup> is a separate tag and stays counted.
+  'kit/DefinitionNotes.tsx': { rawSup: 1 },
 }
 
 /** INDEX 2026-12-17: final pieces' plan-00 debt; C2 pays it down. Total capped, shrink-only. */
@@ -170,6 +179,9 @@ const IMPORTS_DOWNLOAD_CSV =
   /import\s*\{[^}]*\bdownloadCsv\b[^}]*\}\s*from\s*['"][^'"]*\butils\/csvExport['"]/
 const CALLS_DOWNLOAD_CSV = /\bdownloadCsv\(/
 const USES_KIT_CSV = /\b(CsvButton|useReportExport)\b/
+/** A global button class from index.css (.btn-primary and its siblings); nav-btn-icon-only is not one. */
+const GLOBAL_BUTTON_CLASS = /(?<![\w-])btn-(?:primary|secondary|ghost|accent)(?![\w-])/g
+const RAW_SUP = /<sup[\s>]/g
 /** A file that draws a chart: it imports Recharts, or anything under kit/charts/. */
 const DRAWS_CHART = /\b(?:from|import)\s*['"](?:recharts|[^'"]*\bkit\/charts\/[^'"]*)['"]/
 /** A string literal that opens with a colour: hex, hsl()/hsla() (var() inks included) or rgb()/rgba(). */
@@ -525,6 +537,45 @@ function importsHotToast(file: ts.SourceFile): number {
     : 0
 }
 
+// ── csvBypass ────────────────────────────────────────────────────────────────────────────────────────
+
+/** The `look` a `<CsvButton>` tag passes: 'kit' when it passes none, null when it is not a plain string. */
+function csvLookOf(element: ts.JsxOpeningLikeElement, file: ts.SourceFile): string | null {
+  for (const attribute of element.attributes.properties) {
+    if (!ts.isJsxAttribute(attribute) || attribute.name.getText(file) !== 'look') continue
+    const value = attribute.initializer
+    if (value !== undefined && ts.isStringLiteral(value)) return value.text
+    return null
+  }
+  return 'kit'
+}
+
+/**
+ * Does the file use the kit's CSV button? Through `useReportExport`, or `CsvButton` drawing its own kit
+ * look. A `<CsvButton look="…">` with a captured look (kit capture 12a) draws today's hand-rolled
+ * download button, so it is not the kit's: a file whose every `<CsvButton>` tag carries one still
+ * counts as a bypass. A `CsvButton` named without a tag (passed on by reference) is trusted, as before.
+ */
+function usesKitCsv(file: ts.SourceFile, code: string): boolean {
+  if (!USES_KIT_CSV.test(code)) return false
+  if (/\buseReportExport\b/.test(code)) return true
+  let tags = 0
+  let kit = false
+  const visit = (node: ts.Node) => {
+    if (kit) return
+    if (
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      node.tagName.getText(file) === 'CsvButton'
+    ) {
+      tags++
+      if (csvLookOf(node, file) === 'kit') kit = true
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return tags === 0 || kit
+}
+
 /** The last file read: the guard asks for every measure of one file in turn, so it parses each once. */
 let last: {
   source: string
@@ -551,7 +602,7 @@ export function countHits(measure: SourceMeasure, source: string, path: string):
       return jsx ? (code.match(RAW_TABLE)?.length ?? 0) : 0
     case 'csvBypass':
       return (IMPORTS_DOWNLOAD_CSV.test(code) || CALLS_DOWNLOAD_CSV.test(code)) &&
-        !USES_KIT_CSV.test(code)
+        !usesKitCsv(last.file, code)
         ? 1
         : 0
     case 'darkUnpaired':
@@ -578,6 +629,10 @@ export function countHits(measure: SourceMeasure, source: string, path: string):
       return importsHotToast(last.file)
     case 'nativeCheck':
       return jsx ? (code.match(NATIVE_CHECK)?.length ?? 0) : 0
+    case 'globalButtonClass':
+      return code.match(GLOBAL_BUTTON_CLASS)?.length ?? 0
+    case 'rawSup':
+      return jsx ? (code.match(RAW_SUP)?.length ?? 0) : 0
   }
 }
 

@@ -36,6 +36,8 @@ def _baseline(captured: list[str] | None = None, **measures: dict[str, int]) -> 
         "windowConfirm": {},
         "toastImport": {},
         "nativeCheck": {},
+        "globalButtonClass": {},
+        "rawSup": {},
         "provisional": {},
         "capturedFamilies": captured if captured is not None else [],
     }
@@ -99,7 +101,7 @@ def test_a_boolean_count_fails(tmp_path: Path) -> None:
             '{"nativeSelect": {"a.tsx": true}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}, '
             '"darkUnpaired": {}, "nativeDetails": {}, "rawKbd": {}, "rawDl": {}, "chartColor": {}, "rawSpinner": {}, '
             '"rawNavLink": {}, "rawPageBand": {}, "rawCard": {}, "windowConfirm": {}, "toastImport": {}, "nativeCheck": {}, '
-            '"provisional": {}, "capturedFamilies": []}',
+            '"globalButtonClass": {}, "rawSup": {}, "provisional": {}, "capturedFamilies": []}',
         ),
         ("base", '{"nativeSelect": {"a.tsx": true}}', _baseline()),
     ):
@@ -236,6 +238,30 @@ def test_a_head_without_native_check_fails(tmp_path: Path) -> None:
     result = _run(tmp_path, _baseline(), head)
     assert result.returncode == 1
     assert "nativeCheck" in result.stdout
+
+
+def test_measures_include_global_button_class_and_raw_sup() -> None:
+    spec = importlib.util.spec_from_file_location("check_kit_ratchet_baseline", SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert "globalButtonClass" in module.MEASURES
+    assert "rawSup" in module.MEASURES
+
+
+def test_global_button_class_and_raw_sup_join_against_a_base_that_predates_them(tmp_path: Path) -> None:
+    # The PR that adds both (kit capture 12a): main's baseline has neither; the head lands both with counts.
+    base = _baseline(rawTable={"a.tsx": 1})
+    del base["globalButtonClass"]
+    del base["rawSup"]
+    head = _baseline(rawTable={"a.tsx": 1}, globalButtonClass={"kit/buttonLooks.ts": 3}, rawSup={"b.tsx": 2})
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "::notice::kit ratchet: globalButtonClass is new" in result.stdout
+    assert "::notice::kit ratchet: rawSup is new" in result.stdout
+    assert "globalButtonClass=3" in result.stdout
+    assert "rawSup=2" in result.stdout
 
 
 def test_a_head_that_drops_a_base_measure_fails(tmp_path: Path) -> None:
