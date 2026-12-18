@@ -1767,8 +1767,14 @@ def _program_sessions() -> dict[int, Mock]:
     }
 
 
-def _wire_program(mock_repository: Mock, sessions: dict[int, Mock], waitlisted, enrolled, history=()) -> None:
-    async def fetch_sessions(year, types=None):
+def _wire_program(
+    mock_repository: Mock,
+    sessions: dict[int, Mock],
+    waitlisted: list[Mock],
+    enrolled: list[Mock],
+    history: tuple[Any, ...] = (),
+) -> None:
+    async def fetch_sessions(year: int, types: list[str] | None = None) -> dict[int, Mock]:
         return {k: v for k, v in sessions.items() if v.session_type in (types or [])}
 
     mock_repository.fetch_sessions = AsyncMock(side_effect=fetch_sessions)
