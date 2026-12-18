@@ -9,6 +9,7 @@
 
 import { formatCount, formatPercent } from '../../utils/numberFormat'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.sideTable
 
@@ -71,7 +72,7 @@ export function ChartSideTable({ labelHeader, valueHeader, rows, parts }: ChartS
                   />
                   {/* A group with nobody in it would open an empty list */}
                   {r.onOpen && r.value > 0 ? (
-                    <button type="button" onClick={r.onOpen} className="text-left hover:underline">
+                    <button type="button" onClick={r.onOpen} className={BUTTON_LOOK.labelLink}>
                       {r.label}
                     </button>
                   ) : (

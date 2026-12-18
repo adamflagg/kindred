@@ -14,6 +14,7 @@ import { TableExportButtons } from '../TableExportButtons'
 import { csvFilename } from '../exportFilename'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.reportSticky
 
@@ -168,7 +169,7 @@ export function GeoDetailList({
                           <button
                             type="button"
                             onClick={handleActivate}
-                            className="block w-full cursor-pointer text-left"
+                            className={`${BUTTON_LOOK.pointerBlock} w-full`}
                           >
                             {item.name}
                           </button>
@@ -188,10 +189,7 @@ export function GeoDetailList({
           {/* Show More/Less */}
           {hasMore && (
             <div data-app-chrome className="border-border bg-muted/30 border-t px-4 py-2">
-              <button
-                onClick={() => setShowAll(!showAll)}
-                className="text-primary hover:text-primary/80 text-sm transition-colors"
-              >
+              <button onClick={() => setShowAll(!showAll)} className={BUTTON_LOOK.primaryTextSm}>
                 {showAll
                   ? 'Show less'
                   : `Show all ${formatCount(data.length)} ${CATEGORY_PLURALS[category].toLowerCase()}`}
