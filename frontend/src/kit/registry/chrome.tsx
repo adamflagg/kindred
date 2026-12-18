@@ -1,6 +1,7 @@
-import { ClipboardList, Shield, Tent } from 'lucide-react'
+import { Bug, ClipboardList, Globe, Shield, Tent, User } from 'lucide-react'
 
 import { BackBand, BandLink, BandText, PageBand, PageBandFrame } from '../PageBand'
+import { PageTitle, TitleTrees } from '../PageTitle'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -135,6 +136,93 @@ export const entries: KitEntry[] = [
         right={<span>Toggle</span>}
       />
     ),
+  },
+  {
+    id: 'page-head.title-debug',
+    family: 'page-head',
+    export: 'PageTitle',
+    variant: 'debug',
+    status: 'provisional',
+    origin: [
+      'frontend/src/pages/summer/ParseAnalysisPage.tsx',
+      'frontend/src/pages/summer/PromptEditorPage.tsx',
+      'frontend/src/pages/summer/SolverDebugPage/index.tsx',
+      'frontend/src/pages/summer/PipelineDebugPage.tsx',
+    ],
+    nearest: ['page-head.title-geo', 'page-head.title-account'],
+    note: 'amber gradient 56px tile, text-2xl Fraunces; C2 hint: the tile resembles empty-state icon tiles',
+    specimen: () => (
+      <PageTitle
+        variant="debug"
+        icon={Bug}
+        title="Solver Debug"
+        subtitle="Internals across past solver runs"
+        action={<span>Action</span>}
+      />
+    ),
+  },
+  {
+    id: 'page-head.title-metrics',
+    family: 'page-head',
+    export: 'PageTitle',
+    variant: 'metrics',
+    status: 'provisional',
+    origin: ['frontend/src/pages/metrics/MetricsLayout.tsx'],
+    nearest: ['page-head.title-geo'],
+    note: 'no icon, text-xl sans, scope line',
+    specimen: () => (
+      <PageTitle variant="metrics" title="Registration" subtitle="2026 season · Summer only" />
+    ),
+  },
+  {
+    id: 'page-head.title-geo',
+    family: 'page-head',
+    export: 'PageTitle',
+    variant: 'geo',
+    status: 'provisional',
+    origin: ['frontend/src/pages/metrics/registration/GeoAnalysis.tsx'],
+    nearest: ['page-head.title-metrics', 'page-head.title-account'],
+    note: 'inline primary icon, text-2xl sans, no font-display',
+    specimen: () => (
+      <PageTitle
+        variant="geo"
+        icon={Globe}
+        title="Geographic Analysis"
+        subtitle="Explore where your campers come from"
+      />
+    ),
+  },
+  {
+    id: 'page-head.title-account',
+    family: 'page-head',
+    export: 'PageTitle',
+    variant: 'account',
+    status: 'provisional',
+    origin: ['frontend/src/components/User.tsx'],
+    nearest: ['page-head.title-geo'],
+    note: 'in a card-lodge, font-display, sm:text-3xl',
+    specimen: () => (
+      <PageTitle
+        variant="account"
+        icon={User}
+        title="My Account"
+        subtitle="View and manage your profile information"
+      />
+    ),
+  },
+  {
+    id: 'page-head.title-trees',
+    family: 'page-head',
+    export: 'TitleTrees',
+    status: 'provisional',
+    origin: [
+      'frontend/src/pages/summer/ParseAnalysisPage.tsx',
+      'frontend/src/pages/summer/PromptEditorPage.tsx',
+      'frontend/src/pages/summer/SolverDebugPage/index.tsx',
+    ],
+    nearest: ['page-head.title-debug'],
+    note: 'decorative trees behind debug titles; the page root must be relative',
+    specimen: () => <TitleTrees />,
   },
 ]
 
