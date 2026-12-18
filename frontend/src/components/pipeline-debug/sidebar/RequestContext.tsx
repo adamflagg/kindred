@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { History, RotateCcw, AlertTriangle } from 'lucide-react'
+import { History, AlertTriangle } from 'lucide-react'
 import type { TraceData } from '../types'
+import { Spinner } from '../../../kit/States'
 
 interface RequestContextProps {
   traceData: TraceData
@@ -152,7 +153,7 @@ export function RequestContext({
               disabled={isReprocessing}
               className="inline-flex items-center gap-1 text-xs font-medium text-amber-600 transition-colors hover:text-amber-700 disabled:opacity-50 dark:text-amber-400 dark:hover:text-amber-300"
             >
-              <RotateCcw className={`h-3 w-3 ${isReprocessing ? 'animate-spin' : ''}`} />
+              <Spinner icon="rotate" size="3" spinning={Boolean(isReprocessing)} />
               {isReprocessing ? 'Reprocessing...' : 'Reprocess from source'}
             </button>
           )}

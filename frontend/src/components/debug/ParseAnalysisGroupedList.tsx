@@ -7,9 +7,10 @@
  */
 
 import { useMemo } from 'react'
-import { Loader2, RefreshCw, Trash2, User } from 'lucide-react'
+import { RefreshCw, Trash2, User } from 'lucide-react'
 import { formatSourceField } from './types'
 import type { CamperGroupedRequests, FieldParseResult } from './types'
+import { LoadingBlock, Spinner } from '../../kit/States'
 
 interface ParseAnalysisGroupedListProps {
   items: CamperGroupedRequests[]
@@ -78,14 +79,7 @@ export function ParseAnalysisGroupedList({
   }, [items, searchQuery])
 
   if (isLoading) {
-    return (
-      <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-64 items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="text-forest-600 h-6 w-6 animate-spin" />
-          <span className="text-muted-foreground text-sm">Loading requests...</span>
-        </div>
-      </div>
-    )
+    return <LoadingBlock variant="debug">Loading requests...</LoadingBlock>
   }
 
   if (filteredItems.length === 0) {
@@ -146,11 +140,7 @@ export function ParseAnalysisGroupedList({
                         className="text-bark-400 rounded-lg p-1.5 transition-all duration-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-900/20"
                         title="Clear debug results"
                       >
-                        {isClearing ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" />
-                        )}
+                        {isClearing ? <Spinner size="4" /> : <Trash2 className="h-4 w-4" />}
                       </button>
                     )}
                     {/* Reparse button */}
@@ -160,11 +150,7 @@ export function ParseAnalysisGroupedList({
                       className="text-bark-400 hover:text-forest-600 hover:bg-forest-50 dark:hover:bg-forest-900/20 rounded-lg p-1.5 transition-all duration-200 disabled:opacity-50"
                       title="Reparse visible fields"
                     >
-                      {isReparsing ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <RefreshCw className="h-4 w-4" />
-                      )}
+                      {isReparsing ? <Spinner size="4" /> : <RefreshCw className="h-4 w-4" />}
                     </button>
                   </div>
                 </div>

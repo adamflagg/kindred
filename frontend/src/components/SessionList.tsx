@@ -41,6 +41,7 @@ import type {
   BunkAssignmentsResponse,
   CampSessionsResponse,
 } from '../types/pocketbase-types'
+import { LoadingBlock, SpinnerRing } from '../kit/States'
 
 interface SessionStatistics {
   totalCampers: number
@@ -315,7 +316,7 @@ function SessionRow({
             </>
           ) : isLoading ? (
             <LanderFigure column="pending">
-              <div className="spinner-lodge h-4 w-4" />
+              <SpinnerRing variant="lodge" size="4" />
             </LanderFigure>
           ) : (
             <LanderFigure column="blank" />
@@ -610,14 +611,7 @@ export default function SessionList() {
     .reduce((sum, s) => sum + (s.statistics?.unassignedCampers ?? 0), 0)
 
   if (isLoading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="spinner-lodge h-10 w-10" />
-          <p className="text-muted-foreground text-sm font-medium">Loading sessions...</p>
-        </div>
-      </div>
-    )
+    return <LoadingBlock variant="sessions">Loading sessions...</LoadingBlock>
   }
 
   if (error) {

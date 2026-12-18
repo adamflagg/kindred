@@ -22,7 +22,6 @@ import {
   TrendingUp,
   Activity,
   ExternalLink,
-  Loader2,
 } from 'lucide-react'
 import { useNavigate, useLocation } from 'react-router'
 import { sessionNameToUrl } from '../utils/sessionUtils'
@@ -41,6 +40,7 @@ import type { ImpossibilityReport, ValidationStatistics } from '../services/solv
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import { useAuth } from '../contexts/AuthContext'
 import { getLogoPath } from '../config/branding'
+import { LoadingBlock } from '../kit/States'
 
 export interface ValidationResults {
   statistics: ValidationStatistics
@@ -955,13 +955,9 @@ export function PostCheckContents({
               {scenarioId && <span className="ml-1 opacity-70">(Draft)</span>}
             </p>
             {isRefreshing && (
-              <span
-                data-testid="postcheck-refreshing"
-                className="text-muted-foreground mt-0.5 inline-flex items-center gap-1 text-xs"
-              >
-                <Loader2 className="h-3 w-3 animate-spin" />
+              <LoadingBlock variant="xs" testId="postcheck-refreshing">
                 Updating…
-              </span>
+              </LoadingBlock>
             )}
           </div>
           {!isPopoutRoute && (

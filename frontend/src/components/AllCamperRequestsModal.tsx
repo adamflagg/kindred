@@ -1,7 +1,7 @@
 import { useCallback, useId, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'react-hot-toast'
-import { CheckCircle, Loader2, XCircle } from 'lucide-react'
+import { CheckCircle, XCircle } from 'lucide-react'
 import Modal from '../kit/Modal'
 import { ConfirmActionPopover } from './ConfirmActionPopover'
 import { RequestEditableHeader } from './RequestEditableHeader'
@@ -12,6 +12,7 @@ import { formatSourceField } from '../utils/formatSourceField'
 import { formatReason } from '../utils/dispositionColors'
 import { highlightSourceText } from '../utils/highlightSourceText'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
+import { LoadingBlock } from '../kit/States'
 
 export interface AllCamperRequestsModalProps {
   isOpen: boolean
@@ -326,12 +327,7 @@ export function AllCamperRequestsModal({
       ariaLabelledBy={headingId}
     >
       <div className="px-7 pt-5 pb-6">
-        {isLoading && (
-          <div className="text-muted-foreground flex items-center justify-center gap-2 py-12">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Loading requests…
-          </div>
-        )}
+        {isLoading && <LoadingBlock variant="modal">Loading requests…</LoadingBlock>}
         {isError && (
           <div className="text-destructive py-8 text-center">Failed to load requests.</div>
         )}

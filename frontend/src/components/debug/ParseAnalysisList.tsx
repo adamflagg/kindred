@@ -6,10 +6,11 @@
  * Sierra Lodge aesthetic with warm, nature-inspired styling.
  */
 
-import { Database, FlaskConical, Loader2, RefreshCw, User } from 'lucide-react'
+import { Database, FlaskConical, RefreshCw, User } from 'lucide-react'
 import { formatSourceField } from './types'
 import type { OriginalRequestWithStatus } from './types'
 import { SourceField } from '../../types/sourceField'
+import { LoadingBlock, Spinner } from '../../kit/States'
 
 interface ParseAnalysisListProps {
   items: OriginalRequestWithStatus[]
@@ -29,14 +30,7 @@ export function ParseAnalysisList({
   isLoading,
 }: ParseAnalysisListProps) {
   if (isLoading) {
-    return (
-      <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 flex h-64 items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="text-forest-600 h-6 w-6 animate-spin" />
-          <span className="text-muted-foreground text-sm">Loading requests...</span>
-        </div>
-      </div>
-    )
+    return <LoadingBlock variant="debug">Loading requests...</LoadingBlock>
   }
 
   if (items.length === 0) {
@@ -140,7 +134,7 @@ export function ParseAnalysisList({
                 title="Reparse this request"
               >
                 {isReparsing ? (
-                  <Loader2 className="text-forest-600 h-4 w-4 animate-spin" />
+                  <Spinner size="4" tone="forest" />
                 ) : (
                   <RefreshCw className="text-forest-600 h-4 w-4" />
                 )}

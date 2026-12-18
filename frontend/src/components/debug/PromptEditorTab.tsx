@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, Check, ChevronDown, Clock, FileText, Loader2, Save } from 'lucide-react'
+import { AlertCircle, Check, ChevronDown, Clock, FileText, Save } from 'lucide-react'
 import { EditorView, basicSetup } from 'codemirror'
 import type { ViewUpdate } from '@codemirror/view'
 import { EditorState } from '@codemirror/state'
@@ -17,6 +17,7 @@ import { oneDark } from '@codemirror/theme-one-dark'
 import { usePromptsList, usePrompt, useUpdatePrompt } from '../../hooks/useParseAnalysis'
 import { useTheme } from '../../hooks/useTheme'
 import { Keycap } from '../../kit/Keycap'
+import { LoadingBlock, Spinner } from '../../kit/States'
 
 /**
  * Format a prompt name for display
@@ -251,7 +252,7 @@ export function PromptEditorTab() {
               {selectedPrompt ? formatPromptName(selectedPrompt) : 'Select a prompt...'}
             </span>
             {isLoadingList ? (
-              <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
+              <Spinner size="4" tone="muted" />
             ) : (
               <ChevronDown
                 className={`text-muted-foreground h-4 w-4 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`}
@@ -316,7 +317,7 @@ export function PromptEditorTab() {
         >
           {updatePromptMutation.isPending ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Spinner size="4" />
               Saving...
             </>
           ) : saveSuccess ? (
@@ -364,12 +365,7 @@ export function PromptEditorTab() {
         {/* CodeMirror editor */}
         <div className="relative" style={{ height: '500px' }}>
           {isLoading ? (
-            <div className="bg-parchment-100/50 dark:bg-bark-900/30 absolute inset-0 flex items-center justify-center">
-              <div className="flex flex-col items-center gap-3">
-                <Loader2 className="text-forest-600 h-8 w-8 animate-spin" />
-                <span className="text-muted-foreground text-sm">Loading prompt...</span>
-              </div>
-            </div>
+            <LoadingBlock variant="debugOverlay">Loading prompt...</LoadingBlock>
           ) : (
             <div ref={editorRef} className="h-full overflow-hidden" />
           )}

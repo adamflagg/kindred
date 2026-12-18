@@ -13,6 +13,7 @@ import { formatGradeName } from '../../utils/gradeUtils'
 import { StatusBadge } from '../StatusBadge'
 import { useYear } from '../../hooks/useCurrentYear'
 import type { SiblingWithEnrollment } from '../../hooks/camper/types'
+import { LoadingBlock } from '../../kit/States'
 
 interface SiblingsPanelProps {
   siblings: SiblingWithEnrollment[]
@@ -46,10 +47,7 @@ export function SiblingsPanel({
       </div>
       <div className="p-5">
         {isLoading ? (
-          <div className="flex items-center justify-center py-4">
-            <div className="border-muted border-t-primary h-5 w-5 animate-spin rounded-full border-2" />
-            <span className="text-muted-foreground ml-2 text-sm">Loading...</span>
-          </div>
+          <LoadingBlock variant="panel">Loading...</LoadingBlock>
         ) : error ? (
           <div className="py-4 text-center">
             <p className="text-sm text-red-500">Error loading siblings</p>

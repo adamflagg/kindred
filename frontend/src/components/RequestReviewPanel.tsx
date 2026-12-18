@@ -17,7 +17,6 @@ import {
   Plus,
   GitMerge,
   Users,
-  Loader2,
   Star,
   Undo2,
 } from 'lucide-react'
@@ -70,6 +69,7 @@ import {
 } from './requestSort'
 import type { SortColumn } from './requestSort'
 import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnHeader'
+import { LoadingBlock } from '../kit/States'
 
 export default function RequestReviewPanel({
   sessionId,
@@ -1280,10 +1280,9 @@ export default function RequestReviewPanel({
                                         Contributing Sources
                                       </h4>
                                       {isLoadingExpandedSourceLinks ? (
-                                        <div className="text-muted-foreground flex items-center gap-2 text-sm">
-                                          <Loader2 className="h-4 w-4 animate-spin" />
+                                        <LoadingBlock variant="inline">
                                           Loading source details...
-                                        </div>
+                                        </LoadingBlock>
                                       ) : expandedSourceLinks.length > 0 ? (
                                         <div className="space-y-3">
                                           {expandedSourceLinks.map((source, idx) => {

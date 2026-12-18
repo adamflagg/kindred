@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Loader2, CheckCircle, AlertCircle, X } from 'lucide-react'
+import { CheckCircle, AlertCircle, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useCsvPipelineStatus } from '../hooks/useCsvPipelineStatus'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { formatTimestamp } from '../utils/formatTimestamp'
+import { Spinner } from '../kit/States'
 
 const DISMISSED_KEY = 'csvProgressDismissedRunId'
 const LAST_SEEN_KEY = 'csvProgressLastSeenRunId'
@@ -68,13 +69,13 @@ export default function CsvPipelineIndicator() {
       >
         {data.phase === 'importing' && (
           <>
-            <Loader2 className="h-3 w-3 animate-spin text-blue-600" />
+            <Spinner size="3" tone="blue" />
             <span>Importing CSV…</span>
           </>
         )}
         {data.phase === 'matching' && (
           <>
-            <Loader2 className="h-3 w-3 animate-spin text-blue-600" />
+            <Spinner size="3" tone="blue" />
             <span>Matching CSV requests…</span>
           </>
         )}

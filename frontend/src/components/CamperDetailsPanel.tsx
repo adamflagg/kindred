@@ -88,6 +88,7 @@ import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { buildCamperAlerts } from '../utils/camperAlertUtils'
 import { useBunkRequestContext } from '../hooks'
 import { queryKeys } from '../utils/queryKeys'
+import { LoadingBlock, SpinnerRing } from '../kit/States'
 
 // Panel-augmented bunk request: extends the PB `BunkRequestsResponse` (the
 // shape `BunkRequestRow` consumes) with the same `requestedPersonName`
@@ -819,9 +820,7 @@ export default function CamperDetailsPanel({
   // Loading state
   if (camperLoading) {
     return embedded ? (
-      <div className="card-lodge flex min-h-[300px] items-center justify-center p-8">
-        <div className="spinner-lodge"></div>
-      </div>
+      <LoadingBlock variant="lodgeCard" />
     ) : (
       <>
         <div
@@ -837,7 +836,7 @@ export default function CamperDetailsPanel({
           } ${actionBarBottom}`}
           onAnimationEnd={handleAnimationEnd}
         >
-          <div className="spinner-lodge"></div>
+          <SpinnerRing variant="lodge" />
         </div>
       </>
     )
@@ -1147,10 +1146,9 @@ export default function CamperDetailsPanel({
               ) : journeyState === 'loading' ? (
                 // Same loading markup as CampJourneyTimeline (camper/CampJourneyTimeline.tsx).
                 // Only reached with NO rows yet — Q8 shows any rows already here instead.
-                <div className="mt-2 flex items-center justify-center py-4">
-                  <div className="border-muted border-t-primary h-5 w-5 animate-spin rounded-full border-2" />
-                  <span className="text-muted-foreground ml-2 text-sm">Loading...</span>
-                </div>
+                <LoadingBlock variant="panel" className="mt-2">
+                  Loading...
+                </LoadingBlock>
               ) : (
                 // Same error line and tone as CampJourneyTimeline (CR #1).
                 <div className="mt-2 py-4 text-center">
@@ -1274,13 +1272,9 @@ export default function CamperDetailsPanel({
             below so users can tell "still fetching" / "fetch failed" apart
             from "no parent input on file" (which silently shows nothing). */}
         {isLoadingOriginalBunkData && (
-          <div
-            data-testid="original-bunk-data-loading"
-            className="text-muted-foreground flex items-center gap-2 px-3 py-2 text-sm italic"
-          >
-            <div className="spinner-lodge h-4 w-4" />
-            <span>Loading parent input…</span>
-          </div>
+          <LoadingBlock variant="parentInput" testId="original-bunk-data-loading">
+            Loading parent input…
+          </LoadingBlock>
         )}
         {errorOriginalBunkData && !isLoadingOriginalBunkData && (
           <div

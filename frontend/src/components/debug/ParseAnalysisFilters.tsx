@@ -5,9 +5,10 @@
  * Sierra Lodge aesthetic with warm, nature-inspired styling.
  */
 
-import { ChevronDown, Filter, Loader2, RefreshCw, Search, Trash2, X } from 'lucide-react'
+import { ChevronDown, Filter, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import { SOURCE_FIELD_LABELS } from './types'
 import type { SourceFieldType } from './types'
+import { Spinner } from '../../kit/States'
 
 interface Session {
   id: string
@@ -124,7 +125,7 @@ export function ParseAnalysisFilters({
         >
           {isReparsing ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Spinner size="4" />
               Reparsing...
             </>
           ) : (
@@ -144,7 +145,7 @@ export function ParseAnalysisFilters({
         >
           {isClearing ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Spinner size="4" />
               Clearing...
             </>
           ) : (

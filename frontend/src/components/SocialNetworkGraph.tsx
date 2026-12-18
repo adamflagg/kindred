@@ -67,6 +67,7 @@ interface SocialNetworkGraphProps {
 // Import worker types and lifecycle guards
 import type { LayoutWorkerOutput } from '../workers/layoutWorker'
 import { makeLayoutToken, isStaleLayoutMessage } from '../workers/layoutWorkerGuards'
+import { LoadingBlock } from '../kit/States'
 
 // Module-level constant: request edges are always-on (not user-toggleable).
 // Hoisted outside the component so the reference is stable across renders —
@@ -860,12 +861,7 @@ export default function SocialNetworkGraph({ sessionCmId }: SocialNetworkGraphPr
 
               {/* Layout Computing Overlay */}
               {isComputingLayout && (
-                <div className="bg-card/80 absolute inset-0 z-10 flex items-center justify-center backdrop-blur-sm">
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="spinner-lodge h-8 w-8" />
-                    <div className="text-muted-foreground text-sm">Computing layout...</div>
-                  </div>
-                </div>
+                <LoadingBlock variant="overlay">Computing layout...</LoadingBlock>
               )}
 
               <GraphFilterStatus
