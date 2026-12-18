@@ -33,11 +33,7 @@ import {
   OLD_VALUE,
   OLD_VALUE_BLOCK,
   PERSON_SELECT,
-  ROW,
   SEARCH_INPUT,
-  TABLE_CARD,
-  TD,
-  TH,
   TOOLBAR,
   TYPE_PILL,
   VALUE_CLAMP,
@@ -58,6 +54,9 @@ import {
   type SentencePart,
 } from './auditSentences'
 import { parseAuditQuery, selectType, serializeAuditQuery, updateAuditQuery } from './auditUrlState'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.audit
 
 /** Fields shown inline before "show all N" (spec §6). */
 const INLINE_FIELDS = 3
@@ -137,8 +136,8 @@ function BeforeAfterCells({
   if (changes.length === 0) {
     return (
       <>
-        <td className={`${TD} text-muted-foreground text-sm`}>—</td>
-        <td className={`${TD} text-muted-foreground text-sm`}>—</td>
+        <td className={`${LOOK.td} text-muted-foreground text-sm`}>—</td>
+        <td className={`${LOOK.td} text-muted-foreground text-sm`}>—</td>
       </>
     )
   }
@@ -160,7 +159,7 @@ function BeforeAfterCells({
     ))
   return (
     <>
-      <td className={`${TD} text-sm`}>
+      <td className={`${LOOK.td} text-sm`}>
         {side('before')}
         {!expanded && changes.length > INLINE_FIELDS && (
           <button type="button" onClick={onExpand} className={LINK_BUTTON}>
@@ -168,7 +167,7 @@ function BeforeAfterCells({
           </button>
         )}
       </td>
-      <td className={`${TD} text-sm`}>{side('after')}</td>
+      <td className={`${LOOK.td} text-sm`}>{side('after')}</td>
     </>
   )
 }
@@ -183,22 +182,22 @@ function AuditRow({
   const [expanded, setExpanded] = useState(false)
   const changes = fieldChanges(entry)
   return (
-    <tr className={ROW} data-testid="audit-row">
+    <tr className={LOOK.row} data-testid="audit-row">
       <td
-        className={`${TD} text-muted-foreground cursor-help whitespace-nowrap tabular-nums`}
+        className={`${LOOK.td} text-muted-foreground cursor-help whitespace-nowrap tabular-nums`}
         title={whenTitle(entry)}
       >
         {whenLabel(entry.created)}
       </td>
-      <td className={TD}>
+      <td className={LOOK.td}>
         <span className="block truncate" title={actorLabel(entry)}>
           {actorLabel(entry)}
         </span>
       </td>
-      <td className={TD}>
+      <td className={LOOK.td}>
         <span className={TYPE_PILL[entry.type]}>{TYPE_LABEL[entry.type]}</span>
       </td>
-      <td className={TD}>
+      <td className={LOOK.td}>
         <Sentence parts={describeEntry(entry)} />
         {entry.type === 'pb_admin' && entry.collection && (
           <div className={MONO_NOTE}>
@@ -371,7 +370,7 @@ export function AuditLogTab() {
               </span>
               <span>Admins only · entries can&apos;t be edited or deleted</span>
             </div>
-            <div className={TABLE_CARD}>
+            <div className={LOOK.wrap}>
               {page.items.length === 0 ? (
                 <div className="text-muted-foreground p-10 text-center">No events match.</div>
               ) : (
@@ -379,15 +378,15 @@ export function AuditLogTab() {
                   {/* `table-fixed` pins every column to its `w-*`, including Before/After
                       — otherwise a long unbroken value grows the column instead of wrapping
                       inside it (kindred#2880). */}
-                  <table className="w-full table-fixed text-sm">
-                    <thead className="bg-muted/50">
+                  <table className={LOOK.table}>
+                    <thead className={LOOK.thead}>
                       <tr>
-                        <th className={`${TH} w-[130px]`}>When</th>
-                        <th className={`${TH} w-[140px]`}>Who</th>
-                        <th className={`${TH} w-[100px]`}>Type</th>
-                        <th className={TH}>What happened</th>
-                        <th className={`${TH} w-[190px]`}>Before</th>
-                        <th className={`${TH} w-[190px]`}>After</th>
+                        <th className={`${LOOK.th} w-[130px]`}>When</th>
+                        <th className={`${LOOK.th} w-[140px]`}>Who</th>
+                        <th className={`${LOOK.th} w-[100px]`}>Type</th>
+                        <th className={LOOK.th}>What happened</th>
+                        <th className={`${LOOK.th} w-[190px]`}>Before</th>
+                        <th className={`${LOOK.th} w-[190px]`}>After</th>
                       </tr>
                     </thead>
                     <tbody>

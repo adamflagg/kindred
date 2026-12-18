@@ -15,13 +15,6 @@ export const SEARCH_INPUT =
 export const PERSON_SELECT =
   'bg-background border-border rounded-lg border px-3 py-2 text-sm font-medium focus:outline-none'
 
-/** SheetsTab's table. */
-export const TABLE_CARD = 'bg-card border-border shadow-lodge-sm overflow-hidden rounded-xl border'
-export const TH =
-  'text-muted-foreground border-border border-b px-3 py-2 text-left text-sm font-medium'
-export const ROW = 'border-border hover:bg-muted/30 border-b transition-colors last:border-0'
-export const TD = 'px-3 py-2.5 align-top'
-
 /** The type pill, one colour per type (mockup v8 .c-*). */
 const PILL =
   'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap'

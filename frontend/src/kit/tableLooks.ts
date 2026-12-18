@@ -446,6 +446,7 @@ const SESSION_CONFIG = {
   table: 'w-full text-sm',
   headRow: 'border-border border-b',
   thFirst: 'py-2 pr-4 text-left font-medium',
+  row: 'border-border border-b',
   th: 'px-2 py-2 text-center font-medium',
   td: 'px-2 py-2',
   groupCell: 'text-muted-foreground pt-4 pb-2 text-left text-sm font-semibold uppercase',

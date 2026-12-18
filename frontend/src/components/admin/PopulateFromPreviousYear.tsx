@@ -28,6 +28,9 @@ import {
 } from './populateUtils'
 import { SUMMER_CAMP_TYPES } from '../../utils/sessionTypePredicates'
 import { liveOnly } from '../../utils/retired'
+import { TABLE_LOOK } from '../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.populate
 
 // A Winter-Retreat-style `teen` session carries grades and a goal under its own cm_id, like a summer session row
 // (Manage > Registration edits them there), so it matches the same way. SCIT and TLI keep their `type_<name>` keys.
@@ -389,14 +392,14 @@ export function PopulateFromPreviousYear() {
           {/* Registration Dates */}
           {preview.registrationDates.length > 0 && (
             <PreviewSection title="Registration Dates">
-              <table className="w-full text-sm">
+              <table className={LOOK.table}>
                 <thead>
-                  <tr className="border-border border-b">
-                    <th className="py-1.5 pr-4 text-left font-medium">Date</th>
-                    <th className="px-2 py-1.5 text-left font-medium">{previousYear}</th>
-                    <th className="px-2 py-1.5" />
-                    <th className="px-2 py-1.5 text-left font-medium">{currentYear}</th>
-                    <th className="px-2 py-1.5 text-left font-medium">Status</th>
+                  <tr className={LOOK.headRow}>
+                    <th className={LOOK.thFirst}>Date</th>
+                    <th className={LOOK.th}>{previousYear}</th>
+                    <th className={LOOK.thBare} />
+                    <th className={LOOK.th}>{currentYear}</th>
+                    <th className={LOOK.th}>Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -516,14 +519,14 @@ function PreviewSection({ title, children }: { title: string; children: React.Re
 function RegDateRow({ item }: { item: PreviewRegDateItem }) {
   const isExisting = item.existingValue !== null
   return (
-    <tr className={`border-border border-b ${isExisting ? 'opacity-50' : ''}`}>
-      <td className="py-1.5 pr-4 font-medium">{item.label}</td>
-      <td className="text-muted-foreground px-2 py-1.5">{item.previousValue}</td>
-      <td className="px-2 py-1.5">
+    <tr className={`${LOOK.row} ${isExisting ? 'opacity-50' : ''}`}>
+      <td className={LOOK.tdFirst}>{item.label}</td>
+      <td className={LOOK.tdMuted}>{item.previousValue}</td>
+      <td className={LOOK.td}>
         <ArrowRight className="text-muted-foreground h-3 w-3" />
       </td>
-      <td className="px-2 py-1.5">{isExisting ? item.existingValue : item.newValue}</td>
-      <td className="px-2 py-1.5">
+      <td className={LOOK.td}>{isExisting ? item.existingValue : item.newValue}</td>
+      <td className={LOOK.td}>
         {isExisting ? (
           <span className="text-muted-foreground text-xs">already set</span>
         ) : (
@@ -537,8 +540,8 @@ function RegDateRow({ item }: { item: PreviewRegDateItem }) {
 function SessionConfigRow({ item, type }: { item: PreviewSessionItem; type: 'grade' | 'budget' }) {
   const isExisting = item.existingValue !== null
   return (
-    <tr className={`border-border border-b ${isExisting ? 'opacity-50' : ''}`}>
-      <td className="py-1.5 pr-4 font-medium">
+    <tr className={`${LOOK.row} ${isExisting ? 'opacity-50' : ''}`}>
+      <td className={LOOK.tdFirst}>
         {item.sessionName}
         {item.matchType === 'alias' && item.previousSessionName && (
           <span className="text-muted-foreground ml-1 text-xs font-normal">
@@ -546,7 +549,7 @@ function SessionConfigRow({ item, type }: { item: PreviewSessionItem; type: 'gra
           </span>
         )}
       </td>
-      <td className="px-2 py-1.5">
+      <td className={LOOK.td}>
         {item.matchType === 'alias' && (
           <span className="text-xs text-amber-600 dark:text-amber-400">
             <AlertTriangle className="mr-1 inline h-3 w-3" />
@@ -557,12 +560,12 @@ function SessionConfigRow({ item, type }: { item: PreviewSessionItem; type: 'gra
           <span className="text-forest-600 dark:text-forest-400 text-xs">exact</span>
         )}
       </td>
-      <td className="text-muted-foreground px-2 py-1.5 text-xs">
+      <td className={LOOK.tdNote}>
         {type === 'grade'
           ? formatGradeValue(item.previousValue)
           : formatBudgetValue(item.previousValue)}
       </td>
-      <td className="px-2 py-1.5">
+      <td className={LOOK.td}>
         {isExisting ? (
           <span className="text-muted-foreground text-xs">already set</span>
         ) : (
@@ -576,13 +579,13 @@ function SessionConfigRow({ item, type }: { item: PreviewSessionItem; type: 'gra
 /** The grade, budget and price previews share one table: a session, how it matched, its value, and its status. */
 function SessionItemsTable({ children }: { children: React.ReactNode }) {
   return (
-    <table className="w-full text-sm">
+    <table className={LOOK.table}>
       <thead>
-        <tr className="border-border border-b">
-          <th className="py-1.5 pr-4 text-left font-medium">Session</th>
-          <th className="px-2 py-1.5 text-left font-medium">Match</th>
-          <th className="px-2 py-1.5 text-left font-medium">Value</th>
-          <th className="px-2 py-1.5 text-left font-medium">Status</th>
+        <tr className={LOOK.headRow}>
+          <th className={LOOK.thFirst}>Session</th>
+          <th className={LOOK.th}>Match</th>
+          <th className={LOOK.th}>Value</th>
+          <th className={LOOK.th}>Status</th>
         </tr>
       </thead>
       <tbody>{children}</tbody>
@@ -597,8 +600,8 @@ function PriceRow({ item }: { item: PreviewPriceItem }) {
       ? `Fee $${String(p.family_rate_standard ?? '?')}, infant fee $${String(p.family_rate_infant ?? '?')}`
       : `$${String(p.price ?? '?')}`
   return (
-    <tr className={`border-border border-b ${item.existing ? 'opacity-50' : ''}`}>
-      <td className="py-1.5 pr-4 font-medium">
+    <tr className={`${LOOK.row} ${item.existing ? 'opacity-50' : ''}`}>
+      <td className={LOOK.tdFirst}>
         {item.sessionName}
         {item.matchType === 'alias' && item.previousSessionName && (
           <span className="text-muted-foreground ml-1 text-xs font-normal">
@@ -606,7 +609,7 @@ function PriceRow({ item }: { item: PreviewPriceItem }) {
           </span>
         )}
       </td>
-      <td className="px-2 py-1.5">
+      <td className={LOOK.td}>
         {item.matchType === 'alias' ? (
           <span className="text-xs text-amber-600 dark:text-amber-400">
             <AlertTriangle className="mr-1 inline h-3 w-3" />
@@ -616,8 +619,8 @@ function PriceRow({ item }: { item: PreviewPriceItem }) {
           <span className="text-forest-600 dark:text-forest-400 text-xs">exact</span>
         )}
       </td>
-      <td className="text-muted-foreground px-2 py-1.5 text-xs">{value}</td>
-      <td className="px-2 py-1.5">
+      <td className={LOOK.tdNote}>{value}</td>
+      <td className={LOOK.td}>
         {item.existing ? (
           <span className="text-muted-foreground text-xs">already set</span>
         ) : (
