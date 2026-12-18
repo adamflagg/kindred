@@ -1578,6 +1578,7 @@ class DrilldownService:
         )
 
         # A by-session bar opens cancellation_total with its session as the value (as waitlist_total does)
+        moved_within_row: set[int] = set()
         if breakdown_type == "cancellation_total" and breakdown_value != "all":
             try:
                 session_cm_id = int(breakdown_value)
@@ -1585,6 +1586,13 @@ class DrilldownService:
                 pass
             else:
                 ag_session_ids = await self._row_session_ids(year, sessions, session_cm_id, scope_session_ids)
+                # The bar counts only people who left the row: one still enrolled on any of its sessions moved within
+                # the program, which is no cancellation there (#3550), so the list leaves them out too.
+                row_ids = {session_cm_id} | ag_session_ids
+                for att in enrolled_attendees:
+                    session = get_session_from_expand(att)
+                    if session is not None and int(getattr(session, "cm_id", 0)) in row_ids:
+                        moved_within_row.add(int(getattr(att, "person_id", 0)))
 
         # Filter cancelled by session
         cancelled_attendees = filter_attendees_by_session(
@@ -1629,7 +1637,7 @@ class DrilldownService:
 
         for att in cancelled_attendees:
             pid = int(getattr(att, "person_id", 0))
-            if not pid or pid in seen_persons:
+            if not pid or pid in seen_persons or pid in moved_within_row:
                 continue
             seen_persons.add(pid)
 

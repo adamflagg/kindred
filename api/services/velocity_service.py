@@ -340,45 +340,82 @@ def _row_key(record: Any, row_of: dict[int, int]) -> tuple[int, int] | None:
     return pid, row_of.get(sid, sid)
 
 
-def _people_once(attendees: list[Any], row_of: dict[int, int]) -> list[Any]:
-    """Attendee records with each person counted once per row (#3550).
+class _Stretch:
+    """An attendee record standing for a person's whole stretch on a row: registered on ``effective_date``."""
 
-    A row is one program (``lineage_row_map``: its parts, and AG cabins on their parent's row), so a person with two
-    records on it is one camper there: at most one enrolled record (the earliest registered) and at most one cancelled
-    one (the earliest cancelled) are kept. A person who left one part for another keeps both, enrolled and cancelled,
-    as Cancellations counts them. Other statuses pass through; rebuilding ignores them.
+    __slots__ = ("_record", "effective_date")
+
+    def __init__(self, record: Any, effective_date: str) -> None:
+        self._record = record
+        self.effective_date = effective_date
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._record, name)
+
+
+def _people_once(attendees: list[Any], row_of: dict[int, int]) -> list[Any]:
+    """Attendee records rebuilt as one stretch per person per row (#3550).
+
+    A row is one program (``lineage_row_map``: its parts, and AG cabins on their parent's row). Moving within it is no
+    cancellation (owner ruling: "moving within TLI does not count as a cancel"), so a person's records on a row become
+    ONE: registered on their earliest registration on any of its sessions, and cancelled on their last cancellation
+    there only when they hold no enrolled record on it. Other statuses pass through; rebuilding ignores them.
     """
-    kept: dict[tuple[int, int, bool], Any] = {}
+    groups: dict[tuple[int, int], list[Any]] = defaultdict(list)
     rest: list[Any] = []
     for att in attendees:
         status = getattr(att, "status_id", 0) or 0
         key = _row_key(att, row_of) if status in ENROLLMENT_STATUSES else None
         if key is None:
             rest.append(att)
+        else:
+            groups[key].append(att)
+
+    def registered(record: Any) -> str:
+        return get_enrollment_date(record) or "9999-99-99"
+
+    def cancelled(record: Any) -> str:
+        raw = getattr(record, "enrollment_date", "") or ""
+        return parse_date_only(raw) if raw else ""
+
+    kept: list[Any] = []
+    for records in groups.values():
+        enrolled = [r for r in records if (getattr(r, "status_id", 0) or 0) not in CANCELLATION_STATUSES]
+        # Still enrolled: the earliest registered enrolled record; left: the last cancelled record
+        record = min(enrolled, key=registered) if enrolled else max(records, key=cancelled)
+        if len(records) == 1:
+            kept.append(record)
             continue
-        cancelled = status in CANCELLATION_STATUSES
-        slot = (*key, cancelled)
-
-        def when(record: Any, cancelled: bool = cancelled) -> str:
-            raw = getattr(record, "enrollment_date", "") if cancelled else get_enrollment_date(record)
-            return parse_date_only(raw) if raw else "9999-99-99"
-
-        if slot not in kept or when(att) < when(kept[slot]):
-            kept[slot] = att
-    return rest + list(kept.values())
+        first = min(registered(r) for r in records)
+        kept.append(record if first in ("9999-99-99", registered(record)) else _Stretch(record, first))
+    return rest + kept
 
 
-def _cancelled_once(transitions: list[Any], row_of: dict[int, int]) -> list[Any]:
-    """Status changes to cancelled with each person counted once per row (#3550): the earliest one is kept."""
+def _cancelled_once(
+    transitions: list[Any], row_of: dict[int, int], enrolled_on_row: set[tuple[int, int]] | None = None
+) -> list[Any]:
+    """Status changes to cancelled, one per person who left a row (#3550): the LAST one, and none for a person still
+    holding an enrolled record on the row (``enrolled_on_row``), who moved within the program instead."""
     kept: dict[tuple[int, int], Any] = {}
     rest: list[Any] = []
     for record in transitions:
         key = _row_key(record, row_of)
         if key is None:
             rest.append(record)
-        elif key not in kept or str(record.detected_at) < str(kept[key].detected_at):
+        elif enrolled_on_row and key in enrolled_on_row:
+            continue
+        elif key not in kept or str(record.detected_at) > str(kept[key].detected_at):
             kept[key] = record
     return rest + list(kept.values())
+
+
+def _enrolled_on_row(attendees: list[Any], row_of: dict[int, int]) -> set[tuple[int, int]]:
+    """``(person, row)`` for every enrolled record: the people still on a row."""
+    return {
+        key
+        for att in attendees
+        if (getattr(att, "status_id", 0) or 0) == 2 and (key := _row_key(att, row_of)) is not None
+    }
 
 
 class _CurveResult:
@@ -2482,7 +2519,7 @@ class VelocityService:
         if cancellations is None:
             cancellations = await self.repo.fetch_status_transitions(ctx.year, ["cancelled", "withdrawn", "dismissed"])
 
-        cancellations = _cancelled_once(cancellations, ag_parent_map)
+        cancellations = _cancelled_once(cancellations, ag_parent_map, await self._enrolled_on_rows(ctx, ag_parent_map))
         if not cancellations:
             empty = VelocityCurve(year=ctx.year, session_cm_id=None, gender=None, weekly=[])
             return _CurveResult(combined=empty, by_session=[], cancelled_to_date=0)
@@ -2601,6 +2638,10 @@ class VelocityService:
             by_session_daily=per_session_daily,
         )
 
+    async def _enrolled_on_rows(self, ctx: SeasonContext, ag_parent_map: dict[int, int]) -> set[tuple[int, int]]:
+        """Who holds an enrolled record on each row of the season: their cancellations there are moves (#3550)."""
+        return _enrolled_on_row(await self.repo.fetch_attendees_with_dates(ctx.year), ag_parent_map)
+
     async def _build_cancellation_gender_curves(
         self,
         ctx: SeasonContext,
@@ -2635,7 +2676,7 @@ class VelocityService:
                 ctx.year, ["cancelled", "withdrawn", "dismissed"], expand_person=True
             )
 
-        cancellations = _cancelled_once(cancellations, ag_parent_map)
+        cancellations = _cancelled_once(cancellations, ag_parent_map, await self._enrolled_on_rows(ctx, ag_parent_map))
         if not cancellations:
             return [], [], 0
 

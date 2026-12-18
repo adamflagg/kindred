@@ -17,6 +17,8 @@ from unittest.mock import AsyncMock
 import pytest
 
 from api.services.cancellation_service import CancellationService
+from bunking.session_lineage import LineageRow
+from tests.unit.api.conftest import wire_session_lineages
 
 PRIOR = 2025
 CURRENT = 2026
@@ -280,3 +282,85 @@ class TestCancellationsFinal:
 
         assert result.prior_basis is None
         assert result.total_cancelled == 6
+
+
+# A program run in two parts (one lineage at one position), 2025 read at the cutoff 2025-03-02
+PROGRAM = {
+    9100041: _Session(9100041, "Program", start_date="2025-06-28", end_date="2025-07-18"),
+    9100042: _Session(9100042, "Program Route", start_date="2025-06-28", end_date="2025-07-18"),
+}
+
+
+def _part(pid: int, sid: int, status: str, registered: str, posted: str) -> _Att:
+    return _Att(pid, status, STATUS_IDS[status], registered, posted, {"session": PROGRAM[sid]})
+
+
+def _program_repo(attendees: list[_Att]) -> AsyncMock:
+    repo = _repo()
+
+    async def fetch_sessions(year: int, session_types: Any = None) -> dict[int, _Session]:
+        # The current season keeps its own sessions: they decide the day it has reached
+        season = PROGRAM if year == PRIOR else _sessions(year)
+        return {k: s for k, s in season.items() if session_types is None or s.session_type in session_types}
+
+    async def fetch_attendees(year: int, status_filter: Any = None, expand_person: bool = False) -> list[Any]:
+        wanted = status_filter if isinstance(status_filter, list) else [status_filter or "enrolled"]
+        return [a for a in attendees if a.status in wanted]
+
+    async def with_dates(year: int, session_cm_id: int | None = None, expand_person: bool = False) -> list[Any]:
+        return list(attendees)
+
+    async def fetch_history(year: int, old_status: str | None = None, new_statuses: Any = None) -> list[Any]:
+        return []
+
+    repo.fetch_sessions.side_effect = fetch_sessions
+    repo.fetch_attendees.side_effect = fetch_attendees
+    repo.fetch_attendees_with_dates.side_effect = with_dates
+    repo.fetch_status_history.side_effect = fetch_history
+    wire_session_lineages(
+        repo,
+        {PRIOR: PROGRAM},
+        (
+            LineageRow(PRIOR, 9100041, "MAIN:program", role="part"),
+            LineageRow(PRIOR, 9100042, "MAIN:program", role="part"),
+        ),
+    )
+    return repo
+
+
+class TestAProgramRowAtTheSamePoint:
+    """A person leaving a program row is dated at their LAST cancellation on it (#3550): until then they still
+    held a part, so at an earlier day they had moved, not left."""
+
+    @pytest.mark.asyncio
+    async def test_a_person_who_still_held_a_part_at_the_cutoff_had_not_left_the_row(self) -> None:
+        repo = _program_repo(
+            [
+                # Left the first part before the cutoff, the second only after it
+                _part(1000021, 9100041, "cancelled", "2024-11-12", "2025-01-10"),
+                _part(1000021, 9100042, "cancelled", "2024-11-12", "2025-05-01"),
+                # Left both parts by the cutoff
+                _part(1000022, 9100041, "cancelled", "2024-11-12", "2025-01-10"),
+                _part(1000022, 9100042, "withdrawn", "2024-11-12", "2025-02-01"),
+            ]
+        )
+
+        result = await _same_day(repo)
+
+        assert result.prior_basis == "same_point"
+        assert [(s.session_cm_id, s.total_cancelled) for s in result.by_session] == [(9100041, 1)]
+        # The whole-page card is unchanged: both had a cancellation dated by the cutoff
+        assert result.total_cancelled == 2
+
+    @pytest.mark.asyncio
+    async def test_once_every_part_is_cancelled_the_person_counts_on_the_row(self) -> None:
+        repo = _program_repo(
+            [
+                _part(1000021, 9100041, "cancelled", "2024-11-12", "2025-01-10"),
+                _part(1000021, 9100042, "cancelled", "2024-11-12", "2025-03-01"),
+            ]
+        )
+
+        result = await _same_day(repo)
+
+        assert [(s.session_cm_id, s.total_cancelled) for s in result.by_session] == [(9100041, 1)]

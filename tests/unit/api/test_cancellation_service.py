@@ -921,3 +921,110 @@ class TestOneRowPerProgram:
         result = await cancellation_service.calculate_cancellations(year=2026, session_types=["tli"])
 
         assert [(s.total_cancelled, s.was_enrolled) for s in result.by_session] == [(1, 1)]
+
+
+# ============================================================================
+# Moving within a program is not a cancellation (#3550, owner ruling:
+# "moving within TLI does not count as a cancel")
+# ============================================================================
+
+
+def _enrolled(pid: int, sessions: dict[int, Mock], cm_id: int) -> Mock:
+    return create_mock_attendee(pid, session_cm_id=cm_id, session=sessions[cm_id], effective_date="2026-01-10")
+
+
+def _moves_repo(mock_repository, all_sessions, cancelled, enrolled, lineage_rows=_ROUTE_ROWS):
+    _cancelled_repo(mock_repository, all_sessions, cancelled, lineage_rows)
+    mock_repository.fetch_attendees = AsyncMock(
+        side_effect=lambda year, status_filter=None: (
+            cancelled if status_filter == ["cancelled", "withdrawn", "dismissed"] else enrolled
+        )
+    )
+
+
+class TestMovingWithinAProgram:
+    """A row counts a person as cancelled only when they hold no enrolled record on any of its sessions."""
+
+    @pytest.mark.asyncio
+    async def test_a_person_who_moved_from_the_parent_to_a_route_and_stayed_is_not_cancelled_on_the_row(
+        self, cancellation_service, mock_repository, sample_persons
+    ):
+        sessions = _route_sessions()
+        cancelled = [_cancelled(101, sessions, 9100021), _cancelled(102, sessions, 9100021)]
+        enrolled = [_enrolled(101, sessions, 9100022)]
+        _moves_repo(mock_repository, sessions, cancelled, enrolled)
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await cancellation_service.calculate_cancellations(year=2026, session_types=["tli"])
+
+        rows = [
+            (s.session_cm_id, s.total_cancelled, s.has_other_sessions, s.no_other_sessions) for s in result.by_session
+        ]
+        assert rows == [(9100021, 1, 0, 1)]
+
+    @pytest.mark.asyncio
+    async def test_the_total_cancelled_card_still_counts_the_mover(
+        self, cancellation_service, mock_repository, sample_persons
+    ):
+        """The whole-page card counts every cancelled record's person, as it always has; only the rows move."""
+        sessions = _route_sessions()
+        cancelled = [_cancelled(101, sessions, 9100021), _cancelled(102, sessions, 9100021)]
+        enrolled = [_enrolled(101, sessions, 9100022)]
+        _moves_repo(mock_repository, sessions, cancelled, enrolled)
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await cancellation_service.calculate_cancellations(year=2026, session_types=["tli"])
+
+        assert result.total_cancelled == 2
+        assert (result.has_other_sessions, result.no_other_sessions) == (1, 1)
+
+    @pytest.mark.asyncio
+    async def test_a_person_who_left_every_part_is_cancelled_once(
+        self, cancellation_service, mock_repository, sample_persons
+    ):
+        sessions = _route_sessions()
+        cancelled = [_cancelled(102, sessions, 9100022), _cancelled(102, sessions, 9100023)]
+        enrolled = [_enrolled(102, sessions, 9100061)]
+        _moves_repo(mock_repository, sessions, cancelled, enrolled)
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await cancellation_service.calculate_cancellations(year=2026, session_types=["tli"])
+
+        # Enrolled in an ordinary session is "still attending camp", not a record on the program's row
+        rows = [(s.session_cm_id, s.total_cancelled, s.has_other_sessions) for s in result.by_session]
+        assert rows == [(9100021, 1, 1)]
+
+    @pytest.mark.asyncio
+    async def test_an_ordinary_session_keeps_counting_a_cancellation_beside_another_enrolment(
+        self, cancellation_service, mock_repository, sample_persons
+    ):
+        main_a = create_mock_session(9100031, "Session 2", 2026, "main", "2026-06-15", "2026-07-05")
+        main_b = create_mock_session(9100033, "Session 3", 2026, "main", "2026-07-06", "2026-07-26")
+        sessions = {9100031: main_a, 9100033: main_b}
+        _moves_repo(
+            mock_repository, sessions, [_cancelled(101, sessions, 9100031)], [_enrolled(101, sessions, 9100033)], ()
+        )
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await cancellation_service.calculate_cancellations(year=2026)
+
+        assert [(s.session_cm_id, s.total_cancelled, s.has_other_sessions) for s in result.by_session] == [
+            (9100031, 1, 1)
+        ]
+
+    @pytest.mark.asyncio
+    async def test_an_ag_cabin_left_for_its_parent_is_not_a_cancellation_on_the_row(
+        self, cancellation_service, mock_repository, sample_persons
+    ):
+        main = create_mock_session(9100031, "Session 2", 2026, "main", "2026-06-15", "2026-07-05")
+        ag = create_mock_session(9100032, "AG Session 2", 2026, "ag", "2026-06-15", "2026-07-05", parent_id=9100031)
+        sessions = {9100031: main, 9100032: ag}
+        _moves_repo(
+            mock_repository, sessions, [_cancelled(101, sessions, 9100032)], [_enrolled(101, sessions, 9100031)], ()
+        )
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await cancellation_service.calculate_cancellations(year=2026)
+
+        assert result.by_session == []
+        assert result.total_cancelled == 1

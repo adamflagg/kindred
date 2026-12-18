@@ -407,6 +407,25 @@ class TestBySessionBarIsTheWholeRow:
         assert sorted(a.person_id for a in result) == [4, 5]
 
     @pytest.mark.asyncio
+    async def test_a_cancellation_bar_leaves_out_a_person_who_moved_within_the_program(self) -> None:
+        """A person who left one part for another and stayed is not cancelled on the row, so not on its list; the
+        page's total list still names them (owner ruling: moving within the program is not a cancel)."""
+        persons = {4: Person(4), 5: Person(5)}
+        cancelled = [_att(4, PART_A, "cancelled"), _att(5, PART_B, "cancelled")]
+        repo = _row_repo({"cancelled": cancelled, "enrolled": [_att(4, PART_B)]}, persons)
+        service = DrilldownService(repo)
+
+        bar = await service.get_attendees_for_breakdown(
+            YEAR, "cancellation_total", str(PART_A.cm_id), session_types=ALL_SUMMER, status_filter=["cancelled"]
+        )
+        total = await service.get_attendees_for_breakdown(
+            YEAR, "cancellation_total", "all", session_types=ALL_SUMMER, status_filter=["cancelled"]
+        )
+
+        assert [a.person_id for a in bar] == [5]
+        assert sorted(a.person_id for a in total) == [4, 5]
+
+    @pytest.mark.asyncio
     async def test_a_waitlist_bar_lists_every_part_of_the_program(self) -> None:
         persons = {4: Person(4), 5: Person(5), 6: Person(6)}
         waitlisted = [_att(4, PART_A, "waitlisted"), _att(5, PART_B, "waitlisted"), _att(6, MAIN, "waitlisted")]

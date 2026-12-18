@@ -183,12 +183,21 @@ whose id carries on into the next or previous season under the same key, else
 the lowest id), and an AG cabin goes on its parent's row. Cancellations and
 Waitlist return one row per program per season and count each person once per
 row; their compare figure is the one matching row of the other season, and a
-by-session bar's list is the whole row (every part, with the AG cabins). Velocity
-folds every season it reads the same way and counts each person once per row: a
-person's earliest enrolment and earliest cancellation on the row, so its prior
-line, session summaries (one per current row) and current by-session table all
-count people. A season Velocity reads from stored weekly snapshots has only
-counts, so its parts still add there.
+by-session bar's list is the whole row (every part, with the AG cabins).
+
+**Moving within a row is not a cancellation** (owner ruling: "moving within TLI
+does not count as a cancel"). A person counts as cancelled on a row only when they
+hold no enrolled record on any of its sessions, and they leave it on their last
+cancellation there: someone who moves from the parent to a route, or from an AG
+cabin to its parent, and stays is not cancelled on that row. The page's Total
+Cancelled card still counts every cancelled person, as before; only the rows (and
+a bar's list) apply this. Velocity folds every season it reads the same way: each
+person is one stretch per row, from their earliest registration on any of its
+sessions to their last cancellation there, and only when they end with no enrolled
+record on it. So its prior line, session summaries (one per current row), current
+by-session table and cancellation curve all count people who left. A season
+Velocity reads from stored weekly snapshots has only counts, so its parts still
+add there.
 
 **The frontend** pairs seasons through the same table, served by
 `GET /api/metrics/session-lineages` (signed-in staff, like every metrics page):

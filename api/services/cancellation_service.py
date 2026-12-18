@@ -152,12 +152,17 @@ class CancellationService:
         cancelled_attendees = self._filter_to_sessions(cancelled_attendees, valid_session_ids)
         enrolled_attendees = self._filter_to_sessions(enrolled_attendees, enrollment_session_ids)
 
-        # Build enrolled person set
+        # Build enrolled person set, and who holds an enrolled record on each by-session row
         enrolled_person_ids: set[int] = set()
+        enrolled_on_row: set[tuple[int, int]] = set()
         for att in enrolled_attendees:
             pid = getattr(att, "person_id", None)
             if pid is not None:
                 enrolled_person_ids.add(int(pid))
+                session_info = get_session_from_expand(att)
+                if session_info:
+                    sid = int(getattr(session_info, "cm_id", 0))
+                    enrolled_on_row.add((int(pid), row_of.get(sid, sid)))
 
         # --- Fetch ALL status transitions to cancelled in a single call ---
         # A same-point read uses the changes recorded by the cutoff, and only when the history covers
@@ -223,7 +228,10 @@ class CancellationService:
         cancelled_by_session: dict[int, dict[str, int]] = defaultdict(lambda: dict.fromkeys(session_keys, 0))
 
         # A row counts each person once (#3550), as the summary does: a person cancelled from two parts of one
-        # program, or from an AG cabin and its parent, is one person on that program's row.
+        # program, or from an AG cabin and its parent, is one person on that program's row. And only a person who
+        # left the row: one still holding an enrolled record on any of its sessions moved within the program, which is
+        # no cancellation there ("moving within TLI does not count as a cancel"). At a same-point cutoff that dates
+        # the leaving at their last cancellation on the row, since until then they still held a part.
         seen_per_row: dict[int, set[int]] = defaultdict(set)
         seen_for_summary: set[int] = set()
         summary_has_other: int = 0
@@ -236,7 +244,7 @@ class CancellationService:
 
             if session_cmid:
                 row = row_of.get(session_cmid, session_cmid)
-                if pid not in seen_per_row[row]:
+                if pid not in seen_per_row[row] and (pid, row) not in enrolled_on_row:
                     seen_per_row[row].add(pid)
                     counts = cancelled_by_session[row]
                     counts["total_cancelled"] += 1

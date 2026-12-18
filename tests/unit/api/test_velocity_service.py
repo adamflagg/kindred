@@ -785,13 +785,14 @@ class TestVelocitySessionFilter:
 
     @pytest.mark.asyncio
     async def test_last_seasons_program_in_parts_counts_each_person_once(self, service, mock_repository):
-        """#3550: a person cancelled from the parent and a route is one cancellation, and a person enrolled in both
+        """#3550: a person who left the parent and a route for the other route moved within the program, which is no
+        cancellation (owner ruling: "moving within TLI does not count as a cancel"), and a person enrolled in both
         routes is one camper, in the prior figures and in the one summary for the current session."""
         self._wire_parts_by_person(mock_repository)
 
         result = await service.get_velocity(year=2026, session_types=["tli"], compare_years=[2025])
 
-        assert [c.cancelled_final for c in result.prior_year_cancelled_to_date] == [1]
+        assert [c.cancelled_final for c in result.prior_year_cancelled_to_date] == [0]
         summaries = [
             (s.session_cm_id, s.current_session_cm_id, s.final_enrolled) for s in result.prior_year_session_summaries
         ]
@@ -800,6 +801,8 @@ class TestVelocitySessionFilter:
 
     @pytest.mark.asyncio
     async def test_cancellation_velocity_counts_a_person_cancelled_from_two_parts_once(self, service, mock_repository):
+        """Person 101 left two parts but stayed enrolled on the third: a move, not a cancellation. Person 104 holds
+        no record on the program, so their cancellation counts."""
         transitions = {
             2025: [
                 create_mock_status_transition(101, 9100010, "2025-01-20 10:00:00.000Z", year=2025),
@@ -813,9 +816,9 @@ class TestVelocitySessionFilter:
             year=2026, session_types=["tli"], compare_years=[2025], metric="cancellation"
         )
 
-        assert [c.cancelled_final for c in result.prior_year_cancelled_to_date] == [2]
+        assert [c.cancelled_final for c in result.prior_year_cancelled_to_date] == [1]
         summaries = [(s.session_cm_id, s.final_enrolled) for s in result.prior_year_session_summaries]
-        assert summaries == [(9100010, 2)]
+        assert summaries == [(9100010, 1)]
 
     @pytest.mark.asyncio
     async def test_a_pick_of_one_part_reads_every_part_and_the_prior_whole(self, service, mock_repository):
@@ -881,6 +884,212 @@ class TestVelocitySessionFilter:
         assert result.prior_year_cancelled_to_date == []
         assert result.prior_year_session_summaries == []
         assert result.prior_year_by_gender == []
+
+
+class TestMovingWithinAProgramIsNotACancel:
+    """Owner ruling (#3550): "moving within TLI does not count as a cancel". On a by-session row (a program's parts,
+    and an AG cabin with its parent), each person is ONE stretch: from their earliest registration on any of the
+    row's sessions to their last cancellation there, and only when they end with no enrolled record on the row."""
+
+    PARENT, NORTH, SOUTH = 9100030, 9100031, 9100032
+
+    def _wire(self, repo: Any, attendees: list[Any], transitions: list[Any] | None = None) -> None:
+        """This season's teen program runs as a parent and two routes (parts at one lineage position), beside two
+        ordinary sessions (9100035, 9100036); next season has one teen session."""
+        teen = {
+            cm: _sess(cm, name, 2026, "tli", start_date="2026-06-20", end_date="2026-07-20")
+            for cm, name in ((self.PARENT, "Teen Program"), (self.NORTH, "Route North"), (self.SOUTH, "Route South"))
+        }
+        sessions = {
+            2026: {
+                9100035: _sess(9100035, "Session 1", 2026),
+                9100036: _sess(9100036, "Session 2", 2026, start_date="2026-07-06", end_date="2026-07-26"),
+                **teen,
+            },
+            2027: {
+                9100037: _sess(9100037, "Teen Program", 2027, "tli", start_date="2027-06-20", end_date="2027-07-20")
+            },
+        }
+        _wire_years(
+            repo,
+            sessions=sessions,
+            attendees={2026: attendees},
+            transitions={2026: transitions or []},
+            lineage_rows=tuple(LineageRow(2026, cm, "TEEN:tli", role="part") for cm in teen),
+        )
+
+    @staticmethod
+    def _cancelled_on(curve: list[Any], day: str) -> int:
+        return max((p.cancelled for p in curve if p.date <= day), default=0)
+
+    @pytest.mark.asyncio
+    async def test_a_person_who_moved_to_a_route_and_stayed_is_not_a_cancellation(self, service, mock_repository):
+        self._wire(
+            mock_repository,
+            [
+                create_mock_attendee_with_date(
+                    201, self.PARENT, "2026-01-20", effective_date="2026-01-05", status="cancelled"
+                ),
+                create_mock_attendee_with_date(201, self.NORTH, "2026-01-20", effective_date="2026-01-20"),
+            ],
+        )
+
+        result = await service.get_velocity(year=2026, session_types=["tli"], today=date(2026, 3, 1))
+
+        assert result.cancelled_to_date == 0
+        daily = result.combined.daily
+        assert daily[-1].enrolled == 1
+        assert daily[-1].gross_enrolled == 1
+        # One stretch from the earliest registration on the row: enrolled from the parent's registration day
+        assert [p.enrolled for p in daily if p.date == "2026-01-10"] == [1]
+
+    @pytest.mark.asyncio
+    async def test_a_person_who_left_every_part_is_cancelled_on_their_last_cancellation(self, service, mock_repository):
+        self._wire(
+            mock_repository,
+            [
+                create_mock_attendee_with_date(
+                    202, self.PARENT, "2026-01-20", effective_date="2026-01-05", status="cancelled"
+                ),
+                create_mock_attendee_with_date(
+                    202, self.SOUTH, "2026-02-10", effective_date="2026-01-20", status="withdrawn"
+                ),
+            ],
+        )
+
+        result = await service.get_velocity(year=2026, session_types=["tli"], today=date(2026, 3, 1))
+
+        assert result.cancelled_to_date == 1
+        daily = result.combined.daily
+        assert self._cancelled_on(daily, "2026-01-25") == 0
+        assert self._cancelled_on(daily, "2026-02-10") == 1
+        assert daily[-1].gross_enrolled == 1
+        assert [p.enrolled for p in daily if p.date in ("2026-01-10", "2026-02-09", "2026-02-10")] == [1, 1, 0]
+
+    @pytest.mark.asyncio
+    async def test_the_prior_season_reads_the_same_rule(self, service, mock_repository):
+        """The figures a later season compares against: the mover is no cancellation, the leaver one."""
+        self._wire(
+            mock_repository,
+            [
+                create_mock_attendee_with_date(
+                    201, self.PARENT, "2026-01-20", effective_date="2026-01-05", status="cancelled"
+                ),
+                create_mock_attendee_with_date(201, self.NORTH, "2026-01-20", effective_date="2026-01-20"),
+                create_mock_attendee_with_date(
+                    202, self.PARENT, "2026-01-20", effective_date="2026-01-05", status="cancelled"
+                ),
+                create_mock_attendee_with_date(
+                    202, self.SOUTH, "2026-02-10", effective_date="2026-01-20", status="cancelled"
+                ),
+            ],
+        )
+
+        result = await service.get_velocity(year=2027, session_types=["tli"], compare_years=[2026])
+
+        assert [c.cancelled_final for c in result.prior_year_cancelled_to_date] == [1]
+        assert result.prior_years[0].daily[-1].enrolled == 1
+
+    @pytest.mark.asyncio
+    async def test_an_ordinary_session_keeps_counting_a_cancellation_beside_another_enrolment(
+        self, service, mock_repository
+    ):
+        """Two sessions are two rows: leaving one for the other is still that session's cancellation, as before."""
+        self._wire(
+            mock_repository,
+            [
+                create_mock_attendee_with_date(
+                    203, 9100035, "2026-01-20", effective_date="2026-01-05", status="cancelled"
+                ),
+                create_mock_attendee_with_date(203, 9100036, "2026-01-20", effective_date="2026-01-20"),
+            ],
+        )
+
+        result = await service.get_velocity(year=2026, today=date(2026, 3, 1))
+
+        assert result.cancelled_to_date == 1
+        assert result.combined.daily[-1].gross_enrolled == 2
+
+    @pytest.mark.asyncio
+    async def test_cancellation_velocity_leaves_out_a_mover_and_dates_a_leaver_at_their_last_cancellation(
+        self, service, mock_repository
+    ):
+        self._wire(
+            mock_repository,
+            [
+                create_mock_attendee_with_date(
+                    201, self.PARENT, "2026-01-20", effective_date="2026-01-05", status="cancelled"
+                ),
+                create_mock_attendee_with_date(201, self.NORTH, "2026-01-20", effective_date="2026-01-20"),
+                create_mock_attendee_with_date(
+                    202, self.PARENT, "2026-01-20", effective_date="2026-01-05", status="cancelled"
+                ),
+                create_mock_attendee_with_date(
+                    202, self.SOUTH, "2026-02-10", effective_date="2026-01-20", status="cancelled"
+                ),
+                create_mock_attendee_with_date(
+                    203, 9100035, "2026-01-20", effective_date="2026-01-05", status="cancelled"
+                ),
+                create_mock_attendee_with_date(203, 9100036, "2026-01-20", effective_date="2026-01-20"),
+            ],
+            transitions=[
+                create_mock_status_transition(201, self.PARENT, "2026-01-20 10:00:00.000Z", gender="F"),
+                create_mock_status_transition(202, self.PARENT, "2026-01-20 10:00:00.000Z", gender="F"),
+                create_mock_status_transition(202, self.SOUTH, "2026-02-10 10:00:00.000Z", gender="F"),
+                create_mock_status_transition(203, 9100035, "2026-01-20 10:00:00.000Z", gender="M"),
+            ],
+        )
+
+        result = await service.get_velocity(
+            year=2026, metric="cancellation", split_by_gender=True, today=date(2026, 3, 1)
+        )
+
+        assert result.cancelled_to_date == 2  # the leaver, and the ordinary session's cancellation
+        teen = [c for c in result.by_session if c.session_cm_id == self.PARENT]
+        assert [c.weekly[-1].enrolled for c in teen] == [1]
+        assert self._cancelled_on(result.combined.daily, "2026-01-25") == 1  # only session 1's, on 01-20
+        girls = next(c for c in result.by_gender if c.gender == "F")
+        assert self._cancelled_on(girls.daily, "2026-01-25") == 0
+        assert girls.daily[-1].enrolled == 1
+
+    @pytest.mark.asyncio
+    async def test_cancellation_velocity_leaves_out_a_person_who_came_back_to_the_same_session(
+        self, service, mock_repository
+    ):
+        """Rule 1 on a one-session row: a person who cancelled and re-enrolled ends enrolled there, so is no
+        cancellation, as the Cancellations page (which reads today's statuses) has never counted them."""
+        self._wire(
+            mock_repository,
+            [create_mock_attendee_with_date(205, 9100035, "2026-01-05", effective_date="2026-01-05")],
+            transitions=[create_mock_status_transition(205, 9100035, "2026-01-20 10:00:00.000Z")],
+        )
+
+        result = await service.get_velocity(year=2026, metric="cancellation", today=date(2026, 3, 1))
+
+        assert result.cancelled_to_date == 0
+
+    @pytest.mark.asyncio
+    async def test_an_ag_cabin_left_for_its_parent_is_not_a_cancellation(self, service, mock_repository):
+        """An AG cabin sits on its parent's row, so moving between them is a move too."""
+        main = _sess(9100038, "Session 3", 2026)
+        ag = _sess(9100039, "AG Session 3", 2026, "ag", parent_id=9100038)
+        _wire_years(
+            mock_repository,
+            sessions={2026: {9100038: main, 9100039: ag}},
+            attendees={
+                2026: [
+                    create_mock_attendee_with_date(
+                        204, 9100039, "2026-01-20", effective_date="2026-01-05", status="cancelled"
+                    ),
+                    create_mock_attendee_with_date(204, 9100038, "2026-01-20", effective_date="2026-01-20"),
+                ]
+            },
+        )
+
+        result = await service.get_velocity(year=2026, today=date(2026, 3, 1))
+
+        assert result.cancelled_to_date == 0
+        assert result.combined.daily[-1].enrolled == 1
 
 
 # ============================================================================
@@ -1828,9 +2037,10 @@ class TestCancellationVelocityCurves:
         """When no snapshots, cancellation metric should use status_transitions."""
         mock_repository.fetch_sessions.return_value = {1001: sample_sessions[1001]}
         mock_repository.fetch_enrollment_snapshots.return_value = []
+        # Both cancelled and stayed cancelled (a person who ends enrolled on the session is no cancellation, #3550)
         mock_repository.fetch_attendees_with_dates.return_value = [
-            create_mock_attendee_with_date(101, 1001, "2026-01-03"),
-            create_mock_attendee_with_date(102, 1001, "2026-01-04"),
+            create_mock_attendee_with_date(101, 1001, "2026-01-12", effective_date="2026-01-03", status="cancelled"),
+            create_mock_attendee_with_date(102, 1001, "2026-01-20", effective_date="2026-01-04", status="cancelled"),
         ]
         mock_repository.fetch_status_transitions.return_value = [
             create_mock_status_transition(101, 1001, "2026-01-12"),
