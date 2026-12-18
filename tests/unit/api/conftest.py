@@ -18,6 +18,22 @@ import pytest
 import api.dependencies as dependencies
 from api.dependencies import aid_inputs_cache, aid_season_cache, development_history_cache, form_intake_cache
 
+TEST_INTERNAL_SECRET = "t" * 40
+INTERNAL_HEADERS = {"X-Kindred-Internal-Secret": TEST_INTERNAL_SECRET}
+
+
+@pytest.fixture(autouse=True)
+def _internal_api_secret(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Every /api/internal/* call needs the shared secret. API tests run with a fixed one; a test of an internal
+    route passes `headers=INTERNAL_HEADERS` (import it from tests.unit.api.conftest), and a test of the check itself
+    sets or unsets its own value."""
+    from api.settings import get_settings
+
+    monkeypatch.setenv("INTERNAL_API_SECRET", TEST_INTERNAL_SECRET)
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
 
 @pytest.fixture(autouse=True)
 def _no_camperships_season_is_done(monkeypatch: pytest.MonkeyPatch) -> None:

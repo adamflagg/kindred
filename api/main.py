@@ -24,6 +24,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from bunking.auth_middleware import (
     AuthUser,
+    configured_internal_secret,
     create_auth_middleware,
     get_current_user,
 )
@@ -90,6 +91,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
 
     # Startup
+    if not configured_internal_secret():
+        logger.error("INTERNAL_API_SECRET is unset or too short: /api/internal/* routes will be refused")
     # Expired solver run logs go at startup too, not only after a solve, so a
     # deploy in the off-season still clears them. Never raises.
     prune_solver_logs(SOLVER_LOGS_DIR)

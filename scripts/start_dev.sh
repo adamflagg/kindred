@@ -19,6 +19,12 @@ if ! load_env "$PROJECT_ROOT"; then
     exit 1
 fi
 
+# Shared secret for PocketBase -> FastAPI /api/internal/* calls (generated into .env when unset)
+# shellcheck source=./internal-secret.sh
+source "$SCRIPT_DIR/internal-secret.sh"
+ensure_internal_api_secret "$PROJECT_ROOT"
+export INTERNAL_API_SECRET
+
 if [ -n "${WORKTREE_NAME:-}" ]; then
     echo -e "${GREEN}Starting Kindred Development Environment${NC} (worktree: ${YELLOW}${WORKTREE_NAME}${NC})"
 else

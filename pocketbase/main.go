@@ -405,6 +405,10 @@ func main() {
 		Priority: 999,
 	})
 
+	if len(os.Getenv("INTERNAL_API_SECRET")) == 0 {
+		slog.Warn("INTERNAL_API_SECRET unset: FastAPI will refuse sync processing, aid intake and cache clears")
+	}
+
 	if origins := strings.TrimSpace(os.Getenv(allowedOriginsEnv)); origins != "" {
 		before := len(os.Args)
 		os.Args = withAllowedOrigins(os.Args, origins)

@@ -40,6 +40,8 @@ services:
       - POCKETBASE_ADMIN_EMAIL=${POCKETBASE_ADMIN_EMAIL}
       - IS_DOCKER=true
       - API_URL=http://api:8000
+      # Shared secret for PocketBase -> FastAPI /api/internal/* calls. Only these two containers hold it.
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-}
       - TZ=${TZ:-America/Los_Angeles}
       - GITHUB_FEEDBACK_TOKEN=${GITHUB_FEEDBACK_TOKEN:-}
       - GITHUB_FEEDBACK_REPO=${GITHUB_FEEDBACK_REPO:-}
@@ -114,6 +116,8 @@ services:
       - AI_PROVIDER=${AI_PROVIDER:-}
       - AI_API_KEY=${AI_API_KEY:-}
       - AI_MODEL=${AI_MODEL:-}
+      # Shared secret for PocketBase -> FastAPI /api/internal/* calls. Only these two containers hold it.
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-}
       - GOOGLE_SHEETS_ENABLED=${GOOGLE_SHEETS_ENABLED:-false}
       - GOOGLE_DRIVE_FOLDER_ID=${GOOGLE_DRIVE_FOLDER_ID:-}
       - GOOGLE_DRIVE_ROSTER_FOLDER_ID=${GOOGLE_DRIVE_ROSTER_FOLDER_ID:-}

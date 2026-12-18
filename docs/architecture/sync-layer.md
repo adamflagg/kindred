@@ -367,7 +367,7 @@ camp's own descriptions name the camp.
 
 **`grant_placements`** (campership 3c-2) runs right after `aid_postings`, for each synced season (the N−1
 pass too: it is not `PrimaryOnly`), and never in a historical replay or a dry run. It writes nothing itself:
-it POSTs the season to FastAPI's `/api/internal/financial-aid/grant-placements`, which records where the
+it POSTs the season to FastAPI's `/api/internal/financial-aid/grant-placements` (every internal call carries the shared `INTERNAL_API_SECRET` header, built by `fastapi.NewInternalRequest`), which records where the
 grants register places each grant now (`aid_grant_placements`, appended only for a grant that moved), so a
 past date in Camperships can replay it. Seasons before 2026 have no aid requests and are skipped. A failed
 record fails the job's own card. FastAPI also records after each staff write; an interactive read never does

@@ -1,0 +1,56 @@
+"""scripts/internal-secret.sh: start_dev.sh gives local dev a stable INTERNAL_API_SECRET with no hand step."""
+
+import re
+import subprocess
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "internal-secret.sh"
+
+
+def _run(root: Path, env_value: str | None) -> subprocess.CompletedProcess[str]:
+    preset = f'export INTERNAL_API_SECRET="{env_value}"; ' if env_value is not None else "unset INTERNAL_API_SECRET; "
+    return subprocess.run(
+        [
+            "bash",
+            "-c",
+            f'{preset} source "{SCRIPT}"; ensure_internal_api_secret "{root}"; printf "%s" "$INTERNAL_API_SECRET"',
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+
+def test_generates_a_64_hex_value_and_appends_it_to_env(tmp_path):
+    (tmp_path / ".env").write_text("FOO=bar\n")
+    result = _run(tmp_path, None)
+    value = result.stdout.splitlines()[-1]
+    assert re.fullmatch(r"[0-9a-f]{64}", value)
+    assert f"INTERNAL_API_SECRET={value}\n" in (tmp_path / ".env").read_text()
+    assert (tmp_path / ".env").read_text().startswith("FOO=bar\n")
+
+
+def test_creates_env_when_missing(tmp_path):
+    value = _run(tmp_path, None).stdout.splitlines()[-1]
+    assert f"INTERNAL_API_SECRET={value}" in (tmp_path / ".env").read_text()
+
+
+def test_idempotent_when_already_set(tmp_path):
+    (tmp_path / ".env").write_text("INTERNAL_API_SECRET=" + "a" * 64 + "\n")
+    result = _run(tmp_path, "a" * 64)
+    assert result.stdout.splitlines()[-1] == "a" * 64
+    assert (tmp_path / ".env").read_text().count("INTERNAL_API_SECRET=") == 1
+
+
+def test_second_run_reuses_the_generated_value(tmp_path):
+    first = _run(tmp_path, None).stdout.splitlines()[-1]
+    # A fresh shell reads .env the way load_env does, so the value is then already in the environment.
+    second = _run(tmp_path, first).stdout.splitlines()[-1]
+    assert first == second
+    assert (tmp_path / ".env").read_text().count("INTERNAL_API_SECRET=") == 1
+
+
+def test_vault_supplied_value_is_not_written_to_env(tmp_path):
+    (tmp_path / ".env").write_text("FOO=bar\n")
+    _run(tmp_path, "b" * 64)
+    assert "INTERNAL_API_SECRET" not in (tmp_path / ".env").read_text()

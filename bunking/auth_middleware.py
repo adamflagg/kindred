@@ -3,6 +3,7 @@ Authentication middleware v2 - supports both JWT validation and legacy modes.
 """
 
 import asyncio
+import hmac
 import json
 import os
 import time
@@ -16,7 +17,7 @@ from fastapi import HTTPException, Request
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import JSONResponse, Response
 
-from api.settings import _allow_auth_bypass
+from api.settings import _allow_auth_bypass, get_settings
 from api.utils.pb_filters import pb_escape
 from bunking.logging_config import get_logger
 
@@ -24,6 +25,18 @@ from .jwt_auth import JWTValidator, PocketBaseTokenValidator, extract_bearer_tok
 from .rbac.view_as import VIEW_AS_HEADER, decide_view_as
 
 logger = get_logger(__name__)
+
+INTERNAL_SECRET_HEADER = "x-kindred-internal-secret"  # noqa: S105 -- a header name, not a secret
+# A shorter value is a placeholder, not a secret: the routes stay closed (503) until a real one is set.
+INTERNAL_SECRET_MIN_LENGTH = 32
+_internal_secret_unset_logged = False
+
+
+def configured_internal_secret() -> str:
+    """The shared secret for /api/internal/*, or "" when unset or too short to be one."""
+    value = get_settings().internal_api_secret.get_secret_value()
+    return value if len(value) >= INTERNAL_SECRET_MIN_LENGTH else ""
+
 
 # How long the admin token for the permissions lookup is trusted. A token dies
 # early when its superuser's tokenKey changes, and PocketBase then answers it as
@@ -553,6 +566,26 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
         return claims
 
+    def _check_internal_secret(self, request: Request) -> Response | None:
+        """Refuse an /api/internal/* call that lacks the shared secret. None means the caller may pass.
+
+        Fails closed: no secret configured is 503 (a misconfigured server), a missing or wrong header is 401.
+        The compare is constant-time and neither the header nor the secret is ever logged.
+        """
+        global _internal_secret_unset_logged
+        expected = configured_internal_secret()
+        if not expected:
+            if not _internal_secret_unset_logged:
+                _internal_secret_unset_logged = True
+                logger.error("INTERNAL_API_SECRET is unset or too short: internal routes are refused")
+            return JSONResponse(status_code=503, content={"detail": "Internal routes are not configured"})
+        given = request.headers.get(INTERNAL_SECRET_HEADER, "")
+        if not hmac.compare_digest(given.encode(), expected.encode()):
+            client = request.client.host if request.client else "unknown"
+            logger.warning(f"Internal route refused: path={request.url.path} client={client}")
+            return JSONResponse(status_code=401, content={"detail": "Authentication required"})
+        return None
+
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         """Process the request and add authentication context."""
 
@@ -564,11 +597,13 @@ class AuthMiddleware(BaseHTTPMiddleware):
             response = await call_next(request)
             return response
 
-        # Skip auth for internal service-to-service endpoints.
-        # These are only reachable on the Docker internal network (Caddy blocks external access).
+        # Internal service-to-service endpoints (PocketBase -> FastAPI) carry no user. They are
+        # guarded by a shared secret instead, whatever the auth mode. Caddy also blocks them at the edge.
         if request.url.path.startswith("/api/internal/"):
-            response = await call_next(request)
-            return response
+            refusal = self._check_internal_secret(request)
+            if refusal is not None:
+                return refusal
+            return await call_next(request)
 
         user: AuthUser | None = None
 
