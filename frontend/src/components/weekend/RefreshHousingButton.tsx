@@ -34,12 +34,13 @@
  */
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Loader2, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { formatDistanceToNow } from 'date-fns'
 
 import { Modal } from '../../kit/Modal'
 import { TrackBar } from '../../kit/charts/Bars'
+import { Spinner } from '../../kit/States'
 import { syncService } from '../../services/sync'
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
 import { FAMILY_CAMP_REFRESH_CHAIN, useSyncSequenceRun } from '../../hooks/useSyncSequenceRun'
@@ -129,7 +130,7 @@ export function RefreshHousingButton({ session }: RefreshHousingButtonProps) {
     return (
       <div className="text-muted-foreground flex flex-col gap-1 px-4 py-2 text-xs">
         <span className="flex items-center gap-2 whitespace-nowrap">
-          <Loader2 className="h-3 w-3 flex-shrink-0 animate-spin" />
+          <Spinner size="3" className="flex-shrink-0" />
           Refreshing housing — {formatRemaining(run.remainingSeconds)}
         </span>
         <TrackBar

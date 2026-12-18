@@ -27,7 +27,7 @@
  * is the honest control, and the day a third arrives this becomes a picker.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, Loader2, RotateCcw } from 'lucide-react'
+import { Ban, RotateCcw } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
@@ -37,6 +37,7 @@ import type { WeekendSession, WeekendSessionStatusValue } from '../../../types/l
 import { invalidateLodgingRegistryQueries } from '../../../utils/queryKeys'
 import { formatSessionDates, sortWeekendsByDate } from '../../weekend'
 import { QueryGuard } from '../../../kit/QueryGuard'
+import { Spinner } from '../../../kit/States'
 import { ACTION_LINK, HEADER_ROW, MUTED_PILL, PILL } from './lodgingStyles'
 
 interface StatusWrite {
@@ -175,7 +176,7 @@ export function WeekendStatusPanel() {
                             }`}
                           >
                             {pending ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <Spinner size="3.5" />
                             ) : isCancelled ? (
                               <RotateCcw className="h-3.5 w-3.5" />
                             ) : (
