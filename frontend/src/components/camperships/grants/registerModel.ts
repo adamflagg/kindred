@@ -9,7 +9,7 @@ import type {
   ApiAidRequestShare,
 } from '../../../types/api-types'
 import type { HouseholdLabel } from '../household/householdModel'
-import { familyLabel } from '../common/familyLabel'
+import { familyLabel } from '../money/familyLabel'
 import { formatShortDate } from '../../../kit/dates'
 import { formatMoney, toCents } from '../../../kit/money'
 import { aidSessionName } from '../sessions/sessionShort'

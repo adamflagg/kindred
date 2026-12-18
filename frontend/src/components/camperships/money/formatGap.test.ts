@@ -1,7 +1,7 @@
 /** Camperships money formatting: the gap between a locked figure and CampMinder's (D59, D74). Figures are invented. */
 import { describe, expect, it } from 'vitest'
 
-import { formatGap } from './money'
+import { formatGap } from './formatGap'
 
 describe('formatGap (D59, D74: exact to the cent)', () => {
   it.each([
