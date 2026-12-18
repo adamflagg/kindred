@@ -10,8 +10,8 @@ Kindred stores only what the ledger lacks:
   placement home (Decision 2). Go's attribution rules only SUGGEST a camper (D16); until a
   person confirms, the line counts toward nothing (Decision 3). A household that never applied
   is not worked by hand (D126): its line ties itself to the household's one camper the grant can
-  pay for, by rule (D142), and otherwise stays at household level. CS-30 D4 (owner 2026-12-17) widened the tie to
-  families who applied, guarded: no other child in the family registered this season in a camper program;
+  pay for, by rule (D142; never a line whose own program is not a camper program), and otherwise stays at household
+  level. CS-30 D4 (owner 2026-12-17) widened the tie to families who applied, guarded: no other child in the family registered this season in a camper program;
 * a grant committed but not yet posted: an aid_grants commitment (Decision 4). It counts until
   a line fulfils it by rule (owner rulings 2026-09-29, see _fulfilments); then the line counts
   instead, never both. Anything short of the rule -- a reversed line, an unmapped description, a
@@ -162,7 +162,7 @@ class RequestRef:
 
 
 # CS-30 is "2027 on" (lead ruling): the widened tie for families who applied moves no closed season. A family that
-# never applied keeps D142's tie in every year.
+# never applied keeps D142's tie in every year, except for a line naming a non-camper program (B3's skip, all years).
 APPLIED_TIE_FROM_YEAR = 2027
 
 
@@ -336,13 +336,16 @@ def _tie(
     CS-30 D4 (owner 2026-12-17, "go with rule a with the guard"; D5: the same rule for a line that arrives after the
     offer, which the read-time register gives by itself): in a family that applied, only when no other child in the
     family has a camper-program registration this season (_others_registered). A family that never applied keeps
-    D142 exactly, with no guard, so no tie it already makes moves. The basis stays "sole_camper" either way: the
+    D142 with no registration guard and in every year, but a line whose own program is a known non-camper program
+    (_names_non_camper_program) is never tied, applied or not (owner 2026-12-18). The basis stays "sole_camper" either way: the
     placement log records it, and the screens word it, as they always have."""
     unplaced = _Camper(0, 0, "", "none")
     if applied and inputs.year < APPLIED_TIE_FROM_YEAR:
         return unplaced  # a closed season: the widened tie starts in 2027
-    if applied and _names_non_camper_program(line):
-        return unplaced  # CS-30 B3 (owner 2026-12-17, "skip it"): staff place it; it never lowers a camper's Round 1
+    if _names_non_camper_program(line):
+        # CS-30 B3 (owner 2026-12-17, "skip it"): staff place it; it never lowers a camper's Round 1. Owner 2026-12-18
+        # ("b3 should skip yes"): the same for a family that never applied, in every year (buckets never cross).
+        return unplaced
     sole = _sole_camper(line, inputs, by_person)
     if sole is None:
         return unplaced
