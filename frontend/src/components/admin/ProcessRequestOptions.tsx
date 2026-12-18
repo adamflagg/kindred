@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Brain, AlertTriangle } from 'lucide-react'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Spinner } from '../../kit/States'
+import { Checkbox } from '../../kit/Checkbox'
 import { Modal } from '../../kit/Modal'
 import { pb } from '../../lib/pocketbase'
 import { useYear } from '../../hooks/useCurrentYear'
@@ -166,12 +167,11 @@ export default function ProcessRequestOptions({
             <div className="space-y-2">
               {SOURCE_FIELD_OPTIONS.map((opt) => (
                 <label key={opt.value} className="flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
+                  <Checkbox
+                    look="process"
                     checked={sourceFields.includes(opt.value)}
                     onChange={() => handleSourceFieldToggle(opt.value)}
                     disabled={isProcessing}
-                    className="border-border text-primary focus:ring-primary/30 h-4 w-4 rounded focus:ring-offset-0 disabled:opacity-50"
                     aria-label={opt.label}
                   />
                   <span className="text-sm">{opt.label}</span>
@@ -203,12 +203,11 @@ export default function ProcessRequestOptions({
           {/* Force Reprocess Checkbox */}
           <div className="space-y-2">
             <label className="group flex cursor-pointer items-center gap-3">
-              <input
-                type="checkbox"
+              <Checkbox
+                look="process"
                 checked={forceReprocess}
                 onChange={(e) => setForceReprocess(e.target.checked)}
                 disabled={isProcessing}
-                className="border-border text-primary focus:ring-primary/30 h-4 w-4 rounded focus:ring-offset-0 disabled:opacity-50"
                 aria-describedby={forceReprocess ? 'force-warning' : undefined}
               />
               <span className="group-hover:text-foreground text-sm font-medium transition-colors">
@@ -236,12 +235,11 @@ export default function ProcessRequestOptions({
               check, so the checkbox also carries an aria-label mirroring it
               (matching the per-field checkboxes above). */}
           <label className="group flex cursor-pointer items-center gap-3">
-            <input
-              type="checkbox"
+            <Checkbox
+              look="process"
               checked={collectTraces}
               onChange={(e) => setCollectTraces(e.target.checked)}
               disabled={isProcessing}
-              className="border-border text-primary focus:ring-primary/30 h-4 w-4 rounded focus:ring-offset-0 disabled:opacity-50"
               aria-label="Collect pipeline traces"
             />
             <div>
@@ -261,28 +259,26 @@ export default function ProcessRequestOptions({
             <legend className="block text-sm font-medium">Logging Level</legend>
             <div className="flex gap-6">
               <label className="group flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
+                <Checkbox
+                  look="process"
                   checked={debug}
                   onChange={(e) => {
                     setDebug(e.target.checked)
                     if (e.target.checked) setTrace(false) // Mutually exclusive
                   }}
                   disabled={isProcessing || trace}
-                  className="border-border text-primary focus:ring-primary/30 h-4 w-4 rounded focus:ring-offset-0 disabled:opacity-50"
                 />
                 <span className="group-hover:text-foreground text-sm transition-colors">Debug</span>
               </label>
               <label className="group flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
+                <Checkbox
+                  look="process"
                   checked={trace}
                   onChange={(e) => {
                     setTrace(e.target.checked)
                     if (e.target.checked) setDebug(false) // Mutually exclusive
                   }}
                   disabled={isProcessing || debug}
-                  className="border-border text-primary focus:ring-primary/30 h-4 w-4 rounded focus:ring-offset-0 disabled:opacity-50"
                 />
                 <span className="group-hover:text-foreground text-sm transition-colors">Trace</span>
               </label>

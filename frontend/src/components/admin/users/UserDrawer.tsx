@@ -7,6 +7,7 @@ import { usePermissions } from '../../../hooks/usePermissions'
 import { Permission } from '../../../constants/permissions'
 import { UserAvatar } from './UserAvatar'
 import { SlideInPanel } from '../../../kit/SlideInPanel'
+import { Checkbox } from '../../../kit/Checkbox'
 import {
   draftDiff,
   effectivePermissions,
@@ -188,13 +189,13 @@ function DrawerBody({
           on ? 'border-primary/50 bg-primary/5' : 'border-border bg-card'
         } ${locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
       >
-        <input
-          type="checkbox"
+        <Checkbox
+          look="accent"
           aria-labelledby={nameId}
           checked={on}
           disabled={locked}
           onChange={() => toggle(r)}
-          className="accent-primary m-0"
+          className="m-0"
         />
         <span className="inline-flex flex-wrap items-center gap-1.5 text-sm">
           <span id={nameId} className="font-semibold">

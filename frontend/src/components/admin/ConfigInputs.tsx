@@ -3,6 +3,7 @@ import { Clock, CheckCircle, XCircle, Info } from 'lucide-react'
 import { Chip } from '../../kit/Chip'
 import { Spinner } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
+import { Toggle } from '../../kit/Toggle'
 import { DarkTipCard, HelpMarkTip } from '../../kit/HoverTip'
 import { type SyncStatus } from '../../hooks/useSyncStatusAPI'
 import { type ScaleType, SCALE_DEFINITIONS, getImpactLevel } from '../../utils/scaleContext'
@@ -19,21 +20,11 @@ export function ToggleSwitch({ value, onChange, disabled = false }: ToggleSwitch
   const isChecked = value === true || value === '1' || value === 'true' || value === 1
 
   return (
-    <button
-      onClick={() => !disabled && onChange(isChecked ? '0' : '1')}
+    <Toggle
+      checked={isChecked}
+      onToggle={() => onChange(isChecked ? '0' : '1')}
       disabled={disabled}
-      className={`focus:ring-forest-500 dark:focus:ring-offset-card relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:ring-2 focus:ring-offset-2 focus:outline-none ${
-        isChecked ? 'bg-forest-600 dark:bg-forest-500' : 'bg-stone-300 dark:bg-stone-600'
-      } ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
-      role="switch"
-      aria-checked={isChecked}
-    >
-      <span
-        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
-          isChecked ? 'translate-x-6' : 'translate-x-1'
-        }`}
-      />
-    </button>
+    />
   )
 }
 

@@ -16,6 +16,7 @@ import { queryKeys } from '../../../utils/queryKeys'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { usePermissionDescriptions } from '../../../hooks/usePermissionDescriptions'
 import { SlideInPanel } from '../../../kit/SlideInPanel'
+import { Checkbox } from '../../../kit/Checkbox'
 import { mergeDescriptions, roleEditImpact, roleHolders, type UserLike } from './usersPageModel'
 import { pbErrorText } from './pbErrorText'
 import { UserAvatar } from './UserAvatar'
@@ -352,12 +353,7 @@ function DrawerBody({
           key={p.code}
           className={`hover:bg-muted flex items-start gap-2 rounded-lg px-2 py-1.5 text-xs ${on ? 'bg-primary/6' : ''}`}
         >
-          <input
-            type="checkbox"
-            checked={on}
-            onChange={() => toggle(p.code)}
-            className="accent-primary mt-0.5"
-          />
+          <Checkbox look="accent" checked={on} onChange={() => toggle(p.code)} className="mt-0.5" />
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-1.5">
               <span className="text-sm font-semibold">{p.short}</span>
