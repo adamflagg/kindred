@@ -1,21 +1,6 @@
 /**
- * DataRow - Key-value display row for detail panels.
+ * Badge - status pill for detail panels. (The key/value rows live in kit/KeyValue.)
  */
-
-interface DataRowProps {
-  label: string
-  value: React.ReactNode
-  mono?: boolean
-}
-
-export function DataRow({ label, value, mono = false }: DataRowProps) {
-  return (
-    <div className="flex items-baseline gap-3 py-1">
-      <span className="text-muted-foreground shrink-0 text-xs font-medium">{label}</span>
-      <span className={`text-foreground text-sm ${mono ? 'font-mono text-xs' : ''}`}>{value}</span>
-    </div>
-  )
-}
 
 interface BadgeProps {
   label: string
@@ -37,22 +22,5 @@ export function Badge({ label, color = 'gray' }: BadgeProps) {
     >
       {label}
     </span>
-  )
-}
-
-interface PanelSectionProps {
-  label: string
-  children: React.ReactNode
-}
-
-/** Labeled section divider for Input / Action / Output structure in detail panels. */
-export function PanelSection({ label, children }: PanelSectionProps) {
-  return (
-    <div className="space-y-2">
-      <p className="text-muted-foreground text-[10px] font-semibold tracking-widest uppercase">
-        {label}
-      </p>
-      <div className="space-y-1">{children}</div>
-    </div>
   )
 }

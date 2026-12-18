@@ -1,6 +1,7 @@
 import type { ConflictDetectionTrace } from '../types'
 import { ActionButtons } from './ActionButtons'
-import { Badge, PanelSection } from './DataRow'
+import { Badge } from './DataRow'
+import { KeyValueGroup } from '../../../kit/KeyValue'
 import { renderUnknownValue } from './panelUtils'
 
 interface ConflictDetailProps {
@@ -33,7 +34,7 @@ export function ConflictDetail({
         </div>
       </div>
 
-      <PanelSection label="Results">
+      <KeyValueGroup label="Results">
         {!data.has_conflict ? (
           <p className="text-sm text-green-700 dark:text-green-400">
             No enrollment, session, or attendance conflicts detected
@@ -58,7 +59,7 @@ export function ConflictDetail({
             })}
           </div>
         )}
-      </PanelSection>
+      </KeyValueGroup>
 
       <ActionButtons
         onRerunPhase={onRerunPhase}

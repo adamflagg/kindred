@@ -8,7 +8,8 @@
 
 import type { HistoricalVerificationTrace } from '../types'
 import { ActionButtons } from './ActionButtons'
-import { DataRow, Badge, PanelSection } from './DataRow'
+import { Badge } from './DataRow'
+import { KeyValueRow, KeyValueGroup } from '../../../kit/KeyValue'
 import { PhaseHeader } from './PhaseHeader'
 
 interface HistoricalDetailProps {
@@ -41,56 +42,52 @@ export function HistoricalDetail({
           data.boost_applied &&
           data.original_confidence !== null &&
           data.boosted_confidence !== null ? (
-            <DataRow
+            <KeyValueRow
+              variant="debug"
               label="Boost"
-              value={`+${(data.boosted_confidence - data.original_confidence).toFixed(2)}`}
-            />
+            >{`+${(data.boosted_confidence - data.original_confidence).toFixed(2)}`}</KeyValueRow>
           ) : null
         }
       />
 
       {/* ACTION */}
-      <PanelSection label="Action">
-        <DataRow
-          label="Ran"
-          value={<Badge label={data.ran ? 'Yes' : 'No'} color={data.ran ? 'green' : 'gray'} />}
-        />
-        <DataRow
-          label="Boost Applied"
-          value={
+      <KeyValueGroup label="Action">
+        <KeyValueRow variant="debug" label="Ran">
+          {<Badge label={data.ran ? 'Yes' : 'No'} color={data.ran ? 'green' : 'gray'} />}
+        </KeyValueRow>
+        <KeyValueRow variant="debug" label="Boost Applied">
+          {
             <Badge
               label={data.boost_applied ? 'Yes' : 'No'}
               color={data.boost_applied ? 'green' : 'gray'}
             />
           }
-        />
-      </PanelSection>
+        </KeyValueRow>
+      </KeyValueGroup>
 
       {/* OUTPUT */}
-      <PanelSection label="Output">
+      <KeyValueGroup label="Output">
         {!data.ran ? (
           <p className="text-muted-foreground text-sm italic">Historical check did not run</p>
         ) : (
           <div className="bg-muted rounded-lg p-3">
-            <DataRow
-              label="Original Confidence"
-              value={data.original_confidence !== null ? String(data.original_confidence) : '—'}
-            />
-            <DataRow
-              label="Boosted Confidence"
-              value={data.boosted_confidence !== null ? String(data.boosted_confidence) : '—'}
-            />
+            <KeyValueRow variant="debug" label="Original Confidence">
+              {data.original_confidence !== null ? String(data.original_confidence) : '—'}
+            </KeyValueRow>
+            <KeyValueRow variant="debug" label="Boosted Confidence">
+              {data.boosted_confidence !== null ? String(data.boosted_confidence) : '—'}
+            </KeyValueRow>
             {data.boost_applied &&
               data.original_confidence !== null &&
               data.boosted_confidence !== null && (
-                <DataRow
+                <KeyValueRow
+                  variant="debug"
                   label="Boost Amount"
-                  value={`+${(data.boosted_confidence - data.original_confidence).toFixed(2)}`}
-                />
+                >{`+${(data.boosted_confidence - data.original_confidence).toFixed(2)}`}</KeyValueRow>
               )}
           </div>
         )}
-      </PanelSection>
+      </KeyValueGroup>
 
       <ActionButtons
         onRerunPhase={onRerunPhase}

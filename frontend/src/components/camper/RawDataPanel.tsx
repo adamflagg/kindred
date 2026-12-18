@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { GraduationCap, ChevronDown, ChevronRight, User } from 'lucide-react'
 import type { OriginalBunkData } from '../../hooks/camper/types'
 import { formatSyncDates } from '../../utils/rawDataDates'
+import { KeyValueBlock } from '../../kit/KeyValue'
 
 interface RawDataPanelProps {
   data: OriginalBunkData
@@ -85,10 +86,10 @@ function RawDataField({
   const dates = formatSyncDates(updatedAt, processedAt)
 
   return (
-    <div>
-      <div className="flex items-center justify-between gap-2">
-        <dt className="text-muted-foreground text-sm font-medium">{label}</dt>
-        <div className="text-muted-foreground flex items-center gap-3 text-xs">
+    <KeyValueBlock
+      label={label}
+      meta={
+        <>
           {dates.mode === 'same-day' && (
             <span className="text-green-600 dark:text-green-400">
               Synced & Processed: {dates.syncedDisplay}
@@ -110,31 +111,30 @@ function RawDataField({
               )}
             </>
           )}
-        </div>
-      </div>
-      <dd className="bg-muted/50 mt-1 rounded-lg p-3 text-sm whitespace-pre-wrap">
-        {displayContent ? (
-          <>
-            {displayContent}
-            {/* Staff attribution badge */}
-            {parsed?.staffName && (
-              <div className="border-border/30 text-muted-foreground mt-2 flex items-center gap-2 border-t pt-2 text-xs">
-                <User className="h-3 w-3 flex-shrink-0" />
-                <span className="font-medium">{parsed.staffName}</span>
-                {parsed.timestamp && (
-                  <>
-                    <span className="opacity-40">•</span>
-                    <span className="opacity-75">{parsed.timestamp}</span>
-                  </>
-                )}
-              </div>
-            )}
-          </>
-        ) : (
-          <span className="text-muted-foreground italic">No data</span>
-        )}
-      </dd>
-    </div>
+        </>
+      }
+    >
+      {displayContent ? (
+        <>
+          {displayContent}
+          {/* Staff attribution badge */}
+          {parsed?.staffName && (
+            <div className="border-border/30 text-muted-foreground mt-2 flex items-center gap-2 border-t pt-2 text-xs">
+              <User className="h-3 w-3 flex-shrink-0" />
+              <span className="font-medium">{parsed.staffName}</span>
+              {parsed.timestamp && (
+                <>
+                  <span className="opacity-40">•</span>
+                  <span className="opacity-75">{parsed.timestamp}</span>
+                </>
+              )}
+            </div>
+          )}
+        </>
+      ) : (
+        <span className="text-muted-foreground italic">No data</span>
+      )}
+    </KeyValueBlock>
   )
 }
 

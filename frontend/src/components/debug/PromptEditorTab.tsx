@@ -16,6 +16,7 @@ import { markdown } from '@codemirror/lang-markdown'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { usePromptsList, usePrompt, useUpdatePrompt } from '../../hooks/useParseAnalysis'
 import { useTheme } from '../../hooks/useTheme'
+import { Keycap } from '../../kit/Keycap'
 
 /**
  * Format a prompt name for display
@@ -411,10 +412,8 @@ export function PromptEditorTab() {
 
       {/* Keyboard shortcut hint */}
       <p className="text-muted-foreground text-center text-xs">
-        Press{' '}
-        <kbd className="bg-bark-100 dark:bg-bark-700 rounded px-1.5 py-0.5 font-mono">Ctrl+S</kbd>{' '}
-        or <kbd className="bg-bark-100 dark:bg-bark-700 rounded px-1.5 py-0.5 font-mono">Cmd+S</kbd>{' '}
-        to save
+        Press <Keycap variant="inline">Ctrl+S</Keycap> or <Keycap variant="inline">Cmd+S</Keycap> to
+        save
       </p>
     </div>
   )

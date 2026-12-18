@@ -22,7 +22,7 @@ export function KeyValueRow({
   /** 'debug', 'stacked'. */
   readonly mono?: boolean
   /** 'stacked': the colour (default 'text-foreground'). 'split': the dd class, passed through exactly. */
-  readonly valueClass?: string
+  readonly valueClass?: string | undefined
   /** 'stacked' only. */
   readonly warning?: boolean
 }) {

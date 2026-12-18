@@ -1,6 +1,7 @@
 import type { DispositionTrace } from '../types'
 import { ActionButtons } from './ActionButtons'
-import { Badge, PanelSection } from './DataRow'
+import { Badge } from './DataRow'
+import { KeyValueGroup } from '../../../kit/KeyValue'
 
 interface DispositionDetailProps {
   data: DispositionTrace
@@ -39,7 +40,7 @@ export function DispositionDetail({
         </p>
       </div>
 
-      <PanelSection label="Disposition Results">
+      <KeyValueGroup label="Disposition Results">
         {brs.length === 0 ? (
           <p className="text-muted-foreground text-sm italic">No bunk requests generated</p>
         ) : (
@@ -76,7 +77,7 @@ export function DispositionDetail({
             </table>
           </div>
         )}
-      </PanelSection>
+      </KeyValueGroup>
 
       <ActionButtons
         onRerunPhase={onRerunPhase}

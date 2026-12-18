@@ -12,6 +12,7 @@ import { buildRunTitle } from './runTitle'
 
 import type { SolverRun } from '../../../hooks/useSolverRuns'
 import type { RequestBucket } from '../../../types/satisfaction'
+import { DisclosureDetails } from '../../../kit/Disclosure'
 
 const GROUP_LABELS: Record<MetricGroup, string> = {
   outcome_requests: 'Outcome (requests)',
@@ -288,14 +289,16 @@ export function DrillDownDrawer({ run, onClose }: Props) {
           ) : null}
 
           {d.config_snapshot ? (
-            <details className="rounded-lg bg-gray-50">
-              <summary className="cursor-pointer px-4 py-3 text-xs font-medium tracking-wide text-gray-500 uppercase">
-                Config snapshot at run time ({Object.keys(d.config_snapshot).length} keys)
-              </summary>
+            <DisclosureDetails
+              variant="plain"
+              summary={
+                <>Config snapshot at run time ({Object.keys(d.config_snapshot).length} keys)</>
+              }
+            >
               <pre className="overflow-x-auto px-4 pb-4 text-xs text-gray-700">
                 {JSON.stringify(d.config_snapshot, null, 2)}
               </pre>
-            </details>
+            </DisclosureDetails>
           ) : null}
         </div>
       </aside>
