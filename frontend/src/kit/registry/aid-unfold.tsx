@@ -6,6 +6,9 @@ import { HouseholdLinkChip } from '../NameChips'
 import { ClosedChip, HouseholdChip } from '../Pills'
 import { ReversedAmount } from '../MoneyText'
 import { SentenceParts } from '../SentenceParts'
+import { BurnUp } from '../BurnUp'
+import { Meter, ShareBar } from '../Cards'
+import { WeekCard } from '../WeekCard'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -160,6 +163,92 @@ export const entries: KitEntry[] = [
     ['chip.closed'],
     "the Closed chip's class (a token)",
     () => worn(STRIP_BADGE_CLOSED, 'Closed')
+  ),
+  make(
+    'chart.meter',
+    'chart',
+    'Meter',
+    [`${COMMON}Cards.tsx`],
+    ['legend.swatch-legend', 'hero.hero-bar'],
+    'committed vs allocated, one fill per round, amber stripes past 100%; Analytics SessionFillCard draws a near-copy (left 0 vs 0%)',
+    () => (
+      <Meter
+        title="Camp & Quest: 98% committed"
+        segments={[
+          { tone: 'r1', left: 0, width: 60 },
+          { tone: 'r2', left: 60, width: 40 },
+          { tone: 'over', left: 70, width: 30 },
+        ]}
+      />
+    )
+  ),
+  make(
+    'chart.share-bar',
+    'chart',
+    'ShareBar',
+    [`${COMMON}Cards.tsx`],
+    ['chart.meter'],
+    'one rounded segment per part grown by share, gap 3px, red stripes past the season total',
+    () => (
+      <ShareBar
+        segments={[
+          { key: 'a', grow: 60, fill: 40, over: 0, tone: 'p0' },
+          { key: 'b', grow: 30, fill: 100, over: 25, tone: 'p1' },
+          { key: 'c', grow: 10, fill: 100, over: 0, tone: 'red' },
+        ]}
+      />
+    )
+  ),
+  make(
+    'chart.burn-up',
+    'chart',
+    'BurnUp',
+    [`${COMMON}BurnUp.tsx`, 'frontend/src/kit/BurnUp.tsx'],
+    ['hero.hero-bar'],
+    'posted by week vs a dashed budget, amber step to committed; Analytics PaceCard is the nearest chart',
+    () => (
+      <BurnUp
+        budget={1000000}
+        committed={800000}
+        points={[
+          { week_of: '2031-01-06', posted: 0 },
+          { week_of: '2031-03-10', posted: 600000 },
+        ]}
+        words={{
+          empty: 'Nothing posted yet this season.',
+          budget: 'Budget',
+          committed: 'committed',
+          committedAfter: 'once waiting is offered',
+          posted: 'posted',
+        }}
+      />
+    )
+  ),
+  make(
+    'card.week',
+    'card',
+    'WeekCard',
+    [`${COMMON}WeekCard.tsx`],
+    ['card.fold-card', 'tile.figure-cards'],
+    'two-column figures against last week (up/down), then a dashed-rule feed with glyph, linked name, clock',
+    () => (
+      <WeekCard
+        weekOf="2031-04-14"
+        figures={[
+          { key: 'posted', label: 'Offers posted', value: 14, previous: 9, unit: 'count' },
+          { key: 'avg', label: 'Avg award', value: 2080, previous: 2140, unit: 'dollars' },
+        ]}
+        feed={[
+          {
+            at: '2031-04-17T17:14:00Z',
+            words: 'Offer posted for the Johnson family',
+            name: 'Johnson',
+          },
+        ]}
+        hrefOf={() => null}
+        markOf={() => ({ glyph: '✓', tone: 'up' })}
+      />
+    )
   ),
 ]
 export const captured: readonly KitFamily[] = []
