@@ -1,5 +1,6 @@
 import { Clock, MapPin } from 'lucide-react'
 
+import { ChartEmpty, ChartFrame } from '../ChartFrame'
 import {
   BandFigure,
   IconTile,
@@ -31,6 +32,9 @@ const SESSION_LIST = 'frontend/src/components/SessionList.tsx'
 const WEEKEND_LIST = 'frontend/src/pages/WeekendSessionList.tsx'
 const HOUSEHOLD_TOTALS = 'frontend/src/components/camperships/household/HouseholdTotals.tsx'
 const DAY1 = 'frontend/src/pages/metrics/registration/Day1Page.tsx'
+const CHART_CARD = 'frontend/src/components/metrics/ChartCard.tsx'
+const CSS_BARS = 'frontend/src/kit/charts/VerticalBarChart.tsx'
+const PACE_CARD = 'frontend/src/components/velocity/VelocityPaceCard.tsx'
 const PUSH = 'frontend/src/components/weekend/PushWriteInsModal.tsx'
 
 function make(
@@ -312,6 +316,106 @@ export const entries: KitEntry[] = [
         footnote={'2025: 120'}
       />
     ),
+  },
+  {
+    id: 'chart-frame.stack',
+    family: 'chart-frame',
+    export: 'ChartFrame',
+    variant: 'stack',
+    status: 'provisional',
+    origin: [CSS_BARS],
+    nearest: ['chart-frame.tight'],
+    note: 'h3 mb-4; bodies block/column',
+    specimen: () => (
+      <ChartFrame title="Campers by grade">
+        <div>Chart</div>
+      </ChartFrame>
+    ),
+  },
+  {
+    id: 'chart-frame.tight',
+    family: 'chart-frame',
+    export: 'ChartFrame',
+    variant: 'tight',
+    status: 'provisional',
+    origin: [VELOCITY, CANCEL_VELOCITY, CSS_BARS],
+    nearest: ['chart-frame.stack'],
+    note: 'h3 mb-2',
+    specimen: () => (
+      <ChartFrame head="tight" body="column" title="Net enrollment">
+        <div>Chart</div>
+      </ChartFrame>
+    ),
+  },
+  {
+    id: 'chart-frame.split',
+    family: 'chart-frame',
+    export: 'ChartFrame',
+    variant: 'split',
+    status: 'provisional',
+    origin: [CHART_CARD],
+    nearest: ['chart-frame.baseline'],
+    note: 'ChartCard: centred title row with right slot',
+    specimen: () => (
+      <ChartFrame head="split" body="column" title="Enrolled by week" right={<span>Updated</span>}>
+        <div>Chart</div>
+      </ChartFrame>
+    ),
+  },
+  {
+    id: 'chart-frame.baseline',
+    family: 'chart-frame',
+    export: 'ChartFrame',
+    variant: 'baseline',
+    status: 'provisional',
+    origin: [CSS_BARS],
+    nearest: ['chart-frame.split', 'chart-frame.pace'],
+    note: 'baseline row, right pushed by a span',
+    specimen: () => (
+      <ChartFrame head="baseline" body="column" title="Campers by grade" right={<span>2026</span>}>
+        <div>Chart</div>
+      </ChartFrame>
+    ),
+  },
+  {
+    id: 'chart-frame.pace',
+    family: 'chart-frame',
+    export: 'ChartFrame',
+    variant: 'pace',
+    status: 'provisional',
+    origin: [PACE_CARD],
+    nearest: ['chart-frame.baseline'],
+    note: 'mb-3.5 baseline row',
+    specimen: () => (
+      <ChartFrame head="pace" title="Pace vs last year" right={<span>same day</span>}>
+        <div>Chart</div>
+      </ChartFrame>
+    ),
+  },
+  {
+    id: 'chart-frame.small',
+    family: 'chart-frame',
+    export: 'ChartFrame',
+    variant: 'small',
+    status: 'provisional',
+    origin: [CANCEL],
+    nearest: ['chart-frame.stack', 'tile.labelled'],
+    note: 'flat rounded-lg frame, 14px heading',
+    specimen: () => (
+      <ChartFrame body="flat" head="small" title="Time to cancellation">
+        <div>Chart</div>
+      </ChartFrame>
+    ),
+  },
+  {
+    id: 'chart-frame.empty',
+    family: 'chart-frame',
+    export: 'ChartEmpty',
+    status: 'provisional',
+    origin: [CHART_CARD, CSS_BARS],
+    nearest: [],
+    note: '200px or styled-height muted centre',
+    specimen: () => <ChartEmpty>No data available</ChartEmpty>,
   },
 ]
 
