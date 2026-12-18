@@ -76,6 +76,26 @@ def test_get_returns_the_facts() -> None:
     assert response.json() == {"year": 2027, "application_deadline": "2027-03-01", "locked": False, "prices": []}
 
 
+def test_get_serves_the_aid_claim_flags_per_price_row(stub_service: Any) -> None:
+    from api.schemas.season_facts import SessionPriceOut
+
+    row = SessionPriceOut(
+        cm_id=1002, price=None, family_rate_standard=None, family_rate_infant=None, aid_claimed=True, per_person=True
+    )
+    stub_service.read.return_value = OUT.model_copy(update={"prices": [row]})
+    response = persona_client(_router(), PERSONA_REGISTRAR).get("/api/season-facts/2027")
+    assert response.json()["prices"] == [
+        {
+            "cm_id": 1002,
+            "price": None,
+            "family_rate_standard": None,
+            "family_rate_infant": None,
+            "aid_claimed": True,
+            "per_person": True,
+        }
+    ]
+
+
 def test_put_returns_200_and_passes_the_day(stub_service: Any) -> None:
     response = persona_client(_router(), PERSONA_REGISTRAR).put("/api/season-facts/2027/aid-deadline", json=BODY)
     assert response.status_code == 200

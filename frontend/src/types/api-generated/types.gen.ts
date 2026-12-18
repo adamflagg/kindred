@@ -18843,6 +18843,14 @@ export type SessionPriceOut = {
    * Family Rate Infant
    */
   family_rate_infant: number | null
+  /**
+   * Aid Claimed
+   */
+  aid_claimed: boolean
+  /**
+   * Per Person
+   */
+  per_person: boolean
 }
 
 /**

@@ -19,6 +19,7 @@ from api.services.pb_read import pb_read
 from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.decisions.rounds import fold_rounds
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
+from bunking.financial_aid.rules.validation import SessionRef
 
 DEADLINE_KEY: Final = "aid_application_deadline"
 _CATEGORY: Final = "registration"
@@ -134,6 +135,19 @@ class SeasonFactsRepository:
     async def fetch_session_types(self, year: int) -> dict[int, str]:
         """Each camp_sessions row's session_type by cm_id (the carry-over expands a teen program's fee over these)."""
         return {int(r.cm_id): str(getattr(r, "session_type", "") or "") for r in await self._session_rows(year)}
+
+    async def fetch_session_refs(self, year: int) -> list[SessionRef]:
+        """Each camp_sessions row's type, parent and retirement by cm_id: what the aid programs' claims read."""
+        return [
+            SessionRef(
+                cm_id=int(r.cm_id),
+                session_type=str(getattr(r, "session_type", "") or "") or None,
+                name=str(getattr(r, "name", "") or "") or None,
+                parent_id=int(getattr(r, "parent_id", 0) or 0) or None,
+                retired_at=str(getattr(r, "retired_at", "") or "") or None,
+            )
+            for r in sorted(await self._session_rows(year), key=lambda r: int(r.cm_id))
+        ]
 
     async def write_prices(self, year: int, prices: Sequence[SessionPrice]) -> None:
         """Write only the three price fields on each named row (blank is stored as 0). Never checks the lock or

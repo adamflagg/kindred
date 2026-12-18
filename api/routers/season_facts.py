@@ -12,8 +12,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path
 
 from api.schemas.season_facts import AidDeadlineIn, SeasonFactsOut, SessionPricesIn
+from api.services.financial_aid_rules_service import AidRulesRepository, FinancialAidRulesService
 from api.services.season_facts_repository import SeasonFactsRepository
-from api.services.season_facts_service import PriceValidationError, SeasonFactsService, SeasonLockedError
+from api.services.season_facts_service import (
+    PriceValidationError,
+    SeasonFactsService,
+    SeasonLockedError,
+    approved_claim_rules,
+)
 from bunking.auth_middleware import AuthUser
 from bunking.financial_aid.rules.season_facts import SessionPrice
 from bunking.rbac.dependencies import require_any_permission, require_permission
@@ -30,7 +36,14 @@ _Year = Annotated[int, Path(ge=2017, le=2100)]
 def _service() -> SeasonFactsService:
     # A price write clears the same caches the deadline's config hook does (None names no sync, so everything that
     # reads camp_sessions clears).
-    return SeasonFactsService(SeasonFactsRepository(pb), invalidate=lambda: invalidate_server_caches(None))
+    # Which sessions an approved program claims reads the RAW approved rules (programs are not season facts), so a
+    # registrar without the aid view permission still gets the rows.
+    rules = FinancialAidRulesService(AidRulesRepository(pb, read_only=True))
+    return SeasonFactsService(
+        SeasonFactsRepository(pb),
+        invalidate=lambda: invalidate_server_caches(None),
+        claim_rules=lambda year: approved_claim_rules(rules, year),
+    )
 
 
 @router.get("/{year}", response_model=SeasonFactsOut)
