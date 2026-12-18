@@ -65,7 +65,6 @@ export const BUTTON_LOOK = {
   lodgeGhostIconXs: 'btn-ghost p-1',
   lodgeGhostIconMuted: 'btn-ghost text-muted-foreground hover:text-foreground p-1.5',
   lodgeGhostIconText: 'btn-ghost flex items-center gap-1.5 px-2 py-1.5 text-sm',
-  lodgeGhostOnDark: 'btn-ghost rounded-xl p-2 text-white/70 hover:bg-white/10 hover:text-white',
   lodgeGhostCompact: 'btn-ghost !px-2.5 !py-1 !text-[12.5px]',
   lodgeAccentIcon:
     'btn-accent flex items-center gap-1.5 transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:gap-2',
