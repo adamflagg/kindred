@@ -50,21 +50,21 @@ describe('plan 05 capture: RequestSetPicker', () => {
   }
   const button = () => screen.getByRole('button', { name: /^Requests: / })
 
-  it('captures request-set-picker', () => {
+  it('captures request-set-picker', async () => {
     const view = picker({ kind: 'all' })
-    capture('request-set-picker', view.container.firstElementChild)
+    await capture('request-set-picker', view.container.firstElementChild)
   })
 
   it('captures request-set-picker-open', async () => {
     const view = picker({ kind: 'all' })
     await userEvent.click(button())
-    capture('request-set-picker-open', view.container.firstElementChild)
+    await capture('request-set-picker-open', view.container.firstElementChild)
   })
 
   it('captures request-set-picker-date', async () => {
     const view = picker({ kind: 'date', date: '2027-03-10' })
     await userEvent.click(button())
-    capture('request-set-picker-date', view.container.firstElementChild)
+    await capture('request-set-picker-date', view.container.firstElementChild)
   })
 })
 
@@ -97,14 +97,14 @@ describe('plan 05 capture: HistoryFilters Dates picker', () => {
     return screen.getByRole('button', { name: /^Dates:/ })
   }
 
-  it('captures history-dates-picker', () => {
-    capture('history-dates-picker', must(filters().parentElement, 'dates box'))
+  it('captures history-dates-picker', async () => {
+    await capture('history-dates-picker', must(filters().parentElement, 'dates box'))
   })
 
   it('captures history-dates-picker-open', async () => {
     const button = filters()
     await userEvent.click(button)
-    capture('history-dates-picker-open', must(button.parentElement, 'dates box'))
+    await capture('history-dates-picker-open', must(button.parentElement, 'dates box'))
   })
 })
 
@@ -116,6 +116,6 @@ describe('plan 05 capture: JumpBox results', () => {
       </MemoryRouter>
     )
     await userEvent.type(screen.getByRole('textbox', { name: 'Jump to a family' }), 'John')
-    capture('jump-box-results', view.container.firstElementChild)
+    await capture('jump-box-results', view.container.firstElementChild)
   })
 })

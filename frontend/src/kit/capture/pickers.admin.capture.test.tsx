@@ -103,11 +103,11 @@ function withClient(ui: React.ReactElement) {
 }
 
 describe('plan 05 capture: admin selects', () => {
-  it('captures process-request-session', () => {
+  it('captures process-request-session', async () => {
     withClient(
       <ProcessRequestOptions isOpen onClose={vi.fn()} onSubmit={vi.fn()} isProcessing={false} />
     )
-    capture(
+    await capture(
       'process-request-session',
       around(
         must(document.querySelector('label[for="session-select"]'), 'label'),
@@ -116,7 +116,7 @@ describe('plan 05 capture: admin selects', () => {
     )
   })
 
-  it('captures config-select-input', () => {
+  it('captures config-select-input', async () => {
     const view = render(
       <SelectInput
         value=""
@@ -130,16 +130,16 @@ describe('plan 05 capture: admin selects', () => {
         }}
       />
     )
-    capture('config-select-input', view.container.firstElementChild)
+    await capture('config-select-input', view.container.firstElementChild)
   })
 
-  it('captures audit-person', () => {
+  it('captures audit-person', async () => {
     render(
       <MemoryRouter initialEntries={['/manage/audit']}>
         <AuditLogTab />
       </MemoryRouter>
     )
-    capture('audit-person', screen.getByLabelText('Person').parentElement)
+    await capture('audit-person', screen.getByLabelText('Person').parentElement)
   })
 })
 
@@ -163,24 +163,24 @@ describe('plan 05 capture: YearSelector', () => {
     )
   }
 
-  it('captures year-selector', () => {
-    capture('year-selector', selector(false).container.firstElementChild)
+  it('captures year-selector', async () => {
+    await capture('year-selector', selector(false).container.firstElementChild)
   })
 
   it('captures year-selector-open', async () => {
     const view = selector(false)
     await userEvent.click(screen.getByRole('button'))
-    capture('year-selector-open', view.container.firstElementChild)
+    await capture('year-selector-open', view.container.firstElementChild)
   })
 
-  it('captures year-selector-aid', () => {
-    capture('year-selector-aid', selector(true).container.firstElementChild)
+  it('captures year-selector-aid', async () => {
+    await capture('year-selector-aid', selector(true).container.firstElementChild)
   })
 
   it('captures year-selector-aid-open', async () => {
     const view = selector(true)
     await userEvent.click(screen.getByRole('button'))
-    capture('year-selector-aid-open', view.container.firstElementChild)
+    await capture('year-selector-aid-open', view.container.firstElementChild)
   })
 })
 
@@ -197,7 +197,7 @@ describe('plan 05 capture: geo result lists', () => {
       />
     )
     await userEvent.click(screen.getByText('Oak Valley Middle'))
-    capture('resolve-dialog-results', document.querySelector('div.max-h-48.overflow-y-auto'))
+    await capture('resolve-dialog-results', document.querySelector('div.max-h-48.overflow-y-auto'))
   })
 
   it('captures merge-dialog-results', async () => {
@@ -211,6 +211,6 @@ describe('plan 05 capture: geo result lists', () => {
       />
     )
     fireEvent.click(screen.getByText('Oak Valley Middle'))
-    capture('merge-dialog-results', document.querySelector('div.max-h-48.overflow-y-auto'))
+    await capture('merge-dialog-results', document.querySelector('div.max-h-48.overflow-y-auto'))
   })
 })

@@ -35,7 +35,7 @@ beforeAll(() => {
 const q = (sel: string) => document.querySelector(sel)
 
 describe('plan 05 capture: debug selects', () => {
-  it('captures solver-filters-bar', () => {
+  it('captures solver-filters-bar', async () => {
     const view = render(
       <SolverFiltersBar
         filters={{}}
@@ -49,10 +49,10 @@ describe('plan 05 capture: debug selects', () => {
         onExport={vi.fn()}
       />
     )
-    capture('solver-filters-bar', view.container.firstElementChild)
+    await capture('solver-filters-bar', view.container.firstElementChild)
   })
 
-  it('captures sweep-panel-selects', () => {
+  it('captures sweep-panel-selects', async () => {
     render(
       <SweepPanel
         sessions={[
@@ -68,7 +68,7 @@ describe('plan 05 capture: debug selects', () => {
         inFlightSweep={null}
       />
     )
-    capture(
+    await capture(
       'sweep-panel-selects',
       around(
         screen.getByLabelText<HTMLSelectElement>(/^Session$/i),
@@ -77,7 +77,7 @@ describe('plan 05 capture: debug selects', () => {
     )
   })
 
-  it('captures parse-analysis-filters', () => {
+  it('captures parse-analysis-filters', async () => {
     const view = render(
       <ParseAnalysisFilters
         sessions={[
@@ -97,7 +97,7 @@ describe('plan 05 capture: debug selects', () => {
         selectedCount={0}
       />
     )
-    capture('parse-analysis-filters', view.container.firstElementChild)
+    await capture('parse-analysis-filters', view.container.firstElementChild)
   })
 
   function renderTrace() {
@@ -118,7 +118,7 @@ describe('plan 05 capture: debug selects', () => {
   it('captures new-trace-browse-filters', async () => {
     renderTrace()
     await userEvent.click(screen.getByText(/browse/i))
-    capture(
+    await capture(
       'new-trace-browse-filters',
       around(
         must(q('select[aria-label="Source field filter"]'), 'field filter'),
@@ -127,15 +127,15 @@ describe('plan 05 capture: debug selects', () => {
     )
   })
 
-  it('captures new-trace-run-options', () => {
+  it('captures new-trace-run-options', async () => {
     renderTrace()
-    capture(
+    await capture(
       'new-trace-run-options',
       around(must(q('#session-select'), '#session-select'), must(q('#stop-after-phase'), 'stop'))
     )
   })
 
-  it('captures pipeline-batch-filters', () => {
+  it('captures pipeline-batch-filters', async () => {
     render(
       <PipelineBatchList
         items={[]}
@@ -145,7 +145,7 @@ describe('plan 05 capture: debug selects', () => {
         isLoading={false}
       />
     )
-    capture(
+    await capture(
       'pipeline-batch-filters',
       around(
         must(q('#filter-status'), '#filter-status'),
@@ -156,7 +156,7 @@ describe('plan 05 capture: debug selects', () => {
     )
   })
 
-  it('captures pipeline-run-selector', () => {
+  it('captures pipeline-run-selector', async () => {
     const runs: PipelineRun[] = [
       {
         id: 'rec1',
@@ -194,6 +194,6 @@ describe('plan 05 capture: debug selects', () => {
         isPinning={false}
       />
     )
-    capture('pipeline-run-selector', view.container.firstElementChild)
+    await capture('pipeline-run-selector', view.container.firstElementChild)
   })
 })

@@ -54,15 +54,15 @@ function createModal() {
 const q = (sel: string) => document.querySelector(sel)
 
 describe('plan 05 capture: Summer request dialogs', () => {
-  it('captures create-request-type', () => {
+  it('captures create-request-type', async () => {
     createModal()
-    capture('create-request-type', q('#create-request-type')?.parentElement)
+    await capture('create-request-type', q('#create-request-type')?.parentElement)
   })
 
   it('captures create-request-age', async () => {
     createModal()
     await userEvent.selectOptions(screen.getByLabelText(/Request Type/i), 'age_preference')
-    capture('create-request-age', q('#create-request-age-preference')?.parentElement)
+    await capture('create-request-age', q('#create-request-age-preference')?.parentElement)
   })
 
   it('captures create-request-requester-results', async () => {
@@ -74,7 +74,7 @@ describe('plan 05 capture: Summer request dialogs', () => {
       screen.getByRole('button', { name: 'Emma Johnson' }).parentElement,
       'requester results'
     )
-    capture('create-request-requester-results', around(input, list))
+    await capture('create-request-requester-results', around(input, list))
   })
 
   it('captures create-request-target-results', async () => {
@@ -82,10 +82,13 @@ describe('plan 05 capture: Summer request dialogs', () => {
     const input = must(q('#create-request-target'), 'target input')
     await userEvent.type(input, 'Li')
     const row = await screen.findByRole('button', { name: 'Liam Garcia' })
-    capture('create-request-target-results', around(input, must(row.parentElement, 'results')))
+    await capture(
+      'create-request-target-results',
+      around(input, must(row.parentElement, 'results'))
+    )
   })
 
-  it('captures merge-final-type', () => {
+  it('captures merge-final-type', async () => {
     const mk = (id: string, source_field: string) => ({
       id,
       collectionId: 'bunk_requests',
@@ -110,7 +113,7 @@ describe('plan 05 capture: Summer request dialogs', () => {
         onMergeComplete={() => {}}
       />
     )
-    capture('merge-final-type', q('#final-type')?.parentElement)
+    await capture('merge-final-type', q('#final-type')?.parentElement)
   })
 
   it('captures split-source-type', async () => {
@@ -145,6 +148,6 @@ describe('plan 05 capture: Summer request dialogs', () => {
       />
     )
     await userEvent.click(screen.getAllByRole('checkbox')[0]!)
-    capture('split-source-type', q('select[aria-label="New request type"]')?.parentElement)
+    await capture('split-source-type', q('select[aria-label="New request type"]')?.parentElement)
   })
 })

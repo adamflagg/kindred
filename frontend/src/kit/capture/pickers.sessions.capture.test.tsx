@@ -83,6 +83,6 @@ describe('plan 05 capture: SessionConfigTable', () => {
     )
     await waitFor(() => screen.getByText('Starter Camp'))
     const selects = screen.getAllByRole('combobox').slice(0, 2)
-    capture('session-config-grades', around(...selects))
+    await capture('session-config-grades', around(...selects))
   })
 })

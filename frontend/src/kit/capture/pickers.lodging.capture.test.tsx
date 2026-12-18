@@ -98,7 +98,7 @@ const unit = (id: string, name: string, over: Record<string, unknown> = {}) =>
   }) as never
 
 describe('plan 05 capture: lodging unit form selects', () => {
-  it('captures unit-identity-fields', () => {
+  it('captures unit-identity-fields', async () => {
     const view = render(
       <UnitIdentityFields
         value={{ name: 'Ridge 1', code: 'ridge-1', area: 'area1', parent_unit: '' }}
@@ -110,10 +110,10 @@ describe('plan 05 capture: lodging unit form selects', () => {
         onInventoryClassChange={vi.fn()}
       />
     )
-    capture('unit-identity-fields', view.container)
+    await capture('unit-identity-fields', view.container)
   })
 
-  it('captures unit-amenity-fieldset', () => {
+  it('captures unit-amenity-fieldset', async () => {
     const view = render(
       <UnitAmenityFieldset
         value={amenitiesOf()}
@@ -130,19 +130,19 @@ describe('plan 05 capture: lodging unit form selects', () => {
         isContainer={false}
       />
     )
-    capture('unit-amenity-fieldset', view.container)
+    await capture('unit-amenity-fieldset', view.container)
   })
 
-  it('captures bed-inventory-editor', () => {
+  it('captures bed-inventory-editor', async () => {
     const view = render(
       <BedInventoryEditor beds={[{ type: 'twin', count: 2 }]} onChange={vi.fn()} />
     )
-    capture('bed-inventory-editor', view.container)
+    await capture('bed-inventory-editor', view.container)
   })
 })
 
 describe('plan 05 capture: Jotform selects', () => {
-  it('captures jotform-form-card-selects', () => {
+  it('captures jotform-form-card-selects', async () => {
     const roles = Object.keys(JOTFORM_ROLE_LABELS)
     const view = render(
       <JotformFormCard
@@ -162,7 +162,7 @@ describe('plan 05 capture: Jotform selects', () => {
         }}
       />
     )
-    capture(
+    await capture(
       'jotform-form-card-selects',
       around(...Array.from(view.container.querySelectorAll('select')))
     )
@@ -176,12 +176,12 @@ describe('plan 05 capture: Jotform selects', () => {
 
   it('captures jotform-row-picker', async () => {
     const button = await pickerRow()
-    capture('jotform-row-picker', button.parentElement)
+    await capture('jotform-row-picker', button.parentElement)
   })
 
   it('captures jotform-row-picker-open', async () => {
     const button = await pickerRow()
     await userEvent.click(button)
-    capture('jotform-row-picker-open', button.parentElement)
+    await capture('jotform-row-picker-open', button.parentElement)
   })
 })

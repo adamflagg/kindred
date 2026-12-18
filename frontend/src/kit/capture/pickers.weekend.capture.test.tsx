@@ -62,7 +62,7 @@ function group(overrides: Partial<FriendGroupRow> = {}): FriendGroupRow {
 }
 
 describe('plan 05 capture: WriteInCard edit fields', () => {
-  it('captures write-in-card-edit', () => {
+  it('captures write-in-card-edit', async () => {
     render(
       <WriteInCard
         occupant={{ name: 'Liam Garcia', note: 'Kitchen lead, Fri–Sun', partySize: null }}
@@ -70,7 +70,7 @@ describe('plan 05 capture: WriteInCard edit fields', () => {
       />
     )
     fireEvent.click(screen.getByRole('button', { name: 'Edit write-in Liam Garcia' }))
-    capture('write-in-card-edit', screen.getByTestId('write-in-edit-fields'))
+    await capture('write-in-card-edit', screen.getByTestId('write-in-edit-fields'))
   })
 })
 
@@ -120,25 +120,25 @@ describe('plan 05 capture: AssignFamilyModal selects', () => {
     )
   }
 
-  it('captures assign-family-filing', () => {
+  it('captures assign-family-filing', async () => {
     modal()
-    capture(
+    await capture(
       'assign-family-filing',
       must(screen.getByLabelText('Jotform filing').closest('label'), 'label')
     )
   })
 
-  it('captures assign-family-write-in', () => {
+  it('captures assign-family-write-in', async () => {
     modal()
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Burst pipe' } })
-    capture('assign-family-write-in', screen.getByTestId('write-in-fields'))
+    await capture('assign-family-write-in', screen.getByTestId('write-in-fields'))
   })
 })
 
 describe('plan 05 capture: WeekendScenarioPicker', () => {
-  it('captures weekend-scenario-picker', () => {
+  it('captures weekend-scenario-picker', async () => {
     render(<WeekendScenarioPicker sessionCmId={5001} canManage scenario="sc1" />)
-    capture(
+    await capture(
       'weekend-scenario-picker',
       screen.getByRole('button', { name: 'Scenario' }).parentElement
     )
@@ -148,7 +148,7 @@ describe('plan 05 capture: WeekendScenarioPicker', () => {
     render(<WeekendScenarioPicker sessionCmId={5001} canManage scenario="sc1" />)
     const button = screen.getByRole('button', { name: 'Scenario' })
     await userEvent.click(button)
-    capture('weekend-scenario-picker-open', button.parentElement)
+    await capture('weekend-scenario-picker-open', button.parentElement)
   })
 })
 
@@ -177,14 +177,14 @@ describe('plan 05 capture: group pickers', () => {
   it('captures add-household-open', async () => {
     households()
     await userEvent.click(screen.getByRole('button', { name: /add household/i }))
-    capture('add-household-open', q('[data-panel="add-household-picker"]'))
+    await capture('add-household-open', q('[data-panel="add-household-picker"]'))
   })
 
   it('captures add-household-empty', async () => {
     households()
     await userEvent.click(screen.getByRole('button', { name: /add household/i }))
     await userEvent.type(screen.getByPlaceholderText('Filter households…'), 'zzz')
-    capture('add-household-empty', q('[data-panel="add-household-picker"]'))
+    await capture('add-household-empty', q('[data-panel="add-household-picker"]'))
   })
 
   it('captures add-to-group-open', async () => {
@@ -196,6 +196,6 @@ describe('plan 05 capture: group pickers', () => {
       />
     )
     await userEvent.click(screen.getByRole('button', { name: /add to group/i }))
-    capture('add-to-group-open', q('[data-panel="add-to-group-picker"]'))
+    await capture('add-to-group-open', q('[data-panel="add-to-group-picker"]'))
   })
 })

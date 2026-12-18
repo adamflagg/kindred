@@ -3,7 +3,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router'
-import { beforeEach, describe, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { renderCapture } from '../../test/captureStateHarness'
 import { createWrapper } from '../../test/testUtils'
@@ -204,26 +204,26 @@ async function allCampersButtons() {
 describe('plan 05 capture: AllCampersView and CampersView', () => {
   it('captures all-campers-filters', async () => {
     const b = await allCampersButtons()
-    capture('all-campers-filters', around(b.session, b.sex, b.bunk))
+    await capture('all-campers-filters', around(b.session, b.sex, b.bunk))
   })
 
   it('captures all-campers-session-open', async () => {
     const b = await allCampersButtons()
     fireEvent.click(b.session)
-    capture('all-campers-session-open', b.session.parentElement)
+    await capture('all-campers-session-open', b.session.parentElement)
   })
 
   it('captures all-campers-sex-open', async () => {
     const b = await allCampersButtons()
     fireEvent.click(b.sex)
-    capture('all-campers-sex-open', b.sex.parentElement)
+    await capture('all-campers-sex-open', b.sex.parentElement)
   })
 
   it('captures all-campers-bunk-open', async () => {
     const b = await allCampersButtons()
     fireEvent.click(b.bunk)
     await screen.findByRole('option', { name: 'B-1' })
-    capture('all-campers-bunk-open', b.bunk.parentElement)
+    await capture('all-campers-bunk-open', b.bunk.parentElement)
   })
 
   function campersView() {
@@ -243,21 +243,21 @@ describe('plan 05 capture: AllCampersView and CampersView', () => {
     }
   }
 
-  it('captures campers-view-filters', () => {
+  it('captures campers-view-filters', async () => {
     const b = campersView()
-    capture('campers-view-filters', around(b.sex, b.bunk))
+    await capture('campers-view-filters', around(b.sex, b.bunk))
   })
 
-  it('captures campers-view-sex-open', () => {
+  it('captures campers-view-sex-open', async () => {
     const b = campersView()
     fireEvent.click(b.sex)
-    capture('campers-view-sex-open', b.sex.parentElement)
+    await capture('campers-view-sex-open', b.sex.parentElement)
   })
 
-  it('captures campers-view-bunk-open', () => {
+  it('captures campers-view-bunk-open', async () => {
     const b = campersView()
     fireEvent.click(b.bunk)
-    capture('campers-view-bunk-open', b.bunk.parentElement)
+    await capture('campers-view-bunk-open', b.bunk.parentElement)
   })
 })
 
@@ -275,24 +275,29 @@ describe('plan 05 capture: ScenarioComparisonPage', () => {
     fireEvent.click(left)
     await screen.findByRole('option', { name: /Balanced Cabins v3/ })
     fireEvent.click(left)
+    // The panel leaves asynchronously; a resting fixture must not catch it mid-leave.
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
     return { left, right }
   }
 
   it('captures scenario-compare-pickers', async () => {
     const p = await page()
-    capture('scenario-compare-pickers', around(p.left, p.right))
+    await capture('scenario-compare-pickers', around(p.left, p.right))
   })
 
   it('captures scenario-compare-left-open', async () => {
     const p = await page()
     fireEvent.click(p.left)
-    capture('scenario-compare-left-open', must(p.left.closest('div.w-full'), 'left listbox'))
+    await capture('scenario-compare-left-open', must(p.left.closest('div.w-full'), 'left listbox'))
   })
 
   it('captures scenario-compare-right-open', async () => {
     const p = await page()
     fireEvent.click(p.right)
-    capture('scenario-compare-right-open', must(p.right.closest('div.w-full'), 'right listbox'))
+    await capture(
+      'scenario-compare-right-open',
+      must(p.right.closest('div.w-full'), 'right listbox')
+    )
   })
 })
 
@@ -340,18 +345,18 @@ describe('plan 05 capture: SessionHeader scenario picker', () => {
     )
   }
 
-  it('captures session-header-scenario', () => {
+  it('captures session-header-scenario', async () => {
     // Solving with a captured scenario draws the pulse dot beside the button.
     header({ isSolving: true, capturedScenarioId: 'sc1' })
     const button = screen.getByRole('button', { name: /Balanced Cabins v3/ })
-    capture('session-header-scenario', button.parentElement)
+    await capture('session-header-scenario', button.parentElement)
   })
 
-  it('captures session-header-scenario-open', () => {
+  it('captures session-header-scenario-open', async () => {
     header()
     const button = screen.getByRole('button', { name: /Balanced Cabins v3/ })
     fireEvent.click(button)
-    capture('session-header-scenario-open', button.parentElement)
+    await capture('session-header-scenario-open', button.parentElement)
   })
 })
 
@@ -376,31 +381,31 @@ describe('plan 05 capture: LockGroupPanel add-member picker', () => {
   it('captures lock-group-add-member-open', async () => {
     panel()
     await userEvent.click(screen.getByRole('button', { name: /add member/i }))
-    capture('lock-group-add-member-open', q('[data-panel="lock-group-picker"]'))
+    await capture('lock-group-add-member-open', q('[data-panel="lock-group-picker"]'))
   })
 
   it('captures lock-group-add-member-empty', async () => {
     lock.grouped = true
     panel()
     await userEvent.click(screen.getByRole('button', { name: /add member/i }))
-    capture('lock-group-add-member-empty', q('[data-panel="lock-group-picker"]'))
+    await capture('lock-group-add-member-empty', q('[data-panel="lock-group-picker"]'))
   })
 })
 
 describe('plan 05 capture: EditableRequestType', () => {
-  it('captures request-type-cell', () => {
+  it('captures request-type-cell', async () => {
     const view = render(<EditableRequestType value="bunk_with" onChange={vi.fn()} />)
-    capture('request-type-cell', view.container.firstElementChild)
+    await capture('request-type-cell', view.container.firstElementChild)
   })
 
   it('captures request-type-cell-open', async () => {
     const view = render(<EditableRequestType value="bunk_with" onChange={vi.fn()} />)
     await userEvent.click(screen.getByRole('button', { name: /^Bunk With$/ }))
-    capture('request-type-cell-open', view.container.firstElementChild)
+    await capture('request-type-cell-open', view.container.firstElementChild)
   })
 
-  it('captures request-type-cell-disabled', () => {
+  it('captures request-type-cell-disabled', async () => {
     const view = render(<EditableRequestType value="bunk_with" onChange={vi.fn()} disabled />)
-    capture('request-type-cell-disabled', view.container.firstElementChild)
+    await capture('request-type-cell-disabled', view.container.firstElementChild)
   })
 })

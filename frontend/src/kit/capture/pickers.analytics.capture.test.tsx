@@ -271,41 +271,41 @@ function response(over: { split?: boolean; noDaily?: boolean } = {}): VelocityRe
 }
 
 describe('plan 05 capture: velocity zoom selects', () => {
-  it('captures velocity-daily-zoom', () => {
+  it('captures velocity-daily-zoom', async () => {
     state.data = response()
     render(<VelocityPage />)
-    capture(
+    await capture(
       'velocity-daily-zoom',
       document.querySelector('#velocity-daily-zoom-start')?.parentElement
     )
   })
 
-  it('captures velocity-weekly-zoom', () => {
+  it('captures velocity-weekly-zoom', async () => {
     state.data = response()
     render(<VelocityPage />)
     fireEvent.click(screen.getByRole('button', { name: 'Weekly Delta' }))
     act(() => {
       vi.advanceTimersByTime(5000)
     })
-    capture(
+    await capture(
       'velocity-weekly-zoom',
       document.querySelector('#velocity-weekly-zoom-start')?.parentElement
     )
   })
 
-  it('captures cancellation-daily-zoom', () => {
+  it('captures cancellation-daily-zoom', async () => {
     state.data = response()
     render(<CancellationVelocityPage />)
-    capture(
+    await capture(
       'cancellation-daily-zoom',
       document.querySelector('#cancellation-daily-zoom-start')?.parentElement
     )
   })
 
-  it('captures cancellation-weekly-zoom', () => {
+  it('captures cancellation-weekly-zoom', async () => {
     state.data = response({ noDaily: true })
     render(<CancellationVelocityPage />)
-    capture(
+    await capture(
       'cancellation-weekly-zoom',
       document.querySelector('#cancellation-weekly-zoom-start')?.parentElement
     )
@@ -313,7 +313,7 @@ describe('plan 05 capture: velocity zoom selects', () => {
 })
 
 describe('plan 05 capture: metrics selectors', () => {
-  it('captures snapshot-date-selector', () => {
+  it('captures snapshot-date-selector', async () => {
     const view = rtlRender(
       <SnapshotDateSelector
         dayOffset={null}
@@ -325,7 +325,7 @@ describe('plan 05 capture: metrics selectors', () => {
         ]}
       />
     )
-    capture('snapshot-date-selector', view.container.firstElementChild)
+    await capture('snapshot-date-selector', view.container.firstElementChild)
   })
 
   function compare(compareYear: number | null) {
@@ -340,15 +340,15 @@ describe('plan 05 capture: metrics selectors', () => {
     )
   }
 
-  it('captures compare-year-picking', () => {
+  it('captures compare-year-picking', async () => {
     const view = compare(null)
     fireEvent.click(screen.getByText(/compare/i))
-    capture('compare-year-picking', view.container.firstElementChild)
+    await capture('compare-year-picking', view.container.firstElementChild)
   })
 
-  it('captures compare-year-active', () => {
+  it('captures compare-year-active', async () => {
     const view = compare(2024)
-    capture('compare-year-active', view.container.firstElementChild)
+    await capture('compare-year-active', view.container.firstElementChild)
   })
 
   const context = {
@@ -420,10 +420,10 @@ describe('plan 05 capture: metrics selectors', () => {
     scopeHasTeens: false,
   } satisfies MetricsSessionContextType
 
-  it('captures metrics-session-selector', () => {
+  it('captures metrics-session-selector', async () => {
     vi.mocked(useMetricsSession).mockReturnValue(context)
     const view = rtlRender(<MetricsSessionSelector />)
-    capture('metrics-session-selector', view.container.firstElementChild)
+    await capture('metrics-session-selector', view.container.firstElementChild)
   })
 
   it('captures metrics-session-selector-open', async () => {
@@ -431,6 +431,6 @@ describe('plan 05 capture: metrics selectors', () => {
     vi.useRealTimers()
     const view = rtlRender(<MetricsSessionSelector />)
     await userEvent.click(screen.getByRole('button'))
-    capture('metrics-session-selector-open', view.container.firstElementChild)
+    await capture('metrics-session-selector-open', view.container.firstElementChild)
   })
 })

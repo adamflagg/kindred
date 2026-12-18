@@ -81,16 +81,16 @@ function runBarSelects() {
 }
 
 describe('plan 05 capture: SyncTab selects', () => {
-  it('captures sync-tab-selects', () => {
+  it('captures sync-tab-selects', async () => {
     renderTab()
     const [year, other] = runBarSelects()
-    capture('sync-tab-selects', around(year, other))
+    await capture('sync-tab-selects', around(year, other))
   })
 
   it('captures sync-tab-phase-select', async () => {
     renderTab()
     await userEvent.click(screen.getByRole('button', { name: 'Phase' }))
     const [year, other] = runBarSelects()
-    capture('sync-tab-phase-select', around(year, other))
+    await capture('sync-tab-phase-select', around(year, other))
   })
 })

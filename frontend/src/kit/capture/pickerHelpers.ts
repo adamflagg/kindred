@@ -1,18 +1,31 @@
+import { act } from '@testing-library/react'
+import { vi } from 'vitest'
+
 // Shared by the picker family's commit-A capture tests (pickers.*.capture.test.tsx).
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 
 /**
- * Headless UI's transition state attributes. A closing or just-closed Listbox panel carries them for a
- * timing-dependent moment (`data-closed` came and went between two runs), so they cannot be pinned.
- * Set in commit A, before any fixture was final.
+ * Headless UI's transition state attributes. R5: none is dropped, because classes in these fixtures
+ * (`data-[closed]:`, `data-closed:`, `data-leave:`) are keyed on them. Instead `settled` waits for
+ * every enter/leave transition inside the captured element to finish, so the resting state is pinned.
  */
-export const PICKER_UNSTABLE: readonly string[] = [
-  'data-closed',
-  'data-enter',
-  'data-leave',
-  'data-transition',
-]
+const TRANSITION_ATTRS = '[data-closed],[data-enter],[data-leave],[data-transition]'
+
+/**
+ * Resolves once no element inside (or being) `el` is mid-transition. Written as a poll rather than
+ * `waitFor`, which hangs when a test has faked setTimeout (the analytics tests do).
+ */
+async function settled(el: Element): Promise<void> {
+  for (let i = 0; i < 100; i += 1) {
+    if (!el.matches(TRANSITION_ATTRS) && !el.querySelector(TRANSITION_ATTRS)) return
+    await act(async () => {
+      if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(50)
+      else await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+  }
+  throw new Error('capture: element never finished its enter/leave transition')
+}
 
 /** The nearest common ancestor of the given elements. */
 export function around(...els: Element[]): Element {
@@ -28,9 +41,10 @@ export function around(...els: Element[]): Element {
 }
 
 /** Captures `el` itself (its own tag and classes included) as the picker fixture `name`. */
-export function capture(name: string, el: Element | null | undefined): void {
+export async function capture(name: string, el: Element | null | undefined): Promise<void> {
   if (!el) throw new Error(`capture ${name}: element not found`)
-  expectFixture('picker', name, normalisedOuterHtml(el, { dropAttributes: PICKER_UNSTABLE }))
+  await settled(el)
+  expectFixture('picker', name, normalisedOuterHtml(el))
 }
 
 export function must<T extends Element>(el: T | null | undefined, what: string): T {
