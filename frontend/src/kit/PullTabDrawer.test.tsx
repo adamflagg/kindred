@@ -3,6 +3,14 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { PullTabDrawer } from './PullTabDrawer'
 
+// The mobile scrim, found by its whole class string: an escaped class selector would put a bare
+// colour token in front of Tailwind's scanner and add a CSS rule the app never draws (R3 proof).
+const SCRIM = 'fixed inset-0 z-20 bg-black/20 lg:hidden'
+const scrim = () =>
+  [...document.querySelectorAll<HTMLElement>('[aria-hidden="true"]')].find(
+    (el) => el.className === SCRIM
+  ) ?? null
+
 function drawer(isOpen: boolean) {
   const onToggle = vi.fn()
   const onClose = vi.fn()
@@ -31,7 +39,7 @@ describe('PullTabDrawer', () => {
     expect(toggle.className).not.toContain('translate-x-[340px]')
     const panel = screen.getByText('Scale Reference').closest('.w-\\[340px\\]') as HTMLElement
     expect(panel.className).toContain('translate-x-full')
-    expect(document.querySelector('.bg-black\\/20')).toBeNull()
+    expect(scrim()).toBeNull()
   })
 
   it('open: translate-x-[340px], translate-x-0, mobile scrim with top 64px', () => {
@@ -40,9 +48,9 @@ describe('PullTabDrawer', () => {
     const panel = screen.getByText('Scale Reference').closest('.w-\\[340px\\]') as HTMLElement
     expect(panel.className).toContain('translate-x-0')
     expect(panel.className).not.toContain('translate-x-full')
-    const scrim = document.querySelector('.bg-black\\/20') as HTMLElement
-    expect(scrim.className).toBe('fixed inset-0 z-20 bg-black/20 lg:hidden')
-    expect(scrim.style.top).toBe('64px')
+    const backdrop = scrim()
+    expect(backdrop).not.toBeNull()
+    expect(backdrop!.style.top).toBe('64px')
   })
 
   it("every chrome node carries today's class", () => {
@@ -96,7 +104,7 @@ describe('PullTabDrawer', () => {
     const panel = screen.getByText('Scale Reference').closest('.w-\\[340px\\]') as HTMLElement
     fireEvent.click(panel.querySelector('button')!)
     expect(onClose).toHaveBeenCalledTimes(1)
-    fireEvent.click(document.querySelector('.bg-black\\/20') as HTMLElement)
+    fireEvent.click(scrim()!)
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 })
