@@ -83,7 +83,10 @@ func Audit(app core.App, fromSeason int) ([]Finding, error) {
 		if key.year < fromSeason {
 			continue
 		}
-		if s, ok := sessions[key]; !ok || !slices.Contains(scopeTypes, s.typ) {
+		s, ok := sessions[key]
+		// A placeholder or duplicate row is a marker, not a lineage: it may name a live session of any type.
+		marker := ok && (r.Role == RolePlaceholder || r.Role == RoleDuplicate)
+		if !ok || (!marker && !slices.Contains(scopeTypes, s.typ)) {
 			out = append(out, Finding{Kind: KindRowWithoutSess, Year: r.Year, SessionCMID: r.SessionCMID})
 		}
 	}
