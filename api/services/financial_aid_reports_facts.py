@@ -157,7 +157,11 @@ def _round(
         clawed_back=bool(view is not None and view.clawed_back),
         decided=decided_in if waiting and not outside else None,
         accepted=bool(view is not None and posted and view.accepted),
-        posted_on=state.posted_on if posted and state is not None else None,
+        # A converted Round 1 is not ticked Posted, but its match lock is posted money (`kept`): it is dated by that
+        # lock's CampMinder day, so Development's `awarded_since` never reads it as long-standing (owner, 2026-12-17).
+        posted_on=(
+            None if state is None else state.posted_on if posted else (state.match_lock_on if kept > 0 else None)
+        ),
         tier=tier if tier is not None else tier_now,
         pool=view.pool if view is not None and view.pool is not None else home_pool,
         outside_budget=outside,

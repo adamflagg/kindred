@@ -21,13 +21,16 @@ from api.constants.collections import (
     ENROLLMENT_SNAPSHOTS,
     HOUSEHOLDS,
     PERSONS,
+    SESSION_LINEAGES,
 )
 from api.constants.filters import ACTIVE_ENROLLED_FILTER
+from api.services.camp_calendar import REGISTRATION_PHASE_KEYS
 from api.services.reconstruction import parse_date_only
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER, live_filter
 from api.utils.session_metrics import parse_teen_config_key
 from bunking.logging_config import get_logger
+from bunking.session_lineage import SCOPE_TYPES
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
 if TYPE_CHECKING:
@@ -52,6 +55,7 @@ METRICS_READ_TABLES: frozenset[str] = frozenset(
         ENROLLMENT_SNAPSHOTS,
         HOUSEHOLDS,
         PERSONS,
+        SESSION_LINEAGES,
     }
 )
 
@@ -84,6 +88,10 @@ PERSON_FIELDS: tuple[str, ...] = (
     # OD-08 = (a): a drill-down marks a person CampMinder stopped returning (DrilldownAttendee.retired_at). A mark only.
     "retired_at",
 )
+
+
+# The camp_sessions fields the session lineage resolver reads (bunking/session_lineage.py), on both repositories.
+LINEAGE_SESSION_FIELDS = "year,cm_id,name,session_type,start_date,end_date,retired_at"
 
 
 class DrilldownHousehold(NamedTuple):
@@ -218,6 +226,24 @@ class MetricsRepository:
         )
         # Ensure int keys for consistent lookup
         return {int(getattr(s, "cm_id", 0)): s for s in sessions}
+
+    async def fetch_session_lineage_rows(self) -> list[Any]:
+        """Every row of `session_lineages` (a blank `lineage_season` is 0 / '' here; `rows_from_records`
+        reads them as None). Raises when the collection is missing, like any other read."""
+        return await asyncio.to_thread(self.pb.collection(SESSION_LINEAGES).get_full_list)
+
+    async def fetch_lineage_sessions(self) -> list[Any]:
+        """Every `camp_sessions` row of a lineage scope type, ALL seasons, for the session lineage resolver.
+
+        The resolver's inheritance walks back through earlier seasons, so this never narrows by year. A retired row
+        comes back with its `retired_at` (the resolver drops it), not filtered out. `LINEAGE_SESSION_FIELDS` is what
+        the resolver reads; MetricsSQLRepository selects the same columns.
+        """
+        type_filter = " || ".join(f'session_type = "{pb_escape(t)}"' for t in sorted(SCOPE_TYPES))
+        return await asyncio.to_thread(
+            self.pb.collection(CAMP_SESSIONS).get_full_list,
+            query_params={"filter": type_filter, "fields": LINEAGE_SESSION_FIELDS},
+        )
 
     async def fetch_bunk_assignments(self, year: int) -> list[Any]:
         """Fetch bunk_assignments with person, session, and bunk expansion.
@@ -518,7 +544,9 @@ class MetricsRepository:
                     "filter": f'category = "registration" && subcategory = "{pb_escape(str(year))}"',
                 },
             )
-            return {getattr(r, "config_key", ""): getattr(r, "value", "") for r in records}
+            result = {getattr(r, "config_key", ""): getattr(r, "value", "") for r in records}
+            # Only the three phase dates: other rows in the category (the aid deadline) are not Analytics'.
+            return {k: v for k, v in result.items() if k in REGISTRATION_PHASE_KEYS}
         except Exception:
             if strict:
                 raise

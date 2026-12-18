@@ -28,6 +28,7 @@ from api.constants.collections import (
     AID_HOUSEHOLD_LINKS,
     AID_PAYER_SHARES,
     AID_POSTINGS,
+    AID_RAISED_HOLDS,
     AID_REQUESTS,
     AID_SOURCES,
     ATTENDEES,
@@ -55,6 +56,7 @@ from api.services.financial_aid_ledger_service import (
 )
 from api.services.financial_aid_march_file import HouseholdAttendee
 from api.services.financial_aid_money_ledger import LedgerLine
+from api.services.financial_aid_raised_holds import RaisedHold, raised_hold_record
 from api.services.financial_aid_reconciliation import (
     CampLine,
     LineOverride,
@@ -296,6 +298,7 @@ _LEDGER_SERVICE: Final = "aid_postings"
 _TRANSACTIONS_SERVICE: Final = "financial_transactions"
 _RUN_PAGE = 100
 _HOLD_SEASON_FIELDS = "id,request,event,code,note,actor,created"
+_POSTING_FIELDS = "id,request,round,event,created,amount,effective_on,snapshot"  # snapshot: a converted lock (regular_open) does not post Round 1
 # D16b: the aid_change_log entities whose rows say something that prices a request changed. aid_rules is read
 # apart (approved_as_of_each); auto household links are read from their own `updated`, and who pays (a description's
 # decided_at, the season's fund terms' changed_at) from those columns (who-pays spec §5), never from aid_fund_terms' log
@@ -347,6 +350,19 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
         rows = await self._page(AID_DECISIONS, {"filter": f"year = {int(year)}", "sort": "created,id"})
         return [decision_event(row) for row in rows]
 
+    async def fetch_round_one_posting_events(self, year: int) -> list[DecisionEvent]:
+        """The season's Round 1 post and unpost events, with the snapshot (`_converted_lock` reads it): all `fold_rounds` needs to say whether Round 1
+        stands posted (only those two kinds change `posted`, and rounds fold independently)."""
+        rows = await self._page(
+            AID_DECISIONS,
+            {
+                "filter": f'year = {int(year)} && round = 1 && (event = "post" || event = "unpost")',
+                "sort": "created,id",
+                "fields": _POSTING_FIELDS,
+            },
+        )
+        return [decision_event(row) for row in rows]
+
     async def fetch_request_events(self, request_id: str) -> list[DecisionEvent]:
         if not _PB_ID.fullmatch(request_id):
             raise ValueError(f"{request_id!r} is not a record id")
@@ -365,6 +381,11 @@ class FinancialAidDecisionsRepository(FinancialAidIntakeRepository):
         """The season's grant placement log (3c-2), in recorded order."""
         rows = await self._page(AID_GRANT_PLACEMENTS, {"filter": f"year = {int(year)}", "sort": "created,id"})
         return [placement_record(row) for row in rows]
+
+    async def fetch_raised_holds(self, year: int) -> list[RaisedHold]:
+        """The season's calculator holds and the day each was first raised (#3155), in recorded order."""
+        rows = await self._page(AID_RAISED_HOLDS, {"filter": f"year = {int(year)}", "sort": "created,id"})
+        return [raised_hold_record(row) for row in rows]
 
     async def fetch_request_hold_events(self, request_id: str) -> list[HoldEvent]:
         if not _PB_ID.fullmatch(request_id):

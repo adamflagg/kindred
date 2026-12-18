@@ -35,12 +35,11 @@ export const MONEY_SECTIONS: readonly ApiAidRulesSection[] = [
   'round3',
   'budget',
 ]
-export const SEASON_SECTIONS: readonly ApiAidRulesSection[] = [
-  'programs',
-  'cost',
-  'quality_checks',
-  'milestones',
-]
+/**
+ * The sections a person edits and approves here. `milestones` is not one: the aid application deadline is a season
+ * fact edited on Manage › Registration (#3236), though the rules read still carries the section.
+ */
+export const SEASON_SECTIONS: readonly ApiAidRulesSection[] = ['programs', 'cost', 'quality_checks']
 
 export const SECTION_TITLES = {
   income: "Counting a family's income",

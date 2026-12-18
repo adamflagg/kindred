@@ -15,6 +15,10 @@ BUNK_ASSIGNMENTS_DRAFT = "bunk_assignments_draft"
 BUNK_REQUESTS = "bunk_requests"
 ORIGINAL_BUNK_REQUESTS = "original_bunk_requests"
 
+# "The same session in another season": the rows a private file reconciles in (schema-only migration, rows loaded at
+# PocketBase boot). Read through bunking/session_lineage.py's SessionLineages, never row by row.
+SESSION_LINEAGES = "session_lineages"
+
 # Solver
 SOLVER_RUNS = "solver_runs"
 SAVED_SCENARIOS = "saved_scenarios"
@@ -190,6 +194,8 @@ AID_GRANTS = "aid_grants"
 AID_DECISIONS = "aid_decisions"
 AID_CANCELLATIONS = "aid_cancellations"
 AID_HOLD_EVENTS = "aid_hold_events"
+# The first day a calculator (check) hold was raised on a request (#3155): Today's Holds line clock.
+AID_RAISED_HOLDS = "aid_raised_holds"
 AID_GRANT_PLACEMENTS = "aid_grant_placements"
 AID_SCENARIO_SNAPSHOTS = "aid_scenario_snapshots"
 AID_SCENARIO_OPTIONS = "aid_scenario_options"

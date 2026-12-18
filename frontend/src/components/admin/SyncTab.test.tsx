@@ -92,6 +92,11 @@ vi.mock('../../hooks/useSyncCompletionToasts', () => ({
   },
 }))
 
+// The Sessions card's lineage-audit lines have their own tests; here a marker shows where they mount.
+vi.mock('./SessionLineageAuditLine', () => ({
+  SessionLineageAuditLine: () => <div>lineage audit lines</div>,
+}))
+
 const notPending = { mutate: vi.fn(), isPending: false }
 
 vi.mock('../../hooks/useRunIndividualSync', () => ({ useRunIndividualSync: () => notPending }))
@@ -1079,5 +1084,16 @@ describe('SyncTab year selector reaches the current season', () => {
 
     fireEvent.change(yearSelect as HTMLSelectElement, { target: { value: '2027' } })
     expect((yearSelect as HTMLSelectElement).value).toBe('2027')
+  })
+})
+
+describe('SyncTab Sessions card lineage audit', () => {
+  // The not-loaded warning matters most on a deployment that has never synced sessions, so the
+  // lines must not depend on the card having a run.
+  it('shows the audit lines on a Sessions card that has not run yet', () => {
+    renderSyncTab()
+    const card = getCard('Sessions')
+    expect(within(card).getByText('Not run yet')).toBeInTheDocument()
+    expect(within(card).getByText('lineage audit lines')).toBeInTheDocument()
   })
 })

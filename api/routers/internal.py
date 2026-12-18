@@ -27,6 +27,8 @@ from api.services.financial_aid_grants_service import GrantsService
 from api.services.financial_aid_intake_repository import FinancialAidIntakeRepository
 from api.services.financial_aid_intake_service import INTAKE_CLOSED_SEASON, FinancialAidIntakeService, IntakeReport
 from api.services.financial_aid_rules_service import AidRulesRepository, FinancialAidRulesService
+from api.services.season_facts_repository import SeasonFactsRepository
+from api.services.season_facts_rules import SeasonFactsRules
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.geo_normalizer.normalizer import normalize_values
 from bunking.logging_config import TRACE, get_logger
@@ -277,10 +279,32 @@ async def run_financial_aid_intake(body: FinancialAidIntakeRun) -> dict[str, int
     # old mirror, from being stored.
     aid_inputs_cache.invalidate_read("load", body.year)
     service = FinancialAidIntakeService(FinancialAidIntakeRepository(pb))
-    return asdict(await service.build(body.year))
+    report = asdict(await service.build(body.year))
+    return {**report, "raised_holds": await _date_raised_holds(body.year)}
+
+
+async def _date_raised_holds(year: int) -> int:
+    """#3155: after the build, date each calculator hold the first time it is seen (Today's Holds line clock). A
+    clock beside the intake, never part of it: a failure here is logged and the next run records what this one missed,
+    so the sync's intake call still succeeds. Prices the season fresh (no cache: it must see the requests this build
+    just wrote) and writes nothing a season prices, so no cache is cleared."""
+    try:
+        return await FinancialAidDecisionsService(
+            FinancialAidDecisionsRepository(pb),
+            FinancialAidRulesService(AidRulesRepository(pb)),
+            GrantsService(GrantsRepository(pb)).register_rows,
+        ).record_raised_holds(year)
+    except Exception:
+        logger.exception("Financial-aid intake: dating the raised holds failed year=%s", year)
+        return 0
 
 
 # --- Campership ledger ticks (sub-project 10b, D78) ---
+
+
+def _pricing_rules() -> SeasonFactsRules:
+    """The approved rules with the season's facts (#3236) written over them, as every staff read prices."""
+    return SeasonFactsRules(FinancialAidRulesService(AidRulesRepository(pb)), SeasonFactsRepository(pb))
 
 
 class FinancialAidLedgerTicksRun(BaseModel):
@@ -304,7 +328,7 @@ async def run_financial_aid_ledger_ticks(body: FinancialAidLedgerTicksRun) -> Le
     repository = FinancialAidDecisionsRepository(pb)
     service = FinancialAidDecisionsService(
         repository,
-        FinancialAidRulesService(AidRulesRepository(pb)),
+        _pricing_rules(),
         GrantsService(GrantsRepository(pb)).register_rows,
         match_intake=FinancialAidCaseworkService(repository),
     )
@@ -333,7 +357,7 @@ async def record_grant_placements(body: GrantPlacementsRun) -> dict[str, int]:
     record commits as system:grant-placement, which changes nothing a season prices)."""
     service = FinancialAidDecisionsService(
         FinancialAidDecisionsRepository(pb),
-        FinancialAidRulesService(AidRulesRepository(pb)),
+        _pricing_rules(),
         GrantsService(GrantsRepository(pb)).register_rows,
     )
     return asdict(await service.record_placements(body.year))

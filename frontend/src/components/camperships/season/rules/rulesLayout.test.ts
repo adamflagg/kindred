@@ -56,9 +56,9 @@ describe('chapters (spec §6.2 C)', () => {
     const d = rulesDraft()
     const warned = {
       ...d,
-      sections: d.sections.map((s) => (s.section === 'milestones' ? { ...s, warnings: 1 } : s)),
+      sections: d.sections.map((s) => (s.section === 'grants' ? { ...s, warnings: 1 } : s)),
     }
-    expect(defaultOpen(warned)).toEqual([1, 6])
+    expect(defaultOpen(warned)).toEqual([1, 7])
     expect(defaultOpen(null)).toEqual([])
   })
 

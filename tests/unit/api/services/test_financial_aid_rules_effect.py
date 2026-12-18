@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Collection
 from dataclasses import fields
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import cast
@@ -20,6 +20,7 @@ from bunking.financial_aid.change_log import AidWrite
 from bunking.financial_aid.decisions import PricedRequest, RoundStatus, RoundView
 from bunking.financial_aid.rules import SectionName
 from tests.unit.api.services.decisions_fakes import approved
+from tests.unit.api.services.season_facts_fakes import FakeFacts
 from tests.unit.bunking.financial_aid.fixtures import app
 
 EMMA, SAMUEL, LIAM = "reqemma00000001", "reqsamuel000001", "reqliam00000001"
@@ -179,7 +180,7 @@ def _season_on(priced_by: list[int | None]):  # type: ignore[no-untyped-def]
 @pytest.mark.asyncio
 async def test_an_approval_that_moved_no_pricing_prices_nothing() -> None:
     priced_by: list[int | None] = []
-    effect = await SeasonApprovalEffects(_Rules(), _season_on(priced_by)).measure(2027, 3, 3)
+    effect = await SeasonApprovalEffects(_Rules(), _season_on(priced_by), FakeFacts()).measure(2027, 3, 3)
     assert (effect, priced_by) == (ApprovalEffect(3, 3, 0), [])
 
 
@@ -187,7 +188,7 @@ async def test_an_approval_that_moved_no_pricing_prices_nothing() -> None:
 async def test_the_season_is_priced_on_the_old_version_then_the_new_one() -> None:
     priced_by: list[int | None] = []
     rules = _Rules()
-    effect = await SeasonApprovalEffects(rules, _season_on(priced_by)).measure(2027, 3, 4)
+    effect = await SeasonApprovalEffects(rules, _season_on(priced_by), FakeFacts()).measure(2027, 3, 4)
     assert effect == ApprovalEffect(3, 4, 1)
     assert priced_by == [3, 4]
     assert rules.loads == [(2027, 3), (2027, 4)]
@@ -196,7 +197,7 @@ async def test_the_season_is_priced_on_the_old_version_then_the_new_one() -> Non
 @pytest.mark.asyncio
 async def test_a_season_no_rules_priced_before_is_priced_on_none() -> None:
     priced_by: list[int | None] = []
-    await SeasonApprovalEffects(_Rules(), _season_on(priced_by)).measure(2027, 0, 1)
+    await SeasonApprovalEffects(_Rules(), _season_on(priced_by), FakeFacts()).measure(2027, 0, 1)
     assert priced_by == [None, 1]
 
 
@@ -207,3 +208,24 @@ async def test_pinned_rules_answer_only_the_pricing_read_and_never_lock() -> Non
     assert (await pinned.latest_approved(2027, ("programs", "cost"))).version == 99  # type: ignore[union-attr]
     with pytest.raises(RuntimeError, match="never locks"):
         await pinned.lock_writes(2027, 3, cast(list[SectionName], ["budget"]))
+
+
+@pytest.mark.asyncio
+async def test_effect_pricing_reads_the_deadline_from_the_season_facts() -> None:
+    """The version pinned for each pricing (loaded raw) and every other read are priced with the season's facts."""
+    seen: list[tuple[date | None, date | None]] = []
+
+    async def season_on(pricing: PricingRules, year: int) -> Season:
+        pinned = await pricing.latest_approved(year, PRICING_SECTIONS)
+        other = await pricing.latest_approved(year, ("programs", "cost"))
+        seen.append(
+            (
+                pinned.document.milestones.application_deadline if pinned is not None else None,
+                other.document.milestones.application_deadline if other is not None else None,
+            )
+        )
+        return cast(Season, SimpleNamespace(priced={}))
+
+    fact = date(2027, 2, 15)  # not the fixture documents' stored deadline
+    await SeasonApprovalEffects(_Rules(), season_on, FakeFacts({2027: fact})).measure(2027, 3, 4)
+    assert seen == [(fact, fact), (fact, fact)]

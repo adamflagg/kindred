@@ -110,6 +110,7 @@ func TestBootedRolesCarryFinancialAidGrants(t *testing.T) {
 	finance := get("finance")
 	holds("finance", finance, financialAidPermissions...)
 	holds("finance", finance, "metrics.financial", "sheets.export") // seeded grants survive
+	holds("finance", finance, "registration.manage")                // kindred#3236: Finance sets the aid deadline too
 
 	registrar := get("registrar")
 	holds("registrar", registrar, "financial_aid.view", "financial_aid.casework", "metrics.geo", "registration.manage")

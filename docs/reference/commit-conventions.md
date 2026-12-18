@@ -45,9 +45,9 @@ git-cliff reads them, and a major is only ever cut by hand:
 
 | Type | Test — answer yes |
 |------|-------------------|
-| `feat` | Can staff now do something they could not do on `main` just before this PR, and is this the first PR that lets them? |
-| `improve` | Does something that already existed now work, read or look better — without having been wrong, and without staff gaining a new action? |
-| `fix` | Was the deployed app producing a wrong result or an exposure that this corrects? |
+| `feat` | Do staff get **new functionality** (below), and is this the first PR that lets them use it? |
+| `improve` | Does something staff already have work, read or look better, without having been wrong? |
+| `fix` | Was the deployed app wrong, or is a rule it already applies made more correct? |
 | `perf` | Is the only observable change speed or resources, with identical output? |
 | `refactor` | Would every staff screen, number, export, solver result and staff-read log line be identical? |
 | `build` | Is every file a shipped dependency manifest or lockfile, a Docker file, or build/toolchain config? |
@@ -57,27 +57,67 @@ git-cliff reads them, and a major is only ever cut by hand:
 | `docs` | Is every file project documentation? |
 | `test` | Is every file a test, fixture or test helper? |
 
-**`feat`** is a new capability: a new page, panel, workflow, export, report,
-integration, or matching/constraint axis — **or a new action on a page that
-already exists** (a new control, filter, drilldown, chart, or editing ability).
-Compare against `main` just before the PR, not all of history: restoring an
-ability an earlier PR removed is a `feat`. Never dev tooling, infra or
-dependencies.
+### `feat`, `improve` and `fix` (owner, 2026-12-17)
 
-**`improve`** makes an existing capability better and gives staff no new action:
-copy and layout, defaults and sorting, extra columns, markers or labels on an
-existing view, a new way to do something staff could already do, extending an
-existing feature to another surface or population, solver tuning, deliberate
-visible removals, added diagnostics.
+This section is the one definition of `feat`. The tables above and below only
+point at it.
 
-Owner-ruled examples (2026-09-25): a filter added to the unplaced popout, a
-drilldown modal on the retention overview, velocity trends with a prior-year
-comparison, and dragging a map pin to set coordinates are all `feat`. The Assign
-modal replacing the inline picker, a flag on the family card, and a sleeps-count
-warning on the unit form are `improve`.
+**New functionality** is something staff could not use on `main` just before
+the PR:
+
+- a new page, area of the app, report or export;
+- a new chart, trend, modal or drilldown;
+- a new tool or editing ability on an existing page, such as dragging a map pin
+  to set coordinates;
+- an existing capability brought to a program that never had it, such as the
+  solver for Family Camp.
+
+Restoring an ability an earlier PR removed is a `feat` too. Dev tooling, infra
+and dependencies never are.
+
+**Everything else that staff can see is a patch, however much code it took.** It
+is `improve` when something existing gets better, and `fix` when it gets more
+correct:
+
+| The PR… | Type |
+|---------|------|
+| changes copy, layout, defaults or sorting; adds a filter, toggle or extra column | `improve` |
+| adds or changes a count, label, warning, hold, banner, marker or to-do on a screen staff already use | `improve` |
+| tunes or extends the solver, or any other capability staff already have | `improve` |
+| extends an existing screen or report to another population or season, or offers a new way to do something staff could already do | `improve` |
+| removes something visible on purpose, or adds diagnostics | `improve` |
+| changes the rule behind a result, even a number staff read, or tightens something to be more correct | `fix` |
+| writes the same logic once instead of several times, with the same output | `refactor` |
+| adds data, a table or an endpoint nothing staff use reads yet | `refactor` |
+| adds a CI guard, ratchet or lint | `ci`, `chore` or `test` |
+
+The line between `feat` and `improve` is whether staff can do or see something
+new, not whether the code is new. Solver work shows the difference. Tuning
+the solver, or giving it a new constraint, is `improve`. A new solver, or the
+solver arriving in Family Camp, is `feat`. The same goes for filters: a filter
+narrows a view staff already have, so adding one is `improve`. A new modal or
+trend shows them something they could not see before, so it is `feat`.
 
 **`fix`** is for the deployed app only. A broken workflow, hook, test or dev
-script is `ci`, `chore` or `test`, never `fix`.
+script is `ci`, `chore` or `test`.
+
+A change to what a staff-read number means still needs its own owner check,
+whatever its type. The type decides where it goes in the release notes, not
+whether it is safe to merge unseen.
+
+Rulings this section replaces or keeps:
+
+- **2026-09-25 rulings, kept:** the retention drilldown modal, velocity trends
+  with a prior-year comparison and the map-pin drag are `feat`. The Assign modal
+  replacing the inline picker, a flag on the family card and a sleeps-count
+  warning are `improve`.
+- **2026-09-25 ruling, reversed 2026-12-17:** a filter on the unplaced popout,
+  once `feat`, is now `improve`.
+- **Why this section was rewritten:** an audit of the 19 `feat` titles merged
+  2026-12-05 to 12-17 found that five said in their own body that staff would
+  see nothing (CI guards and dark first phases). Most of the rest changed a
+  count, label, warning or hold on an existing screen. Every one of the 19 cut
+  a minor release.
 
 ## Decision order — use the first that matches
 
@@ -87,20 +127,35 @@ script is `ci`, `chore` or `test`, never `fix`.
 4. Every file is agent or dev tooling, or a dev-only dependency bump → `chore`
 5. Every file is documentation → `docs`
 6. Every file is a test → `test`
-7. Staff can do something new → `feat`
-8. The deployed app was wrong → `fix`
+7. Staff get new functionality → `feat`
+8. The deployed app was wrong, or a rule it applies is made more correct → `fix`
 9. Same output, faster or lighter → `perf`
 10. Something existing works or reads better → `improve`
 11. Nothing anyone can reach changes → `refactor`
 
 Step 1 is a fact about the PR, and steps 2–6 are decided by the file list.
-Steps 7–11 are judgment. When one PR mixes them, split it where practical;
-otherwise `feat` beats `fix`, and `fix` beats `improve`.
+Steps 7–11 are judgment. When one PR mixes them, split it where you can. If you
+can't, `feat` beats `fix`, and `fix` beats `improve`, but only when the PR
+really contains new functionality. A bundle of small changes to existing
+screens is `improve` or `fix`, never `feat`.
 
 The `Validate PR title` check enforces the file-list steps it can decide: when
 every changed file is CI machinery, agent tooling or tests, the title must be
 `ci`, `chore` or `test` (`scripts/ci/check_title_type.py`). If a PR's files
 genuinely mislead, add the `type-override` label.
+
+## A `feat` pairs a guide PR
+
+New functionality for staff is always something the staff guide should cover,
+so a `feat` always pairs a guide branch (see "The Staff Guide Moves With
+Kindred" in the root `CLAUDE.md`). `Docs: none` answers the docs question for
+any other type, but never for a `feat`. The Docs impact step in `Validate PR
+title` fails a `feat` that has no guide branch with commits
+(`scripts/guide/impact_check.py`).
+
+If the check fails, the type is almost always what's wrong. Retype the PR. If it
+really is a feat with nothing for the guide to say, add the `type-override`
+label.
 
 ## Features that land over several PRs
 
@@ -142,7 +197,8 @@ the subject, and add the `security` scope). Always the `deps` scope.
 
 ## Common mis-types to avoid
 
-- Polish, an extra column, or a tweak to an existing view → `improve`, not `feat`
+- Anything in the patch table under "`feat`, `improve` and `fix`" → not `feat`
+- A `feat` whose body says `Docs: none` → wrong type; CI fails it
 - An early phase staff cannot use yet → `refactor`, not `feat`
 - Removing a visible feature or toggle → `improve`, not `refactor`
 - Test-only additions or fixes → `test`, not `feat`/`fix`/`fix(tests)`

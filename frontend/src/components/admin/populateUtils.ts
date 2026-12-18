@@ -194,6 +194,9 @@ export function buildPreview(
   // Registration dates
   const registrationDates: PreviewRegDateItem[] = []
   for (const prev of prevRegDates) {
+    // Only the registration-date keys carry over: the aid deadline is written through the API alone
+    // (PocketBase refuses a staff create), and a refused create would abort the whole populate.
+    if (!(prev.config_key in REG_DATE_LABELS)) continue
     const prevValue = prev.value as string
     if (!prevValue) continue // skip empty dates
 

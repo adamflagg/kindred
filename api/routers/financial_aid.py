@@ -356,6 +356,8 @@ from api.services.financial_aid_to_place_service import ToPlaceService
 from api.services.financial_aid_today import TodayService
 from api.services.financial_aid_today_week import TodayWeekService
 from api.services.financial_aid_write_service import AidWriteForbiddenError, FinancialAidWriteService
+from api.services.season_facts_repository import SeasonFactsRepository
+from api.services.season_facts_rules import SeasonFactsDevelopmentRules, SeasonFactsRules
 from bunking.auth_middleware import AuthUser
 from bunking.branding import get_branding, get_camp_name
 from bunking.financial_aid.arrival import Projection, TooEarly
@@ -451,7 +453,18 @@ def _http(exc: Exception) -> HTTPException:
 def _rules() -> FinancialAidRulesService:
     # The strict reader, never `current_season_year`: that one guesses the calendar year, which would read a done
     # season as open (spec §11.1). An unreadable season is a 503 on the draft and approved reads and every guarded write.
-    return FinancialAidRulesService(AidRulesRepository(pb), configured_year=lambda: configured_season_year(pb))
+    # The rules editor's service: its reads are the STORED documents, but for D76's approved read, which shows the
+    # season's facts (#3236).
+    return FinancialAidRulesService(
+        AidRulesRepository(pb), configured_year=lambda: configured_season_year(pb), facts=SeasonFactsRepository(pb)
+    )
+
+
+def _pricing_rules() -> SeasonFactsRules:
+    """The rules every pricing, report, what-if and history read prices with: the rules service's approved versions
+    with the season's facts (#3236) written over each document. Never for editing: drafts, approvals and locks
+    compare stored documents."""
+    return SeasonFactsRules(_rules(), SeasonFactsRepository(pb))
 
 
 def _rules_http(exc: FinancialAidError) -> HTTPException:
@@ -564,7 +577,7 @@ def _grants_register() -> GrantsRegisterService:
     """Grants' read with each share's round (slice 3 ask 10): the season priced once, on the register it shows
     (unless the season comes from the shared cache, which every register change clears)."""
     return GrantsRegisterService(
-        _grants(), FinancialAidDecisionsRepository(pb), _rules(), season_cache=aid_season_cache
+        _grants(), FinancialAidDecisionsRepository(pb), _pricing_rules(), season_cache=aid_season_cache
     )
 
 
@@ -1649,7 +1662,7 @@ def _decisions() -> FinancialAidDecisionsService:
     """The live, staff-facing decisions service: its season is the process's shared one (layer 2)."""
     return FinancialAidDecisionsService(
         FinancialAidDecisionsRepository(pb),
-        _rules(),
+        _pricing_rules(),
         GrantsService(GrantsRepository(pb)).register_rows,
         labels=_household_labels(),
         season_cache=aid_season_cache,
@@ -1671,7 +1684,7 @@ def _rules_approving() -> FinancialAidRulesService:
 
     return FinancialAidRulesService(
         AidRulesRepository(pb),
-        effects=SeasonApprovalEffects(_rules(), season_on),
+        effects=SeasonApprovalEffects(_rules(), season_on, SeasonFactsRepository(pb)),
         configured_year=lambda: configured_season_year(pb),
     )
 
@@ -1840,7 +1853,10 @@ async def record_match(request_id: _RequestIdPath, body: MatchIn, user: AuthUser
 def _scenarios() -> FinancialAidScenariosService:
     async def capture(year: int) -> SeasonSnapshot:
         return await capture_season(
-            FinancialAidDecisionsRepository(pb), GrantsService(GrantsRepository(pb)).register_rows, _rules(), year
+            FinancialAidDecisionsRepository(pb),
+            GrantsService(GrantsRepository(pb)).register_rows,
+            _pricing_rules(),
+            year,
         )
 
     async def received(year: int) -> list[datetime]:
@@ -1848,11 +1864,12 @@ def _scenarios() -> FinancialAidScenariosService:
 
     return FinancialAidScenariosService(
         ScenarioRepository(pb),
-        _rules(),
+        _rules(),  # raw: options start from, compare against and promote into stored documents
         capture,
         season_read=_decisions().season,
         curves=ArrivalCurveRepository(pb).curve,
         received=received,
+        facts=SeasonFactsRepository(pb),  # what-ifs price with the season's facts, and cut on its deadline
     )
 
 
@@ -2457,8 +2474,8 @@ async def get_today(year: _Year, user: AuthUser = _CAMPERSHIPS_OPEN) -> TodayRes
     store = FinancialAidDecisionsRepository(pb)
     service = TodayService(
         store=store,
-        pricing=_rules(),
-        rules=_rules(),
+        pricing=_pricing_rules(),
+        rules=_rules(),  # the rules drafts finance edits: stored documents
         grants=GrantsService(GrantsRepository(pb)),
         ledger=_ledger(),
         intake=FinancialAidIntakeRepository(pb),
@@ -2486,7 +2503,9 @@ async def get_today_week(year: _Year, user: AuthUser = _CAMPERSHIPS_OPEN) -> Tod
     service = TodayWeekService(
         store=store,
         grants=GrantsService(GrantsRepository(pb)),
-        pricing=_rules(),  # the waiting-14+-days items are the Waiting on the family line's own rows (final check S2)
+        # the waiting-14+-days items are the Waiting on the family line's own rows (final check S2)
+        pricing=_pricing_rules(),
+        awards=_development().awards_by_day,  # development's Awards are the headline's own count (#3156)
         labels=_household_labels(),  # households named as the grid names them (audit R24)
         rules=_rules(),  # finance's rules-section edits (spec §8.1)
         season_cache=aid_season_cache,
@@ -2514,7 +2533,7 @@ async def get_household_page(
     """The household page (§6.3): one family's aggregate, its request rows the grid's own (D21, D26)."""
     service = HouseholdPageService(
         store=FinancialAidDecisionsRepository(pb),
-        pricing=_rules(),
+        pricing=_pricing_rules(),
         grants=GrantsService(GrantsRepository(pb), program_labels=_program_labels),
         casework=_casework(),
         ledger=FinancialAidRepository(pb),
@@ -2687,10 +2706,11 @@ async def get_money_ledger_lines(
 def _reports() -> FinancialAidReportsService:
     return FinancialAidReportsService(
         FinancialAidDecisionsRepository(pb),
-        _rules(),
+        _pricing_rules(),
         GrantsService(GrantsRepository(pb)).register_rows,
         ReportsRepository(pb),
         season_cache=aid_season_cache,
+        facts=SeasonFactsRepository(pb),
     )
 
 
@@ -2959,7 +2979,7 @@ async def delete_reported_recipient(record_id: _RecordIdPath, reason: _Reason, u
 def _development() -> FinancialAidDevelopmentService:
     return FinancialAidDevelopmentService(
         FinancialAidDecisionsRepository(pb),
-        _rules(),
+        SeasonFactsDevelopmentRules(_rules(), SeasonFactsRepository(pb)),
         GrantsService(GrantsRepository(pb)).register_rows,
         DevelopmentRepository(pb),
         ReportsRepository(pb),

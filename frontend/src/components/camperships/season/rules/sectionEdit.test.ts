@@ -437,7 +437,7 @@ describe('the lifted settings (spec §6.2 F)', () => {
     })
   })
 
-  it("boxes sessions as chips, the grants offset as checkboxes, a criterion's Enabled and every date", () => {
+  it("boxes sessions as chips, the grants offset as checkboxes and a criterion's Enabled", () => {
     expect(fieldSpec(['summer', 'session_cm_ids'], [1000101], {}, CONTEXT)).toMatchObject({
       kind: 'sessions',
     })
@@ -445,7 +445,8 @@ describe('the lifted settings (spec §6.2 F)', () => {
       kind: 'programs',
     })
     expect(fieldSpec(['criteria', '0', 'enabled'], true, {}, CONTEXT)).toEqual({ kind: 'yesno' })
-    expect(fieldSpec(['application_deadline'], null, {}, CONTEXT)).toEqual({ kind: 'date' })
+    // The aid deadline left the rules (#3236): no card boxes it as a date any more.
+    expect(fieldSpec(['application_deadline'], null, {}, CONTEXT)).toBeNull()
   })
 
   it('reads them back in the server form', () => {

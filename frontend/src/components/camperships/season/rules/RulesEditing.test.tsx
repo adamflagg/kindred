@@ -843,32 +843,6 @@ describe('the approval form keeps its own ticks (review I2, m3)', () => {
   })
 })
 
-describe('the approval notice follows what moved (S8-⚠1 interim, review ⚠1)', () => {
-  it('says nothing is re-priced when the draft already priced the season and only the dates are approved', async () => {
-    const base = rulesDraft()
-    const pricing = {
-      ...base,
-      approved_version: 4,
-      sections: base.sections.map((x) =>
-        x.section === 'milestones' ? { ...x, status: { state: 'draft' as const } } : x
-      ),
-    }
-    draft = { data: pricing, isLoading: false, error: null }
-    server = [pricing]
-    renderAt('/aid/season/rules?section=milestones')
-    await userEvent.click(screen.getByRole('button', { name: 'Approve…' }))
-    const form = screen.getByTestId('approve-form')
-    await within(form).findByRole('checkbox', { name: 'Dates' })
-    await userEvent.type(within(form).getByRole('textbox'), 'Finance, Jan 22 meeting')
-    await userEvent.click(within(form).getByRole('button', { name: 'Approve 1 Section' }))
-    const notice = await screen.findByTestId('rules-notice')
-    expect(notice).toHaveTextContent(
-      'Approved. The sections that price the season were already approved: nothing is re-priced.'
-    )
-    expect(notice).not.toHaveTextContent(/Requests not yet posted/)
-  })
-})
-
 describe('the tab holds still while editing or approving (review m1, m2)', () => {
   it('makes the version in effect inert while editing, with the same cue', async () => {
     renderAt('/aid/season/rules?section=awards')

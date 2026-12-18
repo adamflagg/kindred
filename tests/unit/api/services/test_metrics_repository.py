@@ -480,6 +480,20 @@ class TestMetricsRepositoryFetchRegistrationDates:
             await MetricsRepository(mock_pb).fetch_registration_dates(2025, strict=True)
 
     @pytest.mark.asyncio
+    async def test_registration_dates_ignore_other_keys(self) -> None:
+        from types import SimpleNamespace
+
+        from api.services.metrics_repository import MetricsRepository
+
+        mock_pb = MagicMock()
+        mock_pb.collection.return_value.get_full_list.return_value = [
+            SimpleNamespace(config_key="priority_reg_date", value="2027-01-05"),
+            SimpleNamespace(config_key="aid_application_deadline", value="2027-03-01"),
+        ]
+
+        assert await MetricsRepository(mock_pb).fetch_registration_dates(2027) == {"priority_reg_date": "2027-01-05"}
+
+    @pytest.mark.asyncio
     async def test_a_strict_read_of_no_config_is_still_empty(self) -> None:
         from api.services.metrics_repository import MetricsRepository
 
@@ -487,3 +501,69 @@ class TestMetricsRepositoryFetchRegistrationDates:
         mock_pb.collection.return_value.get_full_list.return_value = []
 
         assert await MetricsRepository(mock_pb).fetch_registration_dates(2025, strict=True) == {}
+
+
+class TestMetricsRepositorySessionLineages:
+    """The two session lineage reads (session lineages PR1): the whole table, and every scope session of every year."""
+
+    @pytest.mark.asyncio
+    async def test_the_lineage_rows_read_the_whole_session_lineages_collection(self) -> None:
+        from api.services.metrics_repository import MetricsRepository
+
+        mock_pb = MagicMock()
+        mock_collection = MagicMock()
+        mock_pb.collection.return_value = mock_collection
+        records = [MockRecord(id="1", cm_id=0), MockRecord(id="2", cm_id=0)]
+        mock_collection.get_full_list.return_value = records
+
+        result = await MetricsRepository(mock_pb).fetch_session_lineage_rows()
+
+        mock_pb.collection.assert_called_once_with("session_lineages")
+        assert result == records
+        assert "filter" not in mock_collection.get_full_list.call_args.kwargs.get("query_params", {})
+
+    @pytest.mark.asyncio
+    async def test_the_lineage_sessions_filter_to_scope_types_in_every_year(self) -> None:
+        from api.services.metrics_repository import MetricsRepository
+        from bunking.session_lineage import SCOPE_TYPES
+
+        mock_pb = MagicMock()
+        mock_collection = MagicMock()
+        mock_pb.collection.return_value = mock_collection
+        mock_collection.get_full_list.return_value = []
+
+        await MetricsRepository(mock_pb).fetch_lineage_sessions()
+
+        mock_pb.collection.assert_called_once_with("camp_sessions")
+        params = mock_collection.get_full_list.call_args.kwargs["query_params"]
+        filter_str = params["filter"]
+        for session_type in SCOPE_TYPES:
+            assert f'session_type = "{session_type}"' in filter_str
+        for left_out in ("ag", "family_adult", "hebrew", "school", "other"):
+            assert f'session_type = "{left_out}"' not in filter_str
+        assert "year" not in filter_str  # every season: inheritance walks back through all of them
+        assert "retired_at" not in filter_str  # retired rows come back marked; the resolver drops them
+
+    @pytest.mark.asyncio
+    async def test_the_lineage_sessions_ask_for_the_fields_the_resolver_reads(self) -> None:
+        from api.services.metrics_repository import MetricsRepository
+
+        mock_pb = MagicMock()
+        mock_collection = MagicMock()
+        mock_pb.collection.return_value = mock_collection
+        mock_collection.get_full_list.return_value = []
+
+        await MetricsRepository(mock_pb).fetch_lineage_sessions()
+
+        fields = set(mock_collection.get_full_list.call_args.kwargs["query_params"]["fields"].split(","))
+        assert fields == {"year", "cm_id", "name", "session_type", "start_date", "end_date", "retired_at"}
+
+    @pytest.mark.asyncio
+    async def test_the_lineage_sessions_are_the_records_the_collection_returns(self) -> None:
+        from api.services.metrics_repository import MetricsRepository
+
+        mock_pb = MagicMock()
+        records = [MockRecord(id="1", cm_id=9100001, year=2025, session_type="main")]
+        mock_pb.collection.return_value.get_full_list.return_value = records
+
+        assert await MetricsRepository(mock_pb).fetch_lineage_sessions() == records

@@ -95,6 +95,7 @@ from api.services.financial_aid_registration_ask import (
 )
 from api.services.financial_aid_request_overrides import DEFAULT_REASON_CODES
 from api.services.financial_aid_requesters import requester_names
+from api.services.financial_aid_season_history import NOT_IN_HISTORY
 from api.services.financial_aid_share_split import dollars, payers, split
 from api.utils.age import ADULT_AGE
 from api.utils.retired import retired_at
@@ -697,7 +698,7 @@ class HistoryReads(Protocol):
 def _history_entry(record: Any, request_ids: Collection[str]) -> HistoryEntryOut | None:
     """One timeline entry; a row with no created time has no place in the order and is left out."""
     created = parse_pb_datetime(getattr(record, "created", None))
-    if created is None:
+    if created is None or str(record.entity) in NOT_IN_HISTORY:  # a raised hold is a derived clock, not staff's act
         return None
     entity_id = str(record.entity_id)
     head = entity_id.split(":", 1)[0]

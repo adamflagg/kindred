@@ -43,7 +43,7 @@ elif [ ! -d "local" ]; then
 fi
 
 # Handle config file symlinks
-for f in config/branding.local.json config/staff_list.json; do
+for f in config/branding.local.json config/staff_list.json config/session_lineages.json; do
   if [ -L "$f" ]; then
     target=$(readlink -f "$f" 2>/dev/null || echo "")
     if [ -f "$target" ]; then

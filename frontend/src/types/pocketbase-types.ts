@@ -31,6 +31,7 @@ export const Collections = {
   AidIntakeGapReviews: 'aid_intake_gap_reviews',
   AidPayerShares: 'aid_payer_shares',
   AidPostings: 'aid_postings',
+  AidRaisedHolds: 'aid_raised_holds',
   AidRegistrationAskHistory: 'aid_registration_ask_history',
   AidReportDefinitions: 'aid_report_definitions',
   AidReportedHistory: 'aid_reported_history',
@@ -106,6 +107,7 @@ export const Collections = {
   Roles: 'roles',
   SavedScenarios: 'saved_scenarios',
   SessionGroups: 'session_groups',
+  SessionLineages: 'session_lineages',
   SheetsWorkbooks: 'sheets_workbooks',
   SolverRuns: 'solver_runs',
   Staff: 'staff',
@@ -778,6 +780,16 @@ export type AidPostingsRecord<Tcandidate_program_families = unknown, Tflags = un
   transaction_cm_id: number
   transaction_note?: string
   updated: IsoAutoDateString
+  year: number
+}
+
+export type AidRaisedHoldsRecord = {
+  actor: string
+  after_round?: number
+  code: string
+  created: IsoAutoDateString
+  id: string
+  request: RecordIdString
   year: number
 }
 
@@ -2514,6 +2526,27 @@ export type SessionGroupsRecord = {
   year: number
 }
 
+export const SessionLineagesRoleOptions = {
+  member: 'member',
+  part: 'part',
+  placeholder: 'placeholder',
+  duplicate: 'duplicate',
+} as const
+export type SessionLineagesRoleOptions =
+  (typeof SessionLineagesRoleOptions)[keyof typeof SessionLineagesRoleOptions]
+export type SessionLineagesRecord = {
+  created: IsoAutoDateString
+  id: string
+  lineage_key: string
+  lineage_season?: number
+  note?: string
+  reviewed_name?: string
+  role: SessionLineagesRoleOptions
+  session_cm_id: number
+  updated: IsoAutoDateString
+  year: number
+}
+
 export const SheetsWorkbooksWorkbookTypeOptions = {
   globals: 'globals',
   year: 'year',
@@ -2916,6 +2949,8 @@ export type AidPostingsResponse<
   Tflags = unknown,
   Texpand = unknown,
 > = Required<AidPostingsRecord<Tcandidate_program_families, Tflags>> & BaseSystemFields<Texpand>
+export type AidRaisedHoldsResponse<Texpand = unknown> = Required<AidRaisedHoldsRecord> &
+  BaseSystemFields<Texpand>
 export type AidRegistrationAskHistoryResponse<Texpand = unknown> =
   Required<AidRegistrationAskHistoryRecord> & BaseSystemFields<Texpand>
 export type AidReportDefinitionsResponse<Tcolumns = unknown, Texpand = unknown> = Required<
@@ -3142,6 +3177,8 @@ export type SavedScenariosResponse<Tmetadata = unknown, Texpand = unknown> = Req
   BaseSystemFields<Texpand>
 export type SessionGroupsResponse<Texpand = unknown> = Required<SessionGroupsRecord> &
   BaseSystemFields<Texpand>
+export type SessionLineagesResponse<Texpand = unknown> = Required<SessionLineagesRecord> &
+  BaseSystemFields<Texpand>
 export type SheetsWorkbooksResponse<Texpand = unknown> = Required<SheetsWorkbooksRecord> &
   BaseSystemFields<Texpand>
 export type SolverRunsResponse<
@@ -3208,6 +3245,7 @@ export type CollectionRecords = {
   aid_intake_gap_reviews: AidIntakeGapReviewsRecord
   aid_payer_shares: AidPayerSharesRecord
   aid_postings: AidPostingsRecord
+  aid_raised_holds: AidRaisedHoldsRecord
   aid_registration_ask_history: AidRegistrationAskHistoryRecord
   aid_report_definitions: AidReportDefinitionsRecord
   aid_reported_history: AidReportedHistoryRecord
@@ -3283,6 +3321,7 @@ export type CollectionRecords = {
   roles: RolesRecord
   saved_scenarios: SavedScenariosRecord
   session_groups: SessionGroupsRecord
+  session_lineages: SessionLineagesRecord
   sheets_workbooks: SheetsWorkbooksRecord
   solver_runs: SolverRunsRecord
   staff: StaffRecord
@@ -3324,6 +3363,7 @@ export type CollectionResponses = {
   aid_intake_gap_reviews: AidIntakeGapReviewsResponse
   aid_payer_shares: AidPayerSharesResponse
   aid_postings: AidPostingsResponse
+  aid_raised_holds: AidRaisedHoldsResponse
   aid_registration_ask_history: AidRegistrationAskHistoryResponse
   aid_report_definitions: AidReportDefinitionsResponse
   aid_reported_history: AidReportedHistoryResponse
@@ -3399,6 +3439,7 @@ export type CollectionResponses = {
   roles: RolesResponse
   saved_scenarios: SavedScenariosResponse
   session_groups: SessionGroupsResponse
+  session_lineages: SessionLineagesResponse
   sheets_workbooks: SheetsWorkbooksResponse
   solver_runs: SolverRunsResponse
   staff: StaffResponse

@@ -31,6 +31,7 @@ from tests.unit.api.services.decisions_fakes import T0, FakeDecisionsStore, Fake
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
 from tests.unit.api.services.rules_fakes import FakeStore
 from tests.unit.api.services.scenarios_fakes import FakeScenarioStore
+from tests.unit.api.services.season_facts_fakes import FakeFacts
 from tests.unit.bunking.financial_aid.fixtures import with_levers
 
 EMMA = "reqemma00000001"
@@ -127,7 +128,7 @@ async def _world(
         return await service.season(year)
 
     store = FakeScenarioStore()
-    service = FinancialAidScenariosService(store, rules, capture, season_read=season_read)
+    service = FinancialAidScenariosService(store, rules, capture, season_read=season_read, facts=FakeFacts())
     return World(service, store, rules, reads)
 
 
@@ -517,7 +518,7 @@ async def test_last_season_with_no_approved_rules_shows_its_posted_money_with_no
 @pytest.mark.asyncio
 async def test_last_season_without_a_season_read_is_refused() -> None:
     world = await _started()
-    service = FinancialAidScenariosService(world.store, world.rules, _no_capture)
+    service = FinancialAidScenariosService(world.store, world.rules, _no_capture, facts=FakeFacts())
     with pytest.raises(ScenarioRefusedError, match="Last season can't be read here"):
         await service.last_season(YEAR)
     with pytest.raises(ScenarioRefusedError, match="Last season can't be read here"):

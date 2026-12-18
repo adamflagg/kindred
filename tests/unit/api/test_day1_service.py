@@ -194,6 +194,27 @@ async def test_day1_missing_tier():
 
 
 @pytest.mark.asyncio
+async def test_day1_with_only_the_aid_deadline_is_unconfigured():
+    """A season holding only the aid deadline row has no phase dates: Day 1 is unconfigured."""
+    from types import SimpleNamespace
+
+    from api.services.metrics_repository import MetricsRepository
+
+    mock_pb = MagicMock()
+    mock_pb.collection.return_value.get_full_list.return_value = [
+        SimpleNamespace(config_key="aid_application_deadline", value="2027-03-01"),
+    ]
+    repo = MetricsRepository(mock_pb)
+    repo.fetch_sessions = AsyncMock(return_value={})  # type: ignore[method-assign]
+    repo.fetch_attendees_with_dates = AsyncMock(return_value=[])  # type: ignore[method-assign]
+
+    result = await Day1Service(repo)._count_year(2027)
+
+    assert result == []
+    repo.fetch_sessions.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_day1_skips_missing_effective_date():
     """Attendees without effective_date are skipped."""
     repo = AsyncMock()

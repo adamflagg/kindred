@@ -47,3 +47,12 @@ def test_every_table_the_sql_repository_reads_is_declared() -> None:
     read = set(re.findall(r"\b(?:FROM|JOIN)\s+([a-z_]+)\b", source))
     assert read  # the premise: the scan finds the repository's reads
     assert read <= METRICS_READ_TABLES, read - METRICS_READ_TABLES
+
+
+def test_session_lineages_is_a_declared_read_table_and_both_repositories_read_it() -> None:
+    """The lineage rows feed every consumer that pairs a session across seasons, so a sync that rewrites the table (or
+    `camp_sessions`, which the resolver also reads) must clear the metrics cache like any other table."""
+    assert collections.SESSION_LINEAGES == "session_lineages"
+    assert collections.SESSION_LINEAGES in METRICS_READ_TABLES
+    assert re.search(r"\.collection\(SESSION_LINEAGES\)", (SERVICES / "metrics_repository.py").read_text())
+    assert re.search(r"\bFROM\s+session_lineages\b", (SERVICES / "metrics_sql_repository.py").read_text())

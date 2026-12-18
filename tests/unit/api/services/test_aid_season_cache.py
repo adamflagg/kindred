@@ -1065,6 +1065,9 @@ _NEVER = {
     ("api/routers/internal.py", "run_financial_aid_ledger_ticks"),
     # The grant placement record (3c-2) reads only the register and the log: it builds no season to cache.
     ("api/routers/internal.py", "record_grant_placements"),
+    # #3155: dating the calculator holds right after the intake build must price the requests that build just wrote,
+    # so it cannot read a cached season; it writes nothing a season prices, so there is no cache to clear either.
+    ("api/routers/internal.py", "_date_raised_holds"),
     # Scenarios: a frozen season and its replay on candidate rules (log_placements=False).
     ("api/services/financial_aid_scenario_pricing.py", "capture_season"),
     ("api/services/financial_aid_scenario_pricing.py", "price_document"),

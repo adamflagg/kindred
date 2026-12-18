@@ -23,6 +23,8 @@ from api.services.financial_aid_repository import chunk_filter_terms
 from api.services.financial_aid_rules_service import PRICING_SECTIONS, AidRulesRepository, FinancialAidRulesService
 from api.services.pb_precise_datetime import aid_collection
 from api.services.pb_read import pb_read
+from api.services.season_facts_repository import SeasonFactsRepository
+from api.services.season_facts_rules import SeasonFactsRules
 from api.utils.pb_filters import pb_escape
 from bunking.financial_aid.decisions import DecisionEvent
 from bunking.financial_aid.rules import AidRules
@@ -65,7 +67,10 @@ class SeasonHistoryReads(HistoryLogReads):
 
     def __init__(self, pb: Any, *, rules: _RulesAsOf | None = None) -> None:
         super().__init__(pb)
-        self._rules: _RulesAsOf = rules or FinancialAidRulesService(AidRulesRepository(pb, read_only=True))
+        # The rules that priced the season, with its facts (#3236) written over them, as its pricing read them.
+        self._rules: _RulesAsOf = rules or SeasonFactsRules(
+            FinancialAidRulesService(AidRulesRepository(pb, read_only=True)), SeasonFactsRepository(pb)
+        )
 
     async def fetch_decision_events(self, year: int, request_ids: Collection[str]) -> list[DecisionEvent]:
         return await fetch_decision_events(self.pb, year, request_ids)

@@ -1,0 +1,106 @@
+{
+  "_notes": [
+    "Names which sessions are the same session across seasons. One row per (year, session_cm_id); lineage_key is PREFIX:slug, or ID:<cm_id>.",
+    "role is member (the default), part, placeholder or duplicate. lineage_season is year-1 or year+1.",
+    "Format, yearly upkeep and the checker: docs/reference/session-lineages.md. Every name and id in this example is fictional."
+  ],
+  "format_version": 1,
+  "rows": [
+    {
+      "year": 2024,
+      "session_cm_id": 9100003,
+      "lineage_key": "MAIN:session-a",
+      "reviewed_name": "Session One",
+      "note": "The earlier id of a program that was renamed; its run carries the key the new id's row names."
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100001,
+      "lineage_key": "MAIN:session-a",
+      "reviewed_name": "Session A",
+      "note": "Replaced Session One (id 9100003) in 2025. It pairs with it because the 2024 row above has the same key."
+    },
+    {
+      "year": 2024,
+      "session_cm_id": 9100002,
+      "lineage_key": "MAIN:session-b",
+      "reviewed_name": "Session B",
+      "note": "The id was absent in 2023 and returned in 2024. This row names the lineage of its new run; it does not connect to the earlier run."
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100010,
+      "lineage_key": "MAIN:session-c",
+      "role": "part",
+      "reviewed_name": "Session C, first half",
+      "note": "Two sessions together are one program this season; consumers sum them."
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100011,
+      "lineage_key": "MAIN:session-c",
+      "role": "part",
+      "reviewed_name": "Session C, second half"
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100020,
+      "lineage_key": "MAIN:session-d",
+      "role": "placeholder",
+      "note": "An empty shell CampMinder keeps open; it never pairs and is never a pairing target."
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100021,
+      "lineage_key": "MAIN:session-d",
+      "role": "duplicate",
+      "note": "A second record for the same session; same treatment as a placeholder."
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100022,
+      "lineage_key": "MAIN:session-d",
+      "reviewed_name": "Session D"
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100030,
+      "lineage_key": "TEEN:winter-retreat",
+      "lineage_season": 2024,
+      "reviewed_name": "Winter Retreat",
+      "note": "Runs in January, filed under the next season; it is the previous winter's retreat in its lineage."
+    },
+    {
+      "year": 2024,
+      "session_cm_id": 9100040,
+      "lineage_key": "FAM:weekend-1",
+      "reviewed_name": "Weekend 1"
+    },
+    {
+      "year": 2024,
+      "session_cm_id": 9100041,
+      "lineage_key": "FAM:weekend-2",
+      "reviewed_name": "Weekend 2"
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100050,
+      "lineage_key": "FAM:weekend-1",
+      "reviewed_name": "Weekend 1",
+      "note": "The key follows the weekend number."
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100051,
+      "lineage_key": "FAM:weekend-2",
+      "reviewed_name": "Weekend 2"
+    },
+    {
+      "year": 2025,
+      "session_cm_id": 9100060,
+      "lineage_key": "ID:9100060",
+      "reviewed_name": "Session E",
+      "note": "New in 2025 with no earlier season; reviewed, so the audit stops asking about it."
+    }
+  ]
+}

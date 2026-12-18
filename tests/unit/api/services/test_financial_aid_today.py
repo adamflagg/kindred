@@ -618,6 +618,19 @@ async def test_finance_reads_the_rules_draft_and_the_descriptions_only_for_finan
 
 
 @pytest.mark.asyncio
+async def test_a_draft_milestones_section_is_never_awaiting_approval() -> None:
+    """Milestones left the Rules tab (the deadline is a season fact now), so staff cannot approve it: it must not
+    show as "awaiting approval" for ever."""
+    draft = approved().model_copy(
+        update={"section_status": {**approved().section_status, "milestones": SectionStatus(state="draft")}}
+    )
+    service = _service(FakeDecisionsStore(), _Grants(_grants(year=YEAR)), _Drafts(draft), _Ledger())
+    out = await service.read(YEAR, casework=False, finance=True)
+    line = _line(out.finance, "rules_sections")
+    assert (line.items, [r.code for r in line.reasons]) == (0, [])
+
+
+@pytest.mark.asyncio
 async def test_a_season_with_no_rules_yet_has_no_draft_sections() -> None:
     service = _service(FakeDecisionsStore(), _Grants(_grants(year=YEAR)), _Drafts(None), _Ledger())
     out = await service.read(YEAR, casework=False, finance=True)

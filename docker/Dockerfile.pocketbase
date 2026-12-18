@@ -61,6 +61,14 @@ COPY --link pocketbase/pb_migrations /pb_migrations
 # private file the binary falls back to its generic name.
 COPY --link --chown=65532:65532 config/branding*.json /app/config/
 
+# The session lineage file: pocketbase/lineage reads /app/config/session_lineages.json
+# at boot and reconciles the session_lineages table to it. Same by-name, anchored
+# pattern as branding above: the COMMITTED session_lineages.example.json keeps the
+# glob matching when the private file is absent (a dev clone or CI without
+# kindred-local). The loader ignores the example; only the exact filename counts.
+# CD requires the private file for this image (cd.yml private_paths).
+COPY --link --chown=65532:65532 config/session_lineages*.json /app/config/
+
 VOLUME /pb_data
 
 USER nonroot

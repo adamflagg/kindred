@@ -27,6 +27,7 @@ import (
 	"github.com/camp/kindred/pocketbase/enrolledcounts"
 	"github.com/camp/kindred/pocketbase/feedback"
 	"github.com/camp/kindred/pocketbase/fileperm"
+	"github.com/camp/kindred/pocketbase/lineage"
 	"github.com/camp/kindred/pocketbase/lodging"
 	"github.com/camp/kindred/pocketbase/logging"
 	"github.com/camp/kindred/pocketbase/oidclogout"
@@ -113,6 +114,8 @@ var (
 	registryHasRowsFn       = lodging.RegistryHasRows
 	registryFilePresentFn   = lodging.RegistryFilePresent
 	seedRegistryFn          = lodging.SeedRegistry
+	loadSessionLineagesFn   = lineage.LoadAtBoot
+	startLineageAuditFn     = startLineageAudit
 	initializeSyncServiceFn = sync.InitializeSyncService
 )
 
@@ -279,6 +282,14 @@ func main() {
 	// the phantom season forward as though it were real.
 	app.OnServe().BindFunc(lodgingRegistryOnServeHook)
 
+	// Session lineages are loaded at boot, not by a migration, for the lodging registry's
+	// reason: the rows are private camp data (config/session_lineages.json, never
+	// committed), and a migration is committed code that runs on every clone and in CI.
+	// The loader reconciles the table to the file when one exists and leaves it alone
+	// when none does; a present-but-broken file fails the boot. See
+	// docs/reference/session-lineages.md.
+	app.OnServe().BindFunc(sessionLineagesOnServeHook)
+
 	// Config initialization now handled by migrations
 
 	// ---------------------------------------------------------------
@@ -309,6 +320,12 @@ func main() {
 	// (pocketbase/enrolledcounts), under the attendees list rule.
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		enrolledcounts.RegisterRoutes(e)
+		return e.Next()
+	})
+
+	// The session lineage audit read endpoint behind Admin > Sync (pocketbase/lineage).
+	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+		lineage.RegisterRoutes(e)
 		return e.Next()
 	})
 
@@ -458,6 +475,26 @@ func lodgingRegistryOnServeHook(e *core.ServeEvent) error {
 		return bootErr
 	}
 	return e.Next()
+}
+
+// sessionLineagesOnServeHook reconciles the session_lineages table to the private lineage
+// file (bound in main()). A loader error is recorded as a boot failure, as the lodging
+// hook does, so a broken file stops the deploy instead of booting to stale lineages.
+func sessionLineagesOnServeHook(e *core.ServeEvent) error {
+	if _, err := loadSessionLineagesFn(e.App); err != nil {
+		bootErr := fmt.Errorf("loading session lineages: %w", err)
+		recordBootFailure(bootErr)
+		return bootErr
+	}
+	startLineageAuditFn(e.App)
+	return e.Next()
+}
+
+// startLineageAudit logs the lineage audit once now and again after every successful
+// sessions sync, the moment CampMinder can have added or renamed a session. It only logs.
+func startLineageAudit(app core.App) {
+	lineage.LogAudit(app)
+	sync.GetScheduler(app).RegisterAfterRunHook("sessions", func() { lineage.LogAudit(app) })
 }
 
 // syncServiceOnServeHook is the OnServe hook body that initializes the

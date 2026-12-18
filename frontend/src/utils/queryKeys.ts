@@ -133,6 +133,8 @@ export const queryKeys = {
   // Sync Phases (Tier 1 - changes only when someone edits syncJobMeta in code, i.e. on
   // deploy) -- inherits the app default staleTime rather than sync-status's polling cadence.
   syncPhases: () => ['sync-phases'] as const,
+  /** Admin > Sync's session matching audit; a finished `sessions` sync invalidates it. */
+  sessionLineageAudit: () => ['session-lineage-audit'] as const,
   csvPipelineStatus: () => ['csv-pipeline-status'] as const,
   lastUploadSummary: () => ['lastUploadSummary'] as const,
   // sessionCmIds is sorted so cache identity is stable regardless of the
@@ -326,6 +328,8 @@ export const queryKeys = {
 
   // Registration Config (Tier 2 - user data)
   registrationDatesConfig: (year: number) => ['registration-dates-config', year] as const,
+  // The season's aid application deadline and whether Round 1 has locked it (GET /api/season-facts/{year})
+  seasonFacts: (year: number) => ['season-facts', year] as const,
   gradeEligibilityConfig: (year: number) => ['grade-eligibility-config', year] as const,
   gradeEligibilityThreshold: (year: number) => ['grade-eligibility-threshold', year] as const,
   sessionAvailability: (
@@ -957,7 +961,7 @@ interface ScenarioRefresh {
  * the answer is fixed by its key (year, trail row, snapshot): a changed draft or a re-freeze already
  * has a new key, and refetching the old one costs the server five season replays for a figure that
  * cannot move (lead ruling, review I1). A read that adds a request set must key what that set reads
- * too (the Round 1 deadline comes from the approved milestones), or let the writes that move it
+ * too (the Round 1 deadline is the season fact, read through the approved rules), or let the writes that move it
  * refresh it.
  */
 const SCENARIO_REFRESH: ScenarioRefresh = {

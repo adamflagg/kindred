@@ -47,7 +47,7 @@ See `/docs`:
 - `architecture/` — sync-layer, bunk-request-pipeline, session-types, metrics-module, data-model, solver-internals, request-classification, lodging-occupancy, campminder-date-fields
 - `guides/` — solver-configuration, csv-preparation, dev-database-seeding, troubleshooting, docker-deployment
 - `api/` — solver-api
-- `reference/` — cli-commands, configuration, tables, commit-conventions, git-workflow, oauth2-setup, pocketbase-migrations, go-sync-patterns, sync-id-conventions, family-camp-field-provenance, family-camp-grain-collapse, issue-triage, lodging-registry, lodging-board-vs-summer, lodging-inventory-sheet, weekend-card-vocabulary, objective-sensitivity, weekend-go-live-sequence, ui-uplift, design-language, issue-triage-prompt, modernization-prompts
+- `reference/` — cli-commands, configuration, tables, commit-conventions, git-workflow, oauth2-setup, pocketbase-migrations, go-sync-patterns, sync-id-conventions, family-camp-field-provenance, family-camp-grain-collapse, issue-triage, lodging-registry, lodging-board-vs-summer, lodging-inventory-sheet, session-lineages, weekend-card-vocabulary, objective-sensitivity, weekend-go-live-sequence, ui-uplift, design-language, issue-triage-prompt, modernization-prompts
 
 `docs/reference/` also holds large working documents that churn — read them for current
 state, not as stable reference: `solver-roadmap.md`, `modernization-backlog.md`, and
@@ -162,7 +162,7 @@ Worktree mechanics (ports, isolation, cleanup): `docs/reference/git-workflow.md`
 
 **Environment secrets** load from `.env` via `start_dev.sh`.
 
-**Private files** (branding, staff lists, assets) live in the private `kindred-local` repo: `config/branding.local.json`, `config/staff_list.json`, `config/nicknames_override.json`, `config/lodging_registry.json`, `local/assets/`, `CLAUDE.local.md`, `frontend/vite.config.local.ts`, `scripts/vault.config`, `docs/camp/`, `docs/api/external/campminder/` (CampMinder's API specs, which their API terms treat as confidential). Local dev symlinks them via `scripts/setup/setup-local-config.sh`; CI/CD clones via deploy key. Without them the system falls back to generic "Kindred" branding.
+**Private files** (branding, staff lists, assets) live in the private `kindred-local` repo: `config/branding.local.json`, `config/staff_list.json`, `config/nicknames_override.json`, `config/lodging_registry.json`, `config/session_lineages.json`, `local/assets/`, `CLAUDE.local.md`, `frontend/vite.config.local.ts`, `scripts/vault.config`, `docs/camp/`, `docs/api/external/campminder/` (CampMinder's API specs, which their API terms treat as confidential). Local dev symlinks them via `scripts/setup/setup-local-config.sh`; CI/CD clones via deploy key. Without them the system falls back to generic "Kindred" branding.
 
 **Never use real personal information** in code, tests, comments, docs, commits, issues, or PRs — real camper/family/staff names, schools, or CampMinder IDs. Use the fictional set (list and examples in `tests/CLAUDE.md`), `{camp_name}` placeholders instead of hardcoded camp names, and generic session IDs. This applies to public artifacts most of all: a name that reaches a GitHub issue or PR body is a real privacy leak.
 
@@ -224,6 +224,7 @@ Staff documentation lives in a private guide repo. CI reads its name from the `G
 
 - **Staff see something new or different → pair a guide PR.** Make a guide branch with **exactly** this PR's branch name and edit the pages there. Kindred CI builds the guide at that branch.
 - **Never merge the paired guide PR by hand.** When the Kindred PR merges, guide lockstep writes the current facts onto it and merges it once its build is green. Until then its "Pairing" check is red ("Held"). That is expected.
+- **A `feat` always pairs a guide PR.** New functionality for staff is something the guide covers, so Docs impact fails a `feat` that has only a `Docs: none` line. A failure there almost always means the type is wrong (`docs/reference/commit-conventions.md` § "`feat`, `improve` and `fix`"). The `type-override` label waives it.
 - **Nothing staff-visible → put `Docs: none — <reason>` in the PR body.** A new button, column, permission, status word, route, or a number that now reads differently is docs impact, however small the diff. CI only checks that the line exists, with a dash and a non-empty reason, outside any code fence. A failing "Guide build" is not answered by it: that needs a same-named guide branch. Whether it is true is a reviewer's call: #3201 wrote `Docs: none` while a guide PR for it existed.
 - **Docs-only change → a guide PR with `Pairs: none — <reason>`, merged by hand.** It reaches prod with the next release; prod pins the dashboard and the guide to one version (`docs/reference/git-workflow.md`).
 - **Refer to a paired guide PR as "guide #N", never by its repo name.** The PR body becomes the squash commit on main, which is public. `Validate PR title` fails a PR whose title, body or commit messages name the guide repo, and re-runs when you edit the body. Read that fresh run: a manual "re-run failed jobs" replays the old event, so it checks the old body.

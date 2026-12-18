@@ -5,7 +5,7 @@ FinancialAidRulesService over the in-memory FakeStore; fictional season 2031 onl
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -34,6 +34,7 @@ from bunking.financial_aid.rules.schema import SECTION_NAMES
 from bunking.financial_aid.rules.validation import ValidationIssue, ValidationReport, validate_rules
 from tests.unit.api.services.decisions_fakes import T0
 from tests.unit.api.services.rules_fakes import FakeStore
+from tests.unit.api.services.season_facts_fakes import FakeFacts
 from tests.unit.bunking.financial_aid.fixtures import fictional_rules, fictional_rules_json, with_lever, with_levers
 
 AT = datetime(2031, 1, 15, 18, 0, tzinfo=UTC)
@@ -641,7 +642,8 @@ async def test_the_approved_read_stays_on_the_approved_version_while_a_draft_is_
 async def test_a_season_description_section_edited_in_a_draft_stays_readable() -> None:
     service = await _approved_v1(FakeStore())
     moved = with_lever(fictional_rules(), "milestones.application_deadline", "2031-02-02")
-    await service.save_sections(2031, 1, moved, actor=TREASURER)  # v2: milestones draft
+    # A save can no longer move milestones (#3236); a history version that already differs is made directly.
+    await service.create_version(moved, actor=TREASURER)  # v2: milestones draft
     milestones = {s.section: s for s in (await service.approved_view(2031)).sections}["milestones"]
     assert (milestones.version, milestones.content["application_deadline"]) == (1, "2031-02-01")  # type: ignore[index]
 
@@ -1391,3 +1393,47 @@ async def test_first_approved_skips_a_version_whose_sections_were_never_approved
     first = await service.first_approved(2031, ["budget"])
     assert first is not None
     assert first.version == 2
+
+
+# --- the season facts (#3236): the approved read shows them; the draft's diff base never does --------------------
+
+FACT_DEADLINE = date(2031, 2, 20)  # the fixture's stored deadline is 2031-02-01
+
+
+@pytest.mark.asyncio
+async def test_approved_view_reads_the_deadline_from_the_season_facts() -> None:
+    """The read-only Rules page shows the season's deadline even when no version approved milestones."""
+    store = FakeStore()
+    service = FinancialAidRulesService(store, clock=lambda: AT, facts=FakeFacts({2031: FACT_DEADLINE}))
+    await service.create_version(fictional_rules(), actor=FINANCE)
+    await service.approve_sections(2031, 1, list(PRICING_SECTIONS), actor=FINANCE, note="Board, Jan 8")
+    milestones = {s.section: s for s in (await service.approved_view(2031)).sections}["milestones"]
+    assert milestones.content == {"application_deadline": "2031-02-20"}
+    at_v1 = {s.section: s for s in (await service.approved_view(2031, 1)).sections}["milestones"]
+    assert at_v1.content == {"application_deadline": "2031-02-20"}
+
+
+@pytest.mark.asyncio
+async def test_approved_view_with_milestones_approved_still_reads_the_season_facts() -> None:
+    service = FinancialAidRulesService(FakeStore(), clock=lambda: AT, facts=FakeFacts({2031: FACT_DEADLINE}))
+    await service.create_version(fictional_rules(), actor=FINANCE)
+    await service.approve_sections(2031, 1, list(SECTION_NAMES), actor=FINANCE, note="Board, Jan 8")
+    milestones = {s.section: s for s in (await service.approved_view(2031)).sections}["milestones"]
+    assert (milestones.version, milestones.content) == (1, {"application_deadline": "2031-02-20"})
+
+
+@pytest.mark.asyncio
+async def test_draft_view_never_sees_the_season_facts() -> None:
+    """The Rules tab diffs the draft against the STORED approved document: hydrating it would show a milestones
+    change nobody made."""
+    facts = FakeFacts({2031: FACT_DEADLINE})
+    store = FakeStore()
+    service = FinancialAidRulesService(store, clock=lambda: AT, facts=facts)
+    await service.create_version(fictional_rules(), actor=FINANCE)
+    await service.approve_sections(2031, 1, list(SECTION_NAMES), actor=FINANCE, note="Board, Jan 8")
+    await service.save_sections(2031, 1, _minimum(fictional_rules(), "150"), actor=TREASURER)  # v2
+    draft = await service.draft_view(2031)
+    sections = {s.section: s for s in draft.sections}
+    assert sections["milestones"].changes == ()
+    assert draft.version.document.milestones.application_deadline == date(2031, 2, 1)
+    assert facts.calls == []

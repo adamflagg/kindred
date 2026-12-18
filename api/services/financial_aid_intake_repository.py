@@ -540,8 +540,16 @@ class FinancialAidIntakeRepository:
     async def load_intake_rules(self, year: int) -> AidRules | None:
         """The newest version of the season whose `programs` and `cost` sections are both
         approved or locked (owner ruling 2026-09-25: never a draft), or None -- which is
-        normal before finance approves them, and intake then waits visibly (Task 7)."""
-        service = FinancialAidRulesService(AidRulesRepository(self.pb, read_only=True))
+        normal before finance approves them, and intake then waits visibly (Task 7). With the season's facts (#3236)
+        written over them: form intake's price check and casework's Add a Request read what pricing reads."""
+        # Here, not at the top: the season facts repository reads Round 1's posting through the decisions repository,
+        # which is built on this one.
+        from api.services.season_facts_repository import SeasonFactsRepository  # noqa: PLC0415 - circular
+        from api.services.season_facts_rules import SeasonFactsRules  # noqa: PLC0415 - circular
+
+        service = SeasonFactsRules(
+            FinancialAidRulesService(AidRulesRepository(self.pb, read_only=True)), SeasonFactsRepository(self.pb)
+        )
         version = await service.latest_approved(year, INTAKE_RULES_SECTIONS)
         return None if version is None else version.document
 

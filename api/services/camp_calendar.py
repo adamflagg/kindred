@@ -24,6 +24,9 @@ REGISTRATION_TIERS: list[tuple[str, str, str]] = [
     ("early", "early_reg_date", "Early Registration"),
     ("open", "open_reg_date", "Open Registration"),
 ]
+# The only config keys under category "registration" that Analytics reads. Other rows share the
+# category (the aid application deadline) and must not read as a phase date.
+REGISTRATION_PHASE_KEYS: frozenset[str] = frozenset(key for _, key, _ in REGISTRATION_TIERS)
 
 # Maximum weeks from season start containing meaningful registration data.
 # Camp historically ends between week 39.6 and 41.3 relative to season start

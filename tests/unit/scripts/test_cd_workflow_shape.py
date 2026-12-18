@@ -231,7 +231,7 @@ def test_private_paths_allowlists_are_unchanged() -> None:
     """kindred#2575's per-image allowlists, now in the matrix JSON: same values, newline-joined for the action."""
     matrix = {m["image"]: m for m in json.loads(_decide(_changes(EVENT_NAME="schedule"))["build_matrix"])}
     assert matrix["kindred-caddy"]["private_paths"] == "config/branding.local.json\nlocal/assets"
-    assert matrix["kindred-pocketbase"]["private_paths"] == "config/branding.local.json"
+    assert matrix["kindred-pocketbase"]["private_paths"] == "config/branding.local.json\nconfig/session_lineages.json"
     assert matrix["kindred-api"]["private_paths"] == (
         "config/branding.local.json\nconfig/staff_list.json\nconfig/nicknames_override.json"
     )
