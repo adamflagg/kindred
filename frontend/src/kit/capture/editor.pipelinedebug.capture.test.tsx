@@ -1,5 +1,8 @@
 // Kit capture 09c (editor): the pipeline-debug and solver-debug fields. Harnesses follow
 // NewTraceModal.test.tsx, PipelineBatchList.test.tsx and SweepPanel.test.tsx.
+// Table 3's `muted` caption rows are captured by plan 06, not here: PipelineBatchList's five filter
+// captions and the VelocityPage / CancellationVelocityPage zoom captions are already
+// <ToolbarText variant="controlLabelXs">, the same label face. Their fixture below pins them unchanged.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'

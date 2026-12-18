@@ -136,7 +136,7 @@ describe('forms registry (field)', () => {
 })
 
 describe('forms registry (editor)', () => {
-  const mine = entries.filter((e) => e.family === 'editor' && e.export !== undefined)
+  const mine = entries.filter((e) => e.family === 'editor')
   const captions = entries.filter((e) => e.export === 'KIT_CAPTION_LOOKS')
 
   it('registers every caption look and the form section heading as provisional', () => {
@@ -148,7 +148,7 @@ describe('forms registry (editor)', () => {
       .filter((e) => e.export === 'KIT_CAPTION_LOOKS' || e.export === 'KIT_FORM_SECTION')
       .map((e) => e.id)
     expect(got.sort()).toEqual(want.sort())
-    expect(captions).toHaveLength(14)
+    expect(captions).toHaveLength(13)
     expect(mine.filter((e) => want.includes(e.id)).every((e) => e.status === 'provisional')).toBe(
       true
     )

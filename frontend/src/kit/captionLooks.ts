@@ -12,7 +12,6 @@ export type CaptionLook =
   | 'stackIcon'
   | 'inline'
   | 'compact'
-  | 'muted'
   | 'upper'
   | 'column'
   | 'lodging'
@@ -28,7 +27,6 @@ export const KIT_CAPTION_LOOKS: Readonly<Record<CaptionLook, string>> = {
   stackIcon: 'text-foreground flex items-center gap-2 text-sm font-medium',
   inline: 'text-sm font-medium',
   compact: 'text-xs font-medium',
-  muted: 'text-muted-foreground text-xs font-medium',
   upper: 'text-xs font-medium tracking-wide text-gray-600 uppercase',
   column: 'flex flex-col gap-[3px] text-xs font-medium',
   lodging: 'text-muted-foreground block text-xs font-medium',

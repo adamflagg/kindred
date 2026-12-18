@@ -544,23 +544,13 @@ const CAPTIONS: ReadonlyArray<
   [
     'compact',
     [`${ADM}users/RoleDrawer.tsx`],
-    ['editor.caption-inline', 'editor.caption-muted'],
+    ['editor.caption-inline', 'editor.caption-stack-xs'],
     'xs medium caption (role drawer)',
-  ],
-  [
-    'muted',
-    [
-      `${C}pipeline-debug/PipelineBatchList.tsx`,
-      `${PG}metrics/trends/VelocityPage.tsx`,
-      `${PG}metrics/trends/CancellationVelocityPage.tsx`,
-    ],
-    ['editor.caption-lodging', 'editor.caption-compact'],
-    'xs muted caption (pipeline batches, velocity)',
   ],
   [
     'upper',
     [`${PG}summer/SolverDebugPage/SweepPanel.tsx`],
-    ['editor.caption-muted'],
+    ['editor.caption-compact'],
     'uppercase tracked caption (solver sweep)',
   ],
   [
@@ -572,8 +562,8 @@ const CAPTIONS: ReadonlyArray<
   [
     'lodging',
     [`${ADM}lodging/lodgingStyles.ts`],
-    ['editor.caption-muted'],
-    'muted block caption, the lodging forms LABEL',
+    ['editor.caption-stack-xs'],
+    'muted block caption, the lodging forms LABEL; toolbar.text-control-label-xs is the same face without block',
   ],
   [
     'reason',
