@@ -119,6 +119,7 @@ import { queryKeys } from '../../utils/queryKeys'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { QueryGuard } from '../../kit/QueryGuard'
 import { Modal } from '../../kit/Modal'
+import { StatTile } from '../../kit/Tiles'
 import { boardPlacementNamer, placementUnitNamer } from './boardLayout'
 import { BunkingRequestMark } from './BunkingRequestMark'
 import { linkedRequest } from './bunkingRequest'
@@ -172,13 +173,13 @@ const ROW_LABEL: Record<Verdict, string> = {
 function CountTile({ bucket, value }: { bucket: CountBucket; value: number }) {
   const meta = BUCKET_META[bucket]
   return (
-    <div
-      data-testid={`compare-tile-${bucket}`}
-      className={`flex flex-col gap-1 rounded-2xl border-2 p-3 ${meta.tone}`}
-    >
-      <span className="text-xs font-bold tracking-wider uppercase opacity-80">{meta.label}</span>
-      <span className="text-xl font-bold tabular-nums">{value}</span>
-    </div>
+    <StatTile
+      variant="caps"
+      toneClass={meta.tone}
+      label={meta.label}
+      value={value}
+      testId={`compare-tile-${bucket}`}
+    />
   )
 }
 
