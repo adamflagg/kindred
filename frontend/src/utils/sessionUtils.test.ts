@@ -31,7 +31,7 @@ describe('sessionNameToUrl', () => {
 
   it('should not have a hardcoded entry for old "Taste of Camp" name', () => {
     // Old name falls through to the generic slug generator.
-    // The alias in sessionAliases.ts handles backward compat.
+    // Seasons pair renamed sessions through the session lineage table, not by name.
     expect(sessionNameToUrl('Taste of Camp')).toBe('taste-of-camp')
   })
 

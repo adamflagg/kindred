@@ -28,6 +28,10 @@ function metrics(year: number, over: Partial<RegistrationMetrics> = {}): Registr
   }
 }
 
+vi.mock('../../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../../test/lineageFixtures')
+  return { useSessionLineages: () => loadedLineages() }
+})
 vi.mock('../../../hooks/useComparisonRegistrationData', () => ({
   useComparisonRegistrationData: vi.fn(),
 }))

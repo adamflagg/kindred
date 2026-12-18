@@ -22,6 +22,8 @@ def _repo() -> Mock:
     repo.fetch_attendees = AsyncMock(return_value=[])
     repo.fetch_persons = AsyncMock(return_value={})
     repo.fetch_status_history = AsyncMock(return_value=[])
+    repo.fetch_session_lineage_rows = AsyncMock(return_value=[])
+    repo.fetch_lineage_sessions = AsyncMock(return_value=[])
 
     async def fetch_sessions(year: int, session_types: Any = None) -> dict[int, Any]:
         # 2026's last summer session starts 2026-07-26: the season is live until then

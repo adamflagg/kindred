@@ -14,6 +14,11 @@ import { MetricsSessionSelector } from '../components/metrics/MetricsSessionSele
 import { useMetricsSession } from '../hooks/useMetricsSession'
 import { CurrentYearContext, type CurrentYearContextType } from '../hooks/useCurrentYear'
 
+// The provider maps a stale ?session= through the lineage map (useAuth needs a provider these tests skip).
+vi.mock('../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../test/lineageFixtures')
+  return { useSessionLineages: () => loadedLineages() }
+})
 vi.mock('../hooks/useMetricsSessions', () => ({
   useMetricsSessions: vi.fn(() => ({
     data: [

@@ -12,6 +12,11 @@ import { CurrentYearContext, type CurrentYearContextType } from '../../hooks/use
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 
+// The pages wait for the session lineage map; no comparison is drawn here, so an empty map does.
+vi.mock('../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../test/lineageFixtures')
+  return { useSessionLineages: vi.fn(() => loadedLineages()) }
+})
 vi.mock('../../hooks/useMetricsSessions', () => ({
   useMetricsSessions: vi.fn(() => ({
     data: [

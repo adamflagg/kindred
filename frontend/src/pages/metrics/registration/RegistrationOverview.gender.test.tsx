@@ -63,6 +63,10 @@ const y2017 = {
   ],
 }
 
+vi.mock('../../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../../test/lineageFixtures')
+  return { useSessionLineages: () => loadedLineages() }
+})
 vi.mock('../../../hooks/useComparisonRegistrationData', () => ({
   useComparisonRegistrationData: vi.fn(),
 }))

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import type { SessionBreakdown } from '../types/metrics'
 import { mergeDataForComparison } from './comparisonUtils'
 import { buildSessionComparisonData } from './sessionComparisonData'
+import { lineageMap } from '../test/lineageFixtures'
 
 function s(
   id: number,
@@ -16,39 +17,74 @@ function s(
   return { session_cm_id: id, session_name, session_type, count, capacity: 40, utilization: 50 }
 }
 
-function merge(cur: SessionBreakdown[], prior: SessionBreakdown[]) {
-  const { primaryData, compareData } = buildSessionComparisonData(cur, prior, {}, {})
+/** Each row keeps its id lineage (a kept id pairs); `links` maps an id to a shared lineage key. */
+function merge(
+  cur: SessionBreakdown[],
+  prior: SessionBreakdown[],
+  links: Record<number, string> = {}
+) {
+  const spec = (year: number) => (r: SessionBreakdown) => ({
+    year,
+    cm_id: r.session_cm_id,
+    type: r.session_type ?? 'main',
+    ...(links[r.session_cm_id] ? { key: links[r.session_cm_id] } : {}),
+  })
+  const seasons = {
+    lineages: lineageMap([...cur.map(spec(2026)), ...prior.map(spec(2025))]),
+    year: 2026,
+    priorYear: 2025,
+  }
+  const { primaryData, compareData } = buildSessionComparisonData(cur, prior, seasons, {}, {})
   return mergeDataForComparison(primaryData, compareData, 'name', 'pairKey')
 }
 
 describe('buildSessionComparisonData', () => {
-  it('shows an un-aliased rename with the same id as one row "was: …", not NEW + GONE', () => {
+  it('shows a rename with the same id as one row "was: …", not NEW + GONE', () => {
     const rows = merge([s(5, 'Session 2b', 20)], [s(5, 'Session 2', 18)])
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ primaryValue: 20, compareValue: 18, change: 2 })
     expect(rows[0]?.compareName).toBeDefined()
   })
 
-  it('pairs through the alias group when ids differ', () => {
-    const rows = merge([s(10, 'Taste of Camp 1', 20)], [s(99, 'Taste of Camp', 18)])
+  it('pairs a rename with a new id through its lineage', () => {
+    const rows = merge([s(10, 'Session B', 20)], [s(99, 'Session A', 18)], {
+      10: 'SUM:ALPHA',
+      99: 'SUM:ALPHA',
+    })
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ primaryValue: 20, compareValue: 18 })
   })
 
-  it('pairs by exact name when ids differ', () => {
+  // Changed in session lineages PR3: a new id with no lineage row is NEW even under last year's
+  // name, and an id of 0 pairs with nothing (both used to pair by exact name).
+  it('does not pair by name when ids differ', () => {
     const rows = merge([s(10, 'Session 3', 20)], [s(99, 'Session 3', 18)])
-    expect(rows).toHaveLength(1)
-    expect(rows[0]?.compareName).toBeUndefined()
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toMatchObject({ primaryValue: 20, compareValue: 0 })
+    expect(rows[1]).toMatchObject({ primaryValue: 0, compareValue: 18 })
   })
 
-  it('keeps rows that share a CampMinder id of 0 apart, each with its own prior', () => {
+  it('keeps rows that share a CampMinder id of 0 apart, each unpaired', () => {
     const rows = merge(
       [s(0, 'Session 3', 20), s(0, 'Session 4', 22)],
       [s(0, 'Session 3', 18), s(0, 'Session 4', 25)]
     )
-    expect(rows).toHaveLength(2)
-    expect(rows[0]).toMatchObject({ primaryValue: 20, compareValue: 18 })
-    expect(rows[1]).toMatchObject({ primaryValue: 22, compareValue: 25 })
+    expect(rows.map((r) => [r.primaryValue, r.compareValue])).toEqual([
+      [20, 0],
+      [22, 0],
+      [0, 18],
+      [0, 25],
+    ])
+  })
+
+  it('sums every part of last year into the one current session of the lineage', () => {
+    const rows = merge(
+      [s(20, 'Program', 30)],
+      [s(21, 'Program Route 1', 12), s(22, 'Program Route 2', 9)],
+      { 20: 'PRG:ONE', 21: 'PRG:ONE', 22: 'PRG:ONE' }
+    )
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ primaryValue: 30, compareValue: 21 })
   })
 
   it('keeps an unmatched prior session as a GONE row and an unmatched current as NEW', () => {

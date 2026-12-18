@@ -27,6 +27,10 @@ const mockData = {
 
 const mockSetFilter = vi.fn()
 
+vi.mock('../../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../../test/lineageFixtures')
+  return { useSessionLineages: () => loadedLineages() }
+})
 vi.mock('../../../hooks/useComparisonRegistrationData', () => ({
   useComparisonRegistrationData: vi.fn(() => ({
     primary: { data: mockData, isLoading: false, error: null },

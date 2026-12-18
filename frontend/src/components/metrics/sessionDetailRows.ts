@@ -1,5 +1,5 @@
 import type { SessionBreakdown } from '../../types/metrics'
-import { pairSessions } from '../../utils/sessionPairing'
+import { pairSessions, type PairingSeasons } from '../../utils/sessionPairing'
 import { rollUpTliSessions } from '../../utils/tliRollup'
 
 /** One row of the Overview's Session Details table. */
@@ -23,8 +23,10 @@ export interface SessionDetailRow {
 
 /**
  * Session Details rows. Current sessions keep their order, paired with the prior year by
- * `pairSessions` (id, then alias group, then exact name; epic #3207 D-SESSION-MATCH). In compare mode, each prior session no current session matches follows
- * them as a retired row (decision 43 / K8), so the Delta column sums to the real change.
+ * `pairSessions` (the session lineage; epic #3207 D-SESSION-MATCH). In compare mode, each prior
+ * session no current session matches follows them as a retired row (decision 43 / K8), so the
+ * Delta column sums to the real change. With no lineage map yet (`seasons` null) there is no
+ * comparison: the page shows its loading state until the map arrives.
  *
  * Teen programs (SCIT, TLI) match by program type, as Forecast does (ruling 12, 2026-10-14): a
  * prior teen row no name matches goes to the first current row of its type with no name match,
@@ -33,19 +35,20 @@ export interface SessionDetailRow {
  * the current year does not run stay retired rows.
  *
  * In compare mode both years' TLI rows first roll into one "Teen Leadership Institute" line
- * (owner, 2026-10-14; `rollUpTliSessions`), so TLI matches by that name and the type matching
- * above now only reaches SCIT. With Compare off the rows stay as CampMinder has them.
+ * (owner, 2026-10-14; `rollUpTliSessions`), so TLI pairs as one line through the type matching
+ * above whatever its routes' lineages say. With Compare off the rows stay as CampMinder has them.
  */
 export function buildSessionDetailRows(
   currentRows: readonly SessionBreakdown[],
   priorRows: readonly SessionBreakdown[] | null | undefined,
-  isComparing: boolean
+  isComparing: boolean,
+  seasons: PairingSeasons | null
 ): SessionDetailRow[] {
-  const comparing = isComparing && priorRows != null
+  const comparing = isComparing && priorRows != null && seasons != null
   const current = comparing ? rollUpTliSessions(currentRows) : currentRows
   const prior = comparing ? rollUpTliSessions(priorRows) : []
   const { pairs: matchedPrior, retired } = comparing
-    ? pairSessions(current, prior)
+    ? pairSessions(current, prior, seasons)
     : { pairs: current.map((): SessionBreakdown[] => []), retired: [] }
 
   const rows: SessionDetailRow[] = current.map((session, i) => {

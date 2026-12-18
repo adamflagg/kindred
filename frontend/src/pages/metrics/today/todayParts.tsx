@@ -92,10 +92,11 @@ export function CardState<T>({
 }
 
 /**
- * A prior-year figure (PR 8b). With nothing folded in it is plain text. When embedded sessions folded into
- * it (#15) it is the kit's dotted-underline trigger (HELP_HEADER), and hover, focus or a click-to-pin opens
- * ui/Tooltip's bubble with the breakdown on one line (#50, wording A, the round-5 mock):
- * "2026: Session 2 268 · Starter Camp 2 58 · Session 3 66" (a folded name drops its "Session ").
+ * A prior-year figure (PR 8b). From one last-year session alone it is plain text. When embedded sessions
+ * folded into it (#15), or last year's session ran in parts, it is the kit's dotted-underline trigger
+ * (HELP_HEADER), and hover, focus or a click-to-pin opens ui/Tooltip's bubble with the breakdown on one line
+ * (#50, wording A, the round-5 mock): "2026: Session 2 268 · Starter Camp 2 58 · Session 3 66" (a folded name drops its
+ * "Session "). The note on sessions added in shows only when one folded in.
  */
 export function FoldedFigure({
   parts,
@@ -121,10 +122,12 @@ export function FoldedFigure({
               </Fragment>
             ))}
           </div>
-          <div className="text-muted-foreground mt-1">
-            Sessions with no {String(priorYear + 1)} match are added to the session that contains
-            them. Today only.
-          </div>
+          {parts.some((p) => p.folded) && (
+            <div className="text-muted-foreground mt-1">
+              Sessions with no {String(priorYear + 1)} match are added to the session that contains
+              them. Today only.
+            </div>
+          )}
         </>
       }
     >

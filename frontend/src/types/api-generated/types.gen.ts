@@ -13992,7 +13992,7 @@ export type PriorYearSessionSummary = {
   /**
    * Current Session Cm Id
    *
-   * The current-year session this prior session is 'the same session' as (cm_id, then alias group, then exact name); None when no current session matches
+   * The current-year session this prior session is 'the same session' as (through the session lineage table); None when no current session matches
    */
   current_session_cm_id?: number | null
   /**
@@ -16372,6 +16372,12 @@ export type RetentionByPriorSession = {
    * Session name from prior year
    */
   prior_session: string
+  /**
+   * Session Cm Id
+   *
+   * The session's CampMinder ID (AG folded into its parent), for lineage pairing
+   */
+  session_cm_id?: number | null
   /**
    * Start Date
    *
@@ -18774,6 +18780,60 @@ export type SessionLengthBySessionBreakdown = {
 }
 
 /**
+ * SessionLineageEntry
+ *
+ * One session's place in its lineage (``docs/reference/session-lineages.md``), for the frontend's pairing.
+ *
+ * Two sessions are "the same session" in two seasons when their keys are equal, the other's position is the season
+ * asked, and both roles are ``member`` or ``part``. The key is opaque: it is the lineage key, scoped to the session
+ * type for an id lineage (an ``ID:`` lineage pairs only within one type), so equality is the whole test.
+ */
+export type SessionLineageEntry = {
+  /**
+   * Year
+   *
+   * The CampMinder season the session is filed under
+   */
+  year: number
+  /**
+   * Cm Id
+   *
+   * Session CampMinder ID
+   */
+  cm_id: number
+  /**
+   * Key
+   *
+   * Opaque pairing key: equal keys are one lineage
+   */
+  key: string
+  /**
+   * Role
+   *
+   * member or part pair; placeholder and duplicate never pair
+   */
+  role: 'member' | 'part' | 'placeholder' | 'duplicate'
+  /**
+   * Position
+   *
+   * The season the session occupies in its lineage's chain
+   */
+  position: number
+}
+
+/**
+ * SessionLineagesResponse
+ *
+ * Every scope session of every season, resolved through the session lineage table.
+ */
+export type SessionLineagesResponse = {
+  /**
+   * Entries
+   */
+  entries: Array<SessionLineageEntry>
+}
+
+/**
  * SessionMismatch
  *
  * Live transactions of the season carrying a session the season's
@@ -20798,6 +20858,12 @@ export type TodayPriorPart = {
    * Its prior-year figure, on the same basis as the folded figure
    */
   prior: number
+  /**
+   * Folded
+   *
+   * True for an embedded session added to the figure (#15); false for last year's matched session
+   */
+  folded: boolean
 }
 
 /**
@@ -25928,6 +25994,23 @@ export type GetDay1ApiMetricsRegistrationDay1GetResponses = {
 
 export type GetDay1ApiMetricsRegistrationDay1GetResponse =
   GetDay1ApiMetricsRegistrationDay1GetResponses[keyof GetDay1ApiMetricsRegistrationDay1GetResponses]
+
+export type GetSessionLineagesApiMetricsSessionLineagesGetData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/metrics/session-lineages'
+}
+
+export type GetSessionLineagesApiMetricsSessionLineagesGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: SessionLineagesResponse
+}
+
+export type GetSessionLineagesApiMetricsSessionLineagesGetResponse =
+  GetSessionLineagesApiMetricsSessionLineagesGetResponses[keyof GetSessionLineagesApiMetricsSessionLineagesGetResponses]
 
 export type InvalidateMetricsCacheApiMetricsCacheInvalidatePostData = {
   body?: never

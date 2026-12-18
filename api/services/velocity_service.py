@@ -37,6 +37,7 @@ from api.services.camp_calendar import (
 )
 from api.services.extractors import counted_by_binary_field, extract_gender, extract_gender_identity
 from api.services.reconstruction import (
+    CANCELLATION_STATUSES,
     ENROLLMENT_STATUSES,
     get_enrollment_date,
     parse_date_only,
@@ -48,9 +49,9 @@ from api.services.session_lineage_loader import load_session_lineages
 from api.services.today_service import fold_embedded_sessions
 from api.utils.session_metrics import (
     SessionPick,
-    build_ag_parent_map,
     get_person_from_expand,
     get_session_from_expand,
+    lineage_row_map,
     match_lineage_in_year,
     resolve_scope_ids,
 )
@@ -327,6 +328,94 @@ def _daily_counts_to_weekly_points(
         )
 
     return points
+
+
+def _row_key(record: Any, row_of: dict[int, int]) -> tuple[int, int] | None:
+    """``(person, row)`` for a record, None when it names no person or no session."""
+    pid = int(getattr(record, "person_id", 0) or 0)
+    session = get_session_from_expand(record)
+    if not pid or not session:
+        return None
+    sid = int(session.cm_id)
+    return pid, row_of.get(sid, sid)
+
+
+class _Stretch:
+    """An attendee record standing for a person's whole stretch on a row: registered on ``effective_date``."""
+
+    __slots__ = ("_record", "effective_date")
+
+    def __init__(self, record: Any, effective_date: str) -> None:
+        self._record = record
+        self.effective_date = effective_date
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._record, name)
+
+
+def _people_once(attendees: list[Any], row_of: dict[int, int]) -> list[Any]:
+    """Attendee records rebuilt as one stretch per person per row (#3550).
+
+    A row is one program (``lineage_row_map``: its parts, and AG cabins on their parent's row). Moving within it is no
+    cancellation (owner ruling: "moving within TLI does not count as a cancel"), so a person's records on a row become
+    ONE: registered on their earliest registration on any of its sessions, and cancelled on their last cancellation
+    there only when they hold no enrolled record on it. Other statuses pass through; rebuilding ignores them.
+    """
+    groups: dict[tuple[int, int], list[Any]] = defaultdict(list)
+    rest: list[Any] = []
+    for att in attendees:
+        status = getattr(att, "status_id", 0) or 0
+        key = _row_key(att, row_of) if status in ENROLLMENT_STATUSES else None
+        if key is None:
+            rest.append(att)
+        else:
+            groups[key].append(att)
+
+    def registered(record: Any) -> str:
+        return get_enrollment_date(record) or "9999-99-99"
+
+    def cancelled(record: Any) -> str:
+        raw = getattr(record, "enrollment_date", "") or ""
+        return parse_date_only(raw) if raw else ""
+
+    kept: list[Any] = []
+    for records in groups.values():
+        enrolled = [r for r in records if (getattr(r, "status_id", 0) or 0) not in CANCELLATION_STATUSES]
+        # Still enrolled: the earliest registered enrolled record; left: the last cancelled record
+        record = min(enrolled, key=registered) if enrolled else max(records, key=cancelled)
+        if len(records) == 1:
+            kept.append(record)
+            continue
+        first = min(registered(r) for r in records)
+        kept.append(record if first in ("9999-99-99", registered(record)) else _Stretch(record, first))
+    return rest + kept
+
+
+def _cancelled_once(
+    transitions: list[Any], row_of: dict[int, int], enrolled_on_row: set[tuple[int, int]] | None = None
+) -> list[Any]:
+    """Status changes to cancelled, one per person who left a row (#3550): the LAST one, and none for a person still
+    holding an enrolled record on the row (``enrolled_on_row``), who moved within the program instead."""
+    kept: dict[tuple[int, int], Any] = {}
+    rest: list[Any] = []
+    for record in transitions:
+        key = _row_key(record, row_of)
+        if key is None:
+            rest.append(record)
+        elif enrolled_on_row and key in enrolled_on_row:
+            continue
+        elif key not in kept or str(record.detected_at) > str(kept[key].detected_at):
+            kept[key] = record
+    return rest + list(kept.values())
+
+
+def _enrolled_on_row(attendees: list[Any], row_of: dict[int, int]) -> set[tuple[int, int]]:
+    """``(person, row)`` for every enrolled record: the people still on a row."""
+    return {
+        key
+        for att in attendees
+        if (getattr(att, "status_id", 0) or 0) == 2 and (key := _row_key(att, row_of)) is not None
+    }
 
 
 class _CurveResult:
@@ -694,18 +783,18 @@ class VelocityService:
         all_sessions = await self.repo.fetch_sessions(year)
         # The pick is (year, session_cm_id): the picker lists `year`'s sessions. Its lineage finds it in every
         # compare year, and a pick of one TLI part reaches every part of a season (2026-10-14 ruling). The compare
-        # years' session summaries name their current session by lineage too, so a compare read loads it as well.
-        lineages: SessionLineages | None = None
-        if session_cm_id is not None or compare_years:
-            lineages = await load_session_lineages(self.repo)
+        # years' session summaries name their current session by lineage too, and every season's by-session rows put
+        # a program's parts on one row (#3550), so it is always loaded.
+        lineages = await load_session_lineages(self.repo)
         pick = (
-            SessionPick(year=year, cm_id=int(session_cm_id), lineages=lineages)
-            if session_cm_id is not None and lineages is not None
-            else None
+            SessionPick(year=year, cm_id=int(session_cm_id), lineages=lineages) if session_cm_id is not None else None
         )
         scope = resolve_scope_ids(all_sessions, session_types, pick, duration, year=year)
         sessions = {sid: s for sid, s in all_sessions.items() if sid in scope}
-        ag_parent_map = build_ag_parent_map(sessions)
+        # One row per program, each person counted once on it (#3550): AG cabins fold into their parent and a
+        # program's parts into one row, and every curve below reads through this map. Nightly snapshots store counts,
+        # not people, so where a season's curve reads them its parts' counts still add up.
+        ag_parent_map = lineage_row_map(sessions, lineages, year)
         # The scope IS the pick (every part of it, with its AG cabins), so the curve builders narrow by `sessions`
         # and never by one id: a pick of one part draws the whole program.
         curve_session: int | None = None
@@ -831,7 +920,7 @@ class VelocityService:
                     # "No match means no line": a picked session the prior year does not have (by its
                     # lineage) is absent from the response, never padded with the whole year.
                     continue
-                prior_ag_map = build_ag_parent_map(prior_sessions)
+                prior_ag_map = lineage_row_map(prior_sessions, lineages, prior_year)
                 prior_ctx = SeasonContext(
                     year=prior_year,
                     season_start=prior_season_start,
@@ -890,11 +979,14 @@ class VelocityService:
                 )
 
                 # Build prior year session summaries
-                current_by_prior_sid = (
-                    self._current_session_by_prior_sid(sessions, prior_all, lineages, year, prior_year)
-                    if lineages is not None
-                    else {}
-                )
+                # Keyed by the prior season's rows, naming the current season's rows: one summary per program.
+                current_by_prior_sid: dict[int, set[int]] = {}
+                for prior_sid, current_sids in self._current_session_by_prior_sid(
+                    sessions, prior_all, lineages, year, prior_year
+                ).items():
+                    current_by_prior_sid.setdefault(prior_ag_map.get(prior_sid, prior_sid), set()).update(
+                        ag_parent_map.get(sid, sid) for sid in current_sids
+                    )
                 summaries = self._build_prior_session_summaries(
                     prior_year,
                     prior_result,
@@ -964,11 +1056,15 @@ class VelocityService:
             # A swap crosses sessions, so the swap's other half is looked up in the
             # whole type/duration scope, not just the picked session (narrowed below).
             duration_scoped_sids = resolve_scope_ids(all_sessions, session_types, None, duration)
+            # A move within a program is no cancellation (#3550), so no swap either: the banner's swaps stay a
+            # share of the cancellations the curve counts.
+            moved = _enrolled_on_row(all_attendees, ag_parent_map)
             cancelled_atts = [
                 a
                 for a in all_attendees
                 if getattr(a, "status", "") in ("cancelled", "withdrawn", "dismissed")
                 and self._attendee_session_in(a, duration_scoped_sids)
+                and _row_key(a, ag_parent_map) not in moved
             ]
             enrolled_atts = [
                 a
@@ -1898,7 +1994,9 @@ class VelocityService:
         enrollment_date (PostDate = status change date) for cancellation events.
         Only enrolled (2), cancelled (32), and withdrawn (256) statuses contribute.
         """
-        attendees = await self.repo.fetch_attendees_with_dates(ctx.year, session_cm_id=session_cm_id)
+        attendees = _people_once(
+            await self.repo.fetch_attendees_with_dates(ctx.year, session_cm_id=session_cm_id), ag_parent_map
+        )
 
         if not attendees:
             empty_combined = VelocityCurve(year=ctx.year, session_cm_id=None, gender=None, weekly=[])
@@ -1977,8 +2075,9 @@ class VelocityService:
             snapshots, sessions, ag_parent_map, session_cm_id, ctx.season_start
         )
 
-        attendees = await self.repo.fetch_attendees_with_dates(
-            ctx.year, session_cm_id=session_cm_id, expand_person=True
+        attendees = _people_once(
+            await self.repo.fetch_attendees_with_dates(ctx.year, session_cm_id=session_cm_id, expand_person=True),
+            ag_parent_map,
         )
         totals: dict[int, dict[str, int]] = defaultdict(lambda: defaultdict(int))
         fallback_pids: set[int] = set()
@@ -2034,8 +2133,9 @@ class VelocityService:
         Returns (gender_per_session, session_gender_totals) — same shape as
         _gender_data_from_snapshots for hybrid merging.
         """
-        attendees = await self.repo.fetch_attendees_with_dates(
-            ctx.year, session_cm_id=session_cm_id, expand_person=True
+        attendees = _people_once(
+            await self.repo.fetch_attendees_with_dates(ctx.year, session_cm_id=session_cm_id, expand_person=True),
+            ag_parent_map,
         )
 
         gender_per_session: dict[str, dict[int, list[WeeklyDataPoint]]] = {"M": {}, "F": {}}
@@ -2423,6 +2523,7 @@ class VelocityService:
         if cancellations is None:
             cancellations = await self.repo.fetch_status_transitions(ctx.year, ["cancelled", "withdrawn", "dismissed"])
 
+        cancellations = _cancelled_once(cancellations, ag_parent_map, await self._enrolled_on_rows(ctx, ag_parent_map))
         if not cancellations:
             empty = VelocityCurve(year=ctx.year, session_cm_id=None, gender=None, weekly=[])
             return _CurveResult(combined=empty, by_session=[], cancelled_to_date=0)
@@ -2541,6 +2642,10 @@ class VelocityService:
             by_session_daily=per_session_daily,
         )
 
+    async def _enrolled_on_rows(self, ctx: SeasonContext, ag_parent_map: dict[int, int]) -> set[tuple[int, int]]:
+        """Who holds an enrolled record on each row of the season: their cancellations there are moves (#3550)."""
+        return _enrolled_on_row(await self.repo.fetch_attendees_with_dates(ctx.year), ag_parent_map)
+
     async def _build_cancellation_gender_curves(
         self,
         ctx: SeasonContext,
@@ -2575,6 +2680,7 @@ class VelocityService:
                 ctx.year, ["cancelled", "withdrawn", "dismissed"], expand_person=True
             )
 
+        cancellations = _cancelled_once(cancellations, ag_parent_map, await self._enrolled_on_rows(ctx, ag_parent_map))
         if not cancellations:
             return [], [], 0
 
@@ -2738,7 +2844,7 @@ class VelocityService:
                     year=prior_year,
                     session_name=curve.session_name,
                     session_cm_id=sid,
-                    # The field names one session: the lowest id when this year's program runs in parts.
+                    # The field names one current row (a program run in parts is one row, `lineage_row_map`).
                     current_session_cm_id=min(current_by_prior_sid[sid]) if sid in current_by_prior_sid else None,
                     enrolled_at_current_week=enrolled_at_current_week,
                     final_enrolled=final_enrolled,

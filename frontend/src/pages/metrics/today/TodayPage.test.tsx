@@ -698,9 +698,9 @@ const S2_FOLDED = {
   ...SESSIONS.rows[1]!,
   prior: 392,
   prior_parts: [
-    { name: 'Session 2', prior: 268 },
-    { name: 'Starter Camp 2', prior: 58 },
-    { name: 'Session 2b', prior: 66 },
+    { name: 'Session 2', prior: 268, folded: false },
+    { name: 'Starter Camp 2', prior: 58, folded: true },
+    { name: 'Session 2b', prior: 66, folded: true },
   ],
   parts: [
     {
@@ -710,9 +710,9 @@ const S2_FOLDED = {
       beds: 138,
       prior: 193,
       prior_parts: [
-        { name: 'Session 2', prior: 130 },
-        { name: 'Starter Camp 2', prior: 30 },
-        { name: 'Session 2b', prior: 33 },
+        { name: 'Session 2', prior: 130, folded: false },
+        { name: 'Starter Camp 2', prior: 30, folded: true },
+        { name: 'Session 2b', prior: 33, folded: true },
       ],
     },
     {
@@ -722,9 +722,9 @@ const S2_FOLDED = {
       beds: 138,
       prior: 187,
       prior_parts: [
-        { name: 'Session 2', prior: 126 },
-        { name: 'Starter Camp 2', prior: 28 },
-        { name: 'Session 2b', prior: 33 },
+        { name: 'Session 2', prior: 126, folded: false },
+        { name: 'Starter Camp 2', prior: 28, folded: true },
+        { name: 'Session 2b', prior: 33, folded: true },
       ],
     },
     { label: 'AG' as const, enrolled: 12, waitlisted: 2, beds: 12, prior: 12 },
@@ -759,6 +759,24 @@ describe('Today › the embedded add (PR 8b)', () => {
     const tip = screen.getByRole('tooltip')
     expect(tip).toHaveTextContent('2026: Session 2 268 · Starter Camp 2 58 · 2b 66')
     expect(tip).toHaveTextContent(FOOT)
+  })
+
+  it('a row whose last year was two matched parts names both in full, with no folded-in note', () => {
+    const parts = {
+      ...SESSIONS.rows[1]!,
+      prior: 289,
+      prior_parts: [
+        { name: 'Session 2', prior: 268, folded: false },
+        { name: 'Session 4', prior: 21, folded: false },
+      ],
+    }
+    withSessions({ ...FOLDED, rows: [SESSIONS.rows[0]!, parts] })
+    renderPage()
+    const s2 = within(fill()).getAllByRole('row')[2]!
+    fireEvent.focus(within(s2).getByRole('button', { name: '289' }))
+    const tip = screen.getByRole('tooltip')
+    expect(tip).toHaveTextContent('2026: Session 2 268 · Session 4 21')
+    expect(tip).not.toHaveTextContent(FOOT)
   })
 
   it('a row with nothing folded in shows a plain figure', () => {

@@ -28,6 +28,8 @@ from api.services.metrics_sql_repository import MetricsSQLRepository
 from api.services.registration_service import RegistrationService
 from api.services.retention_service import RetentionService
 from api.services.retention_trends_service import RetentionTrendsService
+from api.services.session_lineage_loader import load_session_lineages
+from api.services.session_lineage_map import lineage_entries
 from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
 from api.services.waitlist_service import WaitlistService
@@ -57,6 +59,7 @@ from ..schemas.metrics import (
     RegistrationMetricsResponse,
     RetentionMetricsResponse,
     RetentionTrendsResponse,
+    SessionLineagesResponse,
     WaitlistMetricsResponse,
 )
 from ..schemas.today import RecentSignupsResponse, TodaySessionsResponse
@@ -927,6 +930,24 @@ def invalidate_server_caches(sync_type: str | None) -> dict[str, int]:
     if sync_writes_any(sync_type, SocialGraphBuilder.READ_TABLES):
         report["graph"] = graph_cache.clear()
     return {"cleared": sum(report.values()), **report}
+
+
+@router.get("/session-lineages", response_model=SessionLineagesResponse)
+async def get_session_lineages(
+    user: AuthUser = Depends(get_current_user),
+) -> SessionLineagesResponse:
+    """Every scope session of every season with its lineage key, role and position (session lineages PR3).
+
+    The frontend pairs a session with another season's through this map (equal key, the asked position, role member
+    or part) instead of by name. Gated like the metrics pages that read it. Cached with the metrics cache, which a
+    sync clears; the lineage table itself changes only when PocketBase boots.
+    """
+    cached: SessionLineagesResponse | None = metrics_cache.get("session_lineages")
+    if cached is not None:
+        return cached
+    result = SessionLineagesResponse(entries=lineage_entries(await load_session_lineages(_create_repository())))
+    metrics_cache.set("session_lineages", result)
+    return result
 
 
 @router.post("/cache/invalidate")

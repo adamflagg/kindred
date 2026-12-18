@@ -136,7 +136,7 @@ vi.mock('../../../hooks/useVelocity', () => ({
 const mockChart = {
   comparisonYear: null as number | null,
   sortedBySession: [] as VelocityCurve[],
-  priorSessionMap: new Map<number | string, PriorYearSessionSummary>(),
+  priorSessionMap: new Map<number, PriorYearSessionSummary>(),
   priorWeekMap: null as Map<number, WeeklyDataPoint> | null,
 }
 
@@ -761,11 +761,11 @@ describe('VelocityPage pace card (PR 12)', () => {
       sessionCurve(3, 'Session 3', 60),
       sessionCurve(4, 'Session 4', 7),
     ]
-    mockChart.priorSessionMap = new Map<number | string, PriorYearSessionSummary>([
+    // The page's map holds only summaries the server matched to a current session; `retired` is not one.
+    mockChart.priorSessionMap = new Map<number, PriorYearSessionSummary>([
       [1, s1],
       [2, s2],
       [3, s3],
-      ['Session 3b', retired],
     ])
   }
 

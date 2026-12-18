@@ -60,6 +60,10 @@ vi.mock('../../../hooks/useComparisonWaitlistData', () => ({
 vi.mock('../../../hooks/useComparisonCancellationData', () => ({
   useComparisonCancellationData: vi.fn(),
 }))
+vi.mock('../../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../../test/lineageFixtures')
+  return { useSessionLineages: () => loadedLineages() }
+})
 vi.mock('../../../hooks/useCurrentYear', () => ({
   useCurrentYear: vi.fn(() => ({ currentYear: 2018 })),
 }))

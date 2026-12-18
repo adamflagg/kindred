@@ -1,7 +1,7 @@
 /**
  * Tests for MetricsSessionContext - URL-based session state for metrics module
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import { renderHook } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useSearchParams, useLocation } from 'react-router'
@@ -13,6 +13,17 @@ import { CurrentYearContext, type CurrentYearContextType } from '../hooks/useCur
 import type { MetricsSession } from '../hooks/useMetricsSessions'
 
 // Mock useMetricsSessions hook
+// The provider maps a stale ?session= through the lineage map (useAuth needs a provider these tests skip).
+const lineagesLoading = vi.hoisted(() => ({ value: false }))
+vi.mock('../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../test/lineageFixtures')
+  return {
+    useSessionLineages: () =>
+      lineagesLoading.value
+        ? { data: undefined, isLoading: true, error: null, refetch: () => Promise.resolve() }
+        : loadedLineages(),
+  }
+})
 vi.mock('../hooks/useMetricsSessions', () => ({
   useMetricsSessions: vi.fn(() => ({
     data: [
@@ -272,6 +283,12 @@ describe('MetricsSessionContext', () => {
     })
 
     it('should return undefined when session cm_id not found', () => {
+      // Hold the lineage map loading so the stale-id remap (staleSession.test.tsx) waits and the
+      // lookup itself is what this reads.
+      lineagesLoading.value = true
+      onTestFinished(() => {
+        lineagesLoading.value = false
+      })
       render(<TestConsumer />, {
         wrapper: createWrapper('/analytics/registration?session=9999'),
       })

@@ -6,7 +6,12 @@
  * from the overall average.
  */
 import { describe, it, expect } from 'vitest'
-import { computeRetentionOutliers, regionToBarData, genderToPieData } from './retentionTransforms'
+import {
+  computeRetentionOutliers,
+  regionToBarData,
+  genderToPieData,
+  priorSessionToBarData,
+} from './retentionTransforms'
 import type { RetentionRateBarItem, RetentionByGender } from '../types/metrics'
 
 const makeItem = (
@@ -254,5 +259,20 @@ describe('genderToPieData', () => {
 
   it('should return empty array for empty input', () => {
     expect(genderToPieData([])).toEqual([])
+  })
+})
+
+describe('priorSessionToBarData', () => {
+  it("carries the session's cm_id as the bar id, for lineage pairing", () => {
+    const [b] = priorSessionToBarData([
+      {
+        prior_session: 'Session A',
+        session_cm_id: 9100001,
+        base_count: 10,
+        returned_count: 5,
+        retention_rate: 0.5,
+      },
+    ])
+    expect(b).toMatchObject({ name: 'Session A', id: 9100001, baseCount: 10 })
   })
 })

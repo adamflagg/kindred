@@ -26,12 +26,13 @@ from api.services.camp_calendar import get_camp_date
 from api.services.extractors import count_binary_fallbacks, extract_gender_identity, extract_grade
 from api.services.reconstruction import attendees_at_cutoff, parse_date_only
 from api.services.same_point import SamePointUnavailableReason, read_live_same_point, registration_anchor
-from api.services.session_lineage_loader import load_session_pick
+from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
-    build_ag_parent_map,
+    SessionPick,
     get_session_from_expand,
+    lineage_row_map,
     resolve_scope_ids,
 )
 from api.utils.session_swap import detect_session_swaps
@@ -126,9 +127,15 @@ class CancellationService:
         year_sessions = {**all_sessions, **teen_sessions}
         # The picker lists `year`'s sessions, so the pick is (year, session_cm_id): "the same session" by its
         # lineage, so a pick of one TLI part reaches every part of the season (2026-10-14 ruling).
-        pick = await load_session_pick(self.repository, year, session_cm_id)
+        # The lineage also puts the parts of one program on one by-session row (#3550).
+        lineages = await load_session_lineages(self.repository)
+        pick = (
+            SessionPick(year=year, cm_id=int(session_cm_id), lineages=lineages) if session_cm_id is not None else None
+        )
         valid_session_ids = resolve_scope_ids(year_sessions, effective_types, pick, duration, year=year)
         filtered_sessions = {sid: s for sid, s in year_sessions.items() if sid in valid_session_ids}
+        # One row per program: an AG cabin on its parent's row, the parts of a program on one row.
+        row_of = lineage_row_map(filtered_sessions, lineages, year)
 
         # --- Fetch cancelled and enrolled attendees ---
         cancelled_attendees = await self.repository.fetch_attendees(year, status_filter=CANCELLED_STATUSES)
@@ -145,12 +152,17 @@ class CancellationService:
         cancelled_attendees = self._filter_to_sessions(cancelled_attendees, valid_session_ids)
         enrolled_attendees = self._filter_to_sessions(enrolled_attendees, enrollment_session_ids)
 
-        # Build enrolled person set
+        # Build enrolled person set, and who holds an enrolled record on each by-session row
         enrolled_person_ids: set[int] = set()
+        enrolled_on_row: set[tuple[int, int]] = set()
         for att in enrolled_attendees:
             pid = getattr(att, "person_id", None)
             if pid is not None:
                 enrolled_person_ids.add(int(pid))
+                session_info = get_session_from_expand(att)
+                if session_info:
+                    sid = int(getattr(session_info, "cm_id", 0))
+                    enrolled_on_row.add((int(pid), row_of.get(sid, sid)))
 
         # --- Fetch ALL status transitions to cancelled in a single call ---
         # A same-point read uses the changes recorded by the cutoff, and only when the history covers
@@ -194,7 +206,7 @@ class CancellationService:
             category = self._classify_prior_status(old_status)
             prior_status_persons[category].add(pid)
             if session_cmid:
-                prior_status_by_session[category][session_cmid].add(pid)
+                prior_status_by_session[category][row_of.get(session_cmid, session_cmid)].add(pid)
 
         # --- Re-enrolled (cancelled -> enrolled) ---
         re_enrolled_persons: set[int] = set()
@@ -215,7 +227,12 @@ class CancellationService:
         )
         cancelled_by_session: dict[int, dict[str, int]] = defaultdict(lambda: dict.fromkeys(session_keys, 0))
 
-        seen_per_session: dict[int, set[int]] = defaultdict(set)
+        # A row counts each person once (#3550), as the summary does: a person cancelled from two parts of one
+        # program, or from an AG cabin and its parent, is one person on that program's row. And only a person who
+        # left the row: one still holding an enrolled record on any of its sessions moved within the program, which is
+        # no cancellation there ("moving within TLI does not count as a cancel"). At a same-point cutoff that dates
+        # the leaving at their last cancellation on the row, since until then they still held a part.
+        seen_per_row: dict[int, set[int]] = defaultdict(set)
         seen_for_summary: set[int] = set()
         summary_has_other: int = 0
         summary_no_other: int = 0
@@ -226,25 +243,26 @@ class CancellationService:
             session_cmid = int(getattr(session_info, "cm_id", 0)) if session_info else 0
 
             if session_cmid:
-                # Per-session counting (no cross-session dedup)
-                if pid not in seen_per_session[session_cmid]:
-                    seen_per_session[session_cmid].add(pid)
-                    cancelled_by_session[session_cmid]["total_cancelled"] += 1
+                row = row_of.get(session_cmid, session_cmid)
+                if pid not in seen_per_row[row] and (pid, row) not in enrolled_on_row:
+                    seen_per_row[row].add(pid)
+                    counts = cancelled_by_session[row]
+                    counts["total_cancelled"] += 1
 
-                    # Classify prior status for this session
-                    if pid in prior_status_by_session["enrolled"].get(session_cmid, set()):
-                        cancelled_by_session[session_cmid]["was_enrolled"] += 1
-                    elif pid in prior_status_by_session["waitlisted"].get(session_cmid, set()):
-                        cancelled_by_session[session_cmid]["was_waitlisted"] += 1
-                    elif pid in prior_status_by_session["applied"].get(session_cmid, set()):
-                        cancelled_by_session[session_cmid]["was_applied"] += 1
-                    elif pid in prior_status_by_session["other"].get(session_cmid, set()):
-                        cancelled_by_session[session_cmid]["other_prior_status"] += 1
+                    # The person's status before cancelling, on any of the row's sessions
+                    if pid in prior_status_by_session["enrolled"].get(row, set()):
+                        counts["was_enrolled"] += 1
+                    elif pid in prior_status_by_session["waitlisted"].get(row, set()):
+                        counts["was_waitlisted"] += 1
+                    elif pid in prior_status_by_session["applied"].get(row, set()):
+                        counts["was_applied"] += 1
+                    elif pid in prior_status_by_session["other"].get(row, set()):
+                        counts["other_prior_status"] += 1
 
                     if pid in enrolled_person_ids:
-                        cancelled_by_session[session_cmid]["has_other_sessions"] += 1
+                        counts["has_other_sessions"] += 1
                     else:
-                        cancelled_by_session[session_cmid]["no_other_sessions"] += 1
+                        counts["no_other_sessions"] += 1
 
             # Global dedup for summary
             if pid in seen_for_summary:
@@ -256,20 +274,9 @@ class CancellationService:
             else:
                 summary_no_other += 1
 
-        # --- Merge AG session counts into parent ---
-        ag_parent_map = build_ag_parent_map(filtered_sessions)
-        merged_by_session: dict[int, dict[str, int]] = {}
-
-        for sid, counts in cancelled_by_session.items():
-            target_sid = ag_parent_map.get(sid, sid)
-            if target_sid not in merged_by_session:
-                merged_by_session[target_sid] = dict.fromkeys(session_keys, 0)
-            for key in session_keys:
-                merged_by_session[target_sid][key] += counts[key]
-
         # --- Build per-session breakdown ---
         by_session: list[CancellationSessionBreakdown] = []
-        for sid, counts in sorted(merged_by_session.items()):
+        for sid, counts in sorted(cancelled_by_session.items()):
             session = filtered_sessions.get(sid)
             if session:
                 by_session.append(

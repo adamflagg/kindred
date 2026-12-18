@@ -5,10 +5,29 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionBreakdown } from '../../types/metrics'
+import { lineageMap } from '../../test/lineageFixtures'
 import { SessionDetailsTable } from './SessionDetailsTable'
 
+// Each session keeps one id across both seasons, so the lineage map pairs it by its kept id.
+const IDS: Record<string, number> = {
+  'Session A': 9100001,
+  'Session B': 9100002,
+  'Session C': 9100003,
+  'Session D': 9100004,
+  'Session New': 9100005,
+}
+const LINEAGES = lineageMap(
+  [2025, 2026].flatMap((year) => Object.values(IDS).map((cm_id) => ({ year, cm_id })))
+)
+
 function s(session_name: string, count: number): SessionBreakdown {
-  return { session_cm_id: 0, session_name, count, capacity: 40, utilization: (count / 40) * 100 }
+  return {
+    session_cm_id: IDS[session_name] ?? 0,
+    session_name,
+    count,
+    capacity: 40,
+    utilization: (count / 40) * 100,
+  }
 }
 
 describe('SessionDetailsTable', () => {
@@ -20,6 +39,7 @@ describe('SessionDetailsTable', () => {
         isComparing
         currentYear={2026}
         compareYear={2025}
+        lineages={LINEAGES}
       />
     )
 
@@ -44,6 +64,21 @@ describe('SessionDetailsTable', () => {
     ).toEqual(['Session A', '10', '40', '25.0%', '8', '+2'])
   })
 
+  it('shows no comparison until the lineage map has loaded', () => {
+    render(
+      <SessionDetailsTable
+        current={[s('Session A', 10)]}
+        prior={[s('Session A', 8), s('Session B', 23)]}
+        isComparing
+        currentYear={2026}
+        compareYear={2025}
+        lineages={undefined}
+      />
+    )
+
+    expect(screen.queryByText('Session B')).not.toBeInTheDocument()
+  })
+
   it('shows only current sessions and no compare columns outside compare mode', () => {
     render(
       <SessionDetailsTable
@@ -52,6 +87,7 @@ describe('SessionDetailsTable', () => {
         isComparing={false}
         currentYear={2026}
         compareYear={null}
+        lineages={LINEAGES}
       />
     )
 
@@ -71,6 +107,7 @@ describe('SessionDetailsTable', () => {
           isComparing
           currentYear={2026}
           compareYear={2025}
+          lineages={LINEAGES}
         />
       )
     const names = () =>
@@ -106,6 +143,7 @@ describe('SessionDetailsTable', () => {
           isComparing
           currentYear={2026}
           compareYear={2025}
+          lineages={LINEAGES}
         />
       )
       const total = screen.getByText('Total placements').closest('tr')!

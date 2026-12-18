@@ -41,6 +41,9 @@ def mock_repository():
     repo.fetch_persons = AsyncMock(return_value={})
     repo.fetch_sessions = AsyncMock(return_value={})
     repo.fetch_status_history = AsyncMock(return_value=[])
+    # The session lineage reads (by-session rows put a program's parts on one row); tests that need rows wire them.
+    repo.fetch_session_lineage_rows = AsyncMock(return_value=[])
+    repo.fetch_lineage_sessions = AsyncMock(return_value=[])
     return repo
 
 
@@ -1740,3 +1743,98 @@ class TestSessionResolverScope:
         family_only = await waitlist_service.calculate_waitlist(year=2026, session_types=["family"])
         assert family_only.total_waitlisted == 0
         assert family_only.by_session == []
+
+
+# ============================================================================
+# One row per program (#3550): a row counts each person once, like the summary
+# ============================================================================
+
+_ROUTE_ROWS = (
+    LineageRow(2026, 9100021, "TEEN:quest", role="part"),
+    LineageRow(2026, 9100022, "TEEN:quest", role="part"),
+)
+
+
+def _program_sessions() -> dict[int, Mock]:
+    return {
+        9100061: create_mock_session(9100061, "Session 1", 2026, "main", "2026-06-15", "2026-08-10"),
+        9100021: create_mock_session(9100021, "Quest North", 2026, "tli", "2026-06-20", "2026-07-20"),
+        9100022: create_mock_session(9100022, "Quest South", 2026, "tli", "2026-06-20", "2026-07-20"),
+        9100031: create_mock_session(9100031, "Session 2", 2026, "main", "2026-06-15", "2026-07-05"),
+        9100032: create_mock_session(
+            9100032, "AG Session 2", 2026, "ag", "2026-06-15", "2026-07-05", parent_id=9100031
+        ),
+    }
+
+
+def _wire_program(
+    mock_repository: Mock,
+    sessions: dict[int, Mock],
+    waitlisted: list[Mock],
+    enrolled: list[Mock],
+    history: tuple[Any, ...] = (),
+) -> None:
+    async def fetch_sessions(year: int, types: list[str] | None = None) -> dict[int, Mock]:
+        return {k: v for k, v in sessions.items() if v.session_type in (types or [])}
+
+    mock_repository.fetch_sessions = AsyncMock(side_effect=fetch_sessions)
+    wire_session_lineages(mock_repository, {2026: sessions}, _ROUTE_ROWS)
+    mock_repository.fetch_attendees = AsyncMock(
+        side_effect=lambda year, status_filter=None: (
+            waitlisted if status_filter == "waitlisted" else enrolled if status_filter == "enrolled" else []
+        )
+    )
+    mock_repository.fetch_status_history = AsyncMock(
+        side_effect=lambda year, old_status=None, new_statuses=None: (
+            list(history) if new_statuses == ["enrolled"] else []
+        )
+    )
+
+
+def _att(pid: int, sessions: dict[int, Mock], cm_id: int, status: str, status_id: int) -> Mock:
+    return create_mock_attendee(pid, session_cm_id=cm_id, session=sessions[cm_id], status=status, status_id=status_id)
+
+
+class TestOneRowPerProgram:
+    @pytest.mark.asyncio
+    async def test_a_person_waitlisted_in_two_parts_counts_once_on_one_row(
+        self, waitlist_service: WaitlistService, mock_repository: Mock, sample_persons: dict[int, Mock]
+    ) -> None:
+        sessions = _program_sessions()
+        waitlisted = [
+            _att(101, sessions, 9100021, "waitlisted", 8),
+            _att(101, sessions, 9100022, "waitlisted", 8),
+            _att(102, sessions, 9100022, "waitlisted", 8),
+        ]
+        enrolled = [_att(101, sessions, 9100061, "enrolled", 2)]
+        accepted = Mock()
+        accepted.person_id = 102
+        accepted.expand = {"session": sessions[9100021]}
+        accepted_again = Mock()
+        accepted_again.person_id = 102
+        accepted_again.expand = {"session": sessions[9100022]}
+        _wire_program(mock_repository, sessions, waitlisted, enrolled, history=(accepted, accepted_again))
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await waitlist_service.calculate_waitlist(year=2026, session_types=["tli"])
+
+        assert result.total_waitlisted == 2
+        rows = [
+            (s.session_cm_id, s.waitlisted, s.has_enrollment, s.no_enrollment, s.accepted, s.declined)
+            for s in result.by_session
+        ]
+        assert rows == [(9100021, 2, 1, 1, 1, 0)]
+        assert [(e.session_cm_id, e.count) for e in result.by_session[0].enrolled_in] == [(9100061, 1)]
+
+    @pytest.mark.asyncio
+    async def test_a_person_waitlisted_in_an_ag_cabin_and_its_parent_counts_once(
+        self, waitlist_service: WaitlistService, mock_repository: Mock, sample_persons: dict[int, Mock]
+    ) -> None:
+        sessions = _program_sessions()
+        waitlisted = [_att(101, sessions, 9100031, "waitlisted", 8), _att(101, sessions, 9100032, "waitlisted", 8)]
+        _wire_program(mock_repository, sessions, waitlisted, [])
+        mock_repository.fetch_persons.return_value = sample_persons
+
+        result = await waitlist_service.calculate_waitlist(year=2026, session_types=["main", "ag"])
+
+        assert [(s.session_cm_id, s.waitlisted, s.no_enrollment) for s in result.by_session] == [(9100031, 1, 1)]

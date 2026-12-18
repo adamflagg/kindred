@@ -49,6 +49,11 @@ const data = {
   ],
 }
 
+// The pages wait for the session lineage map; no comparison is drawn here, so an empty map does.
+vi.mock('../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../test/lineageFixtures')
+  return { useSessionLineages: vi.fn(() => loadedLineages()) }
+})
 vi.mock('../../hooks/useMetrics', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../hooks/useMetrics')>()),
   useRegistrationMetrics: vi.fn(() => ({ data: null, isLoading: false, error: null })),

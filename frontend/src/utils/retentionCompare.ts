@@ -13,7 +13,7 @@ import { deltaInk } from './deltaTokens'
 import { formatCount } from './numberFormat'
 import { PRIORITY_DAY_NOTE, isPriorityDayOffset, readsThroughNextDay } from './priorityDay'
 import { samePointUnavailableLine } from './samePointUnavailable'
-import { resolveSessionAlias } from './sessionAliases'
+import { slotAsked, slotOf, type SessionLineageMap } from './sessionLineage'
 import { FIRST_HISTORY_SUMMER } from './metricsTransforms'
 import { aggregateCityRetentionByRegion, REGION_DISPLAY_NAMES } from './regionUtils'
 import { regionToBarData } from './retentionTransforms'
@@ -244,8 +244,27 @@ export function withPriorCityRates<T extends RetentionRateBarItem>(
   })
 }
 
-/** Sessions pair by name through their alias group (a renamed session is the same row). */
-export const sessionPairKey = resolveSessionAlias
+/**
+ * Session rows pair through the session lineage map (`sameSessionIn`, by the bar's `id`, its
+ * cm_id): a kept id, or a lineage row linking a rename; never by name. `year` is the season this
+ * year's bars belong to, `priorYear` last year's bars'. Last year's parts of one program share a
+ * key, so `withPriorRates` pools them. A session the map does not hold, or a bar with no id, gets
+ * a key of its own and pairs with nothing.
+ */
+export function sessionPairKeys(
+  lineages: SessionLineageMap,
+  year: number,
+  priorYear: number
+): { current: PairKey; prior: PairKey } {
+  return {
+    current: (b) =>
+      (b.id != null ? slotAsked(lineages, year, Number(b.id), priorYear) : null) ??
+      `unpaired:current:${b.id ?? b.name}`,
+    prior: (b) =>
+      (b.id != null ? slotOf(lineages, priorYear, Number(b.id)) : null) ??
+      `unpaired:prior:${b.id ?? b.name}`,
+  }
+}
 
 const firstSummerYear = (b: RetentionRateBarItem) => Number(b.id ?? b.name)
 const FOLD = 'fold'

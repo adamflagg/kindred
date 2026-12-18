@@ -10,6 +10,9 @@ class TodayPriorPart(BaseModel):
 
     name: str = Field(description="The prior-year session's name")
     prior: int = Field(description="Its prior-year figure, on the same basis as the folded figure")
+    folded: bool = Field(
+        description="True for an embedded session added to the figure (#15); false for last year's matched session"
+    )
 
 
 class TodayPacePoint(BaseModel):

@@ -7,6 +7,7 @@ import { describe, it, expect, vi } from 'vitest'
 import RegistrationOverview from './RegistrationOverview'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { useSessionLineages } from '../../../hooks/useSessionLineages'
 
 const mockData = {
   year: 2026,
@@ -25,6 +26,10 @@ const mockData = {
   },
 }
 
+vi.mock('../../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../../test/lineageFixtures')
+  return { useSessionLineages: vi.fn(() => loadedLineages()) }
+})
 vi.mock('../../../hooks/useComparisonRegistrationData', () => ({
   useComparisonRegistrationData: vi.fn(() => ({
     primary: { data: mockData, isLoading: false, error: null },
@@ -158,5 +163,50 @@ describe('RegistrationOverview — one numbered note list in page order (decisio
     const notes = footNotes(container)
     expect(notes).toHaveLength(1)
     expect(notes[0]).toMatch(/^1\..*Cancelled now/)
+  })
+})
+
+describe('RegistrationOverview — pairing waits for the session lineage map (session lineages PR3)', () => {
+  const comparing = () => {
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId: null,
+      sessions: [],
+      activeSessionTypes: ['main', 'embedded', 'ag'],
+      compareYear: 2025,
+      isComparing: true,
+      durationParam: undefined,
+      filterOptions: {},
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useComparisonRegistrationData).mockReturnValue({
+      primary: { data: mockData, isLoading: false, error: null, refetch: vi.fn() },
+      comparison: { data: mockData, isLoading: false, error: null },
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+  }
+
+  it('shows the loading state, not a name-paired comparison, while the map loads', () => {
+    comparing()
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    render(<RegistrationOverview />)
+    expect(screen.getByText('Loading registration data...')).toBeInTheDocument()
+    expect(screen.queryByText('Total Cancelled', { selector: 'p' })).not.toBeInTheDocument()
+  })
+
+  it('offers Try again when the map fails to load, which refetches it', () => {
+    comparing()
+    const refetch = vi.fn()
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: new Error('timeout'),
+      refetch,
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    render(<RegistrationOverview />)
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 })

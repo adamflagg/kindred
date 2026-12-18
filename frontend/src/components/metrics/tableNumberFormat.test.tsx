@@ -8,6 +8,7 @@ import { render, screen, within } from '@testing-library/react'
 import { ComparisonSummaryTable } from './ComparisonSummaryTable'
 import { ComparisonTable } from './ComparisonTable'
 import { SessionDetailsTable } from './SessionDetailsTable'
+import { lineageMap } from '../../test/lineageFixtures'
 import { SessionBunkHeatmap } from './SessionBunkHeatmap'
 import { BunkCellTooltip } from './BunkStaffTooltip'
 import type { SessionBreakdown } from '../../types/metrics'
@@ -59,9 +60,16 @@ describe('ComparisonTable numbers', () => {
   })
 })
 
+// One kept id across both seasons: the lineage map pairs it.
+const SB_ID = 9100001
+const SB_LINEAGES = lineageMap([
+  { year: 2025, cm_id: SB_ID },
+  { year: 2026, cm_id: SB_ID },
+])
+
 function sb(name: string, count: number, capacity: number): SessionBreakdown {
   return {
-    session_cm_id: 0,
+    session_cm_id: SB_ID,
     session_name: name,
     count,
     capacity,
@@ -78,6 +86,7 @@ describe('SessionDetailsTable numbers', () => {
         isComparing
         currentYear={2026}
         compareYear={2025}
+        lineages={SB_LINEAGES}
       />
     )
     expect(rowCells('Session A')).toEqual(['Session A', '1,000', '1,500', '66.7%', '1,250', '−250'])

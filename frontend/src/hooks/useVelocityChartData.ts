@@ -341,8 +341,8 @@ export function useVelocityChartData(
   }, [dailyChartData])
 
   // Comparison year's session summaries, keyed by the current session they match
-  // (`current_session_cm_id`), falling back to the canonical name when there is no match id; several
-  // prior sessions matching one current session (a parent plus routes) are summed.
+  // (`current_session_cm_id`, the server's lineage answer; never a name); several prior sessions
+  // matching one current session (a parent plus routes) are summed.
   const priorSessionMap = useMemo(
     () => buildPriorSessionMap(data?.prior_year_session_summaries ?? [], comparisonYear),
     [data?.prior_year_session_summaries, comparisonYear]

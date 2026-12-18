@@ -41,7 +41,8 @@ import {
   GenderFallbackPairLine,
 } from '../../../components/metrics/genderIdentityNotes'
 import { genderNote, shownFallbackSeasons } from '../../../components/metrics/genderNotes'
-import { SESSION_NAME_ALIASES, resolveSessionAlias } from '../../../utils/sessionAliases'
+import { useSessionLineages } from '../../../hooks/useSessionLineages'
+import { pairSessionsOneToOne, pairedSummaryItems } from '../../../utils/sessionPairing'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import {
   buildSessionDateLookup,
@@ -50,7 +51,7 @@ import {
 } from '../../../utils/sessionUtils'
 import type { CancellationSessionBreakdown } from '../../../types/metrics'
 import { sessionName } from '../../../utils/sessionName'
-import { QueryGuard } from '../../../kit/QueryGuard'
+import { LoadError, QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
@@ -222,18 +223,58 @@ export default function CancellationAnalysis() {
     [compData, sessionDateLookup, sessionTypeLookup]
   )
 
+  // The session lineage map pairs this season's sessions with the compare year's, never by name;
+  // a comparison waits for it (`docs/reference/session-lineages.md`).
+  const lineages = useSessionLineages()
+  const lineagesNeeded = compareYear !== null
+  const seasons = useMemo(
+    () =>
+      lineages.data && compareYear !== null
+        ? { lineages: lineages.data, year: currentYear, priorYear: compareYear }
+        : null,
+    [lineages.data, currentYear, compareYear]
+  )
+  // The one compare-year row each session pairs with; rows are never added together.
+  const comparedRows = useMemo(() => {
+    if (!seasons || !primarySession || !compSessionData) return null
+    const { matches } = pairSessionsOneToOne(primarySession.sorted, compSessionData.sorted, seasons)
+    return new Map(primarySession.sorted.map((row, i) => [row, matches[i]]))
+  }, [seasons, primarySession, compSessionData])
+  const sessionSummary = useMemo(
+    () =>
+      seasons && primarySession && compSessionData
+        ? pairedSummaryItems(
+            primarySession.sorted,
+            compSessionData.sorted,
+            seasons,
+            (s) => s.total_cancelled
+          )
+        : null,
+    [seasons, primarySession, compSessionData]
+  )
+
   const primaryGrade = useMemo(() => (data ? transformCancelGradeData(data.by_grade) : []), [data])
   const compGrade = useMemo(
     () => (compData ? transformCancelGradeData(compData.by_grade) : []),
     [compData]
   )
 
+  if (lineagesNeeded && lineages.error && !isLoading && !error) {
+    return (
+      <LoadError
+        label="session pairing"
+        error={lineages.error}
+        onRetry={() => void lineages.refetch()}
+      />
+    )
+  }
+
   return (
     <QueryGuard
       onRetry={() => void refetch()}
       isPlaceholderData={busy}
       loadingLabel={String(busyYear)}
-      isLoading={isLoading}
+      isLoading={isLoading || (lineagesNeeded && lineages.isLoading)}
       error={error}
       data={data}
       label="cancellations"
@@ -514,22 +555,16 @@ export default function CancellationAnalysis() {
                     />
                   )}
                 </div>
-                {compareYear !== null && compSessionData && (
+                {compareYear !== null && sessionSummary && (
                   <ComparisonSummaryTable
                     title="Cancellations by Session Comparison"
                     sortable
                     sentiment="inverse"
                     primaryYear={currentYear}
                     compareYear={compareYear}
-                    primaryData={primarySession.sorted.map((s) => ({
-                      name: s.session_name,
-                      value: s.total_cancelled,
-                    }))}
-                    compareData={compSessionData.sorted.map((s) => ({
-                      name: s.session_name,
-                      value: s.total_cancelled,
-                    }))}
-                    aliasMap={SESSION_NAME_ALIASES}
+                    primaryData={sessionSummary.primaryData}
+                    compareData={sessionSummary.compareData}
+                    matchKey="pairKey"
                     categoryLabel="Session"
                   />
                 )}
@@ -714,15 +749,11 @@ export default function CancellationAnalysis() {
                             {isComparing &&
                               compData &&
                               (() => {
-                                const compSession = compData.by_session.find(
-                                  (s) =>
-                                    resolveSessionAlias(s.session_name) ===
-                                    resolveSessionAlias(session.session_name)
-                                )
-                                return compSession &&
-                                  compSession.session_name !== session.session_name ? (
+                                // "was" when the one match is named differently.
+                                const matched = comparedRows?.get(session)
+                                return matched && matched.session_name !== session.session_name ? (
                                   <span className="text-muted-foreground ml-1 text-xs">
-                                    (was: {compSession.session_name})
+                                    (was: {matched.session_name})
                                   </span>
                                 ) : null
                               })()}
@@ -770,19 +801,12 @@ export default function CancellationAnalysis() {
                           {isComparing &&
                             compData &&
                             (() => {
-                              const compSession = compData.by_session.find(
-                                (s) =>
-                                  resolveSessionAlias(s.session_name) ===
-                                  resolveSessionAlias(session.session_name)
-                              )
-                              const delta = compSession
-                                ? session.total_cancelled - compSession.total_cancelled
-                                : null
+                              const compTotal = comparedRows?.get(session)?.total_cancelled ?? null
+                              const delta =
+                                compTotal !== null ? session.total_cancelled - compTotal : null
                               return (
                                 <>
-                                  <td className={LOOK.tdNum}>
-                                    {formatCount(compSession?.total_cancelled)}
-                                  </td>
+                                  <td className={LOOK.tdNum}>{formatCount(compTotal)}</td>
                                   <td className={`${LOOK.tdNum} ${deltaInk(delta ?? 0, 'up-bad')}`}>
                                     {delta !== null ? formatSignedCount(delta) : '\u2014'}
                                   </td>

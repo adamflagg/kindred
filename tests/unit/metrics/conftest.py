@@ -38,6 +38,18 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             gender_identity_write_in TEXT DEFAULT ''
         );
 
+        -- Empty: every session reads by id continuity. A test that needs lineage rows builds its own.
+        CREATE TABLE session_lineages (
+            id TEXT PRIMARY KEY,
+            year INTEGER NOT NULL,
+            session_cm_id INTEGER NOT NULL,
+            lineage_key TEXT NOT NULL,
+            role TEXT NOT NULL,
+            lineage_season INTEGER DEFAULT 0,
+            note TEXT DEFAULT '',
+            reviewed_name TEXT DEFAULT ''
+        );
+
         CREATE TABLE camp_sessions (
             id TEXT PRIMARY KEY,
             cm_id INTEGER NOT NULL,

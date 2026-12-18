@@ -13,6 +13,8 @@ import toast from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
 import { useSeasonFacts, useSetSessionPrices } from '../../hooks/useSeasonFacts'
+import { useSessionLineages } from '../../hooks/useSessionLineages'
+import { LoadError } from '../../kit/QueryGuard'
 import { queryKeys, userDataOptions } from '../../utils/queryKeys'
 import { invalidateServerCaches } from '../../utils/queryClient'
 import type { ConfigRecord } from '../../types/pocketbase-types'
@@ -116,6 +118,9 @@ export function PopulateFromPreviousYear() {
   const { data: curRegDates } = useConfigByCategory('registration', currentYear)
   const { data: curGradeConfig } = useConfigByCategory('session_availability', currentYear)
   const { data: curBudgetConfig } = useConfigByCategory('budget', currentYear)
+  // Which of last year's sessions each of this year's is (`matchSessions`); the preview waits for it,
+  // and says so with Try again if it fails (never an empty preview, never pairing by name)
+  const { data: lineages, error: lineagesError, refetch: refetchLineages } = useSessionLineages()
 
   // Determine if we have prior-year data worth showing
   const hasPrevData = useMemo(() => {
@@ -134,7 +139,7 @@ export function PopulateFromPreviousYear() {
   // Build preview when expanded
   const preview = useMemo<PopulatePreview | null>(() => {
     if (!expanded) return null
-    if (!curSessions || !prevSessions) return null
+    if (!curSessions || !prevSessions || !lineages) return null
 
     // This year's destinations: a session CampMinder no longer returns is not offered config.
     const curSessionData: SessionData[] = liveOnly(curSessions).map((s) => {
@@ -157,12 +162,13 @@ export function PopulateFromPreviousYear() {
       }
     })
 
-    const matches = matchSessions(curSessionData, prevSessionData)
+    const matches = matchSessions(curSessionData, prevSessionData, lineages)
 
     // Prices live on every session, so they match over more than the summer list: last year's sessions of every
     // type (retired or not, as a source) against this year's live sessions that Manage › Registration lets take a
-    // fee (not a holder, not running or cancelled), by cm_id with the same type, then by canonical name and type.
-    // buildPreview shapes each carried row by the target's type.
+    // fee (not a holder, not running or cancelled). They pair through the same lineage map as the session match
+    // above, so a renamed session's fee follows its lineage row and never its name. buildPreview shapes each
+    // carried row by the target's type.
     const sessionData = (rows: readonly unknown[]): SessionData[] =>
       rows.map((s) => {
         const rec = s as Record<string, unknown>
@@ -181,9 +187,7 @@ export function PopulateFromPreviousYear() {
     const priceTargets = sessionData(liveOnly(curAllSessions ?? [])).filter(
       (s) => !noFeeThisYear.has(s.cm_id)
     )
-    const priceMatches = matchSessions(priceTargets, sessionData(prevAllSessions ?? []), {
-      sameTypeForId: true,
-    })
+    const priceMatches = matchSessions(priceTargets, sessionData(prevAllSessions ?? []), lineages)
 
     return buildPreview(
       matches,
@@ -206,6 +210,7 @@ export function PopulateFromPreviousYear() {
     expanded,
     curSessions,
     prevSessions,
+    lineages,
     prevRegDates,
     prevGradeConfig,
     prevBudgetConfig,
@@ -387,6 +392,14 @@ export function PopulateFromPreviousYear() {
         </p>
       )}
 
+      {expanded && !lineages && lineagesError && (
+        <LoadError
+          label="session pairing"
+          error={lineagesError}
+          onRetry={() => void refetchLineages()}
+        />
+      )}
+
       {expanded && preview && (
         <div className="mt-4 space-y-4">
           {/* Registration Dates */}
@@ -544,9 +557,9 @@ function SessionConfigRow({ item, type }: { item: PreviewSessionItem; type: 'gra
       <td className={LOOK.tdFirst}>
         {item.sessionName}
         {item.matchType === 'alias' && item.previousSessionName && (
-          <span className="text-muted-foreground ml-1 text-xs font-normal">
+          <div className="text-muted-foreground text-xs font-normal">
             (was {item.previousSessionName})
-          </span>
+          </div>
         )}
       </td>
       <td className={LOOK.td}>
@@ -604,9 +617,9 @@ function PriceRow({ item }: { item: PreviewPriceItem }) {
       <td className={LOOK.tdFirst}>
         {item.sessionName}
         {item.matchType === 'alias' && item.previousSessionName && (
-          <span className="text-muted-foreground ml-1 text-xs font-normal">
+          <div className="text-muted-foreground text-xs font-normal">
             (was {item.previousSessionName})
-          </span>
+          </div>
         )}
       </td>
       <td className={LOOK.td}>

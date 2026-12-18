@@ -289,6 +289,9 @@ class RetentionByPriorSession(BaseModel):
     """
 
     prior_session: str = Field(description="Session name from prior year")
+    session_cm_id: int | None = Field(
+        default=None, description="The session's CampMinder ID (AG folded into its parent), for lineage pairing"
+    )
     start_date: str | None = Field(default=None, description="Session start date for sorting")
     base_count: int = Field(description="Count in base year")
     returned_count: int = Field(description="Count that returned in compare year (any session)")
@@ -931,3 +934,26 @@ class DrilldownAttendee(BaseModel):
         'stored, for the CSV\'s "No longer in CampMinder since" column; "" while live. The row stays in the list, so '
         "the list still adds up to its bar, and wears no chip (owner, 2026-12-08)",
     )
+
+
+class SessionLineageEntry(BaseModel):
+    """One session's place in its lineage (``docs/reference/session-lineages.md``), for the frontend's pairing.
+
+    Two sessions are "the same session" in two seasons when their keys are equal, the other's position is the season
+    asked, and both roles are ``member`` or ``part``. The key is opaque: it is the lineage key, scoped to the session
+    type for an id lineage (an ``ID:`` lineage pairs only within one type), so equality is the whole test.
+    """
+
+    year: int = Field(description="The CampMinder season the session is filed under")
+    cm_id: int = Field(description="Session CampMinder ID")
+    key: str = Field(description="Opaque pairing key: equal keys are one lineage")
+    role: Literal["member", "part", "placeholder", "duplicate"] = Field(
+        description="member or part pair; placeholder and duplicate never pair"
+    )
+    position: int = Field(description="The season the session occupies in its lineage's chain")
+
+
+class SessionLineagesResponse(BaseModel):
+    """Every scope session of every season, resolved through the session lineage table."""
+
+    entries: list[SessionLineageEntry]

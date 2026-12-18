@@ -181,8 +181,14 @@ export default function TrendsOverview() {
   // While this season is live, its row compares with last year at the same registration day (decision 7,
   // ruling #66); the server says which basis it used, so a finished season reads final to final.
   const compareYear = currentYear - 1
-  const compareFilter = useCompareYearFilter(currentYear, compareYear, filterOptions)
-  const { data: samePointData } = useRegistrationMetrics(compareYear, {
+  // Held (year 0) while a picked session waits for the session lineage map
+  const {
+    options: compareFilter,
+    ready: compareReady,
+    pairingError,
+    retryPairing,
+  } = useCompareYearFilter(currentYear, compareYear, filterOptions)
+  const { data: samePointData } = useRegistrationMetrics(compareReady ? compareYear : 0, {
     ...compareFilter,
     samePointOf: currentYear,
   })
@@ -244,6 +250,12 @@ export default function TrendsOverview() {
         }}
       />
     )
+  }
+
+  // A picked session pairs with last year's through the session lineage map; if the map failed, say so
+  // (as Overview, Cancellations, Waitlist and Retention do) rather than compare an unmapped id
+  if (pairingError) {
+    return <LoadError label="session pairing" error={pairingError} onRetry={retryPairing} />
   }
 
   if (!data || data.years.length === 0) {

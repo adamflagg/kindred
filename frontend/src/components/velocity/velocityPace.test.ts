@@ -55,12 +55,11 @@ function prior(
   }
 }
 
-/** The page's map: matched by the current session's id, unmatched by name (useVelocityChartData). */
+/** The page's map: keyed by the current session the server matched (useVelocityChartData); unmatched left out. */
 function mapOf(summaries: PriorYearSessionSummary[]) {
-  const map = new Map<number | string, PriorYearSessionSummary>()
+  const map = new Map<number, PriorYearSessionSummary>()
   for (const s of summaries) {
     if (s.current_session_cm_id != null) map.set(s.current_session_cm_id, s)
-    else if (s.session_name) map.set(s.session_name, s)
   }
   return map
 }

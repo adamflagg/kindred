@@ -189,9 +189,9 @@ export function useRegistrationMetrics(year: number, options?: RegistrationFilte
  * @param options.years - Comma-separated years (e.g., "2021,2022,2023")
  * @param options.sessionTypes - Comma-separated session types (e.g., "main,embedded,ag")
  * @param options.sessionCmId - Filter to specific session by CampMinder ID.
- *                      The server matches it in each year by cm_id, then
- *                      alias group, then exact name, so renamed sessions
- *                      show their earlier years.
+ *                      The server finds the same session in each year
+ *                      through the session lineage table, so renamed
+ *                      sessions show their earlier years.
  */
 export function useHistoricalTrends(options?: HistoricalFilterOptions) {
   const { fetchWithAuth, isAuthLoading } = useApiWithAuth()

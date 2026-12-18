@@ -20,6 +20,7 @@ import { formatPercent } from '../../../utils/numberFormat'
 import { useCallback, useMemo } from 'react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
+import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
@@ -220,13 +221,27 @@ export default function RegistrationOverview() {
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
   const busy = isPlaceholderData || comparison?.isPlaceholderData === true
   const busyYear = isPlaceholderData || compareYear === null ? currentYear : compareYear
+  // The session lineage map pairs this season's sessions with the compare year's; a comparison
+  // waits for it rather than pairing by name.
+  const lineages = useSessionLineages()
+  const lineagesNeeded = compareYear !== null
 
-  if (isLoading) {
+  if (isLoading || (lineagesNeeded && lineages.isLoading)) {
     return <LoadingBlock variant="page">Loading registration data...</LoadingBlock>
   }
 
   if (error) {
     return <LoadError label="registration" error={error} onRetry={() => void refetch()} />
+  }
+
+  if (lineagesNeeded && lineages.error) {
+    return (
+      <LoadError
+        label="session pairing"
+        error={lineages.error}
+        onRetry={() => void lineages.refetch()}
+      />
+    )
   }
 
   if (!data) {
@@ -613,7 +628,7 @@ export default function RegistrationOverview() {
         {/* Charts Row 3: Session + Session Length (hidden when single session selected) */}
         {!selectedSessionCmId && (
           <>
-            {compareYear !== null && compData ? (
+            {compareYear !== null && compData && lineages.data ? (
               <>
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                   <HorizontalBarChart
@@ -645,6 +660,7 @@ export default function RegistrationOverview() {
                   {...buildSessionComparisonData(
                     data.by_session,
                     compData.by_session,
+                    { lineages: lineages.data, year: currentYear, priorYear: compareYear },
                     sessionDateLookup,
                     sessionTypeLookup
                   )}
@@ -929,6 +945,7 @@ export default function RegistrationOverview() {
             isComparing={isComparing}
             currentYear={currentYear}
             compareYear={compareYear}
+            lineages={lineages.data}
           />
         </Card>
 

@@ -3,11 +3,13 @@
  * (decisions 11 and 46, #3207), never hover text, and its numbers read with separators.
  */
 import { render, screen, within } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import CancellationAnalysis from './CancellationAnalysis'
 import { useComparisonCancellationData } from '../../../hooks/useComparisonCancellationData'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import type { CancellationSessionBreakdown } from '../../../types/metrics'
+import { lineageMap, loadedLineages, type LineageSpec } from '../../../test/lineageFixtures'
 
 const mockData = {
   year: 2026,
@@ -36,6 +38,11 @@ vi.mock('../../../hooks/useComparisonCancellationData', () => ({
     comparison: null,
   })),
 }))
+
+vi.mock('../../../hooks/useSessionLineages', async () => {
+  const { loadedLineages } = await import('../../../test/lineageFixtures')
+  return { useSessionLineages: vi.fn(() => loadedLineages()) }
+})
 
 vi.mock('../../../hooks/useCurrentYear', () => ({
   useCurrentYear: vi.fn(() => ({ currentYear: 2026 })),
@@ -92,7 +99,7 @@ function sessionRow(
   overrides: Partial<CancellationSessionBreakdown>
 ): CancellationSessionBreakdown {
   return {
-    session_cm_id: 1,
+    session_cm_id: 9100001,
     session_name: 'Session 1',
     total_cancelled: 1500,
     was_enrolled: 1000,
@@ -123,6 +130,15 @@ describe('CancellationAnalysis session table number format', () => {
       durationParam: undefined,
       filterOptions: {},
     } as unknown as ReturnType<typeof useMetricsSession>)
+    // The session kept its id: the id lineage pairs it with last year's.
+    vi.mocked(useSessionLineages).mockReturnValue(
+      loadedLineages(
+        lineageMap([
+          { year: 2026, cm_id: 9100001 },
+          { year: 2025, cm_id: 9100001 },
+        ])
+      ) as unknown as ReturnType<typeof useSessionLineages>
+    )
 
     render(<CancellationAnalysis />)
     const table = screen.getByText('Session Details').closest('.card-lodge') as HTMLElement
@@ -146,6 +162,159 @@ describe('CancellationAnalysis session table number format', () => {
       '2,750',
       '\u22121,250',
     ])
+  })
+})
+
+// Session lineages PR3: a session pairs with last year's through the lineage map, never by name.
+describe('CancellationAnalysis — sessions paired through the lineage map', () => {
+  afterEach(() => {
+    vi.mocked(useSessionLineages).mockReturnValue(
+      loadedLineages() as unknown as ReturnType<typeof useSessionLineages>
+    )
+  })
+  const comparingWith = (
+    current: CancellationSessionBreakdown[],
+    prior: CancellationSessionBreakdown[],
+    specs: LineageSpec[]
+  ) => {
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId: null,
+      sessions: [],
+      activeSessionTypes: ['main', 'embedded', 'ag'],
+      compareYear: 2025,
+      isComparing: true,
+      durationParam: undefined,
+      filterOptions: {},
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useComparisonCancellationData).mockReturnValue({
+      primary: { data: { ...mockData, by_session: current }, isLoading: false, error: null },
+      comparison: { data: { ...mockData, by_session: prior } },
+    } as unknown as ReturnType<typeof useComparisonCancellationData>)
+    vi.mocked(useSessionLineages).mockReturnValue(
+      loadedLineages(lineageMap(specs)) as unknown as ReturnType<typeof useSessionLineages>
+    )
+  }
+  const detailRow = (name: string) => {
+    const table = screen.getByText('Session Details').closest('.card-lodge') as HTMLElement
+    const cell = within(table).getByText(name, { exact: false, selector: 'td' })
+    return within(cell.closest('tr') as HTMLElement)
+      .getAllByRole('cell')
+      .map((c) => c.textContent)
+  }
+  const summaryRows = () => {
+    const table = screen
+      .getByText('Cancellations by Session Comparison')
+      .closest('.card-lodge') as HTMLElement
+    return within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => within(r).getAllByRole('cell')[0]?.textContent)
+  }
+
+  it('pairs a renamed session through its lineage and says what it was called', () => {
+    comparingWith(
+      [sessionRow({ session_cm_id: 9100001, session_name: 'Session A', total_cancelled: 10 })],
+      [sessionRow({ session_cm_id: 9100002, session_name: 'Session B', total_cancelled: 4 })],
+      [
+        { year: 2026, cm_id: 9100001, key: 'SUM:A' },
+        { year: 2025, cm_id: 9100002, key: 'SUM:A' },
+      ]
+    )
+    render(<CancellationAnalysis />)
+    const cells = detailRow('Session A')
+    expect(cells[0]).toBe('Session A(was: Session B)')
+    expect(cells.slice(-2)).toEqual(['4', '+6'])
+    expect(summaryRows()).toEqual(['Session A(was: Session B)'])
+  })
+
+  it('does not pair a new id with last year by name', () => {
+    comparingWith(
+      [sessionRow({ session_cm_id: 9100001, session_name: 'Session A', total_cancelled: 10 })],
+      [sessionRow({ session_cm_id: 9100002, session_name: 'Session A', total_cancelled: 4 })],
+      [
+        { year: 2026, cm_id: 9100001 },
+        { year: 2025, cm_id: 9100002 },
+      ]
+    )
+    render(<CancellationAnalysis />)
+    expect(detailRow('Session A').slice(-2)).toEqual(['\u2014', '\u2014'])
+    expect(summaryRows()).toEqual(['Session A', 'Session A'])
+  })
+
+  it("compares with one row of last year's program and never adds a second part", () => {
+    comparingWith(
+      [sessionRow({ session_cm_id: 9100001, session_name: 'Session A', total_cancelled: 10 })],
+      [
+        sessionRow({ session_cm_id: 9100002, session_name: 'Session A1', total_cancelled: 3 }),
+        sessionRow({ session_cm_id: 9100003, session_name: 'Session A2', total_cancelled: 4 }),
+      ],
+      [
+        { year: 2026, cm_id: 9100001, key: 'SUM:A', role: 'part' },
+        { year: 2025, cm_id: 9100002, key: 'SUM:A', role: 'part' },
+        { year: 2025, cm_id: 9100003, key: 'SUM:A', role: 'part' },
+      ]
+    )
+    render(<CancellationAnalysis />)
+    const cells = detailRow('Session A')
+    expect(cells[0]).toBe('Session A(was: Session A1)')
+    expect(cells.slice(-2)).toEqual(['3', '+7'])
+    expect([...summaryRows()].sort()).toEqual(['Session A(was: Session A1)', 'Session A2'])
+  })
+
+  it('shows the loading state while the lineage map loads for a comparison', () => {
+    comparingWith([sessionRow({})], [sessionRow({})], [])
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    render(<CancellationAnalysis />)
+    expect(screen.getByText('Loading cancellations data...')).toBeInTheDocument()
+    expect(screen.queryByText('Session Details')).not.toBeInTheDocument()
+  })
+
+  it('offers Try again when the lineage map fails, which refetches it', () => {
+    comparingWith([sessionRow({})], [sessionRow({})], [])
+    const refetch = vi.fn()
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: new Error('timeout'),
+      refetch,
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    render(<CancellationAnalysis />)
+    expect(screen.getByText(/Failed to load session pairing data/)).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Try again' }).click()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not wait for the lineage map with no comparison', () => {
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId: null,
+      sessions: [],
+      activeSessionTypes: ['main', 'embedded', 'ag'],
+      compareYear: null,
+      isComparing: false,
+      durationParam: undefined,
+      filterOptions: {},
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useComparisonCancellationData).mockReturnValue({
+      primary: {
+        data: { ...mockData, by_session: [sessionRow({})] },
+        isLoading: false,
+        error: null,
+      },
+      comparison: null,
+    } as unknown as ReturnType<typeof useComparisonCancellationData>)
+    vi.mocked(useSessionLineages).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      error: null,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof useSessionLineages>)
+    render(<CancellationAnalysis />)
+    expect(screen.getByText('Session Details')).toBeInTheDocument()
   })
 })
 

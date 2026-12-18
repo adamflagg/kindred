@@ -21,6 +21,7 @@ import type {
   YearMetrics,
 } from '../../types/metrics'
 import type { PriorYearSessionSummary, VelocityCurve, WeeklyDataPoint } from '../../types/velocity'
+import { lineageMap } from '../../test/lineageFixtures'
 import { expectFixture } from './fixture'
 import { tablesOf } from './tablesOf'
 
@@ -32,8 +33,27 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+// Each session keeps one id across both seasons, so the lineage map pairs it by its kept id.
+const SESSION_IDS: Record<string, number> = {
+  'Session A': 1001,
+  'Session B': 1002,
+  'Session C': 1003,
+}
+const LINEAGES = lineageMap([
+  { year: 2025, cm_id: 1001 },
+  { year: 2025, cm_id: 1002 },
+  { year: 2026, cm_id: 1001 },
+  { year: 2026, cm_id: 1003 },
+])
+
 function session(session_name: string, count: number): SessionBreakdown {
-  return { session_cm_id: 0, session_name, count, capacity: 40, utilization: (count / 40) * 100 }
+  return {
+    session_cm_id: SESSION_IDS[session_name] ?? 0,
+    session_name,
+    count,
+    capacity: 40,
+    utilization: (count / 40) * 100,
+  }
 }
 
 function year(y: number, total: number): YearMetrics {
@@ -103,6 +123,7 @@ describe('Analytics components', () => {
         isComparing
         currentYear={2026}
         compareYear={2025}
+        lineages={LINEAGES}
       />
     )
     expectFixture('table', 'session-details-table', tablesOf(container))
@@ -116,6 +137,7 @@ describe('Analytics components', () => {
         isComparing={false}
         currentYear={2026}
         compareYear={null}
+        lineages={LINEAGES}
       />
     )
     expectFixture('table', 'session-details-table-plain', tablesOf(container))

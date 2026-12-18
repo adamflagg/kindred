@@ -63,7 +63,7 @@ describe('SessionBreakdownTable', () => {
 
   const defaultProps = {
     sortedBySession: [makeSession()],
-    priorSessionMap: new Map<string, PriorYearSessionSummary>(),
+    priorSessionMap: new Map<number, PriorYearSessionSummary>(),
     columns: defaultColumns,
   }
 
@@ -101,10 +101,10 @@ describe('SessionBreakdownTable', () => {
         prior?.final_enrolled.toString() ?? 'no-prior'
     )
     const columns = [{ header: 'Prior', accessor }]
-    const session = makeSession({ session_name: 'Session 1' })
-    const priorSessionMap = new Map<string, PriorYearSessionSummary>([
+    const session = makeSession({ session_cm_id: 9100011, session_name: 'Session 1' })
+    const priorSessionMap = new Map<number, PriorYearSessionSummary>([
       [
-        'Session 1',
+        9100011,
         {
           year: 2025,
           session_name: 'Session 1',
@@ -125,31 +125,35 @@ describe('SessionBreakdownTable', () => {
     expect(screen.getByText('48')).toBeInTheDocument()
   })
 
-  it('looks the prior session up by the row session_cm_id before its name', () => {
+  it('looks the prior session up by the row session_cm_id only, never by its name', () => {
     const accessor = (_session: VelocityCurve, prior?: PriorYearSessionSummary) =>
       prior ? `prior-${prior.final_enrolled}` : 'no-prior'
-    const prior = (final_enrolled: number): PriorYearSessionSummary => ({
-      year: 2025,
-      session_name: 'Session 1',
-      session_cm_id: 1000001,
-      current_session_cm_id: 1000002,
-      enrolled_at_current_week: 40,
-      final_enrolled,
-    })
-    // Renamed this year: the name key points at a different prior row than the id match.
-    const priorSessionMap = new Map<number | string, PriorYearSessionSummary>([
-      [1000002, prior(48)],
-      ['Session 1', prior(11)],
+    const priorSessionMap = new Map<number, PriorYearSessionSummary>([
+      [
+        9100012,
+        {
+          year: 2025,
+          session_name: 'Session 1',
+          session_cm_id: 9100001,
+          current_session_cm_id: 9100012,
+          enrolled_at_current_week: 40,
+          final_enrolled: 48,
+        },
+      ],
     ])
     render(
       <SessionBreakdownTable
         {...defaultProps}
-        sortedBySession={[makeSession({ session_cm_id: 1000002, session_name: 'Session 1' })]}
+        sortedBySession={[
+          makeSession({ session_cm_id: 9100012, session_name: 'Session 2' }),
+          makeSession({ session_cm_id: 9100013, session_name: 'Session 1' }),
+        ]}
         columns={[{ header: 'Prior', accessor }]}
         priorSessionMap={priorSessionMap}
       />
     )
     expect(screen.getByText('prior-48')).toBeInTheDocument()
+    expect(screen.getByText('no-prior')).toBeInTheDocument()
   })
 
   it('shows empty message when sortedBySession is empty', () => {

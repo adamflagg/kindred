@@ -72,7 +72,7 @@ file does not stop an older build.
 | Role | Meaning |
 |------|---------|
 | `member` | The session is one position of its lineage. The default. |
-| `part` | Several sessions together are one program this season; consumers sum them. |
+| `part` | Several sessions together are one program this season; consumers count it as one program, each person once. |
 | `placeholder` | An empty shell created in advance. It asks for nothing and is never a target. |
 | `duplicate` | A second copy of a session. Same treatment as a placeholder. |
 
@@ -171,10 +171,53 @@ record that a new session is genuinely new, add a row for it with its own key.
 compares seasons goes through it: the scope of every pick-a-session page, Today's
 rows, Velocity's prior line and session summaries, Forecast's row priors, and
 Retention's pick. A pick of one `part` reaches every part at that position (a
-program in parts is one program), so several sessions can answer, and their
-figures add up. A session with no row and a new id reads as new, whatever its
-name: name matching is gone, and the audit's log WARN names the session so a row
-can be added.
+program in parts is one program), so several sessions can answer. A session with
+no row and a new id reads as new, whatever its name: name matching is gone, and
+the audit's log WARN names the session so a row can be added.
+
+**By-session rows count people, so rows are never added together.** One person
+can sit in two parts of one program, or in an AG cabin and its parent session,
+so summing two rows can count them twice. `lineage_row_map` gives every session
+the row it is shown on: the parts at one lineage position share one row (the part
+whose id carries on into the next or previous season under the same key, else
+the lowest id), and an AG cabin goes on its parent's row. Cancellations and
+Waitlist return one row per program per season and count each person once per
+row; their compare figure is the one matching row of the other season, and a
+by-session bar's list is the whole row (every part, with the AG cabins).
+
+**Moving within a row is not a cancellation** (owner ruling: "moving within TLI
+does not count as a cancel"). A person counts as cancelled on a row only when they
+hold no enrolled record on any of its sessions, and they leave it on their last
+cancellation there: someone who moves from the parent to a route, or from an AG
+cabin to its parent, and stays is not cancelled on that row. The page's Total
+Cancelled card still counts every cancelled person, as before; only the rows (and
+a bar's list) apply this. Velocity folds every season it reads the same way: each
+person is one stretch per row, from their earliest registration on any of its
+sessions to their last cancellation there, and only when they end with no enrolled
+record on it. So its prior line, session summaries (one per current row), current
+by-session table and cancellation curve all count people who left. A season
+Velocity reads from stored weekly snapshots has only counts, so its parts still
+add there, and its cancellation curve still counts a move within the program.
+
+**The frontend** pairs seasons through the same table, served by
+`GET /api/metrics/session-lineages` (signed-in staff, like every metrics page):
+one entry per session, `{year, cm_id, key, role, position}`, in the resolver's
+order, never the row's note or reviewed name. The server computes each key and
+position, so there is no TypeScript copy of the rule; `useSessionLineages` and
+`utils/sessionLineage.ts` only compare them. Overview's session comparison,
+Cancellations and Waitlist with Compare on, Retention's session bars, a stale
+`?session=` link and Admin › Populate from previous year read it (its session
+fees pair through the same map as its grades and goals, over every type);
+Velocity and Today read the server's own match. Cancellations and Waitlist pair one-to-one
+(`pairSessionsOneToOne`): a row takes at most one row of the compare season, and
+a second one stays its own row, marked GONE. Velocity keeps one prior summary per
+current row and never adds two. While it loads, a page shows its loading
+state; if it fails, an error line with Try again. Nothing falls back to names.
+
+The answer is cached, as metric responses are (the API's in-memory metrics cache,
+two hours), and nothing clears that cache when the table changes. Today the
+table changes only when PocketBase boots; `POST /api/metrics/cache/invalidate`
+clears it at once. An editable table would need each edit to clear it.
 
 ## Checking the file
 

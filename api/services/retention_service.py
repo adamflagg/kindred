@@ -720,6 +720,7 @@ class RetentionService:
             result.append(
                 RetentionByPriorSession(
                     prior_session=session_name,
+                    session_cm_id=out_sid,
                     start_date=getattr(session, "start_date", None),
                     base_count=base_count,
                     returned_count=returned_count,

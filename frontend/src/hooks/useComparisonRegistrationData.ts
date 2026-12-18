@@ -24,9 +24,10 @@ export function useComparisonRegistrationData(
 
   // Pass 0 to disable the query when not comparing (enabled: year > 0)
   // The picked session's id belongs to the primary year; map it onto the compare year
-  const compareOptions = useCompareYearFilter(primaryYear, compareYear, options)
+  // Held (year 0) while a picked session waits for the session lineage map
+  const { options: compareOptions, ready } = useCompareYearFilter(primaryYear, compareYear, options)
   const comparison = useRegistrationMetrics(
-    compareYear ?? 0,
+    ready ? (compareYear ?? 0) : 0,
     samePoint === 'allYear'
       ? { ...compareOptions, samePointOf: primaryYear, samePointAllYear: true }
       : samePoint
