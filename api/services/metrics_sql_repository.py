@@ -7,6 +7,7 @@ service-layer code expects.
 
 import json
 import sqlite3
+from decimal import Decimal
 from itertools import batched
 from types import SimpleNamespace
 from typing import Any
@@ -782,6 +783,7 @@ class MetricsSQLRepository:
                 continue
             if not isinstance(parsed, dict):
                 continue
+            parsed = {k: v for k, v in parsed.items() if k != "session_fee"}  # stale; the price is on camp_sessions
             if key.startswith("session_"):
                 try:
                     result[int(key.replace("session_", ""))] = parsed
@@ -792,6 +794,12 @@ class MetricsSQLRepository:
                 if teen_key is not None:
                     result[teen_key] = parsed
         return result
+
+    async def fetch_session_prices(self, year: int) -> dict[int, Decimal]:
+        """The price of each priced session of the year, keyed by cm_id (#3048). A 0 is PocketBase's blank number
+        ("no price entered"), so that session is absent."""
+        rows = self._query("SELECT cm_id, price FROM camp_sessions WHERE year = ? AND price > 0", (year,))
+        return {int(r["cm_id"]): Decimal(str(r["price"])) for r in rows}
 
     # ------------------------------------------------------------------
     # 15. fetch_available_snapshot_dates

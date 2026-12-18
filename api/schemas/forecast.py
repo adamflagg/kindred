@@ -20,7 +20,7 @@ class SessionForecast(BaseModel):
     session_name: str = Field(description="Session display name")
     session_type: str = Field(description="main, embedded, ag")
     participant_goal: int | None = Field(None, description="Target enrollment from budget config")
-    session_fee: float | None = Field(None, description="Per-participant fee from budget config")
+    price: float | None = Field(None, description="Per-participant price from the session record")
     enrolled: int = Field(description="Current enrolled count")
     waitlisted: int | None = Field(
         description="Current waitlist count; None in week mode (a past waitlist cannot be rebuilt)"

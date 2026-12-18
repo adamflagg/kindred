@@ -7,6 +7,7 @@ Covers BOTH repositories (METRICS_SQL_ENABLED defaults to true → SQL repo is l
 
 import json
 import sqlite3
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
@@ -33,8 +34,10 @@ async def test_pb_repo_parses_session_and_type_keys():
     result = await repo.fetch_budget_config(2026)
 
     assert result[9235404]["participant_goal"] == 200  # int key retained
-    assert result["type:scit"] == {"participant_goal": 50, "session_fee": 1500}
-    assert result["type:tli"]["session_fee"] == 2000
+    # The stored row may still carry a stale session_fee; it is never handed on (#3048).
+    assert result["type:scit"] == {"participant_goal": 50}
+    assert "session_fee" not in result["type:tli"]
+    assert "session_fee" not in result[9235404]
 
 
 @pytest.mark.asyncio
@@ -75,8 +78,10 @@ async def test_sql_repo_parses_session_and_type_keys():
     result = await repo.fetch_budget_config(2026)
 
     assert result[9235404]["participant_goal"] == 200
-    assert result["type:scit"] == {"participant_goal": 50, "session_fee": 1500}
-    assert result["type:tli"]["session_fee"] == 2000
+    # The stored row may still carry a stale session_fee; it is never handed on (#3048).
+    assert result["type:scit"] == {"participant_goal": 50}
+    assert "session_fee" not in result["type:tli"]
+    assert "session_fee" not in result[9235404]
 
 
 @pytest.mark.asyncio
@@ -84,3 +89,17 @@ async def test_sql_repo_ignores_malformed_keys():
     conn = _sql_conn_with_budget([("bogus_key", {"x": 1}), ("type_", {"x": 2}), ("session_NaN", {"x": 3})])
     repo = MetricsSQLRepository(conn)
     assert await repo.fetch_budget_config(2026) == {}
+
+
+@pytest.mark.asyncio
+async def test_pb_repo_fetch_session_prices_skips_blank_zero():
+    pb = MagicMock()
+    pb.collection.return_value.get_full_list.return_value = [
+        SimpleNamespace(cm_id=1001, price=6695),
+        SimpleNamespace(cm_id=1002, price=0),
+        SimpleNamespace(cm_id=1003, price=None),
+        SimpleNamespace(cm_id=1004),
+    ]
+    result = await MetricsRepository(pb).fetch_session_prices(2026)
+
+    assert result == {1001: Decimal(6695)}

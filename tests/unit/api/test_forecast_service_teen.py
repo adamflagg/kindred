@@ -7,6 +7,7 @@ single-session drill-down emit no teen rows, so they're absent from both the
 rows and the total in those modes.
 """
 
+from decimal import Decimal
 from unittest.mock import AsyncMock
 
 import pytest
@@ -21,6 +22,7 @@ def repo():
     r.fetch_sessions = AsyncMock(return_value={})
     r.fetch_attendees = AsyncMock(return_value=[])
     r.fetch_budget_config = AsyncMock(return_value={})
+    r.fetch_session_prices = AsyncMock(return_value={})
     r.fetch_registration_dates = AsyncMock(return_value={})
     return r
 
@@ -81,8 +83,8 @@ async def test_scit_row_sums_cit_and_sit(service, repo):
         _summer_sessions(),
         _enrolled(),
         {
-            "type:scit": {"participant_goal": 50, "session_fee": 1500},
-            "type:tli": {"participant_goal": 40, "session_fee": 2000},
+            "type:scit": {"participant_goal": 50},
+            "type:tli": {"participant_goal": 40},
         },
     )
 
@@ -96,7 +98,6 @@ async def test_scit_row_sums_cit_and_sit(service, repo):
     assert by_type["scit"].enrolled == 3  # 2 CIT + 1 SIT
     assert by_type["scit"].session_cm_id == 0
     assert by_type["scit"].participant_goal == 50
-    assert by_type["scit"].session_fee == 1500
 
     assert by_type["tli"].session_name == "TLI"
     assert by_type["tli"].enrolled == 3
@@ -261,3 +262,42 @@ async def test_teen_rows_carry_prior_by_type(service, repo):
     assert by_type["tli"].prior_year_count == 5
     assert by_type["scit"].two_year_prior_count is None
     assert result.section_priors["teen"].prior_year_count == 11
+
+
+@pytest.mark.asyncio
+async def test_a_teen_program_with_one_shared_price(service, repo):
+    _wire(service.repository, _summer_sessions(), _enrolled(), {"type:scit": {"participant_goal": 50}})
+    repo.fetch_session_prices.return_value = {1236361: Decimal(1800), 1236368: Decimal(1800)}
+
+    result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
+    scit = next(s for s in result.sessions if s.session_type == "scit")
+
+    assert scit.price == 1800.0
+    assert scit.budget_revenue == 50 * 1800.0
+    assert scit.actual_revenue == 3 * 1800.0  # 2 CIT + 1 SIT
+
+
+@pytest.mark.asyncio
+async def test_a_teen_program_with_differing_prices_has_no_budget_revenue(service, repo):
+    _wire(service.repository, _summer_sessions(), _enrolled(), {"type:scit": {"participant_goal": 50}})
+    repo.fetch_session_prices.return_value = {1236361: Decimal(1800), 1236368: Decimal(2000)}
+
+    result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
+    scit = next(s for s in result.sessions if s.session_type == "scit")
+
+    assert scit.price is None
+    assert scit.budget_revenue is None
+    assert scit.actual_revenue == 2 * 1800.0 + 1 * 2000.0
+
+
+@pytest.mark.asyncio
+async def test_a_teen_program_with_one_blank_price_has_no_budget_revenue(service, repo):
+    _wire(service.repository, _summer_sessions(), _enrolled(), {"type:scit": {"participant_goal": 50}})
+    repo.fetch_session_prices.return_value = {1236361: Decimal(1800)}  # the SIT session has no price
+
+    result = await service.calculate_forecast(year=2026, session_types=["main", "scit", "tli"])
+    scit = next(s for s in result.sessions if s.session_type == "scit")
+
+    assert scit.price is None
+    assert scit.budget_revenue is None
+    assert scit.actual_revenue == 2 * 1800.0
