@@ -116,12 +116,18 @@ function anchor(el: Element | null | undefined): string {
   return normalisedOuterHtml(el)
 }
 
+// The upload chip's title is a local clock time, and the fixtures were written in
+// Pacific time: pin the zone so a UTC runner (CI) renders the same string.
+const originalTz = process.env['TZ']
 beforeAll(() => {
+  process.env['TZ'] = 'America/Los_Angeles'
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-10-15T23:12:00Z'))
 })
 afterAll(() => {
   vi.useRealTimers()
+  if (originalTz === undefined) delete process.env['TZ']
+  else process.env['TZ'] = originalTz
 })
 
 describe('plan 10 capture: app bar and secondary bar', () => {
