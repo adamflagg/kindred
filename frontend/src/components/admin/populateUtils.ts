@@ -14,6 +14,8 @@ export interface SessionData {
   name: string
   session_type: string
   year: number
+  /** An AG session's parent (a cm_id of the same year); absent on every other session. */
+  parent_id?: number | null
 }
 
 export interface ConfigRecordLike {
@@ -292,7 +294,42 @@ export function matchSessions(
       : { currentSession: cur, previousSession: null, matchType: 'unmatched' }
   })
 
-  return [...exact, ...others]
+  // An AG session no id twin paired takes last year's AG under its PARENT's match, the forecast's rule for a lone AG
+  // row (`_resolve_ag_priors`, api/services/forecast_service.py): the parent pairs through the lineage map or its
+  // kept id, and the AG is then last year's AG under that parent. The forecast sums several last-year AG cabins for a
+  // lone row and hands the remainder to the first of several siblings; a pairing carries ONE row's grades and goals,
+  // so where it would have to guess (more than one candidate, or more than one unpaired sibling) the AG stays
+  // unmatched.
+  const paired = [...exact, ...others]
+  const parentPrev = new Map<number, SessionData>()
+  for (const m of paired) {
+    if (m.previousSession && m.currentSession.session_type !== 'ag') {
+      parentPrev.set(m.currentSession.cm_id, m.previousSession)
+    }
+  }
+  const lone = (m: SessionMatch) =>
+    m.matchType === 'unmatched' &&
+    m.currentSession.session_type === 'ag' &&
+    typeof m.currentSession.parent_id === 'number'
+  const unpairedPerParent = new Map<number, number>()
+  for (const m of paired) {
+    if (lone(m)) {
+      const parent = m.currentSession.parent_id as number
+      unpairedPerParent.set(parent, (unpairedPerParent.get(parent) ?? 0) + 1)
+    }
+  }
+  return paired.map((m) => {
+    if (!lone(m)) return m
+    const parentId = m.currentSession.parent_id as number
+    const prevParent = parentPrev.get(parentId)
+    if (!prevParent || unpairedPerParent.get(parentId) !== 1) return m
+    const candidates = previousSessions.filter(
+      (p) => !used.has(p) && p.session_type === 'ag' && p.parent_id === prevParent.cm_id
+    )
+    if (candidates.length !== 1) return m
+    used.add(candidates[0]!)
+    return { currentSession: m.currentSession, previousSession: candidates[0]!, matchType: 'alias' }
+  })
 }
 
 // ── shiftDateByOneYear ───────────────────────────────────────────────

@@ -181,6 +181,103 @@ describe('matchSessions', () => {
     expect(matchSessions(current, previous, mapOf([]))[0]!.matchType).toBe('unmatched')
   })
 
+  describe("a lone AG session pairs under its parent's match", () => {
+    const ag = (cm_id: number, parent_id: number | null, year: number, name = `AG ${cm_id}`) => ({
+      ...makeSession(cm_id, name, 'ag', year),
+      parent_id,
+    })
+    const nonAg = (list: SessionData[]) => list.filter((s) => s.session_type !== 'ag')
+
+    it("pairs it with last year's AG of the parent matched by id", () => {
+      const current = [makeSession(9100001, 'Session A', 'main', 2026), ag(9100501, 9100001, 2026)]
+      const previous = [makeSession(9100001, 'Session A', 'main', 2025), ag(9100401, 9100001, 2025)]
+
+      const result = matchSessions(current, previous, mapOf(nonAg([...current, ...previous])))
+      const agMatch = result.find((m) => m.currentSession.cm_id === 9100501)!
+
+      expect(agMatch.previousSession?.cm_id).toBe(9100401)
+      expect(agMatch.matchType).toBe('alias')
+    })
+
+    it('pairs it when the parent matched through the lineage under a new id', () => {
+      const current = [makeSession(9100002, 'Session B', 'main', 2026), ag(9100502, 9100002, 2026)]
+      const previous = [makeSession(9100003, 'Session B', 'main', 2025), ag(9100402, 9100003, 2025)]
+      const lineages = mapOf(
+        [],
+        [
+          { year: 2025, cm_id: 9100003, key: 'SUM:B' },
+          { year: 2026, cm_id: 9100002, key: 'SUM:B' },
+        ]
+      )
+
+      const result = matchSessions(current, previous, lineages)
+      const parent = result.find((m) => m.currentSession.cm_id === 9100002)!
+      const agMatch = result.find((m) => m.currentSession.cm_id === 9100502)!
+
+      expect(parent.previousSession?.cm_id).toBe(9100003)
+      expect(agMatch.previousSession?.cm_id).toBe(9100402)
+    })
+
+    it('leaves it unmatched when its parent has no match', () => {
+      const current = [makeSession(9100004, 'Session C', 'main', 2026), ag(9100503, 9100004, 2026)]
+      const previous = [makeSession(9100005, 'Session D', 'main', 2025), ag(9100403, 9100005, 2025)]
+
+      const result = matchSessions(current, previous, mapOf(nonAg([...current, ...previous])))
+
+      expect(result.find((m) => m.currentSession.cm_id === 9100503)!.matchType).toBe('unmatched')
+    })
+
+    it("leaves it unmatched when last year's parent had two AG sessions (ambiguous)", () => {
+      const current = [makeSession(9100001, 'Session A', 'main', 2026), ag(9100501, 9100001, 2026)]
+      const previous = [
+        makeSession(9100001, 'Session A', 'main', 2025),
+        ag(9100401, 9100001, 2025),
+        ag(9100402, 9100001, 2025),
+      ]
+
+      const result = matchSessions(current, previous, mapOf(nonAg([...current, ...previous])))
+
+      expect(result.find((m) => m.currentSession.cm_id === 9100501)!.matchType).toBe('unmatched')
+    })
+
+    it('leaves two lone-less siblings unmatched rather than guess which takes the one prior', () => {
+      const current = [
+        makeSession(9100001, 'Session A', 'main', 2026),
+        ag(9100501, 9100001, 2026),
+        ag(9100502, 9100001, 2026),
+      ]
+      const previous = [makeSession(9100001, 'Session A', 'main', 2025), ag(9100401, 9100001, 2025)]
+
+      const result = matchSessions(current, previous, mapOf(nonAg([...current, ...previous])))
+
+      expect(result.filter((m) => m.matchType === 'unmatched')).toHaveLength(2)
+    })
+
+    it('does not take an AG that already paired by id', () => {
+      const current = [
+        makeSession(9100001, 'Session A', 'main', 2026),
+        ag(9100401, 9100001, 2026),
+        ag(9100501, 9100001, 2026),
+      ]
+      const previous = [makeSession(9100001, 'Session A', 'main', 2025), ag(9100401, 9100001, 2025)]
+
+      const result = matchSessions(current, previous, mapOf(nonAg([...current, ...previous])))
+
+      expect(result.find((m) => m.currentSession.cm_id === 9100401)!.matchType).toBe('cm_id')
+      expect(result.find((m) => m.currentSession.cm_id === 9100501)!.matchType).toBe('unmatched')
+    })
+
+    it('drops the summary unmatched count by the paired AG', () => {
+      const current = [makeSession(9100001, 'Session A', 'main', 2026), ag(9100501, 9100001, 2026)]
+      const previous = [makeSession(9100001, 'Session A', 'main', 2025), ag(9100401, 9100001, 2025)]
+      const matches = matchSessions(current, previous, mapOf(nonAg([...current, ...previous])))
+
+      const preview = buildPreview(matches, [], [], [], [], [], [], 2026)
+
+      expect(preview.summary.unmatchedSessions).toBe(0)
+    })
+  })
+
   it('handles empty current sessions', () => {
     const result = matchSessions([], [makeSession(9100001, 'Session A', 'main', 2025)], mapOf([]))
     expect(result).toHaveLength(0)

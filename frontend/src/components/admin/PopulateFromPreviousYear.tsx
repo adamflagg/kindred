@@ -154,6 +154,7 @@ export function PopulateFromPreviousYear() {
         name: rec['name'] as string,
         session_type: rec['session_type'] as string,
         year: rec['year'] as number,
+        parent_id: (rec['parent_id'] as number | null | undefined) ?? null,
       }
     })
 
@@ -164,6 +165,7 @@ export function PopulateFromPreviousYear() {
         name: rec['name'] as string,
         session_type: rec['session_type'] as string,
         year: rec['year'] as number,
+        parent_id: (rec['parent_id'] as number | null | undefined) ?? null,
       }
     })
 
