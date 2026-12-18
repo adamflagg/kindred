@@ -92,7 +92,7 @@ import { buildCamperAlerts } from '../utils/camperAlertUtils'
 import { useBunkRequestContext } from '../hooks'
 import { queryKeys } from '../utils/queryKeys'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
-import { ErrorPanel, LoadingBlock, SpinnerRing, StateLine } from '../kit/States'
+import { EmptyPanel, ErrorPanel, LoadingBlock, SpinnerRing, StateLine } from '../kit/States'
 
 // Panel-augmented bunk request: extends the PB `BunkRequestsResponse` (the
 // shape `BunkRequestRow` consumes) with the same `requestedPersonName`
@@ -841,9 +841,7 @@ export default function CamperDetailsPanel({
   // Not found state
   if (!camper) {
     return embedded ? (
-      <div className="card-lodge p-6">
-        <div className="text-muted-foreground text-center">Camper not found</div>
-      </div>
+      <EmptyPanel variant="camper" title="Camper not found" />
     ) : (
       <SlideOverFrame
         layout="padded"
@@ -852,7 +850,9 @@ export default function CamperDetailsPanel({
         onClose={handleClose}
         onAnimationEnd={handleAnimationEnd}
       >
-        <div className="text-muted-foreground text-center">Camper not found</div>
+        <StateLine tone="muted" as="div" className="text-center">
+          Camper not found
+        </StateLine>
       </SlideOverFrame>
     )
   }

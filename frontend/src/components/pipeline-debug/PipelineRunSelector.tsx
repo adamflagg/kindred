@@ -10,7 +10,7 @@ import { formatDateLook } from '../../kit/dateFormats'
 import { Pin, PinOff } from 'lucide-react'
 import type { PipelineRun } from './types'
 import { Chip } from '../../kit/Chip'
-import { Spinner } from '../../kit/States'
+import { EmptyPanel, Spinner } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Card } from '../../kit/CardSurface'
 
@@ -43,11 +43,10 @@ export function PipelineRunSelector({
 
   if (runs.length === 0) {
     return (
-      <div className="card-lodge bg-parchment-100/30 dark:bg-bark-900/20 p-4 text-center">
-        <p className="text-muted-foreground text-sm">
-          No pipeline runs found. Process requests with trace collection enabled to generate runs.
-        </p>
-      </div>
+      <EmptyPanel
+        variant="debugRuns"
+        title="No pipeline runs found. Process requests with trace collection enabled to generate runs."
+      />
     )
   }
 

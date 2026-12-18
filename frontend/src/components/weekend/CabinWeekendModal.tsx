@@ -20,6 +20,7 @@ import { LABEL } from '../admin/lodging/lodgingStyles'
 import { SessionAttributionRow } from '../admin/lodging/SessionAttributionRow'
 import { partyFamilyLabel } from './householdIdentity'
 import { Modal } from '../../kit/Modal'
+import { StateLine } from '../../kit/States'
 import { Chip } from '../../kit/Chip'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
@@ -120,9 +121,9 @@ export function CabinWeekendModal({
         </p>
 
         {here.length === 0 ? (
-          <p className="text-muted-foreground py-8 text-center text-sm">
+          <StateLine tone="mutedSm" className="py-8 text-center">
             Nothing waiting on this weekend.
-          </p>
+          </StateLine>
         ) : (
           <div className="flex flex-col gap-4">
             {here.map((item) => {

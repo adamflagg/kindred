@@ -4,6 +4,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import clsx from 'clsx'
 import type { Camper } from '../types/app-types'
 import CamperCard from './CamperCard'
+import { StateLine } from '../kit/States'
 import { useBunkRequestsFromContext } from '../hooks'
 import { getDisplayAgeForYear } from '../utils/displayAge'
 import { useYear } from '../hooks/useCurrentYear'
@@ -56,7 +57,9 @@ export default function UnassignedCampers({
         )}
       >
         {campers.length === 0 ? (
-          <p className="text-muted-foreground py-8 text-center">All campers are assigned! 🎉</p>
+          <StateLine tone="muted" className="py-8 text-center">
+            All campers are assigned! 🎉
+          </StateLine>
         ) : (
           <div className="space-y-2">
             <SortableContext

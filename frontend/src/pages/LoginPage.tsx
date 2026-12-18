@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../contexts/AuthContext'
 import { getAuthMethods } from '../lib/pocketbase'
 import { LogIn, Trees, Mountain } from 'lucide-react'
-import { ErrorPanel, Spinner } from '../kit/States'
+import { ErrorPanel, Spinner, StateLine } from '../kit/States'
 import { BrandedLogo } from '../components/BrandedLogo'
 import { getCampName, getPageDescription, getSsoDisplayName } from '../config/branding'
 import { Card } from '../kit/CardSurface'
@@ -190,10 +190,10 @@ const LoginPage = () => {
               <div className="space-y-4">
                 {providers.length === 0 ? (
                   <div className="py-4 text-center">
-                    <p className="text-muted-foreground mb-2">
+                    <StateLine tone="muted" className="mb-2">
                       No authentication providers configured.
-                    </p>
-                    <p className="text-muted-foreground text-sm">Contact your administrator.</p>
+                    </StateLine>
+                    <StateLine tone="mutedSm">Contact your administrator.</StateLine>
                   </div>
                 ) : (
                   <div className="space-y-3">

@@ -6,6 +6,7 @@ import { extractSortKey } from '../utils/bunkNaming'
 import { DialogFrame } from '../kit/DialogFrame'
 import { Radio } from '../kit/Checkbox'
 import { BUTTON_LOOK } from '../kit/buttonLooks'
+import { StateLine } from '../kit/States'
 
 interface BunkSwapModalProps {
   source: BunkWithCampers
@@ -63,9 +64,9 @@ export default function BunkSwapModal({
       </div>
 
       {candidates.length === 0 ? (
-        <p className="text-muted-foreground py-6 text-center text-sm">
+        <StateLine tone="mutedSm" className="py-6 text-center">
           No eligible bunks in this session
-        </p>
+        </StateLine>
       ) : (
         <div role="radiogroup" className="space-y-1">
           {candidates.map((b) => {

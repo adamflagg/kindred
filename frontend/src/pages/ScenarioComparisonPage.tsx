@@ -65,7 +65,7 @@ import { IconTile, ScoreFigure, ScorePanel } from '../kit/Tiles'
 import type { Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildMovedRows, MOVED_CSV_HEADERS } from '../utils/csvExportHelpers'
-import { SpinnerRing, StateLine } from '../kit/States'
+import { EmptyPanel, SpinnerRing, StateLine } from '../kit/States'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { Chip } from '../kit/Chip'
 import { Card, MovePill } from '../kit/CardSurface'
@@ -909,18 +909,17 @@ export default function ScenarioComparisonPage() {
       <main className="container mx-auto px-4 py-6">
         {!isReady ? (
           /* Empty state */
-          <div className="card-lodge p-12 text-center">
-            <div className="bg-forest-100 dark:bg-forest-900/30 mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full">
-              <GitCompare className="text-forest-500 h-10 w-10" />
-            </div>
-            <h2 className="font-display text-foreground mb-3 text-2xl font-bold">
-              Select Two Scenarios to Compare
-            </h2>
-            <p className="text-muted-foreground mx-auto max-w-md">
-              Choose a "before" and "after" scenario above to see what changed. You can compare
-              production data with any draft scenario.
-            </p>
-          </div>
+          <EmptyPanel
+            variant="compare"
+            icon={GitCompare}
+            title="Select Two Scenarios to Compare"
+            detail={
+              <>
+                Choose a "before" and "after" scenario above to see what changed. You can compare
+                production data with any draft scenario.
+              </>
+            }
+          />
         ) : (
           <>
             {/* Enrolled-attendee lookup failed: counts fall back to unfiltered,
@@ -1159,9 +1158,9 @@ export default function ScenarioComparisonPage() {
                 {filteredChanges.moved.length === 0 &&
                   filteredChanges.newlyAssigned.length === 0 &&
                   filteredChanges.newlyUnassigned.length === 0 && (
-                    <div className="text-muted-foreground p-8 text-center">
+                    <StateLine tone="muted" as="div" className="p-8 text-center">
                       No changes to display
-                    </div>
+                    </StateLine>
                   )}
               </Card>
             )}
