@@ -23,13 +23,8 @@ const ROWS: ReadonlyArray<readonly [ToolbarRowVariant, readonly string[]]> = [
       'flex items-center justify-between gap-4',
     ],
   ],
-  [
-    'heroBand',
-    [
-      'from-forest-700 to-forest-800 rounded-xl bg-gradient-to-r px-6 py-5',
-      'flex flex-col gap-3 sm:flex-row sm:items-center',
-    ],
-  ],
+  // one level: the gradient frame is kit PageBandFrame's (page-head.band-frame), not restated here
+  ['heroBand', ['flex flex-col gap-3 sm:flex-row sm:items-center']],
   [
     'areaBand',
     ['border-border/50 border-b py-2.5', 'flex flex-wrap items-center justify-between gap-4'],

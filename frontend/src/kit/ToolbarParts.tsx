@@ -50,10 +50,8 @@ const TOOLBAR_ROWS: Record<ToolbarRowVariant, readonly string[]> = {
     'mx-auto max-w-7xl px-4 py-3 sm:px-6',
     'flex items-center justify-between gap-4',
   ],
-  heroBand: [
-    'from-forest-700 to-forest-800 rounded-xl bg-gradient-to-r px-6 py-5',
-    'flex flex-col gap-3 sm:flex-row sm:items-center',
-  ],
+  // the inner row only: the gradient frame is kit PageBandFrame's, used around this row
+  heroBand: ['flex flex-col gap-3 sm:flex-row sm:items-center'],
   areaBand: [
     'border-border/50 border-b py-2.5',
     'flex flex-wrap items-center justify-between gap-4',

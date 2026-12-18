@@ -70,8 +70,8 @@ const ROWS: ReadonlyArray<
   [
     'heroBand',
     ['frontend/src/components/CampersView.tsx', 'frontend/src/components/AllCampersView.tsx'],
-    [],
-    'Campers hero band: forest gradient, search and filters in a column then a row',
+    ['page-head.band-frame'],
+    'Campers hero band row inside PageBandFrame: search and filters in a column then a row',
   ],
   [
     'areaBand',
