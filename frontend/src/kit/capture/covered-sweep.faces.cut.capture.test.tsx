@@ -3,7 +3,7 @@
 // RequestsGrid.test.tsx and AuditLogTab.test.tsx.
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { describe, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, it, vi } from 'vitest'
 
 import { AuditLogTab } from '../../components/admin/audit/AuditLogTab'
 import { GRID_ROWS } from '../../components/camperships/requests/gridFixtures'
@@ -43,6 +43,16 @@ const LONG = 'Registration opens for every returning family ahead of the general
 )
 
 describe('cut capture 12b and type capture 12b', () => {
+  // The audit row prints a local time; pin the zone so the fixture is the same on a UTC runner.
+  const originalTz = process.env['TZ']
+  beforeAll(() => {
+    process.env['TZ'] = 'America/Los_Angeles'
+  })
+  afterAll(() => {
+    if (originalTz === undefined) delete process.env['TZ']
+    else process.env['TZ'] = originalTz
+  })
+
   it('cut: RequestsGrid.tsx:254 session cell', () => {
     const view = requestView('all')
     render(
