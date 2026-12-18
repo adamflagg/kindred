@@ -3,8 +3,8 @@
  * Displays avatar, name, quick stats bar, and CampMinder link
  */
 import { InitialTile } from '../../kit/Avatar'
-import { Link } from 'react-router'
-import { ArrowLeft, ExternalLink, MapPin, Calendar, Home, TreePine } from 'lucide-react'
+import { RecordHero, RecordHeroFact, RecordHeroLine } from '../../kit/RecordHero'
+import { ExternalLink, MapPin, Calendar, Home, TreePine } from 'lucide-react'
 import { CampMinderIcon } from '../icons'
 import { RetiredMark } from '../../kit/RetiredMark'
 import { NOT_IN_CAMPMINDER } from '../../kit/words'
@@ -60,147 +60,110 @@ export function HeroHeader({
   const isSingleQuest = isQuestSessionType(camper.expand?.session?.session_type)
   const gradeLabel = formatGradeName(camper.grade_name, 'long')
   return (
-    <div className="from-forest-700 via-forest-800 to-forest-900 shadow-lodge-lg overflow-hidden rounded-2xl bg-gradient-to-br">
-      {/* Back link */}
-      <div className="px-6 pt-5">
-        <Link
-          to="/campers"
-          className="text-forest-200 inline-flex items-center gap-1.5 text-sm font-medium transition-colors hover:text-white"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to All Campers
-        </Link>
-      </div>
-
-      {/* Main hero content */}
-      <div className="px-6 pt-4 pb-6">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          {/* Avatar */}
-          <InitialTile size="hero" toneClass={getAvatarColor(camper.gender)}>
-            {getInitial(camper.first_name ?? '')}
-          </InitialTile>
-
-          {/* Name and details */}
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl lg:text-4xl">
-                {camper.first_name} {camper.last_name}
-              </h1>
-              <StatusBadge status={camper.attendee_status} />
-            </div>
-            {camper.preferred_name &&
-              camper.preferred_name.replace(/^["']|["']$/g, '') !== camper.first_name && (
-                <p className="text-forest-200 mt-0.5 text-lg">
-                  Goes by "{camper.preferred_name.replace(/^["']|["']$/g, '')}"
-                </p>
-              )}
-            <p className="text-forest-100 mt-2 text-base sm:text-lg">
-              {formatGenderFull(camper.gender)} • {pronouns} •{' '}
-              {formatAge(
-                getDisplayAgeForYear(
-                  camper,
-                  currentYear,
-                  // No board session in context: a past year reads the age at
-                  // the earliest enrolled session start (ruling 2026-09-24).
-                  earliestSessionStart((enrolledCampers ?? []).map((c) => c.expand?.session))
-                ) ?? 0
-              )}
-              {/* Adults have no grade. */}
-              {isAdultProgram || !gradeLabel ? null : ` • ${gradeLabel}`}
-            </p>
-            {isRetired(retiredAt) && (
-              <div className="mt-2">
-                <RetiredMark retiredAt={retiredAt} dark />
-              </div>
-            )}
-          </div>
-
-          {/* CampMinder button; a plain label once CampMinder no longer has the record (OD-08 mock) */}
-          <div className="flex-shrink-0">
-            {isRetired(retiredAt) ? (
-              <span className="text-forest-200 inline-flex items-center gap-2 rounded-xl border border-dashed border-white/35 bg-white/12 px-5 py-3 text-sm font-medium">
-                {NOT_IN_CAMPMINDER}
-              </span>
-            ) : (
-              <a
-                href={`https://system.campminder.com/ui/person/Record#${camper.person_cm_id}:${currentYear}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-forest-800 dark:text-forest-900 hover:bg-forest-50 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold shadow-lg ring-1 ring-white/20 transition-all hover:shadow-xl dark:bg-amber-100 dark:ring-amber-200/50 dark:hover:bg-amber-50"
-              >
-                <CampMinderIcon className="h-5 w-5" />
-                <span className="hidden sm:inline">View in CampMinder</span>
-                <span className="sm:hidden">CampMinder</span>
-                <ExternalLink className="h-4 w-4 opacity-60" />
-              </a>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Quick Stats Bar */}
-      <div className="bg-forest-900/50 border-forest-600/30 border-t px-6 py-4 backdrop-blur-sm">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          {location && (
-            <div className="text-forest-100 flex items-center gap-2">
-              <MapPin className="text-forest-300 h-4 w-4" />
-              <span className="text-sm">{location}</span>
-            </div>
+    <RecordHero
+      back={{ to: '/campers', label: 'Back to All Campers' }}
+      avatar={
+        <InitialTile size="hero" toneClass={getAvatarColor(camper.gender)}>
+          {getInitial(camper.first_name ?? '')}
+        </InitialTile>
+      }
+      title={
+        <>
+          {camper.first_name} {camper.last_name}
+        </>
+      }
+      titleAside={<StatusBadge status={camper.attendee_status} />}
+      action={
+        <>
+          {isRetired(retiredAt) ? (
+            <span className="text-forest-200 inline-flex items-center gap-2 rounded-xl border border-dashed border-white/35 bg-white/12 px-5 py-3 text-sm font-medium">
+              {NOT_IN_CAMPMINDER}
+            </span>
+          ) : (
+            <a
+              href={`https://system.campminder.com/ui/person/Record#${camper.person_cm_id}:${currentYear}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-forest-800 dark:text-forest-900 hover:bg-forest-50 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold shadow-lg ring-1 ring-white/20 transition-all hover:shadow-xl dark:bg-amber-100 dark:ring-amber-200/50 dark:hover:bg-amber-50"
+            >
+              <CampMinderIcon className="h-5 w-5" />
+              <span className="hidden sm:inline">View in CampMinder</span>
+              <span className="sm:hidden">CampMinder</span>
+              <ExternalLink className="h-4 w-4 opacity-60" />
+            </a>
           )}
-          {countLabel.length > 0 && (
-            <div className="text-forest-100 flex items-center gap-2">
-              <TreePine className="text-forest-300 h-4 w-4" />
-              <span className="text-sm">{countLabel}</span>
-            </div>
-          )}
+        </>
+      }
+      facts={
+        <>
+          {location && <RecordHeroFact icon={MapPin}>{location}</RecordHeroFact>}
+          {countLabel.length > 0 && <RecordHeroFact icon={TreePine}>{countLabel}</RecordHeroFact>}
           {enrolledCampers && enrolledCampers.length > 1
             ? enrolledCampers
                 .filter((ec) => ec.expand?.assigned_bunk)
                 .map((ec) => {
                   const isQuest = isQuestSessionType(ec.expand?.session?.session_type)
                   return (
-                    <div key={ec.id} className="text-forest-100 flex items-center gap-2">
-                      {/* Quest option A (owner ruling 2026-09-23): CampMinder's
-                          "bunk" for a Quest enrollment is the trip name, not a
-                          cabin — no Home icon, and the text reads as the
-                          trip/group rather than housing. The board link is
-                          kept either way. */}
-                      {isQuest ? null : <Home className="text-forest-300 h-4 w-4" />}
-                      <Link
-                        to={`/summer/session/${sessionNameToUrl(ec.expand?.session?.name ?? '')}/board`}
-                        className="text-sm transition-colors hover:text-white"
-                      >
-                        {isQuest
-                          ? `Quest · ${ec.expand?.assigned_bunk?.name}`
-                          : ec.expand?.assigned_bunk?.name}
-                      </Link>
-                    </div>
+                    // Quest option A (owner ruling 2026-09-23): CampMinder's
+                    // "bunk" for a Quest enrollment is the trip name, not a
+                    // cabin — no Home icon, and the text reads as the
+                    // trip/group rather than housing. The board link is
+                    // kept either way.
+                    <RecordHeroFact
+                      key={ec.id}
+                      {...(isQuest ? {} : { icon: Home })}
+                      to={`/summer/session/${sessionNameToUrl(ec.expand?.session?.name ?? '')}/board`}
+                    >
+                      {isQuest
+                        ? `Quest · ${ec.expand?.assigned_bunk?.name}`
+                        : ec.expand?.assigned_bunk?.name}
+                    </RecordHeroFact>
                   )
                 })
             : camper.expand?.assigned_bunk && (
-                <div className="text-forest-100 flex items-center gap-2">
-                  {isSingleQuest ? null : <Home className="text-forest-300 h-4 w-4" />}
-                  <Link
-                    to={`/summer/session/${sessionNameToUrl(camper.expand.session?.name ?? '')}/board`}
-                    className="text-sm transition-colors hover:text-white"
-                  >
-                    {isSingleQuest
-                      ? `Quest · ${camper.expand.assigned_bunk.name}`
-                      : camper.expand.assigned_bunk.name}
-                  </Link>
-                </div>
+                <RecordHeroFact
+                  {...(isSingleQuest ? {} : { icon: Home })}
+                  to={`/summer/session/${sessionNameToUrl(camper.expand.session?.name ?? '')}/board`}
+                >
+                  {isSingleQuest
+                    ? `Quest · ${camper.expand.assigned_bunk.name}`
+                    : camper.expand.assigned_bunk.name}
+                </RecordHeroFact>
               )}
-          <div className="text-forest-100 flex items-center gap-2">
-            <Calendar className="text-forest-300 h-4 w-4" />
-            <span className="text-sm">
-              {allSessionNames && allSessionNames.length > 1
-                ? allSessionNames.join(', ')
-                : sessionShortName}
-            </span>
-          </div>
+          <RecordHeroFact icon={Calendar}>
+            {allSessionNames && allSessionNames.length > 1
+              ? allSessionNames.join(', ')
+              : sessionShortName}
+          </RecordHeroFact>
+        </>
+      }
+    >
+      {camper.preferred_name &&
+        camper.preferred_name.replace(/^["']|["']$/g, '') !== camper.first_name && (
+          <RecordHeroLine variant="alias">
+            Goes by "{camper.preferred_name.replace(/^["']|["']$/g, '')}"
+          </RecordHeroLine>
+        )}
+      <RecordHeroLine variant="info">
+        {formatGenderFull(camper.gender)} • {pronouns} •{' '}
+        {formatAge(
+          getDisplayAgeForYear(
+            camper,
+            currentYear,
+            // No board session in context: a past year reads the age at
+            // the earliest enrolled session start (ruling 2026-09-24).
+            earliestSessionStart((enrolledCampers ?? []).map((c) => c.expand?.session))
+          ) ?? 0
+        )}
+        {/* Adults have no grade. */}
+        {isAdultProgram || !gradeLabel ? null : ` • ${gradeLabel}`}
+      </RecordHeroLine>
+      {isRetired(retiredAt) && (
+        <div className="mt-2">
+          <RetiredMark retiredAt={retiredAt} dark />
         </div>
-      </div>
-    </div>
+      )}
+    </RecordHero>
   )
 }
 

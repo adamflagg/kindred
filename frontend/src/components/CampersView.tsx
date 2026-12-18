@@ -18,6 +18,7 @@ import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExp
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
 import { filterSexLabel, filterSexCsvSegment } from '../utils/filterSexFormat'
 import { LoadingBlock } from '../kit/States'
+import { PageBandFrame } from '../kit/PageBand'
 
 // Bunk area color based on bunk prefix with dark mode support
 function getBunkAreaColor(bunkName: string | undefined): string {
@@ -194,7 +195,7 @@ export default function CampersView({
   return (
     <div className="space-y-4">
       {/* Forest Gradient Search Header */}
-      <div className="from-forest-700 to-forest-800 rounded-xl bg-gradient-to-r px-6 py-5">
+      <PageBandFrame>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           {/* Search Input */}
           <div className="relative flex-1">
@@ -281,7 +282,7 @@ export default function CampersView({
             )}
           </div>
         </div>
-      </div>
+      </PageBandFrame>
 
       {/* Results Section */}
       <div className="dark:bg-card dark:border-border overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">

@@ -48,6 +48,7 @@ import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { SubjectNotesScope } from './notes/SubjectNotesScope'
 import { scenarioForWeekend } from './weekend/weekendScenario'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
+import { StickyNav } from '../kit/AppNav'
 
 export default function SessionView() {
   const { sessionId, '*': tabPath } = useParams<{
@@ -408,7 +409,7 @@ export default function SessionView() {
       />
 
       {/* Unified Navigation Region - Tabs + Area Filter */}
-      <div className="bg-background/95 sticky top-0 z-10 backdrop-blur-sm">
+      <StickyNav>
         <SessionTabs
           sessionId={sessionId}
           activeTab={activeTab}
@@ -432,7 +433,7 @@ export default function SessionView() {
             agSessionCmIds={agSessions.map((s) => s.cm_id)}
           />
         )}
-      </div>
+      </StickyNav>
 
       {/* Content - Using Activity to preserve state across tab switches */}
       <div className="pt-4">

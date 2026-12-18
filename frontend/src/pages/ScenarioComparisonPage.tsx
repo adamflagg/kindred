@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { useParams, Link } from 'react-router'
+import { useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeft,
@@ -23,6 +23,7 @@ import {
 import clsx from 'clsx'
 import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
 import { SwitchButton } from '../kit/SwitchButton'
+import { BackBand } from '../kit/PageBand'
 import {
   Listbox,
   ListboxButton,
@@ -794,26 +795,13 @@ export default function ScenarioComparisonPage() {
   return (
     <div className="bg-background min-h-screen">
       {/* Header - matches card-lodge style with rounded corners, dark mode aware */}
-      <header className="bg-forest-800 dark:bg-forest-900 shadow-lodge-lg sticky top-0 z-20 mx-4 mt-4 rounded-2xl text-white">
-        <div className="px-4 py-4 sm:px-6">
-          <div className="flex items-center justify-between gap-4">
-            {/* Back button and title */}
-            <div className="flex items-center gap-4">
-              <Link
-                to={`/summer/session/${sessionUrlSegment}/bunks`}
-                className="btn-ghost rounded-xl p-2 text-white/70 hover:bg-white/10 hover:text-white"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </Link>
-              <div>
-                <h1 className="font-display flex items-center gap-3 text-xl font-bold">
-                  <GitCompare className="h-6 w-6 text-amber-400" />
-                  Scenario Comparison
-                </h1>
-                <p className="text-sm text-white/60">Compare bunk assignments between scenarios</p>
-              </div>
-            </div>
-
+      <BackBand
+        backTo={`/summer/session/${sessionUrlSegment}/bunks`}
+        icon={GitCompare}
+        title="Scenario Comparison"
+        subtitle="Compare bunk assignments between scenarios"
+        right={
+          <>
             {/* View mode toggle — Changes Table first (default), then Split View (#1703) */}
             <div className={PAGE_TAB_BAR['on-band-well']}>
               {VIEW_MODE_TABS.map(({ mode, icon: Icon, label }) => (
@@ -829,9 +817,9 @@ export default function ScenarioComparisonPage() {
                 </PageTab>
               ))}
             </div>
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       {/* Scenario Selectors */}
       <div className="bg-background border-border sticky top-0 z-10 mt-4 border-b">

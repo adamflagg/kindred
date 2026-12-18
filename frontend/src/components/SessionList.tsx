@@ -20,6 +20,7 @@ import { DEFAULT_BUNK_CAPACITY } from '../utils/capacityConstants'
 import { filterToEnrolled } from '../utils/enrollment'
 import { getFormattedSessionName } from '../utils/sessionDisplay'
 import { formatShortDate } from '../kit/dates'
+import { PageBand } from '../kit/PageBand'
 import {
   LanderFigure,
   LanderFigureStrip,
@@ -646,22 +647,13 @@ export default function SessionList() {
   return (
     <div className="space-y-3 sm:space-y-4">
       {/* Forest Header */}
-      <div className="from-forest-700 to-forest-800 rounded-xl bg-gradient-to-r px-4 py-4 sm:px-6 sm:py-5">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="rounded-lg bg-white/10 p-1.5 sm:p-2">
-              <Tent className="h-5 w-5 text-amber-400 sm:h-6 sm:w-6" />
-            </div>
-            <div>
-              <h1 className="font-display text-lg font-bold text-white sm:text-xl">
-                {getCampNameShort()} Sessions
-              </h1>
-              <p className="text-forest-200 text-xs sm:text-sm">{currentYear} Summer Season</p>
-            </div>
-          </div>
-
-          {/* Aggregate Stats - Responsive */}
-          <div className="flex items-center gap-4 sm:gap-6">
+      <PageBand
+        variant="lander"
+        icon={Tent}
+        title={`${getCampNameShort()} Sessions`}
+        subtitle={`${currentYear} Summer Season`}
+        stats={
+          <>
             <BandFigure
               value={totalCampers}
               label={
@@ -683,9 +675,9 @@ export default function SessionList() {
                 labelSize="responsive"
               />
             )}
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Session List */}
       <div className="dark:bg-card overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm dark:border-stone-700">
