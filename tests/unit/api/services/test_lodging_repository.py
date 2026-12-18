@@ -3199,3 +3199,35 @@ class TestFetchPersonAdultAttendees:
     async def test_never_queries_for_an_unresolvable_person(self, repo: LodgingRepository, pb: MagicMock) -> None:
         assert await repo.fetch_person_adult_attendees(0) == []
         pb.collection.assert_not_called()
+
+
+class TestSessionLineageReads:
+    """Session lineages PR7: the lodging card's resolver reads the same rows and sessions, in the same shape, as
+    `MetricsRepository` hands `load_session_lineages`."""
+
+    @pytest.mark.asyncio
+    async def test_lineage_rows_read_the_whole_table(self, repo: LodgingRepository, pb: MagicMock) -> None:
+        await repo.fetch_session_lineage_rows()
+
+        pb.collection.assert_called_with("session_lineages")
+        assert "filter" not in _last_query(pb)
+
+    @pytest.mark.asyncio
+    async def test_lineage_sessions_are_every_scope_type_of_every_season(
+        self, repo: LodgingRepository, pb: MagicMock
+    ) -> None:
+        from api.services.metrics_repository import LINEAGE_SESSION_FIELDS
+        from bunking.session_lineage import SCOPE_TYPES
+
+        await repo.fetch_lineage_sessions()
+
+        pb.collection.assert_called_with("camp_sessions")
+        params = _last_query(pb)
+        for session_type in SCOPE_TYPES:
+            assert f'session_type = "{session_type}"' in params["filter"]
+        for left_out in ("ag", "family_adult", "hebrew", "school", "other"):
+            assert f'session_type = "{left_out}"' not in params["filter"]
+        assert "year" not in params["filter"]  # every season: inheritance walks back through all of them
+        assert "retired_at" not in params["filter"]  # retired rows come back marked; the resolver drops them
+        assert params["fields"] == LINEAGE_SESSION_FIELDS
+        assert "retired_at" in LINEAGE_SESSION_FIELDS.split(",")

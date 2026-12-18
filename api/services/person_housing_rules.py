@@ -35,6 +35,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from api.services.lodging_rules import housing_lookup_key
+from bunking.session_lineage import SessionLineages
 
 # ⛔ THE ALLOWLIST: `Adult Weekend Program Cabin` (2022-23) and
 # `Reportable Family Camp Cabin` (2022+). The best-covered fields on the adult
@@ -157,30 +158,53 @@ def adult_weekends_from_rows(rows: Iterable[Any]) -> list[AdultWeekend]:
     return out
 
 
+def last_year_session_cm_ids(
+    lineages: SessionLineages | None, *, board_year: int, board_cm_id: int, season: int
+) -> frozenset[int] | None:
+    """The cm_ids of the board session's previous run filed in `season`, by lineage (session lineages PR7).
+
+    Family Camp ids drift between seasons, so "the same id" usually misses; the lineage ("FC1 is always FC1") is the
+    stable answer. The previous run is `prior`, one POSITION back from the board's own, so a board filed a season
+    late (`lineage_season`) still reads its own last run rather than itself. Only sessions filed in `season` count,
+    because the cabin rows being picked from are keyed on that year. A set, since a lineage-season can be several
+    parts. None when the board is not a lineage session (or no resolver is available): the caller then keeps the
+    bare-id preference. An empty set means the board's lineage has no run filed in `season`.
+    """
+    if lineages is None or lineages.lineage_of(board_year, board_cm_id) is None:
+        return None
+    return frozenset(
+        int(session.cm_id) for session in lineages.prior(board_year, board_cm_id) if int(session.year) == season
+    )
+
+
 def pick_year_cabin(
     attributed: Iterable[AttributedCabin],
     weekends: Iterable[AdultWeekend],
     *,
     year: int,
     prefer_session_cm_id: int,
+    lineage_session_cm_ids: Collection[int] | None = None,
 ) -> AttributedCabin | None:
     """ONE cabin for one person-season, for a card that has room for one
     (kindred#2767).
 
     Attribution can pin a cabin to each of a person's weekends that season.
-    When there are two, prefer the weekend sharing `prefer_session_cm_id` --
-    the board's own program, since CampMinder reuses a program's session id
-    every season -- else the one whose last day ends latest. None when the
-    person has no attributed cabin that season.
+    When there are several, prefer the weekends in `lineage_session_cm_ids`
+    (the board session's own run that season, `last_year_session_cm_ids`);
+    the lineage is the truth, so when it is given, a reused bare id never
+    outranks it, even when the set is empty. Only when it is None (the board
+    is not a lineage) does the weekend sharing `prefer_session_cm_id` win,
+    as CampMinder reuses a program's session id every season. Among the
+    preferred (or all, when none is preferred) the one whose last day ends
+    latest. None when the person has no attributed cabin that season.
     """
     in_year = [cabin for cabin in attributed if cabin.year == year]
     if not in_year:
         return None
-    for cabin in in_year:
-        if cabin.session_cm_id == prefer_session_cm_id:
-            return cabin
+    preferred_ids = {prefer_session_cm_id} if lineage_session_cm_ids is None else set(lineage_session_cm_ids)
+    candidates = [cabin for cabin in in_year if cabin.session_cm_id in preferred_ids] or in_year
     ends = {w.session_cm_id: w.last_day_ends for w in weekends if w.year == year}
-    return max(in_year, key=lambda cabin: ends.get(cabin.session_cm_id, _UNDATED))
+    return max(candidates, key=lambda cabin: ends.get(cabin.session_cm_id, _UNDATED))
 
 
 def live_names(rows: Iterable[Any], name_units: Callable[[Sequence[str]], str]) -> dict[tuple[int, int], str]:
