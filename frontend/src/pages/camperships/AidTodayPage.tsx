@@ -8,21 +8,23 @@ import {
   liveColumnIndex,
 } from '../../components/camperships/reports/developmentModel'
 import { aidHref, type AidView } from '../../components/camperships/common/asOf'
-import { AidBurnUp } from '../../components/camperships/common/BurnUp'
+import { BurnUp } from '../../kit/BurnUp'
 import { KIT_CARD_HEADING, KIT_EMPTY, KIT_LINK_SM, KIT_SMALL } from '../../kit/tokens'
 import {
   countValue,
   moneyValue,
   textValue,
   type ReportColumn,
+  type ReportHeading,
   type ReportRow,
 } from '../../kit/report'
-import { type ReportHeading } from '../../components/camperships/common/report'
 import { formatShortDate } from '../../kit/dates'
-import { ReportTable } from '../../components/camperships/common/ReportTable'
-import { AidWeekCard } from '../../components/camperships/common/WeekCard'
+import { ReportTable } from '../../kit/ReportTable'
+import { WeekCard } from '../../kit/WeekCard'
 import { AidDefinitionNotes } from '../../components/camperships/shell/AidDefinitionNotes'
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
+import { BURN_UP_WORDS } from '../../components/camperships/today/burnUpWords'
+import { weekFeedMark } from '../../components/camperships/today/weekFeedMarks'
 import { SeasonClosingLine } from '../../components/camperships/today/SeasonClosingLine'
 import {
   DevelopmentHero,
@@ -115,11 +117,12 @@ function WeekColumn({
         label="this week"
       >
         {(data) => (
-          <AidWeekCard
+          <WeekCard
             weekOf={data.week_of}
             figures={pick(data) ?? []}
             feed={data.feed}
             hrefOf={(f) => weekHref(f, view)}
+            markOf={weekFeedMark}
           />
         )}
       </QueryGuard>
@@ -161,10 +164,11 @@ function CommittedByWeek({
         </span>
       </div>
       <div className="pt-1.5 pr-2.5 pb-1.5 pl-3.5">
-        <AidBurnUp
+        <BurnUp
           points={points}
           budget={total?.allocated ?? null}
           committed={total?.committed ?? null}
+          words={BURN_UP_WORDS}
         />
       </div>
     </section>
