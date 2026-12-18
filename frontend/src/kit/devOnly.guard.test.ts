@@ -50,6 +50,15 @@ function resolvesIntoDevOnly(fromPath: string, specifier: string): boolean {
   return DEV_ONLY.some((d) => resolved === d || resolved.startsWith(`${d}/`))
 }
 
+/**
+ * Turn a glob key into a src-relative path. Vite keys a file relative to this test's folder
+ * (src/kit): '../x/Y.tsx' for the rest of src, but './Tile.tsx' for a file inside src/kit itself.
+ */
+function srcRelative(key: string): string {
+  if (key.startsWith('./')) return `kit/${key.slice(2)}`
+  return key.replace(/^\.\.\//, '')
+}
+
 /** Type-only statements: `verbatimModuleSyntax` erases them, so they cannot enter the bundle. */
 const TYPE_ONLY = /\b(?:import|export)\s+type\b[^'"]*?from\s*['"][^'"]+['"]/g
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"]([^'"]+)['"]/g
@@ -67,6 +76,15 @@ describe('dev-only kit folders', () => {
     expect(resolvesIntoDevOnly('pages/P.tsx', '@/kit/gallery/KitGallery')).toBe(true)
   })
 
+  it('maps real glob keys, including files inside src/kit, to src-relative paths', () => {
+    expect(srcRelative('./Tile.tsx')).toBe('kit/Tile.tsx')
+    expect(srcRelative('../components/A.tsx')).toBe('components/A.tsx')
+    expect(resolvesIntoDevOnly(srcRelative('./Tile.tsx'), './registry')).toBe(true)
+    expect(resolvesIntoDevOnly(srcRelative('./sub/X.tsx'), '../registry')).toBe(true)
+    // The scan really does see files inside src/kit under './' keys.
+    expect(Object.keys(PROD).some((k) => k.startsWith('./'))).toBe(true)
+  })
+
   it('ignores type-only imports, which the build erases', () => {
     expect(specifiersOf(`import type { KitEntry } from './registry/types'`)).toEqual([])
     expect(specifiersOf(`export type { KitEntry } from './registry/types'`)).toEqual([])
@@ -78,7 +96,7 @@ describe('dev-only kit folders', () => {
   it('imports nothing from the registry, capture or gallery in any app source', () => {
     const offenders: string[] = []
     for (const [key, source] of Object.entries(PROD)) {
-      const fromPath = key.replace(/^\.\.\//, '')
+      const fromPath = srcRelative(key)
       for (const spec of specifiersOf(source)) {
         if (resolvesIntoDevOnly(fromPath, spec)) offenders.push(`${fromPath} → ${spec}`)
       }
