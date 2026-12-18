@@ -474,12 +474,9 @@ export const entries: KitEntry[] = [
     family: 'popover',
     export: 'CursorCard',
     status: 'provisional',
-    origin: [
-      `${COMPONENTS}/metrics/WaitlistTooltip.tsx`,
-      `${COMPONENTS}/metrics/BunkStaffTooltip.tsx`,
-    ],
-    nearest: ['popover.card-friend-group', 'popover.tooltip'],
-    note: 'follows the cursor, own clamp',
+    origin: [`${COMPONENTS}/metrics/WaitlistTooltip.tsx`],
+    nearest: ['popover.card-friend-group', 'popover.tooltip', 'chart.tooltip-card-cursor'],
+    note: "follows the cursor, own clamp; draws chart.tooltip-card-cursor's look. BunkCellTooltip keeps plan 11's ChartTooltipCard (INDEX §5)",
     specimen: () => (
       <OpenOnClick
         render={() => (

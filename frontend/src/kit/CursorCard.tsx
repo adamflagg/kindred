@@ -6,13 +6,10 @@ import { ChartTooltipCard } from './charts/ChartTooltipCard'
 export interface CursorCardProps {
   isVisible: boolean
   position: { x: number; y: number }
-  /** The box the viewport clamp assumes, px: waitlist 240×180, bunk cell 220×120. */
+  /** The box the viewport clamp assumes, px: waitlist 240×180. */
   estimate: { width: number; height: number }
-  /** Gap from the cursor before any flip: waitlist 10, bunk cell 0. */
+  /** Gap from the cursor before any flip: waitlist 10. */
   cursorGap: number
-  /** Bunk cell repeats `position: 'fixed'` inline; kept so its DOM is unchanged. */
-  inlineFixed?: boolean
-  'data-tooltip'?: string
   children: ReactNode
 }
 
@@ -22,8 +19,6 @@ export function CursorCard({
   position,
   estimate,
   cursorGap,
-  inlineFixed,
-  'data-tooltip': tooltip,
   children,
 }: CursorCardProps): ReactElement | null {
   const tooltipPosition = useMemo(() => {
@@ -58,9 +53,7 @@ export function CursorCard({
   return createPortal(
     <ChartTooltipCard
       variant="cursor"
-      {...(tooltip !== undefined ? { tooltip } : {})}
       style={{
-        ...(inlineFixed ? { position: 'fixed' as const } : {}),
         top: `${tooltipPosition.top}px`,
         left: `${tooltipPosition.left}px`,
       }}

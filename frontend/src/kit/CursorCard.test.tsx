@@ -78,15 +78,8 @@ describe('CursorCard', () => {
     expect(card.style.left).toBe('100px')
   })
 
-  it('inlineFixed adds position fixed to the style', () => {
-    expect(show({ x: 100, y: 100 }, { inlineFixed: true }).style.position).toBe('fixed')
+  it('sets no inline position: the card class carries fixed', () => {
     expect(show({ x: 100, y: 100 }).style.position).toBe('')
-  })
-
-  it('data-tooltip passes through', () => {
-    expect(
-      show({ x: 100, y: 100 }, { 'data-tooltip': 'bunk-cell' }).getAttribute('data-tooltip')
-    ).toBe('bunk-cell')
   })
 
   it('has a registry entry', () => {
