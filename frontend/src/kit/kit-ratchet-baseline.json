@@ -183,7 +183,7 @@
     "kit/CardSurface.tsx": 14,
     "kit/charts/Bars.tsx": 1,
     "kit/charts/chartLook.ts": 9,
-    "kit/chipLooks.ts": 103,
+    "kit/chipLooks.ts": 104,
     "kit/ConfirmPopover.tsx": 2,
     "kit/DialogFrame.tsx": 10,
     "kit/Disclosure.tsx": 10,
@@ -263,7 +263,7 @@
   "provisional": {
     "kit/registry/charts.tsx#chart": 24,
     "kit/registry/charts.tsx#legend": 20,
-    "kit/registry/chips.tsx#chip": 101,
+    "kit/registry/chips.tsx#chip": 120,
     "kit/registry/chrome.tsx#nav": 17,
     "kit/registry/chrome.tsx#page-head": 24,
     "kit/registry/other.tsx#avatar": 9,

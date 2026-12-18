@@ -129,4 +129,16 @@ describe('Chip', () => {
       'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300'
     )
   })
+
+  it('draws the role chip as a button', () => {
+    render(
+      <ChipButton shape="md-2x0.5-12.5-m+leading-18+nowrap" tone="primary_12.primary.nodark.hov">
+        Staff
+      </ChipButton>
+    )
+    const btn = screen.getByRole('button', { name: 'Staff' })
+    expect(btn.className).toBe(
+      'rounded-md px-2 py-0.5 text-[12.5px] leading-[18px] font-medium whitespace-nowrap bg-primary/12 text-primary hover:bg-primary/20'
+    )
+  })
 })
