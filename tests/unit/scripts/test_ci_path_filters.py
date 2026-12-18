@@ -735,6 +735,23 @@ def test_docker_lint_gate_covers_the_superuser_gate_probe():
     assert _matches(probe, _patterns_gating("docker-lint")), f"{probe} cannot trigger docker-lint"
 
 
+def _docker_lint_api_upgrade_probe() -> str:
+    """The script the `Caddy API upgrade strip` step runs, derived by PARSING the step."""
+    steps = _ci()["jobs"]["docker-lint"]["steps"]
+    step = next((st for st in steps if st.get("name") == "Caddy API upgrade strip"), None)
+    assert step, "docker-lint has no 'Caddy API upgrade strip' step"
+    m = re.search(r"(scripts/\S+\.sh)", step["run"])
+    assert m, f"could not read the probe script out of the step: {step['run']!r}"
+    return m.group(1)
+
+
+def test_docker_lint_gate_covers_the_api_upgrade_probe():
+    """The probe is a real input of the job: editing only the script must re-run it."""
+    probe = _docker_lint_api_upgrade_probe()
+    assert (REPO_ROOT / probe).is_file(), f"{probe} does not exist"
+    assert _matches(probe, _patterns_gating("docker-lint")), f"{probe} cannot trigger docker-lint"
+
+
 def _docker_lint_cache_headers_probe() -> str:
     """The script the `Caddy cache headers` step runs, derived by PARSING the step."""
     steps = _ci()["jobs"]["docker-lint"]["steps"]

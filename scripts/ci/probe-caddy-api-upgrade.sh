@@ -6,8 +6,8 @@
 # ports are rewritten) with a small stand-in upstream in place of the API that
 # reports which request headers it received. Asserts that a request carrying
 # `Upgrade` (and `Connection: Upgrade`) reaches the API without an `Upgrade`
-# header, on every route that proxies to it, while an ordinary request still
-# reaches it and the header is not stripped for anything else.
+# header, on every route that proxies to it, and that an ordinary request
+# still reaches it.
 #
 # Uses a local `caddy` binary if there is one, else the caddy:2 image (set
 # PROBE_USE_DOCKER=1 to force the image). The image runs with host networking
@@ -16,17 +16,17 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-PORT=${PROBE_PORT:-18490}
-UP_PORT=${PROBE_UPSTREAM_PORT:-18491}
-DEAD_PORT=${PROBE_DEAD_PORT:-18492}  # nothing may listen here
+PORT=${PROBE_PORT:-18500}
+UP_PORT=${PROBE_UPSTREAM_PORT:-18501}
+DEAD_PORT=${PROBE_DEAD_PORT:-18502}  # nothing may listen here
 
 WORK=$(mktemp -d)
 CONTAINER=""
 PID=""
 UPPID=""
 cleanup() {
-  [ -n "$PID" ] && kill "$PID" 2>/dev/null || true
-  [ -n "$UPPID" ] && kill "$UPPID" 2>/dev/null || true
+  if [ -n "$PID" ]; then kill "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null || true; fi
+  if [ -n "$UPPID" ]; then kill "$UPPID" 2>/dev/null || true; wait "$UPPID" 2>/dev/null || true; fi
   [ -n "$CONTAINER" ] && docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
