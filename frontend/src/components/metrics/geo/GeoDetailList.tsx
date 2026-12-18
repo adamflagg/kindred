@@ -4,7 +4,7 @@
 
 import { formatCount, formatPercent } from '../../../utils/numberFormat'
 import { useState } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { DisclosureButton } from '../../../kit/Disclosure'
 import type { GeoDataItem } from './GeoMap'
 import type { GeoCategoryExtended } from './geoCategory'
 import type { DrilldownFilter } from '../../../types/metrics'
@@ -70,23 +70,16 @@ export function GeoDetailList({
   return (
     <div className="card-lodge overflow-hidden">
       {/* Header */}
-      <button
-        onClick={() => {
+      <DisclosureButton
+        variant="band"
+        open={isExpanded}
+        onToggle={() => {
           onToggle?.()
           if (isOpen === undefined) setInternalExpanded(!internalExpanded)
         }}
-        className="bg-muted/40 hover:bg-muted/60 flex w-full items-center justify-between px-4 py-3 transition-colors"
-      >
-        <div className="flex items-center gap-2">
-          {isExpanded ? (
-            <ChevronDown className="text-muted-foreground h-4 w-4" />
-          ) : (
-            <ChevronRight className="text-muted-foreground h-4 w-4" />
-          )}
-          <span className="text-foreground font-semibold">{CATEGORY_PLURALS[category]}</span>
-          <span className="text-muted-foreground text-sm">({formatCount(data.length)})</span>
-        </div>
-      </button>
+        title={CATEGORY_PLURALS[category]}
+        note={formatCount(data.length)}
+      />
 
       {/* Table */}
       {isExpanded && (
