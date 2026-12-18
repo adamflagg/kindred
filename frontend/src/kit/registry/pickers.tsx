@@ -12,6 +12,20 @@ import {
   type ListPickerFace,
   type ListPickerOptionLook,
 } from '../ListPicker'
+import {
+  SearchDrop,
+  SearchDropRow,
+  SearchPanel,
+  SearchPanelEmpty,
+  SearchPanelInput,
+  SearchPanelList,
+  SearchPanelRow,
+  SearchPickList,
+  SearchPickRow,
+  SearchResults,
+  SearchResultsEmpty,
+  SearchResultsRow,
+} from '../SearchPanel'
 
 const SRC = 'frontend/src/'
 
@@ -101,6 +115,60 @@ function list(
     specimen,
   }
 }
+
+const searchDropSpecimen = () => (
+  <SearchDrop>
+    <SearchDropRow>Emma Johnson</SearchDropRow>
+    <SearchDropRow active>Liam Garcia</SearchDropRow>
+  </SearchDrop>
+)
+
+const searchPickSpecimen = () => (
+  <SearchPickList>
+    <SearchPickRow>Emma Johnson</SearchPickRow>
+    <SearchPickRow picked>Liam Garcia</SearchPickRow>
+  </SearchPickList>
+)
+
+const IN_PLACE = { position: 'static' } as const
+
+/** A search panel rendered in place (no portal); the inline style exists only in the specimen. */
+function panelSpecimen(parts: {
+  look?: 'drop' | 'lift'
+  input?: boolean
+  empty?: boolean
+  swatch?: boolean
+}) {
+  const { look = 'drop', input, empty, swatch } = parts
+  return () => (
+    <SearchPanel look={look} style={IN_PLACE}>
+      {input && <SearchPanelInput placeholder="Filter campers…" defaultValue="" />}
+      <SearchPanelList aria-label="Fictional choices">
+        {empty ? (
+          <SearchPanelEmpty>No campers match.</SearchPanelEmpty>
+        ) : (
+          <>
+            <SearchPanelRow {...(swatch ? { swatch: '#4f7f5f' } : {})}>Emma Johnson</SearchPanelRow>
+            <SearchPanelRow {...(swatch ? { swatch: '#b45f3c' } : {})}>Liam Garcia</SearchPanelRow>
+          </>
+        )}
+      </SearchPanelList>
+    </SearchPanel>
+  )
+}
+
+const resultsSpecimen = (empty?: boolean) => () => (
+  <SearchResults>
+    {empty ? (
+      <SearchResultsEmpty>No campers found</SearchResultsEmpty>
+    ) : (
+      <>
+        <SearchResultsRow>Emma Johnson</SearchResultsRow>
+        <SearchResultsRow picked>Liam Garcia</SearchResultsRow>
+      </>
+    )}
+  </SearchResults>
+)
 
 export const entries: KitEntry[] = [
   native(
@@ -447,6 +515,136 @@ export const entries: KitEntry[] = [
     ['picker.list-group'],
     'A heading row inside the list (Draft Scenarios).',
     listSpecimen({ face: 'compare', heading: true })
+  ),
+  list(
+    'picker.search-panel',
+    'SearchPanel',
+    'drop',
+    ['components/LockGroupPanel.tsx', 'components/weekend/AddHouseholdPicker.tsx'],
+    ['picker.search-panel-lift'],
+    'drop: the portal panel under its trigger, bg-background with a shadow.',
+    panelSpecimen({ input: true })
+  ),
+  list(
+    'picker.search-panel-lift',
+    'SearchPanel',
+    'lift',
+    ['components/weekend/AddToGroupPicker.tsx'],
+    ['picker.search-panel'],
+    'lift: the same panel sitting above its trigger (-translate-y-full).',
+    panelSpecimen({ look: 'lift' })
+  ),
+  list(
+    'picker.search-input',
+    'SearchPanelInput',
+    undefined,
+    ['components/LockGroupPanel.tsx', 'components/weekend/AddHouseholdPicker.tsx'],
+    [],
+    'The panel filter input: top-rounded, bottom rule, no outline.',
+    panelSpecimen({ input: true })
+  ),
+  list(
+    'picker.search-list',
+    'SearchPanelList',
+    undefined,
+    [
+      'components/LockGroupPanel.tsx',
+      'components/weekend/AddHouseholdPicker.tsx',
+      'components/weekend/AddToGroupPicker.tsx',
+    ],
+    ['picker.search-results'],
+    'The role=listbox column: max-h-48, scrolls.',
+    panelSpecimen({})
+  ),
+  list(
+    'picker.search-empty',
+    'SearchPanelEmpty',
+    undefined,
+    ['components/LockGroupPanel.tsx', 'components/weekend/AddHouseholdPicker.tsx'],
+    ['picker.search-results-empty'],
+    'The muted paragraph shown when nothing matches.',
+    panelSpecimen({ empty: true })
+  ),
+  list(
+    'picker.search-row',
+    'SearchPanelRow',
+    undefined,
+    ['components/LockGroupPanel.tsx', 'components/weekend/AddHouseholdPicker.tsx'],
+    ['picker.search-row-swatch', 'picker.search-results-row'],
+    'A type=button role=option row, hover:bg-muted.',
+    panelSpecimen({})
+  ),
+  list(
+    'picker.search-row-swatch',
+    'SearchPanelRow',
+    'swatch',
+    ['components/weekend/AddToGroupPicker.tsx'],
+    ['picker.search-row'],
+    'swatch: a leading colour dot, laid out in a row.',
+    panelSpecimen({ swatch: true })
+  ),
+  list(
+    'picker.search-results',
+    'SearchResults',
+    undefined,
+    ['components/CreateRequestModal.tsx'],
+    ['picker.search-list'],
+    'The inline card list under a search field.',
+    resultsSpecimen()
+  ),
+  list(
+    'picker.search-results-empty',
+    'SearchResultsEmpty',
+    undefined,
+    ['components/CreateRequestModal.tsx'],
+    ['picker.search-empty'],
+    'The muted empty line inside the card list.',
+    resultsSpecimen(true)
+  ),
+  list(
+    'picker.search-results-row',
+    'SearchResultsRow',
+    undefined,
+    ['components/CreateRequestModal.tsx'],
+    ['picker.search-row'],
+    'A row with no type attribute; picked takes bg-primary/10 text-primary.',
+    resultsSpecimen()
+  ),
+  list(
+    'picker.search-drop',
+    'SearchDrop',
+    undefined,
+    ['components/camperships/shell/JumpBox.tsx'],
+    ['picker.search-results', 'picker.search-panel'],
+    'JumpBox results: a ul card-lodge under the box.',
+    searchDropSpecimen
+  ),
+  list(
+    'picker.search-drop-row',
+    'SearchDropRow',
+    undefined,
+    ['components/camperships/shell/JumpBox.tsx'],
+    ['picker.search-row', 'picker.search-results-row'],
+    'li > button row; the active row takes bg-muted/60.',
+    searchDropSpecimen
+  ),
+  list(
+    'picker.search-pick-list',
+    'SearchPickList',
+    undefined,
+    ['components/admin/geo/ResolveDialog.tsx', 'components/admin/geo/MergeDialog.tsx'],
+    ['picker.search-list'],
+    'The geo dialogs search-and-pick list: max-h-48 with space-y-1.',
+    searchPickSpecimen
+  ),
+  list(
+    'picker.search-pick-row',
+    'SearchPickRow',
+    undefined,
+    ['components/admin/geo/ResolveDialog.tsx', 'components/admin/geo/MergeDialog.tsx'],
+    ['picker.search-results-row'],
+    'A rounded row; picked draws the forest ring, else hover:bg-muted/50.',
+    searchPickSpecimen
   ),
 ]
 export const captured: readonly KitFamily[] = []
