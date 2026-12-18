@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 
 import { SentenceParts } from '../../../kit/SentenceParts'
-import type { AidTraceStep } from '../common/receiptModel'
+import type { AidTraceStep } from '../receipt/receiptModel'
 import {
   HH_CHIP,
   HH_CHIP_FLOW,

@@ -9,7 +9,7 @@ import {
   receiptRulesWords,
   receiptSentence,
   type AidTraceStep,
-} from '../common/receiptModel'
+} from './receiptModel'
 
 /** The receipt's sentence. It is also the editor row's one-line form (§6.5), so the two agree. */
 export function ReceiptSentence({

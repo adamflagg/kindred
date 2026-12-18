@@ -14,7 +14,7 @@ import {
   stepValue,
   type AidTraceStep,
   type ReceiptSection,
-} from '../common/receiptModel'
+} from '../receipt/receiptModel'
 import { ReceiptChipLine } from './ReceiptChipLine'
 import { HH_DETAILS_BUTTON, HH_NOTE } from '../../../kit/kitStyles'
 import {

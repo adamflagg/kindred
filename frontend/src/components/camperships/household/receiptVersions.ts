@@ -5,7 +5,7 @@
  */
 import type { ApiAidReceipt } from '../../../types/api-types'
 import { formatShortDate } from '../../../kit/dates'
-import { stepValue, type AidTraceStep } from '../common/receiptModel'
+import { stepValue, type AidTraceStep } from '../receipt/receiptModel'
 
 export interface ReceiptVersion {
   /** Stable across refetches: "r1" for a posted round, "current" for the live receipt. */

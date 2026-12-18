@@ -5,7 +5,7 @@
  * Decimals as strings, so the receipt is exercised on engine-shaped input.
  */
 import type { EditorPreview } from './RequestEditor'
-import type { AidTraceStep, TraceValue } from './receiptModel'
+import type { AidTraceStep, TraceValue } from '../receipt/receiptModel'
 
 export function traceStep(
   key: string,

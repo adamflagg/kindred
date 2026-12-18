@@ -9,7 +9,7 @@ import { Money } from '../../../kit/MoneyText'
 import { HouseholdChip } from '../../../kit/Pills'
 import { StatusPill } from '../../../kit/Pills'
 import { ReceiptSentence } from '../receipt/ReceiptSentence'
-import type { AidTraceStep } from './receiptModel'
+import type { AidTraceStep } from '../receipt/receiptModel'
 
 /**
  * One payer's share, as the preview response carries it (household, pct, amount). The chip is

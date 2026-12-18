@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { TRACE_CAPPED_BY_ASK, TRACE_ROUND1_LOCKED, traceStep } from '../common/fixtures'
-import type { AidTraceStep } from '../common/receiptModel'
+import type { AidTraceStep } from '../receipt/receiptModel'
 import { receiptOut } from './householdFixtures'
 import { diffMarks, receiptVersions, versionCompareWords } from './receiptVersions'
 
