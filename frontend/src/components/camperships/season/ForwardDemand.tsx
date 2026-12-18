@@ -7,9 +7,10 @@ import { GROUP_ROW, TABLE_CARD, TFOOT_CELL } from '../../../kit/kitStyles'
 import { countWords } from '../requests/views'
 import { NO_POOL, opensQueueViews, TOTAL_POOL, viewSlug } from './budgetModel'
 import { demandMoney, heldWords, type DemandGroup, type DemandLine } from './demandModel'
-import { RG_TABLE, RG_TD, RG_TD_NUM, RG_TH, RG_TH_NUM } from './rules/gridStyles'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 
-const TOT_NUM = `${TFOOT_CELL} text-right tabular-nums`
+const GRID = TABLE_LOOK.ruled
+
 const GROUP_META = 'text-muted-foreground ml-2 text-xs font-normal'
 
 /** Held requests open the Held view, on the pool (none on a total); a past date and No pool open nothing. */
@@ -46,15 +47,15 @@ export function ForwardDemand({ groups, view }: { groups: readonly DemandGroup[]
   const totalWho = total === undefined || total.pool === TOTAL_POOL ? 'Total' : total.label
   return (
     <div className={TABLE_CARD}>
-      <table data-testid="forward-demand" className={RG_TABLE}>
+      <table data-testid="forward-demand" className={GRID.table}>
         <thead>
           <tr>
-            <th className={RG_TH}>Pool · line</th>
-            <th className={RG_TH_NUM}>Requests</th>
-            <th className={RG_TH_NUM}>Asked</th>
-            <th className={RG_TH_NUM}>Computed</th>
-            <th className={RG_TH_NUM}>Unmet ask</th>
-            <th className={RG_TH_NUM}>Held · asked</th>
+            <th className={GRID.th}>Pool · line</th>
+            <th className={GRID.thNum}>Requests</th>
+            <th className={GRID.thNum}>Asked</th>
+            <th className={GRID.thNum}>Computed</th>
+            <th className={GRID.thNum}>Unmet ask</th>
+            <th className={GRID.thNum}>Held · asked</th>
           </tr>
         </thead>
         <tbody>
@@ -70,16 +71,16 @@ export function ForwardDemand({ groups, view }: { groups: readonly DemandGroup[]
               </tr>
               {group.lines.map((line) => (
                 <tr key={line.key} data-demand-line={`${group.pool}:${line.key}`}>
-                  <td className={`${RG_TD} pl-6`} title={line.title}>
+                  <td className={`${GRID.td} pl-6`} title={line.title}>
                     {line.label}
                   </td>
-                  <td className={RG_TD_NUM}>
+                  <td className={GRID.tdNum}>
                     <Cell href={line.href}>{countWords(line.requests)}</Cell>
                   </td>
-                  <td className={RG_TD_NUM}>{demandMoney(line.asked)}</td>
-                  <td className={RG_TD_NUM}>{demandMoney(line.computed)}</td>
-                  <td className={RG_TD_NUM}>{demandMoney(line.unmet)}</td>
-                  <td className={RG_TD_NUM}>
+                  <td className={GRID.tdNum}>{demandMoney(line.asked)}</td>
+                  <td className={GRID.tdNum}>{demandMoney(line.computed)}</td>
+                  <td className={GRID.tdNum}>{demandMoney(line.unmet)}</td>
+                  <td className={GRID.tdNum}>
                     <Cell href={heldHref(group.pool, line.held, view)}>{heldWords(line)}</Cell>
                   </td>
                 </tr>
@@ -95,13 +96,13 @@ export function ForwardDemand({ groups, view }: { groups: readonly DemandGroup[]
               <td className={`${TFOOT_CELL} text-left`} title={line.title}>
                 {`${totalWho} · ${line.label.replace(', not yet appealed', '')}`}
               </td>
-              <td className={TOT_NUM}>
+              <td className={GRID.footNum}>
                 <Cell href={line.href}>{countWords(line.requests)}</Cell>
               </td>
-              <td className={TOT_NUM}>{demandMoney(line.asked)}</td>
-              <td className={TOT_NUM}>{demandMoney(line.computed)}</td>
-              <td className={TOT_NUM}>{demandMoney(line.unmet)}</td>
-              <td className={TOT_NUM}>
+              <td className={GRID.footNum}>{demandMoney(line.asked)}</td>
+              <td className={GRID.footNum}>{demandMoney(line.computed)}</td>
+              <td className={GRID.footNum}>{demandMoney(line.unmet)}</td>
+              <td className={GRID.footNum}>
                 <Cell href={heldHref(total.pool, line.held, view)}>{heldWords(line)}</Cell>
               </td>
             </tr>

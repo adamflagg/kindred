@@ -20,6 +20,7 @@ import { UserDrawer } from './UserDrawer'
 import { UserAvatar } from './UserAvatar'
 import { ROLE_CHIP } from './styles'
 import type { UsersPageProps } from './types'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 
 export const PER_PAGE = 15
 
@@ -38,9 +39,7 @@ const FRESH_DOT: Record<string, string> = {
   '': 'bg-muted-foreground/40',
 }
 
-const TH =
-  'text-muted-foreground px-3.5 py-2 text-left text-[11px] font-semibold tracking-wider whitespace-nowrap uppercase'
-const TD = 'px-3.5 py-[7px] whitespace-nowrap'
+const LOOK = TABLE_LOOK.users
 
 export function UsersTable({ data, registry, url }: UsersPageProps) {
   const { user: currentUser } = useAuth()
@@ -164,15 +163,15 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
       ) : (
         <div className="bg-card border-border overflow-hidden rounded-xl border">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
+            <table className={LOOK.table}>
               <thead>
-                <tr className="border-border bg-muted/55 border-b">
-                  <th className={TH}>Person</th>
-                  <th className={TH}>Email</th>
-                  <th className={TH}>Roles</th>
-                  {canSeeLastLogin && <th className={TH}>Last active</th>}
-                  <th className={TH}>Joined</th>
-                  <th className={TH} />
+                <tr className={LOOK.headRow}>
+                  <th className={LOOK.th}>Person</th>
+                  <th className={LOOK.th}>Email</th>
+                  <th className={LOOK.th}>Roles</th>
+                  {canSeeLastLogin && <th className={LOOK.th}>Last active</th>}
+                  <th className={LOOK.th}>Joined</th>
+                  <th className={LOOK.th} />
                 </tr>
               </thead>
               <tbody>
@@ -199,7 +198,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                       } ${manageable ? 'cursor-pointer' : ''}`}
                     >
                       <td
-                        className={`${TD} ${selected ? 'shadow-[inset_3px_0_0_hsl(var(--primary))]' : ''}`}
+                        className={`${LOOK.td} ${selected ? 'shadow-[inset_3px_0_0_hsl(var(--primary))]' : ''}`}
                       >
                         <div className="flex items-center gap-2.5">
                           <UserAvatar user={user} />
@@ -225,10 +224,10 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                           )}
                         </div>
                       </td>
-                      <td className={`${TD} text-muted-foreground`}>
+                      <td className={`${LOOK.td} text-muted-foreground`}>
                         <span className="block max-w-[260px] truncate">{email}</span>
                       </td>
-                      <td className={TD}>
+                      <td className={LOOK.td}>
                         <div className="flex flex-nowrap gap-1">
                           {isAdminUser ? (
                             <span className="rounded-md bg-purple-100 px-2 py-0.5 text-[12.5px] leading-[18px] font-medium whitespace-nowrap text-purple-700 dark:bg-purple-900/30 dark:text-purple-400">
@@ -256,7 +255,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                       {canSeeLastLogin && (
                         <td
                           data-testid={`last-active-${user.id}`}
-                          className={`${TD} text-muted-foreground`}
+                          className={`${LOOK.td} text-muted-foreground`}
                         >
                           <span className="flex items-center gap-1.5">
                             <KeySwatch shape="pip" tone={FRESH_DOT[fresh] ?? ''} />
@@ -268,10 +267,10 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                           </span>
                         </td>
                       )}
-                      <td className={`${TD} text-muted-foreground`}>
+                      <td className={`${LOOK.td} text-muted-foreground`}>
                         {created ? format(new Date(created.replace(' ', 'T')), 'MMM d, yyyy') : ''}
                       </td>
-                      <td className={`${TD} text-muted-foreground text-right`}>
+                      <td className={`${LOOK.td} text-muted-foreground text-right`}>
                         {manageable ? (
                           <ChevronRight className="inline h-4 w-4" />
                         ) : (

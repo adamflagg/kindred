@@ -42,6 +42,8 @@ import { ConfirmActionPopover } from './ConfirmActionPopover'
 import { useOptimisticValidation } from '../hooks/useOptimisticValidation'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
 
+const LOOK = TABLE_LOOK.requestGrid
+
 interface RequestReviewPanelProps {
   sessionId: number
   relatedSessionIds?: number[] // Additional session IDs to include (sub-sessions, AG sessions)
@@ -71,6 +73,7 @@ import type { SortColumn } from './requestSort'
 import { SortableColumnHeader, type SortDirection } from '../kit/SortableColumnHeader'
 import { LoadingBlock } from '../kit/States'
 import { SwitchButton } from '../kit/SwitchButton'
+import { TABLE_LOOK } from '../kit/tableLooks'
 
 export default function RequestReviewPanel({
   sessionId,
@@ -1113,9 +1116,9 @@ export default function RequestReviewPanel({
         {/* Request List */}
         <div className="overflow-hidden">
           {/* Table Header - Desktop only */}
-          <div className="bg-forest-50/40 dark:bg-forest-900/40 border-border sticky top-0 z-10 border-b">
-            <div className="request-table-grid">
-              <div className="flex items-center gap-2 px-3 py-3">
+          <div className={LOOK.head}>
+            <div className={LOOK.columns}>
+              <div className={LOOK.headCheck}>
                 <input
                   type="checkbox"
                   checked={
@@ -1130,7 +1133,7 @@ export default function RequestReviewPanel({
                 label="Requester"
                 direction={sortDirectionFor('requester')}
                 onSort={() => handleSort('requester')}
-                buttonClassName="text-muted-foreground hover:text-foreground px-4 py-3 text-left text-sm font-medium"
+                buttonClassName={LOOK.headButton}
                 indicator={
                   sortBy === 'requester' ? (
                     sortOrder === 'asc' ? (
@@ -1146,7 +1149,7 @@ export default function RequestReviewPanel({
                 label="Request"
                 direction={sortDirectionFor('request')}
                 onSort={() => handleSort('request')}
-                buttonClassName="text-muted-foreground hover:text-foreground px-4 py-3 text-left text-sm font-medium"
+                buttonClassName={LOOK.headButton}
                 indicator={
                   sortBy === 'request' ? (
                     sortOrder === 'asc' ? (
@@ -1157,15 +1160,13 @@ export default function RequestReviewPanel({
                   ) : null
                 }
               />
-              <div className="text-muted-foreground px-4 py-3 text-left text-sm font-medium">
-                Type
-              </div>
+              <div className={LOOK.headLeft}>Type</div>
               <SortableColumnHeader
                 as="div"
                 label="Confidence"
                 direction={sortDirectionFor('confidence')}
                 onSort={() => handleSort('confidence')}
-                buttonClassName="text-muted-foreground hover:text-foreground justify-center px-4 py-3 text-center text-sm font-medium"
+                buttonClassName={LOOK.headButtonMid}
                 indicator={
                   sortBy === 'confidence' ? (
                     sortOrder === 'asc' ? (
@@ -1181,7 +1182,7 @@ export default function RequestReviewPanel({
                 label="Status"
                 direction={sortDirectionFor('status')}
                 onSort={() => handleSort('status')}
-                buttonClassName="text-muted-foreground hover:text-foreground justify-center px-4 py-3 text-center text-sm font-medium"
+                buttonClassName={LOOK.headButtonMid}
                 indicator={
                   sortBy === 'status' ? (
                     sortOrder === 'asc' ? (
@@ -1192,9 +1193,7 @@ export default function RequestReviewPanel({
                   ) : null
                 }
               />
-              <div className="text-muted-foreground px-4 py-3 text-right text-sm font-medium">
-                Actions
-              </div>
+              <div className={LOOK.headEnd}>Actions</div>
             </div>
           </div>
 
@@ -1231,7 +1230,7 @@ export default function RequestReviewPanel({
                         key={request.id}
                         data-request-row-id={request.id}
                         className={clsx(
-                          'border-b transition-colors',
+                          LOOK.row,
                           selectedRequests.has(request.id)
                             ? 'bg-primary/5 hover:bg-primary/10'
                             : 'hover:bg-muted/50'
@@ -1256,10 +1255,7 @@ export default function RequestReviewPanel({
                           onExpandRow={() => toggleRowExpansion(request.id, request)}
                         />
                         {isExpanded && (
-                          <div
-                            className="bg-parchment-50/50 dark:bg-forest-950/20 border-border border-t px-4 py-4"
-                            data-testid="request-row-expanded-content"
-                          >
+                          <div className={LOOK.detail} data-testid="request-row-expanded-content">
                             <div className="ml-10 grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2">
                               <div className="max-w-3xl space-y-3">
                                 {/* Merged Request: Show individual sources */}

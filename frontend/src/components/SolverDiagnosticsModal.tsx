@@ -1,10 +1,13 @@
 import { Suspense, useEffect, useState } from 'react'
 import { Modal } from '../kit/Modal'
+import { TABLE_LOOK } from '../kit/tableLooks'
 import type { ImpossibilityReportItem, SolverDiagnostics } from '../services/solver'
 import { CamperNameButton } from './impossibility/CamperNameButton'
 import { LazyCamperDetailsPanel } from './impossibility/LazyCamperDetailsPanel'
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'
 import { ErrorBoundary } from './ErrorBoundary'
+
+const LOOK = TABLE_LOOK.diagnostics
 
 interface Props {
   isOpen: boolean
@@ -112,38 +115,25 @@ export default function SolverDiagnosticsModal({
             <h3 className="mb-1 text-sm font-bold text-stone-700">
               Requests that can never be satisfied ({impossibilityReport.total_impossible})
             </h3>
-            <table className="w-full border-collapse text-xs">
-              <thead className="bg-stone-100">
+            <table className={LOOK.table}>
+              <thead className={LOOK.thead}>
                 <tr>
-                  <th className="border-b border-stone-300 px-2 py-1 text-left font-semibold">
-                    Reason
-                  </th>
-                  <th className="border-b border-stone-300 px-2 py-1 text-left font-semibold">
-                    Camper A
-                  </th>
-                  <th className="border-b border-stone-300 px-2 py-1 text-left font-semibold">
-                    Camper B
-                  </th>
-                  <th className="border-b border-stone-300 px-2 py-1 text-left font-semibold">
-                    Type
-                  </th>
-                  <th className="border-b border-stone-300 px-2 py-1 text-left font-semibold">
-                    Detail
-                  </th>
+                  <th className={LOOK.th}>Reason</th>
+                  <th className={LOOK.th}>Camper A</th>
+                  <th className={LOOK.th}>Camper B</th>
+                  <th className={LOOK.th}>Type</th>
+                  <th className={LOOK.th}>Detail</th>
                 </tr>
               </thead>
               <tbody>
                 {impossibilityReport.flat.map((item: ImpossibilityReportItem) => (
-                  <tr
-                    key={`${item.request_id}-${item.reason_code}`}
-                    className="border-b border-stone-200"
-                  >
-                    <td className="px-2 py-1">
+                  <tr key={`${item.request_id}-${item.reason_code}`} className={LOOK.row}>
+                    <td className={LOOK.td}>
                       <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-700">
                         {item.reason_code}
                       </span>
                     </td>
-                    <td className="px-2 py-1">
+                    <td className={LOOK.td}>
                       <CamperNameButton
                         cmId={item.requester.cm_id}
                         // Off-roster requester (kindred#2689): name is absent.
@@ -152,7 +142,7 @@ export default function SolverDiagnosticsModal({
                         disabled={sessionCmId === null}
                       />
                     </td>
-                    <td className="px-2 py-1">
+                    <td className={LOOK.td}>
                       {item.requestee ? (
                         <CamperNameButton
                           cmId={item.requestee.cm_id}
@@ -164,10 +154,8 @@ export default function SolverDiagnosticsModal({
                         '—'
                       )}
                     </td>
-                    <td className="px-2 py-1 text-stone-600">{item.request_type}</td>
-                    <td className="px-2 py-1 whitespace-nowrap text-stone-600">
-                      {compactDetail(item.detail)}
-                    </td>
+                    <td className={LOOK.tdMuted}>{item.request_type}</td>
+                    <td className={LOOK.tdMutedNowrap}>{compactDetail(item.detail)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -8,6 +8,9 @@
  */
 
 import { formatCount, formatPercent } from '../../utils/numberFormat'
+import { TABLE_LOOK } from '../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.sideTable
 
 export interface SideTablePart {
   label: string
@@ -36,38 +39,31 @@ interface ChartSideTableProps {
 }
 
 // The name column reads left, every number column right (one alignment class each, so neither overrides the other)
-const CELL = 'px-1.5 py-0.5 whitespace-nowrap'
-const HEAD = `${CELL} text-muted-foreground border-border border-b text-[11.5px] font-medium`
-const TH = `${HEAD} text-right`
-const TH_NAME = `${HEAD} text-left`
-const TD = `${CELL} text-right tabular-nums`
-const TD_NAME = `${CELL} text-left`
-
 export function ChartSideTable({ labelHeader, valueHeader, rows, parts }: ChartSideTableProps) {
   const total = rows.reduce((sum, r) => sum + r.value, 0)
   return (
     // Seven columns (Cancellations) don't fit a half-width card: the table scrolls inside the card, never past it
     <div className="max-w-full overflow-x-auto">
-      <table className="text-foreground border-collapse text-[12.5px]">
+      <table className={LOOK.table}>
         <thead>
           <tr>
-            <th className={TH_NAME}>{labelHeader}</th>
-            <th className={TH}>{valueHeader}</th>
+            <th className={LOOK.thLabel}>{labelHeader}</th>
+            <th className={LOOK.th}>{valueHeader}</th>
             {parts ? (
               parts.map((p) => (
-                <th key={p.label} className={TH}>
+                <th key={p.label} className={LOOK.th}>
                   {p.label}
                 </th>
               ))
             ) : (
-              <th className={TH}>%</th>
+              <th className={LOOK.th}>%</th>
             )}
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.label}>
-              <td className={TD_NAME}>
+              <td className={LOOK.tdLabel}>
                 <span className="flex items-center gap-1.5">
                   <span
                     className="h-3 w-3 flex-none rounded-[3px]"
@@ -83,12 +79,14 @@ export function ChartSideTable({ labelHeader, valueHeader, rows, parts }: ChartS
                   )}
                 </span>
               </td>
-              <td className={`${TD} ${parts ? 'font-semibold' : ''}`}>{formatCount(r.value)}</td>
+              <td className={`${LOOK.td} ${parts ? 'font-semibold' : ''}`}>
+                {formatCount(r.value)}
+              </td>
               {parts ? (
                 parts.map((p, i) => {
                   const n = r.parts?.[i] ?? 0
                   return (
-                    <td key={p.label} className={TD}>
+                    <td key={p.label} className={LOOK.td}>
                       {n > 0 ? (
                         <span className="inline-flex items-center gap-1">
                           <span
@@ -104,17 +102,17 @@ export function ChartSideTable({ labelHeader, valueHeader, rows, parts }: ChartS
                   )
                 })
               ) : (
-                <td className={`${TD} text-muted-foreground`}>
+                <td className={`${LOOK.td} text-muted-foreground`}>
                   {formatPercent(r.percentage ?? (total > 0 ? (r.value / total) * 100 : 0))}
                 </td>
               )}
             </tr>
           ))}
           {!parts && (
-            <tr className="font-semibold">
-              <td className={`${TD_NAME} border-border border-t`}>Total</td>
-              <td className={`${TD} border-border border-t`}>{formatCount(total)}</td>
-              <td className={`${TD} border-border border-t`} />
+            <tr className={LOOK.totalRow}>
+              <td className={`${LOOK.tdLabel} border-border border-t`}>Total</td>
+              <td className={`${LOOK.td} border-border border-t`}>{formatCount(total)}</td>
+              <td className={`${LOOK.td} border-border border-t`} />
             </tr>
           )}
         </tbody>

@@ -26,6 +26,7 @@ import { csvFilename } from '../../../components/metrics/exportFilename'
 import { RetiredMark } from '../../../kit/RetiredMark'
 import { HEAT_TONE } from '../../../kit/charts/chartLook'
 import { KeyRow, KeySwatch } from '../../../kit/Legend'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 
 type SortField = 'name' | 'overall'
 type SortDir = 'asc' | 'desc'
@@ -35,6 +36,8 @@ interface HoveredCell {
   session: string // session name or '__overall__'
   bunkName: string
 }
+
+const LOOK = TABLE_LOOK.heatmapStaff
 
 function sortRows(rows: StaffRetentionRow[], field: SortField, dir: SortDir): StaffRetentionRow[] {
   return rows.toSorted((a, b) => {
@@ -199,22 +202,18 @@ export default function StaffCabinAnalysisPage() {
               />
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full border-separate border-spacing-0 text-xs" role="table">
+              <table className={LOOK.table} role="table">
                 <thead>
                   <tr data-tour="retention-staff-header-row">
                     <SortableColumnHeader
                       label="Staff"
                       direction={sortDirectionFor('name')}
                       onSort={() => handleSort('name')}
-                      className="bg-muted/50 sticky left-0 z-10"
+                      className={LOOK.pinHead}
                       buttonClassName="text-muted-foreground hover:text-foreground px-3 py-2 font-medium select-none"
                     />
                     {sortedSessions.map((session) => (
-                      <th
-                        key={session}
-                        role="columnheader"
-                        className="text-muted-foreground px-2 py-2 text-center font-medium"
-                      >
+                      <th key={session} role="columnheader" className={LOOK.th}>
                         {session}
                       </th>
                     ))}
@@ -222,7 +221,7 @@ export default function StaffCabinAnalysisPage() {
                       label="Overall"
                       direction={sortDirectionFor('overall')}
                       onSort={() => handleSort('overall')}
-                      className="bg-muted/50 sticky right-0 z-10"
+                      className={LOOK.pinEnd}
                       buttonClassName="text-muted-foreground hover:text-foreground justify-center px-3 py-2 text-center font-medium select-none"
                     />
                   </tr>
@@ -230,10 +229,7 @@ export default function StaffCabinAnalysisPage() {
                 <tbody>
                   {sortedRows.map((row) => (
                     <tr key={row.personId}>
-                      <th
-                        scope="row"
-                        className="bg-muted/50 text-foreground sticky left-0 z-10 px-3 py-2 text-left text-xs font-semibold whitespace-nowrap"
-                      >
+                      <th scope="row" className={LOOK.pinCell}>
                         {row.status && row.status !== 'active' ? (
                           <>
                             <span className="line-through opacity-60">{row.name}</span>{' '}
@@ -255,10 +251,7 @@ export default function StaffCabinAnalysisPage() {
                         const data = row.sessionData.get(session)
                         if (!data) {
                           return (
-                            <td
-                              key={session}
-                              className="bg-muted/30 text-muted-foreground border-border/50 min-w-[2.5rem] border px-2 py-2 text-center"
-                            >
+                            <td key={session} className={LOOK.tdEmpty}>
                               ---
                             </td>
                           )
@@ -266,7 +259,7 @@ export default function StaffCabinAnalysisPage() {
                         return (
                           <td
                             key={session}
-                            className={`border-border/50 min-w-[2.5rem] cursor-help border px-2 py-2 text-center ${getRetentionCellColor(data.retentionRate)}`}
+                            className={`${LOOK.td} ${getRetentionCellColor(data.retentionRate)}`}
                             onMouseEnter={(e) =>
                               handleMouseEnter(e, row.personId, session, data.bunkName)
                             }
@@ -281,7 +274,7 @@ export default function StaffCabinAnalysisPage() {
                         )
                       })}
                       <td
-                        className={`border-border/50 sticky right-0 z-10 cursor-help border px-3 py-2 text-center font-bold ${getRetentionCellColor(row.overallRetention)}`}
+                        className={`${LOOK.tdOverall} ${getRetentionCellColor(row.overallRetention)}`}
                         onMouseEnter={(e) =>
                           handleMouseEnter(e, row.personId, '__overall__', 'Overall')
                         }

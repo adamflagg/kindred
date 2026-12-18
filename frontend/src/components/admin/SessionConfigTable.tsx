@@ -13,6 +13,9 @@ import { invalidateServerCaches } from '../../utils/queryClient'
 import type { ConfigRecord } from '../../types/pocketbase-types'
 import { StatusPill } from '../../kit/Pills'
 import { isTeenProgramType, type RegistrationSection } from '../../utils/sessionTypePredicates'
+import { TABLE_LOOK } from '../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.sessionConfig
 
 interface GradeConfig {
   min_grade: number | null
@@ -531,7 +534,7 @@ export function SessionConfigTable() {
 
   /** The row header: the name, and any mark (read-only reason, teen fees that differ) and fee problem under it. */
   const rowHeader = (row: SessionRow, idBase: string) => (
-    <th scope="row" className="py-2 pr-4 text-left font-medium">
+    <th scope="row" className={LOOK.thFirst}>
       {/* The inputs' names read the session's name alone (aria-labelledby), never its mark or problem. */}
       <span id={idBase}>{row.name}</span>
       {row.readOnly !== null && (
@@ -558,13 +561,13 @@ export function SessionConfigTable() {
   )
 
   // Each input cell centres its box under the centred column heading.
-  const CELL = 'px-2 py-2 text-center'
+  const CELL = `${LOOK.td} text-center`
 
   const renderRow = (row: SessionRow) => {
     const idBase = isTypeRow(row) ? `session-${row.rowKey}` : `session-${row.cm_id}`
     const readOnly = row.readOnly !== null
     return (
-      <tr key={row.rowKey} className="border-border border-b">
+      <tr key={row.rowKey} className={LOOK.row}>
         {rowHeader(row, idBase)}
         <td className={CELL}>
           <select
@@ -629,7 +632,7 @@ export function SessionConfigTable() {
   const renderFeeRow = (row: SessionRow, columns: Array<[PriceField, string]>) => {
     const idBase = `session-${row.cm_id}`
     return (
-      <tr key={row.rowKey} className="border-border border-b">
+      <tr key={row.rowKey} className={LOOK.row}>
         {rowHeader(row, idBase)}
         {columns.map(([field, column]) => (
           <td key={field} className={CELL}>
@@ -641,8 +644,7 @@ export function SessionConfigTable() {
     )
   }
 
-  const SECTION_HEADING =
-    'text-muted-foreground pt-4 pb-2 text-left text-sm font-semibold uppercase'
+  const SECTION_HEADING = LOOK.groupCell
   /** A graded section's heading row (Summer, Quests, Teen Programs): it spans the table under the column heads. */
   const gradedSection = (label: string, sectionRows: SessionRow[]) =>
     sectionRows.length > 0 && (
@@ -714,23 +716,23 @@ export function SessionConfigTable() {
 
       {/* Combined table */}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className={LOOK.table}>
           <thead>
-            <tr className="border-border border-b">
-              <th className="py-2 pr-4 text-left font-medium">Session</th>
-              <th id="col-min-grade" className="px-2 py-2 text-center font-medium">
+            <tr className={LOOK.headRow}>
+              <th className={LOOK.thFirst}>Session</th>
+              <th id="col-min-grade" className={LOOK.th}>
                 Min Grade
               </th>
-              <th id="col-max-grade" className="px-2 py-2 text-center font-medium">
+              <th id="col-max-grade" className={LOOK.th}>
                 Max Grade
               </th>
-              <th id="col-cap-override" className="px-2 py-2 text-center font-medium">
+              <th id="col-cap-override" className={LOOK.th}>
                 Cap. Override
               </th>
-              <th id="col-participant-goal" className="px-2 py-2 text-center font-medium">
+              <th id="col-participant-goal" className={LOOK.th}>
                 Participant Goal
               </th>
-              <th id="col-fee" className="px-2 py-2 text-center font-medium">
+              <th id="col-fee" className={LOOK.th}>
                 Fee
               </th>
             </tr>

@@ -9,17 +9,7 @@ import type {
 } from '../../../../types/api-types'
 import { DefRef } from '../../../../kit/DefinitionNotes'
 import { KIT_CARD, KIT_SMALL } from '../../../../kit/tokens'
-import {
-  RG_TABLE,
-  RG_TD,
-  RG_TD_GROUP_NUM,
-  RG_TD_NUM,
-  RG_TH,
-  RG_TH_GROUP_MID,
-  RG_TH_GROUP_NUM,
-  RG_TH_NUM,
-  RG_WRAP,
-} from './gridStyles'
+import { TABLE_LOOK } from '../../../../kit/tableLooks'
 import { GRID_PARTS, GRID_TITLES } from './rulesLayout'
 import {
   changeWords,
@@ -45,16 +35,14 @@ import {
   type TableShape,
 } from './tierGrid'
 
+const GRID = TABLE_LOOK.ruled
+
 export type GridPart = (typeof GRID_PARTS)[number]
 
 // The generated document types its Key-keyed dicts' values as `unknown` (AidRulesOutput); the grid reads them as the
 // schema stores them (rules/schema.py TierTable, ProgramProfile).
 type Tables = Readonly<Record<string, TableShape>>
 type Programs = Readonly<Record<string, { readonly equity_class?: string | null }>>
-
-const TH_NUM = RG_TH_NUM
-const TH_MID = RG_TH_GROUP_MID
-const TD_NUM = RG_TD_NUM
 
 /** The card's cell ⚠ click, for the grid an editor draws inside it: it opens the card's one list (coordinator B2). */
 const GridWarnContext = createContext<((table: string) => void) | null>(null)
@@ -84,7 +72,7 @@ function GridCellView({
     <td
       data-inherited={cell.inherited ? '' : undefined}
       className={[
-        groupStart ? RG_TD_GROUP_NUM : TD_NUM,
+        groupStart ? GRID.tdGroupNum : GRID.tdNum,
         cell.inherited ? 'text-muted-foreground' : '',
       ]
         .filter(Boolean)
@@ -176,21 +164,21 @@ export function TierGridTable({
   }
   return (
     <>
-      <div className={RG_WRAP}>
-        <table data-testid="tier-grid" className={RG_TABLE}>
+      <div className={GRID.wrap}>
+        <table data-testid="tier-grid" className={GRID.table}>
           <thead>
             <tr>
-              <th rowSpan={2} className={RG_TH}>
+              <th rowSpan={2} className={GRID.th}>
                 Tier
                 <DefRef n={2} />
               </th>
-              <th rowSpan={2} className={TH_NUM}>
+              <th rowSpan={2} className={GRID.thNum}>
                 Counted income
               </th>
-              <th colSpan={r1.length} className={TH_MID}>
+              <th colSpan={r1.length} className={GRID.thGroupMid}>
                 Round 1 % of the cost
               </th>
-              <th colSpan={r2.length} className={TH_MID}>
+              <th colSpan={r2.length} className={GRID.thGroupMid}>
                 Round 1 + 2 cap, % of the cost
               </th>
             </tr>
@@ -198,7 +186,7 @@ export function TierGridTable({
               {[...r1, ...r2].map((col, i) => (
                 <th
                   key={`${String(i)}:${col.table}`}
-                  className={i === 0 || i === r1.length ? RG_TH_GROUP_NUM : TH_NUM}
+                  className={i === 0 || i === r1.length ? GRID.thGroupNum : GRID.thNum}
                 >
                   {col.label}
                   <span className={`${KIT_SMALL} block font-normal`}>{col.caption}</span>
@@ -211,8 +199,8 @@ export function TierGridTable({
               const tier = i + 1
               return (
                 <tr key={tier} data-tier={tier}>
-                  <td className={`${RG_TD} font-bold`}>{tier}</td>
-                  <td className={TD_NUM}>{rangeWords(band)}</td>
+                  <td className={`${GRID.td} font-bold`}>{tier}</td>
+                  <td className={GRID.tdNum}>{rangeWords(band)}</td>
                   {r1.map((col, c) => (
                     <GridCellView
                       key={`r1:${col.table}`}

@@ -9,6 +9,7 @@
  * Read-only in this slice.
  */
 import { useState } from 'react'
+import { TABLE_LOOK } from '../../kit/tableLooks'
 
 import { useDismissOnDeadSpace } from '../../hooks/useDismissOnDeadSpace'
 import { usePanelParty } from '../../hooks/usePanelParty'
@@ -21,6 +22,8 @@ import { HouseholdRosterRow } from './HouseholdRosterRow'
 import { partyKey } from './partyKey'
 import { attentionSections, indexUnitsByCode, resolvePartyUnit } from './rosterAttention'
 import { RosterExportButton } from './RosterExportButton'
+
+const LOOK = TABLE_LOOK.roster
 
 /**
  * First season `needs_private_bathroom`/`needs_power` carry real signal.
@@ -95,8 +98,6 @@ export interface HouseholdRosterTableProps {
   /** The weekend's name as its title prints it, for the panel's Adult Reg labels (OD-52). */
   weekendName?: string
 }
-
-const HEAD_CELL = 'text-muted-foreground pb-2 text-xs font-bold tracking-wider uppercase'
 
 function hasAnyRequest(parties: RosterPartyRow[]): boolean {
   return parties.some((p) => {
@@ -291,13 +292,13 @@ export function HouseholdRosterTable({
         </div>
       ) : (
         <div className="dark:bg-card overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm dark:border-stone-700">
-          <table className="w-full min-w-3xl text-left">
+          <table className={LOOK.table}>
             <thead>
-              <tr className="border-border border-b">
-                <th className={`${HEAD_CELL} pt-4 pl-3`}>Party</th>
-                <th className={`${HEAD_CELL} pt-4`}>Cabin</th>
-                {showRequests && <th className={`${HEAD_CELL} pt-4`}>Requests</th>}
-                <th className={`${HEAD_CELL} pt-4 pr-3`}>Housing needs</th>
+              <tr className={LOOK.headRow}>
+                <th className={`${LOOK.th} pt-4 pl-3`}>Party</th>
+                <th className={`${LOOK.th} pt-4`}>Cabin</th>
+                {showRequests && <th className={`${LOOK.th} pt-4`}>Requests</th>}
+                <th className={`${LOOK.th} pt-4 pr-3`}>Housing needs</th>
               </tr>
             </thead>
 
@@ -325,11 +326,7 @@ export function HouseholdRosterTable({
                     MORE attention, which is the opposite of #1982's failure. */}
                 {showSectionHeads && section.level !== 'unverified' && (
                   <tr>
-                    <th
-                      scope="colgroup"
-                      colSpan={showRequests ? 4 : 3}
-                      className="bg-forest-50/70 dark:bg-forest-900/40 text-forest-800 dark:text-forest-200 border-border/60 border-y px-3 py-2 text-left text-xs font-bold tracking-wider uppercase"
-                    >
+                    <th scope="colgroup" colSpan={showRequests ? 4 : 3} className={LOOK.groupCell}>
                       {section.label}
                       <span className="text-muted-foreground ml-2 font-semibold normal-case tabular-nums">
                         {section.parties.length}

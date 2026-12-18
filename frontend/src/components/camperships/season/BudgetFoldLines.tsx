@@ -30,7 +30,9 @@ import {
   type FoldLineKey,
 } from './foldLinesModel'
 import { ForwardDemand } from './ForwardDemand'
-import { RG_TABLE, RG_TD, RG_TD_NUM, RG_TH, RG_TH_NUM } from './rules/gridStyles'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+
+const GRID = TABLE_LOOK.ruled
 
 const STANDS_SCOPE = 'All pools · the whole season'
 const HELD_UNKNOWN = 'Amount unknown until each is resolved'
@@ -79,12 +81,12 @@ const STAGES: ReadonlyArray<{ measure: StripMeasure; label: string }> = [
 function StandsTable({ budget, view }: { budget: ApiAidBudget; view: AidView }) {
   return (
     <div className={TABLE_CARD}>
-      <table className={RG_TABLE}>
+      <table className={GRID.table}>
         <thead>
           <tr>
-            <th className={RG_TH}>Round</th>
+            <th className={GRID.th}>Round</th>
             {STAGES.map((stage) => (
-              <th key={stage.measure} className={RG_TH_NUM}>
+              <th key={stage.measure} className={GRID.thNum}>
                 {stage.label}
               </th>
             ))}
@@ -93,13 +95,13 @@ function StandsTable({ budget, view }: { budget: ApiAidBudget; view: AidView }) 
         <tbody>
           {stripRounds(budget.strip, view).map((round) => (
             <tr key={round.round} data-stands-round={round.round}>
-              <td className={RG_TD}>
+              <td className={GRID.td}>
                 <b>{`Round ${String(round.round)}`}</b>
               </td>
               {STAGES.map((stage) => {
                 const count = round.counts.find((c) => c.measure === stage.measure)
                 return (
-                  <td key={stage.measure} className={RG_TD_NUM}>
+                  <td key={stage.measure} className={GRID.tdNum}>
                     {count === undefined ? null : count.href === null ? (
                       countWords(count.count)
                     ) : (
@@ -138,20 +140,20 @@ function BelowTable({
   const cmOpen = open.has(CM_LINE_OPEN)
   return (
     <div className={TABLE_CARD}>
-      <table className={RG_TABLE}>
+      <table className={GRID.table}>
         <thead>
           <tr>
-            <th className={RG_TH}>Line</th>
-            <th className={RG_TH_NUM}>Families · requests</th>
-            <th className={RG_TH_NUM}>Amount</th>
-            <th className={RG_TH}>Of it</th>
+            <th className={GRID.th}>Line</th>
+            <th className={GRID.thNum}>Families · requests</th>
+            <th className={GRID.thNum}>Amount</th>
+            <th className={GRID.th}>Of it</th>
           </tr>
         </thead>
         <tbody>
           {belowTheLine(budget, pool, view).map((line) => (
             <Fragment key={line.key}>
               <tr data-below-line={line.key}>
-                <td className={RG_TD}>
+                <td className={GRID.td}>
                   {line.key === CM_LINE ? (
                     <FoldToggle
                       open={cmOpen}
@@ -168,7 +170,7 @@ function BelowTable({
                     </span>
                   )}
                 </td>
-                <td className={RG_TD_NUM}>
+                <td className={GRID.tdNum}>
                   {line.families !== null ? (
                     `${String(line.families)} fam`
                   ) : line.count === null ? null : line.href === null ? (
@@ -179,10 +181,10 @@ function BelowTable({
                     </Link>
                   )}
                 </td>
-                <td className={RG_TD_NUM} title={line.key === 'held' ? HELD_UNKNOWN : undefined}>
+                <td className={GRID.tdNum} title={line.key === 'held' ? HELD_UNKNOWN : undefined}>
                   {line.amount === null ? '—' : formatMoney(line.amount)}
                 </td>
-                <td className={RG_TD}>
+                <td className={GRID.td}>
                   <span title={line.title ?? undefined}>{line.note}</span>
                   {line.key === CM_LINE && (
                     <>

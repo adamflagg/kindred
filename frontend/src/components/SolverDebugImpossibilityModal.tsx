@@ -2,6 +2,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal } from '../kit/Modal'
 import { SortableColumnHeader } from '../kit/SortableColumnHeader'
 import { SwitchButton } from '../kit/SwitchButton'
+import { TABLE_LOOK } from '../kit/tableLooks'
 import type { ImpossibilityReport, ImpossibilityReportItem } from '../services/solver'
 import { CamperNameButton } from './impossibility/CamperNameButton'
 import { BunkRequestProvider } from '../providers/BunkRequestProvider'
@@ -84,6 +85,8 @@ function persistFilter(filter: BucketFilter): void {
 
 type SortColumn = 'reason' | 'name' | 'type'
 type SortDir = 'asc' | 'desc'
+
+const LOOK = TABLE_LOOK.diagnostics
 
 interface Props {
   isOpen: boolean
@@ -348,7 +351,7 @@ export default function SolverDebugImpossibilityModal({
                 />
               ))}
             </div>
-            <table className="w-full border-collapse text-xs">
+            <table className={LOOK.table}>
               {/* Column widths: Detail is the long column (k=v lists) so cap
                   Bucket/Reason/Camper A/Camper B/Type and let Detail breathe.
                   whitespace-nowrap on Detail keeps "k=v, k=v, k=v" on one
@@ -361,11 +364,9 @@ export default function SolverDebugImpossibilityModal({
                 <col style={{ width: '7.5rem' }} />
                 <col />
               </colgroup>
-              <thead className="bg-stone-100">
+              <thead className={LOOK.thead}>
                 <tr>
-                  <th className="border-b border-stone-300 px-2 py-1 text-left font-semibold">
-                    Bucket
-                  </th>
+                  <th className={LOOK.th}>Bucket</th>
                   <SortableColumnHeader
                     label="Reason"
                     direction={
@@ -374,7 +375,7 @@ export default function SolverDebugImpossibilityModal({
                     onSort={() => {
                       handleSort('reason')
                     }}
-                    className="border-b border-stone-300 px-2 py-1 text-left font-semibold"
+                    className={LOOK.th}
                     buttonClassName="-mx-2 -my-1 px-2 py-1 font-semibold hover:bg-stone-200 focus-visible:bg-stone-200 focus-visible:outline-none"
                   />
                   <SortableColumnHeader
@@ -385,12 +386,10 @@ export default function SolverDebugImpossibilityModal({
                     onSort={() => {
                       handleSort('name')
                     }}
-                    className="border-b border-stone-300 px-2 py-1 text-left font-semibold"
+                    className={LOOK.th}
                     buttonClassName="-mx-2 -my-1 px-2 py-1 font-semibold hover:bg-stone-200 focus-visible:bg-stone-200 focus-visible:outline-none"
                   />
-                  <th className="border-b border-stone-300 px-2 py-1 text-left font-semibold">
-                    Camper B
-                  </th>
+                  <th className={LOOK.th}>Camper B</th>
                   <SortableColumnHeader
                     label="Type"
                     direction={
@@ -399,12 +398,10 @@ export default function SolverDebugImpossibilityModal({
                     onSort={() => {
                       handleSort('type')
                     }}
-                    className="border-b border-stone-300 px-2 py-1 text-left font-semibold"
+                    className={LOOK.th}
                     buttonClassName="-mx-2 -my-1 px-2 py-1 font-semibold hover:bg-stone-200 focus-visible:bg-stone-200 focus-visible:outline-none"
                   />
-                  <th className="border-b border-stone-300 px-2 py-1 text-left font-semibold">
-                    Detail
-                  </th>
+                  <th className={LOOK.th}>Detail</th>
                 </tr>
               </thead>
               <tbody>
@@ -414,18 +411,15 @@ export default function SolverDebugImpossibilityModal({
                   // can produce multiple flat items per request_id (one per matching
                   // predicate). request_id + reason_code is unique per item.
                   return (
-                    <tr
-                      key={`${item.request_id}-${item.reason_code}`}
-                      className="border-b border-stone-200"
-                    >
-                      <td className="px-2 py-1">
+                    <tr key={`${item.request_id}-${item.reason_code}`} className={LOOK.row}>
+                      <td className={LOOK.td}>
                         {isBucket(item.bucket) ? (
                           <BucketChip bucket={item.bucket} />
                         ) : (
                           <span className="text-stone-400">—</span>
                         )}
                       </td>
-                      <td className="px-2 py-1">
+                      <td className={LOOK.td}>
                         <span
                           className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
                           style={{ background: chip.bg, color: chip.text }}
@@ -433,7 +427,7 @@ export default function SolverDebugImpossibilityModal({
                           {item.reason_code}
                         </span>
                       </td>
-                      <td className="px-2 py-1">
+                      <td className={LOOK.td}>
                         <CamperNameButton
                           cmId={item.requester.cm_id}
                           // Off-roster requester (kindred#2689): name is absent.
@@ -451,7 +445,7 @@ export default function SolverDebugImpossibilityModal({
                           {item.requester.gender ?? '?'})
                         </span>
                       </td>
-                      <td className="px-2 py-1">
+                      <td className={LOOK.td}>
                         {item.requestee ? (
                           <>
                             <CamperNameButton
@@ -469,10 +463,8 @@ export default function SolverDebugImpossibilityModal({
                           '—'
                         )}
                       </td>
-                      <td className="px-2 py-1 text-stone-600">{item.request_type}</td>
-                      <td className="px-2 py-1 whitespace-nowrap text-stone-600">
-                        {compactDetail(item.detail)}
-                      </td>
+                      <td className={LOOK.tdMuted}>{item.request_type}</td>
+                      <td className={LOOK.tdMutedNowrap}>{compactDetail(item.detail)}</td>
                     </tr>
                   )
                 })}

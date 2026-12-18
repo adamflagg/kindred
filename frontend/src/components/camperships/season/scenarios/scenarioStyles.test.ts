@@ -19,7 +19,6 @@ const NAMES = [
   'FIT_DONE',
   'FIT_WARN',
   'CARD_SHELL',
-  'GROUP_HEAD',
 ]
 
 const strings: Array<[string, string]> = Object.entries(styles)

@@ -13,6 +13,9 @@ import {
   type SheetsWorkbook,
 } from '../../hooks/useSheetsWorkbooks'
 import { useYear } from '../../hooks/useCurrentYear'
+import { TABLE_LOOK } from '../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.sheets
 
 /**
  * SheetsTab - Google Sheets Workbooks Management Tab
@@ -196,23 +199,15 @@ export function SheetsTab() {
       {!isLoading && sortedWorkbooks.length > 0 && (
         <>
           {/* Desktop table view */}
-          <div className="border-border hidden overflow-auto rounded-lg border sm:block">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50">
-                <tr className="border-border border-b">
-                  <th className="text-muted-foreground px-3 py-2 text-left font-medium">
-                    Workbook
-                  </th>
-                  <th className="text-muted-foreground px-3 py-2 text-right font-medium">Tabs</th>
-                  <th className="text-muted-foreground px-3 py-2 text-right font-medium">
-                    Records
-                  </th>
-                  <th className="text-muted-foreground px-3 py-2 text-right font-medium">
-                    Last Sync
-                  </th>
-                  <th className="text-muted-foreground px-3 py-2 text-center font-medium">
-                    Status
-                  </th>
+          <div className={`${LOOK.wrap} hidden sm:block`}>
+            <table className={LOOK.table}>
+              <thead className={LOOK.thead}>
+                <tr className={LOOK.headRow}>
+                  <th className={LOOK.th}>Workbook</th>
+                  <th className={LOOK.thNum}>Tabs</th>
+                  <th className={LOOK.thNum}>Records</th>
+                  <th className={LOOK.thNum}>Last Sync</th>
+                  <th className={LOOK.thMid}>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -223,29 +218,23 @@ export function SheetsTab() {
                   return (
                     <tr
                       key={workbook.id}
-                      className={`border-border hover:bg-muted/30 cursor-pointer border-b transition-colors last:border-0 ${
+                      className={`${LOOK.row} ${
                         isGlobals
                           ? 'border-l-2 border-l-amber-500 bg-amber-50/30 dark:bg-amber-950/10'
                           : ''
                       }`}
                       onClick={() => window.open(workbook.url, '_blank', 'noopener,noreferrer')}
                     >
-                      <td className="px-3 py-2.5">
+                      <td className={LOOK.td}>
                         <div className="flex items-center gap-2">
                           <span className="font-medium">{name}</span>
                           <ExternalLink className="text-muted-foreground h-3 w-3" />
                         </div>
                       </td>
-                      <td className="text-muted-foreground px-3 py-2.5 text-right tabular-nums">
-                        {workbook.tab_count}
-                      </td>
-                      <td className="text-muted-foreground px-3 py-2.5 text-right tabular-nums">
-                        {workbook.total_records.toLocaleString()}
-                      </td>
-                      <td className="text-muted-foreground px-3 py-2.5 text-right">
-                        {formatDate(workbook.last_sync)}
-                      </td>
-                      <td className="px-3 py-2.5 text-center">
+                      <td className={LOOK.tdNum}>{workbook.tab_count}</td>
+                      <td className={LOOK.tdNum}>{workbook.total_records.toLocaleString()}</td>
+                      <td className={LOOK.tdMuted}>{formatDate(workbook.last_sync)}</td>
+                      <td className={LOOK.tdMid}>
                         <StatusBadge
                           status={workbook.status}
                           errorMessage={workbook.error_message}

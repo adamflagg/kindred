@@ -5,11 +5,9 @@ import { roleHolders } from './usersPageModel'
 import { RoleDrawer } from './RoleDrawer'
 import { NOT_CHECKED_PILL } from './styles'
 import type { UsersPageProps } from './types'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 
-const TH = 'px-2.5 py-[7px] border-b border-border align-bottom text-[12.5px] font-semibold'
-const TD = 'px-2.5 py-[7px] border-b border-border text-center'
-const PIN =
-  'sticky left-0 text-left min-w-[250px] group-data-[scrolled=true]:border-r group-data-[scrolled=true]:shadow-[6px_0_8px_-6px_hsl(var(--shadow-color)/0.35)]'
+const LOOK = TABLE_LOOK.rolesMatrix
 
 const peopleLabel = (n: number) => (n === 0 ? 'no one' : `${n} ${n === 1 ? 'person' : 'people'}`)
 
@@ -93,15 +91,11 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
           className="group overflow-x-auto"
           onScroll={(e) => setScrolled(e.currentTarget.scrollLeft > 0)}
         >
-          <table className="w-full min-w-[900px] border-separate border-spacing-0">
+          <table className={LOOK.table}>
             <thead>
-              <tr className="bg-muted/55">
-                <th
-                  className={`${TH} ${PIN} z-10 bg-[color-mix(in_srgb,hsl(var(--muted))_55%,hsl(var(--card)))]`}
-                >
-                  Permission
-                </th>
-                <th className={`${TH} text-center`}>
+              <tr className={LOOK.headRow}>
+                <th className={LOOK.pinHead}>Permission</th>
+                <th className={`${LOOK.th} text-center`}>
                   <div className="flex flex-col items-center gap-[3px]">
                     Admin
                     <button
@@ -120,7 +114,7 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
                   return (
                     <th
                       key={r.id}
-                      className={`${TH} text-center ${selected === r.id ? 'bg-primary/8' : ''}`}
+                      className={`${LOOK.th} text-center ${selected === r.id ? 'bg-primary/8' : ''}`}
                     >
                       <div className="flex flex-col items-center gap-[3px]">
                         <button
@@ -199,17 +193,14 @@ function GroupRows({
     <>
       {group.area && (
         <tr>
-          <td
-            colSpan={colSpan}
-            className="border-border bg-muted/35 text-muted-foreground border-b px-2.5 py-1 text-[11px] font-semibold tracking-[0.06em] uppercase"
-          >
+          <td colSpan={colSpan} className={LOOK.groupCell}>
             <span className="sticky left-2.5 inline-block">{group.area}</span>
           </td>
         </tr>
       )}
       {group.rows.map((row) => (
         <tr key={row.code}>
-          <td data-testid={`matrix-pin-${row.code}`} className={`${TD} ${PIN} bg-card z-[1]`}>
+          <td data-testid={`matrix-pin-${row.code}`} className={LOOK.pinCell}>
             <button
               type="button"
               className={
@@ -228,14 +219,14 @@ function GroupRows({
               <span className="text-muted-foreground block font-mono text-[11px]">{row.code}</span>
             )}
           </td>
-          <td className={TD}>
+          <td className={LOOK.td}>
             <Check
               className="inline h-[17px] w-[17px] text-purple-700 dark:text-purple-400"
               strokeWidth={2.6}
             />
           </td>
           {data.roles.map((r) => (
-            <td key={r.id} className={`${TD} ${selected === r.id ? 'bg-primary/8' : ''}`}>
+            <td key={r.id} className={`${LOOK.td} ${selected === r.id ? 'bg-primary/8' : ''}`}>
               {r.permissions.includes(row.code) ? (
                 <Check className="text-primary inline h-[17px] w-[17px]" strokeWidth={2.6} />
               ) : (

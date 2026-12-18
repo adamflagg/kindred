@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { TH } from '../../../kit/kitStyles'
 import * as season from './seasonStyles'
 
 const ALIGN = /\btext-(left|right|center)\b/g
@@ -53,17 +52,5 @@ describe("Season's class strings", () => {
     ]) {
       expect(token).not.toMatch(RAW_PALETTE)
     }
-  })
-})
-
-describe('header cells alias the kit TH (spec §1.1)', () => {
-  // The aliases are built by replacing words in TH: a reworded TH must not leave them silently unchanged.
-  it('right-aligns the money headers and drops the background from the tinted one', () => {
-    expect(season.TH_MONEY).toMatch(/\btext-right\b/)
-  })
-
-  it('reads 12/15 like the grid: TH_LABEL is TH, the money ones its right-aligned twins', () => {
-    expect(season.TH_LABEL).toBe(TH)
-    expect(season.TH_MONEY).toBe(TH.replace('text-left', 'text-right'))
   })
 })

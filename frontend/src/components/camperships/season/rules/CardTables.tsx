@@ -4,31 +4,15 @@ import { Link } from 'react-router'
 import type { ApiAidGroup, ApiAidRulesSection } from '../../../../types/api-types'
 import { DefRef } from '../../../../kit/DefinitionNotes'
 import { KIT_LINK_SM, KIT_PANEL_HEAD, KIT_PILL, KIT_SMALL } from '../../../../kit/tokens'
-import {
-  RG_TABLE,
-  RG_TABLE_FIT,
-  RG_TD,
-  RG_TD_MID,
-  RG_TD_NAME,
-  RG_TD_NUM,
-  RG_TH,
-  RG_TH_GROUP_MID,
-  RG_TH_MID,
-  RG_TH_NUM,
-  RG_WRAP,
-  RG_WRAP_FIT,
-} from './gridStyles'
+import { TABLE_LOOK } from '../../../../kit/tableLooks'
 import { checkRows, equityClasses, equityRows, namedAwardRows, settingText } from './rulesCards'
 import { groupWords, type RulesNames } from './rulesModel'
+
+const GRID = TABLE_LOOK.ruled
 
 /** In the editor: the box for one editable cell, by its path within the section. */
 export type CellControl = (path: readonly string[]) => ReactNode
 
-const TH_NUM = RG_TH_NUM
-const TH_MID = RG_TH_MID
-const TD_NUM = RG_TD_NUM
-const TD_MID = RG_TD_MID
-const TD_NAME = RG_TD_NAME
 const WAS = 'ml-1 text-amber-700 dark:text-amber-400'
 
 const check = (on: boolean) => (on ? '✓' : '—')
@@ -36,7 +20,7 @@ const check = (on: boolean) => (on ? '✓' : '—')
 /** A read-only column's head: its words, then "read-only" under them (§6.2 E). */
 function RoTh({
   children,
-  className = RG_TH,
+  className = GRID.th,
   rowSpan,
 }: {
   children: ReactNode
@@ -85,17 +69,17 @@ function EquityTable({
   // owner B34: the weight columns carry the pool's name (as the tier grid's do); the class's own label when no pool pairs with it
   const headOf = groupWords(groups ?? [], names)
   return (
-    <div className={RG_WRAP_FIT}>
-      <table data-testid="equity-table" className={RG_TABLE_FIT}>
+    <div className={GRID.wrapFit}>
+      <table data-testid="equity-table" className={GRID.tableFit}>
         <thead>
           <tr>
-            <th rowSpan={2} className={RG_TH}>
+            <th rowSpan={2} className={GRID.th}>
               Criterion
             </th>
-            <th rowSpan={2} className={TH_MID}>
+            <th rowSpan={2} className={GRID.thMid}>
               Enabled
             </th>
-            <th colSpan={classes.length} className={RG_TH_GROUP_MID}>
+            <th colSpan={classes.length} className={GRID.thGroupMid}>
               Weight, by equity class
               <DefRef n={6} />
             </th>
@@ -104,7 +88,7 @@ function EquityTable({
           </tr>
           <tr>
             {classes.map((cls) => (
-              <th key={cls} className={TH_NUM}>
+              <th key={cls} className={GRID.thNum}>
                 {headOf(cls)}
               </th>
             ))}
@@ -117,13 +101,13 @@ function EquityTable({
               data-criterion={row.key}
               className={row.enabled ? undefined : 'opacity-50'}
             >
-              <td className={TD_NAME}>{row.label}</td>
-              <td className={TD_MID}>
+              <td className={GRID.tdName}>{row.label}</td>
+              <td className={GRID.tdMid}>
                 {control ? control(['criteria', String(row.index), 'enabled']) : check(row.enabled)}
                 {row.was !== null && <span className={WAS}>{row.was}</span>}
               </td>
               {classes.map((cls) => (
-                <td key={cls} className={TD_NUM}>
+                <td key={cls} className={GRID.tdNum}>
                   {control
                     ? control(['weights', cls, row.key])
                     : settingText(
@@ -134,7 +118,7 @@ function EquityTable({
                       )}
                 </td>
               ))}
-              <td className={RG_TD}>
+              <td className={GRID.td}>
                 {row.countsWhen.words}
                 {row.countsWhen.chips.map((chip) => (
                   <span key={chip} className={`${KIT_PILL.muted} ml-1`}>
@@ -145,7 +129,7 @@ function EquityTable({
                   <span className={`${KIT_SMALL} ml-1`}>not used: dependents lower the income</span>
                 )}
               </td>
-              {details && <td className={RG_TD}>{row.reads}</td>}
+              {details && <td className={GRID.td}>{row.reads}</td>}
             </tr>
           ))}
         </tbody>
@@ -160,23 +144,23 @@ function NamedAwardsTable({ content, names, control, grantsHref }: TablesProps) 
       <Caption title="Named awards" note={5}>
         Kinds of decision with their own line in the budget, in any round.
       </Caption>
-      <div className={RG_WRAP}>
-        <table data-testid="named-awards-table" className={RG_TABLE}>
+      <div className={GRID.wrap}>
+        <table data-testid="named-awards-table" className={GRID.table}>
           <thead>
             <tr>
-              <th className={RG_TH}>Award</th>
+              <th className={GRID.th}>Award</th>
               <RoTh>Kind</RoTh>
-              <RoTh className={TH_NUM}>Round</RoTh>
-              <th className={TH_NUM}>Amount</th>
-              <th className={TH_NUM}>Extra amount</th>
-              <RoTh className={TH_MID}>Allows an appeal</RoTh>
-              <RoTh className={TH_MID}>Counts toward the budget</RoTh>
+              <RoTh className={GRID.thNum}>Round</RoTh>
+              <th className={GRID.thNum}>Amount</th>
+              <th className={GRID.thNum}>Extra amount</th>
+              <RoTh className={GRID.thMid}>Allows an appeal</RoTh>
+              <RoTh className={GRID.thMid}>Counts toward the budget</RoTh>
             </tr>
           </thead>
           <tbody>
             {namedAwardRows(content, names).map((row) => (
               <tr key={row.key}>
-                <td className={TD_NAME}>
+                <td className={GRID.tdName}>
                   {row.label}
                   {row.note !== null && (
                     <span className={`${KIT_SMALL} block font-normal`}>{row.note}</span>
@@ -187,24 +171,24 @@ function NamedAwardsTable({ content, names, control, grantsHref }: TablesProps) 
                     </Link>
                   )}
                 </td>
-                <td className={RG_TD}>{row.kind}</td>
-                <td className={TD_NUM}>{row.round}</td>
-                <td className={TD_NUM}>
+                <td className={GRID.td}>{row.kind}</td>
+                <td className={GRID.tdNum}>{row.round}</td>
+                <td className={GRID.tdNum}>
                   {row.amount === null
                     ? '—'
                     : control
                       ? control(['decision_types', row.key, 'amount'])
                       : row.amount}
                 </td>
-                <td className={TD_NUM}>
+                <td className={GRID.tdNum}>
                   {row.extra === null
                     ? '—'
                     : control
                       ? control(['decision_types', row.key, 'extra_amount'])
                       : row.extra}
                 </td>
-                <td className={TD_MID}>{check(row.allowsAppeal)}</td>
-                <td className={TD_MID}>{check(row.counts)}</td>
+                <td className={GRID.tdMid}>{check(row.allowsAppeal)}</td>
+                <td className={GRID.tdMid}>{check(row.counts)}</td>
               </tr>
             ))}
           </tbody>
@@ -216,27 +200,27 @@ function NamedAwardsTable({ content, names, control, grantsHref }: TablesProps) 
 
 function ChecksTable({ content, names, control }: TablesProps) {
   return (
-    <div className={RG_WRAP_FIT}>
-      <table data-testid="checks-table" className={RG_TABLE_FIT}>
+    <div className={GRID.wrapFit}>
+      <table data-testid="checks-table" className={GRID.tableFit}>
         <thead>
           <tr>
-            <th className={RG_TH}>Check</th>
-            <th className={TH_MID}>On</th>
-            <th className={RG_TH}>Hold or warn</th>
-            <th className={TH_NUM}>Above</th>
+            <th className={GRID.th}>Check</th>
+            <th className={GRID.thMid}>On</th>
+            <th className={GRID.th}>Hold or warn</th>
+            <th className={GRID.thNum}>Above</th>
           </tr>
         </thead>
         <tbody>
           {checkRows(content, names).map((row) => (
             <tr key={row.key}>
-              <td className={TD_NAME}>{row.label}</td>
-              <td className={TD_MID}>
+              <td className={GRID.tdName}>{row.label}</td>
+              <td className={GRID.tdMid}>
                 {control ? control(['checks', row.key, 'enabled']) : check(row.on)}
               </td>
-              <td className={RG_TD}>
+              <td className={GRID.td}>
                 {control ? control(['checks', row.key, 'severity']) : row.severity}
               </td>
-              <td className={TD_NUM}>
+              <td className={GRID.tdNum}>
                 {control ? control(['checks', row.key, 'threshold']) : row.above}
               </td>
             </tr>

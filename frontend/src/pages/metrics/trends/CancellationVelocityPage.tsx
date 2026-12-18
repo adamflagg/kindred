@@ -79,6 +79,7 @@ import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
 import { LoadingBlock } from '../../../kit/States'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 
 /** Inverted delta color: more cancellations = red (bad), fewer = green (good). */
 function invertedDeltaColorClass(value: number | null): string {
@@ -1034,7 +1035,7 @@ export default function CancellationVelocityPage() {
 
         {/* Week-over-Week Cancellation Delta Table */}
         <div className="card-lodge overflow-hidden">
-          <div className="border-border border-b px-4 py-3">
+          <div className={TABLE_LOOK.report.headBar}>
             <h3 className="text-foreground text-base font-semibold">
               Week-over-Week Cancellation Changes
             </h3>

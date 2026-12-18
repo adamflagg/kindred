@@ -2,26 +2,17 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { POOL_NEGATIVE_INK } from '../../../kit/moneyInk'
-import { KIT_LINK_CELL, KIT_RULE, KIT_RULE_GROUP } from '../../../kit/tokens'
+import { KIT_LINK_CELL } from '../../../kit/tokens'
 import { TABLE_CARD, TFOOT_CELL } from '../../../kit/kitStyles'
 import { formatMoney } from '../../../kit/money'
 import { noteMark } from './BudgetCard'
 import type { LedgerFigure, LedgerRow } from './budgetCards'
 import type { RoundsFigure } from './roundsNotes'
-import {
-  RG_TABLE,
-  RG_TD,
-  RG_TD_GROUP_NUM,
-  RG_TD_NUM,
-  RG_TH,
-  RG_TH_GROUP_MID,
-  RG_TH_GROUP_NUM,
-  RG_TH_NUM,
-} from './rules/gridStyles'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+
+const GRID = TABLE_LOOK.ruled
 
 const AMBER_INK = `${POOL_NEGATIVE_INK} font-semibold`
-const FOOT_NUM = `${TFOOT_CELL} text-right tabular-nums`
-const FOOT_GROUP_NUM = FOOT_NUM.replace(KIT_RULE, KIT_RULE_GROUP)
 
 function Figure({ figure, foot }: { figure: LedgerFigure | null; foot: boolean }): ReactNode {
   if (figure === null) return null
@@ -65,7 +56,7 @@ export function RoundsTable({
   const n = (figure: RoundsFigure) => noteMark(numberOf, figure)
   return (
     <div className={TABLE_CARD}>
-      <table data-testid="rounds-table" className={`${RG_TABLE} table-fixed`}>
+      <table data-testid="rounds-table" className={`${GRID.table} table-fixed`}>
         <colgroup>
           <col style={{ width: 200 }} />
           <col style={{ width: 120 }} />
@@ -77,30 +68,30 @@ export function RoundsTable({
         </colgroup>
         <thead>
           <tr>
-            <th colSpan={2} className={RG_TH} />
-            <th colSpan={5} className={RG_TH_GROUP_MID}>
+            <th colSpan={2} className={GRID.th} />
+            <th colSpan={5} className={GRID.thGroupMid}>
               What is committed{n('committed')}
             </th>
           </tr>
           <tr>
-            <th className={RG_TH}>Pool · round</th>
-            <th className={RG_TH_NUM}>Committed{n('committed')}</th>
-            <th className={RG_TH_GROUP_NUM}>Posted{n('posted')}</th>
+            <th className={GRID.th}>Pool · round</th>
+            <th className={GRID.thNum}>Committed{n('committed')}</th>
+            <th className={GRID.thGroupNum}>Posted{n('posted')}</th>
             <th
-              className={RG_TH_NUM}
+              className={GRID.thNum}
               title="Posted rounds whose Accepted checkbox is checked, less clawbacks that posted. Shown, never subtracted."
             >
               Accepted
             </th>
-            <th className={RG_TH_NUM}>Needs an offer{n('needs_offer')}</th>
+            <th className={GRID.thNum}>Needs an offer{n('needs_offer')}</th>
             <th
-              className={RG_TH_NUM}
+              className={GRID.thNum}
               title="Round 3 only. On approval it moves to Needs an offer; on refusal it leaves."
             >
               Pending approval{n('pending_approval')}
             </th>
             <th
-              className={RG_TH_NUM}
+              className={GRID.thNum}
               title="CampMinder's live camp aid fills each request's posted rounds oldest first. Money beyond the locked total stays in Requests › Not reconciled."
             >
               Not yet confirmed{n('unconfirmed')}
@@ -110,8 +101,8 @@ export function RoundsTable({
         <tbody>
           {rows.map((row) => {
             const foot = row.kind === 'foot'
-            const num = foot ? FOOT_NUM : RG_TD_NUM
-            const gnum = foot ? FOOT_GROUP_NUM : RG_TD_GROUP_NUM
+            const num = foot ? GRID.footNum : GRID.tdNum
+            const gnum = foot ? GRID.footGroupNum : GRID.tdGroupNum
             const muted = row.kind === 'nopool' ? ' text-muted-foreground' : ''
             // A round sits 24px in under its pool (mock td.ind). Kept out of the className literal: the Tailwind
             // formatter trims a leading space there, which once glued it onto whitespace-nowrap.
@@ -126,7 +117,7 @@ export function RoundsTable({
               >
                 <td
                   title={row.title}
-                  className={`${foot ? `${TFOOT_CELL} text-left` : RG_TD}${muted}${indent}`}
+                  className={`${foot ? `${TFOOT_CELL} text-left` : GRID.td}${muted}${indent}`}
                 >
                   {row.kind === 'pool' ? (
                     <button

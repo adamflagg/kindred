@@ -5,13 +5,8 @@ import { formatMoney } from '../../../kit/money'
 import { Money } from '../../../kit/MoneyText'
 import type { RoundLine } from './householdModel'
 import { HH_AMBER_NOTE, HH_LOCK, HH_NOTE, HH_PANEL_TD } from '../../../kit/kitStyles'
-import {
-  HH_PANEL_ACTIONABLE,
-  HH_ROUND_PILL,
-  HH_TICK,
-  HH_TICK_BOX,
-  HH_TICK_BOX_ON,
-} from './householdStyles'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { HH_ROUND_PILL, HH_TICK, HH_TICK_BOX, HH_TICK_BOX_ON } from './householdStyles'
 
 /** What a line's amount is (plan review number-meaning fix 3). A pending amount names itself. */
 const BASIS_WORDS = {
@@ -43,8 +38,7 @@ function Tick({
   )
 }
 
-const TH =
-  'text-muted-foreground border-border border-b px-2 py-1 text-left text-xs font-semibold whitespace-nowrap'
+const DECISION = TABLE_LOOK.decision
 
 /**
  * The decision panel (§6.3 item 4; D50, D51, D52; decision-panel.html, per-round lines): each round's
@@ -75,14 +69,14 @@ export function DecisionPanel({
   lateMatchDetail?: ((line: RoundLine) => ReactNode) | undefined
 }) {
   return (
-    <table aria-label="Decision panel" className="w-full border-collapse text-[13px]">
+    <table aria-label="Decision panel" className={DECISION.table}>
       <thead>
         <tr>
-          <th className={TH}>Round</th>
-          <th className={`${TH} text-right`}>Amount</th>
-          <th className={TH}>State</th>
-          <th className={TH}>Checklist</th>
-          <th className={TH} />
+          <th className={DECISION.th}>Round</th>
+          <th className={`${DECISION.th} text-right`}>Amount</th>
+          <th className={DECISION.th}>State</th>
+          <th className={DECISION.th}>Checklist</th>
+          <th className={DECISION.th} />
         </tr>
       </thead>
       <tbody>
@@ -93,7 +87,7 @@ export function DecisionPanel({
               // A C1 round is waiting on tonight's tick, not on an offer: nothing to act on.
               className={
                 line.status === 'needs_offer' && !line.cmPending && !line.closed
-                  ? HH_PANEL_ACTIONABLE
+                  ? DECISION.rowActionable
                   : undefined
               }
             >
@@ -169,7 +163,7 @@ export function DecisionPanel({
               <>
                 <tr
                   className={
-                    line.lateMatch.state === 'needs_offer' ? HH_PANEL_ACTIONABLE : undefined
+                    line.lateMatch.state === 'needs_offer' ? DECISION.rowActionable : undefined
                   }
                 >
                   <td colSpan={3} className={`${HH_PANEL_TD} pl-4`}>
@@ -206,8 +200,8 @@ export function DecisionPanel({
           </tr>
         ))}
         <tr>
-          <td className="px-2 py-1.5 font-bold">Total</td>
-          <td className="px-2 py-1.5 text-right font-bold tabular-nums">
+          <td className={DECISION.tdTotal}>Total</td>
+          <td className={DECISION.tdTotalNum}>
             <Money value={total} />
           </td>
           <td colSpan={3} className={`${HH_NOTE} px-2 py-1.5`}>

@@ -23,6 +23,9 @@ import { GROUP_HEADING, MUTED_PILL } from './lodgingStyles'
 import { LodgingUnitRow } from './LodgingUnitRow'
 import { UNIT_SORT_COLUMNS, type AreaGroup, type UnitSort } from './unitSort'
 import { flattenUnitTree } from './unitTree'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.lodging
 
 export interface UnitAreaGroupProps {
   group: AreaGroup
@@ -51,12 +54,9 @@ export function UnitAreaGroup({
   const Chevron = isCollapsed ? ChevronRight : ChevronDown
 
   return (
-    <tbody
-      data-testid={`area-group-${group.areaId}`}
-      className="border-border/50 border-b last:border-b-0"
-    >
+    <tbody data-testid={`area-group-${group.areaId}`} className={LOOK.groupBody}>
       <tr>
-        <td colSpan={UNIT_SORT_COLUMNS.length + 2} className="p-0">
+        <td colSpan={UNIT_SORT_COLUMNS.length + 2} className={LOOK.groupCell}>
           <button
             type="button"
             // The chevron is aria-hidden, so this is the only signal that the

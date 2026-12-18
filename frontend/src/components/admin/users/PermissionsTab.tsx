@@ -24,8 +24,10 @@ import { HoldersPopover } from './HoldersPopover'
 import { UserDrawer } from './UserDrawer'
 import { BTN_GHOST_SM, BTN_PRIMARY_SM, NOT_CHECKED_PILL, ROLE_CHIP } from './styles'
 import type { UsersPageProps } from './types'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 
 const GRID = 'grid grid-cols-[200px_minmax(0,1fr)_260px] gap-3.5'
+const LOOK = TABLE_LOOK.permissionsGrid
 const TAG = 'rounded-full px-1.5 py-px text-[10.5px] font-medium'
 
 type Entry = ApiPermissionRegistry['permissions'][number]
@@ -151,9 +153,7 @@ function PermissionsBody({
       {/* Same box model as the scroll box and its cards (gutter, pr-1, 1px border, px-4),
           so the header columns sit over the card columns whether or not a scrollbar shows. */}
       <div className="[scrollbar-gutter:stable] overflow-hidden pr-1">
-        <div
-          className={`${GRID} text-muted-foreground border border-transparent px-4 text-[11px] font-bold tracking-wider uppercase`}
-        >
+        <div className={`${GRID} ${LOOK.head}`}>
           <span>Permission</span>
           <span>What it lets someone do</span>
           <span>Granted by · people</span>
@@ -182,7 +182,7 @@ function PermissionsBody({
                     key={code}
                     ref={focused ? focusRef : undefined}
                     data-testid={`perm-${code}`}
-                    className={`${GRID} px-4 py-2.5 ${focused ? 'bg-primary/8 shadow-[inset_3px_0_0_hsl(var(--primary))]' : ''}`}
+                    className={`${GRID} ${LOOK.row} ${focused ? 'bg-primary/8 shadow-[inset_3px_0_0_hsl(var(--primary))]' : ''}`}
                   >
                     <div>
                       <span className="text-sm font-semibold">{m.entry.short}</span>

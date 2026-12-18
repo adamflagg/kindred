@@ -12,9 +12,12 @@ import { mergeDataForComparison } from '../../utils/comparisonUtils'
 import { formatCount, formatSignedCount, formatSignedPercent } from '../../utils/numberFormat'
 import { deltaInk } from '../../utils/deltaTokens'
 import { useTableSort } from '../../hooks/useTableSort'
-import { MetricSortHeader } from './MetricSortHeader'
+import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
+import { TABLE_LOOK } from '../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.report
 
 interface DataItem {
   name: string
@@ -86,7 +89,7 @@ export function ComparisonSummaryTable({
   if (merged.length === 0) {
     return (
       <div className={`card-lodge overflow-hidden ${className}`}>
-        <div className="border-border border-b px-4 py-3">
+        <div className={LOOK.headBar}>
           <h3 className="text-foreground text-base font-semibold">{title}</h3>
         </div>
         <div className="text-muted-foreground p-8 text-center text-sm">No data to compare</div>
@@ -96,7 +99,7 @@ export function ComparisonSummaryTable({
 
   return (
     <div className={`card-lodge overflow-hidden ${className}`}>
-      <div className="border-border flex items-center justify-between gap-3 border-b px-4 py-3">
+      <div className={LOOK.headBarSplit}>
         <h3 className="text-foreground text-base font-semibold">{title}</h3>
         {sortable && (
           <TableExportButtons
@@ -119,28 +122,28 @@ export function ComparisonSummaryTable({
         )}
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className={LOOK.table}>
           <thead>
-            <tr className="border-border bg-muted/30 border-b">
+            <tr className={LOOK.headRow}>
               {sortable ? (
                 <>
-                  <MetricSortHeader
+                  <TableSortHeader
                     label={categoryLabel}
                     align="left"
                     direction={sort.direction('name')}
                     onSort={() => sort.toggle('name')}
                   />
-                  <MetricSortHeader
+                  <TableSortHeader
                     label={String(primaryYear)}
                     direction={sort.direction('primary')}
                     onSort={() => sort.toggle('primary')}
                   />
-                  <MetricSortHeader
+                  <TableSortHeader
                     label={String(compareYear)}
                     direction={sort.direction('compare')}
                     onSort={() => sort.toggle('compare')}
                   />
-                  <MetricSortHeader
+                  <TableSortHeader
                     label="Change"
                     direction={sort.direction('change')}
                     onSort={() => sort.toggle('change')}
@@ -148,16 +151,10 @@ export function ComparisonSummaryTable({
                 </>
               ) : (
                 <>
-                  <th className="text-muted-foreground px-4 py-3 text-left font-medium">
-                    {categoryLabel}
-                  </th>
-                  <th className="text-muted-foreground px-4 py-3 text-right font-medium">
-                    {primaryYear}
-                  </th>
-                  <th className="text-muted-foreground px-4 py-3 text-right font-medium">
-                    {compareYear}
-                  </th>
-                  <th className="text-muted-foreground px-4 py-3 text-right font-medium">Change</th>
+                  <th className={LOOK.thLeft}>{categoryLabel}</th>
+                  <th className={LOOK.thNum}>{primaryYear}</th>
+                  <th className={LOOK.thNum}>{compareYear}</th>
+                  <th className={LOOK.thNum}>Change</th>
                 </>
               )}
             </tr>
@@ -175,11 +172,8 @@ export function ComparisonSummaryTable({
               const Icon = row.change > 0 ? TrendingUp : row.change < 0 ? TrendingDown : Minus
 
               return (
-                <tr
-                  key={row.name}
-                  className="border-border hover:bg-muted/20 border-b transition-colors last:border-0"
-                >
-                  <td className="text-foreground px-4 py-3 font-medium">
+                <tr key={row.name} className={LOOK.row}>
+                  <td className={LOOK.tdLabel}>
                     {colorMap?.[row.name] && (
                       <span
                         className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm align-[-1px]"
@@ -193,13 +187,9 @@ export function ComparisonSummaryTable({
                       </span>
                     )}
                   </td>
-                  <td className="text-foreground px-4 py-3 text-right">
-                    {formatCount(row.primaryValue)}
-                  </td>
-                  <td className="text-foreground px-4 py-3 text-right">
-                    {formatCount(row.compareValue)}
-                  </td>
-                  <td className={`px-4 py-3 text-right ${changeClass}`}>
+                  <td className={LOOK.tdNum}>{formatCount(row.primaryValue)}</td>
+                  <td className={LOOK.tdNum}>{formatCount(row.compareValue)}</td>
+                  <td className={`${LOOK.tdDelta} ${changeClass}`}>
                     <span className="flex items-center justify-end gap-1">
                       {isNew ? (
                         <span className="bg-forest-100 text-forest-700 dark:bg-forest-900/30 dark:text-forest-300 rounded px-1.5 py-0.5 text-xs font-medium">

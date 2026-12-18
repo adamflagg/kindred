@@ -3,6 +3,9 @@ import type { WeeklyDataPoint } from '../../types/velocity'
 import { PhaseBadge } from '../../pages/metrics/trends/PhaseBadge'
 import type { SortValue } from '../../utils/tableSort'
 import { TableExportButtons } from '../metrics/TableExportButtons'
+import { TABLE_LOOK } from '../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.report
 
 export interface DeltaColumnDef {
   header: string
@@ -53,15 +56,12 @@ export function WeeklyDeltaTable({
           />
         </div>
       )}
-      <table className="w-full text-sm">
+      <table className={LOOK.table}>
         <thead>
-          <tr className="border-border bg-muted/30 border-b">
-            <th className="text-muted-foreground px-4 py-3 text-left font-medium">Week</th>
+          <tr className={LOOK.headRow}>
+            <th className={LOOK.thLeft}>Week</th>
             {columns.map((col) => (
-              <th
-                key={col.header}
-                className={`text-muted-foreground px-4 py-3 font-medium ${col.className ?? 'text-left'}`}
-              >
+              <th key={col.header} className={`${LOOK.th} ${col.className ?? 'text-left'}`}>
                 {col.header}
               </th>
             ))}
@@ -75,9 +75,9 @@ export function WeeklyDeltaTable({
             return (
               <tr
                 key={week.week_start}
-                className={`border-border hover:bg-muted/20 border-b transition-colors last:border-0 ${week.is_partial ? 'bg-amber-50/50 dark:bg-amber-950/20' : ''}`}
+                className={`${LOOK.row} ${week.is_partial ? 'bg-amber-50/50 dark:bg-amber-950/20' : ''}`}
               >
-                <td className="text-foreground px-4 py-3 font-medium">
+                <td className={LOOK.tdLabel}>
                   {week.week_label}
                   {marker && <PhaseBadge phase={marker.phase} label={marker.label} />}
                   {week.is_partial && (
@@ -87,7 +87,7 @@ export function WeeklyDeltaTable({
                   )}
                 </td>
                 {columns.map((col) => (
-                  <td key={col.header} className={`px-4 py-3 ${col.className ?? ''}`}>
+                  <td key={col.header} className={`${LOOK.td} ${col.className ?? ''}`}>
                     {col.accessor(week, priorPoint)}
                   </td>
                 ))}

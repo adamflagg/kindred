@@ -5,6 +5,9 @@
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react'
 import { formatCount, formatSignedCount, formatSignedPercent } from '../../utils/numberFormat'
 import { DELTA_INK, deltaInk } from '../../utils/deltaTokens'
+import { TABLE_LOOK } from '../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.report
 
 interface ComparisonRow {
   label: string
@@ -55,33 +58,26 @@ export function ComparisonTable({
 
   return (
     <div className={`card-lodge overflow-hidden ${className}`}>
-      <div className="border-border border-b px-4 py-3">
+      <div className={LOOK.headBar}>
         <h3 className="text-foreground text-base font-semibold">{title}</h3>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className={LOOK.table}>
           <thead>
-            <tr className="border-border bg-muted/30 border-b">
-              <th className="text-muted-foreground px-4 py-3 text-left font-medium">Category</th>
-              <th className="text-muted-foreground px-4 py-3 text-right font-medium">
-                {yearALabel}
-              </th>
-              <th className="text-muted-foreground px-4 py-3 text-right font-medium">
-                {yearBLabel}
-              </th>
-              <th className="text-muted-foreground px-4 py-3 text-right font-medium">Change</th>
+            <tr className={LOOK.headRow}>
+              <th className={LOOK.thLeft}>Category</th>
+              <th className={LOOK.thNum}>{yearALabel}</th>
+              <th className={LOOK.thNum}>{yearBLabel}</th>
+              <th className={LOOK.thNum}>Change</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row, index) => (
-              <tr
-                key={index}
-                className="border-border hover:bg-muted/20 border-b transition-colors last:border-0"
-              >
-                <td className="text-foreground px-4 py-3 font-medium">{row.label}</td>
-                <td className="text-foreground px-4 py-3 text-right">{formatCount(row.yearA)}</td>
-                <td className="text-foreground px-4 py-3 text-right">{formatCount(row.yearB)}</td>
-                <td className={`px-4 py-3 text-right ${getChangeClass(row.change)}`}>
+              <tr key={index} className={LOOK.row}>
+                <td className={LOOK.tdLabel}>{row.label}</td>
+                <td className={LOOK.tdNum}>{formatCount(row.yearA)}</td>
+                <td className={LOOK.tdNum}>{formatCount(row.yearB)}</td>
+                <td className={`${LOOK.tdDelta} ${getChangeClass(row.change)}`}>
                   <span className="flex items-center justify-end gap-1">
                     {getTrendIcon(row.change)}
                     {formatChange(row.change, row.changePercent)}

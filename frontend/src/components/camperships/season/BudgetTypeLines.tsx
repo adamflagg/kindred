@@ -2,7 +2,9 @@ import { Money } from '../../../kit/MoneyText'
 import { countWords } from '../requests/views'
 import type { TypeLine } from './budgetModel'
 import { TABLE_CARD } from '../../../kit/kitStyles'
-import { RG_TABLE, RG_TD, RG_TD_NUM, RG_TH, RG_TH_NUM } from './rules/gridStyles'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+
+const GRID = TABLE_LOOK.ruled
 
 /**
  * "In the budget, by decision type" (§7.2; read 3; owner ⚠2): one line per decision type that
@@ -16,30 +18,30 @@ export function BudgetTypeLines({ lines }: { readonly lines: readonly TypeLine[]
   if (lines.length === 0) return null
   return (
     <div className={TABLE_CARD}>
-      <table className={RG_TABLE}>
+      <table className={GRID.table}>
         <thead>
           <tr>
-            <th className={RG_TH}>Decision type</th>
-            <th className={RG_TH_NUM}>Requests</th>
+            <th className={GRID.th}>Decision type</th>
+            <th className={GRID.thNum}>Requests</th>
             <th
-              className={RG_TH_NUM}
+              className={GRID.thNum}
 
               title="Money a named award brings from outside the rounds"
             >
               Own money
             </th>
-            <th className={RG_TH_NUM}>Rounds total</th>
+            <th className={GRID.thNum}>Rounds total</th>
           </tr>
         </thead>
         <tbody>
           {lines.map((line) => (
             <tr key={line.key} data-type-line={line.key}>
-              <td className={RG_TD}>{line.label}</td>
-              <td className={RG_TD_NUM}>{countWords(line.count)}</td>
-              <td className={RG_TD_NUM}>
+              <td className={GRID.td}>{line.label}</td>
+              <td className={GRID.tdNum}>{countWords(line.count)}</td>
+              <td className={GRID.tdNum}>
                 <Money value={line.lead} />
               </td>
-              <td className={RG_TD_NUM}>
+              <td className={GRID.tdNum}>
                 <Money value={line.amount} />
               </td>
             </tr>

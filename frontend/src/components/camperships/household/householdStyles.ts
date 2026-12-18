@@ -63,11 +63,6 @@ export const HH_BUTTON = `${BUTTON_SHAPE} bg-card border-border text-forest-700 
 /** Mark Posted, Approve, a form's submit (the mock's .btn.pri). */
 export const HH_BUTTON_PRIMARY = `${BUTTON_SHAPE} border-forest-700 bg-forest-700 text-white hover:bg-forest-800 dark:border-forest-500 dark:bg-forest-500 dark:hover:bg-forest-600`
 
-// ── Tables (D9, D28, D29) ─────────────────────────────────────────────────────
-
-export const HH_TD = 'border-border border-b px-2 py-[5px] align-middle whitespace-nowrap'
-export const HH_TD_NUM = `${HH_TD} text-right tabular-nums`
-
 /** An uppercase sub-label inside a card (the mock's .eyebrow): "Grants", "Postings", "What priced it". */
 export const HH_EYEBROW =
   'text-muted-foreground text-[11.5px] font-bold tracking-[0.05em] uppercase'
@@ -87,9 +82,6 @@ export const HH_ROUND_PILL: Readonly<Record<RoundStateTone, string>> = {
   hold: `${ROUND_PILL_SHAPE} bg-red-200/70 text-red-800 dark:bg-red-900/50 dark:text-red-200`,
   stone: `${ROUND_PILL_SHAPE} bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-300`,
 }
-
-/** The actionable Needs an offer row (D10): amber-100 at 45% over the card. */
-export const HH_PANEL_ACTIONABLE = 'bg-amber-100/45 dark:bg-amber-900/20'
 
 /**
  * A checklist tick (the mock's .tick): 12.5px, the box and its label, the date muted. A tick whose

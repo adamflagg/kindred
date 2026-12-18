@@ -9,6 +9,7 @@ import { costReasonLower } from './costReasons'
 import { formatCampDateTime } from '../../../kit/dates'
 import type { AidView } from '../view/asOf'
 import { Money } from '../../../kit/MoneyText'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { AttentionChip } from '../requests/NeedsAttentionCell'
 import { HouseholdChip } from '../../../kit/Pills'
 import { ConfirmationState, OriginMark } from '../marks/RequestMarks'
@@ -129,9 +130,7 @@ function MoneyLine({
 }
 
 /** The mock's .sharet: 13px, padding 4/6, bottom rules. */
-const SHARE_TH =
-  'text-muted-foreground border-border border-b px-1.5 py-1 text-left text-xs font-semibold'
-const SHARE_TD = 'border-border border-b px-1.5 py-1'
+const SHARE = TABLE_LOOK.share
 
 function ShareTable({
   request,
@@ -141,15 +140,15 @@ function ShareTable({
   page: ApiAidHouseholdPage
 }) {
   return (
-    <table aria-label="Payer shares" className="mt-1.5 w-full border-collapse text-[13px]">
+    <table aria-label="Payer shares" className={SHARE.table}>
       <thead>
         <tr>
-          <th className={SHARE_TH}>Payer</th>
-          <th className={`${SHARE_TH} text-right`}>Share</th>
-          <th className={`${SHARE_TH} text-right`}>Decided</th>
-          <th className={`${SHARE_TH} text-right`}>Posted</th>
+          <th className={SHARE.th}>Payer</th>
+          <th className={`${SHARE.th} text-right`}>Share</th>
+          <th className={`${SHARE.th} text-right`}>Decided</th>
+          <th className={`${SHARE.th} text-right`}>Posted</th>
           {/* D12: the mock's header. */}
-          <th className={SHARE_TH}>Confirmation</th>
+          <th className={SHARE.th}>Confirmation</th>
         </tr>
       </thead>
       <tbody>
@@ -157,7 +156,7 @@ function ShareTable({
           const confirmation = shareConfirmation(share)
           return (
             <tr key={share.household_cm_id}>
-              <td className={SHARE_TD}>
+              <td className={SHARE.td}>
                 <PayerLabel
                   chip={share.chip}
                   name={householdChipName(page, share.household_cm_id)}
@@ -165,15 +164,15 @@ function ShareTable({
                 />
               </td>
               <td
-                className={`${SHARE_TD} text-right tabular-nums`}
+                className={`${SHARE.td} text-right tabular-nums`}
               >{`${String(share.share_pct)}%`}</td>
-              <td className={`${SHARE_TD} text-right tabular-nums`}>
+              <td className={`${SHARE.td} text-right tabular-nums`}>
                 <Money value={share.decided} />
               </td>
-              <td className={`${SHARE_TD} text-right tabular-nums`}>
+              <td className={`${SHARE.td} text-right tabular-nums`}>
                 <Money value={share.posted} />
               </td>
-              <td className={SHARE_TD}>
+              <td className={SHARE.td}>
                 {confirmation ? <ConfirmationState confirmation={confirmation} /> : '—'}
               </td>
             </tr>

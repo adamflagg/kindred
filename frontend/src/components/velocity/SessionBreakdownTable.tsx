@@ -3,8 +3,11 @@ import type { VelocityCurve, PriorYearSessionSummary } from '../../types/velocit
 import { sessionPriorOf } from './velocityCompare'
 import { useTableSort } from '../../hooks/useTableSort'
 import type { SortValue } from '../../utils/tableSort'
-import { MetricSortHeader } from '../metrics/MetricSortHeader'
+import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from '../metrics/TableExportButtons'
+import { TABLE_LOOK } from '../../kit/tableLooks'
+
+const LOOK = TABLE_LOOK.report
 
 export interface SessionColumnDef {
   header: string
@@ -60,12 +63,12 @@ export function SessionBreakdownTable({
           />
         </div>
       )}
-      <table className="w-full text-sm">
+      <table className={LOOK.table}>
         <thead>
-          <tr className="border-border bg-muted/30 border-b">
+          <tr className={LOOK.headRow}>
             {columns.map((col, i) =>
               sortable && col.value ? (
-                <MetricSortHeader
+                <TableSortHeader
                   key={col.header}
                   label={col.header}
                   align={col.className?.includes('text-right') ? 'right' : 'left'}
@@ -73,10 +76,7 @@ export function SessionBreakdownTable({
                   onSort={() => sort.toggle(`col:${String(i)}`)}
                 />
               ) : (
-                <th
-                  key={col.header}
-                  className={`text-muted-foreground px-4 py-3 font-medium ${col.className ?? 'text-left'}`}
-                >
+                <th key={col.header} className={`${LOOK.th} ${col.className ?? 'text-left'}`}>
                   {col.header}
                 </th>
               )
@@ -88,12 +88,9 @@ export function SessionBreakdownTable({
             const priorSession = priorOf(session)
 
             return (
-              <tr
-                key={session.session_cm_id}
-                className="border-border hover:bg-muted/20 border-b transition-colors last:border-0"
-              >
+              <tr key={session.session_cm_id} className={LOOK.row}>
                 {columns.map((col) => (
-                  <td key={col.header} className={`px-4 py-3 ${col.className ?? ''}`}>
+                  <td key={col.header} className={`${LOOK.td} ${col.className ?? ''}`}>
                     {col.accessor(session, priorSession)}
                   </td>
                 ))}
