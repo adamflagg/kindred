@@ -23,7 +23,6 @@ export {
   // Scale context UI
   ImpactBadge,
   ScaleContextBar,
-  PortalTooltip,
   ScaleTooltip,
   // Types
   type ToggleSwitchProps,
@@ -33,6 +32,5 @@ export {
   type TextInputProps,
   type ImpactBadgeProps,
   type ScaleContextBarProps,
-  type PortalTooltipProps,
   type ScaleTooltipProps,
 } from './ConfigInputs'

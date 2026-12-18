@@ -1,5 +1,6 @@
 import { StickyNote } from 'lucide-react'
 
+import { menuItemClass } from '../../kit/menuStyles'
 import type { NoteSubject } from '../../types/subjectNotes'
 import { useSubjectNotesScope } from './subjectNotesContext'
 import { cornerState, subjectKey } from './subjectNoteModel'
@@ -12,7 +13,7 @@ export function SubjectNoteMenuItem({ subject, label }: { subject: NoteSubject; 
   return (
     <button
       type="button"
-      className="hover:bg-muted/50 flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors"
+      className={menuItemClass('context')}
       onClick={() => {
         // CamperCard already closes its menu on this event.
         window.dispatchEvent(new CustomEvent('closeAllContextMenus'))

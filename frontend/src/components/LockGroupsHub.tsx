@@ -7,6 +7,7 @@ import type {
   AttendeesResponse,
 } from '../types/pocketbase-types'
 import type { Camper } from '../types/app-types'
+import { MenuPanel } from '../kit/MenuPanel'
 import { isAgSession } from '../utils/sessionTypePredicates'
 
 // Type for members with expanded attendee (matching LockGroupContext)
@@ -147,12 +148,12 @@ export default function LockGroupsHub({
 
       {/* Empty State Tooltip - simple tip, no unclickable button */}
       {!hasGroups && !hasPending && showTooltip && (
-        <div className="card-lodge shadow-lodge-lg animate-fade-in absolute bottom-full left-0 mb-2 w-64 p-3 text-sm">
+        <MenuPanel variant="hub-tip">
           <p className="text-muted-foreground">
             <strong className="text-foreground">Ctrl+Click</strong> campers to select, then create a
             friend group to keep them together.
           </p>
-        </div>
+        </MenuPanel>
       )}
     </div>
   )

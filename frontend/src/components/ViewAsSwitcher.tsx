@@ -28,6 +28,8 @@ import {
 } from '../auth/viewAs'
 import { recordViewAsSwitch } from '../auth/viewAsAudit'
 import { Chip } from '../kit/Chip'
+import { MenuPanel } from '../kit/MenuPanel'
+import { menuDividerClass, menuItemClass } from '../kit/menuStyles'
 
 function switchTo(persona: ViewAsPersona | null) {
   // Every start, persona change and exit goes through here: tell the admin
@@ -39,11 +41,6 @@ function switchTo(persona: ViewAsPersona | null) {
 }
 
 const byName = (a: string, b: string) => a.localeCompare(b)
-
-const itemClass =
-  'hover:bg-muted/50 text-foreground flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm transition-colors'
-const sectionClass =
-  'text-muted-foreground flex-shrink-0 px-3 pt-1.5 pb-1 text-xs font-bold tracking-wider uppercase'
 
 interface ViewAsSwitcherProps {
   /** Controlled open state; the menu is uncontrolled when omitted. */
@@ -142,14 +139,14 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
             // scrolls: Admin stays pinned on top, and No role / Custom (with its
             // picker and Apply) plus the footer never shrink, so they are always
             // reachable however many roles exist or however short the window is.
-            <div
+            <MenuPanel
               data-testid="view-as-menu"
-              className={`card-lodge shadow-lodge-lg animate-scale-in text-foreground absolute top-full right-0 z-50 ${label === null ? 'mt-[4.6rem]' : 'mt-2'} flex max-h-[calc(100vh-5rem)] w-72 flex-col p-2`}
+              variant={label === null ? 'view-as-low' : 'view-as'}
             >
-              <p className={sectionClass}>View as</p>
+              <p className={menuItemClass('view-as-heading')}>View as</p>
               <button
                 onClick={() => switchTo(null)}
-                className={itemClass}
+                className={menuItemClass('view-as')}
                 title={
                   viewAs === null ? 'Your real access' : 'Exit preview — back to your real access'
                 }
@@ -164,8 +161,8 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                 )}
               </button>
 
-              <div className="bg-border my-1.5 h-px flex-shrink-0" />
-              <p className={sectionClass}>Roles</p>
+              <div className={menuDividerClass('view-as-fixed')} />
+              <p className={menuItemClass('view-as-heading')}>Roles</p>
               <div data-testid="view-as-roles" className="min-h-10 flex-1 overflow-y-auto">
                 {/* No role and Custom below stay usable whether or not roles loaded. */}
                 {rolesLoading && (
@@ -187,7 +184,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                         permissions: [...role.permissions].sort(byName),
                       })
                     }
-                    className={itemClass}
+                    className={menuItemClass('view-as')}
                     title={
                       role.permissions.length > 0 ? role.permissions.join(' · ') : 'No permissions'
                     }
@@ -199,10 +196,10 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
               </div>
 
               <div className="flex-shrink-0">
-                <div className="bg-border my-1.5 h-px" />
+                <div className={menuDividerClass('view-as')} />
                 <button
                   onClick={() => switchTo({ label: 'No role', source: 'none', permissions: [] })}
-                  className={itemClass}
+                  className={menuItemClass('view-as')}
                   title="What a new staff member sees before anyone grants them access"
                 >
                   <NavMenuCheck on={viewAs?.source === 'none'} />
@@ -210,7 +207,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                 </button>
                 <button
                   onClick={() => setIsCustomOpen(!isCustomOpen)}
-                  className={itemClass}
+                  className={menuItemClass('view-as')}
                   title="Any combination of permissions"
                 >
                   <NavMenuCheck on={viewAs?.source === 'custom'} />
@@ -237,7 +234,7 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
                   Reloads the page · this tab only · changes you make are real
                 </p>
               </div>
-            </div>
+            </MenuPanel>
           )}
         </div>
       </div>

@@ -13,7 +13,7 @@
  */
 import { AlertCircle, AlertTriangle } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../../../kit/toast'
 
 import { createLodgingAlias, updateLodgingAlias } from '../../../services/lodgingCrud'
 import type { LodgingAliasRecord, LodgingUnitRecord } from '../../../types/lodging'

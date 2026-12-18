@@ -24,6 +24,7 @@ import { TABLE_LOOK } from '../../kit/tableLooks'
 import { PHASE_LABELS } from './phaseDescriptions'
 import type { PersonSearchItem, OriginalRequestItem } from './types'
 import { LoadingBlock, Spinner } from '../../kit/States'
+import { DialogFrame } from '../../kit/DialogFrame'
 import { NativeSelect } from '../../kit/NativeSelect'
 
 const LOOK = TABLE_LOOK.trace
@@ -198,310 +199,308 @@ export function NewTraceModal({
   const tabs = ['Search by Name', 'Paste CM ID', 'Browse']
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="card-lodge mx-4 flex max-h-[80vh] w-full max-w-2xl flex-col">
-        {/* Header */}
-        <div className="border-bark-200 dark:border-bark-700 flex items-center justify-between border-b px-6 py-4">
-          <h2 className="text-lg font-semibold">New Trace</h2>
-          <button
-            onClick={onClose}
-            aria-label="Close"
-            className="text-bark-400 hover:text-bark-600 dark:text-bark-500 dark:hover:text-bark-300 rounded p-1 transition-colors"
+    <DialogFrame variant="trace">
+      {/* Header */}
+      <div className="border-bark-200 dark:border-bark-700 flex items-center justify-between border-b px-6 py-4">
+        <h2 className="text-lg font-semibold">New Trace</h2>
+        <button
+          onClick={onClose}
+          aria-label="Close"
+          className="text-bark-400 hover:text-bark-600 dark:text-bark-500 dark:hover:text-bark-300 rounded p-1 transition-colors"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* Tabs */}
+      <div className={PAGE_TAB_BAR['underline-amber']}>
+        {tabs.map((label, i) => (
+          <PageTab
+            key={label}
+            look="underline-amber"
+            active={activeTab === i}
+            onClick={() => setActiveTab(i)}
           >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+            {label}
+          </PageTab>
+        ))}
+      </div>
 
-        {/* Tabs */}
-        <div className={PAGE_TAB_BAR['underline-amber']}>
-          {tabs.map((label, i) => (
-            <PageTab
-              key={label}
-              look="underline-amber"
-              active={activeTab === i}
-              onClick={() => setActiveTab(i)}
-            >
-              {label}
-            </PageTab>
-          ))}
-        </div>
+      {/* Tab Content */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+        {/* Tab 1: Search by Name */}
+        {activeTab === 0 && (
+          <div className="space-y-3">
+            <div className="relative">
+              <Search className="text-bark-400 absolute top-2.5 left-3 h-4 w-4" />
+              <input
+                type="text"
+                placeholder="Search camper name..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 w-full rounded-lg border py-2 pr-3 pl-9 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
+              />
+            </div>
 
-        {/* Tab Content */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-          {/* Tab 1: Search by Name */}
-          {activeTab === 0 && (
-            <div className="space-y-3">
-              <div className="relative">
-                <Search className="text-bark-400 absolute top-2.5 left-3 h-4 w-4" />
-                <input
-                  type="text"
-                  placeholder="Search camper name..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 w-full rounded-lg border py-2 pr-3 pl-9 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
-                />
-              </div>
+            {/* Search results */}
+            {isSearching && <LoadingBlock variant="amber">Searching...</LoadingBlock>}
 
-              {/* Search results */}
-              {isSearching && <LoadingBlock variant="amber">Searching...</LoadingBlock>}
+            {isSearchError && (
+              <p className="text-sm text-red-600 dark:text-red-400">
+                Search failed. Please try again.
+              </p>
+            )}
 
-              {isSearchError && (
-                <p className="text-sm text-red-600 dark:text-red-400">
-                  Search failed. Please try again.
-                </p>
-              )}
-
-              {searchResults?.items && !selectedPerson && (
-                <ul className="divide-bark-200 dark:divide-bark-700 divide-y rounded-lg border">
-                  {searchResults.items.map((person: PersonSearchItem) => (
-                    <li key={person.cm_id}>
-                      <button
-                        onClick={() => handleSelectPerson(person)}
-                        className="hover:bg-parchment-100 dark:hover:bg-bark-800 w-full px-3 py-2 text-left text-sm transition-colors"
-                      >
-                        <span className="font-medium">
-                          {person.first_name} {person.last_name}
-                        </span>
-                        <span className="text-bark-500 dark:text-bark-400 ml-2 text-xs">
-                          {person.grade !== null && `grade ${person.grade}, `}
-                          CM ID: {person.cm_id}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {/* Selected person and their requests */}
-              {selectedPerson && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">
-                      {selectedPerson.first_name} {selectedPerson.last_name}
-                    </span>
+            {searchResults?.items && !selectedPerson && (
+              <ul className="divide-bark-200 dark:divide-bark-700 divide-y rounded-lg border">
+                {searchResults.items.map((person: PersonSearchItem) => (
+                  <li key={person.cm_id}>
                     <button
-                      onClick={() => {
-                        setSelectedPerson(null)
-                        setSelectedRequestIds(new Set())
-                        setSearchQuery('')
-                      }}
-                      className="text-xs text-amber-600 hover:text-amber-700"
+                      onClick={() => handleSelectPerson(person)}
+                      className="hover:bg-parchment-100 dark:hover:bg-bark-800 w-full px-3 py-2 text-left text-sm transition-colors"
                     >
-                      Change
+                      <span className="font-medium">
+                        {person.first_name} {person.last_name}
+                      </span>
+                      <span className="text-bark-500 dark:text-bark-400 ml-2 text-xs">
+                        {person.grade !== null && `grade ${person.grade}, `}
+                        CM ID: {person.cm_id}
+                      </span>
                     </button>
-                  </div>
-                  {renderRequestsList()}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {/* Selected person and their requests */}
+            {selectedPerson && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">
+                    {selectedPerson.first_name} {selectedPerson.last_name}
+                  </span>
+                  <button
+                    onClick={() => {
+                      setSelectedPerson(null)
+                      setSelectedRequestIds(new Set())
+                      setSearchQuery('')
+                    }}
+                    className="text-xs text-amber-600 hover:text-amber-700"
+                  >
+                    Change
+                  </button>
                 </div>
-              )}
-            </div>
-          )}
-
-          {/* Tab 2: Paste CM ID */}
-          {activeTab === 1 && (
-            <div className="space-y-3">
-              <div className="flex gap-2">
-                <textarea
-                  placeholder="Enter a CampMinder ID (e.g. 12345)"
-                  value={pastedCmIds}
-                  onChange={(e) => setPastedCmIds(e.target.value)}
-                  rows={2}
-                  className="border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 flex-1 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
-                />
-                <button
-                  onClick={handleLoadPastedIds}
-                  className="self-start rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-700"
-                >
-                  Load
-                </button>
+                {renderRequestsList()}
               </div>
-              {pastedCmId && renderRequestsList()}
+            )}
+          </div>
+        )}
+
+        {/* Tab 2: Paste CM ID */}
+        {activeTab === 1 && (
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              <textarea
+                placeholder="Enter a CampMinder ID (e.g. 12345)"
+                value={pastedCmIds}
+                onChange={(e) => setPastedCmIds(e.target.value)}
+                rows={2}
+                className="border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 flex-1 rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
+              />
+              <button
+                onClick={handleLoadPastedIds}
+                className="self-start rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-700"
+              >
+                Load
+              </button>
             </div>
-          )}
+            {pastedCmId && renderRequestsList()}
+          </div>
+        )}
 
-          {/* Tab 3: Browse */}
-          {activeTab === 2 && (
-            <div className="space-y-3">
-              {/* Filters */}
-              <div className="flex flex-wrap gap-2">
-                <input
-                  type="number"
-                  placeholder="Session CM ID"
-                  value={browseSessionFilter ?? ''}
-                  onChange={(e) =>
-                    setBrowseSessionFilter(e.target.value ? Number(e.target.value) : null)
-                  }
-                  aria-label="Session filter"
-                  className="border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 w-32 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
-                />
-                <NativeSelect
-                  look="traceFilter"
-                  value={browseFieldFilter}
-                  onChange={(e) => setBrowseFieldFilter(e.target.value)}
-                  aria-label="Source field filter"
-                >
-                  <option value="">All fields</option>
-                  <option value="bunk_request_form">bunk_request_form</option>
-                  <option value="staff_not_bunk_with">staff_not_bunk_with</option>
-                  <option value="bunking_notes">bunking_notes</option>
-                  <option value="internal_notes">internal_notes</option>
-                  <option value="socialize_with">socialize_with</option>
-                </NativeSelect>
-                <NativeSelect
-                  look="traceFilter"
-                  value={browseProcessedFilter}
-                  onChange={(e) => setBrowseProcessedFilter(e.target.value)}
-                  aria-label="Processed status filter"
-                >
-                  <option value="all">All statuses</option>
-                  <option value="processed">Processed</option>
-                  <option value="unprocessed">Unprocessed</option>
-                </NativeSelect>
-              </div>
+        {/* Tab 3: Browse */}
+        {activeTab === 2 && (
+          <div className="space-y-3">
+            {/* Filters */}
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="number"
+                placeholder="Session CM ID"
+                value={browseSessionFilter ?? ''}
+                onChange={(e) =>
+                  setBrowseSessionFilter(e.target.value ? Number(e.target.value) : null)
+                }
+                aria-label="Session filter"
+                className="border-bark-300 bg-parchment-50 dark:border-bark-600 dark:bg-bark-800 w-32 rounded-lg border px-3 py-1.5 text-sm focus:ring-2 focus:ring-amber-500/50 focus:outline-none"
+              />
+              <NativeSelect
+                look="traceFilter"
+                value={browseFieldFilter}
+                onChange={(e) => setBrowseFieldFilter(e.target.value)}
+                aria-label="Source field filter"
+              >
+                <option value="">All fields</option>
+                <option value="bunk_request_form">bunk_request_form</option>
+                <option value="staff_not_bunk_with">staff_not_bunk_with</option>
+                <option value="bunking_notes">bunking_notes</option>
+                <option value="internal_notes">internal_notes</option>
+                <option value="socialize_with">socialize_with</option>
+              </NativeSelect>
+              <NativeSelect
+                look="traceFilter"
+                value={browseProcessedFilter}
+                onChange={(e) => setBrowseProcessedFilter(e.target.value)}
+                aria-label="Processed status filter"
+              >
+                <option value="all">All statuses</option>
+                <option value="processed">Processed</option>
+                <option value="unprocessed">Unprocessed</option>
+              </NativeSelect>
+            </div>
 
-              {/* Loading / Error / Empty states */}
-              {isBrowseLoading && <LoadingBlock variant="amber">Loading requests...</LoadingBlock>}
+            {/* Loading / Error / Empty states */}
+            {isBrowseLoading && <LoadingBlock variant="amber">Loading requests...</LoadingBlock>}
 
-              {isBrowseError && (
-                <p className="text-sm text-red-600 dark:text-red-400">
-                  Failed to load requests. Please try again.
-                </p>
-              )}
+            {isBrowseError && (
+              <p className="text-sm text-red-600 dark:text-red-400">
+                Failed to load requests. Please try again.
+              </p>
+            )}
 
-              {!isBrowseLoading && !isBrowseError && filteredBrowseItems.length === 0 && (
-                <p className="text-bark-500 dark:text-bark-400 py-4 text-center text-sm">
-                  No requests found matching the current filters.
-                </p>
-              )}
+            {!isBrowseLoading && !isBrowseError && filteredBrowseItems.length === 0 && (
+              <p className="text-bark-500 dark:text-bark-400 py-4 text-center text-sm">
+                No requests found matching the current filters.
+              </p>
+            )}
 
-              {/* Results table */}
-              {filteredBrowseItems.length > 0 && (
-                <div className="max-h-[300px] overflow-y-auto rounded-lg border">
-                  <table className={LOOK.table}>
-                    <thead className={LOOK.thead}>
-                      <tr className={LOOK.headRow}>
-                        <th className={LOOK.thTight}>
+            {/* Results table */}
+            {filteredBrowseItems.length > 0 && (
+              <div className="max-h-[300px] overflow-y-auto rounded-lg border">
+                <table className={LOOK.table}>
+                  <thead className={LOOK.thead}>
+                    <tr className={LOOK.headRow}>
+                      <th className={LOOK.thTight}>
+                        <input
+                          type="checkbox"
+                          checked={
+                            filteredBrowseItems.length > 0 &&
+                            filteredBrowseItems.every((item) => selectedRequestIds.has(item.id))
+                          }
+                          onChange={handleToggleBrowseSelectAll}
+                          className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                          aria-label="Select all"
+                        />
+                      </th>
+                      <th className={LOOK.th}>Requester</th>
+                      <th className={LOOK.th}>Field</th>
+                      <th className={LOOK.th}>Content</th>
+                      <th className={LOOK.thTight}>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className={LOOK.tbody}>
+                    {filteredBrowseItems.map((req) => (
+                      <tr key={req.id} className={LOOK.row}>
+                        <td className={LOOK.tdTight}>
                           <input
                             type="checkbox"
-                            checked={
-                              filteredBrowseItems.length > 0 &&
-                              filteredBrowseItems.every((item) => selectedRequestIds.has(item.id))
-                            }
-                            onChange={handleToggleBrowseSelectAll}
+                            checked={selectedRequestIds.has(req.id)}
+                            onChange={() => handleToggleRequest(req.id)}
                             className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
-                            aria-label="Select all"
                           />
-                        </th>
-                        <th className={LOOK.th}>Requester</th>
-                        <th className={LOOK.th}>Field</th>
-                        <th className={LOOK.th}>Content</th>
-                        <th className={LOOK.thTight}>Status</th>
+                        </td>
+                        <td className={LOOK.td}>{req.requester_name}</td>
+                        <td className={LOOK.tdMuted}>{req.source_field}</td>
+                        <td className={LOOK.tdCut}>
+                          {req.original_text || <em className="text-bark-400">empty</em>}
+                        </td>
+                        <td className={LOOK.tdTight}>
+                          <Chip
+                            shape="full-2x0.5-xs-m+inline-block"
+                            tone={
+                              req.processed
+                                ? 'green-100.green-700.d-green-900_30.green-400'
+                                : 'amber-100.amber-700.d-amber-900_30.amber-400'
+                            }
+                          >
+                            {req.processed ? 'Processed' : 'Unprocessed'}
+                          </Chip>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className={LOOK.tbody}>
-                      {filteredBrowseItems.map((req) => (
-                        <tr key={req.id} className={LOOK.row}>
-                          <td className={LOOK.tdTight}>
-                            <input
-                              type="checkbox"
-                              checked={selectedRequestIds.has(req.id)}
-                              onChange={() => handleToggleRequest(req.id)}
-                              className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
-                            />
-                          </td>
-                          <td className={LOOK.td}>{req.requester_name}</td>
-                          <td className={LOOK.tdMuted}>{req.source_field}</td>
-                          <td className={LOOK.tdCut}>
-                            {req.original_text || <em className="text-bark-400">empty</em>}
-                          </td>
-                          <td className={LOOK.tdTight}>
-                            <Chip
-                              shape="full-2x0.5-xs-m+inline-block"
-                              tone={
-                                req.processed
-                                  ? 'green-100.green-700.d-green-900_30.green-400'
-                                  : 'amber-100.amber-700.d-amber-900_30.amber-400'
-                              }
-                            >
-                              {req.processed ? 'Processed' : 'Unprocessed'}
-                            </Chip>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
-              {browseData && (
-                <p className="text-bark-400 text-xs">
-                  Showing {filteredBrowseItems.length} of {browseData.total} requests
-                </p>
-              )}
-            </div>
-          )}
+            {browseData && (
+              <p className="text-bark-400 text-xs">
+                Showing {filteredBrowseItems.length} of {browseData.total} requests
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Run Controls */}
+      <div className="border-bark-200 dark:border-bark-700 flex items-center justify-between border-t px-6 py-4">
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <label htmlFor="session-select" className="text-sm font-medium">
+              Session
+            </label>
+            <NativeSelect
+              look="traceFilter"
+              id="session-select"
+              value={selectedSession ?? ''}
+              onChange={(e) => setSelectedSession(e.target.value ? Number(e.target.value) : null)}
+            >
+              <option value="">All sessions</option>
+              {availableSessions.map((sid) => (
+                <option key={sid} value={sid}>
+                  {sid}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+          <div className="flex items-center gap-2">
+            <label htmlFor="stop-after-phase" className="text-sm font-medium">
+              Stop after
+            </label>
+            <NativeSelect
+              look="traceFilter"
+              id="stop-after-phase"
+              value={stopAtPhase ?? ''}
+              onChange={(e) => setStopAtPhase(e.target.value || null)}
+            >
+              <option value="">Full pipeline</option>
+              {PHASE_ORDER.map((phase) => (
+                <option key={phase} value={phase}>
+                  {PHASE_LABELS[phase]}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
         </div>
 
-        {/* Run Controls */}
-        <div className="border-bark-200 dark:border-bark-700 flex items-center justify-between border-t px-6 py-4">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <label htmlFor="session-select" className="text-sm font-medium">
-                Session
-              </label>
-              <NativeSelect
-                look="traceFilter"
-                id="session-select"
-                value={selectedSession ?? ''}
-                onChange={(e) => setSelectedSession(e.target.value ? Number(e.target.value) : null)}
-              >
-                <option value="">All sessions</option>
-                {availableSessions.map((sid) => (
-                  <option key={sid} value={sid}>
-                    {sid}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-            <div className="flex items-center gap-2">
-              <label htmlFor="stop-after-phase" className="text-sm font-medium">
-                Stop after
-              </label>
-              <NativeSelect
-                look="traceFilter"
-                id="stop-after-phase"
-                value={stopAtPhase ?? ''}
-                onChange={(e) => setStopAtPhase(e.target.value || null)}
-              >
-                <option value="">Full pipeline</option>
-                {PHASE_ORDER.map((phase) => (
-                  <option key={phase} value={phase}>
-                    {PHASE_LABELS[phase]}
-                  </option>
-                ))}
-              </NativeSelect>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-            <button
-              onClick={onClose}
-              className="text-bark-600 hover:text-bark-800 dark:text-bark-400 dark:hover:text-bark-200 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleRunTrace}
-              disabled={selectedRequestIds.size === 0 || isRunning}
-              className="flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isRunning && <Spinner size="4" />}
-              Run Trace
-            </button>
-          </div>
+        <div className="flex items-center gap-2">
+          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+          <button
+            onClick={onClose}
+            className="text-bark-600 hover:text-bark-800 dark:text-bark-400 dark:hover:text-bark-200 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleRunTrace}
+            disabled={selectedRequestIds.size === 0 || isRunning}
+            className="flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isRunning && <Spinner size="4" />}
+            Run Trace
+          </button>
         </div>
       </div>
-    </div>
+    </DialogFrame>
   )
 
   /** Shared renderer for the requests list with checkboxes, grouped by source. */

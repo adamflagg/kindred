@@ -9,7 +9,7 @@ import {
   ClipboardCopy,
   AlertTriangle,
 } from 'lucide-react'
-import toast from 'react-hot-toast'
+import toast from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
 import { useSeasonFacts, useSetSessionPrices } from '../../hooks/useSeasonFacts'

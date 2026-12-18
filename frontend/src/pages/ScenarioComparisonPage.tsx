@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import { PageTab, PAGE_TAB_BAR } from '../kit/PageTab'
+import { PopoverCard } from '../kit/PopoverCard'
 import { SwitchButton } from '../kit/SwitchButton'
 import { BackBand } from '../kit/PageBand'
 import {
@@ -1457,11 +1458,11 @@ export function FriendGroupPopover({ group, camperById, anchorRect }: FriendGrou
     : {}
 
   return createPortal(
-    <div
+    <PopoverCard
+      variant="friend-group"
       data-testid="friend-group-popover"
       role="tooltip"
       aria-label={`Friend group: ${group.name}`}
-      className="border-border/60 bg-popover pointer-events-none fixed z-[100] min-w-[200px] rounded-lg border p-3 shadow-lg"
       style={style}
     >
       <div className="border-border/40 mb-2 flex items-center gap-2 border-b pb-2">
@@ -1483,7 +1484,7 @@ export function FriendGroupPopover({ group, camperById, anchorRect }: FriendGrou
           </li>
         ))}
       </ul>
-    </div>,
+    </PopoverCard>,
     document.body
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, Activity } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Core } from 'cytoscape'
 import cytoscape from 'cytoscape'
@@ -20,6 +20,7 @@ import {
   Info,
 } from 'lucide-react'
 import clsx from 'clsx'
+import { DialogFrame } from '../kit/DialogFrame'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import {
   BUNK_NODE_COLORS,
@@ -465,402 +466,367 @@ export default function BunkSocialGraphModal({
   const isAGBunk = isAGBunkName(bunkName)
   const hideNavigation = isAGBunk || sessionBunks.length === 0
 
-  // Use Activity to preserve state when hidden while unmounting effects
-  // The backdrop transitions in/out based on isOpen
+  // The Activity (inside the frame) preserves state when hidden while unmounting effects.
+  // The backdrop transitions in/out based on isOpen.
+  // Decorative backdrop: click-to-close is a mouse convenience, not the
+  // only path to close (see the header's real close button), so the frame's
+  // scrim stays a plain non-interactive div rather than growing keyboard
+  // handling that would duplicate the close button.
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-start p-0 sm:p-4">
-      {/* Decorative backdrop: click-to-close is a mouse convenience, not the
-          only path to close (see the header's real close button), so this
-          stays a plain non-interactive div rather than growing keyboard
-          handling that would duplicate the close button. */}
-      <div
-        aria-hidden="true"
-        className={clsx(
-          'absolute inset-0 transition-all duration-300',
-          isOpen
-            ? 'pointer-events-auto bg-black/50'
-            : 'pointer-events-none bg-transparent opacity-0'
-        )}
-        onClick={onClose}
-      />
-      <Activity mode={isOpen ? 'visible' : 'hidden'}>
-        <div
-          className={`bg-card shadow-lodge-xl relative overflow-hidden rounded-none transition-all duration-300 sm:ml-4 sm:rounded-2xl ${
-            selectedCamperId
-              ? 'h-full w-full sm:max-h-[95vh] sm:w-[calc(95vw-20rem)] md:w-[calc(95vw-26rem)]'
-              : 'h-full w-full sm:max-h-[95vh] sm:w-[95vw]'
-          }`}
-        >
-          {/* Modal Header */}
-          <div className="border-border safe-area-top border-b p-3 sm:p-4">
-            <div className="flex flex-col gap-3 sm:relative sm:flex-row sm:items-center sm:justify-between">
-              <h2 className="font-display text-foreground flex min-w-0 items-center gap-2 text-lg font-semibold sm:text-xl">
-                <Network className="text-primary h-5 w-5 flex-shrink-0" />
-                <span className="truncate">{bunkName} Social Network</span>
-              </h2>
+    <DialogFrame
+      variant="social-graph"
+      open={isOpen}
+      narrow={Boolean(selectedCamperId)}
+      onScrimClick={onClose}
+      after={
+        <>
+          {/* Camper Details Panel */}
+          {selectedCamperId && (
+            <CamperDetailsPanel
+              camperId={selectedCamperId}
+              onClose={() => setSelectedCamperId(null)}
+              openedFromSessionCmId={sessionCmId}
+              {...(bunkCampers != null && { bunkCampers })}
+            />
+          )}
+        </>
+      }
+    >
+      {/* Modal Header */}
+      <div className="border-border safe-area-top border-b p-3 sm:p-4">
+        <div className="flex flex-col gap-3 sm:relative sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="font-display text-foreground flex min-w-0 items-center gap-2 text-lg font-semibold sm:text-xl">
+            <Network className="text-primary h-5 w-5 flex-shrink-0" />
+            <span className="truncate">{bunkName} Social Network</span>
+          </h2>
 
-              {/* Navigation - responsive layout */}
-              {!hideNavigation && sessionBunks.length > 1 && (
-                <div className="flex items-center gap-1 sm:absolute sm:left-1/2 sm:-translate-x-1/2 sm:transform sm:gap-2">
-                  <button
-                    onClick={handlePreviousBunk}
-                    className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 text-muted-foreground hover:text-foreground active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2 transition-colors sm:p-1.5"
-                    title="Previous bunk"
-                  >
-                    <ChevronLeft className="h-6 w-6 sm:h-5 sm:w-5" />
-                  </button>
-                  <button
-                    onClick={handleNextBunk}
-                    className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 text-muted-foreground hover:text-foreground active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2 transition-colors sm:p-1.5"
-                    title="Next bunk"
-                  >
-                    <ChevronRight className="h-6 w-6 sm:h-5 sm:w-5" />
-                  </button>
-                </div>
-              )}
+          {/* Navigation - responsive layout */}
+          {!hideNavigation && sessionBunks.length > 1 && (
+            <div className="flex items-center gap-1 sm:absolute sm:left-1/2 sm:-translate-x-1/2 sm:transform sm:gap-2">
+              <button
+                onClick={handlePreviousBunk}
+                className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 text-muted-foreground hover:text-foreground active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2 transition-colors sm:p-1.5"
+                title="Previous bunk"
+              >
+                <ChevronLeft className="h-6 w-6 sm:h-5 sm:w-5" />
+              </button>
+              <button
+                onClick={handleNextBunk}
+                className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 text-muted-foreground hover:text-foreground active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2 transition-colors sm:p-1.5"
+                title="Next bunk"
+              >
+                <ChevronRight className="h-6 w-6 sm:h-5 sm:w-5" />
+              </button>
+            </div>
+          )}
 
-              <div className="ml-auto flex items-center gap-2 sm:ml-0">
-                <button
-                  onClick={handleExport}
-                  className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2.5 transition-colors sm:p-2"
-                  title="Download as PNG"
-                >
-                  <Download className="h-5 w-5" />
-                </button>
-                <button
-                  onClick={onClose}
-                  className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2.5 transition-colors sm:p-2"
-                  title="Close"
-                >
-                  <X className="h-5 w-5" />
-                </button>
+          <div className="ml-auto flex items-center gap-2 sm:ml-0">
+            <button
+              onClick={handleExport}
+              className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2.5 transition-colors sm:p-2"
+              title="Download as PNG"
+            >
+              <Download className="h-5 w-5" />
+            </button>
+            <button
+              onClick={onClose}
+              className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2.5 transition-colors sm:p-2"
+              title="Close"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Modal Content */}
+      <div className="h-[calc(100%-4rem)] overflow-y-auto p-3 sm:h-auto sm:p-4">
+        {isLoading ? (
+          <div className="flex h-64 items-center justify-center sm:h-96">
+            <div className="px-4 text-center text-gray-500">Loading bunk social network...</div>
+          </div>
+        ) : graphData ? (
+          graphData.nodes.length === 0 ? (
+            <div className="flex h-64 items-center justify-center sm:h-96">
+              <div className="px-4 text-center text-gray-500">
+                <AlertTriangle className="mx-auto mb-4 h-12 w-12 text-gray-400" />
+                <h3 className="mb-2 text-lg font-medium">No Campers Found</h3>
+                <p className="text-sm">
+                  {isAGBunkName(bunkName)
+                    ? 'This AG bunk does not have any assigned campers yet.'
+                    : 'This bunk does not have any assigned campers for this session.'}
+                </p>
               </div>
             </div>
-          </div>
-
-          {/* Modal Content */}
-          <div className="h-[calc(100%-4rem)] overflow-y-auto p-3 sm:h-auto sm:p-4">
-            {isLoading ? (
-              <div className="flex h-64 items-center justify-center sm:h-96">
-                <div className="px-4 text-center text-gray-500">Loading bunk social network...</div>
-              </div>
-            ) : graphData ? (
-              graphData.nodes.length === 0 ? (
-                <div className="flex h-64 items-center justify-center sm:h-96">
-                  <div className="px-4 text-center text-gray-500">
-                    <AlertTriangle className="mx-auto mb-4 h-12 w-12 text-gray-400" />
-                    <h3 className="mb-2 text-lg font-medium">No Campers Found</h3>
-                    <p className="text-sm">
-                      {isAGBunkName(bunkName)
-                        ? 'This AG bunk does not have any assigned campers yet.'
-                        : 'This bunk does not have any assigned campers for this session.'}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  {/* Compact stat + controls strip — replaces the three large
+          ) : (
+            <>
+              {/* Compact stat + controls strip — replaces the three large
                       metric cards AND the separate cross-scope checkbox row so
                       the graph reclaims that vertical space (#1636). Stats sit
                       inline on the left; the cross-scope toggle rides on the
                       right. Wraps gracefully on narrow screens. */}
-                  <div className="bg-forest-50/40 dark:bg-forest-950/30 mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl px-3 py-2 sm:mb-4">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:gap-x-4">
-                      <span
-                        className="flex items-center gap-1.5"
-                        title="Total campers in this bunk"
-                      >
-                        <Users className="text-muted-foreground h-4 w-4 flex-shrink-0" />
-                        <span className="text-foreground font-semibold">
-                          {graphData.nodes.length}
-                        </span>
-                        <span className="text-muted-foreground">campers</span>
-                      </span>
+              <div className="bg-forest-50/40 dark:bg-forest-950/30 mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl px-3 py-2 sm:mb-4">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:gap-x-4">
+                  <span className="flex items-center gap-1.5" title="Total campers in this bunk">
+                    <Users className="text-muted-foreground h-4 w-4 flex-shrink-0" />
+                    <span className="text-foreground font-semibold">{graphData.nodes.length}</span>
+                    <span className="text-muted-foreground">campers</span>
+                  </span>
 
-                      <span
-                        className="bg-border hidden h-4 w-px sm:inline-block"
-                        aria-hidden="true"
-                      />
+                  <span className="bg-border hidden h-4 w-px sm:inline-block" aria-hidden="true" />
 
-                      <span
-                        className="flex items-center gap-1.5"
-                        title="Grade range (count per grade)"
-                      >
-                        <ActivityIcon className="text-muted-foreground h-4 w-4 flex-shrink-0" />
-                        <span className="text-foreground font-medium">
-                          {(() => {
-                            const grades = graphData.nodes
-                              .map((n) => n.grade)
-                              .filter((g) => g !== null)
-                            if (grades.length === 0) return 'N/A'
+                  <span className="flex items-center gap-1.5" title="Grade range (count per grade)">
+                    <ActivityIcon className="text-muted-foreground h-4 w-4 flex-shrink-0" />
+                    <span className="text-foreground font-medium">
+                      {(() => {
+                        const grades = graphData.nodes.map((n) => n.grade).filter((g) => g !== null)
+                        if (grades.length === 0) return 'N/A'
 
-                            // Count campers per grade
-                            const gradeCounts: Record<number, number> = {}
-                            grades.forEach((grade) => {
-                              gradeCounts[grade] = (gradeCounts[grade] ?? 0) + 1
-                            })
+                        // Count campers per grade
+                        const gradeCounts: Record<number, number> = {}
+                        grades.forEach((grade) => {
+                          gradeCounts[grade] = (gradeCounts[grade] ?? 0) + 1
+                        })
 
-                            const uniqueGrades = Object.keys(gradeCounts)
-                              .map(Number)
-                              .sort((a, b) => a - b)
-                            const minGrade = uniqueGrades[0]
-                            if (minGrade === undefined) {
-                              return 'Unknown grade'
-                            }
+                        const uniqueGrades = Object.keys(gradeCounts)
+                          .map(Number)
+                          .sort((a, b) => a - b)
+                        const minGrade = uniqueGrades[0]
+                        if (minGrade === undefined) {
+                          return 'Unknown grade'
+                        }
 
-                            // Format grade range with counts, e.g. "3rd (4) - 4th (8)"
-                            if (uniqueGrades.length === 1) {
-                              const count = gradeCounts[minGrade]
-                              return `${formatGradeOrdinal(minGrade)} (${count ?? 0})`
-                            }
-                            return uniqueGrades
-                              .map((g) => `${formatGradeOrdinal(g)} (${gradeCounts[g]})`)
-                              .join(' - ')
-                          })()}
-                        </span>
-                      </span>
+                        // Format grade range with counts, e.g. "3rd (4) - 4th (8)"
+                        if (uniqueGrades.length === 1) {
+                          const count = gradeCounts[minGrade]
+                          return `${formatGradeOrdinal(minGrade)} (${count ?? 0})`
+                        }
+                        return uniqueGrades
+                          .map((g) => `${formatGradeOrdinal(g)} (${gradeCounts[g]})`)
+                          .join(' - ')
+                      })()}
+                    </span>
+                  </span>
 
-                      <span
-                        className="bg-border hidden h-4 w-px sm:inline-block"
-                        aria-hidden="true"
-                      />
+                  <span className="bg-border hidden h-4 w-px sm:inline-block" aria-hidden="true" />
 
-                      <span
-                        className="flex items-center gap-1.5"
-                        title="Campers with no connections"
-                      >
-                        <AlertTriangle
-                          className={clsx(
-                            'h-4 w-4 flex-shrink-0',
-                            graphData.metrics.isolated_count === 0
-                              ? 'text-forest-600'
-                              : 'text-destructive'
-                          )}
-                        />
-                        <span
-                          className={clsx(
-                            'font-semibold',
-                            graphData.metrics.isolated_count === 0
-                              ? 'text-forest-600'
-                              : 'text-destructive'
-                          )}
-                        >
-                          {graphData.metrics.isolated_count}
-                        </span>
-                        <span className="text-muted-foreground">no connections</span>
-                      </span>
-                    </div>
+                  <span className="flex items-center gap-1.5" title="Campers with no connections">
+                    <AlertTriangle
+                      className={clsx(
+                        'h-4 w-4 flex-shrink-0',
+                        graphData.metrics.isolated_count === 0
+                          ? 'text-forest-600'
+                          : 'text-destructive'
+                      )}
+                    />
+                    <span
+                      className={clsx(
+                        'font-semibold',
+                        graphData.metrics.isolated_count === 0
+                          ? 'text-forest-600'
+                          : 'text-destructive'
+                      )}
+                    >
+                      {graphData.metrics.isolated_count}
+                    </span>
+                    <span className="text-muted-foreground">no connections</span>
+                  </span>
+                </div>
 
-                    {/* Cross-scope edges toggle (#1606, #1610) — moved into the
+                {/* Cross-scope edges toggle (#1606, #1610) — moved into the
                         stat strip so it no longer consumes a dedicated row. */}
-                    <label className="flex cursor-pointer items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={showCrossScopeEdges}
-                        onChange={(e) => setShowCrossScopeEdges(e.target.checked)}
-                        className="rounded"
-                        aria-label="Show requests to campers outside this bunk"
-                      />
-                      <span className="text-muted-foreground whitespace-nowrap">
-                        Show other bunks
-                      </span>
-                    </label>
-                  </div>
+                <label className="flex cursor-pointer items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={showCrossScopeEdges}
+                    onChange={(e) => setShowCrossScopeEdges(e.target.checked)}
+                    className="rounded"
+                    aria-label="Show requests to campers outside this bunk"
+                  />
+                  <span className="text-muted-foreground whitespace-nowrap">Show other bunks</span>
+                </label>
+              </div>
 
-                  {/* Graph Container */}
-                  <div className="bg-parchment-50/50 dark:bg-forest-950/20 border-border relative rounded-xl border">
-                    <div ref={containerRef} className="h-[50vh] w-full sm:h-[70vh]" />
+              {/* Graph Container */}
+              <div className="bg-parchment-50/50 dark:bg-forest-950/20 border-border relative rounded-xl border">
+                <div ref={containerRef} className="h-[50vh] w-full sm:h-[70vh]" />
 
-                    {/* Zoom/fit controls — visible on every breakpoint so
+                {/* Zoom/fit controls — visible on every breakpoint so
                         desktop users can fit and zoom without a wheel. The
                         legend toggle stays mobile-only since the legend is
                         always rendered on desktop. */}
-                    <div className="absolute top-2 right-2 flex flex-col gap-2">
-                      <button
-                        onClick={handleZoomIn}
-                        className="bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm"
-                        title="Zoom in"
-                      >
-                        <ZoomIn className="h-5 w-5" />
-                      </button>
-                      <button
-                        onClick={handleZoomOut}
-                        className="bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm"
-                        title="Zoom out"
-                      >
-                        <ZoomOut className="h-5 w-5" />
-                      </button>
-                      <button
-                        onClick={handleFit}
-                        className="bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm"
-                        title="Fit to screen"
-                      >
-                        <Maximize2 className="h-5 w-5" />
-                      </button>
-                      <button
-                        onClick={() => setShowLegend(!showLegend)}
-                        className="bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm sm:hidden"
-                        title="Toggle legend"
-                      >
-                        <Info className="h-5 w-5" />
-                      </button>
+                <div className="absolute top-2 right-2 flex flex-col gap-2">
+                  <button
+                    onClick={handleZoomIn}
+                    className="bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm"
+                    title="Zoom in"
+                  >
+                    <ZoomIn className="h-5 w-5" />
+                  </button>
+                  <button
+                    onClick={handleZoomOut}
+                    className="bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm"
+                    title="Zoom out"
+                  >
+                    <ZoomOut className="h-5 w-5" />
+                  </button>
+                  <button
+                    onClick={handleFit}
+                    className="bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm"
+                    title="Fit to screen"
+                  >
+                    <Maximize2 className="h-5 w-5" />
+                  </button>
+                  <button
+                    onClick={() => setShowLegend(!showLegend)}
+                    className="bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm sm:hidden"
+                    title="Toggle legend"
+                  >
+                    <Info className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {/* Legend - Collapsible on mobile, fixed on desktop */}
+                <div
+                  className={clsx(
+                    'bg-card/95 shadow-lodge-sm border-border absolute bottom-2 left-2 rounded-xl border p-2 text-xs backdrop-blur-sm transition-all',
+                    'hidden sm:block', // Always show on desktop
+                    showLegend && '!block' // Show on mobile when toggled
+                  )}
+                >
+                  <div className="text-foreground mb-2 font-semibold">Graph Legend</div>
+
+                  {/* Node Status — binary: any connection → green, none → red */}
+                  <div className="mb-2">
+                    <div className="text-muted-foreground mb-1 text-[11px] font-medium">
+                      Connections
                     </div>
-
-                    {/* Legend - Collapsible on mobile, fixed on desktop */}
-                    <div
-                      className={clsx(
-                        'bg-card/95 shadow-lodge-sm border-border absolute bottom-2 left-2 rounded-xl border p-2 text-xs backdrop-blur-sm transition-all',
-                        'hidden sm:block', // Always show on desktop
-                        showLegend && '!block' // Show on mobile when toggled
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="h-3 w-3 rounded-full border border-gray-600 dark:border-gray-400"
+                          style={{ backgroundColor: BUNK_NODE_COLORS.noConnections }}
+                        ></div>
+                        <span>No connections</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div
+                          className="h-3 w-3 rounded-full border border-gray-600 dark:border-gray-400"
+                          style={{ backgroundColor: BUNK_NODE_COLORS.hasConnections }}
+                        ></div>
+                        <span>Has connections</span>
+                      </div>
+                      {showCrossScopeEdges && (
+                        <div className="flex items-center gap-2">
+                          <div
+                            className="h-3 w-3 rounded-full border-2 border-dashed"
+                            style={{
+                              backgroundColor: CROSS_SCOPE_NODE_COLOR,
+                              borderColor: CROSS_SCOPE_NODE_COLOR,
+                            }}
+                          ></div>
+                          <span>In another bunk / unassigned</span>
+                        </div>
                       )}
-                    >
-                      <div className="text-foreground mb-2 font-semibold">Graph Legend</div>
+                    </div>
+                  </div>
 
-                      {/* Node Status — binary: any connection → green, none → red */}
-                      <div className="mb-2">
-                        <div className="text-muted-foreground mb-1 text-[11px] font-medium">
-                          Connections
-                        </div>
-                        <div className="space-y-0.5">
-                          <div className="flex items-center gap-2">
-                            <div
-                              className="h-3 w-3 rounded-full border border-gray-600 dark:border-gray-400"
-                              style={{ backgroundColor: BUNK_NODE_COLORS.noConnections }}
-                            ></div>
-                            <span>No connections</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <div
-                              className="h-3 w-3 rounded-full border border-gray-600 dark:border-gray-400"
-                              style={{ backgroundColor: BUNK_NODE_COLORS.hasConnections }}
-                            ></div>
-                            <span>Has connections</span>
-                          </div>
-                          {showCrossScopeEdges && (
-                            <div className="flex items-center gap-2">
-                              <div
-                                className="h-3 w-3 rounded-full border-2 border-dashed"
-                                style={{
-                                  backgroundColor: CROSS_SCOPE_NODE_COLOR,
-                                  borderColor: CROSS_SCOPE_NODE_COLOR,
-                                }}
-                              ></div>
-                              <span>In another bunk / unassigned</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Directionality — line style matches the canvas:
+                  {/* Directionality — line style matches the canvas:
                           dashed for one-way, bold solid for mutual (#1309). */}
-                      <div className="mb-2">
-                        <div className="text-muted-foreground mb-1 text-[11px] font-medium">
-                          Direction
-                        </div>
-                        <div className="space-y-0.5">
-                          <div className="flex items-center gap-2">
-                            <svg width="20" height="6" className="flex-shrink-0">
-                              <line
-                                x1="0"
-                                y1="3"
-                                x2="20"
-                                y2="3"
-                                stroke={EDGE_COLORS['request']}
-                                strokeWidth="2"
-                                strokeDasharray="4 2"
-                              />
-                            </svg>
-                            <span>One-way</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <svg width="20" height="8" className="flex-shrink-0">
-                              <line
-                                x1="0"
-                                y1="4"
-                                x2="20"
-                                y2="4"
-                                stroke={EDGE_COLORS['request']}
-                                strokeWidth="3"
-                              />
-                            </svg>
-                            <span>Mutual</span>
-                          </div>
-                        </div>
+                  <div className="mb-2">
+                    <div className="text-muted-foreground mb-1 text-[11px] font-medium">
+                      Direction
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <svg width="20" height="6" className="flex-shrink-0">
+                          <line
+                            x1="0"
+                            y1="3"
+                            x2="20"
+                            y2="3"
+                            stroke={EDGE_COLORS['request']}
+                            strokeWidth="2"
+                            strokeDasharray="4 2"
+                          />
+                        </svg>
+                        <span>One-way</span>
                       </div>
-
-                      {/* Grade Indicators */}
-                      <div>
-                        <div className="text-muted-foreground mb-1 text-[11px] font-medium">
-                          Grade Level
-                        </div>
-                        <div className="space-y-0.5">
-                          {(() => {
-                            // Get grade counts
-                            const allGrades = graphData.nodes
-                              .map((n) => n.grade)
-                              .filter((g) => g !== null)
-                            const gradeCounts: Record<number, number> = {}
-                            allGrades.forEach((grade) => {
-                              gradeCounts[grade] = (gradeCounts[grade] ?? 0) + 1
-                            })
-                            const uniqueGrades = Object.keys(gradeCounts)
-                              .map(Number)
-                              .sort((a, b) => a - b)
-
-                            if (uniqueGrades.length === 0) return null
-
-                            // Grade swatches reuse the same light/mid/dark
-                            // ramp the cytoscape nodes draw their text from,
-                            // so the legend matches the graph regardless of
-                            // how many grades the bunk happens to contain.
-                            const legendGradeColors = getBunkGradeColors(uniqueGrades)
-                            return uniqueGrades.map((grade) => (
-                              <div key={grade} className="flex items-center gap-2">
-                                <div
-                                  className="h-3 w-3 rounded-full"
-                                  style={{ backgroundColor: legendGradeColors[grade] }}
-                                ></div>
-                                <span>
-                                  {formatGradeOrdinal(grade)} ({gradeCounts[grade] ?? 0})
-                                </span>
-                              </div>
-                            ))
-                          })()}
-                          {graphData.nodes.some((n) => n.first_year) && (
-                            <div className="flex items-center gap-2">
-                              <div
-                                className="h-3 w-3 rounded-full border-[3px]"
-                                style={{ borderColor: FIRST_YEAR_RING_COLOR }}
-                              ></div>
-                              <span>First year</span>
-                            </div>
-                          )}
-                        </div>
+                      <div className="flex items-center gap-2">
+                        <svg width="20" height="8" className="flex-shrink-0">
+                          <line
+                            x1="0"
+                            y1="4"
+                            x2="20"
+                            y2="4"
+                            stroke={EDGE_COLORS['request']}
+                            strokeWidth="3"
+                          />
+                        </svg>
+                        <span>Mutual</span>
                       </div>
                     </div>
                   </div>
-                </>
-              )
-            ) : (
-              <div className="flex h-64 items-center justify-center sm:h-96">
-                <div className="px-4 text-center text-gray-500">
-                  No social network data available
+
+                  {/* Grade Indicators */}
+                  <div>
+                    <div className="text-muted-foreground mb-1 text-[11px] font-medium">
+                      Grade Level
+                    </div>
+                    <div className="space-y-0.5">
+                      {(() => {
+                        // Get grade counts
+                        const allGrades = graphData.nodes
+                          .map((n) => n.grade)
+                          .filter((g) => g !== null)
+                        const gradeCounts: Record<number, number> = {}
+                        allGrades.forEach((grade) => {
+                          gradeCounts[grade] = (gradeCounts[grade] ?? 0) + 1
+                        })
+                        const uniqueGrades = Object.keys(gradeCounts)
+                          .map(Number)
+                          .sort((a, b) => a - b)
+
+                        if (uniqueGrades.length === 0) return null
+
+                        // Grade swatches reuse the same light/mid/dark
+                        // ramp the cytoscape nodes draw their text from,
+                        // so the legend matches the graph regardless of
+                        // how many grades the bunk happens to contain.
+                        const legendGradeColors = getBunkGradeColors(uniqueGrades)
+                        return uniqueGrades.map((grade) => (
+                          <div key={grade} className="flex items-center gap-2">
+                            <div
+                              className="h-3 w-3 rounded-full"
+                              style={{ backgroundColor: legendGradeColors[grade] }}
+                            ></div>
+                            <span>
+                              {formatGradeOrdinal(grade)} ({gradeCounts[grade] ?? 0})
+                            </span>
+                          </div>
+                        ))
+                      })()}
+                      {graphData.nodes.some((n) => n.first_year) && (
+                        <div className="flex items-center gap-2">
+                          <div
+                            className="h-3 w-3 rounded-full border-[3px]"
+                            style={{ borderColor: FIRST_YEAR_RING_COLOR }}
+                          ></div>
+                          <span>First year</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
-            )}
+            </>
+          )
+        ) : (
+          <div className="flex h-64 items-center justify-center sm:h-96">
+            <div className="px-4 text-center text-gray-500">No social network data available</div>
           </div>
-        </div>
-
-        {/* Camper Details Panel */}
-        {selectedCamperId && (
-          <CamperDetailsPanel
-            camperId={selectedCamperId}
-            onClose={() => setSelectedCamperId(null)}
-            openedFromSessionCmId={sessionCmId}
-            {...(bunkCampers != null && { bunkCampers })}
-          />
         )}
-      </Activity>
-    </div>
+      </div>
+    </DialogFrame>
   )
 }

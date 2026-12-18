@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { queryKeys } from '../utils/queryKeys'
-import toast from 'react-hot-toast'
+import toast from '../kit/toast'
 
 export const SYNC_STARTED_TOAST_OPTIONS = {
   icon: '\u2713',

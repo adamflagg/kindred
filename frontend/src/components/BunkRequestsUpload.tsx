@@ -4,10 +4,11 @@ import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { syncService, type UploadError } from '../services/sync'
 import { clearCsvUploadMarker, markCsvUploadStarted } from '../services/csvPipelineStatus'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import toast from 'react-hot-toast'
+import toast from '../kit/toast'
 import { useCurrentYear } from '../hooks/useCurrentYear'
 import { queryKeys } from '../utils/queryKeys'
 import { Spinner } from '../kit/States'
+import { DialogFrame } from '../kit/DialogFrame'
 
 interface BunkRequestsUploadProps {
   compact?: boolean
@@ -144,77 +145,75 @@ export default function BunkRequestsUpload({
 
       {/* Upload Confirmation Modal */}
       {showModal && (
-        <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="card-lodge animate-scale-in max-h-[90vh] w-full max-w-md overflow-y-auto p-6">
-            <h2 className="font-display mb-4 text-xl font-bold">Upload Bunk Requests CSV</h2>
+        <DialogFrame variant="upload">
+          <h2 className="font-display mb-4 text-xl font-bold">Upload Bunk Requests CSV</h2>
 
-            {selectedFile && (
-              <div className="bg-muted/30 border-border/50 mb-4 flex items-center gap-3 rounded-xl border p-4">
-                <div className="bg-primary/10 flex h-10 w-10 items-center justify-center rounded-xl">
-                  <FileText className="text-primary h-5 w-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{selectedFile.name}</p>
-                  <p className="text-muted-foreground text-xs">
-                    {(selectedFile.size / 1024).toFixed(1)} KB
-                  </p>
-                </div>
+          {selectedFile && (
+            <div className="bg-muted/30 border-border/50 mb-4 flex items-center gap-3 rounded-xl border p-4">
+              <div className="bg-primary/10 flex h-10 w-10 items-center justify-center rounded-xl">
+                <FileText className="text-primary h-5 w-5" />
               </div>
-            )}
-
-            <div className="mb-6 space-y-3">
-              <div className="flex items-start gap-3">
-                <div className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-amber-500/10">
-                  <AlertCircle className="h-3 w-3 text-amber-600" />
-                </div>
-                <p className="text-muted-foreground text-sm">
-                  This will replace the existing bunk requests CSV file.
-                </p>
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-green-500/10">
-                  <CheckCircle className="h-3 w-3 text-green-600" />
-                </div>
-                <p className="text-muted-foreground text-sm">
-                  The file will be validated before replacing the existing one.
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{selectedFile.name}</p>
+                <p className="text-muted-foreground text-xs">
+                  {(selectedFile.size / 1024).toFixed(1)} KB
                 </p>
               </div>
             </div>
+          )}
 
-            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-              <button
-                onClick={() => {
-                  setShowModal(false)
-                  setSelectedFile(null)
-                  if (fileInputRef.current) {
-                    fileInputRef.current.value = ''
-                  }
-                }}
-                className="btn-ghost py-2.5"
-                disabled={uploadMutation.isPending}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleUpload}
-                disabled={uploadMutation.isPending}
-                className="btn-primary"
-              >
-                {uploadMutation.isPending ? (
-                  <>
-                    <Spinner size="4" />
-                    Uploading...
-                  </>
-                ) : (
-                  <>
-                    <Upload className="h-4 w-4" />
-                    Upload
-                  </>
-                )}
-              </button>
+          <div className="mb-6 space-y-3">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-amber-500/10">
+                <AlertCircle className="h-3 w-3 text-amber-600" />
+              </div>
+              <p className="text-muted-foreground text-sm">
+                This will replace the existing bunk requests CSV file.
+              </p>
+            </div>
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-green-500/10">
+                <CheckCircle className="h-3 w-3 text-green-600" />
+              </div>
+              <p className="text-muted-foreground text-sm">
+                The file will be validated before replacing the existing one.
+              </p>
             </div>
           </div>
-        </div>
+
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button
+              onClick={() => {
+                setShowModal(false)
+                setSelectedFile(null)
+                if (fileInputRef.current) {
+                  fileInputRef.current.value = ''
+                }
+              }}
+              className="btn-ghost py-2.5"
+              disabled={uploadMutation.isPending}
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleUpload}
+              disabled={uploadMutation.isPending}
+              className="btn-primary"
+            >
+              {uploadMutation.isPending ? (
+                <>
+                  <Spinner size="4" />
+                  Uploading...
+                </>
+              ) : (
+                <>
+                  <Upload className="h-4 w-4" />
+                  Upload
+                </>
+              )}
+            </button>
+          </div>
+        </DialogFrame>
       )}
     </>
   )

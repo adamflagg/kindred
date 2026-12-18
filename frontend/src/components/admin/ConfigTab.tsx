@@ -3,12 +3,13 @@ import { useParams } from 'react-router'
 import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
 import { AlertCircle, Save, RotateCcw, Search, X } from 'lucide-react'
 import { Spinner, SpinnerRing } from '../../kit/States'
-import toast from 'react-hot-toast'
+import toast from '../../kit/toast'
 import { useSolverConfig, type ConfigSection } from '../../hooks/useSolverConfig'
 import { useUpdateSolverConfig, useResetSolverConfig } from '../../hooks/useSolverConfigMutation'
 import { SectionCard } from './SectionCard'
 import { ScaleGuideSidebar } from './ScaleGuideSidebar'
 import { CONFIG_CATEGORIES } from '../../config/manageTabs'
+import { askConfirm } from '../../kit/confirm'
 
 export function ConfigTab() {
   const { category: activeCategory = 'solver' } = useParams<{ category: string }>()
@@ -97,7 +98,7 @@ export function ConfigTab() {
 
   const handleResetToDefaults = async () => {
     if (
-      confirm(
+      askConfirm(
         'Reset ALL settings to factory defaults? This cannot be undone and will affect optimizer behavior.'
       )
     ) {

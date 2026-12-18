@@ -4,6 +4,7 @@ import type { TraceData } from '../types'
 import { Chip } from '../../../kit/Chip'
 import type { ChipTone } from '../../../kit/chipLooks'
 import { Spinner } from '../../../kit/States'
+import { DialogFrame } from '../../../kit/DialogFrame'
 
 interface RequestContextProps {
   traceData: TraceData
@@ -162,37 +163,35 @@ export function RequestContext({
 
       {/* Reprocess confirmation dialog */}
       {showReprocessConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-card shadow-lodge-lg mx-4 max-w-sm rounded-xl p-5">
-            <div className="mb-3 flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-amber-500" />
-              <h3 className="text-foreground text-sm font-semibold">Reprocess from Source</h3>
-            </div>
-            <p className="text-muted-foreground mb-4 text-xs">
-              Re-run the full pipeline for{' '}
-              <span className="text-foreground font-medium">{requester_info.name}</span>&apos;s
-              original bunk request text. This will regenerate all parsed requests from the source
-              CSV row and write them to production.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setShowReprocessConfirm(false)}
-                className="text-muted-foreground hover:bg-muted rounded-md px-3 py-1.5 text-xs font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  setShowReprocessConfirm(false)
-                  onReprocess?.()
-                }}
-                className="rounded-md bg-amber-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-600"
-              >
-                Confirm
-              </button>
-            </div>
+        <DialogFrame variant="reprocess">
+          <div className="mb-3 flex items-center gap-2">
+            <AlertTriangle className="h-5 w-5 text-amber-500" />
+            <h3 className="text-foreground text-sm font-semibold">Reprocess from Source</h3>
           </div>
-        </div>
+          <p className="text-muted-foreground mb-4 text-xs">
+            Re-run the full pipeline for{' '}
+            <span className="text-foreground font-medium">{requester_info.name}</span>&apos;s
+            original bunk request text. This will regenerate all parsed requests from the source CSV
+            row and write them to production.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button
+              onClick={() => setShowReprocessConfirm(false)}
+              className="text-muted-foreground hover:bg-muted rounded-md px-3 py-1.5 text-xs font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={() => {
+                setShowReprocessConfirm(false)
+                onReprocess?.()
+              }}
+              className="rounded-md bg-amber-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-600"
+            >
+              Confirm
+            </button>
+          </div>
+        </DialogFrame>
       )}
     </div>
   )

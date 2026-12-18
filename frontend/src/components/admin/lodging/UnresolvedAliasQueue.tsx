@@ -24,7 +24,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircle, Info } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../../../kit/toast'
 
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useLodgingAliases } from '../../../hooks/useLodgingAliases'

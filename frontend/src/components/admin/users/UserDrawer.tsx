@@ -5,7 +5,7 @@ import type { RecordModel } from 'pocketbase'
 import { usePermissions } from '../../../hooks/usePermissions'
 import { Permission } from '../../../constants/permissions'
 import { UserAvatar } from './UserAvatar'
-import { SlideInPanel } from '../../weekend/SlideInPanel'
+import { SlideInPanel } from '../../../kit/SlideInPanel'
 import {
   draftDiff,
   effectivePermissions,

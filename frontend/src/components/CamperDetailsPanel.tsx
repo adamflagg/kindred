@@ -66,6 +66,7 @@ import type { SiblingWithEnrollment } from '../hooks/camper/types'
 import { TimelineGrid } from '../kit/Timeline'
 import { InitialTile } from '../kit/Avatar'
 import { PanelHeadFrame } from '../kit/PanelHead'
+import { SlideOverFrame } from '../kit/SlideOverFrame'
 import { DisclosureButton } from '../kit/Disclosure'
 import { journeyDisplayState, journeyRowsFromHistory } from './camper/journeyRowModel'
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
@@ -824,23 +825,15 @@ export default function CamperDetailsPanel({
     return embedded ? (
       <LoadingBlock variant="lodgeCard" />
     ) : (
-      <>
-        <div
-          data-testid="panel-backdrop"
-          className="pointer-events-none fixed inset-0 z-[59]"
-          onClick={handleClose}
-          aria-hidden="true"
-        />
-        <div
-          data-panel="camper-details"
-          className={`bg-card shadow-lodge-xl border-border fixed top-0 right-0 z-[60] flex w-[28rem] items-center justify-center border-l transition-[bottom] duration-200 ease-out ${
-            animationPhase === 'entering' ? 'animate-slide-in-right' : 'animate-slide-out-right'
-          } ${actionBarBottom}`}
-          onAnimationEnd={handleAnimationEnd}
-        >
-          <SpinnerRing variant="lodge" />
-        </div>
-      </>
+      <SlideOverFrame
+        layout="center"
+        entering={animationPhase === 'entering'}
+        bottomClassName={actionBarBottom}
+        onClose={handleClose}
+        onAnimationEnd={handleAnimationEnd}
+      >
+        <SpinnerRing variant="lodge" />
+      </SlideOverFrame>
     )
   }
 
@@ -851,23 +844,15 @@ export default function CamperDetailsPanel({
         <div className="text-muted-foreground text-center">Camper not found</div>
       </div>
     ) : (
-      <>
-        <div
-          data-testid="panel-backdrop"
-          className="pointer-events-none fixed inset-0 z-[59]"
-          onClick={handleClose}
-          aria-hidden="true"
-        />
-        <div
-          data-panel="camper-details"
-          className={`bg-card shadow-lodge-xl border-border fixed top-0 right-0 z-[60] w-[28rem] border-l p-6 transition-[bottom] duration-200 ease-out ${
-            animationPhase === 'entering' ? 'animate-slide-in-right' : 'animate-slide-out-right'
-          } ${actionBarBottom}`}
-          onAnimationEnd={handleAnimationEnd}
-        >
-          <div className="text-muted-foreground text-center">Camper not found</div>
-        </div>
-      </>
+      <SlideOverFrame
+        layout="padded"
+        entering={animationPhase === 'entering'}
+        bottomClassName={actionBarBottom}
+        onClose={handleClose}
+        onAnimationEnd={handleAnimationEnd}
+      >
+        <div className="text-muted-foreground text-center">Camper not found</div>
+      </SlideOverFrame>
     )
   }
 
@@ -1497,94 +1482,80 @@ export default function CamperDetailsPanel({
   // Slide-in panel with semi-transparent backdrop for click-outside close
   // Uses CSS animations instead of transitions for React Compiler compatibility
   return (
-    <>
-      {/* Backdrop - click to close panel */}
-      <div
-        data-testid="panel-backdrop"
-        className="pointer-events-none fixed inset-0 z-[59]"
-        onClick={handleClose}
-        aria-hidden="true"
-      />
-      <div
-        data-panel="camper-details"
-        className={`bg-card shadow-lodge-xl border-border fixed top-0 right-0 z-[60] w-[28rem] border-l transition-[bottom] duration-200 ease-out ${
-          animationPhase === 'entering' ? 'animate-slide-in-right' : 'animate-slide-out-right'
-        } ${actionBarBottom}`}
-        onAnimationEnd={handleAnimationEnd}
-      >
-        <div className="flex h-full flex-col">
-          {/* Premium Header */}
-          <PanelHeadFrame variant="slide-in">
-            <div className="flex items-start gap-4">
-              {/* Avatar */}
-              <InitialTile size="panelHero" toneClass={getAvatarColor(camper.gender)}>
-                {getInitial(camper.first_name)}
-              </InitialTile>
+    <SlideOverFrame
+      layout="content"
+      entering={animationPhase === 'entering'}
+      bottomClassName={actionBarBottom}
+      onClose={handleClose}
+      onAnimationEnd={handleAnimationEnd}
+    >
+      <div className="flex h-full flex-col">
+        {/* Premium Header */}
+        <PanelHeadFrame variant="slide-in">
+          <div className="flex items-start gap-4">
+            {/* Avatar */}
+            <InitialTile size="panelHero" toneClass={getAvatarColor(camper.gender)}>
+              {getInitial(camper.first_name)}
+            </InitialTile>
 
-              {/* Name and info */}
-              <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-xl font-bold tracking-tight">
-                      {camper.first_name}
-                      {camper.preferred_name && camper.preferred_name !== camper.first_name && (
-                        <span className="font-normal text-white/90 italic">
-                          {' '}
-                          "{camper.preferred_name.replace(/^["']|["']$/g, '')}"{' '}
-                        </span>
-                      )}
-                      {(!camper.preferred_name || camper.preferred_name === camper.first_name) &&
-                        ' '}
-                      {camper.last_name}
-                    </h2>
-                    <StatusBadge status={camper.attendee_status} />
-                  </div>
-                  <button
-                    onClick={handleClose}
-                    aria-label="Close panel"
-                    className="-mr-1 rounded-xl p-2 transition-colors hover:bg-white/10"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
+            {/* Name and info */}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-xl font-bold tracking-tight">
+                    {camper.first_name}
+                    {camper.preferred_name && camper.preferred_name !== camper.first_name && (
+                      <span className="font-normal text-white/90 italic">
+                        {' '}
+                        "{camper.preferred_name.replace(/^["']|["']$/g, '')}"{' '}
+                      </span>
+                    )}
+                    {(!camper.preferred_name || camper.preferred_name === camper.first_name) && ' '}
+                    {camper.last_name}
+                  </h2>
+                  <StatusBadge status={camper.attendee_status} />
                 </div>
+                <button
+                  onClick={handleClose}
+                  aria-label="Close panel"
+                  className="-mr-1 rounded-xl p-2 transition-colors hover:bg-white/10"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
 
-                <div className="text-forest-100 mt-1 flex items-center gap-2 text-sm">
-                  <span>
-                    {camper.gender === 'M'
-                      ? 'Male'
-                      : camper.gender === 'F'
-                        ? 'Female'
-                        : 'Non-Binary'}
-                  </span>
-                  <span>•</span>
-                  <span>{camper.pronouns ?? 'No Preference'}</span>
-                  <span>•</span>
-                  <span>
-                    {formatAge(getDisplayAgeForYear(camper, currentYear, ageSessionStart) ?? 0)}
-                  </span>
-                </div>
-                <div className="text-forest-100 mt-0.5 flex items-center gap-2 text-sm">
-                  <span>{gradeAndSchool}</span>
-                </div>
-                <div className="mt-2">
-                  <Chip
-                    shape="full-2x1-xs-m+f+backdrop-blur-sm+bg-opacity-20"
-                    tone={genderChipTone(getGenderCategory(getGenderIdentityDisplay(camper)))}
-                  >
-                    {getGenderIdentityDisplay(camper)}
-                  </Chip>
-                </div>
+              <div className="text-forest-100 mt-1 flex items-center gap-2 text-sm">
+                <span>
+                  {camper.gender === 'M' ? 'Male' : camper.gender === 'F' ? 'Female' : 'Non-Binary'}
+                </span>
+                <span>•</span>
+                <span>{camper.pronouns ?? 'No Preference'}</span>
+                <span>•</span>
+                <span>
+                  {formatAge(getDisplayAgeForYear(camper, currentYear, ageSessionStart) ?? 0)}
+                </span>
+              </div>
+              <div className="text-forest-100 mt-0.5 flex items-center gap-2 text-sm">
+                <span>{gradeAndSchool}</span>
+              </div>
+              <div className="mt-2">
+                <Chip
+                  shape="full-2x1-xs-m+f+backdrop-blur-sm+bg-opacity-20"
+                  tone={genderChipTone(getGenderCategory(getGenderIdentityDisplay(camper)))}
+                >
+                  {getGenderIdentityDisplay(camper)}
+                </Chip>
               </div>
             </div>
-          </PanelHeadFrame>
+          </div>
+        </PanelHeadFrame>
 
-          {/* Scrollable Content */}
-          <div className="flex-1 overflow-y-auto">{renderContent()}</div>
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto">{renderContent()}</div>
 
-          {/* Footer */}
-          {renderFooter()}
-        </div>
+        {/* Footer */}
+        {renderFooter()}
       </div>
-    </>
+    </SlideOverFrame>
   )
 }

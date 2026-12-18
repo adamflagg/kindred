@@ -16,6 +16,7 @@
  * document-capture stop lands before any `window` bubble listener runs.
  */
 import { useEffect, useRef, type RefObject } from 'react'
+import { MenuPanel } from '../../../kit/MenuPanel'
 import GraphFilterTree, { type GraphFilterTreeProps } from './GraphFilterTree'
 import { useOverlayEscape } from '../../../hooks/useOverlayEscape'
 
@@ -68,13 +69,8 @@ export default function GraphFilterPopover(props: GraphFilterPopoverProps) {
   if (!open) return null
 
   return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-label="Graph filter"
-      className="border-border bg-background absolute top-full right-0 z-30 mt-1 w-80 overflow-hidden rounded-lg border shadow-lg"
-    >
+    <MenuPanel ref={ref} variant="graph-filter" role="dialog" aria-label="Graph filter">
       <GraphFilterTree {...treeProps} />
-    </div>
+    </MenuPanel>
   )
 }

@@ -23,6 +23,8 @@ const empty = (): Baseline => ({
   rawNavLink: {},
   rawPageBand: {},
   rawCard: {},
+  windowConfirm: {},
+  toastImport: {},
   provisional: {},
 })
 
@@ -651,5 +653,90 @@ describe('countHits rawCard (plan 02b: card surfaces)', () => {
     expect(exemptHits('rawCard', 'kit/stateStyles.ts', 4)).toBe(0)
     expect(exemptHits('rawCard', 'kit/FloatingQueueBadge.tsx', 1)).toBe(1)
     expect(exemptHits('rawCard', 'kit/SessionHead.tsx', 1)).toBe(1)
+  })
+})
+
+describe('countHits (plan 08: native confirms and direct toast imports)', () => {
+  it('windowConfirm counts window.confirm and globalThis.confirm calls', () => {
+    const source = [
+      "if (window.confirm('Delete Emma Johnson?')) remove()",
+      "const ok = globalThis.confirm('Merge Liam Garcia?')",
+      "window?.confirm('Again?')",
+    ].join('\n')
+    expect(countHits('windowConfirm', source, 'a.tsx')).toBe(3)
+    expect(countHits('windowConfirm', "if (window.confirm('x')) go()", 'a.ts')).toBe(1)
+  })
+
+  it('windowConfirm counts a bare confirm( when nothing in the file binds confirm', () => {
+    const source =
+      "export function drop() {\n  if (!confirm('Remove Olivia Chen?')) return\n  go()\n}"
+    expect(countHits('windowConfirm', source, 'a.tsx')).toBe(1)
+    expect(countHits('windowConfirm', "confirm('a')\nconfirm('b')", 'a.ts')).toBe(2)
+  })
+
+  it('windowConfirm skips a bare confirm( when the file declares const confirm, function confirm, a confirm parameter or destructures confirm', () => {
+    const declared = [
+      // BulkPlaceDialog: a local async confirm
+      'const confirm = async () => { await save() }\nconst go = () => void confirm()',
+      'function confirm() { return save() }\nconfirm()',
+      'export function Row({ onDone }: P) { const run = (confirm: () => void) => confirm(); return run(onDone) }',
+      // CabinWeekendsQueue: confirm comes out of a hook
+      'const { data, confirm, isConfirming } = useSessionAttributionQueue()\nconfirm(item, sessionCmId)',
+    ]
+    for (const source of declared) expect(countHits('windowConfirm', source, 'a.tsx')).toBe(0)
+    // A bound confirm does not hide the browser's own box called through window.
+    expect(
+      countHits('windowConfirm', "const confirm = () => 1\nwindow.confirm('x')\nconfirm()", 'a.ts')
+    ).toBe(1)
+    // A destructured key renamed away does not bind confirm.
+    expect(
+      countHits('windowConfirm', "const { confirm: ok } = useQueue()\nconfirm('x')", 'a.ts')
+    ).toBe(1)
+  })
+
+  it('windowConfirm ignores confirm in comments and strings', () => {
+    const source = [
+      "// if (window.confirm('x')) go()",
+      "/* confirm('y') */",
+      'const help = "window.confirm(\'z\') is the old way"',
+      "const tpl = `confirm('w')`",
+      'const word = confirm',
+    ].join('\n')
+    expect(countHits('windowConfirm', source, 'a.tsx')).toBe(0)
+  })
+
+  it('toastImport counts one per file importing react-hot-toast, default or named', () => {
+    expect(countHits('toastImport', "import toast from 'react-hot-toast'", 'a.tsx')).toBe(1)
+    expect(countHits('toastImport', 'import { toast } from "react-hot-toast"', 'a.ts')).toBe(1)
+    expect(
+      countHits(
+        'toastImport',
+        "import toast from 'react-hot-toast'\nimport { Toaster } from 'react-hot-toast'",
+        'a.tsx'
+      )
+    ).toBe(1)
+    expect(
+      countHits('toastImport', "export { default, toast } from 'react-hot-toast'", 'a.ts')
+    ).toBe(1)
+    expect(countHits('toastImport', "// import toast from 'react-hot-toast'", 'a.ts')).toBe(0)
+  })
+
+  it('toastImport ignores kit/toast imports', () => {
+    expect(countHits('toastImport', "import toast from '../../kit/toast'", 'a.tsx')).toBe(0)
+    expect(countHits('toastImport', "import { toast } from '../kit/toast'", 'a.ts')).toBe(0)
+  })
+
+  it('the kit replacement files are exempt for both measures', () => {
+    expect(exemptHits('windowConfirm', 'kit/confirm.ts', 1)).toBe(0)
+    expect(exemptHits('toastImport', 'kit/toast.ts', 1)).toBe(0)
+    expect(exemptHits('toastImport', 'kit/Toaster.tsx', 1)).toBe(0)
+    expect(exemptHits('toastImport', 'test/test-utils.tsx', 1)).toBe(1)
+  })
+
+  it('names the kit replacements', () => {
+    expect(KIT_REPLACEMENT.windowConfirm).toBe('askConfirm (kit/confirm.ts)')
+    expect(KIT_REPLACEMENT.toastImport).toBe(
+      'toast (kit/toast.ts) and KitToaster (kit/Toaster.tsx)'
+    )
   })
 })

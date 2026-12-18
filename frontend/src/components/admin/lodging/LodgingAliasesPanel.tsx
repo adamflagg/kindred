@@ -13,7 +13,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../../../kit/toast'
 
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useLodgingAliases } from '../../../hooks/useLodgingAliases'
@@ -27,6 +27,7 @@ import { formatAliasYears } from './aliasRules'
 import { LodgingAliasForm } from './LodgingAliasForm'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
+import { askConfirm } from '../../../kit/confirm'
 
 const LOOK = TABLE_LOOK.lodging
 
@@ -102,7 +103,7 @@ export function LodgingAliasesPanel() {
    */
   const handleDelete = async (alias: LodgingAliasRecord) => {
     if (
-      !window.confirm(
+      !askConfirm(
         `Delete the alias “${alias.alias_string}”? Any cabin name it resolved ` +
           `returns to the unresolved queue.`
       )

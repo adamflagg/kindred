@@ -44,7 +44,7 @@
  *    never does.
  */
 import { useState } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../../../kit/toast'
 
 import { createLodgingUnit, updateLodgingUnit } from '../../../services/lodgingCrud'
 import { normaliseBeds } from '../../../types/beds'

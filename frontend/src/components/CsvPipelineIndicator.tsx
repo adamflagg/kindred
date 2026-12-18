@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckCircle, AlertCircle, X } from 'lucide-react'
-import toast from 'react-hot-toast'
+import toast from '../kit/toast'
 import { useCsvPipelineStatus } from '../hooks/useCsvPipelineStatus'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { formatTimestamp } from '../utils/formatTimestamp'
 import { Spinner } from '../kit/States'
+import { MenuPanel } from '../kit/MenuPanel'
 
 const DISMISSED_KEY = 'csvProgressDismissedRunId'
 const LAST_SEEN_KEY = 'csvProgressLastSeenRunId'
@@ -106,11 +107,7 @@ export default function CsvPipelineIndicator() {
         </button>
       )}
       {popoverOpen && (
-        <div
-          role="region"
-          aria-label="Pipeline detail"
-          className="absolute top-full right-0 z-50 mt-1 w-72 rounded border bg-white p-3 shadow-lg"
-        >
+        <MenuPanel variant="csv-pipeline" role="region" aria-label="Pipeline detail">
           {data.phase === 'importing' && (
             <p className="text-sm">Phase 1 of 2 — reading the CSV and adding new request rows.</p>
           )}
@@ -144,7 +141,7 @@ export default function CsvPipelineIndicator() {
               <p className="text-xs text-gray-700">{data.message}</p>
             </div>
           )}
-        </div>
+        </MenuPanel>
       )}
     </div>
   )

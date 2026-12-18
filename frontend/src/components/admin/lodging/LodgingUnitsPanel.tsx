@@ -30,7 +30,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Home, Map, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../../../kit/toast'
 import { Link } from 'react-router'
 
 import { useCurrentYear } from '../../../hooks/useCurrentYear'

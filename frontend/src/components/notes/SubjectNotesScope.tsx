@@ -6,7 +6,7 @@
  * root element when the permission resolves would remount the whole board.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../../kit/toast'
 
 import {
   errorText,

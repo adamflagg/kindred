@@ -43,6 +43,8 @@ MEASURES = (
     "rawNavLink",
     "rawPageBand",
     "rawCard",
+    "windowConfirm",
+    "toastImport",
     "provisional",
 )
 CAPTURED_KEY = "capturedFamilies"

@@ -19,7 +19,7 @@
  */
 import { Settings } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'react-hot-toast'
+import { toast } from '../../kit/toast'
 
 import {
   ListPicker,

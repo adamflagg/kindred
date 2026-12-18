@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Camera } from 'lucide-react'
-import toast from 'react-hot-toast'
+import toast from '../kit/toast'
 
 import { Modal } from '../kit/Modal'
 import { SwitchButton, SWITCH_WELL } from '../kit/SwitchButton'

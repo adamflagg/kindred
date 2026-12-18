@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 
+import { MenuPanel } from '../../../../kit/MenuPanel'
 import { useOverlayEscape } from '../../../../hooks/useOverlayEscape'
 
 /**
@@ -40,13 +41,14 @@ export function ScenarioPopover({
   }, [open, onClose, anchor])
   if (!open) return null
   return (
-    <div
+    <MenuPanel
       ref={ref}
       data-testid={testId}
-      className={`absolute top-full z-30 mt-1 shadow-lg ${editor ? 'rounded-[10px]' : 'bg-card border-border rounded-lg border p-2'} ${align === 'right' ? 'right-0' : 'left-0'}`}
-      style={width === undefined ? undefined : { width: `${String(width)}px` }}
+      variant={editor ? 'scenario-editor' : 'scenario'}
+      align={align}
+      {...(width === undefined ? {} : { style: { width: `${String(width)}px` } })}
     >
       {children}
-    </div>
+    </MenuPanel>
   )
 }

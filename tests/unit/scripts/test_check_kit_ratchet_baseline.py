@@ -33,6 +33,8 @@ def _baseline(captured: list[str] | None = None, **measures: dict[str, int]) -> 
         "rawNavLink": {},
         "rawPageBand": {},
         "rawCard": {},
+        "windowConfirm": {},
+        "toastImport": {},
         "provisional": {},
         "capturedFamilies": captured if captured is not None else [],
     }
@@ -95,7 +97,8 @@ def test_a_boolean_count_fails(tmp_path: Path) -> None:
             _baseline(),
             '{"nativeSelect": {"a.tsx": true}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}, '
             '"darkUnpaired": {}, "nativeDetails": {}, "rawKbd": {}, "rawDl": {}, "chartColor": {}, "rawSpinner": {}, '
-            '"rawNavLink": {}, "rawPageBand": {}, "rawCard": {}, "provisional": {}, "capturedFamilies": []}',
+            '"rawNavLink": {}, "rawPageBand": {}, "rawCard": {}, "windowConfirm": {}, "toastImport": {}, '
+            '"provisional": {}, "capturedFamilies": []}',
         ),
         ("base", '{"nativeSelect": {"a.tsx": true}}', _baseline()),
     ):
@@ -178,6 +181,31 @@ def test_raw_spinner_joins_against_a_base_that_predates_it(tmp_path: Path) -> No
     assert result.returncode == 0, result.stdout + result.stderr
     assert "::notice::kit ratchet: rawSpinner is new" in result.stdout
     assert "rawSpinner=0" in result.stdout
+
+
+def test_measures_include_window_confirm_and_toast_import() -> None:
+    spec = importlib.util.spec_from_file_location("check_kit_ratchet_baseline", SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert "windowConfirm" in module.MEASURES
+    assert "toastImport" in module.MEASURES
+
+
+def test_window_confirm_and_toast_import_join_against_a_base_that_predates_them(tmp_path: Path) -> None:
+    # The PR that adds both (kit capture 08): main's baseline has neither; the head lands windowConfirm
+    # empty and toastImport with the test harness's own Toaster import.
+    base = _baseline(rawTable={"a.tsx": 1})
+    del base["windowConfirm"]
+    del base["toastImport"]
+    head = _baseline(rawTable={"a.tsx": 1}, toastImport={"test/test-utils.tsx": 1})
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "::notice::kit ratchet: windowConfirm is new" in result.stdout
+    assert "::notice::kit ratchet: toastImport is new" in result.stdout
+    assert "windowConfirm=0" in result.stdout
+    assert "toastImport=1" in result.stdout
 
 
 def test_a_head_that_drops_a_base_measure_fails(tmp_path: Path) -> None:

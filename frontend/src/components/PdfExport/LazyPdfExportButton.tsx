@@ -7,7 +7,7 @@
  * control whether the OS save-as dialog appears.
  */
 import { useState } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../../kit/toast'
 import type { ImpossibilityReport, ValidationStatistics } from '../../services/solver'
 import type { PostCheckIssue } from '../issueClassifier'
 

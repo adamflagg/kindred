@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { pb } from '../lib/pocketbase'
 import { queryKeys } from '../utils/queryKeys'
-import toast from 'react-hot-toast'
+import toast from '../kit/toast'
 import { extractErrorMessage } from './createSyncMutation'
 
 interface UnifiedSyncParams {

@@ -343,6 +343,10 @@ A season older than the prior season N−1 of the configured season N is closed 
 
 - Captured, provisional (C1): `Spinner`, `SpinnerRing`, `LoadingBlock`, `FullPageSpinner`, `PageSkeleton`, `QueryGuard`, `LoadError`, `Busy`; each keeps today's look until C2 settles one, so new code uses these exports rather than drawing its own.
 
+## Overlays (dialogs, popovers, toasts, drawers)
+
+- Captured, provisional (C1): `DialogFrame` (`kit/DialogFrame.tsx`); `PopoverCard`, `MenuPanel`, `menuItemClass`, `menuDividerClass`, `ConfirmPopover`, `CursorCard`, `HoverTip`, `HelpMarkTip`, `TipCard`, `DarkTipCard`; `toast` (`kit/toast.ts`), `KitToaster`, `askConfirm` (`kit/confirm.ts`); `SlideInPanel`, `SlideOverFrame`, `AsideDrawer`, `PullTabDrawer`, `SideSheet`, `SideSheetTitle`. Each keeps the frame it had; what sits inside stays with its own family. New code uses `Modal` for a dialog and `Tooltip` for a hover tip, sends toasts through `kit/toast` and confirms through `askConfirm` (the `toastImport` and `windowConfirm` ratchets hold direct imports and native confirm boxes at today's count), and draws any other overlay with these exports until C2 settles final pieces.
+
 ---
 
 ## Adding to the kit

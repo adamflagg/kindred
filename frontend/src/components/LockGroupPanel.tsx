@@ -23,6 +23,7 @@ import type {
 
 import type { Camper } from '../types/app-types'
 import { isAgSession } from '../utils/sessionTypePredicates'
+import { askConfirm } from '../kit/confirm'
 
 type BunkArea = 'all' | 'boys' | 'girls' | 'all-gender'
 
@@ -689,7 +690,7 @@ function LockGroupPanel({
                               e.stopPropagation()
                               const displayName = group.name || 'this group'
                               if (
-                                confirm(
+                                askConfirm(
                                   `Delete "${displayName}"? This will remove all ${members.length} campers from the group.`
                                 )
                               ) {

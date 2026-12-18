@@ -10,7 +10,7 @@
  * scenario switch -- see its own comment for why.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import toast from 'react-hot-toast'
+import toast from '../kit/toast'
 
 import {
   fetchSubjectNotes,

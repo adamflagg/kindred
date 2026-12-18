@@ -54,7 +54,7 @@
  * "unpositioned" into "positioned at the top-left".
  */
 import { useEffect, useRef, useState } from 'react'
-import toast from 'react-hot-toast'
+import toast from '../../../kit/toast'
 
 import { MapBaseLayer } from '../../weekend/MapBaseLayer'
 import { hasCoordinates } from '../../weekend/mapModel'

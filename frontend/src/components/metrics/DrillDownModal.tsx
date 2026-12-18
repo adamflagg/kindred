@@ -39,6 +39,7 @@ import { genderDisplayName } from '../../kit/genderIdentity'
 import { isRetired, retiredSinceDate } from '../../utils/retired'
 import type { DrilldownAttendee, DrilldownFilter, DrilldownSession } from '../../types/metrics'
 import { LoadingBlock } from '../../kit/States'
+import { DialogFrame } from '../../kit/DialogFrame'
 
 const LOOK = TABLE_LOOK.drillDown
 
@@ -660,169 +661,191 @@ export function DrillDownModal({
   if (!filter) return null
 
   return (
-    <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/50">
-      <div className="bg-card border-border flex max-h-[85vh] w-full max-w-7xl flex-col rounded-lg border shadow-xl">
-        {/* Header */}
-        <div className="border-border flex items-center justify-between border-b px-6 py-4">
-          <div>
-            <h2 className="text-foreground text-lg font-semibold">
-              {filter.titleFormat === 'adjective'
-                ? `${formatCount(sortedAttendees.length)} ${filter.label} ${noun === 'camper' ? 'Camper' : 'Enrollment'}${sortedAttendees.length !== 1 ? 's' : ''}`
-                : `${formatCount(sortedAttendees.length)} ${noun}${sortedAttendees.length !== 1 ? 's' : ''} in ${filter.label}`}
-            </h2>
-            <p className="text-muted-foreground text-sm">
-              {isRetentionDrilldown
-                ? `${filter.retentionContext?.baseYear} → ${filter.retentionContext?.compareYear} retention data`
-                : `${year} enrollment data`}
-              {mode === 'enrollments' &&
-                ` · ${formatCount(shownCampers)} camper${shownCampers !== 1 ? 's' : ''}`}
-              {grouped &&
-                groups.length > 0 &&
-                ` · ${formatCount(groups.length)} household${groups.length !== 1 ? 's' : ''}`}
-              {searchTerm && ` (filtered from ${formatCount(rows.length)})`}
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={downloadCsv}
-              disabled={sortedAttendees.length === 0}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Download className="h-4 w-4" />
-              <span>
-                Download CSV<sup className={BUTTON_SUP}>{csvNote}</sup>
-              </span>
-            </button>
-            <button
-              onClick={onClose}
-              className="text-muted-foreground hover:text-foreground hover:bg-muted rounded-md p-2"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
+    <DialogFrame variant="drilldown">
+      {/* Header */}
+      <div className="border-border flex items-center justify-between border-b px-6 py-4">
+        <div>
+          <h2 className="text-foreground text-lg font-semibold">
+            {filter.titleFormat === 'adjective'
+              ? `${formatCount(sortedAttendees.length)} ${filter.label} ${noun === 'camper' ? 'Camper' : 'Enrollment'}${sortedAttendees.length !== 1 ? 's' : ''}`
+              : `${formatCount(sortedAttendees.length)} ${noun}${sortedAttendees.length !== 1 ? 's' : ''} in ${filter.label}`}
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            {isRetentionDrilldown
+              ? `${filter.retentionContext?.baseYear} → ${filter.retentionContext?.compareYear} retention data`
+              : `${year} enrollment data`}
+            {mode === 'enrollments' &&
+              ` · ${formatCount(shownCampers)} camper${shownCampers !== 1 ? 's' : ''}`}
+            {grouped &&
+              groups.length > 0 &&
+              ` · ${formatCount(groups.length)} household${groups.length !== 1 ? 's' : ''}`}
+            {searchTerm && ` (filtered from ${formatCount(rows.length)})`}
+          </p>
         </div>
-
-        {/* Search, and the Rows switch */}
-        <div className="border-border flex items-center gap-3 border-b px-6 py-3">
-          <div className="relative flex-1">
-            <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder={
-                isWaitlistDrilldown
-                  ? 'Search by name, city, session, enrolled...'
-                  : isRetentionDrilldown
-                    ? 'Search by name, city, session...'
-                    : isCancellationSpecial
-                      ? 'Search by name, city, session...'
-                      : 'Search by name, school, city, session...'
-              }
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="bg-background border-input focus:ring-ring w-full rounded-md border py-2 pr-4 pl-10 text-sm focus:ring-2 focus:outline-none"
-            />
-          </div>
-          {showRowsSwitch && (
-            <>
-              <span className={KIT_FLABEL}>Rows</span>
-              <Segmented
-                label="Rows"
-                value={mode}
-                options={ROWS_OPTIONS}
-                onChange={changeRowsMode}
-              />
-            </>
-          )}
-          <span className={KIT_FLABEL}>Group</span>
-          <Segmented
-            label="Group"
-            value={groupMode}
-            options={GROUP_OPTIONS}
-            onChange={changeGroupMode}
-          />
-          {/* Open All / Close All keep their space while Flat, so the switches never move (#36). */}
-          <span
-            data-fold-buttons=""
-            aria-hidden={!grouped || undefined}
-            className={grouped ? 'flex flex-none gap-2' : 'invisible flex flex-none gap-2'}
+        <div className="flex items-center gap-3">
+          <button
+            onClick={downloadCsv}
+            disabled={sortedAttendees.length === 0}
+            className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <button
-              type="button"
-              className={KIT_BTN2}
-              disabled={!grouped || !anyFolded}
-              onClick={() => setFolded(new Set())}
-            >
-              Open All
-            </button>
-            <button
-              type="button"
-              className={KIT_BTN2}
-              disabled={!grouped || allFolded}
-              onClick={() => setFolded(new Set(groups.map((g) => g.key)))}
-            >
-              Close All
-            </button>
-          </span>
+            <Download className="h-4 w-4" />
+            <span>
+              Download CSV<sup className={BUTTON_SUP}>{csvNote}</sup>
+            </span>
+          </button>
+          <button
+            onClick={onClose}
+            className="text-muted-foreground hover:text-foreground hover:bg-muted rounded-md p-2"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
+      </div>
 
-        {/* Table */}
-        <div className="flex-1 overflow-auto">
-          <table className={LOOK.table}>
-            <thead className={LOOK.thead}>
-              <tr>
+      {/* Search, and the Rows switch */}
+      <div className="border-border flex items-center gap-3 border-b px-6 py-3">
+        <div className="relative flex-1">
+          <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder={
+              isWaitlistDrilldown
+                ? 'Search by name, city, session, enrolled...'
+                : isRetentionDrilldown
+                  ? 'Search by name, city, session...'
+                  : isCancellationSpecial
+                    ? 'Search by name, city, session...'
+                    : 'Search by name, school, city, session...'
+            }
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="bg-background border-input focus:ring-ring w-full rounded-md border py-2 pr-4 pl-10 text-sm focus:ring-2 focus:outline-none"
+          />
+        </div>
+        {showRowsSwitch && (
+          <>
+            <span className={KIT_FLABEL}>Rows</span>
+            <Segmented label="Rows" value={mode} options={ROWS_OPTIONS} onChange={changeRowsMode} />
+          </>
+        )}
+        <span className={KIT_FLABEL}>Group</span>
+        <Segmented
+          label="Group"
+          value={groupMode}
+          options={GROUP_OPTIONS}
+          onChange={changeGroupMode}
+        />
+        {/* Open All / Close All keep their space while Flat, so the switches never move (#36). */}
+        <span
+          data-fold-buttons=""
+          aria-hidden={!grouped || undefined}
+          className={grouped ? 'flex flex-none gap-2' : 'invisible flex flex-none gap-2'}
+        >
+          <button
+            type="button"
+            className={KIT_BTN2}
+            disabled={!grouped || !anyFolded}
+            onClick={() => setFolded(new Set())}
+          >
+            Open All
+          </button>
+          <button
+            type="button"
+            className={KIT_BTN2}
+            disabled={!grouped || allFolded}
+            onClick={() => setFolded(new Set(groups.map((g) => g.key)))}
+          >
+            Close All
+          </button>
+        </span>
+      </div>
+
+      {/* Table */}
+      <div className="flex-1 overflow-auto">
+        <table className={LOOK.table}>
+          <thead className={LOOK.thead}>
+            <tr>
+              <SortableColumnHeader
+                label="Name"
+                direction={headerDirection('name')}
+                onSort={() => handleSort('name')}
+                indicator={headerIndicator('name')}
+                buttonClassName={LOOK.th}
+              />
+              <SortableColumnHeader
+                label="Grade"
+                direction={headerDirection('grade')}
+                onSort={() => handleSort('grade')}
+                indicator={headerIndicator('grade')}
+                buttonClassName={LOOK.thMid}
+              />
+              <SortableColumnHeader
+                label="Gender"
+                direction={headerDirection('gender')}
+                onSort={() => handleSort('gender')}
+                indicator={headerIndicator('gender')}
+                buttonClassName={LOOK.thMid}
+              />
+              {!isWaitlistDrilldown && !isRetentionDrilldown && !isCancellationSpecial && (
                 <SortableColumnHeader
-                  label="Name"
-                  direction={headerDirection('name')}
-                  onSort={() => handleSort('name')}
-                  indicator={headerIndicator('name')}
+                  label="School"
+                  direction={headerDirection('school')}
+                  onSort={() => handleSort('school')}
+                  indicator={headerIndicator('school')}
                   buttonClassName={LOOK.th}
                 />
+              )}
+              <SortableColumnHeader
+                label="City"
+                direction={headerDirection('city')}
+                onSort={() => handleSort('city')}
+                indicator={headerIndicator('city')}
+                buttonClassName={LOOK.th}
+              />
+              <SortableColumnHeader
+                label={
+                  isWaitlistDrilldown
+                    ? 'Waitlisted For'
+                    : isRetentionDrilldown
+                      ? 'Prior Session'
+                      : isCancellationSpecial
+                        ? 'Cancelled Session'
+                        : 'Session'
+                }
+                direction={headerDirection('session')}
+                onSort={() => handleSort('session')}
+                indicator={headerIndicator('session')}
+                buttonClassName={LOOK.th}
+              />
+              {isWaitlistDrilldown && (
                 <SortableColumnHeader
-                  label="Grade"
-                  direction={headerDirection('grade')}
-                  onSort={() => handleSort('grade')}
-                  indicator={headerIndicator('grade')}
-                  buttonClassName={LOOK.thMid}
-                />
-                <SortableColumnHeader
-                  label="Gender"
-                  direction={headerDirection('gender')}
-                  onSort={() => handleSort('gender')}
-                  indicator={headerIndicator('gender')}
-                  buttonClassName={LOOK.thMid}
-                />
-                {!isWaitlistDrilldown && !isRetentionDrilldown && !isCancellationSpecial && (
-                  <SortableColumnHeader
-                    label="School"
-                    direction={headerDirection('school')}
-                    onSort={() => handleSort('school')}
-                    indicator={headerIndicator('school')}
-                    buttonClassName={LOOK.th}
-                  />
-                )}
-                <SortableColumnHeader
-                  label="City"
-                  direction={headerDirection('city')}
-                  onSort={() => handleSort('city')}
-                  indicator={headerIndicator('city')}
+                  label="Enrolled In"
+                  direction={headerDirection('enrolled')}
+                  onSort={() => handleSort('enrolled')}
+                  indicator={headerIndicator('enrolled')}
                   buttonClassName={LOOK.th}
                 />
+              )}
+              {isWaitlistDrilldown && (
                 <SortableColumnHeader
-                  label={
-                    isWaitlistDrilldown
-                      ? 'Waitlisted For'
-                      : isRetentionDrilldown
-                        ? 'Prior Session'
-                        : isCancellationSpecial
-                          ? 'Cancelled Session'
-                          : 'Session'
-                  }
-                  direction={headerDirection('session')}
-                  onSort={() => handleSort('session')}
-                  indicator={headerIndicator('session')}
+                  label="Applied"
+                  direction={headerDirection('registration')}
+                  onSort={() => handleSort('registration')}
+                  indicator={headerIndicator('registration')}
                   buttonClassName={LOOK.th}
                 />
-                {isWaitlistDrilldown && (
+              )}
+              {isRetentionDrilldown && (
+                <SortableColumnHeader
+                  label="Session"
+                  direction={headerDirection('enrolled_current')}
+                  onSort={() => handleSort('enrolled_current')}
+                  indicator={headerIndicator('enrolled_current')}
+                  buttonClassName={LOOK.th}
+                />
+              )}
+              {isCancellationSpecial && (
+                <>
                   <SortableColumnHeader
                     label="Enrolled In"
                     direction={headerDirection('enrolled')}
@@ -830,51 +853,6 @@ export function DrillDownModal({
                     indicator={headerIndicator('enrolled')}
                     buttonClassName={LOOK.th}
                   />
-                )}
-                {isWaitlistDrilldown && (
-                  <SortableColumnHeader
-                    label="Applied"
-                    direction={headerDirection('registration')}
-                    onSort={() => handleSort('registration')}
-                    indicator={headerIndicator('registration')}
-                    buttonClassName={LOOK.th}
-                  />
-                )}
-                {isRetentionDrilldown && (
-                  <SortableColumnHeader
-                    label="Session"
-                    direction={headerDirection('enrolled_current')}
-                    onSort={() => handleSort('enrolled_current')}
-                    indicator={headerIndicator('enrolled_current')}
-                    buttonClassName={LOOK.th}
-                  />
-                )}
-                {isCancellationSpecial && (
-                  <>
-                    <SortableColumnHeader
-                      label="Enrolled In"
-                      direction={headerDirection('enrolled')}
-                      onSort={() => handleSort('enrolled')}
-                      indicator={headerIndicator('enrolled')}
-                      buttonClassName={LOOK.th}
-                    />
-                    <SortableColumnHeader
-                      label="Registered"
-                      direction={headerDirection('registration')}
-                      onSort={() => handleSort('registration')}
-                      indicator={headerIndicator('registration')}
-                      buttonClassName={LOOK.th}
-                    />
-                    <SortableColumnHeader
-                      label="Cancelled"
-                      direction={headerDirection('cancelled')}
-                      onSort={() => handleSort('cancelled')}
-                      indicator={headerIndicator('cancelled')}
-                      buttonClassName={LOOK.th}
-                    />
-                  </>
-                )}
-                {isDefaultLayout && (
                   <SortableColumnHeader
                     label="Registered"
                     direction={headerDirection('registration')}
@@ -882,105 +860,121 @@ export function DrillDownModal({
                     indicator={headerIndicator('registration')}
                     buttonClassName={LOOK.th}
                   />
-                )}
-                {showEnrolledOn && (
                   <SortableColumnHeader
-                    label="Enrolled on"
-                    direction={headerDirection('enrolled_on')}
-                    onSort={() => handleSort('enrolled_on')}
-                    indicator={
-                      <>
-                        <DefRef n={1} />
-                        {headerIndicator('enrolled_on')}
-                      </>
-                    }
+                    label="Cancelled"
+                    direction={headerDirection('cancelled')}
+                    onSort={() => handleSort('cancelled')}
+                    indicator={headerIndicator('cancelled')}
                     buttonClassName={LOOK.th}
                   />
-                )}
-                <SortableColumnHeader
-                  label="Years"
-                  direction={headerDirection('years')}
-                  onSort={() => handleSort('years')}
-                  indicator={headerIndicator('years')}
-                  buttonClassName={LOOK.thMid}
-                />
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading ? (
-                <tr>
-                  <td colSpan={99} className="py-12 text-center">
-                    <LoadingBlock variant="cell">Loading campers...</LoadingBlock>
-                  </td>
-                </tr>
-              ) : error ? (
-                <tr>
-                  <td colSpan={99} className="py-12 text-center text-red-600">
-                    Failed to load data: {error.message}
-                  </td>
-                </tr>
-              ) : sortedAttendees.length === 0 ? (
-                <tr>
-                  <td colSpan={99} className="text-muted-foreground py-12 text-center">
-                    {searchTerm ? 'No campers match your search' : 'No campers found'}
-                  </td>
-                </tr>
-              ) : grouped ? (
-                groups.map((g) => {
-                  const closed = folded.has(g.key)
-                  return (
-                    <Fragment key={g.key}>
-                      <tr>
-                        {/* The kit's green section row (#46); the heading folds its group. */}
-                        <td
-                          colSpan={columnCount}
-                          className={`${GROUP_ROW_BAND} px-4`}
-                          data-group-heading=""
-                        >
-                          <button
-                            type="button"
-                            className="sticky left-4 cursor-pointer"
-                            onClick={() => toggleFold(g.key)}
-                          >
-                            <span className="mr-1 inline-block">{closed ? '▸' : '▾'}</span>
-                            <span>{g.label}</span>
-                            {g.town && (
-                              <span className="text-muted-foreground font-normal">
-                                {` · ${g.town}`}
-                              </span>
-                            )}
-                          </button>
-                          <span
-                            data-group-count=""
-                            className="text-muted-foreground ml-1.5 text-xs font-normal"
-                          >
-                            {householdCountWords(g.campers, g.rows.length, mode)}
-                          </span>
-                        </td>
-                      </tr>
-                      {!closed && g.rows.map(attendeeRow)}
-                    </Fragment>
-                  )
-                })
-              ) : (
-                sortedAttendees.map(attendeeRow)
+                </>
               )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Numbered notes */}
-        <div className="border-border border-t px-6 pb-2">
-          {genderNoteN !== undefined && (
-            <GenderFallbackLine
-              n={genderNoteN}
-              count={fallbackCampers}
-              className="text-muted-foreground pt-2 text-xs leading-[17px]"
-            />
-          )}
-          <DefinitionNotes notes={notes} />
-        </div>
+              {isDefaultLayout && (
+                <SortableColumnHeader
+                  label="Registered"
+                  direction={headerDirection('registration')}
+                  onSort={() => handleSort('registration')}
+                  indicator={headerIndicator('registration')}
+                  buttonClassName={LOOK.th}
+                />
+              )}
+              {showEnrolledOn && (
+                <SortableColumnHeader
+                  label="Enrolled on"
+                  direction={headerDirection('enrolled_on')}
+                  onSort={() => handleSort('enrolled_on')}
+                  indicator={
+                    <>
+                      <DefRef n={1} />
+                      {headerIndicator('enrolled_on')}
+                    </>
+                  }
+                  buttonClassName={LOOK.th}
+                />
+              )}
+              <SortableColumnHeader
+                label="Years"
+                direction={headerDirection('years')}
+                onSort={() => handleSort('years')}
+                indicator={headerIndicator('years')}
+                buttonClassName={LOOK.thMid}
+              />
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              <tr>
+                <td colSpan={99} className="py-12 text-center">
+                  <LoadingBlock variant="cell">Loading campers...</LoadingBlock>
+                </td>
+              </tr>
+            ) : error ? (
+              <tr>
+                <td colSpan={99} className="py-12 text-center text-red-600">
+                  Failed to load data: {error.message}
+                </td>
+              </tr>
+            ) : sortedAttendees.length === 0 ? (
+              <tr>
+                <td colSpan={99} className="text-muted-foreground py-12 text-center">
+                  {searchTerm ? 'No campers match your search' : 'No campers found'}
+                </td>
+              </tr>
+            ) : grouped ? (
+              groups.map((g) => {
+                const closed = folded.has(g.key)
+                return (
+                  <Fragment key={g.key}>
+                    <tr>
+                      {/* The kit's green section row (#46); the heading folds its group. */}
+                      <td
+                        colSpan={columnCount}
+                        className={`${GROUP_ROW_BAND} px-4`}
+                        data-group-heading=""
+                      >
+                        <button
+                          type="button"
+                          className="sticky left-4 cursor-pointer"
+                          onClick={() => toggleFold(g.key)}
+                        >
+                          <span className="mr-1 inline-block">{closed ? '▸' : '▾'}</span>
+                          <span>{g.label}</span>
+                          {g.town && (
+                            <span className="text-muted-foreground font-normal">
+                              {` · ${g.town}`}
+                            </span>
+                          )}
+                        </button>
+                        <span
+                          data-group-count=""
+                          className="text-muted-foreground ml-1.5 text-xs font-normal"
+                        >
+                          {householdCountWords(g.campers, g.rows.length, mode)}
+                        </span>
+                      </td>
+                    </tr>
+                    {!closed && g.rows.map(attendeeRow)}
+                  </Fragment>
+                )
+              })
+            ) : (
+              sortedAttendees.map(attendeeRow)
+            )}
+          </tbody>
+        </table>
       </div>
-    </div>
+
+      {/* Numbered notes */}
+      <div className="border-border border-t px-6 pb-2">
+        {genderNoteN !== undefined && (
+          <GenderFallbackLine
+            n={genderNoteN}
+            count={fallbackCampers}
+            className="text-muted-foreground pt-2 text-xs leading-[17px]"
+          />
+        )}
+        <DefinitionNotes notes={notes} />
+      </div>
+    </DialogFrame>
   )
 }

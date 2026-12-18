@@ -4,7 +4,7 @@
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'react-hot-toast'
+import { toast } from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
 import { solverService } from '../../services/solver'
 import { graphCacheService } from '../../services/GraphCacheService'
