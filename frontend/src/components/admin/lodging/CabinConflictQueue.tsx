@@ -35,6 +35,7 @@ import {
 } from '../../../utils/queryKeys'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { BUTTON_SECONDARY } from './lodgingStyles'
+import { Card } from '../../../kit/CardSurface'
 
 const NOTHING_WAITING = 'No cabin conflicts.'
 
@@ -95,7 +96,7 @@ export function CabinConflictQueue() {
         ) : (
           <div className="flex flex-col gap-4">
             {items.map((item) => (
-              <div key={item.id} className="card-lodge flex flex-col gap-3 p-4">
+              <Card key={item.id} pad="4" className="flex flex-col gap-3">
                 <div>
                   <p className="text-foreground text-sm font-semibold">
                     {cabinConflictSentence(item)}
@@ -115,7 +116,7 @@ export function CabinConflictQueue() {
                     Dismiss
                   </button>
                 </div>
-              </div>
+              </Card>
             ))}
           </div>
         )

@@ -76,6 +76,7 @@ import { resolvePartyUnit } from './rosterAttention'
 import type { UnitAvailabilityWrite, WriteInEntry, WriteInRemoval } from './writeIn'
 import { writeInEntries } from './writeIn'
 import { WriteInDetailsPanel } from './WriteInDetailsPanel'
+import { Card } from '../../kit/CardSurface'
 
 export interface LodgingBoardProps {
   parties: RosterPartyRow[]
@@ -787,7 +788,7 @@ export function LodgingBoard({
         // memo'd card.
         data-dragging={dragging !== null || draggingMergeUnit !== null ? '' : undefined}
       >
-        <div className="card-lodge overflow-hidden">
+        <Card className="overflow-hidden">
           <div className="flex flex-col gap-5 p-3">
             {board.areas.length === 0 ? (
               <p className="text-muted-foreground text-sm">
@@ -978,7 +979,7 @@ export function LodgingBoard({
               </section>
             )}
           </div>
-        </div>
+        </Card>
 
         <FloatingUnplacedBadge
           parties={board.unplaced}

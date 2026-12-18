@@ -30,6 +30,7 @@ import {
   MUTED_PILL,
   SECTION,
 } from './lodgingStyles'
+import { Card } from '../../../kit/CardSurface'
 
 type RoleMeta = NonNullable<JotformFormRowData['field_map_meta']>[string]
 
@@ -138,9 +139,11 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
   }
 
   return (
-    <section
-      data-testid={`jotform-form-${String(row.session_cm_id)}`}
-      className="card-lodge flex flex-col gap-3 p-4"
+    <Card
+      as="section"
+      pad="4"
+      testId={`jotform-form-${String(row.session_cm_id)}`}
+      className="flex flex-col gap-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-foreground font-semibold">{row.session_name}</h3>
@@ -240,6 +243,6 @@ export function JotformFormCard({ row, year }: { row: JotformFormRowData; year: 
           {dirty ? 'Save & pull' : 'Pull now'}
         </button>
       </div>
-    </section>
+    </Card>
   )
 }

@@ -51,6 +51,7 @@ import { UnitBulkBar } from './UnitBulkBar'
 import { UnitsTableHeader } from './UnitsTableHeader'
 import { groupUnitsByArea, type UnitSort } from './unitSort'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { Card } from '../../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.lodging
 
@@ -360,7 +361,7 @@ export function LodgingUnitsPanel() {
               .
             </p>
           ) : (
-            <div className="card-lodge overflow-x-auto p-4">
+            <Card pad="4" className="overflow-x-auto">
               <table className={LOOK.table}>
                 <UnitsTableHeader sort={sort} onToggleSort={toggleSort} />
                 {groupUnitsByArea(units, areasQuery.items).map((group) => (
@@ -380,7 +381,7 @@ export function LodgingUnitsPanel() {
                   />
                 ))}
               </table>
-            </div>
+            </Card>
           )
         }
       </QueryGuard>

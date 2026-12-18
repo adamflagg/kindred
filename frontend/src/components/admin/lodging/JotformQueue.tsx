@@ -45,6 +45,7 @@ import {
   GROUP_HEADING,
   MUTED_PILL,
 } from './lodgingStyles'
+import { Card } from '../../../kit/CardSurface'
 
 /** Hears what a staff action did, for the line under the tab's lists. */
 type OnDone = (outcome: JotformActionOutcome) => void
@@ -433,7 +434,7 @@ function ResolvedList({
 }) {
   const action = useJotformSubmissionAction(onDone)
   return (
-    <section data-testid={testId} className="card-lodge p-4">
+    <Card as="section" pad="4" testId={testId}>
       <h3 className={GROUP_HEADING}>{`${title} (${String(rows.length)})`}</h3>
       {rows.length === 0 ? (
         <p className="text-muted-foreground mt-2 text-sm">None yet</p>
@@ -472,7 +473,7 @@ function ResolvedList({
           })}
         </ul>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -491,7 +492,7 @@ function SuggestedLinks({
 }) {
   const action = useJotformSubmissionAction(onDone)
   return (
-    <section data-testid="jotform-suggested-links" className="card-lodge p-4">
+    <Card as="section" pad="4" testId="jotform-suggested-links">
       <h3 className={GROUP_HEADING}>{`Suggested links (${String(rows.length)})`}</h3>
       <ul className="divide-border/60 mt-1 divide-y">
         {rows.map((row) => (
@@ -524,7 +525,7 @@ function SuggestedLinks({
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   )
 }
 
@@ -623,7 +624,7 @@ export function JotformQueue({
           <div className="flex flex-col gap-4">
             {also.line !== '' && <p className="text-muted-foreground text-sm">{also.line}</p>}
             <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-              <section className="card-lodge p-4">
+              <Card as="section" pad="4">
                 <h3 className={GROUP_HEADING}>{`Needs a guest (${String(unmatched.length)})`}</h3>
                 {unmapped.map((form) => (
                   <p key={form.session_cm_id} className={`${AMBER_NOTE} mt-2`}>
@@ -651,7 +652,7 @@ export function JotformQueue({
                     Every submission is matched to a guest.
                   </p>
                 )}
-              </section>
+              </Card>
               <div className="flex flex-col gap-4">
                 {suggestedLinks.length > 0 && (
                   <SuggestedLinks rows={suggestedLinks} onDone={onDone} />
@@ -691,7 +692,7 @@ export function JotformQueue({
               </div>
             </div>
 
-            <section className="card-lodge p-4">
+            <Card as="section" pad="4">
               <h3 className={GROUP_HEADING}>
                 {`Filed more than once (${String(duplicates.length)})`}
               </h3>
@@ -707,7 +708,7 @@ export function JotformQueue({
                   ))}
                 </ul>
               )}
-            </section>
+            </Card>
           </div>
         )
       }}

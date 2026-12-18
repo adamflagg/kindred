@@ -4,7 +4,7 @@
  * Shared by the admin queue tab (the always-accessible home) and the board's
  * stats-bar chip modal — `useSessionAttributionQueue` fetches once, this
  * renders it twice. Style matches `UnresolvedAliasQueue.tsx` row-for-row:
- * `card-lodge flex flex-col gap-3 p-4`, mono raw value, an action row.
+ * `Card pad="4"` with `flex flex-col gap-3`, mono raw value, an action row.
  *
  * ⛔ NO CHANGE-WEEKEND AFFORDANCE, DELIBERATELY. Confirming is one-time: the
  * backend materialises a NEW `lodging_assignments` row on the false -> true
@@ -48,6 +48,7 @@ import type {
   SessionAttributionCandidate,
   SessionAttributionQueueItem,
 } from '../../../hooks/useSessionAttributionQueue'
+import { Card } from '../../../kit/CardSurface'
 
 // Named CANDIDATE_*, not BUTTON_PRIMARY/BUTTON_SECONDARY: those names are
 // lodgingStyles.ts's own exports (px-4 py-2 text-sm), which this file already
@@ -150,7 +151,7 @@ export function SessionAttributionRow({
           weekend.
         </p>
       )}
-      <div className="card-lodge flex flex-col gap-3 p-4">
+      <Card pad="4" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <p className={`${LABEL} mb-0.5`}>CampMinder says</p>
@@ -267,7 +268,7 @@ export function SessionAttributionRow({
             I don&rsquo;t know yet
           </button>
         </div>
-      </div>
+      </Card>
     </div>
   )
 }

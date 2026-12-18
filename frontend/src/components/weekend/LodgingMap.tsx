@@ -82,6 +82,7 @@ import {
   zoomAt,
 } from './mapViewport'
 import { resolveRingPrecedence } from './ringPrecedence'
+import { Card } from '../../kit/CardSurface'
 
 /**
  * Four decimals for a stored pin — one part in 10,000 against a 3300px
@@ -667,7 +668,7 @@ export function LodgingMap({
         </div>
       )}
 
-      <div className="card-lodge overflow-hidden">
+      <Card className="overflow-hidden">
         <div className="flex flex-col gap-2 p-3">
           {/* Pointer-driven pan/zoom canvas; per the ACCESSIBILITY note at the top of this file, this
               surface is deliberately not keyboard-navigable (the accessible equivalent is Manage →
@@ -1340,7 +1341,7 @@ export function LodgingMap({
             </section>
           )}
         </div>
-      </div>
+      </Card>
 
       {/* The SHARED corner queue the board mounts too, deliberately without
           the placement permission the board passes it. That omission is a

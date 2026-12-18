@@ -26,6 +26,7 @@ import { ACTION_LINK, BUTTON_PRIMARY, FIELD_INLINE } from './lodgingStyles'
 import { formatAliasYears } from './aliasRules'
 import { LodgingAliasForm } from './LodgingAliasForm'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { Card } from '../../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.lodging
 
@@ -137,7 +138,7 @@ export function LodgingAliasesPanel() {
       </div>
 
       {editing !== null && (
-        <div ref={formRef} className="card-lodge p-4">
+        <Card ref={formRef} pad="4">
           {/* The member checkboxes ARE this form's payload, so opening it
               against an unloaded units list is not a degraded editor but a
               destructive one: saving would strip the alias of its members.
@@ -171,7 +172,7 @@ export function LodgingAliasesPanel() {
               }}
             />
           )}
-        </div>
+        </Card>
       )}
 
       <QueryGuard
@@ -187,7 +188,7 @@ export function LodgingAliasesPanel() {
             // an empty array, only for absent data.
             <p className="text-muted-foreground py-12 text-center text-sm">No aliases yet.</p>
           ) : (
-            <div className="card-lodge overflow-x-auto p-4">
+            <Card pad="4" className="overflow-x-auto">
               <div className="mb-3 flex items-center gap-3">
                 <div className="relative w-full max-w-xs">
                   <Search className="text-muted-foreground absolute top-2 left-2.5 h-4 w-4" />
@@ -259,7 +260,7 @@ export function LodgingAliasesPanel() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </Card>
           )
         }
       </QueryGuard>
