@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { describe, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, it, vi } from 'vitest'
 
 import { CanDoItem } from '../../components/admin/users/CanDo'
 import { makeProps, USERS } from '../../components/admin/users/testFixtures'
@@ -61,6 +61,15 @@ const { RolesMatrix } = await import('../../components/admin/users/RolesMatrix')
 const { RoleDrawer } = await vi.importActual<
   typeof import('../../components/admin/users/RoleDrawer')
 >('../../components/admin/users/RoleDrawer')
+
+// UsersTable and UserDrawer print `last_seen` relative to now ("3 months ago"): pin the clock to
+// the day the fixtures were captured, or they drift as the calendar moves.
+beforeAll(() => {
+  vi.useFakeTimers({ now: new Date('2026-12-18T12:00:00Z'), toFake: ['Date'] })
+})
+afterAll(() => {
+  vi.useRealTimers()
+})
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
