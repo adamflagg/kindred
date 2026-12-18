@@ -199,7 +199,7 @@ export function SheetsTab() {
       {!isLoading && sortedWorkbooks.length > 0 && (
         <>
           {/* Desktop table view */}
-          <div className="border-border hidden overflow-auto rounded-lg border sm:block">
+          <div className={`${LOOK.wrap} hidden sm:block`}>
             <table className={LOOK.table}>
               <thead className={LOOK.thead}>
                 <tr className={LOOK.headRow}>

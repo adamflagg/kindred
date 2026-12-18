@@ -326,7 +326,7 @@ function ComparisonTable({ data, currentYear }: ComparisonTableProps) {
           rows={csvRows}
         />
       </div>
-      <div className="border-border overflow-x-auto rounded-xl border">
+      <div className={LOOK.wrap}>
         <table className={LOOK.table}>
           <thead>
             {/* Tier group headers */}

@@ -53,7 +53,7 @@ function CompactTable({ group }: { group: CompactGroup }) {
       : `All ${String(group.rows.length)}, as recorded`
   return (
     <div className="flex w-full flex-col items-start gap-0.5">
-      <div className="bg-card border-border w-full overflow-hidden rounded-lg border">
+      <div className={COMPACT.wrap}>
         <table data-testid="compact-table" className={COMPACT.table}>
           <colgroup>
             <col style={{ width: 128 }} />

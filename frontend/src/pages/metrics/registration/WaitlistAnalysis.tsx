@@ -540,7 +540,7 @@ export default function WaitlistAnalysis() {
             {/* Session Details Table */}
             {data.by_session.length > 0 && (
               <div className="card-lodge overflow-hidden">
-                <div className="border-border border-b px-4 py-3">
+                <div className={LOOK.headBar}>
                   <h3 className="text-foreground text-base font-semibold">Session Details</h3>
                 </div>
                 <div className="overflow-x-auto">

@@ -92,13 +92,15 @@ export const entries: KitEntry[] = [
   look(
     'report',
     ['table.report-tight', 'table.report-compact', 'table.report-sticky'],
-    'Analytics report table with a hover row and a muted total',
+    'Analytics report table with a hover row and a muted total; the ruled title bar above it in its card is the head bar',
     [
       'frontend/src/components/metrics/SessionDetailsTable.tsx',
       'frontend/src/components/metrics/ComparisonSummaryTable.tsx',
       'frontend/src/components/metrics/ComparisonTable.tsx',
       'frontend/src/components/velocity/SessionBreakdownTable.tsx',
       'frontend/src/components/velocity/WeeklyDeltaTable.tsx',
+      'frontend/src/pages/metrics/trends/VelocityPage.tsx',
+      'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
     ]
   ),
   look(

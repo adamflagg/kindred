@@ -115,6 +115,30 @@ describe('carried over from the modules that held these strings', () => {
   })
 })
 
+describe('card head bars and table frames (the rows handed over from plan 02)', () => {
+  // Identifier-swap proof (INDEX R4) for the sites no capture fixture renders: SessionDetailsTable,
+  // the ComparisonSummaryTable empty card, VelocityPage and CancellationVelocityPage.
+  const HEAD_BAR = 'border-border border-b px-4 py-3'
+  const HEAD_BAR_SPLIT = 'border-border flex items-center justify-between gap-3 border-b px-4 py-3'
+
+  it('the head bar above a report card equals the literal its sites wrote', () => {
+    expect(TABLE_LOOK.report.headBar).toBe(HEAD_BAR)
+    expect(TABLE_LOOK.reportCompact.headBar).toBe(HEAD_BAR)
+    expect(TABLE_LOOK.retentionGender.headBar).toBe(HEAD_BAR)
+    expect(TABLE_LOOK.report.headBarSplit).toBe(HEAD_BAR_SPLIT)
+    expect(TABLE_LOOK.reportTight.headBarSplit).toBe(HEAD_BAR_SPLIT)
+  })
+
+  it('the bare frames equal the literals their sites wrote', () => {
+    expect(TABLE_LOOK.yearGrid.wrap).toBe('border-border overflow-x-auto rounded-xl border')
+    expect(TABLE_LOOK.yearGrid.wrap).toBe(TABLE_LOOK.forecast.wrap)
+    expect(TABLE_LOOK.sheets.wrap).toBe('border-border overflow-auto rounded-lg border')
+    expect(TABLE_LOOK.compact.wrap).toBe(
+      'bg-card border-border w-full overflow-hidden rounded-lg border'
+    )
+  })
+})
+
 /** The strings each look's table, th and td (head and row for a grid) must equal. */
 const PINNED: Array<[string, string, string, string]> = [
   ['report', 'w-full text-sm', 'text-muted-foreground px-4 py-3 font-medium', 'px-4 py-3'],

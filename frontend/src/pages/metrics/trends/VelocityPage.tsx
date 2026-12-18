@@ -96,6 +96,7 @@ import { velocityLiveDot } from '../../../components/velocity/velocityLiveDot'
 import { SwitchButton, SWITCH_WELL } from '../../../kit/SwitchButton'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
 import { LoadingBlock } from '../../../kit/States'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
 
 type VelocityViewMode = 'gross' | 'net' | 'delta'
 
@@ -1277,7 +1278,7 @@ export default function VelocityPage() {
 
         {/* Week-over-Week Delta Table */}
         <div className="card-lodge overflow-hidden">
-          <div className="border-border border-b px-4 py-3">
+          <div className={TABLE_LOOK.report.headBar}>
             <h3 className="text-foreground text-base font-semibold">
               Week-over-Week Enrollment Changes
             </h3>

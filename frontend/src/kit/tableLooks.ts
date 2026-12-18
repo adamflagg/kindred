@@ -33,7 +33,12 @@ export type TableLookClasses = Readonly<Record<string, string>>
 /** The Analytics report table: muted head band, 16/12 cell padding, hover rows, a muted total row. */
 const REPORT_ROW = 'border-border hover:bg-muted/20 border-b transition-colors last:border-0'
 const REPORT_HEAD_ROW = 'border-border bg-muted/30 border-b'
+/** The ruled bar above a report table inside its card (the title; the split one also holds the CSV buttons). */
+const HEAD_BAR = 'border-border border-b px-4 py-3'
+const HEAD_BAR_SPLIT = 'border-border flex items-center justify-between gap-3 border-b px-4 py-3'
 const REPORT = {
+  headBar: HEAD_BAR,
+  headBarSplit: HEAD_BAR_SPLIT,
   table: 'w-full text-sm',
   headRow: REPORT_HEAD_ROW,
   th: 'text-muted-foreground px-4 py-3 font-medium',
@@ -51,6 +56,7 @@ const REPORT = {
 
 /** `report` with 6px side padding and edge padding on the first and last cells (Year by year). */
 const REPORT_TIGHT = {
+  headBarSplit: HEAD_BAR_SPLIT,
   table: REPORT.table,
   headRow: REPORT.headRow,
   th: 'text-muted-foreground px-1.5 py-3 font-medium first:pl-4 last:pr-4',
@@ -92,6 +98,7 @@ const DRILL_DOWN = {
 
 /** Cancellation and Waitlist analysis: 8px rows, unmuted header ink, a column-group left rule, soft row rule. */
 const REPORT_COMPACT = {
+  headBar: HEAD_BAR,
   table: 'w-full text-sm',
   headRow: REPORT_HEAD_ROW,
   th: 'px-4 py-2 text-left font-medium',
@@ -108,6 +115,7 @@ const REPORT_COMPACT = {
 
 /** Retention by gender: muted header ink at 8px, a full row rule, a plain total row. */
 const RETENTION_GENDER = {
+  headBar: HEAD_BAR,
   table: 'w-full text-sm',
   headRow: REPORT_HEAD_ROW,
   th: 'text-muted-foreground px-4 py-2 font-medium',
@@ -131,8 +139,11 @@ const SIDE_TABLE = {
   totalRow: 'font-semibold',
 } as const
 
+/** The rounded frame Day 1 and Forecast draw around their scroll box. */
+const SCROLL_FRAME = 'border-border overflow-x-auto rounded-xl border'
 /** Day 1: collapsed borders, two header rows, a year column group. */
 const YEAR_GRID = {
+  wrap: SCROLL_FRAME,
   table: 'w-full border-collapse',
   headRow: 'bg-muted/50',
   th: 'border-border border-b px-3 py-2 text-left text-xs font-semibold',
@@ -148,7 +159,7 @@ const YEAR_GRID = {
 
 /** Forecast: collapsed borders in a framed scroll box, a bold total row. */
 const FORECAST = {
-  wrap: 'border-border overflow-x-auto rounded-xl border',
+  wrap: SCROLL_FRAME,
   table: 'w-full border-collapse',
   headRow: 'bg-muted/50',
   th: 'px-3 py-2 text-right text-xs font-semibold',
@@ -404,6 +415,7 @@ const LODGING_STATUS = {
 
 /** The Sheets tab: a soft muted head, 12px side padding, clickable rows (the globals tint stays at the site). */
 const SHEETS = {
+  wrap: 'border-border overflow-auto rounded-lg border',
   table: 'w-full text-sm',
   thead: 'bg-muted/50',
   headRow: 'border-border border-b',
@@ -522,6 +534,7 @@ const SETTINGS = {
 
 /** The season history panels: the kit grid at 3px row padding, 12.5px, a band footer. */
 const COMPACT = {
+  wrap: 'bg-card border-border w-full overflow-hidden rounded-lg border',
   table: 'w-full table-fixed border-separate border-spacing-0 text-[12.5px] leading-[18px]',
   th: `bg-muted text-muted-foreground border-border border-b px-2 py-[3px] text-left text-xs leading-tight font-semibold whitespace-nowrap ${KIT_RULE} first:border-l-0`,
   td: `border-border overflow-hidden border-b px-2 py-[3px] align-top text-ellipsis whitespace-nowrap ${KIT_RULE} first:border-l-0`,

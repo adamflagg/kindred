@@ -89,7 +89,7 @@ export function ComparisonSummaryTable({
   if (merged.length === 0) {
     return (
       <div className={`card-lodge overflow-hidden ${className}`}>
-        <div className="border-border border-b px-4 py-3">
+        <div className={LOOK.headBar}>
           <h3 className="text-foreground text-base font-semibold">{title}</h3>
         </div>
         <div className="text-muted-foreground p-8 text-center text-sm">No data to compare</div>
@@ -99,7 +99,7 @@ export function ComparisonSummaryTable({
 
   return (
     <div className={`card-lodge overflow-hidden ${className}`}>
-      <div className="border-border flex items-center justify-between gap-3 border-b px-4 py-3">
+      <div className={LOOK.headBarSplit}>
         <h3 className="text-foreground text-base font-semibold">{title}</h3>
         {sortable && (
           <TableExportButtons

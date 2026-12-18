@@ -43,7 +43,7 @@ export function RetentionGenderTable({
   const priorRate = new Map((prior?.by_gender ?? []).map((g) => [g.gender, g.retention_rate]))
   return (
     <div className="card-lodge overflow-hidden">
-      <div className="border-border border-b px-4 py-3">
+      <div className={LOOK.headBar}>
         <h3 className="text-foreground text-base font-semibold">Retention by Gender</h3>
       </div>
       <div className="overflow-x-auto">

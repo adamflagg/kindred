@@ -31,6 +31,8 @@ const CALL_SITES: readonly CallSite[] = [
   { file: 'components/velocity/WeeklyDeltaTable.tsx', looks: ['report'] },
   // Analytics pages (Task 6)
   { file: 'pages/metrics/registration/Day1Page.tsx', looks: ['yearGrid'] },
+  { file: 'pages/metrics/trends/VelocityPage.tsx', looks: ['report'] },
+  { file: 'pages/metrics/trends/CancellationVelocityPage.tsx', looks: ['report'] },
   { file: 'pages/metrics/registration/ForecastPage.tsx', looks: ['forecast'] },
   { file: 'pages/metrics/registration/CancellationAnalysis.tsx', looks: ['reportCompact'] },
   { file: 'pages/metrics/registration/WaitlistAnalysis.tsx', looks: ['reportCompact'] },

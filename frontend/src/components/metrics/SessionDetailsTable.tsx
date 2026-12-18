@@ -96,7 +96,7 @@ export function SessionDetailsTable({
 
   return (
     <>
-      <div className="border-border flex items-center justify-between gap-3 border-b px-4 py-3">
+      <div className={LOOK.headBarSplit}>
         <h3 className="text-foreground text-base font-semibold">Session Details</h3>
         <TableExportButtons
           filename={csvFilename(currentYear, 'Session Details')}
