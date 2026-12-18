@@ -22,6 +22,7 @@ const empty = (): Baseline => ({
   rawSpinner: {},
   rawNavLink: {},
   rawPageBand: {},
+  rawCard: {},
   provisional: {},
 })
 
@@ -620,5 +621,35 @@ describe('countHits (plan 10: nav links and page bands)', () => {
     expect(exemptHits('rawNavLink', 'kit/AppNav.tsx', 1)).toBe(0)
     expect(exemptHits('rawPageBand', 'kit/PageBand.tsx', 4)).toBe(0)
     expect(exemptHits('rawPageBand', 'components/SessionList.tsx', 1)).toBe(1)
+  })
+})
+
+describe('countHits rawCard (plan 02b: card surfaces)', () => {
+  it('counts card-lodge class tokens outside comments', () => {
+    const source = [
+      '<div className="card-lodge p-4" />',
+      "const PANEL = 'card-lodge overflow-hidden'",
+      '// a card-lodge named in a comment',
+      '{/* card-lodge */}',
+      '<div className="card-lodged" />',
+    ].join('\n')
+    expect(countHits('rawCard', source, 'a.tsx')).toBe(2)
+    expect(countHits('rawCard', "export const BOX = 'card-lodge p-3'", 'a.ts')).toBe(1)
+  })
+
+  it('names the kit replacement', () => {
+    expect(KIT_REPLACEMENT.rawCard).toContain('Card (kit/CardSurface.tsx)')
+    const problems = compare(empty(), { ...empty(), rawCard: { 'a.tsx': 1 } })
+    expect(problems).toEqual([expect.stringContaining('Card (kit/CardSurface.tsx)')])
+  })
+
+  it('exempts the kit pieces that draw a captured card look, not a raw popover panel', () => {
+    expect(exemptHits('rawCard', 'kit/CardSurface.tsx', 1)).toBe(0)
+    expect(exemptHits('rawCard', 'kit/Tiles.tsx', 5)).toBe(0)
+    expect(exemptHits('rawCard', 'kit/ChartFrame.tsx', 2)).toBe(0)
+    expect(exemptHits('rawCard', 'kit/States.tsx', 2)).toBe(0)
+    expect(exemptHits('rawCard', 'kit/stateStyles.ts', 4)).toBe(0)
+    expect(exemptHits('rawCard', 'kit/FloatingQueueBadge.tsx', 1)).toBe(1)
+    expect(exemptHits('rawCard', 'kit/SessionHead.tsx', 1)).toBe(1)
   })
 })

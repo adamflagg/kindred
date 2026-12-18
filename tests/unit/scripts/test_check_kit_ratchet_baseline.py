@@ -32,6 +32,7 @@ def _baseline(captured: list[str] | None = None, **measures: dict[str, int]) -> 
         "rawSpinner": {},
         "rawNavLink": {},
         "rawPageBand": {},
+        "rawCard": {},
         "provisional": {},
         "capturedFamilies": captured if captured is not None else [],
     }
@@ -94,7 +95,7 @@ def test_a_boolean_count_fails(tmp_path: Path) -> None:
             _baseline(),
             '{"nativeSelect": {"a.tsx": true}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}, '
             '"darkUnpaired": {}, "nativeDetails": {}, "rawKbd": {}, "rawDl": {}, "chartColor": {}, "rawSpinner": {}, '
-            '"rawNavLink": {}, "rawPageBand": {}, "provisional": {}, "capturedFamilies": []}',
+            '"rawNavLink": {}, "rawPageBand": {}, "rawCard": {}, "provisional": {}, "capturedFamilies": []}',
         ),
         ("base", '{"nativeSelect": {"a.tsx": true}}', _baseline()),
     ):
@@ -321,3 +322,22 @@ def test_a_raised_nav_link_or_page_band_total_fails(tmp_path: Path) -> None:
         result = _run(tmp_path, base, head)
         assert result.returncode == 1, measure
         assert measure in result.stdout
+
+
+def test_measures_include_raw_card() -> None:
+    spec = importlib.util.spec_from_file_location("check_kit_ratchet_baseline", SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert "rawCard" in module.MEASURES
+
+
+def test_raw_card_joins_against_a_base_that_predates_it(tmp_path: Path) -> None:
+    # Plan 02b's PR: main's baseline has no rawCard yet.
+    base = _baseline(rawTable={"a.tsx": 1})
+    del base["rawCard"]
+    head = _baseline(rawTable={"a.tsx": 1}, rawCard={"b.tsx": 3})
+    result = _run(tmp_path, base, head)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "::notice::kit ratchet: rawCard is new" in result.stdout

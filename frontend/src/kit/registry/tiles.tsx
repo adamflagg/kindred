@@ -753,4 +753,4 @@ export const entries: KitEntry[] = [
   },
 ]
 
-export const captured: readonly KitFamily[] = ['tile', 'hero', 'chart-frame']
+export const captured: readonly KitFamily[] = ['tile', 'hero', 'chart-frame', 'card']

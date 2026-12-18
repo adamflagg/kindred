@@ -42,6 +42,7 @@ MEASURES = (
     "rawSpinner",
     "rawNavLink",
     "rawPageBand",
+    "rawCard",
     "provisional",
 )
 CAPTURED_KEY = "capturedFamilies"
