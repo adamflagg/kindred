@@ -1,6 +1,5 @@
 import { useState, useMemo, useEffect, type ReactNode } from 'react'
 import { MINUS, formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
-import { Loader2 } from 'lucide-react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useForecast } from '../../../hooks/useForecast'
@@ -37,6 +36,7 @@ import { MetricSortHeader } from '../../../components/metrics/MetricSortHeader'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import type { SortValue } from '../../../utils/tableSort'
+import { LoadingBlock } from '../../../kit/States'
 
 type ForecastField =
   | 'name'
@@ -393,12 +393,7 @@ export default function ForecastPage() {
   const teenSessions = useMemo(() => (data ? data.sessions.filter(isTeenProgram) : []), [data])
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
-        <span className="text-muted-foreground ml-2">Loading forecast data...</span>
-      </div>
-    )
+    return <LoadingBlock variant="pageMuted">Loading forecast data...</LoadingBlock>
   }
 
   if (error) {

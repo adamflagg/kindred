@@ -30,7 +30,6 @@ import {
   ReferenceDot,
   Brush,
 } from 'recharts'
-import { Loader2 } from 'lucide-react'
 import { useVelocity } from '../../../hooks/useVelocity'
 import { useChartZoom } from '../../../hooks/useChartZoom'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
@@ -95,6 +94,7 @@ import {
 } from '../../../components/velocity/velocityLive'
 import { velocityLiveDot } from '../../../components/velocity/velocityLiveDot'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
+import { LoadingBlock } from '../../../kit/States'
 
 type VelocityViewMode = 'gross' | 'net' | 'delta'
 
@@ -229,12 +229,7 @@ export default function VelocityPage() {
   }, [data, comparisonYear, controls.selectedPriorYears, live])
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-primary h-8 w-8 animate-spin" />
-        <span className="text-muted-foreground ml-2">Loading velocity data...</span>
-      </div>
-    )
+    return <LoadingBlock variant="page">Loading velocity data...</LoadingBlock>
   }
 
   if (error) {

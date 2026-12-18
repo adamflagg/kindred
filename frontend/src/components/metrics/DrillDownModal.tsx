@@ -17,7 +17,7 @@
 import { formatCount } from '../../utils/numberFormat'
 import { Fragment, useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router'
-import { X, Download, Search, ArrowUpDown, Loader2 } from 'lucide-react'
+import { X, Download, Search, ArrowUpDown } from 'lucide-react'
 import { SortIcon } from './SortIcon'
 import {
   SortableColumnHeader,
@@ -37,6 +37,7 @@ import { GenderFallbackLine } from './genderIdentityNotes'
 import { genderDisplayName } from '../../kit/genderIdentity'
 import { isRetired, retiredSinceDate } from '../../utils/retired'
 import type { DrilldownAttendee, DrilldownFilter, DrilldownSession } from '../../types/metrics'
+import { LoadingBlock } from '../../kit/States'
 
 /** Get display session name: comma-joined if multi-session, fallback to single session_name. */
 function getSessionDisplay(a: DrilldownAttendee): string {
@@ -929,10 +930,7 @@ export function DrillDownModal({
               {isLoading ? (
                 <tr>
                   <td colSpan={99} className="py-12 text-center">
-                    <div className="flex items-center justify-center">
-                      <Loader2 className="text-primary h-6 w-6 animate-spin" />
-                      <span className="text-muted-foreground ml-2">Loading campers...</span>
-                    </div>
+                    <LoadingBlock variant="cell">Loading campers...</LoadingBlock>
                   </td>
                 </tr>
               ) : error ? (

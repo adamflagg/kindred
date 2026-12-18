@@ -2,7 +2,6 @@
  * Analytics › Today (#3207 PR 8): the small pieces every card shares.
  */
 import { Fragment, type ReactNode } from 'react'
-import { Loader2 } from 'lucide-react'
 import { HELP_HEADER } from '../../../kit/kitStyles'
 import { Tooltip } from '../../../kit/Tooltip'
 import type { ApiTodayPriorPart } from '../../../types/api-types'
@@ -11,6 +10,7 @@ import { formatCount } from '../../../utils/numberFormat'
 import { DELTA_INK, deltaInk, type DeltaKind } from '../../../utils/deltaTokens'
 import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../../utils/priorityDay'
 import { foldedLine } from './todayModel'
+import { LoadingBlock } from '../../../kit/States'
 
 /**
  * A change against last year in the app-wide delta tokens: "▲ 5", "▼ 22", "level", or "—" when last
@@ -78,12 +78,7 @@ export function CardState<T>({
   children: (data: T) => ReactNode
 }) {
   if (query.isLoading) {
-    return (
-      <div className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm">
-        <Loader2 className="text-primary h-5 w-5 animate-spin" />
-        Loading {label}…
-      </div>
-    )
+    return <LoadingBlock variant="card">Loading {label}…</LoadingBlock>
   }
   if (query.error) return <LoadError label={label} error={query.error} onRetry={onRetry} />
   if (query.data === undefined) {

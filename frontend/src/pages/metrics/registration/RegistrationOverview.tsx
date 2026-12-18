@@ -60,7 +60,6 @@ import {
   genderNote,
   groupedGenderNote,
 } from '../../../components/metrics/genderNotes'
-import { Loader2 } from 'lucide-react'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { PRIORITY_DAY_PENDING } from '../../../utils/priorityDay'
 import { describeCompareBasis, samePointUnavailable } from './overviewCompareBasis'
@@ -78,6 +77,7 @@ import type {
 import type { SessionDateLookup, SessionTypeLookup } from '../../../utils/sessionUtils'
 import { CATEGORY_PALETTE, CHART_GREY } from '../../../kit/charts/chartLook'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
+import { LoadingBlock } from '../../../kit/States'
 
 interface StackedChartItem {
   name: string
@@ -221,12 +221,7 @@ export default function RegistrationOverview() {
   const busyYear = isPlaceholderData || compareYear === null ? currentYear : compareYear
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="text-primary h-8 w-8 animate-spin" />
-        <span className="text-muted-foreground ml-2">Loading registration data...</span>
-      </div>
-    )
+    return <LoadingBlock variant="page">Loading registration data...</LoadingBlock>
   }
 
   if (error) {
