@@ -133,12 +133,11 @@ interface RetainedDialogState<T> {
  *
  * Same hazard family, not covered by this hook because it is a missing `key`
  * rather than a missing reset: `CamperDetailsPanel` is rendered WITHOUT a
- * `key` at every one of its five call sites — `BunkingBoardByArea`,
- * `BunkSocialGraphModal`, `RequestReviewPanel`, `RightPanelContainer` and
- * `SocialNetworkGraph` — so switching campers while a drill-down is open
- * re-pops it under the previous camper's snapshot. It is the CLASS that
- * needs fixing, not one site: a reader who fixes only the first leaves four
- * behind. A `key` on the panel is that one's fix; `resetWhen` would only
+ * `key` at every one of its four call sites — `BunkingBoardByArea`,
+ * `BunkSocialGraphModal`, `RequestReviewPanel` and `SocialNetworkGraph` —
+ * so switching campers while a drill-down is open re-pops it under the
+ * previous camper's snapshot. It is the CLASS that needs fixing, not one
+ * site: a reader who fixes only the first leaves three behind. A `key` on the panel is that one's fix; `resetWhen` would only
  * close the dialog, not re-target it.
  */
 export function useRetainedDialog<T>(options?: UseRetainedDialogOptions): RetainedDialog<T> {
