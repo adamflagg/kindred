@@ -9,6 +9,7 @@ import type { KitEntry } from './types'
 
 const C = 'frontend/src/components/'
 const CAMP = `${C}camperships/`
+const PG = 'frontend/src/pages/'
 const noop = () => undefined
 
 function kebab(name: string): string {
@@ -41,19 +42,45 @@ const BOXES: ReadonlyArray<readonly [CheckboxLook, readonly string[], readonly s
   [
     [
       'native',
-      [`${C}admin/lodging/LodgingUnitRow.tsx`, `${CAMP}season/HistoryFilters.tsx`],
+      [
+        `${PG}summer/SolverDebugPage/SolverFiltersBar.tsx`,
+        `${CAMP}money/FundersTab.tsx`,
+        `${CAMP}reports/StatisticsTab.tsx`,
+        `${CAMP}reports/YearOverYear.tsx`,
+        `${CAMP}reports/DevelopmentReport.tsx`,
+        `${CAMP}season/HistoryFilters.tsx`,
+        `${CAMP}season/rules/ApproveForm.tsx`,
+        `${CAMP}season/rules/ProgramsCostsEditor.tsx`,
+        `${CAMP}season/rules/RuleControl.tsx`,
+        `${CAMP}requests/GridFiltersBar.tsx`,
+        `${C}admin/lodging/AliasUnitPicker.tsx`,
+        `${C}admin/lodging/LodgingUnitRow.tsx`,
+        `${C}admin/lodging/UnitMapPositionField.tsx`,
+        `${C}admin/lodging/LodgingUnitForm.tsx`,
+        `${C}admin/lodging/UnitAmenityFieldset.tsx`,
+        `${C}admin/lodging/JotformFormCard.tsx`,
+        `${C}weekend/LodgingMap.tsx`,
+      ],
       ['checkbox.rounded'],
       'browser default box, no class',
     ],
     [
       'accent',
-      [`${C}admin/users/UserDrawer.tsx`, `${C}admin/users/RoleDrawer.tsx`],
+      [
+        `${C}ViewAsPermissionPicker.tsx`,
+        `${C}admin/users/UserDrawer.tsx`,
+        `${C}admin/users/RoleDrawer.tsx`,
+      ],
       ['checkbox.editor-check', 'checkbox.accent13'],
       'accent only; EditorCheck/DataTable boxes add flex-none / align-[-2px]',
     ],
     [
       'accentSm',
-      [`${C}metrics/MetricsTypeTabs.tsx`, `${C}OptimizeBunksButton.tsx`],
+      [
+        `${PG}metrics/trends/TrendsOverview.tsx`,
+        `${C}metrics/MetricsTypeTabs.tsx`,
+        `${C}OptimizeBunksButton.tsx`,
+      ],
       ['checkbox.accent-md', 'checkbox.graph-leaf'],
       '14px rounded accent',
     ],
@@ -80,7 +107,13 @@ const BOXES: ReadonlyArray<readonly [CheckboxLook, readonly string[], readonly s
     ],
     [
       'rounded',
-      [`${C}RequestReviewPanel.tsx`, `${C}graph/GraphDisplayMenu.tsx`],
+      [
+        `${C}BunkSocialGraphModal.tsx`,
+        `${C}RequestRowDesktop.tsx`,
+        `${C}RequestReviewPanel.tsx`,
+        `${C}graph/GraphDisplayMenu.tsx`,
+        `${C}SplitRequestModal.tsx`,
+      ],
       ['checkbox.rounded-gray', 'checkbox.native'],
       'plain rounded box',
     ],
@@ -118,14 +151,23 @@ const BOXES: ReadonlyArray<readonly [CheckboxLook, readonly string[], readonly s
     ],
     [
       'lodge',
-      [`${C}admin/geo/GeoManagementPage.tsx`, `${C}admin/geo/MergeDialog.tsx`],
+      [
+        `${C}admin/geo/GeoManagementPage.tsx`,
+        `${C}admin/geo/MergeDialog.tsx`,
+        `${C}admin/geo/ResolveDialog.tsx`,
+      ],
       ['checkbox.process'],
       '.checkbox-lodge (index.css)',
     ],
   ]
 
 const RADIOS: ReadonlyArray<readonly [RadioLook, readonly string[], readonly string[], string]> = [
-  ['native', [`${C}BunkSwapModal.tsx`], ['checkbox.native'], 'browser default radio'],
+  [
+    'native',
+    [`${C}BunkSwapModal.tsx`, `${CAMP}money/PlaceEditor.tsx`],
+    ['checkbox.native'],
+    'browser default radio',
+  ],
   ['scenario', [`${C}NewScenarioModal.tsx`], ['checkbox.geo-layer'], 'text-primary ring-2 radio'],
   [
     'hidden',
