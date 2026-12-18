@@ -5,12 +5,10 @@
  * assigned to the bunk. Rendered via createPortal to document.body
  * to avoid clipping from overflow-x-auto on the heatmap table container.
  */
-import { useMemo } from 'react'
-import { createPortal } from 'react-dom'
 import type { BunkStaffInfo } from '../../hooks/useBunkStaff'
 import { formatCount, formatRate } from '../../utils/numberFormat'
 import { RetiredMark } from '../../kit/RetiredMark'
-import { ChartTooltipCard } from '../../kit/charts/ChartTooltipCard'
+import { CursorCard } from '../../kit/CursorCard'
 
 interface RetentionInfo {
   returnedCount: number
@@ -35,43 +33,16 @@ export function BunkCellTooltip({
   isVisible,
   position,
 }: BunkCellTooltipProps) {
-  const tooltipPosition = useMemo(() => {
-    if (!isVisible || position.x <= 0 || position.y <= 0) {
-      return { top: 0, left: 0 }
-    }
-
-    const tooltipWidth = 220
-    const tooltipHeight = 120
-    const padding = 10
-
-    let left = position.x
-    let top = position.y
-
-    if (left + tooltipWidth > window.innerWidth) {
-      left = position.x - tooltipWidth - padding
-    }
-
-    if (top + tooltipHeight > window.innerHeight) {
-      top = Math.max(padding, position.y - tooltipHeight - padding)
-    }
-
-    left = Math.max(padding, Math.min(left, window.innerWidth - tooltipWidth - padding))
-    top = Math.max(padding, Math.min(top, window.innerHeight - tooltipHeight - padding))
-
-    return { top, left }
-  }, [position.x, position.y, isVisible])
-
   if (!isVisible) return null
 
-  return createPortal(
-    <ChartTooltipCard
-      variant="cursor"
-      tooltip="bunk-cell"
-      style={{
-        position: 'fixed',
-        top: `${tooltipPosition.top}px`,
-        left: `${tooltipPosition.left}px`,
-      }}
+  return (
+    <CursorCard
+      isVisible={isVisible}
+      position={position}
+      estimate={{ width: 220, height: 120 }}
+      cursorGap={0}
+      inlineFixed
+      data-tooltip="bunk-cell"
     >
       <h4 className="text-foreground mb-1 text-sm font-semibold">{bunkName}</h4>
       <p className="text-muted-foreground text-xs">
@@ -110,7 +81,6 @@ export function BunkCellTooltip({
           </ul>
         </>
       )}
-    </ChartTooltipCard>,
-    document.body
+    </CursorCard>
   )
 }

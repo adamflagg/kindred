@@ -1,6 +1,5 @@
-import { useMemo } from 'react'
 import { formatCount } from '../../utils/numberFormat'
-import { createPortal } from 'react-dom'
+import { CursorCard } from '../../kit/CursorCard'
 import type { WaitlistedPerson } from '../../hooks/useSessionAvailability'
 
 interface WaitlistTooltipProps {
@@ -33,31 +32,6 @@ export function WaitlistTooltip({
   persons,
   gradeSuffix,
 }: WaitlistTooltipProps) {
-  const tooltipPosition = useMemo(() => {
-    if (!isVisible || position.x <= 0 || position.y <= 0) {
-      return { top: 0, left: 0 }
-    }
-
-    const tooltipWidth = 240
-    const tooltipHeight = 180
-    const padding = 10
-
-    let left = position.x + padding
-    let top = position.y + padding
-
-    if (left + tooltipWidth > window.innerWidth) {
-      left = position.x - tooltipWidth - padding
-    }
-    if (top + tooltipHeight > window.innerHeight) {
-      top = Math.max(padding, position.y - tooltipHeight - padding)
-    }
-
-    left = Math.max(padding, Math.min(left, window.innerWidth - tooltipWidth - padding))
-    top = Math.max(padding, Math.min(top, window.innerHeight - tooltipHeight - padding))
-
-    return { top, left }
-  }, [position.x, position.y, isVisible])
-
   if (!isVisible) return null
 
   const remaining = totalCount - persons.length
@@ -66,13 +40,12 @@ export function WaitlistTooltip({
     ? `${formatCount(totalCount)} ${gender} waitlisted${suffix}`
     : `${formatCount(totalCount)} waitlisted${suffix}`
 
-  return createPortal(
-    <div
-      className="bg-popover pointer-events-none fixed z-[100] max-w-[260px] min-w-[180px] rounded-lg border p-3 shadow-lg"
-      style={{
-        top: `${tooltipPosition.top}px`,
-        left: `${tooltipPosition.left}px`,
-      }}
+  return (
+    <CursorCard
+      isVisible={isVisible}
+      position={position}
+      estimate={{ width: 240, height: 180 }}
+      cursorGap={10}
     >
       <div className="text-foreground mb-2 border-b pb-1.5 text-xs font-bold">{headerText}</div>
       {persons.length > 0 ? (
@@ -101,7 +74,6 @@ export function WaitlistTooltip({
       ) : (
         <div className="text-muted-foreground text-[10px]">Click for details</div>
       )}
-    </div>,
-    document.body
+    </CursorCard>
   )
 }
