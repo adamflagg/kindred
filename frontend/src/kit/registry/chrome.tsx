@@ -1,7 +1,8 @@
-import { Bug, ClipboardList, Globe, Shield, Tent, User } from 'lucide-react'
+import { Bug, ClipboardList, Globe, Home, Shield, Tent, User } from 'lucide-react'
 
 import { BackBand, BandLink, BandText, PageBand, PageBandFrame } from '../PageBand'
 import { PageTitle, TitleTrees } from '../PageTitle'
+import { RecordCardHead, RecordHero, RecordHeroFact, RecordHeroLine } from '../RecordHero'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -223,6 +224,74 @@ export const entries: KitEntry[] = [
     nearest: ['page-head.title-debug'],
     note: 'decorative trees behind debug titles; the page root must be relative',
     specimen: () => <TitleTrees />,
+  },
+  {
+    id: 'page-head.record-hero',
+    family: 'page-head',
+    export: 'RecordHero',
+    status: 'provisional',
+    origin: ['frontend/src/components/camper/HeroHeader.tsx'],
+    nearest: ['page-head.record-card-head', 'page-head.band-lander'],
+    note: 'via-forest-800 to-forest-900 hero, facts bar',
+    specimen: () => (
+      <RecordHero
+        back={{ to: '/campers', label: 'Back to All Campers' }}
+        avatar={<span>A</span>}
+        title="Ada Fern"
+        action={<span>Action</span>}
+        facts={<RecordHeroFact icon={Home}>Pine Cabin</RecordHeroFact>}
+      >
+        <RecordHeroLine variant="info">She/her</RecordHeroLine>
+      </RecordHero>
+    ),
+  },
+  {
+    id: 'page-head.record-hero-line-alias',
+    family: 'page-head',
+    export: 'RecordHeroLine',
+    variant: 'alias',
+    status: 'provisional',
+    origin: ['frontend/src/components/camper/HeroHeader.tsx'],
+    nearest: ['page-head.record-hero-line-info'],
+    note: 'text-forest-200 mt-0.5 text-lg',
+    specimen: () => <RecordHeroLine variant="alias">Goes by Fern</RecordHeroLine>,
+  },
+  {
+    id: 'page-head.record-hero-line-info',
+    family: 'page-head',
+    export: 'RecordHeroLine',
+    variant: 'info',
+    status: 'provisional',
+    origin: ['frontend/src/components/camper/HeroHeader.tsx'],
+    nearest: ['page-head.record-hero-line-alias'],
+    note: 'text-forest-100 mt-2 text-base sm:text-lg',
+    specimen: () => <RecordHeroLine variant="info">She/her</RecordHeroLine>,
+  },
+  {
+    id: 'page-head.record-hero-fact',
+    family: 'page-head',
+    export: 'RecordHeroFact',
+    status: 'provisional',
+    origin: ['frontend/src/components/camper/HeroHeader.tsx'],
+    nearest: ['page-head.record-hero'],
+    note: 'icon + text-sm fact, optional link',
+    specimen: () => <RecordHeroFact icon={Home}>Pine Cabin</RecordHeroFact>,
+  },
+  {
+    id: 'page-head.record-card-head',
+    family: 'page-head',
+    export: 'RecordCardHead',
+    status: 'provisional',
+    origin: ['frontend/src/components/CamperDetail.tsx'],
+    nearest: ['page-head.record-hero', 'page-head.title-account'],
+    note: 'light card head for a person with no enrolment',
+    specimen: () => (
+      <RecordCardHead
+        back={{ to: '/campers', label: '← Back to All Campers' }}
+        title="Person #1000002"
+        subtitle="Person ID: 1000002"
+      />
+    ),
   },
 ]
 
