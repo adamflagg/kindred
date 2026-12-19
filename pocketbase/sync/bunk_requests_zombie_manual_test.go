@@ -53,6 +53,8 @@ func countBRs(t *testing.T, app core.App, filter string) int {
 func TestPurgeZombieBRs_KeepsHandMadeRequest(t *testing.T) {
 	t.Parallel()
 	app := newZombieSweepTestApp(t)
+	addEnrollmentTable(t, app)
+	seedEnrollmentRow(t, app, 9001, 2026, 2)
 	seedZombieBR(t, app, 9001, 2026, "manual", []string{"manual"})
 
 	s := NewBunkRequestsSync(app, nil)
@@ -70,6 +72,8 @@ func TestPurgeZombieBRs_KeepsHandMadeRequest(t *testing.T) {
 func TestPurgeZombieBRs_KeepsMergedRowContainingHandMade(t *testing.T) {
 	t.Parallel()
 	app := newZombieSweepTestApp(t)
+	addEnrollmentTable(t, app)
+	seedEnrollmentRow(t, app, 9001, 2026, 2)
 	seedZombieBR(t, app, 9001, 2026, "bunk_request_form", []string{"bunk_request_form", "manual"})
 
 	s := NewBunkRequestsSync(app, nil)
@@ -87,6 +91,8 @@ func TestPurgeZombieBRs_KeepsMergedRowContainingHandMade(t *testing.T) {
 func TestPurgeZombieBRs_StillDeletesMachineRows(t *testing.T) {
 	t.Parallel()
 	app := newZombieSweepTestApp(t)
+	addEnrollmentTable(t, app)
+	seedEnrollmentRow(t, app, 9001, 2026, 2)
 	seedZombieBR(t, app, 9001, 2026, "bunk_request_form", []string{"bunk_request_form"})
 	seedZombieBR(t, app, 9001, 2026, "bunking_notes", nil)
 	seedZombieBR(t, app, 9001, 2026, "manual", []string{"manual"})
@@ -227,5 +233,64 @@ func TestPurgeOrphanedRequests_DeletesMachineRowForEnrolledCamper(t *testing.T) 
 	runOrphanPurge(t, app)
 	if got := countBRs(t, app, "requester_id = 9001"); got != 0 {
 		t.Errorf("machine row survived for enrolled camper: %d", got)
+	}
+}
+
+// A camper who has since cancelled (or was never enrolled this year) loses a
+// hand-made request in the zombie sweep too: one rule for both sweeps.
+func TestPurgeZombieBRs_DeletesHandMadeWhenNotEnrolled(t *testing.T) {
+	t.Parallel()
+	app := newZombieSweepTestApp(t)
+	addEnrollmentTable(t, app)
+	seedEnrollmentRow(t, app, 9001, 2026, 4) // withdrawn
+	seedEnrollmentRow(t, app, 9003, 2025, 2) // enrolled, wrong year
+	for _, id := range []int{9001, 9003, 9004} {
+		seedZombieBR(t, app, id, 2026, "manual", []string{"manual"})
+	}
+
+	s := NewBunkRequestsSync(app, nil)
+	s.csvPersonIDs = map[int]bool{9002: true}
+	if err := s.purgeZombieBRs(2026, map[int]bool{}); err != nil {
+		t.Fatalf("purgeZombieBRs: %v", err)
+	}
+	if got := countBRs(t, app, "year = 2026"); got != 0 {
+		t.Errorf("hand-made rows of non-enrolled campers survived: %d", got)
+	}
+}
+
+// The two sweeps in sequence: a camper who leaves the export while enrolled
+// keeps the request through both, then loses it once they cancel.
+func TestSweeps_HandMadeFollowsEnrollmentAcrossNights(t *testing.T) {
+	t.Parallel()
+	app := newZombieSweepTestApp(t)
+	addEnrollmentTable(t, app)
+	seedEnrollmentRow(t, app, 9001, 2026, 2)
+	seedOBR(t, app, 9001, 2026)
+	seedZombieBR(t, app, 9001, 2026, "manual", []string{"manual"})
+
+	night := func() {
+		s := NewBunkRequestsSync(app, nil)
+		s.csvPersonIDs = map[int]bool{9002: true}
+		obrIDs, err := s.purgeOrphanedRequests(2026)
+		if err != nil {
+			t.Fatalf("purgeOrphanedRequests: %v", err)
+		}
+		if err := s.purgeZombieBRs(2026, obrIDs); err != nil {
+			t.Fatalf("purgeZombieBRs: %v", err)
+		}
+	}
+	night()
+	night()
+	if got := countBRs(t, app, "requester_id = 9001"); got != 1 {
+		t.Fatalf("enrolled camper lost the request: %d", got)
+	}
+	rows, _ := app.FindRecordsByFilter("attendees", "person_id = 9001", "", 0, 0)
+	rows[0].Set("status_id", 4)
+	if err := app.Save(rows[0]); err != nil {
+		t.Fatal(err)
+	}
+	night()
+	if got := countBRs(t, app, "requester_id = 9001"); got != 0 {
+		t.Errorf("cancelled camper's request survived: %d", got)
 	}
 }

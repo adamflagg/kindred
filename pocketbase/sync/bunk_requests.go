@@ -464,8 +464,7 @@ func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error)
 	totalOBRs := 0
 	totalBRs := 0
 	keptManual := 0
-	var enrolled map[int]bool
-	enrolledLoaded := false
+	enrolled := s.newEnrolledThisYear(year)
 	for _, cmID := range orphanedIDs {
 		// Delete OBRs
 		for _, obr := range obrsByPerson[cmID] {
@@ -488,24 +487,9 @@ func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error)
 			continue
 		}
 		for _, br := range brs {
-			// A request staff made by hand outlives a missing CSV row while the
-			// camper is still enrolled this year. Once enrollment ends it goes
-			// with the rest. Enrollment is read once, on first need.
-			if isHandMadeBunkRequest(br) {
-				if !enrolledLoaded {
-					enrolledLoaded = true
-					var eerr error
-					enrolled, eerr = s.loadEnrolledPersonIDs(year)
-					if eerr != nil {
-						// Cannot prove anyone un-enrolled: keep hand-made rows this run.
-						slog.Error("Failed to read enrollment for orphan purge; keeping hand-made requests", "error", eerr)
-						s.Stats.Errors++
-					}
-				}
-				if enrolled == nil || enrolled[cmID] {
-					keptManual++
-					continue
-				}
+			if enrolled.keepsHandMade(br, cmID) {
+				keptManual++
+				continue
 			}
 			if err := s.App.Delete(br); err != nil {
 				slog.Error("Failed to delete orphaned BR", "person_cm_id", cmID, "error", err)
@@ -530,10 +514,48 @@ func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error)
 	return obrPersonIDs, nil
 }
 
-// loadEnrolledPersonIDs returns the person cm_ids with an active enrollment
-// (status_id = 2, the solver's "active enrolled") in any session of the year,
-// in one query. CampMinder reuses ids across years, so year is part of the
-// filter.
+// enrolledThisYear is the one retention rule both request sweeps share: a
+// request staff made by hand is kept only while its camper has an active
+// enrollment (status_id = 2, the solver's "active enrolled") in any session of
+// the year, and is swept with the rest once they do not. A camper's absence
+// from the CSV says nothing about a hand-made request, enrollment does.
+//
+// Enrollment is read lazily, in one batch query, the first time a hand-made
+// row is met. CampMinder reuses ids across years, so year is in the filter. If
+// the read fails, every hand-made row is kept for the run (an unreadable
+// roster cannot prove anyone un-enrolled) and the error is counted.
+type enrolledThisYear struct {
+	s      *BunkRequestsSync
+	year   int
+	loaded bool
+	ids    map[int]bool // nil after a failed read
+}
+
+func (s *BunkRequestsSync) newEnrolledThisYear(year int) *enrolledThisYear {
+	return &enrolledThisYear{s: s, year: year}
+}
+
+// keepsHandMade reports whether br is a hand-made request that must survive
+// the sweep because its requester is enrolled this year.
+func (e *enrolledThisYear) keepsHandMade(br *core.Record, cmID int) bool {
+	if !isHandMadeBunkRequest(br) {
+		return false
+	}
+	if !e.loaded {
+		e.loaded = true
+		ids, err := e.s.loadEnrolledPersonIDs(e.year)
+		if err != nil {
+			slog.Error("Failed to read enrollment for request sweep; keeping hand-made requests", "error", err)
+			e.s.Stats.Errors++
+		} else {
+			e.ids = ids
+		}
+	}
+	return e.ids == nil || e.ids[cmID]
+}
+
+// loadEnrolledPersonIDs returns the person cm_ids with status_id = 2 in the
+// year, in one query.
 func (s *BunkRequestsSync) loadEnrolledPersonIDs(year int) (map[int]bool, error) {
 	rows, err := s.App.FindRecordsByFilter(
 		"attendees",
@@ -541,7 +563,7 @@ func (s *BunkRequestsSync) loadEnrolledPersonIDs(year int) (map[int]bool, error)
 		"", 0, 0,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("querying enrolled attendees for orphan purge: %w", err)
+		return nil, fmt.Errorf("querying enrolled attendees for request sweep: %w", err)
 	}
 	out := make(map[int]bool, len(rows))
 	for _, a := range rows {
@@ -572,7 +594,8 @@ func findZombieBRPersonIDs(csvPersonIDs, obrPersonIDs map[int]bool, brRequesterI
 
 // purgeZombieBRs deletes BRs whose requesters have no OBRs and are not in the CSV.
 // This runs AFTER the OBR-based purge to catch BRs that survived because their OBRs
-// were already deleted in a prior purge cycle. Requests staff made by hand are kept.
+// were already deleted in a prior purge cycle. Requests staff made by hand are kept
+// while the camper is enrolled this year (see enrolledThisYear).
 func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) error {
 	// Query all BR requester_ids for this year
 	brs, err := s.App.FindRecordsByFilter(
@@ -607,13 +630,11 @@ func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) e
 	totalBRs := 0
 	keptManual := 0
 	purgedPersons := 0
+	enrolled := s.newEnrolledThisYear(year)
 	for _, cmID := range zombieIDs {
 		deletedForPerson := 0
 		for _, br := range brsByRequester[cmID] {
-			// A request staff made by hand is not CSV-derived, so a camper's
-			// absence from the CSV says nothing about it. A late enrollee missing
-			// from the last export would otherwise lose it the next night.
-			if isHandMadeBunkRequest(br) {
+			if enrolled.keepsHandMade(br, cmID) {
 				keptManual++
 				continue
 			}
