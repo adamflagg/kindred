@@ -80,10 +80,12 @@ Three rule kinds:
 | Rule | Semantics | Status |
 |------|-----------|--------|
 | `HARD_MSO` | "Each camper with ≥1 possible request in this rule must satisfy ≥1." Aggregate must-satisfy-one. | **Enforced** (parent_paramount, Tier 1) |
-| `HARD_MNT` | "This specific pair must not be placed together." Per-request hard separation. | **Enforced** by `staff_separation.py`; yields only to a parent-paramount sole-MP `bunk_with`, and goes soft under break-glass |
+| `HARD_MNT` | "This specific pair must not be placed together." Per-request hard separation. | **Enforced** by `staff_separation.py`; yields only when separations would leave a camper with no family wish to honor (one yield, first wish in order), and goes soft under break-glass |
 | `SOFT` | Contributes to the objective via `source_multipliers`. No hard enforcement. | **Enforced** (default for everything not HARD_MSO) |
 
-**Current solver reality:** `staff_not_bunk_with × not_bunk_with` and `manual × not_bunk_with` are `HARD_MNT`: `staff_separation.py` forces `bunk[requester] != bunk[target]`. The carve-out is a parent-paramount camper whose only possible MP request is a `bunk_with` that the separation would starve; the separation yields there and the yield is recorded. In break-glass mode the separation is relaxed and reported as a compromise. There is no impossibility predicate for it: cabins are not grade-hard-locked, so separation is essentially always feasible.
+**Current solver reality:** `staff_not_bunk_with × not_bunk_with` and `manual × not_bunk_with` are `HARD_MNT`: `staff_separation.py` forces `bunk[requester] != bunk[target]`. The carve-out is parent paramount: when the separations would block **every** possible MP request of a camper, the separation guarding the camper's first blocked `bunk_with` in request order yields and the yield is recorded; every other separation stays enforced (see the carve-out section below). In break-glass mode the separation is relaxed and reported as a compromise. There is no impossibility predicate for it: cabins are not grade-hard-locked, so separation is essentially always feasible.
+
+**The self-conflict check is parent-only.** `self_conflict.py` flags a requester's `bunk_with` and `not_bunk_with` toward the same child only when both rows came from the family (any source outside the `STAFF` bucket). A pair with a staff-sourced row on either side — the staff form, a manual entry, or AI-parsed staff notes — is not flagged, so it can never knock a `HARD_MNT` separation out of `possible_requests`. `staff_separation.py` decides it: it enforces the separation, or yields and records it when it guards the first of the camper's family wishes and every one of those wishes is blocked. This holds whichever camper the separation is stored on.
 
 **Important asymmetry: parent-form positives are MP, admin-UI positives are NOT.** A staff-typed `manual × bunk_with` does not enter the parent-paramount must-satisfy-one set, even when the head bunker enters it on a parent's behalf. MP semantics ("we hard-commit to try") flow from *parent ownership of the request*, not from request content. An admin-entered request loses that ownership chain. If the parent wants it MP, they fill out the form.
 
@@ -91,7 +93,15 @@ Three rule kinds:
 
 ## HARD_MNT carve-outs (what shipped, and what did not)
 
-Only the parent-paramount carve-out shipped (see above). The three carve-outs sketched in #1541 before it was built were narrowed to that one; the others are **not implemented** and stay design notes in case staff hit the edge:
+Only the parent-paramount carve-out shipped. Its rule, in `_plan_parent_paramount_yields`:
+
+- A camper's possible MP request is **blocked** when it is a `bunk_with` and its pair carries a `HARD_MNT` separation, stored on either child. A family `not_bunk_with` or `age_preference` is never blocked by a separation, so it keeps the camper's must-satisfy-one open. The exception is a family `not_bunk_with` toward a child outside this solve: the must-satisfy-one has no term for it, so it neither blocks nor opens the set.
+- If **every** possible MP request of a camper is blocked, exactly one wish is rescued: the first in **request order**, which is the family's first pick (`is_first_requested`) and then the request id, so the choice does not depend on row order. The separation(s) guarding that pair yield and are recorded in `staff_nbw_yields`, which the "staff separations overridden" dialog reads. Every other separation stays enforced.
+- If at least one MP request is still open, nothing yields.
+- Campers are planned fewest MP requests first, then by camper id, and a yield counts for every camper planned after it. A one-wish camper's yield can therefore open a wish for a camper with more, who then needs no yield of their own, and the plan never depends on the order rows were fetched in.
+- A camper with a single MP wish is the one-wish case of the same rule. Under break-glass the plan is the same: the yield is still recorded, and the remaining separations are relaxed and reported as before.
+
+Before this rule covered several blocked wishes, a camper with two or more family wishes all blocked by separations made the first pass infeasible, and break-glass then relaxed every separation in the session. The three carve-outs sketched in #1541 before it was built were narrowed to that one; the others are **not implemented** and stay design notes in case staff hit the edge:
 
 - **Infeasibility carve-out**: when a pair has no shared bunk possible, downgrade to SOFT. Not needed so far, see above.
 - **Asymmetric tiebreaker**: when one side has at most one request and the other has more. Exact rule TBD (needs staff input).

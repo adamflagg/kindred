@@ -455,8 +455,8 @@ export default function SolverProgressModal({
                     <ul className="mt-1 space-y-1 text-xs text-amber-600 dark:text-amber-400">
                       {stats.staff_separation_yields.map((y, i) => (
                         <li key={i}>
-                          {y.subjectName} ↔ {y.targetName} — placed together to protect{' '}
-                          {y.protectedCamperName}&apos;s only honorable parent request
+                          {y.subjectName} ↔ {y.targetName} — placed together so{' '}
+                          {y.protectedCamperName} keeps one family request
                         </li>
                       ))}
                     </ul>

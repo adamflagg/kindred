@@ -80,6 +80,16 @@ describe('SolverProgressModal staff-separation yields (#1638)', () => {
     expect(screen.getByText(/Liam Garcia/)).toBeInTheDocument()
   })
 
+  it('says the pair was placed together so the camper keeps one family request', () => {
+    // A yield also happens when every one of a camper's family wishes was blocked, so the row
+    // must not claim the protected request was the camper's only one.
+    render(<SolverProgressModal state={completedWithYields} onClose={() => {}} />)
+    expect(
+      screen.getByText(/placed together so Liam Garcia keeps one family request/)
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/only honorable parent request/)).toBeNull()
+  })
+
   it('omits the advisory when there are no yields', () => {
     const noYields: SolverProgressState = {
       ...completedWithYields,

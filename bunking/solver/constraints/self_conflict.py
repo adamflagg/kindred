@@ -1,6 +1,16 @@
-"""Self-conflict impossibility: same requester has both bunk_with and not_bunk_with to same target."""
+"""Self-conflict impossibility: a family asked both to bunk with and not to bunk with the same child.
+
+Scope is the family's own input only. A pair where either row came from staff
+(the staff do-not-bunk-with form, an admin-UI manual entry, or AI-parsed staff
+notes — every source the registry files under the STAFF bucket) is not a
+contradiction for the family to resolve, so it is left alone here:
+``staff_separation`` enforces a staff/manual separation, or yields it when it
+would leave the camper no family wish to honor and records the yield; soft
+staff notes are weighed by the objective.
+"""
 
 from bunking.models_v2 import DirectBunkRequest
+from bunking.satisfaction.request_registry import RequestBucket, report_group_for
 from bunking.solver.impossibility import (
     HardConstraintImpossibility,
     ImpossibilityContext,
@@ -14,9 +24,25 @@ _OPPOSITE: dict[str, str] = {
 }
 
 
+def _is_staff_sourced(req: DirectBunkRequest) -> bool:
+    """True iff the registry files this request's source under the STAFF bucket.
+
+    A missing or unknown source is not known to be staff, so it keeps the
+    contradiction check.
+    """
+    if not req.source_field:
+        return False
+    try:
+        return report_group_for(req.source_field) == RequestBucket.STAFF
+    except ValueError:
+        return False
+
+
 class SelfConflictImpossibility(HardConstraintImpossibility):
-    """Flag any bunk_with or not_bunk_with request whose requester also has the
-    opposite-polarity request toward the same target camper.
+    """Flag a family bunk_with or not_bunk_with request whose requester also has
+    the opposite-polarity family request toward the same target camper.
+
+    Staff-sourced rows never take part, on either side of the pair.
 
     Both sides of the contradictory pair are caught independently as the
     predicate iterates over each request in turn.
@@ -29,6 +55,8 @@ class SelfConflictImpossibility(HardConstraintImpossibility):
             return None
         if not req.requested_person_cm_id:
             return None  # malformed — MalformedRequestImpossibility owns this
+        if _is_staff_sourced(req):
+            return None
 
         target_cm_id = req.requested_person_cm_id
         opposite_type = _OPPOSITE[req.request_type]
@@ -40,6 +68,8 @@ class SelfConflictImpossibility(HardConstraintImpossibility):
             if sibling.request_type != opposite_type:
                 continue
             if sibling.requested_person_cm_id != target_cm_id:
+                continue
+            if _is_staff_sourced(sibling):
                 continue
             requester = ctx.person_by_cm_id.get(req.requester_person_cm_id)
             target = ctx.person_by_cm_id.get(target_cm_id)

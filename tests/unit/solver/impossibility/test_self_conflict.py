@@ -4,6 +4,8 @@ Tests exercise the predicate in isolation (direct class instantiation) and
 through the full validate_impossibility() pipeline.
 """
 
+import pytest
+
 from bunking.solver.constraints.self_conflict import SelfConflictImpossibility
 from bunking.solver.impossibility import _build_context, validate_impossibility
 
@@ -186,3 +188,76 @@ def test_unrelated_request_not_caught_by_self_conflict(mock_config):
     assert "r_bw_olivia" not in flagged_ids, "Clean request incorrectly flagged"
     assert "r_bw_liam" in flagged_ids
     assert "r_nbw_liam" in flagged_ids
+
+
+# ---------------------------------------------------------------------------
+# Source scope: self_conflict checks the family's own form only. A pair where
+# either row came from staff (staff form, admin manual entry, AI-parsed staff
+# notes) is not a contradiction for the family to resolve — staff_separation
+# and the objective decide it.
+# ---------------------------------------------------------------------------
+
+
+_STAFF_PAIRS = [
+    # (bunk_with source, not_bunk_with source)
+    ("bunk_request_form", "staff_not_bunk_with"),
+    ("bunk_request_form", "manual"),
+    ("bunk_request_form", "bunking_notes"),
+    ("bunk_request_form", "internal_notes"),
+    ("manual", "bunk_request_form"),
+    ("bunking_notes", "bunk_request_form"),
+    ("internal_notes", "bunk_request_form"),
+    ("bunking_notes", "staff_not_bunk_with"),
+    ("manual", "manual"),
+]
+
+
+@pytest.mark.parametrize(("bw_source", "nbw_source"), _STAFF_PAIRS)
+def test_pair_with_a_staff_row_is_not_self_conflict(mock_config, bw_source, nbw_source):
+    p_emma = make_person(1, session=1000)
+    p_liam = make_person(2, session=1000)
+    req_bw = make_request("r_bw", requester=1, requestee=2, request_type="bunk_with", source_field=bw_source)
+    req_nbw = make_request("r_nbw", requester=1, requestee=2, request_type="not_bunk_with", source_field=nbw_source)
+    input_data = make_input([p_emma, p_liam], [make_bunk(10, session=1000)], [req_bw, req_nbw])
+    ctx = _build_context(input_data, mock_config)
+
+    assert PREDICATE.check_request(req_bw, ctx) is None
+    assert PREDICATE.check_request(req_nbw, ctx) is None
+
+
+def test_staff_row_does_not_hide_a_family_form_contradiction(mock_config):
+    """Family form says with AND not-with Liam; a staff separation on the same pair
+    does not stop the family's own contradiction being flagged."""
+    p_emma = make_person(1, session=1000)
+    p_liam = make_person(2, session=1000)
+    req_staff = make_request(
+        "r_staff", requester=1, requestee=2, request_type="not_bunk_with", source_field="staff_not_bunk_with"
+    )
+    req_bw = make_request("r_bw", requester=1, requestee=2, request_type="bunk_with")
+    req_nbw = make_request("r_nbw", requester=1, requestee=2, request_type="not_bunk_with")
+    input_data = make_input([p_emma, p_liam], [make_bunk(10, session=1000)], [req_staff, req_bw, req_nbw])
+
+    report = validate_impossibility(input_data, mock_config)
+
+    flagged = {item.request_id for item in report.by_reason.get("self_conflict", [])}
+    assert flagged == {"r_bw", "r_nbw"}
+    # The bunk_with's conflict points at the family's own not-with, not the staff row.
+    ctx = _build_context(input_data, mock_config)
+    reason = PREDICATE.check_request(req_bw, ctx)
+    assert reason is not None
+    assert reason.detail["conflicting_request_id"] == "r_nbw"
+
+
+def test_pair_with_unclassified_source_is_still_self_conflict(mock_config):
+    """A row with no or unknown source is not known to be staff — keep flagging it."""
+    p_emma = make_person(1, session=1000)
+    p_liam = make_person(2, session=1000)
+    req_bw = make_request("r_bw", requester=1, requestee=2, request_type="bunk_with", source_field="")
+    req_nbw = make_request(
+        "r_nbw", requester=1, requestee=2, request_type="not_bunk_with", source_field="totally_made_up_value"
+    )
+    input_data = make_input([p_emma, p_liam], [make_bunk(10, session=1000)], [req_bw, req_nbw])
+    ctx = _build_context(input_data, mock_config)
+
+    assert PREDICATE.check_request(req_bw, ctx) is not None
+    assert PREDICATE.check_request(req_nbw, ctx) is not None
