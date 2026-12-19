@@ -443,6 +443,169 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
     'text-primary font-medium hover:underline text-xs cursor-pointer whitespace-nowrap',
   ],
   ['primaryLinkXsCancellationVelocity', 'text-primary hover:text-primary/80 text-xs underline'],
+  [
+    'forestIconSm',
+    'hover:bg-forest-100 dark:hover:bg-forest-900/30 text-forest-600 dark:text-forest-400 touch-manipulation rounded-lg p-1.5 transition-colors',
+  ],
+  [
+    'dangerIconSm',
+    'hover:bg-destructive/10 text-destructive touch-manipulation rounded-lg p-1.5 transition-colors',
+  ],
+  [
+    'onForestIconMd',
+    'text-forest-200 rounded-lg p-2 transition-colors hover:bg-white/10 hover:text-white',
+  ],
+  [
+    'forestText',
+    'text-forest-600 hover:text-forest-700 dark:text-forest-400 dark:hover:text-forest-300 font-medium',
+  ],
+  [
+    'campMinderIcon',
+    'hover:text-forest-600 dark:hover:text-forest-400 hover:bg-forest-100 dark:hover:bg-forest-900/40 rounded-lg p-2 text-stone-400 transition-all duration-150 dark:text-stone-500',
+  ],
+  [
+    'graphHeadIcon',
+    'hover:bg-forest-50/50 dark:hover:bg-forest-950/30 active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2.5 transition-colors sm:p-2',
+  ],
+  ['graphZoom', 'bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm'],
+  [
+    'graphZoomSmHidden',
+    'bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm sm:hidden',
+  ],
+  [
+    'plainOutlineSm',
+    'border-border hover:bg-muted/50 rounded-lg border px-4 py-2 text-sm font-medium',
+  ],
+  [
+    'mutedOutlineSm',
+    'text-muted-foreground hover:text-foreground hover:bg-accent inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors',
+  ],
+  [
+    'mutedTextXs',
+    'text-muted-foreground hover:bg-muted/50 hover:text-foreground flex items-center gap-1.5 rounded px-1 py-0.5 text-left text-xs transition-colors',
+  ],
+  ['onDarkIconSm', 'rounded-lg p-1.5 transition-colors hover:bg-white/10'],
+  ['onDarkIconMd', 'rounded-xl p-2 transition-colors hover:bg-white/10'],
+  [
+    'forestOutlineXs',
+    'bg-forest-50 text-forest-600 border-forest-300/40 hover:bg-forest-100 dark:bg-forest-900/30 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition',
+  ],
+  ['plainIconXxs', 'rounded p-0.5 hover:bg-gray-200'],
+  [
+    'plainTextXs',
+    'flex items-center gap-1.5 rounded px-2 py-1 text-xs whitespace-nowrap hover:bg-gray-100',
+  ],
+  ['plainIconXs', 'hover:bg-muted rounded p-1 transition-colors'],
+  [
+    'solidTextSm',
+    'text-primary-foreground inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50',
+  ],
+  ['mutedTextSm', 'text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm'],
+  ['foldRowIconXs', 'hover:bg-muted/50 flex items-center gap-3 rounded p-1 text-left'],
+  ['quietIconXs', 'hover:bg-muted rounded p-1'],
+  ['plainIconMd', 'hover:bg-muted rounded-md p-2 transition-colors'],
+  [
+    'plainOutlineSmMergeRequests',
+    'border-border hover:bg-muted rounded-lg border px-4 py-2 text-sm font-medium transition-colors',
+  ],
+  ['mutedSoft', 'bg-muted hover:bg-muted/80 rounded-lg px-4 py-2 font-medium transition-colors'],
+  ['stoneNameRed', 'cursor-pointer font-medium text-stone-900 hover:text-red-700'],
+  [
+    'detailsFoldRow',
+    'text-muted-foreground hover:text-foreground hover:bg-muted/30 flex items-center justify-between px-5 py-3 text-sm transition-colors',
+  ],
+  [
+    'mutedIconMd',
+    'text-muted-foreground hover:text-foreground rounded-lg p-2 transition-colors hover:bg-black/10',
+  ],
+  [
+    'dangerFill',
+    'bg-destructive text-destructive-foreground hover:bg-destructive/90 flex min-h-[44px] touch-manipulation items-center gap-2 rounded-xl px-4 py-2 font-medium shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+  ],
+  [
+    'mutedTextSmRequestReview',
+    'text-muted-foreground hover:bg-muted rounded-lg px-4 py-2 text-sm font-medium transition-colors',
+  ],
+  [
+    'mutedIconXxs',
+    'text-muted-foreground hover:text-foreground hover:bg-muted rounded p-0.5 transition-colors',
+  ],
+  [
+    'nameLinkCut',
+    'hover:text-primary cursor-pointer truncate text-left font-medium transition-colors hover:underline',
+  ],
+  [
+    'amberIconSm',
+    'rounded-lg p-1.5 text-amber-600 opacity-80 transition-colors hover:bg-amber-100 hover:opacity-100 dark:text-amber-400 dark:hover:bg-amber-900/30',
+  ],
+  [
+    'forestIconSmRequestRowDesktop',
+    'hover:bg-forest-100 dark:hover:bg-forest-900/30 text-forest-600 dark:text-forest-400 rounded-lg p-1.5 opacity-80 transition-colors hover:opacity-100',
+  ],
+  [
+    'dangerIconSmRequestRowDesktop',
+    'hover:bg-destructive/10 text-destructive rounded-lg p-1.5 opacity-80 transition-colors hover:opacity-100',
+  ],
+  ['dangerIconMd', 'hover:bg-destructive/10 text-destructive rounded-xl p-2 transition-colors'],
+  [
+    'dangerFillScenarioManagement',
+    'bg-destructive hover:bg-destructive/90 text-destructive-foreground shadow-lodge rounded-xl px-4 py-2.5 font-semibold transition-all disabled:opacity-50',
+  ],
+  [
+    'grayOutlineXs',
+    'rounded border border-stone-300 bg-white px-2.5 py-1 font-sans text-xs hover:bg-stone-50',
+  ],
+  ['plainIconSm', 'hover:bg-muted/80 rounded-lg p-1.5 transition-colors'],
+  [
+    'forestTintSm',
+    'bg-forest-50 dark:bg-forest-900/30 border-forest-200 dark:border-forest-800 hover:bg-forest-100 dark:hover:bg-forest-900/50 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 transition-colors',
+  ],
+  [
+    'forestTintMd',
+    'bg-forest-50 dark:bg-forest-900/30 border-forest-200 dark:border-forest-800 hover:bg-forest-100 dark:hover:bg-forest-900/50 inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2 transition-colors',
+  ],
+  [
+    'onHeroWhite',
+    'text-forest-800 dark:text-forest-900 hover:bg-forest-50 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold shadow-lg ring-1 ring-white/20 transition-all hover:shadow-xl dark:bg-amber-100 dark:ring-amber-200/50 dark:hover:bg-amber-50',
+  ],
+  [
+    'plainOutlineLg',
+    'hover:bg-muted border-border flex min-h-[44px] touch-manipulation items-center justify-center border-x p-2.5 transition-colors sm:p-2',
+  ],
+  [
+    'plainIconLgGraphControls',
+    'hover:bg-muted flex min-h-[44px] touch-manipulation items-center justify-center rounded-r-xl p-2.5 transition-colors sm:p-2',
+  ],
+  [
+    'mutedIconLg',
+    'bg-muted hover:bg-muted/80 flex min-h-[44px] touch-manipulation items-center justify-center rounded-xl p-2.5 transition-colors sm:p-2',
+  ],
+  [
+    'plainIconLg',
+    'hover:bg-muted flex min-h-[44px] touch-manipulation items-center justify-center rounded-l-xl p-2.5 transition-colors sm:p-2',
+  ],
+  [
+    'mutedSoftSmGraphDisplayMenu',
+    'bg-muted hover:bg-muted/80 flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm transition-colors sm:py-2',
+  ],
+  [
+    'primaryTextXsGraphFilterTree',
+    'text-primary hover:text-primary/80 inline-flex items-center gap-1 text-xs font-medium',
+  ],
+  [
+    'dottedNameLink',
+    'text-left underline decoration-stone-400 decoration-dotted underline-offset-2 hover:decoration-stone-700 focus:decoration-stone-700 focus:outline-none',
+  ],
+  ['mutedIconXsSubjectNoteEditor', 'text-muted-foreground hover:bg-muted rounded-lg p-1'],
+  [
+    'mutedOutlineXs',
+    'border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground rounded-full border px-2 py-0.5 text-xs font-medium',
+  ],
+  ['noteAddLink', 'text-forest-700 text-xs font-medium hover:underline'],
+  [
+    'dangerFillSm',
+    'bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-lodge rounded-xl px-4 py-2.5 text-sm font-semibold transition-all',
+  ],
 ]
 
 describe('BUTTON_LOOK (named vocabularies and bespoke filled faces)', () => {

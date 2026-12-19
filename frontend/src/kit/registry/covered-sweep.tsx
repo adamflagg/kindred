@@ -276,6 +276,58 @@ const FACE_KIND: Partial<Record<ButtonLook, FaceKind>> = {
   mutedTextSmWeekendRoster: 'T',
   linkSmPointerNowrap: 'T',
   primaryLinkXsCancellationVelocity: 'T',
+  forestIconSm: 'I',
+  dangerIconSm: 'I',
+  onForestIconMd: 'I',
+  forestText: 'T',
+  campMinderIcon: 'I',
+  graphHeadIcon: 'I',
+  graphZoom: 'F',
+  graphZoomSmHidden: 'F',
+  plainOutlineSm: 'O',
+  mutedOutlineSm: 'O',
+  mutedTextXs: 'T',
+  onDarkIconSm: 'I',
+  onDarkIconMd: 'I',
+  forestOutlineXs: 'O',
+  plainIconXxs: 'I',
+  plainTextXs: 'T',
+  plainIconXs: 'I',
+  solidTextSm: 'F',
+  mutedTextSm: 'T',
+  foldRowIconXs: 'I',
+  quietIconXs: 'I',
+  plainIconMd: 'I',
+  plainOutlineSmMergeRequests: 'O',
+  mutedSoft: 'F',
+  stoneNameRed: 'T',
+  detailsFoldRow: 'T',
+  mutedIconMd: 'I',
+  dangerFill: 'F',
+  mutedTextSmRequestReview: 'T',
+  mutedIconXxs: 'I',
+  nameLinkCut: 'T',
+  amberIconSm: 'I',
+  forestIconSmRequestRowDesktop: 'I',
+  dangerIconSmRequestRowDesktop: 'I',
+  dangerIconMd: 'I',
+  dangerFillScenarioManagement: 'F',
+  grayOutlineXs: 'O',
+  plainIconSm: 'I',
+  forestTintSm: 'O',
+  forestTintMd: 'O',
+  onHeroWhite: 'F',
+  plainOutlineLg: 'O',
+  plainIconLgGraphControls: 'I',
+  mutedIconLg: 'I',
+  plainIconLg: 'I',
+  mutedSoftSmGraphDisplayMenu: 'F',
+  primaryTextXsGraphFilterTree: 'T',
+  dottedNameLink: 'T',
+  mutedIconXsSubjectNoteEditor: 'I',
+  mutedOutlineXs: 'O',
+  noteAddLink: 'T',
+  dangerFillSm: 'F',
 }
 
 const KIND_NEAREST: Record<FaceKind, () => string[]> = {
@@ -780,11 +832,15 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: "the graph's filter button, idle",
   },
   plainOutlineSmGroupConflict: {
-    origin: [c('weekend/FriendGroupConflictDialog.tsx')],
+    origin: [c('weekend/FriendGroupConflictDialog.tsx'), c('GroupConflictDialog.tsx')],
     note: 'plain outline, roomy (px-4 py-2): the friend-group conflict dialog',
   },
   plainOutlineSmLockGroupAction: {
-    origin: [c('weekend/FriendGroupActionBar.tsx'), c('weekend/WeekendFriendGroups.tsx')],
+    origin: [
+      c('weekend/FriendGroupActionBar.tsx'),
+      c('weekend/WeekendFriendGroups.tsx'),
+      c('LockGroupActionBar.tsx'),
+    ],
     note: 'plain outline, px-3 py-1.5: lock-group actions',
   },
   hhLink: {
@@ -986,6 +1042,214 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
       'frontend/src/pages/metrics/trends/VelocityPage.tsx',
     ],
     note: 'primary xs underlined link: velocity pages',
+  },
+  forestIconSm: {
+    origin: [c('AllCamperRequestsModal.tsx')],
+    note: 'icon face drawn in Summer (AllCamperRequestsModal)',
+  },
+  dangerIconSm: {
+    origin: [c('AllCamperRequestsModal.tsx')],
+    note: 'icon face drawn in Summer (AllCamperRequestsModal)',
+  },
+  onForestIconMd: {
+    origin: [c('AllCampersView.tsx')],
+    note: 'icon face drawn in Summer (AllCampersView)',
+  },
+  forestText: {
+    origin: [c('AllCampersView.tsx'), c('CampersView.tsx')],
+    note: 'text or link face drawn in Summer (AllCampersView and 1 more)',
+  },
+  campMinderIcon: {
+    origin: [c('AllCampersView.tsx'), c('CampersView.tsx')],
+    note: 'icon face drawn in Summer (AllCampersView and 1 more)',
+  },
+  graphHeadIcon: {
+    origin: [c('BunkSocialGraphModal.tsx')],
+    note: 'icon face drawn in Summer (BunkSocialGraphModal)',
+  },
+  graphZoom: {
+    origin: [c('BunkSocialGraphModal.tsx')],
+    note: 'filled face drawn in Summer (BunkSocialGraphModal)',
+  },
+  graphZoomSmHidden: {
+    origin: [c('BunkSocialGraphModal.tsx')],
+    note: 'filled face drawn in Summer (BunkSocialGraphModal)',
+  },
+  plainOutlineSm: {
+    origin: [c('BunkSwapModal.tsx')],
+    note: 'outline face drawn in Summer (BunkSwapModal)',
+  },
+  mutedOutlineSm: {
+    origin: [c('BunkingBoardByArea.tsx')],
+    note: 'outline face drawn in Summer (BunkingBoardByArea)',
+  },
+  mutedTextXs: {
+    origin: [c('CamperCohortsSection.tsx')],
+    note: 'text or link face drawn in Summer (CamperCohortsSection)',
+  },
+  onDarkIconSm: {
+    origin: [c('CamperDetailsPanel.tsx')],
+    note: 'icon face drawn in Summer (CamperDetailsPanel)',
+  },
+  onDarkIconMd: {
+    origin: [c('CamperDetailsPanel.tsx')],
+    note: 'icon face drawn in Summer (CamperDetailsPanel)',
+  },
+  forestOutlineXs: {
+    origin: [c('CamperRequestSummary.tsx')],
+    note: 'outline face drawn in Summer (CamperRequestSummary)',
+  },
+  plainIconXxs: {
+    origin: [c('CsvPipelineIndicator.tsx')],
+    note: 'icon face drawn in Summer (CsvPipelineIndicator)',
+  },
+  plainTextXs: {
+    origin: [c('CsvPipelineIndicator.tsx')],
+    note: 'text or link face drawn in Summer (CsvPipelineIndicator)',
+  },
+  plainIconXs: {
+    origin: [c('EditableRequestTarget.tsx')],
+    note: 'icon face drawn in Summer (EditableRequestTarget)',
+  },
+  solidTextSm: {
+    origin: [c('LockGroupActionBar.tsx')],
+    note: 'filled face drawn in Summer (LockGroupActionBar)',
+  },
+  mutedTextSm: {
+    origin: [c('LockGroupPanel.tsx')],
+    note: 'text or link face drawn in Summer (LockGroupPanel)',
+  },
+  foldRowIconXs: {
+    origin: [c('LockGroupPanel.tsx')],
+    note: 'icon face drawn in Summer (LockGroupPanel)',
+  },
+  quietIconXs: {
+    origin: [c('LockGroupPanel.tsx')],
+    note: 'icon face drawn in Summer (LockGroupPanel)',
+  },
+  plainIconMd: {
+    origin: [c('LockGroupPanel.tsx')],
+    note: 'icon face drawn in Summer (LockGroupPanel)',
+  },
+  plainOutlineSmMergeRequests: {
+    origin: [c('MergeRequestsModal.tsx'), c('RequestReviewPanel.tsx'), c('SplitRequestModal.tsx')],
+    note: 'outline face drawn in Summer (MergeRequestsModal and 2 more)',
+  },
+  mutedSoft: {
+    origin: [c('NewScenarioModal.tsx'), c('ScenarioEditModal.tsx')],
+    note: 'filled face drawn in Summer (NewScenarioModal and 1 more)',
+  },
+  stoneNameRed: {
+    origin: [c('PostValidationResultsModal.tsx')],
+    note: 'text or link face drawn in Summer (PostValidationResultsModal)',
+  },
+  detailsFoldRow: {
+    origin: [c('PostValidationResultsModal.tsx'), c('PreValidationResultsModal.tsx')],
+    note: 'text or link face drawn in Summer (PostValidationResultsModal and 1 more)',
+  },
+  mutedIconMd: {
+    origin: [c('PostValidationResultsModal.tsx')],
+    note: 'icon face drawn in Summer (PostValidationResultsModal)',
+  },
+  dangerFill: {
+    origin: [c('RequestReviewPanel.tsx')],
+    note: 'filled face drawn in Summer (RequestReviewPanel)',
+  },
+  mutedTextSmRequestReview: {
+    origin: [c('RequestReviewPanel.tsx')],
+    note: 'text or link face drawn in Summer (RequestReviewPanel)',
+  },
+  mutedIconXxs: {
+    origin: [c('RequestRowDesktop.tsx')],
+    note: 'icon face drawn in Summer (RequestRowDesktop)',
+  },
+  nameLinkCut: {
+    origin: [c('RequestRowDesktop.tsx')],
+    note: 'text or link face drawn in Summer (RequestRowDesktop)',
+  },
+  amberIconSm: {
+    origin: [c('RequestRowDesktop.tsx')],
+    note: 'icon face drawn in Summer (RequestRowDesktop)',
+  },
+  forestIconSmRequestRowDesktop: {
+    origin: [c('RequestRowDesktop.tsx')],
+    note: 'icon face drawn in Summer (RequestRowDesktop)',
+  },
+  dangerIconSmRequestRowDesktop: {
+    origin: [c('RequestRowDesktop.tsx')],
+    note: 'icon face drawn in Summer (RequestRowDesktop)',
+  },
+  dangerIconMd: {
+    origin: [c('ScenarioManagementModal.tsx')],
+    note: 'icon face drawn in Summer (ScenarioManagementModal)',
+  },
+  dangerFillScenarioManagement: {
+    origin: [c('ScenarioManagementModal.tsx')],
+    note: 'filled face drawn in Summer (ScenarioManagementModal)',
+  },
+  grayOutlineXs: {
+    origin: [c('SolverDebugImpossibilityModal.tsx')],
+    note: 'outline face drawn in Summer (SolverDebugImpossibilityModal)',
+  },
+  plainIconSm: {
+    origin: [c('SolverProgressModal.tsx')],
+    note: 'icon face drawn in Summer (SolverProgressModal)',
+  },
+  forestTintSm: {
+    origin: [c('camper/BunkingStatusPanel.tsx')],
+    note: 'outline face drawn in Summer (BunkingStatusPanel)',
+  },
+  forestTintMd: {
+    origin: [c('camper/BunkingStatusPanel.tsx')],
+    note: 'outline face drawn in Summer (BunkingStatusPanel)',
+  },
+  onHeroWhite: {
+    origin: [c('camper/HeroHeader.tsx')],
+    note: 'filled face drawn in Summer (HeroHeader)',
+  },
+  plainOutlineLg: {
+    origin: [c('graph/GraphControls.tsx')],
+    note: 'outline face drawn in Summer (GraphControls)',
+  },
+  plainIconLgGraphControls: {
+    origin: [c('graph/GraphControls.tsx')],
+    note: 'icon face drawn in Summer (GraphControls)',
+  },
+  mutedIconLg: {
+    origin: [c('graph/GraphControls.tsx')],
+    note: 'icon face drawn in Summer (GraphControls)',
+  },
+  plainIconLg: {
+    origin: [c('graph/GraphControls.tsx')],
+    note: 'icon face drawn in Summer (GraphControls)',
+  },
+  mutedSoftSmGraphDisplayMenu: {
+    origin: [c('graph/GraphDisplayMenu.tsx')],
+    note: 'filled face drawn in Summer (GraphDisplayMenu)',
+  },
+  primaryTextXsGraphFilterTree: {
+    origin: [c('graph/filter/GraphFilterTree.tsx')],
+    note: 'text or link face drawn in Summer (GraphFilterTree)',
+  },
+  dottedNameLink: {
+    origin: [c('impossibility/CamperNameButton.tsx')],
+    note: 'text or link face drawn in Summer (CamperNameButton)',
+  },
+  mutedIconXsSubjectNoteEditor: {
+    origin: [c('notes/SubjectNoteEditor.tsx')],
+    note: 'icon face drawn in Summer (SubjectNoteEditor)',
+  },
+  mutedOutlineXs: {
+    origin: [c('notes/SubjectNoteEditor.tsx')],
+    note: 'outline face drawn in Summer (SubjectNoteEditor)',
+  },
+  noteAddLink: {
+    origin: [c('notes/SubjectNoteEditor.tsx'), c('notes/SubjectNotesSection.tsx')],
+    note: 'text or link face drawn in Summer (SubjectNoteEditor and 1 more)',
+  },
+  dangerFillSm: {
+    origin: [c('session/ClearAssignmentsDialog.tsx')],
+    note: 'filled face drawn in Summer (ClearAssignmentsDialog)',
   },
 }
 
