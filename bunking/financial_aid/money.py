@@ -19,7 +19,9 @@ def _whole(value: Decimal) -> Context:
     """A context wide enough to quantize `value` to a whole dollar. At the default 28 digits a
     figure of 1e28 or more raises InvalidOperation, and one such figure typed by one family
     would fail every priced read of the season."""
-    return Context(prec=max(28, value.adjusted() + 3)) if value.is_finite() else Context()
+    # A NaN or infinity reports adjusted() == 0, so it gets the default 28 digits with no special case.
+    digits = max(28, value.adjusted() + 3)  # pragma: no mutate  # spare digits change no result
+    return Context(prec=digits)
 
 
 def round_dollars(value: Decimal) -> Decimal:
