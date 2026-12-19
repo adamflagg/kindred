@@ -72,6 +72,7 @@ vi.mock('../../hooks/usePermissions', () => ({
 
 import BunkingBoardByArea from '../../components/BunkingBoardByArea'
 import BunkSocialGraphModal from '../../components/BunkSocialGraphModal'
+import { CAPTURE_WAIT } from './wait'
 
 beforeEach(() => {
   graph.mode = 'never'
@@ -104,7 +105,7 @@ describe('state capture: graph modal and board', () => {
   it('BunkSocialGraphModal empty', async () => {
     graph.mode = 'empty'
     modal()
-    const el = await screen.findByText('No Campers Found')
+    const el = await screen.findByText('No Campers Found', undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'bunk-social-graph-modal-empty',
@@ -115,7 +116,7 @@ describe('state capture: graph modal and board', () => {
   it('BunkSocialGraphModal no data', async () => {
     graph.mode = 'fail'
     modal()
-    const el = await screen.findByText('No social network data available')
+    const el = await screen.findByText('No social network data available', undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'bunk-social-graph-modal-no-data',

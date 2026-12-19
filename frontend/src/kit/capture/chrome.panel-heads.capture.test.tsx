@@ -16,6 +16,7 @@ import type { HouseholdJourneyRow } from '../../types/lodging'
 
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const mockGetFullListPersons = vi.fn()
 const mockGetFullListAttendees = vi.fn()
@@ -361,7 +362,7 @@ describe('plan 10 capture: drawer and modal heads', () => {
     const view = renderWithProviders(
       <CamperDetailsPanel camperId="100" onClose={vi.fn()} embedded={true} />
     )
-    await screen.findByText('Siblings')
+    await screen.findByText('Siblings', undefined, CAPTURE_WAIT)
     expectFixture(
       'page-head',
       'panel-head-embedded',
@@ -372,7 +373,7 @@ describe('plan 10 capture: drawer and modal heads', () => {
 
   it('panel-head-slide-in', async () => {
     const view = renderWithProviders(<CamperDetailsPanel camperId="100" onClose={vi.fn()} />)
-    await screen.findByText('Siblings')
+    await screen.findByText('Siblings', undefined, CAPTURE_WAIT)
     expectFixture(
       'page-head',
       'panel-head-slide-in',
@@ -432,12 +433,12 @@ describe('plan 10 capture: drawer and modal heads', () => {
         </CurrentYearContext.Provider>
       </QueryClientProvider>
     )
-    await waitFor(() => expect(screen.getByText('Cabin A')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Cabin A')).toBeInTheDocument(), CAPTURE_WAIT)
     await userEvent.click(screen.getByRole('button', { name: 'New unit' }))
     expectFixture(
       'page-head',
       'lodging-unit-editor-head',
-      headOf(await screen.findByRole('heading', { name: 'Add a unit' }))
+      headOf(await screen.findByRole('heading', { name: 'Add a unit' }, CAPTURE_WAIT))
     )
     view.unmount()
   })

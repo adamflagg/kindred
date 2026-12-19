@@ -23,6 +23,7 @@ import type { JotformFormRowData } from '../../types/jotform'
 import type { LodgingAliasRecord, LodgingAreaRecord, LodgingUnitRecord } from '../../types/lodging'
 import { expectFixture } from './fixture'
 import { fieldSites } from './fieldSites'
+import { CAPTURE_WAIT } from './wait'
 
 const lodging = vi.hoisted(() => ({
   listLodgingAreas: vi.fn(),
@@ -228,7 +229,7 @@ describe('field capture: admin lodging', () => {
     render(<LodgingAreasDrawer open onClose={vi.fn()} />, { wrapper: Providers })
     await waitFor(() => {
       expect(screen.getByDisplayValue('North Zone')).toBeInTheDocument()
-    })
+    }, CAPTURE_WAIT)
     expectFixture('field', 'lodging-areas-drawer-open', fieldSites(document.body))
   })
 
@@ -302,7 +303,7 @@ describe('field capture: admin lodging', () => {
       { ...EXISTING_ALIAS, alias_string: 'north lodge - 1AND2', valid_from_year: 2028 },
     ])
     const { container } = render(<UnresolvedAliasQueue />, { wrapper: Providers })
-    await screen.findByLabelText('Valid from year')
+    await screen.findByLabelText('Valid from year', undefined, CAPTURE_WAIT)
     expectFixture('field', 'unresolved-alias-queue-valid', fieldSites(container))
   })
 
@@ -313,7 +314,7 @@ describe('field capture: admin lodging', () => {
       { ...EXISTING_ALIAS, alias_string: 'north lodge - 1AND2', valid_to_year: 2024 },
     ])
     const { container } = render(<UnresolvedAliasQueue />, { wrapper: Providers })
-    const from = await screen.findByLabelText('Valid from year')
+    const from = await screen.findByLabelText('Valid from year', undefined, CAPTURE_WAIT)
     await userEvent.clear(from)
     await userEvent.type(from, '2020')
     expectFixture('field', 'unresolved-alias-queue-invalid-years', fieldSites(container))

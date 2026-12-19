@@ -67,6 +67,7 @@ import {
   type WriteInRemoval,
 } from './writeIn'
 import { WriteInCard } from './WriteInCard'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 /**
  * The card's border/ring treatment, keyed off an ordered, MUTUALLY EXCLUSIVE
@@ -1941,7 +1942,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
               onClick={() => {
                 setAssignOpen(true)
               }}
-              className="border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-xs font-medium disabled:opacity-40"
+              className={BUTTON_LOOK.mutedOutlineXsLodgingUnit}
             >
               <Plus className="h-3 w-3" />
               {/* kindred#2804. This word used to be hardcoded "Assign" even
@@ -1974,7 +1975,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
               onClick={() => {
                 onMerge?.(unit)
               }}
-              className="border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 inline-flex cursor-grab items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-xs font-medium active:cursor-grabbing disabled:opacity-40"
+              className={BUTTON_LOOK.mutedOutlineXsLodgingUnit2}
             >
               <Merge className="h-3 w-3" />
               Merge
@@ -1990,7 +1991,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
                 // it, and TypeScript narrows through that `const`.
                 onSplit(unit)
               }}
-              className="border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-xs font-medium disabled:opacity-40"
+              className={BUTTON_LOOK.mutedOutlineXsLodgingUnit}
             >
               <Split className="h-3 w-3" />
               Split

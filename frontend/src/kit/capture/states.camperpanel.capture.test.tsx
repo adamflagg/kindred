@@ -8,6 +8,7 @@ import CamperDetailsPanel from '../../components/CamperDetailsPanel'
 import { mockPerson } from '../../test/mockData'
 import type { CamperSatisfaction, PerRequestStatus } from '../../types/satisfaction'
 import type { HistoricalRecord, JourneyCounts } from '../../hooks/camper/types'
+import { CAPTURE_WAIT } from './wait'
 
 // Configurable per-collection mock factories
 const mockGetFullListPersons = vi.fn()
@@ -288,7 +289,7 @@ describe('state capture: camper details panel', () => {
     setupDeclinedRequestMocks()
     mockGetListOriginalBunkRequests.mockReturnValue(new Promise(() => {}))
     render(<CamperDetailsPanel camperId="100" onClose={noop} />)
-    const el = await screen.findByTestId('original-bunk-data-loading')
+    const el = await screen.findByTestId('original-bunk-data-loading', undefined, CAPTURE_WAIT)
     expectFixture('state', 'camper-details-panel-parent-input-loading', normalisedOuterHtml(el))
   })
 
@@ -298,7 +299,7 @@ describe('state capture: camper details panel', () => {
     render(<CamperDetailsPanel camperId="100" onClose={noop} />)
     await waitFor(() => {
       if (!screen.queryByText('Loading...')) throw new Error('journey not loading')
-    })
+    }, CAPTURE_WAIT)
     const el = screen.getByText('Loading...')
     expectFixture(
       'state',

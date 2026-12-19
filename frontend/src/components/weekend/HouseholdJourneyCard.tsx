@@ -51,6 +51,7 @@ import { isAttendingAdultName } from './householdIdentity'
 import { HouseholdYearMembersModal } from './HouseholdYearMembersModal'
 import { sessionName } from '../../utils/sessionName'
 import { Card, PanelBand } from '../../kit/CardSurface'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 export interface HouseholdJourneyCardProps {
   /**
@@ -386,7 +387,7 @@ function JourneyRows({
                     onSeeMembers(row)
                   }}
                   aria-label={`See members for ${String(year)}`}
-                  className="text-forest-700 hover:text-forest-900 dark:text-forest-300 dark:hover:text-forest-100 ml-auto flex-shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold underline-offset-2 transition-colors hover:underline"
+                  className={`${BUTTON_LOOK.forestLinkXsHouseholdJourney} ml-auto flex-shrink-0`}
                 >
                   See members
                 </button>

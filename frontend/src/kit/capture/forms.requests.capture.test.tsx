@@ -10,6 +10,7 @@ import RequestRowDesktop from '../../components/RequestRowDesktop'
 import type { BunkRequestsResponse, PersonsResponse } from '../../types/pocketbase-types'
 import { expectFixture } from './fixture'
 import { boxSites } from './formsSites'
+import { CAPTURE_WAIT } from './wait'
 
 const REQUEST = {
   id: 'req_1',
@@ -92,7 +93,7 @@ describe('checkbox capture: requests', () => {
       if (container.querySelectorAll('input[type="checkbox"]').length < 2) {
         throw new Error('header and row boxes not rendered yet')
       }
-    })
+    }, CAPTURE_WAIT)
     expect(screen.getAllByRole('checkbox').length).toBeGreaterThanOrEqual(2)
     expectFixture('checkbox', 'request-review-panel-list', boxSites(container))
   })

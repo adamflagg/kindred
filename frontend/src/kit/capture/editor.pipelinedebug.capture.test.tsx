@@ -13,6 +13,7 @@ import { PipelineBatchList } from '../../components/pipeline-debug/PipelineBatch
 import { SweepPanel } from '../../pages/summer/SolverDebugPage/SweepPanel'
 import { expectFixture } from './fixture'
 import { captionSites } from './captionSites'
+import { CAPTURE_WAIT } from './wait'
 
 const ITEMS = vi.hoisted(() => [
   {
@@ -92,7 +93,7 @@ describe('editor capture: pipeline debug', () => {
   it('NewTraceModal.browse', async () => {
     renderModal()
     await userEvent.click(screen.getByText(/browse/i))
-    await screen.findByLabelText('Select all')
+    await screen.findByLabelText('Select all', undefined, CAPTURE_WAIT)
     expectFixture('editor', 'new-trace-modal-browse', captionSites(document.body))
   })
 

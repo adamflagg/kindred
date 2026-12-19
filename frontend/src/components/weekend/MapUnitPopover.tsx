@@ -44,6 +44,7 @@ import {
   writeInOccupantLabel,
   type WriteInEntry,
 } from './writeIn'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 /**
  * The board's `border-amber-400`, reused rather than re-picked. A consent flag
@@ -284,7 +285,7 @@ function occupantButtons(
       onClick={() => {
         onOpenParty(party)
       }}
-      className="text-foreground hover:text-primary text-right text-xs font-semibold underline-offset-2 hover:underline"
+      className={BUTTON_LOOK.primaryLinkXsMapUnitPopover}
     >
       {partyPeopleLabel(party)}
     </button>
@@ -1114,7 +1115,7 @@ export function MapUnitPopover({
                 onClick={() => {
                   setPickedUnitId(null)
                 }}
-                className="text-muted-foreground hover:text-foreground self-start text-[11px] font-semibold underline-offset-2 hover:underline"
+                className={`${BUTTON_LOOK.mutedLinkXxs} self-start`}
               >
                 {prefix === '' ? '← All rooms' : `← All of ${prefix}`}
               </button>

@@ -30,7 +30,7 @@ Routers should be thin. If a router accumulates logic, extract to `bunking/` and
 
 ## Routing
 
-Caddy uses an **inverse routing pattern**: specific PocketBase paths (`/api/collections/*`, `/api/files/*`, `/api/realtime`, `/api/custom/*`, `/api/settings`, `/api/logs/*`, `/api/backups/*`, `/api/batch`, `/api/oauth2-redirect`) go to PocketBase; `/api/internal/*` is answered 403 at the edge (service-to-service only); everything else under `/api/*` goes to FastAPI. New FastAPI endpoints automatically work — no Caddy enumeration needed.
+Caddy uses an **inverse routing pattern**: specific PocketBase paths (`/api/collections/*`, `/api/files/*`, `/api/realtime`, `/api/custom/*`, `/api/settings`, `/api/logs/*`, `/api/backups/*`, `/api/batch`, `/api/oauth2-redirect`) go to PocketBase; `/api/internal/*` is answered 403 at the edge (service-to-service only, and the auth middleware requires the shared `X-Kindred-Internal-Secret` header there: `INTERNAL_API_SECRET`, held only by the PocketBase and API containers; unset answers 503, wrong or missing 401; Go callers build requests with `fastapi.NewInternalRequest`; `start_dev.sh` generates a local value into `.env`); everything else under `/api/*` goes to FastAPI. New FastAPI endpoints automatically work — no Caddy enumeration needed.
 
 Config: `docker/Caddyfile` (prod), `frontend/Caddyfile` (dev).
 

@@ -851,6 +851,7 @@ jobs:
         IMAGE_TAG=test-${SHORT_SHA}
         POCKETBASE_ADMIN_EMAIL=ci@test.local
         POCKETBASE_ADMIN_PASSWORD=ci-test-password
+        INTERNAL_API_SECRET=$(openssl rand -hex 32)
         CAMPMINDER_API_KEY=
         CAMPMINDER_PRIMARY_KEY=
         CAMPMINDER_CLIENT_ID=

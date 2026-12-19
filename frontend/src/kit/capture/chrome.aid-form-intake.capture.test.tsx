@@ -18,6 +18,7 @@ import { SESSIONS, formsRead } from '../../components/camperships/intake/intakeF
 
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
@@ -74,7 +75,7 @@ describe('plan 10 capture: form intake band', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    await screen.findByText('Emma Johnson')
+    await screen.findByText('Emma Johnson', undefined, CAPTURE_WAIT)
     const el = view.container.querySelector('h1')?.closest('.rounded-xl')
     if (!el) throw new Error('no anchor')
     expectFixture('page-head', 'form-intake-band', normalisedOuterHtml(el))

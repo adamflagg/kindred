@@ -238,7 +238,7 @@ function FriendGroupCard({
             <button
               type="button"
               onClick={openEditor}
-              className="hover:bg-muted rounded-lg border px-2 py-1 text-xs transition-colors"
+              className={BUTTON_LOOK.plainOutlineXsWeekendFriendGroups}
             >
               Rename
             </button>
@@ -248,7 +248,7 @@ function FriendGroupCard({
                 onDissolve(group.group_id)
               }}
               disabled={isPending}
-              className="text-destructive hover:bg-muted inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs transition-colors disabled:opacity-50"
+              className={BUTTON_LOOK.dangerOutlineXs}
             >
               <Trash2 className="h-3 w-3" />
               Dissolve
@@ -292,7 +292,7 @@ function FriendGroupCard({
                         onRemoveMember(group, member.household_cm_id)
                       }}
                       disabled={isPending}
-                      className="hover:bg-muted flex-shrink-0 rounded p-1 disabled:cursor-not-allowed disabled:opacity-50"
+                      className={`${BUTTON_LOOK.plainIconXsWeekendFriendGroups} flex-shrink-0`}
                       title="Remove from group"
                       aria-label={`Remove household ${String(member.household_cm_id)} from group`}
                     >
@@ -319,7 +319,7 @@ function FriendGroupCard({
                       onRemoveMember(group, member.household_cm_id)
                     }}
                     disabled={isPending}
-                    className="hover:bg-muted flex-shrink-0 rounded p-1 disabled:cursor-not-allowed disabled:opacity-50"
+                    className={`${BUTTON_LOOK.plainIconXsWeekendFriendGroups} flex-shrink-0`}
                     title="Remove from group"
                     aria-label={`Remove ${label} from group`}
                   >
@@ -386,7 +386,7 @@ function FriendGroupCard({
             onClick={() => {
               setIsEditing(false)
             }}
-            className="hover:bg-muted rounded-lg border px-3 py-1.5 text-sm transition-colors"
+            className={BUTTON_LOOK.plainOutlineSmLockGroupAction}
           >
             Cancel
           </button>

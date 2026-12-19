@@ -72,6 +72,7 @@ import { sessionName } from '../utils/sessionName'
 import { isAdultSessionType } from '../utils/sessionTypePredicates'
 import { isRetired } from '../utils/retired'
 import { Chip } from '../kit/Chip'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 /**
  * Imported by DIRECT PATH, never through `../components/weekend` (#1964). A
@@ -541,7 +542,7 @@ export default function WeekendRosterPage() {
                       type="button"
                       data-testid="weekend-print-board"
                       onClick={() => window.print()}
-                      className="text-muted-foreground hover:text-foreground ml-auto flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium"
+                      className={`${BUTTON_LOOK.mutedTextSmWeekendRoster} ml-auto`}
                     >
                       <Printer className="h-4 w-4" />
                       <span>Print</span>

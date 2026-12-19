@@ -80,6 +80,7 @@ import { SheetsTab } from '../../components/admin/SheetsTab'
 import { RoleDrawer } from '../../components/admin/users/RoleDrawer'
 import { UserDrawer } from '../../components/admin/users/UserDrawer'
 import { UsersTable } from '../../components/admin/users/UsersTable'
+import { CAPTURE_WAIT } from './wait'
 
 beforeEach(() => {
   solver.query = { data: undefined, isLoading: false, error: null }
@@ -153,7 +154,7 @@ describe('state capture: admin lines', () => {
   it('SessionConfigTable failed', async () => {
     pbState.getFullList.mockRejectedValue(new Error('Boom'))
     renderCapture(<SessionConfigTable />)
-    const el = await screen.findByText(/Failed to load session config/)
+    const el = await screen.findByText(/Failed to load session config/, undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'session-config-table-failed',
@@ -181,7 +182,7 @@ describe('state capture: admin lines', () => {
       return Promise.resolve([])
     })
     renderCapture(<PopulateFromPreviousYear />)
-    const el = await screen.findByText(/No sessions found for/)
+    const el = await screen.findByText(/No sessions found for/, undefined, CAPTURE_WAIT)
     expectFixture('state', 'populate-from-previous-year-no-sessions', normalisedOuterHtml(el))
   })
   it('UsersTable empty', () => {

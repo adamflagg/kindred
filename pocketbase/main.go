@@ -413,6 +413,12 @@ func main() {
 		Priority: 999,
 	})
 
+	// FastAPI treats a value under 32 characters as unset (bunking/auth_middleware.py), so warn on both.
+	if len(os.Getenv("INTERNAL_API_SECRET")) < minInternalSecretLength {
+		slog.Warn("INTERNAL_API_SECRET unset or shorter than 32 characters: " +
+			"FastAPI will refuse sync processing, aid intake and cache clears")
+	}
+
 	if origins := strings.TrimSpace(os.Getenv(allowedOriginsEnv)); origins != "" {
 		before := len(os.Args)
 		os.Args = withAllowedOrigins(os.Args, origins)
@@ -622,6 +628,9 @@ func defaultPublicDir() string {
 // origins PocketBase answers. The runtime image has no shell, so the container
 // ENTRYPOINT cannot expand it; the binary reads it itself.
 const allowedOriginsEnv = "POCKETBASE_ALLOWED_ORIGINS"
+
+// minInternalSecretLength is the shortest INTERNAL_API_SECRET FastAPI accepts as a secret.
+const minInternalSecretLength = 32
 
 // servedOrigins returns the origin list PocketBase's CORS will use for args
 // and the POCKETBASE_ALLOWED_ORIGINS value: a --origins flag on the command

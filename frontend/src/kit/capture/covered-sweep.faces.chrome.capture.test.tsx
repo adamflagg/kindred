@@ -12,6 +12,7 @@ import { SolverFiltersBar } from '../../pages/summer/SolverDebugPage/SolverFilte
 import { DEFAULT_VISIBLE_COLUMNS } from '../../pages/summer/SolverDebugPage/solverColumns'
 import { expectFixture } from './fixture'
 import { snip } from './snip'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: null, login: vi.fn() }),
@@ -64,7 +65,7 @@ describe('button capture 12b: chrome faces', () => {
         <LoginPage />
       </MemoryRouter>
     )
-    await waitFor(() => expect(q('button').length).toBeGreaterThan(0))
+    await waitFor(() => expect(q('button').length).toBeGreaterThan(0), CAPTURE_WAIT)
     expectFixture('button', 'login-page-208', snip(q('button.shadow-lodge-md')))
   })
 
@@ -103,7 +104,11 @@ describe('button capture 12b: chrome faces', () => {
         </Routes>
       </MemoryRouter>
     )
-    expectFixture('button', 'camper-popout-84', snip([await screen.findByText('Retry')]))
+    expectFixture(
+      'button',
+      'camper-popout-84',
+      snip([await screen.findByText('Retry', undefined, CAPTURE_WAIT)])
+    )
   })
 
   it('pages/summer/SolverDebugPage/SolverFiltersBar.tsx:227 default columns (forestXs)', () => {

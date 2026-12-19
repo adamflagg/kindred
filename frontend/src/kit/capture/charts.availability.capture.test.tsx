@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 import { expectFixture } from './fixture'
+import { CAPTURE_WAIT } from './wait'
 
 process.env['TZ'] = 'UTC'
 
@@ -94,7 +95,7 @@ describe('legend capture: Registration > Availability', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    await waitFor(() => expect(screen.getByText('Starter Camp')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Starter Camp')).toBeInTheDocument(), CAPTURE_WAIT)
     const grid = document.querySelector('[data-tour="reg-availability-heatmap"]')!
     const key = document.querySelector('[data-tour="reg-availability-legend"]')!
     expectFixture(

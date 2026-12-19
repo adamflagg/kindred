@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 import { CurrentYearContext, type CurrentYearContextType } from '../../hooks/useCurrentYear'
 import { expectFixture } from './fixture'
 import { tablesOf } from './tablesOf'
+import { CAPTURE_WAIT } from './wait'
 
 // Track which collection is being queried
 const mockGetFullList = vi.fn()
@@ -304,10 +305,13 @@ describe('PopulateFromPreviousYear', () => {
     ]
     setupMocks({ curRegDates })
     const { container } = render(<PopulateFromPreviousYear />, { wrapper: createWrapper() })
-    await waitFor(() => screen.getByText(/populate from 2025/i))
+    await waitFor(() => screen.getByText(/populate from 2025/i), CAPTURE_WAIT)
     await userEvent.setup().click(screen.getByRole('button', { name: /preview/i }))
-    await waitFor(() => screen.getByRole('heading', { name: /session grade config/i }))
-    await waitFor(() => screen.getAllByText(/already set/i))
+    await waitFor(
+      () => screen.getByRole('heading', { name: /session grade config/i }),
+      CAPTURE_WAIT
+    )
+    await waitFor(() => screen.getAllByText(/already set/i), CAPTURE_WAIT)
     expectFixture('table', 'populate-from-previous-year', tablesOf(container))
   })
 })

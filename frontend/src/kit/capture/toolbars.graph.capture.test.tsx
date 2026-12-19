@@ -7,6 +7,7 @@ import SocialNetworkGraph from '../../components/SocialNetworkGraph'
 import { renderCapture } from '../../test/captureStateHarness'
 import { expectFixture } from './fixture'
 import { need, outer } from './toolbars.shared'
+import { CAPTURE_WAIT } from './wait'
 
 const graph = {
   nodes: [
@@ -67,7 +68,7 @@ describe('plan 06 capture: social graph head', () => {
   it('graph-head', async () => {
     vi.stubGlobal('Worker', SilentWorker)
     renderCapture(<SocialNetworkGraph sessionCmId={1000001} />)
-    const title = await screen.findByText('Social Network Graph')
+    const title = await screen.findByText('Social Network Graph', undefined, CAPTURE_WAIT)
     expectFixture(
       'toolbar',
       'graph-head',

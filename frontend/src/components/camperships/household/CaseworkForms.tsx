@@ -34,13 +34,13 @@ import {
   settleWords,
 } from './formsModel'
 import { answerWords, camperOf, labelOf, labelWords } from './householdModel'
-import { HH_LINK } from './householdStyles'
 import { EditorActions, EditorField, EditorForm, EditorGrid } from '../../../kit/EditorLayout'
 import { KIT_BTN2 } from '../../../kit/tokens'
 import { Segmented } from '../../../kit/Segmented'
 import { HouseholdForm, REASON_PLACEHOLDER } from './ReasonForm'
 import { HH_GRID_ID, HH_GRID_NUMBER, HH_GRID_TEXT, HH_GRID_UNIT, HH_GRID_USED } from './gridFields'
 import { useSubmit } from './useSubmit'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 export function FormShell({
   head,
@@ -357,7 +357,7 @@ export function IncomeCorrection({
       <button
         type="button"
         // D29: the mock's forest link with a visible dotted underline; no hover reveal.
-        className={HH_LINK}
+        className={BUTTON_LOOK.hhLink}
         onClick={() => {
           if (exits === undefined) setOpen(true)
           else exits.beforeLeave(() => setOpen(true))

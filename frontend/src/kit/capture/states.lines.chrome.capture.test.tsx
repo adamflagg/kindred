@@ -34,6 +34,7 @@ vi.mock('../../hooks/useDeployedVersions', () => ({
 import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { ManageLayout } from '../../components/ManageLayout'
 import LoginPage from '../../pages/LoginPage'
+import { CAPTURE_WAIT } from './wait'
 
 beforeEach(() => {
   perm.throws = true
@@ -91,7 +92,7 @@ describe('state capture: boundary and layout', () => {
   })
   it('LoginPage failed', async () => {
     renderCapture(<LoginPage />, { auth: { user: null } })
-    const el = await screen.findByText('Authentication Error')
+    const el = await screen.findByText('Authentication Error', undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'login-page-failed',
@@ -101,7 +102,11 @@ describe('state capture: boundary and layout', () => {
   it('LoginPage no providers', async () => {
     authMethods.empty = true
     renderCapture(<LoginPage />, { auth: { user: null } })
-    const el = await screen.findByText('No authentication providers configured.')
+    const el = await screen.findByText(
+      'No authentication providers configured.',
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture(
       'state',
       'login-page-no-providers',

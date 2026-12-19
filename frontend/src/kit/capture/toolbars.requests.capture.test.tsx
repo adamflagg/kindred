@@ -10,6 +10,7 @@ import RequestReviewPanel from '../../components/RequestReviewPanel'
 import type { PersonsResponse } from '../../types/pocketbase-types'
 import { expectFixture } from './fixture'
 import { need, outer } from './toolbars.shared'
+import { CAPTURE_WAIT } from './wait'
 
 const requests = [
   {
@@ -73,7 +74,7 @@ async function renderPanel(): Promise<void> {
   )
   await waitFor(() => {
     if (document.querySelectorAll('[data-request-row-id]').length !== 2) throw new Error('rows')
-  })
+  }, CAPTURE_WAIT)
 }
 
 describe('plan 06 capture: RequestReviewPanel toolbars', () => {
@@ -99,7 +100,7 @@ describe('plan 06 capture: RequestReviewPanel toolbars', () => {
     for (const row of Array.from(document.querySelectorAll<HTMLElement>('[data-request-row-id]'))) {
       fireEvent.click(row.querySelector<HTMLInputElement>('input[type="checkbox"]')!)
     }
-    await screen.findByText('2 selected')
+    await screen.findByText('2 selected', undefined, CAPTURE_WAIT)
     expectFixture('toolbar', 'requests-bulk-two', outer(screen.getByRole('toolbar')))
   })
 })

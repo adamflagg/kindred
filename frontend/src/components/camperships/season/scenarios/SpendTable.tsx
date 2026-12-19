@@ -24,6 +24,7 @@ import {
   type Change,
   type SpendRow,
 } from './spendModel'
+import { BUTTON_LOOK } from '../../../../kit/buttonLooks'
 
 /** The copy and CSV buttons are off on these tables (`showHeading={false}`), so the heading only names the table. */
 const heading = (title: string): ReportHeading => ({
@@ -157,7 +158,7 @@ function FoldHeading({
       <button
         type="button"
         onClick={onToggle}
-        className={`${REPORT_TITLE} text-foreground shrink-0 whitespace-nowrap hover:underline`}
+        className={`${BUTTON_LOOK.reportTitleFold} shrink-0`}
       >
         <span className="text-muted-foreground inline-block w-3.5">{open ? '▾' : '▸'}</span>
         {title}

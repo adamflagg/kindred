@@ -2,7 +2,12 @@
  * Captured button faces (kit capture C1, plan 12): provisional, each exactly as one call site drew it.
  * Copy, never tidy: token order, duplicates and missing dark: partners are the point. C2 merges them.
  * A key holds the look; placement utilities (margins, w-full, flex-1, ...) stay at the call site.
+ * 12d adds every remaining action face (outline, text, link, icon and close buttons drawn by modules).
  */
+
+import { HH_DETAILS_BUTTON, HH_NOTE } from './kitStyles'
+import { REPORT_TITLE } from './reportStyles'
+import { KIT_BTN_SM, KIT_LABEL, KIT_LINK_CELL, KIT_LINK_SM, KIT_SMALL } from './tokens'
 
 // Module-token bases, kept private: they exist only to compose the keys below in their source token order.
 const ACTION_LINK = 'text-xs font-medium hover:underline'
@@ -177,6 +182,77 @@ export const BUTTON_LOOK = {
     'flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors sm:px-3 sm:py-2 bg-primary text-primary-foreground',
   graphFilterOff:
     'flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors sm:px-3 sm:py-2 bg-muted hover:bg-muted/80',
+  plainOutlineSmGroupConflict:
+    'hover:bg-muted rounded-lg border px-4 py-2 text-sm transition-colors',
+  plainOutlineSmLockGroupAction:
+    'hover:bg-muted rounded-lg border px-3 py-1.5 text-sm transition-colors',
+  hhLink:
+    'text-forest-700 dark:text-forest-300 border-forest-700 dark:border-forest-300 cursor-pointer border-b border-dotted text-[12.5px] font-semibold whitespace-nowrap',
+  hhToggle: 'text-forest-700 dark:text-forest-300 cursor-pointer text-[12.5px] font-semibold',
+  hhNoteDotted: `${HH_NOTE} cursor-pointer border-b border-dotted border-current`,
+  hhClear:
+    'text-forest-700 dark:text-forest-300 cursor-pointer text-[12.5px] font-semibold hover:underline',
+  hhDetailsDim: `${HH_DETAILS_BUTTON} disabled:hover:bg-card disabled:cursor-not-allowed disabled:opacity-45`,
+  linkCellFold: `${KIT_LINK_CELL} flex pl-4 text-left`,
+  foldHeadBaseline: 'flex items-baseline gap-0 text-left',
+  labelFold: `${KIT_LABEL} hover:underline`,
+  groupHeadingFold: 'text-foreground text-[13.5px] leading-normal font-bold cursor-pointer',
+  mutedTextXsStatusSlot: 'text-muted-foreground hover:text-foreground cursor-pointer text-xs',
+  linkSmPointer: `${KIT_LINK_SM} cursor-pointer`,
+  pointer: 'cursor-pointer',
+  semibold: 'font-semibold',
+  kitBtnSmDim: `${KIT_BTN_SM} disabled:cursor-not-allowed disabled:opacity-45`,
+  smallNoteFull: `${KIT_SMALL} cursor-pointer text-left whitespace-normal`,
+  smallNoteCut: `${KIT_SMALL} cursor-pointer text-left truncate`,
+  amberGlyph: 'cursor-pointer text-amber-600 dark:text-amber-400',
+  smallPointer: `${KIT_SMALL} cursor-pointer`,
+  linkSmNormal: `${KIT_LINK_SM} font-normal`,
+  mutedTextXsScenarioControls:
+    'text-muted-foreground hover:text-foreground cursor-pointer px-1 text-xs',
+  reportTitleFold: `${REPORT_TITLE} text-foreground whitespace-nowrap hover:underline`,
+  labelLink: 'text-left hover:underline',
+  mutedIconXsCompareYear:
+    'text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded p-1 transition-colors',
+  compareTrigger:
+    'text-muted-foreground hover:text-foreground hover:bg-muted/50 disabled:hover:text-muted-foreground flex items-center gap-1.5 rounded-lg border border-dashed border-current/20 px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent',
+  mutedIconMdDrillDown: 'text-muted-foreground hover:text-foreground hover:bg-muted rounded-md p-2',
+  primaryLinkSeasonEmptyState: 'text-primary cursor-pointer hover:underline',
+  pointerBlock: 'block cursor-pointer text-left',
+  primaryTextSm: 'text-primary hover:text-primary/80 text-sm transition-colors',
+  mutedTextSmAddHouseholdPicker:
+    'text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm disabled:cursor-not-allowed disabled:opacity-50',
+  plainOutlineSmAddToGroupPicker:
+    'hover:bg-muted inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+  primaryLinkAssignFamily: 'text-primary font-medium hover:underline disabled:opacity-50',
+  plainOutlineXs:
+    'border-border hover:bg-muted rounded-lg border px-2.5 py-1 text-xs transition-colors',
+  forestLinkXsHouseholdJourney:
+    'text-forest-700 hover:text-forest-900 dark:text-forest-300 dark:hover:text-forest-100 rounded px-1.5 py-0.5 text-xs font-semibold underline-offset-2 transition-colors hover:underline',
+  mutedOutlineXsLodgingUnit:
+    'border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-xs font-medium disabled:opacity-40',
+  mutedOutlineXsLodgingUnit2:
+    'border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 inline-flex cursor-grab items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-xs font-medium active:cursor-grabbing disabled:opacity-40',
+  mutedLinkXxs:
+    'text-muted-foreground hover:text-foreground text-[11px] font-semibold underline-offset-2 hover:underline',
+  primaryLinkXsMapUnitPopover:
+    'text-foreground hover:text-primary text-right text-xs font-semibold underline-offset-2 hover:underline',
+  mutedLinkXsScenarioCompare:
+    'text-muted-foreground hover:text-foreground text-xs font-semibold underline-offset-2 hover:underline',
+  plainOutlineXsWeekendFriendGroups:
+    'hover:bg-muted rounded-lg border px-2 py-1 text-xs transition-colors',
+  dangerOutlineXs:
+    'text-destructive hover:bg-muted inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs transition-colors disabled:opacity-50',
+  plainIconXsWeekendFriendGroups:
+    'hover:bg-muted rounded p-1 disabled:cursor-not-allowed disabled:opacity-50',
+  mutedTextXsWriteIn:
+    'text-muted-foreground hover:text-foreground rounded-md px-1.5 py-0.5 text-xs',
+  inkLinkSm: 'text-foreground text-left text-sm leading-tight font-semibold hover:underline',
+  mutedOutlineXxs:
+    'text-muted-foreground hover:text-foreground hover:border-foreground/30 border-border flex h-[18px] w-[18px] items-center justify-center rounded-full border text-[11px] leading-none disabled:opacity-40',
+  mutedTextSmWeekendRoster:
+    'text-muted-foreground hover:text-foreground flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium',
+  linkSmPointerNowrap: `${KIT_LINK_SM} cursor-pointer whitespace-nowrap`,
+  primaryLinkXsCancellationVelocity: 'text-primary hover:text-primary/80 text-xs underline',
 } as const satisfies Record<string, string>
 
 export type ButtonLook = keyof typeof BUTTON_LOOK

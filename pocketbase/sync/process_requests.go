@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/camp/kindred/pocketbase/fastapi"
 	"github.com/pocketbase/pocketbase/core"
 )
 
@@ -172,7 +173,7 @@ func callAPIProcessor(ctx context.Context, apiURL string, req *apiProcessorReque
 	client := &http.Client{Timeout: getProcessRequestsTimeout()}
 
 	endpoint := apiURL + "/api/internal/process-requests"
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
+	httpReq, err := fastapi.NewInternalRequest(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
 		return Stats{}, fmt.Errorf("building process-requests request: %w", err)
 	}

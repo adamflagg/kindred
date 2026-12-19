@@ -19,6 +19,7 @@ import type { Camper } from '../../types/app-types'
 import type { SiblingWithEnrollment } from '../../hooks/camper/types'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const mockGetFullListPersons = vi.fn()
 const mockGetFullListAttendees = vi.fn()
@@ -365,11 +366,11 @@ describe('plan 13 capture: summer camper', () => {
 
   it('avatar/disclosure/timeline: the full details panel', async () => {
     const view = renderWithProviders(<CamperDetailsPanel camperId="100" onClose={vi.fn()} />)
-    await screen.findByText('Siblings')
-    await screen.findByTestId('journey-rows')
-    await screen.findByText('Staff Notes')
-    await screen.findByText(/Noah Johnson/)
-    await screen.findByText(/Bunk Request Form/)
+    await screen.findByText('Siblings', undefined, CAPTURE_WAIT)
+    await screen.findByTestId('journey-rows', undefined, CAPTURE_WAIT)
+    await screen.findByText('Staff Notes', undefined, CAPTURE_WAIT)
+    await screen.findByText(/Noah Johnson/, undefined, CAPTURE_WAIT)
+    await screen.findByText(/Bunk Request Form/, undefined, CAPTURE_WAIT)
 
     const hero = document.querySelector('div.h-16.w-16.rounded-2xl')
     expect(hero).not.toBeNull()
@@ -409,7 +410,7 @@ describe('plan 13 capture: summer camper', () => {
     const view = renderWithProviders(
       <CamperDetailsPanel camperId="100" onClose={vi.fn()} embedded={true} />
     )
-    await screen.findByText('Siblings')
+    await screen.findByText('Siblings', undefined, CAPTURE_WAIT)
     const head = document.querySelector('div.h-12.w-12.rounded-xl')
     expect(head).not.toBeNull()
     expectFixture('avatar', 'details-panel-head', normalisedOuterHtml(head!))

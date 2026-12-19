@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderCapture } from '../../test/captureStateHarness'
 import { createWrapper } from '../../test/testUtils'
 import { around, capture, must } from './pickerHelpers'
+import { CAPTURE_WAIT } from './wait'
 
 // ── AllCampersView data ──────────────────────────────────────────────────────
 const SESSIONS = [
@@ -192,8 +193,8 @@ const q = (sel: string) => document.querySelector(sel)
 /** The three filter buttons of the all-campers bar, once it has loaded. */
 async function allCampersButtons() {
   render(<AllCampersView />, { wrapper: createWrapper() })
-  await waitFor(() => screen.getByRole('button', { name: /All Summer/i }))
-  await waitFor(() => screen.getByRole('button', { name: /All Bunks/i }))
+  await waitFor(() => screen.getByRole('button', { name: /All Summer/i }), CAPTURE_WAIT)
+  await waitFor(() => screen.getByRole('button', { name: /All Bunks/i }), CAPTURE_WAIT)
   return {
     session: screen.getByRole('button', { name: /All Summer/i }),
     sex: screen.getByRole('button', { name: /^All$/ }),
@@ -222,7 +223,7 @@ describe('plan 05 capture: AllCampersView and CampersView', () => {
   it('captures all-campers-bunk-open', async () => {
     const b = await allCampersButtons()
     fireEvent.click(b.bunk)
-    await screen.findByRole('option', { name: 'B-1' })
+    await screen.findByRole('option', { name: 'B-1' }, CAPTURE_WAIT)
     await capture('all-campers-bunk-open', b.bunk.parentElement)
   })
 
@@ -269,14 +270,14 @@ describe('plan 05 capture: ScenarioComparisonPage', () => {
       </Routes>,
       { route: '/summer/session/1000001/compare' }
     )
-    const left = await screen.findByRole('button', { name: /Compare From/ })
+    const left = await screen.findByRole('button', { name: /Compare From/ }, CAPTURE_WAIT)
     const right = screen.getByRole('button', { name: /Compare To/ })
     // Scenarios arrive after the session resolves: open once, wait for them, close again.
     fireEvent.click(left)
-    await screen.findByRole('option', { name: /Balanced Cabins v3/ })
+    await screen.findByRole('option', { name: /Balanced Cabins v3/ }, CAPTURE_WAIT)
     fireEvent.click(left)
     // The panel leaves asynchronously; a resting fixture must not catch it mid-leave.
-    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull(), CAPTURE_WAIT)
     return { left, right }
   }
 

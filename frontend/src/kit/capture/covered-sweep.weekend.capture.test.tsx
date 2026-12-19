@@ -18,6 +18,7 @@ import type { PushPreview, PushRowPayload } from '../../services/lodgingApi'
 import { queryKeys } from '../../utils/queryKeys'
 import { expectFixture } from './fixture'
 import { snip } from './snip'
+import { CAPTURE_WAIT } from './wait'
 
 const mockFetchWithAuth = vi.fn()
 vi.mock('../../hooks/useApiWithAuth', () => ({
@@ -144,10 +145,10 @@ describe('button capture 12a: weekend', () => {
   it('weekend/PushWriteInsModal.tsx:250 review and weekend/PushDecisionDeck.tsx:731 push', async () => {
     const user = userEvent.setup()
     renderModal(PREVIEW)
-    const review = await screen.findByRole('button', { name: /review 2 decisions/i })
+    const review = await screen.findByRole('button', { name: /review 2 decisions/i }, CAPTURE_WAIT)
     expectFixture('button', 'push-write-ins-modal-250', snip([review]))
     await user.click(review)
-    const push = await screen.findByRole('button', { name: 'Push' })
+    const push = await screen.findByRole('button', { name: 'Push' }, CAPTURE_WAIT)
     expectFixture('button', 'push-decision-deck-731', snip([push]))
   })
 
@@ -184,13 +185,13 @@ describe('button capture 12a: weekend', () => {
         />
       </QueryClientProvider>
     )
-    const push = await screen.findByRole('button', { name: /push 1 write-in/i })
+    const push = await screen.findByRole('button', { name: /push 1 write-in/i }, CAPTURE_WAIT)
     expectFixture('button', 'push-write-ins-modal-256', snip([push]))
     await user.click(push)
-    const unpush = await screen.findByRole('button', { name: /unpush/i })
+    const unpush = await screen.findByRole('button', { name: /unpush/i }, CAPTURE_WAIT)
     expectFixture('button', 'push-write-ins-modal-361', snip([unpush]))
     await user.click(unpush)
-    await waitFor(() => expect(byText('Back to report').length).toBe(1))
+    await waitFor(() => expect(byText('Back to report').length).toBe(1), CAPTURE_WAIT)
     expectFixture('button', 'push-write-ins-modal-385', snip(byText('Back to report')))
   })
 
@@ -203,7 +204,7 @@ describe('button capture 12a: weekend', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    await waitFor(() => expect(byText(/Push write-ins\s*\d/).length).toBe(1))
+    await waitFor(() => expect(byText(/Push write-ins\s*\d/).length).toBe(1), CAPTURE_WAIT)
     const withWork = snip(byText(/Push write-ins/))
     unmount()
     mockFetchWithAuth.mockResolvedValue(
@@ -216,7 +217,7 @@ describe('button capture 12a: weekend', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    await waitFor(() => expect(byText(/Push write-ins\s*0/).length).toBe(1))
+    await waitFor(() => expect(byText(/Push write-ins\s*0/).length).toBe(1), CAPTURE_WAIT)
     expectFixture(
       'button',
       'push-write-ins-entry-100',

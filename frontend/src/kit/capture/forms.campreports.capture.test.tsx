@@ -21,6 +21,7 @@ import { StatisticsTab } from '../../components/camperships/reports/StatisticsTa
 import { YearOverYear } from '../../components/camperships/reports/YearOverYear'
 import { expectFixture } from './fixture'
 import { boxSites } from './formsSites'
+import { CAPTURE_WAIT } from './wait'
 
 const state = vi.hoisted(() => ({ granted: [] as string[] }))
 
@@ -87,7 +88,7 @@ describe('checkbox capture: camperships reports', () => {
     const { container } = render(
       inRouter(<YearOverYear view={VIEW} />, '/aid/reports/year-over-year')
     )
-    await screen.findByRole('table', { name: 'Round 1 phases, year over year' })
+    await screen.findByRole('table', { name: 'Round 1 phases, year over year' }, CAPTURE_WAIT)
     expectFixture('checkbox', 'year-over-year-default', boxSites(container))
   })
 
@@ -99,7 +100,7 @@ describe('checkbox capture: camperships reports', () => {
       return json(url.includes('decided') ? STATISTICS_DECIDED : STATISTICS_ALL_TABLES)
     })
     const { container } = render(inRouter(<StatisticsTab view={VIEW} />, '/aid/reports/statistics'))
-    await screen.findByRole('table', { name: 'By tier' })
+    await screen.findByRole('table', { name: 'By tier' }, CAPTURE_WAIT)
     expectFixture('checkbox', 'statistics-tab-default', boxSites(container))
   })
 
@@ -112,7 +113,7 @@ describe('checkbox capture: camperships reports', () => {
     const { container } = render(
       inRouter(<DevelopmentReport view={VIEW} />, '/aid/reports/development')
     )
-    await screen.findByRole('table', { name: 'Development report' })
+    await screen.findByRole('table', { name: 'Development report' }, CAPTURE_WAIT)
     expectFixture('checkbox', 'development-report-default', boxSites(container))
   })
 })

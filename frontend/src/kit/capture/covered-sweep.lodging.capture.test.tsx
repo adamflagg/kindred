@@ -21,6 +21,7 @@ import { CurrentYearContext, type CurrentYearContextType } from '../../hooks/use
 import type { LodgingUnitRecord } from '../../types/lodging'
 import { expectFixture } from './fixture'
 import { snip } from './snip'
+import { CAPTURE_WAIT } from './wait'
 
 const listLodgingAliases = vi.fn()
 const listLodgingUnits = vi.fn()
@@ -158,7 +159,7 @@ describe('button capture 12a: lodging admin action links and outline buttons', (
       },
     ])
     render(wrap(<LodgingAliasesPanel />))
-    await screen.findByText('CabinA (legacy label)')
+    await screen.findByText('CabinA (legacy label)', undefined, CAPTURE_WAIT)
     expectFixture(
       'button',
       'lodging-aliases-panel-245',
@@ -171,7 +172,7 @@ describe('button capture 12a: lodging admin action links and outline buttons', (
       { id: 'a1', name: 'North Zone', code: 'NORTH', map_x: 0.2, map_y: 0.3, sort_order: 1 },
     ])
     render(wrap(<LodgingAreasDrawer open onClose={vi.fn()} />))
-    await screen.findByRole('button', { name: 'Delete North Zone' })
+    await screen.findByRole('button', { name: 'Delete North Zone' }, CAPTURE_WAIT)
     expectFixture('button', 'lodging-areas-drawer-188', snip(byText('Delete')))
   })
 

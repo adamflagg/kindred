@@ -9,6 +9,7 @@ import SessionList from '../../components/SessionList'
 import WeekendSessionList from '../../pages/WeekendSessionList'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const SESSIONS = vi.hoisted(() => [
   {
@@ -92,8 +93,8 @@ function wrap({ children }: { children: ReactNode }) {
 describe('chip capture 03a: session lists', () => {
   it('components/SessionList.tsx:354 LIVE, unassigned and review chips', async () => {
     const { container } = render(<SessionList />, { wrapper: wrap })
-    await screen.findByText('LIVE')
-    await screen.findByText('2 review')
+    await screen.findByText('LIVE', undefined, CAPTURE_WAIT)
+    await screen.findByText('2 review', undefined, CAPTURE_WAIT)
     expectFixture('chip', 'session-list-live-unassigned-review', normalisedHtml(container))
   })
 

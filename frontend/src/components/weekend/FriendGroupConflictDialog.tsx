@@ -53,10 +53,7 @@ export function FriendGroupConflictDialog({
       size="sm"
       footer={
         <div className="flex justify-end gap-3 pt-4">
-          <button
-            onClick={onCancel}
-            className="hover:bg-muted rounded-lg border px-4 py-2 text-sm transition-colors"
-          >
+          <button onClick={onCancel} className={BUTTON_LOOK.plainOutlineSmGroupConflict}>
             Cancel
           </button>
           <button onClick={onConfirm} className={BUTTON_LOOK.solidMdPlain}>

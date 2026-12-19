@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/camp/kindred/pocketbase/fastapi"
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 )
@@ -616,7 +617,7 @@ func callGeoNormalizeAPI(
 	}
 
 	endpoint := apiURL + "/api/internal/geo-normalize"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
+	req, err := fastapi.NewInternalRequest(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
 		return nil, fmt.Errorf("building geo-normalize request: %w", err)
 	}

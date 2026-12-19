@@ -8,6 +8,7 @@ import RequestReviewPanel from '../../components/RequestReviewPanel'
 import type { PersonsResponse } from '../../types/pocketbase-types'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const requests = [
   {
@@ -71,11 +72,11 @@ describe('RequestReviewPanel', () => {
     )
     await waitFor(() => {
       if (document.querySelectorAll('[data-request-row-id]').length !== 2) throw new Error('rows')
-    })
+    }, CAPTURE_WAIT)
     const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-request-row-id]'))
     fireEvent.click(rows[0]!.querySelector<HTMLInputElement>('input[type="checkbox"]')!)
     fireEvent.click(rows[1]!.querySelector<HTMLButtonElement>('button[aria-expanded]')!)
-    await screen.findByTestId('request-row-expanded-content')
+    await screen.findByTestId('request-row-expanded-content', undefined, CAPTURE_WAIT)
 
     const head = document.querySelector('.request-table-grid')!.parentElement!
     const holder = document.createElement('div')

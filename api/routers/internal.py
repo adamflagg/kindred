@@ -1,8 +1,10 @@
 """
 Internal Router - Service-to-service endpoints for Go → Python calls.
 
-These endpoints are NOT authenticated (auth middleware skips /api/internal/ prefix).
-They are only accessible on the Docker internal network. Caddy blocks external access.
+These endpoints take no user. The auth middleware guards the /api/internal/ prefix with a shared
+secret instead: the X-Kindred-Internal-Secret header must equal INTERNAL_API_SECRET (503 when none is
+configured, 401 when the header is missing or wrong). They are only reachable on the Docker internal
+network, and Caddy blocks external access.
 """
 
 import asyncio

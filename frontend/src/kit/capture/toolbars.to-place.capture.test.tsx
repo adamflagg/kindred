@@ -13,6 +13,7 @@ import { CHEN_EXACT, TO_PLACE } from '../../components/camperships/money/toPlace
 import type { ApiAidGrants, ApiAidToPlace } from '../../types/api-types'
 import { expectFixture } from './fixture'
 import { need, outer } from './toolbars.shared'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
@@ -92,11 +93,13 @@ describe('plan 06 capture: To place toolbar', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    await userEvent.click(await screen.findByText(CHEN_LINE))
-    const panel = await screen.findByTestId('to-place-row')
+    await userEvent.click(await screen.findByText(CHEN_LINE, undefined, CAPTURE_WAIT))
+    const panel = await screen.findByTestId('to-place-row', undefined, CAPTURE_WAIT)
     await userEvent.click(within(panel).getByRole('button', { name: 'Confirm' }))
     const status = await screen.findByText(
-      'Nothing was written: line 3000003: line 3000003 is already on a request'
+      'Nothing was written: line 3000003: line 3000003 is already on a request',
+      undefined,
+      CAPTURE_WAIT
     )
     expectFixture(
       'toolbar',

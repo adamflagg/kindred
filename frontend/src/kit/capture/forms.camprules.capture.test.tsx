@@ -19,6 +19,7 @@ import { rulesDraft } from '../../components/camperships/season/rules/rulesFixtu
 import type { ApiAidRulesDraft } from '../../types/api-types'
 import { expectFixture } from './fixture'
 import { boxSites } from './formsSites'
+import { CAPTURE_WAIT } from './wait'
 
 // jsdom measures every height as 0: the flow is mocked to one column, as ProgramsCostsCard.test does.
 vi.mock('../../components/camperships/season/rules/useFlowColumns', () => ({
@@ -117,7 +118,7 @@ describe('checkbox capture: camperships rules', () => {
     const { container } = rtlRender(
       inRouter(<ApproveForm initial="award_tables" onDone={vi.fn()} />)
     )
-    await screen.findByText(/Approve sections of the rules draft/)
+    await screen.findByText(/Approve sections of the rules draft/, undefined, CAPTURE_WAIT)
     expectFixture('checkbox', 'approve-form-default', boxSites(container))
   })
 

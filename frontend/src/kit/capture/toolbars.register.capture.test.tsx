@@ -12,6 +12,7 @@ import { GRID_ROWS } from '../../components/camperships/requests/gridFixtures'
 import type { ApiAidGrantors, ApiAidGrants } from '../../types/api-types'
 import { expectFixture } from './fixture'
 import { need, outer } from './toolbars.shared'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
@@ -110,20 +111,28 @@ function renderTab(path = '/aid/grants/register') {
 describe('plan 06 capture: Register toolbar status', () => {
   it('register-status', async () => {
     renderTab()
-    await userEvent.click(await screen.findByRole('button', { name: 'Record a Commitment…' }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Record a Commitment…' }, CAPTURE_WAIT)
+    )
     const form = screen.getByTestId('commitment-form')
     await userEvent.click(within(form).getByRole('button', { name: 'Grantor: — pick —' }))
-    await screen.findByRole('option', { name: 'Grantor C' })
+    await screen.findByRole('option', { name: 'Grantor C' }, CAPTURE_WAIT)
     await userEvent.click(screen.getByRole('option', { name: 'Grantor C' }))
     await userEvent.click(within(form).getByRole('button', { name: 'Camper: — pick —' }))
     await userEvent.click(
-      await screen.findByRole('option', { name: 'Riley Sam · Session 1 · The Sam Family' })
+      await screen.findByRole(
+        'option',
+        { name: 'Riley Sam · Session 1 · The Sam Family' },
+        CAPTURE_WAIT
+      )
     )
     await userEvent.type(within(form).getByRole('textbox', { name: 'Amount' }), '6200')
     await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(writes()).toHaveLength(1))
+    await waitFor(() => expect(writes()).toHaveLength(1), CAPTURE_WAIT)
     const status = await screen.findByText(
-      '✓ Commitment recorded · counts for the calculator from now'
+      '✓ Commitment recorded · counts for the calculator from now',
+      undefined,
+      CAPTURE_WAIT
     )
     expectFixture('toolbar', 'register-status', outer(need(status, 'register status span')))
   })

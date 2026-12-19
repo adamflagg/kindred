@@ -9,6 +9,7 @@ import { SessionConfigTable } from '../../components/admin/SessionConfigTable'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
+import { CAPTURE_WAIT } from './wait'
 
 const never = () => new Promise<never>(() => {})
 const mockGetFullList = vi.hoisted(() => vi.fn())
@@ -293,11 +294,11 @@ describe('state capture: session config table', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([])
     renderCapture(<SessionConfigTable />)
-    await screen.findByText('Starter Camp')
+    await screen.findByText('Starter Camp', undefined, CAPTURE_WAIT)
     const inputs = screen.getAllByRole('spinbutton')
     await userEvent.type(inputs[2] as HTMLElement, '100')
     await userEvent.click(screen.getByRole('button', { name: /save config/i }))
-    const btn = await screen.findByRole('button', { name: /saving/i })
+    const btn = await screen.findByRole('button', { name: /saving/i }, CAPTURE_WAIT)
     expectFixture('state', 'session-config-table-saving', normalisedOuterHtml(btn))
   })
 })
@@ -306,11 +307,13 @@ describe('state capture: populate from previous year', () => {
   it('PopulateFromPreviousYear applying', async () => {
     setupMocks()
     renderCapture(<PopulateFromPreviousYear />)
-    await screen.findByText(/populate from 2025/i)
+    await screen.findByText(/populate from 2025/i, undefined, CAPTURE_WAIT)
     await userEvent.click(screen.getByRole('button', { name: /preview/i }))
-    await screen.findByRole('heading', { name: /registration dates/i })
+    await screen.findByRole('heading', { name: /registration dates/i }, CAPTURE_WAIT)
     await userEvent.click(screen.getByRole('button', { name: /apply/i }))
-    const btn = (await screen.findByText(/applying/i)).closest('button') as HTMLElement
+    const btn = (await screen.findByText(/applying/i, undefined, CAPTURE_WAIT)).closest(
+      'button'
+    ) as HTMLElement
     expectFixture('state', 'populate-from-previous-year-applying', normalisedOuterHtml(btn))
   })
 })

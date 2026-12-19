@@ -9,6 +9,7 @@ import SolverDebugPage from '../../pages/summer/SolverDebugPage'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 import { pendingClient, renderCapture } from '../../test/captureStateHarness'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({
@@ -32,7 +33,7 @@ describe('state capture: pages', () => {
   })
   it('SolverDebugPage runs loading', async () => {
     renderCapture(<SolverDebugPage />, { client: pendingClient() })
-    const el = await screen.findByText('Loading solver runs…')
+    const el = await screen.findByText('Loading solver runs…', undefined, CAPTURE_WAIT)
     expectFixture('state', 'solver-debug-page-runs-loading', normalisedOuterHtml(el))
   })
   it('PipelineDebugPage running phase', async () => {
@@ -42,8 +43,8 @@ describe('state capture: pages', () => {
       </Routes>,
       { client: pendingClient(), route: '/summer/debug/pipeline/trace-1' }
     )
-    const el = await screen.findByText('Running phase...')
-    await waitFor(() => el.isConnected)
+    const el = await screen.findByText('Running phase...', undefined, CAPTURE_WAIT)
+    await waitFor(() => el.isConnected, CAPTURE_WAIT)
     expectFixture('state', 'pipeline-debug-page-running-phase', normalisedOuterHtml(el))
   })
 })

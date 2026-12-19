@@ -30,6 +30,7 @@ vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
 
 import { DevelopmentReport } from '../../components/camperships/reports/DevelopmentReport'
 import { ToPlaceTab } from '../../components/camperships/money/ToPlaceTab'
+import { CAPTURE_WAIT } from './wait'
 
 const VIEW = { year: 2027, asOf: { kind: 'live' } as const }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
@@ -62,12 +63,16 @@ function tree(ui: React.ReactElement) {
 describe('state capture: camperships report lines', () => {
   it('ToPlaceTab nothing to place', async () => {
     tree(<ToPlaceTab view={VIEW} />)
-    const el = await screen.findByText(/Nothing to place:/)
+    const el = await screen.findByText(/Nothing to place:/, undefined, CAPTURE_WAIT)
     expectFixture('state', 'to-place-tab-nothing-to-place', normalisedOuterHtml(el))
   })
   it('DevelopmentReport definitions failed', async () => {
     tree(<DevelopmentReport view={VIEW} />)
-    const el = await screen.findByText(/The definitions for these figures couldn.t load\./)
+    const el = await screen.findByText(
+      /The definitions for these figures couldn.t load\./,
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture('state', 'development-report-definitions-failed', normalisedOuterHtml(el))
   })
 })

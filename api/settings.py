@@ -9,7 +9,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from bunking.logging_config import get_logger
@@ -68,6 +68,13 @@ class Settings(BaseSettings):
         description=(
             "Admin group name. Not used for authorization by the API: is_admin comes only from the "
             "PocketBase users record, which PocketBase sets from its own ADMIN_GROUP_NAME at sign-in"
+        ),
+    )
+    internal_api_secret: SecretStr = Field(
+        default=SecretStr(""),
+        description=(
+            "Shared secret PocketBase sends in X-Kindred-Internal-Secret on /api/internal/* calls. "
+            "Unset, or under 32 characters, the internal routes answer 503"
         ),
     )
     skip_pb_auth: bool = Field(

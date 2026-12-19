@@ -103,6 +103,7 @@ import { NativeSelect } from '../../../kit/NativeSelect'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 type VelocityViewMode = 'gross' | 'net' | 'delta'
 
@@ -725,7 +726,7 @@ export default function VelocityPage() {
                   </NativeSelect>
                   {weeklyZoom.isZoomedIn && (
                     <button
-                      className="text-primary hover:text-primary/80 text-xs underline"
+                      className={BUTTON_LOOK.primaryLinkXsCancellationVelocity}
                       onClick={weeklyZoom.resetZoom}
                     >
                       Reset
@@ -772,7 +773,7 @@ export default function VelocityPage() {
                   </NativeSelect>
                   {dailyZoom.isZoomedIn && (
                     <button
-                      className="text-primary hover:text-primary/80 text-xs underline"
+                      className={BUTTON_LOOK.primaryLinkXsCancellationVelocity}
                       onClick={dailyZoom.resetZoom}
                     >
                       Reset

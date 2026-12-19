@@ -60,6 +60,7 @@ import { CabinWeekendsQueue } from '../../components/admin/lodging/CabinWeekends
 import { LodgingUnitsPanel } from '../../components/admin/lodging/LodgingUnitsPanel'
 import { WeekendStatusPanel } from '../../components/admin/lodging/WeekendStatusPanel'
 import { CabinWeekendModal } from '../../components/weekend/CabinWeekendModal'
+import { CAPTURE_WAIT } from './wait'
 
 let client: QueryClient
 beforeEach(() => {
@@ -128,7 +129,11 @@ describe('state capture (07b residue): lodging admin lines', () => {
 
   it('LodgingUnitsPanel no units this season is unchanged', async () => {
     render(<LodgingUnitsPanel />, { wrapper })
-    const el = await screen.findByText(/No lodging units for this season yet/)
+    const el = await screen.findByText(
+      /No lodging units for this season yet/,
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture('state', 'lodging-units-panel-no-units', normalisedOuterHtml(el))
   })
 
@@ -144,17 +149,19 @@ describe('state capture (07b residue): lodging admin lines', () => {
   it('LodgingUnitsPanel editor areas loading is unchanged', async () => {
     state.areas = 'never'
     render(<LodgingUnitsPanel />, { wrapper })
-    await userEvent.click(await screen.findByRole('button', { name: /New unit/ }))
-    const el = await screen.findByText('Loading areas…')
+    await userEvent.click(await screen.findByRole('button', { name: /New unit/ }, CAPTURE_WAIT))
+    const el = await screen.findByText('Loading areas…', undefined, CAPTURE_WAIT)
     expectFixture('state', 'lodging-units-panel-areas-loading', normalisedOuterHtml(el))
   })
 
   it('LodgingUnitsPanel editor areas failed is unchanged', async () => {
     state.areas = 'error'
     render(<LodgingUnitsPanel />, { wrapper })
-    await userEvent.click(await screen.findByRole('button', { name: /New unit/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /New unit/ }, CAPTURE_WAIT))
     const el = await screen.findByText(
-      'The areas could not be loaded, so a unit cannot be edited right now.'
+      'The areas could not be loaded, so a unit cannot be edited right now.',
+      undefined,
+      CAPTURE_WAIT
     )
     expectFixture('state', 'lodging-units-panel-areas-failed', normalisedOuterHtml(el))
   })

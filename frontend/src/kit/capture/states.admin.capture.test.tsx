@@ -13,6 +13,7 @@ import { WeekendStatusPanel } from '../../components/admin/lodging/WeekendStatus
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 import { makeClient, renderCapture } from '../../test/captureStateHarness'
+import { CAPTURE_WAIT } from './wait'
 
 const noop = () => {}
 const never = () => new Promise<never>(() => {})
@@ -201,10 +202,10 @@ describe('state capture: registration dates', () => {
   })
   it('RegistrationDatesConfig saving', async () => {
     renderCapture(<RegistrationDatesConfig />)
-    const priority = await screen.findByLabelText(/priority/i)
+    const priority = await screen.findByLabelText(/priority/i, undefined, CAPTURE_WAIT)
     fireEvent.change(priority, { target: { value: '2025-11-10' } })
     await userEvent.click(screen.getByRole('button', { name: /save dates/i }))
-    const btn = await screen.findByRole('button', { name: /saving/i })
+    const btn = await screen.findByRole('button', { name: /saving/i }, CAPTURE_WAIT)
     expectFixture('state', 'registration-dates-config-saving', normalisedOuterHtml(btn))
   })
 })
@@ -236,10 +237,10 @@ describe('state capture: process options and lodging panels', () => {
     }
     renderCapture(<WeekendStatusPanel />)
     await userEvent.click(screen.getByRole('button', { name: /cancel Women's Weekend/i }))
-    const btn = await screen.findByRole('button', { name: /cancel Women's Weekend/i })
+    const btn = await screen.findByRole('button', { name: /cancel Women's Weekend/i }, CAPTURE_WAIT)
     await waitFor(() => {
       if (!btn.querySelector('.animate-spin')) throw new Error('not pending yet')
-    })
+    }, CAPTURE_WAIT)
     expectFixture('state', 'weekend-status-panel-pending', normalisedOuterHtml(btn))
   })
   it('SeasonRollForwardPanel carrying forward', async () => {
@@ -258,8 +259,10 @@ describe('state capture: process options and lodging panels', () => {
         ? never()
         : Promise.resolve({ ok: true, json: () => Promise.resolve(plan) })
     renderCapture(<SeasonRollForwardPanel />)
-    await userEvent.click(await screen.findByRole('button', { name: /carry 3 forward/i }))
-    const btn = await screen.findByRole('button', { name: /carrying forward/i })
+    await userEvent.click(
+      await screen.findByRole('button', { name: /carry 3 forward/i }, CAPTURE_WAIT)
+    )
+    const btn = await screen.findByRole('button', { name: /carrying forward/i }, CAPTURE_WAIT)
     expectFixture('state', 'season-roll-forward-panel-applying', normalisedOuterHtml(btn))
   })
 })

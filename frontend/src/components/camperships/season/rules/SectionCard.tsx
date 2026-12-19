@@ -9,7 +9,6 @@ import type {
 import { DefRef } from '../../../../kit/DefinitionNotes'
 import {
   KIT_AMBER_NOTE,
-  KIT_BTN_SM,
   KIT_CARD,
   KIT_CARD_HEADING,
   KIT_LINK_SM,
@@ -28,6 +27,7 @@ import {
   type RulesNames,
   type StatusWords,
 } from './rulesModel'
+import { BUTTON_LOOK } from '../../../../kit/buttonLooks'
 
 export function SectionCardHead({
   section,
@@ -82,7 +82,7 @@ export function SectionCardHead({
             type="button"
             data-testid={`card-meta-${section}`}
             title={status.note === null ? status.meta : `${status.meta} · Notes: ${status.note}`}
-            className={`${KIT_SMALL} max-w-[40rem] min-w-0 cursor-pointer text-left ${full ? 'whitespace-normal' : 'truncate'}`}
+            className={`${full ? BUTTON_LOOK.smallNoteFull : BUTTON_LOOK.smallNoteCut} max-w-[40rem] min-w-0`}
             onClick={() => setFull(!full)}
           >
             {status.meta}
@@ -109,7 +109,7 @@ export function SectionCardHead({
             <button
               type="button"
               // Greyed as the kit's other buttons are when off: KIT_BTN_SM (pinned to the slice 1 string) has no look of its own.
-              className={`${KIT_BTN_SM} disabled:cursor-not-allowed disabled:opacity-45`}
+              className={BUTTON_LOOK.kitBtnSmDim}
               disabled={editOff !== null}
               title={editOff ?? undefined}
               onClick={onEdit}

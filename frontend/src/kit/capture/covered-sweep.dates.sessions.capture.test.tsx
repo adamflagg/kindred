@@ -12,6 +12,7 @@ import WeekendSessionList from '../../pages/WeekendSessionList'
 import { useZone, ZONES } from './dateZones'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const SESSIONS = vi.hoisted(() => [
   {
@@ -119,7 +120,7 @@ describe.each(ZONES)('session list dates in %s', (zone, tag) => {
 
   it('SessionList rows', async () => {
     const { container } = render(<SessionList />, { wrapper: wrap })
-    await screen.findByText('Session 2')
+    await screen.findByText('Session 2', undefined, CAPTURE_WAIT)
     expectFixture('date', `session-list-371-${tag}`, normalisedHtml(container))
   })
 
