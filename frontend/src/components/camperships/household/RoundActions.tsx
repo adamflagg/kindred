@@ -192,12 +192,13 @@ export function RoundDecisionForm({
   const decide = useAidRound3Decision()
   const approve = kind === 'approve'
   // The decision names the pending amount on the line, so a re-key since is refused (409) rather than
-  // decided unseen. It is read at each send: after that 409's refresh, a second try names the new amount.
+  // decided unseen. It is read at each send: after that 409's refresh, a second try names the new amount,
+  // and the head names it too, so that second try is never made blind.
   const shown = line.pending
   if (shown === null) return null // only a pending Round 3 draws this form
   return (
     <ReasonForm
-      head={`${approve ? 'Approving' : 'Refusing'} Round ${String(line.round)}`}
+      head={`${approve ? 'Approving' : 'Refusing'} Round ${String(line.round)} · ${formatMoney(shown)}`}
       label={approve ? 'Approval note' : 'Why refuse'}
       submitLabel={approve ? 'Approve' : 'Refuse'}
       requiredWords={approve ? undefined : "Say why you're refusing"}

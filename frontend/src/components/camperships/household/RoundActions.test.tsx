@@ -92,6 +92,7 @@ describe('RoundNextAction (D51; Decision 22)', () => {
     )
     render(<RoundNextAction request={pending} line={lineOf(pending, 3)} year={2027} canApprove />)
     await userEvent.click(screen.getByRole('button', { name: 'Refuse…' }))
+    expect(screen.getByText('Refusing Round 3 · $450')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Why refuse'), 'Over the reserve{Enter}')
     expect(decide).toHaveBeenCalledWith({
       requestId: 'reqemma00000001',
@@ -223,6 +224,8 @@ describe('RoundNextAction (D51; Decision 22)', () => {
     )
     failWith = new AidWriteError('Someone else changed this; reload and try again', 409)
     await userEvent.click(screen.getByRole('button', { name: 'Approve…' }))
+    // The form's head names the amount being decided, so one more Enter after the 409 is never blind.
+    expect(screen.getByText('Approving Round 3 · $450')).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Approval note'), 'Within the reserve{Enter}')
     expect(
       await screen.findByText('Someone else changed this; reload and try again')
@@ -235,6 +238,8 @@ describe('RoundNextAction (D51; Decision 22)', () => {
     failWith = null
     const rekeyed = at(900)
     rerender(<RoundNextAction request={rekeyed} line={lineOf(rekeyed, 3)} year={2027} canApprove />)
+    expect(screen.getByText('Approving Round 3 · $900')).toBeInTheDocument()
+    expect(screen.queryByText('Approving Round 3 · $450')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
     expect(decide).toHaveBeenLastCalledWith({
       requestId: 'reqemma00000001',

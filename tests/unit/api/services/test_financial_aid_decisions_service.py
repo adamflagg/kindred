@@ -4,6 +4,7 @@ batch. Figures: Session 2 costs 2,000, so a tier-2 family's Round 1 is 1,500 (se
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
@@ -641,6 +642,80 @@ async def test_a_round_3_amount_rekeyed_after_finance_read_it_is_not_decided_uns
         EMMA, Round3ApprovalIn(approve=approve, amount=Decimal(900), note="Finance, Jun 2"), "finance@example.com"
     )
     assert out.written == 1
+
+
+def _hold_commits_by(store: FakeDecisionsStore, actor: str) -> tuple[asyncio.Event, asyncio.Event]:
+    """Pause `actor`'s next commit after its read: returns (reached, release)."""
+    reached, release = asyncio.Event(), asyncio.Event()
+    commit = store.commit
+
+    async def held(writes: Sequence[Any], **kwargs: Any) -> Any:
+        if kwargs.get("actor") == actor and not release.is_set():
+            reached.set()
+            await release.wait()
+        return await commit(writes, **kwargs)
+
+    store.commit = held  # type: ignore[method-assign]
+    return reached, release
+
+
+@pytest.mark.parametrize("approve", [True, False])
+@pytest.mark.asyncio
+async def test_a_round_3_rekey_landing_between_finance_read_and_commit_is_not_decided_unseen(approve: bool) -> None:
+    """Finance's decision has read the pending amount and is about to commit when a registrar re-keys it. The re-key
+    waits for the decision to land, so the decision applies to the amount finance was shown and the new amount is left
+    waiting for finance; it is never approved or refused by a decision made on the old one."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA, session=1000102)
+    _round3_ready(store)
+    service = _service(store)  # the season sets no limit, so every registrar amount waits
+    await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(450)), ACTOR, can_approve=False)
+    reached, release = _hold_commits_by(store, "finance@example.com")
+    decision = asyncio.create_task(
+        service.decide_round3(
+            EMMA, Round3ApprovalIn(approve=approve, amount=Decimal(450), note="Finance, Jun 2"), "finance@example.com"
+        )
+    )
+    await asyncio.wait_for(reached.wait(), timeout=2)
+    rekey = asyncio.create_task(
+        service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(900)), ACTOR, can_approve=False)
+    )
+    done, _ = await asyncio.wait({rekey}, timeout=0.05)
+    assert not done, "the re-key committed while finance's decision was between its read and its commit"
+    release.set()
+    assert (await decision).written == 1
+    assert (await rekey).written == 1
+    (row,) = (await service.grid(YEAR)).rows
+    assert (row.rounds[2].status, row.rounds[2].pending_approval) == ("pending_approval", 900.0)
+
+
+@pytest.mark.asyncio
+async def test_a_round_3_decision_arriving_during_a_rekey_reads_the_new_amount() -> None:
+    """The other order: a registrar's re-key is between its read and its commit when finance decides. The decision
+    waits for the re-key, then reads the new amount and is refused as changed; nothing it decides is unseen."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA, session=1000102)
+    _round3_ready(store)
+    service = _service(store)
+    await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(450)), ACTOR, can_approve=False)
+    reached, release = _hold_commits_by(store, ACTOR)
+    rekey = asyncio.create_task(
+        service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(900)), ACTOR, can_approve=False)
+    )
+    await asyncio.wait_for(reached.wait(), timeout=2)
+    decision = asyncio.create_task(
+        service.decide_round3(
+            EMMA, Round3ApprovalIn(approve=True, amount=Decimal(450), note="Finance, Jun 2"), "finance@example.com"
+        )
+    )
+    done, _ = await asyncio.wait({decision}, timeout=0.05)
+    assert not done, "finance's decision committed while a re-key was between its read and its commit"
+    release.set()
+    assert (await rekey).written == 1
+    with pytest.raises(DecisionChangedError):
+        await decision
+    (row,) = (await service.grid(YEAR)).rows
+    assert (row.rounds[2].status, row.rounds[2].pending_approval) == ("pending_approval", 900.0)
 
 
 @pytest.mark.asyncio
