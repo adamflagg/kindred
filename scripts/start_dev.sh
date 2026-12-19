@@ -164,7 +164,8 @@ cd "$PROJECT_ROOT"
 # Create a log file for API service
 API_LOG="$PROJECT_ROOT/solver_service.log"  # Keep same log name for compatibility
 echo "Starting API service at $(date)" > "$API_LOG"
-uv run uvicorn api.main:app --host 0.0.0.0 --port $FASTAPI_PORT --http h11 > >(tee -a "$API_LOG") 2>&1 &
+# Dev Caddy proxies from loopback, so trust forwarded headers from loopback only.
+uv run uvicorn api.main:app --host 0.0.0.0 --port $FASTAPI_PORT --http h11 --proxy-headers --forwarded-allow-ips 127.0.0.1,::1 > >(tee -a "$API_LOG") 2>&1 &
 API_PID=$!
 echo -e "${GREEN}API service started with PID: $API_PID${NC}"
 echo -e "${YELLOW}API logs: $API_LOG${NC}"

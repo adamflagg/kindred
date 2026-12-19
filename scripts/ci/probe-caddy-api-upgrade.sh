@@ -46,7 +46,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 class H(BaseHTTPRequestHandler):
     def do_GET(self):
-        body = ("HEADERS:" + ",".join(k.lower() for k in self.headers.keys()) + ":END").encode()
+        body = ("HEADERS:" + ",".join(k.lower() for k in self.headers.keys()) + ":END"
+                + "XFF:" + "|".join(self.headers.get_all("X-Forwarded-For") or []) + ":XFFEND").encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -108,7 +109,7 @@ check() {
   else
     body=$(curl -s --max-time 10 "http://127.0.0.1:${PORT}${path}" || true)
   fi
-  if [[ "$body" != HEADERS:*:END ]]; then
+  if [[ "$body" != HEADERS:*:END* ]]; then
     echo "FAIL: $label ($path) did not reach the API upstream: '$body'"
     failures=$((failures + 1))
   elif [ "$upgrade" = yes ] && [[ ",${body#HEADERS:}" == *,upgrade[,:]* ]]; then
@@ -124,8 +125,33 @@ check "upgrade request" /api/anything yes
 check "upgrade request" /health yes
 check "upgrade request, nested path" /api/some/nested/path yes
 
+# check_xff <label> <expected upstream X-Forwarded-For> <curl header args...>
+# The API must receive exactly ONE X-Forwarded-For: the address Caddy resolved
+# as the client. A client-sent value is replaced, never appended to.
+check_xff() {
+  local label=$1 want=$2 body got
+  shift 2
+  body=$(curl -s --max-time 10 "$@" "http://127.0.0.1:${PORT}/api/anything" || true)
+  got=${body#*XFF:}
+  got=${got%:XFFEND}
+  if [[ "$body" != *XFF:*:XFFEND ]] || [ "$got" != "$want" ]; then
+    echo "FAIL: $label: API saw X-Forwarded-For '$got', wanted '$want'"
+    failures=$((failures + 1))
+  else
+    echo "ok:   $label (X-Forwarded-For '$got')"
+  fi
+}
+
+check_xff "no client header: the peer itself" "127.0.0.1"
+check_xff "client-sent X-Forwarded-For is replaced, not appended" "198.51.100.9" \
+  -H 'X-Forwarded-For: 198.51.100.9, 10.0.0.1'
+check_xff "CF-Connecting-IP wins over a forged X-Forwarded-For" "198.51.100.77" \
+  -H 'CF-Connecting-IP: 198.51.100.77' -H 'X-Forwarded-For: 203.0.113.1'
+check_xff "two X-Forwarded-For headers collapse to one" "198.51.100.9" \
+  -H 'X-Forwarded-For: 198.51.100.9' -H 'X-Forwarded-For: 203.0.113.1'
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures API upgrade check(s) failed"
   exit 1
 fi
-echo "API upstream never receives an Upgrade header"
+echo "API upstream never receives an Upgrade header, and gets one resolved X-Forwarded-For"

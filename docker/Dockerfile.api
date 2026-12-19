@@ -81,4 +81,16 @@ HEALTHCHECK --interval=15s --timeout=10s --retries=5 --start-period=45s \
 ARG VERSION=dev
 ENV KINDRED_VERSION=${VERSION}
 
-ENTRYPOINT ["/app/.venv/bin/python", "-m", "uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--http", "h11"]
+# Behind Caddy the TCP peer is Caddy's container, so logs showed its address
+# for every request. Caddy sets X-Forwarded-For to the one client address it
+# resolved (replacing anything the client sent); uvicorn (--proxy-headers,
+# explicit here although on by default) applies that header ONLY when the
+# peer is in FORWARDED_ALLOW_IPS, which it reads from the environment.
+# Caddy's container address is assigned by Docker, so it cannot be pinned;
+# the list is the private ranges Docker draws bridge subnets from. The API
+# publishes no port and sits on the internal compose network, so only
+# containers there are peers. Never "*": that would let any peer that
+# reaches :8000 forge its address. Override per deployment to narrow it.
+ENV FORWARDED_ALLOW_IPS=172.16.0.0/12,192.168.0.0/16,10.0.0.0/8
+
+ENTRYPOINT ["/app/.venv/bin/python", "-m", "uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--http", "h11", "--proxy-headers"]
