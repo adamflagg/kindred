@@ -305,7 +305,7 @@ export default function ScenarioManagementModal({
                       </button>
                       <button
                         onClick={() => confirmDialog.open({ type: 'delete', scenario })}
-                        className="hover:bg-destructive/10 text-destructive rounded-xl p-2 transition-colors"
+                        className={BUTTON_LOOK.dangerIconMd}
                         title="Delete scenario"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -350,7 +350,7 @@ export default function ScenarioManagementModal({
                     void handleClear(confirm.scenario)
                   }
                 }}
-                className="bg-destructive hover:bg-destructive/90 text-destructive-foreground shadow-lodge flex-1 rounded-xl px-4 py-2.5 font-semibold transition-all disabled:opacity-50"
+                className={`${BUTTON_LOOK.dangerFillScenarioManagement} flex-1`}
                 disabled={isProcessing}
               >
                 {isProcessing

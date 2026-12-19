@@ -342,7 +342,7 @@ function MergeRequestsForm({ isOpen, onClose, requests, onMergeComplete }: Merge
           <button
             type="button"
             onClick={onClose}
-            className="border-border hover:bg-muted rounded-lg border px-4 py-2 text-sm font-medium transition-colors"
+            className={BUTTON_LOOK.plainOutlineSmMergeRequests}
           >
             Cancel
           </button>

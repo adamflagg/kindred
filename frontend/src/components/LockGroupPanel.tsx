@@ -23,6 +23,7 @@ import type {
 
 import type { Camper } from '../types/app-types'
 import { isAgSession } from '../utils/sessionTypePredicates'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { askConfirm } from '../kit/confirm'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
 import { KIT_CAPTION_LOOKS } from '../kit/captionLooks'
@@ -211,7 +212,7 @@ function AddMemberPicker({
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm"
+        className={BUTTON_LOOK.mutedTextSm}
         aria-haspopup="listbox"
         aria-expanded={open}
       >
@@ -596,7 +597,7 @@ function LockGroupPanel({
               Keep campers together during assignments
             </p>
           </div>
-          <button onClick={handleClose} className="hover:bg-muted rounded-md p-2 transition-colors">
+          <button onClick={handleClose} className={BUTTON_LOOK.plainIconMd}>
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -674,7 +675,7 @@ function LockGroupPanel({
                       <div className="flex items-center justify-between">
                         <button
                           type="button"
-                          className="hover:bg-muted/50 -m-1 flex flex-1 items-center gap-3 rounded p-1 text-left"
+                          className={`${BUTTON_LOOK.foldRowIconXs} -m-1 flex-1`}
                           aria-expanded={isExpanded}
                           onClick={() => {
                             setExpandedGroupId(isExpanded ? null : group.id)
@@ -707,7 +708,7 @@ function LockGroupPanel({
                                 deleteGroupMutation.mutate(group.id)
                               }
                             }}
-                            className="hover:bg-muted rounded p-1"
+                            className={BUTTON_LOOK.quietIconXs}
                             title="Delete group"
                             aria-label="Delete group"
                           >
@@ -822,7 +823,7 @@ function LockGroupPanel({
                                     </div>
                                     <button
                                       onClick={() => removeMemberMutation.mutate(member.id)}
-                                      className="hover:bg-muted flex-shrink-0 rounded p-1"
+                                      className={`${BUTTON_LOOK.quietIconXs} flex-shrink-0`}
                                       title="Remove from group"
                                     >
                                       <X className="h-3 w-3" />

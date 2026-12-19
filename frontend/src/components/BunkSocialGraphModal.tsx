@@ -20,6 +20,7 @@ import {
   Info,
 } from 'lucide-react'
 import clsx from 'clsx'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { DialogFrame } from '../kit/DialogFrame'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import {
@@ -525,16 +526,12 @@ export default function BunkSocialGraphModal({
           <div className="ml-auto flex items-center gap-2 sm:ml-0">
             <button
               onClick={handleExport}
-              className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2.5 transition-colors sm:p-2"
+              className={BUTTON_LOOK.graphHeadIcon}
               title="Download as PNG"
             >
               <Download className="h-5 w-5" />
             </button>
-            <button
-              onClick={onClose}
-              className="hover:bg-forest-50/50 dark:hover:bg-forest-950/30 active:bg-forest-100 dark:active:bg-forest-900/40 touch-manipulation rounded-xl p-2.5 transition-colors sm:p-2"
-              title="Close"
-            >
+            <button onClick={onClose} className={BUTTON_LOOK.graphHeadIcon} title="Close">
               <X className="h-5 w-5" />
             </button>
           </div>
@@ -660,30 +657,26 @@ export default function BunkSocialGraphModal({
                         legend toggle stays mobile-only since the legend is
                         always rendered on desktop. */}
                 <div className="absolute top-2 right-2 flex flex-col gap-2">
-                  <button
-                    onClick={handleZoomIn}
-                    className="bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm"
-                    title="Zoom in"
-                  >
+                  <button onClick={handleZoomIn} className={BUTTON_LOOK.graphZoom} title="Zoom in">
                     <ZoomIn className="h-5 w-5" />
                   </button>
                   <button
                     onClick={handleZoomOut}
-                    className="bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm"
+                    className={BUTTON_LOOK.graphZoom}
                     title="Zoom out"
                   >
                     <ZoomOut className="h-5 w-5" />
                   </button>
                   <button
                     onClick={handleFit}
-                    className="bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm"
+                    className={BUTTON_LOOK.graphZoom}
                     title="Fit to screen"
                   >
                     <Maximize2 className="h-5 w-5" />
                   </button>
                   <button
                     onClick={() => setShowLegend(!showLegend)}
-                    className="bg-card/95 shadow-lodge-sm touch-manipulation rounded-xl p-2 backdrop-blur-sm sm:hidden"
+                    className={BUTTON_LOOK.graphZoomSmHidden}
                     title="Toggle legend"
                   >
                     <Info className="h-5 w-5" />

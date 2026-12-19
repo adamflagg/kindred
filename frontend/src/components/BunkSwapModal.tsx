@@ -93,11 +93,7 @@ export default function BunkSwapModal({
       )}
 
       <div className="mt-4 flex justify-between">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="border-border hover:bg-muted/50 rounded-lg border px-4 py-2 text-sm font-medium"
-        >
+        <button type="button" onClick={onCancel} className={BUTTON_LOOK.plainOutlineSm}>
           Cancel
         </button>
         <button

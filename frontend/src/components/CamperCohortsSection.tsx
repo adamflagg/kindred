@@ -15,6 +15,7 @@ import { useCohortBunkAssignments } from '../hooks/useCohortBunkAssignments'
 import { useCohortRequestRelations } from '../hooks/useCohortRequestRelations'
 import { useRetainedDialog } from '../hooks/useRetainedDialog'
 import { CohortDrillDownModal, type CohortKind } from './CohortDrillDownModal'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 const KINDS: CohortKind[] = ['school', 'congregation', 'city']
 
@@ -93,7 +94,7 @@ export function CamperCohortsSection({
               key={row.kind}
               type="button"
               onClick={() => drill.open(row.kind)}
-              className="text-muted-foreground hover:bg-muted/50 hover:text-foreground flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-xs transition-colors"
+              className={`${BUTTON_LOOK.mutedTextXs} w-full`}
               data-testid="cohort-row"
               data-cohort-kind={row.kind}
             >

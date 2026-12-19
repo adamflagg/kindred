@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { BunkRequestRow } from './BunkRequestRow'
 import { AllCamperRequestsModal } from './AllCamperRequestsModal'
 import { queryKeys } from '../utils/queryKeys'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { Chip } from '../kit/Chip'
 import type { BunkRequestsResponse, PersonsResponse } from '../types/pocketbase-types'
 import { ErrorPanel, LoadingBlock, StateLine } from '../kit/States'
@@ -143,7 +144,7 @@ export function CamperRequestSummary({
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className="bg-forest-50 text-forest-600 border-forest-300/40 hover:bg-forest-100 dark:bg-forest-900/30 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition"
+          className={BUTTON_LOOK.forestOutlineXs}
           aria-label="Manage this camper's requests"
         >
           Manage this camper's requests

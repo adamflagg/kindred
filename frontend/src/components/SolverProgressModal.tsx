@@ -323,20 +323,12 @@ export default function SolverProgressModal({
         </div>
         <div className="flex items-center gap-1">
           {onMinimize && isInProgress && (
-            <button
-              onClick={onMinimize}
-              className="hover:bg-muted/80 rounded-lg p-1.5 transition-colors"
-              aria-label="Minimize"
-            >
+            <button onClick={onMinimize} className={BUTTON_LOOK.plainIconSm} aria-label="Minimize">
               <Minimize2 className="text-muted-foreground h-4 w-4" />
             </button>
           )}
           {!isInProgress && (
-            <button
-              onClick={onClose}
-              className="hover:bg-muted/80 rounded-lg p-1.5 transition-colors"
-              aria-label="Close"
-            >
+            <button onClick={onClose} className={BUTTON_LOOK.plainIconSm} aria-label="Close">
               <X className="text-muted-foreground h-4 w-4" />
             </button>
           )}

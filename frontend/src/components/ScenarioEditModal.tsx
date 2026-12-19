@@ -147,7 +147,7 @@ function ScenarioEditForm({ scenario, onClose, onSave }: ScenarioEditFormProps) 
         <button
           type="button"
           onClick={onClose}
-          className="bg-muted hover:bg-muted/80 flex-1 rounded-lg px-4 py-2 font-medium transition-colors"
+          className={`${BUTTON_LOOK.mutedSoft} flex-1`}
           disabled={isSaving}
         >
           Cancel

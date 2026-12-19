@@ -15,6 +15,7 @@ import type { ChipTone } from '../kit/chipLooks'
 import { TABLE_LOOK } from '../kit/tableLooks'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { Checkbox } from '../kit/Checkbox'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.requestGrid
 
@@ -172,7 +173,7 @@ function RequestRowDesktop({
           onClick={handleExpandRow}
           aria-expanded={isExpanded}
           aria-label={isExpanded ? 'Collapse request details' : 'Expand request details'}
-          className="text-muted-foreground hover:text-foreground hover:bg-muted rounded p-0.5 transition-colors"
+          className={BUTTON_LOOK.mutedIconXxs}
         >
           {isExpanded ? (
             <ChevronDown className="h-3.5 w-3.5" />
@@ -184,7 +185,7 @@ function RequestRowDesktop({
       <div className={LOOK.cellName}>
         <button
           onClick={handleSelectRequester}
-          className="hover:text-primary cursor-pointer truncate text-left font-medium transition-colors hover:underline"
+          className={BUTTON_LOOK.nameLinkCut}
           title="View camper details"
         >
           {requester
@@ -253,7 +254,7 @@ function RequestRowDesktop({
           {hasMultipleSources && (
             <button
               onClick={handleSplit}
-              className="rounded-lg p-1.5 text-amber-600 opacity-80 transition-colors hover:bg-amber-100 hover:opacity-100 dark:text-amber-400 dark:hover:bg-amber-900/30"
+              className={BUTTON_LOOK.amberIconSm}
               title="Split merged request"
             >
               <Scissors className="h-4 w-4" />
@@ -261,14 +262,14 @@ function RequestRowDesktop({
           )}
           <button
             onClick={handleApprove}
-            className="hover:bg-forest-100 dark:hover:bg-forest-900/30 text-forest-600 dark:text-forest-400 rounded-lg p-1.5 opacity-80 transition-colors hover:opacity-100"
+            className={BUTTON_LOOK.forestIconSmRequestRowDesktop}
             title="Approve"
           >
             <CheckCircle className="h-4 w-4" />
           </button>
           <button
             onClick={handleDecline}
-            className="hover:bg-destructive/10 text-destructive rounded-lg p-1.5 opacity-80 transition-colors hover:opacity-100"
+            className={BUTTON_LOOK.dangerIconSmRequestRowDesktop}
             title="Reject"
           >
             <XCircle className="h-4 w-4" />

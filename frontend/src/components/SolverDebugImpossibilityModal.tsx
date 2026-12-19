@@ -265,11 +265,7 @@ export default function SolverDebugImpossibilityModal({
         </div>
       </div>
       <div className="mr-12 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={handleCopyJson}
-          className="rounded border border-stone-300 bg-white px-2.5 py-1 font-sans text-xs hover:bg-stone-50"
-        >
+        <button type="button" onClick={handleCopyJson} className={BUTTON_LOOK.grayOutlineXs}>
           {copyStatus === 'copied'
             ? '✓ Copied'
             : copyStatus === 'failed'

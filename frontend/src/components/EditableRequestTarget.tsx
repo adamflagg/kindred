@@ -6,6 +6,7 @@ import { displayCampMinderAge } from '../utils/age'
 import clsx from 'clsx'
 import { useClickOutside } from '../hooks/useClickOutside'
 import { useSessionCamperPersons } from '../hooks/useSessionCamperPersons'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 import { KIT_FIELD_LOOKS } from '../kit/fieldLooks'
 import { StateLine } from '../kit/States'
 
@@ -306,7 +307,7 @@ export default function EditableRequestTarget({
             e.stopPropagation()
             onViewCamper(currentPersonId)
           }}
-          className="hover:bg-muted flex-shrink-0 rounded p-1 transition-colors"
+          className={`${BUTTON_LOOK.plainIconXs} flex-shrink-0`}
           title="View camper details"
         >
           <ExternalLink className="text-muted-foreground hover:text-primary h-3.5 w-3.5" />
