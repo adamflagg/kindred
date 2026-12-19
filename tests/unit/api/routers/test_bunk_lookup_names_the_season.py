@@ -66,3 +66,20 @@ def test_the_bunk_graph_names_this_seasons_bunk(bunk_graph_client: tuple[TestCli
     filters = _bunk_filters(cols)
     assert filters, "the bunk graph never looked up its bunk"
     assert all(f"year = {YEAR}" in f for f in filters), filters
+
+
+def test_the_ag_bunk_check_reads_this_seasons_bunk() -> None:
+    """The builder's AG-bunk check must filter its bunk lookup to the season being built."""
+    from bunking.graph.social_graph_builder import SocialGraphBuilder
+
+    pb, cols = _collections_by_name()
+    cols["bunk_assignments"] = MagicMock()
+    cols["bunk_assignments"].get_full_list.return_value = []
+    cols["bunks"] = MagicMock()
+    cols["bunks"].get_first_list_item.return_value = MagicMock(name="x", spec=["name"])
+
+    SocialGraphBuilder(pb).build_bunk_graph(YEAR, NEW_BUNK, SESSION)
+
+    filters = _bunk_filters(cols)
+    assert filters, "the AG-bunk check never looked up the bunk"
+    assert all(f"year = {YEAR}" in f for f in filters), filters
