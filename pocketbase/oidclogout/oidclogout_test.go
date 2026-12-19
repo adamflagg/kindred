@@ -617,30 +617,75 @@ func deleteAs(mux http.Handler, method, path, token, body string) *httptest.Resp
 	return rec
 }
 
+// enableBatch turns the batch API on, as pb_migrations/1500000195 does in every
+// real database. The test app's base has it off, where /api/batch refuses
+// every request whatever the guard does.
+func enableBatch(t testing.TB, app core.App) {
+	t.Helper()
+	app.Settings().Batch.Enabled = true
+	app.Settings().Batch.MaxRequests = 10
+	if err := app.Save(app.Settings()); err != nil {
+		t.Fatalf("enable batch: %v", err)
+	}
+}
+
 // A signed-in user must not be able to delete their own sign-in link: the
 // logout looks the user up through it, so without it the logout ends nothing.
 func TestUserCannotDeleteTheirOwnSignInLink(t *testing.T) {
 	f := newFixture(t)
+	enableBatch(t, f.app)
 	id := linkID(t, f.app, f.alice)
 	tok := authToken(t, f.alice)
-
-	rec := deleteAs(f.mux, http.MethodDelete, "/api/collections/_externalAuths/records/"+id, tok, "")
-	if rec.Code != http.StatusForbidden {
-		t.Errorf("direct delete status = %d, want 403 (body %s)", rec.Code, rec.Body)
+	linkKept := func(how string) {
+		t.Helper()
+		if _, err := f.app.FindRecordById(core.CollectionNameExternalAuths, id); err != nil {
+			t.Fatalf("the link is gone after the %s delete: %v", how, err)
+		}
 	}
+
+	// The batch is sent first, so a refusal here is the guard's and not the
+	// side effect of a direct delete that already removed the link.
 	batch := `{"requests":[{"method":"DELETE","url":"/api/collections/_externalAuths/records/` + id + `"}]}`
-	rec = deleteAs(f.mux, http.MethodPost, "/api/batch", tok, batch)
+	rec := deleteAs(f.mux, http.MethodPost, "/api/batch", tok, batch)
 	if rec.Code == http.StatusOK || rec.Code == http.StatusNoContent {
 		t.Errorf("batch delete status = %d, want a refusal (body %s)", rec.Code, rec.Body)
 	}
-	if _, err := f.app.FindRecordById(core.CollectionNameExternalAuths, id); err != nil {
-		t.Fatalf("the link is gone: %v", err)
+	linkKept("batch")
+
+	rec = deleteAs(f.mux, http.MethodDelete, "/api/collections/_externalAuths/records/"+id, tok, "")
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("direct delete status = %d, want 403 (body %s)", rec.Code, rec.Body)
 	}
+	linkKept("direct")
 
 	if rec := logout(f.mux, f.idp.Mint(t, f.idp.Claims("sub-alice", f.clk.Now()))); rec.Code != http.StatusOK {
 		t.Fatalf("logout status = %d", rec.Code)
 	}
 	if got := refreshStatus(f.mux, tok); got != http.StatusUnauthorized {
 		t.Errorf("old token auth-refresh = %d, want 401", got)
+	}
+}
+
+// The guard leaves a superuser able to remove a sign-in link.
+func TestSuperuserCanDeleteASignInLink(t *testing.T) {
+	f := newFixture(t)
+	id := linkID(t, f.app, f.alice)
+	supers, err := f.app.FindCollectionByNameOrId(core.CollectionNameSuperusers)
+	if err != nil {
+		t.Fatalf("find superusers: %v", err)
+	}
+	su := core.NewRecord(supers)
+	su.SetEmail("root@example.com")
+	su.SetPassword("a-long-enough-password")
+	if err := f.app.Save(su); err != nil {
+		t.Fatalf("save superuser: %v", err)
+	}
+
+	rec := deleteAs(f.mux, http.MethodDelete, "/api/collections/_externalAuths/records/"+id, authToken(t, su), "")
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("superuser delete status = %d, want 204 (body %s)", rec.Code, rec.Body)
+	}
+	if _, err := f.app.FindRecordById(core.CollectionNameExternalAuths, id); err == nil {
+		t.Error("the link is still there after a superuser deleted it")
 	}
 }
