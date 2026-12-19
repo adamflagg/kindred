@@ -4,6 +4,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { AuthProvider, useAuth } from './AuthContext'
+import { queryClient } from '../utils/queryClient'
+import type { RecordModel } from 'pocketbase'
+import { act } from '@testing-library/react'
 
 // Type for mocked fetch function - includes mock methods
 import type { Mock } from 'vitest'
@@ -439,6 +442,68 @@ describe('AuthContext', () => {
         // Bypass user should have bypass@local email
         expect(screen.getByTestId('user').textContent).toBe('bypass@local')
       })
+    })
+  })
+
+  describe('client cache across identities', () => {
+    const userA = {
+      id: 'user-a',
+      collectionId: 'users',
+      collectionName: 'users',
+      email: 'a@test.com',
+      created: '',
+      updated: '',
+    }
+    const userB = { ...userA, id: 'user-b', email: 'b@test.com' }
+
+    function LogoutButton() {
+      const { logout } = useAuth()
+      return <button onClick={logout}>out</button>
+    }
+
+    async function mountSignedIn(restored: RecordModel) {
+      ;(globalThis.fetch as MockedFetch).mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ auth_mode: 'production' }),
+      })
+      const lib = await import('../lib/pocketbase')
+      vi.mocked(lib.getCurrentUser).mockReturnValue(restored)
+      vi.mocked(lib.pb.collection).mockReturnValue({
+        authRefresh: vi.fn().mockResolvedValue({ record: restored }),
+      } as unknown as ReturnType<typeof lib.pb.collection>)
+      render(
+        <AuthProvider>
+          <TestConsumer />
+          <LogoutButton />
+        </AuthProvider>
+      )
+      await waitFor(() => expect(screen.getByTestId('user').textContent).toBe(restored['email']))
+      await waitFor(() => expect(lib.onAuthChange).toHaveBeenCalled())
+      const handler = vi.mocked(lib.onAuthChange).mock.calls[0]![0]
+      return handler
+    }
+
+    beforeEach(() => {
+      queryClient.clear()
+      queryClient.setQueryData(['weekend-roster', 1], { note: 'staff only' })
+    })
+
+    it('drops cached data on sign-out', async () => {
+      await mountSignedIn(userA)
+      act(() => screen.getByText('out').click())
+      expect(queryClient.getQueryData(['weekend-roster', 1])).toBeUndefined()
+    })
+
+    it('drops cached data when another tab swaps the stored identity', async () => {
+      const handler = await mountSignedIn(userA)
+      act(() => handler('tok-b', userB))
+      expect(queryClient.getQueryData(['weekend-roster', 1])).toBeUndefined()
+    })
+
+    it('keeps cached data when the same account is re-announced', async () => {
+      const handler = await mountSignedIn(userA)
+      act(() => handler('tok-a2', { ...userA }))
+      expect(queryClient.getQueryData(['weekend-roster', 1])).toBeDefined()
     })
   })
 })

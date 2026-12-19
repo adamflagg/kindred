@@ -10,6 +10,7 @@ import {
   onAuthChange,
   authenticateBypassMode,
 } from '../lib/pocketbase'
+import { queryClient } from '../utils/queryClient'
 
 interface AuthContextType {
   pb: typeof pb
@@ -75,6 +76,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setUser(null)
       return
     }
+    // Fetched data belongs to the account that fetched it. `user` is the provider's own
+    // state (it includes an account restored from storage), and this handler also runs when
+    // another tab of the same origin signs out or in, so compare against it, not against a
+    // remembered earlier call.
+    if ((model?.id ?? null) !== (user?.id ?? null)) queryClient.clear()
     setUser(model)
   })
 
@@ -182,6 +188,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
 
     pbLogout()
+    queryClient.clear()
     setUser(null)
   }
 

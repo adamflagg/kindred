@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/pocketbase/dbx"
+	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/auth"
 )
@@ -72,6 +73,7 @@ func ConfigFromEnv() Config {
 // Register binds the endpoint when the app serves.
 func Register(app core.App, cfg Config) {
 	h := newHandler(cfg)
+	registerLinkGuard(app)
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		// Every method is routed here so a GET answers 405 instead of falling
 		// through to the SPA's index.html.
@@ -81,6 +83,21 @@ func Register(app core.App, cfg Config) {
 			se.Router.Route(m, Path, h.serve)
 		}
 		return se.Next() //nolint:wrapcheck // standard PocketBase hook pattern
+	})
+}
+
+// registerLinkGuard refuses a request to delete a sign-in link unless it comes
+// from a superuser. endSessions finds the user to sign out through that link, so
+// a user who deleted their own (the system collection's rule lets them) would
+// keep every session through a back-channel logout. Kindred has no unlink
+// feature, so nothing legitimate sends this request. Deleting the user row still
+// removes its links: that is a model-level cascade, not a request.
+func registerLinkGuard(app core.App) {
+	app.OnRecordDeleteRequest(core.CollectionNameExternalAuths).BindFunc(func(e *core.RecordRequestEvent) error {
+		if e.HasSuperuserAuth() {
+			return e.Next() //nolint:wrapcheck // standard PocketBase hook pattern
+		}
+		return apis.NewForbiddenError("Sign-in links can't be deleted.", nil)
 	})
 }
 
@@ -150,7 +167,7 @@ func (h *handler) serve(e *core.RequestEvent) error {
 		return e.JSON(http.StatusInternalServerError, body) //nolint:wrapcheck // response write
 	}
 	if userID == "" {
-		slog.Info("Back-channel logout for a subject with no Kindred user: nothing to sign out")
+		slog.Warn("Back-channel logout for a subject with no Kindred user: nothing was signed out")
 	} else {
 		slog.Info("Back-channel logout signed the user out of every session", "user_id", userID)
 	}

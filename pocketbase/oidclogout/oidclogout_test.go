@@ -598,3 +598,49 @@ func TestStorageFailureLetsTheSameTokenBeRetried(t *testing.T) {
 	}
 	assertInvalidRequest(t, logout(f.mux, tok))
 }
+
+func linkID(t testing.TB, app core.App, u *core.Record) string {
+	t.Helper()
+	links, err := app.FindAllExternalAuthsByRecord(u)
+	if err != nil || len(links) != 1 {
+		t.Fatalf("links for %s = %d, err %v; want 1", u.Id, len(links), err)
+	}
+	return links[0].Id
+}
+
+func deleteAs(mux http.Handler, method, path, token, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Authorization", token)
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	return rec
+}
+
+// A signed-in user must not be able to delete their own sign-in link: the
+// logout looks the user up through it, so without it the logout ends nothing.
+func TestUserCannotDeleteTheirOwnSignInLink(t *testing.T) {
+	f := newFixture(t)
+	id := linkID(t, f.app, f.alice)
+	tok := authToken(t, f.alice)
+
+	rec := deleteAs(f.mux, http.MethodDelete, "/api/collections/_externalAuths/records/"+id, tok, "")
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("direct delete status = %d, want 403 (body %s)", rec.Code, rec.Body)
+	}
+	batch := `{"requests":[{"method":"DELETE","url":"/api/collections/_externalAuths/records/` + id + `"}]}`
+	rec = deleteAs(f.mux, http.MethodPost, "/api/batch", tok, batch)
+	if rec.Code == http.StatusOK || rec.Code == http.StatusNoContent {
+		t.Errorf("batch delete status = %d, want a refusal (body %s)", rec.Code, rec.Body)
+	}
+	if _, err := f.app.FindRecordById(core.CollectionNameExternalAuths, id); err != nil {
+		t.Fatalf("the link is gone: %v", err)
+	}
+
+	if rec := logout(f.mux, f.idp.Mint(t, f.idp.Claims("sub-alice", f.clk.Now()))); rec.Code != http.StatusOK {
+		t.Fatalf("logout status = %d", rec.Code)
+	}
+	if got := refreshStatus(f.mux, tok); got != http.StatusUnauthorized {
+		t.Errorf("old token auth-refresh = %d, want 401", got)
+	}
+}

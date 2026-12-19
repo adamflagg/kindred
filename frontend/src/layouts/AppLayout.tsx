@@ -260,7 +260,8 @@ export const AppLayout = () => {
   const handleLogout = () => {
     setIsUserMenuOpen(false)
     logout()
-    void navigate('/login')
+    // Full page load: any other in-memory state goes with the signed-out account.
+    window.location.assign('/login')
   }
 
   const handleProgramSwitch = (program: Program) => {
