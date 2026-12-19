@@ -503,7 +503,7 @@ for c in lodging_assignments_draft lodging_availability \
   done
 done
 
-# The ingest queue (1500000283): the sync writes rows, staff only review them.
+# The ingest queue (1500000284): the sync writes rows, staff only review them.
 # Create is admin-only; a non-admin update may not name a column the sync observed.
 got=$(rule_of lodging_ingest_issues createRule || true)
 [[ "$got" == "$ADMIN_ONLY_RULE" ]] || note "lodging_ingest_issues.createRule is '$got', want admin-only"
