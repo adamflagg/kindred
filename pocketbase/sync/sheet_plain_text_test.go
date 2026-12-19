@@ -15,6 +15,7 @@ import (
 )
 
 func TestPlainSheetValue(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		in   any
@@ -43,12 +44,14 @@ func TestPlainSheetValue(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 			assert.Equal(t, tt.want, plainSheetValue(tt.in))
 		})
 	}
 }
 
 func TestRealSheetsWriter_WriteToSheet_WritesTextAsEntered(t *testing.T) {
+	t.Parallel()
 	var gotBody []byte
 	var gotOption string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -76,6 +79,7 @@ func TestRealSheetsWriter_WriteToSheet_WritesTextAsEntered(t *testing.T) {
 }
 
 func TestRealSheetsWriter_WriteToSheet_KeepsDeliberateFormula(t *testing.T) {
+	t.Parallel()
 	var gotBody []byte
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotBody, _ = io.ReadAll(r.Body)
