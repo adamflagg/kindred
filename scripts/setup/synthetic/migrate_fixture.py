@@ -16,9 +16,17 @@ missing from the fixture's ``_migrations`` table, so every new migration needs t
 migration PRs in flight both rewrite the binary .gz: the second one re-runs this script after
 rebasing, and never hand-merges the binary.
 
+Every refresh also applies ``column_policy``: a table it does not list is emptied, and a column it
+does not classify is blanked and stops the refresh until someone classifies it there.
+
 Usage (from the repo root; needs Go and the gitignored branding config):
     uv run python -m scripts.setup.synthetic.migrate_fixture
 builds PocketBase from this tree into a temp dir. ``--pocketbase <binary>`` skips the build.
+
+    uv run python -m scripts.setup.synthetic.migrate_fixture --rekey
+runs no migration. It gives every person, household and bunk assignment in the committed fixture a
+fresh random fictional id, refakes the names, emails and other values derived from those ids, and
+re-salts the school, city and congregation maps, keeping every row and join. No real data is read.
 """
 
 import argparse
@@ -31,7 +39,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from scripts.setup.synthetic import anonymizer, build_synthetic_db, debrand, scan_leaks, select_subset
+from scripts.setup.synthetic import anonymizer, build_synthetic_db, column_policy, debrand, scan_leaks, select_subset
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_ARTIFACT = _REPO_ROOT / "tests" / "fixtures" / "synthetic_pb" / "data.db.gz"
@@ -77,10 +85,16 @@ def build_pocketbase(dest: Path) -> Path:
     return binary
 
 
-def _leak_problems(db: Path, camp_tokens: list[str]) -> list[str]:
-    """The builder's artifact-side leak gate. A migration can seed a row or add brand wording to a
-    table this script does not empty, and the builder's anonymizer and de-brander do not run here."""
-    problems = [str(v) for v in scan_leaks.scan(str(db), camp_tokens=camp_tokens)]
+def _leak_problems(db: Path, camp_tokens: list[str], source_people_ids: frozenset[int] = frozenset()) -> list[str]:
+    """The builder's artifact-side leak gate, plus the column policy. A migration can seed a row or add
+    brand wording to a table this script does not empty, and the builder's anonymizer and de-brander do
+    not run here. ``source_people_ids`` (a re-key) also fails any id the fixture held before."""
+    problems = [str(v) for v in scan_leaks.scan(str(db), camp_tokens=camp_tokens, source_people_ids=source_people_ids)]
+    conn = sqlite3.connect(db)
+    try:
+        problems.extend(str(v) for v in scan_leaks.policy_violations(conn))
+    finally:
+        conn.close()
     problems.extend(f"[system] {p}" for p in build_synthetic_db._system_table_violations(db, camp_tokens))
     return problems
 
@@ -121,12 +135,23 @@ def _migrate_in(work: Path, artifact: Path, pocketbase: Path, camp_tokens: list[
     build_synthetic_db._scrub_params(conn)
     build_synthetic_db._scrub_auth_collection_options(conn)
     build_synthetic_db._strip_brand_schema_columns(conn)
+    unclassified = column_policy.apply_policy(conn)
     conn.commit()
     conn.close()
+    if unclassified:
+        message = build_synthetic_db.unclassified_message([f"{t}.{c}" for t, c in unclassified])
+        print(f"ERROR: {message}", file=sys.stderr)
+        return 1
     # Session ids and budget figures: a migration may seed a session-keyed row, and the fixture was first
     # built before the builder made these fictional. Both passes are idempotent.
     debrand.remap_session_ids(str(db))
     debrand.fictionalize_session_budgets(str(db))
+    return _compact_gate_and_write(db, artifact, camp_tokens)
+
+
+def _compact_gate_and_write(
+    db: Path, artifact: Path, camp_tokens: list[str], source_people_ids: frozenset[int] = frozenset()
+) -> int:
     conn = sqlite3.connect(db)
     conn.execute("VACUUM")
     conn.execute("PRAGMA journal_mode=WAL")
@@ -137,7 +162,7 @@ def _migrate_in(work: Path, artifact: Path, pocketbase: Path, camp_tokens: list[
         if sib.exists():
             sib.unlink()
 
-    problems = _leak_problems(db, camp_tokens)
+    problems = _leak_problems(db, camp_tokens, source_people_ids)
     if problems:
         print("\nLEAK SCAN FAILED - refusing to write the artifact.", file=sys.stderr)
         for problem in problems[:50]:
@@ -161,6 +186,29 @@ def _migrate_in(work: Path, artifact: Path, pocketbase: Path, camp_tokens: list[
     return 0
 
 
+def rekey(artifact: Path, branding: Path = build_synthetic_db.DEFAULT_BRANDING) -> int:
+    """Give the committed fixture fresh fictional people ids and freshly salted fake values, in place
+    (``build_synthetic_db.sanitize``), and refuse to write if any id it held before survives."""
+    try:
+        _, camp_tokens = build_synthetic_db._camp_scrub_config(branding)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    work = Path(tempfile.mkdtemp(prefix="synthetic-rekey-"))
+    try:
+        db = work / "data.db"
+        with gzip.open(artifact, "rb") as fin, open(db, "wb") as fout:
+            shutil.copyfileobj(fin, fout)
+        before = scan_leaks.read_people_ids(str(db))
+        unclassified = build_synthetic_db.sanitize(db)
+        if unclassified:
+            print(f"ERROR: {build_synthetic_db.unclassified_message(unclassified)}", file=sys.stderr)
+            return 1
+        return _compact_gate_and_write(db, artifact, camp_tokens, before)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Run pending migrations on the committed synthetic fixture.")
     p.add_argument(
@@ -171,7 +219,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--artifact", type=Path, default=DEFAULT_ARTIFACT)
     p.add_argument("--branding", type=Path, default=build_synthetic_db.DEFAULT_BRANDING)
+    p.add_argument(
+        "--rekey",
+        action="store_true",
+        help="run no migration; give every person, household and bunk assignment a fresh fictional id",
+    )
     args = p.parse_args(argv)
+    if args.rekey:
+        return rekey(args.artifact, args.branding)
     if args.pocketbase is not None:
         return migrate(args.artifact, args.pocketbase, args.branding)
     with tempfile.TemporaryDirectory(prefix="synthetic-pb-bin-") as bin_dir:

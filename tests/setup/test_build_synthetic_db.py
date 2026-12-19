@@ -459,9 +459,9 @@ def test_scrub_rotates_a_token_secret_under_a_key_it_does_not_know(build_mod, tm
 
 
 def test_scrub_is_deterministic_across_builds(build_mod, tmp_path):
-    """The rest of the pipeline is seeded, so two builds from the same source give
-    the same artifact. Rotated secrets must not break that: they derive from the
-    fixed seed, which is safe because the fixture publishes them either way."""
+    """Rotated secrets derive from the fixed seed, which is safe because the fixture
+    publishes them either way. (The people ids and the school/city salt, by contrast,
+    are drawn per build on purpose: see column_policy and anonymizer.)"""
     results = []
     for i in range(2):
         conn = sqlite3.connect(tmp_path / f"scratch{i}.db")
@@ -470,3 +470,114 @@ def test_scrub_is_deterministic_across_builds(build_mod, tmp_path):
         results.append(_auth_options_by_name(conn))
         conn.close()
     assert results[0] == results[1]
+
+
+# ---------------------------------------------------------------------------
+# CampMinder people ids and the column policy (allowlist)
+# ---------------------------------------------------------------------------
+
+
+def _source_people_ids(db: Path) -> set[int]:
+    conn = sqlite3.connect(db)
+    ids = {int(v) for (v,) in conn.execute("SELECT cm_id FROM persons UNION SELECT household_id FROM persons") if v}
+    ids |= {int(v) for (v,) in conn.execute("SELECT cm_id FROM households") if v}
+    conn.close()
+    return ids
+
+
+def _add_unlisted_tables(db: Path) -> None:
+    """A sync log and an audit log, each naming a person in free text: neither table is on the
+    builder's policy, so neither may reach the artifact."""
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE sync_runs (id TEXT PRIMARY KEY, error TEXT)")
+    conn.execute("INSERT INTO sync_runs VALUES ('r1', 'household of Emma Johnson at 12 Oak Lane failed')")
+    conn.execute("CREATE TABLE admin_audit_log (id TEXT PRIMARY KEY, actor_name TEXT, ip TEXT)")
+    conn.execute("INSERT INTO admin_audit_log VALUES ('l1', 'Riley Sam', '198.51.100.23')")
+    conn.commit()
+    conn.close()
+
+
+def test_build_gives_people_fictional_ids_that_still_join(build_mod, tmp_path):
+    """No person or household id in the artifact equals one in the source DB, and every attendee
+    still names its person's id and every person its household's id."""
+    real_db = tmp_path / "fake_real_data.db"
+    _make_lodging_fixture_db(real_db)
+    source_ids = _source_people_ids(real_db)
+    branding = _write_branding(tmp_path / "branding.local.json", {"camp_name": "Camp Wildwood"})
+    out = tmp_path / "out" / "data.db.gz"
+    assert build_mod.build(real_db, out, branding) == 0
+
+    conn = _read_gzipped_sqlite(out, tmp_path / "artifact.db")
+    try:
+        persons = conn.execute("SELECT id, cm_id, household_id FROM persons").fetchall()
+        households = {int(cm) for (cm,) in conn.execute("SELECT cm_id FROM households")}
+        attendees = conn.execute("SELECT person, person_id FROM attendees").fetchall()
+    finally:
+        conn.close()
+    assert persons, "the pipeline must keep some persons for this test to mean anything"
+    artifact_ids = {int(cm) for _, cm, _ in persons} | {int(hh) for _, _, hh in persons} | households
+    artifact_ids |= {int(pid) for _, pid in attendees}
+    assert not (artifact_ids - {0}) & source_ids, "an artifact id equals a source id"
+    person_cm = {pb: cm for pb, cm, _ in persons}
+    assert all(person_cm[pb] == pid for pb, pid in attendees)
+    assert {int(hh) for _, _, hh in persons if hh} <= households
+
+
+def test_build_empties_tables_its_policy_does_not_list(build_mod, tmp_path):
+    real_db = tmp_path / "fake_real_data.db"
+    _make_lodging_fixture_db(real_db)
+    _add_unlisted_tables(real_db)
+    branding = _write_branding(tmp_path / "branding.local.json", {"camp_name": "Camp Wildwood"})
+    out = tmp_path / "out" / "data.db.gz"
+    assert build_mod.build(real_db, out, branding) == 0
+    conn = _read_gzipped_sqlite(out, tmp_path / "artifact.db")
+    try:
+        for table in ("sync_runs", "admin_audit_log"):
+            (n,) = conn.execute(f"SELECT count(*) FROM [{table}]").fetchone()
+            assert n == 0, f"{table} is on no policy list but kept {n} row(s)"
+    finally:
+        conn.close()
+
+
+def test_build_refuses_a_column_nobody_classified(build_mod, tmp_path, capsys):
+    """A column the policy does not classify is never passed through: the build names it and stops
+    until someone classifies it in column_policy.TABLE_POLICY."""
+    real_db = tmp_path / "fake_real_data.db"
+    _make_lodging_fixture_db(real_db)
+    conn = sqlite3.connect(real_db)
+    conn.execute("ALTER TABLE persons ADD COLUMN invented_new_column TEXT NOT NULL DEFAULT ''")
+    conn.execute("UPDATE persons SET invented_new_column = 'Hillcrest High'")
+    conn.commit()
+    conn.close()
+    branding = _write_branding(tmp_path / "branding.local.json", {"camp_name": "Camp Wildwood"})
+    out = tmp_path / "out" / "data.db.gz"
+    assert build_mod.build(real_db, out, branding) == 1
+    assert not out.exists()
+    assert "persons.invented_new_column" in capsys.readouterr().err
+
+
+def test_build_fails_when_a_source_people_id_reaches_the_artifact(build_mod, monkeypatch, tmp_path, capsys):
+    """The leak gate compares the artifact's people ids with the source DB's: with the remap
+    disabled, the build refuses to write anything."""
+    policy = importlib.import_module("scripts.setup.synthetic.column_policy")
+    monkeypatch.setattr(policy, "remap_people_ids", lambda conn, rng: 0)
+    real_db = tmp_path / "fake_real_data.db"
+    _make_lodging_fixture_db(real_db)
+    branding = _write_branding(tmp_path / "branding.local.json", {"camp_name": "Camp Wildwood"})
+    out = tmp_path / "out" / "data.db.gz"
+    assert build_mod.build(real_db, out, branding) == 1
+    assert not out.exists()
+    assert "source_id_overlap" in capsys.readouterr().err
+
+
+def test_build_removes_its_scratch_copy_when_the_gate_fails(build_mod, monkeypatch, tmp_path):
+    """The scratch copy of the source DB is deleted on every exit, not only on success."""
+    policy = importlib.import_module("scripts.setup.synthetic.column_policy")
+    monkeypatch.setattr(policy, "remap_people_ids", lambda conn, rng: 0)
+    work = tmp_path / "work"
+    monkeypatch.setattr(build_mod.tempfile, "mkdtemp", lambda prefix="": work.mkdir() or str(work))
+    real_db = tmp_path / "fake_real_data.db"
+    _make_lodging_fixture_db(real_db)
+    branding = _write_branding(tmp_path / "branding.local.json", {"camp_name": "Camp Wildwood"})
+    assert build_mod.build(real_db, tmp_path / "out" / "data.db.gz", branding) == 1
+    assert not work.exists()

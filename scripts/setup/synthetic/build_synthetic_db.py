@@ -7,14 +7,22 @@ Pipeline (never mutates the real DB — copies it via SQLite's backup API):
   3. prune kept tables to the subset; empty the high-risk drop-list tables, every
      lodging_* table (see LODGING_TABLE_PREFIX) and every aid_* table (see AID_TABLE_PREFIX)
   4. clear auth/system tables that carry real emails (users, _superusers, ...)
-  5. anonymize PII (anonymizer); relabel + token-scrub brand language (debrand)
+  5. apply the column policy (column_policy): empty every table it does not list, blank every
+     column it does not keep, and REFUSE if a kept table has a column nobody classified; move
+     every person/household/bunk-assignment id to a random fictional one; anonymize PII
+     (anonymizer, with a per-build secret salt); relabel + token-scrub brand language (debrand)
   6. scrub _params (camp name / SMTP sender), clear every auth collection's OAuth2
      providers and rotate its token signing secrets, and strip brand-token schema columns
   7. VACUUM  <-- critical: physically purges deleted real rows from the file
   8. build-time leak scan (real-value denylist + camp tokens + system-table emptiness +
-     no OAuth2 client secret and no token secret shared with the real DB);
+     no OAuth2 client secret and no token secret shared with the real DB + no person or
+     household id shared with the real DB + the column policy);
      ABORT and write nothing if any violation is found
   9. gzip -> tests/fixtures/synthetic_pb/data.db.gz + MANIFEST.json
+
+The artifact is not reproducible from the source DB, on purpose: the id assignment and the
+salt are drawn per build and never written down, so nothing in the repository maps a fixture row
+back to a real id, school or city.
 
 Usage:
   uv run python -m scripts.setup.synthetic.build_synthetic_db [--real-db PATH] [--out PATH]
@@ -24,6 +32,8 @@ import argparse
 import gzip
 import hashlib
 import json
+import random
+import secrets
 import shutil
 import sqlite3
 import sys
@@ -31,24 +41,13 @@ import tempfile
 from collections.abc import Iterable
 from pathlib import Path
 
-from scripts.setup.synthetic import anonymizer, debrand, fixtures_pools, scan_leaks, select_subset
+from scripts.setup.synthetic import anonymizer, column_policy, debrand, fixtures_pools, scan_leaks, select_subset
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_REAL_DB = _REPO_ROOT / "pocketbase" / "pb_data" / "data.db"
 DEFAULT_OUT = _REPO_ROOT / "tests" / "fixtures" / "synthetic_pb" / "data.db.gz"
 DEFAULT_BRANDING = _REPO_ROOT / "config" / "branding.local.json"
 
-# Tables kept (pruned to the subset). Lookup tables not listed here are kept whole.
-KEEP_WHOLE = (
-    "divisions",
-    "session_groups",
-    "staff_positions",
-    "staff_program_areas",
-    "staff_org_categories",
-    "config",
-    "config_sections",
-    "roles",
-)
 # Auth/system tables that carry real emails/credentials -> emptied; CI creates its admin.
 AUTH_TABLES = (
     "users",
@@ -277,6 +276,37 @@ def _strip_brand_schema_columns(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE staff_applications RENAME COLUMN {old} TO {new}")
 
 
+def sanitize(db_path: Path) -> list[str]:
+    """Apply the column policy, move the people ids to fictional ones and anonymize, in place.
+    Returns ``table.column`` for each column of a kept table the policy does not classify; the
+    caller must refuse to write an artifact while any remain (they are blanked meanwhile).
+
+    The id assignment comes from the OS's random source and the school/city/congregation salt
+    is drawn here; neither is returned, logged or stored."""
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.execute("PRAGMA foreign_keys=OFF")
+        unclassified = column_policy.apply_policy(conn)
+        if unclassified:
+            conn.commit()
+            return [f"{t}.{c}" for t, c in unclassified]
+        column_policy.remap_people_ids(conn, random.SystemRandom())
+        conn.commit()
+    finally:
+        conn.close()
+    anonymizer.anonymize_db(str(db_path), value_salt=secrets.token_hex(32))
+    return []
+
+
+def unclassified_message(columns: list[str]) -> str:
+    listing = "\n".join(f"  - {c}" for c in columns)
+    return (
+        "these columns have no disposition in scripts/setup/synthetic/column_policy.py TABLE_POLICY:\n"
+        f"{listing}\n"
+        "Classify each (KEEP, BLANK, FAKE or a people-id kind) and run again. Until then nothing is written."
+    )
+
+
 def _logical_dump_sha(db_path: Path) -> str:
     conn = sqlite3.connect(db_path)
     try:
@@ -337,6 +367,14 @@ def _system_table_violations(
     return problems
 
 
+def _policy_violations(db_path: Path) -> list[scan_leaks.Violation]:
+    conn = sqlite3.connect(db_path)
+    try:
+        return scan_leaks.policy_violations(conn)
+    finally:
+        conn.close()
+
+
 def build(real_db: Path, out: Path, branding: Path) -> int:
     if not real_db.is_file():
         print(f"ERROR: real DB not found: {real_db}", file=sys.stderr)
@@ -351,6 +389,16 @@ def build(real_db: Path, out: Path, branding: Path) -> int:
         return 2
 
     work = Path(tempfile.mkdtemp(prefix="synthetic-seed-"))
+    try:
+        return _build_in(work, real_db, out, camp_replacements, camp_tokens)
+    finally:
+        # The scratch copy holds the source DB's data: remove it on every exit.
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def _build_in(
+    work: Path, real_db: Path, out: Path, camp_replacements: list[tuple[str, str]], camp_tokens: list[str]
+) -> int:
     scratch = work / "data.db"
     print(f"[1/9] backing up real DB -> {scratch}")
     _backup_real(real_db, scratch)
@@ -385,8 +433,11 @@ def build(real_db: Path, out: Path, branding: Path) -> int:
     conn.commit()
     conn.close()
 
-    print("[5/9] anonymizing PII")
-    anonymizer.anonymize_db(str(scratch))
+    print("[5/9] column policy, fictional people ids, anonymizing PII")
+    unclassified = sanitize(scratch)
+    if unclassified:
+        print(f"ERROR: {unclassified_message(unclassified)}", file=sys.stderr)
+        return 1
     print("[5/9] de-branding (relabel + token scrub)")
     debrand.relabel_db(str(scratch))
     debrand.remap_session_ids(str(scratch))
@@ -430,7 +481,9 @@ def build(real_db: Path, out: Path, branding: Path) -> int:
         denylist=list(deny_tokens),
         camp_tokens=camp_tokens,
         source_token_secrets=source_token_secrets,
+        source_people_ids=scan_leaks.read_people_ids(str(real_db)),
     )
+    violations.extend(_policy_violations(scratch))
     sys_problems = _system_table_violations(scratch, camp_tokens, source_token_secrets)
     if violations or sys_problems:
         print("\nLEAK SCAN FAILED — refusing to write artifact.", file=sys.stderr)
@@ -454,7 +507,6 @@ def build(real_db: Path, out: Path, branding: Path) -> int:
         "artifact_bytes": out.stat().st_size,
     }
     out.with_name("MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    shutil.rmtree(work, ignore_errors=True)
 
     nonzero = {t: n for t, n in counts.items() if n}
     print(f"\nOK — wrote {out} ({out.stat().st_size / 1024:.0f} KB)")

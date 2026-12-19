@@ -57,7 +57,7 @@ CD's metrics suites read the committed synthetic fixture (`tests/fixtures/synthe
 uv run python -m scripts.setup.synthetic.migrate_fixture   # builds PocketBase from this tree, migrates, scrubs, leak-gates
 ```
 
-and commit `tests/fixtures/synthetic_pb/data.db.gz` and `MANIFEST.json` with it. **Two migration PRs in flight both rewrite the binary `.gz`**: the second to merge must rebase and re-run the script, never hand-merge the binary.
+and commit `tests/fixtures/synthetic_pb/data.db.gz` and `MANIFEST.json` with it. **A migration that adds a column to a table the fixture keeps (persons, households, attendees, camp_sessions, ...) must classify it** in `scripts/setup/synthetic/column_policy.py` `TABLE_POLICY` (`KEEP`, `BLANK`, `FAKE` or a people-id kind): until then the script blanks it and refuses to write, and a new table stays empty in the fixture unless it is listed there. **Two migration PRs in flight both rewrite the binary `.gz`**: the second to merge must rebase and re-run the script, never hand-merge the binary.
 
 **Consolidating a table's migrations needs no fixture refresh, provided the merged CREATE keeps its exact filename** (the consolidate-migrations invariant). The fixture already lists that name, so the pin passes and `migrate up` skips it, as prod does. Rows for the deleted absorbed files linger in the fixture until the next refresh, where `migrate_fixture.py` runs `migrate history-sync`, the same step prod runs on boot. If the pin flags a CREATE filename after a consolidation, the file was renamed: restore the name. Do not refresh, since `migrate up` would fail with a table-already-exists error, exactly as prod's boot would.
 
