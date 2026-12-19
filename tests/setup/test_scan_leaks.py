@@ -741,7 +741,7 @@ def _make_policy_db(path: Path) -> None:
     )
     conn.execute("CREATE TABLE sync_runs (id TEXT PRIMARY KEY, error TEXT NOT NULL DEFAULT '')")
     conn.execute(
-        "INSERT INTO persons VALUES ('p1', ?, ?, 'F', '')",
+        "INSERT INTO persons VALUES ('synth0000000001', ?, ?, 'F', '')",
         (FICTIONAL_PERSON, FICTIONAL_HOUSEHOLD),
     )
     conn.commit()
@@ -790,6 +790,32 @@ def test_policy_gate_flags_a_people_id_outside_its_fictional_band(tmp_path, scan
     conn.close()
     assert [(v.category, v.table) for v in violations] == [("real_people_id", "persons")], violations
     assert str(value) not in str(violations[0])
+
+
+def test_policy_gate_flags_a_people_row_whose_record_id_was_not_rekeyed(tmp_path, scan_module):
+    """A PocketBase record id copied from the source DB is a key back to it. Structural: a re-keyed
+    id carries column_policy.RECORD_ID_PREFIX, so --artifact-only mode needs no source DB."""
+    db = tmp_path / "artifact.db"
+    _make_policy_db(db)
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE persons SET id = 'abcdefghij12345'")
+    violations = scan_module.policy_violations(conn)
+    conn.close()
+    assert [(v.category, v.table) for v in violations] == [("real_record_id", "persons")], violations
+    assert "abcdefghij12345" not in str(violations[0])
+
+
+def test_policy_gate_flags_a_people_row_whose_created_time_was_kept(tmp_path, scan_module):
+    """The creation time of a source row is a key back to it too; re-keyed rows carry one fixed time."""
+    db = tmp_path / "artifact.db"
+    _make_policy_db(db)
+    conn = sqlite3.connect(db)
+    conn.execute("ALTER TABLE persons ADD COLUMN created TEXT NOT NULL DEFAULT ''")
+    conn.execute("UPDATE persons SET created = '2024-03-05 17:42:11.318Z'")
+    violations = scan_module.policy_violations(conn)
+    conn.close()
+    assert [(v.category, v.table) for v in violations] == [("real_record_time", "persons")], violations
+    assert "17:42" not in str(violations[0])
 
 
 def test_policy_gate_flags_a_value_left_in_a_column_classified_blank(tmp_path, scan_module):

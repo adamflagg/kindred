@@ -9,7 +9,8 @@ Pipeline (never mutates the real DB — copies it via SQLite's backup API):
   4. clear auth/system tables that carry real emails (users, _superusers, ...)
   5. apply the column policy (column_policy): empty every table it does not list, blank every
      column it does not keep, and REFUSE if a kept table has a column nobody classified; move
-     every person/household/bunk-assignment id to a random fictional one; anonymize PII
+     every person/household/bunk-assignment id to a random fictional one, and give those rows fresh
+     PocketBase record ids and one fixed created/updated time; anonymize PII
      (anonymizer, with a per-build secret salt); relabel + token-scrub brand language (debrand)
   6. scrub _params (camp name / SMTP sender), clear every auth collection's OAuth2
      providers and rotate its token signing secrets, and strip brand-token schema columns
@@ -290,7 +291,9 @@ def sanitize(db_path: Path) -> list[str]:
         if unclassified:
             conn.commit()
             return [f"{t}.{c}" for t, c in unclassified]
-        column_policy.remap_people_ids(conn, random.SystemRandom())
+        rng = random.SystemRandom()
+        column_policy.remap_people_ids(conn, rng)
+        column_policy.remap_record_ids(conn, rng)
         conn.commit()
     finally:
         conn.close()

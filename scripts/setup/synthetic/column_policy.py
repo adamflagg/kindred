@@ -14,7 +14,9 @@ Dispositions:
 
 - ``KEEP``: copied as is. Camp structure (sessions, cabins, divisions, config), status codes,
   PocketBase record ids and timestamps, and the attributes the metrics suites count by (gender,
-  grade, years at camp, enrolment dates).
+  grade, years at camp, enrolment dates). The record ids and times of the people tables
+  (``PEOPLE_TABLES``) are the exception: ``remap_record_ids`` replaces them, since a source
+  row's record id or creation time is a key back to that row.
 - ``BLANK``: reset to the column's declared default.
 - ``FAKE``: rewritten by the anonymizer (``anonymizer.PERSONS_SPEC`` / ``HOUSEHOLDS_SPEC``).
 - ``PERSON_ID`` / ``HOUSEHOLD_ID`` / ``ASSIGNMENT_ID``: a CampMinder id that points at a person,
@@ -26,8 +28,10 @@ Dispositions:
 PocketBase's own ``_``-prefixed tables are outside this policy; the builder scrubs them itself.
 """
 
+import json
 import random
 import sqlite3
+import string
 
 KEEP = "keep"
 BLANK = "blank"
@@ -43,6 +47,13 @@ ID_BANDS: dict[str, int] = {
     ASSIGNMENT_ID: 930_000_000,
 }
 ID_BAND_SIZE = 10_000_000
+
+# Re-keyed PocketBase record ids start with this, so scan_leaks can tell one from a copied id with
+# no source DB. PocketBase record ids are 15 characters of [a-z0-9].
+RECORD_ID_PREFIX = "synth"
+RECORD_ID_LENGTH = 15
+# The created/updated time every re-keyed row carries (PocketBase's own format).
+FIXED_RECORD_TIME = "2026-01-01 00:00:00.000Z"
 
 
 def _keep(*columns: str) -> dict[str, str]:
@@ -201,6 +212,12 @@ TABLE_POLICY: dict[str, dict[str, str]] = {
 
 ID_KINDS = frozenset(ID_BANDS)
 
+# The tables whose rows are people (each has a people-id column): their record ids and times are
+# re-keyed by remap_record_ids.
+PEOPLE_TABLES: tuple[str, ...] = tuple(
+    sorted(t for t, cols in TABLE_POLICY.items() if any(kind in ID_KINDS for kind in cols.values()))
+)
+
 
 def data_tables(conn: sqlite3.Connection) -> list[str]:
     """Every table except SQLite's own and PocketBase's ``_``-prefixed system tables."""
@@ -299,4 +316,65 @@ def remap_people_ids(conn: sqlite3.Connection, rng: random.Random) -> int:
             )
         conn.execute("DROP TABLE temp.people_id_map")
         moved += len(values)
+    return moved
+
+
+def _relation_columns(conn: sqlite3.Connection) -> list[tuple[str, str, str]]:
+    """(table, column, target table) for every relation field PocketBase's schema declares."""
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='_collections'").fetchone():
+        raise ValueError("no _collections table: cannot tell which columns point at a re-keyed row")
+    names = dict(conn.execute("SELECT id, name FROM _collections"))
+    out: list[tuple[str, str, str]] = []
+    for table, fields in conn.execute("SELECT name, fields FROM _collections"):
+        for field in json.loads(fields or "[]"):
+            if field.get("type") == "relation" and field.get("collectionId") in names:
+                out.append((table, field["name"], names[field["collectionId"]]))
+    return out
+
+
+def _fresh_record_id(rng: random.Random, taken: set[str]) -> str:
+    alphabet = string.ascii_lowercase + string.digits
+    while True:
+        new = RECORD_ID_PREFIX + "".join(rng.choice(alphabet) for _ in range(RECORD_ID_LENGTH - len(RECORD_ID_PREFIX)))
+        if new not in taken:
+            taken.add(new)
+            return new
+
+
+def remap_record_ids(conn: sqlite3.Connection, rng: random.Random) -> int:
+    """Give every row of ``PEOPLE_TABLES`` a fresh random PocketBase record id (``RECORD_ID_PREFIX``
+    plus random characters) and the created/updated time ``FIXED_RECORD_TIME``, and rewrite every
+    relation that points at one, single- or multi-valued, in any table. Relations are read from
+    ``_collections``; without it this refuses rather than guess. Returns the number of rows moved."""
+    present = set(data_tables(conn))
+    relations = _relation_columns(conn)
+    moved = 0
+    for table in PEOPLE_TABLES:
+        if table not in present:
+            continue
+        old_ids = [i for (i,) in conn.execute(f"SELECT id FROM [{table}]")]
+        taken = set(old_ids)
+        mapping = {old: _fresh_record_id(rng, taken) for old in old_ids}
+        cols = {c for c, _ in columns_with_defaults(conn, table)}
+        stamps = [c for c in ("created", "updated") if c in cols]
+        sets = ", ".join(["[id] = ?", *(f"[{c}] = ?" for c in stamps)])
+        conn.executemany(
+            f"UPDATE [{table}] SET {sets} WHERE [id] = ?",
+            [(new, *([FIXED_RECORD_TIME] * len(stamps)), old) for old, new in mapping.items()],
+        )
+        for source, col, target in relations:
+            if target != table or source not in present:
+                continue
+            if col not in {c for c, _ in columns_with_defaults(conn, source)}:
+                continue
+            updates: list[tuple[str, int]] = []
+            for rowid, value in conn.execute(f"SELECT rowid, [{col}] FROM [{source}] WHERE [{col}] != ''"):
+                if isinstance(value, str) and value.startswith("["):
+                    new_value = json.dumps([mapping.get(v, v) for v in json.loads(value)], separators=(",", ":"))
+                else:
+                    new_value = mapping.get(value, value)
+                if new_value != value:
+                    updates.append((new_value, rowid))
+            conn.executemany(f"UPDATE [{source}] SET [{col}] = ? WHERE rowid = ?", updates)
+        moved += len(mapping)
     return moved

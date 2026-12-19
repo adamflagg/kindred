@@ -166,8 +166,27 @@ def _make_lodging_fixture_db(path: Path) -> None:
     cur.execute("CREATE TABLE financial_transactions (id TEXT PRIMARY KEY, amount NUMERIC)")
     cur.execute("INSERT INTO financial_transactions VALUES ('f1', 42)")
 
+    _add_relation_schema(conn)
     conn.commit()
     conn.close()
+
+
+def _add_relation_schema(conn: sqlite3.Connection) -> None:
+    """PocketBase's ``_collections`` rows that declare the people tables' relations: the builder
+    reads them to move a relation along with the record id it points at."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS _collections "
+        "(id TEXT PRIMARY KEY, name TEXT, type TEXT, options JSON DEFAULT '{}', fields JSON DEFAULT '[]')"
+    )
+    person = {"name": "person", "type": "relation", "collectionId": "r_persons", "maxSelect": 1}
+    conn.executemany(
+        "INSERT INTO _collections (id, name, type, fields) VALUES (?, ?, 'base', ?)",
+        [
+            ("r_persons", "persons", "[]"),
+            ("r_households", "households", "[]"),
+            ("r_attendees", "attendees", json.dumps([person])),
+        ],
+    )
 
 
 def _read_gzipped_sqlite(gz_path: Path, dest: Path) -> sqlite3.Connection:
@@ -327,7 +346,10 @@ def _source_auth_options(name: str, *, with_oauth: bool) -> dict[str, object]:
 def _add_collections_table(conn: sqlite3.Connection) -> None:
     """A PB-like ``_collections`` table: users (OIDC configured), _superusers, and a
     base collection whose options must pass through untouched."""
-    conn.execute("CREATE TABLE _collections (id TEXT PRIMARY KEY, name TEXT, type TEXT, options JSON)")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS _collections "
+        "(id TEXT PRIMARY KEY, name TEXT, type TEXT, options JSON DEFAULT '{}', fields JSON DEFAULT '[]')"
+    )
     conn.executemany(
         "INSERT INTO _collections (id, name, type, options) VALUES (?, ?, ?, ?)",
         [

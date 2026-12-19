@@ -45,7 +45,9 @@ Scans every data-table cell of a SQLite artifact and asserts the ABSENCE of leak
 ``policy_violations`` holds the artifact to ``column_policy`` and runs in every mode:
 ``unclassified_table`` (rows in a data table the policy does not list), ``unclassified_column``
 (a value in a column the policy does not classify), ``unblanked_column`` (a value in a column it
-classifies ``BLANK``), and ``real_people_id`` (a people id outside its fictional band). The builder, ``migrate_fixture`` and this module's CLI all run it; ``scan``
+classifies ``BLANK``), ``real_people_id`` (a people id outside its fictional band), and
+``real_record_id`` / ``real_record_time`` (a people row whose PocketBase record id lacks
+``column_policy.RECORD_ID_PREFIX``, or whose creation time is not ``FIXED_RECORD_TIME``). The builder, ``migrate_fixture`` and this module's CLI all run it; ``scan``
 itself does not, so its cell checks stay usable on tables outside the policy.
 
 The denylist/email/phone/camp scans run over the data tables (``_``-prefixed system
@@ -620,6 +622,22 @@ def policy_violations(conn: sqlite3.Connection) -> list[Violation]:
         ).fetchone()
         if n:
             violations.append(Violation("real_people_id", table, f"{col}: {n} id(s) outside the fictional band"))
+    present = set(column_policy.data_tables(conn))
+    prefix = column_policy.RECORD_ID_PREFIX
+    for table in column_policy.PEOPLE_TABLES:
+        if table not in present:
+            continue
+        (n,) = conn.execute(
+            f"SELECT count(*) FROM [{table}] WHERE substr(id, 1, ?) != ?", (len(prefix), prefix)
+        ).fetchone()
+        if n:
+            violations.append(Violation("real_record_id", table, f"id: {n} record id(s) not re-keyed"))
+        if "created" in {c for c, _ in column_policy.columns_with_defaults(conn, table)}:
+            (n,) = conn.execute(
+                f"SELECT count(*) FROM [{table}] WHERE created != ?", (column_policy.FIXED_RECORD_TIME,)
+            ).fetchone()
+            if n:
+                violations.append(Violation("real_record_time", table, f"created: {n} source creation time(s) kept"))
     return violations
 
 

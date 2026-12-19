@@ -10,6 +10,7 @@ Every value here is invented. Pure unit tests: a temp SQLite file, no real DB, n
 
 import gzip
 import importlib
+import json
 import random
 import shutil
 import sqlite3
@@ -242,6 +243,100 @@ def test_remap_differs_between_builds(policy, tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# PocketBase record ids and times of people rows are re-keyed too
+# ---------------------------------------------------------------------------
+
+
+def _add_record_schema(conn: sqlite3.Connection) -> None:
+    """PocketBase's bookkeeping on the people DB: created/updated on every people table, a
+    persons.household relation, a multi-valued relation from an unlisted table, and the
+    ``_collections`` rows that declare each relation's target by collection id."""
+    for table in ("persons", "households", "attendees", "bunk_assignments"):
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN created TEXT NOT NULL DEFAULT ''")
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN updated TEXT NOT NULL DEFAULT ''")
+        conn.execute(f"UPDATE {table} SET created = '2024-03-05 17:42:11.318Z', updated = '2024-06-01 08:00:00.000Z'")
+    conn.execute("ALTER TABLE persons ADD COLUMN household TEXT DEFAULT ''")
+    conn.execute("UPDATE persons SET household = CASE id WHEN 'p3' THEN 'h2' ELSE 'h1' END")
+    conn.execute("CREATE TABLE friend_groups (id TEXT PRIMARY KEY, members JSON DEFAULT '[]')")
+    conn.execute("""INSERT INTO friend_groups VALUES ('g1', '["p1","p3"]')""")
+
+    def rel(name: str, target: str, max_select: int = 1) -> dict[str, object]:
+        return {"name": name, "type": "relation", "collectionId": target, "maxSelect": max_select}
+
+    conn.execute("CREATE TABLE _collections (id TEXT PRIMARY KEY, name TEXT, fields JSON)")
+    conn.executemany(
+        "INSERT INTO _collections VALUES (?, ?, ?)",
+        [
+            ("c_persons", "persons", json.dumps([{"name": "id", "type": "text"}, rel("household", "c_households")])),
+            ("c_households", "households", json.dumps([{"name": "id", "type": "text"}])),
+            ("c_attendees", "attendees", json.dumps([rel("person", "c_persons"), rel("session", "c_sessions")])),
+            ("c_assignments", "bunk_assignments", json.dumps([rel("person", "c_persons")])),
+            ("c_groups", "friend_groups", json.dumps([rel("members", "c_persons", 20)])),
+            ("c_sessions", "camp_sessions", json.dumps([])),
+        ],
+    )
+    conn.commit()
+
+
+def test_record_remap_gives_people_rows_fresh_prefixed_ids_and_every_relation_follows(policy, tmp_path):
+    """The record ids came from the source DB, so each is a key back to it. Every people row gets a
+    fresh one; every relation that points at a re-keyed row follows it, single- or multi-valued."""
+    db = tmp_path / "scratch.db"
+    _make_people_db(db)
+    conn = sqlite3.connect(db)
+    _add_record_schema(conn)
+    old_ids = {i for t in policy.PEOPLE_TABLES for (i,) in conn.execute(f"SELECT id FROM [{t}]")}
+
+    policy.remap_record_ids(conn, random.Random(1))
+
+    new_ids = {i for t in policy.PEOPLE_TABLES for (i,) in conn.execute(f"SELECT id FROM [{t}]")}
+    assert not new_ids & old_ids
+    assert all(i.startswith(policy.RECORD_ID_PREFIX) and len(i) == 15 for i in new_ids)
+    pb_to_cm = dict(conn.execute("SELECT id, cm_id FROM persons"))
+    hh_to_cm = dict(conn.execute("SELECT id, cm_id FROM households"))
+    # Each attendee and assignment still points at the same person; each person at its household.
+    assert sorted((pb_to_cm[p], pid) for p, pid in conn.execute("SELECT person, person_id FROM attendees")) == [
+        (1000001, 1000001),
+        (1000002, 1000002),
+        (1000003, 1000003),
+    ]
+    assert sorted(pb_to_cm[p] for (p,) in conn.execute("SELECT person FROM bunk_assignments")) == [1000001, 1000002]
+    assert sorted((cm, hh_to_cm[h]) for cm, h in conn.execute("SELECT cm_id, household FROM persons")) == [
+        (1000001, 5000001),
+        (1000002, 5000001),
+        (1000003, 5000002),
+    ]
+    ((members,),) = conn.execute("SELECT members FROM friend_groups").fetchall()
+    assert sorted(pb_to_cm[p] for p in json.loads(members)) == [1000001, 1000003]
+    # A relation to a table that is not re-keyed is left alone, and so are that table's ids.
+    assert {s for (s,) in conn.execute("SELECT session FROM attendees")} == {"s1"}
+    assert [g for (g,) in conn.execute("SELECT id FROM friend_groups")] == ["g1"]
+    conn.close()
+
+
+def test_record_remap_sets_one_fixed_time_on_people_rows(policy, tmp_path):
+    db = tmp_path / "scratch.db"
+    _make_people_db(db)
+    conn = sqlite3.connect(db)
+    _add_record_schema(conn)
+    policy.remap_record_ids(conn, random.Random(1))
+    times = {t for table in policy.PEOPLE_TABLES for t in conn.execute(f"SELECT created, updated FROM [{table}]")}
+    conn.close()
+    assert times == {(policy.FIXED_RECORD_TIME, policy.FIXED_RECORD_TIME)}
+
+
+def test_record_remap_refuses_without_the_relation_schema(policy, tmp_path):
+    """Without ``_collections`` it cannot tell which columns point at a re-keyed row, and guessing
+    would silently break joins."""
+    db = tmp_path / "scratch.db"
+    _make_people_db(db)
+    conn = sqlite3.connect(db)
+    with pytest.raises(ValueError, match="_collections"):
+        policy.remap_record_ids(conn, random.Random(1))
+    conn.close()
+
+
+# ---------------------------------------------------------------------------
 # The committed fixture follows the policy
 # ---------------------------------------------------------------------------
 
@@ -275,3 +370,12 @@ def test_committed_fixture_people_ids_are_all_fictional(policy, fixture_conn):
             (band, band + policy.ID_BAND_SIZE),
         ).fetchone()
         assert outside == 0, f"{table}.{column}: {outside} id(s) outside the fictional band"
+
+
+def test_committed_fixture_people_record_ids_and_times_are_all_fictional(policy, fixture_conn):
+    for table in policy.PEOPLE_TABLES:
+        (kept,) = fixture_conn.execute(
+            f"SELECT count(*) FROM [{table}] WHERE substr(id, 1, ?) != ? OR created != ? OR updated != ?",
+            (len(policy.RECORD_ID_PREFIX), policy.RECORD_ID_PREFIX, policy.FIXED_RECORD_TIME, policy.FIXED_RECORD_TIME),
+        ).fetchone()
+        assert kept == 0, f"{table}: {kept} row(s) keep a source record id or time"

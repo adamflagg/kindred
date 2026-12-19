@@ -87,7 +87,7 @@ def _people(db: Path) -> tuple[set[int], list[tuple[str, int, int, str]], list[t
 def test_rekey_gives_the_committed_fixture_new_people_ids_and_keeps_its_joins(tmp_path):
     """Re-keying needs no real data: it moves every person, household and bunk-assignment id of the
     committed fixture to a fresh fictional one, refakes the values derived from them, and keeps
-    every row and join."""
+    every row and join. The PocketBase record ids of those rows are replaced as well."""
     artifact = tmp_path / "data.db.gz"
     shutil.copy(ARTIFACT, artifact)
     before_ids, before_persons, _, _ = _people(_fixture_db(tmp_path))
@@ -106,6 +106,7 @@ def test_rekey_gives_the_committed_fixture_new_people_ids_and_keeps_its_joins(tm
     person_cm = {pb: cm for pb, cm, _, _ in after_persons}
     assert all(person_cm[pb] == pid for pb, pid in attendees)
     assert {int(hh) for _, _, hh, _ in after_persons if hh} <= households
-    # The fake names follow the new ids, so they no longer match the old ones row for row.
-    old_names = {pb: name for pb, _, _, name in before_persons}
-    assert sum(old_names[pb] != name for pb, _, _, name in after_persons) > len(after_persons) // 2
+    # The PocketBase record ids are fresh too, so no row links back to the fixture it replaced.
+    assert not {pb for pb, _, _, _ in after_persons} & {pb for pb, _, _, _ in before_persons}
+    # The fake names follow the new ids, so they are drawn afresh.
+    assert sorted(name for *_, name in after_persons) != sorted(name for *_, name in before_persons)

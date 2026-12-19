@@ -25,7 +25,7 @@ builds PocketBase from this tree into a temp dir. ``--pocketbase <binary>`` skip
 
     uv run python -m scripts.setup.synthetic.migrate_fixture --rekey
 runs no migration. It gives every person, household and bunk assignment in the committed fixture a
-fresh random fictional id, refakes the names, emails and other values derived from those ids, and
+fresh random fictional id and a fresh PocketBase record id (relations follow), refakes the names, emails and other values derived from those ids, and
 re-salts the school, city and congregation maps, keeping every row and join. No real data is read.
 """
 
