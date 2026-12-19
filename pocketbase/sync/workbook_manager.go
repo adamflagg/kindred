@@ -510,7 +510,7 @@ func BuildIndexSheetData(workbooks []WorkbookRecord) [][]any {
 		}
 
 		// Create hyperlink formula for the link column
-		link := fmt.Sprintf(`=HYPERLINK(%q,"Open")`, wb.URL)
+		link := sheetFormula(fmt.Sprintf(`=HYPERLINK(%q,"Open")`, wb.URL))
 
 		data = append(data, []any{
 			yearDisplay,
