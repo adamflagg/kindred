@@ -850,7 +850,8 @@ class GrantsService:
                 "attributed_person_cm_id": p.person_cm_id,
                 "attributed_session_cm_id": p.session_cm_id or 0,
                 "program_family": family,
-                "source_key_override": str(getattr(current, "source_key_override", "") or "") if current else "",
+                # A new row starts in the line's own class; an update never sends this (_PLACEMENT_FIELDS).
+                "source_key_override": "",
                 "source": "staff",
                 # Ruling: an empty placement note is a tick, not an erasure — it keeps whatever
                 # note the override already carried; a non-empty one still replaces it.
