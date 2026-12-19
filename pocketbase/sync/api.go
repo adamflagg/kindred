@@ -613,6 +613,13 @@ func handleProcessRequests(e *core.RequestEvent, scheduler *Scheduler) error {
 	// Parse optional force parameter
 	forceParam := e.Request.URL.Query().Get("force")
 	force := forceParam == boolTrueStr || forceParam == "1"
+	// A forced rebuild deletes and re-reads every answer in scope, undoing staff corrections
+	// on them, so it is an admin act: the checkbox lives behind the admin-only Sync tab, and
+	// the route must hold the same line for a direct call. e.Auth is the view-as stand-in
+	// during a preview, so previewing a non-admin role is refused here too.
+	if force && (e.Auth == nil || !e.Auth.GetBool("is_admin")) {
+		return apis.NewForbiddenError("Only an administrator can force a rebuild of bunk requests.", nil)
+	}
 
 	// Parse optional debug parameter
 	debugParam := e.Request.URL.Query().Get("debug")
@@ -639,7 +646,8 @@ func handleProcessRequests(e *core.RequestEvent, scheduler *Scheduler) error {
 
 	// Mark as running in orchestrator for frontend status tracking, filed under its season
 	orchestrator := scheduler.GetOrchestrator()
-	if err := orchestrator.markSyncRunningForYear("process_requests", processor.Year); err != nil {
+	if err := orchestrator.markSyncRunningOrigin("process_requests",
+		newBatch(triggerManual).forYear(processor.Year).forForced(force)); err != nil {
 		return e.JSON(http.StatusConflict, map[string]any{
 			"error":    err.Error(),
 			"status":   "running",

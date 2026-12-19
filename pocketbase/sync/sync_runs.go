@@ -112,6 +112,9 @@ func (o *Orchestrator) recordSyncRun(completed *Status) {
 	// A dry run computes without writing. Labeled so Manage > Sync can say so and so no
 	// freshness reader (LastRecordedRuns, the aid stale-input checks, FastAPI's) counts it.
 	rec.Set("dry_run", completed.DryRun)
+	// A forced request rebuild undoes staff corrections on what it re-reads; recorded so the
+	// history can say which run did it.
+	rec.Set("forced", completed.Forced)
 	rec.Set("created_count", stats.Created)
 	rec.Set("updated_count", stats.Updated)
 	rec.Set("deleted_count", stats.Deleted)

@@ -7,6 +7,7 @@ import { Checkbox } from '../../kit/Checkbox'
 import { Modal } from '../../kit/Modal'
 import { pb } from '../../lib/pocketbase'
 import { useYear } from '../../hooks/useCurrentYear'
+import { useStaffCorrectionCount } from '../../hooks/useStaffCorrectionCount'
 import { queryKeys, syncDataOptions } from '../../utils/queryKeys'
 import { SOURCE_FIELD_OPTIONS } from '../../utils/sourceFieldLabels'
 import { liveOnly } from '../../utils/retired'
@@ -94,6 +95,19 @@ export default function ProcessRequestOptions({
 
     return options
   }, [sessions])
+
+  // What a forced run would undo: the staff-corrected rows in its scope. Fetched only once the
+  // box is ticked; no number shows while it loads or if it fails (the plain warning stands).
+  const { count: correctionCount } = useStaffCorrectionCount(
+    isOpen && forceReprocess,
+    currentYear,
+    session,
+    sourceFields
+  )
+  const scopeLabel =
+    session === 'all'
+      ? String(currentYear)
+      : `${sessionOptions.find((opt) => opt.value === session)?.label ?? session}, ${currentYear}`
 
   const handleSourceFieldToggle = (field: string) => {
     setSourceFields((prev) =>
@@ -228,6 +242,19 @@ export default function ProcessRequestOptions({
                 <p className="text-xs text-amber-800 dark:text-amber-200">
                   <strong>Warning:</strong> This will clear processed flags and delete existing
                   parsed requests for the selected scope, then reprocess from scratch.
+                  {correctionCount !== undefined && (
+                    <>
+                      {' '}
+                      {correctionCount === 0 ? (
+                        <>There are no staff corrections in {scopeLabel} to undo.</>
+                      ) : (
+                        <strong>
+                          This will undo {correctionCount} staff{' '}
+                          {correctionCount === 1 ? 'correction' : 'corrections'} in {scopeLabel}.
+                        </strong>
+                      )}
+                    </>
+                  )}
                 </p>
               </div>
             )}
