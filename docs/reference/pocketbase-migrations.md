@@ -291,7 +291,7 @@ CD's metrics suites read `tests/fixtures/synthetic_pb/data.db.gz` directly and P
 uv run python -m scripts.setup.synthetic.migrate_fixture   # needs Go; builds PocketBase itself
 ```
 
-Commit the rewritten `data.db.gz` and `MANIFEST.json`. **Two parallel migration PRs both rewrite the binary**: the second must rebase, then re-run the script. Never hand-merge the `.gz`. Pass `--pocketbase <binary>` to skip the build.
+Commit the rewritten `data.db.gz` and `MANIFEST.json`. The fixture is public, so it keeps only what `scripts/setup/synthetic/column_policy.py` allows: a table not in `TABLE_POLICY` is emptied, and a column of a kept table with no disposition there is blanked and stops the refresh until you classify it. **Two parallel migration PRs both rewrite the binary**: the second must rebase, then re-run the script. Never hand-merge the `.gz`. Pass `--pocketbase <binary>` to skip the build.
 
 **After a consolidation:** the merged CREATE keeps its original filename, so the fixture already lists it and the pin passes with no refresh. The script also runs `migrate history-sync` after `migrate up`, which drops `_migrations` rows for deleted files just as prod's boot hook does. A pin failure naming a CREATE file after a consolidation means it was renamed; restore the name rather than refreshing. Likewise, if you renumber a migration after refreshing the fixture, restore the fixture from `main` (`git checkout origin/main -- tests/fixtures/synthetic_pb`) before re-running the script, or `migrate up` sees the renamed file as new (`migrate up` would fail on the existing table, as prod's boot would).
 

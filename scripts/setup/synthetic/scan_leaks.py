@@ -36,6 +36,20 @@ Scans every data-table cell of a SQLite artifact and asserts the ABSENCE of leak
    on ``FICTIONAL_PARTICIPANT_GOALS``. Structural, so they run in every mode and need no
    list of the real ids or prices: the builder (``debrand.remap_session_ids`` and
    ``debrand.fictionalize_session_budgets``) moves them all into the fictional range.
+14. ``source_id_overlap`` — a person, household or bunk-assignment id in the artifact equals a
+   person or household id in the source DB (``read_people_ids``). Build time only. The artifact
+   ids are read from every column ``column_policy`` classifies as a people id, every column
+   named ``*person_id`` / ``*household_id``, and every ``cm_id`` / ``person_id`` /
+   ``household_id`` key inside a JSON cell, so an id column the policy forgot is still caught.
+
+``policy_violations`` holds the artifact to ``column_policy`` and runs in every mode:
+``unclassified_table`` (rows in a data table the policy does not list), ``unclassified_column``
+(a value in a column the policy does not classify), ``unblanked_column`` (a value in a column it
+classifies ``BLANK``), ``real_people_id`` (a people id outside its fictional band), and
+``real_record_id`` / ``real_record_time`` (a people row whose PocketBase record id lacks
+``column_policy.RECORD_ID_PREFIX`` or whose creation time is not ``FIXED_RECORD_TIME``, or a
+relation to a people table holding an id without that prefix). The builder, ``migrate_fixture`` and this module's CLI all run it; ``scan``
+itself does not, so its cell checks stay usable on tables outside the policy.
 
 The denylist/email/phone/camp scans run over the data tables (``_``-prefixed system
 tables are excluded — their schema vocabulary false-matches the name denylist). The
@@ -61,6 +75,8 @@ import sqlite3
 import sys
 from collections.abc import Iterator, Set
 from dataclasses import dataclass
+
+from scripts.setup.synthetic import column_policy
 
 # ---------------------------------------------------------------------------
 # Policy constants
@@ -267,6 +283,11 @@ _STOPWORD_TOKENS = frozenset(
         "bmitzvah",
         "other",
         "residential",
+        # grade ordinals (persons.grade_name, CampMinder's fixed vocabulary: "1st" .. "12th+")
+        *(f"{n}th" for n in range(4, 13)),
+        "1st",
+        "2nd",
+        "3rd",
         # very common stopwords
         "the",
         "and",
@@ -475,6 +496,177 @@ def session_figure_violations(conn: sqlite3.Connection, present: Set[str]) -> li
     return violations
 
 
+_PEOPLE_JSON_KEYS = frozenset({"cm_id", "person_id", "household_id"})
+
+
+def _json_people_ids(node: object) -> Iterator[int]:
+    """Every integer under a ``cm_id`` / ``person_id`` / ``household_id`` key, at any depth."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key in _PEOPLE_JSON_KEYS and isinstance(value, int | float | str) and _as_int(value):
+                yield int(_as_int(value) or 0)
+            else:
+                yield from _json_people_ids(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _json_people_ids(value)
+
+
+def _cell_json_people_ids(value: object) -> Iterator[int]:
+    if not isinstance(value, str) or value[:1] not in ("[", "{"):
+        return
+    try:
+        parsed = json.loads(value)
+    except ValueError:
+        return
+    yield from _json_people_ids(parsed)
+
+
+def read_people_ids(db_path: str) -> frozenset[int]:
+    """Every CampMinder person and household id in the DB at ``db_path``, opened read-only:
+    persons, households, attendees and bunk assignments, and the ids inside the persons'
+    relatives and the households' adults. Used at build time to prove none reached the artifact."""
+    conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    ids: set[int] = set()
+    try:
+        present = set(_data_tables(conn))
+        for table, cols in (
+            ("persons", ("cm_id", "household_id")),
+            ("households", ("cm_id",)),
+            ("attendees", ("person_id",)),
+            ("bunk_assignments", ("cm_id",)),
+        ):
+            if table not in present:
+                continue
+            have = {r[1] for r in conn.execute(f"PRAGMA table_info([{table}])")}
+            for col in cols:
+                if col in have:
+                    ids.update(int(v) for (v,) in conn.execute(f"SELECT DISTINCT [{col}] FROM [{table}]") if v)
+        for table, col in (("persons", "relatives"), ("households", "aid_adults")):
+            if table in present and col in {r[1] for r in conn.execute(f"PRAGMA table_info([{table}])")}:
+                for (raw,) in conn.execute(f"SELECT [{col}] FROM [{table}]"):
+                    ids.update(_cell_json_people_ids(raw))
+    finally:
+        conn.close()
+    ids.discard(0)
+    return frozenset(ids)
+
+
+def _people_id_columns(conn: sqlite3.Connection, present: Set[str]) -> list[tuple[str, str]]:
+    """The policy's people-id columns, plus any column named like one, in any data table."""
+    cols = {(t, c) for t, c, _ in column_policy.id_columns(conn)}
+    for table in present:
+        for (col,) in ((r[1],) for r in conn.execute(f"PRAGMA table_info([{table}])")):
+            if col.endswith(("person_id", "household_id")):
+                cols.add((table, col))
+    return sorted(cols)
+
+
+def source_id_overlap_violations(
+    conn: sqlite3.Connection, present: Set[str], source_people_ids: Set[int]
+) -> list[Violation]:
+    """Check 14. A detail names the column and a count, never an id."""
+    violations: list[Violation] = []
+    for table, col in _people_id_columns(conn, present):
+        hits = sum(1 for (v,) in conn.execute(f"SELECT [{col}] FROM [{table}]") if _as_int(v) in source_people_ids)
+        if hits:
+            violations.append(
+                Violation("source_id_overlap", table, f"{col}: {hits} id(s) equal a source DB person/household id")
+            )
+    for table in sorted(present):
+        hits_by_col: dict[str, int] = {}
+        for col, value in _iter_cells(conn, table):
+            n = sum(1 for i in _cell_json_people_ids(value) if i in source_people_ids)
+            if n:
+                hits_by_col[col] = hits_by_col.get(col, 0) + n
+        for col, n in sorted(hits_by_col.items()):
+            violations.append(
+                Violation("source_id_overlap", table, f"{col} (JSON): {n} id(s) equal a source DB person/household id")
+            )
+    return violations
+
+
+def policy_violations(conn: sqlite3.Connection) -> list[Violation]:
+    """The artifact follows ``column_policy``: no rows in an unlisted data table, no value in an
+    unclassified or ``BLANK`` column, and every people id inside its fictional band. Structural, so it needs
+    no source DB. A detail names the table and column, never a value."""
+    violations: list[Violation] = []
+    for table in column_policy.data_tables(conn):
+        policy = column_policy.TABLE_POLICY.get(table)
+        if policy is None:
+            (n,) = conn.execute(f"SELECT count(*) FROM [{table}]").fetchone()
+            if n:
+                violations.append(Violation("unclassified_table", table, f"{n} row(s) in a table no policy lists"))
+            continue
+        for col, default in column_policy.columns_with_defaults(conn, table):
+            disposition = policy.get(col)
+            if disposition not in (None, column_policy.BLANK):
+                continue
+            blank = column_policy.blank_sql(default)
+            (n,) = conn.execute(
+                f"SELECT count(*) FROM [{table}] WHERE NOT ([{col}] IS NULL OR [{col}] = '' OR [{col}] = 0 "
+                f"OR [{col}] IN ('[]', '{{}}', 'null') OR [{col}] IS {blank})"
+            ).fetchone()
+            if not n:
+                continue
+            if disposition is None:
+                violations.append(
+                    Violation("unclassified_column", table, f"{col}: {n} value(s) in a column no policy classifies")
+                )
+            else:
+                violations.append(Violation("unblanked_column", table, f"{col}: {n} value(s) in a column kept blank"))
+    for table, col, kind in column_policy.id_columns(conn):
+        low = column_policy.ID_BANDS[kind]
+        (n,) = conn.execute(
+            f"SELECT count(*) FROM [{table}] WHERE [{col}] != 0 AND ([{col}] < ? OR [{col}] >= ?)",
+            (low, low + column_policy.ID_BAND_SIZE),
+        ).fetchone()
+        if n:
+            violations.append(Violation("real_people_id", table, f"{col}: {n} id(s) outside the fictional band"))
+    present = set(column_policy.data_tables(conn))
+    prefix = column_policy.RECORD_ID_PREFIX
+    for table in column_policy.PEOPLE_TABLES:
+        if table not in present:
+            continue
+        (n,) = conn.execute(
+            f"SELECT count(*) FROM [{table}] WHERE substr(id, 1, ?) != ?", (len(prefix), prefix)
+        ).fetchone()
+        if n:
+            violations.append(Violation("real_record_id", table, f"id: {n} record id(s) not re-keyed"))
+        # Only ``created``: a migration that saves a people row bumps ``updated`` to the day it ran,
+        # which is no key back to the source.
+        if "created" in {c for c, _ in column_policy.columns_with_defaults(conn, table)}:
+            (n,) = conn.execute(
+                f"SELECT count(*) FROM [{table}] WHERE created != ?", (column_policy.FIXED_RECORD_TIME,)
+            ).fetchone()
+            if n:
+                violations.append(Violation("real_record_time", table, f"created: {n} source creation time(s) kept"))
+    violations.extend(_relation_record_violations(conn, present))
+    return violations
+
+
+def _relation_record_violations(conn: sqlite3.Connection, present: set[str]) -> list[Violation]:
+    """Every relation to a people table holds re-keyed ids only, including one naming a row the
+    artifact does not hold. Needs ``_collections`` to know the relations; a DB without it has none."""
+    if "_collections" not in {n for (n,) in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}:
+        return []
+    people = set(column_policy.PEOPLE_TABLES)
+    prefix = column_policy.RECORD_ID_PREFIX
+    violations: list[Violation] = []
+    for table, col, target in column_policy.relation_columns(conn):
+        if target not in people or table not in present:
+            continue
+        if col not in {c for c, _ in column_policy.columns_with_defaults(conn, table)}:
+            continue
+        n = 0
+        for (value,) in conn.execute(f"SELECT [{col}] FROM [{table}] WHERE [{col}] != ''"):
+            ids = json.loads(value) if isinstance(value, str) and value.startswith("[") else [value]
+            n += sum(1 for i in ids if i and not str(i).startswith(prefix))
+        if n:
+            violations.append(Violation("real_record_id", table, f"{col}: {n} relation value(s) not re-keyed"))
+    return violations
+
+
 def scan(
     db_path: str,
     *,
@@ -483,11 +675,13 @@ def scan(
     camp_tokens: list[str] | None = None,
     name_scan_exclude: frozenset[str] = _NAME_SCAN_EXCLUDE,
     source_token_secrets: Set[str] = frozenset(),
+    source_people_ids: Set[int] = frozenset(),
 ) -> list[Violation]:
     """Return every leak Violation found in the artifact at ``db_path`` (empty == clean).
 
     ``source_token_secrets`` (build time, from ``read_auth_token_secrets`` on the
-    source DB) turns on check 10; checks 9 and 11 always run."""
+    source DB) turns on check 10; checks 9 and 11 always run. ``source_people_ids``
+    (build time, from ``read_people_ids``) turns on check 14."""
     violations: list[Violation] = []
     deny_tokens = _denylist_token_set(denylist)
     camp_lower = [t.casefold() for t in (camp_tokens or []) if t]
@@ -544,6 +738,10 @@ def scan(
             (n,) = conn.execute(f"SELECT count(*) FROM [{table}]").fetchone()
             if n:
                 violations.append(Violation("nonempty_aid_table", table, f"{n} row(s) in financial aid table"))
+
+        # 14. no people id copied from the source DB (build time).
+        if source_people_ids:
+            violations.extend(source_id_overlap_violations(conn, present, source_people_ids))
 
         # 2-5. cell-level scans across every surviving table
         for table in present:
@@ -609,16 +807,27 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - CLI wiring
     denylist: list[str] | None = None
     camp_tokens: list[str] | None = None
     source_token_secrets: frozenset[str] = frozenset()
+    source_people_ids: frozenset[int] = frozenset()
     if not args.artifact_only:
         if args.real_db:
             denylist = build_denylist_from_db(args.real_db)
             source_token_secrets = read_auth_token_secrets(args.real_db)
+            source_people_ids = read_people_ids(args.real_db)
         if args.branding:
             camp_tokens = build_camp_tokens(args.branding)
 
     violations = scan(
-        args.artifact, denylist=denylist, camp_tokens=camp_tokens, source_token_secrets=source_token_secrets
+        args.artifact,
+        denylist=denylist,
+        camp_tokens=camp_tokens,
+        source_token_secrets=source_token_secrets,
+        source_people_ids=source_people_ids,
     )
+    conn = sqlite3.connect(args.artifact)
+    try:
+        violations.extend(policy_violations(conn))
+    finally:
+        conn.close()
     if violations:
         print(f"LEAK SCAN FAILED — {len(violations)} violation(s):", file=sys.stderr)
         for v in violations:

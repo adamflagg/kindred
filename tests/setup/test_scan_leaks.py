@@ -635,3 +635,241 @@ def test_fictional_session_ids_and_fees_pass(tmp_path, scan_module):
     db = tmp_path / "artifact.db"
     _make_db_with_sessions(db, cm_id=9_000_404, parent_id=9_000_400, config_key="session_9000404", fee=5000)
     assert scan_module.scan(str(db)) == []
+
+
+# ---------------------------------------------------------------------------
+# Check 14: no person or household id in the artifact equals one in the source DB
+# ---------------------------------------------------------------------------
+
+# Invented ids standing in for the source DB's CampMinder ids.
+SOURCE_PERSON = 1_000_001
+SOURCE_HOUSEHOLD = 5_000_001
+FICTIONAL_PERSON = 910_000_001
+FICTIONAL_HOUSEHOLD = 920_000_001
+
+
+def _make_source_db(path: Path) -> None:
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE persons (id TEXT PRIMARY KEY, cm_id NUMERIC, household_id NUMERIC, relatives JSON)")
+    conn.execute("CREATE TABLE households (id TEXT PRIMARY KEY, cm_id NUMERIC, aid_adults JSON)")
+    conn.execute("CREATE TABLE attendees (id TEXT PRIMARY KEY, person_id NUMERIC)")
+    conn.execute(
+        "INSERT INTO persons VALUES ('p1', ?, ?, ?)",
+        (SOURCE_PERSON, SOURCE_HOUSEHOLD, json.dumps([{"cm_id": 1_000_002}])),
+    )
+    conn.execute("INSERT INTO persons VALUES ('p0', 0, 0, NULL)")
+    conn.execute("INSERT INTO households VALUES ('h1', ?, ?)", (SOURCE_HOUSEHOLD, json.dumps([{"cm_id": 2_000_001}])))
+    conn.execute("INSERT INTO attendees VALUES ('a1', ?)", (SOURCE_PERSON,))
+    conn.commit()
+    conn.close()
+
+
+def _make_people_artifact(path: Path, *, person: int, household: int, attendee: int, relatives: str = "") -> None:
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE persons (id TEXT PRIMARY KEY, cm_id NUMERIC, household_id NUMERIC, relatives JSON)")
+    conn.execute("CREATE TABLE households (id TEXT PRIMARY KEY, cm_id NUMERIC)")
+    conn.execute("CREATE TABLE attendees (id TEXT PRIMARY KEY, person_id NUMERIC)")
+    conn.execute("INSERT INTO persons VALUES ('p1', ?, ?, ?)", (person, household, relatives or None))
+    conn.execute("INSERT INTO households VALUES ('h1', ?)", (household,))
+    conn.execute("INSERT INTO attendees VALUES ('a1', ?)", (attendee,))
+    conn.commit()
+    conn.close()
+
+
+def test_read_people_ids_collects_every_person_and_household_id_of_the_source(tmp_path, scan_module):
+    source = tmp_path / "source.db"
+    _make_source_db(source)
+    assert scan_module.read_people_ids(str(source)) == {SOURCE_PERSON, SOURCE_HOUSEHOLD, 1_000_002, 2_000_001}
+
+
+@pytest.mark.parametrize(
+    ("person", "household", "attendee", "where"),
+    [
+        (SOURCE_PERSON, FICTIONAL_HOUSEHOLD, FICTIONAL_PERSON, "persons"),
+        (FICTIONAL_PERSON, SOURCE_HOUSEHOLD, FICTIONAL_PERSON, "households"),
+        (FICTIONAL_PERSON, FICTIONAL_HOUSEHOLD, SOURCE_PERSON, "attendees"),
+    ],
+)
+def test_flags_a_person_or_household_id_copied_from_the_source(
+    tmp_path, scan_module, person, household, attendee, where
+):
+    db = tmp_path / "artifact.db"
+    _make_people_artifact(db, person=person, household=household, attendee=attendee)
+    source = tmp_path / "source.db"
+    _make_source_db(source)
+    violations = scan_module.scan(str(db), source_people_ids=scan_module.read_people_ids(str(source)))
+    assert {v.category for v in violations} == {"source_id_overlap"}, violations
+    assert any(v.table == where for v in violations), violations
+    for v in violations:
+        assert str(SOURCE_PERSON) not in str(v), "a detail echoed an id"
+        assert str(SOURCE_HOUSEHOLD) not in str(v), "a detail echoed an id"
+
+
+def test_flags_a_source_id_inside_a_json_cell(tmp_path, scan_module):
+    db = tmp_path / "artifact.db"
+    _make_people_artifact(
+        db,
+        person=FICTIONAL_PERSON,
+        household=FICTIONAL_HOUSEHOLD,
+        attendee=FICTIONAL_PERSON,
+        relatives=json.dumps([{"cm_id": 1_000_002, "relationship": "sibling"}]),
+    )
+    source = tmp_path / "source.db"
+    _make_source_db(source)
+    violations = scan_module.scan(str(db), source_people_ids=scan_module.read_people_ids(str(source)))
+    assert [(v.category, v.table) for v in violations] == [("source_id_overlap", "persons")], violations
+
+
+def test_fictional_people_ids_pass_the_source_overlap_check(tmp_path, scan_module):
+    db = tmp_path / "artifact.db"
+    _make_people_artifact(db, person=FICTIONAL_PERSON, household=FICTIONAL_HOUSEHOLD, attendee=FICTIONAL_PERSON)
+    source = tmp_path / "source.db"
+    _make_source_db(source)
+    assert scan_module.scan(str(db), source_people_ids=scan_module.read_people_ids(str(source))) == []
+
+
+# ---------------------------------------------------------------------------
+# The column policy gate: allowlisted tables, classified columns, fictional people ids
+# ---------------------------------------------------------------------------
+
+
+def _make_policy_db(path: Path) -> None:
+    conn = sqlite3.connect(path)
+    conn.execute(
+        "CREATE TABLE persons (id TEXT PRIMARY KEY, cm_id NUMERIC DEFAULT 0, household_id NUMERIC DEFAULT 0, "
+        "gender TEXT NOT NULL DEFAULT '', invented_new_column TEXT NOT NULL DEFAULT '')"
+    )
+    conn.execute("CREATE TABLE sync_runs (id TEXT PRIMARY KEY, error TEXT NOT NULL DEFAULT '')")
+    conn.execute(
+        "INSERT INTO persons VALUES ('synth0000000001', ?, ?, 'F', '')",
+        (FICTIONAL_PERSON, FICTIONAL_HOUSEHOLD),
+    )
+    conn.commit()
+    conn.close()
+
+
+def test_policy_gate_passes_a_fixture_that_follows_the_policy(tmp_path, scan_module):
+    db = tmp_path / "artifact.db"
+    _make_policy_db(db)
+    conn = sqlite3.connect(db)
+    assert scan_module.policy_violations(conn) == []
+    conn.close()
+
+
+def test_policy_gate_flags_rows_in_a_table_the_policy_does_not_list(tmp_path, scan_module):
+    db = tmp_path / "artifact.db"
+    _make_policy_db(db)
+    conn = sqlite3.connect(db)
+    conn.execute("INSERT INTO sync_runs VALUES ('r1', 'household of Emma Johnson failed')")
+    violations = scan_module.policy_violations(conn)
+    conn.close()
+    assert [(v.category, v.table) for v in violations] == [("unclassified_table", "sync_runs")], violations
+    assert "Emma" not in str(violations[0])
+
+
+def test_policy_gate_flags_a_value_in_an_unclassified_column(tmp_path, scan_module):
+    db = tmp_path / "artifact.db"
+    _make_policy_db(db)
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE persons SET invented_new_column = 'Riverside Elementary'")
+    violations = scan_module.policy_violations(conn)
+    conn.close()
+    assert [(v.category, v.table) for v in violations] == [("unclassified_column", "persons")], violations
+    assert "invented_new_column" in violations[0].detail
+    assert "Riverside" not in str(violations[0])
+
+
+@pytest.mark.parametrize(("column", "value"), [("cm_id", SOURCE_PERSON), ("household_id", SOURCE_HOUSEHOLD)])
+def test_policy_gate_flags_a_people_id_outside_its_fictional_band(tmp_path, scan_module, column, value):
+    """Structural, so it runs in --artifact-only mode (CI, pre-commit) with no source DB."""
+    db = tmp_path / "artifact.db"
+    _make_policy_db(db)
+    conn = sqlite3.connect(db)
+    conn.execute(f"UPDATE persons SET {column} = ?", (value,))
+    violations = scan_module.policy_violations(conn)
+    conn.close()
+    assert [(v.category, v.table) for v in violations] == [("real_people_id", "persons")], violations
+    assert str(value) not in str(violations[0])
+
+
+def test_policy_gate_flags_a_people_row_whose_record_id_was_not_rekeyed(tmp_path, scan_module):
+    """A PocketBase record id copied from the source DB is a key back to it. Structural: a re-keyed
+    id carries column_policy.RECORD_ID_PREFIX, so --artifact-only mode needs no source DB."""
+    db = tmp_path / "artifact.db"
+    _make_policy_db(db)
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE persons SET id = 'abcdefghij12345'")
+    violations = scan_module.policy_violations(conn)
+    conn.close()
+    assert [(v.category, v.table) for v in violations] == [("real_record_id", "persons")], violations
+    assert "abcdefghij12345" not in str(violations[0])
+
+
+def test_policy_gate_flags_a_people_row_whose_created_time_was_kept(tmp_path, scan_module):
+    """The creation time of a source row is a key back to it too; re-keyed rows carry one fixed time."""
+    db = tmp_path / "artifact.db"
+    _make_policy_db(db)
+    conn = sqlite3.connect(db)
+    conn.execute("ALTER TABLE persons ADD COLUMN created TEXT NOT NULL DEFAULT ''")
+    conn.execute("UPDATE persons SET created = '2024-03-05 17:42:11.318Z'")
+    violations = scan_module.policy_violations(conn)
+    conn.close()
+    assert [(v.category, v.table) for v in violations] == [("real_record_time", "persons")], violations
+    assert "17:42" not in str(violations[0])
+
+
+def test_policy_gate_flags_a_relation_to_a_people_row_that_was_not_rekeyed(tmp_path, scan_module):
+    """A relation can name a people row the artifact does not hold; its value is still a record id
+    from the source DB. Every relation to a people table must hold re-keyed ids only."""
+    db = tmp_path / "artifact.db"
+    _make_policy_db(db)
+    conn = sqlite3.connect(db)
+    conn.execute("ALTER TABLE persons ADD COLUMN household TEXT NOT NULL DEFAULT ''")
+    conn.execute("UPDATE persons SET household = 'abcdefghij12345'")
+    conn.execute("CREATE TABLE _collections (id TEXT PRIMARY KEY, name TEXT, fields JSON)")
+    relation = {"name": "household", "type": "relation", "collectionId": "c_households", "maxSelect": 1}
+    conn.executemany(
+        "INSERT INTO _collections VALUES (?, ?, ?)",
+        [("c_persons", "persons", json.dumps([relation])), ("c_households", "households", "[]")],
+    )
+    violations = scan_module.policy_violations(conn)
+    conn.close()
+    assert [(v.category, v.table) for v in violations] == [("real_record_id", "persons")], violations
+    assert "abcdefghij12345" not in str(violations[0])
+
+
+def test_policy_gate_passes_a_relation_holding_rekeyed_ids(tmp_path, scan_module):
+    db = tmp_path / "artifact.db"
+    _make_policy_db(db)
+    conn = sqlite3.connect(db)
+    conn.execute("ALTER TABLE persons ADD COLUMN household TEXT NOT NULL DEFAULT ''")
+    conn.execute("UPDATE persons SET household = 'synth0000000002'")
+    conn.execute("CREATE TABLE _collections (id TEXT PRIMARY KEY, name TEXT, fields JSON)")
+    relation = {"name": "household", "type": "relation", "collectionId": "c_households", "maxSelect": 1}
+    conn.executemany(
+        "INSERT INTO _collections VALUES (?, ?, ?)",
+        [("c_persons", "persons", json.dumps([relation])), ("c_households", "households", "[]")],
+    )
+    assert scan_module.policy_violations(conn) == []
+    conn.close()
+
+
+def test_policy_gate_flags_a_value_left_in_a_column_classified_blank(tmp_path, scan_module):
+    db = tmp_path / "artifact.db"
+    _make_policy_db(db)
+    conn = sqlite3.connect(db)
+    conn.execute("ALTER TABLE persons ADD COLUMN lead_date TEXT NOT NULL DEFAULT ''")
+    conn.execute("UPDATE persons SET lead_date = '2024-01-02'")
+    violations = scan_module.policy_violations(conn)
+    conn.close()
+    assert [(v.category, v.table) for v in violations] == [("unblanked_column", "persons")], violations
+    assert "2024" not in str(violations[0])
+
+
+def test_grade_ordinals_never_count_as_real_values(scan_module):
+    """persons.grade_name is CampMinder's fixed grade vocabulary ("5th", "12th+"), kept for the
+    metrics. A real school such as "5th Street Academy" puts the same word on the denylist, which
+    then fails every build on the grade labels; the ordinals are vocabulary, not identifiers."""
+    tokens = scan_module._denylist_token_set(["5th Street Academy", "Riverside 1st Avenue", "3rd Ward", "12th Hall"])
+    assert not tokens & {"1st", "2nd", "3rd", "5th", "8th", "12th"}
+    assert "riverside" in tokens

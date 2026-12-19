@@ -1,10 +1,12 @@
 """Tests for scripts/setup/synthetic/anonymizer.py — deterministic fake-data engine.
 
 Invariants (issue #1623 design §2):
-- Same key (CampMinder id) -> same fake identity, everywhere, every run.
+- Same key (the fixture's fictional CampMinder id) -> same fake identity, everywhere, every run.
 - Fake emails are always @example.com; fake phones always in the 555-0XXX band
   (so the leak scanner's shape checks pass).
-- School/city/congregation use a STABLE real->fake map so cross-table references agree.
+- School/city/congregation map each real value to one fake value within a build, so rows and
+  tables that share a real value still agree. The map mixes in a per-build secret salt, so the
+  fake value is not a public function of the real one: two builds map the same value differently.
 - JSON blobs (raw_data, parent_names, tags) are emptied, never find-replaced.
 - The anonymized output passes scan_leaks against a denylist of the original values.
 
@@ -12,7 +14,6 @@ Pure mockable unit tests — tiny temp SQLite, no real DB, no server.
 """
 
 import importlib
-import json
 import re
 import sqlite3
 from pathlib import Path
@@ -106,11 +107,78 @@ def test_fake_phone_matches_band(anon):
         assert re.fullmatch(r"555-0\d{3}", anon.fake_phone(k)), anon.fake_phone(k)
 
 
-def test_fake_school_map_is_stable(anon):
-    a = anon.fake_school_for(REAL_SCHOOL)
-    b = anon.fake_school_for(REAL_SCHOOL)
-    assert a == b
-    assert REAL_SCHOOL not in a
+SALT = "invented-test-salt"
+
+_REAL_SCHOOLS = [f"Invented School {i}" for i in range(40)]
+
+
+def test_fake_school_city_congregation_agree_within_one_salt(anon):
+    for fake in (anon.fake_school_for, anon.fake_city_for, anon.fake_congregation_for):
+        assert fake(REAL_SCHOOL, SALT) == fake(REAL_SCHOOL, SALT)
+        # Case and spacing do not split one real value into two fake ones.
+        assert fake(REAL_SCHOOL.upper(), SALT) == fake(REAL_SCHOOL, SALT)
+    assert REAL_SCHOOL not in anon.fake_school_for(REAL_SCHOOL, SALT)
+
+
+def test_two_salts_map_the_same_real_value_differently(anon):
+    """With the salt secret, nobody holding the repository can recompute which fake value a known
+    real school, city or congregation became."""
+    for fake in (anon.fake_school_for, anon.fake_city_for, anon.fake_congregation_for):
+        first = [fake(v, "salt-one") for v in _REAL_SCHOOLS]
+        second = [fake(v, "salt-two") for v in _REAL_SCHOOLS]
+        assert first != second, fake.__name__
+
+
+def test_anonymize_db_draws_a_fresh_salt_when_none_is_given(anon, tmp_path):
+    """The default is a secret salt drawn per call, never a fixed public one."""
+    results = set()
+    for i in range(6):
+        db = tmp_path / f"s{i}.db"
+        _make_persons_db(db)
+        conn = sqlite3.connect(db)
+        conn.executemany(
+            "INSERT INTO persons (id, cm_id, school) VALUES (?, ?, ?)",
+            [(f"extra{j}", 2000 + j, school) for j, school in enumerate(_REAL_SCHOOLS)],
+        )
+        conn.commit()
+        conn.close()
+        anon.anonymize_db(str(db))
+        conn = sqlite3.connect(db)
+        results.add(tuple(r for (r,) in conn.execute("SELECT school FROM persons ORDER BY id")))
+        conn.close()
+    assert len(results) > 1
+
+
+def test_anonymize_db_rounds_age_down_to_whole_years_and_fixes_state(anon, tmp_path):
+    db = tmp_path / "subset.db"
+    _make_persons_db(db)
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE persons SET age = 11.73, address_state = 'ZQ'")
+    conn.commit()
+    conn.close()
+    anon.anonymize_db(str(db), value_salt=SALT)
+    conn = sqlite3.connect(db)
+    age, state = conn.execute("SELECT age, address_state FROM persons").fetchone()
+    conn.close()
+    assert age == 11
+    assert state == anon.FIXED_STATE
+
+
+def test_anonymize_db_fixes_household_billing_state_and_country(anon, tmp_path):
+    db = tmp_path / "subset.db"
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "CREATE TABLE households (id TEXT PRIMARY KEY, cm_id NUMERIC, billing_state TEXT, billing_country TEXT)"
+    )
+    conn.execute("INSERT INTO households VALUES ('h1', 5001, 'ZQ', 'ZQLAND')")
+    conn.execute("INSERT INTO households VALUES ('h2', 5002, '', '')")
+    conn.commit()
+    conn.close()
+    anon.anonymize_db(str(db), value_salt=SALT)
+    conn = sqlite3.connect(db)
+    rows = conn.execute("SELECT billing_state, billing_country FROM households ORDER BY id").fetchall()
+    conn.close()
+    assert rows == [(anon.FIXED_STATE, anon.FIXED_COUNTRY), ("", "")]
 
 
 def test_anonymize_db_replaces_pii_and_empties_json(anon, tmp_path):
@@ -155,8 +223,8 @@ def test_anonymize_db_is_deterministic(anon, tmp_path):
     db2 = tmp_path / "b.db"
     _make_persons_db(db1)
     _make_persons_db(db2)
-    anon.anonymize_db(str(db1))
-    anon.anonymize_db(str(db2))
+    anon.anonymize_db(str(db1), value_salt=SALT)
+    anon.anonymize_db(str(db2), value_salt=SALT)
 
     def rows(p):
         conn = sqlite3.connect(p)
@@ -174,64 +242,3 @@ def test_anonymized_db_passes_leak_scan(anon, scan, tmp_path):
     denylist = [REAL_FIRST, REAL_LAST, REAL_EMAIL, REAL_SCHOOL, REAL_CITY]
     violations = scan.scan(str(db), denylist=denylist, drop_list=[])
     assert violations == [], f"anonymized DB should pass leak scan, got {violations}"
-
-
-def _make_households_db(path: Path) -> None:
-    """households with aid_adults: the adults the persons sync names for Camperships, planted with real-looking
-    names (fictional, distinctive) so a leak would show."""
-    conn = sqlite3.connect(path)
-    conn.execute(
-        "CREATE TABLE households (id TEXT PRIMARY KEY, cm_id NUMERIC, year NUMERIC, mailing_title TEXT, aid_adults JSON)"
-    )
-    adults = [
-        {"cm_id": 2001, "first": REAL_FIRST, "last": REAL_LAST, "preferred": "Zeph", "role": 1, "is_guardian": True},
-        {"cm_id": 2002, "first": "Barnaby", "last": REAL_LAST, "preferred": "", "role": 2, "is_guardian": False},
-    ]
-    conn.execute(
-        "INSERT INTO households VALUES (?,?,?,?,?)",
-        ("h1", 5001, 2026, f"Ms. {REAL_FIRST} {REAL_LAST}", json.dumps(adults)),
-    )
-    conn.execute("INSERT INTO households VALUES (?,?,?,?,?)", ("h2", 5002, 2026, "The Chen Family", None))
-    conn.commit()
-    conn.close()
-
-
-def _aid_adults(path: Path) -> dict[int, object]:
-    conn = sqlite3.connect(path)
-    rows = conn.execute("SELECT cm_id, aid_adults FROM households ORDER BY cm_id").fetchall()
-    conn.close()
-    return {int(cm_id): (json.loads(raw) if raw not in (None, "") else raw) for cm_id, raw in rows}
-
-
-def test_anonymize_db_fakes_household_aid_adults(anon, scan, tmp_path):
-    """build_synthetic_db copies households rows whole, so aid_adults must be faked like every other name column:
-    each adult keeps its CampMinder id, role and guardian flag (what the household page reads them by) under a fake
-    name, and a household without the field stays without it."""
-    db = tmp_path / "subset.db"
-    _make_households_db(db)
-    anon.anonymize_db(str(db))
-
-    adults = _aid_adults(db)
-    assert adults[5002] is None
-    faked = adults[5001]
-    assert isinstance(faked, list)
-    assert [(a["cm_id"], a["role"], a["is_guardian"]) for a in faked] == [(2001, 1, True), (2002, 2, False)]
-    for adult in faked:
-        assert adult["first"], adult
-        assert adult["last"], adult
-        assert adult["preferred"] == ""
-        text = json.dumps(adult)
-        for real in (REAL_FIRST, REAL_LAST, "Barnaby"):
-            assert real not in text
-    # One household's adults share its fake surname, as its fake mailing title does.
-    assert len({a["last"] for a in faked}) == 1
-    violations = scan.scan(str(db), denylist=[REAL_FIRST, REAL_LAST, "Barnaby", "Zeph"], drop_list=[])
-    assert violations == [], f"anonymized aid_adults should pass leak scan, got {violations}"
-
-
-def test_anonymize_db_fakes_aid_adults_deterministically(anon, tmp_path):
-    db1, db2 = tmp_path / "a.db", tmp_path / "b.db"
-    for db in (db1, db2):
-        _make_households_db(db)
-        anon.anonymize_db(str(db))
-    assert _aid_adults(db1) == _aid_adults(db2)

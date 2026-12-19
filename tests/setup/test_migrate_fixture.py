@@ -48,3 +48,65 @@ def test_leak_gate_catches_a_row_seeded_into_an_emptied_table(tmp_path):
     conn.commit()
     conn.close()
     assert migrate_fixture._leak_problems(db, ["zzbrandtoken"])
+
+
+def test_leak_gate_catches_a_row_in_a_table_the_policy_does_not_list(tmp_path):
+    db = _fixture_db(tmp_path)
+    conn = sqlite3.connect(db)
+    cols = [r[1] for r in conn.execute("PRAGMA table_info([sync_runs])") if r[1] != "id"]
+    names = ",".join(f"[{c}]" for c in cols)
+    conn.execute(f"INSERT INTO sync_runs (id, {names}) VALUES ('x', {','.join(repr('') for _ in cols)})")
+    conn.commit()
+    conn.close()
+    assert any("unclassified_table" in p for p in migrate_fixture._leak_problems(db, ["zzbrandtoken"]))
+
+
+def test_leak_gate_catches_a_value_in_an_unclassified_column(tmp_path):
+    db = _fixture_db(tmp_path)
+    conn = sqlite3.connect(db)
+    conn.execute("ALTER TABLE persons ADD COLUMN invented_new_column TEXT NOT NULL DEFAULT ''")
+    conn.execute("UPDATE persons SET invented_new_column = 'Oak Valley Middle'")
+    conn.commit()
+    conn.close()
+    assert any("unclassified_column" in p for p in migrate_fixture._leak_problems(db, ["zzbrandtoken"]))
+
+
+def _people(db: Path) -> tuple[set[int], list[tuple[str, int, int, str]], list[tuple[str, int]], set[int]]:
+    conn = sqlite3.connect(db)
+    try:
+        persons = conn.execute("SELECT id, cm_id, household_id, first_name FROM persons").fetchall()
+        attendees = conn.execute("SELECT person, person_id FROM attendees").fetchall()
+        households = {int(cm) for (cm,) in conn.execute("SELECT cm_id FROM households")}
+        assignments = {int(cm) for (cm,) in conn.execute("SELECT cm_id FROM bunk_assignments")}
+    finally:
+        conn.close()
+    ids = {int(cm) for _, cm, _, _ in persons} | {int(hh) for _, _, hh, _ in persons} | households | assignments
+    return ids - {0}, persons, attendees, households
+
+
+def test_rekey_gives_the_committed_fixture_new_people_ids_and_keeps_its_joins(tmp_path):
+    """Re-keying needs no real data: it moves every person, household and bunk-assignment id of the
+    committed fixture to a fresh fictional one, refakes the values derived from them, and keeps
+    every row and join. The PocketBase record ids of those rows are replaced as well."""
+    artifact = tmp_path / "data.db.gz"
+    shutil.copy(ARTIFACT, artifact)
+    before_ids, before_persons, _, _ = _people(_fixture_db(tmp_path))
+    branding = tmp_path / "branding.local.json"
+    branding.write_text('{"camp_name": "Camp Wildwood"}')
+
+    assert migrate_fixture.rekey(artifact, branding) == 0
+
+    after_db = tmp_path / "after" / "data.db"
+    after_db.parent.mkdir()
+    with gzip.open(artifact, "rb") as fin, open(after_db, "wb") as fout:
+        shutil.copyfileobj(fin, fout)
+    after_ids, after_persons, attendees, households = _people(after_db)
+    assert not after_ids & before_ids, "a re-keyed id equals an old one"
+    assert len(after_persons) == len(before_persons)
+    person_cm = {pb: cm for pb, cm, _, _ in after_persons}
+    assert all(person_cm[pb] == pid for pb, pid in attendees)
+    assert {int(hh) for _, _, hh, _ in after_persons if hh} <= households
+    # The PocketBase record ids are fresh too, so no row links back to the fixture it replaced.
+    assert not {pb for pb, _, _, _ in after_persons} & {pb for pb, _, _, _ in before_persons}
+    # The fake names follow the new ids, so they are drawn afresh.
+    assert sorted(name for *_, name in after_persons) != sorted(name for *_, name in before_persons)
