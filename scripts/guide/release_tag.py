@@ -1,7 +1,11 @@
 """Release docs tag: give the staff-guide image the release's version.
 
-Runs from .github/workflows/release.yml before any Kindred image gets a version
-tag, so one version pins both the app and its guide on prod. In order:
+Runs from .github/workflows/release.yml twice, so one version pins both the app
+and its guide on prod. Early, with --check-only, it runs every check below up to
+the dispatch and tags nothing: a guide that is not ready stops the release before
+any image is pushed. Late, in full, right before the Kindred git tag: the guide's
+version tag never moves, so a failure after it would spend the version, and
+everything retryable (caddy rebuild, image promotion) runs first. In order:
 
 1. wait for guide-lockstep.yml's run on the release commit; anything but
    success stops the release (its paired guide PR may not have landed);
@@ -16,7 +20,8 @@ tag, so one version pins both the app and its guide on prod. In order:
 
 Guide main at release time is exactly what a latest/latest deploy would pull,
 which is what this pins. Any failure stops the release (owner ruling), so a
-pinned version always has a guide image.
+pinned version always has a guide image (the early check-only run is what makes
+that true before images are pushed).
 
 The Actions log is PUBLIC: output is fixed `docs: ...` lines only. The guide
 repo's name, the guide commit and the dispatched run id are never printed, and
@@ -89,7 +94,12 @@ def _dispatch(guide_repo: str, guide_sha: str, version: str, token: str) -> int:
     return int(run_id)
 
 
-def _wait_for_run(guide_repo: str, run_id: int, token: str) -> None:
+def _next_patch(version: str) -> str:
+    major, minor, patch = (int(n) for n in version.split("."))
+    return f"{major}.{minor}.{patch + 1}"
+
+
+def _wait_for_run(guide_repo: str, run_id: int, version: str, token: str) -> None:
     cmd = ["gh", "api", f"repos/{guide_repo}/actions/runs/{run_id}", "--jq", "{status, conclusion}"]
     deadline = time.monotonic() + TAG_RUN_TIMEOUT_S
     while True:
@@ -101,14 +111,23 @@ def _wait_for_run(guide_repo: str, run_id: int, token: str) -> None:
                 run = {}
             if isinstance(run, dict) and run.get("status") == "completed":
                 if run.get("conclusion") != "success":
-                    raise ReleaseTagError("the guide tag run did not succeed")
+                    # The workflow only gets here when Kindred has no tag for this
+                    # version. So the likeliest cause is an earlier attempt that
+                    # tagged the guide and then failed: the guide's tag never
+                    # moves, and the version is spent.
+                    raise ReleaseTagError(
+                        "the guide tag run did not succeed. If an earlier attempt at this version failed "
+                        "after tagging the guide, its tag cannot move: "
+                        f"re-run Release with version {_next_patch(version)} as the override. "
+                        "For any other cause, re-run the same version"
+                    )
                 return
         if time.monotonic() >= deadline:
             raise ReleaseTagError("the guide tag run did not finish in time")
         time.sleep(POLL_S)
 
 
-def _release_tag(release_sha: str, version: str) -> int:
+def _release_tag(release_sha: str, version: str, *, check_only: bool = False) -> int:
     kindred_repo = os.environ.get("KINDRED_REPO", "")
     kindred_token = os.environ.get("KINDRED_TOKEN", "")
     guide_repo = os.environ.get("GUIDE_REPO", "")
@@ -128,8 +147,12 @@ def _release_tag(release_sha: str, version: str) -> int:
     _wait(guide_repo, guide_sha, "image.yml", IMAGE_TIMEOUT_S, guide_token, "guide image build")
     print("docs: guide image built")
 
+    if check_only:
+        print("docs: ready to tag (nothing tagged)")
+        return 0
+
     run_id = _dispatch(guide_repo, guide_sha, version, guide_token)
-    _wait_for_run(guide_repo, run_id, guide_token)
+    _wait_for_run(guide_repo, run_id, version, guide_token)
     print(f"docs: tagged {version}")
     return 0
 
@@ -138,6 +161,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Tag the staff-guide image with the release version.")
     ap.add_argument("--release-sha", required=True)
     ap.add_argument("--version", required=True)
+    ap.add_argument(
+        "--check-only",
+        action="store_true",
+        help="run every check up to the tag and stop: the pre-flight before any image is pushed",
+    )
     args = ap.parse_args(argv)
 
     version = _VERSION.fullmatch(args.version)
@@ -148,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
         print("docs: bad release sha")
         return 1
     try:
-        return _release_tag(args.release_sha, version.group(1))
+        return _release_tag(args.release_sha, version.group(1), check_only=args.check_only)
     except ReleaseTagError as exc:
         print(f"docs: {exc}")
         return 1

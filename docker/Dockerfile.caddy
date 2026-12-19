@@ -12,7 +12,11 @@ ENV ADMIN_USER=${ADMIN_USER}
 
 WORKDIR /app
 COPY frontend/package*.json ./
-RUN npm ci
+# --ignore-scripts: the build needs no install script. better-sqlite3 (a dev
+# dependency of the type generator, never run here) would download a native
+# binary from GitHub and fall back to node-gyp, which this image cannot run.
+# esbuild and the other native pieces ship as platform optionalDependencies.
+RUN npm ci --ignore-scripts
 COPY frontend/ ./
 # Copy branding config so Vite can inject it
 COPY config/branding*.json ../config/
