@@ -221,6 +221,12 @@ const SIBLING: Partial<Record<ButtonLook, ButtonLook>> = {
   graphFilterOff: 'graphFilterOn',
   smallNoteFull: 'smallNoteCut',
   smallNoteCut: 'smallNoteFull',
+  pinOn: 'pinOff',
+  pinOff: 'pinOn',
+  reparseBusy: 'reparseIdle',
+  reparseIdle: 'reparseBusy',
+  primaryLinkSm: 'primaryLinkXxsRolesMatrix',
+  primaryLinkXxsRolesMatrix: 'primaryLinkSm',
 }
 
 type FaceKind = 'O' | 'S' | 'F' | 'I' | 'T'
@@ -328,6 +334,65 @@ const FACE_KIND: Partial<Record<ButtonLook, FaceKind>> = {
   mutedOutlineXs: 'O',
   noteAddLink: 'T',
   dangerFillSm: 'F',
+  redOutlineSm: 'O',
+  redTextSm: 'T',
+  mutedOutlineLg: 'O',
+  plainOutlineSmProcessRequestOptions: 'O',
+  primaryTextXs: 'T',
+  mutedSoftXs: 'F',
+  tealFillXs: 'F',
+  amberIconXxs: 'I',
+  mutedSoftSm: 'F',
+  forestTextXs: 'T',
+  forestTextXsAddCoords: 'T',
+  forestIconXs: 'I',
+  forestTextXsCanonicalReference: 'T',
+  redFillXs: 'F',
+  forestTextSm: 'T',
+  mutedIconXs: 'I',
+  primaryLinkLodgingAliasForm: 'T',
+  mutedText: 'T',
+  inkLink: 'T',
+  mutedSoftUnitAreaGroup: 'F',
+  mutedLinkSm: 'T',
+  primaryLinkUnitCapacityFields: 'T',
+  holdersCount: 'T',
+  warnLinkXs: 'T',
+  primaryLinkXxs: 'T',
+  primaryLinkRolesMatrix: 'T',
+  primaryLinkSm: 'T',
+  primaryLinkXxsRolesMatrix: 'T',
+  inkSemibold: 'T',
+  roseOutlineSm: 'O',
+  inkTextParseAnalysisGrouped: 'T',
+  roseIconSm: 'I',
+  forestIconSmParseAnalysisGrouped: 'I',
+  reparseBusy: 'I',
+  reparseIdle: 'I',
+  barkIconXs: 'I',
+  amberTextXs: 'T',
+  barkTextSm: 'T',
+  pinOn: 'I',
+  pinOff: 'I',
+  blueFillSm: 'F',
+  amberFillSm: 'F',
+  primaryTextXsRequestContext: 'T',
+  amberTextXsRequestContext: 'T',
+  mutedTextXsRequestContext: 'T',
+  foldRowXs: 'T',
+  mutedOutlineSmPipelineDebug: 'O',
+  mutedTextSmPipelineDebug: 'T',
+  grayOutlineXsDrillDownDrawer: 'O',
+  grayTextDrillDownDrawer: 'T',
+  grayOutlineXsPinnedComparison: 'O',
+  grayOutlineXsSolverFilters: 'O',
+  grayFillXs: 'F',
+  grayIconSquare: 'I',
+  grayTextSolverRuns: 'T',
+  redOutlineXs: 'O',
+  amberOutlineSm: 'O',
+  grayOutlineSm: 'O',
+  forestFillSmSweep: 'F',
 }
 
 const KIND_NEAREST: Record<FaceKind, () => string[]> = {
@@ -588,6 +653,8 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
       LODGING('LodgingAliasesPanel'),
       LODGING('LodgingUnitRow'),
       LODGING('LodgingAreasDrawer'),
+      c('admin/lodging/LodgingAliasForm.tsx'),
+      c('admin/lodging/UnitIdentityFields.tsx'),
     ],
     note: 'the action link in muted ink',
   },
@@ -1250,6 +1317,242 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   dangerFillSm: {
     origin: [c('session/ClearAssignmentsDialog.tsx')],
     note: 'filled face drawn in Summer (ClearAssignmentsDialog)',
+  },
+  redOutlineSm: {
+    origin: [c('User.tsx')],
+    note: 'outline face drawn in admin (User)',
+  },
+  redTextSm: {
+    origin: [c('admin/ConfigTab.tsx')],
+    note: 'text or link face drawn in admin (ConfigTab)',
+  },
+  mutedOutlineLg: {
+    origin: [c('admin/ConfigTab.tsx')],
+    note: 'outline face drawn in admin (ConfigTab)',
+  },
+  plainOutlineSmProcessRequestOptions: {
+    origin: [c('admin/ProcessRequestOptions.tsx')],
+    note: 'outline face drawn in admin (ProcessRequestOptions)',
+  },
+  primaryTextXs: {
+    origin: [c('admin/SheetsTab.tsx')],
+    note: 'text or link face drawn in admin (SheetsTab)',
+  },
+  mutedSoftXs: {
+    origin: [c('admin/SyncTab.tsx')],
+    note: 'filled face drawn in admin (SyncTab)',
+  },
+  tealFillXs: {
+    origin: [c('admin/SyncTab.tsx')],
+    note: 'filled face drawn in admin (SyncTab)',
+  },
+  amberIconXxs: {
+    origin: [c('admin/SyncTab.tsx')],
+    note: 'icon face drawn in admin (SyncTab)',
+  },
+  mutedSoftSm: {
+    origin: [c('admin/SyncTab.tsx')],
+    note: 'filled face drawn in admin (SyncTab)',
+  },
+  forestTextXs: {
+    origin: [c('admin/geo/AddCoordsPanel.tsx')],
+    note: 'text or link face drawn in admin (AddCoordsPanel)',
+  },
+  forestTextXsAddCoords: {
+    origin: [c('admin/geo/AddCoordsPanel.tsx'), c('admin/geo/NonCanonicalsPanel.tsx')],
+    note: 'text or link face drawn in admin (AddCoordsPanel and 1 more)',
+  },
+  forestIconXs: {
+    origin: [c('admin/geo/CanonicalReferenceList.tsx')],
+    note: 'icon face drawn in admin (CanonicalReferenceList)',
+  },
+  forestTextXsCanonicalReference: {
+    origin: [c('admin/geo/CanonicalReferenceList.tsx')],
+    note: 'text or link face drawn in admin (CanonicalReferenceList)',
+  },
+  redFillXs: {
+    origin: [c('admin/geo/CanonicalReferenceList.tsx')],
+    note: 'filled face drawn in admin (CanonicalReferenceList)',
+  },
+  forestTextSm: {
+    origin: [c('admin/geo/ResolveDialog.tsx')],
+    note: 'text or link face drawn in admin (ResolveDialog)',
+  },
+  mutedIconXs: {
+    origin: [c('admin/lodging/BedInventoryEditor.tsx'), c('admin/lodging/UnitAmenityFieldset.tsx')],
+    note: 'icon face drawn in admin (BedInventoryEditor and 1 more)',
+  },
+  primaryLinkLodgingAliasForm: {
+    origin: [c('admin/lodging/LodgingAliasForm.tsx')],
+    note: 'text or link face drawn in admin (LodgingAliasForm)',
+  },
+  mutedText: {
+    origin: [c('admin/lodging/LodgingAreasDrawer.tsx'), c('admin/users/PermissionsTab.tsx')],
+    note: 'text or link face drawn in admin (LodgingAreasDrawer and 1 more)',
+  },
+  inkLink: {
+    origin: [c('admin/lodging/SessionAttributionRow.tsx')],
+    note: 'text or link face drawn in admin (SessionAttributionRow)',
+  },
+  mutedSoftUnitAreaGroup: {
+    origin: [c('admin/lodging/UnitAreaGroup.tsx')],
+    note: 'filled face drawn in admin (UnitAreaGroup)',
+  },
+  mutedLinkSm: {
+    origin: [c('admin/lodging/UnitBulkBar.tsx')],
+    note: 'text or link face drawn in admin (UnitBulkBar)',
+  },
+  primaryLinkUnitCapacityFields: {
+    origin: [c('admin/lodging/UnitCapacityFields.tsx')],
+    note: 'text or link face drawn in admin (UnitCapacityFields)',
+  },
+  holdersCount: {
+    origin: [c('admin/users/PermissionsTab.tsx')],
+    note: 'text or link face drawn in admin (PermissionsTab; was file-local HOLDERS_COUNT)',
+  },
+  warnLinkXs: {
+    origin: [c('admin/users/RoleDrawer.tsx')],
+    note: 'text or link face drawn in admin (RoleDrawer)',
+  },
+  primaryLinkXxs: {
+    origin: [c('admin/users/RolesMatrix.tsx')],
+    note: 'text or link face drawn in admin (RolesMatrix)',
+  },
+  primaryLinkRolesMatrix: {
+    origin: [c('admin/users/RolesMatrix.tsx')],
+    note: 'text or link face drawn in admin (RolesMatrix)',
+  },
+  primaryLinkSm: {
+    origin: [c('admin/users/RolesMatrix.tsx')],
+    note: 'text or link face drawn in admin (RolesMatrix)',
+  },
+  primaryLinkXxsRolesMatrix: {
+    origin: [c('admin/users/RolesMatrix.tsx')],
+    note: 'text or link face drawn in admin (RolesMatrix)',
+  },
+  inkSemibold: {
+    origin: [c('admin/users/UsersTable.tsx')],
+    note: 'text or link face drawn in admin (UsersTable)',
+  },
+  roseOutlineSm: {
+    origin: [c('debug/ParseAnalysisFilters.tsx')],
+    note: 'outline face drawn in debug tool (ParseAnalysisFilters)',
+  },
+  inkTextParseAnalysisGrouped: {
+    origin: [c('debug/ParseAnalysisGroupedList.tsx')],
+    note: 'text or link face drawn in debug tool (ParseAnalysisGroupedList)',
+  },
+  roseIconSm: {
+    origin: [c('debug/ParseAnalysisGroupedList.tsx')],
+    note: 'icon face drawn in debug tool (ParseAnalysisGroupedList)',
+  },
+  forestIconSmParseAnalysisGrouped: {
+    origin: [c('debug/ParseAnalysisGroupedList.tsx')],
+    note: 'icon face drawn in debug tool (ParseAnalysisGroupedList)',
+  },
+  reparseBusy: {
+    origin: [c('debug/ParseAnalysisList.tsx')],
+    note: 'icon face drawn in debug tool (ParseAnalysisList)',
+  },
+  reparseIdle: {
+    origin: [c('debug/ParseAnalysisList.tsx')],
+    note: 'icon face drawn in debug tool (ParseAnalysisList)',
+  },
+  barkIconXs: {
+    origin: [c('pipeline-debug/NewTraceModal.tsx')],
+    note: 'icon face drawn in debug tool (NewTraceModal)',
+  },
+  amberTextXs: {
+    origin: [c('pipeline-debug/NewTraceModal.tsx')],
+    note: 'text or link face drawn in debug tool (NewTraceModal)',
+  },
+  barkTextSm: {
+    origin: [c('pipeline-debug/NewTraceModal.tsx')],
+    note: 'text or link face drawn in debug tool (NewTraceModal)',
+  },
+  pinOn: {
+    origin: [c('pipeline-debug/PipelineRunSelector.tsx')],
+    note: 'icon face drawn in debug tool (PipelineRunSelector)',
+  },
+  pinOff: {
+    origin: [c('pipeline-debug/PipelineRunSelector.tsx')],
+    note: 'icon face drawn in debug tool (PipelineRunSelector)',
+  },
+  blueFillSm: {
+    origin: [c('pipeline-debug/panels/ActionButtons.tsx')],
+    note: 'filled face drawn in debug tool (ActionButtons)',
+  },
+  amberFillSm: {
+    origin: [c('pipeline-debug/panels/ActionButtons.tsx')],
+    note: 'filled face drawn in debug tool (ActionButtons)',
+  },
+  primaryTextXsRequestContext: {
+    origin: [c('pipeline-debug/sidebar/RequestContext.tsx')],
+    note: 'text or link face drawn in debug tool (RequestContext)',
+  },
+  amberTextXsRequestContext: {
+    origin: [c('pipeline-debug/sidebar/RequestContext.tsx')],
+    note: 'text or link face drawn in debug tool (RequestContext)',
+  },
+  mutedTextXsRequestContext: {
+    origin: [c('pipeline-debug/sidebar/RequestContext.tsx')],
+    note: 'text or link face drawn in debug tool (RequestContext)',
+  },
+  foldRowXs: {
+    origin: [c('pipeline-debug/sidebar/StageNav.tsx')],
+    note: 'text or link face drawn in debug tool (StageNav)',
+  },
+  mutedOutlineSmPipelineDebug: {
+    origin: ['frontend/src/pages/summer/PipelineDebugPage.tsx'],
+    note: 'outline face drawn in debug tool (PipelineDebugPage)',
+  },
+  mutedTextSmPipelineDebug: {
+    origin: ['frontend/src/pages/summer/PipelineDebugPage.tsx'],
+    note: 'text or link face drawn in debug tool (PipelineDebugPage)',
+  },
+  grayOutlineXsDrillDownDrawer: {
+    origin: ['frontend/src/pages/summer/SolverDebugPage/DrillDownDrawer.tsx'],
+    note: 'outline face drawn in debug tool (DrillDownDrawer)',
+  },
+  grayTextDrillDownDrawer: {
+    origin: ['frontend/src/pages/summer/SolverDebugPage/DrillDownDrawer.tsx'],
+    note: 'text or link face drawn in debug tool (DrillDownDrawer)',
+  },
+  grayOutlineXsPinnedComparison: {
+    origin: ['frontend/src/pages/summer/SolverDebugPage/PinnedComparisonPanel.tsx'],
+    note: 'outline face drawn in debug tool (PinnedComparisonPanel)',
+  },
+  grayOutlineXsSolverFilters: {
+    origin: ['frontend/src/pages/summer/SolverDebugPage/SolverFiltersBar.tsx'],
+    note: 'outline face drawn in debug tool (SolverFiltersBar)',
+  },
+  grayFillXs: {
+    origin: ['frontend/src/pages/summer/SolverDebugPage/SolverFiltersBar.tsx'],
+    note: 'filled face drawn in debug tool (SolverFiltersBar)',
+  },
+  grayIconSquare: {
+    origin: ['frontend/src/pages/summer/SolverDebugPage/SolverRunsTable.tsx'],
+    note: 'icon face drawn in debug tool (SolverRunsTable)',
+  },
+  grayTextSolverRuns: {
+    origin: ['frontend/src/pages/summer/SolverDebugPage/SolverRunsTable.tsx'],
+    note: 'text or link face drawn in debug tool (SolverRunsTable)',
+  },
+  redOutlineXs: {
+    origin: ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
+    note: 'outline face drawn in debug tool (SweepPanel)',
+  },
+  amberOutlineSm: {
+    origin: ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
+    note: 'outline face drawn in debug tool (SweepPanel)',
+  },
+  grayOutlineSm: {
+    origin: ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
+    note: 'outline face drawn in debug tool (SweepPanel)',
+  },
+  forestFillSmSweep: {
+    origin: ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
+    note: 'filled face drawn in debug tool (SweepPanel)',
   },
 }
 

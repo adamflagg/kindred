@@ -7,6 +7,7 @@
 
 import { HH_DETAILS_BUTTON, HH_NOTE } from './kitStyles'
 import { REPORT_TITLE } from './reportStyles'
+import { TEXT_LOOK } from './textLooks'
 import { KIT_BTN_SM, KIT_LABEL, KIT_LINK_CELL, KIT_LINK_SM, KIT_SMALL } from './tokens'
 
 // Module-token bases, kept private: they exist only to compose the keys below in their source token order.
@@ -341,6 +342,105 @@ export const BUTTON_LOOK = {
   noteAddLink: 'text-forest-700 text-xs font-medium hover:underline',
   dangerFillSm:
     'bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-lodge rounded-xl px-4 py-2.5 text-sm font-semibold transition-all',
+  redOutlineSm:
+    'flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-5 py-2.5 text-sm font-semibold text-red-600 transition-all hover:border-red-300 hover:bg-red-100 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-400 dark:hover:border-red-700/50 dark:hover:bg-red-900/30',
+  redTextSm:
+    'flex items-center gap-2 rounded-lg px-4 py-2.5 text-left text-sm text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30',
+  mutedOutlineLg:
+    'bg-card text-muted-foreground hover:bg-muted hover:text-foreground border-border flex items-center gap-2 rounded-xl border px-5 py-3 text-base font-semibold shadow-lg transition-colors',
+  plainOutlineSmProcessRequestOptions:
+    'border-border hover:bg-muted rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+  primaryTextXs: 'text-primary hover:text-primary/80 text-xs font-medium',
+  mutedSoftXs:
+    'bg-muted/50 dark:bg-muted hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-colors disabled:opacity-50 sm:text-sm',
+  tealFillXs:
+    'flex items-center justify-center rounded-lg bg-teal-100 px-3 py-2 text-xs font-medium text-teal-700 transition-colors hover:bg-teal-200 disabled:opacity-50 sm:text-sm dark:bg-teal-900/40 dark:text-teal-300 dark:hover:bg-teal-900/60',
+  amberIconXxs:
+    'rounded p-0.5 text-amber-600 opacity-0 transition-all group-hover:opacity-100 hover:bg-amber-200 dark:text-amber-400 dark:hover:bg-amber-800',
+  mutedSoftSm:
+    'bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm transition-colors',
+  forestTextXs:
+    'text-forest-700 hover:text-forest-900 dark:text-forest-400 dark:hover:text-forest-200 flex items-center gap-1 text-xs font-medium transition-colors disabled:opacity-50',
+  forestTextXsAddCoords:
+    'text-forest-700 hover:text-forest-900 dark:text-forest-400 dark:hover:text-forest-200 text-xs font-medium transition-colors',
+  forestIconXs:
+    'text-muted-foreground hover:text-forest-700 hover:bg-forest-100 dark:hover:text-forest-400 dark:hover:bg-forest-800 rounded p-1 transition-colors',
+  forestTextXsCanonicalReference:
+    'text-forest-700 hover:bg-forest-100 dark:text-forest-400 dark:hover:bg-forest-800 flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium transition-colors',
+  redFillXs:
+    'flex items-center gap-1 rounded bg-red-50 px-2.5 py-1 text-xs text-red-600 hover:bg-red-100 disabled:opacity-50',
+  forestTextSm:
+    'text-forest-700 hover:text-forest-900 dark:text-forest-400 dark:hover:text-forest-200 flex items-center gap-2 text-sm font-medium transition-colors',
+  mutedIconXs:
+    'text-muted-foreground hover:bg-muted hover:text-foreground rounded-full p-1 transition-colors',
+  primaryLinkLodgingAliasForm: 'text-primary font-semibold hover:underline',
+  mutedText: 'text-muted-foreground hover:text-foreground',
+  inkLink: 'text-foreground font-semibold underline-offset-2 hover:underline',
+  mutedSoftUnitAreaGroup:
+    'hover:bg-muted/40 focus-visible:ring-forest-500 bg-muted/20 flex items-center gap-2 px-1 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none',
+  mutedLinkSm: 'text-muted-foreground hover:text-foreground text-sm font-medium hover:underline',
+  primaryLinkUnitCapacityFields: 'text-primary font-medium hover:underline',
+  holdersCount:
+    'group text-primary hover:bg-primary/9 aria-expanded:bg-primary/14 inline-flex items-center gap-0.5 rounded-md py-px pr-1 pl-[5px] text-[12.5px] leading-[18px] font-semibold whitespace-nowrap tabular-nums',
+  warnLinkXs: `inline-flex items-center gap-1 text-xs ${TEXT_LOOK.warnText}`,
+  primaryLinkXxs:
+    'text-muted-foreground enabled:hover:text-primary text-[11.5px] font-medium tabular-nums enabled:hover:underline',
+  primaryLinkRolesMatrix: 'hover:text-primary font-semibold hover:underline',
+  primaryLinkSm: 'hover:text-primary text-sm font-semibold hover:underline',
+  primaryLinkXxsRolesMatrix: 'hover:text-primary font-mono text-[11px] hover:underline',
+  inkSemibold: 'text-foreground text-left font-semibold',
+  roseOutlineSm:
+    'bg-bark-100 dark:bg-bark-800 text-bark-600 dark:text-bark-300 border-bark-200 dark:border-bark-700 inline-flex items-center gap-2 rounded-xl border-2 px-4 py-2.5 text-sm font-medium transition-all duration-200 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:border-rose-800 dark:hover:bg-rose-900/20 dark:hover:text-rose-400',
+  inkTextParseAnalysisGrouped: 'text-foreground cursor-pointer truncate text-left font-semibold',
+  roseIconSm:
+    'text-bark-400 rounded-lg p-1.5 transition-all duration-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-900/20',
+  forestIconSmParseAnalysisGrouped:
+    'text-bark-400 hover:text-forest-600 hover:bg-forest-50 dark:hover:bg-forest-900/20 rounded-lg p-1.5 transition-all duration-200 disabled:opacity-50',
+  reparseBusy: 'rounded-lg p-2 transition-all duration-200 bg-forest-100 dark:bg-forest-900/30',
+  reparseIdle:
+    'rounded-lg p-2 transition-all duration-200 bg-bark-100 dark:bg-bark-700 hover:bg-forest-100 dark:hover:bg-forest-900/30 opacity-0 group-hover:opacity-100',
+  barkIconXs:
+    'text-bark-400 hover:text-bark-600 dark:text-bark-500 dark:hover:text-bark-300 rounded p-1 transition-colors',
+  amberTextXs: 'text-xs text-amber-600 hover:text-amber-700',
+  barkTextSm:
+    'text-bark-600 hover:text-bark-800 dark:text-bark-400 dark:hover:text-bark-200 rounded-lg px-4 py-2 text-sm font-medium transition-colors',
+  pinOn:
+    'rounded-lg p-2 transition-all duration-200 bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-900/40 dark:text-amber-400 dark:hover:bg-amber-900/60 disabled:opacity-50',
+  pinOff:
+    'rounded-lg p-2 transition-all duration-200 bg-bark-100 text-bark-500 hover:bg-bark-200 dark:bg-bark-700 dark:text-bark-400 dark:hover:bg-bark-600 disabled:opacity-50',
+  blueFillSm:
+    'inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100 disabled:opacity-50 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50',
+  amberFillSm:
+    'inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-700 transition-colors hover:bg-amber-100 disabled:opacity-50 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50',
+  primaryTextXsRequestContext:
+    'text-primary hover:text-primary/80 inline-flex items-center gap-1 text-xs font-medium transition-colors',
+  amberTextXsRequestContext:
+    'inline-flex items-center gap-1 text-xs font-medium text-amber-600 transition-colors hover:text-amber-700 disabled:opacity-50 dark:text-amber-400 dark:hover:text-amber-300',
+  mutedTextXsRequestContext:
+    'text-muted-foreground hover:bg-muted rounded-md px-3 py-1.5 text-xs font-medium',
+  foldRowXs: 'flex items-center gap-1 py-1 text-left',
+  mutedOutlineSmPipelineDebug:
+    'text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-sm transition-colors hover:border-gray-200 dark:hover:border-gray-700',
+  mutedTextSmPipelineDebug:
+    'text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors',
+  grayOutlineXsDrillDownDrawer:
+    'inline-flex items-center gap-1 rounded border border-gray-200 px-2 py-1 text-xs font-medium text-gray-600 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-800',
+  grayTextDrillDownDrawer: 'text-gray-400 hover:text-gray-600',
+  grayOutlineXsPinnedComparison:
+    'inline-flex items-center gap-1 rounded border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-700 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900',
+  grayOutlineXsSolverFilters:
+    'rounded border border-gray-200 bg-white px-2.5 py-1.5 text-xs text-gray-700 hover:text-gray-900',
+  grayFillXs: 'rounded bg-gray-100 px-2 py-1 text-xs hover:bg-gray-200',
+  grayIconSquare: 'inline-flex h-7 w-7 items-center justify-center rounded hover:bg-gray-100',
+  grayTextSolverRuns: 'font-medium text-gray-700 hover:text-gray-900',
+  redOutlineXs:
+    'rounded border border-red-200 bg-red-50 px-3 py-1 text-xs text-red-700 hover:bg-red-100',
+  amberOutlineSm:
+    'rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-sm font-medium text-amber-900',
+  grayOutlineSm:
+    'rounded-lg border border-dashed border-gray-300 px-2.5 py-1 text-sm text-gray-500 hover:border-gray-400',
+  forestFillSmSweep:
+    'from-forest-500 to-forest-700 rounded-lg bg-gradient-to-br px-4 py-2 text-sm font-semibold text-white shadow-md disabled:cursor-not-allowed disabled:opacity-50',
 } as const satisfies Record<string, string>
 
 export type ButtonLook = keyof typeof BUTTON_LOOK
