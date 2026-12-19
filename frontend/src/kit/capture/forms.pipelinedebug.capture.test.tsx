@@ -8,6 +8,7 @@ import { describe, it, vi } from 'vitest'
 import { NewTraceModal } from '../../components/pipeline-debug/NewTraceModal'
 import { expectFixture } from './fixture'
 import { boxSites } from './formsSites'
+import { CAPTURE_WAIT } from './wait'
 
 const ITEMS = vi.hoisted(() => [
   {
@@ -76,7 +77,7 @@ describe('checkbox capture: pipeline debug', () => {
   it('NewTraceModal.browse', async () => {
     renderModal()
     await userEvent.click(screen.getByText(/browse/i))
-    await screen.findByLabelText('Select all')
+    await screen.findByLabelText('Select all', undefined, CAPTURE_WAIT)
     expectFixture('checkbox', 'new-trace-modal-browse', boxSites(document.body))
   })
 })

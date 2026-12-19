@@ -18,6 +18,7 @@ import LoginPage from '../../pages/LoginPage'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
+import { CAPTURE_WAIT } from './wait'
 
 const noop = () => {}
 const never = () => new Promise<never>(() => {})
@@ -116,7 +117,7 @@ describe('state capture: chrome and pages', () => {
   it('RosterExportButton exporting', async () => {
     renderCapture(<RosterExportButton year={2026} sessionCmId={1000001} sessionType="family" />)
     await userEvent.click(screen.getByRole('button', { name: /export roster/i }))
-    const btn = await screen.findByRole('button', { name: /exporting/i })
+    const btn = await screen.findByRole('button', { name: /exporting/i }, CAPTURE_WAIT)
     expectFixture('state', 'roster-export-button-exporting', normalisedOuterHtml(btn))
   })
   it('FeedbackModal submitting', async () => {
@@ -126,7 +127,7 @@ describe('state capture: chrome and pages', () => {
       target: { value: 'The save button is broken' },
     })
     await userEvent.click(screen.getByRole('button', { name: /submit/i }))
-    const btn = await screen.findByRole('button', { name: /submitting/i })
+    const btn = await screen.findByRole('button', { name: /submitting/i }, CAPTURE_WAIT)
     expectFixture('state', 'feedback-modal-submitting', normalisedOuterHtml(btn))
   })
   it('BunkRequestsUpload uploading', async () => {
@@ -134,9 +135,11 @@ describe('state capture: chrome and pages', () => {
     const input = document.querySelector('input[type="file"]') as HTMLInputElement
     const file = new File(['name,target\nEmma,Liam'], 'test.csv', { type: 'text/csv' })
     fireEvent.change(input, { target: { files: [file] } })
-    const buttons = await screen.findAllByRole('button', { name: /Upload/i })
+    const buttons = await screen.findAllByRole('button', { name: /Upload/i }, CAPTURE_WAIT)
     fireEvent.click(buttons[buttons.length - 1] as HTMLElement)
-    const btn = (await screen.findByText('Uploading...')).closest('button') as HTMLElement
+    const btn = (await screen.findByText('Uploading...', undefined, CAPTURE_WAIT)).closest(
+      'button'
+    ) as HTMLElement
     expectFixture('state', 'bunk-requests-upload-uploading', normalisedOuterHtml(btn))
   })
 })
@@ -153,14 +156,14 @@ describe('state capture: request modals', () => {
         currentRequestId={null}
       />
     )
-    const el = await screen.findByText('Loading requests…')
+    const el = await screen.findByText('Loading requests…', undefined, CAPTURE_WAIT)
     expectFixture('state', 'all-camper-requests-modal-loading', normalisedOuterHtml(el))
   })
   it('CamperRequestSummary loading', async () => {
     renderCapture(
       <CamperRequestSummary requesterCmId={12345} year={2026} currentRequestId="req_1" />
     )
-    const el = await screen.findByText('Loading requests...')
+    const el = await screen.findByText('Loading requests...', undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'camper-request-summary-loading',
@@ -177,7 +180,9 @@ describe('state capture: request modals', () => {
       />
     )
     await userEvent.click(screen.getByRole('button', { name: /merge requests/i }))
-    const btn = (await screen.findByText('Merging...')).closest('button') as HTMLElement
+    const btn = (await screen.findByText('Merging...', undefined, CAPTURE_WAIT)).closest(
+      'button'
+    ) as HTMLElement
     expectFixture('state', 'merge-requests-modal-merging', normalisedOuterHtml(btn))
   })
   it('SplitRequestModal source links loading', async () => {
@@ -191,7 +196,7 @@ describe('state capture: request modals', () => {
         onSplitComplete={noop}
       />
     )
-    const el = await screen.findByText('Loading source links...')
+    const el = await screen.findByText('Loading source links...', undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'split-request-modal-source-links-loading',
@@ -215,14 +220,16 @@ describe('state capture: request modals', () => {
       if (!(box as HTMLInputElement).checked) fireEvent.click(box)
     }
     await userEvent.click(screen.getByRole('button', { name: /split request/i }))
-    const btn = (await screen.findByText('Splitting...')).closest('button') as HTMLElement
+    const btn = (await screen.findByText('Splitting...', undefined, CAPTURE_WAIT)).closest(
+      'button'
+    ) as HTMLElement
     expectFixture('state', 'split-request-modal-splitting', normalisedOuterHtml(btn))
   })
   it('CreateRequestModal campers loading', async () => {
     renderCapture(<CreateRequestModal sessionId={1000001} year={2026} onClose={noop} />)
     await waitFor(() => {
       if (!document.querySelector('.animate-spin')) throw new Error('not loading')
-    })
+    }, CAPTURE_WAIT)
     const spinner = document.querySelector('.animate-spin') as Element
     expectFixture(
       'state',
@@ -236,16 +243,16 @@ describe('state capture: request modals', () => {
       { expand: { person: { id: 'p1', cm_id: 1001, first_name: 'Emma', last_name: 'Johnson' } } },
     ])
     renderCapture(<CreateRequestModal sessionId={1000001} year={2026} onClose={noop} />)
-    fireEvent.change(await screen.findByLabelText('Request Type'), {
+    fireEvent.change(await screen.findByLabelText('Request Type', undefined, CAPTURE_WAIT), {
       target: { value: 'age_preference' },
     })
     fireEvent.change(screen.getByLabelText('Requester'), { target: { value: 'Emma' } })
-    await userEvent.click(await screen.findByRole('button', { name: 'Emma Johnson' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Emma Johnson' }, CAPTURE_WAIT))
     await userEvent.click(screen.getByRole('button', { name: 'Create Request' }))
     await waitFor(() => {
       const btn = screen.getByRole('button', { name: 'Create Request' })
       if (!btn.querySelector('.animate-spin')) throw new Error('not submitting')
-    })
+    }, CAPTURE_WAIT)
     expectFixture(
       'state',
       'create-request-modal-submitting',

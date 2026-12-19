@@ -9,6 +9,7 @@ import SessionList from '../../components/SessionList'
 import WeekendSessionList from '../../pages/WeekendSessionList'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const SESSIONS = [
   {
@@ -85,7 +86,7 @@ describe('lander band capture', () => {
     const { container } = render(wrap(<SessionList />))
     await waitFor(() => {
       expect(container.querySelectorAll('div.text-right').length).toBe(2)
-    })
+    }, CAPTURE_WAIT)
     const band = container.querySelector('div.text-right')?.parentElement
     if (!band) throw new Error('band figures not found')
     expectFixture('tile', 'band-summer', normalisedOuterHtml(band))

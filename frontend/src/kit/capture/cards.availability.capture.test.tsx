@@ -7,6 +7,7 @@ import { describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const mockFetch = vi.fn()
 
@@ -73,7 +74,7 @@ describe('card surfaces: session availability', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    await screen.findByText('Session Availability')
+    await screen.findByText('Session Availability', undefined, CAPTURE_WAIT)
     const card = container.querySelector('[data-tour="reg-availability-heatmap"]')
     if (!card) throw new Error('heat-map card not found')
     expectFixture('card', 'session-availability-703', normalisedOuterHtml(card))

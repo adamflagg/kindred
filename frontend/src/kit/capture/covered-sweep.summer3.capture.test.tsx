@@ -10,6 +10,7 @@ import { render, waitFor } from '../../test/testUtils'
 import { mockPerson } from '../../test/mockData'
 import { expectFixture } from './fixture'
 import { snip } from './snip'
+import { CAPTURE_WAIT } from './wait'
 
 const mockGetFullListPersons = vi.fn()
 const mockGetFullListAttendees = vi.fn()
@@ -143,7 +144,7 @@ describe('button capture 12a: heavy Summer hosts', () => {
     ])
     mockRequests.mockResolvedValue([])
     render(<CamperDetailsPanel camperId="100" onClose={vi.fn()} />)
-    await waitFor(() => expect(screen.getByText('Full Details')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Full Details')).toBeInTheDocument(), CAPTURE_WAIT)
     const link = screen.getByText('Full Details').closest('a')!
     const campminder = screen.getByText('CampMinder', { selector: 'span' }).closest('a')!
     const close = screen.getByRole('button', { name: 'Close' })
@@ -170,7 +171,9 @@ describe('button capture 12a: heavy Summer hosts', () => {
     render(<RequestReviewPanel sessionId={1001} year={2025} />)
     const approve = (await screen.findAllByTitle('Approve', {}, { timeout: 3000 }))[0]!
     fireEvent.click(approve)
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Confirm' }))
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: 'Confirm' }, CAPTURE_WAIT))
     await waitFor(() => expect(q('button[aria-label^="Undo"]').length).toBe(1), { timeout: 3000 })
     expectFixture(
       'button',

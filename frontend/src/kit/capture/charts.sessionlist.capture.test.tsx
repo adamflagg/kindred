@@ -37,6 +37,7 @@ vi.mock('../../contexts/AuthContext', () => ({
 vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2026 }))
 
 import SessionList from '../../components/SessionList'
+import { CAPTURE_WAIT } from './wait'
 
 process.env['TZ'] = 'UTC'
 
@@ -51,7 +52,8 @@ describe('legend capture: session list key', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    const key = (await screen.findByText('Full Session')).parentElement!.parentElement!
+    const key = (await screen.findByText('Full Session', undefined, CAPTURE_WAIT)).parentElement!
+      .parentElement!
     expectFixture('legend', 'session-list-key', normalisedOuterHtml(key))
   })
 })

@@ -8,6 +8,7 @@ import { RegistrationDatesConfig } from '../../components/admin/RegistrationDate
 import { CurrentYearContext } from '../../hooks/useCurrentYear'
 import { fieldSites } from './fieldSites'
 import { expectFixture } from './fixture'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
@@ -52,7 +53,7 @@ describe('field capture: registration dates', () => {
         </CurrentYearContext>
       </QueryClientProvider>
     )
-    await screen.findByLabelText(/priority/i)
+    await screen.findByLabelText(/priority/i, undefined, CAPTURE_WAIT)
     expectFixture('field', 'registration-dates-config-dates', fieldSites(container))
   })
 })

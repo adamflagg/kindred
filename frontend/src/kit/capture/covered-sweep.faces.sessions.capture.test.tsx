@@ -8,6 +8,7 @@ import { beforeEach, describe, it, vi } from 'vitest'
 import { SessionConfigTable } from '../../components/admin/SessionConfigTable'
 import { expectFixture } from './fixture'
 import { snip } from './snip'
+import { CAPTURE_WAIT } from './wait'
 
 const { mockGetFullList, mockUpdate, mockCreate, mockCollection } = vi.hoisted(() => ({
   mockGetFullList: vi.fn(),
@@ -89,7 +90,7 @@ describe('button capture 12b: session config grid', () => {
         <SessionConfigTable />
       </QueryClientProvider>
     )
-    await screen.findByText('Starter Camp')
+    await screen.findByText('Starter Camp', undefined, CAPTURE_WAIT)
     await userEvent.setup().selectOptions(screen.getAllByRole('combobox')[0]!, '3')
     expectFixture(
       'button',

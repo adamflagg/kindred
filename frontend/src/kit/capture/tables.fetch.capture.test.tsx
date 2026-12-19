@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 import type { ForecastResponse, SessionForecast, WeekOption } from '../../types/forecast'
 import { expectFixture } from './fixture'
 import { tablesOf } from './tablesOf'
+import { CAPTURE_WAIT } from './wait'
 
 const mockFetch = vi.fn()
 globalThis.fetch = mockFetch
@@ -226,7 +227,7 @@ describe('Analytics pages (fetch)', () => {
   it('session-availability', async () => {
     mockFetch.mockResolvedValue({ ok: true, json: async () => AVAILABILITY })
     const { container } = renderWithProviders(<SessionAvailability />)
-    await waitFor(() => screen.getByText('Starter Camp'))
+    await waitFor(() => screen.getByText('Starter Camp'), CAPTURE_WAIT)
     expectFixture('table', 'session-availability', tablesOf(container))
   })
 })

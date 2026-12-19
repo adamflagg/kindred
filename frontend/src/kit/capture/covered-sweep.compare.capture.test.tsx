@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import ScenarioComparisonPage from '../../pages/ScenarioComparisonPage'
 import { expectFixture } from './fixture'
 import { snip } from './snip'
+import { CAPTURE_WAIT } from './wait'
 
 const person = { id: 'p1', cm_id: 1000101, first_name: 'Emma', last_name: 'Johnson', gender: 'F' }
 const bunk = (id: string, name: string) => ({ id, name, gender: 'F', cm_id: id === 'b1' ? 1 : 2 })
@@ -88,12 +89,17 @@ describe('csv capture 12a: scenario comparison', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    await waitFor(() =>
-      expect(screen.getAllByText('Select a scenario...').length).toBeGreaterThan(0)
+    await waitFor(
+      () => expect(screen.getAllByText('Select a scenario...').length).toBeGreaterThan(0),
+      CAPTURE_WAIT
     )
     fireEvent.click(screen.getAllByText('Select a scenario...')[0]!)
-    fireEvent.click(await screen.findByRole('option', { name: 'Plan A' }))
-    const exportButton = await screen.findByTitle('Export all campers to CSV')
+    fireEvent.click(await screen.findByRole('option', { name: 'Plan A' }, CAPTURE_WAIT))
+    const exportButton = await screen.findByTitle(
+      'Export all campers to CSV',
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture('csv', 'scenario-comparison-page-1058', snip([exportButton]))
   })
 })

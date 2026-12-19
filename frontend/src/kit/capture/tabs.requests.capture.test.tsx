@@ -8,6 +8,7 @@ import RequestReviewPanel from '../../components/RequestReviewPanel'
 import { render } from '../../test/testUtils'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
@@ -33,7 +34,10 @@ function chips(row: Element): string {
 describe('plan 01 capture: RequestReviewPanel', () => {
   it('switch: the status chips and the type chips', async () => {
     render(<RequestReviewPanel sessionId={1001} year={2025} />)
-    const pending = await waitFor(() => screen.getByRole('button', { name: /pending/ }))
+    const pending = await waitFor(
+      () => screen.getByRole('button', { name: /pending/ }),
+      CAPTURE_WAIT
+    )
     const statusRow = pending.parentElement!
     const typeRow = screen.getByText('Type:').parentElement!
     expect(typeRow).not.toBe(statusRow)

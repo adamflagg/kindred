@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import ScenarioComparisonPage from '../../pages/ScenarioComparisonPage'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 function assignment(id: string, cmId: number, first: string, last: string, bunk: string) {
   return {
@@ -107,20 +108,22 @@ async function renderWithDraft() {
       </MemoryRouter>
     </QueryClientProvider>
   )
-  const trigger = (await screen.findByText('Select a scenario...')).closest('button')
+  const trigger = (
+    await screen.findByText('Select a scenario...', undefined, CAPTURE_WAIT)
+  ).closest('button')
   if (!trigger) throw new Error('right scenario button not found')
   fireEvent.click(trigger)
-  fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }, CAPTURE_WAIT))
   await waitFor(() => {
     expect(screen.getByText('Total Campers').previousElementSibling?.textContent).toBe('4')
-  })
+  }, CAPTURE_WAIT)
   return view
 }
 
 async function bunkCard(bunk: string) {
   await renderWithDraft()
   fireEvent.click(screen.getByRole('button', { name: /Split View/ }))
-  const heading = await screen.findByRole('heading', { name: bunk })
+  const heading = await screen.findByRole('heading', { name: bunk }, CAPTURE_WAIT)
   const card = heading.closest('.card-lodge')
   if (!card) throw new Error(`bunk comparison card for ${bunk} not found`)
   return card
@@ -152,7 +155,11 @@ describe('state: scenario comparison page empty states', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    const title = await screen.findByText('Select Two Scenarios to Compare')
+    const title = await screen.findByText(
+      'Select Two Scenarios to Compare',
+      undefined,
+      CAPTURE_WAIT
+    )
     const box = title.closest('.card-lodge')
     if (!box) throw new Error('empty box not found')
     expectFixture('state', 'scenario-comparison-page-not-ready', normalisedOuterHtml(box))
@@ -163,7 +170,7 @@ describe('state: scenario comparison page empty states', () => {
     COLLECTIONS['bunk_assignments_draft'] = COLLECTIONS['bunk_assignments'] ?? []
     try {
       await renderWithDraft()
-      const el = await screen.findByText('No changes to display')
+      const el = await screen.findByText('No changes to display', undefined, CAPTURE_WAIT)
       expectFixture('state', 'scenario-comparison-page-no-changes', normalisedOuterHtml(el))
     } finally {
       COLLECTIONS['bunk_assignments_draft'] = draft ?? []

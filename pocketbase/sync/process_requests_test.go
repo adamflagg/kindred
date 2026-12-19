@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -310,4 +311,41 @@ func TestRequestProcessorSendsItsOwnYearNotThePrimary(t *testing.T) {
 	if len(gotYears) != 2 || gotYears[0] != 2026 || gotYears[1] != 2027 {
 		t.Fatalf("processor years sent = %v, want [2026 2027] (its own year, then the primary)", gotYears)
 	}
+}
+
+// A 409 from FastAPI (a run for that season is already going there) is surfaced plainly,
+// not as the generic "returned 409: ..." the other statuses get.
+func TestCallAPIProcessor_ConflictIsPlain(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = w.Write([]byte(`{"success": false, "error": "process-requests is already running for 2026"}`))
+	}))
+	defer srv.Close()
+
+	_, err := callAPIProcessor(context.Background(), srv.URL, &apiProcessorRequest{Year: 2026})
+	if err == nil {
+		t.Fatal("expected an error for a 409")
+	}
+	if !strings.Contains(err.Error(), "already running in FastAPI for 2026") {
+		t.Errorf("want the plain already-running message naming the year, got %q", err.Error())
+	}
+	if strings.Contains(err.Error(), "returned 409") {
+		t.Errorf("the 409 must not read as the generic status error, got %q", err.Error())
+	}
+}
+
+// The year limit on FastAPI's route must never fail a job of a historical full-season pass:
+// process_requests is skipped there (not run and failed), so it never calls the route for a
+// season outside the synced pair.
+func TestHistoricalFullRunNeverCallsProcessRequests(t *testing.T) {
+	t.Parallel()
+	idx := slices.IndexFunc(syncJobMeta, func(m JobMeta) bool { return m.ID == "process_requests" })
+	if idx < 0 {
+		t.Fatal("process_requests is not in the registry")
+	}
+	if !syncJobMeta[idx].SyncedSeasonsOnly {
+		t.Error("process_requests must be SyncedSeasonsOnly so a historical full run skips it")
+	}
+	// The skip itself, with the IS_DOCKER gate open, is pinned in registry_test.go.
 }

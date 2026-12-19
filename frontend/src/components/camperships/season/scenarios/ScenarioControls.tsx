@@ -19,6 +19,7 @@ import {
 } from './controlsModel'
 import { KeepPopover } from './KeepPopover'
 import { ScenarioPopover } from './ScenarioPopover'
+import { BUTTON_LOOK } from '../../../../kit/buttonLooks'
 
 export interface KeptChip {
   readonly code: string
@@ -243,7 +244,7 @@ export function ScenarioControls(props: {
                   type="button"
                   aria-label={`Rename ${loadedChip.code}`}
                   title={`Rename ${loadedChip.code}`}
-                  className="text-muted-foreground hover:text-foreground cursor-pointer px-1 text-xs"
+                  className={BUTTON_LOOK.mutedTextXsScenarioControls}
                   onClick={() => setRenaming(loadedChip.code)}
                 >
                   ✎

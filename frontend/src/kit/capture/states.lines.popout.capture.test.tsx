@@ -54,6 +54,7 @@ vi.mock('../../components/CamperDetailsPanel', () => ({
 
 import CamperPopout from '../../pages/CamperPopout'
 import PostCheckPopout from '../../pages/PostCheckPopout'
+import { CAPTURE_WAIT } from './wait'
 
 const SESSIONS = [
   {
@@ -128,7 +129,7 @@ describe('state capture: popout pages', () => {
   it('PostCheckPopout sessions failed', async () => {
     mockGetFullList.mockRejectedValue(new Error('Boom'))
     postCheck('/session/2/post-check')
-    const el = await screen.findByText('Failed to load sessions')
+    const el = await screen.findByText('Failed to load sessions', undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'post-check-popout-sessions-failed',
@@ -138,7 +139,7 @@ describe('state capture: popout pages', () => {
   it('PostCheckPopout session not found', async () => {
     mockGetFullList.mockResolvedValue([])
     postCheck('/session/2/post-check')
-    const el = await screen.findByText('Session not found')
+    const el = await screen.findByText('Session not found', undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'post-check-popout-not-found',
@@ -147,13 +148,13 @@ describe('state capture: popout pages', () => {
   })
   it('PostCheckPopout results loading', async () => {
     postCheck('/session/2/post-check')
-    const el = await screen.findByText('Loading post-check results…')
+    const el = await screen.findByText('Loading post-check results…', undefined, CAPTURE_WAIT)
     expectFixture('state', 'post-check-popout-results-loading', normalisedOuterHtml(el))
   })
   it('PostCheckPopout results failed', async () => {
     results.mode = 'error'
     postCheck('/session/2/post-check')
-    const el = await screen.findByText('Failed to load results')
+    const el = await screen.findByText('Failed to load results', undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'post-check-popout-results-failed',
@@ -186,7 +187,7 @@ describe('state capture: popout pages', () => {
   })
   it('CamperPopout fallback', async () => {
     camper('/camper/1000002?session=1000001')
-    const el = await screen.findByText(/Couldn.t load camper details/)
+    const el = await screen.findByText(/Couldn.t load camper details/, undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'camper-popout-fallback',

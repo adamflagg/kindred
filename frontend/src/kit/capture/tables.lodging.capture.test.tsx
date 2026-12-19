@@ -44,6 +44,7 @@ Element.prototype.scrollIntoView = vi.fn()
 import { LodgingAliasesPanel } from '../../components/admin/lodging/LodgingAliasesPanel'
 import { LodgingUnitsPanel } from '../../components/admin/lodging/LodgingUnitsPanel'
 import { WeekendStatusPanel } from '../../components/admin/lodging/WeekendStatusPanel'
+import { CAPTURE_WAIT } from './wait'
 
 const ALIAS_ROWS = [
   {
@@ -196,14 +197,14 @@ describe('Family Camp lodging tables', () => {
   it('lodging-aliases-panel', async () => {
     vi.useRealTimers()
     const { container } = render(<LodgingAliasesPanel />, { wrapper })
-    await waitFor(() => screen.getByText('North Lodge - Whole'))
+    await waitFor(() => screen.getByText('North Lodge - Whole'), CAPTURE_WAIT)
     expectFixture('table', 'lodging-aliases-panel', tablesOf(container))
   })
 
   it('lodging-units-panel', async () => {
     vi.useRealTimers()
     const { container } = render(<LodgingUnitsPanel />, { wrapper })
-    await waitFor(() => screen.getByText('Cabin A'))
+    await waitFor(() => screen.getByText('Cabin A'), CAPTURE_WAIT)
     // One area folded and one open (with a building and its room), so each row kind is drawn.
     fireEvent.click(screen.getByRole('button', { name: /South Zone/ }))
     expectFixture('table', 'lodging-units-panel', tablesOf(container))

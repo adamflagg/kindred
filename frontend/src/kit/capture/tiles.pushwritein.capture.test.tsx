@@ -8,6 +8,7 @@ import { PushWriteInsModal } from '../../components/weekend/PushWriteInsModal'
 import type { PushPreview, PushResult, PushRowPayload } from '../../services/lodgingApi'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const mockFetchWithAuth = vi.fn()
 vi.mock('../../hooks/useApiWithAuth', () => ({
@@ -103,7 +104,7 @@ beforeEach(() => {
 describe('push write-ins capture', () => {
   it('push-report', async () => {
     renderModal(PREVIEW)
-    const grid = (await screen.findByText('Will add')).closest('.grid')
+    const grid = (await screen.findByText('Will add', undefined, CAPTURE_WAIT)).closest('.grid')
     if (!grid) throw new Error('report tiles not found')
     expectFixture('tile', 'push-report', normalisedOuterHtml(grid))
   })
@@ -111,8 +112,8 @@ describe('push write-ins capture', () => {
   it('push-result', async () => {
     mockExecuteWriteInPush.mockResolvedValue(PUSH_RESULT)
     renderModal({ ...PREVIEW, buildings: PREVIEW.buildings.filter((b) => b.cls === 'add') })
-    fireEvent.click(await screen.findByRole('button', { name: /push 1 write-in/i }))
-    const grid = (await screen.findByText('Added')).closest('.grid')
+    fireEvent.click(await screen.findByRole('button', { name: /push 1 write-in/i }, CAPTURE_WAIT))
+    const grid = (await screen.findByText('Added', undefined, CAPTURE_WAIT)).closest('.grid')
     if (!grid) throw new Error('result tiles not found')
     expectFixture('tile', 'push-result', normalisedOuterHtml(grid))
   })

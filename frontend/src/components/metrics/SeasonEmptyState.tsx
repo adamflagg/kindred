@@ -10,6 +10,7 @@
 
 import { formatPriorityDate } from '../../hooks/useRegistrationDates'
 import { EmptyPanel } from '../../kit/States'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 interface SeasonEmptyStateProps {
   year: number
@@ -54,7 +55,7 @@ export function SeasonEmptyState({
           <button
             type="button"
             onClick={onViewPrior}
-            className="text-primary cursor-pointer hover:underline"
+            className={BUTTON_LOOK.primaryLinkSeasonEmptyState}
           >
             view {prior}
           </button>

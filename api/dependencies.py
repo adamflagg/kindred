@@ -17,7 +17,7 @@ from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
 from .services.aid_season_cache import AidSeasonCache
-from .services.aid_season_state import configured_season_year
+from .services.aid_season_state import configured_season_year, strict_synced_years
 from .services.id_cache import IDLookupCache
 from .services.lodging_cache import LodgingYearCache
 from .services.metrics_cache import MetricsCache
@@ -275,6 +275,12 @@ async def dashboard_season() -> int:
     """The dashboard's configured season, read strictly (aid_season_state.configured_season_year): a write is
     refused (503) when it can't be read, and a read falls back to the Oct 15 rule (aid_season_state.season_done)."""
     return await configured_season_year(pb)
+
+
+async def synced_seasons() -> list[int]:
+    """The seasons the sync keeps current, read strictly (aid_season_state.strict_synced_years): raises when the sync
+    status can't be read. Read through this module (`dependencies.synced_seasons()`) so a test can patch it."""
+    return await strict_synced_years(pb)
 
 
 async def aid_record_year(collection: str, record_id: str) -> int | None:

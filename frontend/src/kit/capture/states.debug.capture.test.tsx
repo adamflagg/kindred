@@ -16,6 +16,7 @@ import type { TraceData } from '../../components/pipeline-debug/types'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
+import { CAPTURE_WAIT } from './wait'
 
 interface QueryState {
   data: unknown
@@ -332,7 +333,7 @@ describe('state capture: pipeline debug', () => {
     renderCapture(
       <NewTraceModal isOpen onClose={noop} onRunTrace={noop} isRunning={false} year={2026} />
     )
-    const el = await screen.findByText('Searching...')
+    const el = await screen.findByText('Searching...', undefined, CAPTURE_WAIT)
     expectFixture('state', 'new-trace-modal-searching', normalisedOuterHtml(el))
   })
   it('NewTraceModal loading pasted requests', async () => {
@@ -345,7 +346,7 @@ describe('state capture: pipeline debug', () => {
       target: { value: '1000001' },
     })
     await userEvent.click(screen.getByText('Load'))
-    const el = await screen.findByText('Loading requests...')
+    const el = await screen.findByText('Loading requests...', undefined, CAPTURE_WAIT)
     expectFixture('state', 'new-trace-modal-loading-requests', normalisedOuterHtml(el))
   })
   it('NewTraceModal browse loading', async () => {
@@ -353,7 +354,7 @@ describe('state capture: pipeline debug', () => {
       <NewTraceModal isOpen onClose={noop} onRunTrace={noop} isRunning={false} year={2026} />
     )
     await userEvent.click(screen.getByText('Browse'))
-    const el = await screen.findByText('Loading requests...')
+    const el = await screen.findByText('Loading requests...', undefined, CAPTURE_WAIT)
     expectFixture('state', 'new-trace-modal-browse-loading', normalisedOuterHtml(el))
   })
   it('NewTraceModal running', () => {

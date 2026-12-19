@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { makeProps } from '../../components/admin/users/testFixtures'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({
@@ -92,7 +93,9 @@ describe('plan 01 capture: Users', () => {
     )
     const row = () => screen.getByRole('button', { name: /^Users/ }).parentElement!
     expectFixture('page-tabs', 'users-loading', normalisedOuterHtml(row()))
-    expect(await screen.findByRole('button', { name: /Users\s*3/ })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: /Users\s*3/ }, CAPTURE_WAIT)
+    ).toBeInTheDocument()
     expectFixture('page-tabs', 'users-loaded', normalisedOuterHtml(row()))
   })
 

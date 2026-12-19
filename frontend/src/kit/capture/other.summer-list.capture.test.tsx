@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const SESSIONS = [
   {
@@ -100,12 +101,17 @@ describe('plan 13 capture: summer list', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    await waitFor(() => expect(screen.getAllByText(/Session 3a/).length).toBeGreaterThan(0))
-    // Every card's statistics have landed once its attendee read is done.
-    await waitFor(() =>
-      expect(mockGetFullList.mock.calls.filter(([c]) => c === 'bunk_assignments').length).toBe(4)
+    await waitFor(
+      () => expect(screen.getAllByText(/Session 3a/).length).toBeGreaterThan(0),
+      CAPTURE_WAIT
     )
-    await waitFor(() => expect(screen.queryAllByText(/Loading/).length).toBe(0))
+    // Every card's statistics have landed once its attendee read is done.
+    await waitFor(
+      () =>
+        expect(mockGetFullList.mock.calls.filter(([c]) => c === 'bunk_assignments').length).toBe(4),
+      CAPTURE_WAIT
+    )
+    await waitFor(() => expect(screen.queryAllByText(/Loading/).length).toBe(0), CAPTURE_WAIT)
     const box = view.container.querySelector('div.overflow-hidden.rounded-xl.border-stone-200')
     if (!box) throw new Error('lander box not found')
     expectFixture('lander', 'session-list', normalisedOuterHtml(box))

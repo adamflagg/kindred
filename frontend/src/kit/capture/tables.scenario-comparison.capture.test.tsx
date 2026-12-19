@@ -8,6 +8,7 @@ import { describe, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
 import { tablesOf } from './tablesOf'
+import { CAPTURE_WAIT } from './wait'
 
 const person = (id: string, cmId: number, first: string, last: string, grade: number) => ({
   id,
@@ -108,10 +109,10 @@ describe('ScenarioComparisonPage', () => {
       </QueryClientProvider>
     )
     const user = userEvent.setup()
-    await waitFor(() => screen.getByText('Select a scenario...'))
+    await waitFor(() => screen.getByText('Select a scenario...'), CAPTURE_WAIT)
     await user.click(screen.getByText('Select a scenario...'))
-    await user.click(await screen.findByText('Draft A'))
-    await waitFor(() => screen.getByText('Unassigned'))
+    await user.click(await screen.findByText('Draft A', undefined, CAPTURE_WAIT))
+    await waitFor(() => screen.getByText('Unassigned'), CAPTURE_WAIT)
     expectFixture('table', 'scenario-comparison-page', tablesOf(container, 'table', 1))
   })
 })

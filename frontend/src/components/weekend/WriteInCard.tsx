@@ -387,11 +387,7 @@ export function WriteInCard({
             <button type="submit" disabled={isSaving} className={BUTTON_LOOK.solidXxs}>
               Save
             </button>
-            <button
-              type="button"
-              onClick={closeEdit}
-              className="text-muted-foreground hover:text-foreground rounded-md px-1.5 py-0.5 text-xs"
-            >
+            <button type="button" onClick={closeEdit} className={BUTTON_LOOK.mutedTextXsWriteIn}>
               Cancel
             </button>
           </div>
@@ -413,7 +409,7 @@ export function WriteInCard({
             type="button"
             aria-label={`Open ${label}`}
             onClick={onOpen}
-            className="text-foreground min-w-0 flex-1 text-left text-sm leading-tight font-semibold hover:underline"
+            className={`${BUTTON_LOOK.inkLinkSm} min-w-0 flex-1`}
           >
             {label}
           </button>
@@ -442,7 +438,7 @@ export function WriteInCard({
             // asked four times.
             aria-label={`Edit write-in ${label}`}
             onClick={openEdit}
-            className="text-muted-foreground hover:text-foreground hover:border-foreground/30 border-border flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border text-[11px] leading-none disabled:opacity-40"
+            className={`${BUTTON_LOOK.mutedOutlineXxs} shrink-0`}
           >
             <Pencil className="h-2.5 w-2.5" />
           </button>
@@ -458,7 +454,7 @@ export function WriteInCard({
             // repo's accessibility is meant to be.)
             aria-label={`Remove write-in ${label}`}
             onClick={onRemove}
-            className="text-muted-foreground hover:text-foreground hover:border-foreground/30 border-border flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border text-[11px] leading-none disabled:opacity-40"
+            className={`${BUTTON_LOOK.mutedOutlineXxs} shrink-0`}
           >
             {/* MULTIPLICATION SIGN, not the letter x — the glyph the rest of
                 the board's dismissals use. */}

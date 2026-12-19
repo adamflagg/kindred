@@ -19,6 +19,7 @@ import type { ImpossibilityReport, SolverDiagnostics } from '../../services/solv
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
 import { tablesOf } from './tablesOf'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../providers/BunkRequestProvider', () => ({
   BunkRequestProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -323,7 +324,7 @@ describe('Summer tables', () => {
       </QueryClientProvider>
     )
     await userEvent.setup().click(screen.getByText(/browse/i))
-    await screen.findByText('Olivia Chen')
+    await screen.findByText('Olivia Chen', undefined, CAPTURE_WAIT)
     expectFixture('table', 'new-trace-modal', tablesOf(document.body))
   })
 

@@ -18,6 +18,7 @@ import { FUNDING_SOURCES_2027 } from '../../components/camperships/money/registr
 import type { ApiAidFunds, ApiAidSources } from '../../types/api-types'
 import { expectFixture } from './fixture'
 import { need, outer } from './toolbars.shared'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
@@ -124,23 +125,27 @@ const openPicker = (scope: HTMLElement, label: string) =>
   userEvent.click(within(scope).getByRole('button', { name: new RegExp(`^${label}:`) }))
 const pickOption = async (scope: HTMLElement, label: string, option: string | RegExp) => {
   await openPicker(scope, label)
-  await userEvent.click(await screen.findByRole('option', { name: option }))
+  await userEvent.click(await screen.findByRole('option', { name: option }, CAPTURE_WAIT))
 }
-const lineEditor = () => screen.findByTestId('who-pays-editor')
+const lineEditor = () => screen.findByTestId('who-pays-editor', undefined, CAPTURE_WAIT)
 
 describe('plan 06 capture: Funders toolbar status', () => {
   it('funders-status', async () => {
     answers = [json({ ...LINE_UNDECIDED_X, payer: FUND_A.key, side: 'outside' })]
     renderTab()
-    await userEvent.click(await screen.findByText('New line X'))
-    const panel = await screen.findByTestId('line-panel')
+    await userEvent.click(await screen.findByText('New line X', undefined, CAPTURE_WAIT))
+    const panel = await screen.findByTestId('line-panel', undefined, CAPTURE_WAIT)
     await userEvent.click(within(panel).getByRole('button', { name: 'Say who pays…' }))
     const editor = await lineEditor()
     await pickOption(editor, 'Who pays', /Community Fund A · pays last/)
     await userEvent.type(within(editor).getByRole('textbox', { name: 'Note' }), 'confirmed')
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(writes()).toHaveLength(1))
-    const status = await screen.findByText('✓ New line X: Community Fund A.')
+    await waitFor(() => expect(writes()).toHaveLength(1), CAPTURE_WAIT)
+    const status = await screen.findByText(
+      '✓ New line X: Community Fund A.',
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture('toolbar', 'funders-status', outer(need(status, 'funders status span')))
   })
 })

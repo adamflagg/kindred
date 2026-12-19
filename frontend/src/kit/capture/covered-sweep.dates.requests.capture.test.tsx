@@ -15,6 +15,7 @@ import type { PersonsResponse } from '../../types/pocketbase-types'
 import { useZone, ZONES } from './dateZones'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const requests = [
   {
@@ -99,9 +100,13 @@ describe.each(ZONES)('request dates in %s', (zone, tag) => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    const expand = await screen.findByTestId('request-row-expand-button')
+    const expand = await screen.findByTestId('request-row-expand-button', undefined, CAPTURE_WAIT)
     fireEvent.click(expand)
-    const detail = await screen.findByTestId('request-row-expanded-content')
+    const detail = await screen.findByTestId(
+      'request-row-expanded-content',
+      undefined,
+      CAPTURE_WAIT
+    )
     const created = Array.from(detail.querySelectorAll('span')).find((s) =>
       s.textContent.startsWith('Created:')
     )

@@ -15,6 +15,7 @@ import { Phase3Detail } from '../../components/pipeline-debug/panels/Phase3Detai
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
+import { CAPTURE_WAIT } from './wait'
 
 interface TraceQuery {
   data: unknown
@@ -172,7 +173,7 @@ describe('state capture: pipeline debug lines', () => {
     renderCapture(
       <NewTraceModal isOpen onClose={noop} onRunTrace={noop} isRunning={false} year={2026} />
     )
-    const el = await screen.findByText('Search failed. Please try again.')
+    const el = await screen.findByText('Search failed. Please try again.', undefined, CAPTURE_WAIT)
     expectFixture('state', 'new-trace-modal-search-failed', normalisedOuterHtml(el))
   })
   it('NewTraceModal browse failed', async () => {
@@ -181,7 +182,11 @@ describe('state capture: pipeline debug lines', () => {
       <NewTraceModal isOpen onClose={noop} onRunTrace={noop} isRunning={false} year={2026} />
     )
     await userEvent.click(screen.getByText('Browse'))
-    const el = await screen.findByText('Failed to load requests. Please try again.')
+    const el = await screen.findByText(
+      'Failed to load requests. Please try again.',
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture('state', 'new-trace-modal-browse-failed', normalisedOuterHtml(el))
   })
   it('NewTraceModal browse none', async () => {
@@ -190,7 +195,11 @@ describe('state capture: pipeline debug lines', () => {
       <NewTraceModal isOpen onClose={noop} onRunTrace={noop} isRunning={false} year={2026} />
     )
     await userEvent.click(screen.getByText('Browse'))
-    const el = await screen.findByText('No requests found matching the current filters.')
+    const el = await screen.findByText(
+      'No requests found matching the current filters.',
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture('state', 'new-trace-modal-browse-none', normalisedOuterHtml(el))
   })
   it('NewTraceModal pasted none', async () => {
@@ -203,7 +212,11 @@ describe('state capture: pipeline debug lines', () => {
       target: { value: '1000001' },
     })
     await userEvent.click(screen.getByText('Load'))
-    const el = await screen.findByText('No original requests found for this camper.')
+    const el = await screen.findByText(
+      'No original requests found for this camper.',
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture('state', 'new-trace-modal-pasted-none', normalisedOuterHtml(el))
   })
   // Scan follow-up (#3582): fixtures generated on the unmigrated base tree, asserted at head.
@@ -217,7 +230,11 @@ describe('state capture: pipeline debug lines', () => {
       target: { value: '1000001' },
     })
     await userEvent.click(screen.getByText('Load'))
-    const el = await screen.findByText('Failed to load requests. Please try again.')
+    const el = await screen.findByText(
+      'Failed to load requests. Please try again.',
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture('state', 'new-trace-modal-pasted-failed', normalisedOuterHtml(el))
   })
   it('NewTraceModal run error', () => {

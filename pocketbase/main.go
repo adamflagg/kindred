@@ -332,6 +332,14 @@ func main() {
 	// Register RBAC hooks for permission cache recomputation
 	rbac.RegisterHooks(app)
 
+	// Tie each sign-in to the browser that started it (rbac/signin_binding.go):
+	// the OAuth2 redirect delivers its code only to a realtime connection
+	// whose browser holds the cookie its @oauth2 subscribe set. Reads the same
+	// origin list PocketBase's CORS ends up with (servedOrigins).
+	rbac.RegisterSignInBinding(app, rbac.SignInBindingConfig{
+		AllowedOrigins: servedOrigins(os.Args, os.Getenv(allowedOriginsEnv)),
+	})
+
 	// OIDC Back-Channel Logout (pocketbase/oidclogout): the identity provider
 	// POSTs a signed logout token when it disables a user, and every session
 	// that user holds here ends. Answers 404 until OIDC_ISSUER is set and the
@@ -615,6 +623,29 @@ func defaultPublicDir() string {
 // ENTRYPOINT cannot expand it; the binary reads it itself.
 const allowedOriginsEnv = "POCKETBASE_ALLOWED_ORIGINS"
 
+// servedOrigins returns the origin list PocketBase's CORS will use for args
+// and the POCKETBASE_ALLOWED_ORIGINS value: a --origins flag on the command
+// line if there is one (it wins, as in withAllowedOrigins), else the variable.
+// Empty means every origin.
+func servedOrigins(args []string, value string) []string {
+	final := withAllowedOrigins(args, value)
+	if len(final) >= 2 && final[1] == "serve" {
+		for i := 2; i < len(final); i++ {
+			a := final[i]
+			if a == "--" {
+				break
+			}
+			if v, ok := strings.CutPrefix(a, "--origins="); ok {
+				return rbac.ParseOrigins(v)
+			}
+			if a == "--origins" && i+1 < len(final) {
+				return rbac.ParseOrigins(final[i+1])
+			}
+		}
+	}
+	return rbac.ParseOrigins(value)
+}
+
 // withAllowedOrigins returns args with PocketBase's --origins flag set from
 // value (a comma-separated origin list) when args run the serve command.
 //
@@ -625,12 +656,7 @@ const allowedOriginsEnv = "POCKETBASE_ALLOWED_ORIGINS"
 //   - only the serve command is touched;
 //   - the input slice is never modified.
 func withAllowedOrigins(args []string, value string) []string {
-	parts := make([]string, 0)
-	for _, p := range strings.Split(value, ",") {
-		if p = strings.TrimSpace(p); p != "" {
-			parts = append(parts, p)
-		}
-	}
+	parts := rbac.ParseOrigins(value)
 	if len(parts) == 0 || len(args) < 2 || args[1] != "serve" {
 		return args
 	}
