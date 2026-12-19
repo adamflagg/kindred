@@ -72,30 +72,41 @@ def _plan_parent_paramount_yields(
     stored on either child. A family not_bunk_with or age_preference is never
     blocked by a separation, so either keeps the camper's wish set open (and a
     material age_preference never sits beside a possible form bunk_with: #1664
-    suppresses it). Wishes impossible for other reasons, including a target
-    outside the solver, are already out of ``ctx.possible_requests``.
+    suppresses it). Wishes impossible for other reasons, including a bunk_with
+    target outside the solver, are already out of ``ctx.possible_requests``. A
+    not_bunk_with toward a child outside the solver stays possible but gives
+    the must-satisfy-one no term, so it neither blocks nor opens the set.
 
     When two separations guard the same pair, both yield — one alone would
-    still keep the pair apart. Campers are visited in separation order,
-    requester before target, which keeps the old sole-wish attribution; a yield
-    only ever unblocks wishes, so one pass is enough. Returns the yield detail
-    (protected_*) for ctx.staff_nbw_yields.
+    still keep the pair apart. Campers are planned fewest wishes first, so a
+    one-wish camper's yield (the original carve-out) can open another camper's
+    wish before that camper is planned, then by camper id, so the plan never
+    depends on the order rows were fetched in. A yield only ever unblocks
+    wishes, so one pass is enough. Returns the yield detail (protected_*) for
+    ctx.staff_nbw_yields.
     """
     guards: dict[frozenset[int], list[DirectBunkRequest]] = {}
-    campers: list[int] = []
     for sep in separations:
         if sep.requested_person_cm_id is None:
             continue  # filtered by the caller; narrows the type
         guards.setdefault(frozenset((sep.requester_person_cm_id, sep.requested_person_cm_id)), []).append(sep)
-        campers += [sep.requester_person_cm_id, sep.requested_person_cm_id]
+
+    wishes_by_camper = {
+        camper: sorted(
+            (
+                r
+                for r in ctx.possible_requests.get(camper, [])
+                if r.id in ctx.material_request_ids and _enters_must_satisfy_one(ctx, r)
+            ),
+            key=_request_order_key,
+        )
+        for camper in {cm for pair in guards for cm in pair}
+    }
 
     plan: dict[str, dict[str, Any]] = {}
     yielded_pairs: set[frozenset[int]] = set()
-    for camper in dict.fromkeys(campers):  # first-seen order, deduplicated
-        wishes = sorted(
-            (r for r in ctx.possible_requests.get(camper, []) if r.id in ctx.material_request_ids),
-            key=_request_order_key,
-        )
+    for camper in sorted(wishes_by_camper, key=lambda cm: (len(wishes_by_camper[cm]), cm)):
+        wishes = wishes_by_camper[camper]
         blocked: list[tuple[DirectBunkRequest, frozenset[int]]] = []
         for wish in wishes:
             pair = _separated_pair(camper, wish, guards, yielded_pairs)
@@ -109,6 +120,13 @@ def _plan_parent_paramount_yields(
                 for guard in guards[pair]:
                     plan[guard.id] = {"protected_parent_request_id": protected.id, "protected_camper_cm": camper}
     return plan
+
+
+def _enters_must_satisfy_one(ctx: SolverContext, wish: DirectBunkRequest) -> bool:
+    """False for a pair wish whose target is outside the solver: parent_paramount builds no term for it."""
+    if wish.request_type not in (RequestType.BUNK_WITH.value, RequestType.NOT_BUNK_WITH.value):
+        return True
+    return wish.requested_person_cm_id in ctx.person_idx_map
 
 
 def _separated_pair(

@@ -95,9 +95,10 @@ Three rule kinds:
 
 Only the parent-paramount carve-out shipped. Its rule, in `_plan_parent_paramount_yields`:
 
-- A camper's possible MP request is **blocked** when it is a `bunk_with` and its pair carries a `HARD_MNT` separation, stored on either child. A family `not_bunk_with` or `age_preference` is never blocked by a separation, so it keeps the camper's must-satisfy-one open.
+- A camper's possible MP request is **blocked** when it is a `bunk_with` and its pair carries a `HARD_MNT` separation, stored on either child. A family `not_bunk_with` or `age_preference` is never blocked by a separation, so it keeps the camper's must-satisfy-one open. The exception is a family `not_bunk_with` toward a child outside this solve: the must-satisfy-one has no term for it, so it neither blocks nor opens the set.
 - If **every** possible MP request of a camper is blocked, exactly one wish is rescued: the first in **request order**, which is the family's first pick (`is_first_requested`) and then the request id, so the choice does not depend on row order. The separation(s) guarding that pair yield and are recorded in `staff_nbw_yields`, which the "staff separations overridden" dialog reads. Every other separation stays enforced.
 - If at least one MP request is still open, nothing yields.
+- Campers are planned fewest MP requests first, then by camper id, and a yield counts for every camper planned after it. A one-wish camper's yield can therefore open a wish for a camper with more, who then needs no yield of their own, and the plan never depends on the order rows were fetched in.
 - A camper with a single MP wish is the one-wish case of the same rule. Under break-glass the plan is the same: the yield is still recorded, and the remaining separations are relaxed and reported as before.
 
 Before this rule covered several blocked wishes, a camper with two or more family wishes all blocked by separations made the first pass infeasible, and break-glass then relaxed every separation in the session. The three carve-outs sketched in #1541 before it was built were narrowed to that one; the others are **not implemented** and stay design notes in case staff hit the edge:

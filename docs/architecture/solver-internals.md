@@ -74,7 +74,10 @@ wish is rescued: the camper's first blocked `bunk_with` in request order (the
 family's first pick, then request id). The separation(s) on that pair yield and
 are recorded in `staff_nbw_yields`; all other separations stay enforced. A
 camper with any open MP request (unblocked `bunk_with`, a family
-`not_bunk_with`, or an `age_preference`) gets no yield. The rule and its detail
+`not_bunk_with` toward a child in this solve, or an `age_preference`) gets no
+yield. Campers are planned fewest MP requests first, then by camper id, so a
+one-wish camper's yield can spare another camper theirs, and row order never
+changes the plan. The rule and its detail
 live in `docs/architecture/request-classification.md` § "HARD_MNT carve-outs".
 
 ### Pair-feasibility scope

@@ -333,3 +333,95 @@ def test_yield_order_is_first_pick_then_request_id(mock_config, insertion, first
 
     assert output.break_glass_used is False
     assert [y["nbw_request_id"] for y in solver.staff_nbw_yields] == [expected_sep]
+
+
+@pytest.mark.parametrize("insertion", ["forward", "reversed"])
+def test_which_campers_yield_does_not_depend_on_row_order(mock_config, insertion):
+    """Two campers whose family wishes are all blocked: the yields do not depend on row order.
+
+    Emma (100) wants Olivia (1000, first pick) and Liam (200); Liam wants Emma
+    (first pick) and Noah (1001). Every one of those pairs carries a staff
+    separation. Both have two wishes, so the lower camper id is planned first:
+    Emma keeps Olivia, then Liam, still fully blocked, keeps Emma. Reversing
+    the rows used to plan Liam first, whose yield opened Emma's second wish, so
+    Emma's separation from Olivia held — a different outcome for the same data.
+    """
+    persons, bunks = _roster()
+    reqs = [
+        make_request("bw_eo", requester=100, requestee=1000, source_field="bunk_request_form"),
+        make_request("bw_el", requester=100, requestee=200, source_field="bunk_request_form"),
+        make_request("bw_le", requester=200, requestee=100, source_field="bunk_request_form"),
+        make_request("bw_ln", requester=200, requestee=1001, source_field="bunk_request_form"),
+        _sep("sep_el", 100, 200),
+        _sep("sep_eo", 100, 1000),
+        _sep("sep_ln", 200, 1001),
+    ]
+    first_picks = {"bw_eo", "bw_le"}
+    reqs = [r.model_copy(update={"is_first_requested": True}) if r.id in first_picks else r for r in reqs]
+    if insertion == "reversed":
+        reqs.reverse()
+    solver = DirectBunkingSolver(make_input(persons, bunks, reqs), mock_config)
+    output = solver.solve(time_limit_seconds=10)
+    assert output is not None
+
+    assert output.break_glass_used is False
+    protected = {y["nbw_request_id"]: y["protected_camper_cm"] for y in solver.staff_nbw_yields}
+    assert protected == {"sep_eo": 100, "sep_el": 200}
+
+
+def test_family_not_bunk_with_toward_a_child_outside_the_session_does_not_keep_a_wish_open(mock_config):
+    """A family not-bunk-with toward a child outside this solve gives parent paramount nothing to hold.
+
+    The solver cannot represent it (there is no bunk to compare), so it adds no
+    term to Emma's must-satisfy-one. Her only bunk-with is blocked by a staff
+    separation, so that separation must yield; otherwise the first pass is
+    infeasible and break-glass relaxes every separation.
+    """
+    persons, bunks = _roster()
+    reqs = [
+        make_request("bw_l", requester=100, requestee=200, source_field="bunk_request_form"),
+        make_request(
+            "nbw_away", requester=100, requestee=9999, request_type="not_bunk_with", source_field="bunk_request_form"
+        ),
+        _sep("sep_l", 100, 200),
+        *_unrelated_separation(),
+    ]
+    solver = DirectBunkingSolver(make_input(persons, bunks, reqs), mock_config)
+    output = solver.solve(time_limit_seconds=10)
+    assert output is not None
+
+    assert output.break_glass_used is False
+    assert [y["nbw_request_id"] for y in solver.staff_nbw_yields] == ["sep_l"]
+    bunk_of = _bunk_of(output)
+    assert bunk_of[100] == bunk_of[200]
+    assert bunk_of[1001] != bunk_of[1002]
+
+
+@pytest.mark.parametrize("insertion", ["forward", "reversed"])
+def test_a_one_wish_camper_is_planned_first_so_no_extra_separation_yields(mock_config, insertion):
+    """Liam's only family wish is Emma; Emma wants Olivia (first pick) and Liam.
+
+    Staff separate Emma from both. Liam's one-wish yield (the original sole-wish
+    carve-out) opens Emma's second wish, so Emma needs no yield of her own and
+    her separation from Olivia stays enforced, whatever the row order.
+    """
+    persons, bunks = _roster()
+    reqs = [
+        make_request("bw_eo", requester=100, requestee=1000, source_field="bunk_request_form"),
+        make_request("bw_el", requester=100, requestee=200, source_field="bunk_request_form"),
+        make_request("bw_le", requester=200, requestee=100, source_field="bunk_request_form"),
+        _sep("sep_el", 100, 200),
+        _sep("sep_eo", 100, 1000),
+    ]
+    reqs = [r.model_copy(update={"is_first_requested": True}) if r.id == "bw_eo" else r for r in reqs]
+    if insertion == "reversed":
+        reqs.reverse()
+    solver = DirectBunkingSolver(make_input(persons, bunks, reqs), mock_config)
+    output = solver.solve(time_limit_seconds=10)
+    assert output is not None
+
+    assert output.break_glass_used is False
+    assert [(y["nbw_request_id"], y["protected_camper_cm"]) for y in solver.staff_nbw_yields] == [("sep_el", 200)]
+    bunk_of = _bunk_of(output)
+    assert bunk_of[100] == bunk_of[200]
+    assert bunk_of[100] != bunk_of[1000], "Emma's separation from Olivia is still enforced"
