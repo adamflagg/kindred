@@ -57,7 +57,7 @@ from ..services.session_context import build_session_context
 from ..services.solver_runner import resolve_session_relation, run_solver_task_v2
 from ..services.sweep_input_snapshot import snapshot_session_input
 from ..services.sweep_registry import sweep_registry
-from ..services.sweep_runner import run_sweep
+from ..services.sweep_runner import _mark_remaining, run_sweep
 from ..utils.pb_error import pb_error_to_http
 from ..utils.session_metrics import get_session_from_expand
 
@@ -369,6 +369,14 @@ async def post_cancel_sweep(
 ) -> None:
     """Cancel an in-flight sweep. Idempotent — unknown sweep_id is a no-op."""
     sweep_registry.cancel(sweep_id)
+    # Queued children would otherwise stay "pending" (holding the session) until the run in
+    # flight ends. Stop them now; the one already running finishes on its own.
+    queued = [
+        run_id
+        for run_id, run in solver_runs.items()
+        if run.get("status") == "pending" and (run.get("config") or {}).get("sweep_id") == sweep_id
+    ]
+    await _mark_remaining(queued, 0, "cancelled", pb=pb)
 
 
 @router.get("/solver/run/{run_id}")

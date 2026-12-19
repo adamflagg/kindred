@@ -309,7 +309,7 @@ solver_runs: dict[str, dict[str, Any]] = {}
 # comfortably exceeds any realistic sweep size.
 MAX_TERMINAL_SOLVER_RUNS = 50
 
-_TERMINAL_STATUSES = frozenset({"completed", "failed"})
+_TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled"})
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 

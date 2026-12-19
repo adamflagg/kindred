@@ -202,6 +202,8 @@ func guardConfigWrite(e *core.RecordRequestEvent, isCreate bool) error {
 
 // RegisterHooks registers RBAC-related hooks on the PocketBase app.
 func RegisterHooks(app core.App) {
+	registerRealtimeSubscribeGuard(app)
+
 	// On user_roles create: recompute affected user's permissions
 	app.OnRecordAfterCreateSuccess("user_roles").BindFunc(func(e *core.RecordEvent) error {
 		userID := e.Record.GetString("user")

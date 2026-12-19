@@ -55,6 +55,11 @@ class ClearAssignmentsRequest(BaseModel):
     scenario: str | None = None  # PocketBase ID of saved_scenario (relation)
 
 
+# One sweep runs its budgets back to back and holds the session's solver for the whole time.
+MAX_SWEEP_BUDGETS = 8
+MAX_SWEEP_TOTAL_SECONDS = 3600
+
+
 class SweepRequest(BaseModel):
     """Request to run a benchmark sweep across multiple time budgets.
 
@@ -81,6 +86,10 @@ class SweepRequest(BaseModel):
             raise ValueError("All time_budgets must be > 0")
         if any(b > 3600 for b in self.time_budgets):
             raise ValueError("Each time_budget must be <= 3600 seconds")
+        if len(self.time_budgets) > MAX_SWEEP_BUDGETS:
+            raise ValueError(f"A sweep takes at most {MAX_SWEEP_BUDGETS} time budgets")
+        if sum(self.time_budgets) > MAX_SWEEP_TOTAL_SECONDS:
+            raise ValueError(f"A sweep's time budgets must total at most {MAX_SWEEP_TOTAL_SECONDS} seconds")
         return self
 
 
