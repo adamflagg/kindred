@@ -60,12 +60,17 @@
 		}
 	}
 
+	# Every API proxy below sets X-Forwarded-For to the one {client_ip} resolved
+	# above (header_up replaces what the client sent). uvicorn applies it only from
+	# peers in FORWARDED_ALLOW_IPS, so API logs show the real client.
 	# Health check (standard path for load balancers)
 	handle /health {
 		# The API speaks plain request/response only; never pass a connection
 		# upgrade through to it.
 		request_header -Upgrade
-		reverse_proxy 127.0.0.1:{$FASTAPI_PORT:8000}
+		reverse_proxy 127.0.0.1:{$FASTAPI_PORT:8000} {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	# Block external access to internal service-to-service endpoints
@@ -79,6 +84,7 @@
 		# upgrade through to it.
 		request_header -Upgrade
 		reverse_proxy 127.0.0.1:{$FASTAPI_PORT:8000} {
+			header_up X-Forwarded-For {client_ip}
 			header_down Cache-Control no-store
 		}
 	}
