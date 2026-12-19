@@ -10,6 +10,7 @@ apply.
 from __future__ import annotations
 
 import inspect
+from collections.abc import Mapping
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -28,7 +29,7 @@ def _bunking_staff() -> AuthUser:
     return user
 
 
-def _all_values(args: tuple[Any, ...], kwargs: dict[str, Any]) -> list[Any]:
+def _all_values(args: tuple[Any, ...], kwargs: Mapping[str, Any]) -> list[Any]:
     return [*args, *kwargs.values()]
 
 
