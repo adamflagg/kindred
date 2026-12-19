@@ -207,11 +207,7 @@ export function NewTraceModal({
       {/* Header */}
       <div className="border-bark-200 dark:border-bark-700 flex items-center justify-between border-b px-6 py-4">
         <h2 className="text-lg font-semibold">New Trace</h2>
-        <button
-          onClick={onClose}
-          aria-label="Close"
-          className="text-bark-400 hover:text-bark-600 dark:text-bark-500 dark:hover:text-bark-300 rounded p-1 transition-colors"
-        >
+        <button onClick={onClose} aria-label="Close" className={BUTTON_LOOK.barkIconXs}>
           <X className="h-5 w-5" />
         </button>
       </div>
@@ -287,7 +283,7 @@ export function NewTraceModal({
                       setSelectedRequestIds(new Set())
                       setSearchQuery('')
                     }}
-                    className="text-xs text-amber-600 hover:text-amber-700"
+                    className={BUTTON_LOOK.amberTextXs}
                   >
                     Change
                   </button>
@@ -484,10 +480,7 @@ export function NewTraceModal({
 
         <div className="flex items-center gap-2">
           {error && <StateLine tone="red600SmPaired">{error}</StateLine>}
-          <button
-            onClick={onClose}
-            className="text-bark-600 hover:text-bark-800 dark:text-bark-400 dark:hover:text-bark-200 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
-          >
+          <button onClick={onClose} className={BUTTON_LOOK.barkTextSm}>
             Cancel
           </button>
           <button

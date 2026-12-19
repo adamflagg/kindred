@@ -25,6 +25,7 @@ import { UserAvatar } from './UserAvatar'
 import { Chip, ChipButton } from '../../../kit/Chip'
 import type { UsersPageProps } from './types'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 export const PER_PAGE = 15
 
@@ -211,7 +212,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                                 e.stopPropagation()
                                 setOpenUserId(user.id)
                               }}
-                              className="text-foreground text-left font-semibold"
+                              className={BUTTON_LOOK.inkSemibold}
                             >
                               {name}
                             </button>

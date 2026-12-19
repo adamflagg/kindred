@@ -2,6 +2,7 @@ import { AlertCircle, MapPin } from 'lucide-react'
 import { AlertFold, AlertFoldDone } from '../../../kit/CardSurface'
 import { Spinner } from '../../../kit/States'
 import type { GapItem } from '../../../services/geoService'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 export interface AddCoordsPanelProps {
   gaps: GapItem[]
@@ -37,7 +38,7 @@ export function AddCoordsPanel({
         <button
           onClick={onBatchResolve}
           disabled={isBatchResolving}
-          className="text-forest-700 hover:text-forest-900 dark:text-forest-400 dark:hover:text-forest-200 ml-auto flex items-center gap-1 text-xs font-medium transition-colors disabled:opacity-50"
+          className={`${BUTTON_LOOK.forestTextXs} ml-auto`}
         >
           {isBatchResolving ? (
             <>
@@ -64,7 +65,7 @@ export function AddCoordsPanel({
           <span className="text-muted-foreground shrink-0 text-xs tabular-nums">{item.count}</span>
           <button
             onClick={() => onAdd(item.name)}
-            className="text-forest-700 hover:text-forest-900 dark:text-forest-400 dark:hover:text-forest-200 shrink-0 text-xs font-medium transition-colors"
+            className={`${BUTTON_LOOK.forestTextXsAddCoords} shrink-0`}
           >
             Add
           </button>

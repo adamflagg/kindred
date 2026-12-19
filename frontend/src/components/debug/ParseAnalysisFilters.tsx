@@ -129,7 +129,7 @@ export function ParseAnalysisFilters({
         <button
           onClick={onClearAll}
           disabled={isClearing}
-          className="bg-bark-100 dark:bg-bark-800 text-bark-600 dark:text-bark-300 border-bark-200 dark:border-bark-700 inline-flex items-center gap-2 rounded-xl border-2 px-4 py-2.5 text-sm font-medium transition-all duration-200 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:border-rose-800 dark:hover:bg-rose-900/20 dark:hover:text-rose-400"
+          className={BUTTON_LOOK.roseOutlineSm}
           title="Clear all parse analysis results"
         >
           {isClearing ? (

@@ -33,6 +33,7 @@ import {
   type PipelineStage,
 } from '../../components/pipeline-debug/types'
 import { EmptyPanel, LoadingBlock } from '../../kit/States'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 export default function PipelineDebugPage() {
   const { traceId } = useParams<{ traceId?: string }>()
@@ -202,7 +203,7 @@ export default function PipelineDebugPage() {
             <>
               <button
                 onClick={() => setIsNewTraceOpen(true)}
-                className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-sm transition-colors hover:border-gray-200 dark:hover:border-gray-700"
+                className={BUTTON_LOOK.mutedOutlineSmPipelineDebug}
               >
                 <Plus className="h-4 w-4" />
                 New Trace
@@ -213,7 +214,7 @@ export default function PipelineDebugPage() {
                   setStalePhases(new Set())
                   void navigate('/summer/debug/pipeline')
                 }}
-                className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors"
+                className={BUTTON_LOOK.mutedTextSmPipelineDebug}
               >
                 <ArrowLeft className="h-4 w-4" />
                 Back to batch view
@@ -302,7 +303,7 @@ export default function PipelineDebugPage() {
         action={
           <button
             onClick={() => setIsNewTraceOpen(true)}
-            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-sm transition-colors hover:border-gray-200 dark:hover:border-gray-700"
+            className={BUTTON_LOOK.mutedOutlineSmPipelineDebug}
           >
             <Plus className="h-4 w-4" />
             New Trace

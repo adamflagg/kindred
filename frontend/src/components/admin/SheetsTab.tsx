@@ -151,7 +151,7 @@ export function SheetsTab() {
             <button
               onClick={() => handleYearExport(currentYear)}
               disabled={multiExport.isPending}
-              className="text-primary hover:text-primary/80 text-xs font-medium"
+              className={BUTTON_LOOK.primaryTextXs}
             >
               Export {currentYear}
             </button>

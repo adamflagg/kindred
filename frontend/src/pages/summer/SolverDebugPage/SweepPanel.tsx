@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { NativeSelect } from '../../../kit/NativeSelect'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 import { KIT_CAPTION_LOOKS } from '../../../kit/captionLooks'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 const SWEEP_PANEL_STORAGE_KEY = 'solver-debug.sweep-panel-expanded'
 
@@ -248,7 +249,7 @@ export function SweepPanel({
           ) : null}
           <button
             onClick={() => onCancelSweep(inFlightSweep.sweep_id)}
-            className="ml-auto rounded border border-red-200 bg-red-50 px-3 py-1 text-xs text-red-700 hover:bg-red-100"
+            className={`${BUTTON_LOOK.redOutlineXs} ml-auto`}
           >
             ⨯ Cancel after current
           </button>
@@ -316,7 +317,7 @@ export function SweepPanel({
                   <button
                     key={b}
                     onClick={() => removeBudget(b)}
-                    className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-sm font-medium text-amber-900"
+                    className={BUTTON_LOOK.amberOutlineSm}
                     title="click to remove"
                   >
                     {b}s ×
@@ -337,11 +338,7 @@ export function SweepPanel({
                   placeholder="90"
                   className={`${KIT_FIELD_LOOKS.sweep} w-16`}
                 />
-                <button
-                  type="button"
-                  onClick={addBudget}
-                  className="rounded-lg border border-dashed border-gray-300 px-2.5 py-1 text-sm text-gray-500 hover:border-gray-400"
-                >
+                <button type="button" onClick={addBudget} className={BUTTON_LOOK.grayOutlineSm}>
                   + add
                 </button>
               </div>
@@ -350,7 +347,7 @@ export function SweepPanel({
               <button
                 onClick={handleRun}
                 disabled={!isSubmittable}
-                className="from-forest-500 to-forest-700 w-full rounded-lg bg-gradient-to-br px-4 py-2 text-sm font-semibold text-white shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+                className={`${BUTTON_LOOK.forestFillSmSweep} w-full`}
               >
                 ▶ Run sweep
               </button>

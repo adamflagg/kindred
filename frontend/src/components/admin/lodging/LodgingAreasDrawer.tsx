@@ -155,7 +155,7 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
                 type="button"
                 aria-label={`Move ${area.name} up`}
                 onClick={() => void move(index, -1)}
-                className="text-muted-foreground hover:text-foreground"
+                className={BUTTON_LOOK.mutedText}
               >
                 <ChevronUp className="h-4 w-4" />
               </button>
@@ -165,7 +165,7 @@ export function LodgingAreasDrawer({ open, onClose }: LodgingAreasDrawerProps) {
                 type="button"
                 aria-label={`Move ${area.name} down`}
                 onClick={() => void move(index, 1)}
-                className="text-muted-foreground hover:text-foreground"
+                className={BUTTON_LOOK.mutedText}
               >
                 <ChevronDown className="h-4 w-4" />
               </button>

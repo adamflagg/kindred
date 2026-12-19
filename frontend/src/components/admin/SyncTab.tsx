@@ -462,7 +462,7 @@ export function SyncTab() {
             <button
               onClick={handleRun}
               disabled={isRunning || isPending || runIndividualSync.isPending}
-              className="bg-muted/50 dark:bg-muted hover:bg-muted text-muted-foreground hover:text-foreground flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-colors disabled:opacity-50 sm:text-sm"
+              className={`${BUTTON_LOOK.mutedSoftXs} flex-1`}
             >
               {isRunning || isPending ? (
                 <Spinner size="4" />
@@ -475,7 +475,7 @@ export function SyncTab() {
             <button
               onClick={() => setShowProcessOptions(true)}
               disabled={isRunning || isPending}
-              className="flex items-center justify-center rounded-lg bg-teal-100 px-3 py-2 text-xs font-medium text-teal-700 transition-colors hover:bg-teal-200 disabled:opacity-50 sm:text-sm dark:bg-teal-900/40 dark:text-teal-300 dark:hover:bg-teal-900/60"
+              className={BUTTON_LOOK.tealFillXs}
               title="Advanced options"
             >
               <Settings2 className="h-4 w-4" />
@@ -491,7 +491,7 @@ export function SyncTab() {
               runOnDemandSync.isPending ||
               isTypeSyncPending
             }
-            className="bg-muted/50 dark:bg-muted hover:bg-muted text-muted-foreground hover:text-foreground mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-colors disabled:opacity-50 sm:text-sm"
+            className={`${BUTTON_LOOK.mutedSoftXs} mt-3 w-full`}
           >
             {isRunning || isPending ? (
               <Spinner size="4" />
@@ -851,7 +851,7 @@ export function SyncTab() {
                         <button
                           onClick={() => cancelQueuedSync.mutate(item.id)}
                           disabled={cancelQueuedSync.isPending}
-                          className="rounded p-0.5 text-amber-600 opacity-0 transition-all group-hover:opacity-100 hover:bg-amber-200 dark:text-amber-400 dark:hover:bg-amber-800"
+                          className={BUTTON_LOOK.amberIconXxs}
                           title="Cancel"
                         >
                           <X className="h-3 w-3" />
@@ -929,7 +929,7 @@ export function SyncTab() {
                   })
                 }
                 disabled={runPhaseSync.isPending}
-                className="bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm transition-colors"
+                className={BUTTON_LOOK.mutedSoftSm}
               >
                 {runPhaseSync.isPending ? <Spinner size="4" /> : <Play className="h-4 w-4" />}
                 Run Phase{runJobCount !== undefined ? ` (${runJobCount})` : ''}
@@ -1056,7 +1056,7 @@ export function SyncTab() {
                     // Global definitions have no season, so no year.
                     onClick={() => runIndividualSync.mutate({ syncType: syncType.id })}
                     disabled={isRunning || isPending || runIndividualSync.isPending}
-                    className="bg-muted/50 dark:bg-muted hover:bg-muted text-muted-foreground hover:text-foreground mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-colors disabled:opacity-50 sm:text-sm"
+                    className={`${BUTTON_LOOK.mutedSoftXs} mt-3 w-full`}
                   >
                     {isRunning || isPending ? (
                       <Spinner size="4" />

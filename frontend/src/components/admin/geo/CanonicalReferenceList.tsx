@@ -264,7 +264,7 @@ function CanonicalRow({
         {onMerge && (
           <button
             type="button"
-            className="text-muted-foreground hover:text-forest-700 hover:bg-forest-100 dark:hover:text-forest-400 dark:hover:bg-forest-800 shrink-0 rounded p-1 transition-colors"
+            className={`${BUTTON_LOOK.forestIconXs} shrink-0`}
             onClick={() => {
               onMerge(entry)
             }}
@@ -351,7 +351,7 @@ function ExpandedSources({
               {isFuzzy && (
                 <button
                   type="button"
-                  className="text-forest-700 hover:bg-forest-100 dark:text-forest-400 dark:hover:bg-forest-800 ml-1 flex shrink-0 items-center gap-1 rounded px-2 py-0.5 text-xs font-medium transition-colors"
+                  className={`${BUTTON_LOOK.forestTextXsCanonicalReference} ml-1 shrink-0`}
                   onClick={(e) => {
                     e.stopPropagation()
                     onReassignSource(src.original_value)
@@ -389,7 +389,7 @@ function ExpandedSources({
               onReject?.(entry)
             }}
             disabled={rejectPending}
-            className="flex items-center gap-1 rounded bg-red-50 px-2.5 py-1 text-xs text-red-600 hover:bg-red-100 disabled:opacity-50"
+            className={BUTTON_LOOK.redFillXs}
             aria-label="Reject suggested canonical"
           >
             <X className="h-3 w-3" />

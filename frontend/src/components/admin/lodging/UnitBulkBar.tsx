@@ -22,11 +22,7 @@ export function UnitBulkBar({ count, onConfirm, onClear }: UnitBulkBarProps) {
       <button type="button" onClick={onConfirm} className={BUTTON_LOOK.solidMd}>
         Confirm {count} selected
       </button>
-      <button
-        type="button"
-        onClick={onClear}
-        className="text-muted-foreground hover:text-foreground text-sm font-medium hover:underline"
-      >
+      <button type="button" onClick={onClear} className={BUTTON_LOOK.mutedLinkSm}>
         Clear
       </button>
     </ToolbarRow>

@@ -105,7 +105,7 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
                       type="button"
                       data-testid="admin-count"
                       disabled={adminCount === 0}
-                      className="text-muted-foreground enabled:hover:text-primary text-[11.5px] font-medium tabular-nums enabled:hover:underline"
+                      className={BUTTON_LOOK.primaryLinkXxs}
                       onClick={() => url.setBucket('admin')}
                     >
                       {adminCount} {adminCount === 1 ? 'person' : 'people'}
@@ -123,7 +123,7 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
                         <button
                           type="button"
                           data-testid={`role-open-${r.id}`}
-                          className="hover:text-primary font-semibold hover:underline"
+                          className={BUTTON_LOOK.primaryLinkRolesMatrix}
                           onClick={() => setDrawer(r.id)}
                         >
                           {r.name}
@@ -132,7 +132,7 @@ export function RolesMatrix({ data, registry, url }: UsersPageProps) {
                           type="button"
                           data-testid={`role-count-${r.id}`}
                           disabled={n === 0}
-                          className="text-muted-foreground enabled:hover:text-primary text-[11.5px] font-medium tabular-nums enabled:hover:underline"
+                          className={BUTTON_LOOK.primaryLinkXxs}
                           onClick={() => url.setRole(r.id)}
                         >
                           {peopleLabel(n)}
@@ -207,9 +207,7 @@ function GroupRows({
             <button
               type="button"
               className={
-                row.named
-                  ? 'hover:text-primary text-sm font-semibold hover:underline'
-                  : 'hover:text-primary font-mono text-[11px] hover:underline'
+                row.named ? BUTTON_LOOK.primaryLinkSm : BUTTON_LOOK.primaryLinkXxsRolesMatrix
               }
               onClick={() => onJump(row.code)}
             >

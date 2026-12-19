@@ -6,6 +6,7 @@ import { Card } from '../kit/CardSurface'
 import { SpinnerRing } from '../kit/States'
 import { pb } from '../lib/pocketbase'
 import { PageTitle } from '../kit/PageTitle'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 function ProfileRow({
   icon,
@@ -167,10 +168,7 @@ export default function User() {
                   Sign out of your account on this device
                 </p>
               </div>
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-5 py-2.5 text-sm font-semibold text-red-600 transition-all hover:border-red-300 hover:bg-red-100 dark:border-red-800/50 dark:bg-red-900/20 dark:text-red-400 dark:hover:border-red-700/50 dark:hover:bg-red-900/30"
-              >
+              <button onClick={handleLogout} className={BUTTON_LOOK.redOutlineSm}>
                 <LogOut className="h-4 w-4" />
                 Sign Out
               </button>

@@ -14,6 +14,7 @@ import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
 import { EmptyPanel, LoadingBlock, Spinner } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 interface ParseAnalysisGroupedListProps {
   items: CamperGroupedRequests[]
@@ -123,7 +124,7 @@ export function ParseAnalysisGroupedList({
                   <button
                     type="button"
                     onClick={() => onCamperSelect(camper.requester_cm_id)}
-                    className="text-foreground min-w-0 flex-1 cursor-pointer truncate text-left font-semibold"
+                    className={`${BUTTON_LOOK.inkTextParseAnalysisGrouped} min-w-0 flex-1`}
                   >
                     {camper.requester_name}
                   </button>
@@ -133,7 +134,7 @@ export function ParseAnalysisGroupedList({
                       <button
                         onClick={() => onClearCamper(camper.requester_cm_id)}
                         disabled={isClearing || isReparsing}
-                        className="text-bark-400 rounded-lg p-1.5 transition-all duration-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-900/20"
+                        className={BUTTON_LOOK.roseIconSm}
                         title="Clear debug results"
                       >
                         {isClearing ? <Spinner size="4" /> : <Trash2 className="h-4 w-4" />}
@@ -143,7 +144,7 @@ export function ParseAnalysisGroupedList({
                     <button
                       onClick={() => onReparseCamper(camper.requester_cm_id)}
                       disabled={isReparsing || isClearing}
-                      className="text-bark-400 hover:text-forest-600 hover:bg-forest-50 dark:hover:bg-forest-900/20 rounded-lg p-1.5 transition-all duration-200 disabled:opacity-50"
+                      className={BUTTON_LOOK.forestIconSmParseAnalysisGrouped}
                       title="Reparse visible fields"
                     >
                       {isReparsing ? <Spinner size="4" /> : <RefreshCw className="h-4 w-4" />}

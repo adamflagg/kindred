@@ -10,6 +10,7 @@ import { COMPARABLE_METRICS, formatMetric, getMetric, type MetricGroup } from '.
 import { pickStat } from './pickStat'
 
 import type { SolverRun } from '../../../hooks/useSolverRuns'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.solverPinned
 
@@ -108,7 +109,7 @@ export function PinnedComparisonPanel({ runA, runB, onClear }: Props) {
             type="button"
             onClick={onClear}
             aria-label="Clear pins"
-            className="inline-flex items-center gap-1 rounded border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-700 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900"
+            className={BUTTON_LOOK.grayOutlineXsPinnedComparison}
           >
             <X className="h-3.5 w-3.5" />
             Clear pins
@@ -200,7 +201,7 @@ function CopyComparisonJsonButton({ runA, runB }: { runA: SolverRun; runB: Solve
       type="button"
       onClick={onClick}
       aria-label={copied ? 'Copied!' : 'Copy JSON'}
-      className="inline-flex items-center gap-1 rounded border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-700 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900"
+      className={BUTTON_LOOK.grayOutlineXsPinnedComparison}
     >
       {copied ? (
         <>

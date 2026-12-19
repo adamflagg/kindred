@@ -507,7 +507,7 @@ function DrawerBody({
           ) : (
             <button
               type="button"
-              className={`inline-flex items-center gap-1 self-start text-xs ${TEXT_LOOK.warnText}`}
+              className={`${BUTTON_LOOK.warnLinkXs} self-start`}
               onClick={() => setConfirmDelete(true)}
             >
               <Trash2 className="h-3.5 w-3.5" />

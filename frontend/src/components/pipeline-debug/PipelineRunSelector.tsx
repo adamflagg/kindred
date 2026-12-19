@@ -13,6 +13,7 @@ import { Chip } from '../../kit/Chip'
 import { EmptyPanel, Spinner } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
 import { Card } from '../../kit/CardSurface'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 interface PipelineRunSelectorProps {
   runs: PipelineRun[]
@@ -75,11 +76,7 @@ export function PipelineRunSelector({
             onClick={() => onTogglePin(selectedRun.run_id)}
             disabled={isPinning}
             aria-label={selectedRun.pinned ? 'Unpin this run' : 'Pin this run'}
-            className={`flex-shrink-0 rounded-lg p-2 transition-all duration-200 ${
-              selectedRun.pinned
-                ? 'bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-900/40 dark:text-amber-400 dark:hover:bg-amber-900/60'
-                : 'bg-bark-100 text-bark-500 hover:bg-bark-200 dark:bg-bark-700 dark:text-bark-400 dark:hover:bg-bark-600'
-            } disabled:opacity-50`}
+            className={`${selectedRun.pinned ? BUTTON_LOOK.pinOn : BUTTON_LOOK.pinOff} flex-shrink-0`}
           >
             {isPinning ? (
               <Spinner size="4" />

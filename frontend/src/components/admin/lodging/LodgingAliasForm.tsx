@@ -185,7 +185,7 @@ export function LodgingAliasForm({
           onClick={() => {
             setShowWindow(true)
           }}
-          className="text-muted-foreground hover:text-foreground w-fit text-xs font-medium hover:underline"
+          className={`${BUTTON_LOOK.actionLinkMuted} w-fit`}
         >
           Set a year window (only needed when a name was reused for a different building)
         </button>
@@ -221,7 +221,7 @@ function clashLine(other: LodgingAliasRecord, onEditAlias: LodgingAliasFormProps
             onClick={() => {
               onEditAlias(other)
             }}
-            className="text-primary font-semibold hover:underline"
+            className={BUTTON_LOOK.primaryLinkLodgingAliasForm}
           >
             Edit that alias
           </button>
