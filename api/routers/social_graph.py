@@ -5,7 +5,6 @@ This router handles:
 - Session-level social graph building and caching
 - Bunk-level subgraph extraction with health metrics
 - Individual ego network generation
-- Incremental position updates for drag-drop operations
 """
 
 import asyncio

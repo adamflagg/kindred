@@ -1,7 +1,7 @@
 """
 Optimized social graph builder with performance improvements.
 
-Implements batch operations, incremental updates, and efficient algorithms
+Implements batch operations and efficient algorithms
 while maintaining all data fields and readability.
 """
 

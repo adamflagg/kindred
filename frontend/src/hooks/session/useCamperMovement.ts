@@ -205,7 +205,8 @@ export function useCamperMovement({
     onSuccess: (response, variables) => {
       const { silent } = variables
 
-      // Handle null response (e.g., a scenario move to unassigned)
+      // Defensive: the scenario endpoint always returns a body, including for a
+      // move to unassigned ({ changed: true }), so this branch should not run.
       if (!response) {
         void queryClient.invalidateQueries({
           queryKey: ['campers', selectedSession],

@@ -76,7 +76,9 @@ def test_the_ag_bunk_check_reads_this_seasons_bunk() -> None:
     cols["bunk_assignments"] = MagicMock()
     cols["bunk_assignments"].get_full_list.return_value = []
     cols["bunks"] = MagicMock()
-    cols["bunks"].get_first_list_item.return_value = MagicMock(name="x", spec=["name"])
+    plain_bunk = MagicMock(spec=["name"])
+    plain_bunk.name = "Cabin 1"
+    cols["bunks"].get_first_list_item.return_value = plain_bunk
 
     SocialGraphBuilder(pb).build_bunk_graph(YEAR, NEW_BUNK, SESSION)
 
