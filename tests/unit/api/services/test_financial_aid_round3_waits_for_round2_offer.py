@@ -79,8 +79,12 @@ async def test_finance_cannot_approve_a_round_3_amount_while_round_2_needs_an_of
     service = _service(store)
     assert (await _round2(service))[0] == "needs_offer"  # the premise
     with pytest.raises(DecisionRefusedError, match=NOT_OFFERED):
-        await service.decide_round3(EMMA, Round3ApprovalIn(approve=True, note="Finance, Jun 2"), FINANCE)
-    refused = await service.decide_round3(EMMA, Round3ApprovalIn(approve=False, note="No"), FINANCE)
+        await service.decide_round3(
+            EMMA, Round3ApprovalIn(approve=True, amount=Decimal(500), note="Finance, Jun 2"), FINANCE
+        )
+    refused = await service.decide_round3(
+        EMMA, Round3ApprovalIn(approve=False, amount=Decimal(500), note="No"), FINANCE
+    )
     assert refused.written == 1
 
 
@@ -141,7 +145,9 @@ async def test_round_2_posted_in_kindred_and_campminder_lets_round_3_through() -
     service = _service(store)
     assert (await _round2(service))[:2] == ("posted", False)  # the premise: posted, the sync has seen it
     _event(store, EMMA, 3, "award", amount=Decimal(500), needs_approval=True)
-    approved = await service.decide_round3(EMMA, Round3ApprovalIn(approve=True, note="Finance, Jun 2"), FINANCE)
+    approved = await service.decide_round3(
+        EMMA, Round3ApprovalIn(approve=True, amount=Decimal(500), note="Finance, Jun 2"), FINANCE
+    )
     assert approved.written == 1
     await _assert_round3_open(service)
 

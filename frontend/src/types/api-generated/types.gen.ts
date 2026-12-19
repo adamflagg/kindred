@@ -17290,12 +17290,19 @@ export type Round3AmountIn = {
 
 /**
  * Round3ApprovalIn
+ *
+ * Finance's answer to a pending Round 3 amount. `amount` is the pending amount finance was shown: a re-key since
+ * then is refused (409), so an approval or refusal never lands on an amount finance did not read.
  */
 export type Round3ApprovalIn = {
   /**
    * Approve
    */
   approve: boolean
+  /**
+   * Amount
+   */
+  amount: number | string
   /**
    * Note
    */
