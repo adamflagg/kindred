@@ -45,6 +45,9 @@ from api.services.adult_need_answers import (
 
 RESPELL_THRESHOLD = 0.88
 MAX_NAME_WORDS = 4
+# More items than any real request holds: a filing this long is not name-shaped, so it is shown as
+# prose and never diffed item by item (the diff is quadratic in the item count).
+MAX_NAME_ITEMS = 40
 
 # Controller ruling D6: any case, trailing "." / "!" tolerated, plus the
 # indifferent phrases. Whole-answer matches only, so a request that NAMES
@@ -92,7 +95,10 @@ def request_items(text: str) -> list[str]:
 def is_name_shaped(text: str) -> bool:
     if _NOT_SURE.search(text or ""):
         return False
-    for item in request_items(text):
+    items = request_items(text)
+    if len(items) > MAX_NAME_ITEMS:
+        return False
+    for item in items:
         words = item.split()
         if len(words) > MAX_NAME_WORDS:
             return False

@@ -466,3 +466,20 @@ func TestFAMapFieldRoutesEachAskToItsOwnProgram(t *testing.T) {
 			fa.interestExpressed, fa.camperInterestExpressed, fa.adultWeekendInterestExpressed)
 	}
 }
+
+// A figure no household has (non-finite, or past any real income) reads as unparsed (0), as text
+// that is not a number does: one absurd answer must never reach the stored income.
+func TestParseNumberValueAbsurdFiguresReadAsUnparsed(t *testing.T) {
+	t.Parallel()
+	absurd := []string{
+		strings.Repeat("9", 307), strings.Repeat("9", 30), "1e29", "$" + strings.Repeat("9", 40), "Inf", "NaN",
+	}
+	for _, typed := range absurd {
+		if got := parseNumberValue(typed); got != 0 {
+			t.Errorf("parseNumberValue(%.20q) = %v, want 0", typed, got)
+		}
+	}
+	if got := parseNumberValue("$85,000.50"); got != 85000.5 {
+		t.Errorf("a normal figure read as %v", got)
+	}
+}

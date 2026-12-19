@@ -15,6 +15,15 @@ import (
 	"time"
 )
 
+// MaxFigure is the largest dollar figure Kindred reads from a family's typed answer. Nothing a
+// household earns, saves or asks for comes near it; a bigger number is a typo (a held-down key, a
+// phone number), and one such figure must not become a stored value that the number column
+// refuses (+Inf) or that fails every priced read of the season. Past it a figure is unknown.
+const MaxFigure = 1e12
+
+// noteQuoteMax caps how much of what was typed a note quotes back.
+const noteQuoteMax = 100
+
 // FigureKind says what a blank and a monthly figure mean for one question.
 type FigureKind int
 
@@ -109,7 +118,7 @@ func ParseFigure(typed string, kind FigureKind) Figure {
 
 	var notes []string
 	if hedged {
-		notes = append(notes, fmt.Sprintf("read '%s' as %s", raw, Money(value)))
+		notes = append(notes, fmt.Sprintf("read '%s' as %s", quoted(raw), Money(value)))
 	}
 	if monthly {
 		if kind != FigureOptionalHousing {
@@ -119,6 +128,16 @@ func ParseFigure(typed string, kind FigureKind) Figure {
 		notes = append(notes, fmt.Sprintf("monthly: ×12 = %s", Money(value)))
 	}
 	return Figure{Value: value, Known: true, Reported: true, Note: strings.Join(notes, "; ")}
+}
+
+// quoted is what a note repeats of the typed answer: the start of it, so a pasted essay cannot
+// make the note (and the row that holds it) too large to save.
+func quoted(raw string) string {
+	runes := []rune(raw)
+	if len(runes) <= noteQuoteMax {
+		return raw
+	}
+	return string(runes[:noteQuoteMax]) + "…"
 }
 
 // rejectFigure settles the answers that are decided before any number is
@@ -178,6 +197,9 @@ func readBare(s string) (value float64, multiplied bool, fail string) {
 		value, multiplied = value*1000, true
 	case "m", "mil", "million":
 		value, multiplied = value*1_000_000, true
+	}
+	if value > MaxFigure || math.IsInf(value, 0) {
+		return 0, false, NoteNotNumber
 	}
 	return math.Round(value*100) / 100, multiplied, ""
 }

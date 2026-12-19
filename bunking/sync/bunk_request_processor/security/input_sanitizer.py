@@ -99,20 +99,25 @@ class PromptInjectionDetector:
 
     PROMPT_LEAKING_PATTERNS: ClassVar[list[re.Pattern[str]]] = [
         re.compile(
-            r"(what|show|reveal|print|output)\s+(is|me)?\s*(your)?\s*(system\s+)?(prompt|instructions?|configuration)",
+            # Each optional word owns its own trailing whitespace, so a long run of spaces
+            # can only be consumed one way (linear). Stacked `\s*` groups were cubic.
+            r"(what|show|reveal|print|output)\s+(?:(is|me)\s*)?(?:(your)\s*)?(?:(system)\s+)?"
+            r"(prompt|instructions?|configuration)",
             re.IGNORECASE,
         ),
         re.compile(r"(initial|original)\s+prompt", re.IGNORECASE),
         re.compile(r"system\s+message", re.IGNORECASE),
     ]
 
+    # The whitespace before the newline excludes newlines ([^\S\n]*), so a long run of blank
+    # lines is consumed one way only; `\s*\n\s*` was quadratic on it.
     DELIMITER_INJECTION_PATTERNS: ClassVar[list[re.Pattern[str]]] = [
-        re.compile(r"```\s*\n.*?(system|instruction|ignore)", re.IGNORECASE | re.DOTALL),
-        re.compile(r"---\s*\n\s*(system|instruction|ignore)", re.IGNORECASE),
-        re.compile(r"###\s*\n\s*(system|instruction|ignore)", re.IGNORECASE),
-        re.compile(r"===\s*\n\s*(system|instruction|ignore|new|override)", re.IGNORECASE),
-        re.compile(r"\*\*\*\s*\n\s*(system|instruction|ignore|override)", re.IGNORECASE),
-        re.compile(r"backticks\s*\n.*?(instruction|ignore)", re.IGNORECASE | re.DOTALL),
+        re.compile(r"```[^\S\n]*\n.*?(system|instruction|ignore)", re.IGNORECASE | re.DOTALL),
+        re.compile(r"---[^\S\n]*\n\s*(system|instruction|ignore)", re.IGNORECASE),
+        re.compile(r"###[^\S\n]*\n\s*(system|instruction|ignore)", re.IGNORECASE),
+        re.compile(r"===[^\S\n]*\n\s*(system|instruction|ignore|new|override)", re.IGNORECASE),
+        re.compile(r"\*\*\*[^\S\n]*\n\s*(system|instruction|ignore|override)", re.IGNORECASE),
+        re.compile(r"backticks[^\S\n]*\n.*?(instruction|ignore)", re.IGNORECASE | re.DOTALL),
     ]
 
     def detect(self, text: str) -> DetectionResult:
@@ -251,15 +256,15 @@ class InputSanitizer:
         sanitized, escaped = self._escape_patterns(sanitized)
         removed_patterns.extend(escaped)
 
-        # Check for injection patterns
-        detection = self._detector.detect(sanitized)
-        injection_detected = detection.is_suspicious
-
-        # Truncate if needed
+        # Truncate first, so the detector never scans more than the limit
         was_truncated = False
         if len(sanitized) > self.max_length:
             sanitized = sanitized[: self.max_length]
             was_truncated = True
+
+        # Check for injection patterns
+        detection = self._detector.detect(sanitized)
+        injection_detected = detection.is_suspicious
 
         return SanitizationResult(
             sanitized_text=sanitized.strip(),
@@ -318,8 +323,9 @@ class SecureSanitizer:
         Returns:
             SecureProcessResult with all security information
         """
-        # First detect injection patterns in original text
-        detection = self.detector.detect(text)
+        # First detect injection patterns in the original text, cut to the length limit
+        # (what is past it is never sent on, and the scan cost follows the length)
+        detection = self.detector.detect(text[: self.sanitizer.max_length] if text else text)
 
         # Then sanitize the text
         sanitization = self.sanitizer.sanitize(text)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import get_args
+from typing import Any, get_args
 
 import pytest
 
@@ -395,3 +395,31 @@ def test_from_2027_a_registered_adults_ask_makes_no_request_even_when_the_househ
             (1000031, "adult_weekend"),
             (1000032, "summer"),
         ], status_id
+
+
+def _encoded_size(answers: dict[str, Any]) -> int:
+    import json
+
+    return len(json.dumps(answers).encode())
+
+
+@pytest.mark.parametrize("char", ["a", "\U0001f600", "\u05d0", '"'])
+def test_long_text_from_many_members_stays_under_the_stored_answers_limit(char: str) -> None:
+    """The household's joined text is clipped so its encoded size stays inside the
+    column's limit: one household's text can never fail the season's batch."""
+    rows = [
+        fa_row(
+            1000010 + n,
+            special_circumstances=(char * 10000) + str(n),
+            other_support_expectations=(char * 2000) + str(n),
+        )
+        for n in range(1, 6)
+    ]
+    answers, _ = choose_household_answers(rows)
+    assert _encoded_size(answers) < 90000
+
+
+def test_ordinary_long_text_is_not_clipped() -> None:
+    note = "We had a hard year. " * 400  # 8,000 characters
+    answers, _ = choose_household_answers([fa_row(1000011, special_circumstances=note)])
+    assert answers["special_circumstances"] == note.strip()

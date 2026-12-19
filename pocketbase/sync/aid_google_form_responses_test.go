@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"regexp"
 	"slices"
@@ -73,9 +74,18 @@ func addAidFormFields(col *core.Collection, fields []aidFormField) {
 		case "number":
 			col.Fields.Add(&core.NumberField{Name: f.name})
 		case "text":
-			col.Fields.Add(&core.TextField{Name: f.name})
+			field := &core.TextField{Name: f.name}
+			if f.name == "response_id" {
+				field.Max = 200 // the migration's own limit
+			}
+			col.Fields.Add(field)
 		case "json":
-			col.Fields.Add(&core.JSONField{Name: f.name})
+			// parse_notes carries the migration's own size limit, so a test can prove a long note is refused.
+			field := &core.JSONField{Name: f.name}
+			if f.name == "parse_notes" {
+				field.MaxSize = 100000
+			}
+			col.Fields.Add(field)
 		case "date":
 			col.Fields.Add(&core.DateField{Name: f.name})
 		case "bool":
@@ -534,6 +544,64 @@ func TestAidFormOverlongFigureAnswersStillSave(t *testing.T) {
 	}
 	if notes["ask"].Note != "not a dollar amount" {
 		t.Errorf("ask note = %q", notes["ask"].Note)
+	}
+}
+
+// One response's absurd figure or note must not stop the pull for the responses after it: a
+// 307-digit answer reads as +Inf, which the number column refuses, and a hedged answer pasted
+// at length made a parse note past its size limit. Both read as unknown (or are capped) and the
+// row saves; a row that still cannot be saved is skipped and counted, never fatal.
+func TestAidFormOneBadResponseDoesNotStopTheRowsAfterIt(t *testing.T) {
+	t.Parallel()
+	app := newAidFormTestApp(t)
+	seedAidFormWeekends(t, app)
+	base := map[string]string{"name_typed": "Olivia Chen", "birthdate_typed": "1985-03-09", "program_choice": gfChoiceWW}
+	huge := maps.Clone(base)
+	huge["total_gross_income"] = strings.Repeat("9", 307)
+	huge["ask"] = strings.Repeat("9", 40)
+	hedged := maps.Clone(base)
+	hedged["total_gross_income"] = "about 0" + strings.Repeat("0", 100000) + "1"
+	fake := &fakeGoogleForm{def: gfDefinition(), resp: []google.FormResponse{
+		gfResponse("resp-huge", "2026-11-08T09:00:00.000Z", "ochen@example.com", huge),
+		gfResponse("resp-hedged", "2026-11-08T10:00:00.000Z", "ochen2@example.com", hedged),
+		gfGrace(),
+	}}
+	if _, err := runAidForm(t, app, fake); err != nil {
+		t.Fatalf("one family's answer failed the pull: %v", err)
+	}
+	for _, id := range []string{"resp-huge", "resp-hedged", "resp-grace"} {
+		gfRow(t, app, id)
+	}
+	if got := gfRow(t, app, "resp-huge").GetFloat("total_gross_income"); got != 0 {
+		t.Errorf("an absurd figure was stored as %v, want unknown (0)", got)
+	}
+	var notes map[string]aidFormParseNote
+	if err := json.Unmarshal(jsonFieldBytes(gfRow(t, app, "resp-huge").Get("parse_notes")), &notes); err != nil {
+		t.Fatal(err)
+	}
+	if n := notes["total_gross_income"]; n.Read != nil || n.Note == "" {
+		t.Errorf("absurd figure note = %+v, want unread with a note", n)
+	}
+}
+
+// A row the collection still refuses is skipped and counted, and the rows after it save.
+func TestAidFormARefusedRowIsSkippedNotFatal(t *testing.T) {
+	t.Parallel()
+	app := newAidFormTestApp(t)
+	seedAidFormWeekends(t, app)
+	bad := gfResponse(strings.Repeat("r", 300), "2026-11-08T09:00:00.000Z", "ochen@example.com",
+		map[string]string{"name_typed": "Olivia Chen", "birthdate_typed": "1985-03-09", "program_choice": gfChoiceWW})
+	fake := &fakeGoogleForm{def: gfDefinition(), resp: []google.FormResponse{bad, gfGrace()}}
+	run, err := runAidForm(t, app, fake)
+	if err != nil {
+		t.Fatalf("a refused row failed the pull: %v", err)
+	}
+	gfRow(t, app, "resp-grace")
+	if run.sync.Stats.Errors != 1 {
+		t.Errorf("errors = %d, want 1 counted", run.sync.Stats.Errors)
+	}
+	if status := gfFormRow(t, app).GetString("last_pull_status"); !strings.Contains(status, "1 response not saved") {
+		t.Errorf("last_pull_status = %q, want it to name the unsaved response", status)
 	}
 }
 

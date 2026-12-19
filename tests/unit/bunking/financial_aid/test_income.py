@@ -306,3 +306,9 @@ def test_a_retired_figure_is_refused_like_any_unknown_one(figure: str) -> None:
         app(figures={figure: "1"})
     with pytest.raises(ValidationError):
         _with_terms({"figure": figure, "direction": "deduct"})
+
+
+@pytest.mark.parametrize("digits", [28, 29, 40])
+def test_an_absurdly_large_typed_income_prices_without_raising(digits: int) -> None:
+    huge = str(10**digits)
+    assert _income(prior_year_gross=huge, current_year_gross=huge) >= Decimal(10) ** (digits - 1)

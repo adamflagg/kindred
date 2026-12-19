@@ -44,3 +44,10 @@ def test_zero_if_blank_is_for_figures_where_blank_means_none() -> None:
     # goes through this helper -- an absent income figure is unknown, not 0 (C1).
     assert zero_if_blank(None) == Decimal(0)
     assert zero_if_blank(Decimal(3)) == Decimal(3)
+
+
+@pytest.mark.parametrize("digits", [28, 30, 100, 300])
+def test_rounding_survives_an_absurdly_large_figure(digits: int) -> None:
+    huge = Decimal(10) ** digits
+    assert round_dollars(huge) == huge
+    assert floor_dollars(huge) == huge

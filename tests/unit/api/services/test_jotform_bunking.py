@@ -538,3 +538,22 @@ class TestNeedDisagreements:
             == []
         )
         assert jotform_need_disagreements(self._latest(), {HOUSING_ACCOMODATION_FIELD_CM_ID: "Yes"}) == []
+
+
+class TestOversizedRequestsStayCheap:
+    """A filing with more items than any real request is not name-shaped, so it is
+    never diffed item by item (the diff is quadratic in the item count)."""
+
+    def test_two_huge_disjoint_lists_read_as_prose_quickly(self) -> None:
+        import time
+
+        first = ", ".join(f"alpha{i}" for i in range(400))
+        second = ", ".join(f"bravo{i}" for i in range(400))
+        started = time.perf_counter()
+        change = resolve_change([_v("08-03", first), _v("08-04", second)])
+        assert time.perf_counter() - started < 0.1
+        assert change is not None
+        assert change.kind == "prose"
+
+    def test_a_real_sized_list_is_still_name_shaped(self) -> None:
+        assert is_name_shaped(", ".join(["Emma Johnson", "Liam Smith", "Olivia Chen"]))
