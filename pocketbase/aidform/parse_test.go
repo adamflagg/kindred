@@ -210,3 +210,15 @@ func TestParseFigureHedgedNoteQuotesAtMostALimit(t *testing.T) {
 		t.Errorf("note is %d characters", n)
 	}
 }
+
+// A monthly housing figure is multiplied by 12, so the limit applies to the yearly figure it becomes.
+func TestParseFigureMonthlyHousingPastTheLimitWhenAnnualIsUnknown(t *testing.T) {
+	t.Parallel()
+	fig := ParseFigure("999,999,999,999 per month", FigureOptionalHousing)
+	if fig.Known || fig.Reported || fig.Value != 0 || fig.Note == "" {
+		t.Errorf("got %+v, want unknown with a note", fig)
+	}
+	if fig := ParseFigure("2,000 per month", FigureOptionalHousing); !fig.Known || fig.Value != 24000 {
+		t.Errorf("a possible monthly figure must still read: %+v", fig)
+	}
+}

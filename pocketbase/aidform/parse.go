@@ -125,6 +125,9 @@ func ParseFigure(typed string, kind FigureKind) Figure {
 			return unknown(NoteMonthly)
 		}
 		value = math.Round(value*12*100) / 100
+		if value > MaxFigure {
+			return unknown(NoteNotNumber)
+		}
 		notes = append(notes, fmt.Sprintf("monthly: ×12 = %s", Money(value)))
 	}
 	return Figure{Value: value, Known: true, Reported: true, Note: strings.Join(notes, "; ")}
