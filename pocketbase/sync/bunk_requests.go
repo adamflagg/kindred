@@ -541,7 +541,7 @@ func (s *BunkRequestsSync) loadEnrolledPersonIDs(year int) (map[int]bool, error)
 		"", 0, 0,
 	)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("querying enrolled attendees for orphan purge: %w", err)
 	}
 	out := make(map[int]bool, len(rows))
 	for _, a := range rows {
