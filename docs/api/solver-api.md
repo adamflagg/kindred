@@ -657,12 +657,14 @@ PATCH /api/sessions/{session_cm_id}/campers/{person_cm_id}/position
 ```
 Update a camper's bunk position with incremental graph updates. Optimized for drag-drop operations to avoid full graph rebuilds. Requires `bunking.manage`.
 
+The move changes the social graph only. It never writes `bunk_assignments` (CampMinder owns them and overwrites them on every sync), and it is not kept: the request works on a copy of the cached graph, then drops every cached graph that holds the camper, so the next read rebuilds from the database. Scenario moves persist through the scenario-assignment endpoint instead.
+
 #### Path Parameters
 - `session_cm_id`: CampMinder session ID
 - `person_cm_id`: CampMinder person ID
 
 #### Query Parameters
-- `year` (optional): Target year (defaults to the current calendar year)
+- `year` (optional): Target year (defaults to the current season)
 - `scenario_id` (optional): Use the scenario-scoped graph cache slot
 
 #### Request Body

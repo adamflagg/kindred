@@ -510,7 +510,16 @@ got=$(rule_of lodging_ingest_issues createRule || true)
 got=$(rule_of lodging_ingest_issues deleteRule || true)
 [[ "$got" == "$BUNKING_MANAGE_RULE" ]] || note "lodging_ingest_issues.deleteRule is '$got', want the canonical bunking.manage rule"
 got=$(rule_of lodging_ingest_issues updateRule || true)
-for col in kind raw_value source_field year household_cm_id person_cm_id; do
+# Every column is locked for staff except the four the review screens send. The
+# list comes from the migrated schema, so a column a later migration adds fails
+# here until it is either locked in the rule or named as a review column.
+INGEST_REVIEW_COLUMNS=" is_resolved resolved_alias confirmed_session_cm_id resolution_note "
+ingest_cols=$(sqlite3 "$DB" "SELECT json_extract(value, '\$.name') FROM _collections, json_each(_collections.fields)
+  WHERE _collections.name = 'lodging_ingest_issues'
+    AND json_extract(value, '\$.name') <> 'id' AND json_extract(value, '\$.type') <> 'autodate'")
+[[ -n "$ingest_cols" ]] || note "lodging_ingest_issues has no columns to check"
+for col in $ingest_cols; do
+  [[ "$INGEST_REVIEW_COLUMNS" == *" $col "* ]] && continue
   [[ "$got" == *"@request.body.$col:isset = false"* ]] \
     || note "lodging_ingest_issues.updateRule does not lock $col for staff: '$got'"
 done
