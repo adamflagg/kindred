@@ -14,9 +14,7 @@ import networkx as nx
 
 from api.constants.collections import (
     ATTENDEES,
-    BUNK_ASSIGNMENTS,
     BUNK_REQUESTS,
-    BUNKS,
     PERSONS,
 )
 from api.constants.paging import PB_PAGE_SIZE
@@ -283,17 +281,13 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
 
         return all_requests
 
-    def update_node_position(
-        self, person_cm_id: int, new_bunk_cm_id: int, session_cm_id: int, year: int, *, persist: bool = False
-    ) -> dict[str, Any]:
+    def update_node_position(self, person_cm_id: int, new_bunk_cm_id: int) -> dict[str, Any]:
         """Update a single node's position and return incremental changes.
 
         This method is designed for drag-drop operations to avoid full graph rebuilds.
 
-        ``persist`` also moves the camper's production ``bunk_assignments`` row. That
-        table is admin-only in PocketBase and this builder writes through the API's
-        superuser client, so the caller decides: only an admin on the production board
-        (no scenario) may ask for it. Every other move updates the graph alone.
+        This only changes the in-memory graph. It never writes ``bunk_assignments``:
+        CampMinder owns those rows and overwrites them on every sync.
 
         Returns:
             Dictionary with updated_node and affected_edges
@@ -338,27 +332,10 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
                     }
                 )
 
-        if persist:
-            self._persist_production_move(person_cm_id, new_bunk_cm_id, session_cm_id, year)
-
         return {
             "updated_node": {"id": person_cm_id, "old_bunk_cm_id": old_bunk_cm_id, "new_bunk_cm_id": new_bunk_cm_id},
             "affected_edges": affected_edges,
         }
-
-    def _persist_production_move(self, person_cm_id: int, new_bunk_cm_id: int, session_cm_id: int, year: int) -> None:
-        """Point the camper's production bunk_assignments row at the new bunk."""
-        try:
-            assignment = self.pb.collection(BUNK_ASSIGNMENTS).get_first_list_item(
-                f"person.cm_id = {person_cm_id} && session.cm_id = {session_cm_id} && year = {year}",
-                query_params={"expand": "bunk"},
-            )
-            # Need to find the bunk record ID for the new bunk_cm_id to update the relation
-            # bunks holds one row per (cm_id, year); CampMinder reuses bunk ids across seasons.
-            new_bunk = self.pb.collection(BUNKS).get_first_list_item(f"cm_id = {new_bunk_cm_id} && year = {year}")
-            self.pb.collection(BUNK_ASSIGNMENTS).update(assignment.id, {"bunk": new_bunk.id})
-        except Exception as e:
-            logger.warning(f"Could not update database assignment: {e}")
 
     def _calculate_edge_weight(self, request: Any, reciprocal: bool) -> float:
         """Calculate edge weight based on request properties.

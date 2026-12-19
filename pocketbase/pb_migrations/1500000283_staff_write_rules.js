@@ -4,10 +4,9 @@
  * Dependencies: lodging RBAC (1500000130), friend groups (1500000146), subject notes (1500000189).
  *
  * FASTAPI-ONLY COLLECTIONS. `subject_notes`, `lodging_friend_groups` and `lodging_friend_group_members` are written
- * only by FastAPI, as the service superuser, which stamps the author fields (`updated_by`, `created_by`,
- * `added_by`) from the signed-in user. The app never writes them through the record API. Leaving the record API
- * open let a caller set those fields by hand and file a note under a colleague's name. Writes are now superuser
- * only (null rules), as `lodging_write_in_pushes` (1500000173) already is. Reads are unchanged.
+ * only by FastAPI, as the service superuser, so the author fields (`updated_by`, `created_by`, `added_by`) always
+ * come from the signed-in user. The app never writes them through the record API, so writes are superuser only
+ * (null rules), as `lodging_write_in_pushes` (1500000173) already is. Reads are unchanged.
  *
  * LODGING INGEST QUEUE. `lodging_ingest_issues` rows are written by the CampMinder sync (in-process, outside the
  * rules); a resolved row is replayed into placements from the columns the sync recorded. Staff review screens only

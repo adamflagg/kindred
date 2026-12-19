@@ -1,9 +1,8 @@
 """A bunk looked up by its CampMinder id must be the bunk of the season being worked.
 
 `bunks` holds one row per (cm_id, year): CampMinder reuses bunk ids across seasons.
-A lookup by cm_id alone returns whichever season's row comes first, so a move could
-point a production assignment at last season's bunk record, and the bunk graph could
-show last season's name.
+A lookup by cm_id alone returns whichever season's row comes first, so the bunk graph
+could show last season's name.
 """
 
 from __future__ import annotations
@@ -17,10 +16,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from bunking.auth_middleware import AuthUser, get_current_user
-from bunking.graph.optimized_graph_builder import OptimizedSocialGraphBuilder
 
 SESSION = 1000001
-PERSON = 1000002
 NEW_BUNK = 9001
 YEAR = 2026
 
@@ -38,20 +35,6 @@ def _collections_by_name() -> tuple[MagicMock, dict[str, MagicMock]]:
 
 def _bunk_filters(cols: dict[str, MagicMock]) -> list[str]:
     return [str(c.args[0]) for c in cols["bunks"].get_first_list_item.call_args_list]
-
-
-def test_a_production_move_points_at_this_seasons_bunk() -> None:
-    pb, cols = _collections_by_name()
-    builder = OptimizedSocialGraphBuilder(pb)
-    graph = nx.DiGraph()
-    graph.add_node(PERSON, bunk_cm_id=5001)
-    builder.graph = graph
-
-    builder.update_node_position(PERSON, NEW_BUNK, SESSION, YEAR, persist=True)
-
-    filters = _bunk_filters(cols)
-    assert filters, "the move never looked up the new bunk"
-    assert all(f"year = {YEAR}" in f for f in filters), filters
 
 
 @pytest.fixture

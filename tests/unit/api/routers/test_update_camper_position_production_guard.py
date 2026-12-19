@@ -1,13 +1,9 @@
-"""The drag/drop position endpoint must not write production bunk assignments for a non-admin.
+"""The drag/drop position endpoint never writes production bunk assignments.
 
-`bunk_assignments` is admin-only in PocketBase (its updateRule is
-`@request.auth.is_admin = true`). The position endpoint runs as the API's
-superuser client, so it must enforce that same boundary itself:
-
-- an admin moving a camper on the production board (no scenario) still persists the move;
-- with a scenario, nobody's move touches production — scenario moves land in
-  `bunk_assignments_draft` through the scenario-assignment endpoint, not here;
-- a non-admin with no scenario is refused before anything is written.
+CampMinder owns `bunk_assignments` and overwrites them on every sync, so the board
+has no reason to move a camper in production. The endpoint only updates the in-memory
+graph and returns the incremental changes, for every caller, admin included, with or
+without a scenario.
 """
 
 from __future__ import annotations
@@ -16,7 +12,6 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import networkx as nx
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -42,9 +37,10 @@ def _bunking_staff() -> AuthUser:
     return user
 
 
-def _patch_position(user: AuthUser, scenario_id: str | None) -> tuple[Any, MagicMock]:
+def _patch_position(user: AuthUser, scenario_id: str | None) -> tuple[Any, MagicMock, MagicMock]:
     from api.routers.social_graph import router
 
+    pb = MagicMock()
     builder = MagicMock()
     builder.update_node_position.return_value = {"updated_node": {"id": PERSON}, "affected_edges": []}
     cache = MagicMock()
@@ -58,7 +54,7 @@ def _patch_position(user: AuthUser, scenario_id: str | None) -> tuple[Any, Magic
     if scenario_id is not None:
         params["scenario_id"] = scenario_id
     with (
-        patch("api.routers.social_graph.pb", MagicMock()),
+        patch("api.routers.social_graph.pb", pb),
         patch("api.routers.social_graph.graph_cache", cache),
         patch("api.routers.social_graph.OptimizedSocialGraphBuilder", return_value=builder),
     ):
@@ -67,50 +63,39 @@ def _patch_position(user: AuthUser, scenario_id: str | None) -> tuple[Any, Magic
             json={"new_bunk_cm_id": NEW_BUNK},
             params=params,
         )
-    return resp, builder
+    return resp, builder, pb
 
 
-class TestRouteDecidesWhetherProductionIsWritten:
-    def test_non_admin_without_a_scenario_is_refused_and_nothing_moves(self) -> None:
-        resp, builder = _patch_position(_bunking_staff(), scenario_id=None)
-        assert resp.status_code == 403, resp.text
-        builder.update_node_position.assert_not_called()
-
-    def test_non_admin_with_a_scenario_updates_only_the_graph(self) -> None:
-        resp, builder = _patch_position(_bunking_staff(), scenario_id="scenario-abc123")
+class TestPositionEndpointNeverWritesProduction:
+    def test_admin_without_a_scenario_writes_nothing_to_production(self) -> None:
+        resp, builder, pb = _patch_position(_admin(), scenario_id=None)
         assert resp.status_code == 200, resp.text
         builder.update_node_position.assert_called_once()
-        assert builder.update_node_position.call_args.kwargs.get("persist") is False
+        pb.collection.return_value.update.assert_not_called()
 
-    def test_admin_with_a_scenario_updates_only_the_graph(self) -> None:
-        resp, builder = _patch_position(_admin(), scenario_id="scenario-abc123")
+    def test_admin_with_a_scenario_writes_nothing_to_production(self) -> None:
+        resp, builder, pb = _patch_position(_admin(), scenario_id="scenario-abc123")
         assert resp.status_code == 200, resp.text
-        assert builder.update_node_position.call_args.kwargs.get("persist") is False
+        builder.update_node_position.assert_called_once()
+        pb.collection.return_value.update.assert_not_called()
 
-    def test_admin_on_the_production_board_still_persists(self) -> None:
-        resp, builder = _patch_position(_admin(), scenario_id=None)
+    def test_bunking_staff_without_a_scenario_still_gets_the_graph_update(self) -> None:
+        resp, builder, pb = _patch_position(_bunking_staff(), scenario_id=None)
         assert resp.status_code == 200, resp.text
-        assert builder.update_node_position.call_args.kwargs.get("persist") is True
+        builder.update_node_position.assert_called_once()
+        pb.collection.return_value.update.assert_not_called()
 
 
-class TestBuilderWritesProductionOnlyWhenAsked:
-    @pytest.fixture
-    def builder(self) -> tuple[OptimizedSocialGraphBuilder, MagicMock]:
+class TestBuilderMoveIsGraphOnly:
+    def test_a_move_updates_the_graph_and_writes_nothing(self) -> None:
         pb = MagicMock()
         b = OptimizedSocialGraphBuilder(pb)
         graph = nx.DiGraph()
         graph.add_node(PERSON, bunk_cm_id=5001)
         b.graph = graph
-        return b, pb
 
-    def test_default_updates_the_graph_and_writes_nothing(self, builder: tuple[Any, MagicMock]) -> None:
-        b, pb = builder
-        result = b.update_node_position(PERSON, NEW_BUNK, SESSION, YEAR)
+        result = b.update_node_position(PERSON, NEW_BUNK)
+
         assert result["updated_node"]["new_bunk_cm_id"] == NEW_BUNK
         assert b.graph.nodes[PERSON]["bunk_cm_id"] == NEW_BUNK
-        pb.collection.return_value.update.assert_not_called()
-
-    def test_persist_true_writes_the_production_assignment(self, builder: tuple[Any, MagicMock]) -> None:
-        b, pb = builder
-        b.update_node_position(PERSON, NEW_BUNK, SESSION, YEAR, persist=True)
-        pb.collection.return_value.update.assert_called_once()
+        pb.collection.assert_not_called()
