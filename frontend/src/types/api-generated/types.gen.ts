@@ -19325,12 +19325,6 @@ export type SolverRequest = {
    */
   debug_mode?: boolean
   /**
-   * Config
-   */
-  config?: {
-    [key: string]: unknown
-  } | null
-  /**
    * Respect Locks
    *
    * Whether to respect locked bunk assignments

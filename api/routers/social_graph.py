@@ -719,6 +719,17 @@ async def update_camper_position(
     Returns:
         Incremental update data with only affected nodes/edges
     """
+    # Production bunk_assignments are admin-only in PocketBase, and this route writes
+    # through the API's superuser client, so it enforces the same line itself. With a
+    # scenario the move is graph-only for everyone: scenario moves persist through the
+    # scenario-assignment endpoint into bunk_assignments_draft, never here.
+    on_production_board = not (scenario_id and scenario_id.strip())
+    if on_production_board and not user.is_admin:
+        raise HTTPException(
+            status_code=403,
+            detail="Moving a camper on the live board needs admin; open a scenario to move campers.",
+        )
+
     try:
         if year is None:
             year = default_season_year()
@@ -745,7 +756,9 @@ async def update_camper_position(
             builder.graph = cached_graph
 
         # Perform incremental update
-        update_result = builder.update_node_position(person_cm_id, update.new_bunk_cm_id, session_cm_id, year)
+        update_result = builder.update_node_position(
+            person_cm_id, update.new_bunk_cm_id, session_cm_id, year, persist=on_production_board
+        )
 
         # Invalidate caches for affected graphs
         invalidated_count = graph_cache.invalidate_for_person(person_cm_id)

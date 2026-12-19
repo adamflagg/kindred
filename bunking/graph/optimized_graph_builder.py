@@ -284,11 +284,16 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
         return all_requests
 
     def update_node_position(
-        self, person_cm_id: int, new_bunk_cm_id: int, session_cm_id: int, year: int
+        self, person_cm_id: int, new_bunk_cm_id: int, session_cm_id: int, year: int, *, persist: bool = False
     ) -> dict[str, Any]:
         """Update a single node's position and return incremental changes.
 
         This method is designed for drag-drop operations to avoid full graph rebuilds.
+
+        ``persist`` also moves the camper's production ``bunk_assignments`` row. That
+        table is admin-only in PocketBase and this builder writes through the API's
+        superuser client, so the caller decides: only an admin on the production board
+        (no scenario) may ask for it. Every other move updates the graph alone.
 
         Returns:
             Dictionary with updated_node and affected_edges
@@ -333,7 +338,16 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
                     }
                 )
 
-        # Update database (optional - could be done by caller)
+        if persist:
+            self._persist_production_move(person_cm_id, new_bunk_cm_id, session_cm_id, year)
+
+        return {
+            "updated_node": {"id": person_cm_id, "old_bunk_cm_id": old_bunk_cm_id, "new_bunk_cm_id": new_bunk_cm_id},
+            "affected_edges": affected_edges,
+        }
+
+    def _persist_production_move(self, person_cm_id: int, new_bunk_cm_id: int, session_cm_id: int, year: int) -> None:
+        """Point the camper's production bunk_assignments row at the new bunk."""
         try:
             assignment = self.pb.collection(BUNK_ASSIGNMENTS).get_first_list_item(
                 f"person.cm_id = {person_cm_id} && session.cm_id = {session_cm_id} && year = {year}",
@@ -344,11 +358,6 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
             self.pb.collection(BUNK_ASSIGNMENTS).update(assignment.id, {"bunk": new_bunk.id})
         except Exception as e:
             logger.warning(f"Could not update database assignment: {e}")
-
-        return {
-            "updated_node": {"id": person_cm_id, "old_bunk_cm_id": old_bunk_cm_id, "new_bunk_cm_id": new_bunk_cm_id},
-            "affected_edges": affected_edges,
-        }
 
     def _calculate_edge_weight(self, request: Any, reciprocal: bool) -> float:
         """Calculate edge weight based on request properties.

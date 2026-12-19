@@ -112,7 +112,6 @@ async def run_solver_task_v2(
     time_limit: int,
     scenario: str | None = None,
     debug_constraints: dict[str, Any] | None = None,
-    config_overrides: dict[str, Any] | None = None,
     respect_locks: bool = True,
     locked_bunk_cm_ids: list[int] | None = None,
     scenario_name: str | None = None,
@@ -218,15 +217,6 @@ async def run_solver_task_v2(
         # Initialize ConfigLoader for solver
         logger.info("Initializing ConfigLoader for solver")
         config_service = ConfigLoader.get_instance()
-
-        # Apply config overrides if provided
-        if config_overrides:
-            logger.info(f"Applying config overrides: {config_overrides}")
-            for key, value in config_overrides.items():
-                logger.info(f"Setting config: {key} = {value}")
-                config_service.update_config(key, value)
-                actual_value = config_service.get_str(key)
-                logger.info(f"Config {key} is now: {actual_value}")
 
         # Run solver (main + AG sessions are automatically fetched together).
         # The compute block (solve + failure diagnostics) lives in

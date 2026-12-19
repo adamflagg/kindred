@@ -72,7 +72,7 @@ Start a new solver run for a session. Refused with 422 when `scenario` is missin
 - `time_limit` (optional, default=60): Max seconds to run (1-600)
 - `respect_locks` (optional, default=true): Keep locked bunk assignments in place
 - `locked_bunk_cm_ids` (optional): Bunk CM IDs to freeze during a partial re-solve
-- `debug_constraints`, `debug_mode`, `config` (optional): Diagnostic and per-run config overrides
+- `debug_constraints`, `debug_mode` (optional): Diagnostic switches. Solver settings come from the saved configuration only; a run never changes them
 
 **Response:**
 ```json
