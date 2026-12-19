@@ -18,6 +18,28 @@ import pytest
 import api.dependencies as dependencies
 from api.dependencies import aid_inputs_cache, aid_season_cache, development_history_cache, form_intake_cache
 
+TEST_INTERNAL_SECRET = "t" * 40
+INTERNAL_HEADERS = {"X-Kindred-Internal-Secret": TEST_INTERNAL_SECRET}
+
+
+def set_internal_secret(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    """Set the shared secret on the cached settings object. The cache itself is left alone on purpose: clearing it
+    makes the next create_app() re-read the environment, which other suites alter (AUTH_MODE), and that changed the
+    auth mode of tests that never touch this secret."""
+    from pydantic import SecretStr
+
+    from api.settings import get_settings
+
+    monkeypatch.setattr(get_settings(), "internal_api_secret", SecretStr(value))
+
+
+@pytest.fixture(autouse=True)
+def _internal_api_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every /api/internal/* call needs the shared secret. API tests run with a fixed one; a test of an internal
+    route passes `headers=INTERNAL_HEADERS` (import it from tests.unit.api.conftest), and a test of the check itself
+    sets or unsets its own value with set_internal_secret."""
+    set_internal_secret(monkeypatch, TEST_INTERNAL_SECRET)
+
 
 @pytest.fixture(autouse=True)
 def _no_camperships_season_is_done(monkeypatch: pytest.MonkeyPatch) -> None:

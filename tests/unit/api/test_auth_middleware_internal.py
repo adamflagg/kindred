@@ -1,8 +1,8 @@
-"""Tests for internal endpoint auth bypass.
+"""Tests for the internal endpoints' auth contract.
 
 The /api/internal/ path prefix is used for service-to-service calls between
-PocketBase (Go) and FastAPI. These endpoints must bypass auth because the
-caller has no user context. External access is blocked by Caddy.
+PocketBase (Go) and FastAPI. These endpoints take no user (the caller has none); a
+shared secret guards them instead. External access is also blocked by Caddy.
 """
 
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -10,6 +10,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from bunking.auth_middleware import AuthMiddleware
+from tests.unit.api.conftest import TEST_INTERNAL_SECRET
+
+INTERNAL_HEADERS_LOWER = {"x-kindred-internal-secret": TEST_INTERNAL_SECRET}
 
 
 @pytest.fixture
@@ -24,29 +27,31 @@ def production_middleware():
     return middleware
 
 
-class TestInternalEndpointAuthBypass:
-    """Tests for /api/internal/ auth bypass behavior."""
+class TestInternalEndpointSecret:
+    """Tests for the shared secret on /api/internal/ (the contract; the full matrix is in test_internal_secret.py)."""
 
     @pytest.mark.asyncio
-    async def test_internal_path_skips_auth(self, production_middleware):
-        """Requests to /api/internal/* should bypass auth middleware."""
+    async def test_internal_path_without_secret_is_refused(self, production_middleware):
+        """Requests to /api/internal/* with no secret header never reach the handler."""
         request = MagicMock()
         request.url.path = "/api/internal/normalize-geographic"
         request.method = "POST"
+        request.headers = {}
 
         call_next = AsyncMock(return_value=MagicMock())
 
-        await production_middleware.dispatch(request, call_next)
+        response = await production_middleware.dispatch(request, call_next)
 
-        # call_next must be called — auth was not blocking the request
-        call_next.assert_called_once_with(request)
+        assert response.status_code == 401
+        call_next.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_internal_subpath_skips_auth(self, production_middleware):
-        """Requests to nested /api/internal/ subpaths should also bypass auth."""
+    async def test_internal_subpath_with_secret_passes_without_a_user(self, production_middleware):
+        """Nested /api/internal/ subpaths pass on the secret alone: the caller has no user context."""
         request = MagicMock()
         request.url.path = "/api/internal/process-requests/run"
         request.method = "POST"
+        request.headers = INTERNAL_HEADERS_LOWER
 
         call_next = AsyncMock(return_value=MagicMock())
 
@@ -74,7 +79,7 @@ class TestInternalEndpointAuthBypass:
 
     @pytest.mark.asyncio
     async def test_internal_prefix_not_confused_with_similar_paths(self, production_middleware):
-        """Paths that start with /api/internal but lack the trailing slash are not bypassed."""
+        """Paths that start with /api/internal but lack the trailing slash are not guarded by the secret."""
         # /api/internalize or similar should NOT get the bypass
         request = MagicMock()
         request.url.path = "/api/internalize"

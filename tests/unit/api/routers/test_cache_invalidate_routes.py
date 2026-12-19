@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from api.main import app
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.rbac.permissions import Permission
+from tests.unit.api.conftest import INTERNAL_HEADERS
 
 INTERNAL = "/api/internal/metrics/cache/invalidate"
 BROWSER = "/api/metrics/cache/invalidate"
@@ -27,7 +28,8 @@ def _user(*, admin: bool = False, permissions: set[str] | None = None) -> AuthUs
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     with patch("api.routers.metrics.schedule_lodging_warm"), patch("api.routers.metrics.schedule_aid_warm"):
-        yield TestClient(app)
+        # The shared secret rides on every call; the browser route ignores it and answers on the user.
+        yield TestClient(app, headers=INTERNAL_HEADERS)
     app.dependency_overrides.pop(get_current_user, None)
 
 

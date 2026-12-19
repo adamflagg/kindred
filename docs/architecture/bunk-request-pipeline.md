@@ -186,7 +186,7 @@ For each CSV row:
 
 ```text
 Go process_requests.go
-    → HTTP POST /api/internal/process-requests
+    → HTTP POST /api/internal/process-requests (shared secret in X-Kindred-Internal-Secret)
         → FastAPI run_process_requests()
             → process_bunk_requests()
                 → RequestOrchestrator.process_requests()

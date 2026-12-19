@@ -7,6 +7,7 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
 from api.main import create_app
+from tests.unit.api.conftest import INTERNAL_HEADERS
 
 
 @pytest.fixture
@@ -18,7 +19,7 @@ def app():
 async def client(app):
     """Shared async HTTP client for internal endpoint tests."""
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as c:
+    async with AsyncClient(transport=transport, base_url="http://test", headers=INTERNAL_HEADERS) as c:
         yield c
 
 

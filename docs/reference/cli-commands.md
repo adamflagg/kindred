@@ -65,7 +65,7 @@ Options:
   --debug / --trace    Debug / very verbose logging
 ```
 Three-phase AI pipeline, run directly for debugging. The Go sync does not call this CLI: it calls
-FastAPI's `POST /api/internal/process-requests`, which runs the same pipeline. Processes the
+FastAPI's `POST /api/internal/process-requests` (guarded by the shared `INTERNAL_API_SECRET`), which runs the same pipeline. Processes the
 AI-assisted fields (bunk_with, not_bunk_with, bunking_notes, internal_notes).
 
 ### Sync Sibling Relationships

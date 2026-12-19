@@ -50,6 +50,8 @@ services:
       - JOTFORM_API_BASE=${JOTFORM_API_BASE:-}
       - AID_GOOGLE_FORM_IDS=${AID_GOOGLE_FORM_IDS:-}
       - API_URL=http://api:8000
+      # Shared secret for PocketBase -> FastAPI /api/internal/* calls. Only these two containers hold it.
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-}
       - TZ=${TZ:-America/Los_Angeles}
     healthcheck:
       test: [CMD, /usr/local/bin/healthcheck, "http://127.0.0.1:8090/api/health"]
@@ -125,6 +127,8 @@ services:
       - AI_PROVIDER=${AI_PROVIDER:-}
       - AI_API_KEY=${AI_API_KEY:-}
       - AI_MODEL=${AI_MODEL:-}
+      # Shared secret for PocketBase -> FastAPI /api/internal/* calls. Only these two containers hold it.
+      - INTERNAL_API_SECRET=${INTERNAL_API_SECRET:-}
       - AUTH_MODE=${AUTH_MODE:-bypass}
       # Allow bypass mode in local Docker (without faking CI signals)
       - ALLOW_AUTH_BYPASS=true

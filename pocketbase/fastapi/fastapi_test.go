@@ -106,3 +106,44 @@ func TestInvalidateCachesGivesUpOnAHungAPI(t *testing.T) {
 		t.Errorf("took %s, want the client timeout to end it", elapsed)
 	}
 }
+
+func TestNewInternalRequestCarriesTheSecret(t *testing.T) {
+	t.Setenv("INTERNAL_API_SECRET", "test-secret-value")
+	req, err := NewInternalRequest(context.Background(), http.MethodPost, "http://api:8000/api/internal/x", http.NoBody)
+	if err != nil {
+		t.Fatalf("NewInternalRequest: %v", err)
+	}
+	if got := req.Header.Get(InternalSecretHeader); got != "test-secret-value" {
+		t.Errorf("%s = %q, want the env value", InternalSecretHeader, got)
+	}
+	if InternalSecretHeader != "X-Kindred-Internal-Secret" {
+		t.Errorf("header name = %q", InternalSecretHeader)
+	}
+}
+
+func TestNewInternalRequestSendsNoHeaderWhenUnset(t *testing.T) {
+	t.Setenv("INTERNAL_API_SECRET", "")
+	req, err := NewInternalRequest(context.Background(), http.MethodPost, "http://api:8000/api/internal/x", http.NoBody)
+	if err != nil {
+		t.Fatalf("NewInternalRequest: %v", err)
+	}
+	if _, present := req.Header[InternalSecretHeader]; present {
+		t.Errorf("header sent with no secret configured")
+	}
+}
+
+func TestInvalidateCachesSendsTheSecret(t *testing.T) {
+	t.Setenv("INTERNAL_API_SECRET", "test-secret-value")
+	var got string
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get(InternalSecretHeader)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer ts.Close()
+	if err := InvalidateCaches(context.Background(), ts.URL, ""); err != nil {
+		t.Fatalf("InvalidateCaches: %v", err)
+	}
+	if got != "test-secret-value" {
+		t.Errorf("header = %q, want the secret", got)
+	}
+}

@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/camp/kindred/pocketbase/fastapi"
 )
 
 // financialAidIntakePath is FastAPI's campership intake rebuild (sub-project 5).
@@ -91,7 +93,7 @@ func postFinancialAidSeason(ctx context.Context, client *http.Client, url, what 
 	if err != nil {
 		return nil, fmt.Errorf("marshaling %s request: %w", what, err)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	req, err := fastapi.NewInternalRequest(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("building %s request: %w", what, err)
 	}

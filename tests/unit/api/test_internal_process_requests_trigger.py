@@ -13,8 +13,9 @@ from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 
 from api.main import app
+from tests.unit.api.conftest import INTERNAL_HEADERS
 
-client = TestClient(app)
+client = TestClient(app, headers=INTERNAL_HEADERS)
 
 # Minimal mock return value that satisfies the endpoint's result.get() accesses.
 _MOCK_RESULT = {
