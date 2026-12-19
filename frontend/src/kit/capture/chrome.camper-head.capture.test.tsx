@@ -11,6 +11,7 @@ import { EMPTY_JOURNEY_COUNTS } from '../../utils/journeyCountLabel'
 
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../hooks/camper', () => ({
   useCamperEnrollment: () => ({
@@ -167,7 +168,7 @@ describe('plan 10 capture: camper heads', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    await screen.findByRole('heading', { level: 1 })
+    await screen.findByRole('heading', { level: 1 }, CAPTURE_WAIT)
     const el = view.container.querySelector('h1')?.closest('.rounded-2xl')
     if (!el) throw new Error('no anchor')
     expectFixture('page-head', 'person-card-head', normalisedOuterHtml(el))

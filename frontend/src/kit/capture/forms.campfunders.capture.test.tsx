@@ -12,6 +12,7 @@ import { FUNDING_SOURCES_2027 } from '../../components/camperships/money/registr
 import type { ApiAidFunds, ApiAidSources } from '../../types/api-types'
 import { expectFixture } from './fixture'
 import { boxSites } from './formsSites'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
@@ -103,7 +104,7 @@ function renderTab(path = '/aid/money/funders') {
 describe('checkbox capture: Funders', () => {
   it('FundersTab.editor', async () => {
     const { container } = renderTab()
-    await screen.findByText('New line X')
+    await screen.findByText('New line X', undefined, CAPTURE_WAIT)
     expectFixture('checkbox', 'funders-tab-editor', boxSites(container))
   })
 })

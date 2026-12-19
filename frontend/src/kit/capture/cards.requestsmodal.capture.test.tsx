@@ -7,6 +7,7 @@ import { describe, it, vi } from 'vitest'
 import { AllCamperRequestsModal } from '../../components/AllCamperRequestsModal'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const REQUESTS = [
   {
@@ -63,7 +64,7 @@ describe('card surfaces: all camper requests modal', () => {
         />
       </QueryClientProvider>
     )
-    await screen.findAllByText('Liam Garcia')
+    await screen.findAllByText('Liam Garcia', undefined, CAPTURE_WAIT)
     const card = document.querySelector('article.overflow-hidden.rounded-xl.border')
     if (!card) throw new Error('request card not found')
     expectFixture('card', 'all-camper-requests-modal-52', normalisedOuterHtml(card))

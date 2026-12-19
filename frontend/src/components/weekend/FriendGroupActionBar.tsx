@@ -149,7 +149,7 @@ export function FriendGroupActionBar({
         <button
           type="button"
           onClick={onClear}
-          className="hover:bg-muted rounded-lg border px-3 py-1.5 text-sm transition-colors"
+          className={BUTTON_LOOK.plainOutlineSmLockGroupAction}
         >
           Clear
         </button>

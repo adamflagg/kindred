@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import ScenarioComparisonPage from '../../pages/ScenarioComparisonPage'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 function assignment(id: string, cmId: number, first: string, last: string, bunk: string) {
   return {
@@ -106,14 +107,16 @@ describe('scenario comparison capture', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    const trigger = (await screen.findByText('Select a scenario...')).closest('button')
+    const trigger = (
+      await screen.findByText('Select a scenario...', undefined, CAPTURE_WAIT)
+    ).closest('button')
     if (!trigger) throw new Error('right scenario button not found')
     fireEvent.click(trigger)
-    fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }, CAPTURE_WAIT))
     // The metrics render before the draft assignments arrive: wait for the loaded figures.
     await waitFor(() => {
       expect(screen.getByText('Total Campers').previousElementSibling?.textContent).toBe('3')
-    })
+    }, CAPTURE_WAIT)
     const grid = screen.getByText('Total Campers').closest('.grid')
     if (!grid) throw new Error('metric tiles not found')
     expectFixture('tile', 'scenario-metrics', normalisedOuterHtml(grid))

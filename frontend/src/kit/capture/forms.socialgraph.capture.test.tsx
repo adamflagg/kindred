@@ -7,6 +7,7 @@ import { describe, it, vi } from 'vitest'
 import BunkSocialGraphModal from '../../components/BunkSocialGraphModal'
 import { expectFixture } from './fixture'
 import { boxSites } from './formsSites'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('cytoscape', () => {
   const stub: unknown = new Proxy(function () {}, {
@@ -84,7 +85,11 @@ describe('checkbox capture: social graph', () => {
         />
       </QueryClientProvider>
     )
-    await screen.findByLabelText('Show requests to campers outside this bunk')
+    await screen.findByLabelText(
+      'Show requests to campers outside this bunk',
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture('checkbox', 'bunk-social-graph-modal-open', boxSites(document.body))
   })
 })

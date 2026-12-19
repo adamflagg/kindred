@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import WeekendRosterPage from '../../pages/WeekendRosterPage'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const sessionsQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
 const rosterQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
@@ -295,7 +296,7 @@ describe('card surfaces: WeekendRosterPage', () => {
       const found = rendered.container.querySelector('div.card-lodge.overflow-hidden')
       if (!found) throw new Error('board card not yet drawn')
       return found
-    })
+    }, CAPTURE_WAIT)
     expectFixture('card', 'lodging-board-790', normalisedOuterHtml(card))
   })
 
@@ -305,7 +306,7 @@ describe('card surfaces: WeekendRosterPage', () => {
       const found = rendered.container.querySelector('div.card-lodge.overflow-hidden')
       if (!found) throw new Error('map card not yet drawn')
       return found
-    })
+    }, CAPTURE_WAIT)
     expectFixture('card', 'lodging-map-670', normalisedOuterHtml(card))
   })
 })

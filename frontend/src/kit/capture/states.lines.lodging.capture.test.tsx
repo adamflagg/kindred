@@ -72,6 +72,7 @@ import { JotformQueue } from '../../components/admin/lodging/JotformQueue'
 import { LodgingAliasesPanel } from '../../components/admin/lodging/LodgingAliasesPanel'
 import { SeasonRollForwardPanel } from '../../components/admin/lodging/SeasonRollForwardPanel'
 import { UnresolvedAliasQueue } from '../../components/admin/lodging/UnresolvedAliasQueue'
+import { CAPTURE_WAIT } from './wait'
 
 let client: QueryClient
 function ctx(year: number): CurrentYearContextType {
@@ -118,64 +119,72 @@ const QUEUE_ROW = {
 describe('state capture: lodging admin lines', () => {
   it('UnresolvedAliasQueue empty', async () => {
     render(<UnresolvedAliasQueue />, { wrapper: withYear(2026) })
-    const el = await screen.findByText(/No unresolved cabin names\. Other kinds/)
+    const el = await screen.findByText(
+      /No unresolved cabin names\. Other kinds/,
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture('state', 'unresolved-alias-queue-empty', normalisedOuterHtml(el))
   })
   it('UnresolvedAliasQueue units loading', async () => {
     crud.issues = [QUEUE_ROW]
     crud.units = 'never'
     render(<UnresolvedAliasQueue />, { wrapper: withYear(2026) })
-    const el = await screen.findByText('Loading units…')
+    const el = await screen.findByText('Loading units…', undefined, CAPTURE_WAIT)
     expectFixture('state', 'unresolved-alias-queue-units-loading', normalisedOuterHtml(el))
   })
   it('UnresolvedAliasQueue units failed', async () => {
     crud.issues = [QUEUE_ROW]
     crud.units = 'error'
     render(<UnresolvedAliasQueue />, { wrapper: withYear(2026) })
-    const el = await screen.findByText(/The units could not be loaded/)
+    const el = await screen.findByText(/The units could not be loaded/, undefined, CAPTURE_WAIT)
     expectFixture('state', 'unresolved-alias-queue-units-failed', normalisedOuterHtml(el))
   })
   it('UnresolvedAliasQueue aliases failed', async () => {
     crud.issues = [QUEUE_ROW]
     crud.aliases = 'error'
     render(<UnresolvedAliasQueue />, { wrapper: withYear(2026) })
-    const el = await screen.findByText(/The cabin-name aliases could not be loaded/)
+    const el = await screen.findByText(
+      /The cabin-name aliases could not be loaded/,
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture('state', 'unresolved-alias-queue-aliases-failed', normalisedOuterHtml(el))
   })
   it('LodgingAliasesPanel empty', async () => {
     render(<LodgingAliasesPanel />, { wrapper: withYear(2026) })
-    const el = await screen.findByText('No aliases yet.')
+    const el = await screen.findByText('No aliases yet.', undefined, CAPTURE_WAIT)
     expectFixture('state', 'lodging-aliases-panel-empty', normalisedOuterHtml(el))
   })
   it('LodgingAliasesPanel units loading', async () => {
     crud.units = 'never'
     const user = userEvent.setup()
     render(<LodgingAliasesPanel />, { wrapper: withYear(2026) })
-    await user.click(await screen.findByRole('button', { name: /new alias/i }))
-    const el = await screen.findByText(/Loading units/)
+    await user.click(await screen.findByRole('button', { name: /new alias/i }, CAPTURE_WAIT))
+    const el = await screen.findByText(/Loading units/, undefined, CAPTURE_WAIT)
     expectFixture('state', 'lodging-aliases-panel-units-loading', normalisedOuterHtml(el))
   })
   it('LodgingAliasesPanel units failed', async () => {
     crud.units = 'error'
     const user = userEvent.setup()
     render(<LodgingAliasesPanel />, { wrapper: withYear(2026) })
-    await user.click(await screen.findByRole('button', { name: /new alias/i }))
-    const el = await screen.findByText(/units could not be loaded/i)
+    await user.click(await screen.findByRole('button', { name: /new alias/i }, CAPTURE_WAIT))
+    const el = await screen.findByText(/units could not be loaded/i, undefined, CAPTURE_WAIT)
     expectFixture('state', 'lodging-aliases-panel-units-failed', normalisedOuterHtml(el))
   })
   it('LodgingAliasesPanel aliases failed', async () => {
     crud.aliases = 'error'
     const user = userEvent.setup()
     render(<LodgingAliasesPanel />, { wrapper: withYear(2026) })
-    await user.click(await screen.findByRole('button', { name: /new alias/i }))
-    const el = await screen.findByText(/aliases could not be loaded/i)
+    await user.click(await screen.findByRole('button', { name: /new alias/i }, CAPTURE_WAIT))
+    const el = await screen.findByText(/aliases could not be loaded/i, undefined, CAPTURE_WAIT)
     expectFixture('state', 'lodging-aliases-panel-aliases-failed', normalisedOuterHtml(el))
   })
   it('CabinConflictQueue empty', async () => {
     render(<CabinConflictQueue />, { wrapper: withYear(2026) })
     await waitFor(() => {
       if (!document.querySelector('p.py-12')) throw new Error('not empty yet')
-    })
+    }, CAPTURE_WAIT)
     expectFixture(
       'state',
       'cabin-conflict-queue-empty',

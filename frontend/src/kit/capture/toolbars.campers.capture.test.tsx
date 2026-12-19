@@ -7,6 +7,7 @@ import { createWrapper } from '../../test/testUtils'
 import type { Camper } from '../../types/app-types'
 import { expectFixture } from './fixture'
 import { need, outer } from './toolbars.shared'
+import { CAPTURE_WAIT } from './wait'
 
 const SESSION = {
   id: 'pb-main',
@@ -73,7 +74,10 @@ describe('plan 06 capture: campers hero toolbars', () => {
 
   it('all-campers-hero', async () => {
     render(<AllCampersView />, { wrapper: createWrapper() })
-    await waitFor(() => expect(screen.queryByText('Loading campers...')).not.toBeInTheDocument())
+    await waitFor(
+      () => expect(screen.queryByText('Loading campers...')).not.toBeInTheDocument(),
+      CAPTURE_WAIT
+    )
     typeAndPin('all-campers-hero')
   })
 })

@@ -8,6 +8,7 @@ import type { Bunk, Camper } from '../../types/app-types'
 import { createWrapper } from '../../test/testUtils'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 // jsdom has no layout, so the row virtualiser would render nothing: give the viewport a size.
 const originalRect = Element.prototype.getBoundingClientRect
@@ -120,7 +121,7 @@ describe('chip capture 03a: camper lists', () => {
     const { container } = render(<AllCampersView />, { wrapper: createWrapper() })
     await waitFor(() => {
       if (!screen.queryAllByText('Unassigned').length) throw new Error('rows not rendered yet')
-    })
+    }, CAPTURE_WAIT)
     expectFixture('chip', 'all-campers-view-rows', normalisedHtml(container))
   })
 
@@ -139,7 +140,7 @@ describe('chip capture 03a: camper lists', () => {
     )
     await waitFor(() => {
       if (!screen.queryAllByText('Unassigned').length) throw new Error('rows not rendered yet')
-    })
+    }, CAPTURE_WAIT)
     expectFixture('chip', 'campers-view-rows', normalisedHtml(container))
   })
 })

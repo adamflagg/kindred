@@ -310,6 +310,139 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
     'graphFilterOff',
     'flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-sm font-medium transition-colors sm:px-3 sm:py-2 bg-muted hover:bg-muted/80',
   ],
+  [
+    'plainOutlineSmGroupConflict',
+    'hover:bg-muted rounded-lg border px-4 py-2 text-sm transition-colors',
+  ],
+  [
+    'plainOutlineSmLockGroupAction',
+    'hover:bg-muted rounded-lg border px-3 py-1.5 text-sm transition-colors',
+  ],
+  [
+    'hhLink',
+    'text-forest-700 dark:text-forest-300 border-forest-700 dark:border-forest-300 cursor-pointer border-b border-dotted text-[12.5px] font-semibold whitespace-nowrap',
+  ],
+  ['hhToggle', 'text-forest-700 dark:text-forest-300 cursor-pointer text-[12.5px] font-semibold'],
+  [
+    'hhNoteDotted',
+    'text-muted-foreground text-[12.5px] cursor-pointer border-b border-dotted border-current',
+  ],
+  [
+    'hhClear',
+    'text-forest-700 dark:text-forest-300 cursor-pointer text-[12.5px] font-semibold hover:underline',
+  ],
+  [
+    'hhDetailsDim',
+    'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-[7px] border border-border bg-card px-2 py-px text-xs leading-[1.5] font-semibold text-forest-700 hover:bg-muted dark:text-forest-300 disabled:hover:bg-card disabled:cursor-not-allowed disabled:opacity-45',
+  ],
+  ['linkCellFold', 'text-primary font-medium hover:underline text-sm flex pl-4 text-left'],
+  ['foldHeadBaseline', 'flex items-baseline gap-0 text-left'],
+  ['labelFold', 'text-foreground text-[13.5px] leading-normal font-semibold hover:underline'],
+  ['groupHeadingFold', 'text-foreground text-[13.5px] leading-normal font-bold cursor-pointer'],
+  ['mutedTextXsStatusSlot', 'text-muted-foreground hover:text-foreground cursor-pointer text-xs'],
+  ['linkSmPointer', 'text-primary font-medium hover:underline text-xs cursor-pointer'],
+  ['pointer', 'cursor-pointer'],
+  ['semibold', 'font-semibold'],
+  [
+    'kitBtnSmDim',
+    'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-[7px] border border-border bg-card px-2 py-px text-xs leading-[1.5] font-semibold text-forest-700 hover:bg-muted dark:text-forest-300 disabled:cursor-not-allowed disabled:opacity-45',
+  ],
+  ['smallNoteFull', 'text-muted-foreground text-xs cursor-pointer text-left whitespace-normal'],
+  ['smallNoteCut', 'text-muted-foreground text-xs cursor-pointer text-left truncate'],
+  ['amberGlyph', 'cursor-pointer text-amber-600 dark:text-amber-400'],
+  ['smallPointer', 'text-muted-foreground text-xs cursor-pointer'],
+  ['linkSmNormal', 'text-primary font-medium hover:underline text-xs font-normal'],
+  [
+    'mutedTextXsScenarioControls',
+    'text-muted-foreground hover:text-foreground cursor-pointer px-1 text-xs',
+  ],
+  [
+    'reportTitleFold',
+    'font-bold !font-sans !text-[13.5px] !leading-normal !tracking-[inherit] text-foreground whitespace-nowrap hover:underline',
+  ],
+  ['labelLink', 'text-left hover:underline'],
+  [
+    'mutedIconXsCompareYear',
+    'text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded p-1 transition-colors',
+  ],
+  [
+    'compareTrigger',
+    'text-muted-foreground hover:text-foreground hover:bg-muted/50 disabled:hover:text-muted-foreground flex items-center gap-1.5 rounded-lg border border-dashed border-current/20 px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent',
+  ],
+  [
+    'mutedIconMdDrillDown',
+    'text-muted-foreground hover:text-foreground hover:bg-muted rounded-md p-2',
+  ],
+  ['primaryLinkSeasonEmptyState', 'text-primary cursor-pointer hover:underline'],
+  ['pointerBlock', 'block cursor-pointer text-left'],
+  ['primaryTextSm', 'text-primary hover:text-primary/80 text-sm transition-colors'],
+  [
+    'mutedTextSmAddHouseholdPicker',
+    'text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm disabled:cursor-not-allowed disabled:opacity-50',
+  ],
+  [
+    'plainOutlineSmAddToGroupPicker',
+    'hover:bg-muted inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+  ],
+  ['primaryLinkAssignFamily', 'text-primary font-medium hover:underline disabled:opacity-50'],
+  [
+    'plainOutlineXs',
+    'border-border hover:bg-muted rounded-lg border px-2.5 py-1 text-xs transition-colors',
+  ],
+  [
+    'forestLinkXsHouseholdJourney',
+    'text-forest-700 hover:text-forest-900 dark:text-forest-300 dark:hover:text-forest-100 rounded px-1.5 py-0.5 text-xs font-semibold underline-offset-2 transition-colors hover:underline',
+  ],
+  [
+    'mutedOutlineXsLodgingUnit',
+    'border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-xs font-medium disabled:opacity-40',
+  ],
+  [
+    'mutedOutlineXsLodgingUnit2',
+    'border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 inline-flex cursor-grab items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-xs font-medium active:cursor-grabbing disabled:opacity-40',
+  ],
+  [
+    'mutedLinkXxs',
+    'text-muted-foreground hover:text-foreground text-[11px] font-semibold underline-offset-2 hover:underline',
+  ],
+  [
+    'primaryLinkXsMapUnitPopover',
+    'text-foreground hover:text-primary text-right text-xs font-semibold underline-offset-2 hover:underline',
+  ],
+  [
+    'mutedLinkXsScenarioCompare',
+    'text-muted-foreground hover:text-foreground text-xs font-semibold underline-offset-2 hover:underline',
+  ],
+  [
+    'plainOutlineXsWeekendFriendGroups',
+    'hover:bg-muted rounded-lg border px-2 py-1 text-xs transition-colors',
+  ],
+  [
+    'dangerOutlineXs',
+    'text-destructive hover:bg-muted inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs transition-colors disabled:opacity-50',
+  ],
+  [
+    'plainIconXsWeekendFriendGroups',
+    'hover:bg-muted rounded p-1 disabled:cursor-not-allowed disabled:opacity-50',
+  ],
+  [
+    'mutedTextXsWriteIn',
+    'text-muted-foreground hover:text-foreground rounded-md px-1.5 py-0.5 text-xs',
+  ],
+  ['inkLinkSm', 'text-foreground text-left text-sm leading-tight font-semibold hover:underline'],
+  [
+    'mutedOutlineXxs',
+    'text-muted-foreground hover:text-foreground hover:border-foreground/30 border-border flex h-[18px] w-[18px] items-center justify-center rounded-full border text-[11px] leading-none disabled:opacity-40',
+  ],
+  [
+    'mutedTextSmWeekendRoster',
+    'text-muted-foreground hover:text-foreground flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium',
+  ],
+  [
+    'linkSmPointerNowrap',
+    'text-primary font-medium hover:underline text-xs cursor-pointer whitespace-nowrap',
+  ],
+  ['primaryLinkXsCancellationVelocity', 'text-primary hover:text-primary/80 text-xs underline'],
 ]
 
 describe('BUTTON_LOOK (named vocabularies and bespoke filled faces)', () => {

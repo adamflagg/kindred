@@ -10,7 +10,7 @@ import { QueryGuard } from '../../../kit/QueryGuard'
 import { aidHref, type AidView } from '../view/asOf'
 import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import { Toolbar } from '../../../kit/Toolbar'
-import { KIT_BAND_WARN, KIT_LABEL, KIT_OK_BG, KIT_OK_INK, KIT_PMETA } from '../../../kit/tokens'
+import { KIT_BAND_WARN, KIT_OK_BG, KIT_OK_INK, KIT_PMETA } from '../../../kit/tokens'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { formatLongDate } from '../../../kit/dates'
 import { moneyCsv } from '../../../kit/money'
@@ -33,6 +33,7 @@ import {
   tieOutWords,
   type TieOut,
 } from './ledgerModel'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 /** A money column whose footer is the server's season figure, never a sum of the rows shown. */
 function moneyColumn(
@@ -239,7 +240,7 @@ export function LedgerTab({ view }: { view: AidView }) {
       {/* A button, not an h3: bare headings are styled outside the cascade layers (tokens.ts). */}
       <button
         type="button"
-        className={`${KIT_LABEL} hover:underline`}
+        className={BUTTON_LOOK.labelFold}
         title={`${open ? 'Fold' : 'Open'} the totals by program and source`}
         onClick={() => setOpen((o) => !o)}
       >

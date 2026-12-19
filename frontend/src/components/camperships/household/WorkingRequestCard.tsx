@@ -248,7 +248,7 @@ export function WorkingRequestCard({
       {row.cost_override != null && (
         <button
           type="button"
-          className="text-forest-700 dark:text-forest-300 cursor-pointer text-[12.5px] font-semibold hover:underline"
+          className={BUTTON_LOOK.hhClear}
           onClick={() => switchTo({ kind: 'clear_cost' })}
         >
           Clear
@@ -272,7 +272,7 @@ export function WorkingRequestCard({
     <button
       type="button"
       // The kit's own disabled look (kit/tokens.ts buttons): dimmed, not-allowed cursor, no hover tint.
-      className={`${HH_DETAILS_BUTTON} disabled:hover:bg-card disabled:cursor-not-allowed disabled:opacity-45`}
+      className={BUTTON_LOOK.hhDetailsDim}
       disabled={awardTypeLocked}
       title={
         awardTypeLocked ? 'Round 1 is posted: undo its Posted to change the award type' : undefined

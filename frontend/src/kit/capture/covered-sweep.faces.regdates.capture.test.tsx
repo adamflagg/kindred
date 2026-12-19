@@ -9,6 +9,7 @@ import { RegistrationDatesConfig } from '../../components/admin/RegistrationDate
 import { CurrentYearContext } from '../../hooks/useCurrentYear'
 import { expectFixture } from './fixture'
 import { snip } from './snip'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
@@ -54,7 +55,7 @@ describe('button capture 12b: registration dates', () => {
         </CurrentYearContext>
       </QueryClientProvider>
     )
-    const priority = await screen.findByLabelText(/priority/i)
+    const priority = await screen.findByLabelText(/priority/i, undefined, CAPTURE_WAIT)
     await userEvent.setup().type(priority, '2025-11-10')
     expectFixture(
       'button',

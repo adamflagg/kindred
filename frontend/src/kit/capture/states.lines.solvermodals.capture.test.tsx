@@ -20,6 +20,7 @@ vi.mock('../../components/impossibility/LazyCamperDetailsPanel', () => ({
 
 import SolverDebugImpossibilityModal from '../../components/SolverDebugImpossibilityModal'
 import SolverDiagnosticsModal from '../../components/SolverDiagnosticsModal'
+import { CAPTURE_WAIT } from './wait'
 
 beforeEach(() => {})
 
@@ -69,7 +70,7 @@ describe('state capture: solver modals', () => {
       />
     )
     fireEvent.click(screen.getByRole('button', { name: /Open details for Emma Johnson/i }))
-    const el = await screen.findByText(/Couldn.t load camper details/)
+    const el = await screen.findByText(/Couldn.t load camper details/, undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'solver-diagnostics-modal-camper-fallback',
@@ -89,7 +90,7 @@ describe('state capture: solver modals', () => {
     fireEvent.click(
       screen.getAllByRole('button', { name: /Open details for Olivia Chen/i })[0] as HTMLElement
     )
-    const el = await screen.findByText(/Couldn.t load camper details/)
+    const el = await screen.findByText(/Couldn.t load camper details/, undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'solver-debug-impossibility-modal-camper-fallback',

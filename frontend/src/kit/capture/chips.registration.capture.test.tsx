@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 import type { ApiRecentSignups, ApiTodaySessions } from '../../types/api-types'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const mockFetch = vi.fn()
 globalThis.fetch = mockFetch
@@ -244,7 +245,7 @@ describe('chip capture 03b: registration and Today', () => {
     }
     mockFetch.mockResolvedValue({ ok: true, json: async () => data })
     const { container } = renderWithProviders(<SessionAvailability />)
-    await waitFor(() => screen.getByText('Starter Camp'))
+    await waitFor(() => screen.getByText('Starter Camp'), CAPTURE_WAIT)
     expectFixture('chip', 'session-availability-waitlist-pills', normalisedHtml(container))
   })
 

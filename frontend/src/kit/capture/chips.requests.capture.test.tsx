@@ -9,6 +9,7 @@ import RequestReviewPanel from '../../components/RequestReviewPanel'
 import type { PersonsResponse } from '../../types/pocketbase-types'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const base = { session_id: 1001, year: 2025, request_type: 'bunk_with' }
 const requests = [
@@ -116,10 +117,10 @@ describe('chip capture 03a: request review panel', () => {
     )
     await waitFor(() => {
       if (document.querySelectorAll('[data-request-row-id]').length < 5) throw new Error('rows')
-    })
+    }, CAPTURE_WAIT)
     const merged = document.querySelector<HTMLElement>('[data-request-row-id="req-5"]')!
     fireEvent.click(merged.querySelector<HTMLButtonElement>('button[aria-expanded]')!)
-    await screen.findByText('Primary')
+    await screen.findByText('Primary', undefined, CAPTURE_WAIT)
     expectFixture('chip', 'request-review-panel-rows', normalisedHtml(document.body))
   })
 })

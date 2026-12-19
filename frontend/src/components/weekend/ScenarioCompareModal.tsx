@@ -127,6 +127,7 @@ import { linkedRequest } from './bunkingRequest'
 import { childrenRunLabel } from './householdIdentity'
 import { partyKey } from './partyKey'
 import { VERDICT_CHIP_TONE, VERDICT_TONE, type Verdict } from './verdictTone'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 /**
  * The five overview buckets. `both_unassigned` is not a fifth VERDICT — it is
@@ -505,7 +506,7 @@ function WriteInSection({
         <>
           <button
             type="button"
-            className="text-muted-foreground hover:text-foreground self-start text-xs font-semibold underline-offset-2 hover:underline"
+            className={`${BUTTON_LOOK.mutedLinkXsScenarioCompare} self-start`}
             onClick={() => {
               setShowMatches((open) => !open)
             }}
@@ -617,7 +618,7 @@ function CompareScreen({
           <section className="flex flex-col gap-2">
             <button
               type="button"
-              className="text-muted-foreground hover:text-foreground self-start text-xs font-semibold underline-offset-2 hover:underline"
+              className={`${BUTTON_LOOK.mutedLinkXsScenarioCompare} self-start`}
               onClick={() => {
                 setShowMatches((open) => !open)
               }}

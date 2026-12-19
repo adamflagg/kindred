@@ -10,6 +10,7 @@ import { LedgerFamilies } from '../../components/camperships/money/LedgerFamilie
 import { SOURCES_2027 } from '../../components/camperships/money/registryFixtures'
 import { expectFixture } from './fixture'
 import { need, outer } from './toolbars.shared'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: { authStore: { token: 'test-jwt', clear: vi.fn() } },
@@ -68,7 +69,7 @@ describe('plan 06 capture: ledger toolbar label', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    const label = await screen.findByText('Source')
+    const label = await screen.findByText('Source', undefined, CAPTURE_WAIT)
     expectFixture(
       'toolbar',
       'ledger-families-label',

@@ -35,6 +35,7 @@ import {
 } from './programsCostsModel'
 import { isNote, type StatusWords } from './rulesModel'
 import { Flow, FormulaLine, PerPersonHead, RowName } from './ProgramsCostsParts'
+import { BUTTON_LOOK } from '../../../../kit/buttonLooks'
 
 interface Sections {
   programs: unknown
@@ -275,7 +276,7 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
         {items.length > 0 && <Flow items={items} width={width} minColumn={MIN_COLUMN.read} />}
         {g.notRunning.length > 0 && (
           <div className={FOLD}>
-            <button type="button" className="font-semibold" onClick={() => toggle(key)}>
+            <button type="button" className={BUTTON_LOOK.semibold} onClick={() => toggle(key)}>
               {`${folds.has(key) ? '▾' : '▸'} Not running (${String(g.notRunning.length)})`}
             </button>
             {folds.has(key) && (
@@ -304,7 +305,7 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
     const n = noGroupCount({ groups: [], notOpen: rows }, noGroup)
     return (
       <div className={FOLD}>
-        <button type="button" className="font-semibold" onClick={() => toggle('na')}>
+        <button type="button" className={BUTTON_LOOK.semibold} onClick={() => toggle('na')}>
           {`${folds.has('na') ? '▾' : '▸'} Not open to aid (${String(rows.length)})`}
         </button>
         {n > 0 && (

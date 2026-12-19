@@ -32,6 +32,7 @@ import GraphFilterTree from '../../components/graph/filter/GraphFilterTree'
 import SessionUploadChangesModal from '../../components/session/SessionUploadChangesModal'
 import { ViewAsSwitcher } from '../../components/ViewAsSwitcher'
 import { useCanViewAs } from '../../hooks/useCanViewAs'
+import { CAPTURE_WAIT } from './wait'
 
 beforeEach(() => {
   roles.query = { data: undefined, isLoading: true, error: null }
@@ -121,7 +122,7 @@ describe('state capture: modal and menu lines', () => {
       />,
       { client: makeClient() }
     )
-    const el = await screen.findByText(/Couldn.t load upload changes/)
+    const el = await screen.findByText(/Couldn.t load upload changes/, undefined, CAPTURE_WAIT)
     expectFixture('state', 'session-upload-changes-modal-failed', normalisedOuterHtml(el))
   })
   it('SessionUploadChangesModal empty', async () => {
@@ -135,7 +136,7 @@ describe('state capture: modal and menu lines', () => {
       />,
       { client: makeClient() }
     )
-    const el = await screen.findByText('No new requests for this session.')
+    const el = await screen.findByText('No new requests for this session.', undefined, CAPTURE_WAIT)
     expectFixture('state', 'session-upload-changes-modal-empty', normalisedOuterHtml(el))
   })
 })

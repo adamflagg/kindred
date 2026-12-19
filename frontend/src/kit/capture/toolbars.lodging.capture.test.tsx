@@ -48,6 +48,7 @@ import { LodgingUnitsPanel } from '../../components/admin/lodging/LodgingUnitsPa
 import { UnitBulkBar } from '../../components/admin/lodging/UnitBulkBar'
 import { FriendGroupActionBar } from '../../components/weekend/FriendGroupActionBar'
 import type { RosterPartyRow } from '../../types/lodging'
+import { CAPTURE_WAIT } from './wait'
 
 const ALIAS_ROWS = [
   {
@@ -225,7 +226,11 @@ describe('plan 06 capture: Family Camp lodging toolbars', () => {
   it('lodging-units-intro', async () => {
     vi.useRealTimers()
     render(<LodgingUnitsPanel />, { wrapper })
-    const intro = await screen.findByText(/Amenity values seeded from historical occupancy/)
+    const intro = await screen.findByText(
+      /Amenity values seeded from historical occupancy/,
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture(
       'toolbar',
       'lodging-units-intro',
@@ -236,7 +241,7 @@ describe('plan 06 capture: Family Camp lodging toolbars', () => {
   it('lodging-aliases-intro and lodging-aliases-filter', async () => {
     vi.useRealTimers()
     render(<LodgingAliasesPanel />, { wrapper })
-    await waitFor(() => screen.getByText('North Lodge - Whole'))
+    await waitFor(() => screen.getByText('North Lodge - Whole'), CAPTURE_WAIT)
     const intro = screen.getByText(/A wrong string, unit, or year window here/)
     expectFixture(
       'toolbar',

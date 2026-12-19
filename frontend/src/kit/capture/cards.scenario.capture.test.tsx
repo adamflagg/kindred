@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import ScenarioComparisonPage, { CamperPill } from '../../pages/ScenarioComparisonPage'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 function assignment(id: string, cmId: number, first: string, last: string, bunk: string) {
   return {
@@ -105,13 +106,15 @@ async function renderWithDraft() {
       </MemoryRouter>
     </QueryClientProvider>
   )
-  const trigger = (await screen.findByText('Select a scenario...')).closest('button')
+  const trigger = (
+    await screen.findByText('Select a scenario...', undefined, CAPTURE_WAIT)
+  ).closest('button')
   if (!trigger) throw new Error('right scenario button not found')
   fireEvent.click(trigger)
-  fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }))
+  fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }, CAPTURE_WAIT))
   await waitFor(() => {
     expect(screen.getByText('Total Campers').previousElementSibling?.textContent).toBe('3')
-  })
+  }, CAPTURE_WAIT)
   return view
 }
 
@@ -126,7 +129,7 @@ describe('card surfaces: scenario comparison', () => {
   it('card-scenario-comparison-validation', async () => {
     await renderWithDraft()
     const card = await screen
-      .findByText('Validation Details')
+      .findByText('Validation Details', undefined, CAPTURE_WAIT)
       .then((el) => el.closest('.card-lodge'))
     if (!card) throw new Error('validation card not found')
     expectFixture('card', 'scenario-comparison-page-1230', normalisedOuterHtml(card))
@@ -135,7 +138,7 @@ describe('card surfaces: scenario comparison', () => {
   it('card-scenario-comparison-bunk-card', async () => {
     await renderWithDraft()
     fireEvent.click(screen.getByRole('button', { name: /Split View/ }))
-    const card = (await screen.findAllByText('G-1'))
+    const card = (await screen.findAllByText('G-1', undefined, CAPTURE_WAIT))
       .map((el) => el.closest('.card-lodge'))
       .find((el) => el !== null)
     if (!card) throw new Error('bunk comparison card not found')
