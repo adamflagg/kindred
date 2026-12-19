@@ -107,7 +107,7 @@ export function SubjectNoteEditor({
             type="button"
             aria-label="Close note"
             onClick={model.discard}
-            className="text-muted-foreground hover:bg-muted ml-auto rounded-lg p-1"
+            className={`${BUTTON_LOOK.mutedIconXsSubjectNoteEditor} ml-auto`}
           >
             <X className="h-4 w-4" />
           </button>
@@ -139,7 +139,7 @@ export function SubjectNoteEditor({
                   onClick={() => {
                     void model.promote()
                   }}
-                  className="border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground self-start rounded-full border px-2 py-0.5 text-xs font-medium"
+                  className={`${BUTTON_LOOK.mutedOutlineXs} self-start`}
                 >
                   Move scenario note to CM
                 </button>
@@ -149,7 +149,7 @@ export function SubjectNoteEditor({
             <button
               type="button"
               onClick={model.expandPlan}
-              className="text-forest-700 self-start text-xs font-medium hover:underline"
+              className={`${BUTTON_LOOK.noteAddLink} self-start`}
             >
               + Note just for {displayScenarioName(model.scenarioName)}
             </button>

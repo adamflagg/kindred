@@ -96,21 +96,21 @@ export default function GraphControls({
       <div className="border-border bg-background flex items-center rounded-xl border">
         <button
           onClick={onZoomOut}
-          className="hover:bg-muted flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-l-xl p-2.5 transition-colors sm:p-2"
+          className={`${BUTTON_LOOK.plainIconLg} min-w-[44px]`}
           title="Zoom out"
         >
           <ZoomOut className="h-5 w-5 sm:h-4 sm:w-4" />
         </button>
         <button
           onClick={onFit}
-          className="hover:bg-muted border-border flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center border-x p-2.5 transition-colors sm:p-2"
+          className={`${BUTTON_LOOK.plainOutlineLg} min-w-[44px]`}
           title="Fit to screen"
         >
           <Maximize className="h-5 w-5 sm:h-4 sm:w-4" />
         </button>
         <button
           onClick={onZoomIn}
-          className="hover:bg-muted flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-r-xl p-2.5 transition-colors sm:p-2"
+          className={`${BUTTON_LOOK.plainIconLgGraphControls} min-w-[44px]`}
           title="Zoom in"
         >
           <ZoomIn className="h-5 w-5 sm:h-4 sm:w-4" />
@@ -162,7 +162,7 @@ function DownloadMenu({ onSelect }: { onSelect: (mode: 'fit' | 'viewport') => vo
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="bg-muted hover:bg-muted/80 flex min-h-[44px] min-w-[44px] touch-manipulation items-center justify-center rounded-xl p-2.5 transition-colors sm:p-2"
+        className={`${BUTTON_LOOK.mutedIconLg} min-w-[44px]`}
         title="Download as PNG"
         aria-haspopup="menu"
         aria-expanded={open}

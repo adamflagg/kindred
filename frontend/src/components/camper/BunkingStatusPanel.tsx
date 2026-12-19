@@ -24,6 +24,7 @@ import type { BunkRequestsResponse, PersonsResponse } from '../../types/pocketba
 import { SourceField } from '../../types/sourceField'
 import { Card } from '../../kit/CardSurface'
 import { StateLine } from '../../kit/States'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 /** Augments a request with the resolved targetPerson used for sort + display.
  *  EnhancedBunkRequest itself doesn't declare targetPerson — we attach it in
@@ -233,7 +234,7 @@ export function BunkingStatusPanel({
                   <Link
                     key={ec.id}
                     to={`/summer/session/${sessionNameToUrl(sess?.name ?? '')}/board`}
-                    className="bg-forest-50 dark:bg-forest-900/30 border-forest-200 dark:border-forest-800 hover:bg-forest-100 dark:hover:bg-forest-900/50 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 transition-colors"
+                    className={BUTTON_LOOK.forestTintSm}
                   >
                     <Home className="text-forest-600 dark:text-forest-400 h-3.5 w-3.5" />
                     <span className="text-forest-700 dark:text-forest-300 text-sm font-semibold">
@@ -255,7 +256,7 @@ export function BunkingStatusPanel({
             ) : camper.expand?.assigned_bunk ? (
               <Link
                 to={`/summer/session/${sessionNameToUrl(camper.expand.session?.name ?? '')}/board`}
-                className="bg-forest-50 dark:bg-forest-900/30 border-forest-200 dark:border-forest-800 hover:bg-forest-100 dark:hover:bg-forest-900/50 inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2 transition-colors"
+                className={BUTTON_LOOK.forestTintMd}
               >
                 <Home className="text-forest-600 dark:text-forest-400 h-4 w-4" />
                 <span className="text-forest-700 dark:text-forest-300 hover:text-forest-800 dark:hover:text-forest-200 font-semibold">

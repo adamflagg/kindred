@@ -20,6 +20,7 @@ import { journeyCountLabel } from '../../utils/journeyCountLabel'
 import { isQuestSessionType } from '../../utils/sessionTypePredicates'
 import type { JourneyCounts } from '../../hooks/camper/types'
 import type { Camper } from '../../types/app-types'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 interface HeroHeaderProps {
   camper: Camper
@@ -84,7 +85,7 @@ export function HeroHeader({
               href={`https://system.campminder.com/ui/person/Record#${camper.person_cm_id}:${currentYear}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-forest-800 dark:text-forest-900 hover:bg-forest-50 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold shadow-lg ring-1 ring-white/20 transition-all hover:shadow-xl dark:bg-amber-100 dark:ring-amber-200/50 dark:hover:bg-amber-50"
+              className={BUTTON_LOOK.onHeroWhite}
             >
               <CampMinderIcon className="h-5 w-5" />
               <span className="hidden sm:inline">View in CampMinder</span>

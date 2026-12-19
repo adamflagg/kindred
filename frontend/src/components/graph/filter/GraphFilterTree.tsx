@@ -23,6 +23,7 @@ import { Chip } from '../../../kit/Chip'
 import { Checkbox } from '../../../kit/Checkbox'
 import { KIT_FIELD_LOOKS } from '../../../kit/fieldLooks'
 import { StateLine } from '../../../kit/States'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 export interface GraphFilterTreeProps {
   selectedUnits: string[]
@@ -322,7 +323,7 @@ export default function GraphFilterTree({
           <button
             type="button"
             onClick={onClear}
-            className="text-primary hover:text-primary/80 inline-flex items-center gap-1 text-xs font-medium"
+            className={BUTTON_LOOK.primaryTextXsGraphFilterTree}
           >
             <X className="h-3 w-3" />
             Clear filter

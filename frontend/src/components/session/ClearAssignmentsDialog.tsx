@@ -26,10 +26,7 @@ export default function ClearAssignmentsDialog({
         <button onClick={onClose} className={BUTTON_LOOK.lodgeGhostPad}>
           Cancel
         </button>
-        <button
-          onClick={onConfirm}
-          className="bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-lodge rounded-xl px-4 py-2.5 text-sm font-semibold transition-all"
-        >
+        <button onClick={onConfirm} className={BUTTON_LOOK.dangerFillSm}>
           Clear Assignments
         </button>
       </div>
