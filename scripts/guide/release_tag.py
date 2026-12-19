@@ -1,7 +1,9 @@
 """Release docs tag: give the staff-guide image the release's version.
 
-Runs from .github/workflows/release.yml before any Kindred image gets a version
-tag, so one version pins both the app and its guide on prod. In order:
+Runs from .github/workflows/release.yml as the last step that can fail, right
+before the Kindred git tag, so one version pins both the app and its guide on
+prod. The guide's version tag never moves, so a failure after it would spend the
+version: everything retryable (caddy rebuild, image promotion) runs first. In order:
 
 1. wait for guide-lockstep.yml's run on the release commit; anything but
    success stops the release (its paired guide PR may not have landed);
@@ -89,7 +91,12 @@ def _dispatch(guide_repo: str, guide_sha: str, version: str, token: str) -> int:
     return int(run_id)
 
 
-def _wait_for_run(guide_repo: str, run_id: int, token: str) -> None:
+def _next_patch(version: str) -> str:
+    major, minor, patch = (int(n) for n in version.split("."))
+    return f"{major}.{minor}.{patch + 1}"
+
+
+def _wait_for_run(guide_repo: str, run_id: int, version: str, token: str) -> None:
     cmd = ["gh", "api", f"repos/{guide_repo}/actions/runs/{run_id}", "--jq", "{status, conclusion}"]
     deadline = time.monotonic() + TAG_RUN_TIMEOUT_S
     while True:
@@ -101,7 +108,15 @@ def _wait_for_run(guide_repo: str, run_id: int, token: str) -> None:
                 run = {}
             if isinstance(run, dict) and run.get("status") == "completed":
                 if run.get("conclusion") != "success":
-                    raise ReleaseTagError("the guide tag run did not succeed")
+                    # The workflow only gets here when Kindred has no tag for this
+                    # version. So the likeliest cause is an earlier attempt that
+                    # tagged the guide and then failed: the guide's tag never
+                    # moves, and the version is spent.
+                    raise ReleaseTagError(
+                        "the guide tag run did not succeed. If an earlier attempt at this version failed "
+                        "after tagging the guide, its tag cannot move: "
+                        f"re-run Release with version {_next_patch(version)} as the override"
+                    )
                 return
         if time.monotonic() >= deadline:
             raise ReleaseTagError("the guide tag run did not finish in time")
@@ -129,7 +144,7 @@ def _release_tag(release_sha: str, version: str) -> int:
     print("docs: guide image built")
 
     run_id = _dispatch(guide_repo, guide_sha, version, guide_token)
-    _wait_for_run(guide_repo, run_id, guide_token)
+    _wait_for_run(guide_repo, run_id, version, guide_token)
     print(f"docs: tagged {version}")
     return 0
 

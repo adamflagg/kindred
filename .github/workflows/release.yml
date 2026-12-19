@@ -340,19 +340,6 @@ jobs:
         echo "sha_tag=${CHOSEN_TAG}" >> "$GITHUB_OUTPUT"
         echo "lookback=${LOOKBACK}" >> "$GITHUB_OUTPUT"
 
-    # One version pins both the app and its staff guide on prod. This runs
-    # before caddy's rebuild and the crane promotion -- the first steps that
-    # write a version tag -- so a failure here leaves nothing half-released.
-    # Logic, checks and the public-log rules: scripts/guide/release_tag.py.
-    - name: Tag the staff-guide image with the release version
-      env:
-        GUIDE_TOKEN: ${{ secrets.GUIDE_WRITE_TOKEN }}
-        GUIDE_REPO: ${{ secrets.GUIDE_REPO }}
-        KINDRED_TOKEN: ${{ github.token }}
-        KINDRED_REPO: ${{ github.repository }}
-        VERSION: ${{ steps.version.outputs.version }}
-      run: python3 -m scripts.guide.release_tag --release-sha "$(git rev-parse HEAD)" --version "${VERSION#v}"
-
     - name: Log in to GitHub Container Registry (for docker push)
       uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
       with:
@@ -469,6 +456,22 @@ jobs:
         echo "| kindred-init | Promoted | :${SHA_TAG} |" >> "$GITHUB_STEP_SUMMARY"
         echo "" >> "$GITHUB_STEP_SUMMARY"
         echo "Tags: \`:${DOCKER_TAG}\`, \`:${MINOR_TAG}\`, \`:latest\`" >> "$GITHUB_STEP_SUMMARY"
+
+    # One version pins both the app and its staff guide on prod. The guide's
+    # version tag never moves, so this runs LAST among the steps that can fail
+    # for transient reasons: after caddy's rebuild and the crane promotion
+    # (Kindred's own image tags overwrite, so a retry re-does them safely) and
+    # right before the Kindred git tag. A failure earlier leaves the version
+    # unspent; a failure in this step leaves the tag decision to release_tag.py.
+    # Logic, checks and the public-log rules: scripts/guide/release_tag.py.
+    - name: Tag the staff-guide image with the release version
+      env:
+        GUIDE_TOKEN: ${{ secrets.GUIDE_WRITE_TOKEN }}
+        GUIDE_REPO: ${{ secrets.GUIDE_REPO }}
+        KINDRED_TOKEN: ${{ github.token }}
+        KINDRED_REPO: ${{ github.repository }}
+        VERSION: ${{ steps.version.outputs.version }}
+      run: python3 -m scripts.guide.release_tag --release-sha "$(git rev-parse HEAD)" --version "${VERSION#v}"
 
     - name: Create tag and release
       env:

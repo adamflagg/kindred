@@ -206,6 +206,23 @@ def test_a_failed_tag_run_stops_the_release(monkeypatch, env, capsys):
     assert "tag run" in out
 
 
+def test_a_failed_tag_run_names_the_next_patch_version_to_retry_with(monkeypatch, env, capsys):
+    """A previous attempt that failed after tagging the guide leaves a tag that
+    never moves; Kindred has no tag for the version (the workflow checked), so
+    the only way forward is the next patch version, passed by hand."""
+    _install(monkeypatch, FakeGh(tag_run="failure"))
+    assert _main("7.7.4") == 1
+    out = capsys.readouterr().out
+    assert "re-run Release with version 7.7.5" in out
+    assert "private-guide-repo" not in out
+
+
+def test_the_retry_hint_bumps_the_patch_number_numerically(monkeypatch, env, capsys):
+    _install(monkeypatch, FakeGh(tag_run="failure"))
+    assert _main("v7.7.9") == 1
+    assert "re-run Release with version 7.7.10" in capsys.readouterr().out
+
+
 def test_a_tag_run_that_never_finishes_stops_the_release(monkeypatch, env, capsys):
     class Stuck(FakeGh):
         def __call__(self, cmd, *a, **k):
@@ -305,14 +322,14 @@ def _step_index(name: str) -> int:
     return names.index(name)
 
 
-def test_release_tags_the_docs_before_any_kindred_image_gets_a_version_tag():
-    """A docs failure must leave nothing half-released: caddy's rebuild and the
-    crane promotion are the first steps that write a version tag."""
+def test_the_docs_tag_is_the_last_step_that_can_fail_before_the_kindred_tag():
+    """A failed release must not burn its version: the guide tag never moves, so
+    it comes after every retryable step (caddy rebuild and push, crane promotion)
+    and right before the Kindred tag and release are created."""
     docs = _step_index("Tag the staff-guide image with the release version")
-    assert docs < _step_index("Rebuild caddy with release version")
-    assert docs < _step_index("Promote non-frontend images via crane")
-    assert docs < _step_index("Create tag and release")
-    assert docs > _step_index("Find SHA-tagged images in registry")
+    assert docs > _step_index("Rebuild caddy with release version")
+    assert docs > _step_index("Promote non-frontend images via crane")
+    assert docs == _step_index("Create tag and release") - 1
 
 
 def test_release_job_can_read_the_guide_write_token():
