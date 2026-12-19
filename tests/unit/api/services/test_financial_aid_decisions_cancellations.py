@@ -623,7 +623,9 @@ async def test_each_decision_write_path_refuses_a_kindred_cancelled_request_on_i
         "key_round3_amount": lambda s: s.key_round3_amount(
             EMMA, Round3AmountIn(amount=Decimal(100)), ACTOR, can_approve=True
         ),
-        "decide_round3": lambda s: s.decide_round3(EMMA, schemas.Round3ApprovalIn(approve=True, note="ok"), ACTOR),
+        "decide_round3": lambda s: s.decide_round3(
+            EMMA, schemas.Round3ApprovalIn(approve=True, amount=Decimal(900), note="ok"), ACTOR
+        ),
         "tick_posted": lambda s: s.tick_posted(YEAR, tick, ACTOR),
         "tick_accepted": lambda s: s.tick_accepted(
             YEAR, AcceptedIn(rows=[RoundRef(request_id=EMMA, round=1)], accepted=True), ACTOR
@@ -707,7 +709,9 @@ async def test_each_decision_write_path_refuses_a_campminder_cancelled_request_o
         "key_round3_amount": lambda s: s.key_round3_amount(
             EMMA, Round3AmountIn(amount=Decimal(100)), ACTOR, can_approve=True
         ),
-        "decide_round3": lambda s: s.decide_round3(EMMA, schemas.Round3ApprovalIn(approve=True, note="ok"), ACTOR),
+        "decide_round3": lambda s: s.decide_round3(
+            EMMA, schemas.Round3ApprovalIn(approve=True, amount=Decimal(900), note="ok"), ACTOR
+        ),
         "preview": lambda s: s.preview(EMMA, schemas.PreviewIn(round=3, amount=Decimal(100)), can_approve=True),
         "set_cost_override": lambda s: s.set_cost_override(
             EMMA, schemas.CostOverrideIn(amount=None, note="Partial session"), ACTOR

@@ -191,6 +191,10 @@ export function RoundDecisionForm({
 }) {
   const decide = useAidRound3Decision()
   const approve = kind === 'approve'
+  // The decision names the pending amount on the line, so a re-key since is refused (409) rather than
+  // decided unseen. It is read at each send: after that 409's refresh, a second try names the new amount.
+  const shown = line.pending
+  if (shown === null) return null // only a pending Round 3 draws this form
   return (
     <ReasonForm
       head={`${approve ? 'Approving' : 'Refusing'} Round ${String(line.round)}`}
@@ -199,7 +203,10 @@ export function RoundDecisionForm({
       requiredWords={approve ? undefined : "Say why you're refusing"}
       onSubmit={(note) =>
         decide
-          .mutateAsync({ requestId: request.row.request_id, body: { approve, note } })
+          .mutateAsync({
+            requestId: request.row.request_id,
+            body: { approve, amount: shown, note },
+          })
           .then(onDone)
       }
       onCancel={onDone}

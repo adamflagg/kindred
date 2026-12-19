@@ -95,7 +95,7 @@ describe('RoundNextAction (D51; Decision 22)', () => {
     await userEvent.type(screen.getByLabelText('Why refuse'), 'Over the reserve{Enter}')
     expect(decide).toHaveBeenCalledWith({
       requestId: 'reqemma00000001',
-      body: { approve: false, note: 'Over the reserve' },
+      body: { approve: false, amount: 450, note: 'Over the reserve' },
     })
   })
 
@@ -200,7 +200,45 @@ describe('RoundNextAction (D51; Decision 22)', () => {
     await userEvent.type(screen.getByLabelText('Approval note'), 'Within the reserve{Enter}')
     expect(decide).toHaveBeenCalledWith({
       requestId: 'reqemma00000001',
-      body: { approve: true, note: 'Within the reserve' },
+      body: { approve: true, amount: 450, note: 'Within the reserve' },
+    })
+  })
+
+  // The decision names the amount finance was shown: a re-key since is a 409 in the words every other
+  // moved-under-you Camperships write uses, the form stays open, and the next try names the amount the
+  // refreshed line now shows.
+  it('keeps a Round 3 decision open on a 409 and decides the amount the refreshed line shows', async () => {
+    const at = (amount: number) =>
+      householdRequest(
+        gridRow({
+          rounds: [
+            roundOut(1, 'posted', { posted: 1420 }),
+            roundOut(3, 'pending_approval', { pending_approval: amount }),
+          ],
+        })
+      )
+    const shown = at(450)
+    const { rerender } = render(
+      <RoundNextAction request={shown} line={lineOf(shown, 3)} year={2027} canApprove />
+    )
+    failWith = new AidWriteError('Someone else changed this; reload and try again', 409)
+    await userEvent.click(screen.getByRole('button', { name: 'Approve…' }))
+    await userEvent.type(screen.getByLabelText('Approval note'), 'Within the reserve{Enter}')
+    expect(
+      await screen.findByText('Someone else changed this; reload and try again')
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Approval note')).toBeInTheDocument()
+    expect(decide).toHaveBeenLastCalledWith({
+      requestId: 'reqemma00000001',
+      body: { approve: true, amount: 450, note: 'Within the reserve' },
+    })
+    failWith = null
+    const rekeyed = at(900)
+    rerender(<RoundNextAction request={rekeyed} line={lineOf(rekeyed, 3)} year={2027} canApprove />)
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
+    expect(decide).toHaveBeenLastCalledWith({
+      requestId: 'reqemma00000001',
+      body: { approve: true, amount: 900, note: 'Within the reserve' },
     })
   })
 

@@ -282,7 +282,7 @@ from bunking.financial_aid.calculator.quality import (
     award_to_lower,
     cost_lowering,
 )
-from bunking.financial_aid.change_log import AidOperationResult, AidWrite, AidWriteConflictError
+from bunking.financial_aid.change_log import CONFLICT_MESSAGE, AidOperationResult, AidWrite, AidWriteConflictError
 from bunking.financial_aid.change_replay import LogRow, Replayed, replay
 from bunking.financial_aid.decisions import (
     BUDGET_GAPS,
@@ -597,9 +597,10 @@ class DecisionRefusedError(FinancialAidError, ValueError):
 class DecisionChangedError(FinancialAidError, ValueError):
     """A confirmed amount is no longer the decided amount (Decision 9). Nothing was written."""
 
-    def __init__(self, rows: Sequence[ChangedRowOut]) -> None:
+    def __init__(self, rows: Sequence[ChangedRowOut], message: str | None = None) -> None:
         super().__init__(
-            "A decided amount moved since it was shown, so nothing was posted: "
+            message
+            or "A decided amount moved since it was shown, so nothing was posted: "
             "check the amount and mark it posted again"
         )
         self.rows = list(rows)
@@ -3562,7 +3563,15 @@ class FinancialAidDecisionsService:
         refused, it leaves."""
         request, rounds = await self._live(request_id)
         state = rounds.get(3, RoundState(round=3))
-        if state.approval == ("approved" if body.approve else "refused"):
+        decided = "approved" if body.approve else "refused"
+        if state.approval in ("pending", decided) and state.award != body.amount:
+            # As the Posted tick's Decision 9: the decision names the amount finance read, so a re-key since (often a
+            # registrar's correction) waits for finance to look again instead of being decided unseen.
+            changed = ChangedRowOut(
+                request_id=request.id, round=3, confirmed=money(body.amount), decided_now=_money(state.award)
+            )
+            raise DecisionChangedError([changed], CONFLICT_MESSAGE)
+        if state.approval == decided:
             return self._unchanged(request.year)
         if state.approval != "pending":
             raise DecisionRefusedError("No Round 3 amount is waiting for finance's approval")
