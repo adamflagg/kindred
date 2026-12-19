@@ -51,6 +51,24 @@ class TestCancelStopsQueuedRuns:
         finally:
             solver_runs.clear()
 
+    @pytest.mark.asyncio
+    async def test_cancel_leaves_the_next_child_to_the_sweep_loop_when_none_is_running(self) -> None:
+        # The child the loop has just launched reads "pending" until it has authenticated. Marking it
+        # cancelled would not stop it, and would let a second run start on the session meanwhile.
+        # The loop settles it: it either runs (already launched) or the loop sees the cancel and marks it.
+        solver_runs.clear()
+        solver_runs["run_a"] = {"id": "run_a", "status": "completed", "config": {"sweep_id": "sweep_x"}}
+        solver_runs["run_b"] = {"id": "run_b", "status": "pending", "config": {"sweep_id": "sweep_x"}}
+        solver_runs["run_c"] = {"id": "run_c", "status": "pending", "config": {"sweep_id": "sweep_x"}}
+        user: Any = MagicMock(spec=AuthUser)
+        try:
+            with patch("api.routers.solver.pb", MagicMock()), patch("api.routers.solver.sweep_registry"):
+                await post_cancel_sweep("sweep_x", user)
+            assert solver_runs["run_b"]["status"] == "pending"
+            assert solver_runs["run_c"]["status"] == "cancelled"
+        finally:
+            solver_runs.clear()
+
 
 def test_cancelled_runs_are_pruned_like_other_finished_runs() -> None:
     solver_runs.clear()

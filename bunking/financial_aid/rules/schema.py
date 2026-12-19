@@ -266,7 +266,9 @@ def _without(data: Any, *keys: str) -> Any:
 class EquitySection(RulesModel):
     criteria: list[EquityCriterion] = Field(max_length=MAX_ITEMS, default_factory=list)
     # equity class -> criterion key -> weight. A class with {} never shifts.
-    weights: dict[Key, dict[Key, Weight]] = Field(max_length=MAX_ITEMS, default_factory=dict)
+    weights: dict[Key, Annotated[dict[Key, Weight], Field(max_length=MAX_ITEMS)]] = Field(
+        max_length=MAX_ITEMS, default_factory=dict
+    )
     # How the summed weights become whole tiers. The 2026 sheet used ROUNDUP ("ceil").
     aggregation: Literal["ceil", "round", "floor"] = "ceil"
     max_shift: int | None = Field(default=None, ge=0)

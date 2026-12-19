@@ -371,12 +371,13 @@ async def post_cancel_sweep(
     sweep_registry.cancel(sweep_id)
     # Queued children would otherwise stay "pending" (holding the session) until the run in
     # flight ends. Stop them now; the one already running finishes on its own.
-    queued = [
-        run_id
-        for run_id, run in solver_runs.items()
-        if run.get("status") == "pending" and (run.get("config") or {}).get("sweep_id") == sweep_id
-    ]
-    await _mark_remaining(queued, 0, "cancelled", pb=pb)
+    children = [run for run in solver_runs.values() if (run.get("config") or {}).get("sweep_id") == sweep_id]
+    queued = [run["id"] for run in children if run.get("status") == "pending"]
+    # With no child running, the first pending one (children run in creation order) may be the one
+    # run_sweep has just launched: it reads "pending" until it has authenticated, and marking it would
+    # neither stop it nor keep the session held. run_sweep settles it after seeing the cancel.
+    skip = 0 if any(run.get("status") == "running" for run in children) else 1
+    await _mark_remaining(queued, skip, "cancelled", pb=pb)
 
 
 @router.get("/solver/run/{run_id}")

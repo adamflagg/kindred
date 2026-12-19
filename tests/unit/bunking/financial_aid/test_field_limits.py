@@ -134,6 +134,7 @@ EXPECTED_LIMITS: dict[str, dict[str, Any]] = {
     "EquityCriterion.values": ITEMS,
     "EquitySection.criteria": ITEMS,
     "EquitySection.weights": ITEMS,
+    "EquitySection.weights[]": ITEMS,
     "GrantsSection.offset_programs": ITEMS,
     "IncomeSection.extra_terms": ITEMS,
     "ProgramProfile.session_cm_ids": ITEMS,

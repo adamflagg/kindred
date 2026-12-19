@@ -55,3 +55,9 @@ def test_a_huge_list_of_income_terms_is_refused() -> None:
     term = {"figure": "total_rent", "direction": "deduct", "threshold": "0", "rate": "1"}
     with pytest.raises(ValidationError):
         AidRules.model_validate(_with(["income", "extra_terms"], [term] * 500))
+
+
+def test_a_huge_weight_row_is_refused() -> None:
+    row = {f"c{i}": "0" for i in range(500)}
+    with pytest.raises(ValidationError):
+        AidRules.model_validate(_with(["equity", "weights", "camp"], row))
