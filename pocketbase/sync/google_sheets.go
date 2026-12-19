@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 
 	"google.golang.org/api/sheets/v4"
 )
@@ -57,12 +58,47 @@ func NewRealSheetsWriter(service *sheets.Service) *RealSheetsWriter {
 	return &RealSheetsWriter{service: service}
 }
 
+// sheetFormula marks a cell an exporter deliberately writes as a formula (the
+// index tab's "Open" links). Every other string is written as the text it is.
+type sheetFormula string
+
+// plainSheetValue makes a cell show exactly what Kindred holds. Sheets reads
+// every value as if a person typed it, so a string starting with = + - or @
+// would turn into a formula. A leading apostrophe makes Sheets keep the rest
+// as text and hide the apostrophe. Plain numbers ("-12", "+3.5") are left
+// alone so amounts staff sum stay numbers; non-strings pass through.
+func plainSheetValue(v any) any {
+	s, ok := v.(string)
+	if !ok || s == "" {
+		return v
+	}
+	switch s[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		if _, err := strconv.ParseFloat(s, 64); err == nil {
+			return v
+		}
+		return "'" + s
+	}
+	return v
+}
+
 // WriteToSheet writes data to a specific sheet tab
 func (w *RealSheetsWriter) WriteToSheet(
 	ctx context.Context, spreadsheetID, sheetTab string, data [][]any,
 ) error {
+	plain := make([][]any, len(data))
+	for i, row := range data {
+		plain[i] = make([]any, len(row))
+		for j, cell := range row {
+			if f, ok := cell.(sheetFormula); ok {
+				plain[i][j] = string(f)
+				continue
+			}
+			plain[i][j] = plainSheetValue(cell)
+		}
+	}
 	valueRange := &sheets.ValueRange{
-		Values: data,
+		Values: plain,
 	}
 
 	_, err := w.service.Spreadsheets.Values.Update(

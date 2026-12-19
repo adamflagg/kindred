@@ -231,7 +231,10 @@ func TestBuildIndexSheetDataOmitsRosterWorkbooks(t *testing.T) {
 	}
 	for _, row := range data {
 		for _, cell := range row {
-			if s, ok := cell.(string); ok && (s == "Weekend Roster" || s == `=HYPERLINK("u3","Open")`) {
+			if s, ok := cell.(string); ok && s == "Weekend Roster" {
+				t.Errorf("index carries a roster workbook: %v", row)
+			}
+			if f, ok := cell.(sheetFormula); ok && f == `=HYPERLINK("u3","Open")` {
 				t.Errorf("index carries a roster workbook: %v", row)
 			}
 		}
