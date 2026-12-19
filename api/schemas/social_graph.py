@@ -86,17 +86,3 @@ class BunkGraphResponse(BaseModel):
     # frontend's buildBunkGraphElements ghosts them exactly like the session graph.
     cross_scope_edges: list[CrossScopeEdge] = []
     cross_scope_nodes: list[SocialGraphNode] = []
-
-
-class CamperPositionUpdate(BaseModel):
-    """Request body for updating a camper's position"""
-
-    new_bunk_cm_id: int
-
-
-class IncrementalUpdateResponse(BaseModel):
-    """Response with minimal update data"""
-
-    updated_node: dict[str, Any]
-    affected_edges: list[dict[str, Any]]
-    cache_invalidated: bool = True

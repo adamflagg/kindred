@@ -33,9 +33,7 @@ from .metrics import (
 from .social_graph import (
     BunkGraphMetrics,
     BunkGraphResponse,
-    CamperPositionUpdate,
     CrossScopeEdge,
-    IncrementalUpdateResponse,
     SocialGraphEdge,
     SocialGraphNode,
     SocialGraphResponse,
@@ -52,9 +50,7 @@ __all__ = [  # noqa: RUF022 — grouped by feature for navigability over alphabe
     # Social Graph
     "BunkGraphMetrics",
     "BunkGraphResponse",
-    "CamperPositionUpdate",
     "CrossScopeEdge",
-    "IncrementalUpdateResponse",
     "SocialGraphEdge",
     "SocialGraphNode",
     "SocialGraphResponse",

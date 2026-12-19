@@ -281,62 +281,6 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
 
         return all_requests
 
-    def update_node_position(self, person_cm_id: int, new_bunk_cm_id: int) -> dict[str, Any]:
-        """Update a single node's position and return incremental changes.
-
-        This method is designed for drag-drop operations to avoid full graph rebuilds.
-
-        This only changes the in-memory graph. It never writes ``bunk_assignments``:
-        CampMinder owns those rows and overwrites them on every sync.
-
-        Returns:
-            Dictionary with updated_node and affected_edges
-        """
-        if person_cm_id not in self.graph:
-            raise ValueError(f"Person {person_cm_id} not found in graph")
-
-        # Update the node's bunk assignment
-        old_bunk_cm_id = self.graph.nodes[person_cm_id].get("bunk_cm_id")
-        self.graph.nodes[person_cm_id]["bunk_cm_id"] = new_bunk_cm_id
-
-        # Find all edges connected to this node
-        out_edges = list(self.graph.out_edges(person_cm_id, data=True))
-        in_edges = list(self.graph.in_edges(person_cm_id, data=True))
-
-        # Prepare the response
-        affected_edges = []
-
-        # Add outgoing edges
-        for source, target, data in out_edges:
-            affected_edges.append(
-                {
-                    "source": source,
-                    "target": target,
-                    "type": data.get("edge_type"),
-                    "request_type": data.get("request_type"),
-                    "reciprocal": data.get("reciprocal", False),
-                }
-            )
-
-        # Add incoming edges
-        for source, target, data in in_edges:
-            # Skip if already added (for reciprocal edges)
-            if not any(e["source"] == source and e["target"] == target for e in affected_edges):
-                affected_edges.append(
-                    {
-                        "source": source,
-                        "target": target,
-                        "type": data.get("edge_type"),
-                        "request_type": data.get("request_type"),
-                        "reciprocal": data.get("reciprocal", False),
-                    }
-                )
-
-        return {
-            "updated_node": {"id": person_cm_id, "old_bunk_cm_id": old_bunk_cm_id, "new_bunk_cm_id": new_bunk_cm_id},
-            "affected_edges": affected_edges,
-        }
-
     def _calculate_edge_weight(self, request: Any, reciprocal: bool) -> float:
         """Calculate edge weight based on request properties.
 

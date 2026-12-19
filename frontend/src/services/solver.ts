@@ -638,37 +638,4 @@ export const solverService = {
 
     return response.json()
   },
-
-  // Incremental position update for a camper (production mode)
-  async updateCamperPosition(
-    sessionCmId: number,
-    personCmId: number,
-    bunkCmId: number,
-    year: number,
-    fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>
-  ): Promise<{ success: boolean; result?: unknown }> {
-    try {
-      const response = await fetchWithAuth(
-        `${SOLVER_API_URL}/sessions/${sessionCmId}/campers/${personCmId}/position?year=${year}`,
-        {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            new_bunk_id: bunkCmId,
-          }),
-        }
-      )
-
-      if (response.ok) {
-        const result = await response.json()
-        return { success: true, result }
-      }
-      return { success: false }
-    } catch (error) {
-      console.warn('Incremental update failed, falling back to traditional method:', error)
-      return { success: false }
-    }
-  },
 }

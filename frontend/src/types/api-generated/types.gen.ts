@@ -2505,18 +2505,6 @@ export type CamperJourneyRow = {
 }
 
 /**
- * CamperPositionUpdate
- *
- * Request body for updating a camper's position
- */
-export type CamperPositionUpdate = {
-  /**
-   * New Bunk Cm Id
-   */
-  new_bunk_cm_id: number
-}
-
-/**
  * CamperSatisfaction
  *
  * Per-camper satisfaction aggregate.
@@ -9451,30 +9439,6 @@ export type IncomeWeightsOutput = {
    * Current Year
    */
   current_year: string
-}
-
-/**
- * IncrementalUpdateResponse
- *
- * Response with minimal update data
- */
-export type IncrementalUpdateResponse = {
-  /**
-   * Updated Node
-   */
-  updated_node: {
-    [key: string]: unknown
-  }
-  /**
-   * Affected Edges
-   */
-  affected_edges: Array<{
-    [key: string]: unknown
-  }>
-  /**
-   * Cache Invalidated
-   */
-  cache_invalidated?: boolean
 }
 
 /**
@@ -24082,53 +24046,6 @@ export type GetBunkSocialGraphApiBunksBunkCmIdSocialGraphGetResponses = {
 
 export type GetBunkSocialGraphApiBunksBunkCmIdSocialGraphGetResponse =
   GetBunkSocialGraphApiBunksBunkCmIdSocialGraphGetResponses[keyof GetBunkSocialGraphApiBunksBunkCmIdSocialGraphGetResponses]
-
-export type UpdateCamperPositionApiSessionsSessionCmIdCampersPersonCmIdPositionPatchData = {
-  body: CamperPositionUpdate
-  path: {
-    /**
-     * Session Cm Id
-     */
-    session_cm_id: number
-    /**
-     * Person Cm Id
-     */
-    person_cm_id: number
-  }
-  query?: {
-    /**
-     * Year
-     */
-    year?: number | null
-    /**
-     * Scenario Id
-     *
-     * Scenario ID — when set, source bunk assignments from bunk_assignments_draft
-     */
-    scenario_id?: string | null
-  }
-  url: '/api/sessions/{session_cm_id}/campers/{person_cm_id}/position'
-}
-
-export type UpdateCamperPositionApiSessionsSessionCmIdCampersPersonCmIdPositionPatchErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError
-}
-
-export type UpdateCamperPositionApiSessionsSessionCmIdCampersPersonCmIdPositionPatchError =
-  UpdateCamperPositionApiSessionsSessionCmIdCampersPersonCmIdPositionPatchErrors[keyof UpdateCamperPositionApiSessionsSessionCmIdCampersPersonCmIdPositionPatchErrors]
-
-export type UpdateCamperPositionApiSessionsSessionCmIdCampersPersonCmIdPositionPatchResponses = {
-  /**
-   * Successful Response
-   */
-  200: IncrementalUpdateResponse
-}
-
-export type UpdateCamperPositionApiSessionsSessionCmIdCampersPersonCmIdPositionPatchResponse =
-  UpdateCamperPositionApiSessionsSessionCmIdCampersPersonCmIdPositionPatchResponses[keyof UpdateCamperPositionApiSessionsSessionCmIdCampersPersonCmIdPositionPatchResponses]
 
 export type GetSatisfactionApiSatisfactionGetData = {
   body?: never

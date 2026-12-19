@@ -96,60 +96,6 @@ describe('camper movement scenarios', () => {
     })
   })
 
-  describe('production mode', () => {
-    it('should try incremental update first for better performance', async () => {
-      const mockFetchWithAuth = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ success: true }),
-      })
-
-      const sessionCmId = 1234
-      const personCmId = 5678
-      const bunkCmId = 100
-      const year = 2025
-
-      // Simulate incremental update API call
-      const response = await mockFetchWithAuth(
-        `/api/sessions/${sessionCmId}/campers/${personCmId}/position?year=${year}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ new_bunk_id: bunkCmId }),
-        }
-      )
-
-      expect(response.ok).toBe(true)
-      expect(mockFetchWithAuth).toHaveBeenCalledWith(
-        expect.stringContaining('/position'),
-        expect.objectContaining({ method: 'PATCH' })
-      )
-    })
-
-    it('should fall back to traditional method if incremental fails', async () => {
-      let incrementalAttempted = false
-      let traditionalAttempted = false
-
-      const mockFetchWithAuth = vi.fn().mockImplementation((url: string) => {
-        if (url.includes('/position')) {
-          incrementalAttempted = true
-          return Promise.reject(new Error('Incremental update failed'))
-        }
-        traditionalAttempted = true
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
-      })
-
-      try {
-        await mockFetchWithAuth('/api/sessions/1234/campers/5678/position?year=2025', {})
-      } catch {
-        // Fallback to traditional
-        await mockFetchWithAuth('/api/traditional', {})
-      }
-
-      expect(incrementalAttempted).toBe(true)
-      expect(traditionalAttempted).toBe(true)
-    })
-  })
-
   describe('move feedback', () => {
     it('should detect when no actual change occurred', () => {
       const response = { success: true, changed: false }
@@ -246,5 +192,39 @@ describe('error handling', () => {
 
     expect(response.ok).toBe(false)
     expect(response.status).toBe(500)
+  })
+})
+
+describe('useCamperMovement with no scenario open', () => {
+  it('refuses the move and writes nothing (CampMinder owns production bunk assignments)', async () => {
+    const { renderHook } = await import('@testing-library/react')
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
+    const React = await import('react')
+    const { useCamperMovement } = await import('./useCamperMovement')
+    const { pb } = await import('../../lib/pocketbase')
+
+    const collectionSpy = vi.spyOn(pb, 'collection')
+    const fetchWithAuth = vi.fn()
+    const queryClient = new QueryClient({
+      defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
+    })
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(QueryClientProvider, { client: queryClient }, children)
+
+    const { result } = renderHook(
+      () =>
+        useCamperMovement({
+          selectedSession: '1001',
+          currentYear: 2026,
+          currentScenario: null,
+          fetchWithAuth,
+        }),
+      { wrapper }
+    )
+
+    await expect(result.current.moveCamper('2001:1001', 'bunk-1')).rejects.toThrow(/scenario/i)
+    expect(fetchWithAuth).not.toHaveBeenCalled()
+    expect(collectionSpy).not.toHaveBeenCalled()
+    collectionSpy.mockRestore()
   })
 })

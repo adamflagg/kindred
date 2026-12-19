@@ -20,7 +20,6 @@ from bunking.graph.bunk_cross_scope import collect_bunk_cross_scope
 from bunking.graph.optimized_graph_builder import OptimizedSocialGraphBuilder
 from bunking.graph.scope_filter import apply_scope, parse_scope_query, resolve_scope_bunk_ids
 from bunking.logging_config import get_logger
-from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
 
 from ..constants.collections import BUNK_REQUESTS, BUNKS, PERSONS
@@ -29,9 +28,7 @@ from ..dependencies import graph_cache, pb
 from ..schemas import (
     BunkGraphMetrics,
     BunkGraphResponse,
-    CamperPositionUpdate,
     CrossScopeEdge,
-    IncrementalUpdateResponse,
     SocialGraphEdge,
     SocialGraphNode,
     SocialGraphResponse,
@@ -687,82 +684,4 @@ async def get_bunk_social_graph(
         raise
     except Exception:
         logger.error("Error building bunk social graph", exc_info=True)
-        raise
-
-
-# ========================================
-# Incremental Update Endpoint for Drag-Drop Operations
-# ========================================
-
-
-@router.patch("/api/sessions/{session_cm_id}/campers/{person_cm_id}/position")
-async def update_camper_position(
-    session_cm_id: int,
-    person_cm_id: int,
-    update: CamperPositionUpdate,
-    year: int | None = None,
-    scenario_id: Annotated[
-        str | None,
-        Query(description="Scenario ID — when set, source bunk assignments from bunk_assignments_draft"),
-    ] = None,
-    user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
-) -> IncrementalUpdateResponse:
-    """Update a camper's bunk position and return incremental changes.
-
-    This endpoint is optimized for drag-drop operations to avoid full graph rebuilds.
-
-    Args:
-        session_cm_id: CampMinder session ID
-        person_cm_id: CampMinder person ID
-        update: New bunk assignment
-        year: Season year (defaults to the current season)
-        scenario_id: Optional scenario ID — cache reads/writes use the scenario-scoped slot
-
-    Returns:
-        Incremental update data with only affected nodes/edges
-    """
-    try:
-        if year is None:
-            year = default_season_year()
-
-        logger.info(f"Updating position for person {person_cm_id} to bunk {update.new_bunk_cm_id}")
-
-        # Use optimized builder for incremental update with centralized random seed
-        builder = OptimizedSocialGraphBuilder(pb, random_seed=GRAPH_RANDOM_SEED)
-
-        # First ensure we have the graph built (will use cache if available).
-        # Pass scenario_id so we read/write the scenario-scoped cache slot — without
-        # this the re-cache lands in the "prod" slot while reads look in the scenario
-        # slot, making the re-cache wasted work.
-        cached_graph = graph_cache.get_session_graph(session_cm_id, year, scenario_id=scenario_id)
-        if not cached_graph:
-            # Build it if not cached — pass scenario_id so bunk assignments are sourced
-            # from bunk_assignments_draft when a scenario is active.  Without this the
-            # graph is built from production data and then stored under the scenario-scoped
-            # cache key, poisoning that slot with stale production data.
-            graph = await asyncio.to_thread(builder.build_social_network, year, session_cm_id, scenario_id=scenario_id)
-            graph_cache.cache_session_graph(session_cm_id, year, graph, scenario_id=scenario_id)
-        else:
-            # Use the builder's graph
-            builder.graph = cached_graph
-
-        # Perform incremental update
-        # Graph only: this endpoint never writes bunk_assignments (CampMinder owns them).
-        update_result = builder.update_node_position(person_cm_id, update.new_bunk_cm_id)
-
-        # Invalidate caches for affected graphs
-        invalidated_count = graph_cache.invalidate_for_person(person_cm_id)
-        logger.info(f"Invalidated {invalidated_count} cached graphs after position update")
-
-        return IncrementalUpdateResponse(
-            updated_node=update_result["updated_node"],
-            affected_edges=update_result["affected_edges"],
-            cache_invalidated=True,
-        )
-
-    except ValueError as e:
-        logger.error(f"Invalid update request: {e}")
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception:
-        logger.error("Error updating camper position", exc_info=True)
         raise
