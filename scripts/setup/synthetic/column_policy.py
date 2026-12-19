@@ -276,9 +276,17 @@ def remap_people_ids(conn: sqlite3.Connection, rng: random.Random) -> int:
             values.update(int(v) for (v,) in conn.execute(f"SELECT DISTINCT [{col}] FROM [{table}]") if v)
         if not values:
             continue
-        if len(values) > ID_BAND_SIZE:  # pragma: no cover - a fixture is a few hundred rows
+        if 2 * len(values) > ID_BAND_SIZE:  # pragma: no cover - a fixture is a few hundred rows
             raise ValueError(f"too many {kind} values for the fictional band")
-        fictional = rng.sample(range(ID_BANDS[kind], ID_BANDS[kind] + ID_BAND_SIZE), len(values))
+        # Never an id the DB already holds: a re-key starts from ids inside the band, and handing one
+        # back out would fail the re-key's own leak gate.
+        taken = set(values)
+        fictional: list[int] = []
+        while len(fictional) < len(values):
+            candidate = rng.randrange(ID_BANDS[kind], ID_BANDS[kind] + ID_BAND_SIZE)
+            if candidate not in taken:
+                taken.add(candidate)
+                fictional.append(candidate)
         conn.execute("DROP TABLE IF EXISTS temp.people_id_map")
         conn.execute("CREATE TEMP TABLE people_id_map (old INTEGER PRIMARY KEY, new INTEGER)")
         conn.executemany("INSERT INTO people_id_map VALUES (?, ?)", zip(sorted(values), fictional, strict=True))

@@ -210,6 +210,25 @@ def test_remap_does_not_keep_the_order_of_the_source_ids(policy, tmp_path):
     assert len(orders) > 1
 
 
+def test_remap_never_hands_out_an_id_the_db_already_holds(policy, tmp_path, monkeypatch):
+    """Re-keying a fixture whose ids already sit in the band: a fresh id equal to a current one
+    would fail rekey's own leak gate (source_id_overlap). With a band of six and three ids taken,
+    the only valid draws are the three free slots."""
+    monkeypatch.setattr(policy, "ID_BAND_SIZE", 6)
+    band = policy.ID_BANDS[policy.PERSON_ID]
+    for seed in range(20):
+        db = tmp_path / f"scratch{seed}.db"
+        _make_people_db(db)
+        conn = sqlite3.connect(db)
+        conn.execute("DELETE FROM attendees")
+        for offset, pb in enumerate(("p1", "p2", "p3")):
+            conn.execute("UPDATE persons SET cm_id = ? WHERE id = ?", (band + offset, pb))
+        policy.remap_people_ids(conn, random.Random(seed))
+        after = {cm for (cm,) in conn.execute("SELECT cm_id FROM persons")}
+        conn.close()
+        assert after == {band + 3, band + 4, band + 5}, seed
+
+
 def test_remap_differs_between_builds(policy, tmp_path):
     results = []
     for seed in (1, 2):
