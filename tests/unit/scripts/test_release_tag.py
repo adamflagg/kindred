@@ -332,6 +332,30 @@ def test_the_docs_tag_is_the_last_step_that_can_fail_before_the_kindred_tag():
     assert docs == _step_index("Create tag and release") - 1
 
 
+def test_a_check_only_preflight_runs_before_any_image_is_pushed():
+    """The late guide tag must not turn a not-ready guide into a half-published
+    release: the same checks run first, without tagging."""
+    pre = _step_index("Check the staff guide is ready to tag")
+    assert pre < _step_index("Rebuild caddy with release version")
+    assert pre < _step_index("Promote non-frontend images via crane")
+    assert "--check-only" in _release_steps()[pre]["run"]
+    assert (
+        "--check-only" not in _release_steps()[_step_index("Tag the staff-guide image with the release version")]["run"]
+    )
+
+
+def test_check_only_runs_the_checks_and_never_dispatches(monkeypatch, env, capsys):
+    fake = _install(monkeypatch, FakeGh())
+    assert main(["--release-sha", RELEASE_SHA, "--version", "7.1.0", "--check-only"]) == 0
+    assert not any(p.endswith("/dispatches") for p in fake.paths())
+    assert "docs: tagged" not in capsys.readouterr().out
+
+
+def test_check_only_still_stops_on_a_failed_lockstep(monkeypatch, env, capsys):
+    _install(monkeypatch, FakeGh(lockstep="failure"))
+    assert main(["--release-sha", RELEASE_SHA, "--version", "7.1.0", "--check-only"]) == 1
+
+
 def test_release_job_can_read_the_guide_write_token():
     """GUIDE_WRITE_TOKEN is an environment secret, scoped to main."""
     wf = yaml.safe_load(RELEASE_WORKFLOW.read_text())

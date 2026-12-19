@@ -340,6 +340,18 @@ jobs:
         echo "sha_tag=${CHOSEN_TAG}" >> "$GITHUB_OUTPUT"
         echo "lookback=${LOOKBACK}" >> "$GITHUB_OUTPUT"
 
+    # Pre-flight for the guide tag below: every check, no tag. A guide that is
+    # not ready (lockstep failed, main moved, no guide image) must stop the
+    # release BEFORE any image is pushed, as it did before the tag moved late.
+    - name: Check the staff guide is ready to tag
+      env:
+        GUIDE_TOKEN: ${{ secrets.GUIDE_WRITE_TOKEN }}
+        GUIDE_REPO: ${{ secrets.GUIDE_REPO }}
+        KINDRED_TOKEN: ${{ github.token }}
+        KINDRED_REPO: ${{ github.repository }}
+        VERSION: ${{ steps.version.outputs.version }}
+      run: python3 -m scripts.guide.release_tag --check-only --release-sha "$(git rev-parse HEAD)" --version "${VERSION#v}"
+
     - name: Log in to GitHub Container Registry (for docker push)
       uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
       with:
