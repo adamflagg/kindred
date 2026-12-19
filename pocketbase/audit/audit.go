@@ -147,8 +147,10 @@ func Register(app core.App, cfg Config) {
 	bindRecordRequestHooks(app)
 	bindSchemaAndSettingsHooks(app)
 	bindSignInHooks(app)
+	bindBatchAddressGuard(app)
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		registerViewAsRoutes(se)
+		se.Router.Bind(truncateAuditMiddleware())
 		return se.Next() //nolint:wrapcheck // standard PocketBase hook pattern
 	})
 }
