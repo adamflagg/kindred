@@ -292,7 +292,7 @@ def _number(kind: str, value: Decimal | int) -> Decimal | int:
 
 def _sized(kind: str, size: int) -> Any:
     if kind == "dict":
-        return {i: 0 for i in range(size)}
+        return dict.fromkeys(range(size), 0)
     return [0] * size if kind == "list" else "x" * size
 
 

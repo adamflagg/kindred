@@ -67,7 +67,7 @@ async def test_slow_oidc_validation_does_not_stall_the_loop() -> None:
     def slow_validate(token: str) -> None:
         time.sleep(0.5)
 
-    middleware.jwt_validator.validate_token.side_effect = slow_validate  # type: ignore[union-attr]
+    middleware.jwt_validator.validate_token.side_effect = slow_validate
 
     ticks: list[float] = []
 
