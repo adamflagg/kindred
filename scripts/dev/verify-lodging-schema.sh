@@ -494,13 +494,25 @@ ADMIN_ONLY_RULE='@request.auth.is_admin = true'
 AUTHED_READ_RULE='@request.auth.id != ""'
 
 for c in lodging_assignments_draft lodging_availability \
-         lodging_areas lodging_units lodging_unit_aliases lodging_ingest_issues \
+         lodging_areas lodging_units lodging_unit_aliases \
          lodging_session_status; do
   for r in createRule updateRule deleteRule; do
     got=$(rule_of "$c" "$r" || true)
     [[ "$got" == "$BUNKING_MANAGE_RULE" ]] \
       || note "$c.$r is '$got', want the canonical bunking.manage rule"
   done
+done
+
+# The ingest queue (1500000283): the sync writes rows, staff only review them.
+# Create is admin-only; a non-admin update may not name a column the sync observed.
+got=$(rule_of lodging_ingest_issues createRule || true)
+[[ "$got" == "$ADMIN_ONLY_RULE" ]] || note "lodging_ingest_issues.createRule is '$got', want admin-only"
+got=$(rule_of lodging_ingest_issues deleteRule || true)
+[[ "$got" == "$BUNKING_MANAGE_RULE" ]] || note "lodging_ingest_issues.deleteRule is '$got', want the canonical bunking.manage rule"
+got=$(rule_of lodging_ingest_issues updateRule || true)
+for col in kind raw_value source_field year household_cm_id person_cm_id; do
+  [[ "$got" == *"@request.body.$col:isset = false"* ]] \
+    || note "lodging_ingest_issues.updateRule does not lock $col for staff: '$got'"
 done
 
 for c in lodging_assignments lodging_assignment_history lodging_field_mappings; do
