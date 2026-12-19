@@ -759,7 +759,11 @@ tokens last 12 hours (1500000241).
 ### admin_audit_log
 
 The admin audit log (Manage > Audit Log): access, roles, view-as sessions, Manage-menu settings,
-successful sign-ins, and anything a superuser other than Kindred's service does. Written only by
+successful sign-ins, and anything a superuser other than Kindred's service does through a record,
+collection or settings request. Emptying a collection through the truncate route is one `pb_admin`
+`delete` row, its `detail` carrying `operation: truncate` and the record count. Backups are not
+logged. The `ip` is always the address the proxy set: a batch sub-request's own address headers are
+dropped before it runs. Written only by
 `pocketbase/audit`, in the same transaction as the change it records; never through the API. All
 five rules `null`. **Append-only in fact, not only by rule**: Go hooks refuse every API create,
 update and delete, every Go save or delete of an existing row, a truncate, and any schema change or
