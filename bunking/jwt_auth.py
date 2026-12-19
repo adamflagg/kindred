@@ -122,6 +122,10 @@ class JWTValidator:
         self.jwks_cache: dict[str, Any] | None = None
         self.jwks_cache_time: float = 0
         self.jwks_cache_ttl = 3600  # 1 hour cache
+        # Time of the last failed fetch. A failing issuer is not asked again
+        # within jwks_retry_interval, so a stream of tokens cannot make one fetch per request.
+        self.jwks_last_failure: float = 0
+        self.jwks_retry_interval = 60
 
         # Initialize JWKS URI from discovery
         self._discover_jwks_uri()
@@ -158,6 +162,11 @@ class JWTValidator:
         if self.jwks_uri is None:
             raise ValueError("JWKS URI not configured")
 
+        if (current_time - self.jwks_last_failure) < self.jwks_retry_interval:
+            if self.jwks_cache is not None:
+                return self.jwks_cache  # expired, but the last fetch just failed
+            raise RuntimeError("JWKS fetch failed recently; not retrying yet")
+
         try:
             response = httpx.get(self.jwks_uri, timeout=10.0)
             response.raise_for_status()
@@ -168,6 +177,7 @@ class JWTValidator:
             logger.debug(f"Fetched JWKS with {len(self.jwks_cache.get('keys', []))} keys")
             return self.jwks_cache
         except Exception as e:
+            self.jwks_last_failure = current_time
             logger.error(f"Failed to fetch JWKS: {e}")
             if self.jwks_cache is not None:
                 logger.warning("Using stale JWKS cache")

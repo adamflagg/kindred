@@ -107,6 +107,9 @@ class AuthUser:
         }
 
 
+_MAX_CONCURRENT_TOKEN_CHECKS = 4
+
+
 class AuthMiddleware(BaseHTTPMiddleware):
     """
     Middleware for handling authentication.
@@ -136,6 +139,10 @@ class AuthMiddleware(BaseHTTPMiddleware):
         # cached token was renewed after its denial (see `_populate_user_permissions`).
         self._pb_admin_token_generation = 0
         self._permissions_cache: dict[str, dict[str, Any]] = {}
+        # Token checks make blocking network calls, so they run in worker threads. At most
+        # this many at once: an anonymous stream of bearer strings must not fill the default
+        # thread pool that the routers' own to_thread calls share.
+        self._token_check_slots = asyncio.Semaphore(_MAX_CONCURRENT_TOKEN_CHECKS)
 
         # Validate auth mode
         if self.auth_mode not in ["bypass", "production"]:
@@ -418,7 +425,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
         oidc_subject: str | None = None
         if self.jwt_validator is not None:
             try:
-                claims = self.jwt_validator.validate_token(token)
+                async with self._token_check_slots:
+                    claims = await asyncio.to_thread(self.jwt_validator.validate_token, token)
                 if claims:
                     oidc_subject = str(claims.get("sub") or "")
                     if not oidc_subject:
@@ -433,7 +441,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
         if not claims and self.pb_token_validator:
             logger.debug("OIDC validation failed, trying PocketBase token validation")
             try:
-                claims = self.pb_token_validator.validate_token(token)
+                async with self._token_check_slots:
+                    claims = await asyncio.to_thread(self.pb_token_validator.validate_token, token)
                 if claims:
                     # Security: Reject admin tokens (_superusers collection) in production
                     # These should only be used for PocketBase admin UI, not API access

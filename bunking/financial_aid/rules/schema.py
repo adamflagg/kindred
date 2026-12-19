@@ -24,10 +24,17 @@ from typing import Annotated, Any, Final, Literal, Self, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-Money = Annotated[Decimal, Field(ge=0)]
+# Bounds for a rules document, applied where it is submitted. A figure past these cannot be priced
+# with (the calculator overflows), and one such value in an approved version failed every priced read
+# of the season. Generous for any real season.
+MAX_MONEY = Decimal(100_000_000)
+MAX_WEIGHT = Decimal(1_000)
+MAX_ITEMS = 200  # rows in any list or map of the document
+Money = Annotated[Decimal, Field(ge=0)]  # intake and calculator figures (calculator/inputs.py)
+RuleMoney = Annotated[Decimal, Field(ge=0, le=MAX_MONEY)]  # a figure the rules document sets
 Percent = Annotated[Decimal, Field(ge=0, le=100)]
 Fraction = Annotated[Decimal, Field(ge=0, le=1)]
-Weight = Annotated[Decimal, Field(ge=0)]
+Weight = Annotated[Decimal, Field(ge=0, le=MAX_WEIGHT)]
 Key = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*$", max_length=64)]
 HUNDRED = Decimal(100)
 
@@ -158,7 +165,7 @@ class IncomeTerm(RulesModel):
 
     figure: IncomeFigure
     direction: Literal["deduct", "add"]
-    threshold: Money = Decimal(0)
+    threshold: RuleMoney = Decimal(0)
     rate: Fraction = Decimal(1)
 
 
@@ -171,19 +178,19 @@ class IncomeSection(RulesModel):
     current_year_zero_fallback: Literal["blend", "prior_year_only"] = "blend"
     # Expenses above a threshold are deducted at a rate; savings above one are ADDED at a rate.
     # All three comparisons are strict (>), as the sheet's were.
-    medical_threshold: Money
+    medical_threshold: RuleMoney
     medical_rate: Fraction = Decimal(1)
-    education_threshold: Money
+    education_threshold: RuleMoney
     education_rate: Fraction = Decimal(1)
-    savings_threshold: Money
+    savings_threshold: RuleMoney
     savings_inclusion_rate: Fraction = Decimal(1)
     # Every income field is stored and shown; these switch others into the formula. None by default.
-    extra_terms: list[IncomeTerm] = Field(default_factory=list)
+    extra_terms: list[IncomeTerm] = Field(max_length=MAX_ITEMS, default_factory=list)
     # Dependents move the income (a reduction per dependent) or the tier (the equity
     # criterion that reads `dependents`), never both.
     dependents_mode: Literal["none", "income_reduction", "tier_shift"]
-    per_dependent_reduction: Money = Decimal(0)
-    floor: Money = Decimal(0)
+    per_dependent_reduction: RuleMoney = Decimal(0)
+    floor: RuleMoney = Decimal(0)
     # "deductions": the floor is tested BEFORE the per-dependent reduction (the 2026 sheet's
     # order, a latent bug). "all_reductions": tested on the final figure.
     floor_applies_after: Literal["deductions", "all_reductions"]
@@ -195,16 +202,16 @@ class IncomeSection(RulesModel):
 class TierBand(RulesModel):
     """One income band. The tier lookup uses lower bounds only; `upper` is for display."""
 
-    lower: Money
-    upper: Money | None = None
+    lower: RuleMoney
+    upper: RuleMoney | None = None
 
 
 class TiersSection(RulesModel):
-    bands: list[TierBand] = Field(min_length=1)
+    bands: list[TierBand] = Field(min_length=1, max_length=MAX_ITEMS)
     # Adjusted income above this gets none of the camp's own money: Rounds 1-3 always, and
     # named top-ups and discretionary amounts unless the decision type is `ceiling_exempt`.
     # Outside grants are unaffected (the engine never pays them; they only offset). None: no ceiling.
-    income_ceiling: Money | None = None
+    income_ceiling: RuleMoney | None = None
     # The lowest final tier: final tier = max(floor_tier, income tier - equity shift).
     floor_tier: int = Field(default=1, ge=1)
 
@@ -231,10 +238,10 @@ class EquityCriterion(RulesModel):
     field: str = Field(min_length=1)
     # Further fields, from the same source, that also satisfy this criterion; the
     # criterion is met if `field` or any of these qualifies, and counts once.
-    also_fields: list[str] = Field(default_factory=list)
+    also_fields: list[str] = Field(max_length=MAX_ITEMS, default_factory=list)
     match: Literal["equals_any", "contains_any", "at_least"]
-    values: list[str] = Field(default_factory=list)
-    min_value: Decimal | None = None
+    values: list[str] = Field(max_length=MAX_ITEMS, default_factory=list)
+    min_value: Annotated[Decimal, Field(ge=-MAX_MONEY, le=MAX_MONEY)] | None = None
     # Owner 10-06: an unchecked criterion counts for nobody and keeps its weights (flip it back on, they return).
     enabled: bool = True
 
@@ -257,9 +264,11 @@ def _without(data: Any, *keys: str) -> Any:
 
 
 class EquitySection(RulesModel):
-    criteria: list[EquityCriterion] = Field(default_factory=list)
+    criteria: list[EquityCriterion] = Field(max_length=MAX_ITEMS, default_factory=list)
     # equity class -> criterion key -> weight. A class with {} never shifts.
-    weights: dict[Key, dict[Key, Weight]] = Field(default_factory=dict)
+    weights: dict[Key, Annotated[dict[Key, Weight], Field(max_length=MAX_ITEMS)]] = Field(
+        max_length=MAX_ITEMS, default_factory=dict
+    )
     # How the summed weights become whole tiers. The 2026 sheet used ROUNDUP ("ceil").
     aggregation: Literal["ceil", "round", "floor"] = "ceil"
     max_shift: int | None = Field(default=None, ge=0)
@@ -306,8 +315,8 @@ class TierTable[TierValue: (R1Percent, TotalPercent)](RulesModel):
     """
 
     inherits: Key | None = None
-    tiers: dict[int, TierValue] = Field(default_factory=dict)
-    overrides: dict[int, TierValue] = Field(default_factory=dict)
+    tiers: dict[int, TierValue] = Field(max_length=MAX_ITEMS, default_factory=dict)
+    overrides: dict[int, TierValue] = Field(max_length=MAX_ITEMS, default_factory=dict)
 
     @model_validator(mode="after")
     def _either_tiers_or_overrides(self) -> Self:
@@ -341,8 +350,8 @@ class ProgramProfile(RulesModel):
     """
 
     label: str = Field(min_length=1)
-    session_cm_ids: list[int] = Field(default_factory=list)
-    session_types: list[str] = Field(default_factory=list)
+    session_cm_ids: list[int] = Field(max_length=MAX_ITEMS, default_factory=list)
+    session_types: list[str] = Field(max_length=MAX_ITEMS, default_factory=list)
     r1_table: Key | None = None
     equity_class: Key | None
     budget_pool: Key | None
@@ -370,8 +379,8 @@ class FamilyRate(RulesModel):
     (CampMinder bills adults and children alike; owner 10-06: the child rate removed)."""
 
     session_cm_id: int
-    standard: Money
-    infant: Money
+    standard: RuleMoney
+    infant: RuleMoney
 
     @model_validator(mode="before")
     @classmethod
@@ -385,16 +394,16 @@ def _default_override_reasons() -> list[str]:
 
 class CostSection(RulesModel):
     # CampMinder session cm_id -> this season's tuition.
-    tuition: dict[int, Money] = Field(default_factory=dict)
-    family_rates: list[FamilyRate] = Field(default_factory=list)
+    tuition: dict[int, RuleMoney] = Field(max_length=MAX_ITEMS, default_factory=dict)
+    family_rates: list[FamilyRate] = Field(max_length=MAX_ITEMS, default_factory=list)
     # LEGACY: no longer read. Infants are under 2, a constant (headcount.INFANT_UNDER_MONTHS; owner 2026-10-08). Kept so
     # every stored version still loads.
     infant_age_cutoff_months: int | None = Field(default=None, ge=0)
-    override_reasons: list[Key] = Field(default_factory=_default_override_reasons)
+    override_reasons: list[Key] = Field(max_length=MAX_ITEMS, default_factory=_default_override_reasons)
     # This season's sessions finance marked not running (spec §7.1): their live requests are on hold until the
     # session runs again or the request moves. CampMinder session ids, this season only: Start From Last Year clears
     # it, since CampMinder reuses ids across years. Stored documents without it load as [].
-    not_running_session_cm_ids: list[int] = Field(default_factory=list)
+    not_running_session_cm_ids: list[int] = Field(max_length=MAX_ITEMS, default_factory=list)
 
 
 # --- grants ---------------------------------------------------------------------------
@@ -402,7 +411,7 @@ class CostSection(RulesModel):
 
 class GrantsSection(RulesModel):
     # The program keys outside grants offset. 2026: Summer only (a staff ruling).
-    offset_programs: list[Key] = Field(default_factory=list)
+    offset_programs: list[Key] = Field(max_length=MAX_ITEMS, default_factory=list)
     # "dollar": R1 potential = R1% x cost - grants. "reduce_cost_basis": R1% x (cost - grants).
     offset_mode: Literal["dollar", "reduce_cost_basis"] = "dollar"
     # True (2026): the minimum award is paid on top of grants. False: grants may cover it.
@@ -459,8 +468,8 @@ class DecisionType(RulesModel):
     label: str = Field(min_length=1)
     kind: Literal["full_cost", "full_cost_after_aid", "top_up", "discretionary"]
     round: int = Field(ge=1, le=3)
-    amount: Money | None = None
-    extra_amount: Money = Decimal(0)
+    amount: RuleMoney | None = None
+    extra_amount: RuleMoney = Decimal(0)
     allows_appeal: bool = True
     counts_toward_budget: bool = True
     ceiling_exempt: bool = False
@@ -497,12 +506,12 @@ class TotalCap(RulesModel):
 
 
 class AwardsSection(RulesModel):
-    minimum: Money
+    minimum: RuleMoney
     minimum_when_cost_unknown: bool
     minimum_without_table: bool = True  # LEGACY: read only for a legacy program with no Round 1 table
     rounding: Literal["half_up"] = "half_up"
     ask_cap: bool = True
-    decision_types: dict[Key, DecisionType] = Field(default_factory=dict)
+    decision_types: dict[Key, DecisionType] = Field(max_length=MAX_ITEMS, default_factory=dict)
 
 
 class Round2Section(RulesModel):
@@ -517,22 +526,22 @@ class Round2Section(RulesModel):
     # whatever grants.offset_mode says; Round 1 is never clawed back. With cap_subtracts_grants also on, the cap
     # takes only grants_offset, so a late grant comes off once, after the cap.
     late_grants_lower_appeal: bool = False
-    tables: dict[Key, Round2Table] = Field(default_factory=dict)
+    tables: dict[Key, Round2Table] = Field(max_length=MAX_ITEMS, default_factory=dict)
     # program -> its Round 2 table; None means no Round 2 table (Round 2 is 0). Every
     # program open to aid must be listed. LEGACY: read only for a program without table_from_equity_class.
-    program_tables: dict[Key, Key | None] = Field(default_factory=dict)
+    program_tables: dict[Key, Key | None] = Field(max_length=MAX_ITEMS, default_factory=dict)
     total_cap: TotalCap | None = None
 
 
 class Round3Section(RulesModel):
     require_round2: bool = True
     require_statement_of_need: bool = True
-    max_amount: Money | None = None
+    max_amount: RuleMoney | None = None
     max_total_pct_of_cost: Percent | None = None
     # The most staff with casework only (the registrar) may give in Round 3 on their own; a larger
     # Round 3 amount waits for finance as "Pending approval" (D22, D79; main spec 7.2 "the
     # registrar's ceiling"). None: the season sets no limit, so every Round 3 amount waits.
-    registrar_limit: Money | None = None
+    registrar_limit: RuleMoney | None = None
 
 
 # --- budget ---------------------------------------------------------------------------
@@ -549,8 +558,8 @@ class BudgetSection(RulesModel):
     """The season's budget plan: a total and a program split (owner 10-06: no reserves, no round plan; the split is
     finance's guess at each program's need, not a cap). Edited on Rounds & budget (Edit Plan...)."""
 
-    total: Money
-    pools: dict[Key, BudgetPool] = Field(default_factory=dict)
+    total: RuleMoney
+    pools: dict[Key, BudgetPool] = Field(max_length=MAX_ITEMS, default_factory=dict)
 
     @model_validator(mode="before")
     @classmethod
@@ -598,11 +607,11 @@ class QualityCheck(RulesModel):
 
     enabled: bool = True
     severity: Literal["hold", "warn"] = "hold"
-    threshold: Decimal | None = None
+    threshold: Annotated[Decimal, Field(ge=-MAX_MONEY, le=MAX_MONEY)] | None = None
 
 
 class QualityChecksSection(RulesModel):
-    checks: dict[QualityCheckKey, QualityCheck] = Field(default_factory=dict)
+    checks: dict[QualityCheckKey, QualityCheck] = Field(max_length=MAX_ITEMS, default_factory=dict)
 
 
 # --- milestones -----------------------------------------------------------------------
@@ -636,8 +645,8 @@ class AidRules(RulesModel):
     income: IncomeSection
     tiers: TiersSection
     equity: EquitySection
-    award_tables: dict[Key, AwardTable]
-    programs: dict[Key, ProgramProfile]
+    award_tables: dict[Key, AwardTable] = Field(max_length=MAX_ITEMS)
+    programs: dict[Key, ProgramProfile] = Field(max_length=MAX_ITEMS)
     cost: CostSection
     grants: GrantsSection
     awards: AwardsSection

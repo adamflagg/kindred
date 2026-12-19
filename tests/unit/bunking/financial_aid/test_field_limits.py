@@ -42,6 +42,10 @@ LIMIT_KEYS = (
 EDGE_KEYS = {"ge", "gt", "le", "lt", "min_length", "max_length", "pattern", "strip_whitespace"}
 KEY = {"max_length": 64, "pattern": "^[a-z][a-z0-9_]*$"}
 MONEY = {"ge": 0}
+RULE_MONEY = {"ge": 0, "le": 100_000_000}  # a figure the rules document sets
+SIGNED_RULE_MONEY = {"ge": -100_000_000, "le": 100_000_000}
+WEIGHT = {"ge": 0, "le": 1_000}
+ITEMS = {"max_length": 200}  # rows in a list or map of the rules document
 PERCENT = {"ge": 0, "le": 100}
 FRACTION = {"ge": 0, "le": 1}
 NONEMPTY = {"min_length": 1}
@@ -51,21 +55,21 @@ EXPECTED_LIMITS: dict[str, dict[str, Any]] = {
     # rules/schema.py: income
     "IncomeWeights.prior_year": FRACTION,
     "IncomeWeights.current_year": FRACTION,
-    "IncomeTerm.threshold": MONEY,
+    "IncomeTerm.threshold": RULE_MONEY,
     "IncomeTerm.rate": FRACTION,
-    "IncomeSection.medical_threshold": MONEY,
+    "IncomeSection.medical_threshold": RULE_MONEY,
     "IncomeSection.medical_rate": FRACTION,
-    "IncomeSection.education_threshold": MONEY,
+    "IncomeSection.education_threshold": RULE_MONEY,
     "IncomeSection.education_rate": FRACTION,
-    "IncomeSection.savings_threshold": MONEY,
+    "IncomeSection.savings_threshold": RULE_MONEY,
     "IncomeSection.savings_inclusion_rate": FRACTION,
-    "IncomeSection.per_dependent_reduction": MONEY,
-    "IncomeSection.floor": MONEY,
+    "IncomeSection.per_dependent_reduction": RULE_MONEY,
+    "IncomeSection.floor": RULE_MONEY,
     # rules/schema.py: tiers
-    "TierBand.lower": MONEY,
-    "TierBand.upper": MONEY,
-    "TiersSection.bands": NONEMPTY,
-    "TiersSection.income_ceiling": MONEY,
+    "TierBand.lower": RULE_MONEY,
+    "TierBand.upper": RULE_MONEY,
+    "TiersSection.bands": NONEMPTY | ITEMS,
+    "TiersSection.income_ceiling": RULE_MONEY,
     "TiersSection.floor_tier": {"ge": 1},
     # rules/schema.py: equity
     "EquityCriterion.key": KEY,
@@ -73,7 +77,7 @@ EXPECTED_LIMITS: dict[str, dict[str, Any]] = {
     "EquityCriterion.field": NONEMPTY,
     "EquitySection.weights{key}": KEY,
     "EquitySection.weights[]{key}": KEY,
-    "EquitySection.weights[][]": MONEY,
+    "EquitySection.weights[][]": WEIGHT,
     "EquitySection.max_shift": {"ge": 0},
     # rules/schema.py: award tables
     "R1Percent.r1_pct": PERCENT,
@@ -87,34 +91,63 @@ EXPECTED_LIMITS: dict[str, dict[str, Any]] = {
     "ProgramProfile.equity_class": KEY,
     "ProgramProfile.budget_pool": KEY,
     "ProgramProfile.campminder_description": {"max_length": 200, "strip_whitespace": True},
-    "FamilyRate.standard": MONEY,
-    "FamilyRate.infant": MONEY,
-    "CostSection.tuition[]": MONEY,
+    "FamilyRate.standard": RULE_MONEY,
+    "FamilyRate.infant": RULE_MONEY,
+    "CostSection.tuition[]": RULE_MONEY,
     "CostSection.infant_age_cutoff_months": {"ge": 0},
     "CostSection.override_reasons[]": KEY,
     "GrantsSection.offset_programs[]": KEY,
     # rules/schema.py: awards and rounds
     "DecisionType.label": NONEMPTY,
     "DecisionType.round": {"ge": 1, "le": 3},
-    "DecisionType.amount": MONEY,
-    "DecisionType.extra_amount": MONEY,
+    "DecisionType.amount": RULE_MONEY,
+    "DecisionType.extra_amount": RULE_MONEY,
     "TotalCap.pct_of_cost": PERCENT,
-    "AwardsSection.minimum": MONEY,
+    "AwardsSection.minimum": RULE_MONEY,
     "AwardsSection.decision_types{key}": KEY,
     "Round2Section.tables{key}": KEY,
     "Round2Section.program_tables{key}": KEY,
     "Round2Section.program_tables[]": KEY,
-    "Round3Section.max_amount": MONEY,
+    "Round3Section.max_amount": RULE_MONEY,
     "Round3Section.max_total_pct_of_cost": PERCENT,
-    "Round3Section.registrar_limit": MONEY,
+    "Round3Section.registrar_limit": RULE_MONEY,
     # rules/schema.py: budget and the document
     "BudgetPool.label": NONEMPTY,
     "BudgetPool.share_pct": PERCENT,
-    "BudgetSection.total": MONEY,
+    "BudgetSection.total": RULE_MONEY,
     "BudgetSection.pools{key}": KEY,
     "AidRules.year": {"ge": 2000, "le": 2100},
     "AidRules.award_tables{key}": KEY,
     "AidRules.programs{key}": KEY,
+    # rules/schema.py: the size of the document
+    "AidRules.award_tables": ITEMS,
+    "AidRules.programs": ITEMS,
+    "AwardTable.overrides": ITEMS,
+    "AwardTable.tiers": ITEMS,
+    "AwardsSection.decision_types": ITEMS,
+    "BudgetSection.pools": ITEMS,
+    "CostSection.family_rates": ITEMS,
+    "CostSection.not_running_session_cm_ids": ITEMS,
+    "CostSection.override_reasons": ITEMS,
+    "CostSection.tuition": ITEMS,
+    "EquityCriterion.also_fields": ITEMS,
+    "EquityCriterion.values": ITEMS,
+    "EquitySection.criteria": ITEMS,
+    "EquitySection.weights": ITEMS,
+    "EquitySection.weights[]": ITEMS,
+    "GrantsSection.offset_programs": ITEMS,
+    "IncomeSection.extra_terms": ITEMS,
+    "ProgramProfile.session_cm_ids": ITEMS,
+    "ProgramProfile.session_types": ITEMS,
+    "QualityChecksSection.checks": ITEMS,
+    "Round2Section.program_tables": ITEMS,
+    "Round2Section.tables": ITEMS,
+    "Round2Table.overrides": ITEMS,
+    "Round2Table.tiers": ITEMS,
+    "TierTable.overrides": ITEMS,
+    "TierTable.tiers": ITEMS,
+    "EquityCriterion.min_value": SIGNED_RULE_MONEY,
+    "QualityCheck.threshold": SIGNED_RULE_MONEY,
     # calculator/inputs.py
     "ApplicationInputs.dependents": {"ge": 0},
     "GrantInput.amount": MONEY,
@@ -235,6 +268,8 @@ def _base_kind(annotation: Any) -> tuple[Any, str]:
             break
     if typing.get_origin(annotation) is list:
         return list[Any], "list"
+    if typing.get_origin(annotation) is dict:
+        return dict[Any, Any], "dict"
     kinds = {int: "int", Decimal: "decimal", str: "str"}
     assert annotation in kinds, f"limit on an unsupported type {annotation}: teach _base_kind about it"
     return annotation, kinds[annotation]
@@ -257,6 +292,8 @@ def _number(kind: str, value: Decimal | int) -> Decimal | int:
 
 
 def _sized(kind: str, size: int) -> Any:
+    if kind == "dict":
+        return dict.fromkeys(range(size), 0)
     return [0] * size if kind == "list" else "x" * size
 
 
