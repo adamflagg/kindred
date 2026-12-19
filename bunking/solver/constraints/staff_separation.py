@@ -3,7 +3,7 @@
 Enforces SolverRule.HARD_MNT: not_bunk_with requests from the staff_not_bunk_with
 form and the admin-UI manual channel become a HARD separation
 (bunk[requester] != bunk[target]), not a soft objective term. The single
-parent-paramount carve-out lives in _mso_protection_applies.
+parent-paramount carve-out lives in _plan_parent_paramount_yields.
 
 No impossibility predicate: cabins are not grade-hard-locked, so separation is
 essentially always feasible (a camper can land in an adjacent-grade bunk,
@@ -46,29 +46,83 @@ def _is_hard_mnt(request: DirectBunkRequest) -> bool:
         return False
 
 
-def _possible_mp_count(ctx: SolverContext, cm_id: int) -> int:
-    """Number of possible Material-Parent requests for a camper (#1664-aware)."""
-    return sum(1 for r in ctx.possible_requests.get(cm_id, []) if r.id in ctx.material_request_ids)
+def _request_order_key(request: DirectBunkRequest) -> tuple[bool, str]:
+    """Request order within one camper's wishes: the family's first pick, then request id.
 
-
-def _mso_protection_applies(ctx: SolverContext, subject_cm: int, target_cm: int) -> dict[str, Any] | None:
-    """Yield record if separating the pair would starve a parent-paramount MSO.
-
-    Looks for a Material-Parent bunk_with between {subject, target} whose requester
-    has exactly one possible MP request (this one). Either direction qualifies.
-    Returns the yield detail (protected_*) for ctx.staff_nbw_yields, or None.
+    The first pick leads because the objective already ranks it first
+    (``is_first_requested``, slot 0 of the diminishing-returns stack). The id
+    breaks ties so the order never depends on the order rows were fetched in.
     """
-    pair = {subject_cm, target_cm}
-    for requester_cm in (subject_cm, target_cm):
-        for r in ctx.possible_requests.get(requester_cm, []):
-            if r.request_type != RequestType.BUNK_WITH.value:
-                continue
-            if r.id not in ctx.material_request_ids:
-                continue
-            if {r.requester_person_cm_id, r.requested_person_cm_id} != pair:
-                continue
-            if _possible_mp_count(ctx, requester_cm) == 1:
-                return {"protected_parent_request_id": r.id, "protected_camper_cm": requester_cm}
+    return (not request.is_first_requested, request.id)
+
+
+def _plan_parent_paramount_yields(
+    ctx: SolverContext, separations: list[DirectBunkRequest]
+) -> dict[str, dict[str, Any]]:
+    """Which separations yield to parent paramount, keyed by separation request id.
+
+    One rule: if the enforced separations would block EVERY satisfiable
+    Material-Parent (family form) wish of a camper, the separation guarding
+    the camper's first blocked wish in request order (``_request_order_key``)
+    yields, so the camper keeps exactly one family wish. All other separations
+    stay enforced. A camper with a single MP wish is the 1-wish case of the
+    same rule (#1541's original carve-out).
+
+    "Blocked" means a bunk_with whose pair {camper, target} carries a separation,
+    stored on either child. A family not_bunk_with or age_preference is never
+    blocked by a separation, so either keeps the camper's wish set open (and a
+    material age_preference never sits beside a possible form bunk_with: #1664
+    suppresses it). Wishes impossible for other reasons, including a target
+    outside the solver, are already out of ``ctx.possible_requests``.
+
+    When two separations guard the same pair, both yield — one alone would
+    still keep the pair apart. Campers are visited in separation order,
+    requester before target, which keeps the old sole-wish attribution; a yield
+    only ever unblocks wishes, so one pass is enough. Returns the yield detail
+    (protected_*) for ctx.staff_nbw_yields.
+    """
+    guards: dict[frozenset[int], list[DirectBunkRequest]] = {}
+    campers: list[int] = []
+    for sep in separations:
+        if sep.requested_person_cm_id is None:
+            continue  # filtered by the caller; narrows the type
+        guards.setdefault(frozenset((sep.requester_person_cm_id, sep.requested_person_cm_id)), []).append(sep)
+        campers += [sep.requester_person_cm_id, sep.requested_person_cm_id]
+
+    plan: dict[str, dict[str, Any]] = {}
+    yielded_pairs: set[frozenset[int]] = set()
+    for camper in dict.fromkeys(campers):  # first-seen order, deduplicated
+        wishes = sorted(
+            (r for r in ctx.possible_requests.get(camper, []) if r.id in ctx.material_request_ids),
+            key=_request_order_key,
+        )
+        blocked: list[tuple[DirectBunkRequest, frozenset[int]]] = []
+        for wish in wishes:
+            pair = _separated_pair(camper, wish, guards, yielded_pairs)
+            if pair is None:
+                break  # an open wish: parent paramount can be met without a yield
+            blocked.append((wish, pair))
+        else:
+            if blocked:
+                protected, pair = blocked[0]
+                yielded_pairs.add(pair)
+                for guard in guards[pair]:
+                    plan[guard.id] = {"protected_parent_request_id": protected.id, "protected_camper_cm": camper}
+    return plan
+
+
+def _separated_pair(
+    camper: int,
+    wish: DirectBunkRequest,
+    guards: dict[frozenset[int], list[DirectBunkRequest]],
+    yielded_pairs: set[frozenset[int]],
+) -> frozenset[int] | None:
+    """The separated pair blocking this wish, or None when the wish is open."""
+    if wish.request_type != RequestType.BUNK_WITH.value or wish.requested_person_cm_id is None:
+        return None
+    pair = frozenset((camper, wish.requested_person_cm_id))
+    if pair in guards and pair not in yielded_pairs:
+        return pair
     return None
 
 
@@ -78,40 +132,43 @@ def add_staff_separation_constraints(ctx: SolverContext) -> None:
         logger.info("staff_separation constraints DISABLED via debug settings")
         return
 
+    separations = [
+        r
+        for requests in ctx.possible_requests.values()
+        for r in requests
+        if _is_hard_mnt(r)
+        and r.requested_person_cm_id is not None  # malformed — dropped pre-solve; defensive
+        and (r.requester_person_cm_id, r.requested_person_cm_id) not in ctx.staff_nbw_skip_pairs  # IIS probe
+    ]
+    yield_plan = _plan_parent_paramount_yields(ctx, separations)
+
     enforced = 0
     yielded = 0
-    for requests in ctx.possible_requests.values():
-        for r in requests:
-            if not _is_hard_mnt(r):
-                continue
-            subject_cm = r.requester_person_cm_id
-            target_cm = r.requested_person_cm_id
-            if target_cm is None:
-                continue  # malformed — dropped pre-solve; defensive
-            if (subject_cm, target_cm) in ctx.staff_nbw_skip_pairs:
-                continue  # IIS-localization probe
+    for r in separations:
+        subject_cm = r.requester_person_cm_id
+        target_cm = r.requested_person_cm_id
 
-            protection = _mso_protection_applies(ctx, subject_cm, target_cm)
-            if protection is not None:
-                ctx.staff_nbw_yields.append(
-                    {"nbw_request_id": r.id, "subject_cm": subject_cm, "target_cm": target_cm, **protection}
-                )
-                yielded += 1
-                continue
+        protection = yield_plan.get(r.id)
+        if protection is not None:
+            ctx.staff_nbw_yields.append(
+                {"nbw_request_id": r.id, "subject_cm": subject_cm, "target_cm": target_cm, **protection}
+            )
+            yielded += 1
+            continue
 
-            sat_var = get_or_create_request_sat_var(ctx, r)
-            if sat_var is None:
-                continue  # target not in roster ⇒ trivially separated
-            if ctx.break_glass:
-                # Break-glass: staff NBW becomes soft. Don't force separation;
-                # leave sat_var free so the lex objective penalizes (1 - sat_var).
-                # Record the relaxation for the post-solve compromise report.
-                ctx.break_glass_nbw_relaxed.append(
-                    {"nbw_request_id": r.id, "subject_cm": subject_cm, "target_cm": target_cm}
-                )
-            else:
-                ctx.model.Add(sat_var == 1)  # force separation
-                enforced += 1
+        sat_var = get_or_create_request_sat_var(ctx, r)
+        if sat_var is None:
+            continue  # target not in roster ⇒ trivially separated
+        if ctx.break_glass:
+            # Break-glass: staff NBW becomes soft. Don't force separation;
+            # leave sat_var free so the lex objective penalizes (1 - sat_var).
+            # Record the relaxation for the post-solve compromise report.
+            ctx.break_glass_nbw_relaxed.append(
+                {"nbw_request_id": r.id, "subject_cm": subject_cm, "target_cm": target_cm}
+            )
+        else:
+            ctx.model.Add(sat_var == 1)  # force separation
+            enforced += 1
 
     logger.info(
         f"staff_separation: enforced={enforced}, yielded(parent-paramount)={yielded}, "

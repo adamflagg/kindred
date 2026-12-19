@@ -64,6 +64,19 @@ Campers whose entire MP set is structurally impossible are surfaced via
 `mp_campers_entirely_impossible` for staff review and skipped — the
 constraint is not added for them.
 
+### Staff separations yield to keep one family wish
+
+A hard staff/manual separation (`HARD_MNT`, `constraints/staff_separation.py`)
+can block a family `bunk_with`. If separations would block **every** possible
+MP request of a camper, the MSO above would be infeasible and the whole session
+would fall into break-glass, which relaxes every separation. Instead exactly one
+wish is rescued: the camper's first blocked `bunk_with` in request order (the
+family's first pick, then request id). The separation(s) on that pair yield and
+are recorded in `staff_nbw_yields`; all other separations stay enforced. A
+camper with any open MP request (unblocked `bunk_with`, a family
+`not_bunk_with`, or an `age_preference`) gets no yield. The rule and its detail
+live in `docs/architecture/request-classification.md` § "HARD_MNT carve-outs".
+
 ### Pair-feasibility scope
 
 The pair-level predicates (`GenderImpossibility.check_pair` in

@@ -335,3 +335,51 @@ def test_break_glass_relaxation_count_logged(caplog):
     summary = [r.message for r in caplog.records if "staff_separation:" in r.message]
     assert summary, "expected a staff_separation summary log line"
     assert "relaxed(break-glass)=1" in summary[-1]
+
+
+def _three_girls_two_bunks(requests: list[DirectBunkRequest]) -> SolverContext:
+    return build_solver_context(
+        persons=[
+            create_person(cm_id=100, first_name="Emma", last_name="Johnson", gender="F", grade=5),
+            create_person(cm_id=200, first_name="Liam", last_name="Garcia", gender="F", grade=5),
+            create_person(cm_id=300, first_name="Noah", last_name="Chen", gender="F", grade=5),
+        ],
+        bunks=[create_bunk(cm_id=2001, name="G-1", gender="F"), create_bunk(cm_id=2002, name="G-2", gender="F")],
+        requests=requests,
+    )
+
+
+def test_yield_for_all_blocked_wishes_is_recorded_under_break_glass():
+    """Break-glass does not change the plan: the first blocked wish's separation is
+    still recorded as a yield, and the other separation is relaxed, not yielded."""
+    from bunking.solver.constraints.staff_separation import add_staff_separation_constraints
+
+    ctx = _three_girls_two_bunks(
+        [
+            _bunk_with("p1", 100, 200, "bunk_request_form"),
+            _bunk_with("p2", 100, 300, "bunk_request_form"),
+            _nbw("n1", 100, 200, "staff_not_bunk_with"),
+            _nbw("n2", 300, 100, "manual"),
+        ]
+    )
+    ctx.break_glass = True
+    add_staff_separation_constraints(ctx)
+    assert [y["nbw_request_id"] for y in ctx.staff_nbw_yields] == ["n1"]
+    assert ctx.staff_nbw_yields[0]["protected_parent_request_id"] == "p1"
+    assert [r["nbw_request_id"] for r in ctx.break_glass_nbw_relaxed] == ["n2"]
+
+
+def test_family_not_bunk_with_keeps_a_wish_open_so_nothing_yields():
+    """A family not-bunk-with is never blocked by a staff separation, so a camper
+    whose bunk-with is blocked still has a wish parent paramount can meet."""
+    from bunking.solver.constraints.staff_separation import add_staff_separation_constraints
+
+    ctx = _three_girls_two_bunks(
+        [
+            _bunk_with("p1", 100, 200, "bunk_request_form"),
+            _nbw("p2", 100, 300, "bunk_request_form"),
+            _nbw("n1", 100, 200, "staff_not_bunk_with"),
+        ]
+    )
+    add_staff_separation_constraints(ctx)
+    assert ctx.staff_nbw_yields == []

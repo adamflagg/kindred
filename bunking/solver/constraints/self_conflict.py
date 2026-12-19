@@ -4,9 +4,9 @@ Scope is the family's own input only. A pair where either row came from staff
 (the staff do-not-bunk-with form, an admin-UI manual entry, or AI-parsed staff
 notes — every source the registry files under the STAFF bucket) is not a
 contradiction for the family to resolve, so it is left alone here:
-``staff_separation`` enforces a staff/manual separation, or yields it to a
-parent-paramount sole bunk-with and records the yield; soft staff notes are
-weighed by the objective.
+``staff_separation`` enforces a staff/manual separation, or yields it when it
+would leave the camper no family wish to honor and records the yield; soft
+staff notes are weighed by the objective.
 """
 
 from bunking.models_v2 import DirectBunkRequest

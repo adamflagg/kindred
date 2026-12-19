@@ -128,7 +128,8 @@ def test_yield_surfaced_in_request_validation_stats(mock_config):
 # Self-conflict must not cancel a staff/manual separation. self_conflict is a
 # parent-form check: a family's bunk-with toward the same child a staff
 # separation names is not a contradiction for the family to resolve, so it is
-# left to staff_separation (enforce, or yield-and-record for a sole MP wish).
+# left to staff_separation (enforce, or yield-and-record when it would leave
+# the camper no family wish).
 # ---------------------------------------------------------------------------
 
 
@@ -224,3 +225,111 @@ def test_family_form_with_and_not_with_same_child_is_still_self_conflict(mock_co
     }
     assert flagged == {"fam_bw": "self_conflict", "fam_nbw": "self_conflict"}
     assert output.stats["request_validation"]["impossible_requests"] == 2
+
+
+# ---------------------------------------------------------------------------
+# Parent paramount, extended: when hard separations would block EVERY family
+# wish of one camper, exactly one wish's separation yields — the first wish in
+# request order (family first pick, then request id) — so the camper keeps one
+# family wish and the session never needs break-glass for it. Every other
+# separation stays enforced.
+# ---------------------------------------------------------------------------
+
+
+def _sep(req_id: str, subject: int, other: int, source: str = "staff_not_bunk_with") -> Any:
+    return make_request(req_id, requester=subject, requestee=other, request_type="not_bunk_with", source_field=source)
+
+
+def _unrelated_separation() -> list[Any]:
+    # An unrelated staff separation elsewhere; 1002's family pulls toward 1001
+    # but has a second wish, so nothing yields and break-glass would be the
+    # only way the pair ends up together.
+    return [
+        _sep("sep_x", 1001, 1002),
+        make_request("pull_x", requester=1002, requestee=1001, source_field="bunk_request_form"),
+        make_request("pull_x2", requester=1002, requestee=1003, source_field="bunk_request_form"),
+    ]
+
+
+@pytest.mark.parametrize("separation_on", ["camper", "other_children"])
+def test_every_family_wish_blocked_yields_first_wish_only(mock_config, separation_on):
+    """Emma's two family wishes (Liam, Olivia) are both blocked by staff separations.
+
+    Exactly one separation yields — the one guarding Emma's first wish in
+    request order (no first pick, so request id: Liam's) — and is recorded.
+    The separation from Olivia and the unrelated separation stay enforced; no
+    break-glass. Run with the separations stored on Emma and on the other
+    children.
+    """
+    persons, bunks = _roster()
+    if separation_on == "camper":
+        seps = [_sep("sep_l", 100, 200), _sep("sep_o", 100, 1000, source="manual")]
+    else:
+        seps = [_sep("sep_l", 200, 100), _sep("sep_o", 1000, 100, source="manual")]
+    reqs = [
+        make_request("bw_l", requester=100, requestee=200, source_field="bunk_request_form"),
+        make_request("bw_o", requester=100, requestee=1000, source_field="bunk_request_form"),
+        *seps,
+        *_unrelated_separation(),
+    ]
+    solver = DirectBunkingSolver(make_input(persons, bunks, reqs), mock_config)
+    output = solver.solve(time_limit_seconds=10)
+    assert output is not None
+
+    assert output.break_glass_used is False
+    assert solver.break_glass_nbw_relaxed == []
+    assert _impossible_ids(solver) == set()
+    rv = output.stats["request_validation"]
+    assert rv["staff_nbw_yielded_count"] == 1
+    yielded = rv["staff_nbw_yielded"][0]
+    assert yielded["nbw_request_id"] == "sep_l"
+    assert yielded["protected_parent_request_id"] == "bw_l"
+    assert yielded["protected_camper_cm"] == 100
+    bunk_of = _bunk_of(output)
+    assert bunk_of[100] == bunk_of[200], "Emma keeps her first family wish"
+    assert bunk_of[100] != bunk_of[1000], "the second separation is still enforced"
+    assert bunk_of[1001] != bunk_of[1002], "an unrelated separation is still enforced"
+
+
+def test_one_family_wish_still_open_means_nothing_yields(mock_config):
+    """Three family wishes, two blocked: the third keeps parent paramount met, so both separations hold."""
+    persons, bunks = _roster()
+    reqs = [
+        make_request("bw_l", requester=100, requestee=200, source_field="bunk_request_form"),
+        make_request("bw_o", requester=100, requestee=1000, source_field="bunk_request_form"),
+        make_request("bw_n", requester=100, requestee=1001, source_field="bunk_request_form"),
+        _sep("sep_l", 100, 200),
+        _sep("sep_o", 1000, 100, source="manual"),
+    ]
+    solver = DirectBunkingSolver(make_input(persons, bunks, reqs), mock_config)
+    output = solver.solve(time_limit_seconds=10)
+    assert output is not None
+
+    assert output.break_glass_used is False
+    assert solver.staff_nbw_yields == []
+    bunk_of = _bunk_of(output)
+    assert bunk_of[100] != bunk_of[200]
+    assert bunk_of[100] != bunk_of[1000]
+    assert bunk_of[100] == bunk_of[1001]
+
+
+@pytest.mark.parametrize("insertion", ["forward", "reversed"])
+@pytest.mark.parametrize(("first_pick", "expected_sep"), [(None, "sep_l"), ("bw_o", "sep_o")])
+def test_yield_order_is_first_pick_then_request_id(mock_config, insertion, first_pick, expected_sep):
+    """Which separation yields does not depend on row order: the family's first pick wins, else the lower request id."""
+    persons, bunks = _roster()
+    reqs = [
+        make_request("bw_l", requester=100, requestee=200, source_field="bunk_request_form"),
+        make_request("bw_o", requester=100, requestee=1000, source_field="bunk_request_form"),
+        _sep("sep_l", 100, 200),
+        _sep("sep_o", 100, 1000),
+    ]
+    reqs = [r.model_copy(update={"is_first_requested": True}) if r.id == first_pick else r for r in reqs]
+    if insertion == "reversed":
+        reqs.reverse()
+    solver = DirectBunkingSolver(make_input(persons, bunks, reqs), mock_config)
+    output = solver.solve(time_limit_seconds=10)
+    assert output is not None
+
+    assert output.break_glass_used is False
+    assert [y["nbw_request_id"] for y in solver.staff_nbw_yields] == [expected_sep]
