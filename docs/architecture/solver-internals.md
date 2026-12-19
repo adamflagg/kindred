@@ -103,7 +103,7 @@ class defines only these two):
 
 | Layer | Signature | Catches |
 |---|---|---|
-| **request** | `check_request(req, ctx)` | Malformed payload, missing target, self-contradiction (family rows only — staff-sourced rows are left to `staff_separation`) |
+| **request** | `check_request(req, ctx)` | Malformed payload, missing target, self-contradiction (family rows only — a staff/manual separation is left to `staff_separation`, other staff rows (notes, a manual bunk-with) to the objective) |
 | **pair** | `check_pair(req, ctx)` | Gender mismatch, session boundary, grade gap |
 
 `validate_impossibility(input_data, config) → ImpossibilityReport` runs all
