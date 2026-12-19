@@ -24,6 +24,15 @@ const (
 	staffAuthedRead    = `@request.auth.id != ""`
 )
 
+// staffReadRule is the list/view rule each collection carries in production, which the migration must not touch.
+// Notes are read-gated to bunking.manage (1500000189); the lodging collections are readable by any signed-in user.
+func staffReadRule(collection string) string {
+	if collection == "subject_notes" {
+		return staffBunkingManage
+	}
+	return staffAuthedRead
+}
+
 // apiOnlyCollections are written by FastAPI's service account and by nothing else.
 var apiOnlyCollections = []string{"subject_notes", "lodging_friend_groups", "lodging_friend_group_members"}
 
@@ -70,8 +79,9 @@ func newStaffWriteRulesApp(t testing.TB) *tests.TestApp {
 	if err := app.Save(users); err != nil {
 		t.Fatal(err)
 	}
-	read, write := staffAuthedRead, staffBunkingManage
+	write := staffBunkingManage
 	withRules := func(c *core.Collection) *core.Collection {
+		read := staffReadRule(c.Name)
 		c.ListRule, c.ViewRule = &read, &read
 		c.CreateRule, c.UpdateRule, c.DeleteRule = &write, &write, &write
 		if err := app.Save(c); err != nil {
@@ -281,9 +291,10 @@ func TestStaffWriteRulesDownRestoresThePreviousRules(t *testing.T) {
 				t.Errorf("%s %sRule = %v, want %q", name, label, r, staffBunkingManage)
 			}
 		}
-		readOpen := col.ListRule != nil && *col.ListRule == staffAuthedRead &&
-			col.ViewRule != nil && *col.ViewRule == staffAuthedRead
-		if !readOpen {
+		wantRead := staffReadRule(name)
+		readUnchanged := col.ListRule != nil && *col.ListRule == wantRead &&
+			col.ViewRule != nil && *col.ViewRule == wantRead
+		if !readUnchanged {
 			t.Errorf("%s read rules changed: list=%v view=%v", name, col.ListRule, col.ViewRule)
 		}
 	}

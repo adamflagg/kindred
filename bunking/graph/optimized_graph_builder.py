@@ -354,7 +354,8 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
                 query_params={"expand": "bunk"},
             )
             # Need to find the bunk record ID for the new bunk_cm_id to update the relation
-            new_bunk = self.pb.collection(BUNKS).get_first_list_item(f"cm_id = {new_bunk_cm_id}")
+            # bunks holds one row per (cm_id, year); CampMinder reuses bunk ids across seasons.
+            new_bunk = self.pb.collection(BUNKS).get_first_list_item(f"cm_id = {new_bunk_cm_id} && year = {year}")
             self.pb.collection(BUNK_ASSIGNMENTS).update(assignment.id, {"bunk": new_bunk.id})
         except Exception as e:
             logger.warning(f"Could not update database assignment: {e}")

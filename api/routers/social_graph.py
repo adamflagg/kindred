@@ -451,7 +451,9 @@ async def get_bunk_social_graph(
 
         # Get bunk details first
         try:
-            bunk = await asyncio.to_thread(pb.collection(BUNKS).get_first_list_item, f"cm_id = {bunk_cm_id}")
+            bunk = await asyncio.to_thread(
+                pb.collection(BUNKS).get_first_list_item, f"cm_id = {bunk_cm_id} && year = {year}"
+            )
             bunk_name = bunk.name
         except Exception:
             bunk_name = f"Bunk {bunk_cm_id}"
