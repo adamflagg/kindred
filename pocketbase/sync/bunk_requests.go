@@ -463,6 +463,9 @@ func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error)
 	// Delete OBRs and BRs for orphaned persons
 	totalOBRs := 0
 	totalBRs := 0
+	keptManual := 0
+	var enrolled map[int]bool
+	enrolledLoaded := false
 	for _, cmID := range orphanedIDs {
 		// Delete OBRs
 		for _, obr := range obrsByPerson[cmID] {
@@ -485,6 +488,25 @@ func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error)
 			continue
 		}
 		for _, br := range brs {
+			// A request staff made by hand outlives a missing CSV row while the
+			// camper is still enrolled this year. Once enrollment ends it goes
+			// with the rest. Enrollment is read once, on first need.
+			if isHandMadeBunkRequest(br) {
+				if !enrolledLoaded {
+					enrolledLoaded = true
+					var eerr error
+					enrolled, eerr = s.loadEnrolledPersonIDs(year)
+					if eerr != nil {
+						// Cannot prove anyone un-enrolled: keep hand-made rows this run.
+						slog.Error("Failed to read enrollment for orphan purge; keeping hand-made requests", "error", eerr)
+						s.Stats.Errors++
+					}
+				}
+				if enrolled == nil || enrolled[cmID] {
+					keptManual++
+					continue
+				}
+			}
 			if err := s.App.Delete(br); err != nil {
 				slog.Error("Failed to delete orphaned BR", "person_cm_id", cmID, "error", err)
 				s.Stats.Errors++
@@ -503,8 +525,31 @@ func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error)
 		"persons", len(orphanedIDs),
 		"obrs_deleted", totalOBRs,
 		"brs_deleted", totalBRs,
+		"hand_made_kept", keptManual,
 	)
 	return obrPersonIDs, nil
+}
+
+// loadEnrolledPersonIDs returns the person cm_ids with an active enrollment
+// (status_id = 2, the solver's "active enrolled") in any session of the year,
+// in one query. CampMinder reuses ids across years, so year is part of the
+// filter.
+func (s *BunkRequestsSync) loadEnrolledPersonIDs(year int) (map[int]bool, error) {
+	rows, err := s.App.FindRecordsByFilter(
+		"attendees",
+		liveRowsFilter(fmt.Sprintf("year = %d && status_id = 2", year)),
+		"", 0, 0,
+	)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int]bool, len(rows))
+	for _, a := range rows {
+		if id, ok := a.Get("person_id").(float64); ok && id > 0 {
+			out[int(id)] = true
+		}
+	}
+	return out, nil
 }
 
 // findZombieBRPersonIDs returns requester cm_ids that have BRs but no OBRs and are not in the CSV.

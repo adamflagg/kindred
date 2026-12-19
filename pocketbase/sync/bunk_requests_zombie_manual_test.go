@@ -104,11 +104,12 @@ func TestPurgeZombieBRs_StillDeletesMachineRows(t *testing.T) {
 	}
 }
 
-// The orphan purge (camper gone from the CSV, OBRs present) is untouched:
-// a cancelled camper loses every row, hand-made included.
+// A camper gone from the CSV and no longer enrolled loses every row,
+// hand-made included.
 func TestPurgeOrphanedRequests_StillDeletesHandMadeForCancelledCamper(t *testing.T) {
 	t.Parallel()
 	app := newZombieSweepTestApp(t)
+	addEnrollmentTable(t, app) // no enrollment row: the camper is gone
 	seedOBR(t, app, 9001, 2026)
 	seedZombieBR(t, app, 9001, 2026, "manual", []string{"manual"})
 	seedZombieBR(t, app, 9001, 2026, "bunk_request_form", []string{"bunk_request_form"})
@@ -134,5 +135,97 @@ func TestIsHandMadeBunkRequest_UnreadableSourceFieldsKeeps(t *testing.T) {
 	r.Set("source_fields", `{"not":"an array"}`)
 	if !isHandMadeBunkRequest(r) {
 		t.Error("unparseable source_fields should be kept")
+	}
+}
+
+// addEnrollmentTable adds the minimal attendees table the orphan purge
+// reads to learn who is still enrolled.
+func addEnrollmentTable(t *testing.T, app core.App) {
+	t.Helper()
+	att := core.NewBaseCollection("attendees")
+	att.Fields.Add(&core.NumberField{Name: "person_id"})
+	att.Fields.Add(&core.NumberField{Name: "year"})
+	att.Fields.Add(&core.NumberField{Name: "status_id"})
+	att.Fields.Add(&core.DateField{Name: retiredAtField})
+	if err := app.Save(att); err != nil {
+		t.Fatalf("save attendees: %v", err)
+	}
+}
+
+func seedEnrollmentRow(t *testing.T, app core.App, personID, year, statusID int) {
+	t.Helper()
+	col, err := app.FindCollectionByNameOrId("attendees")
+	if err != nil {
+		t.Fatalf("find attendees: %v", err)
+	}
+	r := core.NewRecord(col)
+	r.Set("person_id", personID)
+	r.Set("year", year)
+	r.Set("status_id", statusID)
+	if err := app.Save(r); err != nil {
+		t.Fatalf("seed attendee: %v", err)
+	}
+}
+
+func runOrphanPurge(t *testing.T, app core.App) {
+	t.Helper()
+	s := NewBunkRequestsSync(app, nil)
+	s.csvPersonIDs = map[int]bool{9002: true}
+	if _, err := s.purgeOrphanedRequests(2026); err != nil {
+		t.Fatalf("purgeOrphanedRequests: %v", err)
+	}
+}
+
+// Missing from the CSV but still enrolled this year: the hand-made request
+// stays, the machine row goes.
+func TestPurgeOrphanedRequests_KeepsHandMadeForEnrolledCamper(t *testing.T) {
+	t.Parallel()
+	app := newZombieSweepTestApp(t)
+	addEnrollmentTable(t, app)
+	seedEnrollmentRow(t, app, 9001, 2026, 2)
+	seedOBR(t, app, 9001, 2026)
+	seedZombieBR(t, app, 9001, 2026, "manual", []string{"manual"})
+	seedZombieBR(t, app, 9001, 2026, "bunk_request_form", []string{"bunk_request_form"})
+
+	runOrphanPurge(t, app)
+	if got := countBRs(t, app, "requester_id = 9001"); got != 1 {
+		t.Errorf("want only the hand-made row left, got %d", got)
+	}
+	if got := countBRs(t, app, "requester_id = 9001 && source_field = 'manual'"); got != 1 {
+		t.Errorf("surviving row is not the hand-made one")
+	}
+}
+
+// Withdrawn (status 3), enrolled only in another year, or no attendee row at
+// all: not enrolled this year, so everything goes.
+func TestPurgeOrphanedRequests_DeletesHandMadeWhenNotEnrolled(t *testing.T) {
+	t.Parallel()
+	app := newZombieSweepTestApp(t)
+	addEnrollmentTable(t, app)
+	seedEnrollmentRow(t, app, 9001, 2026, 4) // withdrawn
+	seedEnrollmentRow(t, app, 9003, 2025, 2) // enrolled, wrong year
+	for _, id := range []int{9001, 9003, 9004} {
+		seedOBR(t, app, id, 2026)
+		seedZombieBR(t, app, id, 2026, "manual", []string{"manual"})
+	}
+
+	runOrphanPurge(t, app)
+	if got := countBRs(t, app, "year = 2026"); got != 0 {
+		t.Errorf("hand-made rows of non-enrolled campers survived: %d", got)
+	}
+}
+
+// A machine-derived row is deleted even when the camper is enrolled.
+func TestPurgeOrphanedRequests_DeletesMachineRowForEnrolledCamper(t *testing.T) {
+	t.Parallel()
+	app := newZombieSweepTestApp(t)
+	addEnrollmentTable(t, app)
+	seedEnrollmentRow(t, app, 9001, 2026, 2)
+	seedOBR(t, app, 9001, 2026)
+	seedZombieBR(t, app, 9001, 2026, "bunk_request_form", []string{"bunk_request_form"})
+
+	runOrphanPurge(t, app)
+	if got := countBRs(t, app, "requester_id = 9001"); got != 0 {
+		t.Errorf("machine row survived for enrolled camper: %d", got)
 	}
 }
