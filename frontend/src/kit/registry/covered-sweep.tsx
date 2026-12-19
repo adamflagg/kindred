@@ -1997,4 +1997,4 @@ export const entries: KitEntry[] = [
   ...dateEntries,
   ...movedDateEntries,
 ]
-export const captured: readonly KitFamily[] = ['csv', 'note', 'cut', 'type', 'date']
+export const captured: readonly KitFamily[] = ['csv', 'note', 'cut', 'type', 'date', 'button']

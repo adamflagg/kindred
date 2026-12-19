@@ -238,12 +238,15 @@ describe('covered-sweep registry (kit capture 12a, 12b, 12c)', () => {
   it('declares csv and note captured', () => {
     expect(captured).toContain('csv')
     expect(captured).toContain('note')
-    expect(captured).not.toContain('button')
   })
 
-  it('declares cut and type captured (button waits for 12d)', () => {
+  it('declares cut and type captured', () => {
     expect(captured).toContain('cut')
     expect(captured).toContain('type')
+  })
+
+  it('declares button captured (12d)', () => {
+    expect(captured).toContain('button')
   })
 
   it('declares date captured', () => {
