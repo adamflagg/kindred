@@ -41,7 +41,7 @@ async def _seen_client(peer: str, xff: bytes) -> tuple[str, int] | None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("peer", ["172.20.0.5", "172.31.255.2", "192.168.16.3", "10.1.2.3"])
+@pytest.mark.parametrize("peer", ["172.20.0.5", "172.31.255.2", "192.168.16.3", "10.1.2.3", "fd00::5"])
 async def test_forwarded_address_applied_from_docker_network_peer(peer):
     assert await _seen_client(peer, b"203.0.113.7") == ("203.0.113.7", 0)
 

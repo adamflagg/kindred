@@ -61,8 +61,8 @@
 	}
 
 	# Every API proxy below sets X-Forwarded-For to the one {client_ip} resolved
-	# above (header_up replaces what the client sent). uvicorn trusts it only from
-	# Caddy's own address (FORWARDED_ALLOW_IPS), so API logs show the real client.
+	# above (header_up replaces what the client sent). uvicorn applies it only from
+	# peers in FORWARDED_ALLOW_IPS, so API logs show the real client.
 	# Health check (standard path for load balancers)
 	handle /health {
 		# The API speaks plain request/response only; never pass a connection
