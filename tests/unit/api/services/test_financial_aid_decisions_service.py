@@ -627,10 +627,11 @@ async def test_a_round_3_amount_rekeyed_after_finance_read_it_is_not_decided_uns
     assert shown == 450.0
     await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(900)), ACTOR, can_approve=False)
     events, ops = len(store.events), len(store.operations)
-    with pytest.raises(DecisionChangedError, match="^Someone else changed this; reload and try again$") as raised:
+    with pytest.raises(DecisionChangedError) as raised:
         await service.decide_round3(
-            EMMA, Round3ApprovalIn(approve=approve, amount=Decimal("450"), note="Finance, Jun 2"), "finance@example.com"
+            EMMA, Round3ApprovalIn(approve=approve, amount=Decimal(450), note="Finance, Jun 2"), "finance@example.com"
         )
+    assert str(raised.value) == "Someone else changed this; reload and try again"
     assert [(r.request_id, r.round, r.confirmed, r.decided_now) for r in raised.value.rows] == [(EMMA, 3, 450.0, 900.0)]
     assert (len(store.events), len(store.operations)) == (events, ops)
     (row,) = (await service.grid(YEAR)).rows
