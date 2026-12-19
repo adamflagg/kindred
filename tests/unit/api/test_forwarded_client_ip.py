@@ -8,6 +8,7 @@ against it, so the shipped value is what is tested.
 
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
@@ -29,8 +30,8 @@ async def _seen_client(peer: str, xff: bytes) -> tuple[str, int] | None:
     async def app(scope, receive, send):
         seen["client"] = scope["client"]
 
-    middleware = ProxyHeadersMiddleware(app, trusted_hosts=_image_allow_list())
-    scope = {
+    middleware: Any = ProxyHeadersMiddleware(app, trusted_hosts=_image_allow_list())
+    scope: Any = {
         "type": "http",
         "client": (peer, 40000),
         "headers": [(b"x-forwarded-for", xff)],
