@@ -2829,6 +2829,7 @@ export type SyncRunsRecord<Tsub_stats = unknown> = {
   error?: string
   errors_count?: number
   expanded_count?: number
+  forced?: boolean
   id: string
   lodging_prod_audit_warnings_count?: number
   prod_audit_warnings_count?: number

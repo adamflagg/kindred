@@ -320,7 +320,7 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 	// - ?session=X (session identifier - dynamically validated against camp_sessions table)
 	//              Accepts: "all", main sessions (1-4), embedded (2a, 2b, 3a, etc.), or "toc"
 	// - ?limit=N (optional limit for testing)
-	// - ?force=true (clear processed flags and reprocess)
+	// - ?force=true (clear processed flags and reprocess; administrators only, 403 otherwise)
 	// - ?source_field=X,Y (comma-separated list of fields to process)
 	// - ?debug=true (enable verbose debug logging in Python processor)
 	// - ?trace=true (enable very verbose trace logging in Python processor)
@@ -575,6 +575,19 @@ func InitializeSyncService(app *pocketbase.PocketBase, e *core.ServeEvent) error
 // handleProcessRequests is POST /api/custom/sync/process-requests: it processes
 // original_bunk_requests into bunk_requests through FastAPI, in the background.
 func handleProcessRequests(e *core.RequestEvent, scheduler *Scheduler) error {
+	// Parse optional force parameter
+	forceParam := e.Request.URL.Query().Get("force")
+	force := forceParam == boolTrueStr || forceParam == "1"
+	// A forced rebuild deletes and re-reads every answer in scope, undoing staff corrections
+	// on them, so it is an admin act: the checkbox lives behind the admin-only Sync tab, and
+	// the route must hold the same line for a direct call. e.Auth is the view-as stand-in
+	// during a preview, so previewing a non-admin role is refused here too. Checked before any
+	// other parameter so a refusal never depends on what else was sent. The CSV upload's
+	// chained run (ClearExisting, no force) is a separate door, deliberately not gated here.
+	if force && (e.Auth == nil || !e.Auth.GetBool("is_admin")) {
+		return apis.NewForbiddenError("Only an administrator can force a rebuild of bunk requests.", nil)
+	}
+
 	// The season staff are viewing (?year=, absent = the primary).
 	season, primary, seasonErr := viewedSeason(e.Request.URL.Query().Get("year"))
 	if seasonErr != nil {
@@ -610,10 +623,6 @@ func handleProcessRequests(e *core.RequestEvent, scheduler *Scheduler) error {
 		}
 	}
 
-	// Parse optional force parameter
-	forceParam := e.Request.URL.Query().Get("force")
-	force := forceParam == boolTrueStr || forceParam == "1"
-
 	// Parse optional debug parameter
 	debugParam := e.Request.URL.Query().Get("debug")
 	debug := debugParam == boolTrueStr || debugParam == "1"
@@ -639,7 +648,8 @@ func handleProcessRequests(e *core.RequestEvent, scheduler *Scheduler) error {
 
 	// Mark as running in orchestrator for frontend status tracking, filed under its season
 	orchestrator := scheduler.GetOrchestrator()
-	if err := orchestrator.markSyncRunningForYear("process_requests", processor.Year); err != nil {
+	if err := orchestrator.markSyncRunningOrigin("process_requests",
+		newBatch(triggerManual).forYear(processor.Year).forForced(force)); err != nil {
 		return e.JSON(http.StatusConflict, map[string]any{
 			"error":    err.Error(),
 			"status":   "running",

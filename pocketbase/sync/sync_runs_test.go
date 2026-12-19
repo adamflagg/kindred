@@ -101,6 +101,7 @@ func buildSyncRunsAppSchema(t *testing.T, app core.App) {
 	col.Fields.Add(&core.TextField{Name: "batch_id", Required: true, Max: 100})
 	col.Fields.Add(&core.TextField{Name: "session", Max: 100})
 	col.Fields.Add(&core.BoolField{Name: "dry_run"})
+	col.Fields.Add(&core.BoolField{Name: "forced"})
 	for _, name := range []string{
 		"created_count", "updated_count", "deleted_count", "skipped_count",
 		"errors_count", "rejected_count", "expanded_count", "already_processed_count",
