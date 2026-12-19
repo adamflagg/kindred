@@ -27,6 +27,7 @@ import { capacityFlag } from './capacityFlag'
 import { activeLeavesUnder, derivedWholeHouseSleeps } from './derivedCapacity'
 import { FIELD, LABEL } from './lodgingStyles'
 import { parseSleeps } from './sleepsValue'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 export interface UnitCapacity {
   /** A string because blank is a real value: UNKNOWN. */
@@ -126,7 +127,7 @@ export function UnitCapacityFields({
                 onClick={() => {
                   onChange({ ...value, sleeps: String(flag.derived) })
                 }}
-                className="text-primary font-medium hover:underline"
+                className={BUTTON_LOOK.primaryLinkUnitCapacityFields}
               >
                 Use suggested
               </button>

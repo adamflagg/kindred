@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { AlertFold, AlertFoldDone } from '../../../kit/CardSurface'
 import type { GapItem } from '../../../services/geoService'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 export interface NonCanonicalsPanelProps {
   grouped: GapItem[]
@@ -78,7 +79,7 @@ export function NonCanonicalsPanel({
             )}
             <button
               onClick={() => onResolve(item.name, item.gapType)}
-              className="text-forest-700 hover:text-forest-900 dark:text-forest-400 dark:hover:text-forest-200 shrink-0 text-xs font-medium transition-colors"
+              className={`${BUTTON_LOOK.forestTextXsAddCoords} shrink-0`}
             >
               Resolve
             </button>

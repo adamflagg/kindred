@@ -25,6 +25,7 @@ import { flattenUnitTree } from './unitTree'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Chip } from '../../../kit/Chip'
 import { TEXT_LOOK } from '../../../kit/textLooks'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.lodging
 
@@ -69,7 +70,7 @@ export function UnitAreaGroup({
                 group.units.map((u) => u.id)
               )
             }}
-            className="hover:bg-muted/40 focus-visible:ring-forest-500 bg-muted/20 flex w-full items-center gap-2 px-1 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className={`${BUTTON_LOOK.mutedSoftUnitAreaGroup} w-full`}
           >
             <Chevron className="text-muted-foreground h-4 w-4" aria-hidden="true" />
             {/* The roster's area headings, exactly: the unit name is what staff

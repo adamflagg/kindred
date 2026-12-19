@@ -160,7 +160,7 @@ export function SessionAttributionRow({
                   onClick={() => {
                     onOpenFamily?.(item.householdCmId)
                   }}
-                  className="text-foreground font-semibold underline-offset-2 hover:underline"
+                  className={BUTTON_LOOK.inkLink}
                 >
                   {partyLabel}
                 </button>

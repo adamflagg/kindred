@@ -36,10 +36,6 @@ type Entry = ApiPermissionRegistry['permissions'][number]
 
 const peopleLabel = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`
 
-/** The "N people" count when someone holds it (mock `.hcbtn`): opens who holds it. */
-const HOLDERS_COUNT =
-  'group text-primary hover:bg-primary/9 aria-expanded:bg-primary/14 ml-0.5 inline-flex items-center gap-0.5 rounded-md py-px pr-1 pl-[5px] text-[12.5px] leading-[18px] font-semibold whitespace-nowrap tabular-nums'
-
 /** What each permission means in plain words, where to find it, who holds it (spec M1-M8). */
 export function PermissionsTab(props: UsersPageProps) {
   const { registry } = props
@@ -257,7 +253,7 @@ function PermissionsBody({
                               aria-label="Reset to default"
                               disabled={save.isPending}
                               title="Reset to default"
-                              className="text-muted-foreground hover:text-foreground"
+                              className={BUTTON_LOOK.mutedText}
                               onClick={() => reset(m)}
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
@@ -268,7 +264,7 @@ function PermissionsBody({
                               type="button"
                               aria-label="Edit description"
                               title="Edit description"
-                              className="text-muted-foreground hover:text-foreground"
+                              className={BUTTON_LOOK.mutedText}
                               onClick={() => startEdit(m)}
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -316,7 +312,7 @@ function PermissionsBody({
                           type="button"
                           aria-expanded={holdersOf?.code === code}
                           title={`${holdersOf?.code === code ? 'Hide' : 'Show'} who holds it`}
-                          className={HOLDERS_COUNT}
+                          className={`${BUTTON_LOOK.holdersCount} ml-0.5`}
                           onClick={(e) => {
                             const anchor = e.currentTarget
                             setHoldersOf((was) => (was?.code === code ? null : { code, anchor }))

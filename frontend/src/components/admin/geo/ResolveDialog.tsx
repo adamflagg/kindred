@@ -309,7 +309,7 @@ export function ResolveDialog({
           {/* Save selected + Create new */}
           <div className="border-border flex items-center justify-between border-t pt-3">
             <button
-              className="text-forest-700 hover:text-forest-900 dark:text-forest-400 dark:hover:text-forest-200 flex items-center gap-2 text-sm font-medium transition-colors"
+              className={BUTTON_LOOK.forestTextSm}
               onClick={() => {
                 setShowCreateForm(true)
                 setNewCanonicalName(gapName)

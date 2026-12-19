@@ -89,7 +89,7 @@ export function BedInventoryEditor({ beds, onChange }: BedInventoryEditorProps) 
             onClick={() => {
               setCount(bed.type, 0)
             }}
-            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-full p-1 transition-colors"
+            className={BUTTON_LOOK.mutedIconXs}
           >
             <X className="h-3.5 w-3.5" />
           </button>
