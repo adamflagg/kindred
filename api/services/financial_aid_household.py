@@ -54,6 +54,8 @@ it reads as cancelled and asks for a reason instead of turning unmatched.
 
 from __future__ import annotations
 
+import json
+import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
@@ -84,6 +86,8 @@ from api.services.financial_aid_session_resolver import (
 )
 from bunking.financial_aid.rules.schema import YES_NO_ANSWER_FIELDS
 
+logger = logging.getLogger(__name__)
+
 INCOME_FIELDS: Final = ("total_gross_income", "expected_gross_income", "total_adjusted_income", "income_confirmed")
 # LIVE QUESTIONS ONLY (owner ruling 2026-09-27): `total_exemptions`, `retirement_accounts`,
 # `student_debt` and `other_support_amount` were 0 in 2025 and 2026 alike -- dropped from
@@ -105,6 +109,13 @@ TEXT_FIELDS: Final = (
     "special_circumstances",
     "other_support_expectations",
 )
+# One text answer's share of the stored answers JSON, in JSON-encoded bytes (every non-ASCII
+# character counted at its \\uXXXX escape, the widest way the writer can encode it). Two text fields
+# plus the figures stay well under the 100,000-byte limit of aid_applications.answers and
+# aid_requests.answers, whatever a household typed: one family's text can never fail the
+# season's batch. Ordinary text (tens of thousands of characters) is never touched.
+TEXT_ANSWER_MAX_ENCODED_BYTES: Final = 40000
+
 HOUSEHOLD_ANSWER_FIELDS: Final = (*INCOME_FIELDS, *NUMBER_FIELDS, *BOOL_FIELDS, *TEXT_FIELDS)
 
 # IN-FORM-ONLY = A (owner 2026-10-28): from this season a registration ask with no aid form makes no adult-weekend
@@ -116,6 +127,19 @@ _PERSON_PROGRAMS: Final = (
     (PROGRAM_SUMMER, "summer_program", "summer_amount_requested"),
     (PROGRAM_BMITZVAH, "tbm_program", "tbm_amount_requested"),
 )
+
+
+def clip_to_encoded_bytes(text: str, budget: int = TEXT_ANSWER_MAX_ENCODED_BYTES) -> str:
+    """`text` cut at the last character that keeps its JSON-encoded size within `budget` bytes."""
+    if len(text) * 12 <= budget:  # even all surrogate pairs fit
+        return text
+    used = 0
+    for index, char in enumerate(text):
+        used += len(json.dumps(char, ensure_ascii=True)) - 2  # the two quotes
+        if used > budget:
+            logger.warning("A household text answer was cut to fit its stored size: %d characters kept", index)
+            return text[:index].rstrip()
+    return text
 
 
 def _number(row: FaRow, name: str) -> float:
@@ -173,7 +197,7 @@ def choose_household_answers(rows: Sequence[FaRow]) -> tuple[dict[str, Any], tup
         answers[name] = any(bool(row.answers.get(name)) for row in ordered)
     for name in TEXT_FIELDS:
         texts = (str(row.answers.get(name) or "").strip() for row in ordered)
-        answers[name] = "\n\n".join(dict.fromkeys(text for text in texts if text))
+        answers[name] = clip_to_encoded_bytes("\n\n".join(dict.fromkeys(text for text in texts if text)))
     flags: list[Flag] = []
     if income:
         flags.append(Flag("income_conflict", {"fields": income}))

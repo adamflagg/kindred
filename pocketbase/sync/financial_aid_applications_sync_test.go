@@ -466,3 +466,40 @@ func TestFAMapFieldRoutesEachAskToItsOwnProgram(t *testing.T) {
 			fa.interestExpressed, fa.camperInterestExpressed, fa.adultWeekendInterestExpressed)
 	}
 }
+
+// A figure no household has (non-finite, or past any real income) reads as unparsed (0), as text
+// that is not a number does: one absurd answer must never reach the stored income.
+func TestParseNumberValueAbsurdFiguresReadAsUnparsed(t *testing.T) {
+	t.Parallel()
+	absurd := []string{
+		strings.Repeat("9", 307), strings.Repeat("9", 30), "1e29", "$" + strings.Repeat("9", 40), "Inf", "NaN",
+	}
+	for _, typed := range absurd {
+		if got := parseNumberValue(typed); got != 0 {
+			t.Errorf("parseNumberValue(%.20q) = %v, want 0", typed, got)
+		}
+	}
+	if got := parseNumberValue("$85,000.50"); got != 85000.5 {
+		t.Errorf("a normal figure read as %v", got)
+	}
+}
+
+// An absurd income figure is not a reported one. parseNumberValue stores it as 0, so marking it
+// reported would turn one typo into a reported income of $0, the figure that prices for the most aid.
+func TestNoteReportedIncomeIgnoresAbsurdFigures(t *testing.T) {
+	t.Parallel()
+	for _, typed := range []string{strings.Repeat("9", 30), "1e13", "-1e13", "Inf", "NaN", "$" + strings.Repeat("9", 40)} {
+		var fa faApplicationData
+		fa.noteReportedIncome("FA-Total Gross Pre-Tax Income", typed)
+		if fa.reportedIncome["total_gross_income"] {
+			t.Errorf("noteReportedIncome(%.20q) marked the income reported", typed)
+		}
+	}
+	for _, typed := range []string{"0", "$85,000.50"} {
+		var fa faApplicationData
+		fa.noteReportedIncome("FA-Total Gross Pre-Tax Income", typed)
+		if !fa.reportedIncome["total_gross_income"] {
+			t.Errorf("noteReportedIncome(%q) did not mark the income reported", typed)
+		}
+	}
+}

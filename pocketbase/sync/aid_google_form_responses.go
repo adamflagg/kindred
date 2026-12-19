@@ -223,6 +223,7 @@ type aidFormPull struct {
 	roster    *aidFormRoster
 	rows      []*aidFormRow
 	refused   string // the guard's refusal, "" when deletes are allowed
+	unsaved   int    // rows the collection refused this pull: skipped and counted, never fatal
 	problems  []string
 	responses int
 }
@@ -971,7 +972,12 @@ func (s *AidGoogleFormResponsesSync) writeRows(p *aidFormPull) error {
 			return nil
 		})
 		if err != nil {
-			return fmt.Errorf("writing response row %s: %w", row.responseID, err)
+			// One response's data must not stop the pull for every response after it: skip the
+			// row, count it, say so in the pull status, and carry on with the rest.
+			slog.Warn("Adult aid form pull: a response row was not saved and was skipped",
+				"year", p.year, "response", row.responseID, "error", err)
+			s.Stats.Errors++
+			p.unsaved++
 		}
 	}
 	return nil
@@ -1051,6 +1057,13 @@ func aidFormPullStatus(p *aidFormPull) string {
 					label, c.StartDate, c.WeekendSessionCMID, c.SessionStartDate))
 			}
 		}
+	}
+	if p.unsaved > 0 {
+		noun := "responses"
+		if p.unsaved == 1 {
+			noun = "response"
+		}
+		parts = append(parts, fmt.Sprintf("%d %s not saved", p.unsaved, noun))
 	}
 	parts = append(parts, p.problems...)
 	return strings.Join(parts, " · ")

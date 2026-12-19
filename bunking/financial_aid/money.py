@@ -8,21 +8,32 @@ exactly .50 over an even dollar -- 59 rows of the 2026 sheet do.
 
 from __future__ import annotations
 
-from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
+from decimal import ROUND_FLOOR, ROUND_HALF_UP, Context, Decimal, DefaultContext
+
+# Digits beyond the integer part of a figure; any spare amount quantizes the same, so it is not a tested value.
+_SPARE_DIGITS = 3  # pragma: no mutate  # spare digits change no result
 
 ZERO = Decimal(0)
 ONE = Decimal(1)
 HUNDRED = Decimal(100)
 
 
+def _whole(value: Decimal) -> Context:
+    """A context wide enough to quantize `value` to a whole dollar. At the default 28 digits a
+    figure of 1e28 or more raises InvalidOperation, and one such figure typed by one family
+    would fail every priced read of the season."""
+    # A NaN or infinity reports adjusted() == 0, so it gets the default digits with no special case.
+    return Context(prec=max(DefaultContext.prec, value.adjusted() + _SPARE_DIGITS))
+
+
 def round_dollars(value: Decimal) -> Decimal:
     """Round to whole dollars, half away from zero."""
-    return value.quantize(ONE, rounding=ROUND_HALF_UP)
+    return value.quantize(ONE, rounding=ROUND_HALF_UP, context=_whole(value))
 
 
 def floor_dollars(value: Decimal) -> Decimal:
     """Whole dollars, never rounding up. For caps that must not be exceeded."""
-    return value.quantize(ONE, rounding=ROUND_FLOOR)
+    return value.quantize(ONE, rounding=ROUND_FLOOR, context=_whole(value))
 
 
 def pct_of(pct: Decimal, amount: Decimal) -> Decimal:

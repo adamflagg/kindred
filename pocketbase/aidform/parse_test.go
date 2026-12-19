@@ -1,6 +1,9 @@
 package aidform
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // The §7 table of the adult-aid form design, as real-shaped strings (fictional,
 // never real answers). GF-5 = A: a hedged figure reads as its number, flagged.
@@ -172,5 +175,50 @@ func TestNormalizeDate(t *testing.T) {
 		if got := NormalizeDate(tc.typed); got != tc.want {
 			t.Errorf("NormalizeDate(%q) = %q, want %q", tc.typed, got, tc.want)
 		}
+	}
+}
+
+// An absurd figure is a typo, not an income: unknown with a note, never a reported number (and
+// never +Inf, which the number column refuses and which would stop the pull for every later row).
+func TestParseFigureAbsurdFiguresAreUnknown(t *testing.T) {
+	t.Parallel()
+	for name, typed := range map[string]string{
+		"307 digits":    strings.Repeat("9", 307),
+		"30 digits":     strings.Repeat("9", 30),
+		"dollars":       "$" + strings.Repeat("9", 30),
+		"huge with k":   strings.Repeat("9", 20) + "k",
+		"just too many": "1,000,000,000,001",
+	} {
+		fig := ParseFigure(typed, FigureRequired)
+		if fig.Known || fig.Reported || fig.Value != 0 || fig.Note == "" {
+			t.Errorf("%s: got %+v, want unknown with a note", name, fig)
+		}
+	}
+	if fig := ParseFigure("$250,000,000", FigureRequired); !fig.Known || fig.Value != 250_000_000 {
+		t.Errorf("a large but possible figure must still read: %+v", fig)
+	}
+}
+
+// A hedged figure's note quotes what was typed, so the quote is capped.
+func TestParseFigureHedgedNoteQuotesAtMostALimit(t *testing.T) {
+	t.Parallel()
+	fig := ParseFigure("about 0"+strings.Repeat("0", 100000)+"1", FigureRequired)
+	if !fig.Known || fig.Value != 1 {
+		t.Fatalf("got %+v, want 1 read", fig)
+	}
+	if n := len([]rune(fig.Note)); n > 1000 {
+		t.Errorf("note is %d characters", n)
+	}
+}
+
+// A monthly housing figure is multiplied by 12, so the limit applies to the yearly figure it becomes.
+func TestParseFigureMonthlyHousingPastTheLimitWhenAnnualIsUnknown(t *testing.T) {
+	t.Parallel()
+	fig := ParseFigure("999,999,999,999 per month", FigureOptionalHousing)
+	if fig.Known || fig.Reported || fig.Value != 0 || fig.Note == "" {
+		t.Errorf("got %+v, want unknown with a note", fig)
+	}
+	if fig := ParseFigure("2,000 per month", FigureOptionalHousing); !fig.Known || fig.Value != 24000 {
+		t.Errorf("a possible monthly figure must still read: %+v", fig)
 	}
 }

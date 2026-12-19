@@ -1,6 +1,7 @@
 """Whole-dollar money arithmetic. Half-up is the point: banker's rounding under-awards $1."""
 
-from decimal import ROUND_HALF_EVEN, Decimal
+from collections.abc import Callable
+from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 
 import pytest
 
@@ -44,3 +45,18 @@ def test_zero_if_blank_is_for_figures_where_blank_means_none() -> None:
     # goes through this helper -- an absent income figure is unknown, not 0 (C1).
     assert zero_if_blank(None) == Decimal(0)
     assert zero_if_blank(Decimal(3)) == Decimal(3)
+
+
+@pytest.mark.parametrize("digits", [28, 30, 100, 300])
+def test_rounding_survives_an_absurdly_large_figure(digits: int) -> None:
+    huge = Decimal(10) ** digits
+    assert round_dollars(huge) == huge
+    assert floor_dollars(huge) == huge
+
+
+@pytest.mark.parametrize("helper", [round_dollars, floor_dollars])
+def test_a_figure_that_is_not_a_finite_number_is_not_widened(helper: Callable[[Decimal], Decimal]) -> None:
+    # NaN passes through; an infinity cannot become a whole dollar. Neither gets a wider context.
+    assert helper(Decimal("NaN")).is_nan()
+    with pytest.raises(InvalidOperation):
+        helper(Decimal("Infinity"))
