@@ -14,6 +14,7 @@ import { Chip } from '../../kit/Chip'
 import type { ChipTone } from '../../kit/chipLooks'
 import { EmptyPanel, LoadingBlock, Spinner } from '../../kit/States'
 import { Card } from '../../kit/CardSurface'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 /** Tone per source field; a field with no entry draws no colour (as before). */
 const LIST_SOURCE_TONE: Partial<Record<string, ChipTone>> = {
@@ -132,11 +133,7 @@ export function ParseAnalysisList({
               <button
                 onClick={() => onReparse(item)}
                 disabled={isReparsing}
-                className={`flex-shrink-0 rounded-lg p-2 transition-all duration-200 ${
-                  isReparsing
-                    ? 'bg-forest-100 dark:bg-forest-900/30'
-                    : 'bg-bark-100 dark:bg-bark-700 hover:bg-forest-100 dark:hover:bg-forest-900/30 opacity-0 group-hover:opacity-100'
-                } `}
+                className={`${isReparsing ? BUTTON_LOOK.reparseBusy : BUTTON_LOOK.reparseIdle} flex-shrink-0`}
                 title="Reparse this request"
               >
                 {isReparsing ? (

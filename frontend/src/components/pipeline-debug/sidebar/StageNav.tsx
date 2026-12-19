@@ -4,6 +4,7 @@ import type { TraceData, PipelineStage, PipelinePhase, StageGroup } from '../typ
 import { STAGE_GROUPS, STAGE_TO_PHASE } from '../types'
 import { STAGE_LABELS } from '../phaseDescriptions'
 import { deriveStageStatus, type StageStatus } from './stageStatus'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 interface StageNavProps {
   traceData: TraceData
@@ -84,7 +85,7 @@ export function StageNav({ traceData, selectedStage, onStageSelect, stalePhases 
           <div key={group.id}>
             <button
               onClick={() => toggleGroup(group.id)}
-              className="flex w-full items-center gap-1 py-1 text-left"
+              className={`${BUTTON_LOOK.foldRowXs} w-full`}
             >
               {isCollapsed ? (
                 <ChevronRight className="text-muted-foreground h-3 w-3" />

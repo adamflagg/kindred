@@ -202,15 +202,11 @@ export function SolverFiltersBar({
         <button
           type="button"
           onClick={() => setShowPicker((v) => !v)}
-          className="rounded border border-gray-200 bg-white px-2.5 py-1.5 text-xs text-gray-700 hover:text-gray-900"
+          className={BUTTON_LOOK.grayOutlineXsSolverFilters}
         >
           ⚙ Columns ({visibleColumns.length}/{ALL_COLUMNS.length})
         </button>
-        <button
-          type="button"
-          onClick={onExport}
-          className="rounded border border-gray-200 bg-white px-2.5 py-1.5 text-xs text-gray-700 hover:text-gray-900"
-        >
+        <button type="button" onClick={onExport} className={BUTTON_LOOK.grayOutlineXsSolverFilters}>
           ⤓ Export JSON
         </button>
         {showPicker ? (
@@ -219,7 +215,7 @@ export function SolverFiltersBar({
             <div className="mb-3 flex gap-1.5">
               <button
                 onClick={() => onColumnsChange(COMPACT_COLUMNS)}
-                className="rounded bg-gray-100 px-2 py-1 text-xs hover:bg-gray-200"
+                className={BUTTON_LOOK.grayFillXs}
               >
                 Compact
               </button>
@@ -231,7 +227,7 @@ export function SolverFiltersBar({
               </button>
               <button
                 onClick={() => onColumnsChange(ALL_COLUMNS_KEYS)}
-                className="rounded bg-gray-100 px-2 py-1 text-xs hover:bg-gray-200"
+                className={BUTTON_LOOK.grayFillXs}
               >
                 All
               </button>

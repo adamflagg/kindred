@@ -143,7 +143,7 @@ export function RequestContext({
           {onViewAllTraces && (
             <button
               onClick={() => onViewAllTraces(requester_info.cm_id)}
-              className="text-primary hover:text-primary/80 inline-flex items-center gap-1 text-xs font-medium transition-colors"
+              className={BUTTON_LOOK.primaryTextXsRequestContext}
             >
               <History className="h-3 w-3" />
               View all traces
@@ -153,7 +153,7 @@ export function RequestContext({
             <button
               onClick={() => setShowReprocessConfirm(true)}
               disabled={isReprocessing}
-              className="inline-flex items-center gap-1 text-xs font-medium text-amber-600 transition-colors hover:text-amber-700 disabled:opacity-50 dark:text-amber-400 dark:hover:text-amber-300"
+              className={BUTTON_LOOK.amberTextXsRequestContext}
             >
               <Spinner icon="rotate" size="3" spinning={Boolean(isReprocessing)} />
               {isReprocessing ? 'Reprocessing...' : 'Reprocess from source'}
@@ -178,7 +178,7 @@ export function RequestContext({
           <div className="flex justify-end gap-2">
             <button
               onClick={() => setShowReprocessConfirm(false)}
-              className="text-muted-foreground hover:bg-muted rounded-md px-3 py-1.5 text-xs font-medium"
+              className={BUTTON_LOOK.mutedTextXsRequestContext}
             >
               Cancel
             </button>

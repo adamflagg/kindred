@@ -12,6 +12,7 @@
  */
 
 import { Play, FastForward } from 'lucide-react'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 export interface ActionButtonsProps {
   onRerunPhase: () => void
@@ -29,7 +30,7 @@ export function ActionButtons({
       <button
         onClick={onRerunPhase}
         disabled={isRunning}
-        className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100 disabled:opacity-50 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50"
+        className={BUTTON_LOOK.blueFillSm}
         aria-label="Rerun this phase"
       >
         <Play className="h-3.5 w-3.5" />
@@ -39,7 +40,7 @@ export function ActionButtons({
       <button
         onClick={onRunFromHere}
         disabled={isRunning}
-        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-700 transition-colors hover:bg-amber-100 disabled:opacity-50 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/50"
+        className={BUTTON_LOOK.amberFillSm}
         aria-label="Run From Here"
       >
         <FastForward className="h-3.5 w-3.5" />
