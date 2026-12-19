@@ -463,6 +463,8 @@ func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error)
 	// Delete OBRs and BRs for orphaned persons
 	totalOBRs := 0
 	totalBRs := 0
+	keptManual := 0
+	enrolled := s.newEnrolledThisYear(year)
 	for _, cmID := range orphanedIDs {
 		// Delete OBRs
 		for _, obr := range obrsByPerson[cmID] {
@@ -485,6 +487,10 @@ func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error)
 			continue
 		}
 		for _, br := range brs {
+			if enrolled.keepsHandMade(br, cmID) {
+				keptManual++
+				continue
+			}
 			if err := s.App.Delete(br); err != nil {
 				slog.Error("Failed to delete orphaned BR", "person_cm_id", cmID, "error", err)
 				s.Stats.Errors++
@@ -503,8 +509,69 @@ func (s *BunkRequestsSync) purgeOrphanedRequests(year int) (map[int]bool, error)
 		"persons", len(orphanedIDs),
 		"obrs_deleted", totalOBRs,
 		"brs_deleted", totalBRs,
+		"hand_made_kept", keptManual,
 	)
 	return obrPersonIDs, nil
+}
+
+// enrolledThisYear is the one retention rule both request sweeps share: a
+// request staff made by hand is kept only while its camper has an active
+// enrollment (status_id = 2, the solver's "active enrolled") in any session of
+// the year, and is swept with the rest once they do not. A camper's absence
+// from the CSV says nothing about a hand-made request, enrollment does.
+//
+// Enrollment is read lazily, in one batch query, the first time a hand-made
+// row is met. CampMinder reuses ids across years, so year is in the filter. If
+// the read fails, every hand-made row is kept for the run (an unreadable
+// roster cannot prove anyone un-enrolled) and the error is counted.
+type enrolledThisYear struct {
+	s      *BunkRequestsSync
+	year   int
+	loaded bool
+	ids    map[int]bool // nil after a failed read
+}
+
+func (s *BunkRequestsSync) newEnrolledThisYear(year int) *enrolledThisYear {
+	return &enrolledThisYear{s: s, year: year}
+}
+
+// keepsHandMade reports whether br is a hand-made request that must survive
+// the sweep because its requester is enrolled this year.
+func (e *enrolledThisYear) keepsHandMade(br *core.Record, cmID int) bool {
+	if !isHandMadeBunkRequest(br) {
+		return false
+	}
+	if !e.loaded {
+		e.loaded = true
+		ids, err := e.s.loadEnrolledPersonIDs(e.year)
+		if err != nil {
+			slog.Error("Failed to read enrollment for request sweep; keeping hand-made requests", "error", err)
+			e.s.Stats.Errors++
+		} else {
+			e.ids = ids
+		}
+	}
+	return e.ids == nil || e.ids[cmID]
+}
+
+// loadEnrolledPersonIDs returns the person cm_ids with status_id = 2 in the
+// year, in one query.
+func (s *BunkRequestsSync) loadEnrolledPersonIDs(year int) (map[int]bool, error) {
+	rows, err := s.App.FindRecordsByFilter(
+		"attendees",
+		liveRowsFilter(fmt.Sprintf("year = %d && status_id = 2", year)),
+		"", 0, 0,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("querying enrolled attendees for request sweep: %w", err)
+	}
+	out := make(map[int]bool, len(rows))
+	for _, a := range rows {
+		if id, ok := a.Get("person_id").(float64); ok && id > 0 {
+			out[int(id)] = true
+		}
+	}
+	return out, nil
 }
 
 // findZombieBRPersonIDs returns requester cm_ids that have BRs but no OBRs and are not in the CSV.
@@ -527,7 +594,8 @@ func findZombieBRPersonIDs(csvPersonIDs, obrPersonIDs map[int]bool, brRequesterI
 
 // purgeZombieBRs deletes BRs whose requesters have no OBRs and are not in the CSV.
 // This runs AFTER the OBR-based purge to catch BRs that survived because their OBRs
-// were already deleted in a prior purge cycle.
+// were already deleted in a prior purge cycle. Requests staff made by hand are kept
+// while the camper is enrolled this year (see enrolledThisYear).
 func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) error {
 	// Query all BR requester_ids for this year
 	brs, err := s.App.FindRecordsByFilter(
@@ -560,24 +628,66 @@ func (s *BunkRequestsSync) purgeZombieBRs(year int, obrPersonIDs map[int]bool) e
 	}
 
 	totalBRs := 0
+	keptManual := 0
+	purgedPersons := 0
+	enrolled := s.newEnrolledThisYear(year)
 	for _, cmID := range zombieIDs {
+		deletedForPerson := 0
 		for _, br := range brsByRequester[cmID] {
+			if enrolled.keepsHandMade(br, cmID) {
+				keptManual++
+				continue
+			}
 			if err := s.App.Delete(br); err != nil {
 				slog.Error("Failed to delete zombie BR", "requester_cm_id", cmID, "error", err)
 				s.Stats.Errors++
 				continue
 			}
 			totalBRs++
+			deletedForPerson++
+		}
+		if deletedForPerson > 0 {
+			purgedPersons++
 		}
 	}
 
 	s.Stats.Deleted += totalBRs
 
 	slog.Info("Purged zombie BRs (requesters with no OBRs, not in CSV)",
-		"persons", len(zombieIDs),
+		"persons", purgedPersons,
 		"brs_deleted", totalBRs,
+		"hand_made_kept", keptManual,
 	)
 	return nil
+}
+
+// manualSourceField is the source_field the request-review UI's create modal
+// (CreateRequestModal) writes for a request staff entered by hand. It mirrors
+// SourceField.MANUAL in the Python pipeline.
+const manualSourceField = "manual"
+
+// isHandMadeBunkRequest reports whether a bunk_requests row is, or absorbed, a
+// request staff made by hand. source_field is "manual" for a hand-made row, and
+// a merged row lists every contributing channel in source_fields, so a merge
+// that swallowed a hand-made request still counts. staff_touched is NOT used:
+// it also flips when staff merely edit an AI-derived row, which is not a
+// hand-made request.
+func isHandMadeBunkRequest(br *core.Record) bool {
+	if br.GetString("source_field") == manualSourceField {
+		return true
+	}
+	var fields []string
+	if err := br.UnmarshalJSONField("source_fields", &fields); err != nil {
+		// An unreadable value cannot prove the row machine-made; keep it rather
+		// than delete possible staff work.
+		return true
+	}
+	for _, f := range fields {
+		if f == manualSourceField {
+			return true
+		}
+	}
+	return false
 }
 
 // getColumn safely retrieves a column value by name
