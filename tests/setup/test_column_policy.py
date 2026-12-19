@@ -90,7 +90,7 @@ def _make_people_db(path: Path) -> None:
 
 def _count(conn: sqlite3.Connection, table: str) -> int:
     (n,) = conn.execute(f"SELECT count(*) FROM [{table}]").fetchone()
-    return n
+    return int(n)
 
 
 # ---------------------------------------------------------------------------
