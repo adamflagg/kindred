@@ -324,11 +324,16 @@ class SecureSanitizer:
             SecureProcessResult with all security information
         """
         # First detect injection patterns in the original text, cut to the length limit
-        # (what is past it is never sent on, and the scan cost follows the length)
+        # (the scan cost follows the length)
         detection = self.detector.detect(text[: self.sanitizer.max_length] if text else text)
 
         # Then sanitize the text
         sanitization = self.sanitizer.sanitize(text)
+
+        # Sanitizing strips control and format characters and collapses runs of spaces, so the
+        # text sent on can hold what lay past the raw window above. Scan what is sent too.
+        if not detection.is_suspicious:
+            detection = self.detector.detect(sanitization.sanitized_text)
 
         return SecureProcessResult(
             sanitized_text=sanitization.sanitized_text,

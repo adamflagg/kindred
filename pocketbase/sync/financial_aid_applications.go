@@ -1028,7 +1028,9 @@ func (app *faApplicationData) noteReportedIncome(fieldName, value string) {
 	if clean == "" {
 		return
 	}
-	if _, err := strconv.ParseFloat(clean, 64); err != nil {
+	// An absurd figure is stored as 0 (parseNumberValue), so it is not a reported one: marked
+	// reported, one typo would read as a reported income of $0.
+	if num, err := strconv.ParseFloat(clean, 64); err != nil || !plausibleFigure(num) {
 		return
 	}
 	if app.reportedIncome == nil {
@@ -1085,10 +1087,16 @@ func parseNumberValue(value string) float64 {
 	// Text that is not a number reads as 0 (unparsed), and so does a figure no household has: a
 	// non-finite value or one past aidform.MaxFigure is a typo, and stored it would fail every
 	// priced read of the season. Counts are bounded again by their own limits (boundedCount).
-	if err != nil || math.IsNaN(num) || math.IsInf(num, 0) || num > aidform.MaxFigure || num < -aidform.MaxFigure {
+	if err != nil || !plausibleFigure(num) {
 		return 0
 	}
 	return num
+}
+
+// plausibleFigure is false for a figure no household has: non-finite, or past aidform.MaxFigure.
+// parseNumberValue and noteReportedIncome share it, so a figure stored as 0 is never reported.
+func plausibleFigure(num float64) bool {
+	return !math.IsNaN(num) && !math.IsInf(num, 0) && math.Abs(num) <= aidform.MaxFigure
 }
 
 // upsertApplications creates or updates application records. existingMap is preloaded by the
