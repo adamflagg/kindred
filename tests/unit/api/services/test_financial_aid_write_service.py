@@ -7,6 +7,7 @@ batch call is faked."""
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
@@ -20,6 +21,7 @@ from api.schemas.financial_aid import (
     OverrideBulkLoad,
     OverrideRow,
 )
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_ledger_service import FinancialAidValidationError
 from api.services.financial_aid_write_service import FinancialAidWriteService
 from bunking.financial_aid.change_log import CONFLICT_MESSAGE, AidWrite, AidWriteConflictError, commit_aid_writes
@@ -262,6 +264,30 @@ def _existing_override(**kw: Any) -> SimpleNamespace:
     }
     base.update(kw)
     return SimpleNamespace(**base)
+
+
+@pytest.mark.asyncio
+async def test_load_overrides_reads_nothing_while_another_holds_the_seasons_lock() -> None:
+    """A bulk load reads the season's override rows and commits their updates under the season's lock, with To place's
+    placements and reclassifications of the same rows: it reads nothing while another holds it."""
+    repo = _override_repo()
+    service, spy = _service(repo)
+    lock = season_lock(2026)
+    await lock.acquire()
+    body = OverrideBulkLoad(
+        year=2026,
+        source="sheet_2026_match",
+        reason="Reviewed 2026 attribution",
+        rows=[OverrideRow(transaction_cm_id=9001, attributed_person_cm_id=1002, attributed_session_cm_id=21)],
+    )
+    task = asyncio.create_task(service.load_overrides(body, ACTOR))
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert repo.fetch_overrides.await_count == 0
+    lock.release()
+    got = await task
+    assert got.created == 1
+    assert not lock.locked()
 
 
 @pytest.mark.asyncio

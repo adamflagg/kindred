@@ -66,6 +66,7 @@ from api.services.financial_aid_decisions_service import (
     Season,
 )
 from api.services.financial_aid_grants_register import Placement
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import STATUS_WITHDRAWN
 from api.services.financial_aid_ledger_service import money
 from api.services.financial_aid_reconciliation import (
@@ -142,6 +143,21 @@ def _gate(year: int) -> str:
     if year < FIRST_TICKED_SEASON:
         return f"{year} predates To place, which starts in {FIRST_TICKED_SEASON}"
     return ""
+
+
+def _blank_override(year: int, transaction_cm_id: int) -> dict[str, Any]:
+    """A new override row before an action sets its own fields: at family level, in the line's own class."""
+    return {
+        "transaction_cm_id": transaction_cm_id,
+        "year": year,
+        "attributed_person_cm_id": 0,
+        "attributed_session_cm_id": 0,
+        "program_family": "",
+        "source_key_override": "",
+        "source": "staff",
+        "note": "",
+        "split": [],
+    }
 
 
 def pending_reclass(override: OverrideRow | None, detail: LineDetail | None) -> str:
@@ -640,18 +656,15 @@ class ToPlaceService:
             )
         whole = by_id[row.parts[0].request_id].placement(txn) if len(row.parts) == 1 else None
         split = () if whole is not None else tuple(by_id[p.request_id].part(p.amount) for p in row.parts)
-        payload: dict[str, Any] = {
-            "transaction_cm_id": txn,
-            "year": year,
+        owned: dict[str, Any] = {  # the placement's fields; the line's class is the reclassification's
             "attributed_person_cm_id": whole.person_cm_id if whole is not None else 0,
             "attributed_session_cm_id": whole.session_cm_id if whole is not None else 0,
             "program_family": whole.program_family if whole is not None else "",
-            "source_key_override": current.source_key_override if current is not None else "",
             "source": "staff",
             "note": note or (current.note if current is not None else ""),
             "split": [part.fields() for part in split],
         }
-        write = self._override_write(year, current, payload, actor, "place_line", reason=note or None)
+        write = self._override_write(year, txn, current, owned, actor, "place_line", reason=note or None)
         if write is None:
             raise DecisionRefusedError("it is already placed that way")
         return whole, split, write
@@ -781,6 +794,14 @@ class ToPlaceService:
             raise DecisionRefusedError(
                 "a confirm of several lines shows an estimate; confirm lines one by one to check the exact total"
             )
+        # The plan reads the lines' override rows and the commit updates them: both under the season's lock, which
+        # every other writer of those rows takes too (a reclassification, Grants' placement, the bulk load), so a
+        # write that read a row before another committed can never write back what it read.
+        async with season_lock(year):
+            return await self._place_locked(year, body, actor)
+
+    async def _place_locked(self, year: int, body: PlaceLinesIn, actor: str) -> PlaceOut:
+        """place_lines' plan, check and commit; the caller holds season_lock(year) (not reentrant)."""
         plan = await self._plan(year, body.lines, body.note, actor)
         if body.expected_locked is not None and plan.locking != body.expected_locked:
             raise DecisionRefusedError(
@@ -837,22 +858,32 @@ class ToPlaceService:
 
     @staticmethod
     def _override_write(
-        year: int, current: OverrideRow | None, payload: dict[str, Any], actor: str, action: str, reason: str | None
+        year: int,
+        transaction_cm_id: int,
+        current: OverrideRow | None,
+        owned: dict[str, Any],
+        actor: str,
+        action: str,
+        reason: str | None,
     ) -> AidWrite | None:
-        """The override's create or update and its log row; None when it would change nothing. The record
-        also stores who wrote it; the log row's actor column says that, so the logged diff is the payload."""
+        """The override's create or update and its log row; None when it would change nothing. `owned` is the fields
+        the action decides: a create starts the rest blank, and an update sends only `owned`, so it never writes back
+        another action's field as it read it. The record also stores who wrote it; the log row's actor column says
+        that, so the logged diff is the row's own fields."""
         if current is None:
+            row = {**_blank_override(year, transaction_cm_id), **owned}
             return AidWrite(
                 collection=AID_ATTRIBUTION_OVERRIDES,
                 action="create",
                 year=year,
-                data={**payload, "actor": actor},
-                after=payload,
+                data={**row, "actor": actor},
+                after=row,
                 log_action=action,
                 reason=reason,
             )
         before = current.snapshot(year)
-        if changed_fields(before, payload) == ({}, {}):
+        after = {**before, **owned}
+        if changed_fields(before, after) == ({}, {}):
             return None
         return AidWrite(
             collection=AID_ATTRIBUTION_OVERRIDES,
@@ -860,8 +891,8 @@ class ToPlaceService:
             year=year,
             record_id=current.id,
             before=before,
-            data={**payload, "actor": actor},
-            after=payload,
+            data={**owned, "actor": actor},
+            after=after,
             log_action=action,
             reason=reason,
         )
@@ -955,6 +986,13 @@ class ToPlaceService:
         season): this plan's choice, D104 doesn't make it."""
         if skipped := _gate(year):
             raise DecisionRefusedError(skipped)
+        async with season_lock(year):  # read the override row and commit its update together (place_lines)
+            return await self._reclassify_locked(year, transaction_cm_id, body, actor)
+
+    async def _reclassify_locked(
+        self, year: int, transaction_cm_id: int, body: ReclassifyLineIn, actor: str
+    ) -> ToPlaceWriteOut:
+        """reclassify's reads, checks and commit; the caller holds season_lock(year) (not reentrant)."""
         with build_scoped_reads():  # the reads alone, as read() does: the write below is outside the scope
             season, details, overrides, sources, left = await asyncio.gather(
                 self._decisions.season(year),
@@ -974,20 +1012,8 @@ class ToPlaceService:
         current = overrides.get(transaction_cm_id)
         if not pending_reclass(current, detail) and detail is not None and detail.description_key == key:
             raise DecisionRefusedError(f"line {transaction_cm_id} is already {target.description}")
-        base = (
-            current.snapshot(year)
-            if current is not None
-            else {
-                "transaction_cm_id": transaction_cm_id,
-                "year": year,
-                "attributed_person_cm_id": 0,
-                "attributed_session_cm_id": 0,
-                "program_family": "",
-                "split": [],
-            }
-        )
-        payload = {**base, "source_key_override": key, "source": "staff", "note": body.reason}
-        write = self._override_write(year, current, payload, actor, "reclassify", reason=body.reason)
+        owned = {"source_key_override": key, "source": "staff", "note": body.reason}  # any placement is kept
+        write = self._override_write(year, transaction_cm_id, current, owned, actor, "reclassify", reason=body.reason)
         if write is None:
             return self._unchanged(year, transaction_cm_id)
         writes = [write]

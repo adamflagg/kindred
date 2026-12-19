@@ -5,10 +5,12 @@ gives a tier-2 family Round 1 = 1,500; Emma (1000011) and Liam (1000012) are sib
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import asyncio
+from collections.abc import Callable, Coroutine, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -261,11 +263,9 @@ async def test_a_line_whose_reclassification_the_sync_applied_is_placed_and_keep
     await service.place(YEAR, 9001, _place((EMMA, "1500")), ACTOR)
     placed = _without_locks(store.operations[-1])[0]
     assert placed.data is not None
-    assert (placed.action, placed.data["source_key_override"], placed.data["attributed_person_cm_id"]) == (
-        "update",
-        QUEST_KEY,
-        1000011,
-    )
+    assert (placed.action, placed.data["attributed_person_cm_id"]) == ("update", 1000011)
+    stored = store.override_rows[9001]
+    assert (stored.source_key_override, stored.attributed_person_cm_id) == (QUEST_KEY, 1000011)
 
 
 @pytest.mark.asyncio
@@ -412,9 +412,35 @@ async def test_a_reclassification_keeps_an_existing_placement() -> None:
     seed_line(store, 9001, "100", person=0, posted=MAR8)
     seed_override_row(store, 9001, person=1000011)  # names Emma, who has two requests: still at family level
     await to_place_service(store).reclassify(YEAR, 9001, ReclassifyLineIn(source_key=GRANT_KEY, reason="r"), ACTOR)
+    stored = store.override_rows[9001]
+    assert (stored.attributed_person_cm_id, stored.source_key_override) == (1000011, GRANT_KEY)
+
+
+@pytest.mark.asyncio
+async def test_a_reclassification_sends_only_the_class_it_owns() -> None:
+    """A reclassification sets what kind of money the line is. The camper, session, program and split are the
+    placement's: it does not send them, so it can never put back a placement it read before someone changed it."""
+    store = FakeToPlaceStore()
+    seed_request(store, EMMA)
+    seed_request(store, "reqemmaq0000001", session=1000106)
+    seed_line(store, 9001, "100", person=0, posted=MAR8)
+    seed_override_row(store, 9001, person=1000011)
+    await to_place_service(store).reclassify(YEAR, 9001, ReclassifyLineIn(source_key=GRANT_KEY, reason="r"), ACTOR)
     write = store.operations[0][0]
     assert write.data is not None
-    assert (write.data["attributed_person_cm_id"], write.data["source_key_override"]) == (1000011, GRANT_KEY)
+    assert set(write.data) == {"source_key_override", "source", "note", "actor"}
+
+
+@pytest.mark.asyncio
+async def test_a_placement_sends_only_the_placement_it_owns() -> None:
+    """A placement sets the camper, session, program and split. The line's class is the reclassification's: a
+    placement does not send it, so it can never put back a class it read before someone changed it."""
+    store = _reclassified_line()
+    await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1500")), ACTOR)
+    write = _without_locks(store.operations[0])[0]
+    assert write.data is not None
+    assert "source_key_override" not in write.data
+    assert store.override_rows[9001].source_key_override == QUEST_KEY
 
 
 # --- review focus ---------------------------------------------------------------------------------
@@ -438,6 +464,95 @@ async def test_two_people_placing_one_line_at_once_get_one_placement_and_a_clean
     with pytest.raises(AidWriteConflictError):
         await service.place(YEAR, 9001, _place((EMMA, "1500")), ACTOR)
     assert (len(store.events), store.override_rows) == (events, rows)
+
+
+def _reclassified_line() -> FakeToPlaceStore:
+    """Emma's line 9001, open in To place, whose earlier reclassification to Camp FA Quest the sync has applied:
+    it already has an aid_attribution_overrides row, so a placement and a reclassification both UPDATE it."""
+    store = one_line()
+    store.details[9001] = LineDetail(9001, QUEST_KEY)
+    seed_override_row(store, 9001, source_key=QUEST_KEY)
+    return store
+
+
+def _replayed(store: FakeToPlaceStore, start: dict[str, Any], record_id: str) -> dict[str, Any]:
+    """The override row as the change log tells it: `start`, with each logged change to `record_id` applied in turn."""
+    row = dict(start)
+    for entry in store.log:
+        if entry["entity"] == "aid_attribution_overrides" and entry["entity_id"] == record_id:
+            row.update(entry["after"] or {})
+    return row
+
+
+async def _overlapping(
+    store: FakeToPlaceStore,
+    first: Callable[[], Coroutine[Any, Any, Any]],
+    second: Callable[[], Coroutine[Any, Any, Any]],
+) -> list[Any]:
+    """`first` reads the line's override, then `second` is started and given every chance to read and commit before
+    `first` commits. Each outcome comes back in order, a refusal as its exception."""
+    fetch = store.fetch_override_rows
+    read, go = asyncio.Event(), asyncio.Event()
+
+    async def paused(year: int) -> dict[int, OverrideRow]:
+        rows = await fetch(year)
+        if not read.is_set():
+            read.set()
+            await go.wait()
+        return rows
+
+    store.fetch_override_rows = paused  # type: ignore[method-assign]
+    one = asyncio.create_task(first())
+    await read.wait()
+    two = asyncio.create_task(second())
+    await asyncio.wait({two}, timeout=0.2)  # unguarded, it reads the row `first` read and commits ahead of it
+    go.set()
+    return list(await asyncio.gather(one, two, return_exceptions=True))
+
+
+@pytest.mark.asyncio
+async def test_a_placement_and_a_reclassification_of_one_line_at_once_never_write_over_each_other() -> None:
+    """Both read the line's override row and commit an update of it. They take the season's lock from that read
+    through the commit, so the second runs on the first's result and the ordinary rules refuse it (a placed line is
+    already on a request); before, the placement wrote back the class it had read, and the log said otherwise."""
+    store = _reclassified_line()
+    seeded = store.override_rows[9001]
+    start = seeded.snapshot(YEAR)
+    service = to_place_service(store)
+    placed, reclassified = await _overlapping(
+        store,
+        lambda: service.place(YEAR, 9001, _place((EMMA, "1500")), ACTOR),
+        lambda: service.reclassify(YEAR, 9001, ReclassifyLineIn(source_key=GRANT_KEY, reason="Program grant"), ACTOR),
+    )
+    assert not isinstance(placed, BaseException), placed
+    assert isinstance(reclassified, DecisionRefusedError)
+    assert "already on a request" in str(reclassified)
+    stored = store.override_rows[9001].snapshot(YEAR)
+    assert (stored["source_key_override"], stored["attributed_person_cm_id"]) == (QUEST_KEY, 1000011)
+    assert _replayed(store, start, seeded.id) == stored
+
+
+@pytest.mark.asyncio
+async def test_a_reclassification_and_a_placement_of_one_line_at_once_never_write_over_each_other() -> None:
+    """The other order: the reclassification reads first. The placement runs on its result and is refused (the
+    reclassification waits for the sync); before, the reclassification wrote back the family-level placement it had
+    read over the camper the placement set, and Round 1 stayed Posted on a line no longer placed."""
+    store = _reclassified_line()
+    seeded = store.override_rows[9001]
+    start = seeded.snapshot(YEAR)
+    service = to_place_service(store)
+    reclassified, placed = await _overlapping(
+        store,
+        lambda: service.reclassify(YEAR, 9001, ReclassifyLineIn(source_key=GRANT_KEY, reason="Program grant"), ACTOR),
+        lambda: service.place(YEAR, 9001, _place((EMMA, "1500")), ACTOR),
+    )
+    assert not isinstance(reclassified, BaseException), reclassified
+    assert isinstance(placed, DecisionRefusedError)
+    assert "reclassification waits for the next ledger sync" in str(placed)
+    stored = store.override_rows[9001].snapshot(YEAR)
+    assert (stored["source_key_override"], stored["attributed_person_cm_id"]) == (GRANT_KEY, 0)
+    assert _replayed(store, start, seeded.id) == stored
+    assert not [e for e in store.events if e.kind == "post"]  # no round ticked for a placement that never happened
 
 
 @pytest.mark.asyncio
