@@ -8,12 +8,7 @@ import { toast } from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
 import { solverService } from '../../services/solver'
 import { graphCacheService } from '../../services/GraphCacheService'
-import type { Session } from '../../types/app-types'
-import type {
-  AttendeesResponse,
-  PersonsResponse,
-  BunkAssignmentsResponse,
-} from '../../types/pocketbase-types'
+import type { AttendeesResponse, PersonsResponse } from '../../types/pocketbase-types'
 import { queryKeys } from '../../utils/queryKeys'
 import { invalidateAssignmentDerivedQueries } from '../../utils/queryInvalidation'
 
@@ -159,133 +154,6 @@ async function updateScenarioAssignment(
   )
 }
 
-/**
- * Try incremental position update (faster API endpoint)
- * Delegates to solverService.updateCamperPosition
- */
-async function tryIncrementalUpdate(
-  sessionCmId: number,
-  personCmId: number,
-  bunkCmId: number,
-  currentYear: number,
-  fetchWithAuth: FetchWithAuthFn
-): Promise<{ success: boolean; result?: unknown }> {
-  return solverService.updateCamperPosition(
-    sessionCmId,
-    personCmId,
-    bunkCmId,
-    currentYear,
-    fetchWithAuth
-  )
-}
-
-/**
- * Traditional assignment via PocketBase (fallback method)
- */
-async function traditionalAssignment(
-  personCmId: number,
-  sessionCmId: number,
-  bunkId: string | null,
-  currentYear: number,
-  selectedSession: string
-): Promise<unknown> {
-  // Look up attendee by CampMinder IDs
-  const filter = `person_id = ${personCmId} && session_id = ${sessionCmId} && year = ${currentYear}`
-  const attendeeResp = await pb.collection<AttendeesResponse>('attendees').getList(1, 1, { filter })
-
-  if (attendeeResp.items.length === 0) {
-    throw new Error(`Attendee not found for person ${personCmId} in session ${sessionCmId}`)
-  }
-
-  const attendee = attendeeResp.items[0]
-  if (!attendee) {
-    throw new Error(`Attendee not found for person ${personCmId} in session ${sessionCmId}`)
-  }
-  const attendeeId = attendee.id
-
-  // Get the attendee (camper)
-  const attendeeData = await pb.collection<AttendeesResponse>('attendees').getOne(attendeeId)
-
-  // Get the session by CampMinder ID
-  const sessionCmIdParsed =
-    typeof selectedSession === 'string' ? parseInt(selectedSession, 10) : selectedSession
-  if (isNaN(sessionCmIdParsed)) {
-    throw new Error(`Invalid session CampMinder ID: ${selectedSession}`)
-  }
-
-  const sessionResp = await pb.collection<Session>('camp_sessions').getList(1, 1, {
-    filter: `cm_id = ${sessionCmIdParsed} && year = ${currentYear}`,
-  })
-
-  if (sessionResp.items.length === 0) {
-    throw new Error(
-      `Session with CampMinder ID ${sessionCmIdParsed} not found for year ${currentYear}`
-    )
-  }
-
-  const assignmentSession = sessionResp.items[0]
-  if (!assignmentSession) {
-    throw new Error(
-      `Session with CampMinder ID ${sessionCmIdParsed} not found for year ${currentYear}`
-    )
-  }
-  const assignmentYear = currentYear
-
-  // Check if assignment already exists
-  const existingAssignments = await pb
-    .collection<BunkAssignmentsResponse>('bunk_assignments')
-    .getList(1, 1, {
-      filter: `person = "${attendeeData.person}" && session = "${attendeeData.session}" && year = ${assignmentYear}`,
-    })
-
-  if (bunkId === null) {
-    // Remove assignment
-    if (existingAssignments.items.length > 0) {
-      const existingAssignment = existingAssignments.items[0]
-      if (existingAssignment) {
-        await pb.collection('bunk_assignments').delete(existingAssignment.id)
-      }
-    }
-    return null
-  }
-
-  // Get the bunk
-  const bunk = await pb.collection('bunks').getOne(bunkId)
-
-  // Prepare the assignment data using CampMinder IDs
-  const assignmentData = {
-    person: attendeeData.person,
-    session: attendeeData.session,
-    bunk: bunk.id,
-    year: currentYear,
-    is_active: true,
-    is_locked: false,
-  }
-
-  if (existingAssignments.items.length > 0) {
-    // Update existing assignment
-    const existingAssignment = existingAssignments.items[0]
-    if (existingAssignment) {
-      const updated = await pb
-        .collection('bunk_assignments')
-        .update(existingAssignment.id, assignmentData)
-      return {
-        camperId: attendeeId,
-        bunkId: bunkId,
-        assignment: updated,
-      }
-    }
-  }
-
-  // Create new assignment
-  const newAssignment = await pb.collection('bunk_assignments').create(assignmentData)
-  return {
-    camperId: attendeeId,
-    bunkId: bunkId,
-    assignment: newAssignment,
-  }
-}
-
 export function useCamperMovement({
   selectedSession,
   currentYear,
@@ -304,64 +172,41 @@ export function useCamperMovement({
       bunkId: string | null
       silent?: boolean
     }) => {
-      // Resolve camper IDs
-      const { personCmId, sessionCmId } = await resolveCamperIds(camperId)
-
-      // Scenario mode - update draft assignments via API
-      if (currentScenario?.id) {
-        let bunkCmId = null
-        if (bunkId) {
-          try {
-            bunkCmId = await getBunkCmId(bunkId)
-          } catch (error) {
-            console.error('Failed to get bunk:', error)
-            throw new Error(`Failed to get bunk with ID ${bunkId}`, { cause: error })
-          }
-        }
-
-        return await updateScenarioAssignment(
-          currentScenario.id,
-          personCmId,
-          bunkCmId,
-          sessionCmId,
-          currentYear,
-          fetchWithAuth
+      // CampMinder owns production bunk assignments, so a move only ever lands
+      // in a scenario's drafts. The board never calls this without one open.
+      if (!currentScenario?.id) {
+        throw new Error(
+          'Open a scenario to move campers. Production bunk assignments come from CampMinder.'
         )
       }
 
-      // Production mode - try incremental update first
+      // Resolve camper IDs
+      const { personCmId, sessionCmId } = await resolveCamperIds(camperId)
+
+      let bunkCmId = null
       if (bunkId) {
         try {
-          const bunkCmId = await getBunkCmId(bunkId)
-          const incrementalResult = await tryIncrementalUpdate(
-            sessionCmId,
-            personCmId,
-            bunkCmId,
-            currentYear,
-            fetchWithAuth
-          )
-
-          if (incrementalResult.success) {
-            return incrementalResult.result
-          }
+          bunkCmId = await getBunkCmId(bunkId)
         } catch (error) {
-          console.error('Error getting bunk:', error)
+          console.error('Failed to get bunk:', error)
+          throw new Error(`Failed to get bunk with ID ${bunkId}`, { cause: error })
         }
       }
 
-      // Fall back to traditional assignment method
-      return await traditionalAssignment(
+      return await updateScenarioAssignment(
+        currentScenario.id,
         personCmId,
+        bunkCmId,
         sessionCmId,
-        bunkId,
         currentYear,
-        selectedSession
+        fetchWithAuth
       )
     },
     onSuccess: (response, variables) => {
       const { silent } = variables
 
-      // Handle null response (e.g., production move to unassigned)
+      // Defensive: the scenario endpoint always returns a body, including for a
+      // move to unassigned ({ changed: true }), so this branch should not run.
       if (!response) {
         void queryClient.invalidateQueries({
           queryKey: ['campers', selectedSession],

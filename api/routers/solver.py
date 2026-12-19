@@ -156,7 +156,6 @@ async def run_solver(
         time_limit,
         request.scenario,
         request.debug_constraints,
-        request.config,
         respect_locks=request.respect_locks,
         locked_bunk_cm_ids=request.locked_bunk_cm_ids,
     )

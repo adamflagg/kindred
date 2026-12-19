@@ -42,12 +42,6 @@ class TestSocialGraphPermissions:
 
         _assert_endpoint_has_auth_dep(get_bunk_social_graph)
 
-    def test_update_position_requires_bunking_manage(self) -> None:
-        """PATCH /api/sessions/{id}/campers/{id}/position needs bunking.manage."""
-        from api.routers.social_graph import update_camper_position
-
-        _assert_endpoint_has_permission_dep(update_camper_position, Permission.BUNKING_MANAGE)
-
 
 class TestSolverPermissions:
     """solver.py endpoints require bunking.manage."""

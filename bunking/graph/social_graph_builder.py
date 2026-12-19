@@ -403,7 +403,7 @@ class SocialGraphBuilder:
 
             # Get bunk details to check if it's an AG bunk
             try:
-                bunk = self.pb.collection(BUNKS).get_first_list_item(f"cm_id = {bunk_cm_id}")
+                bunk = self.pb.collection(BUNKS).get_first_list_item(f"cm_id = {bunk_cm_id} && year = {year}")
                 bunk_name = getattr(bunk, "name", "")
 
                 if "AG" in bunk_name or bunk_name.startswith("AG"):

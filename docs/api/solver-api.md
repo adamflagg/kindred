@@ -72,7 +72,7 @@ Start a new solver run for a session. Refused with 422 when `scenario` is missin
 - `time_limit` (optional, default=60): Max seconds to run (1-600)
 - `respect_locks` (optional, default=true): Keep locked bunk assignments in place
 - `locked_bunk_cm_ids` (optional): Bunk CM IDs to freeze during a partial re-solve
-- `debug_constraints`, `debug_mode`, `config` (optional): Diagnostic and per-run config overrides
+- `debug_constraints`, `debug_mode` (optional): Diagnostic switches. Solver settings come from the saved configuration only; a run never changes them
 
 **Response:**
 ```json
@@ -650,58 +650,6 @@ Retrieve full social graph for a camp session.
 ```
 
 Node objects also carry `parent_satisfaction_status`, `staff_satisfaction_status`, `first_year` and `last_year_session`; edges also carry `confidence`, `metadata` and `cross_scope` (`api/schemas/social_graph.py`).
-
-### Update Camper Position (Incremental)
-```http
-PATCH /api/sessions/{session_cm_id}/campers/{person_cm_id}/position
-```
-Update a camper's bunk position with incremental graph updates. Optimized for drag-drop operations to avoid full graph rebuilds. Requires `bunking.manage`.
-
-#### Path Parameters
-- `session_cm_id`: CampMinder session ID
-- `person_cm_id`: CampMinder person ID
-
-#### Query Parameters
-- `year` (optional): Target year (defaults to the current calendar year)
-- `scenario_id` (optional): Use the scenario-scoped graph cache slot
-
-#### Request Body
-```json
-{
-  "new_bunk_cm_id": 12345
-}
-```
-
-#### Response (200 OK)
-```json
-{
-  "updated_node": {
-    "id": 16697340,
-    "old_bunk_cm_id": 12344,
-    "new_bunk_cm_id": 12345
-  },
-  "affected_edges": [
-    {
-      "source": 16697340,
-      "target": 13504737,
-      "type": "request",
-      "request_type": "bunk_with",
-      "reciprocal": true
-    }
-  ],
-  "cache_invalidated": true
-}
-```
-
-#### Error Responses
-- **400 Bad Request**: Person not found in graph
-- **500 Internal Server Error**: Failed to update position
-
-#### Performance Notes
-- Uses backend graph cache for fast updates
-- Only returns changed data (not entire graph)
-- Automatically invalidates affected cached graphs
-- Falls back to traditional assignment if incremental update fails
 
 ### Bunk Social Graph
 

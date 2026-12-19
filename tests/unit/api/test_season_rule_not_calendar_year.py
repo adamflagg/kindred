@@ -53,14 +53,13 @@ def _admin() -> AuthUser:
     return user
 
 
-def _call_router(method: str, url: str) -> MagicMock:
+def _call_router(url: str) -> MagicMock:
     """Hit a social-graph route with no `year` and return the cache mock to inspect."""
     from api.routers.social_graph import router
 
     builder = MagicMock()
     builder.build_social_network.return_value = nx.DiGraph()
     builder.build_bunk_graph.return_value = nx.DiGraph()
-    builder.update_node_position.return_value = {"updated_node": {"id": "1", "bunk_cm_id": 1}, "affected_edges": []}
     cache = MagicMock()
     cache.get_session_graph.return_value = None
     cache.get_bunk_graph.return_value = None
@@ -76,25 +75,18 @@ def _call_router(method: str, url: str) -> MagicMock:
         patch("api.routers.social_graph.OptimizedSocialGraphBuilder", return_value=builder),
     ):
         client = TestClient(app, raise_server_exceptions=False)
-        if method == "GET":
-            client.get(url, params={"session_cm_id": 1001})
-        else:
-            client.patch(url, json={"new_bunk_cm_id": 9001})
+        client.get(url, params={"session_cm_id": 1001})
     return cache
 
 
 class TestSocialGraphRoutes:
     def test_session_graph_defaults_to_the_season(self) -> None:
-        cache = _call_router("GET", "/api/sessions/1001/social-graph")
+        cache = _call_router("/api/sessions/1001/social-graph")
         assert cache.get_session_graph.call_args.args[1] == 2027
 
     def test_bunk_graph_defaults_to_the_season(self) -> None:
-        cache = _call_router("GET", "/api/bunks/9001/social-graph")
+        cache = _call_router("/api/bunks/9001/social-graph")
         assert cache.get_bunk_graph.call_args.args[2] == 2027
-
-    def test_camper_position_defaults_to_the_season(self) -> None:
-        cache = _call_router("PATCH", "/api/sessions/1001/campers/2001/position")
-        assert cache.get_session_graph.call_args.args[1] == 2027
 
 
 def test_social_graph_builder_current_year_is_the_season() -> None:

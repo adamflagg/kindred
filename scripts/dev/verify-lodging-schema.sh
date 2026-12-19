@@ -494,13 +494,34 @@ ADMIN_ONLY_RULE='@request.auth.is_admin = true'
 AUTHED_READ_RULE='@request.auth.id != ""'
 
 for c in lodging_assignments_draft lodging_availability \
-         lodging_areas lodging_units lodging_unit_aliases lodging_ingest_issues \
+         lodging_areas lodging_units lodging_unit_aliases \
          lodging_session_status; do
   for r in createRule updateRule deleteRule; do
     got=$(rule_of "$c" "$r" || true)
     [[ "$got" == "$BUNKING_MANAGE_RULE" ]] \
       || note "$c.$r is '$got', want the canonical bunking.manage rule"
   done
+done
+
+# The ingest queue (1500000284): the sync writes rows, staff only review them.
+# Create is admin-only; a non-admin update may not name a column the sync observed.
+got=$(rule_of lodging_ingest_issues createRule || true)
+[[ "$got" == "$ADMIN_ONLY_RULE" ]] || note "lodging_ingest_issues.createRule is '$got', want admin-only"
+got=$(rule_of lodging_ingest_issues deleteRule || true)
+[[ "$got" == "$BUNKING_MANAGE_RULE" ]] || note "lodging_ingest_issues.deleteRule is '$got', want the canonical bunking.manage rule"
+got=$(rule_of lodging_ingest_issues updateRule || true)
+# Every column is locked for staff except the four the review screens send. The
+# list comes from the migrated schema, so a column a later migration adds fails
+# here until it is either locked in the rule or named as a review column.
+INGEST_REVIEW_COLUMNS=" is_resolved resolved_alias confirmed_session_cm_id resolution_note "
+ingest_cols=$(sqlite3 "$DB" "SELECT json_extract(value, '\$.name') FROM _collections, json_each(_collections.fields)
+  WHERE _collections.name = 'lodging_ingest_issues'
+    AND json_extract(value, '\$.name') <> 'id' AND json_extract(value, '\$.type') <> 'autodate'")
+[[ -n "$ingest_cols" ]] || note "lodging_ingest_issues has no columns to check"
+for col in $ingest_cols; do
+  [[ "$INGEST_REVIEW_COLUMNS" == *" $col "* ]] && continue
+  [[ "$got" == *"@request.body.$col:isset = false"* ]] \
+    || note "lodging_ingest_issues.updateRule does not lock $col for staff: '$got'"
 done
 
 for c in lodging_assignments lodging_assignment_history lodging_field_mappings; do

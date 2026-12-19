@@ -19,7 +19,6 @@ class SolverRequest(BaseModel):
     scenario: str | None = None  # PocketBase ID of saved_scenario (relation)
     debug_constraints: dict[str, Any] | None = None
     debug_mode: bool = False
-    config: dict[str, Any] | None = None
     respect_locks: bool = Field(default=True, description="Whether to respect locked bunk assignments")
     locked_bunk_cm_ids: list[int] = Field(
         default_factory=list,

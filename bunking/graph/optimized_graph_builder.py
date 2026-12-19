@@ -1,7 +1,7 @@
 """
 Optimized social graph builder with performance improvements.
 
-Implements batch operations, incremental updates, and efficient algorithms
+Implements batch operations and efficient algorithms
 while maintaining all data fields and readability.
 """
 
@@ -14,9 +14,7 @@ import networkx as nx
 
 from api.constants.collections import (
     ATTENDEES,
-    BUNK_ASSIGNMENTS,
     BUNK_REQUESTS,
-    BUNKS,
     PERSONS,
 )
 from api.constants.paging import PB_PAGE_SIZE
@@ -282,73 +280,6 @@ class OptimizedSocialGraphBuilder(SocialGraphBuilder):
                 logger.error(f"Error fetching requests batch: {e}")
 
         return all_requests
-
-    def update_node_position(
-        self, person_cm_id: int, new_bunk_cm_id: int, session_cm_id: int, year: int
-    ) -> dict[str, Any]:
-        """Update a single node's position and return incremental changes.
-
-        This method is designed for drag-drop operations to avoid full graph rebuilds.
-
-        Returns:
-            Dictionary with updated_node and affected_edges
-        """
-        if person_cm_id not in self.graph:
-            raise ValueError(f"Person {person_cm_id} not found in graph")
-
-        # Update the node's bunk assignment
-        old_bunk_cm_id = self.graph.nodes[person_cm_id].get("bunk_cm_id")
-        self.graph.nodes[person_cm_id]["bunk_cm_id"] = new_bunk_cm_id
-
-        # Find all edges connected to this node
-        out_edges = list(self.graph.out_edges(person_cm_id, data=True))
-        in_edges = list(self.graph.in_edges(person_cm_id, data=True))
-
-        # Prepare the response
-        affected_edges = []
-
-        # Add outgoing edges
-        for source, target, data in out_edges:
-            affected_edges.append(
-                {
-                    "source": source,
-                    "target": target,
-                    "type": data.get("edge_type"),
-                    "request_type": data.get("request_type"),
-                    "reciprocal": data.get("reciprocal", False),
-                }
-            )
-
-        # Add incoming edges
-        for source, target, data in in_edges:
-            # Skip if already added (for reciprocal edges)
-            if not any(e["source"] == source and e["target"] == target for e in affected_edges):
-                affected_edges.append(
-                    {
-                        "source": source,
-                        "target": target,
-                        "type": data.get("edge_type"),
-                        "request_type": data.get("request_type"),
-                        "reciprocal": data.get("reciprocal", False),
-                    }
-                )
-
-        # Update database (optional - could be done by caller)
-        try:
-            assignment = self.pb.collection(BUNK_ASSIGNMENTS).get_first_list_item(
-                f"person.cm_id = {person_cm_id} && session.cm_id = {session_cm_id} && year = {year}",
-                query_params={"expand": "bunk"},
-            )
-            # Need to find the bunk record ID for the new bunk_cm_id to update the relation
-            new_bunk = self.pb.collection(BUNKS).get_first_list_item(f"cm_id = {new_bunk_cm_id}")
-            self.pb.collection(BUNK_ASSIGNMENTS).update(assignment.id, {"bunk": new_bunk.id})
-        except Exception as e:
-            logger.warning(f"Could not update database assignment: {e}")
-
-        return {
-            "updated_node": {"id": person_cm_id, "old_bunk_cm_id": old_bunk_cm_id, "new_bunk_cm_id": new_bunk_cm_id},
-            "affected_edges": affected_edges,
-        }
 
     def _calculate_edge_weight(self, request: Any, reciprocal: bool) -> float:
         """Calculate edge weight based on request properties.

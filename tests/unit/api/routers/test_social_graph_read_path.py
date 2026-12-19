@@ -200,21 +200,3 @@ def test_bunk_graph_build_runs_off_the_event_loop(pb: _PersonsPB) -> None:
         resp = client.get(f"/api/bunks/{BUNK}/social-graph", params={"session_cm_id": SESSION, "year": YEAR})
     assert resp.status_code == 200, resp.text
     assert seen == {"build": False}, "build_bunk_graph ran on the event-loop thread"
-
-
-def test_position_update_cache_miss_build_runs_off_the_event_loop(pb: _PersonsPB) -> None:
-    seen: dict[str, bool] = {}
-    builder = MagicMock()
-
-    def build(*_a: Any, **_kw: Any) -> nx.DiGraph:
-        _record_loop(seen, "build")
-        return _graph()
-
-    builder.build_social_network.side_effect = build
-    builder.update_node_position.return_value = {"updated_node": {"id": 101}, "affected_edges": []}
-    with _client(pb, _cache(hit=False), builder) as client:
-        resp = client.patch(
-            f"/api/sessions/{SESSION}/campers/101/position", json={"new_bunk_cm_id": BUNK}, params={"year": YEAR}
-        )
-    assert resp.status_code == 200, resp.text
-    assert seen == {"build": False}, "build_social_network ran on the event-loop thread"

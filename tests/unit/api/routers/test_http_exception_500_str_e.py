@@ -12,8 +12,7 @@ These tests assert that when a low-level dependency raises an unexpected excepti
   - i.e. the anti-pattern `raise HTTPException(status_code=500, detail=str(e))` is gone
 
 Routers tested:
-  - api/routers/social_graph.py  (get_session_social_graph, get_bunk_social_graph,
-                                   update_camper_position)
+  - api/routers/social_graph.py  (get_session_social_graph, get_bunk_social_graph)
   - api/routers/solver.py         (pre_validate_session, start_multi_session_solver,
                                    pre_validate_solver ClientResponseError branch)
 
@@ -174,59 +173,6 @@ class TestBunkSocialGraphNoLeakOnError:
         assert body == INTERNAL_ERROR_BODY, (
             f"Router leaked raw exception detail. Got: {body!r}. Remove the 'raise HTTPException(500, str(e))' block."
         )
-
-
-# ---------------------------------------------------------------------------
-# social_graph.py — update_camper_position
-# ---------------------------------------------------------------------------
-
-
-class TestUpdateCamperPositionNoLeakOnError:
-    """update_camper_position must not leak raw exception message on error."""
-
-    @pytest.fixture
-    def client(self) -> Generator[TestClient]:
-        from api.routers.social_graph import router
-
-        boom = RuntimeError(LEAKED_DETAIL_PATTERN)
-
-        mock_pb = MagicMock()
-        mock_cache = MagicMock()
-        mock_cache.get_session_graph.return_value = None  # force build path
-
-        mock_builder = MagicMock()
-        # build_social_network succeeds but update_node_position raises
-        mock_builder.build_social_network.return_value = MagicMock()
-        mock_builder.update_node_position.side_effect = boom
-
-        app = _make_app_with_global_handler(router)
-
-        with (
-            patch("api.routers.social_graph.pb", mock_pb),
-            patch("api.routers.social_graph.graph_cache", mock_cache),
-            patch("api.routers.social_graph.OptimizedSocialGraphBuilder", return_value=mock_builder),
-        ):
-            yield TestClient(app, raise_server_exceptions=False)
-
-    def test_status_is_500(self, client: TestClient) -> None:
-        resp = client.patch(
-            "/api/sessions/1001/campers/101/position",
-            json={"new_bunk_cm_id": 42},
-        )
-        assert resp.status_code == 500
-
-    def test_detail_is_generic_not_str_e(self, client: TestClient) -> None:
-        resp = client.patch(
-            "/api/sessions/1001/campers/101/position",
-            json={"new_bunk_cm_id": 42},
-        )
-        body = resp.json()
-        assert body == INTERNAL_ERROR_BODY, (
-            f"Router leaked raw exception detail. Got: {body!r}. "
-            "Remove the 'raise HTTPException(500, ...)' block and let global handler catch it."
-        )
-        # The old generic-message 500 ("Failed to update camper position") should also be gone
-        assert "Failed to update" not in body.get("detail", "")
 
 
 # ---------------------------------------------------------------------------
