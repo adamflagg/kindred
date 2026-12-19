@@ -60,3 +60,32 @@ func TestWithAllowedOrigins(t *testing.T) {
 		})
 	}
 }
+
+// TestServedOrigins: the sign-in binding gets the list PocketBase's CORS ends
+// up with, including a --origins flag given on the command line, which wins
+// over the environment variable.
+func TestServedOrigins(t *testing.T) {
+	tests := []struct {
+		name  string
+		args  []string
+		value string
+		want  []string
+	}{
+		{"unset", []string{"pocketbase", "serve"}, "", []string{}},
+		{"from the variable", []string{"pocketbase", "serve"}, " https://a.example.test ,https://b.example.test",
+			[]string{"https://a.example.test", "https://b.example.test"}},
+		{"flag wins", []string{"pocketbase", "serve", "--origins=https://x.example.test"}, "https://a.example.test",
+			[]string{"https://x.example.test"}},
+		{"separate-value flag, variable unset", []string{"pocketbase", "serve", "--origins", "https://x.example.test"}, "",
+			[]string{"https://x.example.test"}},
+		{"after a double dash is not a flag", []string{"pocketbase", "serve", "--", "--origins=https://x.example.test"}, "",
+			[]string{}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := servedOrigins(tc.args, tc.value); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("servedOrigins(%q, %q) = %q, want %q", tc.args, tc.value, got, tc.want)
+			}
+		})
+	}
+}
