@@ -24,6 +24,9 @@ vi.mock('../lib/pocketbase', () => ({
   },
 }))
 
+// AuthContext (pulled in transitively) imports the app's QueryClient singleton.
+vi.mock('../utils/queryClient', () => ({ queryClient: { clear: vi.fn() } }))
+
 vi.mock('@tanstack/react-query', () => ({
   useMutation: ({ mutationFn }: { mutationFn: (...args: unknown[]) => unknown }) => ({
     mutateAsync: mutationFn,

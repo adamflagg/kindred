@@ -1,5 +1,4 @@
 import { formatDateLook } from '../kit/dateFormats'
-import { useNavigate } from 'react-router'
 import { useAuth } from '../contexts/AuthContext'
 import { User as UserIcon, Mail, Activity, AlertTriangle, LogOut, Clock } from 'lucide-react'
 import { Card } from '../kit/CardSurface'
@@ -37,12 +36,12 @@ function ProfileRow({
 }
 
 export default function User() {
-  const navigate = useNavigate()
   const { user, isLoading, error, isBypassMode, logout } = useAuth()
 
   const handleLogout = () => {
     logout()
-    void navigate('/login')
+    // Full page load: any other in-memory state goes with the signed-out account.
+    window.location.assign('/login')
   }
 
   if (isLoading) {
