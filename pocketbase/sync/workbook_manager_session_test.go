@@ -229,6 +229,10 @@ func TestBuildIndexSheetDataOmitsRosterWorkbooks(t *testing.T) {
 	if len(data) != 3 {
 		t.Fatalf("index has %d rows, want 3 (header + globals + year): %v", len(data), data)
 	}
+	// The Open link is a deliberate formula; a plain string would be written as text.
+	if _, ok := data[1][2].(sheetFormula); !ok {
+		t.Errorf("index link cell is %T, want sheetFormula", data[1][2])
+	}
 	for _, row := range data {
 		for _, cell := range row {
 			if s, ok := cell.(string); ok && s == "Weekend Roster" {

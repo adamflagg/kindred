@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strconv"
+	"regexp"
 
 	"google.golang.org/api/sheets/v4"
 )
@@ -62,11 +62,18 @@ func NewRealSheetsWriter(service *sheets.Service) *RealSheetsWriter {
 // index tab's "Open" links). Every other string is written as the text it is.
 type sheetFormula string
 
-// plainSheetValue makes a cell show exactly what Kindred holds. Sheets reads
+// plainDecimal matches a plain decimal number such as -12, +3.5 or 1e5. It is
+// deliberately narrower than strconv.ParseFloat, which also accepts forms
+// Sheets does not read as numbers (-Inf, -nan, hex floats).
+var plainDecimal = regexp.MustCompile(`^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$`)
+
+// plainSheetValue keeps a text cell from being read as a formula. Sheets reads
 // every value as if a person typed it, so a string starting with = + - or @
 // would turn into a formula. A leading apostrophe makes Sheets keep the rest
 // as text and hide the apostrophe. Plain numbers ("-12", "+3.5") are left
-// alone so amounts staff sum stay numbers; non-strings pass through.
+// alone so amounts staff sum stay numbers; non-strings pass through. It does
+// not stop Sheets reading other text (a leading-zero code, 1/2) as a number or
+// date; that is unchanged.
 func plainSheetValue(v any) any {
 	s, ok := v.(string)
 	if !ok || s == "" {
@@ -74,7 +81,7 @@ func plainSheetValue(v any) any {
 	}
 	switch s[0] {
 	case '=', '+', '-', '@', '\t', '\r':
-		if _, err := strconv.ParseFloat(s, 64); err == nil {
+		if plainDecimal.MatchString(s) {
 			return v
 		}
 		return "'" + s
