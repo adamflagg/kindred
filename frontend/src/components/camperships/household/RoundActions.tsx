@@ -191,10 +191,13 @@ export function RoundDecisionForm({
 }) {
   const decide = useAidRound3Decision()
   const approve = kind === 'approve'
-  // The decision names the pending amount on the line, so a re-key since is refused (409) rather than
-  // decided unseen. It is read at each send: after that 409's refresh, a second try names the new amount,
-  // and the head names it too, so that second try is never made blind.
-  const shown = line.pending
+  const requestId = request.row.request_id
+  // The decision names the pending amount finance was shown, so a re-key since is refused (409) rather
+  // than decided unseen. The amount is taken when the form opens and held: a refresh while it is open
+  // moves neither the head nor the send (the server refuses the old amount instead). Only this form's
+  // own 409 moves it, to the amount that 409 names, so the head changes together with the refusal
+  // beside it and the next Enter decides an amount finance has been shown (as Mark Posted's offer).
+  const [shown, setShown] = useState(line.pending)
   if (shown === null) return null // only a pending Round 3 draws this form
   return (
     <ReasonForm
@@ -204,11 +207,16 @@ export function RoundDecisionForm({
       requiredWords={approve ? undefined : "Say why you're refusing"}
       onSubmit={(note) =>
         decide
-          .mutateAsync({
-            requestId: request.row.request_id,
-            body: { approve, amount: shown, note },
+          .mutateAsync({ requestId, body: { approve, amount: shown, note } })
+          .then(onDone, (caught: unknown) => {
+            if (caught instanceof AidWriteError && caught.status === 409) {
+              const moved = caught.rows.find(
+                (r) => r.request_id === requestId && r.round === line.round
+              )
+              if (moved?.decided_now != null) setShown(moved.decided_now)
+            }
+            throw caught
           })
-          .then(onDone)
       }
       onCancel={onDone}
     />

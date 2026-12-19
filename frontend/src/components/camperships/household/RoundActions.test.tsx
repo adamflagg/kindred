@@ -205,45 +205,61 @@ describe('RoundNextAction (D51; Decision 22)', () => {
     })
   })
 
-  // The decision names the amount finance was shown: a re-key since is a 409 in the words every other
-  // moved-under-you Camperships write uses, the form stays open, and the next try names the amount the
-  // refreshed line now shows.
-  it('keeps a Round 3 decision open on a 409 and decides the amount the refreshed line shows', async () => {
-    const at = (amount: number) =>
-      householdRequest(
-        gridRow({
-          rounds: [
-            roundOut(1, 'posted', { posted: 1420 }),
-            roundOut(3, 'pending_approval', { pending_approval: amount }),
-          ],
-        })
-      )
-    const shown = at(450)
+  // The form decides the amount it opened on. A refresh while it is open moves nothing: the head and
+  // the send keep the amount finance read, and the server refuses it if that amount has moved.
+  const atAmount = (amount: number) =>
+    householdRequest(
+      gridRow({
+        rounds: [
+          roundOut(1, 'posted', { posted: 1420 }),
+          roundOut(3, 'pending_approval', { pending_approval: amount }),
+        ],
+      })
+    )
+
+  it('keeps the amount a Round 3 decision opened on when the line refreshes under it', async () => {
+    const shown = atAmount(450)
     const { rerender } = render(
       <RoundNextAction request={shown} line={lineOf(shown, 3)} year={2027} canApprove />
     )
-    failWith = new AidWriteError('Someone else changed this; reload and try again', 409)
     await userEvent.click(screen.getByRole('button', { name: 'Approve…' }))
-    // The form's head names the amount being decided, so one more Enter after the 409 is never blind.
     expect(screen.getByText('Approving Round 3 · $450')).toBeInTheDocument()
+    const rekeyed = atAmount(900)
+    rerender(<RoundNextAction request={rekeyed} line={lineOf(rekeyed, 3)} year={2027} canApprove />)
+    expect(screen.getByText('Approving Round 3 · $450')).toBeInTheDocument()
+    expect(screen.queryByText('Approving Round 3 · $900')).not.toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Approval note'), 'Within the reserve{Enter}')
-    expect(
-      await screen.findByText('Someone else changed this; reload and try again')
-    ).toBeInTheDocument()
-    expect(screen.getByLabelText('Approval note')).toBeInTheDocument()
     expect(decide).toHaveBeenLastCalledWith({
       requestId: 'reqemma00000001',
       body: { approve: true, amount: 450, note: 'Within the reserve' },
     })
-    failWith = null
-    const rekeyed = at(900)
-    rerender(<RoundNextAction request={rekeyed} line={lineOf(rekeyed, 3)} year={2027} canApprove />)
-    expect(screen.getByText('Approving Round 3 · $900')).toBeInTheDocument()
-    expect(screen.queryByText('Approving Round 3 · $450')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
+  })
+
+  // A re-key since is a 409 in the words every other moved-under-you Camperships write uses. The form
+  // stays open, and its head moves to the amount the 409 names only together with that sentence, so
+  // the next Enter decides an amount finance has been shown.
+  it('moves a Round 3 decision to the amount its 409 names, beside the refusal', async () => {
+    const shown = atAmount(450)
+    render(<RoundNextAction request={shown} line={lineOf(shown, 3)} year={2027} canApprove />)
+    const moved = new AidWriteError('Someone else changed this; reload and try again', 409)
+    moved.rows = [{ request_id: 'reqemma00000001', round: 3, confirmed: 450, decided_now: 900 }]
+    failWith = moved
+    await userEvent.click(screen.getByRole('button', { name: 'Refuse…' }))
+    await userEvent.type(screen.getByLabelText('Why refuse'), 'Over the reserve{Enter}')
+    expect(
+      await screen.findByText('Someone else changed this; reload and try again')
+    ).toBeInTheDocument()
+    expect(screen.getByText('Refusing Round 3 · $900')).toBeInTheDocument()
+    expect(screen.queryByText('Refusing Round 3 · $450')).not.toBeInTheDocument()
     expect(decide).toHaveBeenLastCalledWith({
       requestId: 'reqemma00000001',
-      body: { approve: true, amount: 900, note: 'Within the reserve' },
+      body: { approve: false, amount: 450, note: 'Over the reserve' },
+    })
+    failWith = null
+    await userEvent.click(screen.getByRole('button', { name: 'Refuse' }))
+    expect(decide).toHaveBeenLastCalledWith({
+      requestId: 'reqemma00000001',
+      body: { approve: false, amount: 900, note: 'Over the reserve' },
     })
   })
 
