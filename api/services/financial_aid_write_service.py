@@ -338,6 +338,13 @@ class FinancialAidWriteService:
         return None
 
     async def load_overrides(self, body: OverrideBulkLoad, actor: str) -> BulkLoadResult:
+        """A reviewed load of whole override rows. Read and committed under the season's lock, with every other writer
+        of those rows (To place's placements and reclassifications, Grants' placement), so a row another writer
+        changed after this read is never written back as it was read."""
+        async with season_lock(body.year):
+            return await self._load_overrides(body, actor)
+
+    async def _load_overrides(self, body: OverrideBulkLoad, actor: str) -> BulkLoadResult:
         postings = await self.repo.fetch_posting_transaction_ids(body.year)
         sessions = await self.repo.fetch_session_ids(body.year)
         sources = {str(s.description_key): s for s in await self.repo.fetch_sources()}

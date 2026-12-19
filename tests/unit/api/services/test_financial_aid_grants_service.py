@@ -28,6 +28,7 @@ from api.services.financial_aid_grants_service import (
     GrantsService,
     OneGrantsLoad,
 )
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_ledger_service import FinancialAidNotFoundError, FinancialAidValidationError
 from bunking.pocketbase_batch import BatchRequest, BatchRequestFailedError, BatchResult
 from tests.unit.api.services.aid_commit_spy import AidCommitSpy, spy_on_commits
@@ -952,7 +953,10 @@ async def test_placing_keeps_an_existing_reclassification() -> None:
     assert write.action == "update"
     assert write.record_id == "ovr000000000001"
     assert write.data is not None
-    assert write.data["source_key_override"] == "outside program award"
+    # The class is the reclassification's: the placement does not send it, so the row keeps it (and the log says so).
+    assert "source_key_override" not in write.data
+    assert write.after is not None
+    assert write.after["source_key_override"] == "outside program award"
     assert write.data["note"] == "Reclassified"  # ruling: an empty placement note keeps it
 
     await service.place(
@@ -961,6 +965,26 @@ async def test_placing_keeps_an_existing_reclassification() -> None:
     (write2,) = spy.writes
     assert write2.data is not None
     assert write2.data["note"] == "Confirmed by phone"  # a non-empty placement note still replaces it
+
+
+@pytest.mark.asyncio
+async def test_placing_reads_nothing_while_another_holds_the_seasons_lock() -> None:
+    """A grant placement reads the line's override row and commits an update of it under the season's lock, with To
+    place's placements and reclassifications of the same row: it reads nothing while another holds it."""
+    repo = _place_repo()
+    service, spy = _service(repo)
+    lock = season_lock(2031)
+    await lock.acquire()
+    task = asyncio.create_task(
+        service.place(2031, _placements({"transaction_cm_id": 9001, "person_cm_id": 1001}), ACTOR)
+    )
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert repo.fetch_overrides.await_count == 0
+    lock.release()
+    out = await task
+    assert out.placed == 1
+    assert not lock.locked()
 
 
 @pytest.mark.asyncio

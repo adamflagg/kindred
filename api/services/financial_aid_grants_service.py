@@ -69,6 +69,7 @@ from api.services.financial_aid_grants_register import (
     program_family_for_session_type,
 )
 from api.services.financial_aid_grants_repository import GrantsRepository
+from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import STATUS_ACTIVE, STATUS_UNMATCHED, SessionRow
 from api.services.financial_aid_ledger_service import (
     FinancialAidNotFoundError,
@@ -245,6 +246,13 @@ def _enrollment(a: Any) -> Enrollment | None:
 
 def _is_yes(value: Any) -> bool:
     return str(value or "").strip().lower() == "yes"
+
+
+# What a grant placement decides on an existing override row. The line's class (source_key_override) is a
+# reclassification's, so an update never sends it back as it was read.
+_PLACEMENT_FIELDS = frozenset(
+    {"attributed_person_cm_id", "attributed_session_cm_id", "program_family", "source", "note"}
+)
 
 
 def _override_snapshot(o: Any) -> dict[str, Any]:
@@ -780,7 +788,16 @@ class GrantsService:
         Family membership and program-family resolution follow `_family_members` and
         `_program_family` (Ruling 1/2) -- the same rules `_commitment_fields` uses -- except that a
         person-only placement whose camper names no single family keeps the line's own program.
+
+        Read and committed under the season's lock, with every other writer of an override row (To place's
+        placements and reclassifications, the bulk load). An update sends only the placement's fields: the line's
+        class (source_key_override) is the reclassification's, and the row keeps it.
         """
+        async with season_lock(year):
+            return await self._place_locked(year, body, actor)
+
+    async def _place_locked(self, year: int, body: PlaceGrantsIn, actor: str) -> PlaceGrantsOut:
+        """place's reads, checks and commit; the caller holds season_lock(year) (not reentrant)."""
         postings, payers = await asyncio.gather(self.repo.fetch_grant_postings(year), self.repo.fetch_payer_index())
         lines = {
             int(p.transaction_cm_id): p
@@ -833,7 +850,8 @@ class GrantsService:
                 "attributed_person_cm_id": p.person_cm_id,
                 "attributed_session_cm_id": p.session_cm_id or 0,
                 "program_family": family,
-                "source_key_override": str(getattr(current, "source_key_override", "") or "") if current else "",
+                # A new row starts in the line's own class; an update never sends this (_PLACEMENT_FIELDS).
+                "source_key_override": "",
                 "source": "staff",
                 # Ruling: an empty placement note is a tick, not an erasure — it keeps whatever
                 # note the override already carried; a non-empty one still replaces it.
@@ -852,7 +870,9 @@ class GrantsService:
                 )
                 continue
             before = _override_snapshot(current)
-            if changed_fields(before, payload) == ({}, {}):
+            owned = {k: v for k, v in payload.items() if k in _PLACEMENT_FIELDS}
+            after = {**before, **owned}
+            if changed_fields(before, after) == ({}, {}):
                 unchanged += 1
                 continue
             writes.append(
@@ -862,8 +882,8 @@ class GrantsService:
                     year=year,
                     record_id=str(current.id),
                     before=before,
-                    data={**payload, "actor": actor},
-                    after=payload,
+                    data={**owned, "actor": actor},
+                    after=after,
                     log_action="place_grant",
                 )
             )
