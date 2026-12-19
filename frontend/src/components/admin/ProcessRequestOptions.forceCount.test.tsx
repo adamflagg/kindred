@@ -17,6 +17,7 @@ vi.mock('../../lib/pocketbase', () => ({
           session_type: 'main',
           year: 2025,
           start_date: '2025-06-15',
+          parent_id: null,
         },
       ]),
       getList: (...args: unknown[]) => mockGetList(...args),
@@ -78,6 +79,14 @@ describe('ProcessRequestOptions force warning counts the staff corrections it un
     expect(
       await screen.findByText(/undo 4 staff corrections in Session 2, 2025/i)
     ).toBeInTheDocument()
+  })
+
+  it('calls the count a ceiling when a Limit is set', async () => {
+    mockGetList.mockResolvedValue({ totalItems: 12, items: [] })
+    render(<ProcessRequestOptions {...props} />, { wrapper })
+    await userEvent.type(screen.getByLabelText(/limit/i), '5')
+    await tickForce()
+    expect(await screen.findByText(/undo up to 12 staff corrections/i)).toBeInTheDocument()
   })
 
   it('shows no number while the count loads', async () => {

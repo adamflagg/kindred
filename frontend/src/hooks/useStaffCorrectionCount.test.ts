@@ -7,38 +7,73 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { createWrapper } from '../test/testUtils'
 
 const mockGetList = vi.fn()
-const mockCollection = vi.fn((_name: string) => ({ getList: mockGetList }))
+const mockGetFullList = vi.fn()
+const mockCollection = vi.fn((_name: string) => ({
+  getList: mockGetList,
+  getFullList: mockGetFullList,
+}))
 
 vi.mock('../lib/pocketbase', () => ({
   pb: { collection: (name: string) => mockCollection(name) },
 }))
 
-import { staffCorrectionFilter, useStaffCorrectionCount } from './useStaffCorrectionCount'
+import {
+  resolveRunSessionIds,
+  staffCorrectionFilter,
+  useStaffCorrectionCount,
+} from './useStaffCorrectionCount'
 
 beforeEach(() => {
+  mockGetFullList.mockReset()
+  mockGetFullList.mockResolvedValue([
+    { cm_id: 1, session_type: 'main', parent_id: null },
+    { cm_id: 11, session_type: 'ag', parent_id: 1 },
+  ])
   mockGetList.mockReset()
   mockCollection.mockClear()
 })
 
-describe('staffCorrectionFilter', () => {
-  it('counts staff-touched rows of the one year', () => {
-    expect(staffCorrectionFilter(2026, 'all', [])).toBe('year = 2026 && staff_touched = true')
-  })
+const SESSIONS = [
+  { cm_id: 1, session_type: 'main', parent_id: null },
+  { cm_id: 11, session_type: 'ag', parent_id: 1 },
+  { cm_id: 2, session_type: 'main', parent_id: null },
+  { cm_id: 3, session_type: 'embedded', parent_id: null },
+  { cm_id: 90, session_type: 'family', parent_id: null },
+]
 
-  it('narrows to the chosen session by its cm_id', () => {
-    expect(staffCorrectionFilter(2026, '1000003', [])).toBe(
-      'year = 2026 && staff_touched = true && session_id = 1000003'
+describe('resolveRunSessionIds', () => {
+  it('All Sessions is every bunking session, never Family Camp', () => {
+    expect(resolveRunSessionIds('all', SESSIONS).sort((a, b) => a - b)).toEqual([1, 2, 3, 11])
+  })
+  it('a main session takes its AG children', () => {
+    expect(resolveRunSessionIds('1', SESSIONS).sort((a, b) => a - b)).toEqual([1, 11])
+  })
+  it('an AG session takes its parent', () => {
+    expect(resolveRunSessionIds('11', SESSIONS).sort((a, b) => a - b)).toEqual([1, 11])
+  })
+  it('an embedded session stands alone', () => {
+    expect(resolveRunSessionIds('3', SESSIONS)).toEqual([3])
+  })
+})
+
+describe('staffCorrectionFilter', () => {
+  const allFields =
+    '(source_field = "bunk_request_form" || source_field = "staff_not_bunk_with" || source_field = "bunking_notes" || source_field = "internal_notes" || source_field = "socialize_with")'
+
+  it('counts staff-touched rows of the year in the sessions, over the five processed fields', () => {
+    expect(staffCorrectionFilter(2026, [1, 11], [])).toBe(
+      `year = 2026 && staff_touched = true && ${allFields} && (session_id = 1 || session_id = 11)`
     )
   })
 
   it('narrows to the chosen source fields, as the run itself does', () => {
-    expect(staffCorrectionFilter(2026, 'all', ['bunking_notes', 'internal_notes'])).toBe(
-      'year = 2026 && staff_touched = true && (source_field = "bunking_notes" || source_field = "internal_notes")'
+    expect(staffCorrectionFilter(2026, [1], ['bunking_notes', 'internal_notes'])).toBe(
+      'year = 2026 && staff_touched = true && (source_field = "bunking_notes" || source_field = "internal_notes") && (session_id = 1)'
     )
   })
 
-  it('drops a session value that is not a numeric cm_id rather than build a bad filter', () => {
-    expect(staffCorrectionFilter(2026, '1 || 1=1', [])).toBe('year = 2026 && staff_touched = true')
+  it('never matches a hand-made request (source_field manual)', () => {
+    expect(staffCorrectionFilter(2026, [1], [])).not.toContain('manual')
   })
 })
 
@@ -52,7 +87,7 @@ describe('useStaffCorrectionCount', () => {
     expect(mockCollection).toHaveBeenCalledWith('bunk_requests')
     expect(mockGetList).toHaveBeenCalledWith(1, 1, {
       fields: 'id',
-      filter: 'year = 2026 && staff_touched = true',
+      filter: staffCorrectionFilter(2026, [1, 11], []),
       skipTotal: false,
     })
   })

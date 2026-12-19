@@ -104,6 +104,8 @@ export default function ProcessRequestOptions({
     session,
     sourceFields
   )
+  // A Limit processes only some answers, so the count is then a ceiling, not the number.
+  const limitIsSet = parseInt(limitValue, 10) > 0
   const scopeLabel =
     session === 'all'
       ? String(currentYear)
@@ -249,7 +251,8 @@ export default function ProcessRequestOptions({
                         <>There are no staff corrections in {scopeLabel} to undo.</>
                       ) : (
                         <strong>
-                          This will undo {correctionCount} staff{' '}
+                          This will undo {limitIsSet ? 'up to ' : ''}
+                          {correctionCount} staff{' '}
                           {correctionCount === 1 ? 'correction' : 'corrections'} in {scopeLabel}.
                         </strong>
                       )}
