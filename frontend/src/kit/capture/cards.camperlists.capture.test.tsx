@@ -12,6 +12,7 @@ import { renderCapture } from '../../test/captureStateHarness'
 import { EMPTY_JOURNEY_COUNTS } from '../../utils/journeyCountLabel'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
@@ -64,7 +65,7 @@ describe('card surfaces: camper pages', () => {
       </Routes>,
       { route: '/camper/1000002' }
     )
-    await screen.findByText(/no active enrollments/)
+    await screen.findByText(/no active enrollments/, undefined, CAPTURE_WAIT)
     const head = container.querySelector('div.rounded-2xl.border.bg-white')
     const notice = Array.from(container.querySelectorAll('div.rounded-2xl.border')).find((el) =>
       el.textContent.includes('no active enrollments')
@@ -80,7 +81,7 @@ describe('card surfaces: camper pages', () => {
     )
     await waitFor(() => {
       if (container.querySelector('.border-3')) throw new Error('table still pending')
-    })
+    }, CAPTURE_WAIT)
     const card = container.querySelector('div.overflow-hidden.rounded-2xl.border-stone-200')
     if (!card) throw new Error('results card not found')
     expectFixture('card', 'campers-view-287', normalisedOuterHtml(card))
@@ -91,7 +92,7 @@ describe('card surfaces: camper pages', () => {
     await waitFor(() => {
       if (screen.queryByText('Loading campers...')) throw new Error('still loading')
       if (container.querySelector('.border-3')) throw new Error('table still pending')
-    })
+    }, CAPTURE_WAIT)
     const card = container.querySelector('div.overflow-hidden.rounded-2xl.border-stone-200')
     if (!card) throw new Error('results card not found')
     expectFixture('card', 'all-campers-view-606', normalisedOuterHtml(card))

@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const SESSIONS = [
   {
@@ -109,10 +110,13 @@ describe('plan 13 capture: summer lander figure columns', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    await waitFor(() => expect(screen.getAllByText(/Session 4/).length).toBeGreaterThan(0))
+    await waitFor(
+      () => expect(screen.getAllByText(/Session 4/).length).toBeGreaterThan(0),
+      CAPTURE_WAIT
+    )
     // Three cards finish (each ends on its pending-review read); Session 4 never does.
-    await waitFor(() => expect(mockGetList.mock.calls.length).toBe(3))
-    await waitFor(() => expect(screen.getAllByText('2 review').length).toBe(1))
+    await waitFor(() => expect(mockGetList.mock.calls.length).toBe(3), CAPTURE_WAIT)
+    await waitFor(() => expect(screen.getAllByText('2 review').length).toBe(1), CAPTURE_WAIT)
     const box = view.container.querySelector('div.overflow-hidden.rounded-xl.border-stone-200')
     if (!box) throw new Error('lander box not found')
     const html = normalisedOuterHtml(box)

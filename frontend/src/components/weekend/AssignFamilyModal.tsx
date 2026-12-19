@@ -1172,7 +1172,7 @@ export function AssignFamilyModal({
                 <span>{`Looks like ${similarFiling.name}'s form`}</span>
                 <button
                   type="button"
-                  className="text-primary font-medium hover:underline disabled:opacity-50"
+                  className={BUTTON_LOOK.primaryLinkAssignFamily}
                   disabled={isSaving}
                   onClick={() => {
                     setFiling(similarFiling.submissionId)

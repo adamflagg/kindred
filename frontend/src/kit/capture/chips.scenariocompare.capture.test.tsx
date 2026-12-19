@@ -8,6 +8,7 @@ import { ScenarioCompareModal } from '../../components/weekend/ScenarioCompareMo
 import type { ScenarioCompare } from '../../types/lodging'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const mockFetchWithAuth = vi.fn()
 vi.mock('../../hooks/useApiWithAuth', () => ({
@@ -176,7 +177,7 @@ describe('chip capture 03b: scenario compare modal', () => {
         />
       </QueryClientProvider>
     )
-    await screen.findAllByTestId('compare-difference-row')
+    await screen.findAllByTestId('compare-difference-row', undefined, CAPTURE_WAIT)
     await userEvent.click(screen.getByRole('button', { name: /3 matching famil/i }))
     await userEvent.click(screen.getByRole('button', { name: /1 matching write-in/i }))
     expectFixture('chip', 'scenario-compare-modal-verdicts', normalisedHtml(document.body))

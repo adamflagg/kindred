@@ -23,6 +23,7 @@ import {
   SeasonChromeProvider,
 } from '../../components/camperships/season/SeasonChrome'
 import { RulesTab } from '../../components/camperships/season/rules/RulesTab'
+import { CAPTURE_WAIT } from './wait'
 
 interface Read<T> {
   data: T | undefined
@@ -142,7 +143,11 @@ describe('state capture: rules section editor', () => {
     server = [new Promise<ApiAidRulesDraft>(() => {})]
     renderAt('/aid/season/rules?section=awards')
     await editCard('awards')
-    const el = await screen.findByText('Loading the rules draft as it is now…')
+    const el = await screen.findByText(
+      'Loading the rules draft as it is now…',
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture('state', 'rules-section-editor-opening', normalisedOuterHtml(el))
   })
   it('RulesSectionEditor loading what changed', async () => {
@@ -150,11 +155,11 @@ describe('state capture: rules section editor', () => {
     server = [rulesDraft(), rulesDraft(), new Promise<ApiAidRulesDraft>(() => {})]
     renderAt('/aid/season/rules?section=awards')
     await editCard('awards')
-    const box = await screen.findByRole('textbox', { name: 'Minimum award' })
+    const box = await screen.findByRole('textbox', { name: 'Minimum award' }, CAPTURE_WAIT)
     await userEvent.clear(box)
     await userEvent.type(box, '150')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    const el = await screen.findByText('Loading what changed…')
+    const el = await screen.findByText('Loading what changed…', undefined, CAPTURE_WAIT)
     expectFixture('state', 'rules-section-editor-loading-changes', normalisedOuterHtml(el))
     void within
   })

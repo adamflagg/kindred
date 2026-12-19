@@ -8,6 +8,7 @@ import { ScenarioCompareModal } from '../../components/weekend/ScenarioCompareMo
 import type { ScenarioCompare } from '../../types/lodging'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const mockFetchWithAuth = vi.fn()
 vi.mock('../../hooks/useApiWithAuth', () => ({
@@ -57,7 +58,7 @@ describe('scenario compare modal capture', () => {
         />
       </QueryClientProvider>
     )
-    const tile = await screen.findByTestId('compare-tile-match')
+    const tile = await screen.findByTestId('compare-tile-match', undefined, CAPTURE_WAIT)
     const grid = tile.parentElement
     if (!grid) throw new Error('count tiles not found')
     expectFixture('tile', 'compare-counts', normalisedOuterHtml(grid))

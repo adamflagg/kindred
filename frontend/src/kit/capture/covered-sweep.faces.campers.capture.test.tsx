@@ -9,6 +9,7 @@ import { createWrapper } from '../../test/testUtils'
 import type { Bunk, Camper } from '../../types/app-types'
 import { expectFixture } from './fixture'
 import { snip } from './snip'
+import { CAPTURE_WAIT } from './wait'
 
 const SESSIONS = [
   {
@@ -73,13 +74,16 @@ describe('button capture 12b: camper lists', () => {
 
   it('components/AllCampersView.tsx:524 clear filters (redIcon)', async () => {
     render(<AllCampersView />, { wrapper: createWrapper() })
-    await waitFor(() => expect(screen.queryByText('Loading campers...')).not.toBeInTheDocument())
+    await waitFor(
+      () => expect(screen.queryByText('Loading campers...')).not.toBeInTheDocument(),
+      CAPTURE_WAIT
+    )
     fireEvent.click(screen.getByRole('button', { name: /All Summer/i }))
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: /^At Camp$/ }))
     expectFixture(
       'button',
       'all-campers-view-524',
-      snip([await screen.findByTitle('Clear filters')])
+      snip([await screen.findByTitle('Clear filters', undefined, CAPTURE_WAIT)])
     )
   })
 })

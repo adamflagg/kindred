@@ -14,14 +14,7 @@ import { usePermissions } from '../../../hooks/usePermissions'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import type { AidView } from '../view/asOf'
 import { DataTable, type DataColumn, type TableCsvExtra } from '../../../kit/DataTable'
-import {
-  KIT_BTN,
-  KIT_FLABEL,
-  KIT_LINK_CELL,
-  KIT_CAPTION,
-  KIT_PMETA,
-  KIT_POPEN_TEXT,
-} from '../../../kit/tokens'
+import { KIT_BTN, KIT_FLABEL, KIT_CAPTION, KIT_PMETA, KIT_POPEN_TEXT } from '../../../kit/tokens'
 import { Cut } from '../../../kit/Cut'
 import { ToolbarStatus } from '../../../kit/Toolbar'
 import { moneyCsv } from '../../../kit/money'
@@ -45,6 +38,7 @@ import {
 } from './fundersModel'
 import { LineOpenRow } from './LineOpenRow'
 import { poolsOfGroups } from './sourcesModel'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 const rowKey = (row: FundersRow) => row.id
 const rowTone = (row: FundersRow) =>
@@ -619,7 +613,7 @@ function renderName(
       return (
         <button
           type="button"
-          className={`${KIT_LINK_CELL} flex w-full min-w-0 pl-4 text-left`}
+          className={`${BUTTON_LOOK.linkCellFold} w-full min-w-0`}
           onClick={(event) => {
             event.stopPropagation()
             expand(r.fundKey)
@@ -632,7 +626,7 @@ function renderName(
       return (
         <button
           type="button"
-          className="flex w-full min-w-0 items-baseline gap-0 text-left"
+          className={`${BUTTON_LOOK.foldHeadBaseline} w-full min-w-0`}
           onClick={(event) => {
             event.stopPropagation()
             toggleNotAid()

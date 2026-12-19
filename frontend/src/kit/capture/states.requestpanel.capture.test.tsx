@@ -8,6 +8,7 @@ import RequestReviewPanel from '../../components/RequestReviewPanel'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 import { renderCapture } from '../../test/captureStateHarness'
+import { CAPTURE_WAIT } from './wait'
 
 const requests = [
   {
@@ -55,9 +56,13 @@ describe('state capture: request review panel', () => {
       JSON.stringify({ filters: { requestTypes: [], statuses: [], searchQuery: '' } })
     )
     renderCapture(<RequestReviewPanel sessionId={1} year={2026} />)
-    const [expand] = await screen.findAllByRole('button', { name: 'Expand request details' })
+    const [expand] = await screen.findAllByRole(
+      'button',
+      { name: 'Expand request details' },
+      CAPTURE_WAIT
+    )
     await userEvent.click(expand as HTMLElement)
-    const el = await screen.findByText('Loading source details...')
+    const el = await screen.findByText('Loading source details...', undefined, CAPTURE_WAIT)
     expectFixture('state', 'request-review-panel-source-details-loading', normalisedOuterHtml(el))
   })
 })

@@ -38,7 +38,6 @@ import {
   HH_FORMS_DONE,
   HH_NOTES_ROW,
   HH_NOTES_STACKED,
-  HH_TOGGLE,
 } from './householdStyles'
 import { HH_NOTE, HH_TH, HH_TH_NUM } from '../../../kit/kitStyles'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
@@ -61,6 +60,7 @@ import {
   type FieldConflict,
 } from './incomeModel'
 import { TEXT_LOOK } from '../../../kit/textLooks'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 /**
  * The household page's lower card's panels (§6.3 items 5–7; household-v2.html tabsE). HouseholdTabs
@@ -394,7 +394,7 @@ function Exceptions({
           ))}
         </div>
       )}
-      <button type="button" className={`${HH_TOGGLE} mt-1`} onClick={() => setAll(!all)}>
+      <button type="button" className={`${BUTTON_LOOK.hhToggle} mt-1`} onClick={() => setAll(!all)}>
         {moreWords(income.answers.length, exceptions.length, all)}
       </button>
     </div>
@@ -492,7 +492,11 @@ function OwnAnswerSetTable({
         </tbody>
       </table>
       {rest > 0 && (
-        <button type="button" className={`${HH_TOGGLE} mt-1`} onClick={() => setAll(!all)}>
+        <button
+          type="button"
+          className={`${BUTTON_LOOK.hhToggle} mt-1`}
+          onClick={() => setAll(!all)}
+        >
           {all
             ? 'Show Only the Priced Figures ▴'
             : `${String(rest)} more ${rest === 1 ? 'answer' : 'answers'} ▸`}

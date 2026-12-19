@@ -18,6 +18,7 @@ import { createMockAuthContext, createMockUser } from '../../test/test-helpers'
 import type { Camper } from '../../types/app-types'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../hooks/session/useLastUploadSummary', () => ({
   useLastUploadSummary: () => ({
@@ -141,7 +142,7 @@ describe('chip capture 03a: shared chrome', () => {
       />,
       { wrapper: createWrapper() }
     )
-    await screen.findByText('⚠ needs review')
+    await screen.findByText('⚠ needs review', undefined, CAPTURE_WAIT)
     expectFixture('chip', 'session-upload-changes-modal-rows', normalisedHtml(document.body))
   })
 
@@ -188,7 +189,7 @@ describe('chip capture 03a: shared chrome', () => {
       />,
       { wrapper }
     )
-    await screen.findByTestId('cohort-badge-school')
+    await screen.findByTestId('cohort-badge-school', undefined, CAPTURE_WAIT)
     expectFixture('chip', 'identity-panel-cohort-badge', normalisedHtml(container))
   })
 

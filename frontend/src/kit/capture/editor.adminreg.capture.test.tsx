@@ -8,6 +8,7 @@ import { RegistrationDatesConfig } from '../../components/admin/RegistrationDate
 import { CurrentYearContext } from '../../hooks/useCurrentYear'
 import { captionSites } from './captionSites'
 import { expectFixture } from './fixture'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
@@ -52,7 +53,7 @@ describe('editor capture: registration dates', () => {
         </CurrentYearContext>
       </QueryClientProvider>
     )
-    await screen.findByLabelText(/priority/i)
+    await screen.findByLabelText(/priority/i, undefined, CAPTURE_WAIT)
     expectFixture('editor', 'registration-dates-config-dates', captionSites(container))
   })
 })

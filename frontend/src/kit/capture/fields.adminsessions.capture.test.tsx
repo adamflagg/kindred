@@ -7,6 +7,7 @@ import { beforeEach, describe, it, vi } from 'vitest'
 import { SessionConfigTable } from '../../components/admin/SessionConfigTable'
 import { expectFixture } from './fixture'
 import { fieldSites } from './fieldSites'
+import { CAPTURE_WAIT } from './wait'
 
 const { mockGetFullList, mockUpdate, mockCreate, mockCollection } = vi.hoisted(() => ({
   mockGetFullList: vi.fn(),
@@ -134,7 +135,7 @@ beforeEach(() => {
 describe('field capture: SessionConfigTable', () => {
   it('SessionConfigTable.edit', async () => {
     load()
-    await screen.findByText('Adult Weekend')
+    await screen.findByText('Adult Weekend', undefined, CAPTURE_WAIT)
     expectFixture('field', 'session-config-table-edit', fieldSites(document.body))
   })
 })

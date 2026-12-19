@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const SESSIONS = [
   {
@@ -81,12 +82,17 @@ describe('plan 10 capture: summer lander band', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    await waitFor(() => expect(screen.getAllByText(/Session 2/).length).toBeGreaterThan(0))
-    await waitFor(() =>
-      expect(mockGetFullList.mock.calls.filter(([c]) => c === 'bunk_assignments').length).toBe(2)
+    await waitFor(
+      () => expect(screen.getAllByText(/Session 2/).length).toBeGreaterThan(0),
+      CAPTURE_WAIT
     )
-    await waitFor(() => expect(screen.queryAllByText(/Loading/).length).toBe(0))
-    await waitFor(() => expect(screen.getByText('bunking')).toBeInTheDocument())
+    await waitFor(
+      () =>
+        expect(mockGetFullList.mock.calls.filter(([c]) => c === 'bunk_assignments').length).toBe(2),
+      CAPTURE_WAIT
+    )
+    await waitFor(() => expect(screen.queryAllByText(/Loading/).length).toBe(0), CAPTURE_WAIT)
+    await waitFor(() => expect(screen.getByText('bunking')).toBeInTheDocument(), CAPTURE_WAIT)
     const band = view.container.querySelector('h1')?.closest('.rounded-xl')
     if (!band) throw new Error('no anchor')
     expectFixture('page-head', 'session-list-band', normalisedOuterHtml(band))

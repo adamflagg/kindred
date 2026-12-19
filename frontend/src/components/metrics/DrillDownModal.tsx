@@ -44,6 +44,7 @@ import { isRetired, retiredSinceDate } from '../../utils/retired'
 import type { DrilldownAttendee, DrilldownFilter, DrilldownSession } from '../../types/metrics'
 import { LoadingBlock } from '../../kit/States'
 import { DialogFrame } from '../../kit/DialogFrame'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.drillDown
 
@@ -695,10 +696,7 @@ export function DrillDownModal({
             disabled={sortedAttendees.length === 0}
             note={csvNote}
           />
-          <button
-            onClick={onClose}
-            className="text-muted-foreground hover:text-foreground hover:bg-muted rounded-md p-2"
-          >
+          <button onClick={onClose} className={BUTTON_LOOK.mutedIconMdDrillDown}>
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -933,7 +931,7 @@ export function DrillDownModal({
                       >
                         <button
                           type="button"
-                          className="sticky left-4 cursor-pointer"
+                          className={`${BUTTON_LOOK.pointer} sticky left-4`}
                           onClick={() => toggleFold(g.key)}
                         >
                           <span className="mr-1 inline-block">{closed ? '▸' : '▾'}</span>

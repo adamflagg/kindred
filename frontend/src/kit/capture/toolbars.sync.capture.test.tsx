@@ -7,6 +7,7 @@ import { describe, it, vi } from 'vitest'
 import { SyncTab } from '../../components/admin/SyncTab'
 import { expectFixture } from './fixture'
 import { need, outer } from './toolbars.shared'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
 
@@ -80,7 +81,11 @@ describe('plan 06 capture: SyncTab toolbars', () => {
       'sync-controls',
       outer(need(full.closest('[class~="shadow-lodge-sm"]'), 'sync controls card'))
     )
-    const season = await screen.findByText(/Season 2027 · rolls over each Oct 15/)
+    const season = await screen.findByText(
+      /Season 2027 · rolls over each Oct 15/,
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture(
       'toolbar',
       'sync-pipeline',

@@ -14,6 +14,7 @@ import { queryKeys } from '../../utils/queryKeys'
 import { useZone, ZONES } from './dateZones'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 let currentStatus: SyncStatusResponse
 const mockFetchWithAuth = vi.fn()
@@ -180,7 +181,7 @@ describe.each(ZONES)('weekend and print dates in %s', (zone, tag) => {
         />
       </QueryClientProvider>
     )
-    const footer = await screen.findByTestId('compare-footer')
+    const footer = await screen.findByTestId('compare-footer', undefined, CAPTURE_WAIT)
     expectFixture('date', `scenario-compare-modal-556-${tag}`, normalisedOuterHtml(footer))
   })
 })

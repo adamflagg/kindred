@@ -13,6 +13,7 @@ import { createWrapper } from '../../test/testUtils'
 import type { Bunk, Camper, Session } from '../../types/app-types'
 import { expectFixture } from './fixture'
 import { snip } from './snip'
+import { CAPTURE_WAIT } from './wait'
 
 const state = vi.hoisted(() => ({
   campers: [] as unknown[],
@@ -87,7 +88,7 @@ describe('button/csv capture 12a: Summer lists, login and debug', () => {
     state.sessions = [mainSession]
     state.campers = [camper(1, 'Emma Johnson', mainSession.cm_id)]
     render(<AllCampersView />, { wrapper: createWrapper() })
-    await waitFor(() => expect(q('button[title="Export to CSV"]').length).toBe(1))
+    await waitFor(() => expect(q('button[title="Export to CSV"]').length).toBe(1), CAPTURE_WAIT)
     expectFixture('csv', 'all-campers-view-578', snip(q('button[title="Export to CSV"]')))
   })
 
@@ -110,7 +111,7 @@ describe('button/csv capture 12a: Summer lists, login and debug', () => {
         <LoginPage />
       </MemoryRouter>
     )
-    await screen.findByText('Try Again')
+    await screen.findByText('Try Again', undefined, CAPTURE_WAIT)
     expectFixture('button', 'login-page-170', snip(q('button.btn-primary')))
   })
 
@@ -168,9 +169,9 @@ describe('button/csv capture 12a: Summer lists, login and debug', () => {
         changes: { from: 0, to: view.state.doc.length, insert: 'You parse requests.' },
       })
     })
-    await waitFor(() => expect((save()[0] as HTMLButtonElement).disabled).toBe(false))
+    await waitFor(() => expect((save()[0] as HTMLButtonElement).disabled).toBe(false), CAPTURE_WAIT)
     fireEvent.click(save()[0]!)
-    await waitFor(() => expect(save()[0]!.textContent).toContain('Saved!'))
+    await waitFor(() => expect(save()[0]!.textContent).toContain('Saved!'), CAPTURE_WAIT)
     expectFixture('button', 'prompt-editor-tab-319', `${idle}\n${snip(save())}`)
   })
 })

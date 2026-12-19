@@ -100,6 +100,7 @@ import type { ApiAidHouseholdRequest } from '../../types/api-types'
 import type { KitFamily } from '../registry/families'
 import { expectFixture } from './fixture'
 import { normalisedHtml, normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const state = vi.hoisted(() => ({
   granted: [] as string[],
@@ -263,7 +264,7 @@ describe('Camperships: reports (ReportTable, useReportExport, DECIDED_INK)', () 
       url.includes('/definitions') ? json(NOTES('reports-development-zip')) : json(ZIP)
     )
     const { container } = render(inRouter(<ZipCodes view={VIEW} />, '/aid/reports/zip-codes'))
-    await screen.findByRole('table', { name: 'Every camper · Pool A' })
+    await screen.findByRole('table', { name: 'Every camper · Pool A' }, CAPTURE_WAIT)
     snap('table', 'aid-reports-zip-codes', container)
   })
 
@@ -277,7 +278,7 @@ describe('Camperships: reports (ReportTable, useReportExport, DECIDED_INK)', () 
     const { container } = render(
       inRouter(<YearOverYear view={VIEW} />, '/aid/reports/year-over-year')
     )
-    await screen.findByRole('table', { name: 'Round 1 phases, year over year' })
+    await screen.findByRole('table', { name: 'Round 1 phases, year over year' }, CAPTURE_WAIT)
     snap('table', 'aid-reports-year-over-year', container)
   })
 
@@ -299,14 +300,14 @@ describe('Camperships: reports (ReportTable, useReportExport, DECIDED_INK)', () 
       return json(url.includes('decided') ? STATISTICS_DECIDED : STATISTICS_ALL_TABLES)
     })
     const plain = render(inRouter(<StatisticsTab view={VIEW} />, '/aid/reports/statistics'))
-    await screen.findByRole('table', { name: 'By tier' })
+    await screen.findByRole('table', { name: 'By tier' }, CAPTURE_WAIT)
     const first = normalisedHtml(plain.container)
     plain.unmount()
     // The decided basis: the amber "Decided" ink on the checkbox and the decided-ink columns.
     const decided = render(
       inRouter(<StatisticsTab view={VIEW} />, '/aid/reports/statistics?decided=1')
     )
-    await screen.findByRole('table', { name: 'By tier' })
+    await screen.findByRole('table', { name: 'By tier' }, CAPTURE_WAIT)
     expectFixture(
       'table',
       'aid-reports-statistics-tab',
@@ -332,13 +333,13 @@ describe('Camperships: reports (ReportTable, useReportExport, DECIDED_INK)', () 
     const { container } = render(
       inRouter(<DevelopmentReport view={VIEW} />, '/aid/reports/development')
     )
-    await screen.findByRole('table', { name: 'Development report' })
+    await screen.findByRole('table', { name: 'Development report' }, CAPTURE_WAIT)
     const first = normalisedHtml(container)
     // The on-demand as-of column: the "decided" header tone.
     await userEvent.click(screen.getByRole('button', { name: 'Show As Of a Date…' }))
     fireEvent.change(screen.getByLabelText('As of'), { target: { value: '2027-03-09' } })
     await userEvent.click(screen.getByRole('button', { name: 'Show' }))
-    await screen.findByRole('columnheader', { name: /not saved/ })
+    await screen.findByRole('columnheader', { name: /not saved/ }, CAPTURE_WAIT)
     expectFixture(
       'table',
       'aid-reports-development-report',
@@ -499,7 +500,7 @@ describe('Camperships: intake (HouseholdLinkChip)', () => {
       return undefined
     })
     const { container } = render(inRouter(<AidOnNoRequestPanel pool={null} />))
-    await screen.findByText('Lucas Garcia')
+    await screen.findByText('Lucas Garcia', undefined, CAPTURE_WAIT)
     snap('chip', 'aid-intake-aid-on-no-request-panel', container)
   })
 
@@ -518,13 +519,13 @@ describe('Camperships: intake (HouseholdLinkChip)', () => {
       return undefined
     })
     const all = render(inRouter(<AidFormIntakePage />, '/aid/requests/intake?year=2027&show=all'))
-    await screen.findByText('Emma Johnson')
+    await screen.findByText('Emma Johnson', undefined, CAPTURE_WAIT)
     const allHtml = all.container
     // The same page with the responses segment: the dashed "not linked" chip.
     const first = normalisedHtml(allHtml)
     all.unmount()
     const link = render(inRouter(<AidFormIntakePage />, '/aid/requests/intake?year=2027&show=link'))
-    await screen.findByText('“Dana Okafor”')
+    await screen.findByText('“Dana Okafor”', undefined, CAPTURE_WAIT)
     expectFixture(
       'chip',
       'aid-intake-intake-table',
@@ -654,8 +655,8 @@ describe('Camperships: money, rules and editor rows', () => {
         '/aid/money/ledger?lines=in_campminder_net'
       )
     )
-    const panel = await screen.findByTestId('ledger-lines')
-    await within(panel).findByText('reversed Mar 9')
+    const panel = await screen.findByTestId('ledger-lines', undefined, CAPTURE_WAIT)
+    await within(panel).findByText('reversed Mar 9', undefined, CAPTURE_WAIT)
     snap('type', 'aid-money-ledger-lines', container)
   })
 

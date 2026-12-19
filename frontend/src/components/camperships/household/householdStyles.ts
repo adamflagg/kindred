@@ -41,16 +41,9 @@ export const FAMILY_SHARE_INK = 'text-amber-300 dark:text-amber-300'
 export const HH_HOLD_ACTIONS = 'flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1'
 /** A note in a hold banner's actions: it moves to its own line rather than break mid-sentence. */
 export const HH_NOTE_WHOLE = `${HH_NOTE} whitespace-nowrap`
-/** A forest text link with a visible dotted underline (the mock's .lnk); no hover reveal. */
-export const HH_LINK =
-  'text-forest-700 dark:text-forest-300 border-forest-700 dark:border-forest-300 cursor-pointer border-b border-dotted text-[12.5px] font-semibold whitespace-nowrap'
 /** A CampMinder "Person" link (N7; the mock's .cml): forest-700 600 12.5px, the CM icon first. */
 export const HH_LINK_CM =
   'text-forest-700 dark:text-forest-300 inline-flex items-center gap-[3px] align-middle text-[12.5px] font-semibold whitespace-nowrap'
-/** A forest toggle with no underline (the mock's .fold / .more): "Show the receipt ▾", "N more answers match ▸". */
-export const HH_TOGGLE =
-  'text-forest-700 dark:text-forest-300 cursor-pointer text-[12.5px] font-semibold'
-
 /** An uppercase sub-label inside a card (the mock's .eyebrow): "Grants", "Postings", "What priced it". */
 export const HH_EYEBROW =
   'text-muted-foreground text-[11.5px] font-bold tracking-[0.05em] uppercase'

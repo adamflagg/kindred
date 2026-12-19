@@ -16,6 +16,7 @@ import { render } from '../../test/testUtils'
 import type { BunkRequestsResponse, PersonsResponse } from '../../types/pocketbase-types'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const noop = () => {}
 
@@ -158,7 +159,7 @@ describe('chip capture 03a: request rows and modals', () => {
     const { container } = render(
       <CamperRequestSummary requesterCmId={100} year={2025} currentRequestId="r1" />
     )
-    await screen.findByText('Current request')
+    await screen.findByText('Current request', undefined, CAPTURE_WAIT)
     expectFixture('chip', 'camper-request-summary-current', normalisedHtml(container))
   })
 
@@ -173,7 +174,7 @@ describe('chip capture 03a: request rows and modals', () => {
         currentRequestId="r1"
       />
     )
-    await screen.findByText('Staff edited')
+    await screen.findByText('Staff edited', undefined, CAPTURE_WAIT)
     expectFixture('chip', 'all-camper-requests-modal-cards', normalisedHtml(document.body))
   })
 

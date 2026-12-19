@@ -9,6 +9,7 @@ import { noteMark } from './BudgetCard'
 import type { LedgerFigure, LedgerRow } from './budgetCards'
 import type { RoundsFigure } from './roundsNotes'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 const GRID = TABLE_LOOK.ruled
 
@@ -122,7 +123,7 @@ export function RoundsTable({
                   {row.kind === 'pool' ? (
                     <button
                       type="button"
-                      className="cursor-pointer"
+                      className={BUTTON_LOOK.pointer}
                       aria-expanded={isOpen}
                       onClick={() => onToggle(row.pool)}
                     >

@@ -31,6 +31,7 @@ import { HOUSEHOLD } from '../../test/notesScope'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
 import { canonical } from './overlaysCanonical'
+import { CAPTURE_WAIT } from './wait'
 
 // BunkRequestsUpload
 vi.mock('../../hooks/useApiWithAuth', () => ({
@@ -345,7 +346,7 @@ describe('plan 08 capture: dialogs', () => {
       type: 'text/csv',
     })
     fireEvent.change(fileInput, { target: { files: [file] } })
-    await screen.findByText(/requests\.csv/)
+    await screen.findByText(/requests\.csv/, undefined, CAPTURE_WAIT)
     expectFixture(
       'dialog',
       'bunk-requests-upload',

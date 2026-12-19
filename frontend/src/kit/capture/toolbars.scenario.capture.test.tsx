@@ -8,6 +8,7 @@ import { describe, it, vi } from 'vitest'
 import ScenarioComparisonPage from '../../pages/ScenarioComparisonPage'
 import { expectFixture } from './fixture'
 import { need, outer } from './toolbars.shared'
+import { CAPTURE_WAIT } from './wait'
 
 const person = (id: string, cmId: number, first: string, last: string) => ({
   id,
@@ -76,17 +77,19 @@ describe('plan 06 capture: scenario comparison filter rows', () => {
         </MemoryRouter>
       </QueryClientProvider>
     )
-    fireEvent.click((await screen.findByText('Select a scenario...')).closest('button')!)
-    fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }))
+    fireEvent.click(
+      (await screen.findByText('Select a scenario...', undefined, CAPTURE_WAIT)).closest('button')!
+    )
+    fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }, CAPTURE_WAIT))
 
-    const show = await screen.findByText('Show:')
+    const show = await screen.findByText('Show:', undefined, CAPTURE_WAIT)
     expectFixture(
       'toolbar',
       'scenario-change-filter',
       outer(need(show.closest('[class~="mb-4"]'), 'show row'))
     )
     fireEvent.click(screen.getByTitle('Split View'))
-    const area = await screen.findByText('Area:')
+    const area = await screen.findByText('Area:', undefined, CAPTURE_WAIT)
     expectFixture(
       'toolbar',
       'scenario-area-filter',

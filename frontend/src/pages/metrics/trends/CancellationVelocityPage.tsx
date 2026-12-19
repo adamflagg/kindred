@@ -86,6 +86,7 @@ import { NativeSelect } from '../../../kit/NativeSelect'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 import { ToolbarRow, ToolbarText } from '../../../kit/ToolbarParts'
+import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
 /** Inverted delta color: more cancellations = red (bad), fewer = green (good). */
 function invertedDeltaColorClass(value: number | null): string {
@@ -620,7 +621,7 @@ export default function CancellationVelocityPage() {
                   </NativeSelect>
                   {dailyZoom.isZoomedIn && (
                     <button
-                      className="text-primary hover:text-primary/80 text-xs underline"
+                      className={BUTTON_LOOK.primaryLinkXsCancellationVelocity}
                       onClick={dailyZoom.resetZoom}
                     >
                       Reset
@@ -667,7 +668,7 @@ export default function CancellationVelocityPage() {
                   </NativeSelect>
                   {weeklyZoom.isZoomedIn && (
                     <button
-                      className="text-primary hover:text-primary/80 text-xs underline"
+                      className={BUTTON_LOOK.primaryLinkXsCancellationVelocity}
                       onClick={weeklyZoom.resetZoom}
                     >
                       Reset

@@ -8,6 +8,7 @@ import CamperDetailsPanel from '../../components/CamperDetailsPanel'
 import { mockPerson } from '../../test/mockData'
 import type { CamperSatisfaction, PerRequestStatus } from '../../types/satisfaction'
 import type { HistoricalRecord, JourneyCounts } from '../../hooks/camper/types'
+import { CAPTURE_WAIT } from './wait'
 
 // Configurable per-collection mock factories
 const mockGetFullListPersons = vi.fn()
@@ -272,7 +273,7 @@ describe('state capture: camper details panel lines', () => {
     setupDeclinedRequestMocks()
     mockGetListOriginalBunkRequests.mockRejectedValue(new Error('Boom'))
     render(<CamperDetailsPanel camperId="100" onClose={noop} />)
-    const el = await screen.findByTestId('original-bunk-data-error')
+    const el = await screen.findByTestId('original-bunk-data-error', undefined, CAPTURE_WAIT)
     expectFixture('state', 'camper-details-panel-parent-input-failed', normalisedOuterHtml(el))
   })
 
@@ -280,7 +281,7 @@ describe('state capture: camper details panel lines', () => {
     setupDeclinedRequestMocks()
     mockUseCamperJourney.mockReturnValue({ ...journeyWith([]), error: new Error('Boom') })
     render(<CamperDetailsPanel camperId="100" onClose={noop} />)
-    const el = await screen.findByText("Couldn't load past years")
+    const el = await screen.findByText("Couldn't load past years", undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'camper-details-panel-journey-failed',
@@ -296,7 +297,7 @@ describe('state capture: camper details panel lines', () => {
     mockGetFullListAttendees.mockResolvedValue([])
     mockUseCamperJourney.mockReturnValue({ ...journeyWith([]), error: new Error('Boom') })
     render(<CamperDetailsPanel camperId="100" onClose={noop} />)
-    const el = await screen.findByText("Couldn't load past years")
+    const el = await screen.findByText("Couldn't load past years", undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'camper-details-panel-journey-failed-no-rows',
@@ -319,7 +320,7 @@ describe('state capture: camper details panel lines', () => {
       error: new Error('Boom'),
     })
     render(<CamperDetailsPanel camperId="100" onClose={noop} />)
-    const el = await screen.findByText("Couldn't load past years")
+    const el = await screen.findByText("Couldn't load past years", undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'camper-details-panel-journey-failed-under-rows',
@@ -329,7 +330,7 @@ describe('state capture: camper details panel lines', () => {
 
   it('CamperDetailsPanel embedded not found', async () => {
     render(<CamperDetailsPanel camperId="100" onClose={noop} embedded />)
-    const el = await screen.findByText('Camper not found')
+    const el = await screen.findByText('Camper not found', undefined, CAPTURE_WAIT)
     expectFixture(
       'state',
       'camper-details-panel-embedded-not-found',
@@ -339,7 +340,7 @@ describe('state capture: camper details panel lines', () => {
 
   it('CamperDetailsPanel not found', async () => {
     render(<CamperDetailsPanel camperId="100" onClose={noop} />)
-    const el = await screen.findByText('Camper not found')
+    const el = await screen.findByText('Camper not found', undefined, CAPTURE_WAIT)
     expectFixture('state', 'camper-details-panel-not-found', normalisedOuterHtml(el))
   })
 })

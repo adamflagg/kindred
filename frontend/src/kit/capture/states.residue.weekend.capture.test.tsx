@@ -13,6 +13,7 @@ import { PushWriteInsModal } from '../../components/weekend/PushWriteInsModal'
 import type { PushPreview } from '../../services/lodgingApi'
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 const api = vi.hoisted(() => ({ fetchWithAuth: vi.fn(), executeWriteInPush: vi.fn() }))
 vi.mock('../../hooks/useApiWithAuth', () => ({
@@ -94,7 +95,7 @@ describe('state capture (07b residue): Family Camp board lines', () => {
 
   it('PushWriteInsModal nothing to push report is unchanged', async () => {
     renderModal(PREVIEW)
-    const el = await screen.findByText(/already match CampMinder/)
+    const el = await screen.findByText(/already match CampMinder/, undefined, CAPTURE_WAIT)
     expectFixture('state', 'push-write-ins-modal-nothing-to-push', normalisedOuterHtml(el))
   })
 
@@ -131,8 +132,12 @@ describe('state capture (07b residue): Family Camp board lines', () => {
         },
       ],
     })
-    await user.click(await screen.findByRole('button', { name: /push 1 write-in/i }))
-    const el = await screen.findByText(/Nothing to push — every write-in already matches/)
+    await user.click(await screen.findByRole('button', { name: /push 1 write-in/i }, CAPTURE_WAIT))
+    const el = await screen.findByText(
+      /Nothing to push — every write-in already matches/,
+      undefined,
+      CAPTURE_WAIT
+    )
     expectFixture('state', 'push-write-ins-modal-no-op', normalisedOuterHtml(el))
   })
 })

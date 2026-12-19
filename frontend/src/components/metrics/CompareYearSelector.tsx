@@ -11,6 +11,7 @@
 import { useState } from 'react'
 import { X, GitCompareArrows } from 'lucide-react'
 import { NativeSelect } from '../../kit/NativeSelect'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 interface CompareYearSelectorProps {
   primaryYear: number
@@ -21,9 +22,6 @@ interface CompareYearSelectorProps {
   /** Set when Compare does nothing here; the reason is written inside the disabled button. */
   disabledReason?: string | null
 }
-
-const BUTTON_CLASS =
-  'text-muted-foreground hover:text-foreground hover:bg-muted/50 disabled:hover:text-muted-foreground flex items-center gap-1.5 rounded-lg border border-dashed border-current/20 px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent'
 
 export function CompareYearSelector({
   primaryYear,
@@ -37,7 +35,7 @@ export function CompareYearSelector({
 
   if (disabledReason) {
     return (
-      <button type="button" disabled className={BUTTON_CLASS}>
+      <button type="button" disabled className={BUTTON_LOOK.compareTrigger}>
         <GitCompareArrows className="h-3.5 w-3.5" />
         Compare: {disabledReason}
       </button>
@@ -50,7 +48,7 @@ export function CompareYearSelector({
   // Inactive state — show "Compare to..." button
   if (compareYear === null && !isOpen) {
     return (
-      <button onClick={() => setIsOpen(true)} className={BUTTON_CLASS}>
+      <button onClick={() => setIsOpen(true)} className={BUTTON_LOOK.compareTrigger}>
         <GitCompareArrows className="h-3.5 w-3.5" />
         Compare to...
       </button>
@@ -109,7 +107,7 @@ export function CompareYearSelector({
       {onClear && (
         <button
           onClick={onClear}
-          className="text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded p-1 transition-colors"
+          className={BUTTON_LOOK.mutedIconXsCompareYear}
           aria-label="Clear comparison"
         >
           <X className="h-3.5 w-3.5" />

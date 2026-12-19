@@ -19,6 +19,7 @@ import { DEFAULT_VISIBLE_COLUMNS } from '../../pages/summer/SolverDebugPage/solv
 import type { ImpossibilityReport, SolverDiagnostics } from '../../services/solver'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
+import { CAPTURE_WAIT } from './wait'
 
 vi.mock('../../providers/BunkRequestProvider', () => ({
   BunkRequestProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -383,7 +384,7 @@ describe('chip capture 03a: solver and pipeline debug', () => {
       </QueryClientProvider>
     )
     await userEvent.setup().click(screen.getByText(/browse/i))
-    await screen.findByText('Olivia Chen')
+    await screen.findByText('Olivia Chen', undefined, CAPTURE_WAIT)
     expectFixture('chip', 'new-trace-modal-browse', normalisedHtml(document.body))
   })
 })

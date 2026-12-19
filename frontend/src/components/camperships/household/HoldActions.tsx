@@ -10,7 +10,7 @@ import { camperOf, joinNames } from './householdModel'
 import { fixLink, fixWords, UNRELEASABLE_CODES } from './holds'
 import { whoWords } from './historyWords'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
-import { HH_HOLD_ACTIONS, HH_LINK, HH_NOTE_WHOLE } from './householdStyles'
+import { HH_HOLD_ACTIONS, HH_NOTE_WHOLE } from './householdStyles'
 import { ReasonForm } from './ReasonForm'
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map()
@@ -77,7 +77,7 @@ export function HoldActions({
     <div className={HH_HOLD_ACTIONS}>
       {words !== null && <span className={HH_NOTE_WHOLE}>{words}</span>}
       {fix !== null && (
-        <a href={fix.href} className={HH_LINK}>
+        <a href={fix.href} className={BUTTON_LOOK.hhLink}>
           {fix.label}
         </a>
       )}
@@ -180,7 +180,7 @@ export function FormsHoldActions({
         <span className={HH_NOTE_WHOLE}>Income must be settled before the hold clears</span>
       )}
       {link !== null && (
-        <a href={link.href} className={HH_LINK}>
+        <a href={link.href} className={BUTTON_LOOK.hhLink}>
           {link.label}
         </a>
       )}
@@ -235,7 +235,11 @@ export function ReleasedHolds({
             </div>
           ) : (
             live && (
-              <button type="button" className={HH_LINK} onClick={() => setPutting(held.code)}>
+              <button
+                type="button"
+                className={BUTTON_LOOK.hhLink}
+                onClick={() => setPutting(held.code)}
+              >
                 Put Back…
               </button>
             )
