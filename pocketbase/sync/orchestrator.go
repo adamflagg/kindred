@@ -584,6 +584,9 @@ type Status struct {
 	// DryRun is true for a run that computed without writing. Persisted to sync_runs.dry_run;
 	// every freshness reader skips such rows, and Manage > Sync labels them.
 	DryRun bool `json:"dry_run,omitempty"`
+	// Forced is true for a process_requests run an admin forced: it deleted and re-read every
+	// answer in scope, undoing staff corrections on them. Persisted to sync_runs.forced.
+	Forced bool `json:"forced,omitempty"`
 	// LastRealRun is set only on a sync-status payload entry that is a dry run (running or
 	// finished): the job's last REAL successful run, from sync_runs, nil when there is none.
 	// The status slot keeps the dry run so Manage > Sync can show it with its chip, but a dry
@@ -1038,6 +1041,14 @@ type runOrigin struct {
 	// dryRun marks a run that computed without writing. Persisted to sync_runs.dry_run so the
 	// row is labeled and never counted as a fresh sync.
 	dryRun bool
+	// forced marks a forced request rebuild. Persisted to sync_runs.forced.
+	forced bool
+}
+
+// forForced returns a copy of the origin marked as a forced rebuild (or not).
+func (r runOrigin) forForced(forced bool) runOrigin {
+	r.forced = forced
+	return r
 }
 
 // forDryRun returns a copy of the origin marked as a dry run (or not).
@@ -2093,6 +2104,11 @@ func (o *Orchestrator) MarkSyncRunning(syncType string) error {
 // the process_requests handlers run a prior season's processing when staff are viewing it, and
 // its sync_runs row must be filed under that season.
 func (o *Orchestrator) markSyncRunningForYear(syncType string, year int) error {
+	return o.markSyncRunningOrigin(syncType, newBatch(triggerManual).forYear(year))
+}
+
+// markSyncRunningOrigin is markSyncRunningForYear for a caller that also marks the run (forced).
+func (o *Orchestrator) markSyncRunningOrigin(syncType string, origin runOrigin) error {
 	// Check if service exists
 	o.mu.RLock()
 	_, exists := o.services[syncType]
@@ -2110,8 +2126,6 @@ func (o *Orchestrator) markSyncRunningForYear(syncType string, year int) error {
 	// themselves and finish through FinalizeSyncStatus: an operator's run, for the season the
 	// request named (year, 0 = the primary). Taking the year from o.currentSyncYear instead
 	// would let a historical backfill that happens to be in flight stamp its year onto this run.
-	origin := newBatch(triggerManual).forYear(year)
-
 	// Create status entry with a unique run token
 	status := &Status{
 		Type:      syncType,
@@ -2122,6 +2136,7 @@ func (o *Orchestrator) markSyncRunningForYear(syncType string, year int) error {
 		RunToken:  generateRunToken(),
 		Session:   origin.session,
 		DryRun:    origin.dryRun,
+		Forced:    origin.forced,
 		Trigger:   origin.trigger,
 		BatchID:   origin.batchID,
 	}
