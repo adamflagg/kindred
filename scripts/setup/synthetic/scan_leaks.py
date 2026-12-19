@@ -47,7 +47,8 @@ Scans every data-table cell of a SQLite artifact and asserts the ABSENCE of leak
 (a value in a column the policy does not classify), ``unblanked_column`` (a value in a column it
 classifies ``BLANK``), ``real_people_id`` (a people id outside its fictional band), and
 ``real_record_id`` / ``real_record_time`` (a people row whose PocketBase record id lacks
-``column_policy.RECORD_ID_PREFIX``, or whose creation time is not ``FIXED_RECORD_TIME``). The builder, ``migrate_fixture`` and this module's CLI all run it; ``scan``
+``column_policy.RECORD_ID_PREFIX`` or whose creation time is not ``FIXED_RECORD_TIME``, or a
+relation to a people table holding an id without that prefix). The builder, ``migrate_fixture`` and this module's CLI all run it; ``scan``
 itself does not, so its cell checks stay usable on tables outside the policy.
 
 The denylist/email/phone/camp scans run over the data tables (``_``-prefixed system
@@ -632,12 +633,37 @@ def policy_violations(conn: sqlite3.Connection) -> list[Violation]:
         ).fetchone()
         if n:
             violations.append(Violation("real_record_id", table, f"id: {n} record id(s) not re-keyed"))
+        # Only ``created``: a migration that saves a people row bumps ``updated`` to the day it ran,
+        # which is no key back to the source.
         if "created" in {c for c, _ in column_policy.columns_with_defaults(conn, table)}:
             (n,) = conn.execute(
                 f"SELECT count(*) FROM [{table}] WHERE created != ?", (column_policy.FIXED_RECORD_TIME,)
             ).fetchone()
             if n:
                 violations.append(Violation("real_record_time", table, f"created: {n} source creation time(s) kept"))
+    violations.extend(_relation_record_violations(conn, present))
+    return violations
+
+
+def _relation_record_violations(conn: sqlite3.Connection, present: set[str]) -> list[Violation]:
+    """Every relation to a people table holds re-keyed ids only, including one naming a row the
+    artifact does not hold. Needs ``_collections`` to know the relations; a DB without it has none."""
+    if "_collections" not in {n for (n,) in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}:
+        return []
+    people = set(column_policy.PEOPLE_TABLES)
+    prefix = column_policy.RECORD_ID_PREFIX
+    violations: list[Violation] = []
+    for table, col, target in column_policy.relation_columns(conn):
+        if target not in people or table not in present:
+            continue
+        if col not in {c for c, _ in column_policy.columns_with_defaults(conn, table)}:
+            continue
+        n = 0
+        for (value,) in conn.execute(f"SELECT [{col}] FROM [{table}] WHERE [{col}] != ''"):
+            ids = json.loads(value) if isinstance(value, str) and value.startswith("[") else [value]
+            n += sum(1 for i in ids if i and not str(i).startswith(prefix))
+        if n:
+            violations.append(Violation("real_record_id", table, f"{col}: {n} relation value(s) not re-keyed"))
     return violations
 
 

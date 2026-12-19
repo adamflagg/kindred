@@ -314,6 +314,31 @@ def test_record_remap_gives_people_rows_fresh_prefixed_ids_and_every_relation_fo
     conn.close()
 
 
+def test_record_remap_gives_a_relation_to_a_row_outside_the_subset_a_fresh_id(policy, tmp_path):
+    """The subset keeps a person whose relation points at a people row it did not keep (another
+    year's household, say). That value is still a source record id: it gets a fresh prefixed id,
+    the same one wherever the same row is named, single- or multi-valued."""
+    db = tmp_path / "scratch.db"
+    _make_people_db(db)
+    conn = sqlite3.connect(db)
+    _add_record_schema(conn)
+    conn.execute("UPDATE persons SET household = 'hgone0000000001' WHERE id IN ('p2', 'p3')")
+    conn.execute("""UPDATE friend_groups SET members = '["p1","pgone0000000001"]'""")
+    conn.commit()
+
+    policy.remap_record_ids(conn, random.Random(1))
+
+    households = {h for (h,) in conn.execute("SELECT id FROM households")}
+    dangling = [h for (h,) in conn.execute("SELECT household FROM persons") if h not in households]
+    assert len(dangling) == 2
+    assert len(set(dangling)) == 1
+    assert dangling[0].startswith(policy.RECORD_ID_PREFIX)
+    assert len(dangling[0]) == 15
+    ((members,),) = conn.execute("SELECT members FROM friend_groups").fetchall()
+    assert all(m.startswith(policy.RECORD_ID_PREFIX) for m in json.loads(members))
+    conn.close()
+
+
 def test_record_remap_sets_one_fixed_time_on_people_rows(policy, tmp_path):
     db = tmp_path / "scratch.db"
     _make_people_db(db)
@@ -379,3 +404,15 @@ def test_committed_fixture_people_record_ids_and_times_are_all_fictional(policy,
             (len(policy.RECORD_ID_PREFIX), policy.RECORD_ID_PREFIX, policy.FIXED_RECORD_TIME, policy.FIXED_RECORD_TIME),
         ).fetchone()
         assert kept == 0, f"{table}: {kept} row(s) keep a source record id or time"
+
+
+def test_committed_fixture_relations_to_people_rows_hold_rekeyed_ids_only(policy, fixture_conn):
+    """A relation naming a people row the fixture does not hold still carried that row's record id."""
+    people = set(policy.PEOPLE_TABLES)
+    for table, column, target in policy.relation_columns(fixture_conn):
+        if target not in people:
+            continue
+        values = [v for (v,) in fixture_conn.execute(f"SELECT [{column}] FROM [{table}] WHERE [{column}] != ''")]
+        ids = [i for v in values for i in (json.loads(v) if v.startswith("[") else [v])]
+        kept = sum(not i.startswith(policy.RECORD_ID_PREFIX) for i in ids)
+        assert kept == 0, f"{table}.{column}: {kept} relation value(s) keep a source record id"

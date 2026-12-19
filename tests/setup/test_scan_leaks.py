@@ -818,6 +818,42 @@ def test_policy_gate_flags_a_people_row_whose_created_time_was_kept(tmp_path, sc
     assert "17:42" not in str(violations[0])
 
 
+def test_policy_gate_flags_a_relation_to_a_people_row_that_was_not_rekeyed(tmp_path, scan_module):
+    """A relation can name a people row the artifact does not hold; its value is still a record id
+    from the source DB. Every relation to a people table must hold re-keyed ids only."""
+    db = tmp_path / "artifact.db"
+    _make_policy_db(db)
+    conn = sqlite3.connect(db)
+    conn.execute("ALTER TABLE persons ADD COLUMN household TEXT NOT NULL DEFAULT ''")
+    conn.execute("UPDATE persons SET household = 'abcdefghij12345'")
+    conn.execute("CREATE TABLE _collections (id TEXT PRIMARY KEY, name TEXT, fields JSON)")
+    relation = {"name": "household", "type": "relation", "collectionId": "c_households", "maxSelect": 1}
+    conn.executemany(
+        "INSERT INTO _collections VALUES (?, ?, ?)",
+        [("c_persons", "persons", json.dumps([relation])), ("c_households", "households", "[]")],
+    )
+    violations = scan_module.policy_violations(conn)
+    conn.close()
+    assert [(v.category, v.table) for v in violations] == [("real_record_id", "persons")], violations
+    assert "abcdefghij12345" not in str(violations[0])
+
+
+def test_policy_gate_passes_a_relation_holding_rekeyed_ids(tmp_path, scan_module):
+    db = tmp_path / "artifact.db"
+    _make_policy_db(db)
+    conn = sqlite3.connect(db)
+    conn.execute("ALTER TABLE persons ADD COLUMN household TEXT NOT NULL DEFAULT ''")
+    conn.execute("UPDATE persons SET household = 'synth0000000002'")
+    conn.execute("CREATE TABLE _collections (id TEXT PRIMARY KEY, name TEXT, fields JSON)")
+    relation = {"name": "household", "type": "relation", "collectionId": "c_households", "maxSelect": 1}
+    conn.executemany(
+        "INSERT INTO _collections VALUES (?, ?, ?)",
+        [("c_persons", "persons", json.dumps([relation])), ("c_households", "households", "[]")],
+    )
+    assert scan_module.policy_violations(conn) == []
+    conn.close()
+
+
 def test_policy_gate_flags_a_value_left_in_a_column_classified_blank(tmp_path, scan_module):
     db = tmp_path / "artifact.db"
     _make_policy_db(db)

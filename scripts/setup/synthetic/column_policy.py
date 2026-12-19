@@ -319,7 +319,7 @@ def remap_people_ids(conn: sqlite3.Connection, rng: random.Random) -> int:
     return moved
 
 
-def _relation_columns(conn: sqlite3.Connection) -> list[tuple[str, str, str]]:
+def relation_columns(conn: sqlite3.Connection) -> list[tuple[str, str, str]]:
     """(table, column, target table) for every relation field PocketBase's schema declares."""
     if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='_collections'").fetchone():
         raise ValueError("no _collections table: cannot tell which columns point at a re-keyed row")
@@ -341,13 +341,25 @@ def _fresh_record_id(rng: random.Random, taken: set[str]) -> str:
             return new
 
 
+def _follow(mapping: dict[str, str], taken: set[str], rng: random.Random, old: str) -> str:
+    """The re-keyed id a relation value moves to. A row the subset did not keep (another year's
+    household, say) is still named by its source record id, so it gets a fresh id too: the same one
+    wherever that row is named."""
+    if not old:
+        return old
+    if old not in mapping:
+        mapping[old] = _fresh_record_id(rng, taken)
+    return mapping[old]
+
+
 def remap_record_ids(conn: sqlite3.Connection, rng: random.Random) -> int:
     """Give every row of ``PEOPLE_TABLES`` a fresh random PocketBase record id (``RECORD_ID_PREFIX``
     plus random characters) and the created/updated time ``FIXED_RECORD_TIME``, and rewrite every
-    relation that points at one, single- or multi-valued, in any table. Relations are read from
+    relation that points at one, single- or multi-valued, in any table. A relation naming a people
+    row the DB does not hold gets a fresh id as well, so no source record id survives. Relations are read from
     ``_collections``; without it this refuses rather than guess. Returns the number of rows moved."""
     present = set(data_tables(conn))
-    relations = _relation_columns(conn)
+    relations = relation_columns(conn)
     moved = 0
     for table in PEOPLE_TABLES:
         if table not in present:
@@ -370,11 +382,13 @@ def remap_record_ids(conn: sqlite3.Connection, rng: random.Random) -> int:
             updates: list[tuple[str, int]] = []
             for rowid, value in conn.execute(f"SELECT rowid, [{col}] FROM [{source}] WHERE [{col}] != ''"):
                 if isinstance(value, str) and value.startswith("["):
-                    new_value = json.dumps([mapping.get(v, v) for v in json.loads(value)], separators=(",", ":"))
+                    new_value = json.dumps(
+                        [_follow(mapping, taken, rng, v) for v in json.loads(value)], separators=(",", ":")
+                    )
                 else:
-                    new_value = mapping.get(value, value)
+                    new_value = _follow(mapping, taken, rng, value)
                 if new_value != value:
                     updates.append((new_value, rowid))
             conn.executemany(f"UPDATE [{source}] SET [{col}] = ? WHERE rowid = ?", updates)
-        moved += len(mapping)
+        moved += len(old_ids)
     return moved
