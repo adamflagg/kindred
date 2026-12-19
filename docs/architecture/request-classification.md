@@ -85,6 +85,8 @@ Three rule kinds:
 
 **Current solver reality:** `staff_not_bunk_with × not_bunk_with` and `manual × not_bunk_with` are `HARD_MNT`: `staff_separation.py` forces `bunk[requester] != bunk[target]`. The carve-out is a parent-paramount camper whose only possible MP request is a `bunk_with` that the separation would starve; the separation yields there and the yield is recorded. In break-glass mode the separation is relaxed and reported as a compromise. There is no impossibility predicate for it: cabins are not grade-hard-locked, so separation is essentially always feasible.
 
+**The self-conflict check is parent-only.** `self_conflict.py` flags a requester's `bunk_with` and `not_bunk_with` toward the same child only when both rows came from the family (any source outside the `STAFF` bucket). A pair with a staff-sourced row on either side — the staff form, a manual entry, or AI-parsed staff notes — is not flagged, so it can never knock a `HARD_MNT` separation out of `possible_requests`. `staff_separation.py` decides it: it enforces the separation, or yields and records it when the family's `bunk_with` is the camper's only possible MP request. This holds whichever camper the separation is stored on.
+
 **Important asymmetry: parent-form positives are MP, admin-UI positives are NOT.** A staff-typed `manual × bunk_with` does not enter the parent-paramount must-satisfy-one set, even when the head bunker enters it on a parent's behalf. MP semantics ("we hard-commit to try") flow from *parent ownership of the request*, not from request content. An admin-entered request loses that ownership chain. If the parent wants it MP, they fill out the form.
 
 ---

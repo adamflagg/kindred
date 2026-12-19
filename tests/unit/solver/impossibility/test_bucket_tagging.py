@@ -42,30 +42,22 @@ def test_socialize_with_source_field_classifies_as_immaterial_parent(mock_config
 def test_not_bunk_with_source_field_classifies_as_staff(mock_config):
     """source_field='staff_not_bunk_with' → bucket='staff'.
 
-    Uses a self-conflict scenario (bunk_with + not_bunk_with to the same target)
-    to trigger impossibility for the not_bunk_with request.
+    Uses a malformed staff not_bunk_with (no requestee) to make the request
+    impossible. A family bunk-with toward the same child is not a trigger: that
+    pair is not a self-conflict — the staff separation is left to the solver.
     """
     p1 = make_person(1, session=1000001, gender="F", grade=5)
-    p2 = make_person(2, session=1000001, gender="F", grade=5)  # same session
     bunks = [make_bunk(10, session=1000001, gender="F", capacity=12)]
-    req_bunk_with = make_request(
-        "r1",
-        requester=1,
-        requestee=2,
-        request_type="bunk_with",
-        source_field="bunk_request_form",
-    )
     req_not_bunk_with = make_request(
         "r2",
         requester=1,
-        requestee=2,
+        requestee=None,
         request_type="not_bunk_with",
         source_field="staff_not_bunk_with",
     )
-    inp = make_input([p1, p2], bunks, [req_bunk_with, req_not_bunk_with])
+    inp = make_input([p1], bunks, [req_not_bunk_with])
 
     report = validate_impossibility(inp, mock_config)
-    # Both requests are flagged as impossible (self_conflict).
     nbw_items = [item for item in report.flat if item.request_id == "r2"]
     assert len(nbw_items) == 1
     assert nbw_items[0].bucket == "staff"
