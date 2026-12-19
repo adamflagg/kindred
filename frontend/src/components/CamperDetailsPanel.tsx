@@ -1439,7 +1439,7 @@ export default function CamperDetailsPanel({
                 <button
                   onClick={handleClose}
                   aria-label="Close panel"
-                  className="-mr-1 rounded-lg p-1.5 transition-colors hover:bg-white/10"
+                  className={`${BUTTON_LOOK.onDarkIconSm} -mr-1`}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1518,7 +1518,7 @@ export default function CamperDetailsPanel({
                 <button
                   onClick={handleClose}
                   aria-label="Close panel"
-                  className="-mr-1 rounded-xl p-2 transition-colors hover:bg-white/10"
+                  className={`${BUTTON_LOOK.onDarkIconMd} -mr-1`}
                 >
                   <X className="h-5 w-5" />
                 </button>

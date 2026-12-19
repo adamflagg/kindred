@@ -606,7 +606,7 @@ export default function PreValidationResultsModal({
         <div className="border-border/50 border-t">
           <button
             onClick={() => setShowDetails(!showDetails)}
-            className="text-muted-foreground hover:text-foreground hover:bg-muted/30 flex w-full items-center justify-between px-5 py-3 text-sm transition-colors"
+            className={`${BUTTON_LOOK.detailsFoldRow} w-full`}
           >
             <span>Details for nerds</span>
             {showDetails ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}

@@ -1,3 +1,5 @@
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
+
 interface CamperNameButtonProps {
   cmId: number
   name: string
@@ -25,7 +27,7 @@ export function CamperNameButton({
       type="button"
       onClick={() => onSelect(String(cmId))}
       aria-label={`Open details for ${name}`}
-      className="text-left underline decoration-stone-400 decoration-dotted underline-offset-2 hover:decoration-stone-700 focus:decoration-stone-700 focus:outline-none"
+      className={BUTTON_LOOK.dottedNameLink}
     >
       {name}
     </button>

@@ -966,7 +966,7 @@ export function PostCheckContents({
               onClick={handlePopout}
               aria-label="Open in popout"
               title="Open this view in a separate window"
-              className="text-muted-foreground hover:text-foreground absolute top-4 right-14 rounded-lg p-2 transition-colors hover:bg-black/10"
+              className={`${BUTTON_LOOK.mutedIconMd} absolute top-4 right-14`}
             >
               <ExternalLink className="h-5 w-5" />
             </button>
@@ -1055,7 +1055,7 @@ export function PostCheckContents({
                           />
                           <button
                             type="button"
-                            className="cursor-pointer font-medium text-stone-900 hover:text-red-700"
+                            className={BUTTON_LOOK.stoneNameRed}
                             onClick={() => handleCamperClick(row.cm_id)}
                           >
                             {row.name}
@@ -1285,7 +1285,7 @@ export function PostCheckContents({
             <div className="border-border/50 border-t">
               <button
                 onClick={() => setShowDetails(!showDetails)}
-                className="text-muted-foreground hover:text-foreground hover:bg-muted/30 flex w-full items-center justify-between px-5 py-3 text-sm transition-colors"
+                className={`${BUTTON_LOOK.detailsFoldRow} w-full`}
               >
                 <span className="flex items-center gap-2">
                   <TrendingUp className="h-4 w-4" />

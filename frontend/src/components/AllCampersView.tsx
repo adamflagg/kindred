@@ -529,11 +529,7 @@ export default function AllCampersView() {
               </button>
             )}
 
-            <Link
-              to="/manage"
-              className="text-forest-200 rounded-lg p-2 transition-colors hover:bg-white/10 hover:text-white"
-              title="Admin Settings"
-            >
+            <Link to="/manage" className={BUTTON_LOOK.onForestIconMd} title="Admin Settings">
               <Settings className="h-4 w-4" />
             </Link>
           </div>
@@ -600,10 +596,7 @@ export default function AllCampersView() {
             detail="Try adjusting your search or filters"
             action={
               (hasActiveFilters || searchTerm) && (
-                <button
-                  onClick={clearAllFilters}
-                  className="text-forest-600 hover:text-forest-700 dark:text-forest-400 dark:hover:text-forest-300 font-medium"
-                >
+                <button onClick={clearAllFilters} className={BUTTON_LOOK.forestText}>
                   Clear all filters
                 </button>
               )
@@ -739,7 +732,7 @@ export default function AllCampersView() {
                         href={`https://system.campminder.com/ui/person/Record#${camper.person_cm_id}:${currentYear}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="hover:text-forest-600 dark:hover:text-forest-400 hover:bg-forest-100 dark:hover:bg-forest-900/40 flex-shrink-0 rounded-lg p-2 text-stone-400 transition-all duration-150 dark:text-stone-500"
+                        className={`${BUTTON_LOOK.campMinderIcon} flex-shrink-0`}
                         title="Open in CampMinder"
                       >
                         <CampMinderIcon className="h-6 w-6" />

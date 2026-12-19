@@ -16,6 +16,7 @@ import { LoadingBlock, StateLine } from '../kit/States'
 import type { ChipTone } from '../kit/chipLooks'
 import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 export interface AllCamperRequestsModalProps {
   isOpen: boolean
@@ -89,7 +90,7 @@ function RequestCard({
                   e.stopPropagation()
                   onAction('approve', request.id, e.currentTarget.getBoundingClientRect())
                 }}
-                className="hover:bg-forest-100 dark:hover:bg-forest-900/30 text-forest-600 dark:text-forest-400 touch-manipulation rounded-lg p-1.5 transition-colors"
+                className={BUTTON_LOOK.forestIconSm}
               >
                 <CheckCircle className="h-4 w-4" />
               </button>
@@ -101,7 +102,7 @@ function RequestCard({
                   e.stopPropagation()
                   onAction('decline', request.id, e.currentTarget.getBoundingClientRect())
                 }}
-                className="hover:bg-destructive/10 text-destructive touch-manipulation rounded-lg p-1.5 transition-colors"
+                className={BUTTON_LOOK.dangerIconSm}
               >
                 <XCircle className="h-4 w-4" />
               </button>

@@ -338,10 +338,7 @@ export default function CampersView({
             detail="Try adjusting your search or filters"
             action={
               (hasActiveFilters || searchTerm) && (
-                <button
-                  onClick={clearAllFilters}
-                  className="text-forest-600 hover:text-forest-700 dark:text-forest-400 dark:hover:text-forest-300 font-medium"
-                >
+                <button onClick={clearAllFilters} className={BUTTON_LOOK.forestText}>
                   Clear all filters
                 </button>
               )
@@ -433,7 +430,7 @@ export default function CampersView({
                         href={`https://system.campminder.com/ui/person/Record#${camper.person_cm_id}:${currentYear}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="hover:text-forest-600 dark:hover:text-forest-400 hover:bg-forest-100 dark:hover:bg-forest-900/40 flex-shrink-0 rounded-lg p-2 text-stone-400 transition-all duration-150 dark:text-stone-500"
+                        className={`${BUTTON_LOOK.campMinderIcon} flex-shrink-0`}
                         title="Open in CampMinder"
                       >
                         <CampMinderIcon className="h-6 w-6" />

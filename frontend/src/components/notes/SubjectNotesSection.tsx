@@ -33,6 +33,7 @@ import {
 } from './subjectNoteModel'
 import { SubjectNoteEditor } from './SubjectNoteEditor'
 import { useSubjectNoteEditor, type SubjectNoteEditorModel } from './useSubjectNoteEditor'
+import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 function PanelEditor({ scope, target }: { scope: SubjectNotesScopeValue; target: EditorTarget }) {
   const model = useSubjectNoteEditor(scope, target)
@@ -139,7 +140,6 @@ function ReadView({
   scenarioName: string
   onEdit: (want?: 'plan') => void
 }) {
-  const link = 'text-forest-700 self-start text-xs font-medium hover:underline'
   return (
     <>
       {layers.standard && (
@@ -176,7 +176,7 @@ function ReadView({
       {!layers.standard && (
         <button
           type="button"
-          className={link}
+          className={`${BUTTON_LOOK.noteAddLink} self-start`}
           onClick={() => {
             onEdit()
           }}
@@ -187,7 +187,7 @@ function ReadView({
       {scenarioId !== '' && !layers.plan && (
         <button
           type="button"
-          className={link}
+          className={`${BUTTON_LOOK.noteAddLink} self-start`}
           onClick={() => {
             onEdit('plan')
           }}

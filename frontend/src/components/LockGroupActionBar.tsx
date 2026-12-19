@@ -378,17 +378,14 @@ function LockGroupActionBar({
             </>
           )}
 
-          <button
-            onClick={onClearPending}
-            className="hover:bg-muted rounded-lg border px-3 py-1.5 text-sm transition-colors"
-          >
+          <button onClick={onClearPending} className={BUTTON_LOOK.plainOutlineSmLockGroupAction}>
             Clear
           </button>
           {isAddMode && selectedGroup ? (
             <button
               onClick={() => void handleAddToExisting()}
               disabled={pendingCampers.length === 0 || isAddingToExisting}
-              className="text-primary-foreground inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className={BUTTON_LOOK.solidTextSm}
               style={{ backgroundColor: selectedGroup.color }}
             >
               <Heart className="h-4 w-4" />

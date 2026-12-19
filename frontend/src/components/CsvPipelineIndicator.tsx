@@ -6,6 +6,7 @@ import { useClickOutside } from '../hooks/useClickOutside'
 import { formatTimestamp } from '../utils/formatTimestamp'
 import { Spinner } from '../kit/States'
 import { MenuPanel } from '../kit/MenuPanel'
+import { BUTTON_LOOK } from '../kit/buttonLooks'
 
 const DISMISSED_KEY = 'csvProgressDismissedRunId'
 const LAST_SEEN_KEY = 'csvProgressLastSeenRunId'
@@ -65,7 +66,7 @@ export default function CsvPipelineIndicator() {
       <button
         type="button"
         onClick={() => setPopoverOpen((v) => !v)}
-        className="flex items-center gap-1.5 rounded px-2 py-1 text-xs whitespace-nowrap hover:bg-gray-100"
+        className={BUTTON_LOOK.plainTextXs}
         aria-label="CSV pipeline status"
       >
         {data.phase === 'importing' && (
@@ -100,7 +101,7 @@ export default function CsvPipelineIndicator() {
         <button
           type="button"
           onClick={handleDismiss}
-          className="ml-1 rounded p-0.5 hover:bg-gray-200"
+          className={`${BUTTON_LOOK.plainIconXxs} ml-1`}
           aria-label="Dismiss"
         >
           <X className="h-3 w-3" />
