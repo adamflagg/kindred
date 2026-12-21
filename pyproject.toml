@@ -25,7 +25,7 @@ dependencies = [
     # Web framework
     "fastapi>=0.168.3",
     "python-multipart>=0.0.36",
-    "uvicorn[standard]>=0.56.0",
+    "uvicorn[standard]>=0.58.0",
     # Database
     "pocketbase>=0.17.3",
     # HTTP clients
