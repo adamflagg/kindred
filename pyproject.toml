@@ -55,7 +55,7 @@ dependencies = [
     "openpyxl>=3.1.5",
     # System
     "psutil>=7.2.2",
-    "rapidfuzz>=3.14.7",
+    "rapidfuzz>=4.0.1",
     # Phonetic & fuzzy matching
     "jellyfish>=1.3.0",
     "nicknames>=1.0.1",
