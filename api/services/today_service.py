@@ -808,10 +808,14 @@ class TodayService:
             self.repo.fetch_budget_config(year),
             same_day_point(self.repo, year, today),
         )
+        picked_parts: list[str] | None = None
         if session_cm_id is not None:
             pick = SessionPick(year=year, cm_id=int(session_cm_id), lineages=lineages)
             scope = resolve_scope_ids(current_sessions, session_types, pick, duration, year=year)
-            picked = {sid for sid in scope if _is_row_session(current_sessions[sid])}
+            parts = [s for sid in scope if (s := current_sessions[sid]).session_type != "ag"]
+            if len(parts) > 1:
+                picked_parts = [str(s.name) for s in sorted(parts, key=lambda s: (str(s.start_date), int(s.cm_id)))]
+            picked = {int(s.cm_id) for s in parts if _is_row_session(s)}
             if len(picked) > 1:
                 availability = await self._availability_of_parts(
                     year, session_types, duration, picked, current_sessions
@@ -835,6 +839,7 @@ class TodayService:
                 ),
                 limited_threshold=availability.limited_threshold,
                 prior_unavailable_reason="no_registration_anchor",
+                picked_parts=picked_parts,
             )
 
         dated = list(await self.repo.fetch_attendees_with_dates(prior_year, expand_person=True))
@@ -893,6 +898,7 @@ class TodayService:
             prior_day_offset=point.prior_offset,
             as_of_date=cutoff.isoformat(),
             headline_prior=headline_prior,
+            picked_parts=picked_parts,
             pace_prior=pace_prior,
         )
 

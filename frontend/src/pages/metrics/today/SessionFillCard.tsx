@@ -52,6 +52,9 @@ function Meter({ enrolled, of, basis }: { enrolled: number; of: number | null; b
   )
 }
 
+/** The words a split adds under or in place of a comparison: the number cell never wraps, these do. */
+const SPLIT_LINE = `${KIT_SMALL} block font-normal whitespace-normal`
+
 /** The picked session when the table is its cabin groups; null when it lists sessions (a picked split's parts). */
 const cabinsOf = (data: ApiTodaySessions, oneSession: string | null) =>
   data.rows.length > 1 ? null : oneSession
@@ -180,7 +183,7 @@ export function SessionFillTable({
         </span>
       )}
       {isNew && <span className="text-muted-foreground text-xs font-normal"> new this year</span>}
-      {line && <span className={`${KIT_SMALL} block font-normal`}>{line}</span>}
+      {line && <span className={SPLIT_LINE}>{line}</span>}
     </>
   )
 
@@ -223,7 +226,7 @@ export function SessionFillTable({
         <td className={`${TD_NUMBER} text-muted-foreground`}>{formatCount(r.waitlisted)}</td>
         <td className={TD_NUMBER}>
           {r.prior == null && r.splitWith ? (
-            <span className={KIT_SMALL}>counted with {r.splitWith.join(', ')}</span>
+            <span className={SPLIT_LINE}>counted with {r.splitWith.join(', ')}</span>
           ) : (
             sameCell(
               r.compared,

@@ -35,6 +35,8 @@ interface UseDrilldownOptions {
   statusFilter: string[]
   /** Filter by session duration category */
   duration?: string | undefined
+  /** Today: a picked session that runs in parts lists every part, as its card counts them */
+  allParts?: boolean | undefined
 }
 
 interface UseDrilldownReturn {
@@ -54,6 +56,7 @@ export function useDrilldown({
   sessionTypes,
   statusFilter,
   duration,
+  allParts,
 }: UseDrilldownOptions): UseDrilldownReturn {
   const [filter, setFilterState] = useState<DrilldownFilter | null>(null)
 
@@ -79,11 +82,12 @@ export function useDrilldown({
           sessionTypes={sessionTypes}
           statusFilter={statusFilter}
           duration={duration}
+          allParts={allParts}
           onClose={clearFilter}
         />
       )
     }
-  }, [filter, year, sessionCmId, sessionTypes, statusFilter, duration, clearFilter])
+  }, [filter, year, sessionCmId, sessionTypes, statusFilter, duration, allParts, clearFilter])
 
   return {
     filter,

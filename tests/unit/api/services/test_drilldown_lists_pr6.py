@@ -463,3 +463,23 @@ class TestBySessionBarIsTheWholeRow:
         )
 
         assert sorted(a.person_id for a in result) == [4, 5]
+
+
+class TestAllParts:
+    """Today's lists with one part of a split picked: the campers its summer card counts, on every part."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(("all_parts", "people"), [(True, {1, 2}), (False, {1})])
+    async def test_the_list_holds_every_part(self, all_parts: bool, people: set[int]) -> None:
+        repo = _repo({"enrolled": [_att(1, MAIN), _att(2, MAIN_B)]}, {1: Person(1), 2: Person(2)})
+        rows = tuple(LineageRow(YEAR, s.cm_id, "SUM:split", role="part") for s in (MAIN, MAIN_B))
+        wire_session_lineages(repo, {YEAR: SESSIONS}, rows)
+        listed = await DrilldownService(repo).get_attendees_for_breakdown(
+            YEAR,
+            "returning_status",
+            "new",
+            session_cm_id=MAIN.cm_id,
+            session_types=["main", "embedded", "ag"],
+            all_parts=all_parts,
+        )
+        assert {r.person_id for r in listed} == people

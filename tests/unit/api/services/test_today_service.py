@@ -1317,7 +1317,7 @@ def _by_name(result: Any) -> dict[str, Any]:
 
 
 def _compared(row: Any) -> int:
-    return row.enrolled if row.compared_enrolled is None else row.compared_enrolled
+    return int(row.enrolled if row.compared_enrolled is None else row.compared_enrolled)
 
 
 class TestSplitSession:
@@ -1383,6 +1383,12 @@ class TestSplitSession:
             result = await _fill(pick=pick)
             assert [r.session_name for r in result.rows] == ["Session 3 North", "Session 3 South"]
             assert [(r.prior, r.compared_enrolled) for r in result.rows] == [(3, 4), (None, None)]
+            assert result.picked_parts == ["Session 3 North", "Session 3 South"]  # the headline's title
+
+    @pytest.mark.asyncio
+    async def test_only_a_pick_in_parts_names_parts(self) -> None:
+        assert (await _fill()).picked_parts is None
+        assert (await _fill(pick=9200002)).picked_parts is None
 
     @pytest.mark.asyncio
     async def test_picking_either_part_folds_the_same_headline(self) -> None:
@@ -1505,3 +1511,14 @@ class TestOtherLinksKeepTheirFigures:
         assert (by_name["Session 3 South"].enrolled, by_name["Session 3 South"].prior) == (3, 2)
         assert self._plain(by_name["Session 3 North"])
         assert self._plain(by_name["Session 3 South"])
+
+    @pytest.mark.asyncio
+    async def test_a_pick_of_one_such_part_still_lists_both(self) -> None:
+        """Pace, Recent sign-ups and the headline count the whole pick, so the table's total does too."""
+        prior = _summer(
+            2026, (9200031, "Session 3 North", "07-12", "07-18"), (9200032, "Session 3 South", "07-19", "08-01")
+        )
+        rows = tuple(LineageRow(2026, cm, "SUM:three", role="part") for cm in (9200031, 9200032))
+        result = await _fill(prior=prior, rows=rows, held_prior=((1000001, 9200031), (1000002, 9200032)), pick=9200032)
+        assert [(r.session_name, r.prior) for r in result.rows] == [("Session 3 North", 1), ("Session 3 South", 1)]
+        assert result.picked_parts == ["Session 3 North", "Session 3 South"]

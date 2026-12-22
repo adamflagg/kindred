@@ -21474,6 +21474,12 @@ export type TodaySessionsResponse = {
    */
   headline_prior?: number | null
   /**
+   * Picked Parts
+   *
+   * With a session picked that runs in parts (by its session lineage): the parts' names, in date order, which the page counts together. None for any other scope
+   */
+  picked_parts?: Array<string> | null
+  /**
    * Pace Prior
    *
    * Last year's Pace curve over the sessions the fill total compares (matched plus folded); None when last year has no registration date
@@ -25657,6 +25663,12 @@ export type GetRegistrationMetricsApiMetricsRegistrationGetData = {
      * Today's rule (PM-8 A): read at the same registration day even after that season is over, never at its final; with no anchor to read a day from, prior_basis is 'unavailable'. Needs same_point_of
      */
     same_point_all_year?: boolean
+    /**
+     * All Parts
+     *
+     * Today's rule: a picked session that runs in parts (by its session lineage) counts every part, each camper once. False: the picked session alone. Needs session_cm_id
+     */
+    all_parts?: boolean
   }
   url: '/api/metrics/registration'
 }
@@ -25971,6 +25983,12 @@ export type GetDrilldownAttendeesApiMetricsDrilldownGetData = {
      * Credit grade-10 campers who continue into a summer teen program (main->teen bridge). Mirrors the retention card so drilldown lists reconcile with it.
      */
     include_teen_pipeline?: boolean
+    /**
+     * All Parts
+     *
+     * Today's rule: a picked session that runs in parts (by its session lineage) counts every part, each camper once. False: the picked session alone. Needs session_cm_id
+     */
+    all_parts?: boolean
   }
   url: '/api/metrics/drilldown'
 }

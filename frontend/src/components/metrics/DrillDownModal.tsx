@@ -178,6 +178,7 @@ interface DrillDownModalProps {
   sessionTypes?: string[] | undefined
   statusFilter?: string[] | undefined
   duration?: string | undefined
+  allParts?: boolean | undefined
   onClose: () => void
 }
 
@@ -203,6 +204,7 @@ export function DrillDownModal({
   sessionTypes,
   statusFilter,
   duration,
+  allParts,
   onClose,
 }: DrillDownModalProps) {
   const { search } = useLocation()
@@ -279,6 +281,7 @@ export function DrillDownModal({
     sessionTypes,
     statusFilter,
     duration,
+    allParts,
   })
 
   // Handle escape key to close modal.

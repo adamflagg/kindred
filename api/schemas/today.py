@@ -101,6 +101,13 @@ class TodaySessionsResponse(BaseModel):
             "in that session and the folded ones, each counted once. None otherwise"
         ),
     )
+    picked_parts: list[str] | None = Field(
+        None,
+        description=(
+            "With a session picked that runs in parts (by its session lineage): the parts' names, in date order, "
+            "which the page counts together. None for any other scope"
+        ),
+    )
     pace_prior: list[TodayPacePoint] | None = Field(
         None,
         description=(

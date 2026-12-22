@@ -36,6 +36,8 @@ export type RegistrationFilterOptions = MetricsFilterOptions & {
   samePointOf?: number
   /** Today's rule (PM-8 A): the same day all year, never the final. Needs `samePointOf`. */
   samePointAllYear?: boolean
+  /** Today's rule: a picked session that runs in parts counts every part, each camper once. */
+  allParts?: boolean
 }
 
 /**
@@ -144,7 +146,8 @@ export function useRegistrationMetrics(year: number, options?: RegistrationFilte
       options?.sessionCmId,
       options?.duration,
       options?.samePointOf,
-      options?.samePointAllYear
+      options?.samePointAllYear,
+      options?.allParts
     ),
     queryFn: async (): Promise<RegistrationMetrics> => {
       const params = new URLSearchParams({
@@ -167,6 +170,9 @@ export function useRegistrationMetrics(year: number, options?: RegistrationFilte
       }
       if (options?.samePointAllYear) {
         params.set('same_point_all_year', 'true')
+      }
+      if (options?.allParts) {
+        params.set('all_parts', 'true')
       }
 
       const response = await fetchWithAuth(`/api/metrics/registration?${params}`)

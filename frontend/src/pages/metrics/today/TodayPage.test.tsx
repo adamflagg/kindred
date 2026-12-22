@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TodayPage from './TodayPage'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useRegistrationMetrics } from '../../../hooks/useMetrics'
+import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useTodayRecent, useTodaySessions } from '../../../hooks/useToday'
 import { useVelocity } from '../../../hooks/useVelocity'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
@@ -407,7 +408,11 @@ describe('Today › Session fill', () => {
         })
       )
       vi.mocked(useTodaySessions).mockReturnValue(
-        q({ ...SESSIONS, rows: SPLIT }) as unknown as ReturnType<typeof useTodaySessions>
+        q({
+          ...SESSIONS,
+          rows: SPLIT,
+          picked_parts: ['Session 3 North', 'Session 3 South'],
+        }) as unknown as ReturnType<typeof useTodaySessions>
       )
       renderPage('/analytics/today?fill=goal')
       const fill = within(screen.getByTestId('today-fill'))
@@ -416,6 +421,31 @@ describe('Today › Session fill', () => {
       expect(fill.getByRole('columnheader', { name: 'Session' })).toBeInTheDocument()
       const total = fill.getByText('2 sessions').closest('tr')
       expect(within(total!).getAllByRole('cell')[2]).toHaveTextContent('140') // both goals
+      // The summer card names what it counts: both parts
+      expect(screen.getByText('Session 3 North and Session 3 South, 2027')).toBeInTheDocument()
+    })
+
+    it('a pick counts every part in the summer card and lists them in its drill-downs', () => {
+      const filterOptions = { sessionTypes: 'main,embedded,ag', sessionCmId: 1000301 }
+      vi.mocked(useMetricsSession).mockReturnValue(
+        session({
+          selectedSessionCmId: 1000301,
+          selectedSession: { cm_id: 1000301, name: 'Session 3 North' },
+          filterOptions,
+        })
+      )
+      renderPage()
+      const card = expect.objectContaining({ ...filterOptions, allParts: true })
+      expect(vi.mocked(useComparisonRegistrationData).mock.lastCall?.[2]).toEqual(card)
+      for (const call of vi.mocked(useRegistrationMetrics).mock.calls) expect(call[1]).toEqual(card)
+      expect(vi.mocked(useDrilldown).mock.lastCall?.[0]).toMatchObject({ allParts: true })
+    })
+
+    it('with no session picked it asks for nothing new', () => {
+      renderPage()
+      expect(vi.mocked(useComparisonRegistrationData).mock.lastCall?.[2]).not.toHaveProperty(
+        'allParts'
+      )
     })
   })
 

@@ -192,6 +192,13 @@ async def get_registration_metrics(
             "its final; with no anchor to read a day from, prior_basis is 'unavailable'. Needs same_point_of"
         ),
     ),
+    all_parts: bool = Query(
+        False,
+        description=(
+            "Today's rule: a picked session that runs in parts (by its session lineage) counts every part, each camper "
+            "once. False: the picked session alone. Needs session_cm_id"
+        ),
+    ),
     user: AuthUser = Depends(get_current_user),
 ) -> RegistrationMetricsResponse:
     """Get registration breakdown metrics for a specific year.
@@ -221,6 +228,7 @@ async def get_registration_metrics(
         "duration": duration,
         "same_point_of": same_point_of,
         "same_point_all_year": same_point_all_year,
+        "all_parts": all_parts,
         "camp_today": camp_today,
     }
     cached: RegistrationMetricsResponse | None = metrics_cache.get("registration", **cache_params)
@@ -239,6 +247,7 @@ async def get_registration_metrics(
         same_point_of=same_point_of,
         today=camp_today,
         all_year=same_point_all_year,
+        all_parts=all_parts,
     )
     metrics_cache.set("registration", result, **cache_params)
     return result
@@ -547,6 +556,13 @@ async def get_drilldown_attendees(
         description="Credit grade-10 campers who continue into a summer teen program (main->teen bridge). "
         "Mirrors the retention card so drilldown lists reconcile with it.",
     ),
+    all_parts: bool = Query(
+        False,
+        description=(
+            "Today's rule: a picked session that runs in parts (by its session lineage) counts every part, each camper "
+            "once. False: the picked session alone. Needs session_cm_id"
+        ),
+    ),
     user: AuthUser = Depends(get_current_user),
 ) -> list[DrilldownAttendee]:
     """Get attendee list for a specific breakdown value.
@@ -572,6 +588,7 @@ async def get_drilldown_attendees(
         compare_year=compare_year,
         duration=duration,
         include_teen_pipeline=include_teen_pipeline,
+        all_parts=all_parts,
     )
 
 

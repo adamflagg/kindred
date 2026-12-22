@@ -14,6 +14,8 @@ from unittest.mock import AsyncMock
 import pytest
 
 from api.services.registration_service import RegistrationService
+from bunking.session_lineage import LineageRow
+from tests.unit.api.conftest import wire_session_lineages
 
 PRIOR = 2025
 CURRENT = 2026
@@ -326,4 +328,63 @@ class TestMetricsDoesNotFold:
             PRIOR, session_cm_id=1000, same_point_of=CURRENT, today=date(2026, 3, 2)
         )
 
+        assert result.total_enrolled == 1
+
+
+class TestAllParts:
+    """Today's summer card with one part of a split picked: every part, each camper once, against last year's one."""
+
+    NORTH = _Session(9200031, "Session 3 North", start_date="2026-07-12", end_date="2026-07-18")
+    SOUTH = _Session(9200032, "Session 3 South", start_date="2026-07-19", end_date="2026-08-01")
+    SOUTH_AG = _Session(9200033, "Session 3 South AG", "ag", 9200032, "2026-07-19", "2026-08-01")
+    OTHER = _Session(9200002, "Session 2", start_date="2026-06-14", end_date="2026-07-03")
+    ROWS = (
+        LineageRow(CURRENT, 9200031, "SUM:three", role="part"),
+        LineageRow(CURRENT, 9200032, "SUM:three", role="part"),
+    )
+
+    def _service(self) -> RegistrationService:
+        def held(pid: int, session: _Session, status: str = "enrolled") -> _Att:
+            att = _att(pid, status, "2025-11-12")
+            att.expand = {"session": session}
+            return att
+
+        repo = _repo(
+            [
+                held(1, self.NORTH),
+                held(1, self.SOUTH),  # both parts: one camper
+                held(2, self.SOUTH),
+                held(3, self.SOUTH_AG),
+                held(4, self.OTHER),
+                held(5, self.NORTH, "waitlisted"),
+            ]
+        )
+        sessions = {s.cm_id: s for s in (self.NORTH, self.SOUTH, self.SOUTH_AG, self.OTHER)}
+        repo.fetch_sessions.return_value = sessions
+        wire_session_lineages(repo, {CURRENT: sessions}, self.ROWS)
+        return RegistrationService(repo)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("pick", [9200031, 9200032])
+    async def test_either_part_counts_them_all_once(self, pick: int) -> None:
+        result = await self._service().calculate_registration(
+            CURRENT, ["main", "embedded", "ag"], session_cm_id=pick, all_parts=True
+        )
+        assert result.total_enrolled == 3
+        assert result.new_vs_returning.new_count + result.new_vs_returning.returning_count == 3
+        assert result.total_waitlisted == 1
+
+    @pytest.mark.asyncio
+    async def test_without_it_the_picked_session_counts_alone(self) -> None:
+        """Overview and the other callers keep their figures."""
+        result = await self._service().calculate_registration(
+            CURRENT, ["main", "embedded", "ag"], session_cm_id=9200031
+        )
+        assert result.total_enrolled == 1
+
+    @pytest.mark.asyncio
+    async def test_a_session_with_no_parts_counts_alone(self) -> None:
+        result = await self._service().calculate_registration(
+            CURRENT, ["main", "embedded", "ag"], session_cm_id=9200002, all_parts=True
+        )
         assert result.total_enrolled == 1
