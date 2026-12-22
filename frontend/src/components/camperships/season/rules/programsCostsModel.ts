@@ -6,9 +6,15 @@
 import { sessionOrderIds, type SessionOrderInput } from '../../../../utils/sessionOrder'
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
 import type { ApiAidGroup, ApiAidValidationIssue } from '../../../../types/api-types'
+import { formatShortDate } from '../../../../kit/dates'
+import { sessionName } from '../../../../utils/sessionName'
+import { splitWeekendName } from '../../../weekend/weekendNames'
+import { aidCellShortName } from '../../sessions/sessionShort'
 import { boxText, type FieldSpec } from './sectionEdit'
 
 export const NOT_OPEN = 'none'
+/** A session no program claims yet: asked about, never drawn as Not open to aid (owner 2026-12-21, option A). */
+export const UNFILED = 'unfiled'
 export type SubSection = 'summer' | 'quest' | 'teen' | 'other'
 /**
  * CampMinder session types → the card's sub-sections (§4.4). Vocabulary, never a session (ground rule 4). The words
@@ -70,8 +76,17 @@ export interface CardRow {
   readonly cancelledOnBoard: boolean
   readonly minimumOnly: boolean
   readonly tag: string | null
-  /** The sessions sharing this row on the read card (SCIT, `shareRows`); undefined on a row of its own. */
+  /** The sessions sharing this row (SCIT, `shareRows`); undefined on a row of its own. */
   readonly also?: readonly CatalogSession[]
+  /** A weekend's Adult Reg sessions: they draw no row, and their guests pay the weekend's own fee. */
+  readonly adultRegs: readonly AdultReg[]
+  /** An Adult Reg session that matches no weekend, so it keeps a row of its own. */
+  readonly noWeekend: boolean
+}
+export interface AdultReg {
+  readonly session: CatalogSession
+  /** The fees Manage holds for it; none when its box is blank. */
+  readonly fees: readonly string[]
 }
 export interface CardGroup {
   readonly pool: string
@@ -84,7 +99,17 @@ export interface CardGroup {
 export interface CardView {
   readonly groups: readonly CardGroup[]
   readonly notOpen: readonly CardRow[]
+  readonly unfiled: readonly CardRow[]
 }
+
+/** Every row of the card but the groups' own, in the session order. */
+const outsideGroups = (view: CardView): CardRow[] =>
+  [...view.notOpen, ...view.unfiled].sort(bySessionOrder)
+/** Every row of the card, the groups first. */
+export const rowsOf = (view: CardView): CardRow[] => [
+  ...view.groups.flatMap((g) => [...g.running, ...g.notRunning]),
+  ...outsideGroups(view),
+]
 
 const record = (v: unknown): Record<string, unknown> =>
   v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : {}
@@ -136,8 +161,11 @@ export function withSeasonPrices(
   return { ...doc, cost: { ...doc.cost, tuition, family_rates: rates } }
 }
 
-/** The server's `resolve_program` (lookup.py): an explicit id, then a type; then, for an AG session no program
- *  claims, its parent's program (review M7). The card hides AG sessions under their parent either way. */
+/** The server's PARENT_PROGRAM_TYPES (lookup.py): unclaimed, these take their parent session's program. */
+const PARENT_PROGRAM_TYPES: ReadonlySet<string> = new Set(['ag', 'family_adult'])
+
+/** The server's `resolve_program` (lookup.py): an explicit id, then a type; then, for an AG or Adult Reg session no
+ *  program claims, its parent's program (review M7). The card draws both on their parent's row either way. */
 export function resolveProgram(
   doc: ProgramsCostsDoc,
   cmId: number,
@@ -149,7 +177,8 @@ export function resolveProgram(
     entries.find(([, p]) => (p.session_cm_ids ?? []).map(Number).includes(cmId))?.[0] ??
     entries.find(([, p]) => (p.session_types ?? []).includes(type))?.[0] ??
     null
-  if (own !== null || type !== 'ag' || parent === undefined || parent.cmId <= 0) return own
+  if (own !== null || !PARENT_PROGRAM_TYPES.has(type) || parent === undefined || parent.cmId <= 0)
+    return own
   return resolveProgram(doc, parent.cmId, parent.type)
 }
 
@@ -167,6 +196,15 @@ export function isAgChild(
   byId: ReadonlyMap<number, CatalogSession>
 ): boolean {
   return session.type === 'ag' && session.parentId > 0 && byId.has(session.parentId)
+}
+
+/** An Adult Reg session whose weekend (`parent_id`, paired by the sync) is a live session: it rides on that row. */
+function isPairedAdultReg(
+  session: CatalogSession,
+  byId: ReadonlyMap<number, CatalogSession>
+): boolean {
+  const weekend = session.parentId > 0 ? byId.get(session.parentId) : undefined
+  return session.type === 'family_adult' && weekend !== undefined && weekend.retired !== true
 }
 
 const priceOf = (doc: ProgramsCostsDoc, cmId: number) => {
@@ -201,36 +239,49 @@ export function cardView(
   )
   const pools = new Set(groups.map((g) => g.pool))
   const notRunningIds = new Set((doc.cost.not_running_session_cm_ids ?? []).map(Number))
+  // A session CampMinder no longer returns is not laid out (PERSON-RETIRE, OD-08 "the mix": hidden where finance
+  // chooses a group and price); what the rules say about it stays in the document. `byId` keeps it, so the AG
+  // session of a retired parent is still known as an AG child, and is left out with its parent.
+  const offered = sessions.filter((s) => s.retired !== true)
+  const adultRegs = offered.filter((s) => isPairedAdultReg(s, byId))
   const rowOf = (session: CatalogSession): CardRow => {
-    const key = resolveProgram(doc, session.cmId, session.type)
+    const key = resolveProgram(doc, session.cmId, session.type, {
+      cmId: session.parentId,
+      type: byId.get(session.parentId)?.type ?? '',
+    })
     const program = key === null ? undefined : doc.programs[key]
     const open = program !== undefined && program.open_to_aid !== false
     const pool =
-      open && program.budget_pool && pools.has(program.budget_pool) ? program.budget_pool : NOT_OPEN
+      key === null
+        ? UNFILED
+        : open && program.budget_pool && pools.has(program.budget_pool)
+          ? program.budget_pool
+          : NOT_OPEN
+    const grouped = pools.has(pool)
     const groupLabel = groups.find((g) => g.pool === pool)?.label ?? ''
     return {
       session,
       rank: rankOf.get(session.cmId) ?? Number.MAX_SAFE_INTEGER,
       program: key,
       group: pool,
-      kind: pool === NOT_OPEN ? null : (program?.cost_source ?? null),
+      kind: grouped ? (program?.cost_source ?? null) : null,
       sub: SUBSECTION_OF_TYPE[session.type] ?? 'other',
       ...priceOf(doc, session.cmId),
       notRunning: notRunningIds.has(session.cmId),
       cancelledOnBoard: cancelled.has(session.cmId),
       minimumOnly:
         open && program.table_from_equity_class === false && (program.r1_table ?? null) === null,
-      tag:
-        program !== undefined && pool !== NOT_OPEN
-          ? tagOf(program.label, groupLabel, session.name)
-          : null,
+      tag: program !== undefined && grouped ? tagOf(program.label, groupLabel, session.name) : null,
+      adultRegs: adultRegs
+        .filter((a) => a.parentId === session.cmId)
+        .map((a) => {
+          const { tuition, standard } = priceOf(doc, a.cmId)
+          return { session: a, fees: [tuition, standard].filter((fee) => fee !== null) }
+        }),
+      noWeekend: session.type === 'family_adult',
     }
   }
-  // A session CampMinder no longer returns is not laid out (PERSON-RETIRE, OD-08 "the mix": hidden where finance
-  // chooses a group and price); what the rules say about it stays in the document. `byId` keeps it, so the AG
-  // session of a retired parent is still known as an AG child, and is left out with its parent.
-  const offered = sessions.filter((s) => s.retired !== true)
-  const rows = offered.filter((s) => !isAgChild(s, byId)).map(rowOf)
+  const rows = offered.filter((s) => !isAgChild(s, byId) && !isPairedAdultReg(s, byId)).map(rowOf)
   const ags = offered.filter((s) => isAgChild(s, byId))
   const view: CardGroup[] = groups.map((g) => {
     const mine = rows.filter((r) => r.group === g.pool)
@@ -250,10 +301,11 @@ export function cardView(
       subLabels: new Set(priced.map((r) => r.sub)).size >= 2,
     }
   })
-  return { groups: view, notOpen: rows.filter((r) => r.group === NOT_OPEN).sort(bySessionOrder) }
+  const outside = (group: string) => rows.filter((r) => r.group === group).sort(bySessionOrder)
+  return { groups: view, notOpen: outside(NOT_OPEN), unfiled: outside(UNFILED) }
 }
 
-/** The session types whose sessions share one row on the read card (owner 2026-10-10: SCIT, CIT + SIT). */
+/** The session types whose sessions share one row (owner 2026-10-10: SCIT, CIT + SIT). */
 const SHARED_TYPES: ReadonlySet<string> = new Set(['scit'])
 
 /** Two rows that read the same on the card: one program, price, flag and tag. */
@@ -270,10 +322,10 @@ const alike = (a: CardRow, b: CardRow) =>
   a.tag === b.tag
 
 /**
- * The read card's rows with a group's SCIT sessions on ONE row (owner 2026-10-10, "approved to combine SCIT"): the
+ * The card's rows with a group's SCIT sessions on ONE row (owner 2026-10-10, "approved to combine SCIT"): the
  * season's sessions of a shared type that read the same (`alike`, and `same` for what the card adds: a price
- * warning). Ones that differ stay rows of their own, side by side in the session
- * order. By session type, never by id. The editor keeps every session its own row.
+ * warning, an unsaved Off). Ones that differ stay rows of their own, side by side in the session
+ * order. By session type, never by id. In the editor a change to the row is a change to each of its sessions.
  */
 export function shareRows(
   rows: readonly CardRow[],
@@ -342,7 +394,7 @@ export function buildContents(
 ): SaveResult {
   const programs = structuredClone(doc.programs)
   const cost = structuredClone(doc.cost)
-  const rows = [...view.groups.flatMap((g) => [...g.running, ...g.notRunning]), ...view.notOpen]
+  const rows = rowsOf(view)
   const byId = new Map(sessions.map((s) => [s.cmId, s] as const))
   const place = (cmId: number, target: string) => {
     // Only a program that lists the id is rewritten, so an unmoved program serialises exactly as stored.
@@ -411,13 +463,104 @@ export interface ChangeLine {
 export const priceWords = (value: string | null) =>
   value === null ? 'No fee yet' : `$${moneyText(value)}`
 
-/** The group header's AG line: AG sessions are never drawn, only counted. */
-export const agWords = (n: number) =>
-  n === 1
-    ? "1 AG session uses its parent session's price"
-    : `${String(n)} AG sessions use their parent session's price`
+/** The group header's AG line: AG sessions are never drawn. */
+export const AG_WORDS = "AG sessions use their parent session's fee"
 
-const NOT_OPEN_WORDS = 'Not open to aid'
+const OUTSIDE_WORDS: Readonly<Record<string, string>> = {
+  [NOT_OPEN]: 'Not open to aid',
+  [UNFILED]: 'No group yet',
+}
+
+// ── The weekends' table and the names (owner 2026-12-21) ──
+
+const WEEKEND_TYPES: ReadonlySet<string> = new Set(['family', 'family_adult', 'adult'])
+/** A row the weekend table draws: a weekend by its session type, or anything priced per person. */
+export const usesWeekendTable = (row: CardRow): boolean =>
+  WEEKEND_TYPES.has(row.session.type) || row.kind === 'per_person'
+
+/**
+ * A group's rows, cut between the columns and the weekend table. In a group that has weekends, the sessions of no
+ * camp sub-section (a service weekend CampMinder types as "other") sit in the table with them.
+ */
+export function layoutRows(rows: readonly CardRow[]): {
+  readonly columns: readonly CardRow[]
+  readonly weekends: readonly CardRow[]
+} {
+  if (!rows.some(usesWeekendTable)) return { columns: rows, weekends: [] }
+  const inTable = (r: CardRow) => usesWeekendTable(r) || r.sub === 'other'
+  return {
+    columns: rows.filter((r) => !inTable(r)),
+    weekends: rows.filter(inTable).sort(bySessionOrder),
+  }
+}
+
+export interface CardNames {
+  readonly name: string
+  /** What a weekend is called this year, where its CampMinder name says so after a colon; else ''. */
+  readonly yearName: string
+  readonly full: string
+}
+
+/** A row's words: the Camperships short name, or a weekend's stable name and this year's apart. */
+export function cardNames(row: Pick<CardRow, 'session'>): CardNames {
+  const { name, type } = row.session
+  const full = sessionName(name, type, 'full')
+  // An Adult Reg session with a row of its own matches no weekend: its CampMinder name is the one to look for there.
+  // One in-training session on its own row keeps its name too: "SCIT" is the two together (owner 2026-10-10).
+  if (type === 'family_adult' || type === 'scit') return { name: full, yearName: '', full }
+  if (WEEKEND_TYPES.has(type))
+    return {
+      name: sessionName(name, type, 'identity'),
+      yearName: splitWeekendName(name).qualifier,
+      full,
+    }
+  return { name: aidCellShortName(name, type), yearName: '', full }
+}
+
+export interface NotOpenName {
+  readonly name: string
+  readonly full: string
+  readonly rows: readonly CardRow[]
+}
+
+/** Not open to aid in one line: each program once ("Hebrew 1", not each of its class times). */
+export function notOpenNames(rows: readonly CardRow[]): NotOpenName[] {
+  const byName = new Map<string, CardRow[]>()
+  for (const row of rows) {
+    const name = cardNames(row).name.split(' · ')[0] ?? ''
+    byName.set(name, [...(byName.get(name) ?? []), row])
+  }
+  return [...byName].map(([name, mine]) => ({
+    name,
+    full: mine.map((r) => cardNames(r).full).join(' + '),
+    rows: mine,
+  }))
+}
+
+/** "May 28–31", "Sep 30 – Oct 2": the season is the page's, so no year. */
+export function weekendDates({ startDate, endDate }: CatalogSession): string {
+  const [start, end] = [startDate, endDate].map((day) => formatShortDate(day))
+  if (!start || !end || start === end) return start ?? ''
+  const [month, day] = end.split(' ')
+  return start.startsWith(`${month ?? ''} `) ? `${start}–${day ?? ''}` : `${start} – ${end}`
+}
+
+/**
+ * The Adult Reg column (owner 2026-12-21). An adult-only family is priced from its weekend (`counted_enrollments`),
+ * so "same fee" holds unless Manage has another figure for it, which is then shown. Null: no Adult Reg session.
+ */
+export function adultRegWords(
+  row: CardRow
+): { readonly text: string; readonly differs: boolean } | null {
+  if (row.adultRegs.length === 0) return null
+  const weekend = row.standard ?? row.tuition
+  const other = row.adultRegs
+    .flatMap((a) => a.fees)
+    .find((fee) => weekend === null || Number(fee) !== Number(weekend))
+  return other === undefined
+    ? { text: 'same fee', differs: false }
+    : { text: `${priceWords(other)} on Manage`, differs: true }
+}
 
 /** What changed since the approved rules, in session words (spec §5.2 D): group moves, then Not running. Never a
  * price: both sides read the season record's prices (#3048), so a price is never a change since the version in effect. */
@@ -430,21 +573,15 @@ export function changesSince(
   const none: ReadonlySet<number> = new Set()
   const before = cardView(approved, groups, sessions, none)
   const after = cardView(draft, groups, sessions, none)
-  const order = [...after.groups.flatMap((g) => [...g.running, ...g.notRunning]), ...after.notOpen]
-  const was = new Map(
-    [...before.groups.flatMap((g) => [...g.running, ...g.notRunning]), ...before.notOpen].map(
-      (r) => [r.session.cmId, r] as const
-    )
-  )
+  const order = rowsOf(after)
+  const was = new Map(rowsOf(before).map((r) => [r.session.cmId, r] as const))
   const groupWords = (row: CardRow) =>
-    row.group === NOT_OPEN
-      ? NOT_OPEN_WORDS
-      : (groups.find((g) => g.pool === row.group)?.label ?? row.group)
+    OUTSIDE_WORDS[row.group] ?? groups.find((g) => g.pool === row.group)?.label ?? row.group
   const lines: ChangeLine[] = []
   for (const row of order) {
     const old = was.get(row.session.cmId)
     if (old !== undefined && old.group !== row.group) {
-      lines.push({ lead: row.session.name, was: groupWords(old), now: groupWords(row) })
+      lines.push({ lead: cardNames(row).name, was: groupWords(old), now: groupWords(row) })
     }
   }
   // One status-independent order, as programs-costs-v3's changes() walks: the card's group, then its sub-section,
@@ -466,7 +603,7 @@ export function changesSince(
     )
   for (const row of flips) {
     lines.push({
-      lead: row.session.name,
+      lead: cardNames(row).name,
       was: null,
       now: row.notRunning ? 'not running' : 'running again',
     })
@@ -479,19 +616,9 @@ const PRICE_CODES: ReadonlySet<string> = new Set([
   'tuition_missing',
   'family_rate_missing',
 ])
-const idsOf = (
-  issues: readonly ApiAidValidationIssue[],
-  match: (code: string) => boolean
-): ReadonlySet<number> =>
-  new Set(issues.filter((i) => match(i.code)).flatMap((i) => i.session_cm_ids ?? []))
-
 /** The sessions a cost warning is about (§5.2 C): their rows carry the grey mark. */
 export const pricePins = (issues: readonly ApiAidValidationIssue[]): ReadonlySet<number> =>
-  idsOf(issues, (code) => PRICE_CODES.has(code))
-
-/** The sessions the server's "in no group" error names (§5.2 G). */
-export const noGroupPins = (issues: readonly ApiAidValidationIssue[]): ReadonlySet<number> =>
-  idsOf(issues, (code) => code === 'unmapped_session')
+  new Set(issues.filter((i) => PRICE_CODES.has(i.code)).flatMap((i) => i.session_cm_ids ?? []))
 
 /** The group header's pill: "No fees yet" when every priced row lacks one, else "n with no fee" (§5.2 I). */
 export function groupPill(group: CardGroup, pins: ReadonlySet<number>): string | null {
@@ -502,7 +629,3 @@ export function groupPill(group: CardGroup, pins: ReadonlySet<number>): string |
     ? 'No fees yet'
     : `${String(missing.length)} with no fee`
 }
-
-/** Drawn Not open to aid rows the server pinned: an AG session is never drawn, so it never counts (review M7). */
-export const noGroupCount = (view: CardView, pins: ReadonlySet<number>): number =>
-  view.notOpen.filter((r) => pins.has(r.session.cmId)).length

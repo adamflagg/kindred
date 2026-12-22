@@ -247,7 +247,6 @@ const FACE_KIND: Partial<Record<ButtonLook, FaceKind>> = {
   mutedTextXsStatusSlot: 'T',
   linkSmPointer: 'T',
   pointer: 'T',
-  semibold: 'T',
   kitBtnSmDim: 'S',
   smallNoteFull: 'T',
   smallNoteCut: 'T',
@@ -966,10 +965,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   pointer: {
     origin: [c('camperships/season/RoundsTable.tsx'), c('metrics/DrillDownModal.tsx')],
     note: 'nothing but the pointer cursor',
-  },
-  semibold: {
-    origin: [c('camperships/season/rules/ProgramsCostsCard.tsx')],
-    note: 'nothing but semibold weight',
   },
   kitBtnSmDim: {
     origin: [c('camperships/season/rules/SectionCard.tsx')],

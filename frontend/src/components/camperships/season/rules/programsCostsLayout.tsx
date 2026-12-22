@@ -5,7 +5,7 @@ import { SUBSECTION_LABELS, type CardRow } from './programsCostsModel'
 
 export interface FlowItem {
   readonly key: string
-  /** A label or the Per person column head: kept with the next line, and repeated "continued" atop a column. */
+  /** A sub-section's label: kept with the next line, and repeated "continued" atop a column. */
   readonly head: boolean
   readonly node: ReactNode
   readonly repeat?: ReactNode
@@ -33,18 +33,15 @@ export function useBoxWidth(): [(box: HTMLDivElement | null) => void, number] {
 
 const LABEL = 'text-muted-foreground text-[11.5px] leading-5 font-bold'
 
-/** A group's flow: its session-priced rows (a label above each sub-section when the group mixes them), then the Per person run. */
+/** The columns' items: the rows, with a label above each sub-section when the group mixes them. */
 export function flowItems(
   rows: readonly CardRow[],
   subLabels: boolean,
-  columnHead: ReactNode,
   render: (row: CardRow) => ReactNode
 ): FlowItem[] {
   const items: FlowItem[] = []
-  const priced = rows.filter((r) => r.kind !== 'per_person')
-  const perPerson = rows.filter((r) => r.kind === 'per_person')
   let last: string | null = null
-  for (const row of priced) {
+  for (const row of rows) {
     if (subLabels && row.sub !== last) {
       last = row.sub
       const label = SUBSECTION_LABELS[row.sub]
@@ -61,14 +58,11 @@ export function flowItems(
     }
     items.push({ key: `row:${String(row.session.cmId)}`, head: false, node: render(row) })
   }
-  if (perPerson.length > 0) {
-    items.push({ key: 'colhead', head: true, node: columnHead })
-    for (const row of perPerson) {
-      items.push({ key: `row:${String(row.session.cmId)}`, head: false, node: render(row) })
-    }
-  }
   return items
 }
 
-export const ROW =
-  'flex items-baseline gap-2 border-b border-[color-mix(in_oklab,var(--border)_55%,transparent)] text-[13px] leading-5'
+/**
+ * A row's rule and type. The rule is the theme's border colour: a `color-mix` over the bare `--border` is three numbers,
+ * not a colour, so the browser dropped it and drew the line in the text's own dark ink (owner 2026-12-21).
+ */
+export const RULE = 'border-border/60 border-b text-[13px] leading-5'

@@ -201,7 +201,6 @@ export const BUTTON_LOOK = {
   mutedTextXsStatusSlot: 'text-muted-foreground hover:text-foreground cursor-pointer text-xs',
   linkSmPointer: `${KIT_LINK_SM} cursor-pointer`,
   pointer: 'cursor-pointer',
-  semibold: 'font-semibold',
   kitBtnSmDim: `${KIT_BTN_SM} disabled:cursor-not-allowed disabled:opacity-45`,
   smallNoteFull: `${KIT_SMALL} cursor-pointer text-left whitespace-normal`,
   smallNoteCut: `${KIT_SMALL} cursor-pointer text-left truncate`,

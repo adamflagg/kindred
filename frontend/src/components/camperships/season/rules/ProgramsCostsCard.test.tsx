@@ -8,6 +8,7 @@ import type { ApiAidRulesDraft, ApiAidValidationIssue } from '../../../../types/
 import { ProgramsCostsCard, combinedStatus, type ProgramsCostsCardProps } from './ProgramsCostsCard'
 import { ProgramsCostsEditor } from './ProgramsCostsEditor'
 import { CATALOG, GROUPS, pcDoc, pricesOf } from './programsCostsFixtures'
+import { SEASON, SEASON_GROUPS, SEASON_PRICES, seasonDoc } from './programsCostsSeasonFixtures'
 import { priceWords, type ProgramsCostsDoc, type SeasonPrice } from './programsCostsModel'
 import { rulesDraft } from './rulesFixtures'
 import type { StatusWords } from './rulesModel'
@@ -72,12 +73,12 @@ describe('ProgramsCostsCard', () => {
     ])
   })
 
-  it('counts running sessions, not AG, and says the AG rule once', () => {
+  it('counts running sessions, not AG, and says the AG rule once, in the word the card uses: fee', () => {
     render(<ProgramsCostsCard {...props()} />)
     const camp = screen.getByTestId('pc-group-camp_pool')
     expect(within(camp).getByText('· 5 running')).toBeInTheDocument()
     expect(
-      within(camp).getByText("· 1 AG session uses its parent session's price")
+      within(camp).getByText("· AG sessions use their parent session's fee")
     ).toBeInTheDocument()
   })
 
@@ -118,6 +119,7 @@ describe('ProgramsCostsCard', () => {
         'title',
         'Leader in Training + Specialist In-Training'
       )
+      expect(within(row).getByText('both sessions')).toBeInTheDocument()
       expect(camp.queryByTestId('pc-row-1000108')).toBeNull()
       expect(camp.getByText('· 5 running')).toBeInTheDocument()
     })
@@ -158,16 +160,15 @@ describe('ProgramsCostsCard', () => {
     ).toBeInTheDocument()
   })
 
-  it('folds Not running and Not open to aid, opening on a click', async () => {
+  // Owner-approved mock 2026-12-21: both are named in view, nothing to open.
+  it('names what is not running in the group’s line, and what is not open to aid under the groups', () => {
     render(<ProgramsCostsCard {...props()} />)
-    expect(screen.queryByText('Quest: Rivers')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: /Not running \(1\)/ }))
-    expect(screen.getByText('Quest: Rivers')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /Not open to aid \(2\)/ }))
-    expect(screen.getByText('Staff Week')).toBeInTheDocument()
+    const camp = within(screen.getByTestId('pc-group-camp_pool'))
+    expect(camp.getByTestId('pc-not-running')).toHaveTextContent('· 1 not running: Quest: Rivers')
+    expect(screen.getByTestId('pc-not-open')).toHaveTextContent('Not open to aid (1) Staff Week')
   })
 
-  it('says "newly" only on a session whose Not running flag changed, wherever it was drawn', async () => {
+  it('says "newly" only on a session whose Not running flag changed, wherever it was drawn', () => {
     const approved = pcDoc()
     approved.cost.not_running_session_cm_ids = [1000106, 1000901] // Staff Week: not open, and not running
     const draft = pcDoc()
@@ -175,44 +176,25 @@ describe('ProgramsCostsCard', () => {
     draft.programs['summer']?.session_cm_ids?.push(1000901) // Staff Week moved into Camp, still not running
     if (draft.programs['not_aided']) draft.programs['not_aided'].session_cm_ids = []
     render(<ProgramsCostsCard {...props({ draftDoc: draft, approved: wrap(approved) })} />)
-    await userEvent.click(screen.getByRole('button', { name: /Not running \(3\)/ }))
     expect(within(screen.getByTestId('pc-off-1000104')).getByText('newly')).toBeInTheDocument()
     expect(within(screen.getByTestId('pc-off-1000901')).queryByText('newly')).toBeNull()
     expect(within(screen.getByTestId('pc-off-1000106')).queryByText('newly')).toBeNull()
   })
 
-  it('marks a session in no group red, with the line’s chip counting drawn rows only', async () => {
-    const issues: ApiAidValidationIssue[] = [
-      {
-        section: 'programs',
-        code: 'unmapped_session',
-        severity: 'error',
-        path: 'programs',
-        message: 'New Session Nobody Placed is in no group, so it can’t get aid.',
-        session_cm_ids: [1000902],
-      },
-      {
-        section: 'programs',
-        code: 'unmapped_session',
-        severity: 'error',
-        path: 'programs',
-        message: 'AG Session 2 is in no group, so it can’t get aid.',
-        session_cm_ids: [1000103],
-      }, // an AG session: not drawn
-    ]
-    render(<ProgramsCostsCard {...props({ issues })} />)
-    expect(screen.getByText('1 in no group')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /Not open to aid/ }))
-    expect(within(screen.getByTestId('pc-noopen-1000902')).getByText('in no group')).toHaveClass(
-      /red/
-    )
+  it('says which session has no group yet, whatever the issues say, and keeps it out of Not open to aid', () => {
+    render(<ProgramsCostsCard {...props()} />)
+    const ask = screen.getByTestId('pc-unfiled')
+    expect(ask).toHaveTextContent('1 session has no group yet')
+    expect(within(ask).getByText('New Session Nobody Placed')).toBeInTheDocument()
+    expect(within(ask).queryByRole('button')).toBeNull() // read only: Edit… is where it is filed
+    expect(screen.getByTestId('pc-not-open')).not.toHaveTextContent('New Session Nobody Placed')
   })
 
   it('says infants are under 2 on the session’s first day: a fixed fact, not a setting', () => {
     render(<ProgramsCostsCard {...props()} />)
-    expect(
-      screen.getByText(/everyone but infants pays the fee, infants the infant fee/)
-    ).toHaveTextContent('infants are under 2 on the session’s first day')
+    expect(screen.getByText(/^Everyone but infants pays the fee\./)).toHaveTextContent(
+      'Infants are under 2 on the first day.'
+    )
   })
 
   it('programs and costs shows prices read-only with a link', () => {
@@ -230,7 +212,7 @@ describe('ProgramsCostsCard', () => {
     ).toBeNull()
     expect(within(screen.getByTestId('pc-row-1000202')).getByText('$480')).toBeInTheDocument()
     expect(within(screen.getByTestId('pc-row-1000202')).getByText('$0')).toBeInTheDocument()
-    // The Per person head names the two fees as Manage › Registration does (owner, round 5).
+    // The weekend table's head names the two fees as Manage › Registration does (owner, round 5).
     expect(screen.getAllByText('Fee', { exact: true }).length).toBeGreaterThan(0)
     expect(screen.getAllByText('Infant fee', { exact: true }).length).toBeGreaterThan(0)
     expect(screen.queryByText('Standard', { exact: true })).toBeNull()
@@ -382,12 +364,12 @@ describe('ProgramsCostsEditor', () => {
         .getAllByRole('checkbox', { checked: true })
         .map((c) => c.closest('[data-testid]')?.getAttribute('data-testid'))
     ).toEqual(['pc-row-1000106']) // the stored list only: the lodging board's flag is a tag, not a check
-    // The white field-size picker, never a native select (§3, §24).
+    // The white picker, never a native select (§3, §24).
     expect(document.querySelector('select')).toBeNull()
     const group = within(screen.getByTestId('pc-row-1000202')).getByRole('button', {
       name: /^Group/,
     })
-    expect(group).toHaveClass('h-[30px]')
+    expect(group).toHaveClass('h-[26px]') // the approved mock's row picker
     await userEvent.click(group)
     expect(
       screen.getByRole('option', { name: 'School (no program prices this kind here)' })
@@ -445,10 +427,10 @@ describe('ProgramsCostsEditor', () => {
     ).toHaveTextContent('$7,000')
     expect(
       within(screen.getByTestId('pc-row-1000202')).getByTestId('pc-price-s')
-    ).toHaveTextContent(/^Fee\s*\$480/)
+    ).toHaveTextContent(/^\$480$/)
     expect(
       within(screen.getByTestId('pc-row-1000202')).getByTestId('pc-price-i')
-    ).toHaveTextContent(/^Infant fee\s*\$0/)
+    ).toHaveTextContent(/^\$0$/)
     expect(
       within(screen.getByTestId('pc-prices-note')).getByRole('link', {
         name: /Manage › Registration/,
@@ -562,5 +544,174 @@ describe('ProgramsCostsEditor', () => {
     renderEditor({ onDone })
     await userEvent.keyboard('{Escape}')
     expect(onDone).toHaveBeenCalledWith(null)
+  })
+})
+
+// ── The 2027-style season (owner 2026-12-21; docs/plans mock): weekends in a table, Adult Reg on its weekend, asks ──
+describe('a season of weekends', () => {
+  const seasonProps = (over: Partial<ProgramsCostsCardProps> = {}): ProgramsCostsCardProps => ({
+    ...props(),
+    document: wrap(seasonDoc()),
+    approved: wrap(seasonDoc()),
+    prices: SEASON_PRICES,
+    groups: SEASON_GROUPS,
+    sessions: SEASON,
+    ...over,
+  })
+  const seasonDraft = (doc = seasonDoc()): ApiAidRulesDraft => {
+    const base = editDraft()
+    return {
+      ...base,
+      document: {
+        ...base.document,
+        programs: doc.programs,
+        cost: doc.cost,
+        budget: { ...base.document.budget, pools: doc.pools },
+      },
+    }
+  }
+  const edit = (doc = seasonDoc()) => {
+    writes.send.mockReset().mockResolvedValue(seasonDraft(doc))
+    writes.fresh.mockReset().mockImplementation(() => Promise.resolve(seasonDraft(doc)))
+    return render(
+      <ProgramsCostsCard
+        {...seasonProps({
+          editor: (
+            <ProgramsCostsEditor
+              draft={seasonDraft(doc)}
+              prices={SEASON_PRICES}
+              groups={SEASON_GROUPS}
+              sessions={SEASON}
+              cancelled={new Set<number>()}
+              onDone={vi.fn()}
+            />
+          ),
+        })}
+      />
+    )
+  }
+  const cells = (id: number) =>
+    [...screen.getByTestId(`pc-row-${String(id)}`).children].map((c) => c.textContent)
+  const weekends = () => within(screen.getByTestId('pc-group-weekend_pool'))
+
+  it('reads one row per weekend, by number: stable name, this year’s, dates, fees, Adult Reg', () => {
+    render(<ProgramsCostsCard {...seasonProps()} />)
+    expect(cells(1002201)).toEqual([
+      'Family Camp 1',
+      'Memorial Day Weekend',
+      'May 28–31',
+      '$500',
+      '$75',
+      'same fee',
+    ])
+    expect(cells(1002401)).toEqual(["Women's Weekend", '', 'Oct 14–17', '$550', '—', '—'])
+    expect(
+      weekends()
+        .getAllByTestId(/^pc-row-/)
+        .map((r) => r.dataset['testid'])
+    ).toEqual([
+      'pc-row-1002201',
+      'pc-row-1002202',
+      'pc-row-1002204',
+      'pc-row-1002309',
+      'pc-row-1002401',
+    ])
+    expect(weekends().getByText('· 5 running')).toBeInTheDocument()
+    expect(weekends().getByTestId('pc-not-running')).toHaveTextContent(
+      '· 1 not running: Family Camp 3'
+    )
+  })
+
+  it('shows an Adult Reg fee that differs, in amber, and one that matches no weekend on its own amber row', () => {
+    render(<ProgramsCostsCard {...seasonProps()} />)
+    const differs = within(screen.getByTestId('pc-row-1002202')).getByText('$450 on Manage')
+    expect(differs).toHaveClass(/amber/)
+    expect(within(screen.getByTestId('pc-row-1002202')).queryByText('same fee')).toBeNull()
+    const alone = within(screen.getByTestId('pc-row-1002309'))
+    expect(alone.getByText('matches no weekend')).toHaveClass(/amber/)
+    expect(alone.getByText('$480')).toBeInTheDocument()
+  })
+
+  it('while fees load, claims nothing about Adult Reg', () => {
+    render(<ProgramsCostsCard {...seasonProps({ prices: undefined })} />)
+    expect(screen.queryByText('same fee')).toBeNull()
+    expect(cells(1002201).slice(3)).toEqual(['…', '…', '…'])
+  })
+
+  it('edits in the same rows: Off first, the group last, no fee box', () => {
+    edit()
+    const row = screen.getByTestId('pc-row-1002201')
+    expect(row.children[0]).toHaveAttribute('type', 'checkbox')
+    expect(row.lastElementChild?.querySelector('button')).toHaveAccessibleName(
+      'Group: Weekend Programs'
+    )
+    expect(screen.queryByRole('textbox')).toBeNull()
+    // Switched off: it stays in its place, struck through.
+    expect(within(screen.getByTestId('pc-row-1002203')).getByText('Family Camp 3')).toHaveClass(
+      'line-through'
+    )
+  })
+
+  it('files an unfiled session with one click, and Save then sends it (the dead end is gone)', async () => {
+    edit()
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    const ask = within(screen.getByTestId('pc-unfiled'))
+    expect(ask.getByText('Winter Service Weekend')).toBeInTheDocument()
+    expect(ask.getByText('Dec 17–19')).toBeInTheDocument()
+    expect(ask.getByRole('button', { name: 'Group: Choose a group' })).toBeInTheDocument()
+    await userEvent.click(ask.getByRole('button', { name: 'Not Open to Aid' }))
+    expect(screen.queryByTestId('pc-unfiled')).toBeNull()
+    expect(screen.getByTestId('pc-group-none')).toHaveTextContent('Winter Service Weekend')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(writes.send).toHaveBeenCalled())
+    const sent = writes.send.mock.calls[0]?.[0] as {
+      contents: { programs: ProgramsCostsDoc['programs'] }
+    }
+    expect(Object.keys(sent.contents)).toEqual(['programs'])
+    expect(sent.contents.programs['not_aided']?.session_cm_ids).toContain(1002402)
+  })
+
+  it('files it in a group from the picker too', async () => {
+    edit()
+    const ask = within(screen.getByTestId('pc-unfiled'))
+    await userEvent.click(ask.getByRole('button', { name: 'Group: Choose a group' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Weekend Programs' }))
+    expect(weekends().getByTestId('pc-row-1002402')).toBeInTheDocument()
+    expect(screen.queryByTestId('pc-unfiled')).toBeNull()
+  })
+
+  it('cannot offer Not Open to Aid when no closed program could hold it', () => {
+    const doc = seasonDoc()
+    delete doc.programs['not_aided']
+    edit(doc)
+    for (const b of screen.getAllByRole('button', { name: 'Not Open to Aid' }))
+      expect(b).toBeDisabled()
+  })
+
+  it('edits SCIT as one row, both sessions changing together', async () => {
+    edit()
+    const row = within(screen.getByTestId('pc-row-1002103'))
+    expect(row.getByText('SCIT')).toBeInTheDocument()
+    expect(screen.queryByTestId('pc-row-1002104')).toBeNull()
+    await userEvent.click(row.getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(writes.send).toHaveBeenCalled())
+    const sent = writes.send.mock.calls[0]?.[0] as {
+      contents: { cost: { not_running_session_cm_ids: number[] } }
+    }
+    expect(sent.contents.cost.not_running_session_cm_ids).toEqual([1002103, 1002104, 1002203])
+  })
+
+  it('folds Not open to aid while editing, opening on a click', async () => {
+    edit()
+    expect(screen.queryByTestId('pc-row-1002901')).toBeNull()
+    expect(screen.getByTestId('pc-group-none')).toHaveTextContent('Hebrew 1 · Staff Kids at Camp')
+    await userEvent.click(screen.getByRole('button', { name: /Not open to aid/ }))
+    expect(screen.getByTestId('pc-row-1002901')).toBeInTheDocument()
+  })
+
+  it('draws its rules in the border colour, never one the browser throws away (heavy dark lines)', () => {
+    const { container } = edit()
+    expect(container.innerHTML).not.toContain('var(--border)')
   })
 })

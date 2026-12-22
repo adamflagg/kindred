@@ -3,15 +3,12 @@ import { describe, expect, it } from 'vitest'
 import type { ApiAidValidationIssue } from '../../../../types/api-types'
 import { CATALOG, GROUPS, pcDoc } from './programsCostsFixtures'
 import {
-  agWords,
   buildContents,
   cardView,
   changesSince,
   editKey,
   groupPill,
   kindFor,
-  noGroupCount,
-  noGroupPins,
   NOT_OPEN,
   pickTarget,
   pricePins,
@@ -95,9 +92,10 @@ describe('cardView (spec §4.2–§4.4, §5.2)', () => {
     expect(names(view(doc).notOpen)).not.toContain('AG Session 2')
   })
 
-  it('puts a closed program, a pool-less program and an unclaimed session under Not open to aid', () => {
-    expect(names(view().notOpen)).toEqual(['New Session Nobody Placed', 'Staff Week'])
-    expect(view().notOpen.find((r) => r.session.cmId === 1000902)?.program).toBeNull()
+  it('puts a closed or pool-less program under Not open to aid, and an unclaimed session in neither (owner 2026-12-21)', () => {
+    expect(names(view().notOpen)).toEqual(['Staff Week'])
+    expect(names(view().unfiled)).toEqual(['New Session Nobody Placed'])
+    expect(view().unfiled[0]?.program).toBeNull()
   })
 
   it("reads each row's own prices, as stored", () => {
@@ -159,6 +157,7 @@ describe('cardView (spec §4.2–§4.4, §5.2)', () => {
 const allRows = (v = view()) => [
   ...v.groups.flatMap((g) => [...g.running, ...g.notRunning]),
   ...v.notOpen,
+  ...v.unfiled,
 ]
 const row = (cmId: number, v = view()) => allRows(v).find((r) => r.session.cmId === cmId)!
 const save = (edits: Array<[number, EditField, string]>, doc = pcDoc()) =>
@@ -241,6 +240,12 @@ describe('the pick rule (spec §4.5)', () => {
 })
 
 describe('buildContents (spec §4.5, §5.2 J, §6)', () => {
+  it('files a session nobody placed under Not open to aid: a real change, never a no-op (owner 2026-12-21)', () => {
+    expect(ids(programsOf(save([[1000902, 'g', NOT_OPEN]])), 'not_aided')).toEqual([
+      1000901, 1000902,
+    ])
+  })
+
   it('moves a session: out of every program, into the target', () => {
     const programs = programsOf(save([[1000110, 'g', NOT_OPEN]]))
     expect(ids(programs, 'teen')).toEqual([])
@@ -352,6 +357,14 @@ describe('changesSince (spec §5.2 D)', () => {
     ])
   })
 
+  it('says a session nobody had filed was in no group', () => {
+    const draft = pcDoc()
+    draft.programs['not_aided']!.session_cm_ids = [1000901, 1000902]
+    expect(changesSince(pcDoc(), draft, GROUPS, CATALOG)).toEqual([
+      { lead: 'New Session Nobody Placed', was: 'No group yet', now: 'Not open to aid' },
+    ])
+  })
+
   it('prints Not running lines in one order, whichever way each session turned', () => {
     const approved = pcDoc()
     const draft = pcDoc()
@@ -384,24 +397,6 @@ describe('the warnings on the rows (spec §5.2 C, G, I)', () => {
     const all = pricePins([issue('price_missing', [1000501])])
     expect(groupPill(view().groups[2]!, all)).toBe('No fees yet')
     expect(groupPill(view().groups[1]!, all)).toBeNull()
-  })
-  it('pins the server’s "in no group" error', () => {
-    expect([
-      ...noGroupPins([{ ...issue('unmapped_session', [1000902], 'error'), section: 'programs' }]),
-    ]).toEqual([1000902])
-  })
-  it('counts "in no group" on drawn rows only: an AG session follows its parent’s row (Review Focus 6)', () => {
-    const pins = noGroupPins([
-      { ...issue('unmapped_session', [1000902, 1000103], 'error'), section: 'programs' },
-    ])
-    expect(noGroupCount(view(), pins)).toBe(1) // 1000103 is an AG session the card never draws
-  })
-})
-
-describe('the AG line (one session, or several)', () => {
-  it('agrees in number', () => {
-    expect(agWords(1)).toBe("1 AG session uses its parent session's price")
-    expect(agWords(3)).toBe("3 AG sessions use their parent session's price")
   })
 })
 

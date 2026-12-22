@@ -84,16 +84,26 @@ export function planIssues(typed: TypedPlan, opened: TypedPlan, keys: readonly s
   return issues
 }
 
-/** "sums to 100% · Pool A $972,125 · …" once the shares sum to 100; else null. */
-export function splitWords(typed: TypedPlan, pools: readonly PlanPool[]): string | null {
+/** Each pool's dollars at its typed share ("—" while its box or the total is not a figure), and whether the shares
+ *  come to 100%. Off 100% the dollars stay: they are what tells staff which share to change. */
+export function splitFigures(
+  typed: TypedPlan,
+  keys: readonly string[]
+): { readonly amounts: Readonly<Record<string, string>>; readonly whole: boolean } {
   const total = cents(typed.total)
-  const shares = pools.map((p) => units(typed.shares[p.key] ?? ''))
-  if (total === null || shares.some((u) => u === null)) return null
-  if (shares.reduce<number>((acc, u) => acc + (u ?? 0), 0) !== HUNDRED_PCT) return null
-  const each = pools.map(
-    (p, i) => `${p.label} ${formatMoney(allocationCents(total, shares[i] ?? 0) / 100)}`
-  )
-  return ['sums to 100%', ...each].join(' · ')
+  const shares = keys.map((key) => units(typed.shares[key] ?? ''))
+  return {
+    amounts: Object.fromEntries(
+      keys.map((key, i) => {
+        const share = shares[i] ?? null
+        return [
+          key,
+          total === null || share === null ? '—' : formatMoney(allocationCents(total, share) / 100),
+        ]
+      })
+    ),
+    whole: shares.reduce<number>((acc, u) => acc + (u ?? Number.NaN), 0) === HUNDRED_PCT,
+  }
 }
 
 export interface Preview {
