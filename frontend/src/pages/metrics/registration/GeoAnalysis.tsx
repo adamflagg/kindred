@@ -16,6 +16,7 @@ import { PageTitle } from '../../../kit/PageTitle'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { usePickedParts } from '../../../hooks/usePickedParts'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import {
   GeoMap,
@@ -57,6 +58,10 @@ export default function GeoAnalysis() {
     filterOptions,
   } = useMetricsSession()
 
+  // A picked session that runs in parts (a split) counts every part, as on Overview and Today
+  const allParts = selectedSessionCmId === null ? {} : { allParts: true }
+  const pickedParts = usePickedParts()
+
   // Drilldown hook for modal functionality
   const { setFilter, DrilldownModal } = useDrilldown({
     year: currentYear,
@@ -64,6 +69,8 @@ export default function GeoAnalysis() {
     sessionTypes: [...activeSessionTypes],
     statusFilter: DEFAULT_STATUS_FILTER,
     duration: durationParam,
+    ...allParts,
+    countedTogether: pickedParts ?? undefined,
   })
 
   // Fetch registration data with geographic breakdowns + optional comparison
@@ -72,7 +79,7 @@ export default function GeoAnalysis() {
   const { primary, comparison } = useComparisonRegistrationData(
     currentYear,
     compareYear,
-    { ...filterOptions, statuses: 'enrolled' },
+    { ...filterOptions, ...allParts, statuses: 'enrolled' },
     { samePoint: true }
   )
   const { data, isLoading, error, refetch, isPlaceholderData } = primary

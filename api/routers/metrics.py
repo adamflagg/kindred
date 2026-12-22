@@ -195,7 +195,7 @@ async def get_registration_metrics(
     all_parts: bool = Query(
         False,
         description=(
-            "Today's rule: a picked session that runs in parts (by its session lineage) counts every part, each camper "
+            "Today, Overview and Geo: a picked session that runs in parts (by its session lineage) counts every part, each camper "
             "once. False: the picked session alone. Needs session_cm_id"
         ),
     ),
@@ -560,7 +560,7 @@ async def get_drilldown_attendees(
     all_parts: bool = Query(
         False,
         description=(
-            "Today's rule: a picked session that runs in parts (by its session lineage) counts every part, each camper "
+            "Today, Overview and Geo: a picked session that runs in parts (by its session lineage) counts every part, each camper "
             "once. False: the picked session alone. Needs session_cm_id"
         ),
     ),

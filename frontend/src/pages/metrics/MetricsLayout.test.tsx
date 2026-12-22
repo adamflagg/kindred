@@ -267,15 +267,24 @@ describe('MetricsLayout', () => {
       )
     })
 
-    it('names every part Today counts when one part of a split is picked', () => {
-      renderWithRouter('/analytics/today?session=1003')
+    it.each([
+      '/analytics/today',
+      '/analytics/registration/overview',
+      '/analytics/registration/geo',
+      '/analytics/registration/waitlist',
+      '/analytics/registration/cancellations',
+      '/analytics/trends/velocity',
+      '/analytics/registration/day1',
+      '/analytics/trends/cancellations',
+    ])('names every part %s counts when one part of a split is picked', (path) => {
+      renderWithRouter(`${path}?session=1003`)
       expect(line()).toHaveTextContent(
-        /^2026 · Session 2 and Session 2 South — other sessions not counted/
+        /^(2024–)?2026 · Session 2 and Session 2 South — other sessions not counted/
       )
     })
 
     it('names the picked session alone where a page counts it alone, or it has no parts', () => {
-      const { unmount } = renderWithRouter('/analytics/registration/overview?session=1003')
+      const { unmount } = renderWithRouter('/analytics/registration/availability?session=1003')
       expect(line()).toHaveTextContent(/^2026 · Session 2 South — other sessions not counted/)
       unmount()
       renderWithRouter('/analytics/today?session=1001')

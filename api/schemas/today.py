@@ -51,11 +51,20 @@ class TodaySessionRow(BaseModel):
     prior: int | None = Field(
         description=(
             "Last year's enrolled camper-sessions in the matched session, plus the unmatched embedded sessions "
-            "it contains (#15); None when nothing matches, and on a split's rows that do not carry its comparison"
+            "it contains (#15); each camper once across them on a split's or merge's row (`split_with`, `merged`). "
+            "None when nothing matches, and on a split's rows that do not carry its comparison"
         )
     )
     prior_parts: list[TodayPriorPart] | None = Field(
-        None, description="The breakdown when embedded sessions folded into the figure: the main session first"
+        None,
+        description=(
+            "The breakdown when embedded sessions folded into the figure, or several sessions match: the matched ones "
+            "first. When campers held more than one of them, a last, negative line takes the repeats off"
+        ),
+    )
+    merged: bool = Field(
+        False,
+        description="Several of last year's sessions continue in this row, so `prior` counts each of their campers once",
     )
     compared_enrolled: int | None = Field(
         None,
@@ -104,8 +113,8 @@ class TodaySessionsResponse(BaseModel):
     headline_prior: int | None = Field(
         None,
         description=(
-            "#51: with one session picked and embedded sessions folded into it, last year's enrolled campers "
-            "in that session and the folded ones, each counted once. None otherwise"
+            "#51: with one session picked, when embedded sessions fold into it or it is part of a split or merge, last "
+            "year's enrolled campers in the sessions it compares with and the folded ones, each once. None otherwise"
         ),
     )
     picked_parts: list[str] | None = Field(

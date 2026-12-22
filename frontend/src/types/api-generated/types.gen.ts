@@ -21388,15 +21388,21 @@ export type TodaySessionRow = {
   /**
    * Prior
    *
-   * Last year's enrolled camper-sessions in the matched session, plus the unmatched embedded sessions it contains (#15); None when nothing matches, and on a split's rows that do not carry its comparison
+   * Last year's enrolled camper-sessions in the matched session, plus the unmatched embedded sessions it contains (#15); each camper once across them on a split's or merge's row (`split_with`, `merged`). None when nothing matches, and on a split's rows that do not carry its comparison
    */
   prior: number | null
   /**
    * Prior Parts
    *
-   * The breakdown when embedded sessions folded into the figure: the main session first
+   * The breakdown when embedded sessions folded into the figure, or several sessions match: the matched ones first. When campers held more than one of them, a last, negative line takes the repeats off
    */
   prior_parts?: Array<TodayPriorPart> | null
+  /**
+   * Merged
+   *
+   * Several of last year's sessions continue in this row, so `prior` counts each of their campers once
+   */
+  merged?: boolean
   /**
    * Compared Enrolled
    *
@@ -21478,7 +21484,7 @@ export type TodaySessionsResponse = {
   /**
    * Headline Prior
    *
-   * #51: with one session picked and embedded sessions folded into it, last year's enrolled campers in that session and the folded ones, each counted once. None otherwise
+   * #51: with one session picked, when embedded sessions fold into it or it is part of a split or merge, last year's enrolled campers in the sessions it compares with and the folded ones, each once. None otherwise
    */
   headline_prior?: number | null
   /**
@@ -25680,7 +25686,7 @@ export type GetRegistrationMetricsApiMetricsRegistrationGetData = {
     /**
      * All Parts
      *
-     * Today's rule: a picked session that runs in parts (by its session lineage) counts every part, each camper once. False: the picked session alone. Needs session_cm_id
+     * Today, Overview and Geo: a picked session that runs in parts (by its session lineage) counts every part, each camper once. False: the picked session alone. Needs session_cm_id
      */
     all_parts?: boolean
   }
@@ -26000,7 +26006,7 @@ export type GetDrilldownAttendeesApiMetricsDrilldownGetData = {
     /**
      * All Parts
      *
-     * Today's rule: a picked session that runs in parts (by its session lineage) counts every part, each camper once. False: the picked session alone. Needs session_cm_id
+     * Today, Overview and Geo: a picked session that runs in parts (by its session lineage) counts every part, each camper once. False: the picked session alone. Needs session_cm_id
      */
     all_parts?: boolean
   }

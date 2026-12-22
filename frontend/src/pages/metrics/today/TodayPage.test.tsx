@@ -5,6 +5,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
 import TodayPage from './TodayPage'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useRegistrationMetrics } from '../../../hooks/useMetrics'
@@ -439,6 +440,27 @@ describe('Today › Session fill', () => {
       expect(vi.mocked(useComparisonRegistrationData).mock.lastCall?.[2]).toEqual(card)
       for (const call of vi.mocked(useRegistrationMetrics).mock.calls) expect(call[1]).toEqual(card)
       expect(vi.mocked(useDrilldown).mock.lastCall?.[0]).toMatchObject({ allParts: true })
+      expect(vi.mocked(useDrilldown).mock.lastCall?.[0].countedTogether).toBeUndefined()
+    })
+
+    it("a picked split's lists name the sessions they count", () => {
+      vi.mocked(useMetricsSession).mockReturnValue(
+        session({
+          selectedSessionCmId: 1000301,
+          selectedSession: { cm_id: 1000301, name: 'Session 3 North' },
+        })
+      )
+      vi.mocked(useTodaySessions).mockReturnValue(
+        q({
+          ...SESSIONS,
+          rows: SPLIT,
+          picked_parts: ['Session 3 North', 'Session 3 South'],
+        }) as unknown as ReturnType<typeof useTodaySessions>
+      )
+      renderPage()
+      expect(vi.mocked(useDrilldown).mock.lastCall?.[0]).toMatchObject({
+        countedTogether: 'Session 3 North and Session 3 South',
+      })
     })
 
     it('with no session picked it asks for nothing new', () => {
@@ -447,6 +469,39 @@ describe('Today › Session fill', () => {
         'allParts'
       )
     })
+  })
+
+  it("a merge's tooltip takes off the campers who held both halves, and the note says so", async () => {
+    const merged = {
+      session_cm_id: 1000601,
+      session_name: 'Session 6',
+      session_type: 'main',
+      enrolled: 50,
+      waitlisted: 0,
+      beds: 60,
+      goal: null,
+      prior: 50,
+      merged: true,
+      prior_parts: [
+        { name: 'Session 6 East', prior: 50, folded: false },
+        { name: 'Session 6 West', prior: 50, folded: false },
+        { name: 'in more than one', prior: -50, folded: false },
+      ],
+      parts: [{ label: '', enrolled: 50, waitlisted: 0, beds: 60, prior: null }],
+    }
+    vi.mocked(useTodaySessions).mockReturnValue(
+      q({ ...SESSIONS, rows: [...SESSIONS.rows, merged] }) as unknown as ReturnType<
+        typeof useTodaySessions
+      >
+    )
+    renderPage()
+    const cell = within(screen.getByText('Session 6').closest('tr')!).getAllByRole('cell').at(-1)!
+    expect(cell).toHaveTextContent('level · 50')
+    await userEvent.hover(within(cell).getByRole('button'))
+    expect((await screen.findByText('2026:')).parentElement).toHaveTextContent(
+      '2026: Session 6 East 50 · Session 6 West 50 · in more than one −50'
+    )
+    expect(screen.getByText(/a camper in more than one of them counts once/)).toBeInTheDocument()
   })
 
   it('a session new this year reads "new this year" and stays out of the total\'s comparison (ruling #15)', () => {

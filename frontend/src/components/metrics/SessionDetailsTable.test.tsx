@@ -125,6 +125,29 @@ describe('SessionDetailsTable', () => {
       expect(names().slice(0, 3)).toEqual(['Session A', 'Session C', 'Session B'])
     })
 
+    it("sorts a picked split's parts by the full names it shows", () => {
+      const parts = ['Session 3 North', 'Session 3 South'].map((name, i) => ({
+        ...s(name, 10 + i),
+        session_cm_id: 9100011 + i,
+      }))
+      render(
+        <SessionDetailsTable
+          current={parts}
+          prior={null}
+          isComparing={false}
+          currentYear={2026}
+          compareYear={null}
+          lineages={LINEAGES}
+          fullNames
+        />
+      )
+      const header = screen.getByRole('button', { name: /^Session/ })
+      fireEvent.click(header)
+      expect(names().slice(0, 2)).toEqual(['Session 3 North', 'Session 3 South'])
+      fireEvent.click(header)
+      expect(names().slice(0, 2)).toEqual(['Session 3 South', 'Session 3 North'])
+    })
+
     it('rows with nothing to sort on stay at the bottom both ways, and Total placements stays last', () => {
       renderTable()
       fireEvent.click(screen.getByRole('button', { name: /^Enrolled/ }))

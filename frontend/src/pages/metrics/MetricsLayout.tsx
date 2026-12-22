@@ -17,31 +17,35 @@ import { useAnalyticsFreshness } from '../../hooks/useAnalyticsFreshness'
 import { usePriorityRegDate } from '../../hooks/useRegistrationDates'
 import { useViewSeason } from '../../hooks/useViewSeason'
 import { useMetricsSession } from '../../hooks/useMetricsSession'
-import { useSessionLineages } from '../../hooks/useSessionLineages'
-import { sameSessionIn } from '../../utils/sessionLineage'
+import { usePickedParts } from '../../hooks/usePickedParts'
 import { scopeLine, scopeWords, SUMMER_ONLY, type ScopeLine } from './scopeLine'
 import { PageTitle } from '../../kit/PageTitle'
 import { StickyNav } from '../../kit/AppNav'
 import { AnalyticsPrintFrame } from '../../components/metrics/AnalyticsPrintFrame'
 import { LoadingBlock } from '../../kit/States'
 
+/** Pages that count every part of a picked session that runs in parts (a split). */
+const COUNTS_EVERY_PART = new Set([
+  '/analytics/today',
+  '/analytics/registration/overview',
+  '/analytics/registration/geo',
+  '/analytics/registration/waitlist',
+  '/analytics/registration/cancellations',
+  '/analytics/registration/day1',
+  '/analytics/trends/velocity',
+  '/analytics/trends/cancellations',
+])
+
 /**
- * The scope line for this page and session filter. Today counts every part of a picked session that runs in
- * parts (a split), so there the line names them all: "other sessions not counted" must stay true.
+ * The scope line for this page and session filter. Where a page counts every part of a split, the line names
+ * them all: "other sessions not counted" must stay true.
  */
 function useScopeLine(): ScopeLine {
   const { pathname } = useLocation()
   const { currentYear } = useCurrentYear()
-  const session = useMetricsSession()
-  const lineages = useSessionLineages().data
-  const words = scopeWords(session)
-  const picked = session.selectedSessionCmId
-  if (pathname === '/analytics/today' && picked !== null && lineages) {
-    const parts = sameSessionIn(lineages, currentYear, picked, currentYear).flatMap(
-      (id) => session.sessions.find((s) => s.cm_id === id)?.name ?? []
-    )
-    if (parts.length > 1) words.label = parts.join(' and ')
-  }
+  const words = scopeWords(useMetricsSession())
+  const parts = usePickedParts()
+  if (parts !== null && COUNTS_EVERY_PART.has(pathname)) words.label = parts
   return scopeLine(pathname, currentYear, words)
 }
 

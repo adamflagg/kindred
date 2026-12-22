@@ -1489,8 +1489,167 @@ class TestSplitSession:
         assert all(r.prior is None and r.compared_enrolled is None and r.split_with is None for r in result.rows)
 
 
+# 2026 Session 6 East and West run as one Session 6 in 2027 (a merge). Session 2 is a plain link.
+MERGE_2026 = _summer(
+    2026,
+    (9200002, "Session 2", "06-21", "07-11"),
+    (9200051, "Session 6 East", "07-12", "07-18"),
+    (9200052, "Session 6 West", "07-19", "08-01"),
+)
+MERGE_2027 = _summer(2027, (9200002, "Session 2", "06-20", "07-10"), (9200053, "Session 6", "07-11", "07-31"))
+MERGE_ROWS = (
+    LineageRow(2026, 9200051, "SUM:six", role="part"),
+    LineageRow(2026, 9200052, "SUM:six", role="part"),
+    LineageRow(2027, 9200053, "SUM:six"),
+)
+# The same three campers were in both halves, and all three return
+MERGE_BOTH = tuple((pid, sid) for pid in (1000001, 1000002, 1000003) for sid in (9200051, 9200052))
+MERGE_BACK = tuple((pid, 9200053) for pid in (1000001, 1000002, 1000003))
+
+
+async def _merge(**kwargs: Any) -> Any:
+    return await _fill(
+        **{
+            "prior": MERGE_2026,
+            "current": MERGE_2027,
+            "rows": MERGE_ROWS,
+            "held_prior": MERGE_BOTH,
+            "held_current": MERGE_BACK,
+            **kwargs,
+        }
+    )
+
+
+class TestMergedSession:
+    """Two of last year's sessions run as one this year: last year's side counts each camper once."""
+
+    @pytest.mark.asyncio
+    async def test_a_camper_in_both_halves_counts_once(self) -> None:
+        row = _by_name(await _merge())["Session 6"]
+        assert (row.enrolled, row.prior) == (3, 3)
+        assert row.merged is True
+        assert (row.compared_enrolled, row.split_with) == (None, None)  # one session this year: its own Enrolled
+
+    @pytest.mark.asyncio
+    async def test_a_picked_merge_reads_one_figure_everywhere(self) -> None:
+        """The row, its cabin groups (which the table adds up), Pace and the summer card's last year."""
+        held = (*MERGE_BOTH, (1000004, 9200052))
+        result = await _merge(pick=9200053, held_prior=held)
+        (row,) = result.rows
+        assert row.prior == 4
+        assert sum(p.prior for p in row.parts) == 4
+        assert _pace_now(result) == 4
+        assert result.headline_prior == 4
+
+    @pytest.mark.asyncio
+    async def test_a_move_between_the_halves_reads_one_way_everywhere(self) -> None:
+        """Left East before the day, joined West after it: one stretch in the program, so enrolled on the day."""
+        moved = _held(2026, MERGE_2026, (1000009, 9200051), (1000009, 9200052))
+        moved[0].status, moved[0].status_id, moved[0].enrollment_date = "cancelled", 32, "2025-11-15 18:00:00.000Z"
+        moved[1].effective_date, moved[1].enrollment_date = "2026-02-01", "2026-02-01 18:00:00.000Z"
+        result = await _merge(pick=9200053, held_prior=(), also_prior=moved)
+        assert (result.rows[0].prior, _pace_now(result), result.headline_prior) == (1, 1, 1)
+        assert [(p.name, p.prior) for p in result.rows[0].prior_parts] == [
+            ("Session 6 East", 0),
+            ("Session 6 West", 1),
+        ]
+
+    @pytest.mark.asyncio
+    async def test_the_breakdown_puts_a_later_move_where_the_camper_was_that_day(self) -> None:
+        """In West on the day, moved to East since: West's own count holds the camper, East's does not."""
+        moved = _held(2026, MERGE_2026, (1000009, 9200052), (1000009, 9200051))
+        moved[0].status, moved[0].status_id, moved[0].enrollment_date = "cancelled", 32, "2026-03-01 18:00:00.000Z"
+        moved[1].effective_date, moved[1].enrollment_date = "2026-03-01", "2026-03-01 18:00:00.000Z"
+        (row,) = (await _merge(pick=9200053, held_prior=(), also_prior=moved)).rows
+        assert row.prior == 1
+        assert [(p.name, p.prior) for p in row.prior_parts] == [("Session 6 East", 0), ("Session 6 West", 1)]
+
+    @pytest.mark.asyncio
+    async def test_a_later_move_to_another_cabin_group_counts_where_the_camper_was_that_day(self) -> None:
+        """A girl in West on the day, in East's AG cabin since: Girls holds her on the day, AG does not."""
+        prior, current = (
+            {
+                **sessions,
+                cm_id: create_mock_session(
+                    cm_id, "AG", session_type="ag", year=year, parent_id=parent, start_date=start, end_date=end
+                ),
+            }
+            for sessions, cm_id, year, parent, start, end in (
+                (MERGE_2026, 9200056, 2026, 9200051, "2026-07-12", "2026-07-18"),
+                (MERGE_2027, 9200057, 2027, 9200053, "2027-07-11", "2027-07-31"),
+            )
+        )
+        moved = _held(2026, prior, (1000009, 9200052), (1000009, 9200056))
+        moved[0].status, moved[0].status_id, moved[0].enrollment_date = "cancelled", 32, "2026-03-01 18:00:00.000Z"
+        moved[1].effective_date, moved[1].enrollment_date = "2026-03-01", "2026-03-01 18:00:00.000Z"
+        back = ((1000001, 9200053), (1000002, 9200057))  # someone in this year's AG cabin, so its row shows
+        result = await _merge(
+            prior=prior, current=current, pick=9200053, held_prior=(), held_current=back, also_prior=moved
+        )
+        (row,) = result.rows
+        assert {p.label: p.prior for p in row.parts} == {"Girls": 1, "Boys": 0, "AG": 0}
+        assert (row.prior, _pace_now(result), result.headline_prior) == (1, 1, 1)
+        for figure in (row, *row.parts):
+            assert sum(p.prior for p in figure.prior_parts) == figure.prior
+            assert "in more than one" not in [p.name for p in figure.prior_parts]
+
+    @pytest.mark.asyncio
+    async def test_the_breakdown_says_who_was_in_both(self) -> None:
+        """Each half keeps its own count, and the line that takes the repeats off makes them add up."""
+        held = (*MERGE_BOTH, (1000004, 9200052))
+        row = _by_name(await _merge(held_prior=held))["Session 6"]
+        assert [(p.name, p.prior, p.folded) for p in row.prior_parts] == [
+            ("Session 6 East", 3, False),
+            ("Session 6 West", 4, False),
+            ("in more than one", -3, False),
+        ]
+        assert sum(p.prior for p in row.prior_parts) == row.prior
+        girls = next(p for p in row.parts if p.label == "Girls")
+        assert sum(p.prior for p in girls.prior_parts) == girls.prior == 4
+
+    @pytest.mark.asyncio
+    async def test_with_nobody_in_both_the_breakdown_is_the_halves_alone(self) -> None:
+        row = _by_name(await _merge(held_prior=((1000001, 9200051), (1000002, 9200052))))["Session 6"]
+        assert [(p.name, p.prior) for p in row.prior_parts] == [("Session 6 East", 1), ("Session 6 West", 1)]
+
+    @pytest.mark.asyncio
+    async def test_all_sessions_still_counts_camper_sessions_across_rows(self) -> None:
+        """Only the linked sessions count a camper once: one also in Session 2 counts on each of the two rows."""
+        result = await _merge(held_prior=(*MERGE_BOTH, (1000001, 9200002)))
+        assert {name: r.prior for name, r in _by_name(result).items()} == {"Session 2": 1, "Session 6": 3}
+        assert _pace_now(result) == 4
+        assert result.headline_prior is None
+        assert _by_name(result)["Session 2"].merged is False
+
+    @pytest.mark.asyncio
+    async def test_an_embedded_session_folded_into_a_half_counts_its_campers_once_too(self) -> None:
+        prior = {**MERGE_2026, 9200054: _embedded(9200054, "Session 6b", "2026-07-20", "2026-07-26")}
+        held = (*MERGE_BOTH, (1000001, 9200054), (1000008, 9200054))
+        result = await _merge(prior=prior, held_prior=held, pick=9200053)
+        assert (result.rows[0].prior, _pace_now(result), result.headline_prior) == (4, 4, 4)
+        assert sum(p.prior for p in result.rows[0].prior_parts) == 4
+
+    @pytest.mark.asyncio
+    async def test_a_split_whose_campers_held_two_of_last_years_sessions_adds_up_too(self) -> None:
+        """Two sessions into two: the split's own row carries both, with the same line in its breakdown."""
+        prior = _summer(2026, (9200003, "Session 3", "07-12", "07-18"), (9200004, "Session 3 Late", "07-19", "08-01"))
+        rows = (
+            LineageRow(2026, 9200003, "SUM:three", role="part"),
+            LineageRow(2026, 9200004, "SUM:three", role="part"),
+            *SPLIT_ROWS[1:],
+        )
+        held = ((1000011, 9200003), (1000011, 9200004), (1000012, 9200004))
+        row = _by_name(await _fill(prior=prior, rows=rows, held_prior=held))["Session 3 North"]
+        assert row.prior == 2
+        assert [(p.name, p.prior) for p in row.prior_parts] == [
+            ("Session 3", 1),
+            ("Session 3 Late", 2),
+            ("in more than one", -1),
+        ]
+
+
 class TestOtherLinksKeepTheirFigures:
-    """A split's rule touches no other link."""
+    """A split's rule, and a merge's, touch no other link."""
 
     @staticmethod
     def _plain(row: Any) -> bool:
@@ -1503,6 +1662,7 @@ class TestOtherLinksKeepTheirFigures:
         assert (rows["Session 5"].enrolled, rows["Session 5"].prior) == (1, None)
         assert self._plain(rows["Session 2"])
         assert self._plain(rows["Session 5"])
+        assert not any(r.merged for r in rows.values())
 
     @pytest.mark.asyncio
     async def test_a_merge_adds_both_of_last_years_sessions(self) -> None:

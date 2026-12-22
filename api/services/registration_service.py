@@ -117,7 +117,7 @@ class RegistrationService:
             all_year: Today's rule (PM-8 A): read ``year`` at the same registration day even after
                 ``same_point_of``'s season is over, never at its final. With no anchor to read a day
                 from, ``prior_basis`` is 'unavailable' (no comparison, never a substitute).
-            all_parts: Today's rule for a picked session that runs in parts (a split): count every part, each
+            all_parts: Today's, Overview's and Geo's rule for a picked session that runs in parts (a split): count every part, each
                 camper once, as Velocity, Cancellations and Waitlist count the same pick. Else the session alone.
 
         Returns:

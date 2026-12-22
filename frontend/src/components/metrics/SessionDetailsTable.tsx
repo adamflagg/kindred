@@ -2,7 +2,11 @@ import type { SessionBreakdown } from '../../types/metrics'
 import type { SessionLineageMap } from '../../utils/sessionLineage'
 import { sessionName } from '../../utils/sessionName'
 import { Chip } from '../../kit/Chip'
-import { buildSessionDetailRows, sessionDetailTotals } from './sessionDetailRows'
+import {
+  buildSessionDetailRows,
+  sessionDetailTotals,
+  type PickedCampers,
+} from './sessionDetailRows'
 import { formatCount, formatPercent, formatSignedCount } from '../../utils/numberFormat'
 import { deltaInk } from '../../utils/deltaTokens'
 import { useTableSort } from '../../hooks/useTableSort'
@@ -10,8 +14,12 @@ import { TableSortHeader } from '../../kit/TableSortHeader'
 import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
 import { TABLE_LOOK } from '../../kit/tableLooks'
+import { KIT_SMALL } from '../../kit/tokens'
 
 const LOOK = TABLE_LOOK.report
+
+/** The words a picked split adds under its change, as Today's Session fill does. */
+const TOGETHER_LINE = `${KIT_SMALL} block font-normal`
 
 type Field = 'name' | 'enrolled' | 'capacity' | 'utilization' | 'prior' | 'delta'
 
@@ -43,6 +51,8 @@ export function SessionDetailsTable({
   currentYear,
   compareYear,
   lineages,
+  picked,
+  fullNames = false,
 }: {
   current: readonly SessionBreakdown[]
   prior: readonly SessionBreakdown[] | null | undefined
@@ -51,16 +61,21 @@ export function SessionDetailsTable({
   compareYear: number | null
   /** The session lineage map that pairs the two seasons; no comparison until it has loaded. */
   lineages: SessionLineageMap | undefined
+  /** With one session picked, its campers each year, as the cards count them. */
+  picked?: PickedCampers | undefined
+  /** A picked split: its parts' names in full, since the short form of "Session 3 North" and "South" is one name. */
+  fullNames?: boolean
 }) {
+  const rowName = (name: string) => (fullNames ? name : sessionName(name, undefined, 'chart'))
   const seasons =
     lineages && compareYear != null ? { lineages, year: currentYear, priorYear: compareYear } : null
   const comparing = isComparing && prior != null && seasons != null
-  const naturalRows = buildSessionDetailRows(current, prior, isComparing, seasons)
+  const naturalRows = buildSessionDetailRows(current, prior, isComparing, seasons, picked)
   const sort = useTableSort<Field>('name')
   const rows = sort.apply(naturalRows, (row, field) => {
     switch (field) {
       case 'name':
-        return sessionName(row.sessionName, undefined, 'chart')
+        return rowName(row.sessionName)
       case 'enrolled':
         return row.enrolled
       case 'capacity':
@@ -74,6 +89,7 @@ export function SessionDetailsTable({
     }
   })
   const totals = sessionDetailTotals(naturalRows)
+  const totalCompared = totals.compared === null ? null : `${formatCount(totals.compared)} compared`
 
   const headers = [
     'Session',
@@ -84,15 +100,16 @@ export function SessionDetailsTable({
   ]
   const exportRows = [
     ...rows.map((row) => [
-      sessionName(row.sessionName, undefined, 'chart') +
-        (row.retired ? ` (not offered in ${String(currentYear)})` : ''),
+      rowName(row.sessionName) +
+        (row.retired ? ` (not offered in ${String(currentYear)})` : '') +
+        (row.together ? ` (${row.together})` : ''),
       row.enrolled,
       row.capacity,
       row.utilization === null ? null : Math.round(row.utilization * 10) / 10,
       ...(comparing ? [row.priorEnrolled, row.delta] : []),
     ]),
     [
-      TOTAL_LABEL,
+      TOTAL_LABEL + (totalCompared ? ` (${totalCompared})` : ''),
       totals.enrolled,
       totals.capacity,
       totals.utilization === null ? null : Math.round(totals.utilization * 10) / 10,
@@ -155,7 +172,7 @@ export function SessionDetailsTable({
             {rows.map((row) => (
               <tr key={row.key} className={LOOK.row}>
                 <td className={LOOK.tdLabel}>
-                  {sessionName(row.sessionName, undefined, 'chart')}
+                  {rowName(row.sessionName)}
                   {row.priorName && (
                     <span className="text-muted-foreground ml-1 text-xs">
                       (was: {row.priorName})
@@ -186,7 +203,10 @@ export function SessionDetailsTable({
                   <>
                     <td className={LOOK.tdNum}>{formatCount(row.priorEnrolled)}</td>
                     <td className={`${LOOK.tdDelta} ${deltaClass(row.delta)}`}>
-                      {row.delta !== null ? formatSignedCount(row.delta) : '—'}
+                      {row.delta !== null
+                        ? formatSignedCount(row.delta)
+                        : row.together === null && '—'}
+                      {row.together && <span className={TOGETHER_LINE}>{row.together}</span>}
                     </td>
                   </>
                 )}
@@ -210,6 +230,7 @@ export function SessionDetailsTable({
                   <td className={LOOK.tdNum}>{formatCount(totals.priorEnrolled)}</td>
                   <td className={`${LOOK.tdDelta} ${deltaClass(totals.delta)}`}>
                     {formatSignedCount(totals.delta)}
+                    {totalCompared && <span className={TOGETHER_LINE}>{totalCompared}</span>}
                   </td>
                 </>
               )}

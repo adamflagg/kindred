@@ -1,0 +1,163 @@
+/**
+ * Registration › Overview with a session picked that is one part of a split, or that continues a merge: every
+ * figure on the page counts every part together, as Analytics › Today does, and the page says which sessions.
+ */
+import { render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import RegistrationOverview from './RegistrationOverview'
+import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
+import { useDrilldown } from '../../../hooks/useDrilldown'
+import { useMetricsSession } from '../../../hooks/useMetricsSession'
+
+const session = (session_cm_id: number, session_name: string, count: number) => ({
+  session_cm_id,
+  session_name,
+  session_type: 'main',
+  count,
+  capacity: 60,
+  utilization: (count / 60) * 100,
+})
+const metrics = (year: number, total_enrolled: number, by_session: object[]) => ({
+  year,
+  total_enrolled,
+  total_waitlisted: 4,
+  total_cancelled: 3,
+  by_gender: [],
+  by_grade: [],
+  by_session,
+  by_years_at_camp: [],
+  new_vs_returning: {
+    new_count: 10,
+    returning_count: 20,
+    new_percentage: 33,
+    returning_percentage: 67,
+  },
+})
+const NAMES: Record<number, string> = {
+  1000002: 'Session 2',
+  1000031: 'Session 3 North',
+  1000032: 'Session 3 South',
+  1000060: 'Session 6',
+}
+
+vi.mock('../../../hooks/useSessionLineages', async () => {
+  const { lineageMap, loadedLineages } = await import('../../../test/lineageFixtures')
+  const map = lineageMap([
+    { year: 2026, cm_id: 1000002 },
+    { year: 2025, cm_id: 1000002 },
+    { year: 2026, cm_id: 1000031, key: 'SUM:three', role: 'part' },
+    { year: 2026, cm_id: 1000032, key: 'SUM:three', role: 'part' },
+    { year: 2025, cm_id: 1000003, key: 'SUM:three' },
+    { year: 2026, cm_id: 1000060, key: 'SUM:six' },
+    { year: 2025, cm_id: 1000061, key: 'SUM:six', role: 'part' },
+    { year: 2025, cm_id: 1000062, key: 'SUM:six', role: 'part' },
+  ])
+  return { useSessionLineages: () => loadedLineages(map) }
+})
+vi.mock('../../../hooks/useComparisonRegistrationData', () => ({
+  useComparisonRegistrationData: vi.fn(),
+}))
+vi.mock('../../../hooks/useCurrentYear', () => ({
+  useCurrentYear: vi.fn(() => ({ currentYear: 2026 })),
+}))
+vi.mock('../../../hooks/useDrilldown', () => ({
+  useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), DrilldownModal: () => null })),
+}))
+vi.mock('../../../hooks/useMetricsSession', () => ({ useMetricsSession: vi.fn() }))
+
+function show(pick: number | null, primary: object, comparison: object | null) {
+  vi.mocked(useMetricsSession).mockReturnValue({
+    selectedSessionCmId: pick,
+    sessions: Object.entries(NAMES).map(([id, name]) => ({ cm_id: Number(id), name })),
+    activeSessionTypes: ['main', 'embedded', 'ag'],
+    compareYear: comparison && 2025,
+    isComparing: comparison !== null,
+    durationParam: undefined,
+    filterOptions: pick === null ? {} : { sessionCmId: pick },
+  } as unknown as ReturnType<typeof useMetricsSession>)
+  vi.mocked(useComparisonRegistrationData).mockReturnValue({
+    primary: { data: primary, isLoading: false, error: null },
+    comparison: comparison && { data: comparison },
+    isComparing: comparison !== null,
+  } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+  render(<RegistrationOverview />)
+}
+
+const enrolledCard = () =>
+  screen.getByText('Total Enrolled', { selector: 'p' }).closest('.card-lodge') as HTMLElement
+const cells = (name: string) =>
+  within(
+    screen
+      .getAllByRole('row')
+      .find((r) => r.firstElementChild?.textContent.startsWith(name)) as HTMLElement
+  )
+    .getAllByRole('cell')
+    .map((c) => c.textContent)
+const asked = () => vi.mocked(useComparisonRegistrationData).mock.lastCall?.[2]
+const listed = () => vi.mocked(useDrilldown).mock.lastCall?.[0]
+
+const PARTS = [session(1000031, 'Session 3 North', 48), session(1000032, 'Session 3 South', 40)]
+const THREE = metrics(2025, 89, [session(1000003, 'Session 3', 89)])
+
+describe('RegistrationOverview with one part of a split picked', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it.each([1000031, 1000032])('counts and names every part, whichever is picked (%i)', (pick) => {
+    show(pick, metrics(2026, 84, PARTS), THREE)
+    expect(asked()).toEqual({ sessionCmId: pick, statuses: 'enrolled', allParts: true })
+    expect(listed()).toMatchObject({
+      sessionCmId: pick,
+      allParts: true,
+      countedTogether: 'Session 3 North and Session 3 South',
+    })
+    expect(enrolledCard()).toHaveTextContent('In Session 3 North and Session 3 South')
+  })
+
+  it("Session Details sets the parts together against last year's session, as the card does", () => {
+    show(1000032, metrics(2026, 84, PARTS), THREE)
+    expect(cells('Session 3 North').slice(-2)).toEqual(['89', '−584 together with Session 3 South'])
+    expect(cells('Session 3 South').slice(-2)).toEqual(['—', 'counted with Session 3 North'])
+    expect(cells('Total placements').slice(-2)).toEqual(['89', '−584 compared'])
+  })
+
+  it('tells the parts apart with Compare off too', () => {
+    show(1000032, metrics(2026, 84, PARTS), null)
+    expect(cells('Session 3 North')[1]).toBe('48')
+    expect(cells('Session 3 South')[1]).toBe('40')
+  })
+
+  it('a merge counts a camper who held both halves once, in the card and the table', () => {
+    show(
+      1000060,
+      metrics(2026, 50, [session(1000060, 'Session 6', 50)]),
+      metrics(2025, 50, [
+        session(1000061, 'Session 6 East', 50),
+        session(1000062, 'Session 6 West', 50),
+      ])
+    )
+    expect(cells('Session 6').slice(-2)).toEqual(['50', '0'])
+    expect(cells('Total placements').slice(-2)).toEqual(['50', '0'])
+    expect(enrolledCard()).toHaveTextContent('In selected session')
+    expect(listed()?.countedTogether).toBeUndefined()
+  })
+})
+
+describe('RegistrationOverview keeps its other figures', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('a plain link reads as before', () => {
+    const row = session(1000002, 'Session 2', 30)
+    show(1000002, metrics(2026, 29, [row]), metrics(2025, 26, [{ ...row, count: 27 }]))
+    expect(cells('Session 2').slice(-2)).toEqual(['27', '+3'])
+    expect(enrolledCard()).toHaveTextContent('In selected session')
+  })
+
+  it('with no session picked it asks for nothing new and pairs each session by itself', () => {
+    show(null, metrics(2026, 84, PARTS), THREE)
+    expect(asked()).not.toHaveProperty('allParts')
+    expect(listed()?.allParts).toBeUndefined()
+    expect(cells('Total placements').slice(-2)).toEqual(['89', '−1'])
+    expect(screen.getAllByRole('row').some((r) => r.textContent.endsWith('89−41'))).toBe(true)
+    expect(screen.queryByText(/together with|counted with/)).toBeNull()
+  })
+})
