@@ -576,6 +576,7 @@ type lateBody struct{ io.Reader }
 type editReply struct {
 	Changes      []RowChange `json:"changes"`
 	CacheCleared *bool       `json:"cache_cleared"`
+	Revision     string      `json:"revision"`
 	Error        string      `json:"error"`
 }
 
@@ -777,10 +778,10 @@ func TestEditRouteStatuses(t *testing.T) {
 		"201 rows":    {with(func(r *editRequest) { r.Rows = slices.Repeat(r.Rows, 201) }), http.StatusBadRequest, "rows"},
 		"no revision": {with(func(r *editRequest) { r.Revision = "" }), http.StatusBadRequest, "revision"},
 		"undo, no revision": {
-			with(func(r *editRequest) { r.Revision, r.Undo = "", true }), http.StatusOK, "",
+			with(func(r *editRequest) { r.Revision, r.Undo = "", true }), http.StatusBadRequest, "revision",
 		},
 		"undo, stale revision": {
-			with(func(r *editRequest) { r.Revision, r.Undo = "9:x", true }), http.StatusConflict, "Someone else",
+			with(func(r *editRequest) { r.Revision, r.Undo = "9:x", true }), http.StatusConflict, undoRefused,
 		},
 		"no edit name":  {with(func(r *editRequest) { r.Edit = "" }), http.StatusBadRequest, "edit"},
 		"a long name":   {with(func(r *editRequest) { r.Edit = strings.Repeat("e", 41) }), http.StatusBadRequest, "edit"},
@@ -795,10 +796,6 @@ func TestEditRouteStatuses(t *testing.T) {
 		runEdit(t, name, &editScenario{
 			signIn: registrar, status: c.status, body: c.body,
 			after: func(t testing.TB, app core.App, raw []byte, _ []cacheCall) {
-				if c.status == http.StatusOK {
-					wantRowCount(t, app, 1)
-					return
-				}
 				wantRowCount(t, app, 0)
 				if n := len(audittest.Rows(t, app)); n != 0 {
 					t.Errorf("a refused edit left %d audit rows", n)
@@ -859,6 +856,102 @@ func reversed(changes []RowChange) []RowOp {
 	return ops
 }
 
+// undoRefused is what staff read when a link changed since the save they are undoing.
+const undoRefused = "Someone else just changed a link, so this wasn't undone. " +
+	"Check the session and change it back by hand if you still want to."
+
+// undoOf is the browser's Undo of a save: its changes turned round, at the version its reply gave.
+func undoOf(t testing.TB, app core.App, saved editReply) editRequest {
+	t.Helper()
+	r := requestFor(t, app, reversed(saved.Changes)...)
+	r.Undo, r.Revision = true, saved.Revision
+	return r
+}
+
+func TestEditRouteReplyCarriesTheNewRevision(t *testing.T) {
+	for name, op := range map[string]func(t testing.TB, app core.App) RowOp{
+		"a create": func(testing.TB, core.App) RowOp {
+			return upsert(memberRow(2027, 9100002, "SUM:new"), nil)
+		},
+		"an update": func(t testing.TB, app core.App) RowOp {
+			return upsert(memberRow(2027, 9100003, "SUM:new"), new(stored(t, app, 2027, 9100003).Updated))
+		},
+		"a delete": func(t testing.TB, app core.App) RowOp {
+			return remove(2027, 9100003, stored(t, app, 2027, 9100003).Updated)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			app := newLineageApp(t)
+			audittest.Setup(t, app)
+			editSessions(t, app)
+			seedMember(t, app, 2027, 9100001, "SUM:stays")
+			seedMember(t, app, 2027, 9100003, "SUM:old")
+			original := tableRows(t, app)
+			post := editServer(t, app)
+
+			time.Sleep(5 * time.Millisecond) // the version has millisecond grain
+			status, saved := post(requestFor(t, app, op(t, app)))
+			if status != http.StatusOK {
+				t.Fatalf("status %d, reply %+v", status, saved)
+			}
+			if want := revisionNow(t, app); saved.Revision != want {
+				t.Errorf("revision = %q, the stored table's is %q", saved.Revision, want)
+			}
+			if status, reply := post(undoOf(t, app, saved)); status != http.StatusOK {
+				t.Fatalf("undo: status %d, reply %+v", status, reply)
+			}
+			if got := tableRows(t, app); !maps.Equal(got, original) {
+				t.Errorf("after undo = %v, want %v", got, original)
+			}
+		})
+	}
+}
+
+// An Undo whose own row is untouched can still double up a place someone else has since filled.
+func TestEditRouteUndoIsRefusedAfterAnyLinkChanged(t *testing.T) {
+	for name, since := range map[string]func(t testing.TB, app core.App) RowOp{
+		"another session took the place": func(testing.TB, core.App) RowOp {
+			return upsert(memberRow(2027, 9100005, "ID:9100001"), nil)
+		},
+		"an unrelated row changed": func(t testing.TB, app core.App) RowOp {
+			return upsert(memberRow(2027, 9100003, "SUM:new"), new(stored(t, app, 2027, 9100003).Updated))
+		},
+		"a row was deleted": func(t testing.TB, app core.App) RowOp {
+			return remove(2027, 9100003, stored(t, app, 2027, 9100003).Updated)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			app := newLineageApp(t)
+			audittest.Setup(t, app)
+			editSessions(t, app)
+			seedMember(t, app, 2027, 9100002, "ID:9100001")
+			seedMember(t, app, 2027, 9100003, "SUM:unrelated")
+			post := editServer(t, app)
+
+			status, saved := post(requestFor(t, app, remove(2027, 9100002, stored(t, app, 2027, 9100002).Updated)))
+			if status != http.StatusOK {
+				t.Fatalf("unlink: status %d, reply %+v", status, saved)
+			}
+			time.Sleep(5 * time.Millisecond) // the version has millisecond grain
+			if status, reply := post(requestFor(t, app, since(t, app))); status != http.StatusOK {
+				t.Fatalf("the edit in between: status %d, reply %+v", status, reply)
+			}
+			before, logged := snapshot(t, app), len(audittest.Rows(t, app))
+
+			status, reply := post(undoOf(t, app, saved))
+			if status != http.StatusConflict || reply.Error != undoRefused {
+				t.Errorf("undo: status %d, error %q, want 409 %q", status, reply.Error, undoRefused)
+			}
+			if after := snapshot(t, app); !maps.Equal(before, after) {
+				t.Errorf("a refused undo changed the table:\n%v\n%v", before, after)
+			}
+			if n := len(audittest.Rows(t, app)); n != logged {
+				t.Errorf("a refused undo left %d audit rows", n-logged)
+			}
+		})
+	}
+}
+
 // One save that moves a session and its followers is one entry in the log and one Undo.
 func TestEditRouteMovesAndUndoesFollowersTogether(t *testing.T) {
 	for name, editedSince := range map[string]bool{"undone": false, "one edited since": true} {
@@ -890,8 +983,7 @@ func TestEditRouteMovesAndUndoesFollowersTogether(t *testing.T) {
 				}
 			}
 
-			undo := requestFor(t, app, reversed(reply.Changes)...)
-			undo.Undo, undo.Revision = true, ""
+			undo := undoOf(t, app, reply)
 			time.Sleep(5 * time.Millisecond) // the version has millisecond grain
 			wantStatus := http.StatusOK
 			if editedSince {
