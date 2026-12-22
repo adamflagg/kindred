@@ -386,3 +386,29 @@ class TestAProgramRowAtTheSamePoint:
         result = await _same_day(repo)
 
         assert [(s.session_cm_id, s.total_cancelled) for s in result.by_session] == [(9100041, 1)]
+
+
+class TestCancellationsLengthNotRun:
+    """A length a season ran no camp session of is no program there: its zero cancellations are no comparison."""
+
+    @pytest.mark.asyncio
+    async def test_a_length_the_season_did_not_run_says_so(self) -> None:
+        result = await CancellationService(_repo()).calculate_cancellations(
+            PRIOR, session_types=TYPES, duration="1-week", same_point_of=CURRENT, today=date(2026, 3, 2)
+        )
+
+        assert result.length_not_run is True
+        assert result.total_cancelled == 0
+
+    @pytest.mark.asyncio
+    async def test_a_length_it_ran_does_not(self) -> None:
+        # Session 2 is 20 days (3-week), Session 3 is 13 days (2-week)
+        for length in ("3-week", "2-week"):
+            result = await CancellationService(_repo()).calculate_cancellations(
+                PRIOR, session_types=TYPES, duration=length, same_point_of=CURRENT, today=date(2026, 3, 2)
+            )
+            assert result.length_not_run is False, length
+
+    @pytest.mark.asyncio
+    async def test_no_length_asked_for_is_never_not_run(self) -> None:
+        assert (await _same_day(_repo())).length_not_run is False

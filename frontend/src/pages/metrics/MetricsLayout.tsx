@@ -22,7 +22,9 @@ import { scopeLine, scopeWords, SUMMER_ONLY, type ScopeLine } from './scopeLine'
 import { PageTitle } from '../../kit/PageTitle'
 import { StickyNav } from '../../kit/AppNav'
 import { AnalyticsPrintFrame } from '../../components/metrics/AnalyticsPrintFrame'
-import { LoadingBlock } from '../../kit/States'
+import { LoadingBlock, StateLine } from '../../kit/States'
+import { isTeenProgram } from '../../utils/sessionTypePredicates'
+import { liveOnly } from '../../utils/retired'
 
 /** Pages that count every part of a picked session that runs in parts (a split). */
 const COUNTS_EVERY_PART = new Set([
@@ -37,6 +39,18 @@ const COUNTS_EVERY_PART = new Set([
   '/analytics/trends/velocity',
   '/analytics/trends/cancellations',
   '/analytics/retention',
+])
+
+/**
+ * Pages that read one season against a length: with a length only teen programs run (they are not in a length), the
+ * season has no program of it. Today says so itself, and the pages that span seasons keep the others' figures.
+ */
+const NEEDS_THE_LENGTH_THIS_SEASON = new Set([
+  '/analytics/registration/overview',
+  '/analytics/registration/geo',
+  '/analytics/registration/waitlist',
+  '/analytics/registration/availability',
+  '/analytics/registration/cancellations',
 ])
 
 /**
@@ -117,6 +131,16 @@ function SeasonGatedOutlet() {
   // Asked for only while the season is empty: year 0 leaves the query off.
   const priorityDate = usePriorityRegDate(hasRows === false ? currentYear : 0)
   const viewSeason = useViewSeason()
+  const { pathname } = useLocation()
+  const { selectedDuration, selectedSessionCmId, selectedTeenType, durationGroups, isLoading } =
+    useMetricsSession()
+  const lengthRan =
+    selectedDuration === null ||
+    selectedSessionCmId !== null ||
+    selectedTeenType !== null ||
+    isLoading ||
+    !NEEDS_THE_LENGTH_THIS_SEASON.has(pathname) ||
+    liveOnly(durationGroups.get(selectedDuration) ?? []).some((s) => !isTeenProgram(s))
 
   // Fails closed: a count that errored shows an error, never a normal-looking page (ub:PR#3219:0).
   if (error) {
@@ -134,6 +158,13 @@ function SeasonGatedOutlet() {
         priorityDate={priorityDate}
         onViewPrior={() => viewSeason(currentYear - 1)}
       />
+    )
+  }
+  if (!lengthRan && selectedDuration) {
+    return (
+      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
+        No {selectedDuration} program in {currentYear}
+      </StateLine>
     )
   }
   return <Outlet />

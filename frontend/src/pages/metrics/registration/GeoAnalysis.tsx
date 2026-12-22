@@ -86,7 +86,8 @@ export default function GeoAnalysis() {
   // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
   const { line: unavailableLine, comparison: compData } = samePointUnavailable(
     currentYear,
-    comparison?.data
+    comparison?.data,
+    { duration: durationParam, primary: data, compareYear }
   )
   const compareBasis = describeGeoCompareBasis(compareYear, compData)
   // With no comparison to show (MG-8) the page reads as one year: the map stays
@@ -268,7 +269,15 @@ export default function GeoAnalysis() {
                 variant="geo"
                 icon={Globe}
                 title="No Geographic Data"
-                detail={<>Geographic breakdown data is not yet available for {currentYear}.</>}
+                detail={
+                  data?.length_not_run && durationParam ? (
+                    <>
+                      No {durationParam} program in {currentYear}.
+                    </>
+                  ) : (
+                    <>Geographic breakdown data is not yet available for {currentYear}.</>
+                  )
+                }
                 note="Make sure person records have school and address information populated."
               />
             )

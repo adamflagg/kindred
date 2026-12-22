@@ -233,3 +233,43 @@ describe('GeoAnalysis — priority date (ruling 9)', () => {
     expect(city.every((p) => p.pending !== true)).toBe(true)
   })
 })
+
+describe("GeoAnalysis — a length one season did not run (Today's words)", () => {
+  const none = (primary: Record<string, unknown>, compare: Record<string, unknown>) => {
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId: null,
+      sessions: [],
+      activeSessionTypes: ['main', 'embedded', 'ag'],
+      compareYear: 2025,
+      isComparing: true,
+      durationParam: '2.5-week',
+      filterOptions: {},
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useComparisonRegistrationData).mockReturnValue({
+      primary: {
+        data: { ...emptyGeo, ...primary },
+        isLoading: false,
+        error: null,
+        isPlaceholderData: false,
+        refetch: vi.fn(),
+      },
+      comparison: { data: { ...emptyGeo, year: 2025, prior_basis: 'same_point', ...compare } },
+      isComparing: true,
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+  }
+
+  const city = { by_city: [{ city: 'Springfield', count: 12, percentage: 100 }] }
+
+  it('says last year ran none and compares nothing', () => {
+    none(city, { length_not_run: true })
+    render(<GeoAnalysis />)
+    expect(screen.getByText(/No 2\.5-week program in 2025/)).toBeInTheDocument()
+    expect(screen.queryByText('vs same point')).toBeNull()
+  })
+
+  it('says this season ran none, the other way round', () => {
+    none({ length_not_run: true }, {})
+    render(<GeoAnalysis />)
+    expect(screen.getByText(/No 2\.5-week program in 2026/)).toBeInTheDocument()
+  })
+})

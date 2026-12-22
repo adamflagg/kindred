@@ -30,7 +30,7 @@ import { firstSummerYearLabel } from '../../../utils/metricsTransforms'
 import type { YearEnrollment } from '../../../types/metrics'
 import { formatSignedCount, formatSignedPercent } from '../../../utils/numberFormat'
 import { YearByYearTable } from '../../../components/metrics/YearByYearTable'
-import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
+import { lengthNotRunLine, samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 import { yearNoteCount, type LiveCompare } from '../../../components/metrics/yearByYearRows'
 import { readsThroughNextDay } from '../../../utils/priorityDay'
 import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
@@ -188,8 +188,13 @@ export default function TrendsOverview() {
     ...(filterOptions.sessionCmId === undefined ? {} : { allParts: true }),
     samePointOf: currentYear,
   })
+  // A length last year ran no camp session of has no figure to compare: no program, never a gain from nothing
+  const lengthLine = lengthNotRunLine(filterOptions.duration, {
+    primary: { year: currentYear },
+    compare: { year: compareYear, length_not_run: samePointData?.length_not_run },
+  })
   const live: LiveCompare | null =
-    samePointData?.prior_basis === 'same_point' && samePointData.as_of_date
+    lengthLine === null && samePointData?.prior_basis === 'same_point' && samePointData.as_of_date
       ? {
           year: currentYear,
           priorYear: compareYear,
@@ -280,7 +285,8 @@ export default function TrendsOverview() {
   // both reads (the newest row's change and the retention line): one line, no final-vs-final
   const unavailableLine =
     samePointUnavailableLine(currentYear, retention) ??
-    samePointUnavailableLine(currentYear, samePointData)
+    samePointUnavailableLine(currentYear, samePointData) ??
+    lengthLine
   const tableNotes = yearNoteCount(live, retention !== undefined)
   const genderNoteN = fallbackSeasons.some((s) => s.count > 0) ? tableNotes + 1 : undefined
   // While the newest season is live, the retention line's live point and its change take the next note

@@ -459,6 +459,14 @@ class RegistrationMetricsResponse(BaseModel):
     prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
         default=None, description="Why prior_basis is 'unavailable'"
     )
+    length_not_run: bool = Field(
+        default=False,
+        description=(
+            "A session length was asked for (duration) and this season ran no camp session of it, so its zeros are "
+            "no answer: a page says there was no such program and shows no gain or loss against it. Teen programs "
+            "are not in a length. Today's rule (`compare_length`)"
+        ),
+    )
     day_offset: int | None = Field(
         default=None,
         description="Same-point reads: the registration day (days from its anchor) the same_point_of season is on",
@@ -754,6 +762,14 @@ class WaitlistMetricsResponse(BaseModel):
             "recorded, and are no comparison"
         ),
     )
+    length_not_run: bool = Field(
+        default=False,
+        description=(
+            "A session length was asked for (duration) and this season ran no camp session of it, so its zeros are "
+            "no answer: a page says there was no such program and shows no gain or loss against it. Today's rule "
+            "(`compare_length`)"
+        ),
+    )
 
 
 # ============================================================================
@@ -852,6 +868,14 @@ class CancellationMetricsResponse(BaseModel):
     )
     prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
         default=None, description="Set with prior_basis 'unavailable': why the comparison cannot be worked out"
+    )
+    length_not_run: bool = Field(
+        default=False,
+        description=(
+            "A session length was asked for (duration) and this season ran no camp session of it, so its zeros are "
+            "no answer: a page says there was no such program and shows no gain or loss against it. Today's rule "
+            "(`compare_length`)"
+        ),
     )
     day_offset: int | None = Field(
         default=None,

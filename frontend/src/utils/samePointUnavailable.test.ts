@@ -3,7 +3,7 @@
  * in one line, in Retention's words, instead of quietly comparing with last year's final.
  */
 import { describe, it, expect } from 'vitest'
-import { samePointUnavailableLine } from './samePointUnavailable'
+import { lengthNotRunLine, samePointUnavailableLine } from './samePointUnavailable'
 
 describe('samePointUnavailableLine', () => {
   it("says the season's dates could not be read", () => {
@@ -48,5 +48,45 @@ describe('samePointUnavailableLine', () => {
 
   it('is silent with no response', () => {
     expect(samePointUnavailableLine(2027, undefined)).toBeNull()
+  })
+})
+
+describe('lengthNotRunLine', () => {
+  // Today's words: a length a season did not run is no program, never a loss or a gain
+  it('says the compare season ran no program of the length', () => {
+    expect(
+      lengthNotRunLine('2.5-week', {
+        primary: { year: 2027 },
+        compare: { year: 2026, length_not_run: true },
+      })
+    ).toBe('No 2.5-week program in 2026')
+  })
+
+  it('says it the other way round, when this season ran none', () => {
+    expect(
+      lengthNotRunLine('2.5-week', {
+        primary: { year: 2027, length_not_run: true },
+        compare: { year: 2026 },
+      })
+    ).toBe('No 2.5-week program in 2027')
+  })
+
+  it('names this season first when neither ran it', () => {
+    expect(
+      lengthNotRunLine('2.5-week', {
+        primary: { year: 2027, length_not_run: true },
+        compare: { year: 2026, length_not_run: true },
+      })
+    ).toBe('No 2.5-week program in 2027')
+  })
+
+  it('is silent with no length picked, with both seasons run, or with no compare season', () => {
+    expect(
+      lengthNotRunLine(undefined, { primary: { year: 2027, length_not_run: true } })
+    ).toBeNull()
+    expect(
+      lengthNotRunLine('2-week', { primary: { year: 2027 }, compare: { year: 2026 } })
+    ).toBeNull()
+    expect(lengthNotRunLine('2-week', { primary: { year: 2027 } })).toBeNull()
   })
 })

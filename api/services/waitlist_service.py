@@ -29,6 +29,7 @@ from api.services.same_point import (
     status_history_covers_registration,
 )
 from api.services.session_lineage_loader import load_session_lineages
+from api.services.season_pairing import season_ran_length
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
@@ -304,6 +305,8 @@ class WaitlistService:
             gender_fallback_count=count_binary_fallbacks(all_waitlisted_pids, persons),
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
+            length_not_run=duration is not None
+            and not season_ran_length(filtered_sessions, set(filtered_sessions), enrolled_attendees),
             offers_recorded=offers_recorded,
         )
 

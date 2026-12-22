@@ -27,3 +27,23 @@ export function samePointUnavailableLine(
       return null
   }
 }
+
+/** A season of a comparison: its year, and whether the server found no camp session of the picked length in it. */
+interface LengthSeason {
+  year: number
+  length_not_run?: boolean | null | undefined
+}
+
+/**
+ * With a length picked, a season that ran no camp session of it has no figure to compare, so the comparison reads
+ * "No 2.5-week program in 2026" instead of 186 against 0 (all gain). Today's words (`noProgramWords`); this season
+ * is named first when neither ran it. Null with no length picked, or when both seasons ran it.
+ */
+export function lengthNotRunLine(
+  duration: string | null | undefined,
+  seasons: { primary: LengthSeason; compare?: LengthSeason | undefined }
+): string | null {
+  if (!duration) return null
+  const none = [seasons.primary, seasons.compare].find((s) => s?.length_not_run)
+  return none ? `No ${duration} program in ${String(none.year)}` : null
+}

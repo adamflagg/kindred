@@ -276,6 +276,8 @@ export interface RegistrationMetrics {
    */
   prior_basis?: 'same_point' | 'final' | 'unavailable' | null
   prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
+  /** A length was asked for and this season ran no camp session of it: no program, no gain or loss against it. */
+  length_not_run?: boolean
   /** The primary season's registration day (days from its anchor). */
   day_offset?: number | null
   /** The day this year was read at: day_offset + 1 on an opening day (decision 45). */
@@ -545,6 +547,8 @@ export interface WaitlistMetrics {
   prior_basis?: 'final' | 'unavailable' | null
   prior_unavailable_reason?:
     'waitlist_not_rebuildable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
+  /** A length was asked for and this season ran no camp session of it: no program, no gain or loss against it. */
+  length_not_run?: boolean
   /** Set when asked with same_point_of: false when this year's accepted and declined offers were never recorded. */
   offers_recorded?: boolean | null
 }
@@ -601,6 +605,8 @@ export interface CancellationMetrics {
   prior_basis?: 'same_point' | 'final' | 'unavailable' | null
   /** Set with prior_basis 'unavailable' (MG-8): the season's dates could not be read, or none are set. */
   prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
+  /** A length was asked for and this season ran no camp session of it: no program, no gain or loss against it. */
+  length_not_run?: boolean
   day_offset?: number | null
   prior_day_offset?: number | null
   as_of_date?: string | null

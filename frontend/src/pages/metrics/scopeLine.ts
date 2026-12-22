@@ -57,10 +57,8 @@ interface ScopeInputs {
 /** Retention reads last year's group; any summer program this year counts as a return (owner, 2026-12-22). */
 const RETURN_PAGES = ['/analytics/retention', '/analytics/retention/flow']
 
-const LENGTH_LEFT = 'other session lengths not counted'
-/** These count camp sessions only by length: a teen program can change length in one season (2026-12-22). */
-const CAMP_LENGTHS = ['/analytics/today', '/analytics/registration/forecast']
-const LENGTH_LEFT_CAMP = 'other session lengths, Quests and Teens not counted'
+/** A length counts camp sessions only, on every page: a teen program can change length in one season (2026-12-22). */
+const LENGTH_LEFT = 'other session lengths, Quests and Teens not counted'
 
 /** The session filter's pick in words. The picker's button reads the same label. */
 export function scopeWords(s: ScopeInputs): ScopeWords {
@@ -131,7 +129,5 @@ export function scopeLine(pathname: string, year: number, scope: ScopeWords): Sc
       unit: `any summer program in ${String(year)} counts as returning`,
     }
   }
-  const left =
-    CAMP_LENGTHS.includes(pathname) && scope.left === LENGTH_LEFT ? LENGTH_LEFT_CAMP : scope.left
-  return { head: `${seasons(pathname, year)} · ${scope.label}`, left, unit }
+  return { head: `${seasons(pathname, year)} · ${scope.label}`, left: scope.left, unit }
 }

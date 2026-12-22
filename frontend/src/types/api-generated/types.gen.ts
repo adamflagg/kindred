@@ -2738,6 +2738,12 @@ export type CancellationMetricsResponse = {
    */
   prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
   /**
+   * Length Not Run
+   *
+   * A session length was asked for (duration) and this season ran no camp session of it, so its zeros are no answer: a page says there was no such program and shows no gain or loss against it. Today's rule (`compare_length`)
+   */
+  length_not_run?: boolean
+  /**
    * Day Offset
    *
    * Same-point reads: the registration day (days from its anchor) the same_point_of season is on
@@ -15809,6 +15815,12 @@ export type RegistrationMetricsResponse = {
    */
   prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
   /**
+   * Length Not Run
+   *
+   * A session length was asked for (duration) and this season ran no camp session of it, so its zeros are no answer: a page says there was no such program and shows no gain or loss against it. Teen programs are not in a length. Today's rule (`compare_length`)
+   */
+  length_not_run?: boolean
+  /**
    * Day Offset
    *
    * Same-point reads: the registration day (days from its anchor) the same_point_of season is on
@@ -22927,6 +22939,12 @@ export type WaitlistMetricsResponse = {
    * Set when same_point_of was asked: False when this year's status history starts after its registration did, so total_accepted and total_declined are 0 or part counts because the offers were not all recorded, and are no comparison
    */
   offers_recorded?: boolean | null
+  /**
+   * Length Not Run
+   *
+   * A session length was asked for (duration) and this season ran no camp session of it, so its zeros are no answer: a page says there was no such program and shows no gain or loss against it. Today's rule (`compare_length`)
+   */
+  length_not_run?: boolean
 }
 
 /**

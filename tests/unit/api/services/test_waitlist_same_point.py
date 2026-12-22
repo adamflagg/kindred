@@ -157,3 +157,22 @@ class TestOffersRecorded:
 
         assert result.offers_recorded is None
         repo.fetch_status_history_start.assert_not_awaited()
+
+
+class TestWaitlistLengthNotRun:
+    """A length a season ran no camp session of is no program there: its empty waitlist is no comparison."""
+
+    @pytest.mark.asyncio
+    async def test_a_length_the_season_did_not_run_says_so(self) -> None:
+        # The one session is 13 days: a 2-week session
+        result = await WaitlistService(_repo()).calculate_waitlist(2025, duration="1-week")
+
+        assert result.length_not_run is True
+
+    @pytest.mark.asyncio
+    async def test_a_length_it_ran_does_not(self) -> None:
+        assert (await WaitlistService(_repo()).calculate_waitlist(2025, duration="2-week")).length_not_run is False
+
+    @pytest.mark.asyncio
+    async def test_no_length_asked_for_is_never_not_run(self) -> None:
+        assert (await WaitlistService(_repo()).calculate_waitlist(2025)).length_not_run is False

@@ -2,7 +2,7 @@ import { formatLongDate } from '../../../kit/dates'
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import type { RegistrationMetrics } from '../../../types/metrics'
 import { PRIORITY_DAY_NOTE } from '../../../utils/priorityDay'
-import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
+import { lengthNotRunLine, samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 
 /** What Overview says about the year it compares with (decision 7, PR 7). */
 export interface CompareBasis {
@@ -35,15 +35,29 @@ export type SamePointFields = Pick<
  */
 export function samePointUnavailable<T extends SamePointUnavailableFields>(
   season: number,
-  comparison: T | undefined
+  comparison: T | undefined,
+  /** With a length picked: a season that ran none of it has no comparison either (Today's words). */
+  length?: {
+    duration: string | undefined
+    primary: { length_not_run?: boolean | undefined } | undefined
+    compareYear: number | null
+  }
 ): { line: string | null; comparison: T | undefined } {
-  const line = samePointUnavailableLine(season, comparison)
+  const line =
+    samePointUnavailableLine(season, comparison) ??
+    lengthNotRunLine(length?.duration, {
+      primary: { year: season, length_not_run: length?.primary?.length_not_run },
+      compare:
+        length?.compareYear != null
+          ? { year: length.compareYear, length_not_run: comparison?.length_not_run }
+          : undefined,
+    })
   return { line, comparison: line === null ? comparison : undefined }
 }
 
 type SamePointUnavailableFields = Pick<
   RegistrationMetrics,
-  'prior_basis' | 'prior_unavailable_reason'
+  'prior_basis' | 'prior_unavailable_reason' | 'length_not_run'
 >
 
 /** The first note: how the compare year was rebuilt for the day (`day` is "Mar 2, 2025"). */

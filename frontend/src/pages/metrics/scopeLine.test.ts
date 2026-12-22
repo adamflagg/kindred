@@ -50,7 +50,7 @@ describe('scopeWords — what the session filter picked, and what it leaves out'
   it('a length leaves out the other lengths', () => {
     expect(scopeWords({ ...base, selectedDuration: '2-week' })).toEqual({
       label: '2 Week',
-      left: 'other session lengths not counted',
+      left: 'other session lengths, Quests and Teens not counted',
     })
   })
 
@@ -71,25 +71,30 @@ describe('scopeLine — per page', () => {
     })
   })
 
-  it.each(['/analytics/today', '/analytics/registration/forecast'])(
-    '%s with a length picked counts camp sessions only, and says so',
-    (path) => {
-      const length = scopeWords({
-        viewMode: 'sessions',
-        selectedSession: undefined,
-        selectedDuration: '2.5-week',
-        selectedTeenType: null,
-      })
-      expect(scopeLine(path, 2027, length)).toEqual({
-        head: '2027 · 2.5 Week',
-        left: 'other session lengths, Quests and Teens not counted',
-        unit: null,
-      })
-      expect(scopeLine('/analytics/registration/overview', 2027, length).left).toBe(
-        'other session lengths not counted'
+  it('every page with a length picked counts camp sessions only, and says so', () => {
+    const length = scopeWords({
+      viewMode: 'sessions',
+      selectedSession: undefined,
+      selectedDuration: '2.5-week',
+      selectedTeenType: null,
+    })
+    expect(scopeLine('/analytics/today', 2027, length)).toEqual({
+      head: '2027 · 2.5 Week',
+      left: 'other session lengths, Quests and Teens not counted',
+      unit: null,
+    })
+    for (const path of [
+      '/analytics/registration/overview',
+      '/analytics/registration/geo',
+      '/analytics/registration/forecast',
+      '/analytics/trends',
+      '/analytics/trends/velocity',
+    ]) {
+      expect(scopeLine(path, 2027, length).left).toBe(
+        'other session lengths, Quests and Teens not counted'
       )
     }
-  )
+  })
 
   it('Registration Overview: the season, the scope, campers', () => {
     expect(scopeLine('/analytics/registration/overview', 2026, atCamp)).toEqual({

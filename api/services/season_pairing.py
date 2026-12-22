@@ -353,6 +353,12 @@ def sessions_that_ran(
     return {sid: n for sid, n in figures.items() if n or not is_retired(sessions[sid])}
 
 
+def season_ran_length(sessions: Mapping[int, Any], scope: set[int], enrolled: Iterable[Any]) -> bool:
+    """Whether a season ran a session length: some session in ``scope`` (its sessions of that length) has campers in
+    it or is still listed in CampMinder. ``compare_length``'s rule, for the pages that read one season at a time."""
+    return bool(sessions_that_ran(sessions, scope, count_prior_by_session(enrolled)))
+
+
 def compare_length(
     *,
     year: int,

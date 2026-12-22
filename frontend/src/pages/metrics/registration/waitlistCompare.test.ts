@@ -63,3 +63,30 @@ describe('waitlistCompareView', () => {
     expect(view(false)).toEqual({ comparable: true, offersComparable: false, line: null })
   })
 })
+
+describe("waitlistCompareView — a length one season did not run (Today's words)", () => {
+  const length = (primary?: boolean) => ({
+    duration: '2.5-week',
+    primary: { length_not_run: primary },
+  })
+
+  it('says last year ran none, ahead of the waitlist line, and compares nothing', () => {
+    const view = waitlistCompareView(
+      2025,
+      { prior_basis: 'final', length_not_run: true },
+      2026,
+      length()
+    )
+    expect(view).toMatchObject({ comparable: false, line: 'No 2.5-week program in 2025' })
+  })
+
+  it('says this season ran none, the other way round', () => {
+    const view = waitlistCompareView(2025, { prior_basis: 'final' }, 2026, length(true))
+    expect(view).toMatchObject({ comparable: false, line: 'No 2.5-week program in 2026' })
+  })
+
+  it('compares a length both seasons ran, as before', () => {
+    const view = waitlistCompareView(2025, { prior_basis: 'final' }, 2026, length(false))
+    expect(view).toMatchObject({ comparable: true, line: null })
+  })
+})
