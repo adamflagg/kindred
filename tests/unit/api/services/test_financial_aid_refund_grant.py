@@ -56,7 +56,7 @@ async def test_a_camper_who_did_not_attend_with_the_partners_line_still_on_gets_
     assert todo.amount == 1500.0
     assert todo.message == (
         f"Refund Full-cost program by Oct 30, {YEAR}: {row.camper_name} didn't attend Session 2 (or left early), and "
-        "Full-cost program paid $1,500 for it. Once it is refunded, reverse or offset that line in CampMinder; this "
+        "Full-cost program paid $1,500 for it. Once it is refunded, reverse that line in CampMinder; this "
         "clears after the next sync."
     )
 

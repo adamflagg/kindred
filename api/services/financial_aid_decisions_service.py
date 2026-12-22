@@ -1316,8 +1316,8 @@ def refund_grant_todo(
             code=TODO_REFUND_GRANT,
             message=(
                 f"Refund {label} by Oct 30, {request.year}: {camper_name or 'the camper'} didn't attend {session.name} "
-                f"(or left early), and {label} paid {amount} for it. Once it is refunded, reverse or offset that line "
-                "in CampMinder; this clears after the next sync."
+                f"(or left early), and {label} paid {amount} for it. Once it is refunded, reverse that line in "
+                "CampMinder; this clears after the next sync."
             ),
             amount=money(owed),
         )

@@ -112,7 +112,7 @@ describe('attentionFor (§4.4; D24, D31)', () => {
   // partner, then the line is reversed in CampMinder; nothing in Kindred is the fix, so the step is plain words.
   it('names the grant to refund to the partner, with a CampMinder step', () => {
     const fact =
-      "Refund Full-cost program by Oct 30, 2027: Emma Johnson didn't attend Session 2 (or left early), and Full-cost program paid $1,500 for it. Once it is refunded, reverse or offset that line in CampMinder; this clears after the next sync."
+      "Refund Full-cost program by Oct 30, 2027: Emma Johnson didn't attend Session 2 (or left early), and Full-cost program paid $1,500 for it. Once it is refunded, reverse that line in CampMinder; this clears after the next sync."
     const row = gridRow({ todos: [{ code: 'refund_grant', message: fact, amount: 1500 }] })
     expect(attentionFor(row, 'all', TODAY)).toEqual({
       item: { level: 'note', pill: 'Refund $1,500', fact },

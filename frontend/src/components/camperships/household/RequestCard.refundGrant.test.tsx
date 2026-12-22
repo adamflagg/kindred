@@ -8,7 +8,7 @@ import { RequestCard } from './RequestCard'
 
 const VIEW = { year: 2027, asOf: { kind: 'live' } as const }
 const MESSAGE =
-  "Refund Full-cost program by Oct 30, 2027: Emma Johnson didn't attend Session 2 (or left early), and Full-cost program paid $1,500 for it. Once it is refunded, reverse or offset that line in CampMinder; this clears after the next sync."
+  "Refund Full-cost program by Oct 30, 2027: Emma Johnson didn't attend Session 2 (or left early), and Full-cost program paid $1,500 for it. Once it is refunded, reverse that line in CampMinder; this clears after the next sync."
 
 function renderCard(over: Parameters<typeof gridRow>[0]) {
   render(
