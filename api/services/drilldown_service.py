@@ -21,7 +21,7 @@ from api.services.extractors import (
     is_new_camper,
     is_returning_camper,
 )
-from api.services.session_lineage_loader import load_session_lineages
+from api.services.session_lineage_loader import load_session_lineages, load_session_pick
 from api.services.waitlist_service import DECLINED_STATUSES
 from api.utils.location_label import person_city_state_for_display
 from api.utils.retired import retired_at
@@ -41,6 +41,7 @@ from api.utils.session_metrics import (
     get_summer_window,
     is_summer_teen_session,
     lineage_row_map,
+    match_lineage_in_year,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
     resolve_scope_ids,
@@ -360,6 +361,12 @@ class DrilldownService:
 
         # Retention card breakdowns (top cards: all, returned, not_returned)
         if breakdown_type in RETENTION_CARD_BREAKDOWNS and compare_year is not None:
+            # A picked session chooses last year's group as the card does: the pick is this year's, found in the
+            # base year by its session lineage (match_lineage_in_year, the card's own resolver).
+            card_pick = await load_session_pick(self.repo, compare_year, session_cm_id)
+            if card_pick is not None:
+                picked = match_lineage_in_year(await self.repo.fetch_sessions(year, None), card_pick, year)
+                scope_session_ids = picked if scope_session_ids is None else scope_session_ids & picked
             return await self._handle_retention_card_breakdown(
                 year=year,
                 compare_year=compare_year,

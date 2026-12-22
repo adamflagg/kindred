@@ -243,3 +243,43 @@ class TestAnyProgramCountsAsAReturn:
         assert {r.person_id for r in result} == {1, 2, 3, 4, 5}
         # and the list says where each of them went
         assert all(r.enrolled_sessions for r in result)
+
+
+class TestPickedSessionCardLists:
+    """With a session picked, the card's lists narrow last year's side to it (by lineage), as the card does."""
+
+    @staticmethod
+    def _picked_repo() -> Mock:
+        from bunking.session_lineage import LineageRow
+
+        repo = _repo()
+        wire_session_lineages(
+            repo,
+            SESSIONS,
+            [
+                LineageRow(year=2025, session_cm_id=1002, lineage_key="SUM:LONG", role="member"),
+                LineageRow(year=2026, session_cm_id=2002, lineage_key="SUM:LONG", role="member"),
+            ],
+        )
+        return repo
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("breakdown_type", "expected"),
+        [("retention_all", {5}), ("retention_returned", {5}), ("retention_not_returned", set())],
+    )
+    async def test_lists_hold_the_picked_sessions_campers(self, breakdown_type: str, expected: set[int]) -> None:
+        repo = self._picked_repo()
+        card = await RetentionService(repo).calculate_retention(2025, 2026, session_types=["main"], session_cm_id=2002)
+
+        result = await DrilldownService(repo).get_attendees_for_breakdown(
+            year=2025,
+            breakdown_type=breakdown_type,
+            breakdown_value="all",
+            compare_year=2026,
+            session_types=["main"],
+            session_cm_id=2002,
+        )
+
+        assert {r.person_id for r in result} == expected
+        assert card.base_year_total == 1  # the list and the card agree

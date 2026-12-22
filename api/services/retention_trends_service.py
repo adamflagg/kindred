@@ -328,7 +328,7 @@ class RetentionTrendsService:
             compare_data = data_by_year[compare_year]
 
             base_person_ids = base_data["person_ids"]
-            # The year returned to: any length of the picked view, though the base year is read by length
+            # The year returned to: any summer program that year, whatever is picked
             compare_person_ids = compare_data["returned_to_person_ids"]
             persons_base = base_data["persons"]
 
