@@ -3,6 +3,10 @@ Backend caching system for social graphs.
 
 Provides server-side caching of NetworkX graphs with TTL and invalidation.
 Thread-safe implementation for concurrent access.
+
+A graph whose ``get_*`` came before a clear that covers it is not stored after
+that clear (bunking/clear_guard.py): it may have been built from the data the
+clear announced a change to.
 """
 
 import threading
@@ -11,6 +15,7 @@ from typing import Any
 
 import networkx as nx
 
+from bunking.clear_guard import ClearGuard
 from bunking.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -32,6 +37,7 @@ class GraphCacheManager:
         self._ttl = ttl_seconds
         self._max_size = max_cache_size
         self._lock = threading.RLock()
+        self._clears = ClearGuard()
         self._hit_count = 0
         self._miss_count = 0
 
@@ -47,6 +53,13 @@ class GraphCacheManager:
         """
         return scenario_id or "prod"
 
+    def _scopes(self, session_cm_id: int, year: int, scenario_id: str | None) -> tuple[tuple[object, ...], ...]:
+        """The scoped clears that cover a graph of this session: ``invalidate_session``'s and ``invalidate_scenario``'s."""
+        return (
+            ("session", session_cm_id, year),
+            ("scenario", session_cm_id, year, self._scenario_slug(scenario_id)),
+        )
+
     def get_session_graph(self, session_cm_id: int, year: int, scenario_id: str | None = None) -> nx.DiGraph | None:
         """Get cached session graph if available and not expired.
 
@@ -61,6 +74,7 @@ class GraphCacheManager:
         cache_key = f"session_{session_cm_id}_{year}_{self._scenario_slug(scenario_id)}"
 
         with self._lock:
+            self._clears.read(cache_key)
             if cache_key in self._cache:
                 # Check if expired
                 if time.time() - self._cache_times[cache_key] > self._ttl:
@@ -102,6 +116,7 @@ class GraphCacheManager:
         cache_key = f"bunk_{bunk_cm_id}_{session_cm_id}_{year}_{self._scenario_slug(scenario_id)}"
 
         with self._lock:
+            self._clears.read(cache_key)
             if cache_key in self._cache:
                 # Check if expired
                 if time.time() - self._cache_times[cache_key] > self._ttl:
@@ -140,6 +155,10 @@ class GraphCacheManager:
         cache_key = f"session_{session_cm_id}_{year}_{self._scenario_slug(scenario_id)}"
 
         with self._lock:
+            if not self._clears.may_store(cache_key, *self._scopes(session_cm_id, year, scenario_id)):
+                logger.debug(f"Not caching {cache_key}: cleared while it was being built")
+                return
+
             # Evict LRU if at capacity
             if len(self._cache) >= self._max_size and cache_key not in self._cache:
                 self._evict_lru()
@@ -171,6 +190,12 @@ class GraphCacheManager:
         cache_key = f"bunk_{bunk_cm_id}_{session_cm_id}_{year}_{self._scenario_slug(scenario_id)}"
 
         with self._lock:
+            if not self._clears.may_store(
+                cache_key, ("bunk", bunk_cm_id), *self._scopes(session_cm_id, year, scenario_id)
+            ):
+                logger.debug(f"Not caching {cache_key}: cleared while it was being built")
+                return
+
             # Evict LRU if at capacity
             if len(self._cache) >= self._max_size and cache_key not in self._cache:
                 self._evict_lru()
@@ -191,6 +216,8 @@ class GraphCacheManager:
             Number of graphs invalidated
         """
         with self._lock:
+            # Who is in a graph still being built is unknown, so none of them may be stored.
+            self._clears.clear_all()
             keys_to_remove = []
 
             for key, graph in self._cache.items():
@@ -212,6 +239,7 @@ class GraphCacheManager:
             Number of graphs invalidated
         """
         with self._lock:
+            self._clears.clear_scope(("session", session_cm_id, year))
             session_prefix = f"session_{session_cm_id}_{year}"
             session_str = str(session_cm_id)
             year_str = str(year)
@@ -261,6 +289,7 @@ class GraphCacheManager:
         session_key = f"session_{session_str}_{year_str}_{slug}"
 
         with self._lock:
+            self._clears.clear_scope(("scenario", session_cm_id, year, slug))
             keys_to_remove: list[str] = []
             for key in self._cache:
                 if key == session_key:
@@ -298,6 +327,7 @@ class GraphCacheManager:
             Number of graphs invalidated
         """
         with self._lock:
+            self._clears.clear_scope(("bunk", bunk_cm_id))
             keys_to_remove = [key for key in self._cache if f"bunk_{bunk_cm_id}_" in key]
 
             for key in keys_to_remove:
@@ -311,6 +341,7 @@ class GraphCacheManager:
     def clear(self) -> int:
         """Clear all cached graphs. Returns how many were cleared."""
         with self._lock:
+            self._clears.clear_all()
             count = len(self._cache)
             self._cache.clear()
             self._cache_times.clear()
