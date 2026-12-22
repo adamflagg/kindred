@@ -15,7 +15,7 @@ import { describe, it, expect } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 
 import { queryKeys } from './queryKeys'
-import { invalidateBunkingQueries } from './queryInvalidation'
+import { invalidateAfterLineageEdit, invalidateBunkingQueries } from './queryInvalidation'
 
 const YEAR = 2026
 const SESSION_CM_ID = 1000001
@@ -92,5 +92,21 @@ describe('invalidateBunkingQueries', () => {
     invalidateBunkingQueries(qc)
 
     expect(qc.getQueryState(key)?.isInvalidated).toBe(false)
+  })
+})
+
+describe('invalidateAfterLineageEdit', () => {
+  it('drops everything: the explorer, the link map, the sync audit and every number made from links', () => {
+    const qc = new QueryClient()
+    const keys: Array<readonly unknown[]> = [
+      queryKeys.lineageExplorer(),
+      queryKeys.sessionLineages(),
+      queryKeys.sessionLineageAudit(),
+      queryKeys.metricsRoot(),
+      queryKeys.bunksForSession('1000001', SESSION_CM_ID, ['ag-1'], YEAR),
+    ]
+    for (const key of keys) qc.setQueryData(key, {})
+    invalidateAfterLineageEdit(qc)
+    for (const key of keys) expect(qc.getQueryState(key)?.isInvalidated).toBe(true)
   })
 })

@@ -3,6 +3,7 @@ import {
   MapPin,
   CalendarDays,
   FileSpreadsheet,
+  GitBranch,
   Home,
   RefreshCw,
   Sliders,
@@ -12,6 +13,7 @@ import {
   ScrollText,
 } from 'lucide-react'
 import { Permission } from '../constants/permissions'
+import { LINEAGE_ROUTE } from './lineageRoute'
 
 /**
  * Who can see a tab. Deliberately a tagged union, not `{ requiredPermission: string }`.
@@ -36,7 +38,7 @@ export function canSeeTab(
 }
 
 export interface ManageTabConfig {
-  id: 'geo' | 'registration' | 'sheets' | 'lodging' | 'sync' | 'config' | 'audit'
+  id: 'geo' | 'registration' | 'lineage' | 'sheets' | 'lodging' | 'sync' | 'config' | 'audit'
   label: string
   path: string
   icon: LucideIcon
@@ -56,6 +58,13 @@ export const MANAGE_TABS: ManageTabConfig[] = [
     label: 'Registration',
     path: '/manage/registration',
     icon: CalendarDays,
+    access: { kind: 'permission', codename: Permission.REGISTRATION_MANAGE },
+  },
+  {
+    id: 'lineage',
+    label: 'Session Lineage',
+    path: LINEAGE_ROUTE,
+    icon: GitBranch,
     access: { kind: 'permission', codename: Permission.REGISTRATION_MANAGE },
   },
   {

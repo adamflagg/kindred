@@ -37,7 +37,7 @@ const LOOKS: readonly LookRow[] = [
   },
   {
     look: 'raised',
-    base: 'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors sm:flex-none sm:px-5 sm:text-base',
+    base: 'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors sm:flex-none sm:px-3.5',
     on: 'bg-card text-forest-800 dark:text-forest-200 shadow-sm',
     off: 'text-muted-foreground hover:text-foreground',
   },
@@ -283,13 +283,18 @@ describe('PageTab', () => {
     expect(container.querySelector('button > span')?.getAttribute('class')).toBe('hidden sm:inline')
   })
 
-  it('raised sizes its icon per breakpoint and leaves the label bare', () => {
+  it('raised keeps eight Manage tabs on one row: small text, a 16 px icon and a bare label', () => {
     const { container } = render(
       <PageTab look="raised" active onClick={noop} icon={Info}>
         Sync
       </PageTab>
     )
-    expect(container.querySelector('svg')?.getAttribute('class')).toContain('h-4 w-4 sm:h-5 sm:w-5')
+    const tab = container.querySelector('button')
+    expect(tab).toHaveClass('text-sm', 'sm:px-3.5')
+    expect(tab?.className).not.toMatch(/sm:text-|sm:px-5/)
+    const icon = container.querySelector('svg')
+    expect(icon).toHaveClass('h-4', 'w-4')
+    expect(icon?.getAttribute('class')).not.toContain('sm:')
     expect(container.querySelector('button > span')).toBeNull()
   })
 

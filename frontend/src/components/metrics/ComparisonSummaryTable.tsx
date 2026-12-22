@@ -165,7 +165,7 @@ export function ComparisonSummaryTable({
               const Icon = row.change > 0 ? TrendingUp : row.change < 0 ? TrendingDown : Minus
 
               return (
-                <tr key={row.name} className={LOOK.row}>
+                <tr key={`${row.name}:${isGone ? 'gone' : 'here'}`} className={LOOK.row}>
                   <td className={LOOK.tdLabel}>
                     {colorMap?.[row.name] && (
                       <span

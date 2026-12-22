@@ -27,6 +27,7 @@ Kindred uses PocketBase as its database layer. All collections follow these patt
 | `config_sections` | Configuration | Manual | UI section definitions for config |
 | `session_groups` | Year-Scoped | CampMinder | Session groupings (Main, Family, etc.) |
 | `camp_sessions` | Year-Scoped | CampMinder | Session definitions with dates |
+| `session_lineages` | Year-Scoped | Manual | Which session of an earlier season a session continues, where the ids do not say |
 | `households` | Year-Scoped | CampMinder | Family/household records |
 | `persons` | Year-Scoped | CampMinder | Person demographics and contacts |
 | `attendees` | Year-Scoped | CampMinder | Person-session enrollments |
@@ -249,6 +250,23 @@ Session definitions with dates and type information.
 **Unique**: `(cm_id, year)`
 
 **Related**: See CLAUDE.md "Session Types and Bunking Structure" for type details.
+
+### session_lineages
+
+The links between seasons that staff set on Manage › Session Lineage. A session
+without a row follows the rules in `session-lineages.md`.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `year` | number | Camp year of the session |
+| `session_cm_id` | number | CampMinder session ID |
+| `lineage_key` | text | The lineage it belongs to (`ID:<cm_id>` or `PREFIX:slug`) |
+| `role` | select | member/part/placeholder/duplicate |
+| `lineage_season` | number | The season it counts toward, when that is not its `year` (`year - 1` or `year + 1`) |
+| `note` | text | Free text |
+| `reviewed_name` | text | The session's name when someone last looked at the link |
+
+**Unique**: `(year, session_cm_id)`
 
 ### households
 

@@ -51,8 +51,9 @@ function SmallConfirm({ words, onYes, onNo }: EditConfirmProps) {
     <ConfirmPopover
       isOpen
       anchorRect={at}
-      message={words.also.length > 0 ? ALSO : words.change}
+      message={words.change}
       items={words.also}
+      itemsLabel={ALSO}
       confirmLabel={words.verb}
       tone="approve"
       onConfirm={onYes}

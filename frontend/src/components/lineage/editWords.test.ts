@@ -96,6 +96,63 @@ describe('editWords: toasts (spec 4.9)', () => {
     )
   })
 
+  it('says "even with the same CampMinder id" only when the link came from the id', () => {
+    const last = session(2026, 9100002, { name: 'Session A', prev: [] })
+    const request = { action: 'new', year: 2027, cm_id: 9100002 } as const
+    const byId = session(2027, 9100002, { name: 'Session B', prev: [last.id] })
+    expect(editWords(request, plan(), [last, byId])).toMatchObject({
+      change:
+        'Session B (2027) will no longer continue Session A (2026), even with the same CampMinder id. It counts as new in 2027.',
+      verb: 'Not the same session',
+    })
+    const byHistory = session(2027, 9100002, {
+      name: 'Session B',
+      prev: [a.id],
+      via: 'id_lineage',
+    })
+    expect(editWords(request, plan(), [a, byHistory])).toMatchObject({
+      change:
+        'Session B (2027) will no longer continue Session A (2026). It counts as new in 2027.',
+      verb: 'Not the same session',
+    })
+    // Offered as "New this year" at the foot of the picker.
+    const byHand = session(2027, 9100002, { name: 'Session B', prev: [a.id], link: 'hand' })
+    expect(editWords(request, plan(), [a, byHand])).toMatchObject({
+      change:
+        'Session B (2027) will no longer continue Session A (2026). It counts as new in 2027.',
+      toast: 'Session B (2027) no longer continues Session A (2026). It counts as new in 2027.',
+      verb: 'New this year',
+    })
+  })
+
+  it('undoing "not the same" says which session it continues again', () => {
+    const request = { action: 'undo_new', year: 2027, cm_id: 9100002 } as const
+    const n = unlinked(2027, 9100002, { name: 'Session B', state: 'new', not_same: 'Session A' })
+    expect(editWords(request, plan(), [n])).toMatchObject({
+      change: 'Session B (2027) will continue Session A (2026) again.',
+      toast: 'Linked Session B (2027) to Session A (2026) again.',
+      verb: 'Undo “not the same”',
+    })
+    // The row's season goes with it, so the session may land too far from that one to continue it.
+    const moved = { ...n, year: 2028, id: '2028:9100002' }
+    expect(editWords({ ...request, year: 2028 }, plan(), [moved]).change).toMatch(
+      /will no longer be marked as new\.$/
+    )
+  })
+
+  it('names every session it was linked to', () => {
+    const c = session(2026, 9100003, { name: 'Session C', prev: [] })
+    const both = session(2027, 9100002, { name: 'Session B', prev: [a.id, c.id] })
+    const me = { year: 2027, cm_id: 9100002 }
+    const all2 = [a, c, both]
+    const gone = editWords({ action: 'new', ...me }, plan(), all2)
+    expect(gone.change).toContain('no longer continue Session A (2026) + Session C (2026).')
+    expect(gone.toast).toContain('not the same session as Session A (2026) + Session C (2026).')
+    const kept = editWords({ action: 'keep', ...me }, plan(), all2)
+    expect(kept.change).toContain('keeps its link to Session A (2026) + Session C (2026), and')
+    expect(kept.toast).toBe('Kept Session B (2027) linked to Session A (2026) + Session C (2026).')
+  })
+
   it('unlink and undo new', () => {
     const linked = session(2027, 9100002, { name: 'Session B', prev: [a.id], link: 'hand' })
     expect(
@@ -203,9 +260,11 @@ describe('editWords: how much to ask', () => {
       '2024–2025 is an older pair, not the newest (2026–2027). Staff have already read numbers that compare those seasons, and some may change.'
     )
     expect(w.screens).toEqual([
-      'Retention, Velocity, Today, Forecast and Cancellations: their 2024–2025 and 2026–2027 comparisons',
-      'The solver and Check Bunking: the prior-year read for 2025 and 2027',
+      'Overview, Day 1, Velocity, Today, Forecast, Cancellations, Waitlist and Retention: their 2024–2025 and 2026–2027 comparisons',
+      'The solver, Check Bunking and the weekend boards: what they read from the season before, for 2025 and 2027',
     ])
+    // The dialog draws the part before ": " as the screens' name, so there is only one.
+    for (const line of w.screens) expect(line.split(': ')).toHaveLength(2)
   })
 
   it('names Manage › Registration only when a price moves', () => {
@@ -388,6 +447,46 @@ describe('editWords: what an unlink loses', () => {
     ])
     expect(w.confirm).not.toBe('none')
     expect(w.also).toEqual(['Session B (2027) goes on the 2027 price table.'])
+  })
+
+  describe('a price that moves with no question asked', () => {
+    const me = { year: 2027, cm_id: 9100002 }
+    const off = [{ id: '2027:9100002', listed: false }]
+
+    it('is said in the toast, as nothing else on the page says it', () => {
+      const w = editWords({ action: 'mark_placeholder', ...me }, plan({ price_moves: off }), all)
+      expect(w.confirm).toBe('none')
+      expect(w.toast).toBe(
+        'Marked Session B (2027) as a placeholder. It asks for nothing. Session B (2027) comes off the 2027 price table.'
+      )
+    })
+
+    it('is said when it goes back on, each session in turn', () => {
+      const w = editWords(
+        { action: 'clear_marker', ...me },
+        plan({
+          price_moves: [
+            { id: '2027:9100002', listed: true },
+            { id: '2027:9100050', listed: true },
+          ],
+        }),
+        all
+      )
+      expect(w.toast).toMatch(
+        / Session B \(2027\) goes on the 2027 price table\. Session C \(2027\) goes on the 2027 price table\.$/
+      )
+    })
+
+    it('is left to the question when one is asked', () => {
+      const w = editWords(
+        { action: 'mark_placeholder', ...me },
+        plan({ price_moves: off, pairs: [[2024, 2025]] }),
+        all
+      )
+      expect(w.confirm).toBe('strong')
+      expect(w.also).toEqual(['Session B (2027) comes off the 2027 price table.'])
+      expect(w.toast).not.toContain('price table')
+    })
   })
 
   it('does not ask for a link or a keep because of a note', () => {

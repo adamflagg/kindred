@@ -87,6 +87,12 @@
   },
   { "key": "manage", "area": "manage", "label": "Manage", "path": "/manage/*" },
   {
+    "key": "manage.lineage",
+    "area": "manage",
+    "label": "Manage › Session Lineage",
+    "path": "/manage/lineage"
+  },
+  {
     "key": "manage.lodging",
     "area": "manage",
     "label": "Manage › Family Camp Lodging",

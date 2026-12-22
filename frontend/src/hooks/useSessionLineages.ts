@@ -2,8 +2,9 @@
  * The session lineage map every season-to-season pairing on the frontend reads
  * (`utils/sessionLineage.ts`; `docs/reference/session-lineages.md`).
  *
- * Inherits the queryClient defaults: the lineage table changes only when PocketBase boots, and the
- * sessions it resolves change only on a sync, so a long staleTime costs nothing. Callers treat a
+ * Inherits the queryClient defaults. Links change when staff edit them on Manage › Session Lineage,
+ * which invalidates every query after a save (`invalidateAfterLineageEdit`), and the sessions it
+ * resolves change only on a sync. Callers treat a
  * loading map as loading data, never as "no lineage": pairing without it would read every renamed
  * session as new.
  */

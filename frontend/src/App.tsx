@@ -21,6 +21,7 @@ import { MONEY_OPEN_PERMISSIONS } from './config/aidNav'
 import { CAMPERSHIPS_OPEN_PERMISSIONS } from './config/programAccess'
 import { usePermissions } from './hooks/usePermissions'
 import { useAuth } from './contexts/AuthContext'
+import { LINEAGE_ROUTE } from './config/lineageRoute'
 import { MANAGE_TABS, canSeeTab } from './config/manageTabs'
 import { AuthLayout } from './layouts/AuthLayout'
 import { AppLayout } from './layouts/AppLayout'
@@ -63,6 +64,9 @@ const ManageRegistrationPage = lazy(() =>
   import('./components/manage/ManageRegistrationPage').then((m) => ({
     default: m.ManageRegistrationPage,
   }))
+)
+const LineagePage = lazy(() =>
+  import('./components/lineage/LineagePage').then((m) => ({ default: m.LineagePage }))
 )
 const AidHome = lazy(() => import('./pages/camperships/AidHome'))
 const AidToday = lazy(() => import('./pages/camperships/AidTodayPage'))
@@ -240,6 +244,18 @@ function App() {
                                     <ErrorBoundary>
                                       <Suspense fallback={<PageSkeleton />}>
                                         <ManageRegistrationPage />
+                                      </Suspense>
+                                    </ErrorBoundary>
+                                  </RequirePermission>
+                                }
+                              />
+                              <Route
+                                path={LINEAGE_ROUTE}
+                                element={
+                                  <RequirePermission permission={Permission.REGISTRATION_MANAGE}>
+                                    <ErrorBoundary>
+                                      <Suspense fallback={<PageSkeleton />}>
+                                        <LineagePage />
                                       </Suspense>
                                     </ErrorBoundary>
                                   </RequirePermission>

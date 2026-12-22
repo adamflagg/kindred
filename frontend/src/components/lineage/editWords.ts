@@ -69,6 +69,9 @@ function priceLines(all: readonly Session[], plan: LineagePlanResponse): string[
   })
 }
 
+/** Linked by staff to another session, so "Not the same session", which is about a kept id, is not what was pressed. */
+const byHand = (s: Session): boolean => s.link === 'hand' && !s.kept
+
 function sentences(request: EditRequest, s: Session | undefined, all: readonly Session[]) {
   const target = request.target
     ? sessionById(all, `${request.target.year}:${request.target.cm_id}`)
@@ -81,6 +84,8 @@ function sentences(request: EditRequest, s: Session | undefined, all: readonly S
   const was =
     s.prev.map((p) => sessionById(all, p)?.name ?? 'another session').join(' + ') ||
     'another session'
+  const known = s.prev.flatMap((p) => sessionById(all, p) ?? [])
+  const priors = known.map((p) => `${p.name} (${p.season})`).join(' + ')
   switch (request.action) {
     case 'link': {
       if (!target) return { change: 'The link will change.', toast: 'Linked.' }
@@ -93,11 +98,14 @@ function sentences(request: EditRequest, s: Session | undefined, all: readonly S
       }
     }
     case 'new': {
-      const first = sessionById(all, s.prev[0] ?? '')
-      if (s.state === 'linked' && first) {
+      if (s.state === 'linked' && known.length) {
+        const kept = known.some((p) => p.cm_id === s.cm_id)
+          ? ', even with the same CampMinder id'
+          : ''
+        const parted = byHand(s) ? 'no longer continues' : 'is not the same session as'
         return {
-          change: `${where} will no longer continue ${named(first)}, even with the same CampMinder id. It counts as new in ${s.season}.`,
-          toast: `${mine} is not the same session as ${first.name} (${first.season}). It counts as new in ${s.season}.`,
+          change: `${where} will no longer continue ${prior}${kept}. It counts as new in ${s.season}.`,
+          toast: `${mine} ${parted} ${priors}. It counts as new in ${s.season}.`,
         }
       }
       return {
@@ -111,15 +119,22 @@ function sentences(request: EditRequest, s: Session | undefined, all: readonly S
         toast: `Unlinked ${mine} from ${was}.`,
       }
     case 'undo_new':
+      // Without its row the kept id links it again. A season set on that row goes too, and then it may not.
+      if (s.not_same && s.season === s.year) {
+        const again = named({ ...s, name: s.not_same, season: s.season - 1 })
+        return {
+          change: `${where} will continue ${again} again.`,
+          toast: `Linked ${mine} to ${again} again.`,
+        }
+      }
       return {
         change: `${where} will no longer be marked as new.`,
         toast: `${mine} is no longer marked as new.`,
       }
     case 'keep': {
-      const p = sessionById(all, s.prev[0] ?? '')
       return {
-        change: `${where} keeps its link to ${p ? named(p) : 'last season'}, and the link is saved.`,
-        toast: `Kept ${mine} linked${p ? ` to ${p.name} (${p.season})` : ''}${s.check === 'renamed' ? ', renamed' : ''}.`,
+        change: `${where} keeps its link to ${known.length ? prior : 'last season'}, and the link is saved.`,
+        toast: `Kept ${mine} linked${priors ? ` to ${priors}` : ''}${s.check === 'renamed' ? ', renamed' : ''}.`,
       }
     }
     case 'mark_placeholder':
@@ -158,7 +173,7 @@ function verbOf(request: EditRequest, s: Session | undefined): string {
     case 'link':
       return 'Link'
     case 'new':
-      return s?.state === 'linked' ? 'Not the same session' : 'New this year'
+      return s?.state === 'linked' && !byHand(s) ? 'Not the same session' : 'New this year'
     case 'unlink':
       return 'Unlink'
     case 'undo_new':
@@ -241,8 +256,8 @@ export function editWords(
   if (strong) {
     const pairs = plan.pairs.map(pairText)
     screens.push(
-      `Retention, Velocity, Today, Forecast and Cancellations: their ${list(pairs)} comparisons`,
-      `The solver and Check Bunking: the prior-year read for ${list(plan.pairs.map(([, b]) => b))}`
+      `Overview, Day 1, Velocity, Today, Forecast, Cancellations, Waitlist and Retention: their ${list(pairs)} comparisons`,
+      `The solver, Check Bunking and the weekend boards: what they read from the season before, for ${list(plan.pairs.map(([, b]) => b))}`
     )
     if (plan.price_moves.length) {
       const years = [
@@ -258,16 +273,19 @@ export function editWords(
     isMarker(request) && plan.also_moves.length
       ? ` ${plan.also_moves.length} other session${plan.also_moves.length === 1 ? '' : 's'} moved with it.`
       : ''
+  const confirm = strong ? 'strong' : asks ? 'small' : 'none'
+  // A question lists the prices that move; without one, only the toast can say it.
+  const priced = confirm === 'none' ? prices.map((line) => ` ${line}`).join('') : ''
   return {
     ...asked,
     change: said.change,
-    toast: said.toast + moved,
+    toast: said.toast + moved + priced,
     also,
     older: strong
       ? `${list(olds)} ${olds.length === 1 ? 'is an older pair' : 'are older pairs'}, not the newest (${pairText([newest - 1, newest])}). Staff have already read numbers that compare ${olds.length === 1 ? 'those seasons' : 'them'}, and some may change.`
       : null,
     screens,
-    confirm: strong ? 'strong' : asks ? 'small' : 'none',
+    confirm,
     nothing: false,
   }
 }

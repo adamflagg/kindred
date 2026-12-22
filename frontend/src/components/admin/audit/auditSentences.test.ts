@@ -325,6 +325,40 @@ describe('describeEntry', () => {
       { type: 'settings', action: 'sync_run', detail: { route: 'custom-values', dry_run: true } },
       'ran the *custom values* sync (dry run)',
     ],
+    ...(
+      [
+        ['link', 'linked *Session B (2027)*'],
+        ['unlink', 'unlinked *Session B (2027)*'],
+        ['new', 'marked *Session B (2027)* as new'],
+        ['undo_new', 'took the “new” mark off *Session B (2027)*'],
+        ['keep', 'kept the link of *Session B (2027)*'],
+        ['mark_placeholder', 'marked *Session B (2027)* as a placeholder'],
+        ['mark_duplicate', 'marked *Session B (2027)* as a duplicate'],
+        ['clear_marker', 'cleared the marker on *Session B (2027)*'],
+        ['set_season', 'changed the season *Session B (2027)* counts toward'],
+        ['something later', 'changed the session link of *Session B (2027)*'],
+      ] as const
+    ).flatMap(([edit, want]): Array<[string, Partial<AuditEntry>, string]> => {
+      const of = (undo: boolean): Partial<AuditEntry> => ({
+        type: 'settings',
+        action: 'session_lineage',
+        target_label: 'Session B (2027)',
+        detail: { edit, undo, subject: { year: 2027, cm_id: 9100002 } },
+      })
+      return [
+        [`session link: ${edit}`, of(false), want],
+        [`session link: ${edit}, undone`, of(true), `undid the change that ${want}`],
+      ]
+    }),
+    [
+      'a session link whose session is gone',
+      {
+        type: 'settings',
+        action: 'session_lineage',
+        detail: { edit: 'link', undo: false, subject: { year: 2027, cm_id: 9100002 } },
+      },
+      'linked *session 9100002 (2027)*',
+    ],
     [
       'roll-forward',
       {

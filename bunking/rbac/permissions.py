@@ -59,7 +59,9 @@ PERMISSION_DESCRIPTIONS: dict[str, str] = {
         "Nothing yet. It was meant for revenue projections, but no screen checks it, so granting it changes nothing."
     ),
     Permission.METRICS_GEO: "See and edit the geographic data behind the maps.",
-    Permission.REGISTRATION_MANAGE: "Set registration dates, budgets and grade eligibility.",
+    Permission.REGISTRATION_MANAGE: (
+        "Set registration dates, budgets and grade eligibility, and link sessions across seasons."
+    ),
     Permission.SHEETS_EXPORT: "Run the Google Sheets exports and see how they went.",
     Permission.STAFF_HIRING: (
         "Open the Staff Analysis page. Its staff figures are admin-only today, so only admins see data there."
@@ -158,7 +160,10 @@ PERMISSION_INFO: dict[str, PermissionInfo] = {
         "Registration settings",
         "Registration settings",
         "Manage tools",
-        (Screen("Manage › Registration", "/manage/registration"),),
+        (
+            Screen("Manage › Registration", "/manage/registration"),
+            Screen("Manage › Session Lineage", "/manage/lineage"),
+        ),
     ),
     Permission.SHEETS_EXPORT: PermissionInfo(
         "Google Sheets export", "Google Sheets export", "Manage tools", (Screen("Manage › Sheets", "/manage/sheets"),)

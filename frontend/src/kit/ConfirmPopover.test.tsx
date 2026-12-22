@@ -197,19 +197,29 @@ describe('ConfirmPopover with a list', () => {
       'Session C (2027) loses its link.',
       'Session D (2027) goes on the 2027 price table.',
     ]
-    render(<ConfirmPopover {...base} message="This also changes:" items={items} />)
+    render(<ConfirmPopover {...base} items={items} />)
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(items)
     expect(screen.getByRole('dialog').style.width).toBe('300px')
   })
 
+  it('says what the list is between the message and the first item', () => {
+    render(<ConfirmPopover {...base} items={['Session C.']} itemsLabel="This also changes:" />)
+    expect(screen.getByRole('dialog', { name: 'Approve this request?' }).textContent).toBe(
+      'Approve this request?This also changes:Session C.CancelApprove'
+    )
+  })
+
   it('is the same card without one', () => {
-    render(<ConfirmPopover {...base} items={[]} />)
+    render(<ConfirmPopover {...base} items={[]} itemsLabel="This also changes:" />)
     expect(screen.queryByRole('list')).toBeNull()
+    expect(screen.queryByText('This also changes:')).toBeNull()
     expect(screen.getByRole('dialog').style.width).toBe('220px')
   })
 
   it('breaks a long word that has no space in it', () => {
-    render(<ConfirmPopover {...base} items={['A'.repeat(90)]} />)
+    const long = 'A'.repeat(90)
+    render(<ConfirmPopover {...base} message={long} items={['B'.repeat(90)]} />)
     expect(screen.getByRole('list')).toHaveClass('[overflow-wrap:anywhere]')
+    expect(screen.getByText(long)).toHaveClass('[overflow-wrap:anywhere]')
   })
 })

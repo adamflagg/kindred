@@ -2,10 +2,11 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { StrictMode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LineagePlanResponse } from '../../types/api-generated'
-import { session } from '../../test/explorerSession'
+import { session, unlinked } from '../../test/explorerSession'
 import { forgetAsker, recordAsker } from './editAnchor'
 import { EditConfirm } from './EditConfirm'
 import { editWords, type EditWords } from './editWords'
+import type { EditRequest, Session } from './lineageIndex'
 
 const words = (over: Partial<EditWords> = {}): EditWords => ({
   change: 'Session A (2027) will no longer be linked to Session A (2026).',
@@ -66,6 +67,92 @@ describe('EditConfirm', () => {
       fireEvent.click(screen.getByText('Unlink'))
       expect(onYes).toHaveBeenCalledTimes(1)
       expect(onNo).not.toHaveBeenCalled()
+    })
+
+    const old = session(2026, 9100001, { name: 'Session A', prev: [] })
+    const linked = session(2027, 9100002, { name: 'Session B', prev: [old.id] })
+    const alone = unlinked(2027, 9100002, { name: 'Session B' })
+    const edit = (over: Partial<EditRequest> & Pick<EditRequest, 'action'>): EditRequest => ({
+      year: 2027,
+      cm_id: 9100002,
+      ...over,
+    })
+    it.each<[string, EditRequest, Session, string]>([
+      [
+        'link',
+        edit({ action: 'link', target: { year: 2026, cm_id: 9100001 } }),
+        alone,
+        'Session B (2027) will continue Session A (2026).',
+      ],
+      [
+        'new this year',
+        edit({ action: 'new' }),
+        alone,
+        'Session B (2027) will count as new in 2027, linked to nothing in 2026.',
+      ],
+      [
+        'not the same session',
+        edit({ action: 'new' }),
+        linked,
+        'Session B (2027) will no longer continue Session A (2026). It counts as new in 2027.',
+      ],
+      [
+        'unlink',
+        edit({ action: 'unlink' }),
+        { ...linked, link: 'hand' },
+        'Session B (2027) will no longer be linked to Session A (2026).',
+      ],
+      [
+        'undo new',
+        edit({ action: 'undo_new' }),
+        { ...alone, state: 'new' },
+        'Session B (2027) will no longer be marked as new.',
+      ],
+      [
+        'keep',
+        edit({ action: 'keep' }),
+        { ...linked, check: 'renamed' },
+        'Session B (2027) keeps its link to Session A (2026), and the link is saved.',
+      ],
+      [
+        'placeholder',
+        edit({ action: 'mark_placeholder' }),
+        alone,
+        'Session B (2027) becomes a placeholder: greyed, asks for nothing, and is never a link target.',
+      ],
+      [
+        'duplicate',
+        edit({ action: 'mark_duplicate' }),
+        alone,
+        'Session B (2027) becomes a duplicate: greyed, asks for nothing, and is never a link target.',
+      ],
+      [
+        'clear marker',
+        edit({ action: 'clear_marker' }),
+        { ...alone, marker: 'duplicate', state: 'marker' },
+        'Session B (2027) stops being a duplicate.',
+      ],
+      [
+        'winter season',
+        edit({ action: 'set_season', lineage_season: 2026 }),
+        alone,
+        'Session B, filed under 2027, will count toward 2026 in its lineage (it moves from the 2027 page to the 2026 page).',
+      ],
+    ])('says the change itself above what else moves: %s', (_, request, s, change) => {
+      const moved = 'Session C (2027) will count together with Session B as parts of one session'
+      const plan = {
+        rows: [{}],
+        also_moves: [{ id: '2027:9100050', before: [], after: [], words: moved }],
+        also_reviewed: [],
+        price_moves: [],
+        pairs: [[2026, 2027]],
+      } as unknown as LineagePlanResponse
+      const w = editWords(request, plan, [old, s])
+      expect(w.confirm).toBe('small')
+      setup(w)
+      expect(screen.getByRole('dialog', { name: change }).textContent).toBe(
+        `${change}This also changes:${moved}Cancel${w.verb}`
+      )
     })
 
     it('shows the season setting, the note, the planner’s words and the prices of an unlink, whole', () => {

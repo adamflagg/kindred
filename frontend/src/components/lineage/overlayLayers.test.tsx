@@ -143,7 +143,7 @@ const LAYERS: ReadonlyArray<
     'a small confirm',
     {},
     () => press(screen.getByText('Unlink')),
-    () => screen.queryByRole('dialog', { name: 'This also changes:' }),
+    () => screen.queryByRole('dialog', { name: 'Session B (2027) will no longer be linked.' }),
   ],
   [
     'a strong confirm',
@@ -218,7 +218,9 @@ describe('over the drawer', () => {
     fireEvent.click(screen.getByText('2026, the winter before'))
     press(screen.getByRole('button', { name: 'Count it toward 2026' }))
     expect(sent).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('dialog', { name: 'This also changes:' })).toHaveStyle({
+    expect(
+      screen.getByRole('dialog', { name: 'Session B (2027) will no longer be linked.' })
+    ).toHaveStyle({
       left: '310px',
     })
   })
@@ -251,7 +253,9 @@ describe('over the drawer', () => {
     place('More', 300)
     ask()
     expect(sent).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('dialog', { name: 'This also changes:' })).toHaveStyle({
+    expect(
+      screen.getByRole('dialog', { name: 'Session B (2027) will no longer be linked.' })
+    ).toHaveStyle({
       left: `${at + 10}px`,
     })
   })

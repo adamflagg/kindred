@@ -68,7 +68,7 @@ const PILL =
 const SUB =
   'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200'
 const RAISED =
-  'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors sm:flex-none sm:px-5 sm:text-base'
+  'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors sm:flex-none sm:px-3.5'
 const ON_BAND =
   'inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors'
 const ON_BAND_ICON =
@@ -151,7 +151,7 @@ const ICON_SIZE: Partial<Record<PageTabLook, string>> = {
   pill: 'h-4 w-4',
   'pill-session': 'h-4 w-4',
   sub: 'h-3.5 w-3.5',
-  raised: 'h-4 w-4 sm:h-5 sm:w-5',
+  raised: 'h-4 w-4',
   'on-band': 'h-4 w-4',
   'on-band-icon': 'h-4 w-4',
   'underline-filled': 'h-4 w-4',
