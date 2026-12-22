@@ -56,6 +56,11 @@ export function seasonIndex(
 export interface ShownSession {
   segment: string
   session: NamedSession
+  /**
+   * The session the user went to themselves. A flip can show another one for it (3a's parent), and
+   * the next flip starts from the choice, so going back returns to 3a.
+   */
+  chosen: NamedSession
 }
 
 export type SessionResolution =
@@ -98,6 +103,18 @@ export const SUMMER_ADDRESSES: AddressBook = {
     const address = sessionNameToUrl(session.name)
     return address === segment ? null : address
   },
+}
+
+/**
+ * Summer pages beside the board (Compare, the post-check popout): the board's addresses, but one that
+ * already opens the session stays, as links to these pages have always worked.
+ */
+export const SUMMER_PAGE_ADDRESSES: AddressBook = {
+  ...SUMMER_ADDRESSES,
+  rewrite: (segment, session, sessions) =>
+    SUMMER_ADDRESSES.read(sessions, segment)?.cm_id === session.cm_id
+      ? null
+      : SUMMER_ADDRESSES.rewrite(segment, session, sessions),
 }
 
 const addressable = (session: NamedSession) => ({
@@ -166,6 +183,20 @@ function parentCounterpart(source: NamedSession, target: Target): NamedSession |
   return ownCounterpart(parent, target) ?? target.sessions.find((s) => s.name === parent.name)
 }
 
+/** The flip's rules in order; `direct` is what the unchanged address itself opens here. */
+function flipTo(
+  source: NamedSession,
+  target: Target,
+  direct?: NamedSession
+): NamedSession | undefined {
+  return (
+    ownCounterpart(source, target) ??
+    direct ??
+    target.sessions.find((s) => s.name === source.name) ??
+    parentCounterpart(source, target)
+  )
+}
+
 /** Nothing to open: named, unless the season does hold the session and this page only skips it. */
 function nothing(source: NamedSession, target: Target): SessionResolution {
   return ownIds(source, target).length > 0
@@ -218,13 +249,13 @@ export function resolveSession({
   shown: ShownSession | null
 }): SessionResolution {
   const direct = book.read(sessions, segment)
-  const flipped = shown?.segment === segment ? shown.session : null
+  const flipped = shown?.segment === segment ? shown : null
 
-  if (flipped?.year === year) {
-    const same = sessions.find((s) => s.cm_id === flipped.cm_id)
+  for (const known of flipped ? [flipped.session, flipped.chosen] : []) {
+    const same = known.year === year && sessions.find((s) => s.cm_id === known.cm_id)
     if (same) return { status: 'found', session: same }
   }
-  const isFlip = flipped !== null && flipped.year !== year
+  const isFlip = flipped !== null && flipped.session.year !== year
   if (direct && !isFlip) return { status: 'found', session: direct }
 
   if (index === 'loading') return { status: 'loading' }
@@ -234,8 +265,10 @@ export function resolveSession({
 
   const target: Target = { year, sessions, index }
   if (isFlip) {
-    const session = ownCounterpart(flipped, target) ?? direct ?? parentCounterpart(flipped, target)
-    return session ? { status: 'found', session } : nothing(flipped, target)
+    const { session: last, chosen } = flipped
+    const moved = chosen.year !== last.year || chosen.cm_id !== last.cm_id
+    const session = (moved && flipTo(chosen, target)) || flipTo(last, target, direct)
+    return session ? { status: 'found', session } : nothing(chosen, target)
   }
 
   const sources = sessionsAt(segment, book, target)
@@ -256,8 +289,8 @@ export function counterpartInSeason(
   sessions: readonly NamedSession[],
   index: SeasonIndexState
 ): NamedSession | undefined {
-  const sameName = sessions.find((s) => s.name === source.name)
-  if (index === 'loading' || index === 'failed') return sameName
-  const target: Target = { year, sessions, index }
-  return ownCounterpart(source, target) ?? sameName ?? parentCounterpart(source, target)
+  if (index === 'loading' || index === 'failed') {
+    return sessions.find((s) => s.name === source.name)
+  }
+  return flipTo(source, { year, sessions, index })
 }

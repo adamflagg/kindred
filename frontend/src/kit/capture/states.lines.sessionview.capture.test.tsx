@@ -15,6 +15,7 @@ interface Hierarchy {
   agSessions: unknown[]
   showAgArea: boolean
   selectedSession: string | null
+  missing?: { status: string } | null
 }
 const hier = vi.hoisted((): { value: Hierarchy } => ({
   value: {
@@ -104,7 +105,11 @@ describe('state capture: session view lines', () => {
     )
   })
   it('SessionView session not found', () => {
-    hier.value = { ...hier.value, allSessionsForLookup: [{ cm_id: 1 }] }
+    hier.value = {
+      ...hier.value,
+      allSessionsForLookup: [{ cm_id: 1 }],
+      missing: { status: 'unknown' },
+    }
     view('/summer/session/2/bunks')
     expectFixture(
       'state',

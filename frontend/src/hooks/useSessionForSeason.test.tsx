@@ -19,7 +19,12 @@ const SESSIONS = [
   { year: 2025, cm_id: 1003, name: 'Session 2b', session_type: 'main', parent_id: 0 },
   { year: 2025, cm_id: 1002, name: 'Session 2', session_type: 'main', parent_id: 0 },
   { year: 2026, cm_id: 1002, name: 'Session 2', session_type: 'main', parent_id: 0 },
+  { year: 2026, cm_id: 1005, name: 'Session 3a', session_type: 'embedded', parent_id: 1004 },
+  { year: 2026, cm_id: 1004, name: 'Session 3', session_type: 'main', parent_id: 0 },
   { year: 2027, cm_id: 1003, name: 'Taste of Camp', session_type: 'main', parent_id: 0 },
+  { year: 2027, cm_id: 1004, name: 'Session 3', session_type: 'main', parent_id: 0 },
+  { year: 2027, cm_id: 1006, name: 'Session 4', session_type: 'main', parent_id: 0 },
+  { year: 2026, cm_id: 1006, name: 'Session 4', session_type: 'main', parent_id: 0 },
 ]
 const ENTRIES = SESSIONS.map((s) => ({
   year: s.year,
@@ -85,6 +90,43 @@ describe('useSessionForSeason', () => {
     expect(result.current.rewriteTo).toBeNull()
     rerender({ segment: '2b', year: 2027 })
     expect(result.current.session?.name).toBe('Taste of Camp')
+  })
+
+  /** Follows the page's own rewrites, as the callers do. */
+  async function openPart() {
+    const { result, rerender } = open('3a', 2026)
+    await waitFor(() => {
+      expect(result.current.session?.name).toBe('Session 3a')
+    })
+    rerender({ segment: '3a', year: 2027 })
+    await waitFor(() => {
+      expect(result.current.session?.name).toBe('Session 3')
+    })
+    expect(result.current.rewriteTo).toBe('3')
+    rerender({ segment: '3', year: 2027 })
+    expect(result.current.session?.name).toBe('Session 3')
+    expect(result.current.rewriteTo).toBeNull()
+    return { result, rerender }
+  }
+
+  it('goes back to the part the user chose, not the parent it opened meanwhile', async () => {
+    const { result, rerender } = await openPart()
+    rerender({ segment: '3', year: 2026 })
+    expect(result.current.session?.name).toBe('Session 3a')
+    expect(result.current.rewriteTo).toBe('3a')
+    rerender({ segment: '3a', year: 2026 })
+    expect(result.current.session?.name).toBe('Session 3a')
+    expect(result.current.rewriteTo).toBeNull()
+  })
+
+  it('forgets that part once the user picks a session themselves', async () => {
+    const { result, rerender } = await openPart()
+    rerender({ segment: '4', year: 2027 })
+    expect(result.current.session?.name).toBe('Session 4')
+    rerender({ segment: '3', year: 2027 })
+    rerender({ segment: '3', year: 2026 })
+    expect(result.current.session?.name).toBe('Session 3')
+    expect(result.current.rewriteTo).toBeNull()
   })
 
   it.each(['lineages', 'sessions'] as const)(

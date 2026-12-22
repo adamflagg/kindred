@@ -50,7 +50,7 @@ import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { filterToEnrolled } from '../utils/enrollment'
 import { keepSeason } from '../utils/programUrls'
-import { SUMMER_ADDRESSES } from '../utils/sessionForSeason'
+import { SUMMER_PAGE_ADDRESSES } from '../utils/sessionForSeason'
 import { useSessionForSeason } from '../hooks/useSessionForSeason'
 import { SessionMissing } from '../components/SessionMissing'
 import {
@@ -344,7 +344,7 @@ export default function ScenarioComparisonPage() {
     segment: sessionUrlSegment,
     year: currentYear,
     sessions: allSessions,
-    book: SUMMER_ADDRESSES,
+    book: SUMMER_PAGE_ADDRESSES,
   })
   const session = (opened && allSessions?.find((s) => s.cm_id === opened.cm_id)) ?? null
   const navigate = useNavigate()

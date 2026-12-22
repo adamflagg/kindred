@@ -11,9 +11,9 @@ import { useCurrentYear } from '../../hooks/useCurrentYear'
 import { queryKeys } from '../../utils/queryKeys'
 import type { PreCheckCacheValue } from '../../services/solver'
 import { pb } from '../../lib/pocketbase'
-import { SUMMER_ADDRESSES } from '../../utils/sessionForSeason'
+import { SUMMER_PAGE_ADDRESSES } from '../../utils/sessionForSeason'
 import { useSessionForSeason } from '../../hooks/useSessionForSeason'
-import { noSessionLine } from '../../components/SessionMissing'
+import { noSessionLine } from '../../utils/noSessionLine'
 import type { Session } from '../../types/app-types'
 import { RequirePermission } from '../../components/RequirePermission'
 import { Permission } from '../../constants/permissions'
@@ -101,7 +101,7 @@ function PostCheckPopoutPage() {
     segment: sessionIdSegment,
     year,
     sessions: allSessions,
-    book: SUMMER_ADDRESSES,
+    book: SUMMER_PAGE_ADDRESSES,
   })
   const navigate = useNavigate()
   const { search } = useLocation()

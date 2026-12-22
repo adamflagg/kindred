@@ -4,7 +4,9 @@
  *
  * The memory is the last session really shown, with its address. While the address stays the same a
  * change of season is a flip from that session, so a season with nothing for it does not lose it:
- * 2026 → 2025 (none) → 2024 still follows the 2026 session.
+ * 2026 → 2025 (none) → 2024 still follows the 2026 session. It also keeps the session the user chose:
+ * 3a opens Session 3 where there is no 3a, and flipping back returns to 3a. Going to any other
+ * address is a new choice.
  *
  * The caller navigates (replace) to `rewriteTo`, keeping its own tab and query, so a reload or a
  * copied link names what is on screen.
@@ -46,7 +48,8 @@ export function useSessionForSeason({
   book: AddressBook
 }): SessionForSeason {
   const { index, error, retry } = useSeasonIndex()
-  const [shown, setShown] = useState<ShownSession | null>(null)
+  // `rewriteTo` is the address this hook asked for: arriving there is not the user's own choice.
+  const [shown, setShown] = useState<(ShownSession & { rewriteTo: string | null }) | null>(null)
 
   if (segment === undefined || sessions === undefined || year <= 0) {
     return { session: undefined, rewriteTo: null, missing: { status: 'loading' } }
@@ -59,7 +62,15 @@ export function useSessionForSeason({
     session_type: s.session_type,
     parent_id: s.parent_id,
   }))
-  const got = resolveSession({ segment, year, sessions: listed, index, book, shown })
+  const same = shown && (shown.segment === segment || shown.rewriteTo === segment) ? shown : null
+  const got = resolveSession({
+    segment,
+    year,
+    sessions: listed,
+    index,
+    book,
+    shown: same && { ...same, segment },
+  })
 
   if (got.status !== 'found') {
     const missing: MissingSession =
@@ -71,12 +82,14 @@ export function useSessionForSeason({
 
   // Adjusted during render (react.dev, "storing information from previous renders").
   const { session } = got
+  const rewriteTo = book.rewrite(segment, session, listed)
   if (
     shown?.segment !== segment ||
     shown.session.year !== year ||
-    shown.session.cm_id !== session.cm_id
+    shown.session.cm_id !== session.cm_id ||
+    shown.rewriteTo !== rewriteTo
   ) {
-    setShown({ segment, session })
+    setShown({ segment, session, chosen: same?.chosen ?? session, rewriteTo })
   }
-  return { session, rewriteTo: book.rewrite(segment, session, listed), missing: null }
+  return { session, rewriteTo, missing: null }
 }

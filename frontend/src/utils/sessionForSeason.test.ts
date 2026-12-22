@@ -7,6 +7,7 @@ import { lineageMap, type LineageSpec } from '../test/lineageFixtures'
 import {
   counterpartInSeason,
   SUMMER_ADDRESSES,
+  SUMMER_PAGE_ADDRESSES,
   WEEKEND_ADDRESSES,
   resolveSession,
   seasonIndex,
@@ -126,19 +127,25 @@ function opens(
   {
     rows = ROWS,
     from,
+    chosen,
     index = indexOf(rows),
     book = SUMMER_ADDRESSES,
     listed,
   }: {
     rows?: readonly Row[]
     from?: { year: number; name: string }
+    /** What the user picked, when a flip has since opened `from` for it. */
+    chosen?: { year: number; name: string }
     index?: SeasonIndexState
     book?: AddressBook
     listed?: NamedSession[]
   } = {}
 ) {
   const shownRow = from && rows.find((r) => r.year === from.year && r.name === from.name)
-  const shown: ShownSession | null = shownRow ? { segment, session: named(shownRow) } : null
+  const chosenRow = chosen && rows.find((r) => r.year === chosen.year && r.name === chosen.name)
+  const shown: ShownSession | null = shownRow
+    ? { segment, session: named(shownRow), chosen: named(chosenRow ?? shownRow) }
+    : null
   const got = resolveSession({
     segment,
     year,
@@ -220,6 +227,29 @@ describe('changing the season (a flip)', () => {
     const rows = ROWS.filter((r) => !(r.year === 2027 && r.name === 'Session 3'))
     expect(opens('3a', 2027, { rows, from: { year: 2026, name: 'Session 3a' } })).toBe(
       'none: Session 3a 2026'
+    )
+  })
+
+  it('follows what the user chose, not what a flip opened for it meanwhile', () => {
+    const chosen = { year: 2026, name: 'Session 3a' }
+    const from = { year: 2027, name: 'Session 3' }
+    expect(opens('3', 2026, { from, chosen })).toBe('Session 3a')
+    expect(opens('3', 2026, { from, chosen, index: 'failed' })).toBe('Session 3a')
+    expect(opens('3', 2025, { from, chosen })).toBe('Session 3')
+    const older: Row = { year: 2024, id: 1005, name: 'Session 3a', type: 'embedded' }
+    const rows = [...ROWS, older, { year: 2024, id: 1004, name: 'Session 3' }]
+    expect(opens('3', 2024, { rows, from, chosen })).toBe('Session 3a')
+  })
+
+  it('follows the session on screen where the chosen one does not reach', () => {
+    const rows: Row[] = [
+      { year: 2021, id: 1050, name: 'Session 2b' },
+      { year: 2022, id: 1051, name: 'Session 2b', key: 'SHORT' },
+      { year: 2023, id: 1052, name: 'Taste of Camp 2', key: 'SHORT' },
+    ]
+    const from = { year: 2022, name: 'Session 2b' }
+    expect(opens('2b', 2023, { rows, from, chosen: { year: 2021, name: 'Session 2b' } })).toBe(
+      'Taste of Camp 2'
     )
   })
 
@@ -379,6 +409,15 @@ describe('the address a page should show', () => {
     expect(SUMMER_ADDRESSES.rewrite('taste-of-camp', taste, sessions)).toBe('taste')
     expect(SUMMER_ADDRESSES.rewrite('1001', taste, sessions)).toBe('taste')
     expect(SUMMER_ADDRESSES.rewrite('taste', taste, sessions)).toBeNull()
+  })
+
+  it('Compare and the popout: an address that already opens the session is left alone', () => {
+    const sessions = listOf(ROWS, 2027)
+    const [taste] = sessions
+    if (!taste) throw new Error('fixture')
+    expect(SUMMER_PAGE_ADDRESSES.rewrite('1001', taste, sessions)).toBeNull()
+    expect(SUMMER_PAGE_ADDRESSES.rewrite('taste-of-camp', taste, sessions)).toBeNull()
+    expect(SUMMER_PAGE_ADDRESSES.rewrite('taste-1', taste, sessions)).toBe('taste')
   })
 
   it('weekends: an address that already opens the weekend is left alone', () => {

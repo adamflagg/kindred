@@ -10,23 +10,8 @@ import { LoadError } from '../kit/QueryGuard'
 import { EmptyPanel, StateLine } from '../kit/States'
 import { KIT_BTN, KIT_BTN2 } from '../kit/tokens'
 import { getProgramHomeUrl, keepSeason } from '../utils/programUrls'
-import { sessionName } from '../utils/sessionName'
+import { noSessionLine } from '../utils/noSessionLine'
 import type { NamedSession } from '../utils/sessionForSeason'
-
-function displayName(session: NamedSession, program: 'summer' | 'weekend'): string {
-  return program === 'weekend'
-    ? sessionName(session.name, session.session_type, 'identity')
-    : session.name
-}
-
-/** "Session 3a has no 2027 session". */
-export function noSessionLine(
-  from: NamedSession,
-  season: number,
-  program: 'summer' | 'weekend'
-): string {
-  return `${displayName(from, program)} has no ${String(season)} session`
-}
 
 function NoSessionThisSeason({
   from,
