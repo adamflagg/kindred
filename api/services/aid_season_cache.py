@@ -150,7 +150,8 @@ class AidSeasonCache:
             hit = self._entries.get(key)
             if hit is not None:
                 if self._now() - hit[0] <= self.ttl_seconds:
-                    return hit[1]  # type: ignore[no-any-return]
+                    cached: V = hit[1]
+                    return cached
                 del self._entries[key]
             task = self._inflight.get(key)
             # A task from another event loop (a finished pytest loop) can never complete here.
