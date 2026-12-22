@@ -18,10 +18,11 @@ import (raises if a source's rows disagree).
     pipeline-hygiene bug and we want it to fail loudly.
   * `rule == HARD_MNT` is enforced as a hard separation by
     `solver.constraints.staff_separation.add_staff_separation_constraints`
-    (wired into `direct_solver.py`). The single carve-out: if separating the
-    pair would starve a parent-paramount sole-MP bunk_with, the hard constraint
-    yields to that MSO. `parent_paramount` detects MP via the contextual
-    material set (`compute_material_request_ids`).
+    (wired into `direct_solver.py`). The single carve-out: if the enforced
+    separations would block every Material-Parent wish a camper has, the one
+    guarding the camper's first wish in request order yields to that MSO.
+    `parent_paramount` detects MP via the contextual material set
+    (`compute_material_request_ids`).
 """
 
 from __future__ import annotations

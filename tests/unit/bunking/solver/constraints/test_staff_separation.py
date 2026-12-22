@@ -231,17 +231,16 @@ def test_parent_and_staff_nbw_coexist_separation_still_hard():
 
 
 def test_carveout_fires_when_sole_real_mp_is_bunk_with_and_age_pref_suppressed():
-    """#1664: suppressed form age_preference does NOT inflate _possible_mp_count.
+    """#1664: a suppressed form age_preference does not count as an open family wish.
 
     Liam (200) has:
-      - a bunk_request_form bunk_with toward Emma (100)  → material, mp_count = 1
+      - a bunk_request_form bunk_with toward Emma (100)  → material, blocked by the separation
       - a bunk_request_form age_preference               → suppressed by #1664 (real form BW present)
 
-    After migration, _possible_mp_count(ctx, 200) == 1, so the MSO-protection
-    carve-out fires and the staff not_bunk_with yields.
-
-    Before migration (using is_material_parent_request directly), the age_pref
-    would also be counted → mp_count == 2 → no yield.
+    The suppressed age_preference is not in material_request_ids, so the
+    bunk_with is Liam's only family wish. Every wish is blocked, so the staff
+    not_bunk_with yields. If the age_preference still counted, it would be an
+    open wish and nothing would yield.
     """
     from bunking.solver.constraints.staff_separation import add_staff_separation_constraints
 
