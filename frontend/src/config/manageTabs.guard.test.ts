@@ -24,9 +24,11 @@ const appSource = readFileSync(resolve(__dirname, '../App.tsx'), 'utf-8')
 // Config each have a bare index path too (`lodging`, `config`), but that's
 // just a <Navigate> to the parameterized sub-route below — the sub-route is
 // what actually renders content, so it's the one that must carry the guard.
+// The lineage route is written as its constant, `path={LINEAGE_ROUTE}`.
 const ROUTE_PATH: Record<string, string> = {
   geo: 'geo/*',
   registration: 'registration',
+  lineage: '{LINEAGE_ROUTE}',
   sheets: 'sheets',
   lodging: 'lodging/:section',
   sync: 'sync',
@@ -47,12 +49,13 @@ function manageBlock(): string {
 // element nested inside this route's own element (e.g. <PageSkeleton />)
 // would otherwise end the chunk early.
 function routeChunk(block: string, routePath: string): string {
-  const anchor = `path="${routePath}"`
+  const anchor = routePath.startsWith('{') ? `path=${routePath}` : `path="${routePath}"`
   const anchorIndex = block.indexOf(anchor)
   expect(anchorIndex).toBeGreaterThan(-1)
 
-  const nextPathIndex = block.indexOf('path="', anchorIndex + anchor.length)
-  return block.slice(anchorIndex, nextPathIndex === -1 ? undefined : nextPathIndex)
+  const rest = block.slice(anchorIndex + anchor.length)
+  const next = rest.search(/path=["{]/)
+  return anchor + (next === -1 ? rest : rest.slice(0, next))
 }
 
 describe('MANAGE_TABS guard coverage in App.tsx', () => {
@@ -73,5 +76,11 @@ describe('MANAGE_TABS guard coverage in App.tsx', () => {
       expect(chunk).toContain(`<${guard}`)
       expect(chunk).not.toContain(`<${wrongGuard}`)
     })
+  })
+
+  it('keeps a crash of the lineage page inside its own tab', () => {
+    const chunk = routeChunk(block, '{LINEAGE_ROUTE}')
+    expect(chunk).toContain('permission={Permission.REGISTRATION_MANAGE}')
+    expect(chunk).toMatch(/<ErrorBoundary>[\s\S]*<LineagePage \/>[\s\S]*<\/ErrorBoundary>/)
   })
 })

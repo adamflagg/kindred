@@ -60,6 +60,8 @@ describe('invalidateSyncData', () => {
       'jotform',
       // Camperships (spec §10): every aid read refreshes when a sync completes.
       'financial-aid',
+      // The session lineage explorer lists every session CampMinder has.
+      'lineage',
     ]
 
     for (const prefix of requiredPrefixes) {

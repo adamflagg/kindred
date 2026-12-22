@@ -126,6 +126,55 @@ async def test_a_view_as_session_is_one_line_with_its_end() -> None:
     assert 'session_id = "sess-0001"' in collection.full_calls[0]["filter"]
 
 
+class FakeSessions:
+    """`camp_sessions`, answering every query with the same rows."""
+
+    def __init__(self, rows: list[SimpleNamespace]) -> None:
+        self.rows = rows
+        self.calls: list[dict[str, Any]] = []
+
+    def get_full_list(self, batch: int, query_params: dict[str, Any]) -> list[SimpleNamespace]:
+        self.calls.append(query_params)
+        return self.rows
+
+
+async def _names(rows: list[SimpleNamespace], sessions: FakeSessions) -> list[str]:
+    audit = FakeCollection(rows)
+    pb = SimpleNamespace(collection=lambda name: {"admin_audit_log": audit, "camp_sessions": sessions}[name])
+    page = await AdminAuditLogService(pb).list_page(types=[], actor=None, q=None, sign_ins=False, page=1, per_page=10)
+    return [i.target_label for i in page.items]
+
+
+@pytest.mark.asyncio
+async def test_a_lineage_edit_is_given_its_sessions_name() -> None:
+    """The row holds the session's year and id only."""
+    edits = [
+        _row(action="session_lineage", detail={"edit": "link", "subject": {"year": 2027, "cm_id": 9100002}}),
+        _row(action="session_lineage", detail={"edit": "unlink", "subject": {"year": 2026, "cm_id": 9100002}}),
+        _row(action="session_lineage", detail={"edit": "link", "subject": {"year": 2027, "cm_id": 9100009}}),
+        _row(action="session_lineage", detail=None),
+        _row(action="session_lineage", detail={"subject": {"year": "2027 || true", "cm_id": 1}}),
+        _row(action="update", target_label="beds"),
+    ]
+    sessions = FakeSessions(
+        [
+            SimpleNamespace(year=2027, cm_id=9100002, name="Session B"),
+            SimpleNamespace(year=2026, cm_id=9100002, name="Session B Early"),
+        ]
+    )
+    assert await _names(edits, sessions) == ["Session B (2027)", "Session B Early (2026)", "", "", "", "beds"]
+    assert [c["filter"] for c in sessions.calls] == [
+        "(year = 2026 && cm_id = 9100002) || (year = 2027 && cm_id = 9100002) || (year = 2027 && cm_id = 9100009)"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_page_without_lineage_edits_reads_no_sessions() -> None:
+    sessions = FakeSessions([])
+    assert await _names([_row(target_label="beds")], sessions) == ["beds"]
+    assert sessions.calls == []
+
+
 @pytest.mark.asyncio
 async def test_a_stop_from_a_different_actor_does_not_end_the_start() -> None:
     """One admin must not be able to end another admin's preview on screen: a

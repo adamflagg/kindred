@@ -146,6 +146,8 @@ const SYNC_DEPENDENT_PREFIXES = [
   // clawed-back money (D54), and the FA-applications sync brings new families, so every
   // aid read refreshes when a sync completes.
   'financial-aid',
+  // The session lineage explorer lists CampMinder's sessions, so the sessions sync changes it.
+  'lineage',
 ] as const
 
 /**

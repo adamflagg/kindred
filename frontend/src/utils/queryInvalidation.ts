@@ -1,6 +1,15 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { queryKeys } from './queryKeys'
 
+/**
+ * After a session lineage edit or its Undo: everything. A link moves year-over-year numbers in Analytics, on both boards
+ * and in Registration, under many keys, so a list of them would go stale the first time a screen starts to read links.
+ * Staff edit links a few times a year, and a read that is on no open screen waits until it is opened.
+ */
+export function invalidateAfterLineageEdit(qc: QueryClient): void {
+  void qc.invalidateQueries()
+}
+
 /** Invalidate every cache derived from session-scoped bunk requests / assignments. */
 export function invalidateAssignmentDerivedQueries(qc: QueryClient): void {
   void qc.invalidateQueries({ queryKey: queryKeys.socialGraphPrefix() })

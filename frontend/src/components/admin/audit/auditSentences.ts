@@ -152,9 +152,32 @@ function syncSentence(entry: AuditEntry): SentencePart[] {
   return [t('ran the '), b(humanize(route)), t(' sync'), ...forYear, ...tail]
 }
 
+/** What a session lineage edit did, before and after the session's name. The keys are the page's own actions. */
+const LINEAGE_EDIT: Record<string, readonly [string, string]> = {
+  link: ['linked ', ''],
+  unlink: ['unlinked ', ''],
+  new: ['marked ', ' as new'],
+  undo_new: ['took the “new” mark off ', ''],
+  keep: ['kept the link of ', ''],
+  mark_placeholder: ['marked ', ' as a placeholder'],
+  mark_duplicate: ['marked ', ' as a duplicate'],
+  clear_marker: ['cleared the marker on ', ''],
+  set_season: ['changed the season ', ' counts toward'],
+}
+
+function lineageSentence(entry: AuditEntry): SentencePart[] {
+  const d = detailOf(entry)
+  const { year, cm_id } = (d['subject'] ?? {}) as Record<string, unknown>
+  const session = firstText(entry.target_label, `session ${str(cm_id)} (${str(year)})`)
+  const [did, rest] = LINEAGE_EDIT[str(d['edit'])] ?? ['changed the session link of ', '']
+  const undid = d['undo'] === true ? 'undid the change that ' : ''
+  return [t(undid + did), b(session), ...(rest ? [t(rest)] : [])]
+}
+
 function settingsSentence(entry: AuditEntry): SentencePart[] {
   const d = detailOf(entry)
   if (entry.action === 'sync_run') return syncSentence(entry)
+  if (entry.action === 'session_lineage') return lineageSentence(entry)
   if (entry.action === 'roll_forward') {
     return [
       t('rolled the lodging registry forward from '),

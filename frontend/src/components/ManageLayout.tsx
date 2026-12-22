@@ -13,8 +13,8 @@ function ManageLayoutInner() {
   const { hasPermission, isAdmin } = usePermissions()
 
   // No blanket admin check here (§2 of the nav-consolidation plan) — this
-  // layout hosts tabs with mixed access requirements (four permission-gated,
-  // two admin-only), so each tab route guards itself in App.tsx instead
+  // layout hosts tabs with mixed access requirements (some permission-gated,
+  // some admin-only), so each tab route guards itself in App.tsx instead
   // (RequirePermission or AdminRoute). A blanket isAdmin check here would
   // lock every non-admin out of Geo/Sheets/Registration/Lodging too — the
   // exact regression #450 fixed. Do not add one back.

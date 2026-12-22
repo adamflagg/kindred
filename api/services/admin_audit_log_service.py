@@ -3,11 +3,13 @@
 Through FastAPI's superuser client: `admin_audit_log` has all five PocketBase
 rules null, and the router gates every call on `is_admin` first.
 
-Two things the screen needs that the table does not hold directly:
+Three things the screen needs that the table does not hold directly:
 
 * A view-as session is two rows (start, stop) sharing a `session_id`, and the
   screen shows ONE line. Stop rows are filtered out of the page and each start
   row on the page gets `ended` from its stop, so `total` counts lines.
+* A session lineage edit holds its session's year and CampMinder id only, so
+  each one on the page gets the session's name as its `target_label`.
 * `q` searches who did it, the target, collection, record id and changed field
   names -- never the before/after values, which can be long and would surface
   family data in results.
@@ -20,7 +22,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from api.constants.collections import ADMIN_AUDIT_LOG
+from api.constants.collections import ADMIN_AUDIT_LOG, CAMP_SESSIONS
 from api.schemas.admin_audit_log import AuditLogActor, AuditLogActors, AuditLogEntry, AuditLogPage
 from api.utils.pb_filters import pb_escape
 
@@ -29,6 +31,7 @@ SEARCHED_FIELDS: tuple[str, ...] = ("actor_name", "actor_email", "target_label",
 ALL_FILTER_TYPES: tuple[str, ...] = ("access", "roles", "view_as", "settings", "pb_admin")
 SIGN_IN = "sign_in"
 VIEW_AS_STOP = "view_as_stop"
+SESSION_LINEAGE = "session_lineage"
 PAGE_SIZE = 500
 
 
@@ -84,6 +87,17 @@ def to_entry(record: Any) -> AuditLogEntry:
     )
 
 
+def _lineage_subject(item: AuditLogEntry) -> tuple[int, int] | None:
+    """The (year, cm_id) a session lineage edit was made to."""
+    if item.action != SESSION_LINEAGE:
+        return None
+    subject = (item.detail or {}).get("subject")
+    if not isinstance(subject, dict):
+        return None
+    year, cm_id = subject.get("year"), subject.get("cm_id")
+    return (year, cm_id) if isinstance(year, int) and isinstance(cm_id, int) else None
+
+
 class AdminAuditLogService:
     def __init__(self, pb: Any) -> None:
         self.pb = pb
@@ -95,6 +109,7 @@ class AdminAuditLogService:
         result = await asyncio.to_thread(self.pb.collection(ADMIN_AUDIT_LOG).get_list, page, per_page, query)
         items = [to_entry(r) for r in result.items]
         await self._attach_view_as_ends(items)
+        await self._attach_session_names(items)
         return AuditLogPage(items=items, page=page, per_page=per_page, total=result.total_items)
 
     async def _attach_view_as_ends(self, items: list[AuditLogEntry]) -> None:
@@ -117,6 +132,22 @@ class AdminAuditLogService:
         for item in items:
             if item.action == "view_as_start":
                 item.ended = ended.get((item.session_id, item.actor_id))
+
+    async def _attach_session_names(self, items: list[AuditLogEntry]) -> None:
+        subjects = {item.id: subject for item in items if (subject := _lineage_subject(item))}
+        if not subjects:
+            return
+        either = " || ".join(f"(year = {year} && cm_id = {cm_id})" for year, cm_id in sorted(set(subjects.values())))
+        rows = await asyncio.to_thread(
+            self.pb.collection(CAMP_SESSIONS).get_full_list,
+            batch=PAGE_SIZE,
+            query_params={"filter": either, "fields": "year,cm_id,name"},
+        )
+        names = {(int(row.year), int(row.cm_id)): row.name for row in rows}
+        for item in items:
+            subject = subjects.get(item.id)
+            if subject and names.get(subject):
+                item.target_label = f"{names[subject]} ({subject[0]})"
 
     async def list_actors(self) -> AuditLogActors:
         rows = await asyncio.to_thread(

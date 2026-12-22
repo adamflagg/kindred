@@ -74,9 +74,14 @@ describe('ManageLayout', () => {
     // Should have tab links
     expect(screen.getByRole('link', { name: /Geo Data/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Registration/i })).toBeTruthy()
+    // The same permission opens both.
+    expect(screen.getByRole('link', { name: 'Session Lineage' })).toHaveAttribute(
+      'href',
+      '/manage/lineage'
+    )
   })
 
-  it('shows all six tabs for admin users regardless of permissions', () => {
+  it('shows all eight tabs for admin users regardless of permissions', () => {
     mockIsAdmin = true
     mockHasPermission.mockReturnValue(false) // no individual permissions
     render(
@@ -94,7 +99,7 @@ describe('ManageLayout', () => {
       </MemoryRouter>
     )
     // Admin sees all tabs even without individual permissions — including the
-    // two admin-only ones, which is why kind: 'admin' resolves against isAdmin
+    // admin-only ones, which is why kind: 'admin' resolves against isAdmin
     // directly rather than a permission codename.
     expect(screen.getByRole('link', { name: /Geo Data/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Registration/i })).toBeTruthy()
@@ -102,6 +107,9 @@ describe('ManageLayout', () => {
     expect(screen.getByRole('link', { name: /Family Camp Lodging/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Sync Operations/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Configuration/i })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Session Lineage' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Audit Log' })).toBeTruthy()
+    expect(screen.getAllByRole('link')).toHaveLength(8)
   })
 
   it('shows exactly the tabs a non-admin has permission for, and no admin tabs', () => {
@@ -125,6 +133,7 @@ describe('ManageLayout', () => {
     expect(screen.getByRole('link', { name: /Geo Data/i })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Sheets/i })).toBeTruthy()
     expect(screen.queryByRole('link', { name: /Registration/i })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Session Lineage' })).toBeNull()
     expect(screen.queryByRole('link', { name: /Family Camp Lodging/i })).toBeNull()
     expect(screen.queryByRole('link', { name: /Sync Operations/i })).toBeNull()
     expect(screen.queryByRole('link', { name: /Configuration/i })).toBeNull()

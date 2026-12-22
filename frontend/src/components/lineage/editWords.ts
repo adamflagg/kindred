@@ -241,8 +241,8 @@ export function editWords(
   if (strong) {
     const pairs = plan.pairs.map(pairText)
     screens.push(
-      `Retention, Velocity, Today, Forecast and Cancellations: their ${list(pairs)} comparisons`,
-      `The solver and Check Bunking: the prior-year read for ${list(plan.pairs.map(([, b]) => b))}`
+      `Overview, Day 1, Velocity, Today, Forecast, Cancellations, Waitlist and Retention: their ${list(pairs)} comparisons`,
+      `The solver, Check Bunking and the weekend boards: what they read from the season before, for ${list(plan.pairs.map(([, b]) => b))}`
     )
     if (plan.price_moves.length) {
       const years = [

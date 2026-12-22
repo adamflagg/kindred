@@ -89,6 +89,11 @@
       "label": "Manage › Config",
       "path": "/manage/config/*"
     },
+    "manage.lineage": {
+      "area": "manage",
+      "label": "Manage › Session Lineage",
+      "path": "/manage/lineage"
+    },
     "manage.lodging": {
       "area": "manage",
       "label": "Manage › Family Camp Lodging",
@@ -281,6 +286,10 @@
         {
           "name": "Manage › Registration",
           "path": "/manage/registration"
+        },
+        {
+          "name": "Manage › Session Lineage",
+          "path": "/manage/lineage"
         }
       ],
       "short": "Registration settings"

@@ -20,7 +20,7 @@ contains **no real ids, session names or counts**.
 ## The database is the master copy
 
 The links are staff data. They live in the `session_lineages` table, are changed
-through the edit route (see [The lineage API](#the-lineage-api)), and are kept by
+on [Manage › Session Lineage](#the-page), and are kept by
 database backups like everything else staff enter. Nothing overwrites them at
 boot, so restarting, deploying or rolling back a release leaves them as they are.
 A rollback to a build from before this change is the exception: that build makes
@@ -260,9 +260,33 @@ No other cache scoped by table is cleared. `POST
 /api/metrics/cache/invalidate?sync_type=session_lineages` does the same by hand,
 for an edit whose reply says `cache_cleared: false`.
 
+## The page
+
+Manage › Session Lineage (`frontend/src/components/lineage/`, `registration.manage`)
+shows each season beside the one before it, with a line between linked sessions and
+a list of those still to link. `hooks/lineage/useLineageEdit.ts` saves an edit: it
+plans, asks first when an older pair of seasons or another session is touched, saves,
+and offers Undo for five seconds. Only `hooks/lineage/` may call the save.
+
+A link never changes how many people a season had. It changes which earlier session a
+number is compared with, and which sessions share one row:
+
+| Edit | What moves |
+|---|---|
+| Link, Change link | The session is compared with the linked one, where it read as new or was compared with another. A session linked there before may lose its comparison; the page says so first. |
+| New this year, Not the same session, Unlink | The session has nothing to compare with and reads as new; last season's reads as gone. |
+| Keep the link | Nothing. It stores the link already in use. |
+| Two sessions linked to one | They count as parts of one program: one row, each person once, and a move between the parts is no cancellation. A by-session row can move within a season too. |
+| Mark placeholder, Mark duplicate | The session is compared with nothing and leaves that year's price table. |
+| Count it toward the season before | It is compared one season earlier. |
+
+After a save the page invalidates every browser query, because those numbers are read
+under many keys. When the reply says `cache_cleared: false` it first asks the API to
+clear its cache itself.
+
 ## The lineage API
 
-All three need `registration.manage`. No screen calls them yet.
+All three need `registration.manage`. Manage › Session Lineage calls them.
 
 **Read and plan** (`api/routers/session_lineages.py`).
 `GET /api/session-lineages/explorer` serves every session from 2022 on with its link, its state (`linked`, `to_link`,
@@ -321,8 +345,8 @@ out of the build context. It reaches only a development checkout, where
 `scripts/setup/setup-local-config.sh` and `scripts/worktree/new.sh` symlink it
 into `./config/`.
 
-A brand-new installation starts with an empty table. Link its sessions through
-the API, or restore a database backup.
+A brand-new installation starts with an empty table. Link its sessions on
+Manage › Session Lineage, or restore a database backup.
 
 ## Synthetic data
 
@@ -333,20 +357,13 @@ any row survives.
 
 ## The yearly routine
 
-In October, after CampMinder creates the next season and the season rolls, a
-maintainer who holds `registration.manage` links the new sessions through the
-plan and save endpoints, until there is a page for it:
+In October, after CampMinder creates the next season and the season rolls, someone
+with `registration.manage` opens Manage › Session Lineage and works down the "To
+link" list: link each session to the one it continues, or say it is new this year.
+The list is done when it is empty. It also holds a linked session whose name
+changed since someone last looked.
 
-1. Read the audit WARNs, or `GET /api/session-lineages/explorer`: its `to_link`
-   sessions, and those with a `check`, need a person.
-2. For each, plan the edit. `POST /api/session-lineages/plan` takes `{action,
-   year, cm_id, target, lineage_season}`; the actions are listed in
-   `bunking/session_lineage_edits.py`. Read `also_moves` before going on: it says
-   what else the edit changes.
-3. If the plan has `rows`, save it with `POST /api/custom/lineage/rows`. If the
-   reply says `cache_cleared: false`, clear the cache by hand (above). Keep the
-   reply: an undo is built from it.
-4. Run `check_session_lineages.py` against a copy of the database.
+A maintainer then runs `check_session_lineages.py` against a copy of the database.
 
 Do not edit the private file: a database with links in it never reads it. A
 mid-season correction takes the same path.

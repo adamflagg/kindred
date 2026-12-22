@@ -37,6 +37,9 @@ describe('resolveHelpKey', () => {
     expect(resolveHelpKey('/aid/requests/intake', '')).toBe('aid.requests.intake')
     expect(resolveHelpKey('/aid/requests', '')).toBe('aid.requests')
   })
+  it('maps Manage › Session Lineage to its own key', () => {
+    expect(resolveHelpKey('/manage/lineage', '')).toBe('manage.lineage')
+  })
   it('maps the camper detail screen to its key', () => {
     expect(resolveHelpKey('/camper/1000001', '')).toBe('people.camper')
   })

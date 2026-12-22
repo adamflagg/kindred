@@ -203,9 +203,11 @@ describe('editWords: how much to ask', () => {
       '2024–2025 is an older pair, not the newest (2026–2027). Staff have already read numbers that compare those seasons, and some may change.'
     )
     expect(w.screens).toEqual([
-      'Retention, Velocity, Today, Forecast and Cancellations: their 2024–2025 and 2026–2027 comparisons',
-      'The solver and Check Bunking: the prior-year read for 2025 and 2027',
+      'Overview, Day 1, Velocity, Today, Forecast, Cancellations, Waitlist and Retention: their 2024–2025 and 2026–2027 comparisons',
+      'The solver, Check Bunking and the weekend boards: what they read from the season before, for 2025 and 2027',
     ])
+    // The dialog draws the part before ": " as the screens' name, so there is only one.
+    for (const line of w.screens) expect(line.split(': ')).toHaveLength(2)
   })
 
   it('names Manage › Registration only when a price moves', () => {

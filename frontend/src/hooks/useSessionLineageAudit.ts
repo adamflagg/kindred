@@ -10,7 +10,7 @@ export type SessionLineageFindingKind =
   | 'unreviewed_inherited_offset'
 
 export interface SessionLineageAudit {
-  /** False when the maintainer's matching list is not loaded at all. */
+  /** False when no session link is stored at all. */
   loaded: boolean
   unreviewed: Array<{ year: number; cm_id: number; name: string; kind: SessionLineageFindingKind }>
   length_changed: Array<{
@@ -26,8 +26,8 @@ export interface SessionLineageAudit {
 /**
  * Admin > Sync's session matching audit (GET /api/custom/lineage/audit): the sessions no one has
  * matched to last year yet. Inherits the app's query defaults; the Sync tab invalidates it when a
- * `sessions` sync finishes (the moment CampMinder can add or rename a session), and the matching
- * list itself only changes on a deploy.
+ * `sessions` sync finishes (the moment CampMinder can add or rename a session), and an edit on
+ * Manage › Session Lineage invalidates every query when it is saved.
  */
 export function useSessionLineageAudit() {
   const { fetchWithAuth, isAuthenticated, isAuthLoading } = useApiWithAuth()
