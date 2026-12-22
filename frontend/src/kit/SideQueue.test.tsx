@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { History, ListTodo } from 'lucide-react'
+import { History, ListTodo, Pencil } from 'lucide-react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { QueueChip, QueueDone, QueueItem, QueuePanel, QueueRail, QueueSection } from './SideQueue'
 
@@ -66,6 +66,21 @@ describe('QueueItem', () => {
     expect(onName).toHaveBeenCalledTimes(1)
   })
 
+  it('puts an icon before the line over its name when it is given one', () => {
+    const { rerender } = render(
+      <QueueItem name="Session A" meta="x" kick="Renamed" onName={vi.fn()}>
+        y
+      </QueueItem>
+    )
+    expect(screen.getByText('Renamed').querySelector('svg')).toBeNull()
+    rerender(
+      <QueueItem name="Session A" meta="x" kick="Renamed" kickIcon={Pencil} onName={vi.fn()}>
+        y
+      </QueueItem>
+    )
+    expect(screen.getByText('Renamed').querySelector('svg.lucide-pencil')).not.toBeNull()
+  })
+
   it('has a grip and a grab hand only when it can be dragged', () => {
     const onPointerDown = vi.fn()
     const { container, rerender } = render(item())
@@ -121,6 +136,29 @@ describe('QueueRail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open the list' }))
     expect(onOpen).toHaveBeenCalledTimes(2)
     expect(screen.getByText('earlier').parentElement).toHaveTextContent('2earlier')
+  })
+
+  it('marks the earlier ones with the icon and the words the page gives, and with neither by default', () => {
+    const { rerender } = render(rail(3, vi.fn()))
+    const earlier = () => screen.getByText('earlier').parentElement
+    expect(earlier()?.querySelector('svg')).toBeNull()
+    expect(earlier()).not.toHaveAttribute('title')
+    rerender(
+      <QueueRail
+        icon={ListTodo}
+        count={3}
+        label="to link"
+        sub="2027"
+        title="3 to link in 2027"
+        maxHeight={500}
+        earlier={2}
+        earlierIcon={History}
+        earlierTitle="2 left over from earlier seasons"
+        onOpen={vi.fn()}
+      />
+    )
+    expect(earlier()?.querySelector('svg.lucide-history')).not.toBeNull()
+    expect(earlier()).toHaveAttribute('title', '2 left over from earlier seasons')
   })
 
   it('leaves a chip its own click', () => {

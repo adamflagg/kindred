@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronLeft, Copy, History, ListTodo, Tent } from 'lucide-react'
+import { AlertTriangle, ChevronLeft, Copy, History, ListTodo, Pencil, Tent } from 'lucide-react'
 import { createElement, useState } from 'react'
 
 import { ChoiceRow } from '../ChoiceRow'
@@ -207,7 +207,7 @@ function ListConfirmSpecimen() {
 function WidePanelSpecimen() {
   const [open, setOpen] = useState(false)
   return (
-    <>
+    <div style={{ position: 'relative', height: 256, overflow: 'hidden' }}>
       <button type="button" onClick={() => setOpen(true)}>
         Open
       </button>
@@ -226,7 +226,7 @@ function WidePanelSpecimen() {
           Body
         </SlideInPanel>
       )}
-    </>
+    </div>
   )
 }
 
@@ -411,6 +411,7 @@ export const entries: KitEntry[] = [
           meta="At Camp, 2027"
           tone="watch"
           kick="Renamed, still linked"
+          kickIcon={Pencil}
           onName={noop}
         >
           Keeps the link to Session C (2026)
@@ -462,6 +463,8 @@ export const entries: KitEntry[] = [
         title="2 to link in 2027"
         maxHeight={420}
         earlier={3}
+        earlierIcon={History}
+        earlierTitle="3 left over from earlier seasons"
         onOpen={noop}
       >
         <QueueChip short="SA" title="Session A, 2027" onOpen={noop} />

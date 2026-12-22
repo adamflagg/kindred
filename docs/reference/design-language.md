@@ -269,6 +269,12 @@ A season older than the prior season N−1 of the configured season N is closed 
 - Captured, provisional (C1): `Card`, `CardHead`, `FoldSection`, `PanelBand`, `PanelFold`, `AlertFold`, `AlertFoldDone` (`kit/CardSurface.tsx`), each exactly as it looked; a card or panel surface is a `Card` (its `surface`, `pad` and `tint` name the look), never a raw `card-lodge`. Popovers, dialogs and state boxes keep their own kit pieces.
 - **A box of white cards that sits on a white card is `Card surface="paper"`** (`KIT_PAPER`, off-white, rule 14); its sticky head repeats `KIT_PAPER` so cards slide under it.
 - **Two columns of cards joined by lines are paired cards** (`kit/PairedCards.tsx`): `PairCard` (`plain`; `attention`, filled amber, asks for something; `watch`, edged amber, asks for a look; `quiet`, greyed, asks for nothing; `lit` while its line is under the pointer), `PairFrame` round several parts of one thing, `PairGhost` for the slim dashed row a line passes through, and `PairTag` for the word on a line (`group`, a split or a merge, is berry). A rename's tag is `neutral`, never blue. The page draws the lines.
+  - `more` puts a "…" button on a `PairCard`'s corner, seen with the pointer on the card and always on a `quiet` one. It sits on the card's own face (`--glow-face`), so an amber card shows no white patch.
+  - `drag` takes what the drag library listens with, and `lifted` dims the card being dragged. `drop` marks what may take it: `open` is a dashed green outline, and `over`, where a drop would land, is a green face with a solid one. A press on a card's own button never starts a drag. `DragTag` (`kit/DragTag.tsx`) follows the pointer with the card's name and what a drop would do, amber until something takes it, then green.
+- **What is left to do beside the page it belongs to is a side queue** (`kit/SideQueue.tsx`), never a banner over the page.
+  - `QueuePanel` has a title, a count that pops when it changes, and a fold button. `QueueItem` is `attention` (amber edge, asks for something), `watch` (dashed, asks for a look, with a `kick` line saying why, and its `kickIcon`) or `quiet` (grey). It has a grip only when it can be dragged, and a `hint` when staff may wonder why it cannot.
+  - `QueueSection` is a second, quiet list under the first. `QueueDone` replaces a list with nothing left.
+  - Folded, it is `QueueRail`: 56px, one `QueueChip` of two letters per item, and how many wait from `earlier` with their own `earlierIcon` and `earlierTitle`; a click anywhere opens it. The page decides what is on the list and when it is open.
 
 ## 14. Sessions and programs
 
@@ -362,6 +368,12 @@ A season older than the prior season N−1 of the configured season N is closed 
 ## Overlays (dialogs, popovers, toasts, drawers)
 
 - Captured, provisional (C1): `DialogFrame` (`kit/DialogFrame.tsx`); `PopoverCard`, `MenuPanel`, `menuItemClass`, `menuDividerClass`, `ConfirmPopover`, `CursorCard`, `HoverTip`, `HelpMarkTip`, `TipCard`, `DarkTipCard`; `toast` (`kit/toast.ts`), `KitToaster`, `askConfirm` (`kit/confirm.ts`); `SlideInPanel` (`scrim` draws a visible scrim whose click closes it; off by default), `SlideOverFrame`, `AsideDrawer`, `PullTabDrawer`, `SideSheet`, `SideSheetTitle`. Each keeps the frame it had; what sits inside stays with its own family. **A change that can be taken back shows `showUndoToast`** (`kit/undoToast.tsx`): one fixed toast id so a newer one replaces the older, 5 seconds by default, and an Undo button that disables itself on its first click and takes the toast down. New code uses `Modal` for a dialog and `Tooltip` for a hover tip, sends toasts through `kit/toast` and confirms through `askConfirm` (the `toastImport` and `windowConfirm` ratchets hold direct imports and native confirm boxes at today's count), and draws any other overlay with these exports until C2 settles final pieces.
+- **A dialog that opens with a sentence under its title uses `DialogHead`** (`kit/DialogHead.tsx`) as the `Modal`'s `header`: a sans title, the sentence, and an optional tinted icon (`warn` amber before something that matters, `note` sky).
+- **Picking one match from many is a match list** (`kit/MatchList.tsx`): `MatchSearch` (36px, full width), `MatchHead` per section, and a `MatchRow` each, with why it fits in words and how well as a meter. A row says "Best match" or "Current link" in a tag; `active` is the row the arrow keys are on. The dialog owns the keys and the order.
+- **A few answers that each need explaining are `ChoiceRow`s** (`kit/ChoiceRow.tsx`): a radio in a box, all of it clickable, with a `tag` on the one that is so now.
+- **A menu whose items need a line of explaining uses `MenuRow`** (`kit/MenuRow.tsx`) in a `PopoverCard`, with a tick (`on`) when it is already so. A menu under a button at the end of its row opens `below-end` (`useAnchoredOverlay`), right edges in line.
+- **`ConfirmPopover` lists what else changes** with `items`, one line each, in a 300px card; without them it stays 220px.
+- **`SlideInPanel`** takes a `kicker`, a small line above the title for what kind of thing it is, and `wide` (460px instead of 416px) for a body with a row of buttons or a timeline.
 
 ---
 

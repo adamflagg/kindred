@@ -32,8 +32,8 @@ const TAG = 'flex-none rounded-full px-[7px] text-[10.5px] leading-4 font-bold'
 const ROW =
   'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_64px] items-center gap-x-3 gap-y-px rounded-xl border px-2.5 py-2 text-left disabled:cursor-not-allowed disabled:opacity-50'
 const ROW_REST =
-  'border-transparent hover:border-forest-200 hover:bg-forest-50 dark:hover:border-forest-800 dark:hover:bg-forest-900/30'
-const ROW_ACTIVE = 'border-forest-200 bg-forest-50 dark:border-forest-700 dark:bg-forest-900/40'
+  'border-transparent hover:border-forest-200 hover:bg-forest-50 dark:hover:border-forest-700 dark:hover:bg-forest-900/30'
+const ROW_ACTIVE = 'border-forest-200 bg-forest-50 dark:border-forest-500 dark:bg-forest-700/40'
 
 export function MatchRow({
   title,
@@ -79,7 +79,7 @@ export function MatchRow({
           </span>
         )}
         {current && (
-          <span className={`${TAG} bg-bark-100 text-bark-600 dark:bg-bark-800 dark:text-bark-300`}>
+          <span className={`${TAG} bg-bark-100 text-bark-600 dark:bg-muted dark:text-bark-300`}>
             {current}
           </span>
         )}

@@ -42,7 +42,7 @@ const LIT_EDGE = '[--glow-edge:var(--color-forest-400)]'
 /** While another card is dragged: `open` may take it, and `over` is the one a drop would land on. */
 export type PairCardDrop = 'open' | 'over'
 const DROP: Readonly<Record<PairCardDrop, string>> = {
-  open: 'outline-[1.5px] outline-offset-2 outline-dashed outline-forest-400/60 dark:outline-forest-500/70',
+  open: 'outline-[1.5px] outline-offset-2 outline-dashed outline-forest-400/60 dark:outline-forest-400/70',
   over: 'outline-[1.5px] outline-offset-2 outline-solid outline-forest-500 dark:outline-forest-400',
 }
 const OVER_FACE =
@@ -175,7 +175,7 @@ export function PairCard({
           type="button"
           aria-label="More"
           title={more.title}
-          className={`${MORE} ${more.open ? 'bg-muted' : tone === 'quiet' ? 'opacity-60 group-hover/pair:opacity-100' : 'bg-card opacity-0 group-hover/pair:opacity-100'}`}
+          className={`${MORE} ${more.open ? 'bg-muted' : tone === 'quiet' ? 'opacity-60 group-hover/pair:opacity-100' : 'bg-[var(--glow-face,var(--color-card))] opacity-0 group-hover/pair:opacity-100'}`}
           onPointerDown={ownPress}
           onClick={(e) => more.onClick(e.currentTarget)}
         >

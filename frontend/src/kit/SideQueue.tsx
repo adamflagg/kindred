@@ -121,7 +121,7 @@ export function QueueSection({
 /** In place of the list when nothing is left. */
 export function QueueDone({ children }: { readonly children: ReactNode }) {
   return (
-    <div className="bg-forest-50 border-forest-200 text-forest-700 dark:bg-forest-900/30 dark:border-forest-800 dark:text-forest-200 mt-2.5 flex items-center gap-2.5 rounded-xl border p-[11px] text-[13px] leading-snug font-semibold">
+    <div className="bg-forest-50 border-forest-200 text-forest-700 dark:bg-forest-900/30 dark:border-forest-700 dark:text-forest-200 mt-2.5 flex items-center gap-2.5 rounded-xl border p-[11px] text-[13px] leading-snug font-semibold">
       <span className={`${TICK} h-[26px] w-[26px]`}>
         <Check className="h-[15px] w-[15px]" />
       </span>
@@ -139,7 +139,7 @@ const AMBER_EDGE =
 const ITEM_TONE: Readonly<Record<QueueTone, string>> = {
   attention: AMBER_EDGE,
   watch: `${AMBER_EDGE} border-dashed`,
-  quiet: 'border-bark-200 dark:border-bark-700',
+  quiet: 'border-bark-200 dark:border-border',
 }
 const ITEM_GRAB =
   'cursor-grab transition-[border-color,box-shadow] duration-150 hover:border-amber-500 hover:ring-[3px] hover:ring-amber-500/20 dark:hover:border-amber-600 dark:hover:ring-amber-500/25'
@@ -149,6 +149,7 @@ export function QueueItem({
   name,
   meta,
   kick,
+  kickIcon: KickIcon,
   tone = 'attention',
   actions,
   hint,
@@ -163,6 +164,8 @@ export function QueueItem({
   readonly meta: string
   /** A small amber line over the name. */
   readonly kick?: string
+  /** Before that line. */
+  readonly kickIcon?: LucideIcon
   readonly tone?: QueueTone
   readonly actions?: ReactNode
   /** Why it cannot be dragged. */
@@ -190,7 +193,8 @@ export function QueueItem({
       </span>
       <div className="min-w-0 flex-1">
         {kick && (
-          <div className="text-[11px] leading-4 font-bold text-amber-700 dark:text-amber-300">
+          <div className="flex items-center gap-1 text-[11px] leading-4 font-bold text-amber-700 dark:text-amber-300">
+            {KickIcon && <KickIcon className="h-3 w-3 flex-none" />}
             {kick}
           </div>
         )}
@@ -213,7 +217,7 @@ export function QueueItem({
           </div>
         )}
         {hint && (
-          <div className="text-bark-400 dark:text-bark-300 mt-1 text-[11px] leading-[15px]">
+          <div className="text-bark-500 dark:text-bark-300 mt-1 text-[11px] leading-[15px]">
             {hint}
           </div>
         )}
@@ -231,6 +235,8 @@ export function QueueRail({
   title,
   maxHeight,
   earlier = 0,
+  earlierIcon: EarlierIcon,
+  earlierTitle,
   onOpen,
   children,
 }: {
@@ -240,7 +246,10 @@ export function QueueRail({
   readonly sub: string
   readonly title: string
   readonly maxHeight: number
+  /** How many wait from before, with their own icon and hover words. */
   readonly earlier?: number
+  readonly earlierIcon?: LucideIcon
+  readonly earlierTitle?: string
   readonly onOpen: () => void
   readonly children?: ReactNode
 }) {
@@ -275,8 +284,12 @@ export function QueueRail({
       {earlier > 0 && (
         <>
           <span className="bg-border my-[3px] h-px w-[26px] flex-none" />
-          <div className="text-bark-500 dark:text-bark-300 flex flex-col items-center gap-[3px] text-[10.5px] leading-[1.15] font-semibold">
-            <span className="border-bark-300 bg-bark-100 dark:border-bark-600 dark:bg-bark-800 inline-grid h-[18px] min-w-[22px] place-items-center rounded-full border border-dashed px-1 text-[11px] font-bold tabular-nums">
+          <div
+            title={earlierTitle}
+            className="text-bark-500 dark:text-bark-300 flex flex-col items-center gap-[3px] text-[10.5px] leading-[1.15] font-semibold"
+          >
+            {EarlierIcon && <EarlierIcon className="h-3.5 w-3.5" />}
+            <span className="border-bark-300 bg-bark-100 dark:border-forest-300/40 dark:bg-muted inline-grid h-[18px] min-w-[22px] place-items-center rounded-full border border-dashed px-1 text-[11px] font-bold tabular-nums">
               {earlier}
             </span>
             <span>earlier</span>

@@ -204,4 +204,17 @@ describe('PairCard: dragged, dropped on, and its More button', () => {
     expect(onClick).toHaveBeenCalledWith(more)
     expect(onOpen).not.toHaveBeenCalled()
   })
+
+  it("sits its More button on the card's own face, so an amber card shows no white patch", () => {
+    render(
+      <PairCard
+        title="A"
+        tone="attention"
+        more={{ onClick: vi.fn(), open: false, title: 'More' }}
+      />
+    )
+    const more = screen.getByRole('button', { name: 'More' })
+    expect(more).toHaveClass('bg-[var(--glow-face,var(--color-card))]')
+    expect(more).not.toHaveClass('bg-card')
+  })
 })
