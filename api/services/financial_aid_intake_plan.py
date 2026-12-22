@@ -27,10 +27,13 @@ What a re-run may and may not change:
   when it names no session) with the sticky `duplicate_survivor_withdrawn` hold.
 * ONE active request per camper x session, or household x session for family
   camp (spec 2 item 9). An existing active row that STAYS on its session keeps
-  its slot; rows that move claim next (a vacated slot is free to them), then the
-  rest. A later claimant becomes `duplicate_pending` and names its holder: an
-  id, or `new:N` when the holder is created in the same run (the service swaps
-  in the id). Two or more requests trading sessions in one run (a cycle) write
+  its slot; rows that move claim next (a vacated slot is free to them, a decided
+  adult aid form request first), then the rest. An undecided adult aid form request
+  on a weekend its form did not choose (RequestSpec.gives_way) claims last of all,
+  even one active there: the form that chose the weekend, or any other request for
+  it, holds it. One staff settled is theirs and gives way to nothing. A later
+  claimant becomes `duplicate_pending` and names its holder: an id, or `new:N`
+  when the holder is created in the same run (the service swaps in the id). Two or more requests trading sessions in one run (a cycle) write
   through a third state instead of straight to their new session; see
   `_write_order`.
 * A `declared` / `override` headcount is staff's and is never overwritten;
@@ -653,7 +656,6 @@ def plan_intake(
         replace(r, household_cm_id=moved_to[r.id]) if r.id in moved_to else r for r in existing_requests
     ]
     holders: dict[_Slot, str] = {}
-    known: set[RequestKey] = set()
     # Targets first, writes after: a stranded duplicate can only be judged once every other
     # request's place in this run is known, new ones included.
     targets: list[tuple[RequestRecord, dict[str, Any]]] = []
@@ -666,8 +668,15 @@ def plan_intake(
             and _session_choice(record, spec)[0] == record.session_cm_id
         )
 
-    for record in sorted(existing_requests, key=lambda r: (not stays(r), r.status != STATUS_ACTIVE, r.id)):
-        known.add(record.key)
+    def gives_way(record: RequestRecord) -> bool:
+        spec = specs.get(record.key)
+        return spec is not None and spec.gives_way and record.session_resolution != RESOLUTION_STAFF
+
+    def claim_order(record: RequestRecord) -> tuple[bool, bool, bool, str]:
+        spec = specs.get(record.key)
+        return (not stays(record), not (spec is not None and spec.decided), record.status != STATUS_ACTIVE, record.id)
+
+    def plan_existing(record: RequestRecord) -> None:
         targets.append(
             (
                 record,
@@ -682,12 +691,20 @@ def plan_intake(
                 ),
             )
         )
+
+    known = {r.key for r in existing_requests}
+    refs = {key: f"new:{n}" for n, key in enumerate(sorted(k for k in specs if k not in known))}
     new_targets: dict[str, dict[str, Any]] = {}
-    for key in sorted(k for k in specs if k not in known):
-        ref = f"new:{len(new_targets)}"
-        new_targets[ref] = _request_target(
-            None, specs[key], holders, billed, ref, rules_check, _equity_for(specs[key], equity)
-        )
+    in_order = sorted(existing_requests, key=claim_order)
+    for last in (False, True):  # whoever gives way claims after everyone else, the run's new requests included
+        for record in in_order:
+            if gives_way(record) is last:
+                plan_existing(record)
+        for key, ref in refs.items():
+            if specs[key].gives_way is last:
+                new_targets[ref] = _request_target(
+                    None, specs[key], holders, billed, ref, rules_check, _equity_for(specs[key], equity)
+                )
     _heal_stranded_duplicates(targets, new_targets, holders)
     # A cycle-breaker writes one request twice (vacate, then its final session): give it one share, not two.
     shared: set[str] = set(requests_with_shares)
@@ -700,8 +717,8 @@ def plan_intake(
         if changes.get("status", record.status) in _NEEDS_A_SHARE and record.id not in shared:
             shared.add(record.id)
             plan.share_creates.append(record.id)
-    for key, (ref, target) in zip(sorted(k for k in specs if k not in known), new_targets.items(), strict=True):
-        spec = specs[key]
+    for key, ref in refs.items():
+        spec, target = specs[key], new_targets[ref]
         duplicate_of_ref = str(target.pop("duplicate_of"))
         payload = {
             "household_cm_id": spec.household_cm_id,

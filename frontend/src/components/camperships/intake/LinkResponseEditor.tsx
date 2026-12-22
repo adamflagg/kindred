@@ -1,5 +1,5 @@
 import { Radio } from '../../../kit/Checkbox'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import {
@@ -15,16 +15,27 @@ import {
 import { EditorActions, EditorForm } from '../../../kit/EditorLayout'
 import { Effects } from '../../../kit/Effects'
 import { KIT_OK_INK } from '../../../kit/kitStyles'
-import { linkEffects, preselected, registrationYear, typedLine } from './adultFormModel'
+import {
+  cannotLink,
+  linkEffects,
+  preselected,
+  registrationYear,
+  typedLine,
+  unreadWords,
+  weekendUnread,
+} from './adultFormModel'
 import type {
   FormResponseOut,
   LinkCandidatesOut,
   LinkCandidateOut,
   MatchSignal,
 } from './intakeTypes'
-import { tinyName, type SessionIndex } from './intakeModel'
+import { tinyName, wordsOr, type SessionIndex } from './intakeModel'
 
 const KEYS = 'Enter saves · Esc cancels'
+/** A search starts by itself this long after typing stops, from this many characters. Enter never waits. */
+const SEARCH_PAUSE_MS = 400
+const SEARCH_MIN = 2
 const MUTED = 'text-muted-foreground'
 
 function Clue({ hit, children }: { hit: boolean; children: string }) {
@@ -38,7 +49,12 @@ function Clue({ hit, children }: { hit: boolean; children: string }) {
 const hit = (c: LinkCandidateOut, s: MatchSignal) => (c.signals ?? []).includes(s)
 
 function heading(r: FormResponseOut, n: number): string {
-  const where = r.match_status === 'registered_elsewhere' ? 'another weekend' : 'the weekend chosen'
+  // No one suggested: everyone listed came from the search, whatever they are registered for.
+  if (n === 0) return `Found in ${String(registrationYear(r))} registrations`
+  const where =
+    r.match_status === 'registered_elsewhere' || weekendUnread(r)
+      ? 'another weekend'
+      : 'the weekend chosen'
   const who =
     r.match_status === 'ignored' ? 'Who it matches' : n === 1 ? 'The suggestion' : 'The suggestions'
   return `${who}, registered for ${where}`
@@ -62,19 +78,33 @@ export function LinkResponseEditor({
   /** Link…'s own read: the typed answers and the candidates with their birthdate and email. */
   link: LinkCandidatesOut
   names: SessionIndex
-  onLink: (personCmId: number) => Promise<unknown>
+  /** The person, and where their request goes (`request_session_cm_ids`). */
+  onLink: (personCmId: number, requestSessions: readonly number[]) => Promise<unknown>
   onCancel: () => void
   /** Someone else: a name, birthdate or CampMinder id among this season's registrations. */
   search: (query: string) => Promise<readonly LinkCandidateOut[]>
 }) {
   const [found, setFound] = useState<readonly LinkCandidateOut[]>([])
+  /** The search that found no one, until the words change. */
+  const [nobody, setNobody] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  /** Bumped by each search and each change of the words, so an answer to older words is dropped. */
+  const latest = useRef(0)
+  /** The words in the box are waiting to be searched, or being searched. */
+  const [searching, setSearching] = useState(false)
+  const pause = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(
+    () => () => {
+      if (pause.current !== null) clearTimeout(pause.current)
+    },
+    []
+  )
   const offered = useMemo(() => link.candidates ?? [], [link.candidates])
   // A tie between the people offered picks no one, so staff choose (owner, 12-06); one clear best is picked. Derived
   // from the current list, so a refreshed list that now ties drops it. Staff's own pick outranks it and survives one.
   const auto = useMemo(() => preselected(offered), [offered])
-  const [chosen, setPick] = useState<number | null>(null)
-  const pick = chosen ?? auto
+  const [chosen, setChosen] = useState<LinkCandidateOut | null>(null)
+  const pick = chosen?.person_cm_id ?? auto
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const inFlight = useRef(false)
@@ -83,17 +113,24 @@ export function LinkResponseEditor({
 
   const people = useMemo(() => {
     const seen = new Set(offered.map((c) => c.person_cm_id))
-    return [...offered, ...found.filter((c) => !seen.has(c.person_cm_id))]
-  }, [offered, found])
+    const results = found.filter((c) => !seen.has(c.person_cm_id))
+    const listed = [...offered, ...results]
+    // Whoever staff ticked stays listed when a later search leaves them out.
+    return chosen === null || listed.some((c) => c.person_cm_id === chosen.person_cm_id)
+      ? listed
+      : [...offered, chosen, ...results]
+  }, [offered, found, chosen])
   const picked = people.find((c) => c.person_cm_id === pick) ?? null
 
+  const blocked = cannotLink(response)
+
   const save = async () => {
-    if (inFlight.current || picked === null) return
+    if (inFlight.current || picked === null || blocked) return
     inFlight.current = true
     setSaving(true)
     setError(null)
     try {
-      await onLink(picked.person_cm_id)
+      await onLink(picked.person_cm_id, picked.request_session_cm_ids ?? [])
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Couldn't link the response")
     } finally {
@@ -101,15 +138,36 @@ export function LinkResponseEditor({
       setSaving(false)
     }
   }
-  const find = async () => {
-    const q = query.trim()
+  const find = async (words: string) => {
+    if (pause.current !== null) clearTimeout(pause.current)
+    const q = words.trim()
     if (q === '') return
+    setSearching(true)
     setError(null)
+    setNobody(null)
+    const mine = ++latest.current
     try {
-      setFound(await search(q))
+      const people = await search(q)
+      if (mine !== latest.current) return
+      setFound(people)
+      if (people.length === 0) setNobody(q)
     } catch (caught) {
+      if (mine !== latest.current) return
       setError(caught instanceof Error ? caught.message : "Couldn't search the registrations")
+    } finally {
+      if (mine === latest.current) setSearching(false)
     }
+  }
+  const type = (words: string) => {
+    setQuery(words)
+    setNobody(null)
+    setError(null)
+    latest.current += 1
+    if (pause.current !== null) clearTimeout(pause.current)
+    const enough = words.trim().length >= SEARCH_MIN
+    setSearching(enough)
+    if (enough) pause.current = setTimeout(() => void find(words), SEARCH_PAUSE_MS)
+    else setFound([])
   }
 
   const columns = useMemo(
@@ -127,7 +185,7 @@ export function LinkResponseEditor({
             look="accent"
             className="m-0 align-[-1px]"
             checked={c.person_cm_id === pick}
-            onChange={() => setPick(c.person_cm_id)}
+            onChange={() => setChosen(c)}
           />
         ),
       },
@@ -167,14 +225,14 @@ export function LinkResponseEditor({
         header: 'Birthdate',
         width: 118,
         value: (c) => c.birthdate ?? '',
-        render: (c) => <Clue hit={hit(c, 'birthdate')}>{c.birthdate ?? ''}</Clue>,
+        render: (c) => <Clue hit={hit(c, 'birthdate')}>{wordsOr(c.birthdate, 'birthdate')}</Clue>,
       },
       {
         key: 'email',
         header: 'Email',
         flex: true,
         value: (c) => c.email ?? '',
-        render: (c) => <Clue hit={hit(c, 'email')}>{c.email ?? ''}</Clue>,
+        render: (c) => <Clue hit={hit(c, 'email')}>{wordsOr(c.email, 'email')}</Clue>,
       },
     ],
     [pick, names, year]
@@ -206,7 +264,11 @@ export function LinkResponseEditor({
         <div
           className={`${MUTED} border-border bg-card rounded-lg border border-dashed px-2.5 py-1.5 ${KIT_BODY}`}
         >
-          {`No ${String(year)} registration matches “${link.name_typed ?? ''}” by name, birthdate or email. Checked every hour.`}
+          {blocked
+            ? `${unreadWords(response)}, so no one was suggested.`
+            : weekendUnread(response)
+              ? "The form's weekend couldn't be read, so no one was suggested. Search for them under Someone else."
+              : `No ${String(year)} registration matches “${link.name_typed ?? ''}” by name, birthdate or email. Checked every hour.`}
         </div>
       ) : (
         <>
@@ -223,7 +285,8 @@ export function LinkResponseEditor({
             sortable={false}
             highlighted={pick === null ? null : String(pick)}
             onHighlight={(key) => {
-              if (key !== null) setPick(Number(key))
+              const person = people.find((c) => String(c.person_cm_id) === key)
+              if (person !== undefined) setChosen(person)
             }}
           />
         </>
@@ -254,7 +317,11 @@ export function LinkResponseEditor({
         side={<Effects items={effects} />}
         actions={
           <EditorActions>
-            <button type="submit" className={KIT_BTN} disabled={picked === null || saving}>
+            <button
+              type="submit"
+              className={KIT_BTN}
+              disabled={picked === null || blocked || saving}
+            >
               Link Response
             </button>
             <button type="button" className={KIT_BTN2} onClick={onCancel} disabled={saving}>
@@ -280,15 +347,21 @@ export function LinkResponseEditor({
             className={`${KIT_FIELD} min-w-0 flex-1`}
             placeholder={`Search ${String(year)} registrations: a name, birthdate or CampMinder id`}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => type(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault()
-                void find()
+                void find(query)
               }
             }}
           />
         </div>
+        {searching && <p className={`${KIT_POPEN_META} mt-1`}>Searching…</p>}
+        {nobody !== null && (
+          <p className={`${KIT_AMBER_NOTE} mt-1`}>
+            {`No one with a ${String(year)} registration matches “${nobody}”`}
+          </p>
+        )}
       </EditorForm>
     </form>
   )

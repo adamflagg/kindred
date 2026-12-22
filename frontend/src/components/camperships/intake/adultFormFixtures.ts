@@ -279,6 +279,20 @@ export const CASEY = response({
   candidates: [],
 })
 
+/** The weekend on the form maps to none this season, so it was not matched (match_status unmatched). */
+export const RILEY = response({
+  id: 'rec000000000012',
+  response_id: 'resp-riley',
+  match_status: 'unmatched',
+  to_link: true,
+  row_key: '',
+  name_typed: 'Riley Sam',
+  program_choice: 'Fall Family Weekend',
+  weekend_session_cm_id: 0,
+  ask: 300,
+  candidates: [],
+})
+
 /** Ignored, with its kind, reason, who and when (the mock's Lin). */
 export const LIN = response({
   id: 'rec000000000006',
@@ -425,6 +439,14 @@ export const REFUSED: GoogleFormStatusOut = {
   returned: 0,
   expected: 12,
   last_pull_status: 'refused: 12 of 12 responses missing · 0 responses',
+}
+
+/** Google could not be read at all: the time is when it was tried. */
+export const FAILED: GoogleFormStatusOut = {
+  last_pulled_at: '2026-11-12T22:20:00Z',
+  last_pull_status: 'error',
+  refused: false,
+  failed: true,
 }
 
 /** The change a decided request's response made (GF-4), as its Became carries it: Jordan's second response. */

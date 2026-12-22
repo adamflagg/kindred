@@ -53,7 +53,7 @@ UNRELEASABLE: Final[Mapping[str, str]] = {
     "not_priceable": "it clears when the request can be priced",
     MANUAL_HOLD: "lift the manual hold instead",
     GRANT_NOT_ATTACHED: (
-        "place the grant on a camper, an adult, or the family (a Family Camp enrolment), and it clears"
+        "place the grant on a camper, an adult, or the family (a Family Camp enrollment), and it clears"
     ),
 }
 

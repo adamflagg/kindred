@@ -22,12 +22,15 @@ import pytest
 
 from api.services.financial_aid_casework_service import CaseworkNotFoundError, CaseworkValidationError
 from api.services.financial_aid_decisions_repository import decision_event
+from api.services.financial_aid_form_match import PersonEvidence
 from api.services.financial_aid_google_form_writes import FormResponseCaseworkService
 from api.services.financial_aid_intake_service import FinancialAidIntakeService, season_lock
-from api.services.financial_aid_intake_types import AttendeeRow
+from api.services.financial_aid_intake_types import AttendeeRow, SessionRow
 from tests.unit.api.services.financial_aid_gform_fakes import (
     ACTOR,
+    ADULT_REG_6,
     ADULT_WEEKEND_A,
+    ADULT_WEEKEND_B,
     RACHEL,
     RACHEL_HOUSEHOLD,
     enrolled,
@@ -39,6 +42,10 @@ CANDIDATES = (
     {"person_cm_id": RACHEL, "household_cm_id": RACHEL_HOUSEHOLD, "signals": ["name"],
      "session_cm_ids": [ADULT_WEEKEND_A]},
 )  # fmt: skip
+
+
+def _person(first: str, last: str, birthdate: str, *emails: str) -> PersonEvidence:
+    return PersonEvidence(first, "", last, birthdate, emails)
 
 
 def _suggested_store(**kwargs: object) -> object:
@@ -160,7 +167,7 @@ async def test_an_ignored_response_can_be_linked_to_undo_the_ignore() -> None:
 @pytest.mark.asyncio
 async def test_the_link_candidates_read_carries_the_respondent_email_and_named_candidates() -> None:
     store = _suggested_store()
-    store.person_contacts = {RACHEL: ("1971-04-02", "rgarcia@example.com")}  # type: ignore[attr-defined]
+    store.person_contacts = {RACHEL: _person("Rachel", "Garcia", "1971-04-02", "rgarcia@example.com")}  # type: ignore[attr-defined]
     (response,) = store.form_responses  # type: ignore[attr-defined]
     out = await FormResponseCaseworkService(store).link_candidates(2027, response.id)  # type: ignore[arg-type]
     assert (out.respondent_email, out.name_typed, out.program_choice) == (
@@ -204,6 +211,91 @@ async def test_the_candidates_search_finds_people_registered_this_season(query: 
         "enrolled",
     )
     assert found.session_cm_ids == [1000101]
+
+
+@pytest.mark.asyncio
+async def test_the_search_ticks_what_matches_and_sends_no_birthdate_or_email() -> None:
+    store = _suggested_store()
+    (response,) = store.form_responses  # type: ignore[attr-defined]
+    ruth, omar = 1000121, 1000122
+    store.attendees += [AttendeeRow(ruth, 1000012, ADULT_WEEKEND_B, 2), AttendeeRow(omar, 1000013, ADULT_WEEKEND_A, 2)]  # type: ignore[attr-defined]
+    store.searchable_people = [  # type: ignore[attr-defined]
+        SimpleNamespace(cm_id=ruth, household_id=1000012, first_name="Rachel", last_name="Garcia", birthdate=""),
+        SimpleNamespace(cm_id=omar, household_id=1000013, first_name="Omar", last_name="Garcia", birthdate=""),
+    ]
+    store.typed_birthdates = {response.id: "1971-04-02"}  # type: ignore[attr-defined]
+    store.person_contacts = {  # type: ignore[attr-defined]
+        ruth: _person("Rachel", "Garcia", "1971-04-02", "other@example.com", "Rachel@example.com"),
+        omar: _person("Omar", "Garcia", "1980-01-01", "omar@example.com"),
+    }
+    out = await FormResponseCaseworkService(store).link_candidates(2027, response.id, "Garcia")  # type: ignore[arg-type]
+    assert {c.person_cm_id: c.signals for c in out.candidates} == {ruth: ["name", "birthdate", "email"], omar: []}
+    assert {(c.birthdate, c.email) for c in out.candidates} == {("", "")}
+    sent = "".join(c.model_dump_json() for c in out.candidates)
+    assert "@" not in sent
+    assert "1971" not in sent
+    # A found person's weekend may be on no Form intake row, so the read names it itself.
+    assert {s.session_cm_id: s.name for s in out.sessions} == {
+        ADULT_WEEKEND_A: "Adult Weekend A",
+        ADULT_WEEKEND_B: "Adult Weekend B",
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("registrations", "sessions", "request_sessions"),
+    [
+        ([(ADULT_WEEKEND_A, 2)], [ADULT_WEEKEND_A], [ADULT_WEEKEND_A]),
+        ([(ADULT_WEEKEND_B, 2)], [ADULT_WEEKEND_B], [ADULT_WEEKEND_B]),  # another weekend: it follows them there
+        ([(ADULT_WEEKEND_B, 2), (1000403, 2)], [ADULT_WEEKEND_B, 1000403], [ADULT_WEEKEND_B, 1000403]),  # staff settle
+        ([(ADULT_WEEKEND_A, 8)], [ADULT_WEEKEND_A], []),  # waitlisted: once they enrol
+        ([(ADULT_REG_6, 2)], [ADULT_REG_6], []),  # enrolled, but in no adult weekend
+        # The weekend they are enrolled for leads, and a session of another program is left out beside it.
+        ([(ADULT_WEEKEND_A, 8), (ADULT_WEEKEND_B, 2), (ADULT_REG_6, 2)], [ADULT_WEEKEND_B, ADULT_WEEKEND_A], [ADULT_WEEKEND_B]),
+    ],
+)  # fmt: skip
+async def test_a_candidate_carries_the_sessions_linking_would_put_the_request_on(
+    registrations: list[tuple[int, int]], sessions: list[int], request_sessions: list[int]
+) -> None:
+    store = _suggested_store()
+    store.sessions.append(SessionRow(1000403, "Adult Weekend C", "adult", "2027-10-08"))  # type: ignore[attr-defined]
+    store.attendees = [AttendeeRow(RACHEL, RACHEL_HOUSEHOLD, s, status) for s, status in registrations]  # type: ignore[attr-defined]
+    store.searchable_people = [  # type: ignore[attr-defined]
+        SimpleNamespace(cm_id=RACHEL, household_id=RACHEL_HOUSEHOLD, first_name="Rachel", last_name="Garcia", birthdate="")
+    ]  # fmt: skip
+    (response,) = store.form_responses  # type: ignore[attr-defined]
+    service = FormResponseCaseworkService(store)  # type: ignore[arg-type]
+    (found,) = (await service.link_candidates(2027, response.id, "Garcia")).candidates
+    assert (found.session_cm_ids, found.request_session_cm_ids) == (sessions, request_sessions)
+    # What the dialog says is what the build then does.
+    (offered,) = (await service.link_candidates(2027, response.id)).candidates
+    assert offered.request_session_cm_ids == request_sessions
+    await service.link(2027, response.id, RACHEL, "", ACTOR)
+    await FinancialAidIntakeService(store).build(2027)  # type: ignore[arg-type]
+    made = [r.session_cm_id for r in store.requests.values()]  # type: ignore[attr-defined]
+    assert made == ([] if not request_sessions else [request_sessions[0] if len(request_sessions) == 1 else 0])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("act", ["link", "ignore"])
+async def test_link_and_ignore_read_the_response_after_the_write_before_them(act: str) -> None:
+    # Two people act on one response at once: the second reads it inside season_lock, so its log starts from the first's.
+    store = _suggested_store()
+    (response,) = store.form_responses  # type: ignore[attr-defined]
+    service = FormResponseCaseworkService(store)  # type: ignore[arg-type]
+    async with season_lock(2027):
+        task = asyncio.create_task(
+            service.link(2027, response.id, RACHEL, "", ACTOR)
+            if act == "link"
+            else service.ignore(2027, response.id, "test", "", ACTOR)
+        )
+        for _ in range(20):
+            await asyncio.sleep(0)
+        assert not task.done()
+        store.form_responses = [replace(response, match_status="ignored", ignored_kind="duplicate", ignored_by="other")]  # type: ignore[attr-defined]
+    await asyncio.wait_for(task, 5)
+    (logged,) = [r for r in store.change_log if r["entity"] == "aid_form_responses"]  # type: ignore[attr-defined]
+    assert logged["before"]["ignored_kind"] == "duplicate"
 
 
 @pytest.mark.asyncio

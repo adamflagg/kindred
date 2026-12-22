@@ -2,7 +2,7 @@
  * The household page's answer sets, labelled by form (adult aid form design GF-2 B): each form prices its own bucket,
  * so a household where an adult filed the adult aid form shows two sets. Pure words.
  */
-import type { ApiAidAnswer, ApiAidHouseholdPage } from '../../../types/api-types'
+import type { ApiAidAnswer, ApiAidHouseholdPage, ApiAidIncome } from '../../../types/api-types'
 import type { FormSource } from '../marks/words'
 import { campDayOf } from '../intake/intakeModel'
 import { programLabel } from '../requests/programLabel'
@@ -72,10 +72,12 @@ export interface OwnAnswerSet {
 
 /**
  * The page's answer sets by form (GF-2 B), or null when only CampMinder's form prices the household's requests, so
- * its Income keeps the one-form table. `campminder` prices every request with no answer set of its own.
+ * its Income keeps the one-form table. `campminder` prices every request with no answer set of its own; with
+ * `householdCmId`, only those that household filed for or pays a share of.
  */
 export function answerSetsOf(
-  page: ApiAidHouseholdPage
+  page: ApiAidHouseholdPage,
+  householdCmId?: number
 ): { readonly campminder: AnswerSet; readonly own: readonly OwnAnswerSet[] } | null {
   const own = page.requests.filter((r) => r.answers_source === 'google_form')
   if (own.length === 0) return null
@@ -86,7 +88,15 @@ export function answerSetsOf(
   return {
     campminder: {
       source: 'campminder',
-      prices: page.requests.filter((r) => r.answers_source !== 'google_form').map(priced),
+      prices: page.requests
+        .filter(
+          (r) =>
+            r.answers_source !== 'google_form' &&
+            (householdCmId === undefined ||
+              r.row.household_cm_id === householdCmId ||
+              r.shares.some((s) => s.household_cm_id === householdCmId))
+        )
+        .map(priced),
     },
     own: own.map((r) => ({
       requestId: r.row.request_id,
@@ -100,3 +110,13 @@ export function answerSetsOf(
     })),
   }
 }
+
+/** What an answer nobody gave reads as: a yes/no answer is stored "false" whether or not the form asked. */
+const NO_ANSWER: ReadonlySet<string> = new Set(['', 'false'])
+
+/** An application with no CampMinder form behind it, and no correction, note or flag of its own. */
+export const isBlankIncome = (income: ApiAidIncome): boolean =>
+  income.form_people.length === 0 &&
+  income.flags.length === 0 &&
+  Object.values(income.notes).every((note) => note.trim() === '') &&
+  income.answers.every((a) => !a.corrected && NO_ANSWER.has(a.synced))

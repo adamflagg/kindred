@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from typing import Any, Final, Protocol
@@ -59,6 +59,7 @@ from api.services.financial_aid_google_form import (
     FormResponseRow,
     FormSpecs,
     form_response_specs,
+    lost_sessions,
 )
 from api.services.financial_aid_grants_register import CANCELLED_STATUS_IDS
 from api.services.financial_aid_household import build_request_specs, choose_household_answers
@@ -153,6 +154,7 @@ class IntakeStore(Protocol):
     # The adult aid Google Form (PR 2): the season's mirrored responses, and the requests with a decision (GF-4).
     async def fetch_form_response_rows(self, year: int) -> list[FormResponseRow]: ...
     async def fetch_decided_request_ids(self, year: int) -> frozenset[str]: ...
+    async def fetch_last_sessions(self, year: int, request_ids: Collection[str]) -> dict[str, int]: ...
     async def load_intake_rules(self, year: int) -> AidRules | None: ...
     async def load_equity_rules(self, year: int) -> AidRules | None: ...
     async def commit(
@@ -760,7 +762,9 @@ class FinancialAidIntakeService:
         if not responses and not any(r.program_option_key.startswith("gform:") for r in requests):
             return FormSpecs()
         decided = await self._store.fetch_decided_request_ids(year)
-        return form_response_specs(year, responses, sessions, attendees, requests, decided)
+        lost = lost_sessions(requests, decided)
+        held = await self._store.fetch_last_sessions(year, lost) if lost else {}
+        return form_response_specs(year, responses, sessions, attendees, requests, decided, held)
 
     async def _moved_corrections(
         self, year: int, plan: IntakePlan, requests: Sequence[RequestRecord]

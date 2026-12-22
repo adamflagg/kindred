@@ -22,6 +22,7 @@ from datetime import UTC, datetime
 from typing import Any, Final, Protocol
 
 from api.constants.collections import AID_FORM_RESPONSES, AID_REQUESTS
+from api.constants.filters import ACTIVE_ENROLLED_STATUS_ID
 from api.schemas.financial_aid_form_intake import (
     FormChangeReviewedOut,
     FormResponseActionOut,
@@ -29,7 +30,8 @@ from api.schemas.financial_aid_form_intake import (
     LinkCandidatesOut,
 )
 from api.services.financial_aid_casework_service import CaseworkNotFoundError, CaseworkValidationError
-from api.services.financial_aid_form_intake import candidate_out, registration_status
+from api.services.financial_aid_form_intake import candidate_out, registration_status, sessions_out
+from api.services.financial_aid_form_match import PersonEvidence, match_signals
 from api.services.financial_aid_google_form import (
     FORM_CHANGE_FLAGS,
     FORM_PROGRAMS,
@@ -37,9 +39,17 @@ from api.services.financial_aid_google_form import (
     MATCH_STAFF,
     FormResponseRow,
     is_form_request,
+    response_session,
 )
 from api.services.financial_aid_intake_service import season_lock
-from api.services.financial_aid_intake_types import AttendeeRow, RequestRecord
+from api.services.financial_aid_intake_types import (
+    PROGRAM_ADULT_WEEKEND,
+    PROGRAM_FAMILY_CAMP,
+    AttendeeRow,
+    RequestRecord,
+    SessionRow,
+)
+from api.services.financial_aid_session_resolver import FAMILY_ADULT, PROGRAM_SESSION_TYPES
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite
 
 ACTION_LINK: Final = "link_form_response"
@@ -64,7 +74,8 @@ class FormResponseStore(Protocol):
     async def fetch_form_response_identity(self, record_id: str) -> tuple[str, str]: ...
     async def fetch_registered_attendees(self, year: int) -> list[AttendeeRow]: ...
     async def search_registration_people(self, year: int, query: str) -> list[Any]: ...
-    async def fetch_person_contacts(self, year: int, person_cm_ids: Sequence[int]) -> dict[int, tuple[str, str]]: ...
+    async def fetch_sessions(self, year: int) -> list[SessionRow]: ...
+    async def fetch_person_contacts(self, year: int, person_cm_ids: Sequence[int]) -> dict[int, PersonEvidence]: ...
     async def fetch_request(self, record_id: str) -> RequestRecord | None: ...
     async def fetch_names(
         self, year: int, household_cm_ids: Collection[int], person_cm_ids: Collection[int]
@@ -84,6 +95,11 @@ class FormResponseStore(Protocol):
 IGNORE_OTHER: Final = "other"
 IGNORE_KINDS: Final = frozenset({"test", "duplicate", "not_asking", IGNORE_OTHER})
 CANDIDATES_MAX: Final = 25
+# A registration that belongs to a program's weekends: its sessions, and Family Camp's Adult Reg ones.
+_WEEKEND_TYPES: Final = {
+    PROGRAM_FAMILY_CAMP: PROGRAM_SESSION_TYPES[PROGRAM_FAMILY_CAMP] | {FAMILY_ADULT},
+    PROGRAM_ADULT_WEEKEND: PROGRAM_SESSION_TYPES[PROGRAM_ADULT_WEEKEND],
+}
 
 
 def _now() -> str:
@@ -99,6 +115,32 @@ def _staff_fields(row: FormResponseRow) -> dict[str, Any]:
 def _action_out(row: FormResponseRow, fields: dict[str, Any]) -> FormResponseActionOut:
     merged = {**_staff_fields(row), **fields}
     return FormResponseActionOut(id=row.id, response_id=row.response_id, **merged)
+
+
+def _shown_sessions(
+    row: FormResponseRow, registrations: Sequence[AttendeeRow], sessions: Sequence[SessionRow]
+) -> list[int]:
+    """A found person's sessions, the one to show first: those of the response's own kind of weekend when they have
+    any (else whatever they are registered for), enrolled ones first."""
+    kinds = _WEEKEND_TYPES.get(row.program_key, frozenset())
+    of_kind = {s.cm_id for s in sessions if s.session_type in kinds}
+    mine = [a for a in registrations if a.session_cm_id in of_kind] or list(registrations)
+    ordered = sorted(mine, key=lambda a: (a.status_id != ACTIVE_ENROLLED_STATUS_ID, a.session_cm_id))
+    return list(dict.fromkeys(a.session_cm_id for a in ordered))
+
+
+def _request_sessions(
+    row: FormResponseRow, registrations: Sequence[AttendeeRow], sessions: Sequence[SessionRow]
+) -> list[int]:
+    """Where intake would put the response's request were it linked to them (LinkCandidateOut.request_session_cm_ids),
+    by the build's own rule."""
+    if row.program_key not in FORM_PROGRAMS:
+        return []
+    enrolled = frozenset(a.session_cm_id for a in registrations if a.status_id == ACTIVE_ENROLLED_STATUS_ID)
+    found = response_session(
+        row.year, row.program_key, row.program_choice, row.weekend_session_cm_id, sessions, enrolled
+    )
+    return [found.session_cm_id] if found.session_cm_id else list(found.candidates)
 
 
 class FormResponseCaseworkService:
@@ -138,6 +180,14 @@ class FormResponseCaseworkService:
     async def link(
         self, year: int, record_id: str, person_cm_id: int, reason: str, actor: str
     ) -> FormResponseActionOut:
+        # Read, check and write inside the season's lock, as review_form_change does: a second Link… or Ignore… on the
+        # response starts from the first's fields, and a running build has either all of a link or none of it.
+        async with season_lock(year):
+            return await self._link(year, record_id, person_cm_id, reason, actor)
+
+    async def _link(
+        self, year: int, record_id: str, person_cm_id: int, reason: str, actor: str
+    ) -> FormResponseActionOut:
         row = await self._require(year, record_id)
         if row.program_key not in FORM_PROGRAMS:
             # It would make no request whoever it is linked to; Ignore… clears it from Responses to link.
@@ -168,34 +218,38 @@ class FormResponseCaseworkService:
             raise CaseworkValidationError(f"unknown ignore kind {kind!r}")
         if kind == IGNORE_OTHER and not reason.strip():
             raise CaseworkValidationError("a reason is required to ignore a response as other")
-        row = await self._require(year, record_id)
-        fields = {
-            "match_status": MATCH_IGNORED,
-            "ignored_kind": kind,
-            "ignored_reason": reason.strip(),
-            "ignored_by": actor,
-            "ignored_at": _now(),
-        }
-        logged = reason.strip() or f"Ignored: {kind}"
-        await self._write(row, fields, ACTION_IGNORE, actor=actor, reason=logged, required=True)
+        async with season_lock(year):
+            row = await self._require(year, record_id)
+            fields = {
+                "match_status": MATCH_IGNORED,
+                "ignored_kind": kind,
+                "ignored_reason": reason.strip(),
+                "ignored_by": actor,
+                "ignored_at": _now(),
+            }
+            logged = reason.strip() or f"Ignored: {kind}"
+            await self._write(row, fields, ACTION_IGNORE, actor=actor, reason=logged, required=True)
         return _action_out(row, fields)
 
     async def link_candidates(self, year: int, record_id: str, query: str = "") -> LinkCandidatesOut:
         """Link…'s dialog: the response's evidence and its candidates, or with `query` the season's registered people
-        a search by CampMinder id, birthdate or name finds, in the same shape (no signals: nothing matched them)."""
+        a search by CampMinder id, birthdate or name finds, in the same shape. The matcher never scored those, so
+        their clues are read here and their birthdate and email stay on the server."""
         row = await self._require(year, record_id)
         email, birthdate = await self._store.fetch_form_response_identity(record_id)
         attendees = await self._store.fetch_registered_attendees(year)
+        sessions = await self._store.fetch_sessions(year)
         registered: dict[int, list[AttendeeRow]] = {}
         for a in attendees:
             registered.setdefault(a.person_cm_id, []).append(a)
-        if query.strip():
+        searched = bool(query.strip())
+        if searched:
             found = await self._store.search_registration_people(year, query)
             candidates = [
                 LinkCandidateOut(
                     person_cm_id=int(p.cm_id),
                     household_cm_id=int(getattr(p, "household_id", 0) or 0),
-                    session_cm_ids=sorted({a.session_cm_id for a in registered[int(p.cm_id)]}),
+                    session_cm_ids=_shown_sessions(row, registered[int(p.cm_id)], sessions),
                 )
                 for p in found
                 if int(getattr(p, "cm_id", 0) or 0) in registered
@@ -207,6 +261,27 @@ class FormResponseCaseworkService:
             year, {c.household_cm_id for c in candidates if c.household_cm_id > 0}, set(people)
         )
         contacts = await self._store.fetch_person_contacts(year, people)
+
+        def evidence(c: LinkCandidateOut) -> dict[str, Any]:
+            person = contacts.get(c.person_cm_id)
+            if person is None:
+                return {}
+            if searched:
+                return {"signals": match_signals(row.name_typed, birthdate, email, person)}
+            return {"birthdate": person.birthdate, "email": person.emails[0] if person.emails else ""}
+
+        named = [
+            c.model_copy(
+                update={
+                    "camper_name": names.get(c.person_cm_id, ""),
+                    "household_label": households.get(c.household_cm_id, ""),
+                    "registration_status": registration_status(registered.get(c.person_cm_id, []), c.session_cm_ids),
+                    "request_session_cm_ids": _request_sessions(row, registered.get(c.person_cm_id, []), sessions),
+                    **evidence(c),
+                }
+            )
+            for c in candidates
+        ]
         return LinkCandidatesOut(
             id=row.id,
             response_id=row.response_id,
@@ -214,20 +289,11 @@ class FormResponseCaseworkService:
             name_typed=row.name_typed,
             birthdate_typed=birthdate,
             program_choice=row.program_choice,
-            candidates=[
-                c.model_copy(
-                    update={
-                        "camper_name": names.get(c.person_cm_id, ""),
-                        "household_label": households.get(c.household_cm_id, ""),
-                        "registration_status": registration_status(
-                            registered.get(c.person_cm_id, []), c.session_cm_ids
-                        ),
-                        "birthdate": contacts.get(c.person_cm_id, ("", ""))[0],
-                        "email": contacts.get(c.person_cm_id, ("", ""))[1],
-                    }
-                )
-                for c in candidates
-            ],
+            candidates=named,
+            sessions=sessions_out(
+                {s.cm_id: s for s in sessions},
+                {sid for c in named for sid in (*c.session_cm_ids, *c.request_session_cm_ids)},
+            ),
         )
 
     async def review_form_change(self, year: int, request_id: str, actor: str) -> FormChangeReviewedOut:

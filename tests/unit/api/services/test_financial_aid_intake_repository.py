@@ -577,3 +577,35 @@ async def test_the_dated_attendee_read_takes_every_status_with_both_dates() -> N
     # (owner ruling NG-02 = D) is the deleted row it used to be.
     assert params["filter"] == "year = 2027 && retired_at = ''"
     assert {"effective_date", "enrollment_date", "status_id"} <= set(params["fields"].split(","))
+
+
+@pytest.mark.asyncio
+async def test_the_last_session_a_request_held_comes_from_its_own_log_rows() -> None:
+    """A decided request that lost its session has the one it last held in aid_change_log and nowhere else. Its row
+    leaves the session out when a write did not change it, and carries 0 once the session was lost."""
+
+    def row(n: int, entity_id: str, before: object, after: object) -> SimpleNamespace:
+        return SimpleNamespace(
+            id=f"log00000000000{n}",
+            entity="aid_requests",
+            entity_id=entity_id,
+            before=before,
+            after=after,
+            created=f"2027-01-0{n} 09:00:00.000Z",
+        )
+
+    handle = MagicMock()
+    handle.get_full_list.return_value = [
+        row(1, "req000000000001", None, {"session_cm_id": 1000401, "ask": 400}),
+        row(2, "req000000000001", {"session_cm_id": 1000401}, {"session_cm_id": 1000402}),
+        row(3, "req000000000001", {"session_cm_id": 1000402}, {"session_cm_id": 0}),
+        row(4, "req000000000001", {"ask": 400}, {"ask": 450}),
+        row(5, "req000000000002", None, {"session_cm_id": 0}),
+    ]
+    pb = MagicMock()
+    pb.collection.return_value = handle
+    found = await FinancialAidIntakeRepository(pb).fetch_last_sessions(2027, ["req000000000001", "req000000000002"])
+    assert found == {"req000000000001": 1000402}
+    pb.collection.assert_called_with("aid_change_log")
+    wanted = handle.get_full_list.call_args.kwargs["query_params"]["filter"]
+    assert wanted == "year = 2027 && (entity_id = 'req000000000001' || entity_id = 'req000000000002')"

@@ -1718,7 +1718,7 @@ export function pullAidGoogleForm(
     'POST',
     `${BASE}/intake/${String(year)}/form-responses/pull`,
     undefined,
-    "Couldn't start the read from Google"
+    "Couldn't start getting new forms from Google"
   )
 }
 

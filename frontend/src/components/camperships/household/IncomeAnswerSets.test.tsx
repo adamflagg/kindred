@@ -114,4 +114,85 @@ describe('IncomePanel: one answer set per form (GF-2 B)', () => {
     expect(screen.queryByText('No income form on file.')).toBeNull()
     expect(document.querySelector('[data-answer-set="google_form"]')).not.toBeNull()
   })
+
+  describe('a household where only an adult filed', () => {
+    const [seed] = TWO_FORMS.incomes
+    const blank = {
+      ...seed!,
+      form_people: [],
+      flags: [],
+      notes: {},
+      answers: [answer('total_gross_income', ''), answer('unemployment', 'false')],
+    }
+    const adultOnly = { ...TWO_FORMS, requests: TWO_FORMS.requests.slice(1), incomes: [blank] }
+    const cmBand = () => document.querySelector('[data-answer-set="campminder"]')
+
+    it('shows no CampMinder form band, and nothing standing in for it', () => {
+      render(<IncomePanel page={adultOnly} programs={PROGRAMS} />)
+      expect(cmBand()).toBeNull()
+      expect(screen.queryByText('No corrections and no flags.')).toBeNull()
+      expect(document.querySelector('[data-answer-set="google_form"]')).not.toBeNull()
+    })
+
+    it('hides it on a page of two households, and names each household its own requests', () => {
+      const other = { ...adultOnly.incomes[0]!, household_cm_id: 1000777 }
+      const mia = TWO_FORMS.requests[1]!
+      const page = {
+        ...TWO_FORMS,
+        incomes: [seed!, other],
+        requests: [
+          TWO_FORMS.requests[0]!,
+          {
+            ...mia,
+            row: { ...mia.row, household_cm_id: 1000777 },
+            shares: mia.shares.map((s) => ({ ...s, household_cm_id: 1000777 })),
+          },
+        ],
+      }
+      render(<IncomePanel page={page} programs={PROGRAMS} />)
+      expect(document.querySelectorAll('[data-answer-set="campminder"]')).toHaveLength(1)
+      expect(screen.getByText('No CampMinder aid form.')).toBeInTheDocument()
+    })
+
+    it('keeps it for a household that pays a share of a request its answers price', () => {
+      const [emma, mia] = TWO_FORMS.requests
+      const other = { ...adultOnly.incomes[0]!, household_cm_id: 1000777 }
+      const page = {
+        ...TWO_FORMS,
+        incomes: [seed!, other],
+        requests: [
+          {
+            ...emma!,
+            shares: [...emma!.shares, { ...emma!.shares[0]!, household_cm_id: 1000777 }],
+          },
+          mia!,
+        ],
+      }
+      render(<IncomePanel page={page} programs={PROGRAMS} />)
+      expect(document.querySelectorAll('[data-answer-set="campminder"]')).toHaveLength(2)
+    })
+
+    it.each([
+      ['a request its answers price', { requests: TWO_FORMS.requests }],
+      ['a CampMinder form', { incomes: [seed!] }],
+      [
+        'a correction on it',
+        {
+          incomes: [
+            {
+              ...blank,
+              answers: [{ ...answer('total_rent', '900.00'), synced: '', corrected: true }],
+            },
+          ],
+        },
+      ],
+      [
+        'a flag on it',
+        { incomes: [{ ...blank, flags: [{ code: 'income_conflict', detail: {} }] }] },
+      ],
+    ])('keeps the band with %s', (_, over) => {
+      render(<IncomePanel page={{ ...adultOnly, ...over }} programs={PROGRAMS} />)
+      expect(cmBand()).not.toBeNull()
+    })
+  })
 })

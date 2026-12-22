@@ -12,6 +12,7 @@ import {
   inGridChip,
   inGridSegment,
   lastReadWords,
+  linkedWords,
   PULLED_WORDS,
   readGridSegment,
   refusedBand,
@@ -44,6 +45,7 @@ import type {
   FormIntakeRowOut,
 } from '../../components/camperships/intake/intakeTypes'
 import { rowFixes, type FixKind, type RowFix } from '../../components/camperships/intake/rowFixes'
+import { freeChoices } from '../../components/camperships/intake/sessionsAndTodo'
 import { CancelForm } from '../../components/camperships/household/CancelForm'
 import { SettleSessionForm } from '../../components/camperships/household/CaseworkForms'
 import type { RowActionSpec } from '../../kit/RowAction'
@@ -488,7 +490,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
           return request === undefined ? null : (
             <SettleSessionForm
               requestId={request.request_id}
-              candidates={(request.candidate_session_cm_ids ?? []).map((c) => ({
+              candidates={freeChoices(row, request).map((c) => ({
                 session_cm_id: c,
                 name: fullName(c, names),
               }))}
@@ -520,7 +522,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
             year={view.year}
             names={names}
             onCancel={onCancelEdit}
-            onLink={(personCmId) =>
+            onLink={(personCmId, requestSessions) =>
               linkWrite
                 .mutateAsync({ year: view.year, id: r.id, personCmId })
                 .catch((caught: unknown) => {
@@ -534,9 +536,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
                 .then(() => {
                   setEditing(null)
                   setHighlighted(null)
-                  setStatus(
-                    ok(`✓ Linked ${typed}'s response: its request is made from its own figures`)
-                  )
+                  setStatus(ok(linkedWords(r, requestSessions)))
                 })
             }
           />
@@ -594,7 +594,9 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
               .catch((caught: unknown) =>
                 setStatus(
                   warn(
-                    caught instanceof Error ? caught.message : "Couldn't start the read from Google"
+                    caught instanceof Error
+                      ? caught.message
+                      : "Couldn't start getting new forms from Google"
                   )
                 )
               )

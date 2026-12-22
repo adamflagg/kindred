@@ -535,7 +535,7 @@ const REASON_WORDS: Readonly<Record<string, string>> = {
   form_response_deleted: 'response deleted in Google',
   form_response_unlinked: 'response no longer linked',
   form_changed_after_decision: 'second response after a decision',
-  form_pull_refused: 'read from Google refused',
+  form_pull_refused: 'incomplete list from Google',
   form_choice_unclear: 'program choice unclear',
 }
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)

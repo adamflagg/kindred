@@ -28,7 +28,7 @@ import {
   multiHousehold,
   noteWords,
 } from './householdModel'
-import { answerSetsOf, type OwnAnswerSet } from './answerSets'
+import { answerSetsOf, isBlankIncome, type OwnAnswerSet } from './answerSets'
 import { HouseholdLabelText } from './HouseholdLabel'
 import { IncomeFormBand } from './IncomeFormBand'
 import { RetiredNote } from './RetiredNote'
@@ -529,12 +529,18 @@ export function IncomePanel({
         ))}
       </div>
     )
-  const cmBand =
-    sets === null
+  const cmSet = (income: ApiAidIncome) =>
+    answerSetsOf(page, income.household_cm_id)?.campminder ?? null
+  const cmBand = (income: ApiAidIncome) => {
+    const set = cmSet(income)
+    return set === null
       ? undefined
-      : (span: number) => (
-          <IncomeFormBand set={sets.campminder} programs={programs} span={span - 1} />
-        )
+      : (span: number) => <IncomeFormBand set={set} programs={programs} span={span - 1} />
+  }
+  // Intake makes a blank application for a household where only an adult filed, so their request has one to sit on: with
+  // no CampMinder form behind it and nothing using it, it is no answer set to show.
+  const unused = (income: ApiAidIncome) =>
+    cmSet(income)?.prices.length === 0 && isBlankIncome(income)
   if (page.incomes.length === 0) {
     return ownSets ?? <p className={HH_NOTE}>No income form on file.</p>
   }
@@ -544,14 +550,16 @@ export function IncomePanel({
       <div className="space-y-1">
         {multiHousehold(page) && <IncomeHead page={page} householdCmId={first.household_cm_id} />}
         <LastYearLine page={page} income={first} />
-        <Exceptions
-          page={page}
-          income={first}
-          correct={correct}
-          formStrip={formStrip}
-          fixed
-          band={cmBand}
-        />
+        {!unused(first) && (
+          <Exceptions
+            page={page}
+            income={first}
+            correct={correct}
+            formStrip={formStrip}
+            fixed
+            band={cmBand(first)}
+          />
+        )}
         {ownSets}
         <div className="pt-1.5">
           <IncomeNotes income={first} stacked={false} />
@@ -570,14 +578,18 @@ export function IncomePanel({
           >
             <IncomeHead page={page} householdCmId={income.household_cm_id} className="mb-1" />
             <LastYearLine page={page} income={income} />
-            <Exceptions
-              page={page}
-              income={income}
-              correct={correct}
-              formStrip={formStrip}
-              fixed={false}
-              band={cmBand}
-            />
+            {unused(income) ? (
+              <p className={HH_NOTE}>No CampMinder aid form.</p>
+            ) : (
+              <Exceptions
+                page={page}
+                income={income}
+                correct={correct}
+                formStrip={formStrip}
+                fixed={false}
+                band={cmBand(income)}
+              />
+            )}
             {/* The notes sit at the half's foot, so both halves end level (the mock's .halves.eq). */}
             <div className="mt-auto pt-2.5">
               <IncomeNotes income={income} stacked />

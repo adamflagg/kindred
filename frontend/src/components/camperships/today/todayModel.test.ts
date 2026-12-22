@@ -764,7 +764,7 @@ describe('Form intake: needs a look, with the adult aid form (adult aid form moc
       ],
     })
     expect(reasonsLine(more)).toBe(
-      'Second response after a decision 1 · read from Google refused 1 · program choice unclear 1'
+      'Second response after a decision 1 · incomplete list from Google 1 · program choice unclear 1'
     )
   })
 })

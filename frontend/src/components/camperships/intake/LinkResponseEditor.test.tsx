@@ -3,13 +3,13 @@
  * candidates first with their evidence, a search for someone else, what linking does, and Link Response.
  * Fictional data (adultFormFixtures).
  */
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LinkCandidatesOut } from './intakeTypes'
-import { ADULT_SESSIONS, CASEY, DANA, DANA_LINK, FC4A, LIN } from './adultFormFixtures'
+import { ADULT_SESSIONS, CASEY, DANA, DANA_LINK, FC4A, LIN, RILEY } from './adultFormFixtures'
 import { sessionIndex } from './intakeModel'
 import { LinkResponseEditor } from './LinkResponseEditor'
 
@@ -106,7 +106,7 @@ describe('Link…', () => {
     await userEvent.click(within(rowOf(1000131)).getByRole('radio'))
     expect(screen.getByText('Links the response to Dana Okafor-Reyes')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Link Response' }))
-    expect(onLink).toHaveBeenCalledWith(1000131)
+    expect(onLink).toHaveBeenCalledWith(1000131, [])
   })
 
   it('a tie on how many clues, even on different clues, picks no one', () => {
@@ -182,6 +182,227 @@ describe('Link…', () => {
     expect(onLink).not.toHaveBeenCalled()
     expect(await screen.findByText('Dana Ochoa')).toBeInTheDocument()
     expect(rowOf(1000201)).toHaveTextContent('✗ name')
+  })
+
+  describe('searching as you type', () => {
+    const DANA_OCHOA = {
+      person_cm_id: 1000201,
+      household_cm_id: 1000020,
+      camper_name: 'Dana Ochoa',
+      signals: [],
+    }
+    const type = (value: string) =>
+      fireEvent.change(screen.getByLabelText('Someone else'), { target: { value } })
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('searches once, for the last words, when typing stops', async () => {
+      const search = vi.fn(() => Promise.resolve([DANA_OCHOA]))
+      renderEditor({ search })
+      type('Oc')
+      await pass(300)
+      type('Ochoa ')
+      expect(screen.getByText('Searching…')).toBeInTheDocument()
+      await pass(300)
+      expect(search).not.toHaveBeenCalled()
+      await pass(100)
+      expect(search.mock.calls).toEqual([['Ochoa']])
+      expect(screen.getByText('Dana Ochoa')).toBeInTheDocument()
+      expect(screen.queryByText('Searching…')).toBeNull()
+    })
+
+    it('waits for a second character', async () => {
+      const { search } = renderEditor()
+      type('O')
+      await pass(1000)
+      expect(search).not.toHaveBeenCalled()
+      expect(screen.queryByText('Searching…')).toBeNull()
+    })
+
+    it('Enter searches at once and only once, and never links', async () => {
+      const { search, onLink } = renderEditor()
+      type('Ochoa')
+      const box = screen.getByLabelText('Someone else')
+      // The browser submits a form on Enter unless the key is stopped.
+      expect(fireEvent.keyDown(box, { key: 'Enter' })).toBe(false)
+      expect(search).toHaveBeenCalledTimes(1)
+      await pass(1000)
+      expect(search).toHaveBeenCalledTimes(1)
+      type('')
+      expect(fireEvent.keyDown(box, { key: 'Enter' })).toBe(false)
+      expect(onLink).not.toHaveBeenCalled()
+    })
+
+    it('says no one was found only once the current words are answered, and drops older answers', async () => {
+      const land: Array<(people: Array<typeof DANA_OCHOA>) => void> = []
+      const search = vi.fn(
+        () => new Promise<Array<typeof DANA_OCHOA>>((resolve) => land.push(resolve))
+      )
+      renderEditor({ search })
+      type('Ochoa')
+      await pass(400)
+      type('Ochoazz')
+      await pass(400)
+      expect(search).toHaveBeenCalledTimes(2)
+      land[0]!([DANA_OCHOA])
+      await pass(0)
+      expect(screen.queryByText('Dana Ochoa')).toBeNull()
+      expect(screen.getByText('Searching…')).toBeInTheDocument()
+      expect(screen.queryByText(/No one with a 2027 registration/)).toBeNull()
+      land[1]!([])
+      await pass(0)
+      expect(
+        screen.getByText('No one with a 2027 registration matches “Ochoazz”')
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Searching…')).toBeNull()
+    })
+
+    it('clearing the box clears what it found, and what was still being looked for', async () => {
+      const search = vi.fn(() => Promise.resolve([DANA_OCHOA]))
+      renderEditor({ search })
+      type('Ochoa')
+      await pass(400)
+      expect(screen.getByText('Dana Ochoa')).toBeInTheDocument()
+      type('')
+      expect(screen.queryByText('Dana Ochoa')).toBeNull()
+      type('Och')
+      type('')
+      await pass(1000)
+      expect(search).toHaveBeenCalledTimes(1)
+      expect(screen.queryByText('Searching…')).toBeNull()
+    })
+
+    it('keeps the person staff ticked when the words change or are cleared', async () => {
+      const search = vi.fn((q: string) => Promise.resolve(q === 'Ochoa' ? [DANA_OCHOA] : []))
+      const { onLink } = renderEditor({ search })
+      type('Ochoa')
+      await pass(400)
+      fireEvent.click(screen.getByLabelText('Link to Dana Ochoa'))
+      type('Lin')
+      await pass(400)
+      expect(screen.getByLabelText('Link to Dana Ochoa')).toBeChecked()
+      type('')
+      expect(screen.getByLabelText('Link to Dana Ochoa')).toBeChecked()
+      expect(screen.getByRole('button', { name: 'Link Response' })).toBeEnabled()
+      expect(onLink).not.toHaveBeenCalled()
+    })
+
+    it("a failed search's words go when the search words change", async () => {
+      const search = vi.fn(() => Promise.reject(new Error("Couldn't search the registrations")))
+      renderEditor({ search })
+      type('Ochoa')
+      await pass(400)
+      expect(screen.getByText("Couldn't search the registrations")).toBeInTheDocument()
+      type('')
+      expect(screen.queryByText("Couldn't search the registrations")).toBeNull()
+    })
+
+    it('stops when the editor closes', async () => {
+      const { search } = renderEditor()
+      type('Ochoa')
+      cleanup()
+      await pass(1000)
+      expect(search).not.toHaveBeenCalled()
+    })
+  })
+
+  it('ticks what a found person matches, and shows no birthdate or email of theirs', async () => {
+    const search = vi.fn(() =>
+      Promise.resolve([
+        {
+          person_cm_id: 1000201,
+          household_cm_id: 1000020,
+          camper_name: 'Dana Ochoa',
+          signals: ['birthdate', 'email'],
+          birthdate: '',
+          email: '',
+        },
+      ])
+    )
+    renderEditor({ search })
+    await userEvent.type(screen.getByLabelText('Someone else'), 'Ochoa{Enter}')
+    await screen.findByText('Dana Ochoa')
+    expect(rowOf(1000201)).toHaveTextContent('✗ name')
+    expect(rowOf(1000201)).toHaveTextContent('✓ birthdate')
+    expect(rowOf(1000201)).toHaveTextContent('✓ email')
+  })
+
+  it('a search that finds no one says so, until the next search', async () => {
+    const search = vi.fn(() => Promise.resolve([]))
+    renderEditor({ search })
+    await userEvent.type(screen.getByLabelText('Someone else'), 'Ochoa{Enter}')
+    expect(
+      await screen.findByText('No one with a 2027 registration matches “Ochoa”')
+    ).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Someone else'), 's')
+    expect(screen.queryByText(/No one with a 2027 registration/)).toBeNull()
+  })
+
+  it('a search still running when the words change never says no one matches', async () => {
+    let land: (people: []) => void = () => undefined
+    const search = vi.fn(() => new Promise<[]>((resolve) => (land = resolve)))
+    renderEditor({ search })
+    await userEvent.type(screen.getByLabelText('Someone else'), 'Ochoa{Enter}')
+    await userEvent.type(screen.getByLabelText('Someone else'), '-Lin')
+    await act(async () => {
+      land([])
+      await Promise.resolve()
+    })
+    expect(screen.queryByText(/No one with a 2027 registration/)).toBeNull()
+  })
+
+  it('a form that names no program can never be linked: it says so and Link Response stays off', async () => {
+    const { onLink } = renderEditor({
+      response: { ...RILEY, program_key: '', program_choice: '' },
+      link: { ...NOBODY, name_typed: 'Riley Sam', program_choice: '' },
+    })
+    expect(screen.queryByText(/Search for them/)).toBeNull()
+    await userEvent.type(screen.getByLabelText('Someone else'), 'Ochoa{Enter}')
+    await userEvent.click(await screen.findByRole('radio', { name: 'Link to Dana Ochoa' }))
+    expect(screen.getByRole('button', { name: 'Link Response' })).toBeDisabled()
+    expect(screen.getByText(/so it can't be linked/)).toBeInTheDocument()
+    expect(onLink).not.toHaveBeenCalled()
+  })
+
+  it('people found with no one suggested are not called suggestions', async () => {
+    renderEditor({ response: CASEY, link: NOBODY })
+    await userEvent.type(screen.getByLabelText('Someone else'), 'Ochoa{Enter}')
+    await screen.findByText('Dana Ochoa')
+    expect(screen.getByText('Found in 2027 registrations')).toBeInTheDocument()
+    expect(screen.queryByText(/The suggestions/)).toBeNull()
+  })
+
+  it.each([
+    ['', 'The form names no weekend, so no one was suggested.'],
+    ['Fall Retreat', "Couldn't read the weekend: “Fall Retreat”, so no one was suggested."],
+  ])(
+    'a form that can never be linked says of its weekend what its row says: “%s”',
+    (choice, words) => {
+      renderEditor({
+        response: { ...RILEY, program_key: '', program_choice: choice },
+        link: { ...NOBODY, name_typed: 'Riley Sam', program_choice: choice },
+      })
+      expect(screen.getByText(words)).toBeInTheDocument()
+      expect(screen.queryAllByText(/names no/).length > 0).toBe(choice === '')
+    }
+  )
+
+  it('a form whose weekend could not be read never says no registration matches', () => {
+    renderEditor({
+      response: RILEY,
+      link: { ...NOBODY, name_typed: 'Riley Sam', program_choice: 'Fall Family Weekend' },
+    })
+    expect(
+      screen.getByText(
+        "The form's weekend couldn't be read, so no one was suggested. Search for them under Someone else."
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/No 2027 registration matches/)).toBeNull()
   })
 
   it('a search that failed says so until the next search, which clears it', async () => {

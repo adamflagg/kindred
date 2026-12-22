@@ -182,6 +182,7 @@ from api.services.financial_aid_intake_plan import application_fields, request_f
 from api.services.financial_aid_intake_repository import application_record, request_record
 from api.services.financial_aid_intake_service import season_lock
 from api.services.financial_aid_intake_types import (
+    FLAG_SESSION_DIFFERS,
     INTAKE_ACTOR,
     ORIGIN_MATCH,
     SHARE_SOURCE_INTAKE,
@@ -544,9 +545,14 @@ def _ohc_grant_in_lock(
 
 
 def _conversion_pairs(season: Season) -> list[tuple[RequestRecord, RequestRecord]]:
-    """N10: each form's request intake made duplicate_pending on a live match-only request, with that request."""
+    """N10: the form's request intake made duplicate_pending on a live match-only request, with that request. One per
+    match-only request, since one request can be active there: of two forms waiting on it, the one that chose its
+    session goes before one that only followed the registration to it."""
     out: list[tuple[RequestRecord, RequestRecord]] = []
-    for request in season.requests.values():
+    taken: set[str] = set()
+    for request in sorted(
+        season.requests.values(), key=lambda r: (any(f.get("code") == FLAG_SESSION_DIFFERS for f in r.flags), r.id)
+    ):
         holder = season.requests.get(request.duplicate_of)
         if (
             request.status == STATUS_DUPLICATE_PENDING
@@ -555,7 +561,9 @@ def _conversion_pairs(season: Season) -> list[tuple[RequestRecord, RequestRecord
             and request_origin(holder.program_option_key) == ORIGIN_MATCH
             and holder.status in _LIVE
             and holder.id not in season.cancellations
+            and holder.id not in taken
         ):
+            taken.add(holder.id)
             out.append((request, holder))
     return out
 

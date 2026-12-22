@@ -1279,7 +1279,7 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
 
   it('K4: the last read sits beside Pull Now, and Pull Now starts a read', async () => {
     renderAt()
-    expect(await screen.findByText('Last read from Google: 14:20')).toBeInTheDocument()
+    expect(await screen.findByText('Last read from Google: 2:20 PM')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Pull Now' }))
     expect(
       await screen.findByText(
@@ -1291,13 +1291,13 @@ describe("the adult aid form's responses (adult aid form mock v2, steps 4–20)"
     )
   })
 
-  it('callout 4: a refused read is a warn row in every segment, and the last read turns amber', async () => {
+  it('callout 4: an incomplete list from Google is a warn row in every segment, and the last read turns amber', async () => {
     forms = { ...forms, google_form: REFUSED }
     renderAt()
     const lead =
-      '⚠ The 14:20 read was refused: Google returned 0 of 12 responses, so nothing was removed.'
+      '⚠ Google sent back none of the 12 aid forms at 2:20 PM, so nothing was removed from this list.'
     expect(await screen.findByText(lead)).toBeInTheDocument()
-    expect(screen.getByText('⚠ Read refused 14:20')).toBeInTheDocument()
+    expect(screen.getByText('⚠ Incomplete list from Google')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /All forms/ }))
     expect(await screen.findByText(lead)).toBeInTheDocument()
   })

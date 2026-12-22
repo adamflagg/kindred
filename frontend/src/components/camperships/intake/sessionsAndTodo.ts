@@ -9,6 +9,7 @@ import { aidCellShortName } from '../sessions/sessionShort'
 import { programLabel } from '../requests/programLabel'
 import type { RegStatus } from '../../../kit/regStatus'
 import { regStatusOf } from '../../../kit/regStatus'
+import { cannotLink, weekendUnread } from './adultFormModel'
 import type { BecameOut, FormIntakeRowOut, FormResponseOut } from './intakeTypes'
 import {
   addedByWords,
@@ -258,7 +259,7 @@ export const REASON_TODO: Readonly<Record<string, string>> = {
   ask_predates_registration:
     'The family entered $X at registration before <camper> signed up for S4, so it was for another session. Add a request if they want aid for S4 too.',
   session_unclear:
-    "The aid form doesn't say which session, and <camper> is in S2 and S3. Pick the right one.",
+    'The aid form doesn\'t say which session, and <camper> is in S2 and S3. Pick the right one. (An adult aid form that names another weekend: "The aid form asks for S4, but …".)',
   campminder_aid:
     'CampMinder shows $X of aid on S4 with no request behind it. Add a request for S4 so it counts.',
   request_left_session:
@@ -273,7 +274,7 @@ export const REASON_TODO: Readonly<Record<string, string>> = {
   form_choice_unclear:
     "The adult aid form's weekend choice doesn't match one weekend. Find out which weekend they mean, then add the request for it.",
   form_pull_refused:
-    'Shown once, as the band above the list: Google refused the last read, so some responses may be missing. It tries again on its own.',
+    'Shown once, as the band above the list: Google sent back an incomplete list, so some aid forms may be missing here. The dashboard tries again every hour.',
 }
 
 /** "A", "A and B", "A, B and C". */
@@ -305,6 +306,31 @@ const LIVE: ReadonlySet<BecameOut['status']> = new Set([
   'session_unclear',
   'duplicate_pending',
 ])
+
+/**
+ * The sessions the adult's other requests hold: settling a request there would be refused. A cancelled one still holds
+ * its session on the server. Read for an adult aid form's request only: other requests keep all their choices.
+ */
+const heldByOthers = (row: FormIntakeRowOut, b: BecameOut): ReadonlySet<number> =>
+  new Set(
+    b.form_source !== 'google_form'
+      ? []
+      : (row.became ?? [])
+          .filter(
+            (o) =>
+              o.request_id !== b.request_id &&
+              o.session_cm_id > 0 &&
+              (o.status === 'active' || o.status === 'cancelled')
+          )
+          .map((o) => o.session_cm_id)
+  )
+
+/** What Settle Session… offers a request with no session: its choices, less those `heldByOthers` names. */
+export function freeChoices(row: FormIntakeRowOut, b: BecameOut): number[] {
+  if (b.status !== 'session_unclear') return []
+  const held = heldByOthers(row, b)
+  return (b.candidate_session_cm_ids ?? []).filter((id) => !held.has(id))
+}
 
 /**
  * The row's What to do: a sentence per thing to do, in the order staff would do them. Empty when there is nothing to
@@ -393,14 +419,46 @@ export function todoParts(
     }
   }
 
-  // A request whose session the form doesn't say.
+  // A request with no session, whose choices staff pick from.
   if (reasons.has('session_unclear'))
     for (const b of row.became ?? []) {
       const could = b.candidate_session_cm_ids ?? []
       if (b.status !== 'session_unclear' || could.length === 0) continue
-      say(
-        `The aid form doesn't say which session, and ${who(row, false)} is in ${andList(could.map(tiny))}. Pick the right one.`
-      )
+      const held = heldByOthers(row, b)
+      // Not the weekends of the adult's other forms, which have their own requests.
+      // An adult aid form can name a weekend its adult isn't in (someone linked from another one): it did say which.
+      const named = [
+        ...new Set(
+          (row.answers ?? [])
+            .filter((a) => a.form_source === 'google_form' && a.program_key === b.program_key)
+            .map((a) => a.named_session_cm_id ?? 0)
+            .filter((id) => !held.has(id))
+        ),
+      ]
+      const free = freeChoices(row, b)
+      const isIn = (start: boolean, ids: readonly number[]) =>
+        `${who(row, start)} is in ${andList(ids.map(tiny))}`
+      const asks = `The aid form asks for ${andList(named.map(tiny))}`
+      // No form to speak for: the one it was decided on is no longer theirs, or is another request's too.
+      if (free.length === 0) {
+        const live = (row.became ?? []).some(
+          (o) => o.status === 'active' && could.includes(o.session_cm_id)
+        )
+        const kind = live ? '' : 'cancelled '
+        const speaks = named.length > 0 && !named.includes(0)
+        say(
+          `${speaks ? `${asks}, but ${isIn(false, could)}` : isIn(true, could)}, which already ${could.length > 1 ? `have ${kind}requests` : `has a ${kind}request`}. Decide which one stands.`
+        )
+        out.push({ household: OPEN_HOUSEHOLD })
+      } else if (b.form_source !== 'google_form' || named.includes(0))
+        say(`The aid form doesn't say which session, and ${isIn(false, free)}. Pick the right one.`)
+      else if (named.length === 0)
+        say(
+          `${isIn(true, free)}. ${free.length > 1 ? 'Pick the right one' : 'Confirm the session'}.`
+        )
+      else if (named.some((id) => free.includes(id)))
+        say(`${asks}, and ${isIn(false, free)}. Confirm the session.`)
+      else say(`${asks}, but ${isIn(false, free)}. Pick the right one.`)
     }
 
   // CampMinder aid with no request behind it.
@@ -545,6 +603,10 @@ export function responseTodo(r: FormResponseOut, names: SessionIndex): string {
       return `This adult aid form chose ${chose}, but ${people[0] ?? 'the person it matches'} is registered for ${is}. Link it if it's them, or Ignore it.`
     }
     default:
+      if (cannotLink(r))
+        return "This adult aid form names no Family Camp or adult weekend, so it can't be linked. Ignore it, and ask them to send it again if they want aid."
+      if (weekendUnread(r))
+        return `This adult aid form's weekend couldn't be read, so it was not matched${people.length === 0 ? '' : `, but it may be from ${people.join(' or ')}`}. Link it to the right person or Ignore it.`
       return 'No one registered matches this adult aid form yet. The dashboard checks every hour: Link it if you know who it is, or Ignore it.'
   }
 }
