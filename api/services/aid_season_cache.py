@@ -158,7 +158,8 @@ class AidSeasonCache:
                 task = loop.create_task(self._run(key, self._stamp(key[0]), build))
                 self._inflight[key] = task
         # shield: one caller's disconnect must not cancel the build everyone else is waiting on.
-        return await asyncio.shield(task)
+        result: V = await asyncio.shield(task)
+        return result
 
     async def _run(self, key: _Key, stamp: tuple[int, int], build: Callable[[], Awaitable[Any]]) -> Any:
         try:
