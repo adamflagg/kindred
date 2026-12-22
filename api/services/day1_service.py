@@ -7,6 +7,7 @@ following day).
 """
 
 import asyncio
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 
 from api.schemas.day1 import (
@@ -33,6 +34,19 @@ logger = get_logger(__name__)
 AT_CAMP_TYPES = {"main", "embedded", "ag"}
 QUEST_TYPES = {"quest"}
 TEEN_TYPES = set(SUMMER_TEEN_TYPES)
+
+# (category, label, session types), in the order the page lists them.
+CATEGORIES: list[tuple[str, str, set[str]]] = [
+    ("at_camp", "At Camp", AT_CAMP_TYPES),
+    ("quest", "Quest", QUEST_TYPES),
+    ("teen", "Teens", TEEN_TYPES),
+]
+
+
+def _categories_of(session_types: Iterable[str]) -> set[str]:
+    """The Day 1 categories these session types fall in; a non-summer type falls in none."""
+    types = set(session_types)
+    return {category for category, _label, category_types in CATEGORIES if types & category_types}
 
 
 class Day1Service:
@@ -61,6 +75,10 @@ class Day1Service:
                 renamed session lines up through its lineage row; no match counts 0.
             duration: Optional duration category ("1-week", ...).
             today: Override for the current camp date (for testing). Defaults to get_camp_today().
+
+        Each tier lists only the categories in scope: a program outside it has no entry, because a 0
+        there reads as "no sign-ups". One in scope with no sign-ups is listed at 0. The page draws one
+        set of rows for every year, so the years share one list.
         """
         # The picker lists `year`'s sessions, so the pick is (year, session_cm_id).
         pick = await load_session_pick(self.repository, year, session_cm_id)
@@ -70,6 +88,15 @@ class Day1Service:
             self._count_year(year - 1, session_types, pick, duration),
             self._count_year(year - 2, session_types, pick, duration),
         )
+        all_tiers = [*current, *prior_1, *prior_2]
+        listed = {c.category for tier in all_tiers for c in tier.categories}
+        for tier in all_tiers:
+            count_of = {c.category: c.count for c in tier.categories}
+            tier.categories = [
+                Day1Category(category=category, label=label, count=count_of.get(category, 0))
+                for category, label, _types in CATEGORIES
+                if category in listed
+            ]
         # Ruling 4 (owner, 2026-10-14): on a phase's opening date (day 0 only) this year holds just
         # that day until the next morning's sync, while every prior year holds both days. Only the
         # current year is flagged; the page reads "updates tomorrow" in place of the comparison.
@@ -89,7 +116,7 @@ class Day1Service:
         pick: SessionPick | None = None,
         duration: str | None = None,
     ) -> list[Day1TierData]:
-        """Count Day 1 registrations for a single year.
+        """Count Day 1 registrations for a single year, listing the categories that year has in scope.
 
         Single-pass: iterates attendees once, bucketing each into matching tier windows.
         """
@@ -113,8 +140,13 @@ class Day1Service:
         # includes them: only the param-less path keeps teens out.
         scoped = session_types is not None or pick is not None or bool(duration)
         count_teens = scoped
+        # What the request asks for is in scope even in a year that ran none of it. One session or a
+        # length asks for less than its types say, so there the sessions it resolves to decide.
+        in_scope = _categories_of(session_types) if session_types is not None else {"at_camp", "quest"}
         if scoped:
             scope = resolve_scope_ids(sessions, session_types, pick, duration, year=year)
+            if pick is not None or duration:
+                in_scope = _categories_of(session_type_map[cm_id] for cm_id in scope)
             attendees = [
                 att
                 for att in attendees
@@ -176,14 +208,11 @@ class Day1Service:
         # Build response
         tiers: list[Day1TierData] = []
         for tier_key, _date_key, tier_label, tier_date, window_start, window_end in tier_windows:
-            at_camp_count = counts[tier_key]["at_camp"]
-            quest_count = counts[tier_key]["quest"]
-            teen_count = counts[tier_key]["teen"]
-            total = at_camp_count + quest_count + teen_count
+            tier_counts = counts[tier_key]
             categories = [
-                Day1Category(category="at_camp", label="At Camp", count=at_camp_count),
-                Day1Category(category="quest", label="Quest", count=quest_count),
-                Day1Category(category="teen", label="Teens", count=teen_count),
+                Day1Category(category=category, label=label, count=tier_counts[category])
+                for category, label, _types in CATEGORIES
+                if category in in_scope
             ]
             tiers.append(
                 Day1TierData(
@@ -193,7 +222,7 @@ class Day1Service:
                     window_start=window_start.isoformat(),
                     window_end=window_end.isoformat(),
                     categories=categories,
-                    total=Day1CategoryCounts(count=total),
+                    total=Day1CategoryCounts(count=sum(tier_counts.values())),
                     approximate=approximate_flags[tier_key],
                 )
             )

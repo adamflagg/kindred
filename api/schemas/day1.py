@@ -19,7 +19,9 @@ class Day1TierData(BaseModel):
     date: str = Field(description="ISO date of the tier opening")
     window_start: str = Field(description="ISO datetime with timezone")
     window_end: str = Field(description="ISO datetime with timezone")
-    categories: list[Day1Category]
+    categories: list[Day1Category] = Field(
+        description="The programs in the picked scope only, the same list in every year; 0 means none signed up"
+    )
     total: Day1CategoryCounts
     approximate: bool = Field(False, description="True when using date-only fallback")
     opening_day: bool = Field(

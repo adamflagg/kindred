@@ -7,7 +7,7 @@
  *
  * TDD: Tests written BEFORE implementation.
  */
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import Day1Page from './Day1Page'
@@ -28,8 +28,22 @@ vi.mock('../../../hooks/useDay1', () => ({
   useDay1: (...args: unknown[]) => mockUseDay1(...args),
 }))
 
-/** A past-dated priority tier so the hero card renders its breakdown (not "Upcoming"). */
-function makeData(teenCount: number): Day1Response {
+type Category = Day1Response['tiers'][number]['categories'][number]
+
+/**
+ * A past-dated priority tier so the hero card renders its breakdown (not "Upcoming").
+ * The server lists only the programs in the picked scope; `inScope` says which.
+ */
+function makeData(
+  teenCount: number,
+  inScope: ReadonlyArray<Category['category']> = ['at_camp', 'quest', 'teen']
+): Day1Response {
+  const all: Category[] = [
+    { category: 'at_camp', label: 'At Camp', count: 10 },
+    { category: 'quest', label: 'Quest', count: 3 },
+    { category: 'teen', label: 'Teens', count: teenCount },
+  ]
+  const categories = all.filter((c) => inScope.includes(c.category))
   return {
     year: 2026,
     tiers: [
@@ -39,12 +53,8 @@ function makeData(teenCount: number): Day1Response {
         date: '2025-11-12',
         window_start: '2025-11-12T00:00:00-08:00',
         window_end: '2025-11-13T00:00:00-08:00',
-        categories: [
-          { category: 'at_camp', label: 'At Camp', count: 10 },
-          { category: 'quest', label: 'Quest', count: 3 },
-          { category: 'teen', label: 'Teens', count: teenCount },
-        ],
-        total: { count: 13 + teenCount },
+        categories,
+        total: { count: categories.reduce((sum, c) => sum + c.count, 0) },
         approximate: false,
         opening_day: false,
       },
@@ -119,13 +129,61 @@ describe('Day1Page', () => {
     expect(screen.getAllByText('4').length).toBeGreaterThan(0)
   })
 
-  it('omits the Teens breakdown when there are no teen counts', () => {
-    setSession('main,embedded,ag')
-    mockUseDay1.mockReturnValue({ data: makeData(0), isLoading: false, error: null })
+  describe('lists only the programs in the picked scope', () => {
+    const LABEL = { at_camp: 'At Camp', quest: 'Quest', teen: 'Teens' } as const
 
-    renderPage()
+    /** The card's breakdown and the table's row heads, in order. */
+    function drawn() {
+      const card = screen.getByText('First 2 days').closest('div.rounded-xl') as HTMLElement
+      const rows = within(screen.getByRole('table')).getAllByRole('row').slice(2)
+      return {
+        card: Object.values(LABEL).filter((label) => within(card).queryByText(label)),
+        table: rows.map((row) => within(row).getAllByRole('cell')[0]?.textContent),
+      }
+    }
 
-    expect(screen.queryByText('Teens')).not.toBeInTheDocument()
+    it.each([
+      ['At Camp', ['at_camp']],
+      ['Quests', ['quest']],
+      ['Teens', ['teen']],
+      ['a length with camp and teen sessions', ['at_camp', 'teen']],
+    ] as const)('%s', (_scope, inScope) => {
+      setSession('main,embedded,ag,quest,scit,tli')
+      mockUseDay1.mockReturnValue({ data: makeData(4, inScope), isLoading: false, error: null })
+
+      renderPage()
+
+      const labels = inScope.map((c) => LABEL[c])
+      expect(drawn()).toEqual({ card: labels, table: [...labels, 'Total'] })
+    })
+
+    it('still shows 0 for a program in scope with no sign-ups', () => {
+      setSession('main,embedded,ag,quest,scit,tli')
+      mockUseDay1.mockReturnValue({ data: makeData(0), isLoading: false, error: null })
+
+      renderPage()
+
+      const teens = within(screen.getByRole('table')).getByRole('row', { name: /^Teens/ })
+      expect(within(teens).getAllByRole('cell')[1]).toHaveTextContent(/^0$/)
+      const card = screen.getByText('First 2 days').closest('div.rounded-xl') as HTMLElement
+      expect(within(card).getByText('Teens').parentElement).toHaveTextContent('Teens 0')
+    })
+
+    it('copies only those columns', async () => {
+      const writeText = vi.fn((_text: string) => Promise.resolve())
+      vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+      setSession('main,embedded,ag')
+      mockUseDay1.mockReturnValue({ data: makeData(0, ['at_camp']), isLoading: false, error: null })
+
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+
+      await waitFor(() => expect(writeText).toHaveBeenCalled())
+      const [head, first] = (writeText.mock.calls[0]?.[0] ?? '').split('\n')
+      expect(head?.split('\t')).toEqual(['Tier', 'Year', 'At Camp', 'Total'])
+      expect(first?.split('\t')).toEqual(['Priority', '2026', '10', '10'])
+      vi.unstubAllGlobals()
+    })
   })
 
   it('sends a single-session pick into the Day 1 query', () => {

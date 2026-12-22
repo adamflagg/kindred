@@ -13,8 +13,9 @@
  *
  * Shows:
  * - Hero cards (one per tier: priority/early/open) with current year totals
- * - Comparison table with At Camp / Quest / Teens / Total rows across tiers and
- *   years (the Teens row appears only when teen counts are present)
+ * - Comparison table with a row per program in scope, then Total, across tiers and years. The
+ *   server lists only the programs in scope: one outside it has no row (a 0 there read as "no
+ *   sign-ups"), and one in scope with none shows 0
  * - Delta indicators vs prior year
  * - Approximate count indicators when data is reconstructed
  *
@@ -147,7 +148,7 @@ function tierHeroProps(
   const breakdown: Array<{ label: string; value: string }> = []
   if (atCamp !== null) breakdown.push({ label: 'At Camp', value: fmtCount(atCamp) })
   if (quest !== null) breakdown.push({ label: 'Quest', value: fmtCount(quest) })
-  if (teen !== null && teen > 0) breakdown.push({ label: 'Teens', value: fmtCount(teen) })
+  if (teen !== null) breakdown.push({ label: 'Teens', value: fmtCount(teen) })
 
   // Delta vs prior year; on the opening day it would read behind (ruling 4)
   let change: ComponentProps<typeof TierHeroCard>['change']
@@ -191,18 +192,14 @@ interface ComparisonTableProps {
 }
 
 function ComparisonTable({ data, currentYear }: ComparisonTableProps) {
-  // The Teens row only appears when any tier (current or prior year) has teen
-  // counts, so the default At Camp / Quest views stay uncluttered.
-  const rowCategories = useMemo(() => {
-    const allTiers: Day1TierData[] = [...data.tiers, ...data.prior_years.flatMap((py) => py.tiers)]
-    const hasTeens = allTiers.some((t) => (getCategoryCount(t, 'teen') ?? 0) > 0)
-    return [
-      { key: 'at_camp', label: 'At Camp' },
-      { key: 'quest', label: 'Quest' },
-      ...(hasTeens ? [{ key: 'teen', label: 'Teens' }] : []),
+  // A row per program the server lists, which is the picked scope (every tier and year lists the same).
+  const rowCategories = useMemo(
+    () => [
+      ...(data.tiers[0]?.categories ?? []).map((c) => ({ key: c.category, label: c.label })),
       { key: 'total', label: 'Total' },
-    ]
-  }, [data])
+    ],
+    [data.tiers]
+  )
 
   // Build ordered year list: current year first, then prior years
   const years = useMemo(() => {
