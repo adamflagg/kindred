@@ -19,6 +19,7 @@
  * Several parts of one program (`sameSessionIn`) open the first by start date.
  */
 import { resolveWeekendRef, weekendRef, weekendSlug } from '../components/weekend/weekendNames'
+import { isRetired } from './retired'
 import { sameSessionIn, type SessionLineageMap } from './sessionLineage'
 import {
   findSessionByUrlSegment,
@@ -35,6 +36,8 @@ export interface NamedSession {
   name: string
   session_type: string
   parent_id?: number | null | undefined
+  /** Set when CampMinder no longer returns it. The page's own list holds these; the index does not. */
+  retired_at?: string | null | undefined
 }
 
 /** Every season's sessions, with the lineage that links them. */
@@ -154,7 +157,14 @@ const listed = (target: Target, cmId: number) => target.sessions.find((s) => s.c
 /** Every id that is `source`'s own lineage in the target season (F1, F2), listed by the page or not. */
 function ownIds(source: NamedSession, { index, year }: Target): number[] {
   if (source.session_type !== 'ag') {
-    return sameSessionIn(index.lineages, source.year, source.cm_id, year)
+    // A lineage's season is not always the year a session is filed under (a retreat held in January),
+    // and an id can be another session's in the viewed year: only one filed here can open here.
+    const entry = (season: number, cmId: number) =>
+      index.lineages.byRef.get(`${String(season)}:${String(cmId)}`)
+    const key = entry(source.year, source.cm_id)?.key
+    return sameSessionIn(index.lineages, source.year, source.cm_id, year).filter(
+      (cmId) => entry(year, cmId)?.key === key
+    )
   }
   return index.sessions
     .filter((s) => s.year === year && s.cm_id === source.cm_id && s.session_type === 'ag')
@@ -183,17 +193,21 @@ function parentCounterpart(source: NamedSession, target: Target): NamedSession |
   return ownCounterpart(parent, target) ?? target.sessions.find((s) => s.name === parent.name)
 }
 
-/** The flip's rules in order; `direct` is what the unchanged address itself opens here. */
+/**
+ * The flip's rules in order; `direct` is what the unchanged address itself opens here. A session
+ * CampMinder no longer returns gives way to the parent, and opens only when nothing else does.
+ */
 function flipTo(
   source: NamedSession,
   target: Target,
   direct?: NamedSession
 ): NamedSession | undefined {
+  const named = [direct, ...target.sessions.filter((s) => s.name === source.name)]
   return (
     ownCounterpart(source, target) ??
-    direct ??
-    target.sessions.find((s) => s.name === source.name) ??
-    parentCounterpart(source, target)
+    named.find((s) => s && !isRetired(s.retired_at)) ??
+    parentCounterpart(source, target) ??
+    named.find((s) => s !== undefined)
   )
 }
 

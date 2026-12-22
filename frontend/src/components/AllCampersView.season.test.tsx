@@ -52,7 +52,13 @@ vi.mock('../lib/pocketbase', () => ({
 vi.mock('../utils/pocketbaseDataFetchers', () => ({
   fetchAttendeesWithPersons: () => Promise.resolve([{ id: 'att-1' }]),
   fetchAssignmentsWithBunks: () => Promise.resolve([]),
-  fetchBunksWithPlansForYear: () => Promise.resolve({ bunks: [], bunkPlans: [] }),
+  // Cabin G-1 has its own record each season; G-9 ran only in 2026.
+  fetchBunksWithPlansForYear: (year: number) => {
+    const names = year === 2026 ? ['G-1', 'G-9'] : ['G-1']
+    const bunks = names.map((name) => ({ id: `${name}-${String(year)}`, name }))
+    const session = SESSIONS.find((s) => s.year === year)?.id
+    return Promise.resolve({ bunks, bunkPlans: bunks.map((b) => ({ bunk: b.id, session })) })
+  },
 }))
 vi.mock('../utils/transforms', () => ({
   // One camper in each session of the season.
@@ -65,6 +71,7 @@ vi.mock('../utils/transforms', () => ({
       gender: 'F',
       person_cm_id: i + 1,
       session_cm_id: s.cm_id,
+      assigned_bunk: `G-1-${String(s.year)}`,
     })),
   createLookupMaps: () => ({ assignments: new Map(), bunks: new Map() }),
 }))
@@ -107,6 +114,21 @@ describe('AllCampersView session filter across seasons', () => {
     })
     flip(2026)
     expect(await screen.findByRole('button', { name: from })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['G-1', 'G-1'],
+    ['G-9', 'All Bunks'],
+  ])('cabin %s becomes %s', async (from, to) => {
+    const view = render(<AllCampersView />, { wrapper: createWrapper() })
+    fireEvent.click(await screen.findByRole('button', { name: /All Bunks/ }))
+    fireEvent.click(await screen.findByRole('option', { name: from }))
+    state.year = 2027
+    view.rerender(<AllCampersView />)
+    expect(await screen.findByRole('button', { name: to })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(count()).toBe('2')
+    })
   })
 
   it('shows the whole summer where the season has nothing for it', async () => {

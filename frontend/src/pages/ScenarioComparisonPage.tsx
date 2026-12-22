@@ -308,9 +308,20 @@ export default function ScenarioComparisonPage() {
   const [viewMode, setViewMode] = useState<ViewMode>(DEFAULT_VIEW_MODE)
   const [changeFilter, setChangeFilter] = useState<ChangeFilter>('all')
   const [selectedBunkArea, setSelectedBunkArea] = useState<BunkArea>('all')
+  // A scenario belongs to one season: compared against another, every camper would read as moved.
+  const [pickedIn, setPickedIn] = useState(currentYear)
+  if (pickedIn !== currentYear) {
+    setPickedIn(currentYear)
+    setLeftScenarioId('production')
+    setRightScenarioId('')
+  }
 
   // Fetch all sessions for the current year to resolve the URL segment
-  const { data: allSessions } = useQuery({
+  const {
+    data: allSessions,
+    error: sessionsError,
+    refetch: refetchSessions,
+  } = useQuery({
     queryKey: queryKeys.sessions(currentYear),
     queryFn: async () => {
       const result = await pb.collection('camp_sessions').getFullList<CampSessionsResponse>({
@@ -345,6 +356,7 @@ export default function ScenarioComparisonPage() {
     year: currentYear,
     sessions: allSessions,
     book: SUMMER_PAGE_ADDRESSES,
+    listFailed: sessionsError && { error: sessionsError, retry: () => void refetchSessions() },
   })
   const session = (opened && allSessions?.find((s) => s.cm_id === opened.cm_id)) ?? null
   const navigate = useNavigate()
@@ -810,7 +822,8 @@ export default function ScenarioComparisonPage() {
     )
   }
 
-  if (missing && missing.status !== 'loading') {
+  // The list is here but the address needs the lineage map: still say so, as the board does.
+  if (missing && (missing.status !== 'loading' || allSessions !== undefined)) {
     return (
       <div className="space-y-4">
         <BackBand

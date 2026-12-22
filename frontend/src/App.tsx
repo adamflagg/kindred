@@ -432,7 +432,7 @@ function App() {
                             {/* Redirect /analytics to /analytics/registration */}
                             <Route
                               index
-                              element={<Navigate to="/analytics/registration" replace />}
+                              element={<SeasonRedirect to="/analytics/registration" />}
                             />
 
                             {/* Camp Analytics layout with nested routes */}
@@ -460,7 +460,7 @@ function App() {
                               {/* Registration section */}
                               <Route
                                 path="registration"
-                                element={<Navigate to="/analytics/registration/overview" replace />}
+                                element={<SeasonRedirect to="/analytics/registration/overview" />}
                               />
                               <Route
                                 path="registration/overview"
@@ -579,7 +579,7 @@ function App() {
                               {/* Redirect old retention sub-routes */}
                               <Route
                                 path="retention/overview"
-                                element={<Navigate to="/analytics/retention" replace />}
+                                element={<SeasonRedirect to="/analytics/retention" />}
                               />
 
                               {/* Trends section */}

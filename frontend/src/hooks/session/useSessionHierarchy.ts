@@ -160,7 +160,12 @@ export function useSessionHierarchy(
 
   // The year's sessions: resolves friendly URLs and feeds the hierarchy lookup below. One read,
   // shared with the bunks and campers queries (see boardYearSessions.ts).
-  const { data: yearSessions, isLoading: sessionsLoading } = useQuery({
+  const {
+    data: yearSessions,
+    isLoading: sessionsLoading,
+    error: sessionsError,
+    refetch: refetchSessions,
+  } = useQuery({
     ...boardYearSessionsQuery(currentYear),
     enabled: !isLoading,
   })
@@ -176,6 +181,7 @@ export function useSessionHierarchy(
     year: currentYear,
     sessions: yearSessions,
     book: SUMMER_ADDRESSES,
+    listFailed: sessionsError && { error: sessionsError, retry: () => void refetchSessions() },
   })
   const resolvedSession =
     (opened && allSessionsForLookup.find((s) => s.cm_id === opened.cm_id)) ?? null

@@ -130,7 +130,8 @@ export default function AllCampersView() {
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [filterSex, setFilterSex] = useState<'all' | 'M' | 'F'>('all')
-  const [filterBunk, setFilterBunk] = useState<string>('all')
+  // A cabin has its own record each season, so the pick keeps its name to find it in another one.
+  const [bunkPick, setBunkPick] = useState({ year: 0, id: 'all', name: '' })
   const [isTableVisible, setIsTableVisible] = useState(false)
 
   // Auto-focus search on mount
@@ -227,6 +228,14 @@ export default function AllCampersView() {
     if (!bunksData) return []
     return filterSummerCampBunks(bunksData.bunks, bunksData.bunkPlans, allSessions)
   }, [bunksData, allSessions])
+
+  const filterBunk =
+    bunkPick.name === '' || bunkPick.year === currentYear
+      ? bunkPick.id
+      : (allBunks.find((b) => b.name === bunkPick.name)?.id ?? 'all')
+  const setFilterBunk = (id: string) => {
+    setBunkPick({ year: currentYear, id, name: allBunks.find((b) => b.id === id)?.name ?? '' })
+  }
 
   const dropdownSessions = useMemo(() => getDropdownSessions(allSessions), [allSessions])
   const {

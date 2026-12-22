@@ -40,17 +40,23 @@ export function useSessionForSeason({
   year,
   sessions,
   book,
+  listFailed = null,
 }: {
   segment: string | undefined
   year: number
   /** The viewed season's sessions as the page lists them; undefined while they load. */
   sessions: ReadonlyArray<Omit<NamedSession, 'year'>> | undefined
   book: AddressBook
+  /** That list's own failure, for a page that does not show it itself. */
+  listFailed?: { error: Error; retry: () => void } | null
 }): SessionForSeason {
   const { index, error, retry } = useSeasonIndex()
   // `rewriteTo` is the address this hook asked for: arriving there is not the user's own choice.
   const [shown, setShown] = useState<(ShownSession & { rewriteTo: string | null }) | null>(null)
 
+  if (sessions === undefined && listFailed) {
+    return { session: undefined, rewriteTo: null, missing: { status: 'failed', ...listFailed } }
+  }
   if (segment === undefined || sessions === undefined || year <= 0) {
     return { session: undefined, rewriteTo: null, missing: { status: 'loading' } }
   }
@@ -61,6 +67,7 @@ export function useSessionForSeason({
     name: s.name,
     session_type: s.session_type,
     parent_id: s.parent_id,
+    retired_at: s.retired_at,
   }))
   const same = shown && (shown.segment === segment || shown.rewriteTo === segment) ? shown : null
   const got = resolveSession({

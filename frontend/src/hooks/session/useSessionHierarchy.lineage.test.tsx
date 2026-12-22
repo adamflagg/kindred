@@ -12,7 +12,10 @@ import { seasonIndex, type SeasonIndexState } from '../../utils/sessionForSeason
 import { useSessionHierarchy } from './useSessionHierarchy'
 
 const season = vi.hoisted(() => ({ year: 2027 }))
-const read = vi.hoisted((): { index: unknown } => ({ index: 'loading' }))
+const read = vi.hoisted((): { index: unknown; down: boolean } => ({
+  index: 'loading',
+  down: false,
+}))
 
 const SESSIONS = [
   {
@@ -59,6 +62,7 @@ vi.mock('../../lib/pocketbase', () => ({
   pb: {
     collection: (name: string) => ({
       getFullList: ({ filter }: { filter: string }) => {
+        if (read.down) return Promise.reject(new Error('down'))
         const year = Number(/year = (\d+)/.exec(filter)?.[1])
         return Promise.resolve(
           name === 'camp_sessions' ? SESSIONS.filter((s) => s.year === year) : []
@@ -89,6 +93,7 @@ function renderBoard(path: string) {
         url: location.pathname + location.search,
         record: board.session?.id,
         missing: board.missing?.status,
+        retry: board.missing?.status === 'failed' ? board.missing.retry : undefined,
       }
     },
     { wrapper }
@@ -98,6 +103,7 @@ function renderBoard(path: string) {
 beforeEach(() => {
   season.year = 2027
   read.index = INDEX
+  read.down = false
 })
 
 describe('changing the season on the board', () => {
@@ -155,6 +161,23 @@ describe('changing the season on the board', () => {
       expect(result.current.missing).toBe('none')
     })
     expect(result.current).toMatchObject({ record: undefined, url: '/summer/session/4/bunks' })
+  })
+})
+
+describe('the season list itself', () => {
+  it('is an error with a retry when it does not load, not a wait without end', async () => {
+    read.down = true
+    const { result } = renderBoard('/summer/session/3/bunks')
+    await waitFor(() => {
+      expect(result.current.missing).toBe('failed')
+    })
+    read.down = false
+    act(() => {
+      result.current.retry?.()
+    })
+    await waitFor(() => {
+      expect(result.current.record).toBe('pb-f')
+    })
   })
 })
 

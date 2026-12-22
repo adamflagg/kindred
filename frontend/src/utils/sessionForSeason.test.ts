@@ -25,6 +25,9 @@ interface Row {
   parent?: number
   key?: string
   role?: LineageSpec['role']
+  /** The season it belongs to, when CampMinder files it under another. */
+  position?: number
+  retired?: boolean
 }
 
 const ROWS: Row[] = [
@@ -97,6 +100,7 @@ function named(row: Row): NamedSession {
     name: row.name,
     session_type: row.type ?? 'main',
     parent_id: row.parent ?? 0,
+    retired_at: row.retired ? '2027-02-01 10:00:00.000Z' : '',
   }
 }
 
@@ -104,16 +108,17 @@ function indexOf(rows: readonly Row[]): SeasonIndexState {
   return seasonIndex(
     lineageMap(
       rows
-        .filter((r) => !FOLDS.has(r.type ?? 'main'))
+        .filter((r) => !FOLDS.has(r.type ?? 'main') && !r.retired)
         .map((r) => ({
           year: r.year,
           cm_id: r.id,
           ...(r.type ? { type: r.type } : {}),
           ...(r.key ? { key: r.key } : {}),
           ...(r.role ? { role: r.role } : {}),
+          ...(r.position ? { position: r.position } : {}),
         }))
     ),
-    rows.map(named)
+    rows.filter((r) => !r.retired).map(named)
   )
 }
 
@@ -250,6 +255,41 @@ describe('changing the season (a flip)', () => {
     const from = { year: 2022, name: 'Session 2b' }
     expect(opens('2b', 2023, { rows, from, chosen: { year: 2021, name: 'Session 2b' } })).toBe(
       'Taste of Camp 2'
+    )
+  })
+
+  it('passes over a session CampMinder no longer returns for the parent, but not for nothing', () => {
+    const gone: Row = {
+      year: 2027,
+      id: 1005,
+      name: 'Session 3a',
+      type: 'embedded',
+      parent: 1004,
+      retired: true,
+    }
+    const from = { year: 2026, name: 'Session 3a' }
+    expect(opens('3a', 2027, { rows: [...ROWS, gone], from })).toBe('Session 3')
+    const noParent = ROWS.filter((r) => r.year !== 2027)
+    expect(opens('3a', 2027, { rows: [...noParent, gone], from })).toBe('Session 3a')
+  })
+
+  it('names a session whose lineage runs that season only under another year', () => {
+    const rows: Row[] = [
+      { year: 2022, id: 2020, name: 'Winter Weekend', type: 'family', key: 'WINTER' },
+      {
+        year: 2024,
+        id: 2021,
+        name: 'Winter Weekend',
+        type: 'family',
+        key: 'WINTER',
+        position: 2023,
+      },
+      // The same id, reused for another weekend of the season being viewed.
+      { year: 2023, id: 2021, name: 'Family Camp 9', type: 'family', key: 'FC9' },
+    ]
+    const from = { year: 2022, name: 'Winter Weekend' }
+    expect(opens('ww', 2023, { rows, from, book: WEEKEND_ADDRESSES })).toBe(
+      'none: Winter Weekend 2022'
     )
   })
 
