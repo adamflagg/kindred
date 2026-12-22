@@ -24,7 +24,8 @@ from bunking.financial_aid.decisions.rounds import fold_rounds
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
 from bunking.financial_aid.rules.validation import SessionRef
 from bunking.session_fees import ag_fee_parents, inherit_ag_fees
-from bunking.session_lineage import ROLE_DUPLICATE, ROLE_PLACEHOLDER
+from bunking.session_lineage import ROLE_PLACEHOLDER
+from bunking.session_lineage_edits import holder_ids
 
 DEADLINE_KEY: Final = "aid_application_deadline"
 _CATEGORY: Final = "registration"
@@ -172,12 +173,7 @@ class SeasonFactsRepository:
     async def fetch_holder_cm_ids(self, year: int) -> frozenset[int]:
         """The year's holder sessions: they never take a price and Manage › Registration never lists them.
 
-        A session is a holder in a season when the lineage file marks it `placeholder` or `duplicate` for that
-        season, or, with no row of its own that season, when last season's session with the same CampMinder id and
-        the same session type was a placeholder (owner, round 5 on #3549: "agreed w the carryforward"). It chains: a
-        placeholder marked once stays one each season CampMinder keeps the id and type, until a row of its own says
-        otherwise. A `duplicate` marks its own season only: it is a second copy that season, and CampMinder reuses
-        the id for the real session the next, so carrying it would hide a running session.
+        The rule, carry-forward included, is `holder_ids`. This reads what it needs.
 
         A failed read raises (the GET answers an error): a silent empty set would show every holder as a session
         that needs a price."""
@@ -185,33 +181,14 @@ class SeasonFactsRepository:
             self.pb.collection(SESSION_LINEAGES).get_full_list,
             query_params={"filter": f"year <= {int(year)}"},
         )
-        own: dict[int, dict[int, str]] = {}
-        for r in rows:
-            own.setdefault(int(r.year), {})[int(r.session_cm_id)] = str(r.role)
-        placeholders = {
-            y: {cm_id for cm_id, role in by_id.items() if role == ROLE_PLACEHOLDER} for y, by_id in own.items()
-        }
-        first = min((y for y, ids in placeholders.items() if ids), default=year)
-        types: dict[int, dict[int, str]] = {}
+        first = min((int(r.year) for r in rows if str(r.role) == ROLE_PLACEHOLDER), default=year)
+        sessions: list[Any] = []
         if first < year:
             sessions = await pb_read(
                 self.pb.collection("camp_sessions").get_full_list,
                 query_params={"filter": f"year >= {int(first)} && year <= {int(year)}"},
             )
-            for r in sessions:
-                types.setdefault(int(r.year), {})[int(r.cm_id)] = str(getattr(r, "session_type", "") or "")
-        carrying: set[int] = set()
-        for y in range(first, year + 1):
-            this_types = types.get(y, {})
-            last_types = types.get(y - 1, {})
-            carried = {
-                cm_id
-                for cm_id in carrying
-                if cm_id not in own.get(y, {}) and cm_id in this_types and this_types[cm_id] == last_types.get(cm_id)
-            }
-            carrying = placeholders.get(y, set()) | carried
-        duplicates = {cm_id for cm_id, role in own.get(year, {}).items() if role == ROLE_DUPLICATE}
-        return frozenset(carrying | duplicates)
+        return holder_ids(rows, sessions, year)
 
     async def fetch_cancelled_cm_ids(self, year: int) -> frozenset[int]:
         """The year's sessions the lodging board marked cancelled (`lodging_session_status`; no row means running).
