@@ -94,7 +94,7 @@ describe('EditConfirm', () => {
         'not the same session',
         edit({ action: 'new' }),
         linked,
-        'Session B (2027) will no longer continue Session A (2026), even with the same CampMinder id. It counts as new in 2027.',
+        'Session B (2027) will no longer continue Session A (2026). It counts as new in 2027.',
       ],
       [
         'unlink',

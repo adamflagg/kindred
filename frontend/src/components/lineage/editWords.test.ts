@@ -96,6 +96,63 @@ describe('editWords: toasts (spec 4.9)', () => {
     )
   })
 
+  it('says "even with the same CampMinder id" only when the link came from the id', () => {
+    const last = session(2026, 9100002, { name: 'Session A', prev: [] })
+    const request = { action: 'new', year: 2027, cm_id: 9100002 } as const
+    const byId = session(2027, 9100002, { name: 'Session B', prev: [last.id] })
+    expect(editWords(request, plan(), [last, byId])).toMatchObject({
+      change:
+        'Session B (2027) will no longer continue Session A (2026), even with the same CampMinder id. It counts as new in 2027.',
+      verb: 'Not the same session',
+    })
+    const byHistory = session(2027, 9100002, {
+      name: 'Session B',
+      prev: [a.id],
+      via: 'id_lineage',
+    })
+    expect(editWords(request, plan(), [a, byHistory])).toMatchObject({
+      change:
+        'Session B (2027) will no longer continue Session A (2026). It counts as new in 2027.',
+      verb: 'Not the same session',
+    })
+    // Offered as "New this year" at the foot of the picker.
+    const byHand = session(2027, 9100002, { name: 'Session B', prev: [a.id], link: 'hand' })
+    expect(editWords(request, plan(), [a, byHand])).toMatchObject({
+      change:
+        'Session B (2027) will no longer continue Session A (2026). It counts as new in 2027.',
+      toast: 'Session B (2027) no longer continues Session A (2026). It counts as new in 2027.',
+      verb: 'New this year',
+    })
+  })
+
+  it('undoing "not the same" says which session it continues again', () => {
+    const request = { action: 'undo_new', year: 2027, cm_id: 9100002 } as const
+    const n = unlinked(2027, 9100002, { name: 'Session B', state: 'new', not_same: 'Session A' })
+    expect(editWords(request, plan(), [n])).toMatchObject({
+      change: 'Session B (2027) will continue Session A (2026) again.',
+      toast: 'Linked Session B (2027) to Session A (2026) again.',
+      verb: 'Undo “not the same”',
+    })
+    // The row's season goes with it, so the session may land too far from that one to continue it.
+    const moved = { ...n, year: 2028, id: '2028:9100002' }
+    expect(editWords({ ...request, year: 2028 }, plan(), [moved]).change).toMatch(
+      /will no longer be marked as new\.$/
+    )
+  })
+
+  it('names every session it was linked to', () => {
+    const c = session(2026, 9100003, { name: 'Session C', prev: [] })
+    const both = session(2027, 9100002, { name: 'Session B', prev: [a.id, c.id] })
+    const me = { year: 2027, cm_id: 9100002 }
+    const all2 = [a, c, both]
+    const gone = editWords({ action: 'new', ...me }, plan(), all2)
+    expect(gone.change).toContain('no longer continue Session A (2026) + Session C (2026).')
+    expect(gone.toast).toContain('not the same session as Session A (2026) + Session C (2026).')
+    const kept = editWords({ action: 'keep', ...me }, plan(), all2)
+    expect(kept.change).toContain('keeps its link to Session A (2026) + Session C (2026), and')
+    expect(kept.toast).toBe('Kept Session B (2027) linked to Session A (2026) + Session C (2026).')
+  })
+
   it('unlink and undo new', () => {
     const linked = session(2027, 9100002, { name: 'Session B', prev: [a.id], link: 'hand' })
     expect(
