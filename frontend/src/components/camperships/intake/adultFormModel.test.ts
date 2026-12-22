@@ -43,6 +43,7 @@ import {
   IGNORE_KINDS,
   inGridSegment,
   lastReadWords,
+  linkedWords,
   linkEffects,
   matchEvidence,
   noteParts,
@@ -508,7 +509,66 @@ describe('a form whose weekend could not be read', () => {
   })
 })
 
+describe('a form whose weekend could not be read, but someone matches it', () => {
+  const maybe = {
+    ...RILEY,
+    candidates: [
+      {
+        person_cm_id: 1000301,
+        household_cm_id: 1000030,
+        camper_name: 'Riley Sam',
+        signals: ['name' as const, 'birthdate' as const],
+        session_cm_ids: [FC4],
+      },
+    ],
+  }
+
+  it('names them, never saying no one was looked for', () => {
+    expect(responseBecame(maybe, names).title).toBe(
+      "Couldn't read the weekend: “Fall Family Weekend”, so it was not matched. It may be from Riley Sam: Link… shows the evidence."
+    )
+    expect(matchEvidence(maybe, names).muted).toBe('· Riley Sam matches on name and birthdate')
+  })
+})
+
+describe('a form that names no program', () => {
+  const none = { ...RILEY, program_key: '', program_choice: '' }
+
+  it('points to Ignore…, since it can never be linked', () => {
+    expect(responseBecame(none, names).title).toBe(
+      "The form names no weekend, so it can't be linked. Ignore… clears it."
+    )
+    expect(linkEffects(none, null, names)[0]).toEqual({
+      sym: 'hand',
+      lead: '',
+      rest: "This form names no Family Camp or adult weekend, so it can't be linked",
+      then: '→ Ignore… on its row clears it',
+    })
+  })
+})
+
+describe('the words after Link Response', () => {
+  it('say what became of the request', () => {
+    expect(linkedWords(DANA, [FC4])).toBe(
+      "✓ Linked “Dana Okafor”'s response: its request is made from its own figures"
+    )
+    expect(linkedWords(DANA, [])).toBe(
+      "✓ Linked “Dana Okafor”'s response: its request is made once they enrol"
+    )
+    expect(linkedWords(DANA, [FC4, FC6])).toBe(
+      "✓ Linked “Dana Okafor”'s response: its request is made, and needs its session settled"
+    )
+  })
+})
+
 describe('a read from Google that failed', () => {
+  it('a form with a question changed says so, since trying again never mends it', () => {
+    expect(refusedBand({ ...FAILED, form_changed: true })).toEqual({
+      lead: '⚠ The 14:20 read was stopped: a question the dashboard needs is missing from the Google form, or is on it twice. Nothing was changed.',
+      meta: 'Fix the question on the form, then Pull Now.',
+    })
+  })
+
   it('says the last try failed, in the refused read’s style', () => {
     expect(lastReadWords(FAILED)).toEqual({
       text: '⚠ Read failed 14:20',

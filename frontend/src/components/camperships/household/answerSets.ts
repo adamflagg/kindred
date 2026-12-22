@@ -72,10 +72,12 @@ export interface OwnAnswerSet {
 
 /**
  * The page's answer sets by form (GF-2 B), or null when only CampMinder's form prices the household's requests, so
- * its Income keeps the one-form table. `campminder` prices every request with no answer set of its own.
+ * its Income keeps the one-form table. `campminder` prices every request with no answer set of its own; with
+ * `householdCmId`, only those that household filed for or pays a share of.
  */
 export function answerSetsOf(
-  page: ApiAidHouseholdPage
+  page: ApiAidHouseholdPage,
+  householdCmId?: number
 ): { readonly campminder: AnswerSet; readonly own: readonly OwnAnswerSet[] } | null {
   const own = page.requests.filter((r) => r.answers_source === 'google_form')
   if (own.length === 0) return null
@@ -86,7 +88,15 @@ export function answerSetsOf(
   return {
     campminder: {
       source: 'campminder',
-      prices: page.requests.filter((r) => r.answers_source !== 'google_form').map(priced),
+      prices: page.requests
+        .filter(
+          (r) =>
+            r.answers_source !== 'google_form' &&
+            (householdCmId === undefined ||
+              r.row.household_cm_id === householdCmId ||
+              r.shares.some((s) => s.household_cm_id === householdCmId))
+        )
+        .map(priced),
     },
     own: own.map((r) => ({
       requestId: r.row.request_id,

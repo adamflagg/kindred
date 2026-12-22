@@ -397,7 +397,10 @@ class GoogleFormStatusOut(BaseModel):
     last_pulled_at: str = ""
     last_pull_status: str = ""
     refused: bool = False
-    failed: bool = False  # Google could not be read at all: nothing changed, and the list is as of an earlier read
+    failed: bool = False  # nothing was read, so nothing changed, and the list is as of an earlier read
+    # With `failed`: Google answered, but a question the job needs is missing or on the form twice. Reading again never
+    # mends that; someone has to fix the form.
+    form_changed: bool = False
     # Read from the status line: how many responses the last pull returned, and (a refused pull) how many live ones
     # were expected. None when the line doesn't say.
     returned: int | None = None

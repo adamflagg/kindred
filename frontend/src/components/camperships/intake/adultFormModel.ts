@@ -76,6 +76,8 @@ const weekendOf = (r: FormResponseOut) => r.weekend_session_cm_id ?? 0
 /** The form names no weekend of the season, so the hourly read had no registrations to look in: not "not registered". */
 export const weekendUnread = (r: FormResponseOut) =>
   r.match_status === 'unmatched' && weekendOf(r) === 0
+/** The form names no Family Camp or adult weekend: the server refuses to link it, so only Ignore… clears it. */
+export const cannotLink = (r: FormResponseOut) => r.program_key === ''
 const unreadWords = (r: FormResponseOut) =>
   wordsOr(r.program_choice, '') === ''
     ? 'The form names no weekend'
@@ -260,7 +262,13 @@ export function matchEvidence(
     case 'not_registered':
     case 'unmatched':
       if (weekendUnread(r))
-        return { segs: [{ text: unreadWords(r), bold: true }], muted: '· no one was looked for' }
+        return {
+          segs: [{ text: unreadWords(r), bold: true }],
+          muted:
+            first === undefined
+              ? '· no one was looked for'
+              : `· ${wordsOr(first.camper_name, 'someone')} matches on ${signalWords(signalsOf(first))}`,
+        }
       return {
         segs: [{ text: `No ${String(registrationYear(r))} registration found`, bold: true }],
         muted: '· checked every hour',
@@ -403,6 +411,14 @@ function ignoredWhy(w: ReturnType<typeof ignoredWords>): string {
   return w.kind === '' || w.kind === IGNORE_WORDS.other(0) ? reason : `${w.kind}, ${reason}`
 }
 
+function unreadTitle(r: FormResponseOut): string {
+  if (cannotLink(r)) return `${unreadWords(r)}, so it can't be linked. Ignore… clears it.`
+  const people = candidatesOf(r).map((c) => wordsOr(c.camper_name, 'someone'))
+  return people.length === 0
+    ? `${unreadWords(r)}, so no one was looked for. They may well be registered: Link… finds them by name.`
+    : `${unreadWords(r)}, so it was not matched. It may be from ${people.join(' or ')}: Link… shows the evidence.`
+}
+
 export function responseBecame(
   r: FormResponseOut,
   names: SessionIndex
@@ -451,7 +467,7 @@ export function responseBecame(
           tone: 'amber',
           words: 'Weekend not read',
           why: unreadWords(r),
-          title: `${unreadWords(r)}, so no one was looked for. They may well be registered: Link… finds them by name.`,
+          title: unreadTitle(r),
         }
       return {
         tone: 'sky',
@@ -586,6 +602,11 @@ export function refusedBand(g: GoogleFormStatusOut | null): { lead: string; meta
   if (g?.refused !== true && g?.failed !== true) return null
   const at = clock(g.last_pulled_at ?? '')
   const meta = 'The hourly read tries again; Pull Now tries now.'
+  if (g.form_changed === true)
+    return {
+      lead: `⚠ The ${at} read was stopped: a question the dashboard needs is missing from the Google form, or is on it twice. Nothing was changed.`,
+      meta: 'Fix the question on the form, then Pull Now.',
+    }
   if (g.failed === true) return { lead: `⚠ The ${at} read from Google ${FAILED_READ}`, meta }
   const counts = refusedCounts(g)
   const lead =
@@ -677,6 +698,16 @@ export function linkEffects(
     lead: '',
     rest: 'A test or junk response: Ignore… instead',
   }
+  if (cannotLink(r))
+    return [
+      {
+        sym: 'hand',
+        lead: '',
+        rest: "This form names no Family Camp or adult weekend, so it can't be linked",
+        then: '→ Ignore… on its row clears it',
+      },
+      logged,
+    ]
   if (pick === null && tied)
     return [
       {
@@ -748,6 +779,17 @@ export function linkEffects(
     logged
   )
   return out
+}
+
+/** The toolbar's words once linked: what became of the request, as the effects said (`request_session_cm_ids`). */
+export function linkedWords(r: FormResponseOut, requestSessions: readonly number[]): string {
+  const request =
+    requestSessions.length === 0
+      ? 'its request is made once they enrol'
+      : requestSessions.length === 1
+        ? 'its request is made from its own figures'
+        : 'its request is made, and needs its session settled'
+  return `✓ Linked “${typedName(r)}”'s response: ${request}`
 }
 
 // ── the grid: Form intake rows and the responses no person holds ───────────────────────────────

@@ -3,7 +3,7 @@
  * candidates first with their evidence, a search for someone else, what linking does, and Link Response.
  * Fictional data (adultFormFixtures).
  */
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -106,7 +106,7 @@ describe('Link…', () => {
     await userEvent.click(within(rowOf(1000131)).getByRole('radio'))
     expect(screen.getByText('Links the response to Dana Okafor-Reyes')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Link Response' }))
-    expect(onLink).toHaveBeenCalledWith(1000131)
+    expect(onLink).toHaveBeenCalledWith(1000131, [])
   })
 
   it('a tie on how many clues, even on different clues, picks no one', () => {
@@ -214,6 +214,31 @@ describe('Link…', () => {
     ).toBeInTheDocument()
     await userEvent.type(screen.getByLabelText('Someone else'), 's')
     expect(screen.queryByText(/No one with a 2027 registration/)).toBeNull()
+  })
+
+  it('a search still running when the words change never says no one matches', async () => {
+    let land: (people: []) => void = () => undefined
+    const search = vi.fn(() => new Promise<[]>((resolve) => (land = resolve)))
+    renderEditor({ search })
+    await userEvent.type(screen.getByLabelText('Someone else'), 'Ochoa{Enter}')
+    await userEvent.type(screen.getByLabelText('Someone else'), '-Lin')
+    await act(async () => {
+      land([])
+      await Promise.resolve()
+    })
+    expect(screen.queryByText(/No one with a 2027 registration/)).toBeNull()
+  })
+
+  it('a form that names no program can never be linked: it says so and Link Response stays off', async () => {
+    const { onLink } = renderEditor({
+      response: { ...RILEY, program_key: '', program_choice: '' },
+      link: { ...NOBODY, name_typed: 'Riley Sam', program_choice: '' },
+    })
+    await userEvent.type(screen.getByLabelText('Someone else'), 'Ochoa{Enter}')
+    await userEvent.click(await screen.findByRole('radio', { name: 'Link to Dana Ochoa' }))
+    expect(screen.getByRole('button', { name: 'Link Response' })).toBeDisabled()
+    expect(screen.getByText(/so it can't be linked/)).toBeInTheDocument()
+    expect(onLink).not.toHaveBeenCalled()
   })
 
   it('people found with no one suggested are not called suggestions', async () => {

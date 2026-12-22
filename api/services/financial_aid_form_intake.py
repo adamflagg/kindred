@@ -1350,7 +1350,10 @@ def google_form_out(season: _Season) -> GoogleFormStatusOut | None:
     # failed, and the error can name the form or an account, so it stays in the log and the sync page.
     if status.startswith("error"):
         return GoogleFormStatusOut(
-            last_pulled_at=str(season.google_form.get("last_pulled_at") or ""), last_pull_status="error", failed=True
+            last_pulled_at=str(season.google_form.get("last_pulled_at") or ""),
+            last_pull_status="error",
+            failed=True,
+            form_changed=status.startswith("error: refused: the form has no single question"),
         )
     expected = _EXPECTED.search(status)
     returned = _RETURNED.search(status)

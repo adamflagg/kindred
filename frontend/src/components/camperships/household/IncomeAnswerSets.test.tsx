@@ -134,6 +134,44 @@ describe('IncomePanel: one answer set per form (GF-2 B)', () => {
       expect(document.querySelector('[data-answer-set="google_form"]')).not.toBeNull()
     })
 
+    it('hides it on a page of two households, and names each household its own requests', () => {
+      const other = { ...adultOnly.incomes[0]!, household_cm_id: 1000777 }
+      const mia = TWO_FORMS.requests[1]!
+      const page = {
+        ...TWO_FORMS,
+        incomes: [seed!, other],
+        requests: [
+          TWO_FORMS.requests[0]!,
+          {
+            ...mia,
+            row: { ...mia.row, household_cm_id: 1000777 },
+            shares: mia.shares.map((s) => ({ ...s, household_cm_id: 1000777 })),
+          },
+        ],
+      }
+      render(<IncomePanel page={page} programs={PROGRAMS} />)
+      expect(document.querySelectorAll('[data-answer-set="campminder"]')).toHaveLength(1)
+      expect(screen.getByText('No CampMinder aid form.')).toBeInTheDocument()
+    })
+
+    it('keeps it for a household that pays a share of a request its answers price', () => {
+      const [emma, mia] = TWO_FORMS.requests
+      const other = { ...adultOnly.incomes[0]!, household_cm_id: 1000777 }
+      const page = {
+        ...TWO_FORMS,
+        incomes: [seed!, other],
+        requests: [
+          {
+            ...emma!,
+            shares: [...emma!.shares, { ...emma!.shares[0]!, household_cm_id: 1000777 }],
+          },
+          mia!,
+        ],
+      }
+      render(<IncomePanel page={page} programs={PROGRAMS} />)
+      expect(document.querySelectorAll('[data-answer-set="campminder"]')).toHaveLength(2)
+    })
+
     it.each([
       ['a request its answers price', { requests: TWO_FORMS.requests }],
       ['a CampMinder form', { incomes: [seed!] }],

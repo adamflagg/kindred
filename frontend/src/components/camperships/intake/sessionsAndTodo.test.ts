@@ -607,6 +607,17 @@ describe('What to do: every other reason in plain words', () => {
     expect(todoText(row, names, programs)).toBe(
       'The aid form asks for S4, but Riley is in S2 and S3. Pick the right one.'
     )
+    // Two forms, each naming a weekend they are not in.
+    const two = [
+      ...row.answers!,
+      { ...row.answers![0]!, option_text: 'TWR', named_session_cm_id: TWR },
+    ]
+    expect(todoText({ ...row, answers: two }, names, programs)).toContain(
+      'but Riley is in S2 and S3. Pick the right one.'
+    )
+    expect(todoText({ ...row, answers: two }, names, programs)).toMatch(
+      /^The aid form asks for S4 and TWR, but/
+    )
   })
 
   it('the adult aid form: sent again, deleted in Google, unlinked, and a weekend choice that matches none', () => {
@@ -809,6 +820,23 @@ describe('What to do for an adult aid form response no person holds', () => {
       )
     ).toBe(
       "This adult aid form's weekend couldn't be read, so no one was looked for. Link it to the right person or Ignore it."
+    )
+  })
+
+  it('a form that names no program asks to be ignored, never linked', () => {
+    expect(
+      responseTodo(
+        response({
+          match_status: 'unmatched',
+          weekend_session_cm_id: 0,
+          program_choice: '',
+          program_key: '',
+          candidates: [],
+        }),
+        names
+      )
+    ).toBe(
+      "This adult aid form names no Family Camp or adult weekend, so it can't be linked. Ignore it, and ask them to send it again if they want aid."
     )
   })
 

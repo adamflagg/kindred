@@ -685,6 +685,50 @@ async def test_a_decided_request_is_never_carried_to_another_weekend_by_registra
 
 
 @pytest.mark.asyncio
+async def test_a_decided_request_waits_for_staff_when_its_adult_moves_to_the_weekend_the_form_chose() -> None:
+    # Decided on B (the form chose A), then the adult leaves B for A: the B decision must not land on A by itself, not
+    # on the first build and not on the next, when the request holds no session.
+    store = gform_store(
+        form_response(match_status="staff"), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_B)
+    )
+    service = FinancialAidIntakeService(store)
+    await service.build(2027)
+    request = store.request_for(person=RACHEL, program="adult_weekend")
+    _decide(store, request.id)
+    store.attendees = enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A)
+    for _ in range(2):
+        await service.build(2027)
+        after = store.requests[request.id]
+        assert (after.status, after.session_cm_id) == ("unmatched_session", 0)
+        assert _candidates(after) == [ADULT_WEEKEND_A]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("then", "kept"), [((ADULT_WEEKEND_B,), None), ((ADULT_WEEKEND_A, ADULT_WEEKEND_B), ADULT_WEEKEND_A)]
+)
+async def test_a_decided_request_whose_forms_weekend_was_never_read_does_not_move_either(
+    then: tuple[int, ...], kept: int | None
+) -> None:
+    store = gform_store(
+        form_response(match_status="staff", weekend=0, choice="Fall Weekend"),
+        attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A),
+    )
+    service = FinancialAidIntakeService(store)
+    await service.build(2027)
+    request = store.request_for(person=RACHEL, program="adult_weekend")
+    assert request.session_cm_id == ADULT_WEEKEND_A
+    _decide(store, request.id)
+    store.attendees = enrolled(RACHEL, RACHEL_HOUSEHOLD, *then)
+    for _ in range(2):
+        await service.build(2027)
+        after = store.requests[request.id]
+        assert (after.status, after.session_cm_id) == (
+            ("active", kept) if kept is not None else ("unmatched_session", 0)
+        )
+
+
+@pytest.mark.asyncio
 async def test_staffs_own_session_on_a_linked_request_is_kept() -> None:
     store = _three_weekends(
         form_response(match_status="staff"),

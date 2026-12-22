@@ -7351,6 +7351,10 @@ export type GoogleFormStatusOut = {
    */
   failed?: boolean
   /**
+   * Form Changed
+   */
+  form_changed?: boolean
+  /**
    * Returned
    */
   returned?: number | null

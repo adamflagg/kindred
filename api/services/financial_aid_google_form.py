@@ -397,17 +397,18 @@ def response_session(
     the adult is enrolled there, else among all their enrolled weekends of the program. The choice's text breaks a tie
     only when it names no one weekend: once the adult is enrolled for none of the weekend it does name, it says nothing
     about the others. `decided_on` is a decided request's own session (0 when it holds none), None before a decision."""
+    if decided_on is not None:
+        if decided_on in counted_enrollments(program_key, sessions, person_enrolled):
+            return SessionResolution(decided_on, "enrollment", (decided_on,))
+        # Even when one weekend is left: the build after this one sees a request with no session, not where it was.
+        waiting = resolve_session("", program_key, sessions, person_enrolled, year=year)
+        return SessionResolution(0, RESOLUTION_UNMATCHED, waiting.candidates)
     if weekend <= 0:
         return resolve_session(option_text, program_key, sessions, person_enrolled, year=year)
-    if decided_on and decided_on in counted_enrollments(program_key, sessions, person_enrolled):
-        return SessionResolution(decided_on, "enrollment", (decided_on,))
     chosen = person_enrolled & weekend_set(weekend, sessions)
     if chosen:
         return resolve_session(option_text, program_key, sessions, chosen, year=year)
-    other = resolve_session("", program_key, sessions, person_enrolled, year=year)
-    if decided_on is None:
-        return other
-    return SessionResolution(0, RESOLUTION_UNMATCHED, other.candidates)
+    return resolve_session("", program_key, sessions, person_enrolled, year=year)
 
 
 def _weekend_of(option_key: str) -> int:

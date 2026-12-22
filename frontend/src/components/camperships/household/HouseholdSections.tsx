@@ -529,16 +529,18 @@ export function IncomePanel({
         ))}
       </div>
     )
-  const cmBand =
-    sets === null
+  const cmSet = (income: ApiAidIncome) =>
+    answerSetsOf(page, income.household_cm_id)?.campminder ?? null
+  const cmBand = (income: ApiAidIncome) => {
+    const set = cmSet(income)
+    return set === null
       ? undefined
-      : (span: number) => (
-          <IncomeFormBand set={sets.campminder} programs={programs} span={span - 1} />
-        )
+      : (span: number) => <IncomeFormBand set={set} programs={programs} span={span - 1} />
+  }
   // Intake makes a blank application for a household where only an adult filed, so their request has one to sit on: with
   // no CampMinder form behind it and nothing using it, it is no answer set to show.
   const unused = (income: ApiAidIncome) =>
-    sets !== null && sets.campminder.prices.length === 0 && isBlankIncome(income)
+    cmSet(income)?.prices.length === 0 && isBlankIncome(income)
   if (page.incomes.length === 0) {
     return ownSets ?? <p className={HH_NOTE}>No income form on file.</p>
   }
@@ -555,7 +557,7 @@ export function IncomePanel({
             correct={correct}
             formStrip={formStrip}
             fixed
-            band={cmBand}
+            band={cmBand(first)}
           />
         )}
         {ownSets}
@@ -585,7 +587,7 @@ export function IncomePanel({
                 correct={correct}
                 formStrip={formStrip}
                 fixed={false}
-                band={cmBand}
+                band={cmBand(income)}
               />
             )}
             {/* The notes sit at the half's foot, so both halves end level (the mock's .halves.eq). */}

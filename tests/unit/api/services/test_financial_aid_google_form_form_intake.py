@@ -466,3 +466,21 @@ async def test_a_linked_adult_enrolled_for_two_other_weekends_can_be_settled_fro
     (became,) = row.became
     assert (became.status, became.candidate_session_cm_ids) == ("session_unclear", [ADULT_WEEKEND_B, 1000403])
     assert "session_unclear" in row.look_reasons
+
+
+@pytest.mark.asyncio
+async def test_a_form_missing_a_question_is_told_apart_from_a_read_that_failed() -> None:
+    # The pull stores it as an error too, but Google answered: only putting the question back mends it.
+    store = _registration_only_rachel(form_response())
+    store.google_form_status = {
+        "last_pulled_at": "2026-11-09 14:20:00.000Z",
+        "last_pull_status": "error: refused: the form has no single question for name (two match: q1, q2)",
+    }
+    out = await _forms(store)
+    assert out.google_form is not None
+    assert (out.google_form.failed, out.google_form.form_changed) == (True, True)
+    assert "q1" not in out.google_form.model_dump_json()
+    store.google_form_status = {**store.google_form_status, "last_pull_status": "error: reading the form: 503"}
+    again = await _forms(store)
+    assert again.google_form is not None
+    assert (again.google_form.failed, again.google_form.form_changed) == (True, False)

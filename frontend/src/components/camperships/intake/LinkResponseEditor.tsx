@@ -16,6 +16,7 @@ import { EditorActions, EditorForm } from '../../../kit/EditorLayout'
 import { Effects } from '../../../kit/Effects'
 import { KIT_OK_INK } from '../../../kit/kitStyles'
 import {
+  cannotLink,
   linkEffects,
   preselected,
   registrationYear,
@@ -73,7 +74,8 @@ export function LinkResponseEditor({
   /** Link…'s own read: the typed answers and the candidates with their birthdate and email. */
   link: LinkCandidatesOut
   names: SessionIndex
-  onLink: (personCmId: number) => Promise<unknown>
+  /** The person, and where their request goes (`request_session_cm_ids`). */
+  onLink: (personCmId: number, requestSessions: readonly number[]) => Promise<unknown>
   onCancel: () => void
   /** Someone else: a name, birthdate or CampMinder id among this season's registrations. */
   search: (query: string) => Promise<readonly LinkCandidateOut[]>
@@ -82,6 +84,8 @@ export function LinkResponseEditor({
   /** The search that found no one, until the words change. */
   const [nobody, setNobody] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  /** Bumped by each search and each change of the words, so an answer to older words is dropped. */
+  const latest = useRef(0)
   const offered = useMemo(() => link.candidates ?? [], [link.candidates])
   // A tie between the people offered picks no one, so staff choose (owner, 12-06); one clear best is picked. Derived
   // from the current list, so a refreshed list that now ties drops it. Staff's own pick outranks it and survives one.
@@ -100,13 +104,15 @@ export function LinkResponseEditor({
   }, [offered, found])
   const picked = people.find((c) => c.person_cm_id === pick) ?? null
 
+  const blocked = cannotLink(response)
+
   const save = async () => {
-    if (inFlight.current || picked === null) return
+    if (inFlight.current || picked === null || blocked) return
     inFlight.current = true
     setSaving(true)
     setError(null)
     try {
-      await onLink(picked.person_cm_id)
+      await onLink(picked.person_cm_id, picked.request_session_cm_ids ?? [])
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Couldn't link the response")
     } finally {
@@ -119,11 +125,14 @@ export function LinkResponseEditor({
     if (q === '') return
     setError(null)
     setNobody(null)
+    const mine = ++latest.current
     try {
       const people = await search(q)
+      if (mine !== latest.current) return
       setFound(people)
       if (people.length === 0) setNobody(q)
     } catch (caught) {
+      if (mine !== latest.current) return
       setError(caught instanceof Error ? caught.message : "Couldn't search the registrations")
     }
   }
@@ -272,7 +281,11 @@ export function LinkResponseEditor({
         side={<Effects items={effects} />}
         actions={
           <EditorActions>
-            <button type="submit" className={KIT_BTN} disabled={picked === null || saving}>
+            <button
+              type="submit"
+              className={KIT_BTN}
+              disabled={picked === null || blocked || saving}
+            >
               Link Response
             </button>
             <button type="button" className={KIT_BTN2} onClick={onCancel} disabled={saving}>
@@ -301,6 +314,7 @@ export function LinkResponseEditor({
             onChange={(event) => {
               setQuery(event.target.value)
               setNobody(null)
+              latest.current += 1
             }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {

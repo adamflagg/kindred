@@ -12,6 +12,7 @@ import {
   inGridChip,
   inGridSegment,
   lastReadWords,
+  linkedWords,
   PULLED_WORDS,
   readGridSegment,
   refusedBand,
@@ -520,7 +521,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
             year={view.year}
             names={names}
             onCancel={onCancelEdit}
-            onLink={(personCmId) =>
+            onLink={(personCmId, requestSessions) =>
               linkWrite
                 .mutateAsync({ year: view.year, id: r.id, personCmId })
                 .catch((caught: unknown) => {
@@ -534,9 +535,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
                 .then(() => {
                   setEditing(null)
                   setHighlighted(null)
-                  setStatus(
-                    ok(`✓ Linked ${typed}'s response: its request is made from its own figures`)
-                  )
+                  setStatus(ok(linkedWords(r, requestSessions)))
                 })
             }
           />

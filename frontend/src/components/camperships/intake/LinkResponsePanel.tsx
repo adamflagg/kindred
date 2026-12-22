@@ -25,7 +25,7 @@ export function LinkResponsePanel({
   response: FormResponseOut
   year: number
   names: SessionIndex
-  onLink: (personCmId: number) => Promise<unknown>
+  onLink: (personCmId: number, requestSessions: readonly number[]) => Promise<unknown>
   onCancel: () => void
 }) {
   const read = useAidLinkCandidates(response.id)
