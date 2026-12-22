@@ -394,7 +394,7 @@ export function todoParts(
     }
   }
 
-  // A request whose session the form doesn't say.
+  // A request with no session, whose choices staff pick from.
   if (reasons.has('session_unclear'))
     for (const b of row.became ?? []) {
       const could = b.candidate_session_cm_ids ?? []
@@ -407,13 +407,15 @@ export function todoParts(
             .map((a) => a.named_session_cm_id ?? 0)
         ),
       ]
-      const elsewhere =
-        b.form_source === 'google_form' &&
-        named.length > 0 &&
-        named.every((id) => id > 0 && !could.includes(id))
-      say(
-        `${elsewhere ? `The aid form asks for ${andList(named.map(tiny))}, but` : "The aid form doesn't say which session, and"} ${who(row, false)} is in ${andList(could.map(tiny))}. Pick the right one.`
-      )
+      const are = `${who(row, false)} is in ${andList(could.map(tiny))}`
+      if (b.form_source !== 'google_form' || named.includes(0))
+        say(`The aid form doesn't say which session, and ${are}. Pick the right one.`)
+      // The form this request was decided on is no longer theirs: there is none to speak for.
+      else if (named.length === 0)
+        say(`${who(row, true)} is in ${andList(could.map(tiny))}. Confirm the session.`)
+      else if (named.some((id) => could.includes(id)))
+        say(`The aid form asks for ${andList(named.map(tiny))}, and ${are}. Confirm the session.`)
+      else say(`The aid form asks for ${andList(named.map(tiny))}, but ${are}. Pick the right one.`)
     }
 
   // CampMinder aid with no request behind it.

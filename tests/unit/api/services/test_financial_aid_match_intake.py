@@ -416,6 +416,30 @@ async def test_a_form_after_a_match_only_request_converts_it() -> None:
     )
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("named", [LIAM, EMMA])
+async def test_two_forms_waiting_on_one_match_only_request_convert_it_once(named: str) -> None:
+    """Two adult aid forms of one person can both wait on their match-only request: one chose its session, one chose
+    another and only followed the registration there. The one that chose it takes over; the other goes on waiting (one
+    active request per person and session, or PocketBase refuses the whole batch)."""
+    store = _store()
+    match_only = await _match_only(store)
+    elsewhere = {"code": "session_differs_from_answer", "detail": {"named_session_cm_id": 1000109}}
+    for rid in (LIAM, EMMA):
+        seed_request(store, rid, person=LIAM_P, ask=4000.0)
+        store.requests[rid] = replace(
+            store.requests[rid],
+            status=STATUS_DUPLICATE_PENDING,
+            duplicate_of=match_only,
+            flags=() if rid == named else (elsewhere,),
+        )
+    await _service(store).ledger_ticks(YEAR)
+    (other,) = {LIAM, EMMA} - {named}
+    assert (store.requests[named].status, store.requests[other].status) == ("active", STATUS_DUPLICATE_PENDING)
+    assert (store.requests[match_only].status, store.requests[match_only].duplicate_of) == (STATUS_DUPLICATE, named)
+    assert other not in fold_rounds(store.events)  # nothing moved to the one still waiting
+
+
 # --- N12: an approved outside One Happy Camper grant and a match --------------------------------------------------------
 
 

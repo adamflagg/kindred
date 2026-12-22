@@ -21,6 +21,7 @@ import {
   preselected,
   registrationYear,
   typedLine,
+  unreadWords,
   weekendUnread,
 } from './adultFormModel'
 import type {
@@ -232,7 +233,7 @@ export function LinkResponseEditor({
           className={`${MUTED} border-border bg-card rounded-lg border border-dashed px-2.5 py-1.5 ${KIT_BODY}`}
         >
           {blocked
-            ? 'The form names no weekend, so no one was suggested.'
+            ? `${unreadWords(response)}, so no one was suggested.`
             : weekendUnread(response)
               ? "The form's weekend couldn't be read, so no one was suggested. Search for them under Someone else."
               : `No ${String(year)} registration matches “${link.name_typed ?? ''}” by name, birthdate or email. Checked every hour.`}

@@ -250,6 +250,21 @@ describe('Link…', () => {
     expect(screen.queryByText(/The suggestions/)).toBeNull()
   })
 
+  it.each([
+    ['', 'The form names no weekend, so no one was suggested.'],
+    ['Fall Retreat', "Couldn't read the weekend: “Fall Retreat”, so no one was suggested."],
+  ])(
+    'a form that can never be linked says of its weekend what its row says: “%s”',
+    (choice, words) => {
+      renderEditor({
+        response: { ...RILEY, program_key: '', program_choice: choice },
+        link: { ...NOBODY, name_typed: 'Riley Sam', program_choice: choice },
+      })
+      expect(screen.getByText(words)).toBeInTheDocument()
+      expect(screen.queryAllByText(/names no/).length > 0).toBe(choice === '')
+    }
+  )
+
   it('a form whose weekend could not be read never says no registration matches', () => {
     renderEditor({
       response: RILEY,

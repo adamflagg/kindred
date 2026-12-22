@@ -28,7 +28,11 @@ The rulings it carries:
     enrolment as its weekend). Enrolled for none of those (staff Link…ed someone registered for another weekend, or the
     adult switched), it is their one enrolled weekend of the program; two or more are recorded as the choices for
     staff's Settle Session…, never guessed. A DECIDED request is never carried to another weekend: it stays where it
-    was decided while the adult is enrolled there, and after that those weekends are only offered as choices.
+    was decided while the adult is enrolled there. Once they leave, it holds no session and their other weekends are
+    only offered as choices; when they come back to the weekend it was decided at, it has that weekend again
+    (`last_sessions` reads which one from the request's own history).
+  - Two forms of one adult that land on one weekend: the one that chose it holds it, and a form that only followed the
+    registration there waits as a possible duplicate (RequestSpec.gives_way), unless it is decided or staff settled it.
   - IN-FORM-ONLY / IN-BUCKETS (registrar: "only enrolled can apply or be processed"): aid is judged per bucket from
     that bucket's form plus enrolment. A linked adult enrolled in nothing of the response's bucket (applied,
     waitlisted, incomplete, or another bucket only) gets NO request, never a Session-unclear one: a request with no
@@ -57,6 +61,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any, Final
 
 from api.constants.filters import ACTIVE_ENROLLED_STATUS_ID
@@ -188,6 +193,27 @@ def decided_request_ids(events: Iterable[Any]) -> frozenset[str]:
     return frozenset(str(e.request_id) for e in events if str(getattr(e, "kind", "")) not in _NOT_A_DECISION)
 
 
+def last_sessions(log: Iterable[Any]) -> dict[str, int]:
+    """The last session each request held, by request id, from aid_change_log rows of aid_requests in recorded order.
+    A decided request that lost its session never takes another by itself, so this is the weekend it was decided at."""
+    found: dict[str, int] = {}
+    for row in log:
+        for side in (row.before, row.after):
+            session = int((side or {}).get("session_cm_id") or 0)
+            if session > 0:
+                found[str(row.entity_id)] = session
+    return found
+
+
+def lost_sessions(requests: Iterable[RequestRecord], decided: Collection[str]) -> list[str]:
+    """The decided form requests that hold no session: the ones whose weekend is read from their history."""
+    return sorted(
+        r.id
+        for r in requests
+        if r.id in decided and is_form_request(r) and r.status != STATUS_WITHDRAWN and r.session_cm_id <= 0
+    )
+
+
 def own_answers(row: FormResponseRow) -> dict[str, Any]:
     """The response's figures in the household answers' shape, read exactly as a household's one CampMinder row
     would be (choose_household_answers): an income answer counts only when non-zero or reported, so an unread figure
@@ -253,9 +279,11 @@ def form_response_specs(
     attendees: Sequence[AttendeeRow],
     requests: Sequence[RequestRecord] = (),
     decided: Collection[str] = frozenset(),
+    held: Mapping[str, int] = MappingProxyType({}),
 ) -> FormSpecs:
     """Intake's request specs from the adult aid form, by household (module docstring). `requests` are the season's
-    (the decided ones keep what they were decided on); `decided` the request ids with a decision."""
+    (the decided ones keep what they were decided on); `decided` the request ids with a decision;
+    `held` the last session of each decided request that holds none now (last_sessions of lost_sessions)."""
     if year < GOOGLE_FORM_FIRST_SEASON:
         return FormSpecs()
     enrolled: dict[int, set[int]] = defaultdict(set)
@@ -270,7 +298,8 @@ def form_response_specs(
         if r.form_status == FORM_DELETED and r.match_status in LINKED_STATUSES and r.person_cm_id > 0
     }
     frozen: dict[tuple[int, str, str], RequestSpec] = {}
-    decided_on: dict[tuple[int, str, str], int] = {}  # a decided request's key -> the session it holds (0: none)
+    # A decided request's key -> its session, held or last held (0: it never had one).
+    decided_on: dict[tuple[int, str, str], int] = {}
     held_back: set[str] = set()  # responses a decided request did not apply: they make no request of their own
     made: set[tuple[int, str, str]] = set()  # keys a request already holds (not withdrawn)
     for request in sorted(requests, key=lambda r: r.id):
@@ -279,7 +308,7 @@ def form_response_specs(
         key = (request.person_cm_id, request.program_key, request.program_option_key)
         made.add(key)
         if request.id in decided:
-            decided_on[key] = request.session_cm_id
+            decided_on[key] = request.session_cm_id or held.get(request.id, 0)
         if not request.form_response_id:
             continue
         current = chosen.get(key)
@@ -301,7 +330,10 @@ def form_response_specs(
             request.form_submitted_at,
         ):
             continue  # the response it was decided on, unchanged: built as usual
-        changed = current or live_by_id.get(request.form_response_id)
+        # Its own response, only while it is still this person's: staff may have linked it to someone else, whose
+        # request it then makes.
+        own = live_by_id.get(request.form_response_id)
+        changed = current or (own if own is not None and own.person_cm_id == request.person_cm_id else None)
         if changed is not None:
             held_back.add(changed.response_id)
             flags = _flag(
@@ -396,11 +428,12 @@ def response_session(
     """Where a response's request goes (module docstring): within the weekend set when the choice names one weekend and
     the adult is enrolled there, else among all their enrolled weekends of the program. The choice's text breaks a tie
     only when it names no one weekend: once the adult is enrolled for none of the weekend it does name, it says nothing
-    about the others. `decided_on` is a decided request's own session (0 when it holds none), None before a decision."""
+    about the others. `decided_on` is a decided request's session, held or last held (0: it never had one), None before a
+    decision."""
     if decided_on is not None:
         if decided_on in counted_enrollments(program_key, sessions, person_enrolled):
             return SessionResolution(decided_on, "enrollment", (decided_on,))
-        # Even when one weekend is left: the build after this one sees a request with no session, not where it was.
+        # Even when one weekend is left, and even the one the form chose: moving a decision is staff's.
         waiting = resolve_session("", program_key, sessions, person_enrolled, year=year)
         return SessionResolution(0, RESOLUTION_UNMATCHED, waiting.candidates)
     if weekend <= 0:
@@ -434,6 +467,8 @@ def _spec(
     """One person-level request: registration decides its session (response_session)."""
     text = _option_text(option_text)
     ask = _ask(ask_value)
+    resolution = response_session(year, program_key, text, weekend, sessions, person_enrolled, decided_on)
+    decided = decided_on is not None
     return RequestSpec(
         household_cm_id,
         person_cm_id,
@@ -441,11 +476,13 @@ def _spec(
         text,
         option_key,
         ask,
-        response_session(year, program_key, text, weekend, sessions, person_enrolled, decided_on),
+        resolution,
         counted_enrollments(program_key, sessions, person_enrolled),
         (*_ask_flags(ask), *extra),
         weekend,
         own,
+        decided=decided,
+        gives_way=not decided and weekend > 0 and resolution.session_cm_id not in (0, weekend),
     )
 
 

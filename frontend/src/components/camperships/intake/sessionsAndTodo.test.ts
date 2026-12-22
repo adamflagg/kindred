@@ -620,6 +620,49 @@ describe('What to do: every other reason in plain words', () => {
     )
   })
 
+  it('an adult aid form is said to name no session only when it names none', () => {
+    const answer = (named: number) => ({
+      program_key: 'summer',
+      option_text: 'as typed',
+      ask: 350,
+      named_session_cm_id: named,
+      form_source: 'google_form' as const,
+    })
+    const waiting = (named: readonly number[], could: number[]) =>
+      todoText(
+        look({
+          enrolled_session_cm_ids: could,
+          answers: named.map(answer),
+          became: [
+            became({
+              session_cm_id: 0,
+              status: 'session_unclear',
+              candidate_session_cm_ids: could,
+              form_source: 'google_form',
+            }),
+          ],
+          look_reasons: ['session_unclear'],
+        }),
+        names,
+        programs
+      )
+    // Decided on another weekend, and now in the one the form asked for: staff confirm it.
+    expect(waiting([S3], [S3])).toBe(
+      'The aid form asks for S3, and Riley is in S3. Confirm the session.'
+    )
+    expect(waiting([S3], [S2, S3])).toBe(
+      'The aid form asks for S3, and Riley is in S2 and S3. Confirm the session.'
+    )
+    expect(waiting([S3, S4], [S3])).toBe(
+      'The aid form asks for S3 and S4, and Riley is in S3. Confirm the session.'
+    )
+    expect(waiting([0], [S2, S3])).toBe(
+      "The aid form doesn't say which session, and Riley is in S2 and S3. Pick the right one."
+    )
+    // The form it was decided on is no longer theirs, so there is no form to speak for.
+    expect(waiting([], [S3])).toBe('Riley is in S3. Confirm the session.')
+  })
+
   it('the adult aid form: sent again, deleted in Google, unlinked, and a weekend choice that matches none', () => {
     const changed = look({ look_reasons: ['form_changed_after_decision'] })
     expect(todoText(changed, names, programs)).toBe(

@@ -78,7 +78,8 @@ export const weekendUnread = (r: FormResponseOut) =>
   r.match_status === 'unmatched' && weekendOf(r) === 0
 /** The form names no Family Camp or adult weekend: the server refuses to link it, so only Ignore… clears it. */
 export const cannotLink = (r: FormResponseOut) => r.program_key === ''
-const unreadWords = (r: FormResponseOut) =>
+/** What the row, Link… and its effects all say of a weekend that names no session: blank, or not readable. */
+export const unreadWords = (r: FormResponseOut) =>
   wordsOr(r.program_choice, '') === ''
     ? 'The form names no weekend'
     : `Couldn't read the weekend: “${r.program_choice ?? ''}”`
@@ -703,7 +704,10 @@ export function linkEffects(
       {
         sym: 'hand',
         lead: '',
-        rest: "This form names no Family Camp or adult weekend, so it can't be linked",
+        rest:
+          wordsOr(r.program_choice, '') === ''
+            ? "This form names no Family Camp or adult weekend, so it can't be linked"
+            : `${unreadWords(r)}, so it can't be linked`,
         then: '→ Ignore… on its row clears it',
       },
       logged,

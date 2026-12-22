@@ -237,6 +237,10 @@ class RequestSpec:
     # (the camper's; a Family Camp request's, the household's) and no one of them is enrolled in. With no enrolled
     # candidate left, a request already on one keeps it (owner 2026-12-09, intake plan's _session_choice).
     cancelled_session_ids: frozenset[int] = frozenset()
+    # An adult aid form request's (financial_aid_google_form): `decided` once it has a decision, and `gives_way` while
+    # it is undecided on a weekend its form did not choose. They order who holds a session (intake plan's module docstring).
+    decided: bool = False
+    gives_way: bool = False
 
     @property
     def key(self) -> RequestKey:

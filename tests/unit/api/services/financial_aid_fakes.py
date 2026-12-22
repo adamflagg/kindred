@@ -28,7 +28,7 @@ from api.constants.collections import (
 )
 from api.services.financial_aid_decisions_repository import decision_event
 from api.services.financial_aid_form_match import PersonEvidence
-from api.services.financial_aid_google_form import FormResponseRow, decided_request_ids
+from api.services.financial_aid_google_form import FormResponseRow, decided_request_ids, last_sessions
 from api.services.financial_aid_intake_repository import _exact_pct
 from api.services.financial_aid_intake_types import (
     AdditionRecord,
@@ -327,6 +327,14 @@ class FakeAidStore:
 
     async def fetch_decided_request_ids(self, year: int) -> frozenset[str]:
         return decided_request_ids(self.decision_events)
+
+    async def fetch_last_sessions(self, year: int, request_ids: Collection[str]) -> dict[str, int]:
+        rows = [
+            SimpleNamespace(entity_id=r["entity_id"], before=r.get("before"), after=r.get("after"))
+            for r in self.change_log
+            if r["year"] == year and r["entity"] == AID_REQUESTS and r["entity_id"] in request_ids
+        ]
+        return last_sessions(rows)
 
     async def fetch_applications(self, year: int) -> list[ApplicationRecord]:
         await self._read(year)

@@ -57,9 +57,9 @@ from api.constants.collections import (
 )
 from api.services.aid_build_reads import shared_read
 from api.services.aid_sync_inputs import aid_sync_inputs
-from api.services.financial_aid_change_log_reads import fetch_entity_log, log_detail
+from api.services.financial_aid_change_log_reads import fetch_entity_log, log_detail, log_row
 from api.services.financial_aid_form_match import PersonEvidence
-from api.services.financial_aid_google_form import FormResponseRow
+from api.services.financial_aid_google_form import FormResponseRow, last_sessions
 from api.services.financial_aid_household import HOUSEHOLD_ANSWER_FIELDS
 from api.services.financial_aid_household_search import person_name_filter
 from api.services.financial_aid_intake_types import (
@@ -720,6 +720,13 @@ class FinancialAidIntakeRepository:
             {"filter": f"year = {int(year)} && event != 'ask'", "fields": "id,request,event", "sort": STABLE_SORT},
         )
         return frozenset(_str(getattr(r, "request", "")) for r in rows if getattr(r, "event", "") != "ask")
+
+    async def fetch_last_sessions(self, year: int, request_ids: Collection[str]) -> dict[str, int]:
+        """The last session each of these requests held (financial_aid_google_form.last_sessions), from their own
+        aid_change_log rows: every write to a request is logged there. A request that never held one is left out."""
+        return last_sessions(
+            [log_row(row) for row in await fetch_entity_log(self.pb, year, exact=request_ids, containing=())]
+        )
 
     # -- single-record reads -------------------------------------------------
 
