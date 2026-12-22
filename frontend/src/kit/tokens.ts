@@ -243,6 +243,13 @@ export const KIT_SEG_ON = 'bg-primary text-primary-foreground'
 export const KIT_SEG_OFF = 'text-muted-foreground hover:text-foreground bg-transparent'
 /** A choice's count, inside its segment, 3px off its label (a flex button drops the space; mock `.ct`). */
 export const KIT_SEG_COUNT = 'ml-[3px] tabular-nums opacity-75'
+/** A choice's second, amber count (the to-link flag): beside the count, never replacing it. */
+export const KIT_SEG_FLAG =
+  'ml-1 inline-grid h-3.5 min-w-3.5 place-items-center rounded-full px-1 text-[10px] leading-none font-bold'
+export const KIT_SEG_FLAG_OFF =
+  'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-200'
+/** The same flag on the picked (primary) choice. */
+export const KIT_SEG_FLAG_ON = 'bg-amber-300 text-forest-900 dark:bg-amber-300 dark:text-forest-900'
 /** The well under its older name (the Rules lead switch, Scenarios' panel switch). */
 export const KIT_SEG = KIT_SEG_WELL
 

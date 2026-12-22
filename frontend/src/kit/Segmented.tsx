@@ -1,10 +1,21 @@
-import { KIT_SEG_BUTTON, KIT_SEG_COUNT, KIT_SEG_OFF, KIT_SEG_ON, KIT_SEG_WELL } from './tokens'
+import {
+  KIT_SEG_BUTTON,
+  KIT_SEG_COUNT,
+  KIT_SEG_FLAG,
+  KIT_SEG_FLAG_OFF,
+  KIT_SEG_FLAG_ON,
+  KIT_SEG_OFF,
+  KIT_SEG_ON,
+  KIT_SEG_WELL,
+} from './tokens'
 
 export interface SegmentedOption<V extends string> {
   readonly value: V
   readonly label: string
   /** Shown inside the choice's own segment ("All 16"). */
   readonly count?: number
+  /** A second, amber count in the segment ("2 to link"); 0 or absent draws nothing. */
+  readonly flagged?: { readonly count: number; readonly title: string }
   /** The words behind the choice; on a disabled one, why it is off. */
   readonly title?: string
   /** Off: drawn dim, never reported ("Round" on Session rows). */
@@ -54,6 +65,14 @@ export function Segmented<V extends string>({
                 {' '}
                 <span className={KIT_SEG_COUNT}>{option.count}</span>
               </>
+            )}
+            {option.flagged !== undefined && option.flagged.count > 0 && (
+              <span
+                title={option.flagged.title}
+                className={`${KIT_SEG_FLAG} ${on ? KIT_SEG_FLAG_ON : KIT_SEG_FLAG_OFF}`}
+              >
+                {option.flagged.count}
+              </span>
             )}
           </button>
         )

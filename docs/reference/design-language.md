@@ -199,6 +199,8 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 ## 9. Switchers and the stage strip
 
 - **A single-choice view filter is `Segmented`** (`kit/Segmented.tsx`, `KIT_SEG_*`): a 26px tinted well, primary fill on the picked choice, and each count inside its own segment ("All 16"). Labels stay short, so the toolbar keeps one row.
+- **A choice's second, amber count is `flagged`** (`SegmentedOption.flagged`, `KIT_SEG_FLAG`): the to-link number beside the choice's own count. It draws nothing at 0 and carries its words in a `title`.
+- **Two seasons side by side are a `SeasonPairStrip`** (`kit/SeasonPairStrip.tsx`, rules in `kit/seasonPair.ts`): the segmented well with a white two-page spread and a spine over the two seasons on show, older on the left. A year on screen swaps sides; an earlier year off screen lands on the left page, a later one on the right; at either end the spread nudges 5px and settles (300ms) and the page says why in the toolbar's status slot.
 - **The count-bearing lens strip** (`REQUEST_STRIP`, `kit/kitStyles.ts`) is used **only for a pipeline navigator**: stages that run in order, a lens that narrows every count beside it, and exception badges. Requests' strip is the only one.
 - **The test:** if the choices have no order and no second dimension, it is a switcher.
 - **Controls never disappear between views.** If a control does not apply in one view, keep it in place rather than dropping it.
@@ -318,6 +320,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 ## Timelines
 
 - Captured, provisional (C1): `TimelineGrid`, `TimelineRail`, `TimelineDot` (`kit/Timeline.tsx`); new code uses them until C2 settles a final piece.
+- **A session across seasons is a `SeasonTimeline`** (`kit/Timeline.tsx`): the same rail, one row per session with its year on the first, the open one boxed, older seasons dimmed, and a dashed-dot row "Not in <year>" where a season has none. The rows' flags and badge are kit chips passed in; no blue "was ..." chip marks an older session.
 
 ## Session landers
 
@@ -356,7 +359,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 
 ## Overlays (dialogs, popovers, toasts, drawers)
 
-- Captured, provisional (C1): `DialogFrame` (`kit/DialogFrame.tsx`); `PopoverCard`, `MenuPanel`, `menuItemClass`, `menuDividerClass`, `ConfirmPopover`, `CursorCard`, `HoverTip`, `HelpMarkTip`, `TipCard`, `DarkTipCard`; `toast` (`kit/toast.ts`), `KitToaster`, `askConfirm` (`kit/confirm.ts`); `SlideInPanel`, `SlideOverFrame`, `AsideDrawer`, `PullTabDrawer`, `SideSheet`, `SideSheetTitle`. Each keeps the frame it had; what sits inside stays with its own family. New code uses `Modal` for a dialog and `Tooltip` for a hover tip, sends toasts through `kit/toast` and confirms through `askConfirm` (the `toastImport` and `windowConfirm` ratchets hold direct imports and native confirm boxes at today's count), and draws any other overlay with these exports until C2 settles final pieces.
+- Captured, provisional (C1): `DialogFrame` (`kit/DialogFrame.tsx`); `PopoverCard`, `MenuPanel`, `menuItemClass`, `menuDividerClass`, `ConfirmPopover`, `CursorCard`, `HoverTip`, `HelpMarkTip`, `TipCard`, `DarkTipCard`; `toast` (`kit/toast.ts`), `KitToaster`, `askConfirm` (`kit/confirm.ts`); `SlideInPanel` (`scrim` draws a visible scrim whose click closes it; off by default), `SlideOverFrame`, `AsideDrawer`, `PullTabDrawer`, `SideSheet`, `SideSheetTitle`. Each keeps the frame it had; what sits inside stays with its own family. **A change that can be taken back shows `showUndoToast`** (`kit/undoToast.tsx`): one fixed toast id so a newer one replaces the older, 5 seconds by default, and an Undo button that disables itself on its first click and takes the toast down. New code uses `Modal` for a dialog and `Tooltip` for a hover tip, sends toasts through `kit/toast` and confirms through `askConfirm` (the `toastImport` and `windowConfirm` ratchets hold direct imports and native confirm boxes at today's count), and draws any other overlay with these exports until C2 settles final pieces.
 
 ---
 

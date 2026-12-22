@@ -23,11 +23,16 @@ import { RetiredMark } from '../RetiredMark'
 import { RowAction } from '../RowAction'
 import { SectionHead } from '../SectionHead'
 import { Segmented } from '../Segmented'
+import { SeasonPairStrip } from '../SeasonPairStrip'
 import { SessionChip } from '../SessionChip'
+import { SlideInPanel } from '../SlideInPanel'
 import { SortableColumnHeader } from '../SortableColumnHeader'
 import { TitleSwitcher } from '../TitleSwitcher'
 import { Toolbar, ToolbarLabel, FilterChip } from '../Toolbar'
+import { SeasonTimeline } from '../Timeline'
 import { Tooltip } from '../Tooltip'
+import { KitToaster } from '../Toaster'
+import { showUndoToast } from '../undoToast'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
@@ -89,6 +94,84 @@ function ModalSpecimen() {
   )
 }
 
+const STRIP_SEASONS = [
+  { year: 2022 },
+  { year: 2023 },
+  { year: 2024, flagged: 3, title: '3 to link in 2024' },
+  { year: 2025 },
+  { year: 2026 },
+  { year: 2027 },
+]
+
+function SeasonPairSpecimen({ start }: { start: number }) {
+  const [left, setLeft] = useState(start)
+  const [said, setSaid] = useState('')
+  return (
+    <div>
+      <SeasonPairStrip
+        label="Seasons"
+        seasons={STRIP_SEASONS}
+        left={left}
+        onTurn={(next) => {
+          setLeft(next)
+          setSaid('')
+        }}
+        onEdge={(side) => {
+          setSaid(side === 'right' ? '2027 is the newest season.' : '2022 is the first season.')
+        }}
+      />
+      <small style={{ marginLeft: 8 }}>{said}</small>
+    </div>
+  )
+}
+
+function ScrimPanelSpecimen() {
+  const [open, setOpen] = useState(true)
+  return (
+    <div style={{ position: 'relative', height: 256, overflow: 'hidden' }}>
+      {open ? (
+        <SlideInPanel
+          identity="session-a"
+          title="Session history"
+          subtitle="Session A"
+          ariaLabel="Session history"
+          scrim
+          onClose={() => {
+            setOpen(false)
+          }}
+        >
+          <p>Liam Garcia</p>
+        </SlideInPanel>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(true)
+          }}
+        >
+          Reopen panel
+        </button>
+      )}
+    </div>
+  )
+}
+
+function UndoToastSpecimen() {
+  return (
+    <>
+      <KitToaster />
+      <button
+        type="button"
+        onClick={() => {
+          showUndoToast({ message: 'Linked Session B to Session A', onUndo: noop })
+        }}
+      >
+        Show undo toast
+      </button>
+    </>
+  )
+}
+
 function make(
   id: string,
   family: KitFamily,
@@ -101,6 +184,106 @@ function make(
 }
 
 export const entries: KitEntry[] = [
+  make(
+    'switch.segmented-flagged',
+    'switch',
+    'Segmented',
+    'a second, amber count in a segment (flagged); 0 draws nothing',
+    ['switch.segmented'],
+    () => (
+      <Segmented
+        label="Show"
+        value="a"
+        options={[
+          { value: 'a', label: 'Session 1', count: 9, flagged: { count: 2, title: '2 to link' } },
+          { value: 'b', label: 'Session 2', count: 4, flagged: { count: 1, title: '1 to link' } },
+          { value: 'c', label: 'Session 3', count: 6 },
+        ]}
+        onChange={noop}
+      />
+    )
+  ),
+  make(
+    'switch.season-pair-strip',
+    'switch',
+    'SeasonPairStrip',
+    'the segmented well with a white two-page spread; click follows the year rule; nudges at either end',
+    ['switch.segmented'],
+    () => <SeasonPairSpecimen start={2025} />
+  ),
+  make(
+    'switch.season-pair-strip-edge',
+    'switch',
+    'SeasonPairStrip',
+    'the newest pair: a click on the newest year nudges the spread and says so',
+    ['switch.season-pair-strip'],
+    () => <SeasonPairSpecimen start={2026} />
+  ),
+  make(
+    'timeline.season-timeline',
+    'timeline',
+    'SeasonTimeline',
+    'one row per session across seasons, the open one boxed, a gap row reads Not in <year>',
+    ['timeline.grid-full'],
+    () => (
+      <SeasonTimeline
+        currentId="b"
+        onOpen={noop}
+        rows={[
+          {
+            season: 2026,
+            items: [
+              {
+                id: 'b',
+                name: 'Session B',
+                detail: 'Jun 21, 3 weeks',
+                chips: <StatusPill tone="ok">New</StatusPill>,
+                badge: <StatusPill tone="ok">Now</StatusPill>,
+                tone: 'current',
+              },
+            ],
+          },
+          {
+            season: 2025,
+            items: [
+              {
+                id: 'a',
+                name: 'Session A',
+                detail: 'Jun 22, 3 weeks',
+                chips: null,
+                tone: 'pastFull',
+              },
+              {
+                id: 'c',
+                name: 'Quest North',
+                detail: 'Jul 13, 2 weeks',
+                chips: null,
+                badge: <StatusPill tone="amber">To link</StatusPill>,
+                tone: 'flagged',
+              },
+            ],
+          },
+          { season: 2024, items: [] },
+        ]}
+      />
+    )
+  ),
+  make(
+    'drawer.slide-in-scrim',
+    'drawer',
+    'SlideInPanel',
+    'scrim: a visible scrim behind the panel whose click closes it',
+    ['drawer.slide-in'],
+    () => <ScrimPanelSpecimen />
+  ),
+  make(
+    'toast.undo',
+    'toast',
+    'showUndoToast',
+    'a toast with Undo: one at a time, Undo disables on its first click',
+    ['toast.toaster'],
+    () => <UndoToastSpecimen />
+  ),
   make(
     'card.fold-card',
     'card',
