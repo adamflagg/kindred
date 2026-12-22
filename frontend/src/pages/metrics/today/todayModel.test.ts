@@ -12,6 +12,7 @@ import {
   fillTotal,
   foldName,
   foldedLine,
+  noProgramWords,
   openPlaces,
   pacePrior,
   registrationDayWords,
@@ -639,5 +640,73 @@ describe('a split', () => {
       'When one 2027 session continues several 2026 sessions, a camper in more than one of them counts once. A camper in two sessions that are not linked still counts in each.'
     )
     expect(same(false)?.text).not.toMatch(/continues several/)
+  })
+})
+
+describe('a length picked (2026-12-22): the page compares by length, never by row', () => {
+  const NO_PRIOR = { prior: null, prior_parts: null }
+  const rows = [row({ ...NO_PRIOR, enrolled: 295 })]
+  const length = {
+    prior: 402,
+    counted: [
+      { name: 'Session 4', prior: 231, folded: false },
+      { name: 'Session 2a', prior: 114, folded: false },
+      { name: 'Session 3a', prior: 57, folded: false },
+    ],
+    missing_year: null,
+  }
+  const none = { prior: null, counted: [], missing_year: 2026 }
+
+  it("the total compares every enrolled camper-session with the length's own figure", () => {
+    const total = fillTotal(scopeRows(rows, false), length)
+    expect(total).toMatchObject({ enrolled: 295, matchedEnrolled: 295, prior: 402 })
+    expect(total.priorParts).toBeNull()
+    expect(total.comparedNote).toBeNull()
+  })
+
+  it('a length last year did not run has no comparison', () => {
+    expect(fillTotal(scopeRows(rows, false), none).prior).toBeNull()
+  })
+
+  it('says which season ran no session that long', () => {
+    expect(noProgramWords(none, '2.5-week')).toBe('No 2.5-week program in 2026')
+    expect(noProgramWords(length, '2-week')).toBeNull()
+    expect(noProgramWords(null, '2-week')).toBeNull()
+  })
+
+  it('Pace reads the same figure, and draws nothing for a length that never ran', () => {
+    const data = {
+      year: 2027,
+      prior_year: 2026,
+      limited_threshold: 95,
+      prior_basis: 'same_point' as const,
+      rows,
+      pace_prior: [{ day_offset: 90, enrolled: 402 }],
+      length,
+    }
+    expect(pacePrior(data, false)).toEqual({ curve: data.pace_prior, now: 402, parts: null })
+    expect(pacePrior({ ...data, pace_prior: [], length: none }, false)).toEqual({
+      curve: [],
+      now: null,
+      parts: null,
+    })
+  })
+
+  it('the same-day note explains the comparison by length, not by session', () => {
+    const text = todayNotes({
+      basis: 'same_point',
+      dayOffset: 90,
+      priorYear: 2026,
+      throughNextDay: false,
+      dash: false,
+      fill: 'plan',
+      recent: false,
+      recentWaitlist: false,
+      byLength: true,
+    }).find((n) => n.key === 'same')?.text
+    expect(text).toMatch(/today is day 91/)
+    expect(text).toMatch(/every session of that length in 2027 .* every one in 2026/)
+    expect(text).toMatch(/all-gender cabins/)
+    expect(text).not.toMatch(/its own match|embedded session with no/)
   })
 })

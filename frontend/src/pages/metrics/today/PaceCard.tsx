@@ -65,11 +65,13 @@ function PaceChart({
   fold,
   live,
   storedDate,
+  noProgram,
 }: {
   data: VelocityResponse
   year: number
   priorYear: number
   fold: PacePrior | null
+  noProgram: string | null
   live: LivePoint | null
   storedDate: string | null
 }) {
@@ -262,6 +264,7 @@ function PaceChart({
                 },
               ]
             : []),
+          ...(noProgram !== null ? [{ key: 'no-program', label: noProgram }] : []),
           ...(priorFinal != null
             ? [
                 {
@@ -282,6 +285,7 @@ export function PaceCard({
   fold,
   live = null,
   storedDate = null,
+  noProgram = null,
 }: {
   data: VelocityResponse
   year: number
@@ -290,6 +294,8 @@ export function PaceCard({
   live?: LivePoint | null
   /** The stored count's date after a missed nightly (velocityLive.staleStoredDate), else null. */
   storedDate?: string | null
+  /** With a length picked that a season did not run: the words that stand in for last year's figures. */
+  noProgram?: string | null
 }) {
   return (
     <PaceChart
@@ -299,6 +305,7 @@ export function PaceCard({
       fold={fold}
       live={live}
       storedDate={storedDate}
+      noProgram={noProgram}
     />
   )
 }

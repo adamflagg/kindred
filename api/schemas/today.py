@@ -22,6 +22,23 @@ class TodayPacePoint(BaseModel):
     enrolled: int
 
 
+class TodayLengthComparison(BaseModel):
+    """What the page compares when a session length is picked: every session that long in each season."""
+
+    prior: int | None = Field(
+        description=(
+            "Last year's enrolled camper-sessions, at the same registration day, in every session of the picked "
+            "length, all-gender cabins included. None when a season ran none (`missing_year`)"
+        )
+    )
+    counted: list[TodayPriorPart] = Field(
+        description="The last-year sessions `prior` adds up, largest first; empty when a season ran none"
+    )
+    missing_year: int | None = Field(
+        description="The season that ran no session of the picked length, so there is no gain or loss to show"
+    )
+
+
 class TodaySessionPart(BaseModel):
     """One cabin group of a session (Girls, Boys, AG), or the whole of a quest or teen program ("")."""
 
@@ -127,8 +144,16 @@ class TodaySessionsResponse(BaseModel):
     pace_prior: list[TodayPacePoint] | None = Field(
         None,
         description=(
-            "Last year's Pace curve over the sessions the fill total compares (matched plus folded); "
+            "Last year's Pace curve over the sessions the fill total compares (matched plus folded, or every session "
+            "of the picked length); "
             "None when last year has no registration date"
+        ),
+    )
+    length: TodayLengthComparison | None = Field(
+        None,
+        description=(
+            "With a session length picked: the comparison of the table's total and Pace, by length. No row carries a "
+            "last-year figure then. None with no length picked, or no same registration day to read"
         ),
     )
 

@@ -21032,6 +21032,32 @@ export type TodayFlagsOut = {
 }
 
 /**
+ * TodayLengthComparison
+ *
+ * What the page compares when a session length is picked: every session that long in each season.
+ */
+export type TodayLengthComparison = {
+  /**
+   * Prior
+   *
+   * Last year's enrolled camper-sessions, at the same registration day, in every session of the picked length, all-gender cabins included. None when a season ran none (`missing_year`)
+   */
+  prior: number | null
+  /**
+   * Counted
+   *
+   * The last-year sessions `prior` adds up, largest first; empty when a season ran none
+   */
+  counted: Array<TodayPriorPart>
+  /**
+   * Missing Year
+   *
+   * The season that ran no session of the picked length, so there is no gain or loss to show
+   */
+  missing_year: number | null
+}
+
+/**
  * TodayLineOut
  *
  * One queue's dense line: "5 fam · 7 req", its reasons inline, and Open › to the view that lists
@@ -21496,9 +21522,13 @@ export type TodaySessionsResponse = {
   /**
    * Pace Prior
    *
-   * Last year's Pace curve over the sessions the fill total compares (matched plus folded); None when last year has no registration date
+   * Last year's Pace curve over the sessions the fill total compares (matched plus folded, or every session of the picked length); None when last year has no registration date
    */
   pace_prior?: Array<TodayPacePoint> | null
+  /**
+   * With a session length picked: the comparison of the table's total and Pace, by length. No row carries a last-year figure then. None with no length picked, or no same registration day to read
+   */
+  length?: TodayLengthComparison | null
 }
 
 /**
@@ -25598,9 +25628,9 @@ export type GetRetentionMetricsApiMetricsRetentionGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
     /**
      * Include Teen Pipeline
      *
@@ -25668,9 +25698,9 @@ export type GetRegistrationMetricsApiMetricsRegistrationGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
     /**
      * Same Point Of
      *
@@ -25738,9 +25768,9 @@ export type GetHistoricalTrendsApiMetricsHistoricalGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
   }
   url: '/api/metrics/historical'
 }
@@ -25796,9 +25826,9 @@ export type GetRetentionTrendsApiMetricsRetentionTrendsGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
     /**
      * Include Teen Pipeline
      *
@@ -25854,9 +25884,9 @@ export type GetWaitlistMetricsApiMetricsWaitlistGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
     /**
      * Same Point Of
      *
@@ -25912,9 +25942,9 @@ export type GetCancellationMetricsApiMetricsCancellationsGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
     /**
      * Same Point Of
      *
@@ -25994,9 +26024,9 @@ export type GetDrilldownAttendeesApiMetricsDrilldownGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
     /**
      * Include Teen Pipeline
      *
@@ -26084,9 +26114,9 @@ export type GetVelocityApiMetricsVelocityGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
   }
   url: '/api/metrics/velocity'
 }
@@ -26178,9 +26208,9 @@ export type GetForecastApiMetricsForecastGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
   }
   url: '/api/metrics/forecast'
 }
@@ -26230,9 +26260,9 @@ export type GetTodaySessionsApiMetricsTodaySessionsGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
   }
   url: '/api/metrics/today/sessions'
 }
@@ -26282,9 +26312,9 @@ export type GetTodayRecentApiMetricsTodayRecentGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
   }
   url: '/api/metrics/today/recent'
 }
@@ -26462,9 +26492,9 @@ export type GetSessionAvailabilityApiMetricsSessionAvailabilityGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
   }
   url: '/api/metrics/session-availability'
 }
@@ -32237,9 +32267,9 @@ export type GetGapsApiGeoGapsGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
   }
   url: '/api/geo/gaps'
 }
@@ -32310,9 +32340,9 @@ export type SearchCanonicalsApiGeoCanonicalsGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
   }
   url: '/api/geo/canonicals'
 }
@@ -32377,9 +32407,9 @@ export type GetSourcesApiGeoCanonicalsCanonicalNameSourcesGetData = {
     /**
      * Duration
      *
-     * Filter by session duration category (1-week, 2-week, 3-week, 4-week+)
+     * Filter by session length (1-week, 2-week, 2.5-week, 3-week, 4-week+)
      */
-    duration?: '1-week' | '2-week' | '3-week' | '4-week+' | null
+    duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
   }
   url: '/api/geo/canonicals/{canonical_name}/sources'
 }

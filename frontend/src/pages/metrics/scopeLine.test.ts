@@ -71,6 +71,23 @@ describe('scopeLine — per page', () => {
     })
   })
 
+  it('Today with a length picked counts camp sessions only, and says so', () => {
+    const length = scopeWords({
+      viewMode: 'sessions',
+      selectedSession: undefined,
+      selectedDuration: '2.5-week',
+      selectedTeenType: null,
+    })
+    expect(scopeLine('/analytics/today', 2027, length)).toEqual({
+      head: '2027 · 2.5 Week',
+      left: 'other session lengths, Quests and Teens not counted',
+      unit: null,
+    })
+    expect(scopeLine('/analytics/registration/overview', 2027, length).left).toBe(
+      'other session lengths not counted'
+    )
+  })
+
   it('Registration Overview: the season, the scope, campers', () => {
     expect(scopeLine('/analytics/registration/overview', 2026, atCamp)).toEqual({
       head: '2026 · At Camp',

@@ -1283,6 +1283,20 @@ SPLIT_HELD_2027 = (
 )
 
 
+# The same split in two types, which the type filter can part: North is embedded, South is main
+SPLIT_TWO_TYPES = {
+    **SPLIT_2027,
+    9200031: create_mock_session(
+        9200031,
+        "Session 3 North",
+        year=2027,
+        session_type="embedded",
+        start_date="2027-07-11",
+        end_date="2027-07-17",
+    ),
+}
+
+
 async def _fill(
     *,
     prior: dict[int, Any] | None = None,
@@ -1295,6 +1309,7 @@ async def _fill(
     duration: str | None = None,
     reg_dates: dict[int, dict[str, str]] = REG_DATES,
     also_prior: Sequence[Any] = (),
+    types: Sequence[str] = ("main", "embedded", "ag", "quest"),
 ) -> Any:
     """Session fill at day 10 through the real Availability read, on one season pair."""
     prior = SPLIT_2026 if prior is None else prior
@@ -1310,7 +1325,7 @@ async def _fill(
     repo.fetch_attendees_with_persons = AsyncMock(return_value=enrolled)
     wire_session_lineages(repo, {**(older or {}), 2026: prior, 2027: current}, rows)
     return await TodayService(repo).session_fill(
-        2027, ["main", "embedded", "ag", "quest"], session_cm_id=pick, duration=duration, today=date(2026, 11, 21)
+        2027, list(types), session_cm_id=pick, duration=duration, today=date(2026, 11, 21)
     )
 
 
@@ -1410,8 +1425,8 @@ class TestSplitSession:
 
     @pytest.mark.asyncio
     async def test_a_part_alone_in_view_still_compares_with_the_others(self) -> None:
-        """A length filter that hides North: half a session is never set against the whole of last year's."""
-        result = await _fill(duration="2-week")
+        """A type filter that hides North: half a session is never set against the whole of last year's."""
+        result = await _fill(current=SPLIT_TWO_TYPES, types=["main"])
         by_name = _by_name(result)
         assert "Session 3 North" not in by_name
         south = by_name["Session 3 South"]
@@ -1421,9 +1436,9 @@ class TestSplitSession:
     @pytest.mark.asyncio
     async def test_pace_leaves_out_a_split_with_a_part_out_of_view(self) -> None:
         """This year's Pace line draws only the sessions in view, so it is never set against the whole of Session 3."""
-        result = await _fill(duration="2-week")
+        result = await _fill(current=SPLIT_TWO_TYPES, types=["main"])
         assert _by_name(result)["Session 3 South"].part_hidden is True
-        assert _pace_now(result) == 0  # Session 2 is a 3-week session, so it is out of view too
+        assert _pace_now(result) == 2  # Session 2 alone
         whole = await _fill()
         assert [r.part_hidden for r in whole.rows] == [False] * len(whole.rows)
         assert _pace_now(whole) == 5
@@ -1736,3 +1751,203 @@ class TestOtherLinksKeepTheirFigures:
         held = ((1000001, 9200031), (1000002, 9200031), (1000003, 9200032), (1000004, 9200034))
         for pick in (9200031, 9200032):
             assert (await _fill(prior=prior, rows=rows, held_prior=held, pick=pick)).headline_prior == 4
+
+
+# ---------------------------------------------------------------------------
+# A length picked: the page compares every session that long, and no row has a last-year figure (2026-12-22)
+# ---------------------------------------------------------------------------
+
+
+def _dated(
+    year: int, cm_id: int, name: str, start: str, end: str, kind: str = "main", parent: int | None = None
+) -> Any:
+    return create_mock_session(
+        cm_id,
+        name,
+        year=year,
+        session_type=kind,
+        start_date=f"{year}-{start}",
+        end_date=f"{year}-{end}",
+        parent_id=parent,
+    )
+
+
+# Every session kept its id, so with no length picked each compares with itself. Session 2 went from 3 weeks to 2 and
+# Session 4 from 2 weeks to 2.5; 2a and 3a are not run in 2027; CIT went from 4 weeks to 3.
+LENGTH_2026 = {
+    s.cm_id: s
+    for s in (
+        _dated(2026, 9300001, "Starter Camp", "06-07", "06-12"),
+        _dated(2026, 9300002, "Session 2", "06-14", "07-03"),
+        _dated(2026, 9300021, "Session 2a", "06-14", "06-26", "embedded"),
+        _dated(2026, 9300003, "Session 3", "07-05", "07-24"),
+        _dated(2026, 9300031, "Session 3 AG", "07-05", "07-24", "ag", 9300003),
+        _dated(2026, 9300032, "Session 3a", "07-05", "07-17", "embedded"),
+        _dated(2026, 9300004, "Session 4", "07-26", "08-07"),
+        _dated(2026, 9300041, "Session 4 AG", "07-26", "08-07", "ag", 9300004),
+        _dated(2026, 9300005, "CIT", "06-07", "07-03", "scit"),
+        _dated(2026, 9300006, "Quest 1", "06-14", "06-26", "quest"),
+    )
+}
+LENGTH_2027 = {
+    s.cm_id: s
+    for s in (
+        _dated(2027, 9300001, "Starter Camp", "06-13", "06-18"),
+        _dated(2027, 9300002, "Session 2", "06-20", "07-02"),
+        _dated(2027, 9300022, "Session 2 AG", "06-20", "07-02", "ag", 9300002),
+        _dated(2027, 9300003, "Session 3", "07-04", "07-23"),
+        _dated(2027, 9300004, "Session 4", "07-25", "08-10"),
+        _dated(2027, 9300005, "CIT", "06-13", "07-02", "scit"),
+    )
+}
+# (first camper, session, how many)
+LENGTH_HELD_2026 = (
+    (1000101, 9300001, 2),
+    (1000111, 9300002, 4),
+    (1000121, 9300021, 2),
+    (1000131, 9300003, 5),
+    (1000141, 9300031, 1),
+    (1000151, 9300032, 1),
+    (1000161, 9300004, 5),
+    (1000171, 9300041, 1),
+    (1000181, 9300005, 7),
+    (1000191, 9300006, 3),
+)
+LENGTH_HELD_2027 = (
+    (1000201, 9300001, 3),
+    (1000211, 9300002, 5),
+    (1000221, 9300022, 1),
+    (1000231, 9300003, 6),
+    (1000241, 9300004, 4),
+    (1000251, 9300005, 2),
+)
+AT_CAMP = ("main", "embedded", "ag")
+
+
+def _each(held: Sequence[tuple[int, int, int]]) -> tuple[tuple[int, int], ...]:
+    return tuple((first + i, sid) for first, sid, n in held for i in range(n))
+
+
+async def _fill_length(duration: str | None, **over: Any) -> Any:
+    given: dict[str, Any] = {
+        "prior": LENGTH_2026,
+        "current": LENGTH_2027,
+        "rows": (),
+        "held_prior": _each(LENGTH_HELD_2026),
+        "held_current": _each(LENGTH_HELD_2027),
+        "types": AT_CAMP,
+        **over,
+    }
+    return await _fill(duration=duration, **given)
+
+
+def _counted(result: Any) -> list[tuple[str, int]]:
+    return [(p.name, p.prior) for p in result.length.counted]
+
+
+class TestLengthPicked:
+    @pytest.mark.asyncio
+    async def test_two_week_compares_with_every_two_week_session_last_year(self) -> None:
+        """Not with 2026's Session 2, which ran three weeks. An embedded session is its own length."""
+        result = await _fill_length("2-week")
+        assert [(r.session_name, r.enrolled) for r in result.rows] == [("Session 2", 6)]
+        assert result.length.prior == 9
+        assert _counted(result) == [("Session 4", 6), ("Session 2a", 2), ("Session 3a", 1)]
+        assert result.length.missing_year is None
+
+    @pytest.mark.asyncio
+    async def test_no_row_has_a_figure_of_its_own(self) -> None:
+        for length in ("1-week", "2-week", "2.5-week", "3-week"):
+            result = await _fill_length(length)
+            assert result.rows
+            for row in result.rows:
+                assert (row.prior, row.prior_parts, row.compared_enrolled, row.split_with) == (None,) * 4
+                assert [p.prior for p in row.parts] == [None] * len(row.parts)
+
+    @pytest.mark.asyncio
+    async def test_pace_and_the_total_read_the_same_figure(self) -> None:
+        for length, figure in (("1-week", 2), ("2-week", 9), ("3-week", 10)):
+            result = await _fill_length(length)
+            assert result.length.prior == figure
+            assert _pace_now(result) == figure
+
+    @pytest.mark.asyncio
+    async def test_all_gender_cabins_count_in_their_session(self) -> None:
+        """Session 4 ran 5 campers and 1 in its AG cabin: one line, 6. The cabin is never a line of its own."""
+        assert ("Session 4", 6) in _counted(await _fill_length("2-week"))
+        result = await _fill_length("3-week")
+        assert _counted(result) == [("Session 3", 6), ("Session 2", 4)]
+
+    @pytest.mark.asyncio
+    async def test_a_length_last_year_did_not_run_has_no_comparison(self) -> None:
+        result = await _fill_length("2.5-week")
+        assert [(r.session_name, r.enrolled) for r in result.rows] == [("Session 4", 4)]
+        assert (result.length.prior, result.length.counted, result.length.missing_year) == (None, [], 2026)
+        assert result.pace_prior == []
+
+    @pytest.mark.asyncio
+    async def test_a_length_this_year_does_not_run_has_none_either(self) -> None:
+        """A link opened in another season: last year's campers did not leave, the length is not offered."""
+        current = {k: v for k, v in LENGTH_2027.items() if k != 9300003}
+        result = await _fill_length("3-week", current=current, held_current=())
+        assert (result.length.prior, result.length.missing_year) == (None, 2027)
+        assert result.pace_prior == []
+
+    @pytest.mark.asyncio
+    async def test_a_session_campminder_no_longer_returns_did_not_run(self) -> None:
+        gone = _dated(2026, 9300009, "Session 9", "08-08", "08-24")
+        gone.retired_at = "2026-01-05 00:00:00.000Z"
+        result = await _fill_length("2.5-week", prior={**LENGTH_2026, 9300009: gone})
+        assert result.length.missing_year == 2026
+        # With campers in it, it ran: they are in the headline too, so the total and Pace count them
+        ran = await _fill_length(
+            "2.5-week",
+            prior={**LENGTH_2026, 9300009: gone},
+            held_prior=(*_each(LENGTH_HELD_2026), (1000401, 9300009)),
+        )
+        assert (ran.length.prior, _pace_now(ran)) == (1, 1)
+
+    @pytest.mark.asyncio
+    async def test_last_year_is_read_at_the_same_day(self) -> None:
+        """Registered after the day, or gone by it: not counted, on the total, the line and Pace alike."""
+        late, gone = (_held(2026, LENGTH_2026, (pid, 9300004))[0] for pid in (1000301, 1000302))
+        late.effective_date = "2026-02-01"
+        late.enrollment_date = "2026-02-01 18:00:00.000Z"
+        gone.status, gone.status_id, gone.enrollment_date = "cancelled", 32, "2025-11-14 18:00:00.000Z"
+        result = await _fill_length("2-week", also_prior=(late, gone))
+        assert (result.length.prior, _pace_now(result)) == (9, 9)
+
+    @pytest.mark.asyncio
+    async def test_a_split_or_a_merge_is_not_read_as_one_program(self) -> None:
+        """Two 2027 parts of last year's Session 3, one of 1 week and one of 2: each is only its own length, and a
+        camper who holds two sessions of a length counts in each, as goals and beds do."""
+        held = (*SPLIT_HELD_2027, (1000012, 9200005))
+        result = await _fill(duration="2-week", held_current=held)
+        assert [(r.session_name, r.enrolled) for r in result.rows] == [("Session 3 South", 3), ("Session 5", 2)]
+        assert all(r.split_with is None and r.compared_enrolled is None for r in result.rows)
+        assert result.length.missing_year == 2026  # both of 2026's sessions ran three weeks
+
+    @pytest.mark.asyncio
+    async def test_with_no_registration_dates_there_is_no_comparison(self) -> None:
+        result = await _fill_length("2-week", reg_dates={2027: REG_DATES[2027]})
+        assert result.prior_unavailable_reason == "no_registration_anchor"
+        assert result.length is None
+
+    @pytest.mark.asyncio
+    async def test_with_no_length_picked_each_session_still_compares_with_itself(self) -> None:
+        """By session lineage, with an unmatched embedded session on the session that holds it, exactly as before."""
+        result = await _fill_length(None)
+        assert result.length is None
+        assert {r.session_name: (r.enrolled, r.prior) for r in result.rows} == {
+            "Starter Camp": (3, 2),
+            "Session 2": (6, 4 + 2),
+            "Session 3": (6, 6 + 1),
+            "Session 4": (4, 6),
+        }
+        assert _pace_now(result) == 2 + 6 + 7 + 6
+
+    @pytest.mark.asyncio
+    async def test_one_picked_session_is_unchanged(self) -> None:
+        result = await _fill_length(None, pick=9300004)
+        assert result.length is None
+        assert [(r.session_name, r.prior) for r in result.rows] == [("Session 4", 6)]

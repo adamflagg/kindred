@@ -1779,6 +1779,7 @@ export type {
   TiersSectionOutput,
   TimeBucket,
   TodayFlagsOut,
+  TodayLengthComparison,
   TodayLineOut,
   TodayNextUpOut,
   TodayPacePoint,

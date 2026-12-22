@@ -6,7 +6,7 @@ retention rates, and historical trends.
 """
 
 import os
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -34,6 +34,7 @@ from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
 from api.services.waitlist_service import WaitlistService
 from api.services.warm_settle import SYNC_WARM_SETTLE_SECONDS
+from api.utils.session_metrics import DURATION_DESCRIPTION, SessionLength
 from api.utils.validators import check_duration_session_exclusive, parse_summer_session_types
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.graph.social_graph_builder import SocialGraphBuilder
@@ -92,9 +93,7 @@ async def get_retention_metrics(
         None, description="Comma-separated session types to filter (e.g., 'main,embedded')"
     ),
     session_cm_id: int | None = Query(None, description="Filter to specific session by CampMinder ID"),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     include_teen_pipeline: bool = Query(
         False,
         description="Credit grade-10 campers who continue into a summer teen program (main->teen bridge)",
@@ -171,9 +170,7 @@ async def get_registration_metrics(
         None,
         description="Filter to specific session by CampMinder ID. AG sessions with matching parent_id are included.",
     ),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     same_point_of: int | None = Query(
         None,
         ge=2000,
@@ -267,9 +264,7 @@ async def get_historical_trends(
         description="Filter to specific session by CampMinder ID, picked from the newest year's list. Matched in "
         "each year by its session lineage.",
     ),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> HistoricalTrendsResponse:
     """Get historical trends across multiple years.
@@ -325,9 +320,7 @@ async def get_retention_trends(
         None,
         description="Filter to specific session by CampMinder ID",
     ),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     include_teen_pipeline: bool = Query(
         False,
         description="Credit grade-10 campers who continue into a summer teen program (SCIT/TLI) as retained.",
@@ -396,9 +389,7 @@ async def get_waitlist_metrics(
         None,
         description="Filter to specific session by CampMinder ID",
     ),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     same_point_of: int | None = Query(
         None,
         ge=2000,
@@ -462,9 +453,7 @@ async def get_cancellation_metrics(
         None,
         description="Filter to specific session by CampMinder ID",
     ),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     same_point_of: int | None = Query(
         None,
         ge=2000,
@@ -549,9 +538,7 @@ async def get_drilldown_attendees(
         ge=2000,
         le=2100,
     ),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     include_teen_pipeline: bool = Query(
         False,
         description="Credit grade-10 campers who continue into a summer teen program (main->teen bridge). "
@@ -613,9 +600,7 @@ async def get_velocity(
         ),
     ),
     metric: str = Query("enrollment", description="'enrollment' or 'cancellation'"),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> VelocityResponse:
     """Get registration velocity curves with week-over-week data."""
@@ -682,9 +667,7 @@ async def get_forecast(
     day_offset: int | None = Query(
         None, ge=-1, description="Days since registration anchor (week-relative mode); -1 for Week 0"
     ),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> ForecastResponse:
     """Get registration forecast with budget goals and revenue projections."""
@@ -731,9 +714,7 @@ async def get_today_sessions(
     year: int = Query(..., description="Season", ge=2000, le=2100),
     session_types: str | None = Query("main,embedded,ag,quest", description=_SCOPE_TYPES_DESCRIPTION),
     session_cm_id: int | None = Query(None, description="One session (its AG cabins included)"),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> TodaySessionsResponse:
     """Today's Session fill: this year's sessions in session order, each with beds, goal, waitlist and its own
@@ -767,9 +748,7 @@ async def get_today_recent(
     year: int = Query(..., description="Season", ge=2000, le=2100),
     session_types: str | None = Query("main,embedded,ag,quest", description=_SCOPE_TYPES_DESCRIPTION),
     session_cm_id: int | None = Query(None, description="One session (its AG cabins included)"),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> RecentSignupsResponse:
     """Today's Recent sign-ups: the last 7 days by Enrolled on, one line per camper per day, newest first, at

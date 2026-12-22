@@ -7,7 +7,7 @@ summer enrollment metrics across registration and retention services.
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal, get_args
 
 from bunking.session_lineage import TARGET_ROLES, SessionLineages
 
@@ -53,15 +53,14 @@ DEFAULT_SUMMER_SESSION_TYPES = ("main", "embedded", "ag", "quest")
 # - tli: Teen Leadership Initiative
 BUNK_SESSION_TYPES = ("main", "embedded", "ag")
 
+# The session lengths, shortest first (get_session_length_category has the days). The `duration` filter of every summer
+# metrics endpoint takes one. Kept matched with DURATION_CATEGORIES in frontend/src/utils/sessionUtils.ts by a test.
+SessionLength = Literal["1-week", "2-week", "2.5-week", "3-week", "4-week+"]
+DURATION_DESCRIPTION = f"Filter by session length ({', '.join(get_args(SessionLength))})"
+
 # Canonical sort order for session length categories.
 # Used wherever length categories need consistent ordering.
-SESSION_LENGTH_ORDER: dict[str, int] = {
-    "1-week": 0,
-    "2-week": 1,
-    "3-week": 2,
-    "4-week+": 3,
-    "unknown": 4,
-}
+SESSION_LENGTH_ORDER: dict[str, int] = {length: i for i, length in enumerate((*get_args(SessionLength), "unknown"))}
 
 # Non-teen summer types that count UNCONDITIONALLY toward a camper's First Summer
 # Year (computed from history). Quest is included to match CampMinder's
@@ -505,7 +504,8 @@ def get_session_length_category(start_date: str, end_date: str) -> str:
     Categories:
     - 1-week: 1-7 days
     - 2-week: 8-14 days
-    - 3-week: 15-21 days
+    - 2.5-week: 15-18 days
+    - 3-week: 19-21 days
     - 4-week+: 22+ days
     - unknown: missing or invalid dates
     """
@@ -528,6 +528,8 @@ def get_session_length_category(start_date: str, end_date: str) -> str:
             return "1-week"
         elif days <= 14:
             return "2-week"
+        elif days <= 18:
+            return "2.5-week"
         elif days <= 21:
             return "3-week"
         else:

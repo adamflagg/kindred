@@ -41,6 +41,7 @@ from api.schemas.session_availability import SessionAvailabilityResponse
 from api.schemas.today import (
     RecentSignupLine,
     RecentSignupsResponse,
+    TodayLengthComparison,
     TodayPacePoint,
     TodayPriorPart,
     TodaySessionPart,
@@ -62,6 +63,7 @@ from api.services.session_availability_service import SessionAvailabilityService
 from api.services.session_lineage_loader import load_session_lineages, load_session_pick
 from api.utils.retired import is_retired
 from api.utils.session_metrics import (
+    DEFAULT_SUMMER_SESSION_TYPES,
     DISPLAY_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
     SessionPick,
@@ -402,6 +404,45 @@ def build_pace_prior(attendees: Iterable[Any], anchor: date, session_ids: set[in
         week0=week0,
     )
     return [TodayPacePoint(day_offset=p.day_offset, enrolled=p.enrolled) for p in daily]
+
+
+def _ran(sessions: Mapping[int, Any], scope: set[int], counts: Mapping[tuple[int, str], int]) -> dict[int, int]:
+    """The sessions of ``scope`` a season ran, each with its campers, all-gender cabins in their session.
+
+    A session CampMinder no longer returns, with nobody in it, did not run."""
+    figures = {
+        sid: _own_figure(sid, sessions, counts, None)
+        for sid in sorted(scope)
+        if _as_int(getattr(sessions[sid], "parent_id", None)) not in scope
+    }
+    return {sid: n for sid, n in figures.items() if n or not is_retired(sessions[sid])}
+
+
+def compare_length(
+    *,
+    year: int,
+    current_sessions: Mapping[int, Any],
+    current_scope: set[int],
+    prior_sessions: Mapping[int, Any],
+    prior_scope: set[int],
+    prior_enrolled: Iterable[Any],
+) -> TodayLengthComparison:
+    """The comparison with a session length picked: the scopes are each season's sessions of that length.
+
+    ``prior_enrolled`` are last year's records at the same registration day. A camper in two of the sessions counts in
+    each, as the rows count this year's. With no such session in either season there is nothing to compare.
+    """
+    ran = _ran(prior_sessions, prior_scope, count_prior_by_session(prior_enrolled))
+    if not _ran(current_sessions, current_scope, {}):
+        return TodayLengthComparison(prior=None, counted=[], missing_year=year)
+    if not ran:
+        return TodayLengthComparison(prior=None, counted=[], missing_year=year - 1)
+    counted = [
+        TodayPriorPart(name=str(getattr(prior_sessions[sid], "name", "") or ""), prior=n, folded=False)
+        for sid, n in ran.items()
+    ]
+    counted.sort(key=lambda part: (-part.prior, part.name))
+    return TodayLengthComparison(prior=sum(part.prior for part in counted), counted=counted, missing_year=None)
 
 
 def prior_figure_for_program(
@@ -899,6 +940,36 @@ class TodayService:
             )
 
         dated = list(await self.repo.fetch_attendees_with_dates(prior_year, expand_person=True))
+        if duration is not None:
+            types = session_types if session_types is not None else list(DEFAULT_SUMMER_SESSION_TYPES)
+            prior_scope = resolve_scope_ids(prior_sessions, types, duration=duration)
+            length = compare_length(
+                year=year,
+                current_sessions=current_sessions,
+                current_scope=resolve_scope_ids(current_sessions, types, duration=duration),
+                prior_sessions=prior_sessions,
+                prior_scope=prior_scope,
+                prior_enrolled=attendees_at_cutoff(dated, cutoff)[0],
+            )
+            return TodaySessionsResponse(
+                year=year,
+                prior_year=prior_year,
+                rows=build_session_fill_rows(
+                    availability=availability,
+                    current_sessions=current_sessions,
+                    goals=goals,
+                    prior_sessions={},
+                    prior_counts={},
+                    matched={},
+                ),
+                limited_threshold=availability.limited_threshold,
+                prior_basis="same_point",
+                day_offset=point.day_offset,
+                prior_day_offset=point.prior_offset,
+                as_of_date=cutoff.isoformat(),
+                pace_prior=build_pace_prior(dated, anchor, prior_scope) if length.missing_year is None else [],
+                length=length,
+            )
         shown = {s.session_cm_id for s in availability.sessions}
         matched, split_parts = pair_split_sessions(
             current_sessions,

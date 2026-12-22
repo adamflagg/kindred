@@ -5,7 +5,7 @@
  * with the kit Picker's heading level plus a session count (board 5, option i). The list is
  * about ten rows tall (board 7): ten 26px kit rows plus the list's 8px padding, so 270px.
  */
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MetricsSessionSelector } from './MetricsSessionSelector'
@@ -252,6 +252,43 @@ describe('MetricsSessionSelector — duration entries skip retired sessions', ()
     render(<MetricsSessionSelector />)
     await user.click(screen.getByRole('button'))
     expect(screen.getByRole('option', { name: /1 Week/ })).toBeInTheDocument()
+  })
+})
+
+describe('MetricsSessionSelector — a page that counts camp sessions only by length (Today)', () => {
+  const of = (cm_id: number, session_type: string) => ({
+    cm_id,
+    name: `S${String(cm_id)}`,
+    session_type,
+    start_date: '2026-06-15',
+    end_date: '2026-07-05',
+    retired_at: '',
+  })
+  const context = {
+    ...baseMockContext,
+    durationGroups: new Map([
+      ['3-week', [of(1, 'main'), of(2, 'scit')]],
+      ['4-week+', [of(3, 'tli')]],
+    ]) as unknown as MetricsSessionContextType['durationGroups'],
+  }
+  const names = async (over: Partial<MetricsSessionContextType>, campLengths: boolean) => {
+    mockUseMetricsSession.mockReturnValue({ ...context, ...over })
+    const user = userEvent.setup()
+    render(<MetricsSessionSelector campLengths={campLengths} />)
+    await user.click(screen.getByRole('button'))
+    return screen.getAllByRole('option').map((o) => o.textContent)
+  }
+
+  it('leaves out a length only teen programs run', async () => {
+    const listed = await names({}, true)
+    expect(listed).toContain('3 Week')
+    expect(listed).not.toContain('4 Week+')
+  })
+
+  it('lists it on the other pages, and while it is the one picked', async () => {
+    expect(await names({}, false)).toContain('4 Week+')
+    cleanup()
+    expect((await names({ selectedDuration: '4-week+' }, true)).join()).toContain('4 Week+')
   })
 })
 

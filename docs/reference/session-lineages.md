@@ -219,7 +219,9 @@ continue one of last year's, `pair_split_sessions` (`api/services/today_service.
 `lineage_row_map` and puts one comparison on one part's row: the campers in every part, each once
 (`compared_enrolled`), against last year's session, each camper once there too. The other rows name that
 row (`split_with`) and never read "new this year". Each part keeps its own row, since beds, open places and
-waitlist belong to a session. A filter that hides a part does not change the comparison, and a pick of one
+waitlist belong to a session. A picked length is the exception to all of this: Today then
+compares by length and pairs no sessions (`compare_length`, `docs/architecture/metrics-module.md`). Any other filter
+that hides a part does not change the comparison, and a pick of one
 part lists them all, as the headline counts them. Parts that each have a match of their own (both ids kept
 from last season) compare one by one.
 

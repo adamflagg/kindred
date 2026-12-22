@@ -1,10 +1,9 @@
 """Session availability router — availability matrix endpoint."""
 
-from typing import Literal
-
 from fastapi import APIRouter, Depends, Query
 
 from api.services.session_availability_service import SessionAvailabilityService
+from api.utils.session_metrics import DURATION_DESCRIPTION, SessionLength
 from api.utils.validators import check_duration_session_exclusive, parse_summer_session_types
 from bunking.auth_middleware import AuthUser, get_current_user
 from bunking.logging_config import get_logger
@@ -28,9 +27,7 @@ async def get_session_availability(
         None,
         description="Filter to specific session by CampMinder ID. AG sessions with matching parent_id are included.",
     ),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> SessionAvailabilityResponse:
     """Get session availability matrix.

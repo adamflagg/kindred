@@ -16,6 +16,7 @@ export const SUMMER_ONLY =
 export const DURATION_LABELS: Record<DurationCategory, string> = {
   '1-week': '1 Week',
   '2-week': '2 Week',
+  '2.5-week': '2.5 Week',
   '3-week': '3 Week',
   '4-week+': '4 Week+',
 }
@@ -53,14 +54,17 @@ interface ScopeInputs {
   selectedTeenType: 'scit' | 'tli' | null
 }
 
+const LENGTH_LEFT = 'other session lengths not counted'
+/** Today counts camp sessions only by length: a teen program can change length in one season (2026-12-22). */
+const LENGTH_LEFT_TODAY = 'other session lengths, Quests and Teens not counted'
+
 /** The session filter's pick in words. The picker's button reads the same label. */
 export function scopeWords(s: ScopeInputs): ScopeWords {
   if (s.selectedSession)
     return { label: s.selectedSession.name, left: 'other sessions not counted' }
   if (s.selectedTeenType)
     return { label: TEEN_TYPE_LABELS[s.selectedTeenType], left: 'other sessions not counted' }
-  if (s.selectedDuration)
-    return { label: DURATION_LABELS[s.selectedDuration], left: 'other session lengths not counted' }
+  if (s.selectedDuration) return { label: DURATION_LABELS[s.selectedDuration], left: LENGTH_LEFT }
   return { label: VIEW_MODE_LABELS[s.viewMode], left: VIEW_MODE_LEFT[s.viewMode] }
 }
 
@@ -112,5 +116,7 @@ export function scopeLine(pathname: string, year: number, scope: ScopeWords): Sc
       unit,
     }
   }
-  return { head: `${seasons(pathname, year)} · ${scope.label}`, left: scope.left, unit }
+  const left =
+    pathname === '/analytics/today' && scope.left === LENGTH_LEFT ? LENGTH_LEFT_TODAY : scope.left
+  return { head: `${seasons(pathname, year)} · ${scope.label}`, left, unit }
 }
