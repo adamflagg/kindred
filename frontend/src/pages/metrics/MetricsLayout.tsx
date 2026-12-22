@@ -181,16 +181,19 @@ function SeasonGatedOutlet() {
   if (noProgram !== null) {
     return (
       <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        {noProgramIn(noProgram, currentYear, teensOnly)}
-        {teensOnly && (
-          <>
-            . Teen programs are under{' '}
-            <Link to={{ pathname, search: `?${teensLink.toString()}` }} className={KIT_LINK}>
-              Teens
-            </Link>
-            .
-          </>
-        )}
+        {/* one inline run: the flex line would drop the space beside the link */}
+        <span>
+          {noProgramIn(noProgram, currentYear, teensOnly)}
+          {teensOnly && (
+            <>
+              . Teen programs are under{' '}
+              <Link to={{ pathname, search: `?${teensLink.toString()}` }} className={KIT_LINK}>
+                Teens
+              </Link>
+              .
+            </>
+          )}
+        </span>
       </StateLine>
     )
   }
