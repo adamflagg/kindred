@@ -447,7 +447,8 @@ def _lower_award_line(rows: Sequence[GridRowOut], today: date) -> TodayLineOut:
 
 
 def _refund_grant_line(rows: Sequence[GridRowOut], year: int, today: date) -> TodayLineOut:
-    """Owner ruling 2026-12-21: the requests whose camper cancelled while a full-cost partner's grant is still on them, each to be refunded to the partner by Oct 30 of the season (the row's `refund_grant` to-do, which names it).
+    """Owner ruling 2026-12-21: the requests whose camper cancelled while a full-cost partner's grant is still on them,
+    each to be refunded to the partner by Oct 30 of the season (the row's `refund_grant` to-do, which names it).
     Listed, since it is no Requests view; `amount` is the line's total to refund. Overdue once the deadline has passed.
     A row clears once the sync reads the partner's line reversed or offset."""
     todos = {row.request_id: todo for row in rows for todo in row.todos or [] if todo.code == TODO_REFUND_GRANT}

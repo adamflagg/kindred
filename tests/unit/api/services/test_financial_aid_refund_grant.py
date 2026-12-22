@@ -38,6 +38,8 @@ from tests.unit.api.services.test_financial_aid_today import _Drafts, _Grants, _
 from tests.unit.api.services.test_financial_aid_today import _row as _today_row
 
 FUND = "full_cost_program"  # the full-cost award type's key, which is its fund's key (who pays)
+LATER = "reqemma00000002"  # a second request of Emma's
+STARTER = 1000104  # Starter Camp 1, another summer session
 
 
 def _partner_line(amount: str = "1500", **over: object) -> RegisterRow:
@@ -120,9 +122,29 @@ async def test_a_commitment_alone_raises_nothing_since_no_money_sits_on_the_camp
 
 
 @pytest.mark.asyncio
-async def test_the_partners_line_on_another_session_of_the_camper_raises_nothing_here() -> None:
-    elsewhere = _partner_line("1500", cancelled=True, session_cm_id=1000104, requests=())
+async def test_the_partners_line_on_a_session_the_camper_left_shows_on_the_request_that_moved_with_them() -> None:
+    """Intake moves a request with its camper, so the paid session can have no request left. The line there is still
+    owed back: it shows on the camper's request, naming the session the partner paid for."""
+    left = _partner_line("1500", cancelled=True, session_cm_id=STARTER, requests=())
+    row = await _row(_emma(), [left])
+    (todo,) = _refund(row)
+    assert todo.amount == 1500.0
+    assert "is cancelled or withdrawn from Starter Camp 1 in CampMinder" in todo.message
+
+
+@pytest.mark.asyncio
+async def test_a_live_line_on_another_session_raises_nothing() -> None:
+    elsewhere = _partner_line("1500", session_cm_id=STARTER, requests=())
     assert _refund(await _row(_emma(), [elsewhere])) == []
+
+
+@pytest.mark.asyncio
+async def test_lines_for_two_sessions_on_one_request_name_both() -> None:
+    here = _partner_line("1500", cancelled=True)
+    left = _partner_line("900", cancelled=True, session_cm_id=STARTER, transaction_cm_id=9002, requests=())
+    (todo,) = _refund(await _row(_emma(), [here, left]))
+    assert todo.amount == 2400.0
+    assert "from Session 2 and Starter Camp 1 in CampMinder" in todo.message
 
 
 @pytest.mark.asyncio
@@ -144,9 +166,6 @@ async def test_a_request_the_family_withdrew_still_carries_it_since_the_money_is
 
 
 # --- one line, one request (review 2026-12-21, findings 1 and 6) ------------------------------------------------------
-
-LATER = "reqemma00000002"  # a second request of Emma's
-STARTER = 1000104  # Starter Camp 1, another summer session
 
 
 async def _owed(store: FakeDecisionsStore, register: list[RegisterRow]) -> dict[str, float | None]:
@@ -203,6 +222,15 @@ async def test_a_refund_posted_with_no_session_offsets_what_the_camper_owes_whic
 
 
 @pytest.mark.asyncio
+async def test_a_correction_of_a_line_that_is_not_owed_takes_nothing_off_one_that_is() -> None:
+    """With no session and the camper still in one, a payment and its correction net to nothing between themselves."""
+    owed = _partner_line("1500", cancelled=True)
+    other = _partner_line("900", session_cm_id=0, transaction_cm_id=9002, requests=())
+    undone = _partner_line("-900", session_cm_id=0, transaction_cm_id=9003, requests=())
+    assert await _owed(_two(), [owed, other, undone]) == {EMMA: 1500.0}
+
+
+@pytest.mark.asyncio
 async def test_one_campers_refund_never_offsets_a_siblings() -> None:
     store = _emma()
     seed_request(store, LATER, person=1000012)
@@ -229,7 +257,7 @@ def test_a_season_before_award_types_are_marked_raises_nothing() -> None:
         return refunds_due(year, [replace(request, year=year)], {s.cm_id: s for s in SESSIONS}, [line], {FUND: "F"})
 
     assert owed(YEAR - 1) == {}
-    assert owed(YEAR) == {EMMA: RefundDue("F", Decimal(1500))}
+    assert owed(YEAR) == {EMMA: RefundDue("F", Decimal(1500), ("Session 2",))}
 
 
 # --- Today ----------------------------------------------------------------------------------------------------------
@@ -300,7 +328,10 @@ class _LastSeason(TodayService):
         return self.due
 
 
-DUE = {EMMA: RefundDue("Full-cost program", Decimal(1500)), LATER: RefundDue("Full-cost program", Decimal(1000))}
+DUE = {
+    EMMA: RefundDue("Full-cost program", Decimal(1500), ("Session 2",)),
+    LATER: RefundDue("Full-cost program", Decimal(1000), ("Session 2",)),
+}
 ROLLED = datetime(2027, 10, 15, 17, 0, tzinfo=UTC)
 
 
@@ -377,4 +408,4 @@ async def test_last_seasons_refunds_are_read_from_that_season_priced_as_its_own_
         ledger=_Ledger(),
         clock=lambda: ROLLED,
     )
-    assert await service._refunds_of(YEAR) == {EMMA: RefundDue("Full-cost program", Decimal(1500))}
+    assert await service._refunds_of(YEAR) == {EMMA: RefundDue("Full-cost program", Decimal(1500), ("Session 2",))}
