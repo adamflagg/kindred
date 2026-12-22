@@ -66,7 +66,9 @@ export function useUsersPageUrl() {
       write({ tab: null, bucket: b, role: null, page: null, focus: null }),
     setRole: (id: string | null) =>
       write({ tab: null, role: id, bucket: null, page: null, focus: null }),
-    toggleSort: (key: SortKey) => write({ sort: formatSort(nextSort(sort, key)), page: null }),
+    // `shown` is the order on screen, which the table may have swapped in for the URL's.
+    toggleSort: (key: SortKey, shown: UsersSort = sort) =>
+      write({ sort: formatSort(nextSort(shown, key)), page: null }),
     setPage: (p: number) => write({ page: p > 1 ? String(p) : null }),
   }
 }

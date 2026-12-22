@@ -72,6 +72,11 @@ describe('useUsersPageUrl', () => {
     act(() => result.current.url.toggleSort('person'))
     expect(result.current.url.sort).toEqual({ key: 'person', dir: 'desc' })
   })
+  it('flips from the order the table says it is showing, when that is not the URL sort', () => {
+    const { result } = setup('/users?sort=last_active:desc')
+    act(() => result.current.url.toggleSort('person', { key: 'person', dir: 'asc' }))
+    expect(result.current.url.sort).toEqual({ key: 'person', dir: 'desc' })
+  })
   it('ignores an unknown sort column', () => {
     const { result } = setup('/users?sort=bogus:desc')
     expect(result.current.url.sort).toEqual({ key: 'person', dir: 'asc' })

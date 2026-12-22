@@ -254,7 +254,7 @@ describe('UsersTable', () => {
     ] as const) {
       const header = screen.getByRole('columnheader', { name: label })
       await userEvent.click(within(header).getByRole('button'))
-      expect(url.toggleSort).toHaveBeenLastCalledWith(key)
+      expect(url.toggleSort).toHaveBeenLastCalledWith(key, { key: 'roles', dir: 'asc' })
     }
   })
 
@@ -276,5 +276,13 @@ describe('UsersTable', () => {
       'aria-sort',
       'ascending'
     )
+  })
+
+  it('flips from the order on screen, not from the Last active sort it is ignoring', async () => {
+    mockHasPermission.mockReturnValue(false)
+    const { url } = renderTable({ sort: { key: 'last_active', dir: 'desc' } })
+    const header = screen.getByRole('columnheader', { name: 'Person' })
+    await userEvent.click(within(header).getByRole('button'))
+    expect(url.toggleSort).toHaveBeenLastCalledWith('person', { key: 'person', dir: 'asc' })
   })
 })
