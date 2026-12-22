@@ -160,6 +160,19 @@ const TODO_CANCEL_REASON = 'cancel_reason_missing'
  */
 export const TODO_LOWER_AWARD = 'lower_award'
 const LOWER_IN_CAMPMINDER = say('Lower it in CampMinder; it clears after the next sync')
+/**
+ * Owner ruling 2026-12-21: a full-cost partner's grant sits on a camper who cancelled, so the camp refunds the
+ * partner by Oct 30 of the season. The refund and the line's reversal happen outside Kindred; the to-do clears once the
+ * sync reads the line reversed or offset.
+ */
+export const TODO_REFUND_GRANT = 'refund_grant'
+const REFUND_THEN_REVERSE = say(
+  'Refund it, then reverse the line in CampMinder; it clears after the next sync'
+)
+/** A camper who switched sessions still attends, so the partner's line moves with them (owner 2026-12-21). */
+const MOVE_OR_REFUND = say(
+  'Move the line in CampMinder, or refund it and reverse it; it clears after the next sync'
+)
 
 const STEP_BY_CODE: Readonly<Record<string, NextStep | null>> = {
   household_income_conflict: ENTER_INCOME,
@@ -319,6 +332,18 @@ export function attentionItems(
         null,
         LOWER_IN_CAMPMINDER,
         'Lower the award'
+      )
+    )
+  }
+  const refund = (row.todos ?? []).find((todo) => todo.code === TODO_REFUND_GRANT)
+  if (refund !== undefined) {
+    items.push(
+      note(
+        `Refund ${formatMoney(refund.amount)}`,
+        refund.message,
+        null,
+        refund.moved ? MOVE_OR_REFUND : REFUND_THEN_REVERSE,
+        'Refund the grant'
       )
     )
   }

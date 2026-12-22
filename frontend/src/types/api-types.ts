@@ -146,6 +146,7 @@ import type {
   SnapshotOut,
   TierRowOut,
   TierCompareOut,
+  LastSeasonRefundsOut,
   SeasonClosingOut,
   SuggestionOut,
   TickedOut,
@@ -410,6 +411,8 @@ export type ApiAidTodayNextUp = TodayNextUpOut
 export type ApiAidTodayStages = TodayStagesOut
 /** Decide walk #50: the prior season closes Oct 15 with money rows still to reconcile. */
 export type ApiAidSeasonClosing = SeasonClosingOut
+/** Owner ruling 2026-12-21: refunds the season before still owes full-cost partners, due Oct 30. */
+export type ApiAidLastSeasonRefunds = LastSeasonRefundsOut
 /** Today's week read (spec 2026-10-10 §8): this week against last, and the feed. */
 export type ApiAidTodayWeek = TodayWeekResponse
 export type ApiAidWeekFigure = WeekFigureOut

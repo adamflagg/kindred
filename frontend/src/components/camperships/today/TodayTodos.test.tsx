@@ -291,6 +291,17 @@ describe('TodayTodos', () => {
     expect(within(first).getAllByText('8d')[0]?.className).toMatch(/amber/)
   })
 
+  // The refund line is overdue by its date (Oct 30), so it has no day count; due soon, it is not overdue yet.
+  it('says only Overdue on a line that is late by a date, and nothing on one due soon', () => {
+    const late = line('refund_grant', 1, { overdue: true })
+    const { unmount } = wrap(<TodayTodos lines={[late]} rest={[]} view={VIEW} empty="" />)
+    expect(within(row(0)).getByText(/^Overdue/)).toHaveTextContent(/^Overdue$/)
+    unmount()
+    const soon = line('refund_grant', 1, { due_soon: true })
+    wrap(<TodayTodos lines={[soon]} rest={[]} view={VIEW} empty="" />)
+    expect(within(row(0)).queryByText(/overdue/i)).toBeNull()
+  })
+
   it('the opened row carries the amber edge; its drawer is rows of the same grid, white kit cells in its columns (ruling 19)', () => {
     // Owner ruling 19 reverses V1: the pop-out is a grid, styled as the development grid (white TD cells with the
     // column rules), and its columns are the to-do table's own, so every boundary lines up with the table above.

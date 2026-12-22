@@ -24,7 +24,7 @@ import {
   type OriginWords,
 } from '../intake/intakeModel'
 import { toPlaceHref } from '../money/moneyTabs'
-import { TO_PLACE_STEP, TODO_LOWER_AWARD } from '../requests/attention'
+import { TO_PLACE_STEP, TODO_LOWER_AWARD, TODO_REFUND_GRANT } from '../requests/attention'
 import { requestStage } from '../requests/stage'
 import { DecisionPanel } from './DecisionPanel'
 import {
@@ -132,6 +132,11 @@ function MoneyLine({
 
 /** The mock's .sharet: 13px, padding 4/6, bottom rules. */
 const SHARE = TABLE_LOOK.share
+/** The server's to-dos the card draws as an amber note, each with its test id. */
+const TODO_NOTE_IDS: Readonly<Record<string, string>> = {
+  [TODO_LOWER_AWARD]: 'lower-award',
+  [TODO_REFUND_GRANT]: 'refund-grant',
+}
 
 function ShareTable({
   request,
@@ -359,11 +364,12 @@ export function RequestCard({
           </p>
         ))}
       {/* Owner ruling 2026-12-16: a later grant took the posted award past the cost; the server's to-do says by how
-          much to lower it in CampMinder. */}
+          much to lower it in CampMinder. Owner ruling 2026-12-21: a full-cost partner's grant sits on a camper who
+          cancelled; the to-do says to refund the partner by Oct 30. */}
       {(row.todos ?? [])
-        .filter((todo) => todo.code === TODO_LOWER_AWARD)
+        .filter((todo) => Object.hasOwn(TODO_NOTE_IDS, todo.code))
         .map((todo) => (
-          <p key={todo.code} data-testid="lower-award" className={HH_AMBER_NOTE}>
+          <p key={todo.code} data-testid={TODO_NOTE_IDS[todo.code]} className={HH_AMBER_NOTE}>
             {todo.message}
           </p>
         ))}

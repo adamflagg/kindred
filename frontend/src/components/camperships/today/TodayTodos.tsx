@@ -76,7 +76,7 @@ function viewSlug(key: string): string | undefined {
 /**
  * Where a line's Open › goes. `key` is a string: finance's synthetic 'over_budget' line has no
  * destination and gets no link. The grid has no listed-ids parameter (its `ids=1` only shows an
- * ID column), so `late_outside_grant`, `lower_award`, `ohc_both` and `intake` open Requests unfiltered.
+ * ID column), so `late_outside_grant`, `lower_award`, `refund_grant`, `ohc_both` and `intake` open Requests unfiltered.
  */
 // eslint-disable-next-line react-refresh/only-export-components -- pure helper shared with the Today pages
 export function openHref(key: TodayKey | string, view: AidView): string | undefined {
@@ -96,6 +96,7 @@ export function openHref(key: TodayKey | string, view: AidView): string | undefi
     }
     case 'late_outside_grant':
     case 'lower_award':
+    case 'refund_grant':
     case 'ohc_both':
     case 'intake':
       return aidHref('/aid/requests', view)
@@ -439,7 +440,9 @@ export function TodayTodos({
                                   : `Past this line's ${String(limit)}-day threshold, so it moved to the top.`
                               }
                             >
-                              Overdue · {String(line.oldest_days)} days
+                              {line.oldest_days == null
+                                ? 'Overdue'
+                                : `Overdue · ${String(line.oldest_days)} days`}
                             </StatusPill>
                           )}
                         </td>

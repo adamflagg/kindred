@@ -79,6 +79,9 @@ TodayKey = Literal[
     # Owner ruling 2026-12-16: a posted award that the request's outside grants now take past the cost; the registrar
     # lowers it in CampMinder by just the extra (listed; the row's `lower_award` to-do)
     "lower_award",
+    # Owner ruling 2026-12-21: a full-cost partner's grant on a camper who cancelled; the registrar refunds the
+    # partner by Oct 30 of the season (listed; the row's `refund_grant` to-do)
+    "refund_grant",
     # Spec A v2: a match recorded after Round 1 posted, still owed its own offer (listed; also a Needs an offer reason)
     "late_match",
     # N12 (spec A v2): a camper with an outside One Happy Camper grant and the camp's match both (the match priced, the
@@ -148,6 +151,7 @@ class TodayLineOut(BaseModel):
     overdue: bool = (
         False  # past the line's TODAY_OVERDUE_DAYS threshold (spec 2026-10-10 §5.2); never on a line without one
     )
+    due_soon: bool = False  # refund_grant, from Oct 1 to its Oct 30 deadline: ranked right after the overdue lines
     overdue_after_days: int | None = None  # the line's TODAY_OVERDUE_DAYS threshold; None on a line without one
     next_up: list[TodayNextUpOut] = Field(default_factory=list)  # oldest first, at most NEXT_UP_CAP households
     names: list[str] = Field(
@@ -223,6 +227,18 @@ class SeasonClosingOut(BaseModel):
     to_reverse: int
 
 
+class LastSeasonRefundsOut(BaseModel):
+    """Owner ruling 2026-12-21: the season before still owes full-cost partners a refund (its `refund_grant` line). The
+    dashboard's season moves on Oct 15 and the refund is due Oct 30, so from Oct 15 the new season's Today says so,
+    until none is owed or that season closes. `requests` and `amount`: that line's items and total."""
+
+    year: int
+    refund_by: date
+    requests: int
+    amount: float
+    overdue: bool
+
+
 class TodayResponse(BaseModel):
     """Today's sections follow the user's permissions: casework None without financial_aid.casework,
     finance None without financial_aid.rules, development None without financial_aid.grantors or .summary.
@@ -245,6 +261,8 @@ class TodayResponse(BaseModel):
     season_done: bool = False
     # Decide walk #50: casework callers, on the closing season or the one after, from Sept 15 until it closes.
     season_closing: SeasonClosingOut | None = None
+    # Casework callers, on the season after one that still owes refunds, from Oct 15 of that season's year.
+    last_season_refunds: LastSeasonRefundsOut | None = None
 
 
 class HouseholdMatchOut(BaseModel):

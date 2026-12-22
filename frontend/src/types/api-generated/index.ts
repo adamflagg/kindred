@@ -954,6 +954,7 @@ export type {
   KeyRound3AmountApiFinancialAidRequestsRequestIdRound3AmountPostResponse,
   KeyRound3AmountApiFinancialAidRequestsRequestIdRound3AmountPostResponses,
   LastSeasonOut,
+  LastSeasonRefundsOut,
   LateMatchOut,
   LeaveLineApiFinancialAidMoneyYearToPlaceTransactionCmIdLeavePostData,
   LeaveLineApiFinancialAidMoneyYearToPlaceTransactionCmIdLeavePostError,
