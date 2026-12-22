@@ -300,7 +300,7 @@
     "components/weekend/PushDecisionDeck.tsx": 9,
     "components/weekend/RosterExportButton.tsx": 1,
     "components/weekend/WeekendFriendGroups.tsx": 1,
-    "layouts/AppLayout.tsx": 3,
+    "layouts/AppLayout.tsx": 2,
     "pages/LoginPage.tsx": 1,
     "pages/metrics/today/RecentSignupsCard.tsx": 1,
     "pages/metrics/today/TodayPage.tsx": 1,

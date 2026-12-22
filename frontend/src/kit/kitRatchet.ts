@@ -613,11 +613,20 @@ interface Names {
   bindings: Map<string, Binding[]>
   /** Names imported from the app's own files outside kit/. */
   moduleImports: Set<string>
-  headless: Set<string>
+  /** Local name → Headless UI's name. */
+  headless: Map<string, string>
+  /** Names from any other package but the router: lucide's `Link` is an icon. */
+  otherPackages: Set<string>
 }
 
 function readNames(file: ts.SourceFile): Names {
-  const names: Names = { bindings: new Map(), moduleImports: new Set(), headless: new Set() }
+  const names: Names = {
+    bindings: new Map(),
+    moduleImports: new Set(),
+    headless: new Map(),
+    otherPackages: new Set(),
+  }
+  const assignments: Array<{ target: ts.Identifier; value: ts.Node }> = []
   const add = (name: string, scope: ts.Node, values: Binding['values']) => {
     names.bindings.set(name, [...(names.bindings.get(name) ?? []), { scope, values }])
   }
@@ -649,13 +658,29 @@ function readNames(file: ts.SourceFile): Names {
   const visit = (node: ts.Node, scope: ts.Node, list?: ts.Node) => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const from = node.moduleSpecifier.text
-      const named = node.importClause?.namedBindings
-      const locals = named && ts.isNamedImports(named) ? named.elements.map((e) => e.name.text) : []
-      if (from === '@headlessui/react') for (const local of locals) names.headless.add(local)
-      else if (from.startsWith('.') && !/(?:^|\/)kit\//.test(from))
-        for (const local of locals) names.moduleImports.add(local)
+      const clause = node.importClause
+      const bound = clause?.namedBindings
+      const named = bound && ts.isNamedImports(bound) ? [...bound.elements] : []
+      const locals = [
+        ...(clause?.name ? [clause.name.text] : []),
+        ...(bound && ts.isNamespaceImport(bound) ? [bound.name.text] : []),
+        ...named.map((e) => e.name.text),
+      ]
+      if (from === '@headlessui/react')
+        for (const e of named) names.headless.set(e.name.text, (e.propertyName ?? e.name).text)
+      else if (/^(?:\.|@\/)/.test(from)) {
+        if (!/(?:^|\/)kit\//.test(from)) for (const local of locals) names.moduleImports.add(local)
+      } else if (!from.startsWith('react-router'))
+        for (const local of locals) names.otherPackages.add(local)
       return
     }
+    if (
+      ts.isBinaryExpression(node) &&
+      ts.isIdentifier(node.left) &&
+      (node.operatorToken.kind === ts.SyntaxKind.EqualsToken ||
+        node.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken)
+    )
+      assignments.push({ target: node.left, value: node.right })
     if (ts.isVariableDeclaration(node)) bind(node.name, scope, node.initializer, [], [])
     if (ts.isFunctionDeclaration(node) && node.name)
       add(node.name.text, scope, node.body ? [{ node: node.body, path: [] }] : [])
@@ -681,6 +706,9 @@ function readNames(file: ts.SourceFile): Names {
     })
   }
   visit(file, file)
+  // Once every name is known: a variable can also hold what it is assigned later.
+  for (const { target, value } of assignments)
+    resolve(target, names)?.values.push({ node: value, path: [] })
   return names
 }
 
@@ -698,12 +726,21 @@ function calleeName(call: ts.CallExpression): string {
   return ts.isPropertyAccessExpression(callee) ? callee.name.text : ''
 }
 
+/** className, or a prop such as panelClassName. */
+function isClassAttribute(node: ts.Node, file: ts.SourceFile): node is ts.JsxAttribute {
+  return ts.isJsxAttribute(node) && /class(?:Name)?$/i.test(node.name.getText(file))
+}
+
 /** The value of a clickable tag's className; undefined for any other tag. */
 function clickableClass(node: ts.Node, file: ts.SourceFile, names: Names): ts.Node | undefined {
   if (!ts.isJsxOpeningElement(node) && !ts.isJsxSelfClosingElement(node)) return undefined
-  const tag = node.tagName.getText(file)
-  if (!CLICKABLE.has(tag) && !(HEADLESS_CLICKABLE.has(tag) && names.headless.has(tag)))
-    return undefined
+  const [root = '', member] = node.tagName.getText(file).split('.')
+  const headless = names.headless.get(root)
+  const clicks =
+    headless === undefined
+      ? member === undefined && CLICKABLE.has(root) && !names.otherPackages.has(root)
+      : HEADLESS_CLICKABLE.has(member ?? headless)
+  if (!clicks) return undefined
   for (const attribute of node.attributes.properties)
     if (ts.isJsxAttribute(attribute) && attribute.name.getText(file) === 'className')
       return attribute.initializer
@@ -715,30 +752,48 @@ function clickableClass(node: ts.Node, file: ts.SourceFile, names: Names): ts.No
  * face, edge, corner or type utility. A kit look is an import from kit/, so it adds nothing, and layout,
  * placement and padding are free beside it. A class imported from a module file counts, since its look
  * cannot be a kit one. Conditions are not read, only what they pick. `strings` is every string reached,
- * so handStyledBox does not count the same look again.
+ * bar those another element's class also reaches, so handStyledBox does not count the same look again.
  */
 function readClickables(file: ts.SourceFile): { count: number; strings: Set<ts.Node> } {
   const names = readNames(file)
   const strings = new Set<ts.Node>()
-  /** `path` is the properties still to be read off this value: `T.a.c` reads T at ['a', 'c']. */
-  const paints = (node: ts.Node, path: readonly string[], seen: Set<string>): boolean => {
-    const visit = (child: ts.Node | undefined, at = path) =>
-      child !== undefined && paints(child, at, seen)
+  /**
+   * `path` is the properties still to be read off this value: `T.a.c` reads T at ['a', 'c']. `told` marks
+   * what a function other than a joiner is passed: often a flag or a variant's name, so there only a
+   * hyphenated class counts, and a module's value does not.
+   */
+  const paints = (
+    node: ts.Node,
+    path: readonly string[],
+    seen: Set<string>,
+    reached: Set<ts.Node>,
+    told = false
+  ): boolean => {
+    const visit = (child: ts.Node | undefined, at = path, asTold = told) =>
+      child !== undefined && paints(child, at, seen, reached, asTold)
     // Every part is read, never stopping at the first hit, so `strings` is complete.
-    const any = (children: readonly ts.Node[], at = path) =>
-      children.map((child) => visit(child, at)).includes(true)
+    const any = (children: readonly ts.Node[], at = path, asTold = told) =>
+      children.map((child) => visit(child, at, asTold)).includes(true)
 
     if (STRINGISH.has(node.kind)) {
-      strings.add(node)
-      return utilitiesOf((node as ts.LiteralLikeNode).text).some((u) => PAINT.test(u))
+      reached.add(node)
+      return utilitiesOf((node as ts.LiteralLikeNode).text).some(
+        (u) => PAINT.test(u) && (!told || u.includes('-'))
+      )
     }
     if (ts.isIdentifier(node)) {
-      const key = `${String(node.pos)}|${path.join('.')}`
+      const key = `${String(node.pos)}|${path.join('.')}|${String(told)}`
       if (seen.has(key)) return false
       seen.add(key)
       const binding = resolve(node, names)
       if (binding === undefined)
-        return names.moduleImports.has(node.text) && !CLASS_JOINERS.has(node.text)
+        return (
+          !told &&
+          names.moduleImports.has(node.text) &&
+          !CLASS_JOINERS.has(node.text) &&
+          // A hook hands back state, not a class.
+          !/^use[A-Z]/.test(node.text)
+        )
       return binding.values.map((v) => visit(v.node, [...v.path, ...path])).includes(true)
     }
     if (ts.isPropertyAccessExpression(node))
@@ -763,10 +818,25 @@ function readClickables(file: ts.SourceFile): { count: number; strings: Set<ts.N
       return ts.isIdentifier(node.name)
         ? visit(node.initializer)
         : any([node.name, node.initializer])
-    if (ts.isCallExpression(node))
-      return ts.isPropertyAccessExpression(node.expression)
-        ? any([node.expression.expression, ...node.arguments], [])
-        : any([node.expression, ...node.arguments], [])
+    if (ts.isCallExpression(node)) {
+      const from = ts.isPropertyAccessExpression(node.expression)
+        ? node.expression.expression
+        : node.expression
+      const joins = CLASS_JOINERS.has(calleeName(node))
+      return [visit(from, []), any(node.arguments, [], told || !joins)].includes(true)
+    }
+    if (ts.isTemplateExpression(node)) {
+      // `w-[${n}px]` completes a class the text before it began, so only that text is read.
+      const parts: ts.Node[] = [node.head]
+      let before = node.head.text
+      for (const span of node.templateSpans) {
+        if (!/\S$/.test(before)) parts.push(span.expression)
+        parts.push(span.literal)
+        before = span.literal.text
+      }
+      return any(parts)
+    }
+    if (ts.isSwitchStatement(node)) return any(node.caseBlock.clauses.flatMap((c) => c.statements))
     if (ts.isIfStatement(node))
       return any(
         node.elseStatement ? [node.thenStatement, node.elseStatement] : [node.thenStatement]
@@ -779,14 +849,21 @@ function readClickables(file: ts.SourceFile): { count: number; strings: Set<ts.N
     })
     return any(children)
   }
+  /** The clickable tags' own className values, and what every other class attribute reaches. */
+  const own = new Set<ts.Node>()
+  const elsewhere = new Set<ts.Node>()
   let count = 0
   const walk = (node: ts.Node) => {
     const className = clickableClass(node, file, names)
-    if (className !== undefined && paints(className, [], new Set())) count++
+    if (className !== undefined) {
+      own.add(className)
+      if (paints(className, [], new Set(), strings)) count++
+    } else if (isClassAttribute(node, file) && node.initializer && !own.has(node.initializer))
+      paints(node.initializer, [], new Set(), elsewhere)
     ts.forEachChild(node, walk)
   }
   walk(file)
-  return { count, strings }
+  return { count, strings: new Set([...strings].filter((node) => !elsewhere.has(node))) }
 }
 
 /**
@@ -802,9 +879,10 @@ function countHandStyledBoxes(file: ts.SourceFile, clickable: ReadonlySet<ts.Nod
     let unit = node
     for (let i = stack.length - 1; i >= 0; i--) {
       const parent = stack[i] as ts.Node
-      if (ts.isJsxAttribute(parent))
-        return /class(?:Name)?$/i.test(parent.name.getText(file)) ? parent : unit
+      if (ts.isJsxAttribute(parent)) return isClassAttribute(parent, file) ? parent : unit
       if (ts.isCallExpression(parent)) {
+        // `[…].filter(Boolean).join(' ')`: the join is further up.
+        if (calleeName(parent) === 'filter') continue
         if (!CLASS_JOINERS.has(calleeName(parent))) return unit
         unit = parent
       } else if (!PASS_THROUGH.has(parent.kind)) return unit

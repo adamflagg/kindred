@@ -1112,3 +1112,68 @@ describe('hand-styled measures, review of #3638', () => {
     expect(box('<div className="rounded-t-none border-b-0 p-2" />')).toBe(0)
   })
 })
+
+describe('hand-styled measures, second review of #3638', () => {
+  const button = (source: string) => countHits('handStyledButton', source, 'components/a.tsx')
+  const box = (source: string) => countHits('handStyledBox', source, 'components/a.tsx')
+
+  it('joins a filtered array', () => {
+    expect(
+      box("const a = <div className={['rounded border', on && 'p-2'].filter(Boolean).join(' ')} />")
+    ).toBe(1)
+    expect(box("const a = ['rounded border', 'p-2'].filter(Boolean)")).toBe(0)
+  })
+
+  it('follows a later assignment', () => {
+    const use = 'const a = <button className={cls} />'
+    expect(button(`let cls = 'ml-2'\nif (on) cls = 'bg-red-500'\n${use}`)).toBe(1)
+    expect(button(`let cls = KIT_BTN\nif (on) cls += ' font-bold'\n${use}`)).toBe(1)
+    expect(button(`let cls = KIT_BTN\nif (on) cls = KIT_BTN2\n${use}`)).toBe(0)
+  })
+
+  it('does not take what a kit function is told for a class', () => {
+    const hook = "import { useSel } from '../hooks/useSel'\nconst { on, w } = useSel()\n"
+    expect(button(`${hook}const a = <button className={tabClass(on)} />`)).toBe(0)
+    expect(button(`${hook}const a = <button className={\`\${KIT_BTN} w-[\${w}px]\`} />`)).toBe(0)
+    expect(button("<button className={look('underline')} />")).toBe(0)
+    expect(button("<button className={menuItemClass('row', on ? 'bg-muted' : undefined)} />")).toBe(
+      1
+    )
+  })
+
+  it('counts a module style file however it is imported', () => {
+    expect(button("import * as S from './styles'\nconst a = <a className={S.FACE} />")).toBe(1)
+    expect(button("import FACE from './styles'\nconst a = <a className={FACE} />")).toBe(1)
+    expect(button("import { FACE } from '@/components/x'\nconst a = <a className={FACE} />")).toBe(
+      1
+    )
+    expect(button("import { FACE } from '@/kit/x'\nconst a = <a className={FACE} />")).toBe(0)
+  })
+
+  it('reads what a switch returns, not its labels', () => {
+    const pick = (value: string) =>
+      `function f(k) { switch (k) { case 'border': return ${value}; default: return KIT_BTN2 } }\nconst a = <button className={f(k)} />`
+    expect(button(pick('KIT_BTN'))).toBe(0)
+    expect(button(pick("'bg-card'"))).toBe(1)
+  })
+
+  it('still counts a box in a map that a button reads too', () => {
+    const map = "const T = { tile: 'rounded border p-2', btn: 'ml-2' }\n"
+    expect(box(`${map}const a = <><button className={T[k]} /><div className={T.tile} /></>`)).toBe(
+      1
+    )
+  })
+
+  it('knows a tag by its import', () => {
+    const menu = '<Menu.Button className="bg-card" />'
+    expect(button(`import { Menu } from '@headlessui/react'\nconst a = ${menu}`)).toBe(1)
+    expect(
+      button(
+        "import { MenuButton as MB } from '@headlessui/react'\nconst a = <MB className='bg-card' />"
+      )
+    ).toBe(1)
+    const link = '<Link className="text-primary" />'
+    expect(button(`import { Link } from 'lucide-react'\nconst a = ${link}`)).toBe(0)
+    expect(button(`import { Link } from 'react-router-dom'\nconst a = ${link}`)).toBe(1)
+  })
+})
