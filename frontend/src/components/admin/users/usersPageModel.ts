@@ -103,6 +103,11 @@ export interface UsersSort {
 /** The order the list opens in. */
 export const DEFAULT_SORT: UsersSort = { key: 'person', dir: 'asc' }
 
+/** The order the table lists a person's roles in, so two people with the same roles read and sort alike. */
+export function rolesAtoZ(roles: RoleLike[]): RoleLike[] {
+  return [...roles].sort((a, b) => a.name.localeCompare(b.name))
+}
+
 /** Each column sorts by what it shows; a blank ("No role", "Never") goes last either way. */
 export function sortUsers<U extends UserLike>(
   users: U[],
@@ -112,7 +117,12 @@ export function sortUsers<U extends UserLike>(
   const value: Record<SortKey, (u: U) => CellValue> = {
     person: displayName,
     email: (u) => u.email ?? '',
-    roles: (u) => (u.is_admin ? 'Admin' : (held.get(u.id) ?? []).map((r) => r.name).join(', ')),
+    roles: (u) =>
+      u.is_admin
+        ? 'Admin'
+        : rolesAtoZ(held.get(u.id) ?? [])
+            .map((r) => r.name)
+            .join(', '),
     last_active: (u) => u.last_seen ?? '',
     joined: (u) => u.created ?? '',
   }

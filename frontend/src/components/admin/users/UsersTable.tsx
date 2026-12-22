@@ -20,6 +20,7 @@ import {
   filterUsers,
   freshness,
   pageOf,
+  rolesAtoZ,
   sortUsers,
   type Bucket,
   type SortKey,
@@ -216,7 +217,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                   const isSelf = user.id === currentUser?.id
                   const isAdminUser = Boolean(user['is_admin'])
                   const manageable = canManage(user)
-                  const mine = data.held.get(user.id) ?? []
+                  const mine = rolesAtoZ(data.held.get(user.id) ?? [])
                   const lastSeen = String(user['last_seen'] ?? '')
                   const created = String(user['created'] ?? '')
                   const fresh = freshness(lastSeen, now)

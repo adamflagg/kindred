@@ -285,4 +285,10 @@ describe('UsersTable', () => {
     await userEvent.click(within(header).getByRole('button'))
     expect(url.toggleSort).toHaveBeenLastCalledWith('person', { key: 'person', dir: 'asc' })
   })
+
+  it("shows a person's role chips A to Z, not in the order they were given", () => {
+    renderTable()
+    const chips = within(screen.getByTestId('user-row-u-emma')).getAllByRole('button')
+    expect(chips.map((c) => c.textContent)).toEqual(['Bunking Staff', 'Executive'])
+  })
 })

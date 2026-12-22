@@ -295,6 +295,19 @@ describe('sortUsers', () => {
     expect(ids('roles', 'asc')).toEqual(['riley', 'emma', 'noah', 'blank'])
     expect(ids('roles', 'desc')).toEqual(['noah', 'emma', 'riley', 'blank'])
   })
+  it('sorts people with the same roles together, whatever order the roles were given in', () => {
+    const three: UserLike[] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+    const given = new Map<string, RoleLike[]>([
+      ['a', [finance, bunking]],
+      ['b', [exec]],
+      ['c', [bunking, finance]],
+    ])
+    expect(sortUsers(three, given, { key: 'roles', dir: 'asc' }).map((u) => u.id)).toEqual([
+      'a',
+      'c',
+      'b',
+    ])
+  })
   it('sorts Last active by time, people never seen last either way', () => {
     expect(ids('last_active', 'asc')).toEqual(['riley', 'blank', 'emma', 'noah'])
     expect(ids('last_active', 'desc')).toEqual(['emma', 'blank', 'riley', 'noah'])
