@@ -29,7 +29,13 @@ export function CardActions({
   onEdit,
   onPick,
   saving,
-}: CardActionProps & { readonly session: Session; readonly all: readonly Session[] }) {
+  labelOf = (action) => action.label,
+}: CardActionProps & {
+  readonly session: Session
+  readonly all: readonly Session[]
+  /** Shorter words, for a narrower place than a card. The full ones stay in the tooltip. */
+  readonly labelOf?: (action: Action) => string
+}) {
   const actions = actionsFor(session, all).filter((a) => a.request !== null || onPick !== undefined)
   // With no likely match there is no main action, and picking one is the thing to do.
   const main = actions.find((a) => a.primary) ?? actions.find((a) => a.kind === 'pick')
@@ -48,7 +54,7 @@ export function CardActions({
         }}
       >
         {Icon && <Icon className="h-3 w-3 flex-none" />}
-        <span className="truncate">{action.label}</span>
+        <span className="truncate">{labelOf(action)}</span>
       </button>
     )
   })
