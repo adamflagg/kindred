@@ -69,6 +69,22 @@ describe('editWords: toasts (spec 4.9)', () => {
     expect(w.change).toBe('Session B (2027) will continue Session A (2025), skipping 2026.')
   })
 
+  it('a skip of more than one season names the whole gap', () => {
+    const far = session(2024, 9100001, { name: 'Session A', prev: [] })
+    const w = editWords(link({ target: { year: 2024, cm_id: 9100001 } }), plan(), [far, b])
+    expect(w.change).toBe('Session B (2027) will continue Session A (2024), skipping 2025–2026.')
+    expect(w.toast).toBe(
+      'Linked Session B (2027) to Session A (2024) as a skip-a-season link, past 2025–2026.'
+    )
+  })
+
+  it('copes with a session linked from before the first season shown', () => {
+    const early = session(2027, 9100002, { name: 'Session B', prev: [], gap: true, link: 'hand' })
+    const w = editWords({ action: 'unlink', year: 2027, cm_id: 9100002 }, plan(), [early])
+    expect(w.toast).toBe('Unlinked Session B (2027) from another session.')
+    expect(`${w.change} ${w.also.join(' ')}`).not.toMatch(/undefined/)
+  })
+
   it('new this year, and not the same session', () => {
     expect(editWords({ action: 'new', year: 2027, cm_id: 9100002 }, plan(), all).toast).toBe(
       'Marked Session B as new in 2027.'

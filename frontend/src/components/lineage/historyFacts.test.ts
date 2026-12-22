@@ -29,6 +29,13 @@ describe('historyOf', () => {
     expect(historyOf(b, [a, b]).facts).toBe('2 seasons, 2025 to 2026, renamed once')
   })
 
+  it('copes with a link from before the first season shown', () => {
+    const s = session(2027, 9100002, { prev: [], gap: true, link: 'hand', via: null })
+    const h = historyOf(s, [s])
+    expect(h.facts).toBe('2027 only, a link set by hand')
+    expect(h.rows).toHaveLength(1)
+  })
+
   it('says "2027 only" for one season', () => {
     const s = session(2027, 9100002, { prev: [] })
     expect(historyOf(s, [s]).facts).toBe('2027 only')

@@ -78,7 +78,7 @@ function factsOf(list: readonly Session[], all: readonly Session[]): string {
   let skipped = false
   let hand = false
   for (const x of list) {
-    if (x.link === 'hand' && !x.kept && x.prev.length) hand = true
+    if (x.link === 'hand' && !x.kept) hand = true
     if (x.prev.length > 1) merged = true
     for (const p of priorsOf(x, all)) {
       if (!list.includes(p)) continue

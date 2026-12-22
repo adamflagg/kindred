@@ -76,4 +76,23 @@ export const named = (s: Session): string =>
 export const newestSeason = (all: readonly Session[]): number =>
   all.reduce((m, s) => Math.max(m, s.season), 0)
 
+/** "2025" or "2025–2026". */
+export const seasonSpan = (a: number, b: number): string => (a === b ? `${a}` : `${a}–${b}`)
+
+/** The seasons between the oldest of its priors and `s` that none of them sits in, or null when there are none. */
+export function skippedSeasons(s: Session, priors: readonly Session[]): string | null {
+  if (!priors.length) return null
+  const oldest = Math.min(...priors.map((p) => p.season))
+  const held = new Set(priors.map((p) => p.season))
+  const skipped = Array.from({ length: s.season - 1 - oldest }, (_, i) => oldest + 1 + i).filter(
+    (y) => !held.has(y)
+  )
+  const [from] = skipped
+  return from === undefined ? null : seasonSpan(from, skipped[skipped.length - 1] ?? from)
+}
+
+/** The first season the page shows. */
+export const firstSeason = (all: readonly Session[]): number =>
+  all.reduce((m, s) => Math.min(m, s.season), Infinity)
+
 export const byOrder = (a: Session, b: Session): number => a.order - b.order

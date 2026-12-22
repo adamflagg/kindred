@@ -37,18 +37,18 @@ describe('bookModel', () => {
     const a = session(2026, 9100011, {
       name: 'Part 1',
       order: 0,
-      group: 'Taste of Camp',
+      group: 'Session D',
       prev: [o[0]!.id],
     })
     const mid = session(2026, 9100012, { name: 'Middle', order: 1, prev: [o[1]!.id] })
     const b = session(2026, 9100013, {
       name: 'Part 2',
       order: 2,
-      group: 'Taste of Camp',
+      group: 'Session D',
       prev: [o[0]!.id],
     })
     const m = bookModel([...o, a, mid, b], 'summer', 2025)
-    expect(keys(m.newer.nodes)).toEqual(['[Taste of Camp]', a.id, b.id, mid.id])
+    expect(keys(m.newer.nodes)).toEqual(['[Session D]', a.id, b.id, mid.id])
     const block = m.newer.nodes[0]!
     expect(block.kind === 'block' && block.parts).toBe(2)
   })
@@ -60,18 +60,18 @@ describe('bookModel', () => {
     const a = session(2026, 9100011, {
       name: 'Part 1',
       order: 0,
-      group: 'Taste of Camp',
+      group: 'Session D',
       prev: [o[0]!.id],
     })
     const mid = session(2026, 9100012, { name: 'Middle', order: 1, prev: [o[1]!.id] })
     const b = session(2026, 9100013, {
       name: 'Part 2',
       order: 2,
-      group: 'Taste of Camp',
+      group: 'Session D',
       prev: [o[2]!.id],
     })
     const m = bookModel([...o, a, mid, b], 'summer', 2025)
-    expect(keys(m.newer.nodes)).toEqual(['[Taste of Camp]', a.id, b.id, mid.id])
+    expect(keys(m.newer.nodes)).toEqual(['[Session D]', a.id, b.id, mid.id])
     expect(keys(m.older.nodes)).toEqual([o[0]!.id, o[2]!.id, o[1]!.id])
   })
 
@@ -152,6 +152,13 @@ describe('bookModel', () => {
     expect(m.links).toEqual([])
     const t = bookModel([n], 'teen', 2025)
     expect(t.newer.nodes).toEqual([])
+  })
+
+  it('draws no connector for a link from before the first season shown', () => {
+    const s = session(2026, 9100011, { prev: [], gap: true, link: 'hand', via: null })
+    const m = bookModel([s], 'summer', 2025)
+    expect(m.links).toEqual([])
+    expect(m.newer.nodes).toHaveLength(1)
   })
 
   it('keeps a marker as a card', () => {

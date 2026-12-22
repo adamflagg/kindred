@@ -8,6 +8,7 @@ import {
   named,
   newestSeason,
   refOf,
+  seasonSpan,
   sessionById,
   type EditRequest,
   type Session,
@@ -79,11 +80,11 @@ function sentences(request: EditRequest, s: Session | undefined, all: readonly S
   switch (request.action) {
     case 'link': {
       if (!target) return { change: 'The link will change.', toast: 'Linked.' }
-      const skip = target.season < s.season - 1
+      const skip = target.season < s.season - 1 ? seasonSpan(target.season + 1, s.season - 1) : null
       return {
-        change: `${where} will continue ${named(target)}${skip ? `, skipping ${s.season - 1}` : ''}.`,
+        change: `${where} will continue ${named(target)}${skip ? `, skipping ${skip}` : ''}.`,
         toast: skip
-          ? `Linked ${mine} to ${target.name} (${target.season}) as a skip-a-season link, past ${s.season - 1}.`
+          ? `Linked ${mine} to ${target.name} (${target.season}) as a skip-a-season link, past ${skip}.`
           : `Linked ${mine} to ${target.name} (${target.season}).`,
       }
     }

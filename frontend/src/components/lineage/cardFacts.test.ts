@@ -208,6 +208,70 @@ describe('statusSentence (spec 4.10)', () => {
   })
 })
 
+describe('a link from before the first season shown', () => {
+  const early = first(2022, 9100001, { name: 'Early' })
+  const s = session(2027, 9100009, { prev: [], gap: true, link: 'hand', via: null })
+  const all = [early, s]
+
+  it('says so, with the first season of the page', () => {
+    expect(statusSentence(s, all)).toBe('Continues a session from before 2022. Set by hand.')
+    expect(statusSentence(s, [session(2023, 9100002, { prev: [] }), s])).toBe(
+      'Continues a session from before 2023. Set by hand.'
+    )
+  })
+
+  it('has no "skips" chip, since the length of the gap is not known', () => {
+    expect(text(s, all)).toEqual([])
+  })
+
+  it('offers the buttons of a link by hand', () => {
+    expect(actionsFor(s, all).map((a) => a.label)).toEqual(['Change link', 'Unlink'])
+  })
+})
+
+describe('a link that skips more than one season', () => {
+  it('names the whole gap', () => {
+    const far = session(2024, 9100003, { name: 'Far', prev: [] })
+    const s = session(2027, 9100003, { prev: [far.id], gap: true, via: 'id_lineage' })
+    expect(statusSentence(s, [far, s])).toMatch(/^Continues Far \(2024\), skipping 2025–2026\./)
+    expect(text(s, [far, s])).toContain('skips 2025–2026')
+  })
+})
+
+describe('to check on a link that has a row', () => {
+  const p = session(2026, 9100001, { name: 'Session A', prev: [] })
+  const hand = (over = {}) =>
+    session(2027, 9100002, { prev: [p.id], link: 'hand', via: null, check: 'renamed', ...over })
+
+  it('says the name changed since the link was saved, and claims no same id', () => {
+    const s = hand()
+    expect(statusSentence(s, [p, s])).toBe(
+      'Renamed in CampMinder since its link to Session A (2026) was saved. Nobody has checked the new name: keep the link, or change it.'
+    )
+    expect(statusSentence(hand({ kept: true }), [p, hand({ kept: true })])).toMatch(
+      /since its link to/
+    )
+  })
+
+  it('offers Keep the link, Change link and Unlink, not "Not the same session"', () => {
+    const s = hand()
+    expect(actionsFor(s, [p, s]).map((a) => a.label)).toEqual([
+      'Keep the link',
+      'Change link',
+      'Unlink',
+    ])
+  })
+
+  it('keeps the usual buttons when the link is kept', () => {
+    const s = hand({ kept: true })
+    expect(actionsFor(s, [p, s]).map((a) => a.label)).toEqual([
+      'Keep the link',
+      'Change link',
+      'Not the same session',
+    ])
+  })
+})
+
 describe('actionsFor (spec 4.10)', () => {
   const p = session(2026, 9100001, { name: 'Session A', prev: [] })
   const labels = (s: Parameters<typeof actionsFor>[0], all = [p, s]) =>

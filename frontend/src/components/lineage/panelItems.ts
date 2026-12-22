@@ -41,9 +41,11 @@ function itemOf(
   const suggestion = check ? null : bestMatch(s, all)
   const prior = priorsOf(s, all)[0]
   const sentence = check
-    ? s.check === 'renamed' && prior
-      ? `Keeps the link to ${named(prior)}, renamed. Same CampMinder id.`
-      : `Keeps the link${prior ? ` to ${named(prior)}` : ''}. It takes on that session's season setting.`
+    ? s.link === 'hand'
+      ? `Keeps the link${prior ? ` to ${named(prior)}` : ''}. Renamed since it was saved.`
+      : s.check === 'renamed' && prior
+        ? `Keeps the link to ${named(prior)}, renamed. Same CampMinder id.`
+        : `Keeps the link${prior ? ` to ${named(prior)}` : ''}. It takes on that session's season setting.`
     : suggestion
       ? `Likely ${named(suggestion.target)}, ${suggestion.reason}`
       : `No close match among ${s.season - 1}'s unlinked sessions.`

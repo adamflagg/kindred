@@ -8,6 +8,8 @@ import {
   needsCheck,
   nightsText,
   priorsOf,
+  firstSeason,
+  skippedSeasons,
   refOf,
   type EditRequest,
   type Session,
@@ -31,8 +33,6 @@ export interface Chip {
   kind: ChipKind
   text: string
 }
-
-const range = (a: number, b: number): string => (a === b ? `${a}` : `${a}–${b}`)
 
 /** Over 100 nights a session may drift by 2 before the length counts as changed (the audit's rule). */
 function lengthChanged(a: number | null, b: number | null): boolean {
@@ -71,18 +71,9 @@ export function cardChips(s: Session, all: readonly Session[], view?: { left: nu
     }
   }
   if (needsCheck(s)) chips.push({ kind: 'check', text: 'to check' })
-  if (s.gap) {
-    // The seasons between the oldest prior and this one that no prior sits in.
-    const oldest = priors.length ? Math.min(...priors.map((p) => p.season)) : s.season - 2
-    const held = new Set(priors.map((p) => p.season))
-    const skipped = Array.from({ length: s.season - 1 - oldest }, (_, i) => oldest + 1 + i).filter(
-      (y) => !held.has(y)
-    )
-    chips.push({
-      kind: 'gap',
-      text: `skips ${range(skipped[0] ?? oldest + 1, skipped.at(-1) ?? s.season - 1)}`,
-    })
-  }
+  // With no prior on the page the link goes back before the first season shown, and the length of the gap is unknown.
+  const skipped = s.gap ? skippedSeasons(s, priors) : null
+  if (skipped) chips.push({ kind: 'gap', text: `skips ${skipped}` })
   if (only && priors.length === 1 && lengthChanged(only.nights, s.nights)) {
     chips.push({ kind: 'len', text: `${only.nights}→${nightsText(s.nights as number)}` })
   }
@@ -119,6 +110,10 @@ export function statusSentence(s: Session, all: readonly Session[]): string {
   if (needsCheck(s)) {
     const p = priors[0]
     const nobody = 'Nobody has checked it: keep the link, or say it is not the same session.'
+    if (s.check === 'renamed' && s.link === 'hand') {
+      // A row names the session it was saved for: it is that name that changed, and the link may be to another id.
+      return `Renamed in CampMinder since its link to ${p ? named(p) : 'another session'} was saved. Nobody has checked the new name: keep the link, or change it.`
+    }
     if (s.check === 'renamed' && p) {
       return `Renamed since ${p.season} (was “${p.name}”) and still linked to it by the same CampMinder id. ${nobody}`
     }
@@ -128,7 +123,7 @@ export function statusSentence(s: Session, all: readonly Session[]): string {
     return `Not the same session as ${s.not_same} (${s.season - 1}), even with the same CampMinder id, so it counts as new in ${s.season}.`
   }
   if (s.state === 'new') return `Marked as new in ${s.season}.`
-  const skip = priors.some((p) => p.season < s.season - 1)
+  const skipped = skippedSeasons(s, priors)
   // The server says "same id" only for the same id's own last season; read it off the session it links to.
   const sameId = priors.find((p) => p.cm_id === s.cm_id)?.season ?? s.season - 1
   const how = s.kept
@@ -138,8 +133,10 @@ export function statusSentence(s: Session, all: readonly Session[]): string {
       : s.via === 'same_id'
         ? `By rule: same CampMinder id as ${sameId}.`
         : "By rule: it kept last season's CampMinder id, and that session's lineage continues here."
-  const names = priors.map(named).join(' and ')
-  return `Continues ${names}${skip ? `, skipping ${s.season - 1}` : ''}. ${how}`
+  const names = priors.length
+    ? priors.map(named).join(' and ')
+    : `a session from before ${firstSeason(all)}`
+  return `Continues ${names}${skipped ? `, skipping ${skipped}` : ''}. ${how}`
 }
 
 export type ActionKind =
@@ -184,14 +181,23 @@ export function actionsFor(s: Session, all: readonly Session[]): Action[] {
   }
   if (s.state === 'first') return []
   if (needsCheck(s)) {
+    const keep: Action = {
+      kind: 'keep',
+      label: 'Keep the link',
+      short: 'Keep the link',
+      request: send('keep'),
+      primary: true,
+    }
+    // "Not the same session" says "even with the same CampMinder id", which a link with a row need not have.
+    if (s.link === 'hand' && !s.kept) {
+      return [
+        keep,
+        change,
+        { kind: 'unlink', label: 'Unlink', short: 'Unlink', request: send('unlink') },
+      ]
+    }
     return [
-      {
-        kind: 'keep',
-        label: 'Keep the link',
-        short: 'Keep the link',
-        request: send('keep'),
-        primary: true,
-      },
+      keep,
       change,
       {
         kind: 'not_same',

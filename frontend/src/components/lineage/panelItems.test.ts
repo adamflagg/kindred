@@ -84,6 +84,25 @@ describe('panelItems', () => {
     expect(due[3]!.meta).toBe('At Camp, 2027, 5 nights')
   })
 
+  it('words a to-check item whose link has a row', () => {
+    const p = session(2026, 9100031, { name: 'Prior', prev: [] })
+    const s = session(2027, 9100032, { prev: [p.id], link: 'hand', via: null, check: 'renamed' })
+    const { due } = panelItems([p, s], 2027, 'summer', TABS)
+    expect(due[0]!.sentence).toBe('Keeps the link to Prior (2026). Renamed since it was saved.')
+  })
+
+  it('copes with a link from before the first season shown', () => {
+    const s = session(2027, 9100033, {
+      prev: [],
+      gap: true,
+      link: 'hand',
+      via: null,
+      check: 'renamed',
+    })
+    const { due } = panelItems([s], 2027, 'summer', TABS)
+    expect(due[0]!.sentence).toBe('Keeps the link. Renamed since it was saved.')
+  })
+
   it('offers the same actions as the card and the drawer', () => {
     const { due } = panelItems(all, 2027, 'summer', TABS)
     expect(due[0]!.actions.map((a) => a.label)).toEqual([
@@ -141,7 +160,7 @@ describe('panelStartsOpen', () => {
 describe('railInitials', () => {
   it('uses the first initial and a short number', () => {
     expect(railInitials('Family Camp 2')).toBe('F2')
-    expect(railInitials('Family Camp 5 CIT')).toBe('F5')
+    expect(railInitials('Weekend 5 Extra')).toBe('W5')
   })
   it('uses two initials otherwise, or two letters of one word', () => {
     expect(railInitials('Quest North')).toBe('QN')
