@@ -10,6 +10,8 @@ export interface SessionForecast {
   session_name: string
   session_type: string
   participant_goal: number | null
+  /** On a total: the campers in the sessions whose goal is set, which the goal, % Goal and vs Budget compare. */
+  goal_enrolled?: number | null
   price: number | null
   enrolled: number
   /** null in week mode: a past waitlist cannot be rebuilt. */
@@ -77,6 +79,8 @@ export interface ForecastLengthRow {
   participants_vs_prior_year?: number | null
   two_year_prior_count?: number | null
   participant_goal?: number | null
+  /** On the total: the campers in the sessions with a goal, which % Goal divides. */
+  goal_enrolled?: number | null
   pct_of_goal?: number | null
   beds?: number | null
   prior_beds?: number | null

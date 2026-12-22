@@ -60,6 +60,10 @@ export function forecastSortValue(s: SessionForecast, field: ForecastField): Sor
   }
 }
 
+/** A total whose goal compares fewer campers than Enrolled counts: only the sessions whose goal is set (Today's rule). */
+export const countsLessThanEnrolled = (total: SessionForecast | null | undefined): boolean =>
+  total?.goal_enrolled != null && total.goal_enrolled !== total.enrolled
+
 export const cabinLabel = (cabin: SessionForecast) =>
   `incl. ${sessionName(cabin.session_name, undefined, 'short')}`
 

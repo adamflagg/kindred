@@ -301,6 +301,19 @@ export function ForecastLengthTable({
   const plans = [...(goalsShown ? ['Goals'] : []), ...(bedsShown ? ['beds'] : [])].join(' and ')
   const notes = [
     ...(made ? [{ key: 'total', text: made }] : []),
+    ...(total.goal_enrolled != null && total.goal_enrolled !== total.enrolled
+      ? [
+          {
+            key: 'goal-total',
+            text: (
+              <>
+                <Term>Total</Term>&apos;s Goal and % Goal count only sessions whose goal is set:{' '}
+                {formatCount(total.goal_enrolled)} of {formatCount(total.enrolled)} campers.
+              </>
+            ),
+          },
+        ]
+      : []),
     ...(hasCabins
       ? [
           {
