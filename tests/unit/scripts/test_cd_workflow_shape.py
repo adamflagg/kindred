@@ -267,6 +267,22 @@ def test_pocketbase_source_changes_both_images_built_from_it(tmp_path: Path, rep
     assert got == {**_all("false"), "pocketbase": "true", "init": "true", "deployment": "false"}
 
 
+@pytest.mark.parametrize(
+    ("file", "images"),
+    [
+        ("config/branding.json", {"caddy", "pocketbase", "api"}),
+        ("config/session_lineages.example.json", {"pocketbase", "api"}),
+    ],
+)
+def test_a_config_file_changes_every_image_that_copies_it(
+    tmp_path: Path, repo: Path, file: str, images: set[str]
+) -> None:
+    built = _git(repo, "rev-parse", "HEAD")
+    _commit(repo, **{file: "v1"})
+    got = _compare(tmp_path, repo, _all(built))
+    assert {image for image, changed in got.items() if changed == "true"} == images
+
+
 def test_each_image_is_compared_with_its_own_commit(tmp_path: Path, repo: Path) -> None:
     """A change that never shipped (a dry run, a cancelled deploy) stays changed however many commits follow."""
     old = _git(repo, "rev-parse", "HEAD")
@@ -307,6 +323,17 @@ def test_a_compose_change_runs_the_pipeline_until_an_image_built_after_it_ships(
     _commit(repo, **{"docs/a.md": "v2"})
     assert _compare(tmp_path, repo, _all(before)) == {**_all("false"), "deployment": "true"}
     assert _compare(tmp_path, repo, {**_all(before), "api": after})["deployment"] == "false"
+
+
+@pytest.mark.parametrize("newest", ["caddy", "api", "init"])
+def test_a_compose_revert_is_a_change_when_the_newest_image_shipped_with_the_other_compose(
+    tmp_path: Path, repo: Path, newest: str
+) -> None:
+    """An image older than the change matches the reverted file, but the newest one never ran against it."""
+    before = _git(repo, "rev-parse", "HEAD")
+    after = _commit(repo, **{"docker-compose.yml": "v2"})
+    _commit(repo, **{"docker-compose.yml": "v1"})
+    assert _compare(tmp_path, repo, {**_all(before), newest: after})["deployment"] == "true"
 
 
 def test_detect_changes_can_read_the_private_images() -> None:

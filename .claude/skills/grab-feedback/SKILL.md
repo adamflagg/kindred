@@ -231,7 +231,8 @@ To close a mirror by hand, take only the private number from the last `**Mirror:
 
 ```bash
 # N = the private number, PUB = the public number. Both digits only.
-gh issue view "$N" --repo {owner}/{repo}-feedback --json comments \
+[[ "$N" =~ ^[0-9]+$ && "$PUB" =~ ^[0-9]+$ ]] \
+  && gh issue view "$N" --repo {owner}/{repo}-feedback --json comments \
   --jq '.comments[].body' | grep -qE "Public placeholder created at {owner}/{repo}#${PUB}( |$)" \
   && gh issue close "$N" --repo {owner}/{repo}-feedback \
     --comment "Auto-closed via {owner}/{repo}#${PUB}"

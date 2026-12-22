@@ -149,10 +149,7 @@ jobs:
     - name: Compare each :latest with this commit
       id: compare
       run: |
-        # Deployment-metadata changes — affect how images run together but not
-        # image content. Triggers integration-test + promote without rebuilds,
-        # until some :latest was built after the change.
-        DEPLOYMENT=true
+        NEWEST=""  # the latest commit any :latest was built from
 
         compare() {
           local IMG="$1" REV CHANGED=true
@@ -163,7 +160,7 @@ jobs:
             echo "::warning::kindred-${IMG}:latest was built from '${REV:-unknown}', which can't be compared with this commit - rebuilding it"
           else
             if git diff --quiet "$REV" HEAD -- "$@"; then CHANGED=false; fi
-            if git diff --quiet "$REV" HEAD -- ':(glob)docker-compose*.yml'; then DEPLOYMENT=false; fi
+            if [ -z "$NEWEST" ] || git merge-base --is-ancestor "$NEWEST" "$REV"; then NEWEST="$REV"; fi
             echo "kindred-${IMG}:latest was built from ${REV}; its files changed since: ${CHANGED}"
           fi
           echo "${IMG}=${CHANGED}" >> "$GITHUB_OUTPUT"
@@ -178,6 +175,8 @@ jobs:
           .dockerignore
         compare pocketbase \
           ':(glob)pocketbase/**' \
+          ':(glob)config/branding*.json' \
+          ':(glob)config/session_lineages*.json' \
           docker/Dockerfile.pocketbase \
           ':(glob)docker/healthcheck/**' \
           .dockerignore
@@ -196,6 +195,15 @@ jobs:
           docker/Dockerfile.init \
           .dockerignore
 
+        # Deployment-metadata changes — affect how images run together but not
+        # image content. Triggers integration-test + promote without rebuilds,
+        # until some :latest was built after the change. Only the newest image
+        # says which compose files the four last ran with: an older one matches
+        # again after a revert.
+        DEPLOYMENT=true
+        if [ -n "$NEWEST" ] && git diff --quiet "$NEWEST" HEAD -- ':(glob)docker-compose*.yml'; then
+          DEPLOYMENT=false
+        fi
         echo "deployment=${DEPLOYMENT}" >> "$GITHUB_OUTPUT"
 
     - name: Compute short SHA for staging tag
