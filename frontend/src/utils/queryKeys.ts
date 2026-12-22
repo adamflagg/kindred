@@ -919,6 +919,8 @@ export const queryKeys = {
   ) => ['financial-aid', 'reports', year, 'requests', report, params] as const,
   /** Every scope session's lineage, every season (GET /api/metrics/session-lineages). */
   sessionLineages: () => ['metrics', 'session-lineages'] as const,
+  /** The session lineage explorer's read (GET /api/session-lineages/explorer). */
+  lineageExplorer: () => ['lineage', 'explorer'] as const,
 }
 
 /** The Reports reads that are per season (slice 4). */
