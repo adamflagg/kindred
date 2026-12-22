@@ -4,7 +4,7 @@
  * TDD: Tests written first to define expected rendering behavior.
  */
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { ComparisonSummaryTable } from './ComparisonSummaryTable'
 
 describe('ComparisonSummaryTable', () => {
@@ -367,5 +367,24 @@ describe('ComparisonSummaryTable footer (#2898)', () => {
       (el) => el.style.backgroundColor !== ''
     )
     expect(swatch?.style.backgroundColor).toBe('rgb(217, 38, 107)')
+  })
+
+  it('tells apart two rows of one name: a session that is new, and the one of that name it no longer continues', () => {
+    const warned = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const table = (value: number) => (
+      <ComparisonSummaryTable
+        title="Session"
+        primaryYear={2027}
+        compareYear={2026}
+        primaryData={[{ name: 'Session A', key: '2027:9100001', value }]}
+        compareData={[{ name: 'Session A', key: '2026:9100001', value: 45 }]}
+        matchKey="key"
+      />
+    )
+    const { rerender } = render(table(50))
+    rerender(table(51))
+    expect(screen.getAllByText('Session A')).toHaveLength(2)
+    expect(warned).not.toHaveBeenCalled()
+    warned.mockRestore()
   })
 })
