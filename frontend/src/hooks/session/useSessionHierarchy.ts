@@ -257,7 +257,7 @@ export function useSessionHierarchy(
     if (enableRedirects && rewriteTo !== null) {
       const target = buildFriendlyRedirectTarget({
         friendlyUrl: rewriteTo,
-        tabPath: tabPath || 'bunks',
+        tabPath: tabPath === undefined || tabPath === '' ? 'bunks' : tabPath,
         search: location.search,
       })
       void navigate(target, { replace: true })
