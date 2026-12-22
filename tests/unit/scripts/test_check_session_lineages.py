@@ -584,3 +584,27 @@ def test_a_stored_zero_lineage_season_reads_as_unset(tmp_path: Path) -> None:
     db = make_db(tmp_path / "data.db", [S(2027, 9100001)])
     add_rows(db, row(2027, 9100001, "SUM:ALPHA", lineage_season=0))
     assert mod.read_table_rows(db)[0].lineage_season is None
+
+
+def test_a_non_numeric_field_in_the_database_is_an_input_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = make_db(tmp_path / "data.db", [S(2027, 9100001)])
+    add_rows(db, row(2027, 9100001, "SUM:ALPHA"))
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE session_lineages SET session_cm_id = 'abc'")
+    conn.commit()
+    conn.close()
+    assert mod.main(["--db", str(db)]) == 2
+    assert "field session_cm_id is not a number" in capsys.readouterr().err
+
+
+def test_a_null_season_and_note_in_the_database_read_as_unset_and_blank(tmp_path: Path) -> None:
+    db = make_db(tmp_path / "data.db", [S(2027, 9100001)])
+    add_rows(db, row(2027, 9100001, "SUM:ALPHA"))
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE session_lineages SET lineage_season = NULL, note = NULL")
+    conn.commit()
+    conn.close()
+    found = mod.read_table_rows(db)[0]
+    assert (found.lineage_season, found.note) == (None, "")

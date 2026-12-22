@@ -231,7 +231,7 @@ cd pocketbase && go run ./cmd/lineage-check ../config/session_lineages.json
 Meaning, against a database's real sessions and the Python resolver:
 
 ```bash
-uv run python scripts/check_session_lineages.py --db <data.db> --file config/session_lineages.json [--from YEAR]
+uv run python scripts/check_session_lineages.py --db <data.db> [--file config/session_lineages.json] [--from YEAR]
 ```
 
 Leave out `--file` to check a database's own `session_lineages` rows instead (an empty or missing table exits 2, not 0).

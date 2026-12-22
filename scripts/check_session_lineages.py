@@ -216,16 +216,21 @@ def read_rows(path: Path) -> list[LineageRow]:
     for index, record in enumerate(records):
         if not isinstance(record, dict):
             raise InputError(f"row {index}: not an object")
-        for name in _REQUIRED_FIELDS:
-            if record.get(name) in (None, ""):
-                raise InputError(f"row {index}: missing field {name}")
-        for name in _NUMBER_FIELDS:
-            try:
-                float(record.get(name) or 0)
-            except TypeError, ValueError:
-                raise InputError(f"row {index}: field {name} is not a number") from None
-        rows.extend(rows_from_records([record]))
+        rows.extend(_checked_rows(index, record))
     return rows
+
+
+def _checked_rows(index: int, record: dict[str, Any]) -> list[LineageRow]:
+    """One record as rows, after the required and numeric fields are checked (an `InputError` otherwise)."""
+    for name in _REQUIRED_FIELDS:
+        if record.get(name) in (None, ""):
+            raise InputError(f"row {index}: missing field {name}")
+    for name in _NUMBER_FIELDS:
+        try:
+            float(record.get(name) or 0)
+        except TypeError, ValueError:
+            raise InputError(f"row {index}: field {name} is not a number") from None
+    return rows_from_records([record])
 
 
 def read_table_rows(path: Path) -> list[LineageRow]:
@@ -247,7 +252,10 @@ def read_table_rows(path: Path) -> list[LineageRow]:
     if not found:
         raise InputError("session_lineages is empty (the table holds no rows to check)")
     keys = ("year", "session_cm_id", "lineage_key", "role", "lineage_season", "note")
-    return rows_from_records([dict(zip(keys, record, strict=True)) for record in found])
+    rows: list[LineageRow] = []
+    for index, record in enumerate(found):
+        rows.extend(_checked_rows(index, dict(zip(keys, record, strict=True))))
+    return rows
 
 
 # -- the command ------------------------------------------------------------------------------------------------------
