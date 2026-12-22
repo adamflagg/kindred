@@ -418,16 +418,18 @@ def test_a_session_graph_route_in_flight_across_a_scenario_clear_is_not_cached()
 # ------------------------------------------------------------ new call sites
 
 ROOT = Path(__file__).parents[3]
-# A store is guarded by its own caller's read of the same entry, so each needs that read before it.
+# Each store, the read that must come before it, and how many leading arguments name the entry (every keyword does too).
 STORES = {
-    "cache_session_graph": "get_session_graph",
-    "cache_bunk_graph": "get_bunk_graph",
-    "_store_person_ids": "_cached_person_ids",
+    "metrics_cache.set": ("metrics_cache.get", 1),
+    "cache_session_graph": ("get_session_graph", 2),
+    "cache_bunk_graph": ("get_bunk_graph", 3),
+    "_store_person_ids": ("_cached_person_ids", 1),
 }
+READS = dict(STORES.values())
 
 
-def _calls(function: ast.AST) -> Iterator[tuple[str, int]]:
-    """(what it calls, line), a metrics call named with its endpoint. A nested function is read as its own."""
+def _calls(function: ast.AST) -> Iterator[tuple[str, str, int]]:
+    """(cache method, the entry it names, line) for each. A nested function is read as its own."""
     pending = list(ast.iter_child_nodes(function))
     while pending:
         node = pending.pop()
@@ -436,50 +438,60 @@ def _calls(function: ast.AST) -> Iterator[tuple[str, int]]:
         pending.extend(ast.iter_child_nodes(node))
         if not isinstance(node, ast.Call):
             continue
-        if isinstance(node.func, ast.Name):
-            yield node.func.id, node.lineno
-        elif isinstance(node.func, ast.Attribute):
-            if ast.unparse(node.func.value).endswith("metrics_cache") and node.args:
-                yield f"metrics_cache.{node.func.attr} {ast.unparse(node.args[0])}", node.lineno
-            else:
-                yield node.func.attr, node.lineno
+        owner, _, name = ast.unparse(node.func).rpartition(".")
+        if owner.endswith("metrics_cache"):
+            name = f"metrics_cache.{name}"
+        if name in STORES or name in READS:
+            leading = STORES[name][1] if name in STORES else READS[name]
+            entry = [ast.unparse(arg) for arg in node.args[:leading]]
+            entry += sorted(ast.unparse(keyword) for keyword in node.keywords)
+            yield name, ", ".join(entry), node.lineno
 
 
-def _unread_stores(source: str) -> tuple[int, list[str]]:
-    stores, unread = 0, []
+def _stores(source: str) -> tuple[set[str], list[str]]:
+    """The kinds of store in `source`, and each store its function does not read first."""
+    kinds, unread = set(), []
     for function in ast.walk(ast.parse(source)):
         if not isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         calls = list(_calls(function))
-        for name, line in calls:
-            read = STORES.get(name) or (
-                name.replace(".set ", ".get ") if name.startswith("metrics_cache.set ") else None
-            )
-            if read is None:
+        for name, entry, line in calls:
+            if name not in STORES:
                 continue
-            stores += 1
-            if not any(other == read and at < line for other, at in calls):
-                unread.append(f"{function.name}:{line} stores without `{read}` first")
-    return stores, unread
+            kinds.add(name)
+            read = STORES[name][0]
+            if not any((other, named) == (read, entry) and at < line for other, named, at in calls):
+                unread.append(f"{function.name}:{line} stores without {read}({entry}) first")
+    return kinds, unread
 
 
 def test_every_store_follows_its_own_read_of_the_entry() -> None:
-    found, unread = 0, []
+    kinds: set[str] = set()
+    unread: list[str] = []
     for path in [*(ROOT / "api").rglob("*.py"), *(ROOT / "bunking").rglob("*.py")]:
-        stores, bad = _unread_stores(path.read_text())
-        found += stores
+        found, bad = _stores(path.read_text())
+        kinds |= found
         unread += [f"{path.relative_to(ROOT)}:{b}" for b in bad]
     assert unread == []
-    assert found >= 19, "the scan no longer sees the stores it is meant to check"
+    assert kinds == set(STORES), "the scan no longer sees every kind of store it is meant to check"
 
 
-def test_the_scan_catches_a_store_with_no_read() -> None:
-    read_elsewhere = """
-async def route():
-    def look():
-        return metrics_cache.get("day1")
-    metrics_cache.set("day1", 1)
-"""
-    assert _unread_stores(read_elsewhere) == (1, ["route:5 stores without `metrics_cache.get 'day1'` first"])
-    other_entry = "def route():\n    metrics_cache.get('a')\n    metrics_cache.set('b', 1)\n"
-    assert _unread_stores(other_entry)[1] == ["route:3 stores without `metrics_cache.get 'b'` first"]
+@pytest.mark.parametrize(
+    ("body", "missing"),
+    [
+        ("metrics_cache.get('a', **p); metrics_cache.set('a', 1, **p)", None),
+        ("dependencies.metrics_cache.get('a'); dependencies.metrics_cache.set('a', 1)", None),
+        ("graph_cache.get_session_graph(s, y, scenario_id=x); c.cache_session_graph(s, y, g, scenario_id=x)", None),
+        ("metrics_cache.set('a', 1)", "metrics_cache.get('a')"),
+        ("metrics_cache.get('b'); metrics_cache.set('a', 1)", "metrics_cache.get('a')"),
+        ("metrics_cache.get('a', **p); metrics_cache.set('a', 1, **p, day=d)", "metrics_cache.get('a', **p, day=d)"),
+        ("look = lambda: metrics_cache.get('a'); metrics_cache.set('a', 1)", "metrics_cache.get('a')"),
+        (
+            "c.get_session_graph(s, y); c.cache_session_graph(s, y, g, scenario_id=x)",
+            "get_session_graph(s, y, scenario_id=x)",
+        ),
+    ],
+)
+def test_the_scan_catches_a_store_that_did_not_read_its_entry(body: str, missing: str | None) -> None:
+    source = "def route():\n" + "".join(f"    {line}\n" for line in body.split("; "))
+    assert [bad.partition("without ")[2] for bad in _stores(source)[1]] == ([f"{missing} first"] if missing else [])

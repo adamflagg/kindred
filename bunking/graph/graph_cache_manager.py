@@ -54,7 +54,7 @@ class GraphCacheManager:
         return scenario_id or "prod"
 
     def _scopes(self, session_cm_id: int, year: int, scenario_id: str | None) -> tuple[tuple[object, ...], ...]:
-        """The scoped clears that cover a graph of this session: ``invalidate_session``'s and ``invalidate_scenario``'s."""
+        """What ``invalidate_session`` and ``invalidate_scenario`` clear, for a graph of this session."""
         return (
             ("session", session_cm_id, year),
             ("scenario", session_cm_id, year, self._scenario_slug(scenario_id)),

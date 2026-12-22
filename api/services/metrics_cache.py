@@ -57,7 +57,10 @@ class MetricsCache:
             return None
 
     def set(self, endpoint: str, value: Any, **params: Any) -> None:
-        """Cache a response for an endpoint + params combination, unless the cache was cleared since the caller's `get`."""
+        """Cache a response for an endpoint + params combination.
+
+        Does nothing when the cache was cleared since the caller's `get`.
+        """
         key = self.make_key(endpoint, **params)
         with self._lock:
             if not self._clears.may_store(key):

@@ -12,7 +12,8 @@ passes nothing and has nothing to forget. A context is private to one request (a
 starts), so two requests computing the same entry each keep their own start.
 
 What it needs: the read and the store of an entry happen in one function, in that order. A store with no read before it
-has no start to check and is kept, as a plain cache would. tests/unit/api/test_cache_clear_race.py scans for one.
+has no start to check and is kept, as a plain cache would. tests/unit/api/test_cache_clear_race.py scans for one,
+and for a store whose read named another entry.
 """
 
 from collections.abc import Hashable, Mapping
