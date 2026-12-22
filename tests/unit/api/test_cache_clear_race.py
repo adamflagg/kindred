@@ -390,7 +390,7 @@ def test_a_session_graph_route_in_flight_across_a_scenario_clear_is_not_cached()
     pb.collection.return_value.get_list.return_value = MagicMock(total_items=1)
     pb.collection.return_value.get_full_list.return_value = []
     cache = GraphCacheManager()
-    params = {"year": YEAR, "layout": "none", "scenario_id": "abc"}
+    params: dict[str, str | int] = {"year": YEAR, "layout": "none", "scenario_id": "abc"}
     with (
         patch("api.routers.social_graph.pb", pb),
         patch("api.routers.social_graph.graph_cache", cache),
