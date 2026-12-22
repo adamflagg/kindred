@@ -184,7 +184,7 @@ record that a new session is genuinely new, add a row for it with its own key.
 `SessionPick(year, cm_id)`, the season whose list it was picked from and its id.
 `match_lineage_in_year` finds it in any other season, and every page that
 compares seasons goes through it: the scope of every pick-a-session page, Today's
-rows, Velocity's prior line and session summaries, Forecast's row priors, and
+rows, Velocity's prior line and session summaries, Forecast's rows, and
 Retention's pick. A pick of one `part` reaches every part at that position (a
 program in parts is one program), so several sessions can answer. A session with
 no row and a new id reads as new, whatever its name: name matching is gone, and
@@ -214,13 +214,13 @@ by-session table and cancellation curve all count people who left. A season
 Velocity reads from stored weekly snapshots has only counts, so its parts still
 add there, and its cancellation curve still counts a move within the program.
 
-**Analytics Today compares a split together too, but keeps its rows.** When several sessions this year
-continue one of last year's, `pair_split_sessions` (`api/services/today_service.py`) groups them with
+**Analytics Today and Forecast compare a split together too, but keep its rows.** When several sessions this year
+continue one of last year's, `pair_split_sessions` (`api/services/season_pairing.py`) groups them with
 `lineage_row_map` and puts one comparison on one part's row: the campers in every part, each once
 (`compared_enrolled`), against last year's session, each camper once there too. The other rows name that
 row (`split_with`) and never read "new this year". Each part keeps its own row, since beds, open places and
-waitlist belong to a session. A picked length is the exception to all of this: Today then
-compares by length and pairs no sessions (`compare_length`, `docs/architecture/metrics-module.md`). Any other filter
+waitlist belong to a session. A picked length is the exception to all of this: both pages then
+compare by length and pair no sessions (`compare_length`, `docs/architecture/metrics-module.md`). Any other filter
 that hides a part does not change the comparison, and a pick of one
 part lists them all, as the headline counts them. Parts that each have a match of their own (both ids kept
 from last season) compare one by one.
@@ -230,6 +230,9 @@ held both halves counts once (`campers_once_per_row`), in the row, its cabin gro
 card. The figure's tooltip lists each half by its own count and takes the repeats off on a last line ("in more than
 one"). Between rows Session fill still counts camper-sessions: a camper in two sessions no link joins counts in each,
 and so twice in the all-sessions total.
+
+Forecast's 2yr Prior pairs the season before last with this year the same way. Its totals count places, so a camper
+in both halves of a merge is on one row once and in the total twice; a muted row says so.
 
 With one part picked, Today's summer card, Overview and Geo count every part too, each camper once, and so do the
 lists behind them: they send `all_parts=true` to `/api/metrics/registration` and `/api/metrics/drilldown` (on both
@@ -247,7 +250,7 @@ position, so there is no TypeScript copy of the rule; `useSessionLineages` and
 Cancellations and Waitlist with Compare on, Retention's session bars, a stale
 `?session=` link and Admin › Populate from previous year read it (its session
 fees pair through the same map as its grades and goals, over every type);
-Velocity and Today read the server's own match. Cancellations and Waitlist pair one-to-one
+Velocity, Today and Forecast read the server's own match. Cancellations and Waitlist pair one-to-one
 (`pairSessionsOneToOne`): a row takes at most one row of the compare season, and
 a second one stays its own row, marked GONE. Velocity keeps one prior summary per
 current row and never adds two. While it loads, a page shows its loading

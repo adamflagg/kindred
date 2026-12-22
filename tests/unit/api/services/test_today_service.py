@@ -349,7 +349,7 @@ class TestPriorFigureForProgram:
 
 
 # ---------------------------------------------------------------------------
-# The embedded add (PR 8b: rulings #15, #50, #51), Today only
+# The embedded add (PR 8b: rulings #15, #50, #51), shared with Forecast
 # ---------------------------------------------------------------------------
 
 

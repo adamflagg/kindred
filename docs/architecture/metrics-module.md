@@ -19,7 +19,7 @@ Frontend Pages → React Query hooks → FastAPI Router → Domain Services → 
 | `retention_service.py` | `/retention` | Two-year comparison, all demographic breakdowns |
 | `registration_service.py` | `/registration` | Single-year enrollment by gender, grade, session, demographics |
 | `velocity_service.py` | `/velocity` | Week-over-week enrollment curves with prior year overlay |
-| `forecast_service.py` | `/forecast`, `/forecast/week-options` | Budget goals, capacity, revenue projections |
+| `forecast_service.py` | `/forecast`, `/forecast/week-options` | Budget goals, revenue projections, by session and by program length |
 | `day1_service.py` | `/registration/day1` | Enrollments on the first two days of each registration tier opening (the opening day and the day after) |
 | `cancellation_service.py` | `/cancellations` | Prior status + re-enrollment analysis |
 | `waitlist_service.py` | `/waitlist` | Four-category waitlist analysis |
@@ -28,7 +28,7 @@ Frontend Pages → React Query hooks → FastAPI Router → Domain Services → 
 | `drilldown_service.py` | `/drilldown` | Chart click-through to attendee lists |
 | `session_availability_service.py` | (separate router) | Per-session capacity vs enrollment |
 
-**Shared utilities**: `breakdown_calculator.py` (generic retention/registration aggregation), `extractors.py` (demographic field extraction), `session_context.py` / `session_utils.py` (session type filtering), and `api/utils/session_metrics.py`, the one session resolver every metric uses (#3210): session-type constants, the summer teen window, AG parent folding, and `SessionPick` / `match_lineage_in_year` / `resolve_scope_ids`, which find a picked session in another season by its session lineage (`docs/reference/session-lineages.md`): a kept id, or a lineage row for a renamed one. Today's rows, Velocity's prior line and session summaries, Forecast's row priors and Retention's pick all pair seasons through it. `/registration` and `/drilldown` count a picked session alone unless asked for `all_parts` (Today, Overview and Geo ask), which counts every part of a session that runs in parts. The frontend pairs seasons by the same table through `GET /api/metrics/session-lineages` (`useSessionLineages`, `utils/sessionLineage.ts`), with no copy of the rule in TypeScript. Metric responses, that one included, are cached; nothing clears the cache when the lineage table changes (today it changes only at PocketBase boot).
+**Shared utilities**: `breakdown_calculator.py` (generic retention/registration aggregation), `extractors.py` (demographic field extraction), `session_context.py` / `session_utils.py` (session type filtering), and `api/utils/session_metrics.py`, the one session resolver every metric uses (#3210): session-type constants, the summer teen window, AG parent folding, and `SessionPick` / `match_lineage_in_year` / `resolve_scope_ids`, which find a picked session in another season by its session lineage (`docs/reference/session-lineages.md`): a kept id, or a lineage row for a renamed one. Today's rows, Velocity's prior line and session summaries, Forecast's rows and Retention's pick all pair seasons through it. `/registration` and `/drilldown` count a picked session alone unless asked for `all_parts` (Today, Overview and Geo ask), which counts every part of a session that runs in parts. The frontend pairs seasons by the same table through `GET /api/metrics/session-lineages` (`useSessionLineages`, `utils/sessionLineage.ts`), with no copy of the rule in TypeScript. Metric responses, that one included, are cached; nothing clears the cache when the lineage table changes (today it changes only at PocketBase boot).
 
 ## Frontend (`frontend/src/pages/metrics/`)
 
@@ -95,12 +95,26 @@ their final. One rule, one place:
   'unavailable'` instead of a final when there is no day to read.
 - **Today with a length picked** compares by length, not by session lineage (owner, 2026-12-22): a session can change
   length between seasons. The headline, Session fill's total and Pace all count this year's camp sessions of that length
-  against last year's (`compare_length` in `today_service.py`; no quests or teen programs), no row has a last-year
+  against last year's (`compare_length` in `season_pairing.py`; no quests or teen programs), no row has a last-year
   figure, and a line under the total names the sessions counted. When a season ran none that long the page says so and
   shows no change. The headline counts campers and the total camper-sessions, as with no length picked.
 - **Forecast** live mode takes its prior read day (`prior_offset`, already clamped) and
   `prior_basis` from it, and drops the Week-0 lower bound, since a negative day there is a real
   "N days before the anchor". Week mode is always same point.
+- **Forecast by session** shows Today's figure for each session (owner, 2026-12-22): both pages read
+  `api/services/season_pairing.py` (the lineage match with its all-gender cabins, plus the embedded sessions with no
+  match this year that it contains). 2yr Prior reads the season before by the same rule, each season paired with this
+  year directly. An all-gender cabin counts inside its session's row (enrolled, waitlist, priors, goal, revenue) and is
+  listed under it, muted. A total's prior is the season's whole scope, counted in places (a camper in two sessions
+  counts in each), so what the rows leave out gets a muted row of its own, only when there is any: sessions nothing
+  this year continues, and the second place of a camper a split's or a merge's row counts once (`outside_rows`).
+- **Forecast by program length** (`forecast_comparison.py` `length_table`), the table below it: every camp session
+  counts under its own length, whatever its lineage, in all three seasons; an embedded session is never added to the
+  one it ran inside. Beds are Availability's (`planned_beds`). A length last year ran none of says "no match" and shows
+  its sessions' own comparisons. Not shown with a session or a length picked. With a length picked, Forecast compares
+  that length alone, as Today does. A past week reads both tables on that day; goals and beds stay today's plan.
+- **A session's goal** adds its all-gender cabins' goals on both pages (`session_goals.py`, owner, 2026-12-22). When one
+  of them has none, the session has none and says which is missing, never a partial total.
 - **Overview** (`/registration?same_point_of=<season>`): the compare year is read at that day with
   `reconstruction.attendees_at_cutoff`, the record-level form of the rule `_reconstruct_core` counts per
   session, so every breakdown can use it. The response says `prior_basis`, `day_offset`,
