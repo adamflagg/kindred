@@ -24,6 +24,7 @@ import { RULE, flowItems, useBoxWidth } from './programsCostsLayout'
 import {
   AG_WORDS,
   NOT_OPEN,
+  UNFILED,
   buildContents,
   bySessionOrder,
   cardView,
@@ -211,6 +212,7 @@ export function ProgramsCostsEditor({
   }
   const reachable = (r: CardRow, group: string) =>
     group === r.group ||
+    group === UNFILED ||
     pickTarget(doc, group, kindFor(original(r.session.cmId) ?? r, doc)) !== null
 
   const offBox = (r: CardRow) => (
@@ -229,6 +231,10 @@ export function ProgramsCostsEditor({
       options={[
         ...groups.map((g) => [g.pool, g.label] as const),
         [NOT_OPEN, 'Not open to aid'] as const,
+        // one filed by this edit can go back to being asked about
+        ...(original(r.session.cmId)?.group === UNFILED && r.group !== UNFILED
+          ? [[UNFILED, 'No group yet'] as const]
+          : []),
       ].map(([value, label]) => {
         const can = reachable(r, value)
         return {

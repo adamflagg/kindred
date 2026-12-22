@@ -235,6 +235,7 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
           <WeekendTable
             rows={weekends}
             amber={isAmber}
+            pins={pins}
             pending={pricesPending}
             feesUnknown={p.prices === undefined}
           />

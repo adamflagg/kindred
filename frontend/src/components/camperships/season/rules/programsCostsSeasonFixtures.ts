@@ -90,7 +90,7 @@ export function seasonDoc(): ProgramsCostsDoc {
     cost: {
       tuition: { '1002101': '4000.0', '1002301': '500' },
       family_rates: [{ session_cm_id: 1002201, standard: '500', infant: '75' }],
-      not_running_session_cm_ids: [1002203],
+      not_running_session_cm_ids: [1002203, 1002303],
       infant_age_cutoff_months: null,
     },
   }

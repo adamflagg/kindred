@@ -104,6 +104,21 @@ export function Fig({
   )
 }
 
+/** Why an Adult Reg session has a row of its own, when most ride on their weekend's. */
+export function AdultRegPill({ row, className = '' }: { row: CardRow; className?: string }) {
+  if (row.noWeekend)
+    return <span className={`${KIT_PILL.amber} ${className}`}>matches no weekend</span>
+  if (!row.apart) return null
+  return (
+    <span
+      className={`${KIT_PILL.amber} ${className}`}
+      title="Its weekend is in another group, or only one of the two is off. Give them the same group and Off, and they share a row."
+    >
+      apart from its weekend
+    </span>
+  )
+}
+
 /** The row's name, with its muted tags: the program (where it adds something), minimum only, the lodging board's word. */
 export function RowName({
   row,
@@ -116,7 +131,7 @@ export function RowName({
   minimum?: boolean
   /** A row switched Off reads muted and struck through. */
   off?: boolean
-  /** The weekend table leaves these out: its rows are all weekends, and "matches no weekend" has its own cell there. */
+  /** The weekend table leaves these out: its rows are all weekends, and the Adult Reg pill has its own cell there. */
   tag?: boolean
 }) {
   const { name, full } = cardNames(row)
@@ -142,9 +157,7 @@ export function RowName({
         </>
       )}
       {tag && row.tag !== null && <span className={`${KIT_META} ml-1.5`}>{row.tag}</span>}
-      {tag && row.noWeekend && (
-        <span className={`${KIT_PILL.amber} ml-1.5`}>matches no weekend</span>
-      )}
+      {tag && <AdultRegPill row={row} className="ml-1.5" />}
       {minimum && row.minimumOnly && (
         <span className={`${KIT_PILL.muted} ml-1.5`}>minimum only</span>
       )}
@@ -157,7 +170,8 @@ export function RowName({
 
 /**
  * The sessions nobody has filed (owner 2026-12-21, option A): asked about above the groups, never drawn as Not open to
- * aid. `controls` files one (the editor); without it the line only says so. Approve waits either way (validation.py).
+ * aid. `controls` files one (the editor); without it the line only says so. Approve waits either way (validation.py),
+ * except for one that is not running, which says so.
  */
 export function NoGroupYet({
   rows,
@@ -186,7 +200,8 @@ export function NoGroupYet({
           >
             <Cut text={cardNames(row).name} title={cardNames(row).full} className="font-medium" />
             <span className={`${KIT_META} flex-none`}>{weekendDates(row.session)}</span>
-            {row.noWeekend && <span className={KIT_PILL.amber}>matches no weekend</span>}
+            <AdultRegPill row={row} />
+            {row.notRunning && <span className={`${KIT_META} flex-none`}>not running</span>}
             {controls !== undefined && (
               <span className="ml-auto flex flex-none items-center gap-2">{controls(row)}</span>
             )}

@@ -680,6 +680,42 @@ describe('a season of weekends', () => {
     expect(screen.queryByTestId('pc-unfiled')).toBeNull()
   })
 
+  it('files it by mistake and can take that back, with nothing left to save', async () => {
+    edit()
+    await userEvent.click(
+      within(screen.getByTestId('pc-unfiled')).getByRole('button', { name: 'Not Open to Aid' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: /Not open to aid$/ }))
+    const filed = within(screen.getByTestId('pc-row-1002402'))
+    await userEvent.click(filed.getByRole('button', { name: 'Group: Not open to aid' }))
+    await userEvent.click(screen.getByRole('option', { name: 'No group yet' }))
+    expect(screen.getByTestId('pc-unfiled')).toHaveTextContent('Winter Service Weekend')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('says a session with no group is not running, so nobody files it for nothing', () => {
+    const doc = seasonDoc()
+    doc.cost.not_running_session_cm_ids = [1002203, 1002303, 1002402]
+    render(<ProgramsCostsCard {...seasonProps({ document: wrap(doc) })} />)
+    expect(screen.getByTestId('pc-unfiled-1002402')).toHaveTextContent('not running')
+  })
+
+  it('marks an Adult Reg held apart from its weekend, and moving it back joins them again', async () => {
+    const doc = seasonDoc()
+    doc.programs['womens_weekend']!.session_cm_ids = [1002401, 1002301, 1002309]
+    doc.programs['not_aided']!.session_cm_ids = [1002901, 1002902, 1002903, 1002302]
+    edit(doc)
+    await userEvent.click(screen.getByRole('button', { name: /Not open to aid$/ }))
+    const apart = within(screen.getByTestId('pc-row-1002302'))
+    expect(apart.getByText('apart from its weekend')).toHaveClass(/amber/)
+    await userEvent.click(apart.getByRole('button', { name: 'Group: Not open to aid' }))
+    await userEvent.click(screen.getByRole('option', { name: 'Weekend Programs' }))
+    expect(screen.queryByTestId('pc-row-1002302')).toBeNull()
+    expect(
+      within(screen.getByTestId('pc-row-1002202')).getByText('$450 on Manage')
+    ).toBeInTheDocument()
+  })
+
   it('cannot offer Not Open to Aid when no closed program could hold it', () => {
     const doc = seasonDoc()
     delete doc.programs['not_aided']
@@ -699,7 +735,9 @@ describe('a season of weekends', () => {
     const sent = writes.send.mock.calls[0]?.[0] as {
       contents: { cost: { not_running_session_cm_ids: number[] } }
     }
-    expect(sent.contents.cost.not_running_session_cm_ids).toEqual([1002103, 1002104, 1002203])
+    expect(sent.contents.cost.not_running_session_cm_ids).toEqual([
+      1002103, 1002104, 1002203, 1002303,
+    ])
   })
 
   it('folds Not open to aid while editing, opening on a click', async () => {

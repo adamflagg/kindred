@@ -82,6 +82,8 @@ export interface CardRow {
   readonly adultRegs: readonly AdultReg[]
   /** An Adult Reg session that matches no weekend, so it keeps a row of its own. */
   readonly noWeekend: boolean
+  /** An Adult Reg session the rules hold in another group than its weekend, or only one of the two off: its own row. */
+  readonly apart: boolean
 }
 export interface AdultReg {
   readonly session: CatalogSession
@@ -243,8 +245,7 @@ export function cardView(
   // chooses a group and price); what the rules say about it stays in the document. `byId` keeps it, so the AG
   // session of a retired parent is still known as an AG child, and is left out with its parent.
   const offered = sessions.filter((s) => s.retired !== true)
-  const adultRegs = offered.filter((s) => isPairedAdultReg(s, byId))
-  const rowOf = (session: CatalogSession): CardRow => {
+  const programOf = (session: CatalogSession) => {
     const key = resolveProgram(doc, session.cmId, session.type, {
       cmId: session.parentId,
       type: byId.get(session.parentId)?.type ?? '',
@@ -257,6 +258,21 @@ export function cardView(
         : open && program.budget_pool && pools.has(program.budget_pool)
           ? program.budget_pool
           : NOT_OPEN
+    return { key, program, open, pool }
+  }
+  /** It draws no row only while its group and its Off are its weekend's: a difference must be seen to be put right. */
+  const ridesOnWeekend = (session: CatalogSession): boolean => {
+    const weekend = isPairedAdultReg(session, byId) ? byId.get(session.parentId) : undefined
+    return (
+      weekend !== undefined &&
+      programOf(session).pool === programOf(weekend).pool &&
+      notRunningIds.has(session.cmId) === notRunningIds.has(weekend.cmId)
+    )
+  }
+  const adultRegs = offered.filter(ridesOnWeekend)
+  const riding = new Set(adultRegs.map((a) => a.cmId))
+  const rowOf = (session: CatalogSession): CardRow => {
+    const { key, program, open, pool } = programOf(session)
     const grouped = pools.has(pool)
     const groupLabel = groups.find((g) => g.pool === pool)?.label ?? ''
     return {
@@ -270,7 +286,7 @@ export function cardView(
       notRunning: notRunningIds.has(session.cmId),
       cancelledOnBoard: cancelled.has(session.cmId),
       minimumOnly:
-        open && program.table_from_equity_class === false && (program.r1_table ?? null) === null,
+        open && program?.table_from_equity_class === false && (program.r1_table ?? null) === null,
       tag: program !== undefined && grouped ? tagOf(program.label, groupLabel, session.name) : null,
       adultRegs: adultRegs
         .filter((a) => a.parentId === session.cmId)
@@ -278,10 +294,11 @@ export function cardView(
           const { tuition, standard } = priceOf(doc, a.cmId)
           return { session: a, fees: [tuition, standard].filter((fee) => fee !== null) }
         }),
-      noWeekend: session.type === 'family_adult',
+      noWeekend: session.type === 'family_adult' && !isPairedAdultReg(session, byId),
+      apart: isPairedAdultReg(session, byId), // one that rides on its weekend gets no row
     }
   }
-  const rows = offered.filter((s) => !isAgChild(s, byId) && !isPairedAdultReg(s, byId)).map(rowOf)
+  const rows = offered.filter((s) => !isAgChild(s, byId) && !riding.has(s.cmId)).map(rowOf)
   const ags = offered.filter((s) => isAgChild(s, byId))
   const view: CardGroup[] = groups.map((g) => {
     const mine = rows.filter((r) => r.group === g.pool)
@@ -410,9 +427,6 @@ export function buildContents(
   }
   // 1. Group picks (§4.5): the target program of the picked group and the row's kind.
   let moved = 0
-  // An Adult Reg session has no row, so what is done to its weekend is done to it. Only for a weekend this save touches.
-  const adultRegsOf = (weekend: CardRow) =>
-    sessions.filter((s) => s.parentId === weekend.session.cmId && isPairedAdultReg(s, byId))
   const endsIn = new Map(rows.map((r) => [r.session.cmId, r.group] as const))
   for (const row of rows) {
     const picked = edits.get(editKey(row.session.cmId, 'g'))
@@ -420,7 +434,8 @@ export function buildContents(
     const target = pickTarget(doc, picked, kindFor(row, doc))
     if (target !== null) {
       place(row.session.cmId, target)
-      for (const { cmId, type } of adultRegsOf(row)) {
+      // An Adult Reg session riding on the row has none of its own, so what is done to its weekend is done to it.
+      for (const { cmId, type } of row.adultRegs.map((a) => a.session)) {
         // Unlisted, it resolves through its weekend, on the server too. Listed there by id it would need a per-person
         // fee of its own; that is only for a season where a program claims its session type first.
         unlist(cmId)
@@ -449,7 +464,7 @@ export function buildContents(
   for (const row of rows) {
     const nr = edits.get(editKey(row.session.cmId, 'nr'))
     if (nr === undefined) continue
-    for (const { cmId } of [row.session, ...adultRegsOf(row)]) {
+    for (const { cmId } of [row.session, ...row.adultRegs.map((a) => a.session)]) {
       if (nr === 'true') notRunning.add(cmId)
       else notRunning.delete(cmId)
     }
@@ -564,16 +579,24 @@ export function weekendDates({ startDate, endDate }: CatalogSession): string {
 
 /**
  * The Adult Reg column (owner 2026-12-21). An adult-only family is priced from its weekend (`counted_enrollments`),
- * so "same fee" holds unless Manage has another figure for it, which is then shown. Null: no Adult Reg session.
+ * so "same fee" holds unless Manage has another figure for it, or the checks warn it has none (`pins`): that is then
+ * shown. Null: no Adult Reg session.
  */
 export function adultRegWords(
-  row: CardRow
+  row: CardRow,
+  pins: ReadonlySet<number> = new Set()
 ): { readonly text: string; readonly differs: boolean } | null {
   if (row.adultRegs.length === 0) return null
   const weekend = row.standard ?? row.tuition
   const other = row.adultRegs
     .flatMap((a) => a.fees)
     .find((fee) => weekend === null || Number(fee) !== Number(weekend))
+  if (
+    other === undefined &&
+    weekend !== null &&
+    row.adultRegs.some((a) => pins.has(a.session.cmId))
+  )
+    return { text: 'no fee on Manage', differs: true }
   return other === undefined
     ? { text: 'same fee', differs: false }
     : { text: `${priceWords(other)} on Manage`, differs: true }

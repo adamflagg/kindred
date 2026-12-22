@@ -95,10 +95,25 @@ describe('an Adult Reg session goes with its weekend', () => {
 
   it('switched off and on again with it', () => {
     expect(save([[1002201, 'nr', 'true']]).cost?.['not_running_session_cm_ids']).toEqual([
-      1002201, 1002301, 1002203,
+      1002201, 1002301, 1002203, 1002303,
     ])
+    expect(save([[1002203, 'nr', 'false']]).cost?.['not_running_session_cm_ids']).toEqual([])
+  })
+
+  it('one the rules hold apart is staff’s own to move: its weekend’s save never overrides its pick', () => {
     const doc = seasonDoc()
-    doc.cost.not_running_session_cm_ids = [1002203, 1002303]
-    expect(save([[1002203, 'nr', 'false']], doc).cost?.['not_running_session_cm_ids']).toEqual([])
+    doc.programs['womens_weekend']!.session_cm_ids = [1002401, 1002301, 1002309]
+    doc.programs['not_aided']!.session_cm_ids = [1002901, 1002902, 1002903, 1002302]
+    const { programs } = save([[1002202, 'g', 'camp_pool']], doc)
+    expect(programs).toBeUndefined() // no per-person program there: nothing moves
+    const moved = save(
+      [
+        [1002202, 'g', NOT_OPEN],
+        [1002302, 'g', 'weekend_pool'],
+      ],
+      doc
+    ).programs
+    expect(ids(moved, 'not_aided')).toEqual([1002901, 1002902, 1002903, 1002202])
+    expect(ids(moved, 'womens_weekend')).toEqual([1002401, 1002301, 1002309, 1002302])
   })
 })

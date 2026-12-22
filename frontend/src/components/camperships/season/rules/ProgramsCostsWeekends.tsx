@@ -4,24 +4,32 @@
  */
 import type { ReactNode } from 'react'
 
-import { KIT_PILL, KIT_SMALL } from '../../../../kit/tokens'
+import { KIT_SMALL } from '../../../../kit/tokens'
 import { RULE } from './programsCostsLayout'
 import { adultRegWords, cardNames, weekendDates, type CardRow } from './programsCostsModel'
-import { Fig, RowName } from './ProgramsCostsParts'
+import { AdultRegPill, Fig, RowName } from './ProgramsCostsParts'
 
 const COLUMNS = {
   read: 'grid-cols-[minmax(150px,200px)_minmax(0,1fr)_110px_70px_80px_110px]',
   edit: 'grid-cols-[22px_minmax(140px,200px)_minmax(0,1fr)_96px_64px_70px_104px_158px]',
 } as const
 
-function AdultRegCell({ row, unknown }: { row: CardRow; unknown: boolean }) {
-  const words = adultRegWords(row)
+function AdultRegCell({
+  row,
+  pins,
+  unknown,
+}: {
+  row: CardRow
+  pins: ReadonlySet<number> | undefined
+  unknown: boolean
+}) {
+  const words = adultRegWords(row, pins)
   if (words === null) return <span className="text-muted-foreground">—</span>
   if (unknown) return <span className="text-muted-foreground">…</span>
   return words.differs ? (
     <span
       className="font-medium whitespace-nowrap text-amber-700 dark:text-amber-300"
-      title={`Manage › Registration holds another fee for ${row.adultRegs.map((a) => a.session.name).join(' and ')}. Aid uses this weekend's fee.`}
+      title={`Manage › Registration holds another fee, or none, for ${row.adultRegs.map((a) => a.session.name).join(' and ')}. Aid uses this weekend's fee.`}
     >
       {words.text}
     </span>
@@ -33,6 +41,7 @@ function AdultRegCell({ row, unknown }: { row: CardRow; unknown: boolean }) {
 export function WeekendTable({
   rows,
   amber = () => false,
+  pins,
   pending = false,
   feesUnknown = false,
   editing,
@@ -40,6 +49,8 @@ export function WeekendTable({
   rows: readonly CardRow[]
   /** A row whose missing fee is one of several (the read card marks it). */
   amber?: (row: CardRow) => boolean
+  /** The sessions a fee warning is about: an Adult Reg among them is named on its weekend's row. */
+  pins?: ReadonlySet<number>
   /** The season's fees are still loading. */
   pending?: boolean
   /** They are loading, or could not be read: nothing can be said about an Adult Reg fee. */
@@ -75,11 +86,8 @@ export function WeekendTable({
             {editing?.box(row)}
             <RowName row={row} minimum={editing === undefined} off={off} tag={false} />
             <span className="text-muted-foreground min-w-0">
-              {row.noWeekend ? (
-                <span className={KIT_PILL.amber}>matches no weekend</span>
-              ) : (
-                cardNames(row).yearName
-              )}
+              <AdultRegPill row={row} />
+              {cardNames(row).yearName}
             </span>
             <span className="text-muted-foreground whitespace-nowrap">
               {weekendDates(row.session)}
@@ -99,7 +107,7 @@ export function WeekendTable({
                 <span className="text-right">—</span>
               </>
             )}
-            <AdultRegCell row={row} unknown={feesUnknown} />
+            <AdultRegCell row={row} pins={pins} unknown={feesUnknown} />
             {editing !== undefined && <span className="min-w-0">{editing.group(row)}</span>}
           </div>
         )

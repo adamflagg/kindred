@@ -141,3 +141,41 @@ describe('names on the card', () => {
     expect(usesWeekendTable(row(1002102)!)).toBe(false)
   })
 })
+
+describe('an Adult Reg session the rules hold apart from its weekend', () => {
+  it('keeps a row of its own while its group differs, so staff can see it and move it', () => {
+    const doc = seasonDoc()
+    doc.programs['family_camp']!.session_cm_ids = [1002201, 1002203, 1002204]
+    doc.programs['not_aided']!.session_cm_ids = [1002901, 1002902, 1002903, 1002202]
+    expect(row(1002302, view(doc))).toMatchObject({
+      group: 'weekend_pool',
+      apart: true,
+      noWeekend: false,
+    })
+    expect(row(1002202, view(doc))?.adultRegs).toEqual([])
+    // the ones that agree still ride
+    expect(row(1002301, view(doc))).toBeUndefined()
+  })
+
+  it('and while only one of the two is switched off', () => {
+    const doc = seasonDoc()
+    doc.cost.not_running_session_cm_ids = [1002201, 1002203, 1002303]
+    expect(row(1002301, view(doc))).toMatchObject({ apart: true, notRunning: false })
+    expect(row(1002303, view(doc))).toBeUndefined()
+  })
+
+  it('a different program in the same group is not apart', () => {
+    expect(resolveProgram(seasonDoc(), 1002301, 'family_adult')).toBe('womens_weekend')
+    expect(row(1002301)).toBeUndefined()
+  })
+})
+
+describe('a missing Adult Reg fee the checks warn about', () => {
+  const pins = new Set([1002303])
+  it('is named on its weekend, never "same fee"', () => {
+    expect(adultRegWords(row(1002203)!, pins)).toEqual({ text: 'no fee on Manage', differs: true })
+    expect(adultRegWords(row(1002203)!)).toEqual({ text: 'same fee', differs: false })
+    // a weekend with no fee either: the row's own "No fee yet" says it
+    expect(adultRegWords({ ...row(1002203)!, standard: null }, pins)?.differs).toBe(false)
+  })
+})
