@@ -1,6 +1,6 @@
 import type { SessionBreakdown } from '../types/metrics'
 import type { ApiOverviewPair, ApiTodayPriorPart } from '../types/api-types'
-import { buildSessionDetailRows } from '../components/metrics/sessionDetailRows'
+import { buildSessionDetailRows, foldedPriorIds } from '../components/metrics/sessionDetailRows'
 import { transformSessionData, type ChartDataPoint } from './metricsTransforms'
 import { pairSessions, type PairingSeasons } from './sessionPairing'
 import { rollUpTliSessions } from './tliRollup'
@@ -96,6 +96,13 @@ export function buildSessionComparisonData(
       undefined,
       serverPairs
     )
+    const added = foldedPriorIds(
+      serverPairs,
+      current.map((c) => c.session_cm_id)
+    )
+    retired.forEach((p, i) => {
+      if (added.has(p.session_cm_id)) compareByKey.delete(`retired-${i}`)
+    })
     current.forEach((_, i) => {
       const row = detail[i]
       const key = `pair-${i}`

@@ -181,3 +181,50 @@ describe('with a split or a merge linked (the same figures as Session Details)',
     expect(c).toMatchObject({ compareValue: 89 })
   })
 })
+
+describe("with last year's embedded sessions added to a row (the same figures as Session Details)", () => {
+  const two = s(2, 'Session 2', 60)
+  const priorTwo = s(2, 'Session 2', 55)
+  const twoA = s(22, 'Session 2a', 30, 'embedded')
+  const seasons = {
+    lineages: lineageMap([
+      { year: 2026, cm_id: 2 },
+      { year: 2025, cm_id: 2 },
+      { year: 2025, cm_id: 22, type: 'embedded' },
+    ]),
+    year: 2026,
+    priorYear: 2025,
+  }
+  const pairs: ApiOverviewPair[] = [
+    {
+      session_cm_id: 2,
+      prior: 85,
+      compared_enrolled: null,
+      split_with: null,
+      prior_parts: [
+        { name: 'Session 2', prior: 55, folded: false },
+        { name: 'Session 2a', prior: 30, folded: true },
+      ],
+      folded_session_cm_ids: [22],
+    },
+  ]
+  const merged = (withPairs?: ApiOverviewPair[]) => {
+    const { primaryData, compareData } = buildSessionComparisonData(
+      [two],
+      [priorTwo, twoA],
+      seasons,
+      {},
+      {},
+      withPairs
+    )
+    return mergeDataForComparison(primaryData, compareData, 'name', 'pairKey')
+  }
+
+  it('has no "gone" row for the added session, and the row compares the sum', () => {
+    expect(merged().map((r) => r.name)).toEqual(['Session 2', 'Session 2a'])
+    const rows = merged(pairs)
+    expect(rows.map((r) => r.name)).toEqual(['Session 2'])
+    expect(rows[0]).toMatchObject({ primaryValue: 60, compareValue: 85, change: -25 })
+    expect(rows[0]?.compareParts).toHaveLength(2)
+  })
+})
