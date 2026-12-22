@@ -523,8 +523,8 @@ class TestRowsAddUpToTheSection:
     @pytest.mark.asyncio
     async def test_a_camper_in_both_parts_of_a_split_is_compared_once_on_the_row(self) -> None:
         """This year's second place: both rows' Enrolled count it, their comparison does not, the total's change does."""
-        for picked in ({}, {"session_cm_id": 9100032}):
-            result = await LINKS["split"].forecast(**picked)
+        for picked in (None, 9100032):
+            result = await LINKS["split"].forecast(session_cm_id=picked)
             (repeats,) = result.outside_rows["camp"]
             assert (repeats.kind, repeats.enrolled, repeats.prior_year_count) == ("repeats", 1, None)
             assert row(result, "Session 3 North").participants_vs_prior_year == 1

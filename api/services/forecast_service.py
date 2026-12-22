@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import re
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from functools import cmp_to_key
@@ -96,6 +97,15 @@ def _page_row_compare(a: Any, b: Any) -> int:
 def _week0_start(anchor: date, offset: int, week0_window: bool) -> date | None:
     """Week 0's week mode counts registrations from a week before the anchor; every other read has no lower bound."""
     return anchor - timedelta(days=7) if offset < 0 and week0_window else None
+
+
+@dataclass(frozen=True)
+class ReadDay:
+    """The day an earlier season is read on; with no cutoff, at its final."""
+
+    cutoff: date | None = None
+    since: date | None = None
+    """Week 0's week mode only: registrations before it are not counted."""
 
 
 def _sum_known(values: Iterable[int | None]) -> int | None:
@@ -297,6 +307,10 @@ class ForecastService:
                 # Negative N is a real "N days before the anchor": no Week-0 lower bound
                 week0_window = False
                 prior_basis = "same_point"
+        # The offset becomes a date here, one per earlier season; only the response still carries the offset
+        prior_days = await asyncio.gather(
+            *(self._prior_read_day(year - back, prior_offset, week0_window) for back in (1, 2))
+        )
 
         # Historical day_offset mode: use reconstruction for enrollment counts
         reconstruction: dict[int, dict[str, int | None]] | None = None
@@ -406,12 +420,11 @@ class ForecastService:
                     year - back,
                     session_types,
                     duration,
-                    prior_offset,
-                    week0_window,
+                    day,
                     pair,
                     with_beds=by_length and back == 1,
                 )
-                for back in (1, 2)
+                for back, day in enumerate(prior_days, start=1)
             )
         )
 
@@ -522,39 +535,35 @@ class ForecastService:
         prior_year: int,
         session_types: list[str],
         duration: str | None,
-        offset: int | None,
-        week0_window: bool,
+        day: ReadDay | None,
         pair: tuple[dict[int, Any], set[int], SessionLineages] | None,
         *,
         with_beds: bool,
     ) -> PriorSeason | None:
-        """``prior_year`` on registration day ``offset`` (at its final when None), paired with this year's rows.
+        """``prior_year`` on ``day``, paired with this year's rows.
 
         ``pair`` is this year's whole season, the rows shown and the lineages; None pairs nothing. None when the season
-        has no session in scope or no registration anchor to read a day from; a failed read is logged and reads the
-        same, so the forecast still returns with no comparison.
+        has no session in scope or no day to read (``_prior_read_day``); a failed read is logged and reads the same, so
+        the forecast still returns with no comparison.
         """
+        if day is None:
+            return None
         try:
             sessions = await self.repository.fetch_sessions(prior_year, list(DISPLAY_SESSION_TYPES))
             scope = resolve_scope_ids(sessions, session_types, duration=duration)
             if not sessions:
                 return None
             on_the_day: Callable[[list[Any]], list[Any]]
-            if offset is None:
+            if (cutoff := day.cutoff) is None:
                 records = await self.repository.fetch_attendees(prior_year)
 
                 def on_the_day(found: list[Any]) -> list[Any]:
                     return found
             else:
-                anchor = await self._fetch_anchor(prior_year)
-                if anchor is None:
-                    return None
-                cutoff = anchor + timedelta(days=offset)
-                since = _week0_start(anchor, offset, week0_window)
                 records = await self.repository.fetch_attendees_with_dates(prior_year)
 
                 def on_the_day(found: list[Any]) -> list[Any]:
-                    return attendees_at_cutoff(found, cutoff, since)[0]
+                    return attendees_at_cutoff(found, cutoff, day.since)[0]
 
             pairing = None
             if pair is not None:
@@ -570,6 +579,20 @@ class ForecastService:
         except Exception:
             logger.warning("Failed to read %d for the comparison, continuing without it", prior_year, exc_info=True)
             return None
+
+    async def _prior_read_day(self, prior_year: int, offset: int | None, week0_window: bool) -> ReadDay | None:
+        """The date registration day ``offset`` falls on in ``prior_year``; its final when None. None when the season
+        has no registration anchor, or its dates cannot be read (logged)."""
+        if offset is None:
+            return ReadDay()
+        try:
+            anchor = await self._fetch_anchor(prior_year)
+        except Exception:
+            logger.warning("Failed to read %d for the comparison, continuing without it", prior_year, exc_info=True)
+            return None
+        if anchor is None:
+            return None
+        return ReadDay(anchor + timedelta(days=offset), _week0_start(anchor, offset, week0_window))
 
     async def _fetch_phase_offsets(self, year: int) -> tuple[int, ...]:
         """Offsets of the year's priority, early and open dates from its anchor; ``(0,)`` when unreadable."""
