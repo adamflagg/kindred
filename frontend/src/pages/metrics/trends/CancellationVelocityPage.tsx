@@ -198,7 +198,9 @@ export default function CancellationVelocityPage() {
   if (!data || data.combined.weekly.length === 0) {
     return (
       <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        No registrations for {currentYear} yet, so there are no cancellations to show.
+        {data?.prior_unavailable_reason === 'no_registration_anchor'
+          ? `${currentYear} has no registration dates set, so there are no cancellations to show.`
+          : `No cancellations to show for ${currentYear} yet.`}
       </StateLine>
     )
   }
@@ -234,7 +236,7 @@ export default function CancellationVelocityPage() {
   // On the Gender field, a camper with no boy/girl answer is in the total only. The server counts them per season
   // (gender_history_gaps); numbered after the page's own notes.
   const historyGap = controls.splitByGender
-    ? historyGapNotes(data.gender_history_gaps, pageNotes.length + 1)
+    ? historyGapNotes(data.gender_history_gaps, pageNotes.length + 1, currentYear)
     : []
   // Ruling 9: only the priority date itself waits a day for this year's data.
   const deltaPending = isPriorityDayOffset(data.current_day_offset)

@@ -14,14 +14,19 @@ const gapText = (unseen: number): string =>
     ? "1 cancellation this season is a camper with no boy/girl answer, so it's in the total but not in these lines."
     : `${formatCount(unseen)} cancellations this season are campers with no boy/girl answer, so they're in the total but not in these lines.`
 
-/** One numbered note per season with a gap above 0, numbered from `firstN`; a season is named only beside another. */
+/**
+ * One numbered note per season with a gap above 0, numbered from `firstN`; a season is named unless it is the only one
+ * and the one being viewed.
+ */
 export function historyGapNotes(
   gaps: readonly GenderHistoryGap[] | undefined,
-  firstN: number
+  firstN: number,
+  viewedYear: number
 ): DefinitionNote[] {
   const seasons = (gaps ?? []).filter((gap) => gap.unseen_count > 0)
+  const named = seasons.some((gap) => gap.year !== viewedYear)
   return seasons.map((gap, i) => ({
     n: firstN + i,
-    text: `${seasons.length > 1 ? `${gap.year}: ` : ''}${gapText(gap.unseen_count)}`,
+    text: `${named ? `${gap.year}: ` : ''}${gapText(gap.unseen_count)}`,
   }))
 }

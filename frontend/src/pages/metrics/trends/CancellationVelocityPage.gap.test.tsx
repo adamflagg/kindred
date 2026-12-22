@@ -201,6 +201,16 @@ describe.each(['field', 'identity'] as const)(
       expect(screen.getByText(GAP(75))).toBeInTheDocument()
     })
 
+    it('names the compared season when it is the only one with words', () => {
+      state.priorYears = [2025]
+      state.data = withGaps(basis, [
+        { year: 2026, unseen_count: 0 },
+        { year: 2025, unseen_count: 12 },
+      ])
+      show()
+      expect(screen.getByText(`2025: ${GAP(12)}`)).toBeInTheDocument()
+    })
+
     it('numbers several history notes one after another, after the page notes', () => {
       state.priorYears = [2025]
       state.data = withGaps(basis, [

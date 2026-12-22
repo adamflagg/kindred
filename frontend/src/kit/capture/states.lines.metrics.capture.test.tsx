@@ -118,7 +118,7 @@ const PAGES: Array<[string, string, string, unknown, () => React.ReactElement]> 
   ],
   [
     'cancellation-velocity-page-empty',
-    'No registrations for 2026 yet, so there are no cancellations to show.',
+    'No cancellations to show for 2026 yet.',
     '/cancellation',
     { combined: { weekly: [] } },
     () => <CancellationVelocityPage />,

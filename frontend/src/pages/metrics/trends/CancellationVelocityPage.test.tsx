@@ -234,6 +234,30 @@ describe('CancellationVelocityPage cards when the prior year has no matching ses
   })
 })
 
+describe('CancellationVelocityPage with nothing to draw', () => {
+  const nothing = {
+    ...mockVelocityData,
+    combined: { ...mockVelocityData.combined, weekly: [] },
+  }
+  afterEach(() => {
+    mockState.data = mockVelocityData
+  })
+
+  it('says there is nothing to show without claiming nobody has registered', () => {
+    mockState.data = nothing
+    render(<CancellationVelocityPage />)
+    expect(screen.getByText('No cancellations to show for 2026 yet.')).toBeInTheDocument()
+  })
+
+  it('says so when the season has no registration dates', () => {
+    mockState.data = { ...nothing, prior_unavailable_reason: 'no_registration_anchor' }
+    render(<CancellationVelocityPage />)
+    expect(
+      screen.getByText('2026 has no registration dates set, so there are no cancellations to show.')
+    ).toBeInTheDocument()
+  })
+})
+
 describe('CancellationVelocityPage zoom', () => {
   it('keeps the daily zoom when the split by gender redraws the same days', () => {
     const { rerender } = render(<CancellationVelocityPage />)
