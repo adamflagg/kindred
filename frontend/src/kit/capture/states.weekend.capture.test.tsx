@@ -12,6 +12,10 @@ import WeekendRosterPage from '../../pages/WeekendRosterPage'
 const sessionsQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
 const rosterQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
 
+// Every address here is this season's own, so no other season is read.
+vi.mock('../../hooks/useSeasonIndex', () => ({
+  useSeasonIndex: () => ({ index: 'loading', error: null, retry: vi.fn() }),
+}))
 vi.mock('../../hooks/useWeekendRoster', () => ({
   useWeekendSessions: () => sessionsQuery,
   useWeekendRoster: () => rosterQuery,

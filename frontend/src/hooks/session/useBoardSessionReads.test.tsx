@@ -24,6 +24,10 @@ const calls = vi.hoisted(() => ({
   other: vi.fn(),
 }))
 
+// Every season's names are their own read (utils/sessionForSeason.ts); this file counts the year's.
+vi.mock('../useSeasonIndex', () => ({
+  useSeasonIndex: () => ({ index: 'loading', error: null, retry: vi.fn() }),
+}))
 vi.mock('../../lib/pocketbase', () => ({
   pb: {
     collection: vi.fn((name: string) => ({

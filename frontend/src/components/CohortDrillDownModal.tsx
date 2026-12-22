@@ -11,7 +11,8 @@
  * also requested back.
  */
 import type { ChipTone } from '../kit/chipLooks'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { keepSeason } from '../utils/programUrls'
 import { Modal } from '../kit/Modal'
 import { formatGradeOrdinal, GRADUATED_GRADE, GRADUATED_LONG } from '../utils/gradeUtils'
 import type { CohortMatchedAttendee } from '../hooks/useCamperCohorts'
@@ -137,6 +138,7 @@ export function CohortDrillDownModal({
   onClose,
   afterLeave,
 }: CohortDrillDownModalProps) {
+  const { search } = useLocation()
   const count = attendees.length
   const camperWord = count === 1 ? 'camper' : 'campers'
   // The hook decides whether the gender filter was applied (skipped for AG
@@ -204,7 +206,7 @@ export function CohortDrillDownModal({
               >
                 <div className="min-w-0">
                   <Link
-                    to={`/camper/${a.personCmId}`}
+                    to={keepSeason(`/camper/${a.personCmId}`, search)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="hover:text-primary block truncate text-sm font-medium hover:underline"

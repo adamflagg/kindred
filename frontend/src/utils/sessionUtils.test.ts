@@ -29,10 +29,10 @@ describe('sessionNameToUrl', () => {
     expect(sessionNameToUrl('Session 4')).toBe('4')
   })
 
-  it('should not have a hardcoded entry for old "Taste of Camp" name', () => {
-    // Old name falls through to the generic slug generator.
-    // Seasons pair renamed sessions through the session lineage table, not by name.
-    expect(sessionNameToUrl('Taste of Camp')).toBe('taste-of-camp')
+  it('gives "Taste of Camp" the short address', () => {
+    // Owner, 2026-12-21: `taste`, not `taste-of-camp` (which keeps opening, below). Seasons still
+    // pair renamed sessions through the session lineage table, not by name.
+    expect(sessionNameToUrl('Taste of Camp')).toBe('taste')
   })
 
   it('should convert unknown session names to URL-friendly format', () => {
@@ -89,6 +89,21 @@ describe('isNumericSessionId', () => {
     expect(isNumericSessionId('taste')).toBe(false)
     expect(isNumericSessionId('')).toBe(false)
     expect(isNumericSessionId('12.34')).toBe(false)
+  })
+})
+
+describe('findSessionByUrlSegment on the long taste address', () => {
+  const taste = { id: 't', cm_id: 1001, name: 'Taste of Camp' } as Session
+
+  it('opens the session at both addresses', () => {
+    expect(findSessionByUrlSegment([taste], 'taste')).toBe(taste)
+    expect(findSessionByUrlSegment([taste], 'taste-of-camp')).toBe(taste)
+  })
+
+  it('opens nothing in a season with only the numbered ones', () => {
+    const first = { id: 'a', cm_id: 1002, name: 'Taste of Camp 1' } as Session
+    expect(findSessionByUrlSegment([first], 'taste-of-camp')).toBeNull()
+    expect(findSessionByUrlSegment([first], 'taste')).toBeNull()
   })
 })
 

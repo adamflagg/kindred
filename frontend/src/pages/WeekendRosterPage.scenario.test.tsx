@@ -20,6 +20,10 @@ import WeekendRosterPage from './WeekendRosterPage'
 const rosterQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
 const useWeekendRosterSpy = vi.fn()
 
+// Which season a weekend address belongs to (utils/sessionForSeason.ts); every address here is this season's.
+vi.mock('../hooks/useSeasonIndex', () => ({
+  useSeasonIndex: () => ({ index: 'loading', error: null, retry: vi.fn() }),
+}))
 vi.mock('../hooks/useWeekendRoster', () => ({
   useWeekendSessions: () => ({
     data: {

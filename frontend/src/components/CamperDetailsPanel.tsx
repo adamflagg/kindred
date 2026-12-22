@@ -1,5 +1,6 @@
 import { Fragment, useState, useCallback, useMemo } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { keepSeason } from '../utils/programUrls'
 import { useQuery } from '@tanstack/react-query'
 import {
   X,
@@ -278,6 +279,7 @@ export default function CamperDetailsPanel({
   openedFromSessionCmId,
   notesSlot,
 }: CamperDetailsPanelProps) {
+  const { search } = useLocation()
   // Internal close state enables slide-out animation before unmount.
   // handleClose sets this to true, which triggers the exit animation.
   // When the animation finishes, handleAnimationEnd calls the real onClose() to unmount.
@@ -1167,7 +1169,7 @@ export default function CamperDetailsPanel({
                 {siblings.map((sibling) => (
                   <Link
                     key={sibling.id}
-                    to={`/camper/${sibling.cm_id}`}
+                    to={keepSeason(`/camper/${sibling.cm_id}`, search)}
                     onClick={handleClose}
                     className="bg-muted/30 hover:bg-muted/50 hover:border-border group flex items-center gap-2.5 rounded-xl border border-transparent p-2.5 transition-all"
                   >
@@ -1369,7 +1371,7 @@ export default function CamperDetailsPanel({
     >
       <div className="flex gap-2">
         <Link
-          to={`/camper/${camper.person_cm_id}`}
+          to={keepSeason(`/camper/${camper.person_cm_id}`, search)}
           target="_blank"
           rel="noopener noreferrer"
           className={`${BUTTON_LOOK.lodgeSecondaryCentered} flex-1`}

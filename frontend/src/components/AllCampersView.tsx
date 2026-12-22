@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { keepSeason } from '../utils/programUrls'
 import { Search, Home, X, Settings } from 'lucide-react'
 import {
   ListPicker,
@@ -13,6 +14,7 @@ import { CampMinderIcon } from './icons'
 import { StatusBadge } from './StatusBadge'
 import { pb } from '../lib/pocketbase'
 import { useYear } from '../hooks/useCurrentYear'
+import { useSessionFilter } from '../hooks/useSessionFilter'
 import { earliestSessionStart, getDisplayAgeForYear } from '../utils/displayAge'
 import { displayCampMinderAge } from '../utils/age'
 import { getSessionDisplayName, getParentSessionId } from '../utils/sessionDisplay'
@@ -123,12 +125,13 @@ function bunkAreaTone(bunkName: string | undefined): ChipTone | undefined {
 }
 
 export default function AllCampersView() {
+  const { search } = useLocation()
   const currentYear = useYear()
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [searchTerm, setSearchTerm] = useState('')
-  const [filterSession, setFilterSession] = useState<string>(FILTER_ALL)
   const [filterSex, setFilterSex] = useState<'all' | 'M' | 'F'>('all')
-  const [filterBunk, setFilterBunk] = useState<string>('all')
+  // A cabin has its own record each season, so the pick keeps its name to find it in another one.
+  const [bunkPick, setBunkPick] = useState({ year: 0, id: 'all', name: '' })
   const [isTableVisible, setIsTableVisible] = useState(false)
 
   // Auto-focus search on mount
@@ -156,7 +159,7 @@ export default function AllCampersView() {
   }, [])
 
   // Fetch all valid sessions (summer camp types + teen programs for window-gated teen picker)
-  const { data: allSessions = [] } = useQuery({
+  const { data: allSessions = [], isPending: sessionsPending } = useQuery({
     queryKey: ['all-sessions', currentYear],
     queryFn: async () => {
       const sessionTypeFilter = createInclusionFilter('session_type', [
@@ -226,7 +229,20 @@ export default function AllCampersView() {
     return filterSummerCampBunks(bunksData.bunks, bunksData.bunkPlans, allSessions)
   }, [bunksData, allSessions])
 
+  const filterBunk =
+    bunkPick.name === '' || bunkPick.year === currentYear
+      ? bunkPick.id
+      : (allBunks.find((b) => b.name === bunkPick.name)?.id ?? 'all')
+  const setFilterBunk = (id: string) => {
+    setBunkPick({ year: currentYear, id, name: allBunks.find((b) => b.id === id)?.name ?? '' })
+  }
+
   const dropdownSessions = useMemo(() => getDropdownSessions(allSessions), [allSessions])
+  const {
+    value: filterSession,
+    setValue: setFilterSession,
+    waitingFor,
+  } = useSessionFilter(currentYear, dropdownSessions, sessionsPending)
   const sessionRelationships = useMemo(
     () => getSessionRelationshipsForCamperView(allSessions),
     [allSessions]
@@ -432,20 +448,21 @@ export default function AllCampersView() {
           <div className="flex items-center gap-2">
             <ListPicker value={filterSession} onChange={setFilterSession}>
               <ListPickerButton face="filter">
-                {filterSession === FILTER_ALL
-                  ? 'All Summer'
-                  : filterSession === FILTER_AT_CAMP
-                    ? 'At Camp'
-                    : filterSession === FILTER_QUESTS
-                      ? 'Quests'
-                      : filterSession === FILTER_TEENS
-                        ? 'Teen Programs'
-                        : (() => {
-                            const session = dropdownSessions.find((s) => s.id === filterSession)
-                            return session
-                              ? getSessionDisplayName(session, allSessions)
-                              : 'Unknown Session'
-                          })()}
+                {waitingFor ??
+                  (filterSession === FILTER_ALL
+                    ? 'All Summer'
+                    : filterSession === FILTER_AT_CAMP
+                      ? 'At Camp'
+                      : filterSession === FILTER_QUESTS
+                        ? 'Quests'
+                        : filterSession === FILTER_TEENS
+                          ? 'Teen Programs'
+                          : (() => {
+                              const session = dropdownSessions.find((s) => s.id === filterSession)
+                              return session
+                                ? getSessionDisplayName(session, allSessions)
+                                : 'Unknown Session'
+                            })())}
               </ListPickerButton>
               <ListPickerOptions className="w-auto min-w-[180px]">
                 {/* Type groupings */}
@@ -582,7 +599,7 @@ export default function AllCampersView() {
         </div>
 
         {/* Results List */}
-        {isLoading ? (
+        {isLoading || waitingFor !== null ? (
           <LoadingBlock variant="campers">Loading campers...</LoadingBlock>
         ) : !isTableVisible ? (
           <div className="flex h-64 items-center justify-center">
@@ -648,7 +665,7 @@ export default function AllCampersView() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
-                            to={`/camper/${camper.person_cm_id}`}
+                            to={keepSeason(`/camper/${camper.person_cm_id}`, search)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="hover:text-forest-700 dark:hover:text-forest-400 truncate text-base font-semibold text-stone-800 transition-colors dark:text-stone-100"
@@ -712,7 +729,7 @@ export default function AllCampersView() {
                       <div className="w-28 flex-shrink-0 text-center">
                         {bunkName ? (
                           <ChipLink
-                            to={`/summer/session/${sessionUrl}/board`}
+                            to={keepSeason(`/summer/session/${sessionUrl}/board`, search)}
                             shape="lg-3x1.5-sm-sb+f+border+duration-150+gap-1.5+hover-shadow-md+transition-all"
                             tone={bunkAreaTone(bunkName)}
                             title="View on bunk board"

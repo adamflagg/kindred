@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { beforeEach, describe, it, vi } from 'vitest'
 
+import { MemoryRouter } from 'react-router'
 import CacheStatus from '../../components/CacheStatus'
 import { AddCoordsPanel } from '../../components/admin/geo/AddCoordsPanel'
 import { CampJourneyTimeline } from '../../components/camper/CampJourneyTimeline'
@@ -209,7 +210,9 @@ describe('state capture: components with props', () => {
       createElement(
         CurrentYearContext.Provider,
         { value: yearCtx },
-        createElement(SiblingsPanel, { siblings: [], isLoading: true, error: null })
+        <MemoryRouter>
+          <SiblingsPanel siblings={[]} isLoading error={null} />
+        </MemoryRouter>
       )
     )
     expectFixture('state', 'siblings-panel-loading', normalisedHtml(container))

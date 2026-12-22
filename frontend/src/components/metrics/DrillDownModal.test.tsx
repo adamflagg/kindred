@@ -26,6 +26,7 @@ vi.mock('../../utils/csvExport', async (importOriginal) => ({
 
 // Wrap component with QueryClient and MemoryRouter for React Query + Link
 vi.mock('react-router', () => ({
+  useLocation: () => ({ search: '' }),
   Link: ({
     children,
     to,

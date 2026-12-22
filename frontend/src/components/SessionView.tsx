@@ -28,6 +28,7 @@ import { resolveYields, hasReviewableDiagnostics } from '../utils/solverDiagnost
 
 import { isValidTab, type ValidTab, sessionNameToUrl } from '../utils/sessionUtils'
 import { keepSeason } from '../utils/programUrls'
+import { SessionMissing } from './SessionMissing'
 import BunkingBoardByArea from './BunkingBoardByArea'
 import RequestReviewPanel from './RequestReviewPanel'
 import CampersView from './CampersView'
@@ -87,8 +88,15 @@ export default function SessionView() {
   }, [canManage, activeTab, sessionId, search, navigate])
 
   // Session hierarchy hook - handles session lookups, sub-sessions, AG sessions
-  const { session, allSessionsForLookup, subSessions, agSessions, showAgArea, selectedSession } =
-    useSessionHierarchy({ sessionId, tabPath: tabPath ?? '' })
+  const {
+    session,
+    allSessionsForLookup,
+    subSessions,
+    agSessions,
+    showAgArea,
+    selectedSession,
+    missing,
+  } = useSessionHierarchy({ sessionId, tabPath: tabPath ?? '' })
 
   // UI state
   // kindred#2538: always-mounted so ui/Modal's 150ms leave can play.
@@ -366,20 +374,9 @@ export default function SessionView() {
     )
   }
 
-  if (allSessionsForLookup.length === 0) {
-    return (
-      <StateLine tone="bare" as="div">
-        Loading sessions...
-      </StateLine>
-    )
-  }
-
-  if (!session) {
-    return (
-      <StateLine tone="bare" as="div">
-        Session not found
-      </StateLine>
-    )
+  // No session, or its record arrives on the next render: never "not found" while it is unknown.
+  if (missing || !session) {
+    return <SessionMissing missing={missing ?? { status: 'loading' }} program="summer" />
   }
 
   const selectedSessionCmId = parseInt(selectedSession ?? '', 10)

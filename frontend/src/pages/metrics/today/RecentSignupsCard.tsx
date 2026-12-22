@@ -5,7 +5,8 @@
  * opens the drill-down at Rows: Enrollments for the same window. The card folds away when it is empty.
  */
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { keepSeason } from '../../../utils/programUrls'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { formatShortDate } from '../../../kit/dates'
 import { KIT_SMALL } from '../../../kit/tokens'
@@ -31,6 +32,7 @@ export function RecentSignupsCard({
   note: number | undefined
   onViewAll: () => void
 }) {
+  const { search } = useLocation()
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   const toggle = (key: string) =>
     setOpen((prev) => {
@@ -67,7 +69,7 @@ export function RecentSignupsCard({
             const more = line.sessions.length - 1
             const name = (
               <Link
-                to={`/camper/${String(line.person_id)}`}
+                to={keepSeason(`/camper/${String(line.person_id)}`, search)}
                 className="text-foreground font-semibold hover:underline"
               >
                 {displayName(line)}

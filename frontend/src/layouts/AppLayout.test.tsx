@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import type { SyncStatusResponse } from '../hooks/useSyncStatusAPI'
 import { queryKeys } from '../utils/queryKeys'
@@ -179,6 +179,24 @@ describe('Program Switcher', () => {
   it('no longer renders a mobile hamburger toggle (#1611)', () => {
     renderAppLayout()
     expect(screen.queryByLabelText('Toggle navigation menu')).toBeNull()
+  })
+
+  it('keeps the season in the address on the logo, Sessions and Campers links and a program switch', () => {
+    const Where = () => <p data-testid="where">{useLocation().pathname + useLocation().search}</p>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/summer/session/2/bunks?year=2025&units=galil']}>
+          <AppLayout />
+          <Where />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const hrefs = screen.getAllByRole('link').map((a) => a.getAttribute('href'))
+    expect(hrefs.filter((h) => h === '/summer/sessions?year=2025')).toHaveLength(2)
+    expect(hrefs).toContain('/campers?year=2025')
+    fireEvent.click(screen.getByText('Summer'))
+    fireEvent.click(screen.getByText('Weekend Housing'))
+    expect(screen.getByTestId('where')).toHaveTextContent('/weekend/sessions?year=2025')
   })
 
   it('renders Switch Programs button in desktop dropdown', () => {

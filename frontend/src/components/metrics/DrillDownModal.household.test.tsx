@@ -30,6 +30,7 @@ vi.mock('../../utils/csvExport', async (importOriginal) => ({
 }))
 
 vi.mock('react-router', () => ({
+  useLocation: () => ({ search: '' }),
   Link: ({
     children,
     to,

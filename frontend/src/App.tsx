@@ -8,6 +8,7 @@ import { CurrentYearProvider } from './contexts/CurrentYearContext'
 import { ScenarioProvider } from './contexts/ScenarioContext'
 import { LockGroupProvider } from './contexts/LockGroupContext'
 import { ProgramProvider } from './contexts/ProgramContext'
+import { SeasonRedirect } from './components/SeasonRedirect'
 import { RootRedirect } from './components/RootRedirect'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { ViewAsPreviewNote } from './components/ViewAsPreviewNote'
@@ -120,7 +121,7 @@ const CamperPopout = lazy(() => import('./pages/CamperPopout'))
 // Redirect helper for parameterized camper routes
 function CamperRedirect() {
   const { camperId } = useParams()
-  return <Navigate to={`/camper/${camperId}`} replace />
+  return <SeasonRedirect to={`/camper/${camperId}`} />
 }
 
 // Smart redirect to first permitted manage tab
@@ -317,7 +318,7 @@ function App() {
 
                           {/* Summer Camp routes - with app layout */}
                           <Route path="/summer" element={<AppLayout />}>
-                            <Route index element={<Navigate to="/summer/sessions" replace />} />
+                            <Route index element={<SeasonRedirect to="/summer/sessions" />} />
                             <Route
                               path="sessions"
                               element={
@@ -349,7 +350,7 @@ function App() {
                               }
                             />
                             {/* Redirects for routes moved to global */}
-                            <Route path="campers" element={<Navigate to="/campers" replace />} />
+                            <Route path="campers" element={<SeasonRedirect to="/campers" />} />
                             <Route path="camper/:camperId" element={<CamperRedirect />} />
                             <Route path="user" element={<Navigate to="/user" replace />} />
                             <Route path="users" element={<Navigate to="/users" replace />} />
@@ -431,7 +432,7 @@ function App() {
                             {/* Redirect /analytics to /analytics/registration */}
                             <Route
                               index
-                              element={<Navigate to="/analytics/registration" replace />}
+                              element={<SeasonRedirect to="/analytics/registration" />}
                             />
 
                             {/* Camp Analytics layout with nested routes */}
@@ -459,7 +460,7 @@ function App() {
                               {/* Registration section */}
                               <Route
                                 path="registration"
-                                element={<Navigate to="/analytics/registration/overview" replace />}
+                                element={<SeasonRedirect to="/analytics/registration/overview" />}
                               />
                               <Route
                                 path="registration/overview"
@@ -578,7 +579,7 @@ function App() {
                               {/* Redirect old retention sub-routes */}
                               <Route
                                 path="retention/overview"
-                                element={<Navigate to="/analytics/retention" replace />}
+                                element={<SeasonRedirect to="/analytics/retention" />}
                               />
 
                               {/* Trends section */}
@@ -730,7 +731,7 @@ function App() {
 
                           {/* Weekend Housing routes - with app layout */}
                           <Route path="/weekend" element={<AppLayout />}>
-                            <Route index element={<Navigate to="/weekend/sessions" replace />} />
+                            <Route index element={<SeasonRedirect to="/weekend/sessions" />} />
                             <Route
                               path="sessions"
                               element={

@@ -2,12 +2,12 @@
  * Utilities for session URL handling
  */
 
-import type { Session } from '../types/app-types'
 import { isMainOrEmbedded, isQuestSession } from './sessionTypePredicates'
 import { isRetired } from './retired'
 
 // Map session names to friendly URL segments
 const SESSION_NAME_TO_URL: Record<string, string> = {
+  'Taste of Camp': 'taste',
   'Taste of Camp 1': 'taste-1',
   'Taste of Camp 2': 'taste-2',
   'Session 1': '1',
@@ -19,10 +19,10 @@ const SESSION_NAME_TO_URL: Record<string, string> = {
   'Session 4': '4',
 }
 
-// Reverse mapping
+// Reverse mapping, plus the long address "Taste of Camp" had through 2025, which must keep opening
 const URL_TO_SESSION_NAME: Record<string, string> = Object.entries(SESSION_NAME_TO_URL).reduce(
   (acc, [name, url]) => ({ ...acc, [url]: name }),
-  {}
+  { 'taste-of-camp': 'Taste of Camp' }
 )
 
 export function sessionNameToUrl(sessionName: string): string {
@@ -60,7 +60,16 @@ export function isNumericSessionId(urlSegment: string): boolean {
   return /^\d+$/.test(urlSegment)
 }
 
-export function findSessionByUrlSegment(sessions: Session[], urlSegment: string): Session | null {
+/** Whether a session of this name is at this address (an id is not a name: see isNumericSessionId). */
+export function sessionAnswersTo(sessionName: string, urlSegment: string): boolean {
+  const knownName = urlToSessionName(urlSegment)
+  return knownName ? sessionName === knownName : sessionNameToUrl(sessionName) === urlSegment
+}
+
+export function findSessionByUrlSegment<T extends { cm_id: number; name: string }>(
+  sessions: readonly T[],
+  urlSegment: string
+): T | null {
   // First try to find by known URL mapping
   const knownName = urlToSessionName(urlSegment)
   if (knownName) {

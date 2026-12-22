@@ -25,6 +25,10 @@ const WOMENS = {
   end_date: '2026-10-18 07:00:00.000Z',
 }
 
+// Every address here is this season's own, so no other season is read.
+vi.mock('../../hooks/useSeasonIndex', () => ({
+  useSeasonIndex: () => ({ index: 'loading', error: null, retry: vi.fn() }),
+}))
 vi.mock('../../hooks/useWeekendRoster', () => ({
   useWeekendSessions: () => ({
     data: { year: 2026, sessions: [FAMILY_CAMP_1, WOMENS] },

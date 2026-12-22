@@ -52,7 +52,7 @@ import { invalidateBunkingQueries } from '../utils/queryInvalidation'
 import { queryKeys } from '../utils/queryKeys'
 import { type Program, useProgram } from '../contexts/ProgramContext'
 import { canOpenProgram } from '../config/programAccess'
-import { getProgramFromPath, getProgramHomeUrl } from '../utils/programUrls'
+import { getProgramFromPath, getProgramHomeUrl, keepSeason } from '../utils/programUrls'
 import { pb } from '../lib/pocketbase'
 import { StaffGuideMenuItem } from '../help/StaffGuideMenuItem'
 import { VersionMenuRow } from '../components/VersionInfo'
@@ -267,7 +267,7 @@ export const AppLayout = () => {
   const handleProgramSwitch = (program: Program) => {
     setProgram(program)
     setIsProgramMenuOpen(false)
-    void navigate(getProgramHomeUrl(program))
+    void navigate(keepSeason(getProgramHomeUrl(program), location.search))
   }
 
   /**
@@ -335,15 +335,16 @@ export const AppLayout = () => {
             <>
               {/* Logo with subtle white outline for visibility on dark nav */}
               <Link
-                to={
+                to={keepSeason(
                   activeProgram === 'aid'
                     ? '/aid'
                     : activeProgram === 'analytics'
                       ? '/analytics'
                       : activeProgram === 'weekend'
                         ? '/weekend/'
-                        : '/summer/sessions'
-                }
+                        : '/summer/sessions',
+                  location.search
+                )}
                 className="flex flex-shrink-0 items-center"
               >
                 <BrandedLogo
@@ -409,19 +410,28 @@ export const AppLayout = () => {
               {/* Desktop navigation */}
               <NavLinkRow>
                 {activeProgram === 'summer' && (
-                  <NavLinkItem to="/summer/sessions" active={isActiveRoute('/session')}>
+                  <NavLinkItem
+                    to={keepSeason('/summer/sessions', location.search)}
+                    active={isActiveRoute('/session')}
+                  >
                     Sessions
                   </NavLinkItem>
                 )}
                 {activeProgram === 'analytics' && (
-                  <NavLinkItem to="/analytics" active={isActiveRoute('/analytics')}>
+                  <NavLinkItem
+                    to={keepSeason('/analytics', location.search)}
+                    active={isActiveRoute('/analytics')}
+                  >
                     Dashboard
                   </NavLinkItem>
                 )}
                 {activeProgram === 'aid' ? (
                   <AidNavLinks />
                 ) : (
-                  <NavLinkItem to="/campers" active={isActiveRoute('/camper')}>
+                  <NavLinkItem
+                    to={keepSeason('/campers', location.search)}
+                    active={isActiveRoute('/camper')}
+                  >
                     Campers
                   </NavLinkItem>
                 )}

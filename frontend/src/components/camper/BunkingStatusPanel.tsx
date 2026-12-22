@@ -2,7 +2,8 @@
  * Panel showing bunking status, assignments, and request satisfaction
  */
 import { useMemo } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { keepSeason } from '../../utils/programUrls'
 import { Heart, Home, Clock, CheckCircle } from 'lucide-react'
 import { sessionNameToUrl } from '../../utils/sessionUtils'
 import { partitionRequestsBySource } from '../../utils/partitionRequestsBySource'
@@ -84,6 +85,7 @@ export function BunkingStatusPanel({
   getRequestSatisfaction,
   camperSatisfaction,
 }: BunkingStatusPanelProps) {
+  const { search } = useLocation()
   // The per-camper list must agree with the summary above — both filter to
   // status === 'resolved' so pending and declined rows don't render with
   // status-colored dots. `personRequests` covers non-age_preference resolved
@@ -233,7 +235,10 @@ export function BunkingStatusPanel({
                 return bunk ? (
                   <Link
                     key={ec.id}
-                    to={`/summer/session/${sessionNameToUrl(sess?.name ?? '')}/board`}
+                    to={keepSeason(
+                      `/summer/session/${sessionNameToUrl(sess?.name ?? '')}/board`,
+                      search
+                    )}
                     className={BUTTON_LOOK.forestTintSm}
                   >
                     <Home className="text-forest-600 dark:text-forest-400 h-3.5 w-3.5" />
@@ -255,7 +260,10 @@ export function BunkingStatusPanel({
               })
             ) : camper.expand?.assigned_bunk ? (
               <Link
-                to={`/summer/session/${sessionNameToUrl(camper.expand.session?.name ?? '')}/board`}
+                to={keepSeason(
+                  `/summer/session/${sessionNameToUrl(camper.expand.session?.name ?? '')}/board`,
+                  search
+                )}
                 className={BUTTON_LOOK.forestTintMd}
               >
                 <Home className="text-forest-600 dark:text-forest-400 h-4 w-4" />

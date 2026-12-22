@@ -431,6 +431,14 @@ describe('JotformPanel — the queue lives on the weekend (kindred#2828 ruling 2
     expect(screen.getByTestId('jotform-requests-link')).toHaveTextContent('1 filing needs a guest')
   })
 
+  it('keeps the season in the address on that link', () => {
+    renderPanel('?year=2026&session=1000002')
+    expect(screen.getByRole('link', { name: /Requests tab/ })).toHaveAttribute(
+      'href',
+      '/weekend/1000002/requests?year=2026'
+    )
+  })
+
   it("counts only the open tab's weekend", () => {
     renderPanel('?session=1000003')
     expect(screen.getByRole('link', { name: /Requests tab/ })).toHaveAttribute(

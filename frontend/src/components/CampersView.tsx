@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { keepSeason } from '../utils/programUrls'
 import { Home, X, Users } from 'lucide-react'
 import {
   ListPicker,
@@ -100,6 +101,7 @@ export default function CampersView({
   campers,
   bunks,
 }: CampersViewProps) {
+  const { search } = useLocation()
   const currentYear = useYear()
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [searchTerm, setSearchTerm] = useState('')
@@ -372,7 +374,7 @@ export default function CampersView({
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
-                            to={`/camper/${camper.person_cm_id}`}
+                            to={keepSeason(`/camper/${camper.person_cm_id}`, search)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="dark:text-foreground hover:text-forest-700 dark:hover:text-forest-400 truncate text-base font-semibold text-stone-800 transition-colors"

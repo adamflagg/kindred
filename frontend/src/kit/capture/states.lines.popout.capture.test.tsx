@@ -16,6 +16,17 @@ const { mockGetFullList, results } = vi.hoisted(() => ({
 vi.mock('../../lib/pocketbase', () => ({
   pb: { collection: vi.fn(() => ({ getFullList: mockGetFullList })) },
 }))
+// A loaded index in which no season used the address.
+vi.mock('../../hooks/useSeasonIndex', () => ({
+  useSeasonIndex: () => ({
+    index: {
+      lineages: { byRef: new Map(), byKey: new Map(), yearsByCmId: new Map() },
+      sessions: [],
+    },
+    error: null,
+    retry: vi.fn(),
+  }),
+}))
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({ hasPermission: () => true, hasAnyPermission: () => true }),
 }))

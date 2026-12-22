@@ -10,11 +10,8 @@ import { pb } from '../../lib/pocketbase'
 import { boardYearSessionsQuery } from './boardYearSessions'
 import { useAuth } from '../../contexts/AuthContext'
 import { useYear } from '../useCurrentYear'
-import {
-  isNumericSessionId,
-  findSessionByUrlSegment,
-  sessionNameToUrl,
-} from '../../utils/sessionUtils'
+import { SUMMER_ADDRESSES } from '../../utils/sessionForSeason'
+import { useSessionForSeason, type MissingSession } from '../useSessionForSeason'
 import { keepSeason } from '../../utils/programUrls'
 import { queryKeys } from '../../utils/queryKeys'
 import type { Session } from '../../types/app-types'
@@ -103,8 +100,8 @@ export function shouldShowAgArea(agSessions: Session[], isViewingMainSession: bo
 }
 
 /**
- * Build the redirect target when normalizing a numeric session id to a friendly
- * URL slug. Preserves the current location.search so deep-linked filter state
+ * Build the redirect target when the URL's session segment is not the season's own address
+ * (a CampMinder id, or a name from another season). Preserves the current location.search so deep-linked filter state
  * (e.g. ?units=galil&bunks=b-9) survives the replace-redirect.
  */
 export function buildFriendlyRedirectTarget(args: {
@@ -117,6 +114,8 @@ export function buildFriendlyRedirectTarget(args: {
   const query = search && search !== '?' ? search : ''
   return `/summer/session/${friendlyUrl}${tail}${query}`
 }
+
+const NO_SESSIONS: Session[] = []
 
 export interface UseSessionHierarchyOptions {
   /** Session ID from URL (can be friendly URL or numeric ID) */
@@ -140,6 +139,8 @@ export interface UseSessionHierarchyResult extends SessionHierarchy {
   showAgArea: boolean
   /** Loading state */
   isLoading: boolean
+  /** Why the address opens no session this season (loading included); null when it opens one. */
+  missing: MissingSession | null
 }
 
 /**
@@ -159,16 +160,31 @@ export function useSessionHierarchy(
 
   // The year's sessions: resolves friendly URLs and feeds the hierarchy lookup below. One read,
   // shared with the bunks and campers queries (see boardYearSessions.ts).
-  const { data: allSessionsForLookup = [], isLoading: sessionsLoading } = useQuery({
+  const {
+    data: yearSessions,
+    isLoading: sessionsLoading,
+    error: sessionsError,
+    refetch: refetchSessions,
+  } = useQuery({
     ...boardYearSessionsQuery(currentYear),
     enabled: !isLoading,
   })
+  const allSessionsForLookup = yearSessions ?? NO_SESSIONS
 
-  // Resolve session from URL (could be friendly URL or numeric ID)
+  // Resolve session from URL: this season's own name or id, else through the session lineage.
+  const {
+    session: opened,
+    rewriteTo,
+    missing,
+  } = useSessionForSeason({
+    segment: sessionId,
+    year: currentYear,
+    sessions: yearSessions,
+    book: SUMMER_ADDRESSES,
+    listFailed: sessionsError && { error: sessionsError, retry: () => void refetchSessions() },
+  })
   const resolvedSession =
-    sessionId && allSessionsForLookup.length > 0
-      ? findSessionByUrlSegment(allSessionsForLookup, sessionId)
-      : null
+    (opened && allSessionsForLookup.find((s) => s.cm_id === opened.cm_id)) ?? null
 
   // Fetch session data
   const { data: session } = useQuery({
@@ -235,28 +251,27 @@ export function useSessionHierarchy(
     }
   }
 
-  // Redirect numeric IDs to friendly URLs. Preserve location.search so
-  // deep-linked filter state (e.g. ?units=...&bunks=...) survives the replace.
+  // Put the season's own address in the URL. Preserve location.search so the season and
+  // deep-linked filter state (e.g. ?units=...&bunks=...) survive the replace.
   useEffect(() => {
-    if (enableRedirects && session && sessionId && isNumericSessionId(sessionId)) {
-      const friendlyUrl = sessionNameToUrl(session.name)
+    if (enableRedirects && rewriteTo !== null) {
       const target = buildFriendlyRedirectTarget({
-        friendlyUrl,
-        tabPath: tabPath ?? '',
+        friendlyUrl: rewriteTo,
+        tabPath: tabPath === undefined || tabPath === '' ? 'bunks' : tabPath,
         search: location.search,
       })
       void navigate(target, { replace: true })
     }
-  }, [enableRedirects, session, sessionId, tabPath, location.search, navigate])
+  }, [enableRedirects, rewriteTo, tabPath, location.search, navigate])
 
   // Redirect to default tab if no tab specified
   useEffect(() => {
-    if (enableRedirects && session && sessionId && !tabPath) {
+    if (enableRedirects && session && sessionId && !tabPath && rewriteTo === null) {
       void navigate(keepSeason(`/summer/session/${sessionId}/bunks`, location.search), {
         replace: true,
       })
     }
-  }, [enableRedirects, session, sessionId, tabPath, location.search, navigate])
+  }, [enableRedirects, session, sessionId, tabPath, rewriteTo, location.search, navigate])
 
   return {
     session: session ?? null,
@@ -271,5 +286,6 @@ export function useSessionHierarchy(
     selectedSession,
     setSelectedSession,
     isLoading: sessionsLoading,
+    missing,
   }
 }

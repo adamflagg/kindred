@@ -13,7 +13,7 @@ process.env['TZ'] = 'UTC'
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { name: 'Test User' } }) }))
 vi.mock('react-router', () => ({
   useNavigate: () => vi.fn(),
-  useLocation: () => ({ pathname: '/session/1000001/bunking' }),
+  useLocation: () => ({ pathname: '/session/1000001/bunking', search: '' }),
   Link: ({ children, ...p }: React.PropsWithChildren<Record<string, unknown>>) => (
     <a {...p}>{children}</a>
   ),
