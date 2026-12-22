@@ -227,7 +227,7 @@ Creates optimized production build in `dist/` directory.
 ```bash
 npm run type-check
 ```
-Runs TypeScript compiler to check for type errors.
+Checks the app and the config files for type errors with native TypeScript 7 (`@typescript/native`). Use this rather than a bare `tsc`: the `typescript` package, kept at 6.x for ESLint, ships a `tsc` too.
 
 ### Run Tests
 ```bash

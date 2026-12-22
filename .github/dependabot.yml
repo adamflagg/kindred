@@ -183,6 +183,15 @@ updates:
         patterns:
           - "typescript-eslint"
           - "@typescript-eslint/*"
+    # `typescript` stays on 6.x for typescript-eslint, whose peer range is
+    # `<6.1.0`, so a major bump fails `npm ci` with ERESOLVE and can never merge
+    # (#3613). Type-checking runs on 7.x through the `@typescript/native` alias
+    # (#3386). Dependabot skips `npm:` aliases, so it never bumps that one, with
+    # or without this rule: raise it by hand.
+    # Lift this when typescript-eslint's `typescript` peer admits 7.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     cooldown:
       default-days: 3
     open-pull-requests-limit: 5

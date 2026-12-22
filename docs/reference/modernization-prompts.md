@@ -78,7 +78,7 @@ Commands per language:
 | Go | `grep -E '^(go|toolchain) ' go.mod` | `go version` | go.dev/doc/devel/release |
 | Python | `grep requires-python pyproject.toml` + `cat .python-version` | `python --version` | python.org/downloads |
 | Node | `jq .engines package.json` + `cat .nvmrc` | `node -v` | nodejs.org |
-| TypeScript | `cd frontend && jq .compilerOptions.target tsconfig.json` | `cd frontend && npx tsc -v` | typescriptlang.org |
+| TypeScript | `cd frontend && jq .compilerOptions.target tsconfig.json` | `cd frontend && node node_modules/@typescript/native/bin/tsc -v` | typescriptlang.org |
 
 If toolchain < latest, decide explicitly whether bumping is in scope. If toolchain > installed, flag the dev-env drift separately.
 
