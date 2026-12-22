@@ -38,7 +38,7 @@ function tier(count: number, flag: boolean) {
     tier_label: 'Priority Registration',
     date: '2025-11-12',
     window_start: '2025-11-12T09:00:00-08:00',
-    window_end: '2025-11-14T09:00:00-08:00',
+    window_end: '2025-11-13T09:00:00-08:00',
     categories: [
       { category: 'at_camp' as const, label: 'At Camp', count },
       { category: 'quest' as const, label: 'Quest', count: 3 },
@@ -46,7 +46,7 @@ function tier(count: number, flag: boolean) {
     ],
     total: { count: count + 7 },
     approximate: false,
-    opening_day: flag,
+    pending: flag,
   }
 }
 

@@ -138,6 +138,7 @@ def format_week_date_range(anchor: date, week_num: int) -> str:
 # Decision 45 (owner, 2026-10-14): the priority day is the priority date plus the
 # next day. In 2023 and 2025 CampMinder dated most opening-day sign-ups the
 # following day (a next-day batch), so a single-date match undercounts the day.
+# The same-point compares read this; Day 1 counts by the clock instead (day1_window).
 PRIORITY_DAY_DAYS = 2
 
 
@@ -185,16 +186,12 @@ def same_point_offset(day_offset: int, phase_offsets: tuple[int, ...] = (0,)) ->
 
 
 def day1_window(tier_date: date) -> tuple[datetime, datetime]:
-    """Return the two-camp-day window (9am PT to 9am PT) for a registration tier opening.
+    """The first 24 hours of a registration tier: 9am PT on its opening date to 9am PT the next day.
 
-    Used by Day 1 page to report the registration window boundaries.
-    Actual counting uses date-level matching against effective_date.
-
-    The window spans 9am Pacific on tier_date to 9am Pacific PRIORITY_DAY_DAYS
-    calendar days later (decision 45: the opening day plus the next day). Across a
-    DST transition this may be 47 or 49 UTC hours.
+    Day 1's own rule (owner, 2026-12-22), and not the same-point ``PRIORITY_DAY_DAYS``, which
+    works on dates alone. Across a DST transition it is 23 or 25 UTC hours.
     """
-    end_day = tier_date + timedelta(days=PRIORITY_DAY_DAYS)
+    end_day = tier_date + timedelta(days=1)
     start = datetime(tier_date.year, tier_date.month, tier_date.day, CAMP_DAY_START_HOUR, 0, tzinfo=CAMP_TZ)
     end = datetime(end_day.year, end_day.month, end_day.day, CAMP_DAY_START_HOUR, 0, tzinfo=CAMP_TZ)
     return (start, end)

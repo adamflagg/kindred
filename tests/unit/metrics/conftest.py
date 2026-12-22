@@ -138,6 +138,15 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             name TEXT
         );
 
+        CREATE TABLE person_custom_values (
+            id TEXT PRIMARY KEY,
+            field_definition TEXT,
+            person TEXT,
+            year INTEGER NOT NULL,
+            value TEXT,
+            last_updated TEXT DEFAULT ''
+        );
+
         CREATE TABLE household_custom_values (
             id TEXT PRIMARY KEY,
             field_definition TEXT,
@@ -434,6 +443,7 @@ def _add_retired_columns(conn: sqlite3.Connection) -> None:
     conn.execute("ALTER TABLE persons ADD COLUMN retired_at TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE camp_sessions ADD COLUMN retired_at TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE attendees ADD COLUMN retired_at TEXT NOT NULL DEFAULT ''")
+    conn.execute("ALTER TABLE attendees ADD COLUMN created TEXT NOT NULL DEFAULT ''")
     conn.commit()
 
 

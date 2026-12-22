@@ -459,7 +459,7 @@ describe('TierHeroCard', () => {
     tone: 'blue' as const,
     title: 'Early Registration',
     date: 'Dec 1',
-    chip: 'First 2 days',
+    chip: 'First 24 hours',
     figure: '42',
     breakdown: [{ label: 'At Camp', value: '30' }],
   }
@@ -472,7 +472,7 @@ describe('TierHeroCard', () => {
     expect(screen.getByText('Early Registration').className).toBe('text-lg font-bold')
     expect(screen.getByText('Dec 1').className).toBe('text-sm text-blue-200')
     // A kit Chip joins shape then tone, so its tokens compare as a set.
-    expect(tokens(screen.getByText('First 2 days').className)).toEqual(
+    expect(tokens(screen.getByText('First 24 hours').className)).toEqual(
       tokens('rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium')
     )
     expect(screen.getByText('42').className).toBe('text-4xl font-bold tabular-nums')

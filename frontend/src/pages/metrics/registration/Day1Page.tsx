@@ -1,14 +1,14 @@
 /**
- * Day1Page - First-two-day registration analysis per tier opening.
+ * Day1Page - First-24-hour registration analysis per tier opening.
  *
- * Each phase counts its opening date and the next day (decision 45): in 2023
- * and 2025 CampMinder dated most opening-day sign-ups the following day. A
- * numbered note under the table says so.
+ * Each phase counts the sign-ups from its opening date until 9am the next morning
+ * (owner, 2026-12-22), by when the family signed up. A numbered note under the
+ * table says so.
  *
  * Honors the shared metrics session picker (like every other registration
  * page): the picker's session_types, single session and duration flow into the
  * Day 1 query, so "All Summer" includes teens, "Teens" scopes to SCIT/TLI, and a
- * single session shows its own first-two-day sign-ups against the matching
+ * single session shows its own first-24-hour sign-ups against the matching
  * session in prior years (renames matched server-side).
  *
  * Shows:
@@ -19,10 +19,10 @@
  * - Delta indicators vs prior year
  * - Approximate count indicators when data is reconstructed
  *
- * On a phase's opening date (day 0 only) this year holds just that day until the
- * next morning's sync, against prior years' full two days (ruling 4). The server
- * flags that tier (`opening_day`); its hero delta reads "updates tomorrow" and so
- * does this year's column header for it in the table. The counts so far stay.
+ * On a phase's opening date and the day after, this year's sign-ups are still coming
+ * in or waiting for the office's approval, against prior years' full 24 hours (ruling
+ * 4). The server flags that tier (`pending`); its hero delta reads "updates tomorrow"
+ * and so does this year's column header for it in the table. The counts so far stay.
  */
 
 import { formatShortDate } from '../../../kit/dates'
@@ -36,16 +36,15 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useDay1 } from '../../../hooks/useDay1'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { QueryGuard } from '../../../kit/QueryGuard'
-import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
-import {
-  PRIORITY_DAY_NOTE,
-  PRIORITY_DAY_NOTES,
-  PRIORITY_DAY_PENDING,
-  PRIORITY_DAY_PENDING_CLASS,
-} from '../../../utils/priorityDay'
+import { DefinitionNotes, DefRef, type DefinitionNote } from '../../../kit/DefinitionNotes'
+import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../../utils/priorityDay'
 import type { Day1Response, Day1TierData, Day1YearData } from '../../../types/day1'
 
 const LOOK = TABLE_LOOK.yearGrid
+
+const DAY1_NOTE =
+  'Counts sign-ups from the opening day until 9am the next morning, by when the family signed up. A sign-up shows here once the office approves it.'
+const DAY1_NOTES: readonly DefinitionNote[] = [{ n: 1, text: DAY1_NOTE }]
 
 /**
  * Tier display configuration: the hero card's tone (the gradient and accent live in the kit's
@@ -150,10 +149,10 @@ function tierHeroProps(
   if (quest !== null) breakdown.push({ label: 'Quest', value: fmtCount(quest) })
   if (teen !== null) breakdown.push({ label: 'Teens', value: fmtCount(teen) })
 
-  // Delta vs prior year; on the opening day it would read behind (ruling 4)
+  // Delta vs prior year; while sign-ups are still coming in it would read behind (ruling 4)
   let change: ComponentProps<typeof TierHeroCard>['change']
   if (delta.text && priorYear) {
-    change = tier.opening_day
+    change = tier.pending
       ? { kind: 'pending', text: PRIORITY_DAY_PENDING }
       : {
           kind: 'delta',
@@ -170,7 +169,7 @@ function tierHeroProps(
     tone: config.tone,
     title: tier.tier_label,
     date: fmtDate(tier.date),
-    chip: 'First 2 days',
+    chip: 'First 24 hours',
     upcoming: upcoming ? { title: 'Upcoming', note: 'Registration not yet open' } : undefined,
     figure: fmtCount(tier.total.count),
     breakdown,
@@ -304,7 +303,7 @@ function ComparisonTable({ data, currentYear }: ComparisonTableProps) {
                     } ${yi === 0 ? 'border-l' : ''}`}
                   >
                     {year}
-                    {year === currentYear && tierByYear[tl.tier]?.[year]?.opening_day && (
+                    {year === currentYear && tierByYear[tl.tier]?.[year]?.pending && (
                       <span className={`block ${PRIORITY_DAY_PENDING_CLASS}`}>
                         {PRIORITY_DAY_PENDING}
                       </span>
@@ -359,8 +358,8 @@ export default function Day1Page() {
       <div>
         <h2 className="text-lg font-semibold">Day 1 Registration</h2>
         <p className="text-muted-foreground text-sm">
-          First two days of enrollment at each registration phase opening
-          <DefRef n={1} title={PRIORITY_DAY_NOTE} />
+          Sign-ups in the first 24 hours of each registration phase
+          <DefRef n={1} title={DAY1_NOTE} />
         </p>
       </div>
 
@@ -393,7 +392,7 @@ export default function Day1Page() {
               </div>
             )}
 
-            <DefinitionNotes notes={PRIORITY_DAY_NOTES} />
+            <DefinitionNotes notes={DAY1_NOTES} />
           </div>
         )}
       </QueryGuard>

@@ -767,6 +767,14 @@ class TestFetchAttendeesWithDates:
             assert "person" in a.expand
 
     @pytest.mark.asyncio
+    async def test_carries_when_the_sync_first_saw_the_camper(self, sql_db: sqlite3.Connection) -> None:
+        """Day 1 counts a season synced live by it. A mocked repository can't catch a dropped column."""
+        sql_db.execute("UPDATE attendees SET created = '2025-01-15 18:00:03.000Z'")
+        result = await _make_repo(sql_db).fetch_attendees_with_dates(2025)
+        assert result
+        assert {a.created for a in result} == {"2025-01-15 18:00:03.000Z"}
+
+    @pytest.mark.asyncio
     async def test_person_expand_carries_gender_identity(self, sql_db: sqlite3.Connection) -> None:
         """Velocity's gender identity split reads identity off the expanded person (#2898 answer #78). A mocked
         repository can't catch a dropped column, so it is pinned against the real query."""
@@ -782,6 +790,48 @@ class TestFetchAttendeesWithDates:
         for t in transitions:
             assert t.expand["person"].gender_identity_name == "Non-binary"
             assert t.expand["person"].gender_identity_write_in == "x"
+
+
+class TestFetchApplicationTimes:
+    """When each camper's family filled in the registration form (Day 1's clock for an older season)."""
+
+    @pytest.mark.asyncio
+    async def test_the_two_registration_form_fields_by_camper_and_season(self, sql_db: sqlite3.Connection) -> None:
+        sql_db.executemany(
+            "INSERT INTO custom_field_defs VALUES (?,?)",
+            [
+                ("fd_aid", "CA-FinancialAssistanceInterest"),
+                ("fd_gift", "CA-Donation amount"),
+                ("fd_other", "Allergies"),
+            ],
+        )
+        sql_db.executemany(
+            "INSERT INTO person_custom_values (id, field_definition, person, year, value, last_updated)"
+            " VALUES (?,?,?,?,?,?)",
+            [
+                ("v1", "fd_aid", "per_emma", 2025, "No", "2024-11-12T18:05:00.1+00:00"),
+                ("v2", "fd_gift", "per_emma", 2025, "0", "2024-11-12T18:06:00.1+00:00"),
+                ("v3", "fd_other", "per_emma", 2025, "none", "2024-10-01T18:00:00.1+00:00"),
+                ("v4", "fd_aid", "per_liam", 2025, "Yes", ""),
+                ("v5", "fd_aid", "per_emma_24", 2024, "No", "2023-11-07T18:05:00.1+00:00"),
+            ],
+        )
+
+        times = await _make_repo(sql_db).fetch_application_times(2025)
+
+        assert {pid: sorted(stamps) for pid, stamps in times.items()} == {
+            1001: ["2024-11-12T18:05:00.1+00:00", "2024-11-12T18:06:00.1+00:00"]
+        }
+
+    @pytest.mark.asyncio
+    async def test_the_answers_themselves_are_never_read(self, sql_db: sqlite3.Connection) -> None:
+        """One of the two fields is about financial aid: only the time leaves the table."""
+        statements: list[str] = []
+        sql_db.set_trace_callback(statements.append)
+        await _make_repo(sql_db).fetch_application_times(2025)
+        read = [sql for sql in statements if "person_custom_values" in sql]
+        assert read
+        assert all("value" not in sql.replace("person_custom_values", "") for sql in read)
 
 
 class TestExpandedPersonKeepsRowsWithNoPersonsRecord:

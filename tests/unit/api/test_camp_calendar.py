@@ -115,24 +115,24 @@ class TestDay1Window:
     """day1_window computes 9am-9am PT windows for tier opening dates."""
 
     def test_day1_window_basic(self):
-        """Priority reg Nov 12 2025 spans two camp days: 9am Nov 12 to 9am Nov 14 PT.
+        """Priority reg Nov 12 2025 spans 24 hours: 9am Nov 12 to 9am Nov 13 PT (owner, 2026-12-22).
 
-        Decision 45 (owner, 2026-10-14) made Day 1 the first two days; this test pinned
-        a one-day window (end Nov 13) before that ruling.
+        It was two days from decision 45 (2026-10-14) until then.
         """
         start, end = day1_window(date(2025, 11, 12))
         assert start == datetime(2025, 11, 12, 9, 0, tzinfo=CAMP_TZ)
-        assert end == datetime(2025, 11, 14, 9, 0, tzinfo=CAMP_TZ)
+        assert end == datetime(2025, 11, 13, 9, 0, tzinfo=CAMP_TZ)
 
-    def test_day1_window_spans_priority_day_days(self):
+    def test_day1_window_is_not_the_same_point_priority_day(self):
+        """A same-point compare still reads a phase date through the next day; Day 1 no longer shares that rule."""
         start, end = day1_window(date(2025, 11, 12))
-        assert (end.date() - start.date()).days == PRIORITY_DAY_DAYS
+        assert (end.date() - start.date()).days == 1
+        assert PRIORITY_DAY_DAYS == 2
 
     def test_day1_window_dst_boundary(self):
-        """A two-day window across spring-forward is 47 UTC hours.
+        """The window across spring-forward is 23 UTC hours.
 
-        March 8, 2025 9am PST (17:00 UTC) to March 10 9am PDT (16:00 UTC); DST springs
-        at 2am March 9. Was a one-day (23h) window before decision 45.
+        March 8, 2025 9am PST (17:00 UTC) to March 9 9am PDT (16:00 UTC); DST springs at 2am March 9.
         """
         start, end = day1_window(date(2025, 3, 8))
         assert start.tzinfo == CAMP_TZ
@@ -140,14 +140,14 @@ class TestDay1Window:
         start_utc = start.astimezone(ZoneInfo("UTC"))
         end_utc = end.astimezone(ZoneInfo("UTC"))
         diff_hours = (end_utc - start_utc).total_seconds() / 3600
-        assert diff_hours == 47.0
+        assert diff_hours == 23.0
 
     def test_day1_window_dst_fall_back(self):
-        """A two-day window across fall-back is 49 UTC hours (DST ends 2am Nov 2, 2025)."""
+        """The window across fall-back is 25 UTC hours (DST ends 2am Nov 2, 2025)."""
         start, end = day1_window(date(2025, 11, 1))
         diff_hours = (end.astimezone(UTC) - start.astimezone(UTC)).total_seconds() / 3600
-        assert diff_hours == 49.0
-        assert end == datetime(2025, 11, 3, 9, 0, tzinfo=CAMP_TZ)
+        assert diff_hours == 25.0
+        assert end == datetime(2025, 11, 2, 9, 0, tzinfo=CAMP_TZ)
 
     def test_day1_window_november_pst(self):
         """November dates should be PST (UTC-8)."""
