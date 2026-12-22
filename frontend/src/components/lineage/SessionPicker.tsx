@@ -9,15 +9,9 @@ import { MatchHead, MatchRow, MatchSearch } from '../../kit/MatchList'
 import { Modal } from '../../kit/Modal'
 import { KIT_BTN2, KIT_SMALL } from '../../kit/tokens'
 import type { SessionLineageExplorerResponse } from '../../types/api-generated'
-import {
-  nightsText,
-  refOf,
-  sessionById,
-  tabLabel,
-  type EditRequest,
-  type Session,
-} from './lineageIndex'
+import { nightsText, refOf, tabLabel, type EditRequest, type Session } from './lineageIndex'
 import { pickerSections, type PickerRow } from './suggest'
+import { useLiveSession } from './useLiveSession'
 
 export interface SessionPickerProps {
   readonly data: Pick<SessionLineageExplorerResponse, 'sessions' | 'tabs'>
@@ -31,11 +25,7 @@ export interface SessionPickerProps {
 
 export function SessionPicker(props: SessionPickerProps) {
   const { data, id, onClose } = props
-  const session = sessionById(data.sessions, id)
-  const gone = session === undefined
-  useEffect(() => {
-    if (gone) onClose()
-  }, [gone, onClose])
+  const session = useLiveSession(data.sessions, id, onClose)
   return session ? <Picker key={id} {...props} session={session} /> : null
 }
 

@@ -1,27 +1,11 @@
 import { CornerDownRight } from 'lucide-react'
 import { PairCard, type PairCardTone } from '../../kit/PairedCards'
-import { StatusPill } from '../../kit/Pills'
-import type { PillTone } from '../../kit/kitStyles'
 import { formatShortDate } from '../../kit/dates'
 import { riderWords } from './bookWords'
 import { CardActions, type CardActionProps } from './CardActions'
-import { cardChips, type ChipKind } from './cardFacts'
+import { cardChips } from './cardFacts'
 import { isDue, isMarker, isUnlinked, needsCheck, nightsText, type Session } from './lineageIndex'
-
-/** Null: plain grey words, not a chip. */
-const CHIP_TONE: Readonly<Record<ChipKind, PillTone | null>> = {
-  marker: 'muted',
-  new: 'ok',
-  notsame: 'line',
-  merge: 'purple',
-  split: 'purple',
-  was: null,
-  check: 'amber',
-  gap: 'line',
-  len: 'muted',
-  late: 'sky',
-  end: null,
-}
+import { SessionChips } from './SessionChips'
 
 function toneOf(s: Session): PairCardTone {
   if (isMarker(s)) return 'quiet'
@@ -67,18 +51,7 @@ export function SessionCard({
           {s.start_date && (
             <span className="mr-0.5 whitespace-nowrap">{formatShortDate(s.start_date)}</span>
           )}
-          {cardChips(s, all, { left }).map(({ kind, text }) => {
-            const tone = CHIP_TONE[kind]
-            return tone ? (
-              <StatusPill key={kind} tone={tone} title={text}>
-                {text}
-              </StatusPill>
-            ) : (
-              <span key={kind} className="max-w-full truncate" title={text}>
-                {text}
-              </span>
-            )
-          })}
+          <SessionChips chips={cardChips(s, all, { left })} />
         </>
       }
       note={
