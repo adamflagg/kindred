@@ -28,6 +28,7 @@ from bunking.pocketbase_batch import (
     BatchResult,
     BatchTransportError,
     if_match,
+    refused_as_not_unique,
     send_batch,
 )
 
@@ -243,12 +244,47 @@ def test_a_failing_sub_request_is_named_with_its_reason() -> None:
     assert err.status == 400
     assert err.message == "Failed to create record."
     assert err.field_errors == {"entity": "Cannot be blank."}
+    assert err.field_codes == {"entity": "validation_required"}
     text = str(err)
     assert "request 2 of 3" in text
     assert "POST /api/collections/aid_change_log/records" in text
     assert "entity: Cannot be blank." in text
     assert "nothing was committed" in text
     assert isinstance(err, BatchError)
+
+
+def _refused_with(data: dict[str, Any]) -> BatchRequestFailedError:
+    body = _sub_failure(0, {"data": data, "message": "Failed to create record.", "status": 400})
+    request = BatchRequest.create("aid_decisions", {"year": 2031})
+    with pytest.raises(BatchRequestFailedError) as caught:
+        send_batch(FakePocketBase(lambda _: httpx.Response(400, json=body)), [request])  # type: ignore[arg-type]
+    return caught.value
+
+
+@pytest.mark.parametrize("message", ["Value must be unique.", "That value is taken."])
+def test_a_unique_index_clash_is_known_by_its_code_not_its_wording(message: str) -> None:
+    """The shape PocketBase v0.40.6 answers (core/validators/db.go); TestAUniqueClashIsNamedByItsCode in
+    pocketbase/aidguard pins it against the real server code."""
+    clash = {"code": "validation_not_unique", "message": message}
+    assert refused_as_not_unique(_refused_with({"year": clash, "version": clash}))
+    # One clashing field is enough, as it was when the text was searched.
+    assert refused_as_not_unique(
+        _refused_with({"name": {"code": "validation_required", "message": "x"}, "year": clash})
+    )
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {},
+        {"name": {"code": "validation_required", "message": "Cannot be blank."}},
+        {"name": {"code": "validation_invalid_value", "message": "Give it a unique name."}},
+        {"name": {"message": "Value must be unique."}},  # no code: not PocketBase's own answer
+        {"name": "Value must be unique."},
+    ],
+)
+def test_any_other_refusal_is_not_a_unique_index_clash(data: dict[str, Any]) -> None:
+    assert not refused_as_not_unique(_refused_with(data))
 
 
 def test_a_missing_record_names_the_404() -> None:

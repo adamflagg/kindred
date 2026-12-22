@@ -119,7 +119,7 @@ from bunking.financial_aid.rules.schema import (
 from bunking.financial_aid.rules.season_facts import SeasonFacts, season_fact_fields, with_season_facts
 from bunking.financial_aid.scenarios.describe import CARD_TITLES
 from bunking.logging_config import get_logger
-from bunking.pocketbase_batch import BatchRequestFailedError
+from bunking.pocketbase_batch import BatchRequestFailedError, refused_as_not_unique
 
 logger = get_logger(__name__)
 
@@ -749,9 +749,8 @@ class AidRulesRepository:
         `guards` ride in the same batch (G6): a new version guards the version it supersedes. A write or guard
         whose record changed since it was read fails the whole batch as AidWriteConflictError (commit_aid_writes).
 
-        A unique-index collision on (year, version) arrives from the batch as a 400 whose
-        field errors say "Value must be unique."; the batch helper keeps PocketBase's message
-        but not its code, so the message is what is matched. Anything else about the body was
+        A unique-index collision on (year, version) arrives from the batch as a 400 that
+        `refused_as_not_unique` recognises by PocketBase's error code. Anything else about the body was
         already validated (a real AidRules document, a computed version), so it propagates.
         """
         if self._read_only:
@@ -760,7 +759,7 @@ class AidRulesRepository:
         try:
             return await asyncio.to_thread(commit_aid_writes, self.pb, writes, actor=actor, reason=reason, **extra)
         except BatchRequestFailedError as exc:
-            if exc.status == 400 and any("unique" in message.lower() for message in exc.field_errors.values()):
+            if exc.status == 400 and refused_as_not_unique(exc):
                 first_create = next((w for w in writes if w.action == "create" and w.data is not None), None)
                 if first_create is not None and first_create.data is not None:
                     raise VersionExistsError(

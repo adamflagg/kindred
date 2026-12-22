@@ -29,7 +29,8 @@ you add:
   logged change and its row commit together, and a failed audit write refuses the change.
 
 Only Kindred's service superuser (`POCKETBASE_ADMIN_EMAIL`) and bunking/business collections
-written by non-superusers skip the transaction. Package doc: `pocketbase/audit/audit.go`.
+written by non-superusers skip the transaction. The service impersonating someone is still
+logged, by the sign-in hook. Package doc: `pocketbase/audit/audit.go`.
 
 ## Migrations — read before writing any
 

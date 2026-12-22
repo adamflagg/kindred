@@ -10,7 +10,10 @@ from bunking.pocketbase_batch import BatchRequest, BatchRequestFailedError
 
 
 def _failed(
-    request: BatchRequest | None, status: int, field_errors: dict[str, str] | None = None
+    request: BatchRequest | None,
+    status: int,
+    field_errors: dict[str, str] | None = None,
+    field_codes: dict[str, str] | None = None,
 ) -> BatchRequestFailedError:
     return BatchRequestFailedError(
         index=0,
@@ -19,6 +22,7 @@ def _failed(
         status=status,
         message="refused",
         field_errors=field_errors or {},
+        field_codes=field_codes or {},
         response=None,
     )
 
@@ -34,12 +38,24 @@ def test_an_update_whose_record_someone_removed_first_is_a_race_naming_it() -> N
     )
 
 
-def test_a_create_a_unique_index_refused_is_a_race() -> None:
+_CLASH = {"transaction_cm_id": "validation_not_unique"}
+
+
+@pytest.mark.parametrize("message", ["Value must be unique.", "That value is taken."])
+def test_a_create_a_unique_index_refused_is_a_race(message: str) -> None:
     """A double click, or two staff: the second create of one grantor key, or of one grant line's placement."""
     request = BatchRequest.create("aid_attribution_overrides", {"id": "ovr000000000001", "transaction_cm_id": 9001})
-    conflict = race_conflict(_failed(request, 400, {"transaction_cm_id": "Value must be unique."}))
+    conflict = race_conflict(_failed(request, 400, {"transaction_cm_id": message}, _CLASH))
     assert conflict is not None
     assert (conflict.collection, conflict.record_id) == ("aid_attribution_overrides", "")
+
+
+def test_an_update_a_unique_index_refused_is_not_a_race() -> None:
+    """Renaming a record onto a key another one holds: reloading would not help, so it stays a refusal."""
+    request = BatchRequest.update("aid_grantors", "gra000000000001", {"key": "regional"})
+    assert (
+        race_conflict(_failed(request, 400, {"key": "Value must be unique."}, {"key": "validation_not_unique"})) is None
+    )
 
 
 @pytest.mark.parametrize(

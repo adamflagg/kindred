@@ -347,6 +347,7 @@ async def test_a_season_someone_else_created_first_is_a_conflict(spy: AidCommitS
             status=400,
             message="Failed to create record.",
             field_errors={"fund_key": "Value must be unique."},
+            field_codes={"fund_key": "validation_not_unique"},
             response=None,
         )
 

@@ -18,7 +18,7 @@ from api.services.pb_read import pb_read
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, commit_aid_writes
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.reports.history import ATS, VIEWS, ReportedFigure
-from bunking.pocketbase_batch import BatchRequestFailedError
+from bunking.pocketbase_batch import BatchRequestFailedError, refused_as_not_unique
 
 PAGE_SIZE: Final = 1000
 
@@ -100,7 +100,7 @@ class ReportsRepository:
         try:
             return await asyncio.to_thread(commit_aid_writes, self.pb, writes, actor=actor, reason=reason)
         except BatchRequestFailedError as exc:
-            if exc.status == 400 and any("unique" in message.lower() for message in exc.field_errors.values()):
+            if exc.status == 400 and refused_as_not_unique(exc):
                 raise ReportedFigureTakenError(
                     "Someone stored the same figure at the same moment: load again."
                 ) from exc

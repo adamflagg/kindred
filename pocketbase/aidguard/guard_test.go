@@ -378,3 +378,33 @@ func TestAPlainSaveOverlappingABatchStillMovesTheRevisionOnTwice(t *testing.T) {
 			"the plain save read its revision outside its write's transaction", revision)
 	}
 }
+
+// TestAUniqueClashIsNamedByItsCode pins what bunking/pocketbase_batch.py's
+// refused_as_not_unique reads: a create refused by a unique index names each
+// clashing field with the code validation_not_unique, inside the batch's own
+// error. A PocketBase upgrade that renames the code fails here, not as a 500
+// in front of staff.
+func TestAUniqueClashIsNamedByItsCode(t *testing.T) {
+	headers := map[string]string{}
+	scenario := tests.ApiScenario{
+		Name:   "a second row with the same unique values",
+		Method: http.MethodPost, URL: "/api/batch",
+		Body: batch(`{"method":"POST","url":"/api/collections/aid_rules/records","body":{"version":1}}`),
+		TestAppFactory: func(t testing.TB) *tests.TestApp {
+			app := newGuardApp(t, headers)
+			rules, err := app.FindCollectionByNameOrId("aid_rules")
+			if err != nil {
+				t.Fatalf("find aid_rules: %v", err)
+			}
+			rules.AddIndex("idx_aid_rules_version", true, "version", "")
+			mustSave(t, app, rules)
+			return app
+		},
+		Headers: headers, ExpectedStatus: 400,
+		ExpectedContent: []string{
+			`"requests":{"0":{"code":"batch_request_failed"`,
+			`"data":{"version":{"code":"validation_not_unique","message":"Value must be unique."}}`,
+		},
+	}
+	scenario.Test(t)
+}

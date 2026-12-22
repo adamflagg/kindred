@@ -560,7 +560,8 @@ async def test_a_new_staff_link_that_fails_for_another_reason_is_not_dressed_as_
 
 
 @pytest.mark.asyncio
-async def test_a_new_staff_link_whose_row_the_sync_just_created_is_a_conflict_not_a_500() -> None:
+@pytest.mark.parametrize("message", ["Value must be unique.", "That value is taken."])
+async def test_a_new_staff_link_whose_row_the_sync_just_created_is_a_conflict_not_a_500(message: str) -> None:
     """The mirror of the sweep race: create_link read no row, then the aid_postings sync created the automatic
     one, so the staff create hits the (household, family key, year) unique index. Refused whole, like every
     other G6 conflict: the person reloads and sees the automatic link."""
@@ -573,7 +574,8 @@ async def test_a_new_staff_link_whose_row_the_sync_just_created_is_a_conflict_no
             request=requests[0],
             status=400,
             message="Failed to create record.",
-            field_errors={"household_cm_id": "Value must be unique."},
+            field_errors={"household_cm_id": message},
+            field_codes={"household_cm_id": "validation_not_unique"},
             response=None,
         )
 
