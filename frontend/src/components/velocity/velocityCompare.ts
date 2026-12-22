@@ -57,6 +57,26 @@ export function priorSameWeek(
   return isLatest ? (priorAtCurrentPoint ?? wholeWeek) : wholeWeek
 }
 
+/**
+ * The prior year's weeks with the latest row's stopped at the same registration day as the cards, its change included:
+ * the week may still be running, and a whole week beside part of one reads as a gap that is not there.
+ */
+export function priorWeeksToDate(
+  weeks: readonly WeeklyDataPoint[],
+  priorWeekMap: Map<number, WeeklyDataPoint>,
+  priorAtCurrentPoint: number | null | undefined
+): Map<number, WeeklyDataPoint> {
+  const latest = weeks.at(-1)?.week_number
+  const whole = latest == null ? undefined : priorWeekMap.get(latest)
+  if (whole == null || priorAtCurrentPoint == null) return priorWeekMap
+  const before = priorWeekMap.get(whole.week_number - 1)?.enrolled ?? 0
+  return new Map(priorWeekMap).set(whole.week_number, {
+    ...whole,
+    enrolled: priorAtCurrentPoint,
+    delta: priorAtCurrentPoint - before,
+  })
+}
+
 /** The 1-based week a day offset falls in, matching the weekly charts' x-axis. */
 export function todayWeekNumber(todayDayOffset: number): number {
   return Math.floor(todayDayOffset / 7) + 1

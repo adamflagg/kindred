@@ -43,20 +43,13 @@ import {
   VelocityControls,
   SessionBreakdownTable,
   WeeklyDeltaTable,
+  priorWeeksToDate,
   vsPriorSamePoint,
   todayWeekNumber,
   buildLegendLabels,
 } from '../../../components/velocity'
 import type { WeeklyDataPoint } from '../../../types/velocity'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../../kit/DefinitionNotes'
-import {
-  PRIORITY_DAY_NOTE,
-  PRIORITY_DAY_NOTES,
-  PRIORITY_DAY_PENDING,
-  PRIORITY_DAY_PENDING_CLASS,
-  isPriorityDayOffset,
-  readsThroughNextDay,
-} from '../../../utils/priorityDay'
 import { PHASE_COLORS } from './phaseColors'
 import {
   CHART_GRID,
@@ -217,20 +210,14 @@ export default function CancellationVelocityPage() {
   // Headers name the comparison year (#3209 row 20)
   const priorLabel = summaryCards?.priorYear != null ? String(summaryCards.priorYear) : null
   const todayDayOffset = data.today_day_offset ?? null
-  // On a priority, early or open date the prior year is read through the next day (decision 45): say so.
-  const priorityDayMark = readsThroughNextDay(data.current_day_offset, data.prior_day_offset) ? (
-    <DefRef n={1} title={PRIORITY_DAY_NOTE} />
-  ) : null
-  const priorityDayNotes = summaryCards && hasPriorYear && priorityDayMark ? PRIORITY_DAY_NOTES : []
   // Ruling 58: on gender identity, campers with no answer count by the Gender field; say how many (never at 0).
   const genderNoteN =
     controls.splitByGender &&
     genderBasis === 'identity' &&
     fallbackSeasons.some((season) => season.count > 0)
-      ? priorityDayNotes.length + 1
+      ? 1
       : undefined
   const pageNotes: readonly DefinitionNote[] = [
-    ...priorityDayNotes,
     ...(genderNoteN !== undefined ? [genderNote(genderNoteN, fallbackSeasons)] : []),
   ]
   // On the Gender field, a camper with no boy/girl answer is in the total only. The server counts them per season
@@ -238,8 +225,6 @@ export default function CancellationVelocityPage() {
   const historyGap = controls.splitByGender
     ? historyGapNotes(data.gender_history_gaps, pageNotes.length + 1, currentYear)
     : []
-  // Ruling 9: only the priority date itself waits a day for this year's data.
-  const deltaPending = isPriorityDayOffset(data.current_day_offset)
   const todayLine = (x: number) => (
     <ReferenceLine
       x={x}
@@ -338,14 +323,11 @@ export default function CancellationVelocityPage() {
           } satisfies SessionColumnDef,
           {
             header: priorLabel ? `vs ${priorLabel}` : 'vs Prior',
-            // A pending cell reads "updates tomorrow": blank in the CSV, and it sorts with the blanks.
             value: (session, priorSession) =>
-              deltaPending
-                ? null
-                : (vsPriorSamePoint(
-                    session.weekly.at(-1)?.enrolled,
-                    priorSession?.enrolled_at_current_week
-                  ) ?? null),
+              vsPriorSamePoint(
+                session.weekly.at(-1)?.enrolled,
+                priorSession?.enrolled_at_current_week
+              ),
             accessor: (session, priorSession) => {
               // A session the comparison year has no match for is new, not missing data. A year
               // with no records has no sessions to match, so its rows read '—' (ruling 6).
@@ -366,9 +348,6 @@ export default function CancellationVelocityPage() {
                 session.weekly.at(-1)?.enrolled,
                 priorSession?.enrolled_at_current_week
               )
-              if (deltaPending && vsPrior != null) {
-                return <span className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</span>
-              }
               return (
                 <span className={invertedDeltaColorClass(vsPrior)}>
                   {vsPrior != null ? formatSignedCount(vsPrior) : '—'}
@@ -386,6 +365,15 @@ export default function CancellationVelocityPage() {
       className: 'text-right',
     },
   ]
+
+  // The week still running reads last year at the same registration day as the cards
+  const priorWeekMap =
+    chartData.priorWeekMap &&
+    priorWeeksToDate(
+      data.combined.weekly,
+      chartData.priorWeekMap,
+      data.prior_years.find((py) => py.year === comparisonYear)?.at_current_point
+    )
 
   // Column definitions for weekly delta table (cancellation-specific: simpler columns)
   const deltaColumns: DeltaColumnDef[] = [
@@ -405,7 +393,7 @@ export default function CancellationVelocityPage() {
       ),
       className: 'text-right',
     },
-    ...(hasPriorYear && chartData.priorWeekMap
+    ...(hasPriorYear && priorWeekMap
       ? [
           {
             header: priorLabel ?? 'Prior Year',
@@ -474,7 +462,6 @@ export default function CancellationVelocityPage() {
               label={
                 <>
                   {summaryCards.priorYear} at Wk {summaryCards.currentWeekNumber}
-                  {priorityDayMark}
                 </>
               }
               value={formatCount(summaryCards.priorAtWeek)}
@@ -483,15 +470,7 @@ export default function CancellationVelocityPage() {
               variant="compact"
               label={<>vs {summaryCards.priorYear}</>}
               valueInk={invertedDeltaColorClass(summaryCards.delta)}
-              value={
-                deltaPending && summaryCards.delta != null ? (
-                  <span className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</span>
-                ) : summaryCards.delta != null ? (
-                  formatSignedCount(summaryCards.delta)
-                ) : (
-                  '—'
-                )
-              }
+              value={summaryCards.delta != null ? formatSignedCount(summaryCards.delta) : '—'}
             />
             <StatTile
               variant="compact"
@@ -1048,7 +1027,7 @@ export default function CancellationVelocityPage() {
           </div>
           <WeeklyDeltaTable
             weeks={data.combined.weekly}
-            priorWeekMap={chartData.priorWeekMap}
+            priorWeekMap={priorWeekMap}
             columns={deltaColumns}
             exportFile={csvFilename(currentYear, 'Trends cancellation velocity weekly')}
           />

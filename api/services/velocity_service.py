@@ -689,8 +689,9 @@ class VelocityService:
 
         # Ruling 10: "today" is the camp date (9am PT boundary), as Forecast reads it, not the UTC date.
         ref_today = today or get_camp_today()
-        # Ruling 11: the early and open dates of THIS season read the prior year through its next day too.
-        phase_offsets = phase_clamp_offsets(reg_dates)
+        # Ruling 11: the early and open dates of THIS season read the prior year through its next day too, because
+        # its sign-ups were dated late. A cancellation has its own day, so it compares day with day (2026-12-22).
+        phase_offsets = () if metric == "cancellation" else phase_clamp_offsets(reg_dates)
         ctx = SeasonContext(year=year, season_start=season_start_dt, season_end=season_end_dt, today=ref_today)
 
         # Pre-fetch snapshots once for enrollment metric (avoids duplicate fetch

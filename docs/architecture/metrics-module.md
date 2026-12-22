@@ -167,6 +167,9 @@ same-point compares do not use this: they read a prior year by date, through the
 Pacific day they cancelled, from their own record (`_read_cancellations`). The line ends today, or on the
 season's last chart day. A cancellation from before registration opened counts on the first day; one dated
 after the last chart day is not on the line, so a season's final can be lower than Velocity's Cancelled.
+A prior year is compared day with day, on the priority, early and open dates too: the next-day read
+(`PRIORITY_DAY_DAYS`) is for sign-ups, which CampMinder dated late. The week still running stops the prior
+year at that same day (`priorWeeksToDate`).
 
 ## Week 0 (Pre-Registration Enrollment)
 

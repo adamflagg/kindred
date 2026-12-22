@@ -6,6 +6,7 @@ import {
   buildLegendLabels,
   sessionPriorOf,
   priorSameWeek,
+  priorWeeksToDate,
 } from './velocityCompare'
 import { buildPriorSessionMap } from '../../hooks/mergePriorSummaries'
 import type { PriorYearSessionSummary, VelocityCurve, WeeklyDataPoint } from '../../types/velocity'
@@ -152,5 +153,40 @@ describe('priorSameWeek', () => {
 
   it('is null for a week the prior year does not have', () => {
     expect(priorSameWeek(wk(3, 5), weeks, prior, 110)).toBeNull()
+  })
+})
+
+describe('priorWeeksToDate', () => {
+  const wk = (week_number: number, enrolled: number, delta: number) =>
+    ({ week_number, enrolled, delta }) as unknown as WeeklyDataPoint
+  const prior = new Map([
+    [1, wk(1, 10, 10)],
+    [2, wk(2, 18, 8)],
+    [3, wk(3, 25, 7)],
+  ])
+  const weeks = [wk(1, 30, 30), wk(2, 42, 12)]
+
+  it('stops the latest week at the same day, its change too, and leaves the other weeks whole', () => {
+    const toDate = priorWeeksToDate(weeks, prior, 12)
+    expect([...toDate.values()].map((w) => [w.enrolled, w.delta])).toEqual([
+      [10, 10],
+      [12, 2],
+      [25, 7],
+    ])
+  })
+
+  it('counts the change in the first week from zero', () => {
+    expect(priorWeeksToDate(weeks.slice(0, 1), prior, 4).get(1)).toMatchObject({
+      enrolled: 4,
+      delta: 4,
+    })
+  })
+
+  it('leaves every week whole when there is no same-day figure', () => {
+    expect(priorWeeksToDate(weeks, prior, null)).toBe(prior)
+  })
+
+  it('adds no week the prior year does not have', () => {
+    expect(priorWeeksToDate([wk(9, 50, 1)], prior, 12)).toBe(prior)
   })
 })

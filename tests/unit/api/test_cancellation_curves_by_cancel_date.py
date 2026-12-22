@@ -4,7 +4,7 @@ CampMinder keeps it on the record (``enrollment_date``, its PostDate) for every 
 snapshots or the status history, which only start in 2026.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -93,6 +93,35 @@ async def test_a_prior_season_has_a_full_line_and_a_same_day_figure(repo: Any) -
         s.session_cm_id: (s.enrolled_at_current_week, s.final_enrolled) for s in result.prior_year_session_summaries
     }
     assert by_session == {P1: (1, 1), P2: (1, 2)}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("day", [0, 7, 21])
+async def test_an_opening_date_is_compared_with_the_same_day_not_the_day_after(repo: Any, day: int) -> None:
+    """Sign-ups are read a day further on these dates (CampMinder dated them late); a cancellation has its own day."""
+    opened = {year: date.fromisoformat(anchor) for year, anchor in ANCHOR.items()}
+    repo.fetch_registration_dates = AsyncMock(
+        side_effect=lambda year, **_: {
+            "priority_reg_date": ANCHOR[year],
+            "early_reg_date": (opened[year] + timedelta(days=7)).isoformat(),
+            "open_reg_date": (opened[year] + timedelta(days=21)).isoformat(),
+        }
+    )
+    noon = [f"{opened[PRIOR] + timedelta(days=day + later)} 20:00:00.000Z" for later in (0, 1)]
+    service = _wire(
+        repo,
+        {
+            CURRENT: [_camper(1, S1, f"{opened[CURRENT]} 20:00:00.000Z")],
+            PRIOR: [_camper(11, P1, noon[0], PRIOR), _camper(12, P1, noon[1], PRIOR)],
+        },
+    )
+
+    result = await _get(service, today=opened[CURRENT] + timedelta(days=day), compare_years=[PRIOR])
+
+    assert (result.current_day_offset, result.prior_day_offset) == (day, day)
+    assert result.prior_years[0].at_current_point == 1
+    assert result.prior_year_cancelled_to_date[0].cancelled_at_current_week == 1
+    assert [s.enrolled_at_current_week for s in result.prior_year_session_summaries if s.session_cm_id == P1] == [1]
 
 
 @pytest.mark.asyncio

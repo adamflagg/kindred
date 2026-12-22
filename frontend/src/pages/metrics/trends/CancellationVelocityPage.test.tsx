@@ -134,6 +134,7 @@ const mockChart = {
   dailyChartData: [{ day_offset: 0, date: '2026-01-01' }] as Array<Record<string, unknown>>,
   sortedBySession: [] as VelocityCurve[],
   priorSessionMap: new Map<number, PriorYearSessionSummary>(),
+  priorWeekMap: null as Map<number, WeeklyDataPoint> | null,
 }
 
 vi.mock('../../../hooks/useVelocityChartData', () => ({
@@ -147,7 +148,7 @@ vi.mock('../../../hooks/useVelocityChartData', () => ({
     dailyTickFormatter: () => '',
     dailyZoomMilestones: [],
     priorSessionMap: mockChart.priorSessionMap,
-    priorWeekMap: null,
+    priorWeekMap: mockChart.priorWeekMap,
     comparisonYear: mockChart.comparisonYear,
   }),
 }))
@@ -216,7 +217,7 @@ vi.mock('../../../utils/chartFormatters', () => ({
   priorYearDailyDateLabel: () => null,
 }))
 
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import CancellationVelocityPage from './CancellationVelocityPage'
 
 describe('CancellationVelocityPage cards when the prior year has no matching session', () => {
@@ -435,42 +436,33 @@ describe('CancellationVelocityPage compares with one year at the same point (#32
   })
 })
 
-describe('CancellationVelocityPage priority-day note (decision 45)', () => {
+describe('CancellationVelocityPage on an opening date', () => {
   const NOTE =
     'Counts the opening day and the next day: in 2023 and 2025 CampMinder dated most opening-day sign-ups the following day.'
 
   afterEach(() => {
     mockControls.selectedPriorYears = []
     mockChart.comparisonYear = null
+    mockChart.sortedBySession = []
+    mockChart.priorSessionMap = new Map()
     mockState.data = mockVelocityData
   })
 
-  it('notes the two-day priority day when the same point is the priority date', () => {
-    useComparison({
-      ...comparedData,
-      today_day_offset: 0,
-      current_day_offset: 0,
-      prior_day_offset: 1,
-    })
-    render(<CancellationVelocityPage />)
-    expect(screen.getByText(NOTE)).toBeInTheDocument()
-    const label = screen.getByText(
-      (_, el) => el?.tagName === 'P' && el.textContent === '2025 at Wk 11'
-    )
-    expect(label.querySelector('sup')).toHaveTextContent('1')
-  })
-
-  it('notes it on an early or open date too, without the "updates tomorrow" wait', () => {
-    useComparison({
-      ...comparedData,
-      today_day_offset: 7,
-      current_day_offset: 7,
-      prior_day_offset: 8,
-    })
-    render(<CancellationVelocityPage />)
-    expect(screen.getByText(NOTE)).toBeInTheDocument()
-    expect(cardValue('vs 2025')).not.toBe('updates tomorrow')
-  })
+  it.each([0, 7, 21])(
+    'compares day with day on an opening date (day %i): no note, no wait',
+    (day) => {
+      useComparison({
+        ...comparedData,
+        today_day_offset: day,
+        current_day_offset: day,
+        prior_day_offset: day,
+      })
+      render(<CancellationVelocityPage />)
+      expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
+      expect(screen.queryByText('updates tomorrow')).not.toBeInTheDocument()
+      expect(cardValue('vs 2025')).toMatch(/^[+-]?\d+$/)
+    }
+  )
 
   it('shows no note on any later day', () => {
     useComparison({ ...comparedData, current_day_offset: 20 })
@@ -478,68 +470,51 @@ describe('CancellationVelocityPage priority-day note (decision 45)', () => {
     expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
   })
 
-  describe('on the priority date the delta reads "updates tomorrow" (ruling 9)', () => {
-    afterEach(() => {
-      mockChart.sortedBySession = []
-      mockChart.priorSessionMap = new Map()
+  it('shows the By Session change on the priority date itself', () => {
+    useComparison({
+      ...comparedData,
+      today_day_offset: 0,
+      current_day_offset: 0,
+      prior_day_offset: 0,
     })
+    mockChart.sortedBySession = [byCurve(1, 'Session 1', 9), byCurve(3, 'Session 3', 2)]
+    mockChart.priorSessionMap = new Map([[1, priorSession({ enrolled_at_current_week: 6 })]])
+    render(<CancellationVelocityPage />)
+    const row = screen.getByText('Session 1').closest('tr')!
+    expect(within(row).getByText('+3')).toBeInTheDocument()
+  })
+})
 
-    it('replaces the vs card value and keeps the numbered note', () => {
-      useComparison({
-        ...comparedData,
-        today_day_offset: 0,
-        current_day_offset: 0,
-        prior_day_offset: 1,
-      })
-      render(<CancellationVelocityPage />)
-      expect(cardValue('vs 2025')).toBe('updates tomorrow')
-      expect(cardValue('2025 Final Cancelled')).toBe('140')
-      expect(screen.getByText(NOTE)).toBeInTheDocument()
-    })
+describe('CancellationVelocityPage week-over-week table', () => {
+  afterEach(() => {
+    mockControls.selectedPriorYears = []
+    mockChart.comparisonYear = null
+    mockChart.priorWeekMap = null
+    mockState.data = mockVelocityData
+  })
 
-    it('replaces the By Session delta', () => {
-      useComparison({
-        ...comparedData,
-        today_day_offset: 0,
-        current_day_offset: 0,
-        prior_day_offset: 1,
-      })
-      mockChart.sortedBySession = [byCurve(1, 'Session 1', 9), byCurve(3, 'Session 3', 2)]
-      mockChart.priorSessionMap = new Map([[1, priorSession({ enrolled_at_current_week: 6 })]])
-      render(<CancellationVelocityPage />)
-      const row = screen.getByText('Session 1').closest('tr')!
-      expect(within(row).getByText('updates tomorrow')).toBeInTheDocument()
-      expect(within(row).queryByText('+3')).not.toBeInTheDocument()
+  it('stops last year at the same day in the week still running, as the card above does', () => {
+    const weeks = [
+      wk({ week_number: 1, week_label: 'Wk 1', enrolled: 30, delta: 30 }),
+      wk({ week_number: 2, week_label: 'Wk 2', enrolled: 42, delta: 12, is_partial: true }),
+    ]
+    useComparison({
+      ...comparedData,
+      combined: { ...comparedData.combined, weekly: weeks },
+      weekly: weeks,
+      prior_years: [{ ...comparedData.prior_years[0]!, year: 2025, at_current_point: 12 }],
     })
-
-    it('leaves the pending By Session delta empty in Copy and the CSV', async () => {
-      Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
-      useComparison({
-        ...comparedData,
-        today_day_offset: 0,
-        current_day_offset: 0,
-        prior_day_offset: 1,
-      })
-      mockChart.sortedBySession = [byCurve(1, 'Session 1', 9), byCurve(3, 'Session 3', 2)]
-      mockChart.priorSessionMap = new Map([[1, priorSession({ enrolled_at_current_week: 6 })]])
-      render(<CancellationVelocityPage />)
-      const table = screen.getByText('Session 1').closest('table')!.parentElement!
-      fireEvent.click(within(table).getByRole('button', { name: /^copy/i }))
-      await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled())
-      const [head, ...lines] = vi
-        .mocked(navigator.clipboard.writeText)
-        .mock.calls[0]![0].split('\n')
-      const line = lines.find((l) => l.startsWith('Session 1'))
-      const at = head!.split('\t').indexOf('vs 2025')
-      expect(at).toBeGreaterThan(-1)
-      expect(line!.split('\t')[at]).toBe('')
-    })
-
-    it('shows the delta on any later day', () => {
-      useComparison({ ...comparedData, current_day_offset: 1 })
-      render(<CancellationVelocityPage />)
-      expect(cardValue('vs 2025')).toBe('+40')
-    })
+    mockChart.priorWeekMap = new Map([
+      [1, wk({ week_number: 1, enrolled: 10, delta: 10 })],
+      [2, wk({ week_number: 2, enrolled: 18, delta: 8 })],
+    ])
+    render(<CancellationVelocityPage />)
+    const cells = (label: string) =>
+      [...screen.getByText(label).closest('tr')!.querySelectorAll('td')]
+        .slice(1)
+        .map((td) => td.textContent)
+    expect(cells('Wk 1')).toEqual(['+30', '30', '10', '+10'])
+    expect(cells('Wk 2')).toEqual(['+12', '42', '12', '+2'])
   })
 })
 
