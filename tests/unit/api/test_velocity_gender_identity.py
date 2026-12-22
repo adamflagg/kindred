@@ -19,8 +19,8 @@ from api.services.velocity_service import VelocityService
 from tests.unit.api.conftest import create_mock_session
 from tests.unit.api.test_velocity_service import (
     create_mock_attendee_with_date,
+    create_mock_cancelled,
     create_mock_snapshot,
-    create_mock_status_transition,
 )
 
 
@@ -42,7 +42,7 @@ def _att(
 
 
 def _cancel(pid: int, sid: int, day: str, gender: str, identity: str = "", *, year: int = 2026) -> Any:
-    return _with_identity(create_mock_status_transition(pid, sid, day, year=year), gender, identity)
+    return _with_identity(create_mock_cancelled(pid, sid, day, year=year), gender, identity)
 
 
 @pytest.fixture
@@ -51,7 +51,6 @@ def mock_repository() -> AsyncMock:
     repo.fetch_enrollment_snapshots = AsyncMock(return_value=[])
     repo.fetch_sessions = AsyncMock(return_value={})
     repo.fetch_attendees_with_dates = AsyncMock(return_value=[])
-    repo.fetch_status_transitions = AsyncMock(return_value=[])
 
     async def reg_dates(year: int, *, strict: bool = False) -> dict[str, str]:
         return {"priority_reg_date": f"{year - 1}-11-01"}
@@ -198,7 +197,7 @@ class TestCancellationIdentityMode:
         self, service: Any, mock_repository: Any, sessions: Any
     ) -> None:
         mock_repository.fetch_sessions.return_value = sessions
-        mock_repository.fetch_status_transitions.return_value = [
+        mock_repository.fetch_attendees_with_dates.return_value = [
             _cancel(1, 1001, "2026-01-12", "F", "Girl/woman"),
             _cancel(2, 1001, "2026-01-12", "M", ""),
             _cancel(3, 1002, "2026-01-19", "F", "Agender"),
@@ -222,7 +221,7 @@ class TestCancellationIdentityMode:
     @pytest.mark.asyncio
     async def test_cancellation_field_mode_unchanged(self, service: Any, mock_repository: Any, sessions: Any) -> None:
         mock_repository.fetch_sessions.return_value = sessions
-        mock_repository.fetch_status_transitions.return_value = [_cancel(1, 1001, "2026-01-12", "F", "Agender")]
+        mock_repository.fetch_attendees_with_dates.return_value = [_cancel(1, 1001, "2026-01-12", "F", "Agender")]
 
         result = await service.get_velocity(year=2026, metric="cancellation", split_by_gender=True)
 
@@ -319,7 +318,7 @@ class TestCancellationDailyGenderLines:
         self, service: Any, mock_repository: Any, sessions: Any, basis: str
     ) -> None:
         mock_repository.fetch_sessions.return_value = sessions
-        mock_repository.fetch_status_transitions.return_value = self._cancels()
+        mock_repository.fetch_attendees_with_dates.return_value = self._cancels()
 
         result = await service.get_velocity(
             year=2026, metric="cancellation", split_by_gender=True, gender_basis=basis, today=date(2026, 3, 1)
@@ -340,8 +339,7 @@ class TestCancellationDailyGenderLines:
 
 
 class TestCancellationHistoryGap:
-    """Campers already cancelled when the dashboard first saw them have no status history row, so they are in the
-    snapshot total but never on a gender line. The response says how many, per season, in both picker modes."""
+    """The response says how many cancellations the gender lines cannot show, per season, on a split page only."""
 
     @pytest.fixture
     def one_session(self) -> dict[int, Any]:
@@ -350,90 +348,6 @@ class TestCancellationHistoryGap:
     @staticmethod
     def _snap(year: int, cancelled: int) -> Any:
         return create_mock_snapshot(f"{year}-01-31", 1001, year, 20, cancelled=cancelled)
-
-    @pytest.mark.asyncio
-    @pytest.mark.parametrize("basis", ["field", "identity"])
-    async def test_gap_is_snapshot_total_minus_lines(
-        self, service: Any, mock_repository: Any, one_session: Any, basis: str
-    ) -> None:
-        mock_repository.fetch_sessions.return_value = one_session
-        mock_repository.fetch_enrollment_snapshots.return_value = [self._snap(2026, 5)]
-        mock_repository.fetch_status_transitions.return_value = [
-            _cancel(1, 1001, "2026-01-12", "F", "Girl/woman"),
-            _cancel(2, 1001, "2026-01-13", "M", "Boy/man"),
-        ]
-
-        result = await service.get_velocity(
-            year=2026, metric="cancellation", split_by_gender=True, gender_basis=basis, today=date(2026, 3, 1)
-        )
-
-        assert result.cancelled_to_date == 5
-        assert [(g.year, g.unseen_count, g.no_history) for g in result.gender_history_gaps] == [(2026, 3, False)]
-
-    @pytest.mark.asyncio
-    @pytest.mark.parametrize("basis", ["field", "identity"])
-    async def test_no_gap_when_lines_match_total(
-        self, service: Any, mock_repository: Any, one_session: Any, basis: str
-    ) -> None:
-        mock_repository.fetch_sessions.return_value = one_session
-        mock_repository.fetch_enrollment_snapshots.return_value = [self._snap(2026, 2)]
-        mock_repository.fetch_status_transitions.return_value = [
-            _cancel(1, 1001, "2026-01-12", "F", "Girl/woman"),
-            _cancel(2, 1001, "2026-01-13", "M", "Boy/man"),
-        ]
-
-        result = await service.get_velocity(
-            year=2026, metric="cancellation", split_by_gender=True, gender_basis=basis, today=date(2026, 3, 1)
-        )
-
-        assert [(g.year, g.unseen_count, g.no_history) for g in result.gender_history_gaps] == [(2026, 0, False)]
-
-    @pytest.mark.asyncio
-    @pytest.mark.parametrize("basis", ["field", "identity"])
-    async def test_season_without_history_is_flagged_and_keeps_its_total(
-        self, service: Any, mock_repository: Any, one_session: Any, basis: str
-    ) -> None:
-        mock_repository.fetch_sessions.return_value = one_session
-        mock_repository.fetch_enrollment_snapshots.return_value = [self._snap(2025, 7)]
-
-        result = await service.get_velocity(
-            year=2025, metric="cancellation", split_by_gender=True, gender_basis=basis, today=date(2026, 3, 1)
-        )
-
-        assert result.cancelled_to_date == 7
-        assert all(not c.weekly for c in result.by_gender)
-        assert [(g.year, g.unseen_count, g.no_history) for g in result.gender_history_gaps] == [(2025, 7, True)]
-
-    @pytest.mark.asyncio
-    async def test_compared_season_gets_its_own_entry(
-        self, service: Any, mock_repository: Any, one_session: Any
-    ) -> None:
-        mock_repository.fetch_sessions.return_value = one_session
-
-        async def snaps(year: int) -> list[Any]:
-            return [self._snap(year, 5 if year == 2026 else 7)]
-
-        mock_repository.fetch_enrollment_snapshots.side_effect = snaps
-
-        async def transitions(year: int, *_a: Any, **_k: Any) -> list[Any]:
-            if year == 2026:
-                return [_cancel(1, 1001, "2026-01-12", "F", "Girl/woman")]
-            return []
-
-        mock_repository.fetch_status_transitions.side_effect = transitions
-
-        result = await service.get_velocity(
-            year=2026,
-            metric="cancellation",
-            split_by_gender=True,
-            compare_years=[2025],
-            today=date(2026, 3, 1),
-        )
-
-        assert [(g.year, g.unseen_count, g.no_history) for g in result.gender_history_gaps] == [
-            (2026, 4, False),
-            (2025, 7, True),
-        ]
 
     @pytest.mark.asyncio
     async def test_not_split_or_enrollment_has_no_entries(

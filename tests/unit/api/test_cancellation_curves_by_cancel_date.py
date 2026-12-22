@@ -1,0 +1,246 @@
+"""Trends > Cancellations draws every season from one date: the day each camper cancelled.
+
+CampMinder keeps it on the record (``enrollment_date``, its PostDate) for every season, so no line reads the nightly
+snapshots or the status history, which only start in 2026.
+"""
+
+from datetime import date
+from typing import Any
+from unittest.mock import AsyncMock
+
+import pytest
+
+from api.services.velocity_service import VelocityService
+from tests.unit.api.test_velocity_service import (
+    _sess,
+    _wire_years,
+    create_mock_attendee_with_date,
+    create_mock_snapshot,
+)
+
+S1, S2 = 9100001, 9100002
+P1, P2 = 9000001, 9000002
+CURRENT, PRIOR = 2027, 2026
+ANCHOR = {CURRENT: "2026-11-03", PRIOR: "2025-11-12"}
+
+
+def _camper(pid: int, sid: int, when: str, year: int = CURRENT, status: str = "cancelled", **kw: Any) -> Any:
+    return create_mock_attendee_with_date(
+        pid, sid, when, year=year, status=status, effective_date=ANCHOR[year], gender=kw.pop("gender", "F")
+    )
+
+
+@pytest.fixture
+def repo() -> Any:
+    repo = AsyncMock()
+    repo.fetch_registration_dates = AsyncMock(
+        side_effect=lambda year, **_: {"priority_reg_date": ANCHOR[year]} if year in ANCHOR else {}
+    )
+    return repo
+
+
+def _wire(repo: Any, attendees: dict[int, list[Any]], snapshots: dict[int, list[Any]] | None = None) -> VelocityService:
+    sessions = {
+        CURRENT: {S1: _sess(S1, "Session 1", CURRENT), S2: _sess(S2, "Session 2", CURRENT)},
+        PRIOR: {P1: _sess(P1, "Session 1", PRIOR), P2: _sess(P2, "Session 2", PRIOR)},
+    }
+    _wire_years(repo, sessions, snapshots=snapshots, attendees=attendees)
+    return VelocityService(repo)
+
+
+async def _get(service: VelocityService, today: date = date(2026, 12, 8), **kw: Any) -> Any:
+    return await service.get_velocity(year=CURRENT, metric="cancellation", today=today, **kw)
+
+
+def _on(curve: Any, day_offset: int) -> int:
+    return next(p.enrolled for p in curve if p.day_offset == day_offset)
+
+
+@pytest.mark.asyncio
+async def test_the_line_steps_on_the_day_the_camper_cancelled_not_the_night_it_was_counted(repo: Any) -> None:
+    # The 3 a.m. counts hold a cancellation a day later, and a number the records do not: neither is read
+    snaps = [create_mock_snapshot("2026-11-13 11:00:00.000Z", S1, CURRENT, 10, cancelled=99)]
+    service = _wire(repo, {CURRENT: [_camper(1, S1, "2026-11-12 20:00:00.000Z")]}, {CURRENT: snaps})
+
+    result = await _get(service)
+
+    assert (_on(result.combined.daily, 8), _on(result.combined.daily, 9)) == (0, 1)
+    assert result.cancelled_to_date == 1
+
+
+@pytest.mark.asyncio
+async def test_a_prior_season_has_a_full_line_and_a_same_day_figure(repo: Any) -> None:
+    service = _wire(
+        repo,
+        {
+            CURRENT: [_camper(1, S1, "2026-11-12 20:00:00.000Z")],
+            PRIOR: [
+                _camper(11, P1, "2025-11-20 20:00:00.000Z", PRIOR),  # day 8
+                _camper(12, P2, "2025-12-17 20:00:00.000Z", PRIOR),  # day 35, today's day
+                _camper(13, P2, "2026-04-01 20:00:00.000Z", PRIOR),
+            ],
+        },
+    )
+
+    result = await _get(service, compare_years=[PRIOR])
+
+    prior = result.prior_years[0]
+    assert [_on(prior.daily, d) for d in (0, 7, 8, 34, 35)] == [0, 0, 1, 1, 2]
+    summary = result.prior_year_cancelled_to_date[0]
+    assert (summary.cancelled_at_current_week, summary.cancelled_final) == (2, 3)
+    by_session = {
+        s.session_cm_id: (s.enrolled_at_current_week, s.final_enrolled) for s in result.prior_year_session_summaries
+    }
+    assert by_session == {P1: (1, 1), P2: (1, 2)}
+
+
+@pytest.mark.asyncio
+async def test_the_line_runs_to_today_when_the_last_cancellation_is_weeks_old(repo: Any) -> None:
+    """The prior season is read at the line's last day, so a quiet month must not freeze the comparison."""
+    service = _wire(repo, {CURRENT: [_camper(1, S1, "2026-11-04 20:00:00.000Z")]})
+
+    result = await _get(service)
+
+    assert result.current_day_offset == 35
+    assert [w.week_number for w in result.combined.weekly] == [1, 2, 3, 4, 5, 6]
+    assert [w.enrolled for w in result.combined.weekly] == [1] * 6
+    assert [w.delta for w in result.combined.weekly] == [1, 0, 0, 0, 0, 0]
+    assert result.combined.weekly[-1].is_partial
+
+
+@pytest.mark.asyncio
+async def test_a_late_evening_cancellation_counts_on_its_pacific_day(repo: Any) -> None:
+    # 02:30 UTC on Nov 13 is 6:30 p.m. Pacific on Nov 12
+    service = _wire(repo, {CURRENT: [_camper(1, S1, "2026-11-13 02:30:00.000Z")]})
+
+    result = await _get(service)
+
+    assert _on(result.combined.daily, 9) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_cancellation_before_the_camp_day_turns_counts_today(repo: Any) -> None:
+    # 8 a.m. Pacific on Dec 9, while the camp day (9 a.m. to 9 a.m.) is still Dec 8
+    service = _wire(repo, {CURRENT: [_camper(1, S1, "2026-12-09 16:00:00.000Z")]})
+
+    result = await _get(service, today=date(2026, 12, 8))
+
+    assert result.combined.daily[-1].day_offset == 35
+    assert result.cancelled_to_date == 1
+
+
+@pytest.mark.asyncio
+async def test_a_cancellation_before_registration_opened_is_in_the_total_from_the_first_day(repo: Any) -> None:
+    service = _wire(repo, {CURRENT: [_camper(1, S1, "2026-10-29 20:00:00.000Z")]})
+
+    result = await _get(service)
+
+    assert _on(result.combined.daily, 0) == 1
+
+
+@pytest.mark.asyncio
+async def test_sessions_nobody_cancelled_from_are_listed_at_zero(repo: Any) -> None:
+    """Without its zero row a session reads "new" beside a season that did run it."""
+    service = _wire(
+        repo,
+        {
+            CURRENT: [_camper(1, S1, "2026-11-12 20:00:00.000Z"), _camper(2, S2, "2026-11-04", status="enrolled")],
+            PRIOR: [
+                _camper(11, P1, "2025-11-20 20:00:00.000Z", PRIOR),
+                _camper(12, P2, "2025-11-13", PRIOR, "enrolled"),
+            ],
+        },
+    )
+
+    result = await _get(service, compare_years=[PRIOR])
+
+    assert {c.session_cm_id: c.weekly[-1].enrolled for c in result.by_session} == {S1: 1, S2: 0}
+    assert {s.session_cm_id: s.final_enrolled for s in result.prior_year_session_summaries} == {P1: 1, P2: 0}
+
+
+@pytest.mark.asyncio
+async def test_a_season_with_registrations_and_no_cancellations_reads_zero_not_missing(repo: Any) -> None:
+    service = _wire(
+        repo,
+        {
+            CURRENT: [_camper(1, S1, "2026-11-12 20:00:00.000Z")],
+            PRIOR: [_camper(12, P2, "2025-11-13", PRIOR, "enrolled")],
+        },
+    )
+
+    result = await _get(service, compare_years=[PRIOR])
+
+    summary = result.prior_year_cancelled_to_date[0]
+    assert (summary.cancelled_at_current_week, summary.cancelled_final, summary.has_cancellation_data) == (0, 0, True)
+
+
+@pytest.mark.asyncio
+async def test_a_season_with_no_records_has_no_cancellation_figure(repo: Any) -> None:
+    service = _wire(repo, {CURRENT: [_camper(1, S1, "2026-11-12 20:00:00.000Z")]})
+
+    result = await _get(service, compare_years=[PRIOR])
+
+    summary = result.prior_year_cancelled_to_date[0]
+    assert (summary.cancelled_at_current_week, summary.cancelled_final, summary.has_cancellation_data) == (
+        None,
+        None,
+        False,
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_season_that_has_not_opened_draws_nothing(repo: Any) -> None:
+    service = _wire(repo, {CURRENT: [_camper(1, S1, "2026-10-20 20:00:00.000Z")]})
+
+    result = await _get(service, today=date(2026, 10, 25))
+
+    assert (result.combined.daily, result.combined.weekly) == ([], [])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("basis", ["field", "identity"])
+async def test_the_gender_lines_add_up_to_the_total_on_every_day(repo: Any, basis: Any) -> None:
+    people = [
+        _camper(1, S1, "2026-11-12 20:00:00.000Z", gender="F"),
+        _camper(2, S2, "2026-11-17 20:00:00.000Z", gender="M"),
+        _camper(3, S2, "2026-10-29 20:00:00.000Z", gender="M"),
+    ]
+    for camper in people:
+        camper.expand["person"].gender_identity_name = "Girl/Woman" if camper.person_id == 1 else "Boy/Man"
+    service = _wire(repo, {CURRENT: people})
+
+    result = await _get(service, split_by_gender=True, gender_basis=basis)
+
+    for point in result.combined.daily:
+        assert sum(_on(c.daily, point.day_offset) for c in result.by_gender) == point.enrolled
+    assert sum(c.weekly[-1].enrolled for c in result.by_gender) == result.cancelled_to_date == 3
+    assert [g.unseen_count for g in result.gender_history_gaps] == [0]
+
+
+@pytest.mark.asyncio
+async def test_a_camper_with_no_boy_or_girl_answer_is_counted_as_off_the_field_lines(repo: Any) -> None:
+    service = _wire(
+        repo,
+        {
+            CURRENT: [
+                _camper(1, S1, "2026-11-12 20:00:00.000Z", gender="F"),
+                _camper(2, S1, "2026-11-12 20:00:00.000Z", gender=""),
+            ]
+        },
+    )
+
+    result = await _get(service, split_by_gender=True)
+
+    assert [(g.year, g.unseen_count) for g in result.gender_history_gaps] == [(CURRENT, 1)]
+
+
+@pytest.mark.asyncio
+async def test_neither_the_snapshots_nor_the_status_history_is_read(repo: Any) -> None:
+    service = _wire(repo, {CURRENT: [_camper(1, S1, "2026-11-12 20:00:00.000Z")]})
+    repo.fetch_enrollment_snapshots = AsyncMock(side_effect=AssertionError("snapshots read"))
+    repo.fetch_status_history_start = AsyncMock(side_effect=AssertionError("status history read"))
+
+    result = await _get(service, compare_years=[PRIOR])
+
+    assert not hasattr(result, "status_history_start")
+    assert not [w for w in result.warnings if "registration dates" in w]

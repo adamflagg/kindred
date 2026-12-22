@@ -21,7 +21,6 @@ from tests.unit.api.test_velocity_service import _sess, _wire_years, create_mock
 @pytest.fixture
 def mock_repository() -> AsyncMock:
     repo = AsyncMock()
-    repo.fetch_status_transitions = AsyncMock(return_value=[])
 
     async def _reg_dates(year: int, *, strict: bool = False) -> dict[str, str]:
         return {"priority_reg_date": f"{year - 1}-11-01"}
