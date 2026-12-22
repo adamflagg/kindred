@@ -21330,7 +21330,7 @@ export type TodaySessionPart = {
   /**
    * Prior
    *
-   * Last year's figure for this group; None when the session has no match
+   * Last year's figure for this group; None when the session has no match, or is part of a split
    */
   prior: number | null
   /**
@@ -21386,7 +21386,7 @@ export type TodaySessionRow = {
   /**
    * Prior
    *
-   * Last year's enrolled camper-sessions in the matched session, plus the unmatched embedded sessions it contains (#15); None when nothing matches
+   * Last year's enrolled camper-sessions in the matched session, plus the unmatched embedded sessions it contains (#15); None when nothing matches, and on a split's rows that do not carry its comparison
    */
   prior: number | null
   /**
@@ -21395,6 +21395,24 @@ export type TodaySessionRow = {
    * The breakdown when embedded sessions folded into the figure: the main session first
    */
   prior_parts?: Array<TodayPriorPart> | null
+  /**
+   * Compared Enrolled
+   *
+   * Set on the one row that carries a split's comparison (several sessions this year continue one of last year's): this year's campers in all its parts, each counted once, the figure `prior` compares with. None on every other row, whose own `enrolled` compares
+   */
+  compared_enrolled?: number | null
+  /**
+   * Split With
+   *
+   * For a part of a split: on the row that carries the comparison, the other parts' names; on the others, the name of that row's session. None for any other session
+   */
+  split_with?: Array<string> | null
+  /**
+   * Part Hidden
+   *
+   * On the row that carries a split's comparison: a filter hides another part. `pace_prior` leaves this split out, since Pace draws only the sessions in view this year
+   */
+  part_hidden?: boolean
   /**
    * Parts
    */
@@ -21461,6 +21479,12 @@ export type TodaySessionsResponse = {
    * #51: with one session picked and embedded sessions folded into it, last year's enrolled campers in that session and the folded ones, each counted once. None otherwise
    */
   headline_prior?: number | null
+  /**
+   * Picked Parts
+   *
+   * With a session picked that runs in parts (by its session lineage): the parts' names, in date order, which the page counts together. None for any other scope
+   */
+  picked_parts?: Array<string> | null
   /**
    * Pace Prior
    *
@@ -25645,6 +25669,12 @@ export type GetRegistrationMetricsApiMetricsRegistrationGetData = {
      * Today's rule (PM-8 A): read at the same registration day even after that season is over, never at its final; with no anchor to read a day from, prior_basis is 'unavailable'. Needs same_point_of
      */
     same_point_all_year?: boolean
+    /**
+     * All Parts
+     *
+     * Today's rule: a picked session that runs in parts (by its session lineage) counts every part, each camper once. False: the picked session alone. Needs session_cm_id
+     */
+    all_parts?: boolean
   }
   url: '/api/metrics/registration'
 }
@@ -25959,6 +25989,12 @@ export type GetDrilldownAttendeesApiMetricsDrilldownGetData = {
      * Credit grade-10 campers who continue into a summer teen program (main->teen bridge). Mirrors the retention card so drilldown lists reconcile with it.
      */
     include_teen_pipeline?: boolean
+    /**
+     * All Parts
+     *
+     * Today's rule: a picked session that runs in parts (by its session lineage) counts every part, each camper once. False: the picked session alone. Needs session_cm_id
+     */
+    all_parts?: boolean
   }
   url: '/api/metrics/drilldown'
 }

@@ -304,15 +304,19 @@ export default function TodayPage() {
     [setParams]
   )
 
+  // A picked session that runs in parts (a split) counts every part here, as Session fill, Pace and Recent
+  // sign-ups do for the same pick: one part is never set against the whole of last year's session
+  const allParts = selectedSessionCmId === null ? {} : { allParts: true }
+  const cardOptions = { ...filterOptions, ...allParts }
   const { primary, comparison } = useComparisonRegistrationData(
     year,
     priorYear,
-    { ...filterOptions, statuses: 'enrolled' },
+    { ...cardOptions, statuses: 'enrolled' },
     // PM-8 A: the same registration day all year, never last year's final
     { samePoint: 'allYear' }
   )
-  const applied = useRegistrationMetrics(year, { ...filterOptions, statuses: 'applied' })
-  const incomplete = useRegistrationMetrics(year, { ...filterOptions, statuses: 'incomplete' })
+  const applied = useRegistrationMetrics(year, { ...cardOptions, statuses: 'applied' })
+  const incomplete = useRegistrationMetrics(year, { ...cardOptions, statuses: 'incomplete' })
   const sessions = useTodaySessions(year, filterOptions)
   const recent = useTodayRecent(year, filterOptions)
   const velocity = useVelocity(year, {
@@ -331,6 +335,7 @@ export default function TodayPage() {
     sessionTypes: [...activeSessionTypes],
     statusFilter: ['enrolled'],
     duration: durationParam,
+    ...allParts,
   })
 
   // With no anchor there is no same day: no comparison, and never another figure in its place (PM-4 A)
@@ -354,6 +359,7 @@ export default function TodayPage() {
     fill,
     recent: recentShown,
     recentWaitlist: (recentData?.waitlist_joins ?? 0) > 0,
+    split: sessions.data?.rows.some((r) => r.split_with != null) ?? false,
   })
   const n = {
     enrolled: noteNumber(notes, 'enrolled'),
@@ -370,7 +376,7 @@ export default function TodayPage() {
   // Pace compares what the fill total compares (PR 8b); if Session fill failed, Pace shows an error (ti:P-36)
   const paceFold = sessions.data ? pacePrior(sessions.data, oneSession !== null) : null
   const title = selectedSession
-    ? `${selectedSession.name}, ${String(year)}`
+    ? `${sessions.data?.picked_parts?.join(' and ') ?? selectedSession.name}, ${String(year)}`
     : `Summer ${String(year)}`
   const priorityLabel = priorityDate ? formatShortDate(priorityDate) : null
   const busyWhat = String(year)

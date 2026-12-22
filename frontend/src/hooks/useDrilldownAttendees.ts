@@ -18,6 +18,8 @@ interface UseDrilldownAttendeesOptions {
   sessionTypes?: string[] | undefined
   statusFilter?: string[] | undefined
   duration?: string | undefined
+  /** Today: a picked session that runs in parts lists every part, as its card counts them */
+  allParts?: boolean | undefined
 }
 
 export function useDrilldownAttendees({
@@ -27,6 +29,7 @@ export function useDrilldownAttendees({
   sessionTypes,
   statusFilter,
   duration,
+  allParts,
 }: UseDrilldownAttendeesOptions) {
   const { fetchWithAuth, isAuthLoading } = useApiWithAuth()
   const { includeTeenPipeline } = useMetricsSession()
@@ -46,7 +49,8 @@ export function useDrilldownAttendees({
       statusFilterParam,
       compareYear,
       duration,
-      includeTeenPipeline
+      includeTeenPipeline,
+      allParts
     ),
     queryFn: async (): Promise<DrilldownAttendee[]> => {
       if (!filter) {
@@ -61,6 +65,9 @@ export function useDrilldownAttendees({
 
       if (sessionCmId) {
         params.set('session_cm_id', String(sessionCmId))
+      }
+      if (allParts) {
+        params.set('all_parts', 'true')
       }
       if (sessionTypesParam) {
         params.set('session_types', sessionTypesParam)

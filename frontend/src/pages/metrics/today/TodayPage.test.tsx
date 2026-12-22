@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TodayPage from './TodayPage'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useRegistrationMetrics } from '../../../hooks/useMetrics'
+import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useTodayRecent, useTodaySessions } from '../../../hooks/useToday'
 import { useVelocity } from '../../../hooks/useVelocity'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
@@ -350,6 +351,102 @@ describe('Today › Session fill', () => {
     const total = within(fill()).getAllByRole('row').at(-1)!
     expect(total).toHaveTextContent('386') // 109 + 277
     expect(total).toHaveTextContent('▲ 14 · 372') // vs 104 + 268
+  })
+
+  describe('a session split in two this year', () => {
+    const part = (over: Partial<ApiTodaySessions['rows'][number]>) => ({
+      session_cm_id: 1000301,
+      session_name: 'Session 3 North',
+      session_type: 'main',
+      enrolled: 60,
+      waitlisted: 0,
+      beds: 72,
+      goal: 70,
+      prior: null,
+      parts: [
+        { label: 'Girls' as const, enrolled: 30, waitlisted: 0, beds: 36, prior: null },
+        { label: 'Boys' as const, enrolled: 30, waitlisted: 0, beds: 36, prior: null },
+      ],
+      ...over,
+    })
+    const SPLIT = [
+      part({ prior: 100, compared_enrolled: 106, split_with: ['Session 3 South'] }),
+      part({
+        session_cm_id: 1000302,
+        session_name: 'Session 3 South',
+        enrolled: 50,
+        split_with: ['Session 3 North'],
+      }),
+    ]
+    const lastCell = (name: string) => {
+      const row = within(screen.getByTestId('today-fill')).getByText(name).closest('tr')
+      return within(row!).getAllByRole('cell').at(-1)
+    }
+
+    it('compares both parts together, and neither reads as new', () => {
+      vi.mocked(useTodaySessions).mockReturnValue(
+        q({ ...SESSIONS, rows: [...SESSIONS.rows, ...SPLIT] }) as unknown as ReturnType<
+          typeof useTodaySessions
+        >
+      )
+      renderPage()
+      expect(lastCell('Session 3 North')).toHaveTextContent(
+        '▲ 6 · 100106 together with Session 3 South'
+      )
+      expect(lastCell('Session 3 South')).toHaveTextContent(/^counted with Session 3 North$/)
+      expect(screen.queryByText(/new this year/)).toBeNull()
+      // 109 + 277 + 106 against 104 + 268 + 100
+      expect(lastCell('4 sessions')).toHaveTextContent('▲ 20 · 472492 compared')
+      expect(screen.getByText(/they compare with it together/)).toBeInTheDocument()
+    })
+
+    it('a pick of one part lists both parts as sessions, not as cabin groups', () => {
+      vi.mocked(useMetricsSession).mockReturnValue(
+        session({
+          selectedSessionCmId: 1000301,
+          selectedSession: { cm_id: 1000301, name: 'Session 3 North' },
+        })
+      )
+      vi.mocked(useTodaySessions).mockReturnValue(
+        q({
+          ...SESSIONS,
+          rows: SPLIT,
+          picked_parts: ['Session 3 North', 'Session 3 South'],
+        }) as unknown as ReturnType<typeof useTodaySessions>
+      )
+      renderPage('/analytics/today?fill=goal')
+      const fill = within(screen.getByTestId('today-fill'))
+      expect(fill.getByText(/^2 sessions · counted/)).toBeInTheDocument()
+      expect(fill.queryByText(/by cabin group/)).toBeNull()
+      expect(fill.getByRole('columnheader', { name: 'Session' })).toBeInTheDocument()
+      const total = fill.getByText('2 sessions').closest('tr')
+      expect(within(total!).getAllByRole('cell')[2]).toHaveTextContent('140') // both goals
+      // The summer card names what it counts: both parts
+      expect(screen.getByText('Session 3 North and Session 3 South, 2027')).toBeInTheDocument()
+    })
+
+    it('a pick counts every part in the summer card and lists them in its drill-downs', () => {
+      const filterOptions = { sessionTypes: 'main,embedded,ag', sessionCmId: 1000301 }
+      vi.mocked(useMetricsSession).mockReturnValue(
+        session({
+          selectedSessionCmId: 1000301,
+          selectedSession: { cm_id: 1000301, name: 'Session 3 North' },
+          filterOptions,
+        })
+      )
+      renderPage()
+      const card = expect.objectContaining({ ...filterOptions, allParts: true })
+      expect(vi.mocked(useComparisonRegistrationData).mock.lastCall?.[2]).toEqual(card)
+      for (const call of vi.mocked(useRegistrationMetrics).mock.calls) expect(call[1]).toEqual(card)
+      expect(vi.mocked(useDrilldown).mock.lastCall?.[0]).toMatchObject({ allParts: true })
+    })
+
+    it('with no session picked it asks for nothing new', () => {
+      renderPage()
+      expect(vi.mocked(useComparisonRegistrationData).mock.lastCall?.[2]).not.toHaveProperty(
+        'allParts'
+      )
+    })
   })
 
   it('a session new this year reads "new this year" and stays out of the total\'s comparison (ruling #15)', () => {

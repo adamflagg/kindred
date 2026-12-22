@@ -65,6 +65,13 @@ export interface FillRow {
    */
   readonly priorParts: readonly ApiTodayPriorPart[] | null
   readonly parts: ApiTodaySessionRow['parts']
+  /**
+   * This year's side of the comparison: `enrolled`, or, on the row that carries a split's comparison (several
+   * sessions this year continue one of last year's), the campers in all its parts, each once.
+   */
+  readonly compared: number
+  /** A part of a split: the other parts' names on the row with the comparison, that row's name on the rest. */
+  readonly splitWith: readonly string[] | null
 }
 
 const PART_NAMES: Record<string, string> = { Girls: 'Girls', Boys: 'Boys', AG: 'AG cabins' }
@@ -72,7 +79,8 @@ const PART_NAMES: Record<string, string> = { Girls: 'Girls', Boys: 'Boys', AG: '
 /** The table's rows: each session, or, for a one-session scope, that session's cabin groups (the mock). */
 export function scopeRows(rows: readonly ApiTodaySessionRow[], oneSession: boolean): FillRow[] {
   const only = rows[0]
-  if (oneSession && rows.length === 1 && only && only.parts.length > 1) {
+  // A split's parts compare together, so a part has no comparison by cabin group and stays one row
+  if (oneSession && rows.length === 1 && only && only.parts.length > 1 && !only.split_with) {
     return only.parts.map((p) => ({
       key: `${String(only.session_cm_id)}-${p.label}`,
       name: PART_NAMES[p.label] ?? p.label,
@@ -86,6 +94,8 @@ export function scopeRows(rows: readonly ApiTodaySessionRow[], oneSession: boole
       prior: p.prior,
       priorParts: p.prior_parts ?? null,
       parts: [{ ...p, label: '' }],
+      compared: p.enrolled,
+      splitWith: null,
     }))
   }
   return rows.map((r) => ({
@@ -101,6 +111,8 @@ export function scopeRows(rows: readonly ApiTodaySessionRow[], oneSession: boole
     prior: r.prior,
     priorParts: r.prior_parts ?? null,
     parts: r.parts,
+    compared: r.compared_enrolled ?? r.enrolled,
+    splitWith: r.split_with ?? null,
   }))
 }
 
@@ -137,8 +149,13 @@ export interface FillTotal {
   readonly goalEnrolled: number
   /** Last year in the matched rows only (ruling #15); null when no row matched. */
   readonly prior: number | null
-  /** This year in the same matched rows, so the change compares like with like. */
+  /** This year in the same matched rows (a split's parts together), so the change compares like with like. */
   readonly matchedEnrolled: number
+  /**
+   * `matchedEnrolled` where the row must say it, or null: a split shows and Enrolled is not the figure compared,
+   * as campers in two of its parts count once (or another session is new).
+   */
+  readonly comparedNote: number | null
   /**
    * PR 8b: when anything folded in, the breakdown: the matched sessions ("N matched sessions", or last year's
    * session by name, each part named, when the rows are one session's cabin groups), then each folded session,
@@ -155,15 +172,19 @@ export function fillTotal(rows: readonly FillRow[]): FillTotal {
   const withGoal = rows.filter((r) => r.goal != null)
   const matched = rows.filter((r) => r.prior != null)
   const prior = matched.length ? sum(matched.map((r) => r.prior ?? 0)) : null
+  const enrolled = sum(rows.map((r) => r.enrolled))
+  const matchedEnrolled = sum(matched.map((r) => r.compared))
+  const split = matched.some((r) => r.splitWith != null)
   return {
-    enrolled: sum(rows.map((r) => r.enrolled)),
+    enrolled,
     waitlisted: sum(rows.map((r) => r.waitlisted)),
     beds: withBeds.length ? sum(withBeds.map((r) => r.beds ?? 0)) : null,
     bedsEnrolled: sum(withBeds.map((r) => r.enrolled)),
     goal: withGoal.length ? sum(withGoal.map((r) => r.goal ?? 0)) : null,
     goalEnrolled: sum(withGoal.map((r) => r.enrolled)),
     prior,
-    matchedEnrolled: sum(matched.map((r) => r.enrolled)),
+    matchedEnrolled,
+    comparedNote: split && matchedEnrolled !== enrolled ? matchedEnrolled : null,
     priorParts: totalBreakdown(matched, prior),
   }
 }
@@ -222,11 +243,14 @@ export interface PacePrior {
 
 /**
  * Pace's comparison (PR 8b): the same sessions the fill total compares (matched plus folded), not
- * Velocity's whole scope. Null when Session fill sent no curve, so Pace keeps Velocity's own prior.
+ * Velocity's whole scope. A split with a part out of view is left out, as the server's curve leaves it: this
+ * year's line draws only the sessions in view. Null when Session fill sent no curve, so Pace keeps Velocity's
+ * own prior.
  */
 export function pacePrior(data: ApiTodaySessions, oneSession: boolean): PacePrior | null {
   if (!data.pace_prior) return null
-  const total = fillTotal(scopeRows(data.rows, oneSession))
+  const inView = data.rows.filter((r) => !r.part_hidden)
+  const total = fillTotal(scopeRows(inView, oneSession))
   return { curve: data.pace_prior, now: total.prior, parts: total.priorParts }
 }
 
@@ -270,19 +294,24 @@ interface NoteInputs {
   readonly recent: boolean
   /** Recent sign-ups' "+N joined waitlists" line is showing (the note explains it only then). */
   readonly recentWaitlist: boolean
+  /** Several sessions this year continue one of last year's (the same-day note explains it only then). */
+  readonly split?: boolean
 }
 
 /** The page's numbered notes (decision 11), in page order, only the ones that show; never on hover. */
 export function todayNotes(i: NoteInputs): TodayNote[] {
   const py = String(i.priorYear)
   const fold = `A ${py} embedded session with no ${String(i.priorYear + 1)} match is added to the ${py} figure of the session whose dates contain it (dotted figures show the breakdown); with one session picked, the headline counts each camper in them once.`
+  const split = i.split
+    ? ` When several ${String(i.priorYear + 1)} sessions continue one ${py} session, they compare with it together, each camper counted once.`
+    : ''
   const same =
     i.basis === 'same_point'
       ? `Same day: ${String(i.priorYear)}'s registration on this day, counted from priority day${
           i.dayOffset != null && i.dayOffset >= 0
             ? ` (today is day ${String(i.dayOffset + 1)})`
             : ''
-        }. Enrolled then means registered by that day and not cancelled by it. Registration never closes: families come off waitlists until the day before a session starts, so every change on this page compares this way, all year, even after the season. Each session compares with its own match in ${String(i.priorYear)} (the same session, a renamed one, or the same name; teen programs by program), and the total adds only those, so a ${String(i.priorYear)} session not offered this year is not counted. ${fold}`
+        }. Enrolled then means registered by that day and not cancelled by it. Registration never closes: families come off waitlists until the day before a session starts, so every change on this page compares this way, all year, even after the season. Each session compares with its own match in ${String(i.priorYear)} (the same session, a renamed one, or the same name; teen programs by program), and the total adds only those, so a ${String(i.priorYear)} session not offered this year is not counted.${split} ${fold}`
       : `No comparison: this season's or ${py}'s registration dates aren't set in Kindred, so there is no same registration day to read ${py} at. Today never compares with another day in its place.`
   const fill =
     i.fill === 'plan'

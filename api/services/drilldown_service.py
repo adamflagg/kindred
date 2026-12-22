@@ -30,6 +30,7 @@ from api.utils.session_metrics import (
 )
 from api.utils.session_metrics import (
     SUMMER_TEEN_TYPES,
+    SessionPick,
     compute_first_summer_years,
     fetch_summer_windows,
     filter_attendees_by_session,
@@ -42,6 +43,7 @@ from api.utils.session_metrics import (
     lineage_row_map,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
+    resolve_scope_ids,
 )
 
 if TYPE_CHECKING:
@@ -200,6 +202,7 @@ class DrilldownService:
         compare_year: int | None = None,
         duration: str | None = None,
         include_teen_pipeline: bool = False,
+        all_parts: bool = False,
     ) -> list[DrilldownAttendee]:
         """Get attendees matching a specific breakdown criteria (see ``_list_attendees``).
 
@@ -216,6 +219,7 @@ class DrilldownService:
             compare_year=compare_year,
             duration=duration,
             include_teen_pipeline=include_teen_pipeline,
+            all_parts=all_parts,
         )
         return await self._with_person_fields(year, rows)
 
@@ -290,6 +294,7 @@ class DrilldownService:
         compare_year: int | None = None,
         duration: str | None = None,
         include_teen_pipeline: bool = False,
+        all_parts: bool = False,
     ) -> list[DrilldownAttendee]:
         """Get attendees matching a specific breakdown criteria.
 
@@ -305,6 +310,8 @@ class DrilldownService:
             include_teen_pipeline: When the scope includes teen sessions, credit the
                 grade-10 -> teen bridge (mirrors RetentionService.calculate_retention).
                 Only meaningful in retention context (compare_year set).
+            all_parts: Today's lists: a picked session that runs in parts lists every part, as its card counts
+                them (RegistrationService.calculate_registration).
 
         Returns:
             List of DrilldownAttendee records matching the criteria.
@@ -323,6 +330,10 @@ class DrilldownService:
         # Fetch sessions first to find AG sessions with matching parent
         sessions = await self.repo.fetch_sessions(year, session_types)
         ag_session_ids = find_ag_sessions_for_parent(sessions, session_cm_id)
+        if all_parts and session_cm_id is not None:
+            pick = SessionPick(year=year, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
+            all_sessions = await self.repo.fetch_sessions(year, None)
+            ag_session_ids |= resolve_scope_ids(all_sessions, session_types, pick, duration, year=year)
         # The teen-window gate (decision 43): a list counts what its card counts. Registration,
         # Waitlist, Cancellations and Retention all gate SCIT/TLI to the summer window, so an
         # off-season teen session (a February trip, a fall CIT) never reaches a list either.

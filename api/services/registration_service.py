@@ -30,9 +30,11 @@ from api.schemas.metrics import (
     SynagogueBreakdown,
     YearsAtCampBreakdown,
 )
+from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
     DISPLAY_SESSION_TYPES,
     SESSION_LENGTH_ORDER,
+    SessionPick,
     build_ag_parent_map,
     compute_first_summer_years,
     fetch_summer_windows,
@@ -42,6 +44,7 @@ from api.utils.session_metrics import (
     get_session_length_category,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
+    resolve_scope_ids,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
 from bunking.logging_config import get_logger
@@ -95,6 +98,7 @@ class RegistrationService:
         same_point_of: int | None = None,
         today: date | None = None,
         all_year: bool = False,
+        all_parts: bool = False,
     ) -> RegistrationMetricsResponse:
         """Calculate registration metrics for a year.
 
@@ -113,6 +117,8 @@ class RegistrationService:
             all_year: Today's rule (PM-8 A): read ``year`` at the same registration day even after
                 ``same_point_of``'s season is over, never at its final. With no anchor to read a day
                 from, ``prior_basis`` is 'unavailable' (no comparison, never a substitute).
+            all_parts: Today's rule for a picked session that runs in parts (a split): count every part, each
+                camper once, as Velocity, Cancellations and Waitlist count the same pick. Else the session alone.
 
         Returns:
             RegistrationMetricsResponse with all breakdown metrics.
@@ -160,7 +166,11 @@ class RegistrationService:
         # session, so reuse it rather than issuing an identical second query.
         sessions = await self.repo.fetch_sessions(year, session_types)
         sessions_all = sessions if session_types is None else await self.repo.fetch_sessions(year, None)
-        ag_session_ids = find_ag_sessions_for_parent(sessions, session_cm_id)
+        # The sessions counted with the picked one: its AG cabins, and with all_parts every other part's too
+        with_picked_ids = find_ag_sessions_for_parent(sessions, session_cm_id)
+        if all_parts and session_cm_id is not None:
+            pick = SessionPick(year=year, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
+            with_picked_ids |= resolve_scope_ids(sessions_all, session_types, pick, duration, year=year)
         duration_session_ids = resolve_duration_sessions(sessions, duration) if duration else None
 
         # Window-gate the cohort: off-season teens (fall CIT, Feb trips) excluded.
@@ -212,28 +222,28 @@ class RegistrationService:
             requested_attendees,
             session_types,
             session_cm_id,
-            ag_session_ids,
+            with_picked_ids,
             session_cm_ids=restrict_ids,
         )
         enrolled_attendees = filter_attendees_by_session(
             enrolled_attendees,
             session_types,
             session_cm_id,
-            ag_session_ids,
+            with_picked_ids,
             session_cm_ids=restrict_ids,
         )
         waitlisted_attendees = filter_attendees_by_session(
             waitlisted_attendees,
             session_types,
             session_cm_id,
-            ag_session_ids,
+            with_picked_ids,
             session_cm_ids=restrict_ids,
         )
         cancelled_attendees = filter_attendees_by_session(
             cancelled_attendees,
             session_types,
             session_cm_id,
-            ag_session_ids,
+            with_picked_ids,
             session_cm_ids=restrict_ids,
         )
 

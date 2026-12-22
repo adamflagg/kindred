@@ -29,7 +29,9 @@ class TodaySessionPart(BaseModel):
     enrolled: int = Field(description="Enrolled camper-sessions")
     waitlisted: int = Field(description="Waitlisted camper-sessions")
     beds: int | None = Field(description="Bunk-plan beds (or the places set in Manage); None when none are set")
-    prior: int | None = Field(description="Last year's figure for this group; None when the session has no match")
+    prior: int | None = Field(
+        description="Last year's figure for this group; None when the session has no match, or is part of a split"
+    )
     prior_parts: list[TodayPriorPart] | None = Field(
         None,
         description="The breakdown when embedded sessions folded into this group's figure: the main session first",
@@ -49,11 +51,33 @@ class TodaySessionRow(BaseModel):
     prior: int | None = Field(
         description=(
             "Last year's enrolled camper-sessions in the matched session, plus the unmatched embedded sessions "
-            "it contains (#15); None when nothing matches"
+            "it contains (#15); None when nothing matches, and on a split's rows that do not carry its comparison"
         )
     )
     prior_parts: list[TodayPriorPart] | None = Field(
         None, description="The breakdown when embedded sessions folded into the figure: the main session first"
+    )
+    compared_enrolled: int | None = Field(
+        None,
+        description=(
+            "Set on the one row that carries a split's comparison (several sessions this year continue one of last "
+            "year's): this year's campers in all its parts, each counted once, the figure `prior` compares with. "
+            "None on every other row, whose own `enrolled` compares"
+        ),
+    )
+    split_with: list[str] | None = Field(
+        None,
+        description=(
+            "For a part of a split: on the row that carries the comparison, the other parts' names; on the others, "
+            "the name of that row's session. None for any other session"
+        ),
+    )
+    part_hidden: bool = Field(
+        False,
+        description=(
+            "On the row that carries a split's comparison: a filter hides another part. `pace_prior` leaves this split "
+            "out, since Pace draws only the sessions in view this year"
+        ),
     )
     parts: list[TodaySessionPart]
 
@@ -82,6 +106,13 @@ class TodaySessionsResponse(BaseModel):
         description=(
             "#51: with one session picked and embedded sessions folded into it, last year's enrolled campers "
             "in that session and the folded ones, each counted once. None otherwise"
+        ),
+    )
+    picked_parts: list[str] | None = Field(
+        None,
+        description=(
+            "With a session picked that runs in parts (by its session lineage): the parts' names, in date order, "
+            "which the page counts together. None for any other scope"
         ),
     )
     pace_prior: list[TodayPacePoint] | None = Field(

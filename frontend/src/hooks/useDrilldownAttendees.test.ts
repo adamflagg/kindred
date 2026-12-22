@@ -71,6 +71,32 @@ describe('useDrilldownAttendees includeTeenPipeline', () => {
   })
 })
 
+describe('all_parts (Today: a picked session that runs in parts)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockFetchWithAuth.mockResolvedValue({ ok: true, json: async () => [] })
+  })
+
+  it.each([true, undefined])(
+    'the list and the card ask for it only when told: %s',
+    async (allParts) => {
+      const { useDrilldownAttendees } = await import('./useDrilldownAttendees')
+      const { useRegistrationMetrics } = await import('./useMetrics')
+      const filter = { type: 'gender' as const, value: 'F', label: 'Female' }
+      renderHook(
+        () => {
+          useDrilldownAttendees({ year: 2027, filter, sessionCmId: 1000301, allParts })
+          useRegistrationMetrics(2027, { sessionCmId: 1000301, ...(allParts && { allParts }) })
+        },
+        { wrapper: createWrapper() }
+      )
+      await waitFor(() => expect(mockFetchWithAuth).toHaveBeenCalledTimes(2))
+      for (const [url] of mockFetchWithAuth.mock.calls)
+        expect(String(url).includes('all_parts=true')).toBe(allParts === true)
+    }
+  )
+})
+
 describe('useDrilldownAttendees auth', () => {
   beforeEach(() => {
     vi.clearAllMocks()

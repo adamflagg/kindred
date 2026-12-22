@@ -15,8 +15,13 @@ import { createMockAuthContext, createMockUser } from '../../test/test-helpers'
 // Mock useMetricsSessions hook
 // The provider maps a stale ?session= through the lineage map (useAuth needs a provider these tests skip).
 vi.mock('../../hooks/useSessionLineages', async () => {
-  const { loadedLineages } = await import('../../test/lineageFixtures')
-  return { useSessionLineages: () => loadedLineages() }
+  const { lineageMap, loadedLineages } = await import('../../test/lineageFixtures')
+  // Session 2 runs in two parts this season (a split)
+  const split = lineageMap([
+    { year: 2026, cm_id: 1002, key: 'SUM:two', role: 'part' },
+    { year: 2026, cm_id: 1003, key: 'SUM:two', role: 'part' },
+  ])
+  return { useSessionLineages: () => loadedLineages(split) }
 })
 vi.mock('../../hooks/useMetricsSessions', () => ({
   useMetricsSessions: vi.fn(() => ({
@@ -32,6 +37,12 @@ vi.mock('../../hooks/useMetricsSessions', () => ({
         name: 'Session 2',
         session_type: 'main',
         start_date: '2026-07-01',
+      },
+      {
+        cm_id: 1003,
+        name: 'Session 2 South',
+        session_type: 'main',
+        start_date: '2026-07-08',
       },
     ],
     isLoading: false,
@@ -254,6 +265,21 @@ describe('MetricsLayout', () => {
       expect(line()).toHaveTextContent(
         /^2025 → 2026 · every 2025 cabin — the session filter doesn't apply here/
       )
+    })
+
+    it('names every part Today counts when one part of a split is picked', () => {
+      renderWithRouter('/analytics/today?session=1003')
+      expect(line()).toHaveTextContent(
+        /^2026 · Session 2 and Session 2 South — other sessions not counted/
+      )
+    })
+
+    it('names the picked session alone where a page counts it alone, or it has no parts', () => {
+      const { unmount } = renderWithRouter('/analytics/registration/overview?session=1003')
+      expect(line()).toHaveTextContent(/^2026 · Session 2 South — other sessions not counted/)
+      unmount()
+      renderWithRouter('/analytics/today?session=1001')
+      expect(line()).toHaveTextContent(/^2026 · Session 1 — other sessions not counted/)
     })
 
     it('stays on an empty season', () => {

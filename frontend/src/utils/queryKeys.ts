@@ -264,7 +264,8 @@ export const queryKeys = {
     sessionCmId?: number,
     duration?: string,
     samePointOf?: number,
-    samePointAllYear?: boolean
+    samePointAllYear?: boolean,
+    allParts?: boolean
   ) =>
     [
       'metrics',
@@ -276,6 +277,7 @@ export const queryKeys = {
       duration,
       samePointOf,
       samePointAllYear,
+      allParts,
     ] as const,
   historical: (years?: string, sessionTypes?: string, sessionCmId?: number, duration?: string) =>
     ['metrics', 'historical', years, sessionTypes, sessionCmId, duration] as const,
@@ -321,7 +323,8 @@ export const queryKeys = {
     statusFilter?: string,
     compareYear?: number,
     duration?: string,
-    includeTeenPipeline?: boolean
+    includeTeenPipeline?: boolean,
+    allParts?: boolean
   ) =>
     [
       'metrics',
@@ -334,6 +337,7 @@ export const queryKeys = {
       statusFilter,
       compareYear,
       duration,
+      allParts,
       includeTeenPipeline,
     ] as const,
 

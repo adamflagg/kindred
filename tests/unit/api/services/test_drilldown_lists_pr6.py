@@ -13,7 +13,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -463,3 +463,44 @@ class TestBySessionBarIsTheWholeRow:
         )
 
         assert sorted(a.person_id for a in result) == [4, 5]
+
+
+class TestAllParts:
+    """Today's lists with one part of a split picked: the campers its summer card counts, on every part."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(("all_parts", "people"), [(True, {1, 2}), (False, {1})])
+    async def test_the_list_holds_every_part(self, all_parts: bool, people: set[int]) -> None:
+        repo = _repo({"enrolled": [_att(1, MAIN), _att(2, MAIN_B)]}, {1: Person(1), 2: Person(2)})
+        rows = tuple(LineageRow(YEAR, s.cm_id, "SUM:split", role="part") for s in (MAIN, MAIN_B))
+        wire_session_lineages(repo, {YEAR: SESSIONS}, rows)
+        listed = await DrilldownService(repo).get_attendees_for_breakdown(
+            YEAR,
+            "returning_status",
+            "new",
+            session_cm_id=MAIN.cm_id,
+            session_types=["main", "embedded", "ag"],
+            all_parts=all_parts,
+        )
+        assert {r.person_id for r in listed} == people
+
+    @pytest.mark.asyncio
+    async def test_a_length_filter_still_leaves_out_a_part_of_another_length(self) -> None:
+        long = replace(MAIN_B, start_date="2026-07-05", end_date="2026-07-25")
+        short = replace(MAIN, start_date="2026-06-14", end_date="2026-06-20")
+        repo = _repo({"enrolled": [_att(1, short), _att(2, long)]}, {1: Person(1), 2: Person(2)})
+        sessions = {**SESSIONS, short.cm_id: short, long.cm_id: long}
+        repo.fetch_sessions.side_effect = None
+        repo.fetch_sessions.return_value = sessions
+        rows = tuple(LineageRow(YEAR, s.cm_id, "SUM:split", role="part") for s in (short, long))
+        wire_session_lineages(repo, {YEAR: sessions}, rows)
+        listed = await DrilldownService(repo).get_attendees_for_breakdown(
+            YEAR,
+            "returning_status",
+            "new",
+            session_cm_id=short.cm_id,
+            session_types=["main", "embedded", "ag"],
+            duration="1-week",
+            all_parts=True,
+        )
+        assert {r.person_id for r in listed} == {1}
