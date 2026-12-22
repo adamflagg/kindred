@@ -307,22 +307,27 @@ const LIVE: ReadonlySet<BecameOut['status']> = new Set([
   'duplicate_pending',
 ])
 
-/** The sessions the adult's other requests are active on: settling a request there would be refused. */
+/**
+ * The sessions the adult's other requests hold: settling a request there would be refused. A cancelled one still holds
+ * its session on the server.
+ */
 const heldByOthers = (row: FormIntakeRowOut, b: BecameOut): ReadonlySet<number> =>
   new Set(
     b.form_source !== 'google_form'
       ? []
       : (row.became ?? [])
-          .filter((o) => o.request_id !== b.request_id && o.status === 'active')
+          .filter(
+            (o) =>
+              o.request_id !== b.request_id && (o.status === 'active' || o.status === 'cancelled')
+          )
           .map((o) => o.session_cm_id)
   )
 
-/** Whether Settle Session… has a session to offer: a request with no session, and a choice no other request holds. */
-export function canSettle(row: FormIntakeRowOut, b: BecameOut): boolean {
+/** What Settle Session… offers a request with no session: its choices that no other request of the adult's holds. */
+export function freeChoices(row: FormIntakeRowOut, b: BecameOut): number[] {
+  if (b.status !== 'session_unclear') return []
   const held = heldByOthers(row, b)
-  return (
-    b.status === 'session_unclear' && (b.candidate_session_cm_ids ?? []).some((id) => !held.has(id))
-  )
+  return (b.candidate_session_cm_ids ?? []).filter((id) => !held.has(id))
 }
 
 /**
@@ -428,25 +433,26 @@ export function todoParts(
             .filter((id) => !held.has(id))
         ),
       ]
-      const are = `${who(row, false)} is in ${andList(could.map(tiny))}`
-      if (b.form_source !== 'google_form' || named.includes(0))
-        say(`The aid form doesn't say which session, and ${are}. Pick the right one.`)
-      else {
-        const asks = `The aid form asks for ${andList(named.map(tiny))}`
-        // No form named: the one it was decided on is no longer theirs, or is another request's too.
-        const start =
-          named.length === 0 ? `${who(row, true)} is in ${andList(could.map(tiny))}` : null
-        if (!canSettle(row, b)) {
-          say(
-            `${start ?? `${asks}, but ${are}`}, which already has a request. Decide which one stands. `
-          )
-          out.push({ household: OPEN_HOUSEHOLD })
-        } else if (start !== null)
-          say(`${start}. ${could.length > 1 ? 'Pick the right one' : 'Confirm the session'}.`)
-        else if (named.some((id) => could.includes(id)))
-          say(`${asks}, and ${are}. Confirm the session.`)
-        else say(`${asks}, but ${are}. Pick the right one.`)
-      }
+      const free = freeChoices(row, b)
+      const isIn = (start: boolean, ids: readonly number[]) =>
+        `${who(row, start)} is in ${andList(ids.map(tiny))}`
+      const asks = `The aid form asks for ${andList(named.map(tiny))}`
+      // No form to speak for: the one it was decided on is no longer theirs, or is another request's too.
+      if (free.length === 0) {
+        const speaks = named.length > 0 && !named.includes(0)
+        say(
+          `${speaks ? `${asks}, but ${isIn(false, could)}` : isIn(true, could)}, which already ${could.length > 1 ? 'have requests' : 'has a request'}. Decide which one stands.`
+        )
+        out.push({ household: OPEN_HOUSEHOLD })
+      } else if (b.form_source !== 'google_form' || named.includes(0))
+        say(`The aid form doesn't say which session, and ${isIn(false, free)}. Pick the right one.`)
+      else if (named.length === 0)
+        say(
+          `${isIn(true, free)}. ${free.length > 1 ? 'Pick the right one' : 'Confirm the session'}.`
+        )
+      else if (named.some((id) => free.includes(id)))
+        say(`${asks}, and ${isIn(false, free)}. Confirm the session.`)
+      else say(`${asks}, but ${isIn(false, free)}. Pick the right one.`)
     }
 
   // CampMinder aid with no request behind it.

@@ -405,6 +405,12 @@ describe('refusedBand (the warn row on the grid, in every segment)', () => {
     expect(refusedBand({ ...REFUSED, returned: 9, expected: 12 })?.lead).toBe(
       '⚠ Google sent back only 9 of 12 aid forms at 2:20 PM, so nothing was removed from this list.'
     )
+    expect(refusedBand({ ...REFUSED, returned: 0, expected: 1 })?.lead).toBe(
+      "⚠ Google didn't send back the 1 aid form it had at 2:20 PM, so nothing was removed from this list."
+    )
+    expect(refusedBand({ failed: true, last_pulled_at: '' })?.lead).toBe(
+      "⚠ Couldn't get new aid forms from Google. This is the list from the last time it worked."
+    )
     // Enough new forms can make up the number while others are still missing.
     expect(refusedBand({ ...REFUSED, returned: 14, expected: 12 })?.lead).toBe(
       '⚠ Google sent back an incomplete list at 2:20 PM, so nothing was removed.'

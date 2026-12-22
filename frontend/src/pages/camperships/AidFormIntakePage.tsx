@@ -45,6 +45,7 @@ import type {
   FormIntakeRowOut,
 } from '../../components/camperships/intake/intakeTypes'
 import { rowFixes, type FixKind, type RowFix } from '../../components/camperships/intake/rowFixes'
+import { freeChoices } from '../../components/camperships/intake/sessionsAndTodo'
 import { CancelForm } from '../../components/camperships/household/CancelForm'
 import { SettleSessionForm } from '../../components/camperships/household/CaseworkForms'
 import type { RowActionSpec } from '../../kit/RowAction'
@@ -489,7 +490,7 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
           return request === undefined ? null : (
             <SettleSessionForm
               requestId={request.request_id}
-              candidates={(request.candidate_session_cm_ids ?? []).map((c) => ({
+              candidates={freeChoices(row, request).map((c) => ({
                 session_cm_id: c,
                 name: fullName(c, names),
               }))}

@@ -45,7 +45,8 @@ const who = (actor: string | undefined) => INTAKE_WORDS.who(actor ?? '')
 const day = (iso: string | undefined) => (iso ? campDayOf(iso) : '')
 /** "2:20 PM": a stored time's clock on camp time. */
 const clock = (iso: string) => {
-  const [hour = '', minute = ''] = (formatCampDateTime(iso).split(' ')[2] ?? '').split(':')
+  const [hour = '', minute] = (formatCampDateTime(iso).split(' ')[2] ?? '').split(':')
+  if (minute === undefined) return ''
   const h = Number(hour)
   return `${String(h % 12 === 0 ? 12 : h % 12)}:${minute} ${h < 12 ? 'AM' : 'PM'}`
 }
@@ -579,26 +580,29 @@ function incompleteLead(g: GoogleFormStatusOut, at: string): string {
   const { returned, expected } = g
   // New forms count toward what came back, so the number can reach the one expected while others are missing.
   if (returned == null || expected == null || returned >= expected)
-    return `Google sent back an incomplete list at ${at}, so nothing was removed.`
+    return `Google sent back an incomplete list${at}, so nothing was removed.`
+  if (expected === 1)
+    return `Google didn't send back the 1 aid form it had${at}, so nothing was removed from this list.`
   const how =
     returned === 0
       ? `none of the ${String(expected)}`
       : `only ${String(returned)} of ${String(expected)}`
-  return `Google sent back ${how} aid forms at ${at}, so nothing was removed from this list.`
+  return `Google sent back ${how} aid forms${at}, so nothing was removed from this list.`
 }
 
 function pullTrouble(g: GoogleFormStatusOut): PullTrouble | null {
-  const at = clock(g.last_pulled_at ?? '')
+  const time = clock(g.last_pulled_at ?? '')
+  const at = time === '' ? '' : ` at ${time}`
   if (g.failed === true)
     return g.form_changed === true
       ? {
           slot: "Couldn't get new forms",
-          lead: `Couldn't get new aid forms at ${at}: a question the dashboard needs is missing from the Google form, or is on it twice. Nothing was changed.`,
+          lead: `Couldn't get new aid forms${at}: a question the dashboard needs is missing from the Google form, or is on it twice. Nothing was changed.`,
           next: 'Fix the question on the form, then press Pull Now.',
         }
       : {
           slot: "Couldn't get new forms",
-          lead: `Couldn't get new aid forms from Google at ${at}. This is the list from the last time it worked.`,
+          lead: `Couldn't get new aid forms from Google${at}. This is the list from the last time it worked.`,
           next: `${TRIES_AGAIN} To try now, press Pull Now.`,
         }
   if (g.refused === true)

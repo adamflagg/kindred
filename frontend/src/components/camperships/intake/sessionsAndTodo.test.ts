@@ -11,6 +11,7 @@ import type { FormIntakeRowOut, FormResponseOut, IntakeSessionOut } from './inta
 import { became, intakeRow } from './intakeFixtures'
 import { sessionIndex } from './intakeModel'
 import {
+  freeChoices,
   OPEN_HOUSEHOLD,
   JARGON,
   REASON_TODO,
@@ -697,18 +698,29 @@ describe('What to do: every other reason in plain words', () => {
       look_reasons: ['session_unclear'],
     })
     expect(todoText(row, names, programs)).toBe(
-      'The aid form asks for S4, but Riley is in S3, which already has a request. Decide which one stands. '
+      'The aid form asks for S4, but Riley is in S3, which already has a request. Decide which one stands.'
     )
     expect(todoParts(row, names, programs)).toContainEqual({ household: OPEN_HOUSEHOLD })
     expect(rowFixes(row, names)).toEqual([])
+    // A cancelled request still holds its session on the server, and a form that names no weekend changes nothing.
+    const cancelled = {
+      ...row,
+      became: [lost, { ...row.became![1]!, status: 'cancelled' as const }],
+    }
+    expect(rowFixes(cancelled, names)).toEqual([])
+    const unnamed = { ...row, answers: [answer(0), answer(S3)] }
+    expect(todoText(unnamed, names, programs)).toBe(
+      'Riley is in S3, which already has a request. Decide which one stands.'
+    )
     // With another choice free, there is still a session to settle.
     const two = {
       ...row,
       became: [{ ...lost, candidate_session_cm_ids: [S2, S3] }, row.became![1]!],
     }
     expect(todoText(two, names, programs)).toBe(
-      'The aid form asks for S4, but Riley is in S2 and S3. Pick the right one.'
+      'The aid form asks for S4, but Riley is in S2. Pick the right one.'
     )
+    expect(freeChoices(two, two.became![0]!)).toEqual([S2])
     expect(rowFixes(two, names).map((f) => f.kind)).toEqual(['session'])
   })
 

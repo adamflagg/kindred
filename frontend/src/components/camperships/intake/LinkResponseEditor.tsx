@@ -103,8 +103,8 @@ export function LinkResponseEditor({
   // A tie between the people offered picks no one, so staff choose (owner, 12-06); one clear best is picked. Derived
   // from the current list, so a refreshed list that now ties drops it. Staff's own pick outranks it and survives one.
   const auto = useMemo(() => preselected(offered), [offered])
-  const [chosen, setPick] = useState<number | null>(null)
-  const pick = chosen ?? auto
+  const [chosen, setChosen] = useState<LinkCandidateOut | null>(null)
+  const pick = chosen?.person_cm_id ?? auto
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const inFlight = useRef(false)
@@ -113,8 +113,13 @@ export function LinkResponseEditor({
 
   const people = useMemo(() => {
     const seen = new Set(offered.map((c) => c.person_cm_id))
-    return [...offered, ...found.filter((c) => !seen.has(c.person_cm_id))]
-  }, [offered, found])
+    const results = found.filter((c) => !seen.has(c.person_cm_id))
+    const listed = [...offered, ...results]
+    // Whoever staff ticked stays listed when a later search leaves them out.
+    return chosen === null || listed.some((c) => c.person_cm_id === chosen.person_cm_id)
+      ? listed
+      : [...offered, chosen, ...results]
+  }, [offered, found, chosen])
   const picked = people.find((c) => c.person_cm_id === pick) ?? null
 
   const blocked = cannotLink(response)
@@ -156,6 +161,7 @@ export function LinkResponseEditor({
   const type = (words: string) => {
     setQuery(words)
     setNobody(null)
+    setError(null)
     latest.current += 1
     if (pause.current !== null) clearTimeout(pause.current)
     const enough = words.trim().length >= SEARCH_MIN
@@ -179,7 +185,7 @@ export function LinkResponseEditor({
             look="accent"
             className="m-0 align-[-1px]"
             checked={c.person_cm_id === pick}
-            onChange={() => setPick(c.person_cm_id)}
+            onChange={() => setChosen(c)}
           />
         ),
       },
@@ -279,7 +285,8 @@ export function LinkResponseEditor({
             sortable={false}
             highlighted={pick === null ? null : String(pick)}
             onHighlight={(key) => {
-              if (key !== null) setPick(Number(key))
+              const person = people.find((c) => String(c.person_cm_id) === key)
+              if (person !== undefined) setChosen(person)
             }}
           />
         </>

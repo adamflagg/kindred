@@ -277,6 +277,31 @@ describe('Link…', () => {
       expect(screen.queryByText('Searching…')).toBeNull()
     })
 
+    it('keeps the person staff ticked when the words change or are cleared', async () => {
+      const search = vi.fn((q: string) => Promise.resolve(q === 'Ochoa' ? [DANA_OCHOA] : []))
+      const { onLink } = renderEditor({ search })
+      type('Ochoa')
+      await pass(400)
+      fireEvent.click(screen.getByLabelText('Link to Dana Ochoa'))
+      type('Lin')
+      await pass(400)
+      expect(screen.getByLabelText('Link to Dana Ochoa')).toBeChecked()
+      type('')
+      expect(screen.getByLabelText('Link to Dana Ochoa')).toBeChecked()
+      expect(screen.getByRole('button', { name: 'Link Response' })).toBeEnabled()
+      expect(onLink).not.toHaveBeenCalled()
+    })
+
+    it("a failed search's words go when the search words change", async () => {
+      const search = vi.fn(() => Promise.reject(new Error("Couldn't search the registrations")))
+      renderEditor({ search })
+      type('Ochoa')
+      await pass(400)
+      expect(screen.getByText("Couldn't search the registrations")).toBeInTheDocument()
+      type('')
+      expect(screen.queryByText("Couldn't search the registrations")).toBeNull()
+    })
+
     it('stops when the editor closes', async () => {
       const { search } = renderEditor()
       type('Ochoa')

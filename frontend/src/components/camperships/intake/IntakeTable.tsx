@@ -51,6 +51,7 @@ import {
   type SessionIndex,
 } from './intakeModel'
 import {
+  freeChoices,
   onFormLines,
   responseTodo,
   sessionLines,
@@ -361,7 +362,11 @@ function IntakeDetail({
         </span>
       )
   const href = row.household_cm_id > 0 ? householdHref(view, row.household_cm_id) : null
-  const unclear = (row.became ?? []).some((b) => b.status === 'session_unclear')
+  const unclear = (row.became ?? []).some(
+    (b) =>
+      b.status === 'session_unclear' &&
+      ((b.candidate_session_cm_ids ?? []).length === 0 || freeChoices(row, b).length > 0)
+  )
   const next =
     href === null ? (
       <span className={MUTED}>Fix the household in CampMinder</span>
