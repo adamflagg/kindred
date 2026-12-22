@@ -191,9 +191,7 @@ describe('IncomePanel: one answer set per form (GF-2 B)', () => {
         { incomes: [{ ...blank, flags: [{ code: 'income_conflict', detail: {} }] }] },
       ],
     ])('keeps the band with %s', (_, over) => {
-      render(
-        <IncomePanel page={{ ...adultOnly, ...over } as typeof adultOnly} programs={PROGRAMS} />
-      )
+      render(<IncomePanel page={{ ...adultOnly, ...over }} programs={PROGRAMS} />)
       expect(cmBand()).not.toBeNull()
     })
   })
