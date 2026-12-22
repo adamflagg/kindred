@@ -209,6 +209,11 @@ part lists them all, as the headline counts them. Parts that each have a match o
 from last season) compare one by one. A merge (two sessions last year, one this year) adds last year's
 camper-sessions, as before.
 
+With one part picked, the summer card and its lists count every part too, each camper once: Today sends
+`all_parts=true` to `/api/metrics/registration` and `/api/metrics/drilldown` (on both seasons, so a picked merge
+reads both of last year's sessions). Without it those two count the picked session alone, which is what Overview
+and Geo still do. The scope line under Today's title names every part (`MetricsLayout.tsx`).
+
 **The frontend** pairs seasons through the same table, served by
 `GET /api/metrics/session-lineages` (signed-in staff, like every metrics page):
 one entry per session, `{year, cm_id, key, role, position}`, in the resolver's

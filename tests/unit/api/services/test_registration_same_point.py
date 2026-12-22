@@ -388,3 +388,40 @@ class TestAllParts:
             CURRENT, ["main", "embedded", "ag"], session_cm_id=9200002, all_parts=True
         )
         assert result.total_enrolled == 1
+
+    @pytest.mark.asyncio
+    async def test_a_merge_picked_reads_both_of_last_years_sessions(self) -> None:
+        """One session this year continues two: last year's side of the pick is both, a camper in both once, not the
+        one the page's year mapping lands on."""
+        north = _Session(9200041, "Session 3 North", start_date="2025-07-12", end_date="2025-07-18")
+        south = _Session(9200042, "Session 3 South", start_date="2025-07-19", end_date="2025-08-01")
+
+        def held(pid: int, session: _Session) -> _Att:
+            att = _att(pid, "enrolled", "2024-11-12")
+            att.expand = {"session": session}
+            return att
+
+        repo = _repo([held(1, north), held(1, south), held(2, north), held(3, south)])
+        sessions = {s.cm_id: s for s in (north, south)}
+        repo.fetch_sessions.return_value = sessions
+        rows = (
+            LineageRow(PRIOR, 9200041, "SUM:three", role="part"),
+            LineageRow(PRIOR, 9200042, "SUM:three", role="part"),
+        )
+        wire_session_lineages(repo, {PRIOR: sessions}, rows)
+
+        async def last_year(all_parts: bool) -> int:
+            result = await RegistrationService(repo).calculate_registration(
+                PRIOR,
+                ["main", "embedded", "ag"],
+                session_cm_id=9200041,
+                same_point_of=CURRENT,
+                today=date(2026, 3, 2),
+                all_year=True,
+                all_parts=all_parts,
+            )
+            assert result.prior_basis == "same_point"
+            return result.total_enrolled
+
+        assert await last_year(all_parts=True) == 3
+        assert await last_year(all_parts=False) == 2

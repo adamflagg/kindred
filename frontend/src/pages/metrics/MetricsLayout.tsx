@@ -17,11 +17,33 @@ import { useAnalyticsFreshness } from '../../hooks/useAnalyticsFreshness'
 import { usePriorityRegDate } from '../../hooks/useRegistrationDates'
 import { useViewSeason } from '../../hooks/useViewSeason'
 import { useMetricsSession } from '../../hooks/useMetricsSession'
-import { scopeLine, scopeWords, SUMMER_ONLY } from './scopeLine'
+import { useSessionLineages } from '../../hooks/useSessionLineages'
+import { sameSessionIn } from '../../utils/sessionLineage'
+import { scopeLine, scopeWords, SUMMER_ONLY, type ScopeLine } from './scopeLine'
 import { PageTitle } from '../../kit/PageTitle'
 import { StickyNav } from '../../kit/AppNav'
 import { AnalyticsPrintFrame } from '../../components/metrics/AnalyticsPrintFrame'
 import { LoadingBlock } from '../../kit/States'
+
+/**
+ * The scope line for this page and session filter. Today counts every part of a picked session that runs in
+ * parts (a split), so there the line names them all: "other sessions not counted" must stay true.
+ */
+function useScopeLine(): ScopeLine {
+  const { pathname } = useLocation()
+  const { currentYear } = useCurrentYear()
+  const session = useMetricsSession()
+  const lineages = useSessionLineages().data
+  const words = scopeWords(session)
+  const picked = session.selectedSessionCmId
+  if (pathname === '/analytics/today' && picked !== null && lineages) {
+    const parts = sameSessionIn(lineages, currentYear, picked, currentYear).flatMap(
+      (id) => session.sessions.find((s) => s.cm_id === id)?.name ?? []
+    )
+    if (parts.length > 1) words.label = parts.join(' and ')
+  }
+  return scopeLine(pathname, currentYear, words)
+}
 
 /**
  * The page title and, under it, what the page counts (PR 4, pick 1A, replacing the subtitle):
@@ -29,10 +51,7 @@ import { LoadingBlock } from '../../kit/States'
  * Inside the session provider, because the line follows the session filter.
  */
 function MetricsHeader({ title }: { title: string }) {
-  const location = useLocation()
-  const { currentYear } = useCurrentYear()
-  const session = useMetricsSession()
-  const line = scopeLine(location.pathname, currentYear, scopeWords(session))
+  const line = useScopeLine()
   return (
     <PageTitle
       variant="metrics"
@@ -64,8 +83,7 @@ function PrintableBody({
 }) {
   const location = useLocation()
   const { currentYear } = useCurrentYear()
-  const session = useMetricsSession()
-  const line = scopeLine(location.pathname, currentYear, scopeWords(session))
+  const line = useScopeLine()
   const sub = subNavItems.find((item) => item.path === location.pathname) ?? subNavItems[0]
   const path = ['Analytics', title, ...(sub ? [sub.label] : [])].join(' › ')
   const scope = [line.head.replace(/^[\d–-]+ · /, ''), line.left, SUMMER_ONLY]
