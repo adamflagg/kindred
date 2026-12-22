@@ -32,7 +32,7 @@ import pytest
 from api.services.financial_aid_decisions_repository import decision_event
 from api.services.financial_aid_google_form import GOOGLE_FORM_FIRST_SEASON
 from api.services.financial_aid_intake_service import FinancialAidIntakeService
-from api.services.financial_aid_intake_types import SessionRow, request_origin
+from api.services.financial_aid_intake_types import AttendeeRow, SessionRow, request_origin
 from tests.unit.api.services.financial_aid_fakes import fa_row
 from tests.unit.api.services.financial_aid_gform_fakes import (
     ADULT_REG_6,
@@ -838,10 +838,10 @@ _GONE = [
 @pytest.mark.parametrize("builds_away", [1, 2])
 @pytest.mark.parametrize(("away", "choices"), _GONE)
 async def test_a_decided_request_returns_to_its_weekend_when_its_adult_does(
-    away: list,
+    away: list[AttendeeRow],
     choices: list[int],
     builds_away: int,
-    changed: bool,  # type: ignore[type-arg]
+    changed: bool,
 ) -> None:
     # While the adult is away the request holds no session, as every form request does; back on the weekend it was
     # decided at, it has that weekend again without staff.
