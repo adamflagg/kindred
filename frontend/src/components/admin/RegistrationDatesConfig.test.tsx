@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { RegistrationDatesConfig } from './RegistrationDatesConfig'
+import { KIT_BTN, KIT_DATE_FIELD } from '../../kit/tokens'
 import { CurrentYearContext, type CurrentYearContextType } from '../../hooks/useCurrentYear'
 
 // Mock PocketBase
@@ -120,6 +121,22 @@ describe('RegistrationDatesConfig', () => {
       expect(screen.getByLabelText(/early/i)).toBeInTheDocument()
       expect(screen.getByLabelText(/open/i)).toBeInTheDocument()
     })
+  })
+
+  it('draws all four date fields and both saves with the kit look', async () => {
+    mockGetFullList.mockResolvedValue([])
+    render(<RegistrationDatesConfig />, { wrapper: createWrapper() })
+
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText(/priority/i), '2025-11-10')
+    await waitFor(() => expect(screen.getByLabelText(/aid application deadline/i)).toBeEnabled())
+    await user.type(screen.getByLabelText(/aid application deadline/i), '2026-02-01')
+
+    for (const label of [/priority/i, /early/i, /open/i, /aid application deadline/i]) {
+      expect(screen.getByLabelText(label)).toHaveClass(...KIT_DATE_FIELD.split(' '))
+    }
+    expect(screen.getByRole('button', { name: 'Save Dates' }).className).toBe(KIT_BTN)
+    expect(screen.getByRole('button', { name: 'Save deadline' }).className).toBe(KIT_BTN)
   })
 
   it('loads existing dates from config API for selected year', async () => {

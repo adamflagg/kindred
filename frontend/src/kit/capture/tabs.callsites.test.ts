@@ -208,3 +208,22 @@ describe('page tabs and switches draw from the kit', () => {
       expect(source, `${file} still holds ${literal}`).not.toContain(literal)
   })
 })
+
+/** C2, 2026-12-22: these rows drew their own near-copy of the standard tab, or an underline; now they draw `pill`. */
+const STANDARD_TAB_ROWS = [
+  'components/session/SessionTabs.tsx',
+  'pages/WeekendRosterPage.tsx',
+  'components/metrics/MetricsTypeTabs.tsx',
+  'components/debug/DebugTabs.tsx',
+  'components/admin/geo/GeoManagementPage.tsx',
+  'components/pipeline-debug/panels/IntentTabs.tsx',
+  'components/pipeline-debug/NewTraceModal.tsx',
+]
+
+describe('the standard tab', () => {
+  it.each(STANDARD_TAB_ROWS)('%s draws its tabs with the pill look', (file) => {
+    const source = SOURCES[`../../${file}`] ?? ''
+    const looks = [...source.matchAll(/<PageTab\b[^>]*?\blook="([^"]+)"/g)].map((m) => m[1])
+    expect(looks).toEqual(['pill'])
+  })
+})

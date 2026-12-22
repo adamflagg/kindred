@@ -551,7 +551,7 @@ export default function WeekendRosterPage() {
                     {TABS.map((tab) => (
                       <PageTab
                         key={tab.id}
-                        look="pill-session"
+                        look="pill"
                         type="button"
                         role="tab"
                         id={`weekend-tab-${tab.id}`}

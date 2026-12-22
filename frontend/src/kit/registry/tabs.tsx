@@ -19,15 +19,10 @@ const SRC = 'frontend/src/'
 /** The bar a look's call sites draw around its tabs. */
 const BAR_OF: Readonly<Record<PageTabLook, PageTabBarLook>> = {
   pill: 'rule-row',
-  'pill-session': 'row',
   sub: 'sub-well',
   raised: 'raised-well',
   'on-band': 'on-band',
   'on-band-icon': 'on-band-well',
-  'underline-forest': 'underline-forest',
-  'underline-filled': 'underline-filled',
-  'underline-blue': 'underline-blue',
-  'underline-amber': 'underline-amber',
   fold: 'fold',
   jump: 'jump',
   'tint-strip': 'tint-strip',
@@ -37,12 +32,10 @@ const BAR_OF: Readonly<Record<PageTabLook, PageTabBarLook>> = {
 const WITH_COUNT: readonly PageTabLook[] = ['pill', 'on-band', 'tint-strip']
 const WITH_ICON: readonly PageTabLook[] = [
   'pill',
-  'pill-session',
   'sub',
   'raised',
   'on-band',
   'on-band-icon',
-  'underline-filled',
   'tint-strip',
   'tint-side',
 ]
@@ -137,20 +130,16 @@ export const entries: KitEntry[] = [
       'components/camperships/shell/AidTabNav.tsx',
       'components/admin/lodging/LodgingSettingsTab.tsx',
       'components/admin/lodging/JotformPanel.tsx',
-    ],
-    ['page-tabs.pill-session'],
-    "the kit's own tab look (KIT_TAB_ACTIVE / KIT_TAB_IDLE, which have no seed entry)"
-  ),
-  look(
-    'pill-session',
-    'provisional',
-    [
       'components/session/SessionTabs.tsx',
-      'components/metrics/MetricsTypeTabs.tsx',
       'pages/WeekendRosterPage.tsx',
+      'components/metrics/MetricsTypeTabs.tsx',
+      'components/debug/DebugTabs.tsx',
+      'components/admin/geo/GeoManagementPage.tsx',
+      'components/pipeline-debug/panels/IntentTabs.tsx',
+      'components/pipeline-debug/NewTraceModal.tsx',
     ],
-    ['page-tabs.pill'],
-    'dark hover forest-950/30 emits no rule (the scale stops at 900)'
+    ['page-tabs.sub'],
+    'the standard tab (KIT_TAB_ACTIVE / KIT_TAB_IDLE, which have no seed entry); C2 merged pill-session and the four underline looks into it'
   ),
   look(
     'sub',
@@ -179,34 +168,6 @@ export const entries: KitEntry[] = [
     ['pages/ScenarioComparisonPage.tsx'],
     ['page-tabs.on-band'],
     'label hidden below sm'
-  ),
-  look(
-    'underline-forest',
-    'provisional',
-    ['components/debug/DebugTabs.tsx'],
-    ['page-tabs.underline-filled'],
-    'raw gray off state'
-  ),
-  look(
-    'underline-filled',
-    'provisional',
-    ['components/admin/geo/GeoManagementPage.tsx'],
-    ['page-tabs.underline-forest'],
-    'filled forest-100 tab on a rule'
-  ),
-  look(
-    'underline-blue',
-    'provisional',
-    ['components/pipeline-debug/panels/IntentTabs.tsx'],
-    ['page-tabs.underline-amber'],
-    'blue rule, no dark partner on the border'
-  ),
-  look(
-    'underline-amber',
-    'provisional',
-    ['components/pipeline-debug/NewTraceModal.tsx'],
-    ['page-tabs.underline-blue'],
-    'bark palette'
   ),
   look(
     'fold',
@@ -241,21 +202,22 @@ export const entries: KitEntry[] = [
     [
       'components/session/SessionTabs.tsx',
       'pages/WeekendRosterPage.tsx',
+      'components/metrics/MetricsTypeTabs.tsx',
       'components/admin/lodging/LodgingSettingsTab.tsx',
       'components/admin/lodging/JotformPanel.tsx',
     ],
-    ['page-tabs.bar-row-top'],
+    ['page-tabs.bar-rule-row'],
     'inner tab row, gap 1.5, centred'
   ),
   bar(
-    'row-top',
-    ['components/metrics/MetricsTypeTabs.tsx'],
-    ['page-tabs.bar-row'],
-    'inner tab row, gap 1.5, top-aligned'
-  ),
-  bar(
     'rule-row',
-    ['components/camperships/shell/AidTabNav.tsx'],
+    [
+      'components/camperships/shell/AidTabNav.tsx',
+      'components/debug/DebugTabs.tsx',
+      'components/admin/geo/GeoManagementPage.tsx',
+      'components/pipeline-debug/panels/IntentTabs.tsx',
+      'components/pipeline-debug/NewTraceModal.tsx',
+    ],
     ['page-tabs.bar-row'],
     'KIT_TABBAR rule plus the pill row'
   ),
@@ -288,36 +250,6 @@ export const entries: KitEntry[] = [
     ['pages/ScenarioComparisonPage.tsx'],
     ['page-tabs.bar-on-band'],
     'translucent white well on the forest band'
-  ),
-  bar(
-    'underline-forest-rule',
-    ['components/debug/DebugTabs.tsx'],
-    ['page-tabs.bar-underline-forest'],
-    'rule under the debug tabs'
-  ),
-  bar(
-    'underline-forest',
-    ['components/debug/DebugTabs.tsx'],
-    ['page-tabs.bar-underline-forest-rule'],
-    'debug tab row'
-  ),
-  bar(
-    'underline-filled',
-    ['components/admin/geo/GeoManagementPage.tsx'],
-    ['page-tabs.bar-underline-blue'],
-    'rule with padded tab row'
-  ),
-  bar(
-    'underline-blue',
-    ['components/pipeline-debug/panels/IntentTabs.tsx'],
-    ['page-tabs.bar-underline-filled'],
-    'plain rule, gap 1'
-  ),
-  bar(
-    'underline-amber',
-    ['components/pipeline-debug/NewTraceModal.tsx'],
-    ['page-tabs.bar-underline-blue'],
-    'bark rule, px-6'
   ),
   bar(
     'fold',

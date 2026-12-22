@@ -21,20 +21,24 @@ export function IntentTabs<T extends { target_name: string }>({
   if (items.length <= 1) return null
 
   return (
-    <div className={PAGE_TAB_BAR['underline-blue']}>
-      {items.map((item, idx) => (
-        <PageTab
-          key={idx}
-          look="underline-blue"
-          active={activeTab === idx}
-          onClick={() => onTabChange(idx)}
-          role="tab"
-          aria-label={item.target_name}
-          aria-selected={activeTab === idx}
-        >
-          {item.target_name}
-        </PageTab>
-      ))}
+    <div className={PAGE_TAB_BAR['rule-row']}>
+      {items.map((item, idx) => {
+        // A trace can record no name; the panels say "unnamed", and the number tells two such tabs apart.
+        const label = item.target_name || `unnamed ${String(idx + 1)}`
+        return (
+          <PageTab
+            key={idx}
+            look="pill"
+            active={activeTab === idx}
+            onClick={() => onTabChange(idx)}
+            role="tab"
+            aria-label={label}
+            aria-selected={activeTab === idx}
+          >
+            {label}
+          </PageTab>
+        )
+      })}
     </div>
   )
 }

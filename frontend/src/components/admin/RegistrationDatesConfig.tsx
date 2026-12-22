@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, Save } from 'lucide-react'
-import { Spinner, LoadingBlock } from '../../kit/States'
+import { CalendarDays } from 'lucide-react'
+import { LoadingBlock } from '../../kit/States'
 import toast from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
@@ -11,9 +11,7 @@ import { useSeasonFacts, useSetAidDeadline } from '../../hooks/useSeasonFacts'
 import { KIT_BTN, KIT_DATE_FIELD } from '../../kit/tokens'
 import { invalidateServerCaches } from '../../utils/queryClient'
 import type { ConfigRecord } from '../../types/pocketbase-types'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
 import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 interface RegDateConfig {
   id: string | undefined
@@ -164,7 +162,7 @@ export function RegistrationDatesConfig() {
               type="date"
               value={date.value}
               onChange={(e) => handleDateChange(date.key, e.target.value)}
-              className={KIT_FIELD_LOOKS.adminMuted}
+              className={KIT_DATE_FIELD}
             />
             <span className="text-muted-foreground text-xs">{date.description}</span>
           </div>
@@ -211,16 +209,8 @@ export function RegistrationDatesConfig() {
 
       {hasChanges && (
         <div className="mt-4 flex justify-end">
-          <button onClick={handleSave} disabled={isSaving} className={BUTTON_LOOK.forestSave}>
-            {isSaving ? (
-              <>
-                <Spinner size="4" /> Saving...
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4" /> Save Dates
-              </>
-            )}
+          <button type="button" onClick={handleSave} disabled={isSaving} className={KIT_BTN}>
+            {isSaving ? 'Saving...' : 'Save Dates'}
           </button>
         </div>
       )}

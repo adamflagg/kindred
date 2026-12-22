@@ -204,12 +204,9 @@ function fieldSpecimen(look: FieldLook, mark?: FieldMark): KitEntry['specimen'] 
 const FIELDS: ReadonlyArray<readonly [FieldLook, readonly string[], readonly string[], string]> = [
   [
     'adminMuted',
-    [
-      'frontend/src/components/admin/RegistrationDatesConfig.tsx',
-      'frontend/src/components/admin/SessionConfigTable.tsx',
-    ],
+    ['frontend/src/components/admin/SessionConfigTable.tsx'],
     ['field.geo-dialog', 'field.config-text'],
-    'muted admin field (registration date, session config)',
+    'muted admin field (session config)',
   ],
   [
     'adminCell',

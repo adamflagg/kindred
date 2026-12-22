@@ -118,14 +118,14 @@ export function GeoManagementPage() {
       </div>
 
       {/* Horizontal tab bar */}
-      <div data-testid="category-tabs" className={PAGE_TAB_BAR['underline-filled']}>
+      <div data-testid="category-tabs" className={`${PAGE_TAB_BAR['rule-row']} px-4`}>
         {SUB_TABS.map((tab) => {
           const Icon = tab.icon
           const isActive = activeSubTab === tab.id
           return (
             <PageTab
               key={tab.id}
-              look="underline-filled"
+              look="pill"
               to={`${basePath}/${tab.slug}`}
               active={isActive}
               data-active={isActive}

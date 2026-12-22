@@ -828,7 +828,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'an amber-500 fill at px-3 py-1.5 text-xs',
   },
   forestSave: {
-    origin: [c('admin/RegistrationDatesConfig.tsx'), c('admin/SessionConfigTable.tsx')],
+    origin: [c('admin/SessionConfigTable.tsx')],
     note: "admin's forest-600 Save with an icon",
   },
   forestSaveDim: {

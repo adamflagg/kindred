@@ -9,10 +9,10 @@ const TABS = [
 
 export function DebugTabs() {
   return (
-    <div className={PAGE_TAB_BAR['underline-forest-rule']} data-tour="debug-tabs">
-      <nav className={PAGE_TAB_BAR['underline-forest']} aria-label="Debug tools">
+    <div className="mb-5" data-tour="debug-tabs">
+      <nav className={PAGE_TAB_BAR['rule-row']} aria-label="Debug tools">
         {TABS.map((tab) => (
-          <PageTab key={tab.to} look="underline-forest" to={tab.to} active="route">
+          <PageTab key={tab.to} look="pill" to={tab.to} active="route">
             {tab.label}
           </PageTab>
         ))}

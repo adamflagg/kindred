@@ -1,5 +1,5 @@
-// Capture proof for family `button` (12b, commit A): the Save face of the registration dates card
-// (forestSave), drawn from the UNMIGRATED code. Harness follows fields.adminreg.capture.test.tsx.
+// Capture proof for family `button`: the Save face of the registration dates card, KIT_BTN since C2
+// (2026-12-22). Harness follows fields.adminreg.capture.test.tsx.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -37,7 +37,7 @@ vi.mock('../../hooks/useApiWithAuth', () => ({
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 
 describe('button capture 12b: registration dates', () => {
-  it('RegistrationDatesConfig.tsx:213 save (forestSave)', async () => {
+  it('RegistrationDatesConfig save (KIT_BTN)', async () => {
     render(
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
