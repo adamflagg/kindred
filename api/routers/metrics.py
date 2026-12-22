@@ -25,6 +25,7 @@ from api.services.historical_service import HistoricalService
 from api.services.lodging_cache_warm import schedule_lodging_warm, sync_invalidates_lodging_cache
 from api.services.metrics_repository import METRICS_READ_TABLES, MetricsRepository
 from api.services.metrics_sql_repository import MetricsSQLRepository
+from api.services.overview_pairs_service import overview_pairs
 from api.services.registration_service import RegistrationService
 from api.services.retention_service import RetentionService
 from api.services.retention_trends_service import RetentionTrendsService
@@ -63,6 +64,7 @@ from ..schemas.metrics import (
     SessionLineagesResponse,
     WaitlistMetricsResponse,
 )
+from ..schemas.overview_pairs import OverviewPairsResponse
 from ..schemas.today import RecentSignupsResponse, TodaySessionsResponse
 from ..schemas.velocity import GenderBasis, VelocityResponse
 
@@ -740,6 +742,24 @@ async def get_today_sessions(
         today=camp_today,
     )
     metrics_cache.set("today_sessions", result, **cache_params)
+    return result
+
+
+@router.get("/session-pairs", response_model=OverviewPairsResponse)
+async def get_session_pairs(
+    year: int = Query(..., description="Season", ge=2000, le=2100),
+    compare_year: int = Query(..., description="The season Overview compares with", ge=2000, le=2100),
+    user: AuthUser = Depends(get_current_user),
+) -> OverviewPairsResponse:
+    """Overview's Session Details with no session picked: the sessions a split or a merge links to several of last
+    year's, with Today's figures for them (each camper once), read as Overview's own comparison reads last year."""
+    camp_today = get_camp_today()
+    cache_params = {"year": year, "compare_year": compare_year, "camp_today": camp_today}
+    cached: OverviewPairsResponse | None = metrics_cache.get("session_pairs", **cache_params)
+    if cached is not None:
+        return cached
+    result = await overview_pairs(_create_repository(), year, compare_year, today=camp_today)
+    metrics_cache.set("session_pairs", result, **cache_params)
     return result
 
 

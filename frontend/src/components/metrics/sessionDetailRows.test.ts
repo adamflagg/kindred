@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionBreakdown } from '../../types/metrics'
 import { lineageMap, type LineageSpec } from '../../test/lineageFixtures'
+import type { ApiOverviewPair } from '../../types/api-types'
 import { buildSessionDetailRows, sessionDetailTotals } from './sessionDetailRows'
 
 let nextId = 9100001
@@ -474,5 +475,91 @@ describe('a picked session that is one of several (a split or a merge)', () => {
       [null, null, null],
     ])
     expect(sessionDetailTotals(all)).toMatchObject({ delta: -1, compared: null })
+  })
+})
+
+describe('with no session picked, a split and a merge count as Today counts them', () => {
+  const north = s('Session 3 North', 48, { session_cm_id: 1000031 })
+  const south = s('Session 3 South', 40, { session_cm_id: 1000032 })
+  const three = s('Session 3', 89, { session_cm_id: 1000003 })
+  const six = s('Session 6', 38, { session_cm_id: 1000060 })
+  const sixEast = s('Session 6 East', 50, { session_cm_id: 1000061 })
+  const sixWest = s('Session 6 West', 39, { session_cm_id: 1000062 })
+  const plain = s('Session 2', 60, { session_cm_id: 1000002 })
+  const key = (cm_id: number) => ({ cm_id, key: `SUM:${String(cm_id)}`, role: 'part' as const })
+  const lineages = lineageMap([
+    { year: 2026, ...key(1000031), key: 'SUM:three' },
+    { year: 2026, ...key(1000032), key: 'SUM:three' },
+    { year: 2025, ...key(1000003), key: 'SUM:three' },
+    { year: 2026, ...key(1000060), key: 'SUM:six', role: 'member' },
+    { year: 2025, ...key(1000061), key: 'SUM:six' },
+    { year: 2025, ...key(1000062), key: 'SUM:six' },
+    { year: 2026, cm_id: 1000002 },
+    { year: 2025, cm_id: 1000002 },
+  ])
+  const seasonsOf = { lineages, year: 2026, priorYear: 2025 }
+  const pair = (extra: Partial<ApiOverviewPair> & { session_cm_id: number }): ApiOverviewPair => ({
+    prior: null,
+    merged: false,
+    compared_enrolled: null,
+    split_with: null,
+    ...extra,
+  })
+  const pairs = [
+    pair({
+      session_cm_id: 1000031,
+      prior: 84,
+      compared_enrolled: 80,
+      split_with: ['Session 3 South'],
+    }),
+    pair({ session_cm_id: 1000032, split_with: ['Session 3 North'] }),
+    pair({ session_cm_id: 1000060, prior: 68, merged: true }),
+  ]
+  const current = [plain, north, south, six]
+  const prior = [s('Session 2', 55, { session_cm_id: 1000002 }), three, sixEast, sixWest]
+
+  it("reads a split on one row in Today's words, each camper once", () => {
+    const rows = buildSessionDetailRows(current, prior, true, seasonsOf, undefined, pairs)
+    expect(
+      rows
+        .filter((r) => !r.retired)
+        .map((r) => [r.sessionName, r.enrolled, r.priorEnrolled, r.delta, r.together])
+    ).toEqual([
+      ['Session 2', 60, 55, 5, null],
+      ['Session 3 North', 48, 84, -4, '80 together with Session 3 South'],
+      ['Session 3 South', 40, null, null, 'counted with Session 3 North'],
+      ['Session 6', 38, 68, -30, null],
+    ])
+  })
+
+  it('totals the compared campers, not the placements, and adds each split once', () => {
+    const rows = buildSessionDetailRows(current, prior, true, seasonsOf, undefined, pairs)
+    expect(sessionDetailTotals(rows)).toMatchObject({
+      enrolled: 186,
+      priorEnrolled: 55 + 84 + 68,
+      delta: 60 + 80 + 38 - (55 + 84 + 68),
+      compared: 178,
+    })
+  })
+
+  it('does not move a plain link, and keeps the old pairing until the pairs arrive', () => {
+    const without = buildSessionDetailRows(current, prior, true, seasonsOf)
+    const withNone = buildSessionDetailRows(current, prior, true, seasonsOf, undefined, [])
+    expect(withNone).toEqual(without)
+    const withPairs = buildSessionDetailRows(current, prior, true, seasonsOf, undefined, pairs)
+    expect(withPairs[0]).toEqual(without[0])
+  })
+
+  it('leaves a split alone when a part is not in view', () => {
+    const rows = buildSessionDetailRows([north], [three], true, seasonsOf, undefined, pairs)
+    expect(rows).toEqual(buildSessionDetailRows([north], [three], true, seasonsOf))
+  })
+
+  it('ignores the pairs when a session is picked, which the cards decide', () => {
+    const picked = { enrolled: 84, prior: 89 }
+    const two = [north, south]
+    expect(buildSessionDetailRows(two, [three], true, seasonsOf, picked, pairs)).toEqual(
+      buildSessionDetailRows(two, [three], true, seasonsOf, picked)
+    )
   })
 })

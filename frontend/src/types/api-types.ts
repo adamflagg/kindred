@@ -267,6 +267,8 @@ import type {
   TodayPacePoint,
   TodaySessionRow,
   TodaySessionsResponse,
+  OverviewPair,
+  OverviewPairsResponse,
 } from './api-generated'
 
 // ── Social graph types ────────────────────────────────────────────────────────
@@ -692,6 +694,10 @@ export type ApiAidZipGroup = ZipGroupOut
  * Analytics › Today (#3207 PR 8): Session fill and Recent sign-ups. Mirrors Python `api/schemas/today.py`.
  */
 export type ApiTodaySessions = TodaySessionsResponse
+
+/** Registration › Overview's Session Details: the sessions a split or a merge links. Mirrors `api/schemas/overview_pairs.py`. */
+export type ApiOverviewPairs = OverviewPairsResponse
+export type ApiOverviewPair = OverviewPair
 export type ApiTodaySessionRow = TodaySessionRow
 export type ApiTodaySessionPart = TodaySessionPart
 export type ApiTodayPriorPart = TodayPriorPart

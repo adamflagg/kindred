@@ -8,6 +8,7 @@ import RegistrationOverview from './RegistrationOverview'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { useOverviewPairs } from '../../../hooks/useOverviewPairs'
 
 const session = (session_cm_id: number, session_name: string, count: number) => ({
   session_cm_id,
@@ -64,8 +65,12 @@ vi.mock('../../../hooks/useDrilldown', () => ({
   useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), DrilldownModal: () => null })),
 }))
 vi.mock('../../../hooks/useMetricsSession', () => ({ useMetricsSession: vi.fn() }))
+vi.mock('../../../hooks/useOverviewPairs', () => ({ useOverviewPairs: vi.fn() }))
 
-function show(pick: number | null, primary: object, comparison: object | null) {
+function show(pick: number | null, primary: object, comparison: object | null, pairs?: object[]) {
+  vi.mocked(useOverviewPairs).mockReturnValue({
+    data: pairs && { pairs },
+  } as unknown as ReturnType<typeof useOverviewPairs>)
   vi.mocked(useMetricsSession).mockReturnValue({
     selectedSessionCmId: pick,
     sessions: Object.entries(NAMES).map(([id, name]) => ({ cm_id: Number(id), name })),
@@ -152,12 +157,74 @@ describe('RegistrationOverview keeps its other figures', () => {
     expect(enrolledCard()).toHaveTextContent('In selected session')
   })
 
-  it('with no session picked it asks for nothing new and pairs each session by itself', () => {
+  it('with no session picked it asks for nothing new and, until the pairs arrive, pairs each session by itself', () => {
     show(null, metrics(2026, 84, PARTS), THREE)
     expect(asked()).not.toHaveProperty('allParts')
     expect(listed()?.allParts).toBeUndefined()
     expect(cells('Total placements').slice(-2)).toEqual(['89', '−1'])
     expect(screen.getAllByRole('row').some((r) => r.textContent.endsWith('89−41'))).toBe(true)
     expect(screen.queryByText(/together with|counted with/)).toBeNull()
+  })
+})
+
+describe('RegistrationOverview with no session picked, sessions a split or a merge links', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const pairs = [
+    {
+      session_cm_id: 1000031,
+      prior: 84,
+      merged: false,
+      compared_enrolled: 80,
+      split_with: ['Session 3 South'],
+    },
+    {
+      session_cm_id: 1000032,
+      prior: null,
+      merged: false,
+      compared_enrolled: null,
+      split_with: ['Session 3 North'],
+    },
+    { session_cm_id: 1000060, prior: 68, merged: true, compared_enrolled: null, split_with: null },
+  ]
+  const current = metrics(2026, 150, [...PARTS, session(1000060, 'Session 6', 38)])
+  const prior = metrics(2025, 150, [
+    session(1000003, 'Session 3', 84),
+    session(1000061, 'Session 6 East', 50),
+    session(1000062, 'Session 6 West', 39),
+  ])
+
+  // The page also has a session comparison table: read the Session Details one
+  const detail = (name: string) => {
+    const table = screen.getByText('Total placements').closest('table') as HTMLElement
+    const row = within(table)
+      .getAllByRole('row')
+      .find((r) => r.firstElementChild?.textContent.startsWith(name)) as HTMLElement
+    return within(row)
+      .getAllByRole('cell')
+      .map((c) => c.textContent)
+  }
+
+  it("reads a split and a merge in Today's words and figures", () => {
+    show(null, current, prior, pairs)
+    expect(detail('Session 3 North').slice(-2)).toEqual([
+      '84',
+      '−480 together with Session 3 South',
+    ])
+    expect(detail('Session 3 South').slice(-2)).toEqual(['—', 'counted with Session 3 North'])
+    expect(detail('Session 6').slice(-2)).toEqual(['68', '−30'])
+  })
+
+  it('asks for the pairs only with no session picked and a comparison on', () => {
+    show(null, current, prior, pairs)
+    expect(useOverviewPairs).toHaveBeenLastCalledWith(2026, 2025, true)
+    vi.clearAllMocks()
+    show(1000031, metrics(2026, 84, PARTS), THREE)
+    expect(useOverviewPairs).toHaveBeenLastCalledWith(2026, 2025, false)
+  })
+
+  it('does not apply the pairs to a picked session, which the cards decide', () => {
+    show(1000032, metrics(2026, 84, PARTS), THREE, pairs)
+    expect(cells('Session 3 North').slice(-2)).toEqual(['89', '−584 together with Session 3 South'])
   })
 })

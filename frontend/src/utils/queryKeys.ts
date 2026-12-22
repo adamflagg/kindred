@@ -380,6 +380,9 @@ export const queryKeys = {
     ['metrics', 'today', 'sessions', year, sessionTypes, sessionCmId, duration] as const,
   todayRecent: (year: number, sessionTypes?: string, sessionCmId?: number, duration?: string) =>
     ['metrics', 'today', 'recent', year, sessionTypes, sessionCmId, duration] as const,
+  // Registration › Overview's Session Details with no session picked (sync data): the sessions a split or a merge links
+  overviewPairs: (year: number, compareYear: number) =>
+    ['metrics', 'overview-pairs', year, compareYear] as const,
   /** Root prefix for invalidating every Today query at once. */
   todayRoot: () => ['metrics', 'today'] as const,
 

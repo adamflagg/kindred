@@ -7,6 +7,8 @@ import RegistrationOverview from '../../pages/metrics/registration/RegistrationO
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 
+vi.mock('../../hooks/useOverviewPairs', () => ({ useOverviewPairs: () => ({ data: undefined }) }))
+
 const mockData = {
   year: 2026,
   total_enrolled: 134,

@@ -1,0 +1,44 @@
+"""Registration › Overview: which of this year's sessions are counted together with last year's, as Today counts them."""
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class OverviewPair(BaseModel):
+    """One of this year's sessions that is linked to last year's other than one to one (a split or a merge)."""
+
+    session_cm_id: int = Field(description="This year's session")
+    prior: int | None = Field(
+        description=(
+            "Last year's campers in the sessions this row compares with, each counted once; None on the parts of a "
+            "split that do not carry its comparison"
+        )
+    )
+    merged: bool = Field(description="Several of last year's sessions continue in this session")
+    compared_enrolled: int | None = Field(
+        None,
+        description="On the part of a split that carries its comparison: all its parts' campers, each counted once",
+    )
+    split_with: list[str] | None = Field(
+        None,
+        description=(
+            "A part of a split: on the part that carries the comparison, the other parts' names; on the others, that "
+            "part's name. None for a session that is not part of a split"
+        ),
+    )
+
+
+class OverviewPairsResponse(BaseModel):
+    year: int
+    prior_year: int
+    pairs: list[OverviewPair] = Field(
+        description="Only the sessions a split or a merge links; the rest compare one to one"
+    )
+    prior_basis: Literal["same_point", "final"] | None = Field(
+        None,
+        description=(
+            "How last year was read, as Overview's own comparison reads it. None: no pairing, so the page keeps its "
+            "one-to-one pairs (not last season, or no usable registration dates)"
+        ),
+    )

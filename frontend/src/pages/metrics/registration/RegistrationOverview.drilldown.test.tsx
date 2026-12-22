@@ -8,6 +8,10 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import RegistrationOverview from './RegistrationOverview'
 
+vi.mock('../../../hooks/useOverviewPairs', () => ({
+  useOverviewPairs: () => ({ data: undefined }),
+}))
+
 const mockData = {
   year: 2026,
   total_enrolled: 1134,

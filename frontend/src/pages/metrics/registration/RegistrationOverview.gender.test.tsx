@@ -10,6 +10,10 @@ import RegistrationOverview from './RegistrationOverview'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 
+vi.mock('../../../hooks/useOverviewPairs', () => ({
+  useOverviewPairs: () => ({ data: undefined }),
+}))
+
 const base = {
   total_waitlisted: 0,
   total_cancelled: 0,

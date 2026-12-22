@@ -8,6 +8,10 @@ import RegistrationOverview from './RegistrationOverview'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import type { RegistrationMetrics } from '../../../types/metrics'
 
+vi.mock('../../../hooks/useOverviewPairs', () => ({
+  useOverviewPairs: () => ({ data: undefined }),
+}))
+
 function metrics(year: number, over: Partial<RegistrationMetrics> = {}): RegistrationMetrics {
   return {
     year,

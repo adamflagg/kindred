@@ -23,6 +23,7 @@ import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegis
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { usePickedParts } from '../../../hooks/usePickedParts'
+import { useOverviewPairs } from '../../../hooks/useOverviewPairs'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import { MetricCard } from '../../../components/metrics/MetricCard'
@@ -177,6 +178,12 @@ export default function RegistrationOverview() {
   // against the whole of last year's session, and a picked merge reads each of last year's
   const allParts = selectedSessionCmId === null ? {} : { allParts: true }
   const pickedParts = usePickedParts()
+  // With none picked, the sessions a split or a merge links are counted as Today counts them (each camper once)
+  const sessionPairs = useOverviewPairs(
+    currentYear,
+    compareYear,
+    isComparing && selectedSessionCmId === null
+  )
 
   // Drilldown state management
   const { setFilter, DrilldownModal } = useDrilldown({
@@ -958,6 +965,7 @@ export default function RegistrationOverview() {
             compareYear={compareYear}
             lineages={lineages.data}
             fullNames={pickedParts !== null}
+            pairs={selectedSessionCmId === null ? sessionPairs.data?.pairs : undefined}
             picked={
               selectedSessionCmId !== null && compData
                 ? { enrolled: data.total_enrolled, prior: compData.total_enrolled }
