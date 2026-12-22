@@ -622,4 +622,22 @@ describe('a split', () => {
     )
     expect(same(false)?.text).not.toMatch(/continue one/)
   })
+
+  it('the note explains a merge only when one shows', () => {
+    const base = {
+      basis: 'same_point' as const,
+      dayOffset: 90,
+      priorYear: 2026,
+      throughNextDay: false,
+      dash: false,
+      fill: 'plan' as const,
+      recent: false,
+      recentWaitlist: false,
+    }
+    const same = (merge: boolean) => todayNotes({ ...base, merge }).find((n) => n.key === 'same')
+    expect(same(true)?.text).toContain(
+      'When one 2027 session continues several 2026 sessions, a camper in more than one of them counts once. A camper in two sessions that are not linked still counts in each.'
+    )
+    expect(same(false)?.text).not.toMatch(/continues several/)
+  })
 })

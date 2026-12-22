@@ -44,7 +44,10 @@ vi.mock('react-router', () => ({
   ),
 }))
 
-function renderModal(filter: DrilldownFilter, extra: { statusFilter?: string[] } = {}) {
+function renderModal(
+  filter: DrilldownFilter,
+  extra: { statusFilter?: string[]; countedTogether?: string } = {}
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
@@ -304,6 +307,19 @@ describe('DrillDownModal — PR 6 lists', () => {
         '4 enrollments in Enrolled Campers'
       )
       expect(screen.getByText(/2026 enrollment data · 3 campers/)).toBeInTheDocument()
+    })
+
+    it("names the sessions a picked split's list counts, and says nothing for any other", () => {
+      mockAttendees = threeCampers()
+      const { unmount } = renderModal(ENROLLED, {
+        countedTogether: 'Session 3 North and Session 3 South',
+      })
+      expect(
+        screen.getByText('2026 enrollment data · Session 3 North and Session 3 South')
+      ).toBeInTheDocument()
+      unmount()
+      renderModal(ENROLLED)
+      expect(screen.getByText('2026 enrollment data')).toBeInTheDocument()
     })
 
     it('a cancellation list in Enrollments mode is newest first by Cancelled', () => {

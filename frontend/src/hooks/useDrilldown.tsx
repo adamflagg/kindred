@@ -35,8 +35,10 @@ interface UseDrilldownOptions {
   statusFilter: string[]
   /** Filter by session duration category */
   duration?: string | undefined
-  /** Today: a picked session that runs in parts lists every part, as its card counts them */
+  /** A picked session that runs in parts lists every part, as its card counts them */
   allParts?: boolean | undefined
+  /** Those parts' names, said under the list's title; absent for any other scope */
+  countedTogether?: string | undefined
 }
 
 interface UseDrilldownReturn {
@@ -57,6 +59,7 @@ export function useDrilldown({
   statusFilter,
   duration,
   allParts,
+  countedTogether,
 }: UseDrilldownOptions): UseDrilldownReturn {
   const [filter, setFilterState] = useState<DrilldownFilter | null>(null)
 
@@ -83,11 +86,22 @@ export function useDrilldown({
           statusFilter={statusFilter}
           duration={duration}
           allParts={allParts}
+          countedTogether={countedTogether}
           onClose={clearFilter}
         />
       )
     }
-  }, [filter, year, sessionCmId, sessionTypes, statusFilter, duration, allParts, clearFilter])
+  }, [
+    filter,
+    year,
+    sessionCmId,
+    sessionTypes,
+    statusFilter,
+    duration,
+    allParts,
+    countedTogether,
+    clearFilter,
+  ])
 
   return {
     filter,

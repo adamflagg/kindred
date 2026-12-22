@@ -61,7 +61,8 @@ export interface FillRow {
   readonly prior: number | null
   /**
    * PR 8b: the breakdown when more than one last-year session makes up `prior`: the matched session (or its
-   * parts) first, then each embedded session that folded in (`folded`).
+   * parts) first, then each embedded session that folded in (`folded`). Campers in more than one of them count
+   * once in `prior`, so a last, negative line takes the repeats off.
    */
   readonly priorParts: readonly ApiTodayPriorPart[] | null
   readonly parts: ApiTodaySessionRow['parts']
@@ -296,6 +297,8 @@ interface NoteInputs {
   readonly recentWaitlist: boolean
   /** Several sessions this year continue one of last year's (the same-day note explains it only then). */
   readonly split?: boolean
+  /** One session this year continues several of last year's (explained only then, too). */
+  readonly merge?: boolean
 }
 
 /** The page's numbered notes (decision 11), in page order, only the ones that show; never on hover. */
@@ -305,13 +308,16 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
   const split = i.split
     ? ` When several ${String(i.priorYear + 1)} sessions continue one ${py} session, they compare with it together, each camper counted once.`
     : ''
+  const merge = i.merge
+    ? ` When one ${String(i.priorYear + 1)} session continues several ${py} sessions, a camper in more than one of them counts once. A camper in two sessions that are not linked still counts in each.`
+    : ''
   const same =
     i.basis === 'same_point'
       ? `Same day: ${String(i.priorYear)}'s registration on this day, counted from priority day${
           i.dayOffset != null && i.dayOffset >= 0
             ? ` (today is day ${String(i.dayOffset + 1)})`
             : ''
-        }. Enrolled then means registered by that day and not cancelled by it. Registration never closes: families come off waitlists until the day before a session starts, so every change on this page compares this way, all year, even after the season. Each session compares with its own match in ${String(i.priorYear)} (the same session, a renamed one, or the same name; teen programs by program), and the total adds only those, so a ${String(i.priorYear)} session not offered this year is not counted.${split} ${fold}`
+        }. Enrolled then means registered by that day and not cancelled by it. Registration never closes: families come off waitlists until the day before a session starts, so every change on this page compares this way, all year, even after the season. Each session compares with its own match in ${String(i.priorYear)} (the same session, a renamed one, or the same name; teen programs by program), and the total adds only those, so a ${String(i.priorYear)} session not offered this year is not counted.${split}${merge} ${fold}`
       : `No comparison: this season's or ${py}'s registration dates aren't set in Kindred, so there is no same registration day to read ${py} at. Today never compares with another day in its place.`
   const fill =
     i.fill === 'plan'

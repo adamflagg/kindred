@@ -179,6 +179,7 @@ interface DrillDownModalProps {
   statusFilter?: string[] | undefined
   duration?: string | undefined
   allParts?: boolean | undefined
+  countedTogether?: string | undefined
   onClose: () => void
 }
 
@@ -205,6 +206,7 @@ export function DrillDownModal({
   statusFilter,
   duration,
   allParts,
+  countedTogether,
   onClose,
 }: DrillDownModalProps) {
   const { search } = useLocation()
@@ -686,6 +688,7 @@ export function DrillDownModal({
             {isRetentionDrilldown
               ? `${filter.retentionContext?.baseYear} → ${filter.retentionContext?.compareYear} retention data`
               : `${year} enrollment data`}
+            {countedTogether && ` · ${countedTogether}`}
             {mode === 'enrollments' &&
               ` · ${formatCount(shownCampers)} camper${shownCampers !== 1 ? 's' : ''}`}
             {grouped &&

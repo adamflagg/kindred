@@ -322,7 +322,7 @@ class DrilldownService:
             include_teen_pipeline: When the scope includes teen sessions, credit the
                 grade-10 -> teen bridge (mirrors RetentionService.calculate_retention).
                 Only meaningful in retention context (compare_year set).
-            all_parts: Today's lists: a picked session that runs in parts lists every part, as its card counts
+            all_parts: Today's, Overview's and Geo's lists: a picked session that runs in parts lists every part, as its card counts
                 them (RegistrationService.calculate_registration).
 
         Returns:

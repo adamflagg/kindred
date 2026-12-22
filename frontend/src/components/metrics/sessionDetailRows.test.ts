@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionBreakdown } from '../../types/metrics'
 import { lineageMap, type LineageSpec } from '../../test/lineageFixtures'
-import { buildSessionDetailRows } from './sessionDetailRows'
+import { buildSessionDetailRows, sessionDetailTotals } from './sessionDetailRows'
 
 let nextId = 9100001
 const AUTO_ID_FLOOR = 9100000
@@ -363,5 +363,105 @@ describe('buildSessionDetailRows pairing (D-SESSION-MATCH)', () => {
     )
     expect(rows[0]).toMatchObject({ priorEnrolled: 9 })
     expect(rows[1]).toMatchObject({ priorEnrolled: 7 })
+  })
+})
+
+describe('a picked session that is one of several (a split or a merge)', () => {
+  const north = s('Session 3 North', 48, { session_cm_id: 1000031 })
+  const south = s('Session 3 South', 40, { session_cm_id: 1000032 })
+  const three = s('Session 3', 89, { session_cm_id: 1000003 })
+  const linked = (current: SessionBreakdown[], prior: SessionBreakdown[]) => ({
+    lineages: lineageMap([
+      ...current.map((r) => ({
+        year: 2026,
+        cm_id: r.session_cm_id,
+        key: 'SUM:x',
+        role: 'part' as const,
+      })),
+      ...prior.map((r) => ({
+        year: 2025,
+        cm_id: r.session_cm_id,
+        key: 'SUM:x',
+        role: 'part' as const,
+      })),
+    ]),
+    year: 2026,
+    priorYear: 2025,
+  })
+
+  it('compares every part of a split together on one row, as the cards above do', () => {
+    const current = [north, south]
+    const rows = buildSessionDetailRows(current, [three], true, linked(current, [three]), {
+      enrolled: 84,
+      prior: 89,
+    })
+    expect(
+      rows.map((r) => [r.sessionName, r.enrolled, r.priorEnrolled, r.delta, r.together])
+    ).toEqual([
+      ['Session 3 North', 48, 89, -5, '84 together with Session 3 South'],
+      ['Session 3 South', 40, null, null, 'counted with Session 3 North'],
+    ])
+    expect(sessionDetailTotals(rows)).toMatchObject({
+      enrolled: 88,
+      priorEnrolled: 89,
+      delta: -5,
+      compared: 84,
+    })
+  })
+
+  it('counts a camper who held both halves of a merge once', () => {
+    const current = [s('Session 6', 50, { session_cm_id: 1000060 })]
+    const prior = [
+      s('Session 6 East', 50, { session_cm_id: 1000061 }),
+      s('Session 6 West', 50, { session_cm_id: 1000062 }),
+    ]
+    const rows = buildSessionDetailRows(current, prior, true, linked(current, prior), {
+      enrolled: 50,
+      prior: 50,
+    })
+    expect(rows.map((r) => [r.enrolled, r.priorEnrolled, r.delta, r.together])).toEqual([
+      [50, 50, 0, null],
+    ])
+    expect(sessionDetailTotals(rows)).toMatchObject({ priorEnrolled: 50, delta: 0, compared: null })
+  })
+
+  it('compares parts that each kept their own id one by one, as Today does', () => {
+    const current = [north, south]
+    const prior = current.map((r) => ({ ...r, count: r.count - 3 }))
+    const own = {
+      lineages: lineageMap(
+        [2025, 2026].flatMap((year) =>
+          current.map((r) => ({ year, cm_id: r.session_cm_id, key: `ID:${r.session_cm_id}` }))
+        )
+      ),
+      year: 2026,
+      priorYear: 2025,
+    }
+    const rows = buildSessionDetailRows(current, prior, true, own, { enrolled: 84, prior: 80 })
+    expect(rows.map((r) => [r.priorEnrolled, r.delta, r.together])).toEqual([
+      [45, 3, null],
+      [37, 3, null],
+    ])
+  })
+
+  it('leaves a plain link, a session with no match and the all-sessions table as they were', () => {
+    const prior = [three]
+    const plain = linked([north], prior)
+    const picked = { enrolled: 47, prior: 88 }
+    expect(buildSessionDetailRows([north], prior, true, plain, picked)).toEqual(
+      buildSessionDetailRows([north], prior, true, plain)
+    )
+    const parts = [north, south]
+    const none = linked(parts, [])
+    expect(buildSessionDetailRows(parts, [], true, none, { enrolled: 84, prior: 0 })).toEqual(
+      buildSessionDetailRows(parts, [], true, none)
+    )
+    // No session picked: each part pairs by itself, as before
+    const all = buildSessionDetailRows(parts, prior, true, linked(parts, prior))
+    expect(all.map((r) => [r.priorEnrolled, r.delta, r.together])).toEqual([
+      [89, -41, null],
+      [null, null, null],
+    ])
+    expect(sessionDetailTotals(all)).toMatchObject({ delta: -1, compared: null })
   })
 })

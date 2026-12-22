@@ -22,6 +22,7 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
+import { usePickedParts } from '../../../hooks/usePickedParts'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import { MetricCard } from '../../../components/metrics/MetricCard'
@@ -172,6 +173,11 @@ export default function RegistrationOverview() {
   // Always use enrolled status only
   const statusesParam = 'enrolled'
 
+  // A picked session that runs in parts (a split) counts every part, as Today does: one part is never set
+  // against the whole of last year's session, and a picked merge reads each of last year's
+  const allParts = selectedSessionCmId === null ? {} : { allParts: true }
+  const pickedParts = usePickedParts()
+
   // Drilldown state management
   const { setFilter, DrilldownModal } = useDrilldown({
     year: currentYear,
@@ -179,6 +185,8 @@ export default function RegistrationOverview() {
     sessionTypes: [...activeSessionTypes],
     statusFilter: [statusesParam],
     duration: durationParam,
+    ...allParts,
+    countedTogether: pickedParts ?? undefined,
   })
 
   const handleNewVsReturningClick = useCallback(
@@ -210,6 +218,7 @@ export default function RegistrationOverview() {
     compareYear,
     {
       ...filterOptions,
+      ...allParts,
       statuses: statusesParam,
     },
     { samePoint: true }
@@ -364,7 +373,9 @@ export default function RegistrationOverview() {
             {...pendingTrend}
             compareYear={compareYear ?? undefined}
             subtitle={
-              selectedSessionCmId ? 'In selected session' : `Active enrollments for ${currentYear}`
+              selectedSessionCmId
+                ? `In ${pickedParts ?? 'selected session'}`
+                : `Active enrollments for ${currentYear}`
             }
             onClick={() =>
               setFilter({
@@ -946,6 +957,12 @@ export default function RegistrationOverview() {
             currentYear={currentYear}
             compareYear={compareYear}
             lineages={lineages.data}
+            fullNames={pickedParts !== null}
+            picked={
+              selectedSessionCmId !== null && compData
+                ? { enrolled: data.total_enrolled, prior: compData.total_enrolled }
+                : undefined
+            }
           />
         </Card>
 

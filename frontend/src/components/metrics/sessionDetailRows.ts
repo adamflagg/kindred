@@ -1,4 +1,5 @@
 import type { SessionBreakdown } from '../../types/metrics'
+import { formatCount } from '../../utils/numberFormat'
 import { pairSessions, type PairingSeasons } from '../../utils/sessionPairing'
 import { rollUpTliSessions } from '../../utils/tliRollup'
 
@@ -19,6 +20,16 @@ export interface SessionDetailRow {
   delta: number | null
   /** A prior-year session with no current match: it was not offered this year. */
   retired: boolean
+  /** A picked split: who this row's comparison counts, or whose row counts this one (Today's words). */
+  together: string | null
+  /** The campers `delta` compares when that is not `enrolled`: a picked split's parts together, each camper once. */
+  compared: number | null
+}
+
+/** A picked session's campers in each season, each counted once: the figures the page's cards compare. */
+export interface PickedCampers {
+  enrolled: number
+  prior: number
 }
 
 /**
@@ -37,12 +48,16 @@ export interface SessionDetailRow {
  * In compare mode both years' TLI rows first roll into one "Teen Leadership Institute" line
  * (owner, 2026-10-14; `rollUpTliSessions`), so TLI pairs as one line through the type matching
  * above whatever its routes' lineages say. With Compare off the rows stay as CampMinder has them.
+ *
+ * With one session picked (`picked`) that is several sessions in either year (a split or a merge), the rows are
+ * all one program: they compare together, each camper once, on the first paired row, as the cards and Today do.
  */
 export function buildSessionDetailRows(
   currentRows: readonly SessionBreakdown[],
   priorRows: readonly SessionBreakdown[] | null | undefined,
   isComparing: boolean,
-  seasons: PairingSeasons | null
+  seasons: PairingSeasons | null,
+  picked?: PickedCampers
 ): SessionDetailRow[] {
   const comparing = isComparing && priorRows != null && seasons != null
   const current = comparing ? rollUpTliSessions(currentRows) : currentRows
@@ -65,10 +80,37 @@ export function buildSessionDetailRows(
       priorEnrolled,
       delta: priorEnrolled != null ? session.count - priorEnrolled : null,
       retired: false,
+      together: null,
+      compared: null,
     }
   })
 
   if (!comparing) return rows
+  const lead = rows.find((r) => r.priorEnrolled != null)
+  // Parts that each have a match of their own (both ids kept from last season) compare one by one, as on Today
+  const together =
+    rows.length > 1
+      ? rows.some((r) => r.priorEnrolled == null)
+      : currentRows.length > 1 || priorRows.length > 1
+  if (picked && lead && together) {
+    const others = rows.filter((r) => r !== lead)
+    lead.priorEnrolled = picked.prior
+    lead.delta = picked.enrolled - picked.prior
+    if (others.length > 0) {
+      lead.compared = picked.enrolled
+      lead.together = `${formatCount(picked.enrolled)} together with ${others.map((r) => r.sessionName).join(' and ')}`
+    } else if (picked.enrolled !== lead.enrolled) {
+      // TLI's routes, rolled into one line above: a camper on two of them compares once
+      lead.compared = picked.enrolled
+      lead.together = `${formatCount(picked.enrolled)} compared`
+    }
+    for (const r of others) {
+      r.priorEnrolled = null
+      r.delta = null
+      r.together = `counted with ${lead.sessionName}`
+    }
+    return rows
+  }
   for (const p of retired) {
     rows.push({
       key: `retired-${p.session_cm_id}-${p.session_name}`,
@@ -80,6 +122,8 @@ export function buildSessionDetailRows(
       priorEnrolled: p.count,
       delta: -p.count,
       retired: true,
+      together: null,
+      compared: null,
     })
   }
   return rows
@@ -88,7 +132,8 @@ export function buildSessionDetailRows(
 /**
  * The Total row: sums of the column; utilization is over the sessions that have a capacity. Delta is
  * Total Enrolled minus the prior total, so a session new this year (no prior, "—" in its own Delta)
- * still counts toward the change, as the PR 10 mock's total does.
+ * still counts toward the change, as the PR 10 mock's total does. A picked split's delta is its campers together,
+ * and `compared` says how many when that is not Total Enrolled.
  */
 export function sessionDetailTotals(rows: readonly SessionDetailRow[]) {
   const sum = (pick: (r: SessionDetailRow) => number | null) =>
@@ -97,11 +142,13 @@ export function sessionDetailTotals(rows: readonly SessionDetailRow[]) {
   const enrolledWithCapacity = sum((r) => (r.capacity ? r.enrolled : null))
   const enrolled = sum((r) => r.enrolled)
   const priorEnrolled = sum((r) => r.priorEnrolled)
+  const compared = rows.find((r) => r.compared != null)?.compared ?? null
   return {
     enrolled,
     capacity,
     utilization: capacity > 0 ? (enrolledWithCapacity / capacity) * 100 : null,
     priorEnrolled,
-    delta: enrolled - priorEnrolled,
+    delta: (compared ?? enrolled) - priorEnrolled,
+    compared: compared === enrolled ? null : compared,
   }
 }

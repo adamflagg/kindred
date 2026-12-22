@@ -6,6 +6,8 @@ import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import GeoAnalysis from './GeoAnalysis'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
+import { useDrilldown } from '../../../hooks/useDrilldown'
+import { useMetricsSession } from '../../../hooks/useMetricsSession'
 
 const emptyGeo = { year: 2026, by_city: [], by_school: [], by_synagogue: [] }
 
@@ -31,6 +33,14 @@ vi.mock('../../../hooks/useGeoOverrideCoords', () => ({
   useGeoOverrideCoords: vi.fn(() => ({ data: undefined })),
 }))
 
+vi.mock('../../../hooks/useSessionLineages', async () => {
+  const { lineageMap, loadedLineages } = await import('../../../test/lineageFixtures')
+  const map = lineageMap([
+    { year: 2026, cm_id: 1000031, key: 'SUM:three', role: 'part' },
+    { year: 2026, cm_id: 1000032, key: 'SUM:three', role: 'part' },
+  ])
+  return { useSessionLineages: () => loadedLineages(map) }
+})
 vi.mock('../../../hooks/useDrilldown', () => ({
   useDrilldown: vi.fn(() => ({ setFilter: vi.fn(), DrilldownModal: () => null })),
 }))
@@ -64,6 +74,43 @@ describe('GeoAnalysis — busy cue (D-UNCOVERED)', () => {
     render(<GeoAnalysis />)
     expect(screen.getByText('Loading 2024…')).toBeInTheDocument()
     expect(screen.getByText('No Geographic Data').closest('[inert]')).not.toBeNull()
+  })
+})
+
+describe('GeoAnalysis with a session picked', () => {
+  const pick = (selectedSessionCmId: number | null) =>
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId,
+      sessions: [
+        { cm_id: 1000031, name: 'Session 3 North' },
+        { cm_id: 1000032, name: 'Session 3 South' },
+      ],
+      activeSessionTypes: ['main', 'embedded', 'ag'],
+      compareYear: 2024,
+      isComparing: true,
+      durationParam: undefined,
+      filterOptions: {},
+    } as unknown as ReturnType<typeof useMetricsSession>)
+
+  it('counts every part of a split, in the figures and the lists, as Overview does', () => {
+    pick(1000032)
+    render(<GeoAnalysis />)
+    expect(vi.mocked(useComparisonRegistrationData).mock.lastCall?.[2]).toMatchObject({
+      allParts: true,
+    })
+    expect(vi.mocked(useDrilldown).mock.lastCall?.[0]).toMatchObject({
+      allParts: true,
+      countedTogether: 'Session 3 North and Session 3 South',
+    })
+  })
+
+  it('asks for nothing new with no session picked', () => {
+    pick(null)
+    render(<GeoAnalysis />)
+    expect(vi.mocked(useComparisonRegistrationData).mock.lastCall?.[2]).not.toHaveProperty(
+      'allParts'
+    )
+    expect(vi.mocked(useDrilldown).mock.lastCall?.[0].allParts).toBeUndefined()
   })
 })
 

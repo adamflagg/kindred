@@ -18,7 +18,10 @@ registration day all year (decision 7; PM-8 A: Today never switches to finals, `
   prior curve covers the same sessions the fill total compares (``build_pace_prior``);
 - a split (several sessions this year continue one of last year's) compares as one program, as Velocity,
   Cancellations and Waitlist count it (``lineage_row_map``): every part against that session, each camper once on
-  both sides, on one part's row (``pair_split_sessions``). Each part keeps its own row, beds and waitlist.
+  both sides, on one part's row (``pair_split_sessions``). Each part keeps its own row, beds and waitlist;
+- a merge (one session this year continues several of last year's) counts last year's campers once each across
+  them too (``campers_once_per_row``), so a camper who held both halves is not a drop. Between rows Session fill
+  still counts camper-sessions: a camper in two sessions no link joins counts in each, and in the total twice.
 
 Recent sign-ups (decisions 37, 40): enrollments whose Enrolled on day (``enrollment_date`` as a camp-time
 day) falls in the last 7 days, one line per camper per day, newest first, at most 6 lines. A last footer line
@@ -94,6 +97,9 @@ NOT_ENROLLED_STATUSES = [
     "unknown",
 ]
 RECENT_LINES = 6
+
+# The breakdown line that takes off campers who held more than one of the sessions it lists
+REPEATS_NAME = "in more than one"
 
 # A prior count's gender key: the two cabin genders, or "" for anyone else.
 _GENDERS = {"F": "F", "M": "M"}
@@ -287,10 +293,12 @@ def prior_breakdown(
     prior_sessions: Mapping[int, Any],
     prior_counts: Mapping[tuple[int, str], int],
     part: Literal["F", "M", "AG"] | None = None,
+    figure: int | None = None,
 ) -> list[TodayPriorPart] | None:
     """A figure's breakdown for its tooltip (#50): each matched session first, then each folded session
     that adds to it. None when the figure is one session's alone (one match, nothing folded adds anything),
-    so it reads as a plain one."""
+    so it reads as a plain one. When ``figure`` counts each camper once and some held more than one of these
+    sessions, a last line takes the repeats off, so the parts add up to it."""
     if not prior_cm_ids:
         return None
     own = [(sid, _own_figure(sid, prior_sessions, prior_counts, part)) for sid in prior_cm_ids]
@@ -301,10 +309,14 @@ def prior_breakdown(
     def name(sid: int) -> str:
         return str(getattr(prior_sessions.get(sid), "name", "") or "")
 
-    return [
+    parts = [
         *(TodayPriorPart(name=name(sid), prior=n, folded=False) for sid, n in own),
         *(TodayPriorPart(name=name(sid), prior=n, folded=True) for sid, n in added),
     ]
+    repeats = 0 if figure is None else sum(p.prior for p in parts) - figure
+    if repeats > 0:
+        parts.append(TodayPriorPart(name=REPEATS_NAME, prior=-repeats, folded=False))
+    return parts
 
 
 def _with_ag(prior_sessions: Mapping[int, Any], ids: Iterable[int]) -> set[int]:
@@ -329,15 +341,24 @@ def count_campers_once(attendees: Iterable[Any], session_ids: set[int]) -> int:
     return len(people)
 
 
-def campers_once_per_split(attendees: Iterable[Any], row_of: Mapping[int, int]) -> list[Any]:
-    """``attendees`` with one record per camper on each split's last-year sessions (``row_of``: session → the split's
-    first one), as Velocity counts a program (``people_once``). Records on any other session are untouched."""
-    split: list[Any] = []
+def campers_once_per_row(attendees: Iterable[Any], row_of: Mapping[int, int]) -> list[Any]:
+    """``attendees`` with one record per camper on each split's or merge's last-year sessions (``row_of``: session →
+    the row's first one), as Velocity counts a program (``people_once``). Records on any other session are untouched."""
+    linked: list[Any] = []
     rest: list[Any] = []
     for att in attendees:
         sid = _as_int(getattr(get_session_from_expand(att), "cm_id", None))
-        (split if sid in row_of else rest).append(att)
-    return rest + people_once(split, dict(row_of))
+        (linked if sid in row_of else rest).append(att)
+    return rest + people_once(linked, dict(row_of))
+
+
+def one_per_session(attendees: Iterable[Any]) -> list[Any]:
+    """One record per camper per session: what each of a row's last-year sessions counted by itself (its breakdown)."""
+    kept: dict[tuple[Any, Any], Any] = {}
+    for att in attendees:
+        sid = getattr(get_session_from_expand(att), "cm_id", None)
+        kept.setdefault((getattr(att, "person_id", None), sid), att)
+    return list(kept.values())
 
 
 def build_pace_prior(attendees: Iterable[Any], anchor: date, session_ids: set[int]) -> list[TodayPacePoint]:
@@ -446,10 +467,12 @@ def build_session_fill_rows(
     prior_counts: Mapping[tuple[int, str], int],
     matched: Mapping[int, Sequence[int]],
     splits: Mapping[int, Split] | None = None,
+    own_counts: Mapping[tuple[int, str], int] | None = None,
 ) -> list[TodaySessionRow]:
     """This year's Session fill rows, in session order, each with its own match last year (``matched``, from
     ``match_prior_sessions``) and the unmatched embedded sessions folded into it (#15). ``splits`` are the rows that
-    carry a split's comparison (``pair_split_sessions``)."""
+    carry a split's comparison (``pair_split_sessions``). ``own_counts`` are last year's sessions each counted by
+    itself, for the breakdowns, where ``prior_counts`` counts a camper once across a split's or merge's."""
     folds = fold_embedded_sessions(prior_sessions, matched_prior_ids(matched))
     splits = splits or {}
     lead_of = {sid: lead for lead, split in splits.items() for sid in split.parts}
@@ -467,9 +490,12 @@ def build_session_fill_rows(
 
     def prior_of(prior_ids: Sequence[int], part: Literal["F", "M", "AG"] | None = None) -> dict[str, Any]:
         folded = _folded_into(prior_ids, folds)
+        figure = prior_figure_for_session(prior_ids, prior_sessions, prior_counts, part, folded)
         return {
-            "prior": prior_figure_for_session(prior_ids, prior_sessions, prior_counts, part, folded),
-            "prior_parts": prior_breakdown(prior_ids, folded, prior_sessions, prior_counts, part),
+            "prior": figure,
+            "prior_parts": prior_breakdown(
+                prior_ids, folded, prior_sessions, prior_counts if own_counts is None else own_counts, part, figure
+            ),
         }
 
     ag_by_parent: dict[int, list[Any]] = {}
@@ -539,6 +565,7 @@ def build_session_fill_rows(
                     beds=_sum_beds(*(p.beds for p in parts)),
                     goal=_goal(goals, s.session_cm_id),
                     **prior_of(prior_ids),
+                    merged=len(prior_ids) > 1,
                     **split_fields(s.session_cm_id),
                     parts=parts,
                 ),
@@ -868,14 +895,18 @@ class TodayService:
                 )
                 for lead, parts in split_parts.items()
             }
-            # Last year's side counts each camper once too, on every session the split compares with. Before the
-            # cutoff, so the row, the headline and Pace's curve all read a move between those sessions one way
-            prior_row_of = {
-                sid: matched[lead][0]
-                for lead in splits
-                for sid in _with_ag(prior_sessions, [*matched[lead], *_folded_into(matched[lead], folds)])
-            }
-            dated = campers_once_per_split(dated, prior_row_of)
+        # Last year's side of a split or a merge counts each camper once, on every session its row compares with.
+        # Before the cutoff, so the row, the headline and Pace's curve all read a move between those sessions one way
+        counted_once = splits.keys() | {sid for sid, ids in matched.items() if len(ids) > 1}
+        each_session, _left = attendees_at_cutoff(dated, cutoff)
+        dated = campers_once_per_row(
+            dated,
+            {
+                sid: matched[row][0]
+                for row in counted_once
+                for sid in _with_ag(prior_sessions, [*matched[row], *_folded_into(matched[row], folds)])
+            },
+        )
         prior_enrolled, _left = attendees_at_cutoff(dated, cutoff)
 
         rows = build_session_fill_rows(
@@ -886,6 +917,8 @@ class TodayService:
             prior_counts=count_prior_by_session(prior_enrolled),
             matched=matched,
             splits=splits,
+            # A camper who moved between two of a row's sessions counts in the one the row counts them in
+            own_counts=count_prior_by_session(one_per_session([*prior_enrolled, *each_session])),
         )
 
         headline_prior: int | None = None
@@ -894,7 +927,7 @@ class TodayService:
         leads = {lead_of.get(sid, sid) for sid in picked}
         hosts = sorted({prior_sid for sid in leads for prior_sid in matched.get(sid, ())})
         folded = _folded_into(hosts, folds)
-        if folded or leads & splits.keys():
+        if folded or leads & counted_once:
             # #51: the campers in the pick's sessions last year and those folded into them, once each
             headline_prior = count_campers_once(prior_enrolled, _with_ag(prior_sessions, [*hosts, *folded]))
 

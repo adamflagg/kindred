@@ -329,6 +329,7 @@ export default function TodayPage() {
   const { sync: liveSync, now } = useLiveSync(year)
   const priorityDate = usePriorityRegDate(year)
 
+  const pickedParts = selectedSession ? sessions.data?.picked_parts?.join(' and ') : undefined
   const { setFilter, DrilldownModal } = useDrilldown({
     year,
     sessionCmId: selectedSessionCmId ?? undefined,
@@ -336,6 +337,7 @@ export default function TodayPage() {
     statusFilter: ['enrolled'],
     duration: durationParam,
     ...allParts,
+    countedTogether: pickedParts,
   })
 
   // With no anchor there is no same day: no comparison, and never another figure in its place (PM-4 A)
@@ -360,6 +362,7 @@ export default function TodayPage() {
     recent: recentShown,
     recentWaitlist: (recentData?.waitlist_joins ?? 0) > 0,
     split: sessions.data?.rows.some((r) => r.split_with != null) ?? false,
+    merge: sessions.data?.rows.some((r) => r.merged) ?? false,
   })
   const n = {
     enrolled: noteNumber(notes, 'enrolled'),
@@ -376,7 +379,7 @@ export default function TodayPage() {
   // Pace compares what the fill total compares (PR 8b); if Session fill failed, Pace shows an error (ti:P-36)
   const paceFold = sessions.data ? pacePrior(sessions.data, oneSession !== null) : null
   const title = selectedSession
-    ? `${sessions.data?.picked_parts?.join(' and ') ?? selectedSession.name}, ${String(year)}`
+    ? `${pickedParts ?? selectedSession.name}, ${String(year)}`
     : `Summer ${String(year)}`
   const priorityLabel = priorityDate ? formatShortDate(priorityDate) : null
   const busyWhat = String(year)

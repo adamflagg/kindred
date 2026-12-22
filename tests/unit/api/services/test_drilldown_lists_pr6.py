@@ -466,7 +466,7 @@ class TestBySessionBarIsTheWholeRow:
 
 
 class TestAllParts:
-    """Today's lists with one part of a split picked: the campers its summer card counts, on every part."""
+    """Today's, Overview's and Geo's lists with one part of a split picked: every part's campers, as the card counts."""
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(("all_parts", "people"), [(True, {1, 2}), (False, {1})])
@@ -483,6 +483,28 @@ class TestAllParts:
             all_parts=all_parts,
         )
         assert {r.person_id for r in listed} == people
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("breakdown", "status"), [("waitlist_total", "waitlisted"), ("cancellation_total", "cancelled")]
+    )
+    async def test_overviews_waitlisted_and_cancelled_lists_hold_every_part(self, breakdown: str, status: str) -> None:
+        """The lists behind Overview's Total Waitlisted and Total Cancelled, a camper on both parts once."""
+        held = [_att(1, MAIN, status), _att(2, MAIN_B, status), _att(1, MAIN_B, status)]
+        repo = _repo({status: held}, {1: Person(1), 2: Person(2)})
+        rows = tuple(LineageRow(YEAR, s.cm_id, "SUM:split", role="part") for s in (MAIN, MAIN_B))
+        wire_session_lineages(repo, {YEAR: SESSIONS}, rows)
+        for pick in (MAIN, MAIN_B):
+            listed = await DrilldownService(repo).get_attendees_for_breakdown(
+                YEAR,
+                breakdown,
+                "all",
+                session_cm_id=pick.cm_id,
+                session_types=["main", "embedded", "ag"],
+                status_filter=[status],
+                all_parts=True,
+            )
+            assert sorted(r.person_id for r in listed) == [1, 2]
 
     @pytest.mark.asyncio
     async def test_a_length_filter_still_leaves_out_a_part_of_another_length(self) -> None:

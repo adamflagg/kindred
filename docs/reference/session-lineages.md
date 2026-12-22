@@ -206,13 +206,20 @@ continue one of last year's, `pair_split_sessions` (`api/services/today_service.
 row (`split_with`) and never read "new this year". Each part keeps its own row, since beds, open places and
 waitlist belong to a session. A filter that hides a part does not change the comparison, and a pick of one
 part lists them all, as the headline counts them. Parts that each have a match of their own (both ids kept
-from last season) compare one by one. A merge (two sessions last year, one this year) adds last year's
-camper-sessions, as before.
+from last season) compare one by one.
 
-With one part picked, the summer card and its lists count every part too, each camper once: Today sends
-`all_parts=true` to `/api/metrics/registration` and `/api/metrics/drilldown` (on both seasons, so a picked merge
-reads both of last year's sessions). Without it those two count the picked session alone, which is what Overview
-and Geo still do. The scope line under Today's title names every part (`MetricsLayout.tsx`).
+**A merge counts last year's campers once across its sessions.** Two sessions last year, one this year: a camper who
+held both halves counts once (`campers_once_per_row`), in the row, its cabin groups, Pace and, for a pick, the summer
+card. The figure's tooltip lists each half by its own count and takes the repeats off on a last line ("in more than
+one"). Between rows Session fill still counts camper-sessions: a camper in two sessions no link joins counts in each,
+and so twice in the all-sessions total.
+
+With one part picked, Today's summer card, Overview and Geo count every part too, each camper once, and so do the
+lists behind them: they send `all_parts=true` to `/api/metrics/registration` and `/api/metrics/drilldown` (on both
+seasons, so a picked merge reads both of last year's sessions). Without it those two count the picked session alone,
+which is what Trends' same-day line still does. Overview's Session Details puts a picked split's one comparison on
+one part's row, in Today's words; with no session picked it pairs each session by itself. The scope line under the
+title names every part on the pages that count them (`MetricsLayout.tsx`, `usePickedParts`).
 
 **The frontend** pairs seasons through the same table, served by
 `GET /api/metrics/session-lineages` (signed-in staff, like every metrics page):
