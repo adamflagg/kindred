@@ -24,6 +24,7 @@ from api.schemas.financial_aid_grants import (
     GrantsResponse,
 )
 from api.schemas.financial_aid_surfaces import (
+    LastSeasonRefundsOut,
     SeasonClosingOut,
     TodayFlagsOut,
     TodayItemKind,
@@ -39,7 +40,8 @@ from api.schemas.financial_aid_surfaces import (
 from api.services.aid_build_reads import build_scoped_reads
 from api.services.aid_season_cache import AidSeasonCache
 from api.services.aid_season_state import SeasonDoneRead, SeasonSetting, closes_on, closing_season, in_close_window
-from api.services.camp_calendar import CAMP_TZ
+from api.services.camp_calendar import CAMP_TZ, SEASON_ROLLOVER_DAY, SEASON_ROLLOVER_MONTH
+from api.services.financial_aid_award_type import FIRST_AWARD_TYPE_SEASON
 from api.services.financial_aid_decisions_service import (
     FIRST_TICKED_SEASON,
     LOWERED_FOR_COST,
@@ -49,6 +51,7 @@ from api.services.financial_aid_decisions_service import (
     FinancialAidDecisionsService,
     Names,
     PricingRules,
+    RefundDue,
     Season,
     refund_by,
 )
@@ -444,8 +447,7 @@ def _lower_award_line(rows: Sequence[GridRowOut], today: date) -> TodayLineOut:
 
 
 def _refund_grant_line(rows: Sequence[GridRowOut], year: int, today: date) -> TodayLineOut:
-    """Owner ruling 2026-12-21: the requests whose camper didn't attend while a full-cost partner's grant is still on
-    them, each to be refunded to the partner by Oct 30 of the season (the row's `refund_grant` to-do, which names it).
+    """Owner ruling 2026-12-21: the requests whose camper cancelled while a full-cost partner's grant is still on them, each to be refunded to the partner by Oct 30 of the season (the row's `refund_grant` to-do, which names it).
     Listed, since it is no Requests view; `amount` is the line's total to refund. Overdue once the deadline has passed.
     A row clears once the sync reads the partner's line reversed or offset."""
     todos = {row.request_id: todo for row in rows for todo in row.todos or [] if todo.code == TODO_REFUND_GRANT}
@@ -953,6 +955,19 @@ def season_closing(year: int, rows: Iterable[GridRowOut]) -> SeasonClosingOut | 
     )
 
 
+def last_season_refunds(year: int, due: Mapping[str, RefundDue], today: date) -> LastSeasonRefundsOut | None:
+    """What `year` still owes full-cost partners, for the next season's Today; None when it owes nothing."""
+    if not due:
+        return None
+    return LastSeasonRefundsOut(
+        year=year,
+        refund_by=refund_by(year),
+        requests=len(due),
+        amount=money(sum((d.amount for d in due.values()), Decimal(0))),
+        overdue=today > refund_by(year),
+    )
+
+
 def build_today(
     inputs: TodayInputs, *, casework: bool, finance: bool, development: bool = False, view: bool = False
 ) -> TodayResponse:
@@ -1135,7 +1150,8 @@ class TodayService:
         warning = None
         if closing is not None and year in (closing, closing + 1):
             warning = await self._closing_warning(closing, rows if year == closing else None)
-        out = out.model_copy(update={"season_done": done, "season_closing": warning})
+        refunds = await self._last_season_refunds(year - 1, inputs.today) if casework else None
+        out = out.model_copy(update={"season_done": done, "season_closing": warning, "last_season_refunds": refunds})
         return await self._labelled(year, out) if named else out
 
     async def _closing_season(self, today: date, year: int) -> int | None:
@@ -1155,10 +1171,28 @@ class TodayService:
             logger.warning(f"Today: {year}'s closing warning was skipped ({exc})")
             return None
 
-    async def _closing_rows(self, year: int) -> list[GridRowOut]:
-        """The closing season's rows as its Requests grid has them (queues included; no family name is needed), priced
-        with that season's own grants register."""
-        decisions = FinancialAidDecisionsService(
+    async def _last_season_refunds(self, year: int, today: date) -> LastSeasonRefundsOut | None:
+        """The refunds the season before still owes, once the Oct 15 rollover has moved the dashboard past it: its Oct
+        30 deadline is still to come, and its own Today is no longer the page staff open. Until none is owed, or it
+        closes. A failure to read that season drops only this line, as the closing warning's does."""
+        rolled = date(year, SEASON_ROLLOVER_MONTH, SEASON_ROLLOVER_DAY)
+        if year < FIRST_AWARD_TYPE_SEASON or today < rolled:
+            return None
+        try:
+            if self._season_done is not None and await self._season_done(year):
+                return None
+            return last_season_refunds(year, await self._refunds_of(year), today)
+        except Exception as exc:  # the line is extra: Today still answers without it
+            logger.warning(f"Today: {year}'s refunds were skipped ({exc})")
+            return None
+
+    async def _refunds_of(self, year: int) -> Mapping[str, RefundDue]:
+        """`year`'s refunds due, from its own season (the shared cache's, when there is one)."""
+        return (await self._season_decisions(year).season(year)).refunds
+
+    def _season_decisions(self, year: int) -> FinancialAidDecisionsService:
+        """The decisions service for another season's read, priced with that season's own grants register."""
+        return FinancialAidDecisionsService(
             self._store,
             self._pricing,
             OneGrantsLoad(self._grants, year).register,
@@ -1166,6 +1200,11 @@ class TodayService:
             season_cache=self._season_cache,
             season_done=self._season_done,
         )
+
+    async def _closing_rows(self, year: int) -> list[GridRowOut]:
+        """The closing season's rows as its Requests grid has them (queues included; no family name is needed), priced
+        with that season's own grants register."""
+        decisions = self._season_decisions(year)
         live, names = await _season_only(decisions, year)
         live = await decisions.with_unticked(live)
         return [decisions.row_of(live, names, request_id) for request_id in live.priced]

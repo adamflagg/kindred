@@ -1,5 +1,5 @@
 /**
- * Owner ruling 2026-12-21: a full-cost partner pays per camper who attends, so when that camper doesn't attend the camp
+ * Owner ruling 2026-12-21: a full-cost partner pays per camper who attends, so when that camper cancels the camp
  * refunds the partner by Oct 30 of the season. Today names those requests on the registrar's own line, beside To
  * reverse, the other money a cancellation sends back.
  */
@@ -22,7 +22,7 @@ describe("today's refund-the-grant line", () => {
   })
 
   it('is worded with its deadline, and opens Requests', () => {
-    expect(LINE_WORDS.refund_grant).toBe("Didn't attend: refund the grant by Oct 30")
+    expect(LINE_WORDS.refund_grant).toBe('Cancelled: refund the grant by Oct 30')
     expect(openHref('refund_grant', VIEW)).toBe('/aid/requests?year=2027')
   })
 

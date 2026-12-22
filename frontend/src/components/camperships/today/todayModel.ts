@@ -46,7 +46,7 @@ export const REGISTRAR_ORDER: readonly TodayKey[] = [
   'holds',
   'not_reconciled',
   'to_reverse',
-  // Owner ruling 2026-12-21: a full-cost partner's grant on a camper who didn't attend, refunded by Oct 30. Beside To
+  // Owner ruling 2026-12-21: a full-cost partner's grant on a camper who cancelled, refunded by Oct 30. Beside To
   // reverse: both are money a cancellation sends back.
   'refund_grant',
   'session_not_settled',
@@ -105,7 +105,7 @@ export const LINE_WORDS: Readonly<Record<TodayWordKey, string>> = {
   grants: 'Grants needing attention',
   late_outside_grant: 'A grant that arrived after the award posted',
   lower_award: 'Over the cost: lower the award',
-  refund_grant: "Didn't attend: refund the grant by Oct 30",
+  refund_grant: 'Cancelled: refund the grant by Oct 30',
   late_match: 'Late match needs an offer',
   ohc_both: 'An outside grant and the match on one camper',
   pending_approval: 'Pending approval',

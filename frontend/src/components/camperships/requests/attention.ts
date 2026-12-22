@@ -161,7 +161,7 @@ const TODO_CANCEL_REASON = 'cancel_reason_missing'
 export const TODO_LOWER_AWARD = 'lower_award'
 const LOWER_IN_CAMPMINDER = say('Lower it in CampMinder; it clears after the next sync')
 /**
- * Owner ruling 2026-12-21: a full-cost partner's grant sits on a camper who didn't attend, so the camp refunds the
+ * Owner ruling 2026-12-21: a full-cost partner's grant sits on a camper who cancelled, so the camp refunds the
  * partner by Oct 30 of the season. The refund and the line's reversal happen outside Kindred; the to-do clears once the
  * sync reads the line reversed or offset.
  */

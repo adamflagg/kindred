@@ -25,6 +25,7 @@ import { AidDefinitionNotes } from '../../components/camperships/shell/AidDefini
 import { AidPageBand } from '../../components/camperships/shell/AidPageBand'
 import { BURN_UP_WORDS } from '../../components/camperships/today/burnUpWords'
 import { weekFeedMark } from '../../components/camperships/today/weekFeedMarks'
+import { LastSeasonRefundsLine } from '../../components/camperships/today/LastSeasonRefundsLine'
 import { SeasonClosingLine } from '../../components/camperships/today/SeasonClosingLine'
 import {
   DevelopmentHero,
@@ -251,6 +252,10 @@ function TodayShell({
           <div className="space-y-2.5">
             {/* Decide walk #50: the server sends it Sept 15 to Oct 14, to the people who work these queues. */}
             {data.season_closing ? <SeasonClosingLine closing={data.season_closing} /> : null}
+            {/* From Oct 15, to the people who work the refund line: last season's are due Oct 30. */}
+            {data.last_season_refunds ? (
+              <LastSeasonRefundsLine refunds={data.last_season_refunds} />
+            ) : null}
             {data.season_done === true ? <ClosedBody today={data} view={view} /> : children(data)}
           </div>
         )}

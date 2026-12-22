@@ -10219,6 +10219,36 @@ export type LastSeasonOut = {
 }
 
 /**
+ * LastSeasonRefundsOut
+ *
+ * Owner ruling 2026-12-21: the season before still owes full-cost partners a refund (its `refund_grant` line). The
+ * dashboard's season moves on Oct 15 and the refund is due Oct 30, so from Oct 15 the new season's Today says so,
+ * until none is owed or that season closes. `requests` and `amount`: that line's items and total.
+ */
+export type LastSeasonRefundsOut = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Refund By
+   */
+  refund_by: string
+  /**
+   * Requests
+   */
+  requests: number
+  /**
+   * Amount
+   */
+  amount: number
+  /**
+   * Overdue
+   */
+  overdue: boolean
+}
+
+/**
  * LateMatchOut
  *
  * A match recorded after Round 1 was posted: `needs_offer` until staff tick it Posted on its own, then `posted`
@@ -20906,6 +20936,7 @@ export type TodayResponse = {
    */
   season_done?: boolean
   season_closing?: SeasonClosingOut | null
+  last_season_refunds?: LastSeasonRefundsOut | null
 }
 
 /**

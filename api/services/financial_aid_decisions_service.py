@@ -746,6 +746,9 @@ class Season:
     # Decision 15, widened by owner ruling (a): cancelled with live camp aid placed on it, or withdrawn with
     # posted camp aid still live (D54's forgotten reversal). Empty on a past read.
     to_reverse: frozenset[str] = frozenset()
+    # Owner ruling 2026-12-21: each request that owes a full-cost partner a refund (refunds_due). Empty on a past read,
+    # as to_reverse is: a past register's lines carry today's cancellations.
+    refunds: Mapping[str, RefundDue] = field(default_factory=dict)
     # Slice 1: each request as pricing read it, so the editor's preview re-prices one request with a typed
     # amount on exactly the inputs the season used. Empty on a past read.
     inputs: Mapping[str, RequestToPrice] = field(default_factory=dict)
@@ -1243,16 +1246,24 @@ def lower_award_todo(
 
 
 # Owner ruling 2026-12-21 ("build the refund todo though"): a full-cost award type's partner pays the camp per camper
-# who attends, and its award letter has the camp refund it by October 30 of the season when that camper doesn't attend
-# (or not for the full session it paid for). The row's to-do names the amount; Today lists the rows that carry it.
+# who attends, and its award letter has the camp refund it by October 30 of the season when that camper doesn't. What
+# Kindred can read is CampMinder's enrollment status: cancelled or withdrawn raises the to-do; a camper who left early
+# and still reads enrolled there raises nothing. The row's to-do names the amount; Today lists the rows that carry it.
 TODO_REFUND_GRANT: Final = "refund_grant"
-REFUND_BY: Final = (
-    10,
-    30,
-)  # the letter's deadline, month and day of the season's year (owner: hardcode, not a setting)
+# The letter's deadline, month and day of the season's year (owner: hardcode, not a setting). The Today line's words
+# (todayModel.ts LINE_WORDS.refund_grant) say it too.
+REFUND_BY: Final = (10, 30)
 # The requests the refund can sit on: a live one, or one the family withdrew (the money is still on the camper); never a
 # duplicate, whose original carries it.
 _REFUND_STATUSES: Final = _LIVE | {STATUS_WITHDRAWN}
+
+
+@dataclass(frozen=True)
+class RefundDue:
+    """What the camp owes a full-cost partner back on one request: the partner's award type label and the amount."""
+
+    label: str
+    amount: Decimal
 
 
 def refund_by(year: int) -> date:
@@ -1261,67 +1272,75 @@ def refund_by(year: int) -> date:
 
 
 def refund_funds(rules: AidRules | None) -> dict[str, str]:
-    """The funds whose money a camper who doesn't attend sends back, by key, each with its award type's label: the
-    season's full-cost award types, whose key is their fund's key (who pays, as Development's reports read a type)."""
+    """The funds whose money a camper who cancels sends back, by key, each with its award type's label: the season's
+    full-cost award types, whose key is their fund's key (who pays, as Development's reports read a type)."""
     if rules is None:
         return {}
     return {key: t.label for key, t in rules.awards.decision_types.items() if t.kind == "full_cost"}
 
 
-def _refund_lines(
-    request: RequestRecord, register: Iterable[RegisterRow], funds: Mapping[str, str]
-) -> list[RegisterRow]:
-    """The CampMinder lines a full-cost fund posted for this request's camper and session, not reversed: the request's
-    session, or no session at all for the camper's summer. Read from the camper, not the register's shares, which name
-    only live requests. A commitment is not money on the camper, so there is nothing to refund on it."""
-    return [
-        line
-        for line in register
-        if line.kind == "ledger"
-        and line.side == "outside"
-        and line.grantor_key in funds
-        and not line.is_reversed
-        and line.person_cm_id == request.person_cm_id
-        and (line.session_cm_id == request.session_cm_id or (line.session_cm_id == 0 and line.program_family == SUMMER))
-    ]
-
-
-def refund_grant_todo(
-    request: RequestRecord,
-    session: SessionRow | None,
+def refunds_due(
+    year: int,
+    requests: Iterable[RequestRecord],
+    sessions: Mapping[int, SessionRow],
     register: Iterable[RegisterRow],
     funds: Mapping[str, str],
-    camper_name: str,
-) -> TodoOut | None:
-    """The registrar's "refund the partner by Oct 30" to-do, or None (owner ruling 2026-12-21).
+    cancelled: Collection[str] = (),
+) -> dict[str, RefundDue]:
+    """Each request that owes a full-cost partner a refund, and how much (owner ruling 2026-12-21), from 2027.
 
-    It fires on a 2027+ summer camper request when a full-cost fund's line sits on the camper for its session and the
-    register reads that enrollment cancelled or withdrawn with none still enrolled (registrations_cancelled: a camper
-    moved to another session is not in the one the grant paid for). The amount is what the fund's lines there still
-    hold, so a refund CampMinder posts as a negative line offsets it, and a reversed line drops out: the to-do clears
-    after the sync that reads either. A dollar or less left raises nothing, as the lowering's tolerance."""
-    if request.year < FIRST_AWARD_TYPE_SEASON or request.person_cm_id <= 0 or request.status not in _REFUND_STATUSES:
-        return None
-    if session is None or program_family_for_session_type(session.session_type) != SUMMER:
-        return None
-    lines = _refund_lines(request, register, funds)
-    if not any(line.cancelled for line in lines):
-        return None
-    for key in sorted({line.grantor_key for line in lines}):
-        owed = sum((line.amount for line in lines if line.grantor_key == key), ZERO)
-        if owed <= LOWER_TOLERANCE:
+    A refund is owed on a fund's CampMinder line, not reversed, that the register calls cancelled: its session's
+    enrollment (all the camper's summer ones, for a line with no session) is cancelled or withdrawn with none still
+    enrolled. The lines are the camper's, not the register's shares, which name only live requests; a commitment is not
+    money on the camper. Each line counts on ONE request, so no total counts it twice: the camper's request for its
+    session (any of their summer requests, for a line with no session), a live one before a withdrawn one, then one in
+    `cancelled`. A line the other way (a refund CampMinder posts as its own line) comes off whatever the camper still
+    owes that fund, so the to-do clears after the sync that reads it, or that reads the line reversed. A dollar or less
+    left raises nothing, as the lowering's tolerance."""
+    if year < FIRST_AWARD_TYPE_SEASON or not funds:
+        return {}
+    by_person: dict[int, list[RequestRecord]] = defaultdict(list)
+    for r in sorted(requests, key=lambda r: (r.status not in _LIVE, r.id not in cancelled, r.id)):
+        session = sessions.get(r.session_cm_id)
+        summer = session is not None and program_family_for_session_type(session.session_type) == SUMMER
+        if summer and r.person_cm_id > 0 and r.status in _REFUND_STATUSES:
+            by_person[r.person_cm_id].append(r)
+    owed: dict[tuple[int, str], dict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
+    for line in register:
+        if line.kind != "ledger" or line.side != "outside" or line.grantor_key not in funds or line.is_reversed:
             continue
-        label, amount = funds[key], dollars(owed)
-        return TodoOut(
-            code=TODO_REFUND_GRANT,
-            message=(
-                f"Refund {label} by Oct 30, {request.year}: {camper_name or 'the camper'} didn't attend {session.name} "
-                f"(or left early), and {label} paid {amount} for it. Once it is refunded, reverse that line in "
-                "CampMinder; this clears after the next sync."
-            ),
-            amount=money(owed),
-        )
-    return None
+        anywhere = line.session_cm_id == 0 and line.program_family == SUMMER
+        if not (line.cancelled or (anywhere and line.amount < 0)):
+            continue
+        for r in by_person.get(line.person_cm_id, ()):
+            if anywhere or r.session_cm_id == line.session_cm_id:
+                owed[line.person_cm_id, line.grantor_key][r.id] += line.amount
+                break
+    out: dict[str, RefundDue] = {}
+    for (_, fund), by_request in sorted(owed.items()):
+        credit = -sum((amount for amount in by_request.values() if amount < 0), ZERO)
+        for request_id, amount in by_request.items():
+            if amount <= 0:
+                continue
+            taken = min(amount, credit)
+            credit -= taken
+            if amount - taken > LOWER_TOLERANCE:
+                out.setdefault(request_id, RefundDue(funds[fund], amount - taken))
+    return out
+
+
+def refund_grant_todo(due: RefundDue, year: int, camper_name: str, session_name: str) -> TodoOut:
+    """The registrar's "refund the partner by Oct 30" to-do for a refund due (refunds_due)."""
+    amount, by = dollars(due.amount), refund_by(year)
+    return TodoOut(
+        code=TODO_REFUND_GRANT,
+        message=(
+            f"Refund {due.label} by {by:%b} {by.day}, {year}: {camper_name or 'the camper'} is cancelled or withdrawn "
+            f"from {session_name} in CampMinder, and {due.label} paid {amount} for it. Once it is refunded, reverse "
+            "that line in CampMinder; this clears after the next sync."
+        ),
+        amount=money(due.amount),
+    )
 
 
 def _lowered_rounds(priced: PricedRequest, drop: Decimal) -> list[tuple[int, Decimal]] | None:
@@ -1361,8 +1380,7 @@ def grid_row(
     family_labels: Mapping[str, str] | None = None,
     fund_names: Mapping[str, str] | None = None,
     extra_amount: Decimal = ZERO,
-    register: Iterable[RegisterRow] = (),
-    refund_funds: Mapping[str, str] | None = None,
+    refund: RefundDue | None = None,
 ) -> GridRowOut:
     session = sessions.get(request.session_cm_id)
     result = priced.result
@@ -1439,11 +1457,6 @@ def grid_row(
         match_only=match_only,
         extra_amount=extra_amount,
     )
-    refund = (
-        refund_grant_todo(request, session, register, refund_funds, campers.get(request.person_cm_id, ""))
-        if refund_funds
-        else None
-    )
     return GridRowOut(
         match_only=match_only,
         ohc_both=priced.ohc_both,
@@ -1492,7 +1505,18 @@ def grid_row(
                 else []
             ),
             *([lower] if lower is not None else []),
-            *([refund] if refund is not None else []),
+            *(
+                [
+                    refund_grant_todo(
+                        refund,
+                        request.year,
+                        campers.get(request.person_cm_id, ""),
+                        session.name if session is not None else "",
+                    )
+                ]
+                if refund is not None
+                else []
+            ),
         ],
     )
 
@@ -2521,6 +2545,7 @@ class FinancialAidDecisionsService:
             cancellations=cancellations,
             cancelled_in_campminder=frozenset(rid for rid, c in cancellations.items() if c.by == "campminder"),
             to_reverse=to_reverse,
+            refunds=refunds_due(year, side.requests, session_map, register, refund_funds(document), cancellations),
             inputs=items,
             live_tiers=live_tiers,
             cost_only=cost_only,
@@ -3319,8 +3344,7 @@ class FinancialAidDecisionsService:
             family_labels=program_labels(rules),
             fund_names=season.fund_names,
             extra_amount=decision.extra_amount if decision is not None else ZERO,
-            register=season.register,
-            refund_funds=refund_funds(rules),
+            refund=season.refunds.get(request_id),
         )
         request = season.requests[request_id]
         program = rules.programs.get(row.program_key) if rules is not None and row.program_key else None

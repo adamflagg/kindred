@@ -213,11 +213,31 @@ describe('AidTodayPage', () => {
     )
   })
 
+  // Owner ruling 2026-12-21: after the Oct 15 rollover, last season's refunds are still due Oct 30.
+  it('says what last season still owes in refunds, when the server says so', async () => {
+    granted = ['financial_aid.view', 'financial_aid.casework']
+    todayData = {
+      ...REGISTRAR_TODAY,
+      last_season_refunds: {
+        year: 2026,
+        refund_by: '2026-10-30',
+        requests: 1,
+        amount: 1500,
+        overdue: false,
+      },
+    }
+    renderPage()
+    expect(await screen.findByTestId('last-season-refunds')).toHaveTextContent(
+      '2026 refunds due Oct 30: $1,500 to refund on 1 request'
+    )
+  })
+
   it('draws no closing warning without one', async () => {
     granted = ['financial_aid.view', 'financial_aid.casework']
     renderPage()
     expect(await screen.findByText('Good morning')).toBeInTheDocument()
     expect(screen.queryByTestId('season-closing')).toBeNull()
+    expect(screen.queryByTestId('last-season-refunds')).toBeNull()
   })
 
   it('shows each page its own notes surface', async () => {
