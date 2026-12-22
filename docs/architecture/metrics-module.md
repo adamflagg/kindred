@@ -107,7 +107,8 @@ their final. One rule, one place:
   year directly. An all-gender cabin counts inside its session's row (enrolled, waitlist, priors, goal, revenue) and is
   listed under it, muted. A total's prior is the season's whole scope, counted in places (a camper in two sessions
   counts in each), so what the rows leave out gets a muted row of its own, only when there is any: sessions nothing
-  this year continues, and the second place of a camper a split's or a merge's row counts once (`outside_rows`).
+  this year continues, and the second place of a camper a split's (this year) or a merge's (last year) row compares once
+  (`outside_rows`). A session with no match has no change of its own, so a note under the table names it.
 - **Forecast by program length** (`forecast_comparison.py` `length_table`), the table below it: every camp session
   counts under its own length, whatever its lineage, in all three seasons; an embedded session is never added to the
   one it ran inside. Beds are Availability's (`planned_beds`). A length last year ran none of says "no match" and shows

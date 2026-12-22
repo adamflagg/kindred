@@ -66,9 +66,14 @@ export const cabinLabel = (cabin: SessionForecast) =>
 export const outsideLabel = (kind: ForecastOutsideRow['kind'], year: number) =>
   kind === 'not_offered' ? `Not offered in ${String(year)}` : 'Second place, same camper'
 
-/** All of last year's campers in a session nothing continues: the part of the total's change no session shows. */
+/**
+ * The part of the total's change no session shows: last year's campers in a session nothing continues, or the second
+ * places a split (this year's) and a merge (last year's) are compared without.
+ */
 export const outsideChange = (row: ForecastOutsideRow) =>
-  row.kind === 'not_offered' && row.prior_year_count != null ? -row.prior_year_count : null
+  row.enrolled == null && row.prior_year_count == null
+    ? null
+    : (row.enrolled ?? 0) - (row.prior_year_count ?? 0)
 
 export function forecastCsvHeaders(priorBasis: PriorBasis, withSection: boolean): string[] {
   return [

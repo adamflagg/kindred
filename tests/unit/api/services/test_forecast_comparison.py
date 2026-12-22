@@ -491,6 +491,12 @@ class TestRowsAddUpToTheSection:
             assert sum(getattr(r, f) or 0 for r in rows) == (getattr(total, f) or 0), f
         for f in ("prior_year_count", "two_year_prior_count"):
             assert sum(getattr(r, f) or 0 for r in [*rows, *outside]) == (getattr(total, f) or 0), f
+        # The change adds up too: a session with no match is all gain, and a split's other parts are on its first row
+        if total.participants_vs_prior_year is not None:
+            alone = [r.enrolled for r in rows if r.prior_year_count is None and not r.split_with]
+            changes = [r.participants_vs_prior_year or 0 for r in rows]
+            beyond = [(r.enrolled or 0) - (r.prior_year_count or 0) for r in outside]
+            assert sum([*alone, *changes, *beyond]) == total.participants_vs_prior_year
 
     @pytest.mark.asyncio
     async def test_the_whole_summer(self) -> None:
@@ -512,6 +518,17 @@ class TestRowsAddUpToTheSection:
         """The total still counts places, so a row says how many the merge's row left out."""
         (repeats,) = (await LINKS["merge"].forecast()).outside_rows["camp"]
         assert (repeats.kind, repeats.prior_year_count, repeats.prior_parts) == ("repeats", 3, None)
+        assert repeats.enrolled is None
+
+    @pytest.mark.asyncio
+    async def test_a_camper_in_both_parts_of_a_split_is_compared_once_on_the_row(self) -> None:
+        """This year's second place: both rows' Enrolled count it, their comparison does not, the total's change does."""
+        for picked in ({}, {"session_cm_id": 9100032}):
+            result = await LINKS["split"].forecast(**picked)
+            (repeats,) = result.outside_rows["camp"]
+            assert (repeats.kind, repeats.enrolled, repeats.prior_year_count) == ("repeats", 1, None)
+            assert row(result, "Session 3 North").participants_vs_prior_year == 1
+            assert result.section_totals["camp"].participants_vs_prior_year == 2
 
     @pytest.mark.asyncio
     async def test_nothing_is_outside_the_rows_when_every_session_is_matched(self) -> None:

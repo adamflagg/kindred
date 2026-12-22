@@ -5748,7 +5748,7 @@ export type ForecastLengthTable = {
 /**
  * ForecastOutsideRow
  *
- * What a section's prior totals count beyond its session rows, so the rows shown add up to them.
+ * What a section's comparison counts beyond its session rows, so the rows shown add up to its totals.
  */
 export type ForecastOutsideRow = {
   /**
@@ -5757,6 +5757,12 @@ export type ForecastOutsideRow = {
    * not_offered: sessions that year that nothing this year continues; repeats: the places of campers who held two sessions a split or a merge links, whom the session's row counts once
    */
   kind: 'not_offered' | 'repeats'
+  /**
+   * Enrolled
+   *
+   * repeats: this year's second places in a split. Its rows' own enrolled count them already; only their comparison leaves them out
+   */
+  enrolled?: number | null
   /**
    * Prior Year Count
    */

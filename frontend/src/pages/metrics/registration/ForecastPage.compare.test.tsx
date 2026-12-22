@@ -2,7 +2,7 @@
  * Forecast compares two ways (owner, 2026-12-22): by session as Today does, with the all-gender cabins inside their
  * session, and by program length below it.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -322,7 +322,8 @@ describe('Forecast by session', () => {
         camp: [
           {
             kind: 'repeats',
-            prior_year_count: 3,
+            enrolled: 6,
+            prior_year_count: 2,
             two_year_prior_count: null,
             prior_parts: null,
             two_year_parts: null,
@@ -338,9 +339,25 @@ describe('Forecast by session', () => {
       'colspan',
       '3'
     )
-    expect(table).toHaveTextContent('Second place, same camper')
+    // This year's second places are in the total's change, so the row shows its share of it
+    const second = within(table).getByText('Second place, same camper').closest('tr')!
+    expect(cells(second)).toEqual(['Second place, same camper', '', '2', '+4', '', ''])
     expect(screen.getByTestId('forecast-session-notes')).toHaveTextContent(
-      'Second place, same camper: a camper who held two linked sessions counts once on their row and twice in At Camp.'
+      'Second place, same camper: a camper in two linked sessions is compared once on their row and counts twice in At Camp.'
+    )
+    fireEvent.click(screen.getAllByRole('button', { name: /CSV/ })[0]!)
+    expect(vi.mocked(downloadCsv).mock.calls[0]![0]).toMatch(/same camper"?,,,,,,,,2,4,/)
+  })
+
+  it("says whose campers only the total's change counts, when a session has no match", async () => {
+    const fresh = row({ session_cm_id: 9100007, session_name: 'Session 7', enrolled: 12 })
+    const said = "At Camp's −62 also counts sessions with no match in 2026: Session 7 12."
+    show({ sessions: [TWO, CABIN, FOUR, fresh] })
+    expect(await screen.findByTestId('forecast-session-notes')).toHaveTextContent(said)
+    cleanup()
+    show()
+    expect(await screen.findByTestId('forecast-session-notes')).not.toHaveTextContent(
+      'no match in 2026'
     )
   })
 
@@ -406,6 +423,14 @@ describe('Forecast by program length', () => {
     expect(c[1]).toContain('no 2.5-week program')
     expect(c[1]).toContain("By session: 30 vs 50 in 2026's Session 4, −20 · it was 50% full")
     expect(c.slice(2)).toEqual(['30', '---', 'no match', '---', '---', '---', '---', '---'])
+  })
+
+  it('never starts a wrapped line with the dot between two sessions', async () => {
+    show()
+    const first = within(await lengthTable()).getByText('50', {
+      selector: '.whitespace-nowrap *',
+    })
+    expect(first.closest('.whitespace-nowrap')).toHaveTextContent(/^Session 4 50 ·$/)
   })
 
   it('a length only last year ran has no match either', async () => {

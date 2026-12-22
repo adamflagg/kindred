@@ -3,7 +3,7 @@
  * beside every session of that length in the two seasons before. A length last year ran none of has no gain or loss, so
  * its sessions' own comparisons are said there instead. Its total is the session table's.
  */
-import { Fragment, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { useTableSort } from '../../../hooks/useTableSort'
@@ -35,6 +35,7 @@ import {
   ForecastSortHead,
   PendingChange,
   PriorityMark,
+  Joined,
   Term,
   type ForecastRead,
 } from './forecastParts'
@@ -149,16 +150,18 @@ function Counted({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) 
     sessions.length || always ? (
       <div className={back ? MUTED : ''}>
         <span className={`${MUTED} tabular-nums`}>{String(read.year - back)}</span>{' '}
-        {sessions.length
-          ? sessions.map((s, i) => (
-              <Fragment key={`${s.name}-${String(i)}`}>
-                {i > 0 && ' · '}
-                <span className="whitespace-nowrap">
-                  {short(s.name)} <Figure>{formatCount(s.count)}</Figure>
-                </span>
-              </Fragment>
-            ))
-          : `no ${row.length ?? ''} program`}
+        {sessions.length ? (
+          <Joined
+            items={sessions.map((s) => (
+              <>
+                {short(s.name)} <Figure>{formatCount(s.count)}</Figure>
+              </>
+            ))}
+            mark=" ·"
+          />
+        ) : (
+          `no ${row.length ?? ''} program`
+        )}
       </div>
     ) : null
   const own = read.showPrior ? (row.by_session ?? []) : []

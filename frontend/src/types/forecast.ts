@@ -42,6 +42,8 @@ export interface SessionForecast {
 /** What a section's prior totals count beyond its session rows, so the rows shown add up to them. */
 export interface ForecastOutsideRow {
   kind: 'not_offered' | 'repeats'
+  /** repeats: this year's second places in a split. */
+  enrolled?: number | null
   prior_year_count?: number | null
   two_year_prior_count?: number | null
   prior_parts?: ApiTodayPriorPart[] | null

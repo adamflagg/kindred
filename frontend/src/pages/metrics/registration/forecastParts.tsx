@@ -1,5 +1,5 @@
 /** The pieces Forecast's session table and length table share: the frame, the headers, the pending words, the notes. */
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { DefRef } from '../../../kit/DefinitionNotes'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
@@ -96,6 +96,19 @@ export function ForecastNotes({
       ))}
     </ul>
   )
+}
+
+/** Items in a row, each kept whole with the mark after it, so no wrapped line starts with the mark. */
+export function Joined({ items, mark }: { items: readonly ReactNode[]; mark: string }) {
+  return items.map((item, i) => (
+    <Fragment key={i}>
+      {i > 0 && ' '}
+      <span className="whitespace-nowrap">
+        {item}
+        {i < items.length - 1 && mark}
+      </span>
+    </Fragment>
+  ))
 }
 
 /** A note's lead term. */

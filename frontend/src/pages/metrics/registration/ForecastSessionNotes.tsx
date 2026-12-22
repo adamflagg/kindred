@@ -12,30 +12,22 @@ import type { ApiTodayLengthComparison, ApiTodayPriorPart } from '../../../types
 import { formatCount } from '../../../utils/numberFormat'
 import { sessionName } from '../../../utils/sessionName'
 import { noProgramWords } from '../today/todayModel'
-import { Figure, ForecastNotes, Term, type ForecastRead } from './forecastParts'
+import { fmtSigned } from './forecastFormat'
+import { Figure, ForecastNotes, Joined, Term, type ForecastRead } from './forecastParts'
 import { outsideLabel, type SectionInView } from './forecastRows'
 
 const short = (name: string) => sessionName(name, undefined, 'short')
 
-/** Items in a row, each kept whole when the line wraps. */
-function joined(items: readonly ReactNode[], by: string): ReactNode {
-  return items.map((item, i) => (
-    <Fragment key={i}>
-      {i > 0 && by}
-      <span className="whitespace-nowrap">{item}</span>
-    </Fragment>
-  ))
-}
-
-const counted = (parts: readonly ApiTodayPriorPart[]) =>
-  joined(
-    parts.map((p) => (
+const counted = (parts: ReadonlyArray<Pick<ApiTodayPriorPart, 'name' | 'prior'>>) => (
+  <Joined
+    items={parts.map((p) => (
       <>
         {short(p.name)} <Figure>{formatCount(p.prior)}</Figure>
       </>
-    )),
-    ' · '
-  )
+    ))}
+    mark=" ·"
+  />
+)
 
 /** "Session 2 130 = Session 2 70 + Session 2a 40": a dotted figure's own breakdown; a negative line takes repeats off. */
 const sum = (name: string, figure: number, parts: readonly ApiTodayPriorPart[]) => (
@@ -69,7 +61,7 @@ function dottedNotes(rows: readonly SessionForecast[], year: number) {
             key: `dotted-${String(back)}`,
             text: (
               <>
-                {String(year - back)}: {joined(dotted, '; ')}
+                {String(year - back)}: <Joined items={dotted} mark=";" />
               </>
             ),
           },
@@ -115,8 +107,8 @@ const outsideNote = (row: ForecastOutsideRow, section: SectionInView, year: numb
   if (row.kind === 'repeats')
     return (
       <>
-        <Term>{label}</Term>: a camper who held two linked sessions counts once on their row and
-        twice in {section.label}.
+        <Term>{label}</Term>: a camper in two linked sessions is compared once on their row and
+        counts twice in {section.label}.
       </>
     )
   const years = SEASONS.flatMap(([back, , parts]) => {
@@ -141,6 +133,23 @@ const outsideNote = (row: ForecastOutsideRow, section: SectionInView, year: numb
       .
     </>
   )
+}
+
+/** The total's change counts a session with no match, whose own row shows no change. */
+function unmatchedNote(section: SectionInView, read: ForecastRead) {
+  const change = section.withTotal ? section.total?.participants_vs_prior_year : null
+  const alone = section.groups
+    .map((g) => g.session)
+    .filter((s) => s.enrolled > 0 && s.prior_year_count === null && !s.split_with?.length)
+  if (change == null || read.deltaPending || !alone.length) return []
+  const text = (
+    <>
+      {section.label}&apos;s {fmtSigned(change)} also counts sessions with no match in{' '}
+      {String(read.year - 1)}:{' '}
+      {counted(alone.map((s) => ({ name: s.session_name, prior: s.enrolled })))}.
+    </>
+  )
+  return [{ key: 'unmatched', text }]
 }
 
 /** With a length picked, the sessions each earlier season's total counts: a session can change length. */
@@ -209,6 +218,7 @@ export function ForecastSessionNotes({
         : []
     ),
     ...section.outside.map((row) => ({ key: row.kind, text: outsideNote(row, section, year) })),
+    ...(showPrior && !picked ? unmatchedNote(section, read) : []),
   ]
   return <ForecastNotes testId="forecast-session-notes" notes={notes} />
 }

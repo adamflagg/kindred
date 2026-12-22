@@ -315,7 +315,7 @@ def outside_rows(
     *,
     picked: bool,
 ) -> dict[str, list[ForecastOutsideRow]]:
-    """By section, what its prior totals count beyond ``rows``, so that the rows on screen add up to them."""
+    """By section, what its comparison counts beyond ``rows``, so that the rows on screen add up to its totals."""
     tops = [r for r in rows if r.parent_cm_id is None]
     found: dict[str, dict[str, dict[str, Any]]] = {}
     for season, at, count_field, parts_field, total_at in (
@@ -349,6 +349,11 @@ def outside_rows(
                 )
             if repeats := total - in_rows - not_offered:
                 found.setdefault(section, {}).setdefault("repeats", {})[count_field] = repeats
+    for section, (prior_total, _) in section_priors.items():
+        split = [r for r in tops if r.split_with and SECTION_BY_TYPE.get(r.session_type) == section]
+        twice_now = sum(r.enrolled - (r.compared_enrolled or 0) for r in split)
+        if prior_total is not None and twice_now:
+            found.setdefault(section, {}).setdefault("repeats", {})["enrolled"] = twice_now
     return {
         section: [ForecastOutsideRow(kind=kind, **kinds[kind]) for kind in ("not_offered", "repeats") if kind in kinds]
         for section, kinds in found.items()
