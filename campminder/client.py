@@ -96,7 +96,8 @@ class CampMinderClient:
                 response.raise_for_status()
 
                 data = response.json()
-                self.jwt_token = data["Token"]
+                token: str = data["Token"]
+                self.jwt_token = token
 
                 # Parse token expiry from JWT payload if available, otherwise default to 1 hour
                 try:
