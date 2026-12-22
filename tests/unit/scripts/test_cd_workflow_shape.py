@@ -15,6 +15,9 @@ Pinned here:
 - **Only images that changed go through the build matrix.** Unchanged images
   are retagged `:latest -> :test-<sha>` in ONE job, not one matrix leg each, so
   integration-test still pulls all four.
+- **"Changed" is measured from what :latest was built from.** Each image's
+  revision label names that commit, so a dry run, a release, a re-run or a
+  half-finished promote cannot make a stale image look current.
 - **Build Summary is gone.** Every failure it reported already fails the run.
 - **The build legs check out shallow** (the version comes from detect-changes,
   and `.git` is dockerignored) and skip the builder teardown on hosted runners,
@@ -175,6 +178,147 @@ def test_build_summary_job_is_gone() -> None:
     assert "Build Summary" not in [j.get("name") for j in jobs.values()]
 
 
+# ---------------- What each :latest was built from, against HEAD ----------------
+
+COMPARE_STEP = "Compare each :latest with this commit"
+# One file per image that only that image is built from.
+OWN_FILE = {"caddy": "frontend/a.ts", "api": "api/a.py", "init": "docker/init-entrypoint.sh"}
+
+
+def _git(repo: Path, *args: str) -> str:
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update({"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"})
+    done = subprocess.run(
+        ["git", "-C", str(repo), *identity, *args], capture_output=True, text=True, check=True, env=env
+    )
+    return done.stdout.strip()
+
+
+def _commit(repo: Path, **files: str) -> str:
+    """Commit `files` (path with "/" and "." intact as the key) and return the new commit."""
+    for path, text in files.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "x")
+    return _git(repo, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    path = tmp_path / "repo"
+    path.mkdir()
+    _git(path, "init", "-q", "-b", "main")
+    _commit(path, **dict.fromkeys(OWN_FILE.values(), "v1"), **{"docker-compose.yml": "v1", "docs/a.md": "v1"})
+    return path
+
+
+def _compare(tmp_path: Path, repo: Path, built_from: dict[str, str]) -> dict[str, str]:
+    """Run the compare step. `built_from` is each :latest's revision label; an image left out cannot be read."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir(exist_ok=True)
+    for image in IMAGES:
+        config = tmp_path / f"{image}.json"
+        config.unlink(missing_ok=True)
+        key = image.removeprefix("kindred-")
+        if key in built_from:
+            labels = {"org.opencontainers.image.revision": built_from[key]} if built_from[key] else {}
+            config.write_text(json.dumps({"config": {"Labels": labels}}))
+    docker = bindir / "docker"
+    docker.write_text(
+        f"""#!/usr/bin/env bash
+[ "$1 $2 $3" = "buildx imagetools inspect" ] || exit 2
+ref="${{4##*/}}"
+[ "${{ref#*:}}" = latest ] || exit 2
+cat "{tmp_path}/${{ref%:*}}.json"
+"""
+    )
+    docker.chmod(0o755)
+    out = tmp_path / "output"
+    out.write_text("")
+    script = f'cd "{repo}"\n' + _step("detect-changes", COMPARE_STEP)["run"]
+    result = _run_step_script(script, {"GITHUB_OUTPUT": str(out)}, bindir)
+    assert result.returncode == 0, result.stdout + result.stderr
+    return dict(line.split("=", 1) for line in out.read_text().splitlines() if "=" in line)
+
+
+def _all(value: str) -> dict[str, str]:
+    return dict.fromkeys(("caddy", "pocketbase", "api", "init"), value)
+
+
+def test_no_image_is_changed_when_only_docs_moved(tmp_path: Path, repo: Path) -> None:
+    built = _git(repo, "rev-parse", "HEAD")
+    _commit(repo, **{"docs/a.md": "v2"})
+    assert _compare(tmp_path, repo, _all(built)) == {**_all("false"), "deployment": "false"}
+
+
+@pytest.mark.parametrize("image", OWN_FILE)
+def test_an_image_is_changed_when_its_own_files_moved(tmp_path: Path, repo: Path, image: str) -> None:
+    built = _git(repo, "rev-parse", "HEAD")
+    _commit(repo, **{OWN_FILE[image]: "v2"})
+    assert _compare(tmp_path, repo, _all(built)) == {**_all("false"), image: "true", "deployment": "false"}
+
+
+def test_pocketbase_source_changes_both_images_built_from_it(tmp_path: Path, repo: Path) -> None:
+    built = _git(repo, "rev-parse", "HEAD")
+    _commit(repo, **{"pocketbase/sub/a.go": "v1"})
+    got = _compare(tmp_path, repo, _all(built))
+    assert got == {**_all("false"), "pocketbase": "true", "init": "true", "deployment": "false"}
+
+
+def test_each_image_is_compared_with_its_own_commit(tmp_path: Path, repo: Path) -> None:
+    """A change that never shipped (a dry run, a cancelled deploy) stays changed however many commits follow."""
+    old = _git(repo, "rev-parse", "HEAD")
+    new = _commit(repo, **{OWN_FILE["api"]: "v2", OWN_FILE["caddy"]: "v2"})
+    _commit(repo, **{"docs/a.md": "v2"})
+    got = _compare(tmp_path, repo, {**_all(new), "api": old})
+    assert (got["api"], got["caddy"]) == ("true", "false")
+
+
+def test_a_revert_of_a_shipped_change_is_a_change(tmp_path: Path, repo: Path) -> None:
+    shipped = _commit(repo, **{OWN_FILE["api"]: "v2"})
+    _commit(repo, **{OWN_FILE["api"]: "v1"})
+    assert _compare(tmp_path, repo, _all(shipped))["api"] == "true"
+
+
+@pytest.mark.parametrize("case", ["unreadable", "no label", "not in history", "not in checkout"])
+def test_an_image_of_unknown_origin_is_rebuilt(tmp_path: Path, repo: Path, case: str) -> None:
+    built = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "checkout", "-q", "-b", "side")
+    side = _commit(repo, **{"docs/a.md": "side"})
+    _git(repo, "checkout", "-q", "main")
+    labels = _all(built)
+    if case == "unreadable":
+        del labels["api"]
+    else:
+        labels["api"] = {"no label": "", "not in history": side, "not in checkout": "f" * 40}[case]
+    assert _compare(tmp_path, repo, labels) == {**_all("false"), "api": "true", "deployment": "false"}
+
+
+def test_every_image_is_rebuilt_when_none_can_be_read(tmp_path: Path, repo: Path) -> None:
+    got = _compare(tmp_path, repo, {})
+    assert got == {**_all("true"), "deployment": "true"}
+
+
+def test_a_compose_change_runs_the_pipeline_until_an_image_built_after_it_ships(tmp_path: Path, repo: Path) -> None:
+    before = _git(repo, "rev-parse", "HEAD")
+    after = _commit(repo, **{"docker-compose.yml": "v2"})
+    _commit(repo, **{"docs/a.md": "v2"})
+    assert _compare(tmp_path, repo, _all(before)) == {**_all("false"), "deployment": "true"}
+    assert _compare(tmp_path, repo, {**_all(before), "api": after})["deployment"] == "false"
+
+
+def test_detect_changes_can_read_the_private_images() -> None:
+    job = _job("detect-changes")
+    assert job["permissions"] == {"contents": "read", "packages": "read"}
+    names = [s.get("name") for s in job["steps"]]
+    login = _step("detect-changes", "Log in to GitHub Container Registry")
+    assert names.index("Log in to GitHub Container Registry") < names.index(COMPARE_STEP)
+    # A failed login leaves every label unreadable, which rebuilds everything.
+    assert login["continue-on-error"] is True
+
+
 # --------------------------- CD-5: dynamic matrix ---------------------------
 
 
@@ -193,7 +337,7 @@ def _decide(env: dict[str, str]) -> dict[str, str]:
 
 def _changes(**changed: str) -> dict[str, str]:
     env = {f"CHANGES_{k}": "false" for k in ("CADDY", "POCKETBASE", "API", "INIT", "DEPLOYMENT")}
-    env.update({"CHANGES_INITIAL": "false", "EVENT_NAME": "push"})
+    env["EVENT_NAME"] = "push"
     env.update(changed)
     return env
 

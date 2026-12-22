@@ -38,9 +38,9 @@ rules:
       - release.yml
 
   bot-conditions:
-    # dependabot-auto-merge.yml: actor check is an optimization gate;
-    # the actual validation is done by dependabot/fetch-metadata which
-    # verifies the PR was genuinely created by Dependabot
+    # dependabot-auto-merge.yml: the actor check is one of three; the job also
+    # requires the PR's author to be Dependabot and its branch to be in this
+    # repo, and dependabot/fetch-metadata verifies the PR again
     ignore:
       - dependabot-auto-merge.yml
 
