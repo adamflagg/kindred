@@ -275,10 +275,10 @@ export function SeasonTimeline({
                   type="button"
                   aria-current={open ? 'true' : undefined}
                   onClick={() => onOpen(item.id)}
-                  className={`hover:bg-forest-50 dark:hover:bg-forest-900/40 col-span-2 -ml-2 flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-lg px-2 py-1 text-left ${dim} ${
+                  className={`hover:bg-forest-50 dark:hover:bg-forest-900/40 col-span-2 -ml-2 flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-lg px-2 py-1 text-left ${
                     open
-                      ? 'bg-forest-50 ring-forest-300 dark:bg-forest-900/40 dark:ring-forest-700 opacity-100 ring-[1.5px]'
-                      : ''
+                      ? 'bg-forest-50 ring-forest-300 dark:bg-forest-900/40 dark:ring-forest-700 ring-[1.5px]'
+                      : dim
                   }`}
                 >
                   <span className={`text-foreground text-sm ${open ? 'font-bold' : 'font-medium'}`}>

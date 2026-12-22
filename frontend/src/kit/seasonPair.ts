@@ -23,10 +23,11 @@ function after(seasons: readonly number[], year: number): number {
 }
 
 export function pairAfterClick(
-  seasons: readonly number[],
+  given: readonly number[],
   left: number,
   clicked: number
 ): SeasonPairMove {
+  const seasons = [...given].sort((a, b) => a - b)
   const first = seasons[0]
   const last = seasons[seasons.length - 1]
   const right = after(seasons, left)
@@ -41,10 +42,11 @@ export function pairAfterClick(
 }
 
 export function pairAfterStep(
-  seasons: readonly number[],
+  given: readonly number[],
   left: number,
   step: -1 | 1
 ): SeasonPairMove {
+  const seasons = [...given].sort((a, b) => a - b)
   const first = seasons[0]
   const last = seasons[seasons.length - 1]
   if (step === -1) {

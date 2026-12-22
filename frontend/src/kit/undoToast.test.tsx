@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import hotToast from 'react-hot-toast'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -37,5 +37,32 @@ describe('showUndoToast', () => {
     await userEvent.dblClick(undo)
     expect(onUndo).toHaveBeenCalledTimes(1)
     expect(undo).toBeDisabled()
+  })
+
+  it('gives a replacing toast a fresh, working Undo after the first was spent', async () => {
+    const first = vi.fn()
+    const second = vi.fn()
+    render(<KitToaster />)
+    act(() => {
+      showUndoToast({ message: 'Linked Session A', onUndo: first })
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    act(() => {
+      showUndoToast({ message: 'Linked Session B', onUndo: second })
+    })
+    await screen.findByText('Linked Session B')
+    const undo = screen.getByRole('button', { name: 'Undo' })
+    expect(undo).toBeEnabled()
+    await userEvent.click(undo)
+    expect(second).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes the toast down once Undo is clicked', async () => {
+    render(<KitToaster />)
+    act(() => {
+      showUndoToast({ message: 'Linked Session A', onUndo: vi.fn() })
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(screen.queryByText('Linked Session A')).toBeNull())
   })
 })

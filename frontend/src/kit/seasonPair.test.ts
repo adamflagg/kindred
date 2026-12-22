@@ -29,3 +29,12 @@ describe('pairAfterStep', () => {
     expect(pairAfterStep(SEASONS, 2026, 1)).toEqual({ kind: 'edge', side: 'right' })
   })
 })
+
+describe('seasons given newest first', () => {
+  it('answers as if they were oldest first', () => {
+    const newestFirst = [...SEASONS].reverse()
+    expect(pairAfterClick(newestFirst, 2025, 2023)).toEqual(pairAfterClick(SEASONS, 2025, 2023))
+    expect(pairAfterClick(newestFirst, 2026, 2027)).toEqual({ kind: 'edge', side: 'right' })
+    expect(pairAfterStep(newestFirst, 2022, -1)).toEqual({ kind: 'edge', side: 'left' })
+  })
+})

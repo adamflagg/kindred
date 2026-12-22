@@ -5,6 +5,8 @@ import toast from './toast'
 
 /** One fixed id: a newer undo toast replaces the older instead of stacking. */
 const UNDO_TOAST_ID = 'kit-undo-toast'
+/** A fresh key per call, so a replacing toast mounts a new body (its Undo is not spent). */
+let shown = 0
 
 function UndoBody({ message, onUndo }: { readonly message: string; readonly onUndo: () => void }) {
   const [spent, setSpent] = useState(false)
@@ -21,6 +23,7 @@ function UndoBody({ message, onUndo }: { readonly message: string; readonly onUn
           once.current = true
           setSpent(true)
           onUndo()
+          toast.dismiss(UNDO_TOAST_ID)
         }}
       >
         Undo
@@ -42,5 +45,9 @@ export function showUndoToast({
   readonly onUndo: () => void
   readonly ms?: number
 }): void {
-  toast(<UndoBody message={message} onUndo={onUndo} />, { id: UNDO_TOAST_ID, duration: ms })
+  shown += 1
+  toast(<UndoBody key={shown} message={message} onUndo={onUndo} />, {
+    id: UNDO_TOAST_ID,
+    duration: ms,
+  })
 }

@@ -201,4 +201,14 @@ describe('SeasonTimeline', () => {
       'true'
     )
   })
+
+  it('does not dim the open item in an older season', () => {
+    const older = [
+      { season: 2026, items: [] },
+      { season: 2025, items: [rows[0]!.items[0]!] },
+    ]
+    render(<SeasonTimeline rows={older} currentId="a" onOpen={vi.fn()} />)
+    const open = screen.getByRole('button', { name: /Session A/ })
+    expect(open.className).not.toContain('opacity-75')
+  })
 })

@@ -49,15 +49,33 @@ export function SeasonPairStrip({
   const [settled, setSettled] = useState(false)
 
   useLayoutEffect(() => {
-    const a = buttons.current.get(left)
-    const z = right === undefined ? undefined : buttons.current.get(right)
-    if (!a || !z) return
-    setSpread({
-      x: a.offsetLeft,
-      width: z.offsetLeft + z.offsetWidth - a.offsetLeft,
-      spine: a.offsetWidth + (z.offsetLeft - a.offsetLeft - a.offsetWidth) / 2,
-    })
-    setSettled(true)
+    const measure = () => {
+      const a = buttons.current.get(left)
+      const z = right === undefined ? undefined : buttons.current.get(right)
+      if (!a || !z) {
+        setSpread(null)
+        return
+      }
+      const next = {
+        x: a.offsetLeft,
+        width: z.offsetLeft + z.offsetWidth - a.offsetLeft,
+        spine: a.offsetWidth + (z.offsetLeft - a.offsetLeft - a.offsetWidth) / 2,
+      }
+      setSpread((was) =>
+        was !== null && was.x === next.x && was.width === next.width && was.spine === next.spine
+          ? was
+          : next
+      )
+      setSettled(true)
+    }
+    measure()
+    // A badge, a web font or a resize changes the buttons' widths after mount: follow them.
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    for (const el of buttons.current.values()) observer.observe(el)
+    return () => {
+      observer.disconnect()
+    }
   }, [left, right, seasons])
 
   const nudge = (side: 'left' | 'right') => {
