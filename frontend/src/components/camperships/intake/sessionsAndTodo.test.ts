@@ -732,7 +732,7 @@ describe('What to do: every other reason in plain words', () => {
     expect(todoText(two, names, programs)).toBe(
       'The aid form asks for S4, but Riley is in S2. Pick the right one.'
     )
-    expect(freeChoices(two, two.became![0]!)).toEqual([S2])
+    expect(freeChoices(two, two.became[0]!)).toEqual([S2])
     expect(rowFixes(two, names).map((f) => f.kind)).toEqual(['session'])
   })
 
