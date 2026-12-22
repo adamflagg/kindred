@@ -118,7 +118,7 @@ const PAGES: Array<[string, string, string, unknown, () => React.ReactElement]> 
   ],
   [
     'cancellation-velocity-page-empty',
-    'No cancellation velocity data available. Status history or enrollment snapshots are needed.',
+    'No registrations for 2026 yet, so there are no cancellations to show.',
     '/cancellation',
     { combined: { weekly: [] } },
     () => <CancellationVelocityPage />,
