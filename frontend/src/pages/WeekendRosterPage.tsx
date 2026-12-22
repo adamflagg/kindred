@@ -220,6 +220,7 @@ export default function WeekendRosterPage() {
       cm_id: session.session_cm_id,
       name: session.name,
       session_type: session.session_type,
+      retired_at: session.retired_at,
     })),
     book: WEEKEND_ADDRESSES,
   })

@@ -18,9 +18,14 @@ import { stubWindowReportError } from '../test/test-helpers'
 const sessionsQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
 const rosterQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
 
+let openedCmId: number | null = null
+
 vi.mock('../hooks/useWeekendRoster', () => ({
   useWeekendSessions: () => sessionsQuery,
-  useWeekendRoster: () => rosterQuery,
+  useWeekendRoster: (_year: number, sessionCmId: number | null) => {
+    openedCmId = sessionCmId
+    return rosterQuery
+  },
   useHouseholdMedical: () => ({ data: undefined, isLoading: false, error: null }),
   usePersonNeedNarrative: () => ({ data: undefined, isLoading: false, error: null }),
   // Opening `FamilyDetailsPanel` for real (kindred#2650's family-name click)
@@ -59,13 +64,14 @@ vi.mock('../hooks/useWeekendFriendGroups', () => ({
   }),
 }))
 
+let currentYear = 2026
 vi.mock('../hooks/useCurrentYear', () => ({
   useCurrentYear: () => ({
-    currentYear: 2026,
+    currentYear,
     setCurrentYear: vi.fn(),
     availableYears: [2026, 2025],
   }),
-  useYear: () => 2026,
+  useYear: () => currentYear,
 }))
 
 // Scenario creation (POST /api/scenarios, kindred#2021) reaches
@@ -339,9 +345,9 @@ const TWO_SEASONS = seasonIndex(
   ]
 )
 
-function renderPage(ref = '1000001', view = '', search = '') {
+function pageAt(ref = '1000001', view = '', search = '') {
   const path = `/weekend/${ref}${view === '' ? '' : `/${view}`}${search}`
-  return render(
+  return (
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/weekend/:sessionRef/:view?" element={<WeekendRosterPage />} />
@@ -349,6 +355,10 @@ function renderPage(ref = '1000001', view = '', search = '') {
       <LocationProbe />
     </MemoryRouter>
   )
+}
+
+function renderPage(ref = '1000001', view = '', search = '') {
+  return render(pageAt(ref, view, search))
 }
 
 /** The `<header>` landmark, for assertions about the header's own container. */
@@ -359,6 +369,8 @@ function renderHeader(ref = '1000001') {
 
 beforeEach(() => {
   seasons = NO_SEASONS
+  currentYear = 2026
+  openedCmId = null
   isAdmin = true
   permissions = new Set()
   sessionsQuery.data = { year: 2026, sessions: [FAMILY_CAMP_1, WOMENS] }
@@ -713,6 +725,24 @@ describe('addressing a weekend from another season', () => {
     expect(screen.queryByText('No data available')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Men's Weekend/ }))
     expect(await screen.findByRole('option', { name: 'Family Camp 1' })).toBeInTheDocument()
+  })
+
+  it('opens the live one when CampMinder recreated a weekend under a new id', () => {
+    const mens = { ...WOMENS, name: "Men's Weekend: Lake" }
+    currentYear = 2025
+    sessionsQuery.data = { year: 2025, sessions: [{ ...mens, session_cm_id: 1000008 }] }
+    const page = renderPage('1000008')
+    expect(openedCmId).toBe(1000008)
+
+    currentYear = 2026
+    const retired = {
+      ...mens,
+      session_cm_id: 1000020,
+      retired_at: '2026-11-30 00:00:00.000Z',
+    }
+    sessionsQuery.data = { year: 2026, sessions: [retired, { ...mens, session_cm_id: 1000021 }] }
+    page.rerender(pageAt('1000008'))
+    expect(openedCmId).toBe(1000021)
   })
 
   it('never calls it unknown while the map loads', () => {
