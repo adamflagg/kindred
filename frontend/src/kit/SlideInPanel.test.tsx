@@ -131,3 +131,23 @@ describe('SlideInPanel', () => {
     })
   })
 })
+
+describe('SlideInPanel: a line above the title, and the wide size', () => {
+  it('draws neither unless asked', () => {
+    panel()
+    expect(screen.queryByTestId('slide-in-kicker')).toBeNull()
+    expect(screen.getByRole('dialog').className).toContain('w-[26rem]')
+  })
+
+  it('puts the kicker above the title, and widens', () => {
+    panel({ kicker: 'At Camp, part of Session D', wide: true })
+    const kicker = screen.getByTestId('slide-in-kicker')
+    expect(kicker).toHaveTextContent('At Camp, part of Session D')
+    expect(kicker.compareDocumentPosition(screen.getByRole('heading'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    )
+    const { className } = screen.getByRole('dialog')
+    expect(className).toContain('w-[460px]')
+    expect(className).not.toContain('w-[26rem]')
+  })
+})

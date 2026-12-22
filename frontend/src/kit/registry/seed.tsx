@@ -1,17 +1,23 @@
-import { ChevronLeft, Tent } from 'lucide-react'
+import { AlertTriangle, ChevronLeft, Copy, History, ListTodo, Tent } from 'lucide-react'
 import { createElement, useState } from 'react'
 
+import { ChoiceRow } from '../ChoiceRow'
+import { ConfirmPopover } from '../ConfirmPopover'
 import { FigureCards, FoldCard, SwatchLegend } from '../Cards'
 import { CopyButton, CsvButton } from '../CsvButton'
 import { Cut } from '../Cut'
 import { DataTable, type DataColumn } from '../DataTable'
 import { DefinitionNotes, DefRef } from '../DefinitionNotes'
+import { DialogHead } from '../DialogHead'
+import { DragTag } from '../DragTag'
 import { Does, Effects } from '../Effects'
 import { EditorActions, EditorCheck, EditorField, EditorForm, EditorGrid } from '../EditorLayout'
 import { FloatingQueueBadge } from '../FloatingQueueBadge'
 import { FoldPanel, FoldToggle } from '../FoldRow'
 import { Card } from '../CardSurface'
 import { HeroBar, HeroCard, HeroKeys, type HeroSegment } from '../HeroBar'
+import { MatchHead, MatchRow, MatchSearch } from '../MatchList'
+import { MenuRow } from '../MenuRow'
 import { Modal } from '../Modal'
 import { Money, MoneyCompact } from '../MoneyText'
 import { NameChips, NameWithChip } from '../NameChips'
@@ -27,6 +33,7 @@ import { SectionHead } from '../SectionHead'
 import { Segmented } from '../Segmented'
 import { SeasonPairStrip } from '../SeasonPairStrip'
 import { SessionChip } from '../SessionChip'
+import { QueueChip, QueueDone, QueueItem, QueuePanel, QueueRail, QueueSection } from '../SideQueue'
 import { SlideInPanel } from '../SlideInPanel'
 import { SortableColumnHeader } from '../SortableColumnHeader'
 import { TitleSwitcher } from '../TitleSwitcher'
@@ -175,6 +182,54 @@ function UndoToastSpecimen() {
   )
 }
 
+function ListConfirmSpecimen() {
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Link
+      </button>
+      <ConfirmPopover
+        isOpen={open}
+        anchorRect={{ top: 200, left: 200, width: 40, height: 20 }}
+        message="This also changes:"
+        items={['Session C (2027) loses its link to Session B (2026).']}
+        confirmLabel="Link"
+        tone="approve"
+        onConfirm={close}
+        onCancel={close}
+      />
+    </>
+  )
+}
+
+function WidePanelSpecimen() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open
+      </button>
+      {open && (
+        <SlideInPanel
+          identity="a"
+          kicker="At Camp, part of Session D"
+          title="Session history"
+          subtitle="6 seasons, 2022 to 2027"
+          sansTitle
+          wide
+          scrim
+          ariaLabel="Session history"
+          onClose={() => setOpen(false)}
+        >
+          Body
+        </SlideInPanel>
+      )}
+    </>
+  )
+}
+
 function make(
   id: string,
   family: KitFamily,
@@ -281,6 +336,276 @@ export const entries: KitEntry[] = [
     'on the line under the pointer: a forest ring',
     ['card.pair-card'],
     () => <PairCard title="Session F" aside="5 nights" lit line={<span>Jul 23</span>} />
+  ),
+  make(
+    'card.pair-card-more',
+    'card',
+    'PairCard',
+    'more: a "…" button on its corner, seen with the pointer on the card',
+    ['card.pair-card'],
+    () => (
+      <PairCard
+        title="Session G"
+        aside="5 nights"
+        line={<span>Jul 30</span>}
+        more={{ title: 'More', open: true, onClick: noop }}
+      />
+    )
+  ),
+  make(
+    'card.pair-card-drop-open',
+    'card',
+    'PairCard',
+    'drop open: a dashed outline while a card it may take is dragged',
+    ['card.pair-card-drop-over'],
+    () => <PairCard title="Session H" aside="5 nights" drop="open" line={<span>Aug 1</span>} />
+  ),
+  make(
+    'card.pair-card-drop-over',
+    'card',
+    'PairCard',
+    'drop over: the card a drop would land on; the dragged one is lifted (dimmed)',
+    ['card.pair-card-drop-open'],
+    () => (
+      <>
+        <PairCard title="Session I" aside="5 nights" drop="over" line={<span>Aug 1</span>} />
+        <PairCard title="Session J" aside="5 nights" lifted line={<span>Aug 2</span>} />
+      </>
+    )
+  ),
+  make(
+    'card.queue-panel',
+    'card',
+    'QueuePanel',
+    'what is left to do beside its page: a count, a list, and a fold',
+    ['card.queue-rail'],
+    () => (
+      <QueuePanel icon={ListTodo} title="To link in 2027" count={2} maxHeight={420} onFold={noop}>
+        <ul>
+          <QueueItem
+            name="Session A"
+            meta="At Camp, 2027, 5 nights"
+            onName={noop}
+            drag={{}}
+            actions={<button type="button">Link</button>}
+          >
+            Likely Session A (2026), same name
+          </QueueItem>
+        </ul>
+      </QueuePanel>
+    )
+  ),
+  make(
+    'card.queue-item',
+    'card',
+    'QueueItem',
+    'attention has a grip; watch is dashed with a line over its name; quiet is greyed and says why it cannot be dragged',
+    ['card.queue-panel'],
+    () => (
+      <ul>
+        <QueueItem name="Session A" meta="At Camp, 2027" onName={noop} drag={{}}>
+          Likely Session A (2026)
+        </QueueItem>
+        <QueueItem
+          name="Session B"
+          meta="At Camp, 2027"
+          tone="watch"
+          kick="Renamed, still linked"
+          onName={noop}
+        >
+          Keeps the link to Session C (2026)
+        </QueueItem>
+        <QueueItem
+          name="Session D"
+          meta="At Camp, 2025"
+          tone="quiet"
+          hint="Turn back to 2025 to drag it."
+          onName={noop}
+        >
+          No close match
+        </QueueItem>
+      </ul>
+    )
+  ),
+  make(
+    'card.queue-section',
+    'card',
+    'QueueSection',
+    'a second, quiet list under the first',
+    ['card.queue-panel'],
+    () => (
+      <QueueSection icon={History} title="Left over from earlier seasons" note="Still unlinked.">
+        Items
+      </QueueSection>
+    )
+  ),
+  make(
+    'card.queue-done',
+    'card',
+    'QueueDone',
+    'in place of the list when nothing is left',
+    ['card.queue-panel'],
+    () => <QueueDone>Every 2027 session is linked or marked new.</QueueDone>
+  ),
+  make(
+    'card.queue-rail',
+    'card',
+    'QueueRail',
+    'the panel folded to 56px: a click anywhere opens it',
+    ['card.queue-panel'],
+    () => (
+      <QueueRail
+        icon={ListTodo}
+        count={2}
+        label="to link"
+        sub="2027"
+        title="2 to link in 2027"
+        maxHeight={420}
+        earlier={3}
+        onOpen={noop}
+      >
+        <QueueChip short="SA" title="Session A, 2027" onOpen={noop} />
+        <QueueChip short="F2" title="Session F 2, 2027" tone="watch" onOpen={noop} />
+      </QueueRail>
+    )
+  ),
+  make(
+    'chip.queue-chip',
+    'chip',
+    'QueueChip',
+    'one item on the rail in two letters; dashed when it only needs a look',
+    ['card.queue-rail'],
+    () => <QueueChip short="SA" title="Session A, 2027" drag={{}} onOpen={noop} />
+  ),
+  make(
+    'picker.match-row',
+    'picker',
+    'MatchRow',
+    'a match to pick: how well it fits as a meter, and why in words; the first one here has the keys',
+    ['picker.match-search'],
+    () => (
+      <>
+        <MatchHead>Likely matches in 2026</MatchHead>
+        <MatchRow
+          title="Session A"
+          detail="name 100% alike, same type, 5 nights"
+          score={0.98}
+          best="Best match"
+          active
+          onPick={noop}
+        />
+        <MatchRow
+          title="Session B"
+          detail="name 40% alike, same type, 12 nights"
+          score={0.4}
+          current="Current link"
+          onPick={noop}
+        />
+      </>
+    )
+  ),
+  make(
+    'picker.match-head',
+    'picker',
+    'MatchHead',
+    'a section of the match list',
+    ['picker.match-row'],
+    () => <MatchHead>Everything else in 2026</MatchHead>
+  ),
+  make(
+    'picker.match-search',
+    'picker',
+    'MatchSearch',
+    "a dialog's own search field, full width and 36px",
+    ['picker.match-row'],
+    () => <MatchSearch placeholder="Search 2026 sessions" />
+  ),
+  make(
+    'popover.menu-row',
+    'popover',
+    'MenuRow',
+    'a menu row with a line that explains it; a tick when it is already so',
+    ['popover.item-context'],
+    () => (
+      <>
+        <MenuRow icon={Copy} label="Mark duplicate" detail="A second copy." onClick={noop} />
+        <MenuRow icon={History} label="Filed late" detail="Counts toward 2026." on onClick={noop} />
+      </>
+    )
+  ),
+  make(
+    'popover.confirm-list',
+    'popover',
+    'ConfirmPopover',
+    'items: what goes with it, one line each, in a 300px card',
+    ['popover.menu-row'],
+    () => <ListConfirmSpecimen />
+  ),
+  make(
+    'field.choice-row',
+    'field',
+    'ChoiceRow',
+    'one of a few answers that each need a line of explaining',
+    [],
+    () => (
+      <>
+        <ChoiceRow
+          name="s"
+          title="2026"
+          detail="The winter before."
+          checked
+          tag="now"
+          onPick={noop}
+        />
+        <ChoiceRow
+          name="s"
+          title="2027"
+          detail="Where it was filed."
+          checked={false}
+          onPick={noop}
+        />
+      </>
+    )
+  ),
+  make(
+    'dialog.dialog-head',
+    'dialog',
+    'DialogHead',
+    "a Modal's header: a sans title, a sentence, and a tinted icon (warn amber, note sky)",
+    ['dialog.modal'],
+    () => (
+      <DialogHead
+        titleId="dialog-head"
+        title="Change how they link?"
+        icon={AlertTriangle}
+        tone="warn"
+      >
+        Staff have already read these numbers.
+      </DialogHead>
+    )
+  ),
+  make(
+    'popover.drag-tag',
+    'popover',
+    'DragTag',
+    'follows the pointer in a drag that joins two things; green over what takes it',
+    [],
+    () => (
+      <>
+        <DragTag title="Session A">2027. Drop on the 2026 session it continues</DragTag>
+        <DragTag title="Session A" over>
+          Link to Session A (2026)
+        </DragTag>
+      </>
+    )
+  ),
+  make(
+    'drawer.slide-in-wide',
+    'drawer',
+    'SlideInPanel',
+    'wide: 460px, with a kicker line above the title',
+    ['drawer.slide-in-scrim'],
+    () => <WidePanelSpecimen />
   ),
   make(
     'card.pair-frame',

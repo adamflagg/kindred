@@ -153,3 +153,19 @@ describe('useAnchoredOverlay', () => {
     expect(screen.getByTestId('togglable-overlay').dataset['position']).toBe('null')
   })
 })
+
+describe('computeAnchoredPosition — below-end', () => {
+  it("lines up with the anchor's right edge, and keeps the flip and the edges", () => {
+    const anchor = { top: 100, left: 400, width: 40, height: 40 }
+    expect(computeAnchoredPosition(anchor, SIZE, VIEWPORT, 'below-end')).toEqual({
+      top: 148,
+      left: 220,
+    })
+    expect(computeAnchoredPosition({ ...anchor, top: 700 }, SIZE, VIEWPORT, 'below-end').top).toBe(
+      542
+    )
+    expect(computeAnchoredPosition({ ...anchor, left: 20 }, SIZE, VIEWPORT, 'below-end').left).toBe(
+      8
+    )
+  })
+})

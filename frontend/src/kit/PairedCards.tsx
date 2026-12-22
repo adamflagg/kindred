@@ -1,5 +1,5 @@
-import { CalendarX, CornerUpLeft, Folder } from 'lucide-react'
-import type { MouseEvent, ReactNode } from 'react'
+import { CalendarX, CornerUpLeft, Ellipsis, Folder } from 'lucide-react'
+import type { HTMLAttributes, MouseEvent, PointerEvent, ReactNode, Ref } from 'react'
 
 /**
  * The parts of a two-column compare whose cards are joined by lines (design-language: Paired cards): the card, the
@@ -39,6 +39,22 @@ const LIT_RING =
   'shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-forest-400)_22%,transparent),0_8px_22px_hsl(var(--shadow-color)/0.1)]'
 const LIT_EDGE = '[--glow-edge:var(--color-forest-400)]'
 
+/** While another card is dragged: `open` may take it, and `over` is the one a drop would land on. */
+export type PairCardDrop = 'open' | 'over'
+const DROP: Readonly<Record<PairCardDrop, string>> = {
+  open: 'outline-[1.5px] outline-offset-2 outline-dashed outline-forest-400/60 dark:outline-forest-500/70',
+  over: 'outline-[1.5px] outline-offset-2 outline-solid outline-forest-500 dark:outline-forest-400',
+}
+const OVER_FACE =
+  '[--glow-face:var(--color-forest-50)] [--glow-edge:var(--color-forest-500)] dark:[--glow-face:color-mix(in_oklab,var(--color-forest-900)_60%,var(--color-card))]'
+
+/** On the card's corner, over whatever is there: seen with the pointer on the card, and always on a quiet one. */
+const MORE =
+  'text-bark-500 hover:bg-muted hover:text-foreground dark:text-bark-300 absolute right-[5px] bottom-1 z-[1] grid h-[18px] w-[22px] cursor-pointer place-items-center rounded-md transition-opacity duration-150 focus-visible:opacity-100'
+
+/** A press on a card's button is that button's, not the start of a drag. */
+const ownPress = (e: PointerEvent) => e.stopPropagation()
+
 /** A card of either column: a title that wraps to two lines, one line of facts and chips, a note, and its buttons. */
 export function PairCard({
   title,
@@ -50,6 +66,11 @@ export function PairCard({
   tone = 'plain',
   lit = false,
   onOpen,
+  more,
+  drag,
+  lifted = false,
+  drop,
+  ref,
   data,
 }: {
   readonly title: string
@@ -66,19 +87,51 @@ export function PairCard({
   readonly lit?: boolean
   /** The title becomes a button, and the card's face opens it too. A button on the card keeps its own click. */
   readonly onOpen?: (() => void) | undefined
+  /** The corner's "…" button. `onClick` is handed the button, for the menu to hang from. */
+  readonly more?:
+    | {
+        readonly title: string
+        /** Its menu is open. */
+        readonly open: boolean
+        readonly onClick: (button: HTMLElement) => void
+      }
+    | undefined
+  /** What the drag library listens with; the card's own buttons never start a drag. */
+  readonly drag?: HTMLAttributes<HTMLElement> | undefined
+  /** It is being dragged. */
+  readonly lifted?: boolean
+  readonly drop?: PairCardDrop | undefined
+  readonly ref?: Ref<HTMLElement>
   /** Spread verbatim (`data-key`, `data-flip-id`). */
   readonly data?: Readonly<Record<`data-${string}`, string>>
 }) {
-  const edge = lit && tone !== 'attention' && tone !== 'watch' ? LIT_EDGE : ''
-  const face = tone === 'quiet' && lit ? '' : FACE[tone]
-  const classes = [CARD, face, edge, lit ? LIT_RING : SHADOW[tone], onOpen && 'cursor-pointer']
+  const over = drop === 'over'
+  const edge = lit && !over && tone !== 'attention' && tone !== 'watch' ? LIT_EDGE : ''
+  const face = over ? OVER_FACE : tone === 'quiet' && lit ? '' : FACE[tone]
+  const classes = [
+    CARD,
+    face,
+    edge,
+    lit || over ? LIT_RING : SHADOW[tone],
+    onOpen && 'cursor-pointer',
+    more && 'group/pair',
+    lifted && 'opacity-45',
+    drop && DROP[drop],
+  ]
     .filter(Boolean)
     .join(' ')
   const openFace = (e: MouseEvent) => {
     if (!(e.target as Element).closest('button, a')) onOpen?.()
   }
   return (
-    <article className={classes} data-glow-card="" onClick={onOpen && openFace} {...data}>
+    <article
+      ref={ref}
+      className={classes}
+      data-glow-card=""
+      onClick={onOpen && openFace}
+      {...drag}
+      {...data}
+    >
       <div className="flex min-w-0 items-baseline gap-2 pt-px">
         <span
           className={`line-clamp-2 min-w-0 text-[13.5px] leading-[1.3] [overflow-wrap:anywhere] ${tone === 'quiet' ? 'text-muted-foreground font-semibold' : 'text-foreground font-bold'}`}
@@ -110,9 +163,24 @@ export function PairCard({
         </div>
       )}
       {foot !== undefined && (
-        <div className="mt-1 flex flex-wrap items-center gap-1 border-t border-dashed border-amber-300 pt-[5px] dark:border-amber-800">
+        <div
+          className="mt-1 flex flex-wrap items-center gap-1 border-t border-dashed border-amber-300 pt-[5px] dark:border-amber-800"
+          onPointerDown={ownPress}
+        >
           {foot}
         </div>
+      )}
+      {more && (
+        <button
+          type="button"
+          aria-label="More"
+          title={more.title}
+          className={`${MORE} ${more.open ? 'bg-muted' : tone === 'quiet' ? 'opacity-60 group-hover/pair:opacity-100' : 'bg-card opacity-0 group-hover/pair:opacity-100'}`}
+          onPointerDown={ownPress}
+          onClick={(e) => more.onClick(e.currentTarget)}
+        >
+          <Ellipsis className="h-[15px] w-[15px]" />
+        </button>
       )}
     </article>
   )
