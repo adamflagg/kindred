@@ -621,6 +621,31 @@ describe('with no session picked, a split and a merge count as Today counts them
       expect(after).toEqual(before)
     })
 
+    it('keeps the embedded session as its own row when the split it was added to is not fully in view', () => {
+      const lonely = buildSessionDetailRows(
+        [north],
+        [three, embedded],
+        true,
+        seasonsOf,
+        undefined,
+        [
+          pair({
+            session_cm_id: 1000031,
+            prior: 104,
+            compared_enrolled: 80,
+            split_with: ['Session 3 South'],
+            prior_parts: priorParts,
+            folded_session_cm_ids: [embeddedId],
+          }),
+        ]
+      )
+      expect(lonely.map((r) => [r.sessionName, r.retired])).toEqual([
+        ['Session 3 North', false],
+        ['Session 2a', true],
+      ])
+      expect(lonely[0]?.priorParts).toBeNull()
+    })
+
     it('keeps the embedded session as its own row when the server did not fold it', () => {
       const rows = buildSessionDetailRows(
         [host],

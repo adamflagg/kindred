@@ -1,18 +1,11 @@
 import type { SessionBreakdown } from '../types/metrics'
 import type { ApiOverviewPair, ApiTodayPriorPart } from '../types/api-types'
-import { buildSessionDetailRows, foldedPriorIds } from '../components/metrics/sessionDetailRows'
+import { buildSessionDetailRows } from '../components/metrics/sessionDetailRows'
 import { transformSessionData, type ChartDataPoint } from './metricsTransforms'
 import { pairSessions, type PairingSeasons } from './sessionPairing'
 import { rollUpTliSessions } from './tliRollup'
 import type { SessionDateLookup, SessionTypeLookup } from './sessionUtils'
 
-/**
- * Rows for the Overview's Session Enrollment Comparison, paired by `pairSessions` through the
- * session lineage (epic #3207, D-SESSION-MATCH) instead of by display name. Both years' TLI rows roll into one line first.
- * Each current row and the prior row(s) it pairs with share a `pairKey`; render the table with
- * `matchKey="pairKey"`. Several prior teen rows sum into one compare item; a prior session with
- * no pair keeps its own key and shows as GONE. Order is the chart order of each year.
- */
 /** A compare item: a chart point, with last year's breakdown when sessions were added to its figure. */
 export interface ComparePoint {
   name: string
@@ -21,6 +14,13 @@ export interface ComparePoint {
   [key: string]: unknown
 }
 
+/**
+ * Rows for the Overview's Session Enrollment Comparison, paired by `pairSessions` through the
+ * session lineage (epic #3207, D-SESSION-MATCH) instead of by display name. Both years' TLI rows roll into one line first.
+ * Each current row and the prior row(s) it pairs with share a `pairKey`; render the table with
+ * `matchKey="pairKey"`. Several prior teen rows sum into one compare item; a prior session with
+ * no pair keeps its own key and shows as GONE. Order is the chart order of each year.
+ */
 export function buildSessionComparisonData(
   currentRows: readonly SessionBreakdown[] | undefined,
   priorRows: readonly SessionBreakdown[] | undefined,
@@ -96,12 +96,10 @@ export function buildSessionComparisonData(
       undefined,
       serverPairs
     )
-    const added = foldedPriorIds(
-      serverPairs,
-      current.map((c) => c.session_cm_id)
-    )
+    // A session Session Details added to a row has no "not offered" row there, and no "gone" row here
+    const listed = new Set(detail.filter((r) => r.retired).map((r) => r.priorCmId))
     retired.forEach((p, i) => {
-      if (added.has(p.session_cm_id)) compareByKey.delete(`retired-${i}`)
+      if (!listed.has(p.session_cm_id)) compareByKey.delete(`retired-${i}`)
     })
     current.forEach((_, i) => {
       const row = detail[i]

@@ -227,4 +227,27 @@ describe("with last year's embedded sessions added to a row (the same figures as
     expect(rows[0]).toMatchObject({ primaryValue: 60, compareValue: 85, change: -25 })
     expect(rows[0]?.compareParts).toHaveLength(2)
   })
+
+  it('keeps the "gone" row when the row it was added to did not take the server figure', () => {
+    const { primaryData, compareData } = buildSessionComparisonData(
+      [two],
+      [priorTwo, twoA],
+      seasons,
+      {},
+      {},
+      [
+        {
+          session_cm_id: 2,
+          prior: 85,
+          compared_enrolled: 70,
+          split_with: ['Session 2 South'],
+          prior_parts: [],
+          folded_session_cm_ids: [22],
+        },
+      ]
+    )
+    const rows = mergeDataForComparison(primaryData, compareData, 'name', 'pairKey')
+    expect(rows.map((r) => r.name)).toEqual(['Session 2', 'Session 2a'])
+    expect(rows[0]?.compareValue).toBe(55)
+  })
 })

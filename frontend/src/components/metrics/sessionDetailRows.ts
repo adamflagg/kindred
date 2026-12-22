@@ -30,6 +30,8 @@ export interface SessionDetailRow {
   compared: number | null
   /** A part of a split whose campers another row compares ("counted with …"): its own Enrolled stays out of the compared total. */
   partOfLead: boolean
+  /** A retired row: the prior session's CampMinder id (the page drops it when the server added it to a row). */
+  priorCmId: number | null
   /** Last year's figure added up from several sessions (a merge, an embedded session added in), in Today's order. */
   priorParts: readonly ApiTodayPriorPart[] | null
 }
@@ -85,14 +87,16 @@ function applyServerPairs(
   pairs: readonly ApiOverviewPair[]
 ): Set<number> {
   const rowOf = new Map(ids.map((id, i) => [id, rows[i]]))
+  const added = new Set<number>()
   for (const pair of pairs) {
     const row = rowOf.get(pair.session_cm_id)
     if (!row || pair.prior == null) continue
-    row.priorParts = pair.prior_parts ?? null
     if (pair.split_with == null) {
       row.priorEnrolled = pair.prior
       row.delta = row.enrolled != null ? row.enrolled - pair.prior : null
       row.priorName = null
+      row.priorParts = pair.prior_parts ?? null
+      for (const id of pair.folded_session_cm_ids ?? []) added.add(id)
       continue
     }
     const others = pairs.filter(
@@ -103,6 +107,8 @@ function applyServerPairs(
     row.priorEnrolled = pair.prior
     row.delta = together - pair.prior
     row.priorName = null
+    row.priorParts = pair.prior_parts ?? null
+    for (const id of pair.folded_session_cm_ids ?? []) added.add(id)
     row.compared = together
     row.together = `${formatCount(together)} together with ${pair.split_with.join(' and ')}`
     for (const other of others) {
@@ -114,23 +120,6 @@ function applyServerPairs(
       part.together = `counted with ${(other.split_with ?? []).join(', ')}`
       part.partOfLead = true
     }
-  }
-  return foldedPriorIds(pairs, ids)
-}
-
-/**
- * Last year's embedded sessions the server added to a row in view: they are not a row of their own, on Session
- * Details or on Session Enrollment Comparison.
- */
-export function foldedPriorIds(
-  pairs: readonly ApiOverviewPair[],
-  currentIds: readonly number[]
-): Set<number> {
-  const inView = new Set(currentIds)
-  const added = new Set<number>()
-  for (const pair of pairs) {
-    if (!inView.has(pair.session_cm_id) || pair.prior == null) continue
-    for (const id of pair.folded_session_cm_ids ?? []) added.add(id)
   }
   return added
 }
@@ -192,6 +181,7 @@ export function buildSessionDetailRows(
       compared: null,
       partOfLead: false,
       priorParts: null,
+      priorCmId: null,
     }
   })
 
@@ -244,6 +234,7 @@ export function buildSessionDetailRows(
       compared: null,
       partOfLead: false,
       priorParts: null,
+      priorCmId: p.session_cm_id,
     })
   }
   return rows
