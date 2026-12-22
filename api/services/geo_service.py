@@ -10,6 +10,7 @@ This service provides:
 
 import asyncio
 import json
+import threading
 import time
 from importlib.resources import files
 from typing import Any
@@ -38,6 +39,7 @@ from api.services.session_lineage_loader import load_session_pick
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
 from api.utils.session_metrics import resolve_scope_ids
+from bunking.clear_guard import ClearGuard
 from bunking.logging_config import get_logger
 from pocketbase import PocketBase
 
@@ -197,8 +199,12 @@ def _override_to_response(record: Any) -> OverrideResponse:
 # string ("active" / "duration") namespaces the two fetch helpers so they cannot collide
 # on identical args — the active helper applies an attendee status_id filter, the
 # duration helper does not, so they return semantically different sets.
-_PERSON_ID_CACHE: dict[tuple[str, int, tuple[str, ...], int | None, str | None], tuple[set[str], float]] = {}
+type _PersonIdKey = tuple[str, int, tuple[str, ...], int | None, str | None]
+_PERSON_ID_CACHE: dict[_PersonIdKey, tuple[set[str], float]] = {}
 _PERSON_ID_CACHE_TTL_SECONDS = 900  # 15 minutes — matches graph_cache
+# A route reads and stores on the event loop, but a clear can come from any thread.
+_PERSON_ID_LOCK = threading.Lock()
+_PERSON_ID_CLEARS = ClearGuard()
 
 
 def clear_person_id_cache() -> int:
@@ -207,9 +213,28 @@ def clear_person_id_cache() -> int:
     Called from POST /api/metrics/cache/invalidate so CampMinder sync completion
     flushes geo data alongside metrics.
     """
-    count = len(_PERSON_ID_CACHE)
-    _PERSON_ID_CACHE.clear()
-    return count
+    with _PERSON_ID_LOCK:
+        _PERSON_ID_CLEARS.clear_all()
+        count = len(_PERSON_ID_CACHE)
+        _PERSON_ID_CACHE.clear()
+        return count
+
+
+def _cached_person_ids(key: _PersonIdKey, now: float) -> set[str] | None:
+    """The person IDs held for `key`, or None when there are none younger than the TTL."""
+    with _PERSON_ID_LOCK:
+        _PERSON_ID_CLEARS.read(key)
+        cached = _PERSON_ID_CACHE.get(key)
+        if cached is None or now - cached[1] >= _PERSON_ID_CACHE_TTL_SECONDS:
+            return None
+        return cached[0]
+
+
+def _store_person_ids(key: _PersonIdKey, ids: set[str], now: float) -> None:
+    """Hold `ids`, unless the cache was cleared since the caller's `_cached_person_ids` (bunking/clear_guard.py)."""
+    with _PERSON_ID_LOCK:
+        if _PERSON_ID_CLEARS.may_store(key):
+            _PERSON_ID_CACHE[key] = (ids, now)
 
 
 # ============================================================================
@@ -270,18 +295,16 @@ class GeoService:
         cache_key = ("active", year, tuple(session_types or []), session_cm_id, duration)
         now = time.monotonic()
 
-        cached = _PERSON_ID_CACHE.get(cache_key)
+        cached = _cached_person_ids(cache_key, now)
         if cached is not None:
-            result, cached_at = cached
-            if now - cached_at < _PERSON_ID_CACHE_TTL_SECONDS:
-                return result
+            return cached
 
         att_filter = f"year = {year} && {ACTIVE_ENROLLED_FILTER} && {LIVE_FILTER}"
         if session_types or session_cm_id is not None or duration:
             scope_ids = await self._resolve_scope_cm_ids(year, session_types, session_cm_id, duration)
             if not scope_ids:
                 # Nothing in scope (no match, off-season teens, non-summer types): empty set
-                _PERSON_ID_CACHE[cache_key] = (set(), now)
+                _store_person_ids(cache_key, set(), now)
                 return set()
             id_clauses = [f"session.cm_id = {int(sid)}" for sid in sorted(scope_ids)]
             att_filter += f" && ({' || '.join(id_clauses)})"
@@ -291,7 +314,7 @@ class GeoService:
             query_params={"filter": att_filter, "fields": "person"},
         )
         result = {a.person for a in attendees if a.person}
-        _PERSON_ID_CACHE[cache_key] = (result, now)
+        _store_person_ids(cache_key, result, now)
         return result
 
     async def _fetch_duration_person_pb_ids(
@@ -317,16 +340,14 @@ class GeoService:
         cache_key = ("duration", year, tuple(session_types or []), session_cm_id, duration)
         now = time.monotonic()
 
-        cached = _PERSON_ID_CACHE.get(cache_key)
+        cached = _cached_person_ids(cache_key, now)
         if cached is not None:
-            result, cached_at = cached
-            if now - cached_at < _PERSON_ID_CACHE_TTL_SECONDS:
-                return result
+            return cached
 
         duration_ids = await self._resolve_scope_cm_ids(year, session_types, session_cm_id, duration)
 
         if not duration_ids:
-            _PERSON_ID_CACHE[cache_key] = (set(), now)
+            _store_person_ids(cache_key, set(), now)
             return set()
 
         id_clauses = [f"session.cm_id = {int(sid)}" for sid in sorted(duration_ids)]
@@ -337,7 +358,7 @@ class GeoService:
             query_params={"filter": att_filter, "fields": "person"},
         )
         result = {a.person for a in attendees if a.person}
-        _PERSON_ID_CACHE[cache_key] = (result, now)
+        _store_person_ids(cache_key, result, now)
         return result
 
     @staticmethod

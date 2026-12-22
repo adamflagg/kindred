@@ -3,12 +3,16 @@
 Caches computed JSON responses in memory with TTL and LRU eviction.
 Metrics data only changes on sync runs, so responses are stable between syncs.
 Thread-safe via RLock, modeled after bunking/graph/graph_cache_manager.py.
+
+A route reads with `get`, computes on a miss and stores with `set`. A result whose `get` came before a clear is not
+stored after it (bunking/clear_guard.py), so a route must `get` an entry before it computes one.
 """
 
 import threading
 import time
 from typing import Any
 
+from bunking.clear_guard import ClearGuard
 from bunking.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -24,6 +28,7 @@ class MetricsCache:
         self._ttl = ttl_seconds
         self._max_size = max_size
         self._lock = threading.RLock()
+        self._clears = ClearGuard()
         self._hit_count = 0
         self._miss_count = 0
 
@@ -39,6 +44,7 @@ class MetricsCache:
         """
         key = self.make_key(endpoint, **params)
         with self._lock:
+            self._clears.read(key)
             if key in self._cache:
                 if time.time() - self._cache_times[key] > self._ttl:
                     self._evict(key)
@@ -51,9 +57,14 @@ class MetricsCache:
             return None
 
     def set(self, endpoint: str, value: Any, **params: Any) -> None:
-        """Cache a response for an endpoint + params combination."""
+        """Cache a response for an endpoint + params combination.
+
+        Does nothing when the cache was cleared since the caller's `get`.
+        """
         key = self.make_key(endpoint, **params)
         with self._lock:
+            if not self._clears.may_store(key):
+                return
             if len(self._cache) >= self._max_size and key not in self._cache:
                 self._evict_lru()
             self._cache[key] = value
@@ -67,6 +78,7 @@ class MetricsCache:
         for cumulative monitoring.
         """
         with self._lock:
+            self._clears.clear_all()
             count = len(self._cache)
             self._cache.clear()
             self._cache_times.clear()

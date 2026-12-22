@@ -286,3 +286,14 @@ def reset_config_singleton():
         ConfigLoader.reset()
     except ImportError:
         pass
+
+
+@pytest.fixture(autouse=True)
+def forget_cache_reads():
+    """Start each test with no server-cache read on record, as each request starts in the app.
+
+    pytest runs every sync test in one context, so a read in one test would judge a store in the next.
+    """
+    from bunking.clear_guard import _started
+
+    _started.set(None)
