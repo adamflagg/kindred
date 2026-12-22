@@ -582,6 +582,33 @@ describe('What to do: every other reason in plain words', () => {
     )
   })
 
+  it('an adult aid form that names a weekend they are not in never reads as naming none', () => {
+    const row = look({
+      enrolled_session_cm_ids: [S2, S3],
+      answers: [
+        {
+          program_key: 'summer',
+          option_text: 'Session 4',
+          ask: 350,
+          named_session_cm_id: S4,
+          form_source: 'google_form',
+        },
+      ],
+      became: [
+        became({
+          session_cm_id: 0,
+          status: 'session_unclear',
+          candidate_session_cm_ids: [S2, S3],
+          form_source: 'google_form',
+        }),
+      ],
+      look_reasons: ['session_unclear'],
+    })
+    expect(todoText(row, names, programs)).toBe(
+      'The aid form asks for S4, but Riley is in S2 and S3. Pick the right one.'
+    )
+  })
+
   it('the adult aid form: sent again, deleted in Google, unlinked, and a weekend choice that matches none', () => {
     const changed = look({ look_reasons: ['form_changed_after_decision'] })
     expect(todoText(changed, names, programs)).toBe(

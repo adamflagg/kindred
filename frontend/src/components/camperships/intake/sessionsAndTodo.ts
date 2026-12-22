@@ -259,7 +259,7 @@ export const REASON_TODO: Readonly<Record<string, string>> = {
   ask_predates_registration:
     'The family entered $X at registration before <camper> signed up for S4, so it was for another session. Add a request if they want aid for S4 too.',
   session_unclear:
-    "The aid form doesn't say which session, and <camper> is in S2 and S3. Pick the right one.",
+    'The aid form doesn\'t say which session, and <camper> is in S2 and S3. Pick the right one. (An adult aid form that names another weekend: "The aid form asks for S4, but …".)',
   campminder_aid:
     'CampMinder shows $X of aid on S4 with no request behind it. Add a request for S4 so it counts.',
   request_left_session:
@@ -399,8 +399,19 @@ export function todoParts(
     for (const b of row.became ?? []) {
       const could = b.candidate_session_cm_ids ?? []
       if (b.status !== 'session_unclear' || could.length === 0) continue
+      // An adult aid form can name a weekend its adult isn't in (someone linked from another one): it did say which.
+      const named = [
+        ...new Set(
+          (row.answers ?? [])
+            .filter((a) => a.form_source === 'google_form' && a.program_key === b.program_key)
+            .map((a) => a.named_session_cm_id ?? 0)
+        ),
+      ]
+      const [asked = 0] = named
+      const elsewhere =
+        b.form_source === 'google_form' && named.length === 1 && asked > 0 && !could.includes(asked)
       say(
-        `The aid form doesn't say which session, and ${who(row, false)} is in ${andList(could.map(tiny))}. Pick the right one.`
+        `${elsewhere ? `The aid form asks for ${tiny(asked)}, but` : "The aid form doesn't say which session, and"} ${who(row, false)} is in ${andList(could.map(tiny))}. Pick the right one.`
       )
     }
 
