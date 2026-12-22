@@ -197,6 +197,24 @@ describe('editing a section (D39; Decisions 14–16)', () => {
     expect(screen.queryByTestId('rules-notice')).toBeNull()
   })
 
+  it('Esc with a list open closes only the list, then a second Esc cancels', async () => {
+    renderAt('/aid/season/rules?section=income')
+    await editCard('income')
+    const box = await screen.findByRole('textbox', { name: /prior.year/i })
+    await userEvent.clear(box)
+    await userEvent.type(box, '60')
+    const picker = within(screen.getByTestId('section-editor'))
+      .getAllByRole('button')
+      .find((b) => b.getAttribute('aria-haspopup') === 'listbox')
+    await userEvent.click(picker!)
+    expect(picker).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{Escape}')
+    expect(picker).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('textbox', { name: /prior.year/i })).toHaveValue('60')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByTestId('section-editor')).toBeNull()
+  })
+
   it('says a fraction’s "was" as the percent its box and the read view show, never the stored 0.5', async () => {
     renderAt('/aid/season/rules?section=income')
     await editCard('income')

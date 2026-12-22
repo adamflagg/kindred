@@ -271,6 +271,12 @@ export function ProgramsCostsEditor({
     </div>
   )
 
+  // The count is the names'. Open, the fold has a row per session, each with its own Group: say so when that is more.
+  const notOpen = notOpenNames(typed.notOpen)
+  const notOpenCount =
+    notOpenShown && typed.notOpen.length !== notOpen.length
+      ? `${String(notOpen.length)} names, ${String(typed.notOpen.length)} sessions`
+      : String(notOpen.length)
   let headed = false // the column names once, atop the first group drawn in columns
 
   return (
@@ -332,10 +338,8 @@ export function ProgramsCostsEditor({
               Not open to aid
             </FoldToggle>
             <span className={KIT_SMALL}>
-              {`(${String(typed.notOpen.length)}) `}
-              {notOpenNames(typed.notOpen)
-                .map((n) => n.name)
-                .join(' · ')}
+              {`(${notOpenCount}) `}
+              {notOpen.map((n) => n.name).join(' · ')}
             </span>
           </div>
           {notOpenShown && (

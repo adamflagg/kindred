@@ -25,6 +25,7 @@ import {
   groupPill,
   layoutRows,
   notOpenNames,
+  type NotOpenName,
   pricePins,
   rowsOf,
   shareRows,
@@ -248,10 +249,10 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
     const old = was.get(r.session.cmId)
     return old !== undefined && old.group !== NOT_OPEN
   }
-  const notOpenLine = (rows: readonly CardRow[]) => (
+  const notOpenLine = (names: readonly NotOpenName[]) => (
     <p data-testid="pc-not-open" className={`${KIT_SMALL} mt-1.5`}>
-      <b>{`Not open to aid (${String(rows.length)})`}</b>{' '}
-      {notOpenNames(rows).map((n, i) => (
+      <b>{`Not open to aid (${String(names.length)})`}</b>{' '}
+      {names.map((n, i) => (
         <span key={n.name}>
           {i > 0 && ' · '}
           <span title={n.full}>{n.name}</span>
@@ -317,7 +318,7 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
             <>
               <NoGroupYet rows={view.unfiled} />
               {view.groups.map(group)}
-              {view.notOpen.length > 0 && notOpenLine(view.notOpen)}
+              {view.notOpen.length > 0 && notOpenLine(notOpenNames(view.notOpen))}
             </>
           )}
         </div>

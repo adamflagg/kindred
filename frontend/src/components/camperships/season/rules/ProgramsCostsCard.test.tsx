@@ -573,7 +573,8 @@ describe('a season of weekends', () => {
   const edit = (doc = seasonDoc()) => {
     writes.send.mockReset().mockResolvedValue(seasonDraft(doc))
     writes.fresh.mockReset().mockImplementation(() => Promise.resolve(seasonDraft(doc)))
-    return render(
+    const onDone = vi.fn()
+    const page = render(
       <ProgramsCostsCard
         {...seasonProps({
           editor: (
@@ -583,12 +584,13 @@ describe('a season of weekends', () => {
               groups={SEASON_GROUPS}
               sessions={SEASON}
               cancelled={new Set<number>()}
-              onDone={vi.fn()}
+              onDone={onDone}
             />
           ),
         })}
       />
     )
+    return { ...page, onDone }
   }
   const cells = (id: number) =>
     [...screen.getByTestId(`pc-row-${String(id)}`).children].map((c) => c.textContent)
@@ -738,6 +740,43 @@ describe('a season of weekends', () => {
     expect(sent.contents.cost.not_running_session_cm_ids).toEqual([
       1002103, 1002104, 1002203, 1002303,
     ])
+  })
+
+  it('Esc in an open group list closes the list and keeps the editor and its typing', async () => {
+    const { onDone } = edit()
+    const off = () => within(screen.getByTestId('pc-row-1002201')).getByRole('checkbox')
+    await userEvent.click(off())
+    const lists = [
+      within(screen.getByTestId('pc-row-1002202')).getByRole('button', { name: /^Group:/ }),
+      within(screen.getByTestId('pc-unfiled')).getByRole('button', { name: /^Group:/ }),
+    ]
+    for (const list of lists) {
+      await userEvent.click(list)
+      expect(list).toHaveAttribute('aria-expanded', 'true')
+      await userEvent.keyboard('{Escape}')
+      expect(list).toHaveAttribute('aria-expanded', 'false')
+      expect(onDone).not.toHaveBeenCalled()
+      expect(off()).toBeChecked()
+    }
+    await userEvent.keyboard('{Escape}')
+    expect(onDone).toHaveBeenCalledExactlyOnceWith(null)
+  })
+
+  it('counts the names in the Not open to aid line, a program with two class times once', () => {
+    render(<ProgramsCostsCard {...seasonProps()} />)
+    expect(screen.getByTestId('pc-not-open')).toHaveTextContent(
+      'Not open to aid (2) Hebrew 1 · Staff Kids at Camp'
+    )
+  })
+
+  it('counts the same while editing, and says how many rows an open fold holds when that is more', async () => {
+    edit()
+    const none = screen.getByTestId('pc-group-none')
+    expect(none).toHaveTextContent('(2) Hebrew 1 · Staff Kids at Camp')
+    await userEvent.click(screen.getByRole('button', { name: /Not open to aid$/ }))
+    expect(none).toHaveTextContent('(2 names, 3 sessions) Hebrew 1 · Staff Kids at Camp')
+    await userEvent.click(screen.getByRole('button', { name: 'Not Open to Aid' }))
+    expect(none).toHaveTextContent('(3 names, 4 sessions)')
   })
 
   it('folds Not open to aid while editing, opening on a click', async () => {
