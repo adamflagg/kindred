@@ -191,8 +191,8 @@ def _aid_tables(conn: sqlite3.Connection) -> list[str]:
     return _prefixed_tables(conn, AID_TABLE_PREFIX)
 
 
-# Session lineages: the private config/session_lineages.json is reconciled into this
-# table on boot, so a dev DB copy carries real session ids and keys. Emptied directly
+# Session lineages: staff's links, first seeded from the private
+# config/session_lineages.json, so a dev DB copy carries real session ids and keys. Emptied directly
 # (one named table, not a prefix) and kept OFF scan_leaks.DROP_LIST_TABLES; scan_leaks
 # check 12 fails the build if a row survives.
 SESSION_LINEAGES_TABLE = "session_lineages"

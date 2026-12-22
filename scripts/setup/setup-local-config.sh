@@ -23,8 +23,8 @@ ln -sfr "$LOCAL_REPO/config/nicknames_override.json" "$REPO_ROOT/config/nickname
 # rather than in pb_migrations/; PocketBase loads it on boot and degrades to an
 # empty registry when it is absent. See docs/reference/lodging-registry.md.
 ln -sfr "$LOCAL_REPO/config/lodging_registry.json" "$REPO_ROOT/config/lodging_registry.json"
-# The session lineage file, reconciled into the session_lineages table by
-# PocketBase on boot. See docs/reference/session-lineages.md.
+# The session lineage file: PocketBase seeds an EMPTY session_lineages table from
+# it on boot, and ignores it otherwise. See docs/reference/session-lineages.md.
 ln -sfr "$LOCAL_REPO/config/session_lineages.json" "$REPO_ROOT/config/session_lineages.json"
 # Retired campership aid-source classification file. The sync no longer reads
 # it (who pays is decided on Money > Funders); only the name-guard test in

@@ -176,7 +176,6 @@ jobs:
         compare pocketbase \
           ':(glob)pocketbase/**' \
           ':(glob)config/branding*.json' \
-          ':(glob)config/session_lineages*.json' \
           docker/Dockerfile.pocketbase \
           ':(glob)docker/healthcheck/**' \
           .dockerignore
@@ -279,13 +278,9 @@ jobs:
         # pocketbase: Dockerfile.pocketbase does `COPY config/branding*.json` --
         #   the Google Sheets export names its workbooks from the camp name that
         #   pocketbase/google/branding.go reads out of branding.local.json.
-        #   REQUIRED for the same reason as caddy's. config/session_lineages.json
-        #   is the other private file baked in: the boot reconcile reads it from
-        #   /app/config, and it is REQUIRED too -- without it a deployed image
-        #   boots with an empty lineage table and renamed sessions read as new.
-        #   Nothing else under config/ is copied; the lodging registry this
-        #   binary reads arrives at runtime on the /config volume, not in the
-        #   image.
+        #   REQUIRED for the same reason as caddy's. Nothing else under config/
+        #   is copied; the lodging registry this binary reads arrives at runtime
+        #   on the /config volume, not in the image.
         # api: bunking/branding.py, staff_name_detector.py and
         #   nickname_groups.py are the only readers PACKAGED INTO THIS IMAGE --
         #   scripts/ has several more, but Dockerfile.api never copies scripts/.
@@ -298,7 +293,7 @@ jobs:
             {"key": "caddy", "image": "kindred-caddy", "dockerfile": "docker/Dockerfile.caddy",
              "private_paths": ["config/branding.local.json", "local/assets"]},
             {"key": "pocketbase", "image": "kindred-pocketbase", "dockerfile": "docker/Dockerfile.pocketbase",
-             "private_paths": ["config/branding.local.json", "config/session_lineages.json"]},
+             "private_paths": ["config/branding.local.json"]},
             {"key": "api", "image": "kindred-api", "dockerfile": "docker/Dockerfile.api",
              "private_paths": ["config/branding.local.json", "config/staff_list.json", "config/nicknames_override.json"]},
             {"key": "init", "image": "kindred-init", "dockerfile": "docker/Dockerfile.init",

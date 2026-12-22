@@ -1,12 +1,13 @@
 // Package lineage reads the private file that names which sessions are "the same
-// session" across seasons and mirrors it into the session_lineages collection.
+// session" across seasons, seeds an empty session_lineages collection from it, and saves
+// staff's edits to that collection, which is the master copy.
 //
 // The file (config/session_lineages.json) is real camp data and never enters the
 // repository; config/session_lineages.example.json documents its format with
 // fictional rows. This file holds the format: ParseFile reads it, Validate checks it.
 //
 // Every error this package returns names a row index, a field and a rule, and never
-// a value from the file. The boot loader's failures reach CD's public Actions log, and
+// a value from the file. The boot seeder's failures reach CD's public Actions log, and
 // the file is private, so a validation message that quoted a session id or a program
 // name would publish it.
 package lineage
@@ -342,9 +343,9 @@ func validateRow(i int, r *Row) []error {
 	return problems
 }
 
-// candidatePaths are where the private file may live, in order: the production image,
-// then the working directory (dev, run from the repo root), then the repo's config
-// directory seen from pocketbase/.
+// candidatePaths are where the private file may live, in order: a mount into a container (no
+// image carries the file), then the working directory (dev, run from the repo root), then the
+// repo's config directory seen from pocketbase/.
 var candidatePaths = []string{
 	"/app/config/" + fileName,
 	"./config/" + fileName,

@@ -943,7 +943,7 @@ async def get_session_lineages(
 
     The frontend pairs a session with another season's through this map (equal key, the asked position, role member
     or part) instead of by name. Gated like the metrics pages that read it. Cached with the metrics cache, which a
-    sync clears; the lineage table itself changes only when PocketBase boots.
+    sync clears, and so does each saved edit of the links (`EDIT_WRITES`).
     """
     cached: SessionLineagesResponse | None = metrics_cache.get("session_lineages")
     if cached is not None:

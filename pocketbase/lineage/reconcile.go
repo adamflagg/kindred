@@ -134,51 +134,64 @@ func sameRow(a, b *Row) bool {
 		a.Role == b.Role && a.Note == b.Note && a.ReviewedName == b.ReviewedName
 }
 
-// LoadAtBoot reconciles the table to the private lineage file. No file is not an error: a
-// dev clone or CI has none, the table is left as it is and loaded is false. A file that is
-// present but unreadable, unparseable or invalid IS an error, returned before anything is
-// written, so the table keeps whatever the last good boot put there. No message quotes a
-// value from the file.
-func LoadAtBoot(app core.App) (loaded bool, err error) {
+// SeedIfEmpty fills an empty session_lineages table from the private lineage file and reports
+// whether it did. The database is the master copy: a table with any row is never changed,
+// whatever the file says, because its rows may be staff's own edits. It never fails the boot:
+// a file that cannot be used is one ERROR and an empty table. No message quotes a value from
+// the file.
+func SeedIfEmpty(app core.App) bool {
 	path, found := FindFile()
-	return loadAtBoot(app, path, found)
+	return seedIfEmpty(app, path, found)
 }
 
-func loadAtBoot(app core.App, path string, found bool) (bool, error) {
-	if !found {
-		// Nothing to load, so nothing here may fail the boot: the row count is only for
-		// the log line, and a table that cannot be read (a binary booted against an older
-		// migration set, as the consolidation guard's drift self-test does) is logged too.
-		n, err := app.CountRecords(collectionName)
-		if err != nil {
-			slog.Warn("session lineage file not found; table not readable", "err", err)
-			return false, nil
-		}
-		slog.Info("session lineage file not found; table left as is", "rows", n)
-		return false, nil
+func seedIfEmpty(app core.App, path string, found bool) bool {
+	rows, err := app.CountRecords(collectionName)
+	switch {
+	case err != nil && !found:
+		// A binary booted against an older migration set, as the consolidation guard's
+		// drift self-test does.
+		slog.Warn("session lineage file not found; table not readable", "err", err)
+		return false
+	case err != nil:
+		slog.Error("session lineages not seeded: table not readable", "err", err)
+		return false
+	case !found:
+		slog.Info("session lineage file not found; table left as is", "rows", rows)
+		return false
+	case rows > 0:
+		slog.Info("session lineage file ignored; the database is the master copy", "rows", rows)
+		return false
 	}
+	if err := seedFrom(app, path); err != nil {
+		slog.Error("session lineages not seeded; the table is empty", "err", err)
+		return false
+	}
+	return true
+}
+
+// seedFrom writes the file's rows to a table the caller has found empty.
+func seedFrom(app core.App, path string) error {
 	data, err := os.ReadFile(path) //nolint:gosec // path comes from FindFile's fixed candidates
 	if err != nil {
-		return false, fmt.Errorf("reading session lineage file: %w", err)
+		return fmt.Errorf("reading session lineage file: %w", err)
 	}
 	f, err := ParseFile(data)
 	if err != nil {
-		return false, fmt.Errorf("parsing session lineage file: %w", err)
+		return fmt.Errorf("parsing session lineage file: %w", err)
 	}
-	if verr := f.Validate(); verr != nil {
-		return false, fmt.Errorf("session lineage file invalid: %w", verr)
+	if err := f.Validate(); err != nil {
+		return fmt.Errorf("session lineage file invalid: %w", err)
 	}
 	if len(f.UnknownFields) > 0 {
 		slog.Warn("session lineage file has fields this build does not know",
 			"fields", strings.Join(f.UnknownFields, ","))
 	}
-	counts, rerr := Reconcile(app, f)
-	if rerr != nil {
-		return false, fmt.Errorf("reconciling session lineages: %w", rerr)
+	counts, err := Reconcile(app, f)
+	if err != nil {
+		return fmt.Errorf("writing session lineages: %w", err)
 	}
 	sum := sha256.Sum256(data)
-	slog.Info("session lineages loaded",
-		"created", counts.Created, "updated", counts.Updated, "deleted", counts.Deleted,
-		"unchanged", counts.Unchanged, "hash", hex.EncodeToString(sum[:])[:12])
-	return true, nil
+	slog.Info("session lineages seeded",
+		"rows", counts.Created, "hash", hex.EncodeToString(sum[:])[:12])
+	return nil
 }

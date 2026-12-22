@@ -1,6 +1,7 @@
 package lineage
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -105,28 +106,27 @@ func writeFile(t *testing.T, content string) string {
 const validFileJSON = `{"format_version":1,"rows":[
  {"year":2027,"session_cm_id":9100001,"lineage_key":"SESSIONA:one","role":"member","color":"x"}]}`
 
-func TestLoadAtBootAbsentFileLeavesTable(t *testing.T) {
+func TestSeedIfEmptyWithNoFile(t *testing.T) {
 	app := newLineageApp(t)
 	seedRow(t, app, &Row{Year: 2027, SessionCMID: 9100001, LineageKey: "SESSIONA:one", Role: RoleMember})
 	logs := captureLogs(t)
 
-	loaded, err := loadAtBoot(app, "", false)
-	if err != nil || loaded {
-		t.Fatalf("loaded=%v err=%v, want false/nil", loaded, err)
+	if seedIfEmpty(app, "", false) {
+		t.Fatal("seeded with no file")
 	}
 	if len(tableRows(t, app)) != 1 {
 		t.Error("the table changed with no file")
 	}
+	// Word for word: the release steps look for this line.
 	out := logs.String()
-	if !strings.Contains(out, "session lineage file not found; table left as is") || !strings.Contains(out, "rows=1") {
+	if !strings.Contains(out, `level=INFO msg="session lineage file not found; table left as is" rows=1`) {
 		t.Errorf("missing INFO with row count:\n%s", out)
 	}
 }
 
-// With no file there is nothing to load, so a table that cannot be read (a binary booted
-// against an older migration set, as the consolidation guard's drift self-test does) is
-// logged and must not fail the boot.
-func TestLoadAtBootAbsentFileAndAbsentTableIsNotAnError(t *testing.T) {
+// A table that cannot be read (a binary booted against an older migration set, as the
+// consolidation guard's drift self-test does) is logged and must not fail the boot.
+func TestSeedIfEmptyWithNoFileAndNoTable(t *testing.T) {
 	app, err := testapp.NewTestApp()
 	if err != nil {
 		t.Fatalf("new test app: %v", err)
@@ -134,77 +134,125 @@ func TestLoadAtBootAbsentFileAndAbsentTableIsNotAnError(t *testing.T) {
 	t.Cleanup(app.Cleanup)
 	logs := captureLogs(t)
 
-	loaded, err := loadAtBoot(app, "", false)
-	if err != nil || loaded {
-		t.Fatalf("loaded=%v err=%v, want false/nil", loaded, err)
+	if seedIfEmpty(app, "", false) {
+		t.Fatal("seeded with no file")
 	}
 	if out := logs.String(); !strings.Contains(out, "session lineage file not found") {
 		t.Errorf("missing log line:\n%s", out)
 	}
+	logs.Reset()
+	if seedIfEmpty(app, writeFile(t, validFileJSON), true) {
+		t.Fatal("seeded a table that is not there")
+	}
+	if out := logs.String(); !strings.Contains(out, "level=ERROR") {
+		t.Errorf("a file that could not be loaded was not reported:\n%s", out)
+	}
 }
 
-func TestLoadAtBootInvalidFileFailsAndLeavesTable(t *testing.T) {
+// The file omits one stored row and changes the other: a loader that reconciled would delete
+// the first and overwrite the second, and those rows may be staff's own edits.
+func TestSeedIfEmptyNeverTouchesATableWithRows(t *testing.T) {
 	app := newLineageApp(t)
-	seedRow(t, app, &Row{Year: 2027, SessionCMID: 9100001, LineageKey: "SESSIONA:one", Role: RoleMember})
+	seedRow(t, app, &Row{Year: 2027, SessionCMID: 9100001, LineageKey: "SESSIONA:edited", Role: RolePart})
 	seedRow(t, app, &Row{Year: 2027, SessionCMID: 9100002, LineageKey: "SESSIONB:two", Role: RoleMember})
-	// Parses, fails Validate (a bad key); a secret-looking value must not be echoed.
-	path := writeFile(t, `{"format_version":1,"rows":[
- {"year":2027,"session_cm_id":9100001,"lineage_key":"lower secretword","role":"member"}]}`)
-
-	loaded, err := loadAtBoot(app, path, true)
-	if err == nil || loaded {
-		t.Fatalf("loaded=%v err=%v, want an error", loaded, err)
-	}
-	if strings.Contains(err.Error(), "secretword") {
-		t.Errorf("error quotes a file value: %v", err)
-	}
-	if len(tableRows(t, app)) != 2 {
-		t.Error("the table was touched by an invalid file")
-	}
-}
-
-func TestLoadAtBootMalformedFileFails(t *testing.T) {
-	app := newLineageApp(t)
-	seedRow(t, app, &Row{Year: 2027, SessionCMID: 9100001, LineageKey: "SESSIONA:one", Role: RoleMember})
-	if _, err := loadAtBoot(app, writeFile(t, `{"rows": [`), true); err == nil {
-		t.Fatal("expected an error")
-	}
-	if len(tableRows(t, app)) != 1 {
-		t.Error("the table was touched")
-	}
-}
-
-func TestLoadAtBootEmptyRowsFails(t *testing.T) {
-	app := newLineageApp(t)
-	seedRow(t, app, &Row{Year: 2027, SessionCMID: 9100001, LineageKey: "SESSIONA:one", Role: RoleMember})
-	loaded, err := loadAtBoot(app, writeFile(t, `{"format_version":1,"rows":[]}`), true)
-	if err == nil || loaded {
-		t.Fatalf("loaded=%v err=%v, want an error", loaded, err)
-	}
-	if len(tableRows(t, app)) != 1 {
-		t.Error("an empty file reconciled the table to zero")
-	}
-}
-
-func TestLoadAtBootValidFileReconcilesAndLogsWithoutValues(t *testing.T) {
-	app := newLineageApp(t)
+	before := snapshot(t, app)
 	logs := captureLogs(t)
-	loaded, err := loadAtBoot(app, writeFile(t, validFileJSON), true)
-	if err != nil || !loaded {
-		t.Fatalf("loaded=%v err=%v", loaded, err)
+
+	if seedIfEmpty(app, writeFile(t, validFileJSON), true) {
+		t.Error("seeded a table that has rows")
 	}
-	if len(tableRows(t, app)) != 1 {
-		t.Error("row not created")
+	if after := snapshot(t, app); !maps.Equal(before, after) {
+		t.Errorf("the table changed:\nbefore %v\nafter  %v", before, after)
 	}
 	out := logs.String()
-	for _, want := range []string{"created=1", "hash=", "WARN", "color"} {
+	if !strings.Contains(out, "level=INFO") || !strings.Contains(out, "the database is the master copy") ||
+		!strings.Contains(out, "rows=2") {
+		t.Errorf("missing INFO with the row count:\n%s", out)
+	}
+}
+
+func TestSeedIfEmptySeedsAnEmptyTable(t *testing.T) {
+	app := newLineageApp(t)
+	logs := captureLogs(t)
+	path := writeFile(t, `{"format_version":1,"rows":[
+ {"year":2027,"session_cm_id":9100001,"lineage_key":"SESSIONA:one","role":"part","color":"x"},
+ {"year":2027,"session_cm_id":9100002,"lineage_key":"WINTER:two","lineage_season":2026,"note":"secretword"}]}`)
+
+	if !seedIfEmpty(app, path, true) {
+		t.Fatalf("not seeded:\n%s", logs)
+	}
+	rows := tableRows(t, app)
+	a, b := rows[[2]int{2027, 9100001}], rows[[2]int{2027, 9100002}]
+	if len(rows) != 2 || a.LineageKey != "SESSIONA:one" || a.Role != RolePart ||
+		b.LineageKey != "WINTER:two" || b.Role != RoleMember || b.Note != "secretword" ||
+		b.LineageSeason == nil || *b.LineageSeason != 2026 {
+		t.Errorf("table = %+v", rows)
+	}
+	out := logs.String()
+	for _, want := range []string{"session lineages seeded", "rows=2", "hash=", "level=WARN", "color"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log missing %q:\n%s", want, out)
 		}
 	}
-	for _, leak := range []string{"SESSIONA", "9100001"} {
+	for _, leak := range []string{"SESSIONA", "9100001", "secretword"} {
 		if strings.Contains(out, leak) {
 			t.Errorf("log quotes a file value %q:\n%s", leak, out)
 		}
+	}
+}
+
+// badFiles are files the loader cannot use; none may reach the log.
+var badFiles = map[string]string{
+	"a broken rule": `{"format_version":1,"rows":[
+ {"year":2027,"session_cm_id":9100001,"lineage_key":"lower secretword","role":"member"}]}`,
+	"not JSON": `{"secretword": [`,
+	"no rows":  `{"format_version":1,"_notes":"secretword","rows":[]}`,
+	"a newer format": `{"format_version":2,"rows":[
+ {"year":2027,"session_cm_id":9100001,"lineage_key":"SESSIONA:secretword"}]}`,
+}
+
+func TestSeedIfEmptyIgnoresABadFileWhenThereAreRows(t *testing.T) {
+	for name, content := range badFiles {
+		t.Run(name, func(t *testing.T) {
+			app := newLineageApp(t)
+			seedRow(t, app, &Row{Year: 2027, SessionCMID: 9100001, LineageKey: "SESSIONA:one", Role: RoleMember})
+			before := snapshot(t, app)
+			logs := captureLogs(t)
+			if seedIfEmpty(app, writeFile(t, content), true) {
+				t.Error("seeded from a bad file")
+			}
+			if after := snapshot(t, app); !maps.Equal(before, after) {
+				t.Errorf("the table changed: %v", after)
+			}
+			if out := logs.String(); strings.Contains(out, "level=ERROR") {
+				t.Errorf("a file nobody reads any more was reported as an error:\n%s", out)
+			}
+		})
+	}
+}
+
+func TestSeedIfEmptyWithABadFileAndNoRowsLogsAndBoots(t *testing.T) {
+	files := map[string]string{"unreadable": t.TempDir()}
+	for name, content := range badFiles {
+		files[name] = writeFile(t, content)
+	}
+	for name, path := range files {
+		t.Run(name, func(t *testing.T) {
+			app := newLineageApp(t)
+			logs := captureLogs(t)
+			if seedIfEmpty(app, path, true) {
+				t.Error("seeded from a bad file")
+			}
+			if n := len(tableRows(t, app)); n != 0 {
+				t.Errorf("table has %d rows, want none", n)
+			}
+			out := logs.String()
+			if n := strings.Count(out, "level=ERROR"); n != 1 {
+				t.Errorf("%d errors, want 1:\n%s", n, out)
+			}
+			if strings.Contains(out, "secretword") {
+				t.Errorf("the log quotes a file value:\n%s", out)
+			}
+		})
 	}
 }

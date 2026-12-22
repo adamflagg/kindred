@@ -20,8 +20,8 @@ async def load_session_lineages(repo: Any) -> SessionLineages:
     """The resolver for every season, from `repo` (a `MetricsRepository` or `MetricsSQLRepository`).
 
     An empty `session_lineages` table is not an error: the resolver then pairs by id continuity alone (a kept id in a
-    new season), and a renamed session reads as new. That is a deployment with no private lineage file, or one whose
-    file has not been loaded, so it logs ONE warning per load rather than a line per session.
+    new season), and a renamed session reads as new. That is a database nobody has linked sessions in yet, so it logs
+    ONE warning per load rather than a line per session.
     """
     records = await repo.fetch_session_lineage_rows()
     sessions = await repo.fetch_lineage_sessions()

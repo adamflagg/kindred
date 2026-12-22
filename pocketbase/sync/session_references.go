@@ -72,7 +72,7 @@ var sessionCMIDReferencesIgnored = []sessionCMIDReference{
 	{"debug_pipeline_summary", "session_cm_id"},           // request-pipeline debug trace
 	{"debug_pipeline_traces", "session_cm_id"},            // request-pipeline debug trace
 	{"lodging_ingest_issues", "candidate_session_cm_ids"}, // sessions an ingest row might mean
-	{"session_lineages", "session_cm_id"},                 // a mirror of a private config file, not staff work
+	{"session_lineages", "session_cm_id"},                 // a retired session is out of scope; the audit counts its row
 	{"sheets_workbooks", "session_cm_id"},                 // which Google workbook an export wrote to
 }
 

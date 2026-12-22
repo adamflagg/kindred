@@ -211,7 +211,7 @@ def read_rows(path: Path) -> list[LineageRow]:
     if not isinstance(records, list):
         raise InputError("the file has no rows list")
     if not records:
-        raise InputError("the file has an empty rows list (a lineage file with no rows is refused at boot)")
+        raise InputError("the file has an empty rows list (a lineage file with no rows is never loaded)")
     rows: list[LineageRow] = []
     for index, record in enumerate(records):
         if not isinstance(record, dict):

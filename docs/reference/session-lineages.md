@@ -11,26 +11,35 @@ The `session_lineages` collection holds only the **exceptions**: the sessions
 whose link to an earlier season cannot be worked out from the ids. Everything
 else resolves by rule (see [The read rule](#the-read-rule)).
 
-This document is the contract: the file format, what the boot loader does, how
-a reader resolves a session, the audit, and the yearly routine. It deliberately
+This document is the contract: the file format, what a boot does, how a reader
+resolves a session, the audit, and the yearly routine. It deliberately
 contains **no real ids, session names or counts**.
 
 ---
 
+## The database is the master copy
+
+The links are staff data. They live in the `session_lineages` table, are changed
+through the edit route (see [The lineage API](#the-lineage-api)), and are kept by
+database backups like everything else staff enter. Nothing overwrites them at
+boot, so restarting, deploying or rolling back a release leaves them as they are.
+A rollback to a build from before this change is the exception: that build makes
+the table equal to the file baked into it and deletes every other row.
+
 ## Why the rows are private
 
-This repository is public. The rows name real sessions and real programs, so
-they live in `config/session_lineages.json`, carried in the private
-`kindred-local` repo. The file is gitignored here. The committed
-`config/session_lineages.example.json` shows the format with fictional data and
-is also the anchor that keeps the Dockerfile's `COPY` glob matching.
+This repository is public, and the rows name real sessions and real programs. No
+migration or fixture may hold them. The file that first filled the table,
+`config/session_lineages.json`, is gitignored here and carried in the private
+`kindred-local` repo; the committed `config/session_lineages.example.json` shows
+its format with fictional data.
 
-## Why a boot loader and not a migration
+## Why a boot seeder and not a migration
 
-A migration would publish the data. It would also run once, so a correction
-would need another migration. The loader reads the file on every boot and
-makes the table equal to it, so editing the file and restarting is the whole
-change.
+A migration would publish the data. A boot fills an **empty** table from the
+private file where there is one, so a new development database starts with links.
+Once the table has a row, the file is never read again and editing it changes
+nothing.
 
 ## The file
 
@@ -128,23 +137,29 @@ Consequences worth knowing:
 The resolver is `bunking/session_lineage.py`; its cases are pinned in
 `tests/fixtures/session_lineage_cases.json`.
 
-## What the loader does
+## What a boot does
 
-`pocketbase/lineage` runs on every boot, before the server serves anything.
+`pocketbase/lineage` (`SeedIfEmpty`) runs on every boot, before the server serves
+anything. It never stops the boot.
 
-| File state | Result |
-|------------|--------|
-| **Absent** (a dev clone, CI) | INFO `session lineage file not found; table left as is`. The table is untouched and boot continues. |
-| **Present but invalid** (unparseable, wrong type, empty `rows`, a broken rule) | **Boot fails** and the table is left untouched, so it keeps the last good boot's rows. Each error names the row index, the field and the rule, never a value from the file, because CD prints PocketBase logs into a public Actions log when a deploy fails. |
-| **Valid** | One transaction makes the table equal to the file: upsert by `(year, session_cm_id)`, delete rows the file does not name. INFO `session lineages loaded` with `created`, `updated`, `deleted` and `unchanged` counts and the first 12 characters of the file's sha256. |
+| Table | File | Result |
+|-------|------|--------|
+| any | **Absent** (every deployed image, a clone without the private config, CI) | INFO `session lineage file not found; table left as is`, with the row count. |
+| Has rows | **Present**, valid or not | INFO `session lineage file ignored; the database is the master copy`, with the row count. The file is not opened. |
+| Empty | **Valid** | One transaction writes a row per file row. INFO `session lineages seeded` with the count and the first 12 characters of the file's sha256. |
+| Empty | **Not usable** (unreadable, unparseable, wrong type, empty `rows`, a broken rule) | One ERROR, and the table stays empty. The error names the row index, the field and the rule, never a value from the file, because CD prints PocketBase logs into a public Actions log when a deploy fails. |
 
-The loader looks for `/app/config/session_lineages.json` (the image), then
-`./config/session_lineages.json`, then `../config/session_lineages.json`. An
-empty `rows` is refused rather than treated as "delete everything".
+With an empty table, sessions still pair by a kept id, and a renamed session
+reads as new; the audit warns about it.
+
+The seeder looks for `/app/config/session_lineages.json` (no image carries it; a
+mount can put it there), then `./config/session_lineages.json`, then
+`../config/session_lineages.json`. An image has no working directory, so there
+the last two both mean the `/config` volume.
 
 ## The audit
 
-After the load, and again after every successful `sessions` sync, the audit
+After the seeder, and again after every successful `sessions` sync, the audit
 looks at the live sessions of every season from the previous one onward (that
 includes next season once CampMinder creates it in October) and logs what no
 row has reviewed. It only logs; it never stops a boot or a sync.
@@ -215,14 +230,17 @@ current row and never adds two. While it loads, a page shows its loading
 state; if it fails, an error line with Try again. Nothing falls back to names.
 
 The answer is cached, as metric responses are (the API's in-memory metrics cache,
-two hours). Today the table changes only when PocketBase boots, and a boot does
-not clear that cache; `POST /api/metrics/cache/invalidate` clears it at once. The
-edit route that saves a planned edit is built but not registered yet. It asks the
-API to clear what `session_lineages` feeds, which `EDIT_WRITES`
-(`api/constants/sync_job_writes.py`) names: the metrics cache. No
-other cache scoped by table is cleared.
+two hours). Each saved edit asks the API to clear what `session_lineages` feeds,
+which `EDIT_WRITES` (`api/constants/sync_job_writes.py`) names: the metrics cache.
+No other cache scoped by table is cleared. `POST
+/api/metrics/cache/invalidate?sync_type=session_lineages` does the same by hand,
+for an edit whose reply says `cache_cleared: false`.
 
-**The lineage explorer's API** (`api/routers/session_lineages.py`, both `registration.manage`; no screen calls it yet).
+## The lineage API
+
+All three need `registration.manage`. No screen calls them yet.
+
+**Read and plan** (`api/routers/session_lineages.py`).
 `GET /api/session-lineages/explorer` serves every session from 2022 on with its link, its state (`linked`, `to_link`,
 `new`, `marker`, or `first` for the first season) and whether a person should look at it. `POST /api/session-lineages/plan`
 answers what one edit would write and what else it would change, or 422 with the reason it cannot be made. Neither writes,
@@ -235,9 +253,21 @@ and the planner look past it, as they do past one with a row, to the newest earl
 sessions whose link moves, a plan lists in `also_moves` another session that keeps its link but stops being compared with
 it year over year, or is compared again, with a sentence saying so.
 
-## Checking the file
+**Save** (`pocketbase/lineage/edit.go`). `POST /api/custom/lineage/rows` takes
+`{edit, undo, subject: {year, cm_id}, revision, rows}`: `rows` and `revision` are a plan's, passed on untouched, `subject` is
+the session the person edited and `edit` is a word for what they did (at most 40 characters). It checks the rows, writes
+them and one `session_lineage` admin audit row in one transaction, then clears the cache. It answers `{changes, revision,
+cache_cleared}`: each row before and after, and the table's version after the edit.
 
-Syntax and rules, the same as the boot loader (exit 1 on any problem, 0 with
+- A `revision` that is not the table's current one is 409, and nothing is written: any link changed since the plan. Plan
+  again.
+- An undo sends each change turned round (`expect` is the after image's `updated`) with `undo: true` and the save's
+  `revision`. It too is 409 once any link has changed, because someone may have filled the place it would put back.
+- A row that breaks a rule, or names a session that is not live, is 400 with the reason.
+
+## Checking the rows
+
+A file's syntax and rules, the same as the seeder (exit 1 on any problem, 0 with
 only warnings):
 
 ```bash
@@ -262,23 +292,13 @@ stays on the terminal, because it names real sessions.
 
 ## Delivery
 
-```text
-kindred-local/config/session_lineages.json
-   |  dev: symlinked into ./config/ by scripts/setup/setup-local-config.sh
-   |       and scripts/worktree/new.sh
-   |  CD:  cd.yml private_paths for the pocketbase image (REQUIRED)
-   v
-config/session_lineages*.json  --COPY-->  private PocketBase image: /app/config/
-```
+A deploy carries no links: the file is in no image, and `.dockerignore` keeps it
+out of the build context. It reaches only a development checkout, where
+`scripts/setup/setup-local-config.sh` and `scripts/worktree/new.sh` symlink it
+into `./config/`.
 
-`private_paths` for the PocketBase image lists the file, so a CD run without
-it fails instead of shipping an image that boots with an empty table.
-`scripts/build/docker-build.sh` turns the dev symlink into a real file for a
-local image build.
-
-**After editing the file, dispatch CD with "rebuild all" before the next
-release**, so the image carries the new file. The weekly scheduled CD rebuilds
-every image anyway; dispatching just avoids waiting for it.
+A brand-new installation starts with an empty table. Link its sessions through
+the API, or restore a database backup.
 
 ## Synthetic data
 
@@ -289,16 +309,20 @@ any row survives.
 
 ## The yearly routine
 
-In October, after CampMinder creates the next season and the season rolls:
+In October, after CampMinder creates the next season and the season rolls, a
+maintainer who holds `registration.manage` links the new sessions through the
+plan and save endpoints, until there is a page for it:
 
-1. Read the audit WARNs. Each one is a session no row has reviewed.
-2. For each, add a row to `kindred-local/config/session_lineages.json`: link a
-   renamed session to its lineage (the earlier id's run needs a row with the
-   same key, or key the new row `ID:<old id>`; see
-   [The read rule](#the-read-rule)), record a session as reviewed (new), mark
-   parts, mark placeholders and duplicates, and set `reviewed_name`.
-3. Run `lineage-check`, then `check_session_lineages.py` against a database.
-4. Commit `kindred-local`, restart dev PocketBase to confirm it loads.
-5. Dispatch CD (rebuild all) so the next release carries the file.
+1. Read the audit WARNs, or `GET /api/session-lineages/explorer`: its `to_link`
+   sessions, and those with a `check`, need a person.
+2. For each, plan the edit. `POST /api/session-lineages/plan` takes `{action,
+   year, cm_id, target, lineage_season}`; the actions are listed in
+   `bunking/session_lineage_edits.py`. Read `also_moves` before going on: it says
+   what else the edit changes.
+3. If the plan has `rows`, save it with `POST /api/custom/lineage/rows`. If the
+   reply says `cache_cleared: false`, clear the cache by hand (above). Keep the
+   reply: an undo is built from it.
+4. Run `check_session_lineages.py` against a copy of the database.
 
-A mid-season correction takes the same path.
+Do not edit the private file: a database with links in it never reads it. A
+mid-season correction takes the same path.

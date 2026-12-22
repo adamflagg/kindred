@@ -271,7 +271,7 @@ def test_pocketbase_source_changes_both_images_built_from_it(tmp_path: Path, rep
     ("file", "images"),
     [
         ("config/branding.json", {"caddy", "pocketbase", "api"}),
-        ("config/session_lineages.example.json", {"pocketbase", "api"}),
+        ("config/session_lineages.example.json", {"api"}),
     ],
 )
 def test_a_config_file_changes_every_image_that_copies_it(
@@ -402,7 +402,7 @@ def test_private_paths_allowlists_are_unchanged() -> None:
     """kindred#2575's per-image allowlists, now in the matrix JSON: same values, newline-joined for the action."""
     matrix = {m["image"]: m for m in json.loads(_decide(_changes(EVENT_NAME="schedule"))["build_matrix"])}
     assert matrix["kindred-caddy"]["private_paths"] == "config/branding.local.json\nlocal/assets"
-    assert matrix["kindred-pocketbase"]["private_paths"] == "config/branding.local.json\nconfig/session_lineages.json"
+    assert matrix["kindred-pocketbase"]["private_paths"] == "config/branding.local.json"
     assert matrix["kindred-api"]["private_paths"] == (
         "config/branding.local.json\nconfig/staff_list.json\nconfig/nicknames_override.json"
     )
