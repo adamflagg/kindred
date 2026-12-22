@@ -80,7 +80,7 @@ ROUTES: list[tuple[str, str, dict[str, Any] | None, tuple[str, ...], int]] = [
     (
         "POST",
         f"/api/financial-aid/requests/{REQ}/round3-approval",
-        {"approve": True, "note": "Finance, Jun 2"},
+        {"approve": True, "amount": "500", "note": "Finance, Jun 2"},
         (RULES,),
         200,
     ),
@@ -222,6 +222,23 @@ def test_a_round_3_ask_without_its_statement_of_need_is_422() -> None:
     _stub()
     body = {"round": 3, "amount": "500", "asked_on": "2031-06-01"}
     assert _client().post(f"/api/financial-aid/requests/{REQ}/asks", json=body).status_code == 422
+
+
+def test_a_round_3_decision_without_the_amount_it_was_shown_is_422() -> None:
+    service = _stub()
+    body = {"approve": True, "note": "Finance, Jun 2"}
+    assert _client().post(f"/api/financial-aid/requests/{REQ}/round3-approval", json=body).status_code == 422
+    service.decide_round3.assert_not_called()
+
+
+def test_a_round_3_amount_rekeyed_since_it_was_shown_is_409_with_the_amount_now_pending() -> None:
+    service = _stub()
+    moved = ChangedRowOut(request_id=REQ, round=3, confirmed=450.0, decided_now=900.0)
+    service.decide_round3 = AsyncMock(side_effect=DecisionChangedError([moved], CONFLICT_MESSAGE))
+    body = {"approve": True, "amount": "450", "note": "Finance, Jun 2"}
+    response = _client().post(f"/api/financial-aid/requests/{REQ}/round3-approval", json=body)
+    assert response.status_code == 409
+    assert response.json()["detail"] == {"message": CONFLICT_MESSAGE, "rows": [moved.model_dump()]}
 
 
 def test_a_request_id_that_is_not_a_record_id_is_422() -> None:
