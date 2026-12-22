@@ -27,9 +27,10 @@ function withNames<T extends { target_name: string }>(items: T[], traceData: Tra
   return items.map((item, idx) => {
     if (item.target_name) return item
     const parsed = traceData.phase1_parse.parsed_intents[idx]
-    const kind = (parsed?.request_type ?? '').replace(/_/g, ' ').toLowerCase()
-    const name = parsed?.target_name || kind.charAt(0).toUpperCase() + kind.slice(1)
-    return { ...item, target_name: name }
+    if (!parsed) return item
+    if (parsed.target_name) return { ...item, target_name: parsed.target_name }
+    const kind = parsed.request_type.replace(/_/g, ' ').toLowerCase()
+    return { ...item, target_name: kind.charAt(0).toUpperCase() + kind.slice(1) }
   })
 }
 

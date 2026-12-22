@@ -132,7 +132,7 @@ describe('every page draws the one Download CSV button', () => {
   it('only the cabin card, which has room for an icon alone, asks for another look', () => {
     const withLook = Object.entries(SOURCES)
       .filter(([, source]) => /<CsvButton\b[^>]*?\blook=/.test(source))
-      .map(([file]) => file.replace('../', ''))
-    expect(withLook).toEqual(['components/BunkCard.tsx'])
+      .map(([file]) => file)
+    expect(withLook).toEqual(['../components/BunkCard.tsx'])
   })
 })
