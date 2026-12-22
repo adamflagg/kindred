@@ -219,7 +219,8 @@ two hours). Today the table changes only when PocketBase boots, and a boot does
 not clear that cache; `POST /api/metrics/cache/invalidate` clears it at once. The
 edit route that saves a planned edit is built but not registered yet. It asks the
 API to clear what `session_lineages` feeds, which `EDIT_WRITES`
-(`api/constants/sync_job_writes.py`) names: the metrics cache and no other.
+(`api/constants/sync_job_writes.py`) names: the metrics cache. No
+other cache scoped by table is cleared.
 
 **The lineage explorer's API** (`api/routers/session_lineages.py`, both `registration.manage`; no screen calls it yet).
 `GET /api/session-lineages/explorer` serves every session from 2022 on with its link, its state (`linked`, `to_link`,

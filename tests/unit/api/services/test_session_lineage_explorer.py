@@ -353,6 +353,36 @@ def test_two_groups_in_one_season_never_share_a_name() -> None:
     ]
 
 
+def test_parts_share_a_frame_when_one_has_a_session_filed_under_it() -> None:
+    sessions = [
+        s(2027, 9100001, "Session A"),
+        s(2027, 9100002, "Session B"),
+        s(2027, 9100003, "Short A", "embedded", parent_id=9100001),
+        s(2027, 9100004, "Session C"),
+    ]
+    rows = [r(2027, 9100001, "SUM:x", "part"), r(2027, 9100002, "SUM:x", "part")]
+    expected = {"Session A": "Session A", "Short A": "Session A", "Session B": "Session A", "Session C": None}
+    assert dict(names_and_groups(rows, sessions)) == expected
+    # Both have one filed under them: still one frame.
+    both = [*sessions, s(2027, 9100005, "Short B", "embedded", parent_id=9100002)]
+    assert dict(names_and_groups(rows, both)) == {**expected, "Short B": "Session A"}
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "name"),
+    [
+        ("Winter Retreat January", "Winter Retreat June", "Winter Retreat"),
+        ("Quest North 2a", "Quest North 2b", "Quest North 2"),
+        ("Quest North", "Quest North West", "Quest North"),
+        ("Trail Eastern", "Trail Easel", "Trail Eastern"),  # one whole word in common is too short to be a name
+    ],
+)
+def test_a_frame_name_never_stops_inside_a_word(first: str, second: str, name: str) -> None:
+    sessions = [s(2027, 9100005, first, "quest"), s(2027, 9100006, second, "quest")]
+    rows = [r(2027, 9100005, "QST:north", "part"), r(2027, 9100006, "QST:north", "part")]
+    assert {group for _, group in names_and_groups(rows, sessions)} == {name}
+
+
 def test_two_parents_with_one_name_keep_their_own_frames() -> None:
     sessions = [
         s(2027, 9100001, "Session A"),

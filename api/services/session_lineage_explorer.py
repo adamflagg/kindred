@@ -7,6 +7,7 @@ The read rule is never restated: what a session is and what it continues come fr
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from itertools import chain, count
 from typing import Any, Final, Literal
@@ -181,36 +182,50 @@ class _Explorer:
         return sorted(self.shown, key=place)
 
     def groups(self, order: Iterable[Ref]) -> dict[Ref, str]:
-        """The name of the frame each session sits in: its parent's, or one for the parts of one session."""
-        framed: dict[Ref, list[Ref]] = {}
+        """The name of the frame each session sits in: its parent's, or one for the parts of one session. Parts share one
+        frame together with whatever is filed under any of them."""
         in_order = list(order)
+        frames: dict[Ref, list[Ref]] = {}
         for ref in in_order:
-            framed.setdefault(self.root(ref), []).append(ref)
+            frames.setdefault(self.root(ref), []).append(ref)
+        filed = {
+            root: root for root, refs in frames.items() if len(refs) > 1
+        }  # a frame's key -> the parent it is named by
+        frame_of = {ref: root for root, refs in frames.items() for ref in refs}
+        for ref in in_order:
+            if self.is_holder(ref):
+                continue
+            for other in map(_ref, self.lineages.same_session_in(*ref, self.season[ref])):
+                into, from_ = frame_of[ref], frame_of[other]
+                if into == from_ or self.is_holder(other):
+                    continue
+                frames[into] += frames.pop(from_)
+                frame_of.update(dict.fromkeys(frames[into], into))
+                if (parent := filed.pop(from_, None)) is not None:
+                    filed.setdefault(into, parent)
+
         named: dict[Ref, str] = {}
         taken: dict[int, set[str]] = {}
-
-        def frame(refs: Collection[Ref], *names: str) -> None:
-            used = taken.setdefault(self.season[next(iter(refs))], set())
+        # Frames named by a parent first: those are names staff know, so a clash renames the other kind.
+        for root in sorted(frames, key=lambda root: root not in filed):
+            refs = frames[root]
+            if len(refs) == 1:
+                continue
+            names = [str(self.live[filed[root]].name)] if root in filed else self._parts_names(refs)
+            used = taken.setdefault(self.season[root], set())
             numbered = (f"{names[-1]} ({n})" for n in count(2))
             name = next(name for name in chain(names, numbered) if name not in used)
             used.add(name)
             named.update(dict.fromkeys(refs, name))
-
-        for root, refs in framed.items():
-            if len(refs) > 1:
-                frame(refs, str(self.live[root].name))
-        for ref in in_order:
-            if ref in named or self.is_holder(ref):
-                continue
-            together = [_ref(s) for s in self.lineages.same_session_in(*ref, self.season[ref])]
-            parts = [other for other in together if other not in named and not self.is_holder(other)]
-            if len(parts) > 1:
-                frame(parts, *self._parts_names(parts))
         return named
 
     def _parts_names(self, parts: Sequence[Ref]) -> list[str]:
+        """What to call parts, best first: the start their names share, cut back to whole words, or the lowest id's name."""
         names = [str(self.live[ref].name) for ref in parts]
-        common = os.path.commonprefix(names).rstrip(" -:,.(/&$#")  # noqa: RUF071 (names, not paths)
+        common = os.path.commonprefix(names)  # noqa: RUF071 (names, not paths)
+        if common[-1:].isalpha() and any(name[len(common) :][:1].isalpha() for name in names):
+            common = re.sub(r"[^\W\d_]+$", "", common)
+        common = common.rstrip(" -:,.(/&$#")
         lowest = str(self.live[min(parts, key=lambda ref: ref[1])].name)
         return [common, lowest] if len(common) >= _GROUP_NAME_MIN else [lowest]
 
