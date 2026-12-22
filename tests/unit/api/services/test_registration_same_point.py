@@ -375,6 +375,15 @@ class TestAllParts:
         assert result.total_waitlisted == 1
 
     @pytest.mark.asyncio
+    async def test_a_length_filter_still_leaves_out_a_part_of_another_length(self) -> None:
+        """North is one week, South two: Session fill leaves North out of the same scope, so the card does."""
+        result = await self._service().calculate_registration(
+            CURRENT, ["main", "embedded", "ag"], session_cm_id=9200032, duration="2-week", all_parts=True
+        )
+        assert result.total_enrolled == 3  # campers 1 and 2 in South, 3 in its all-gender cabin
+        assert result.total_waitlisted == 0  # camper 5 waits for North
+
+    @pytest.mark.asyncio
     async def test_without_it_the_picked_session_counts_alone(self) -> None:
         """Overview and the other callers keep their figures."""
         result = await self._service().calculate_registration(

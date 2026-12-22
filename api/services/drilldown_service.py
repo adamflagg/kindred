@@ -333,7 +333,7 @@ class DrilldownService:
         if all_parts and session_cm_id is not None:
             pick = SessionPick(year=year, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
             all_sessions = await self.repo.fetch_sessions(year, None)
-            ag_session_ids |= resolve_scope_ids(all_sessions, session_types, pick, year=year)
+            ag_session_ids |= resolve_scope_ids(all_sessions, session_types, pick, duration, year=year)
         # The teen-window gate (decision 43): a list counts what its card counts. Registration,
         # Waitlist, Cancellations and Retention all gate SCIT/TLI to the summer window, so an
         # off-season teen session (a February trip, a fall CIT) never reaches a list either.

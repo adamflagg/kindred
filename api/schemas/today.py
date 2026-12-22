@@ -72,6 +72,13 @@ class TodaySessionRow(BaseModel):
             "the name of that row's session. None for any other session"
         ),
     )
+    part_hidden: bool = Field(
+        False,
+        description=(
+            "On the row that carries a split's comparison: a filter hides another part. `pace_prior` leaves this split "
+            "out, since Pace draws only the sessions in view this year"
+        ),
+    )
     parts: list[TodaySessionPart]
 
 

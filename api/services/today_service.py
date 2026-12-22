@@ -400,6 +400,8 @@ class Split:
 
     parts: tuple[int, ...]
     enrolled: int
+    part_hidden: bool = False
+    """A page filter hides one of the parts."""
 
 
 @dataclass(frozen=True)
@@ -459,6 +461,7 @@ def build_session_fill_rows(
         others = [p for p in splits[lead].parts if p != lead] if sid == lead else [lead]
         return {
             "compared_enrolled": splits[lead].enrolled if sid == lead else None,
+            "part_hidden": sid == lead and splits[lead].part_hidden,
             "split_with": [str(getattr(current_sessions.get(p), "name", "") or "") for p in others],
         }
 
@@ -586,7 +589,8 @@ def compared_prior_ids(
     folds: Mapping[int, list[int]],
 ) -> set[int]:
     """The prior-year sessions the fill total compares: each row's match with its AG cabins and the
-    embedded sessions folded into it, and each teen program's sessions. Pace's prior reads the same."""
+    embedded sessions folded into it, and each teen program's sessions. Pace's prior reads the same, but for a
+    split with a part out of view, which the caller leaves out of ``matched``."""
     ids: set[int] = set()
     for s in availability.sessions:
         prior_ids = matched.get(s.session_cm_id, ())
@@ -809,6 +813,7 @@ class TodayService:
             same_day_point(self.repo, year, today),
         )
         picked_parts: list[str] | None = None
+        picked: set[int] = set()
         if session_cm_id is not None:
             pick = SessionPick(year=year, cm_id=int(session_cm_id), lineages=lineages)
             scope = resolve_scope_ids(current_sessions, session_types, pick, duration, year=year)
@@ -843,10 +848,10 @@ class TodayService:
             )
 
         dated = list(await self.repo.fetch_attendees_with_dates(prior_year, expand_person=True))
-        prior_enrolled, _left = attendees_at_cutoff(dated, cutoff)
+        shown = {s.session_cm_id for s in availability.sessions}
         matched, split_parts = pair_split_sessions(
             current_sessions,
-            {s.session_cm_id for s in availability.sessions},
+            shown,
             match_prior_sessions(current_sessions, prior_sessions, lineages, year),
             lineages,
             year,
@@ -856,17 +861,22 @@ class TodayService:
         if split_parts:
             enrolled = await self.repo.fetch_attendees_with_persons(year, status_filter="enrolled")
             splits = {
-                lead: Split(parts, count_campers_once(enrolled, _with_ag(current_sessions, parts)))
+                lead: Split(
+                    parts,
+                    count_campers_once(enrolled, _with_ag(current_sessions, parts)),
+                    part_hidden=not shown.issuperset(parts),
+                )
                 for lead, parts in split_parts.items()
             }
-            # Last year's side counts each camper once too, on every session the split compares with
+            # Last year's side counts each camper once too, on every session the split compares with. Before the
+            # cutoff, so the row, the headline and Pace's curve all read a move between those sessions one way
             prior_row_of = {
                 sid: matched[lead][0]
                 for lead in splits
                 for sid in _with_ag(prior_sessions, [*matched[lead], *_folded_into(matched[lead], folds)])
             }
-            prior_enrolled = campers_once_per_split(prior_enrolled, prior_row_of)
             dated = campers_once_per_split(dated, prior_row_of)
+        prior_enrolled, _left = attendees_at_cutoff(dated, cutoff)
 
         rows = build_session_fill_rows(
             availability=availability,
@@ -879,15 +889,20 @@ class TodayService:
         )
 
         headline_prior: int | None = None
-        # A picked part of a split compares as the split does, on whichever part's row carries it
-        lead = next((sid for sid, split in splits.items() if session_cm_id in split.parts), session_cm_id)
-        hosts = matched.get(lead, ()) if lead is not None else ()
+        # A pick counts every part: each one's match, a split's being on whichever part's row carries it
+        lead_of = {sid: lead for lead, split in splits.items() for sid in split.parts}
+        leads = {lead_of.get(sid, sid) for sid in picked}
+        hosts = sorted({prior_sid for sid in leads for prior_sid in matched.get(sid, ())})
         folded = _folded_into(hosts, folds)
-        if folded:
-            # #51: one session picked, embedded sessions folded into it: its campers and theirs, once each
+        if folded or leads & splits.keys():
+            # #51: the campers in the pick's sessions last year and those folded into them, once each
             headline_prior = count_campers_once(prior_enrolled, _with_ag(prior_sessions, [*hosts, *folded]))
 
-        pace_prior = build_pace_prior(dated, anchor, compared_prior_ids(availability, prior_sessions, matched, folds))
+        # This year's Pace line draws only the sessions in view, so a split with a part out of view stays out
+        pace_matched = {sid: ids for sid, ids in matched.items() if sid not in splits or not splits[sid].part_hidden}
+        pace_prior = build_pace_prior(
+            dated, anchor, compared_prior_ids(availability, prior_sessions, pace_matched, folds)
+        )
         return TodaySessionsResponse(
             year=year,
             prior_year=prior_year,

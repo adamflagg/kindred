@@ -499,6 +499,14 @@ describe('pacePrior (Pace compares what the fill total compares)', () => {
     })
   })
 
+  it('leaves out a split with a part out of view, as its curve does', () => {
+    const lead = { ...S2_FOLDED, split_with: ['Session 2 North'], part_hidden: true }
+    const pace = pacePrior({ ...data, rows: [TOC, lead] }, false)
+    expect(pace?.now).toBe(104)
+    // The split was all there was: no figure, never another one in its place
+    expect(pacePrior({ ...data, rows: [lead] }, false)?.now).toBeNull()
+  })
+
   it("is null without a curve, so Pace keeps Velocity's own prior", () => {
     expect(pacePrior({ ...data, pace_prior: null }, false)).toBeNull()
   })

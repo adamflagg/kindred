@@ -21408,6 +21408,12 @@ export type TodaySessionRow = {
    */
   split_with?: Array<string> | null
   /**
+   * Part Hidden
+   *
+   * On the row that carries a split's comparison: a filter hides another part. `pace_prior` leaves this split out, since Pace draws only the sessions in view this year
+   */
+  part_hidden?: boolean
+  /**
    * Parts
    */
   parts: Array<TodaySessionPart>

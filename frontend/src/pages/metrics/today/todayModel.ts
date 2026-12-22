@@ -243,11 +243,14 @@ export interface PacePrior {
 
 /**
  * Pace's comparison (PR 8b): the same sessions the fill total compares (matched plus folded), not
- * Velocity's whole scope. Null when Session fill sent no curve, so Pace keeps Velocity's own prior.
+ * Velocity's whole scope. A split with a part out of view is left out, as the server's curve leaves it: this
+ * year's line draws only the sessions in view. Null when Session fill sent no curve, so Pace keeps Velocity's
+ * own prior.
  */
 export function pacePrior(data: ApiTodaySessions, oneSession: boolean): PacePrior | null {
   if (!data.pace_prior) return null
-  const total = fillTotal(scopeRows(data.rows, oneSession))
+  const inView = data.rows.filter((r) => !r.part_hidden)
+  const total = fillTotal(scopeRows(inView, oneSession))
   return { curve: data.pace_prior, now: total.prior, parts: total.priorParts }
 }
 

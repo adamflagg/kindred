@@ -170,7 +170,7 @@ class RegistrationService:
         with_picked_ids = find_ag_sessions_for_parent(sessions, session_cm_id)
         if all_parts and session_cm_id is not None:
             pick = SessionPick(year=year, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
-            with_picked_ids |= resolve_scope_ids(sessions_all, session_types, pick, year=year)
+            with_picked_ids |= resolve_scope_ids(sessions_all, session_types, pick, duration, year=year)
         duration_session_ids = resolve_duration_sessions(sessions, duration) if duration else None
 
         # Window-gate the cohort: off-season teens (fall CIT, Feb trips) excluded.

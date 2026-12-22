@@ -15,6 +15,7 @@ Owner rulings this pins (2026-10-14 and 2026-10-15 ~22:00 PT):
   camp-time day), one line per camper per day, newest first, at most 6 lines.
 """
 
+from collections.abc import Sequence
 from datetime import date
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -1293,12 +1294,13 @@ async def _fill(
     pick: int | None = None,
     duration: str | None = None,
     reg_dates: dict[int, dict[str, str]] = REG_DATES,
+    also_prior: Sequence[Any] = (),
 ) -> Any:
     """Session fill at day 10 through the real Availability read, on one season pair."""
     prior = SPLIT_2026 if prior is None else prior
     current = SPLIT_2027 if current is None else current
     enrolled = _held(2027, current, *held_current)
-    repo = _repo_for_fill(_held(2026, prior, *held_prior), reg_dates)
+    repo = _repo_for_fill([*_held(2026, prior, *held_prior), *also_prior], reg_dates)
 
     async def fetch_sessions(year: int, session_types: Any = None) -> dict[int, Any]:
         source = current if year == 2027 else prior
@@ -1314,6 +1316,11 @@ async def _fill(
 
 def _by_name(result: Any) -> dict[str, Any]:
     return {r.session_name: r for r in result.rows}
+
+
+def _pace_now(result: Any) -> int:
+    """Last year on Pace's curve at the same registration day."""
+    return next(int(p.enrolled) for p in result.pace_prior if p.day_offset == result.prior_day_offset)
 
 
 def _compared(row: Any) -> int:
@@ -1410,6 +1417,39 @@ class TestSplitSession:
         south = by_name["Session 3 South"]
         assert (south.enrolled, south.prior, south.compared_enrolled) == (3, 3, 4)
         assert south.split_with == ["Session 3 North"]
+
+    @pytest.mark.asyncio
+    async def test_pace_leaves_out_a_split_with_a_part_out_of_view(self) -> None:
+        """This year's Pace line draws only the sessions in view, so it is never set against the whole of Session 3."""
+        result = await _fill(duration="2-week")
+        assert _by_name(result)["Session 3 South"].part_hidden is True
+        assert _pace_now(result) == 0  # Session 2 is a 3-week session, so it is out of view too
+        whole = await _fill()
+        assert [r.part_hidden for r in whole.rows] == [False] * len(whole.rows)
+        assert _pace_now(whole) == 5
+
+    @pytest.mark.asyncio
+    async def test_a_move_within_last_years_session_reads_the_same_everywhere(self) -> None:
+        """Left Session 3 on day 3, joined its all-gender cabin on day 60: enrolled all along, as Velocity counts a
+        move within a program. The row, the picked headline and Pace's curve agree at the same day."""
+        ag = create_mock_session(9200039, "Session 3 AG", year=2026, session_type="ag", parent_id=9200003)
+        prior = {**SPLIT_2026, 9200039: ag}
+
+        def record(sid: int, registered: str, changed: str, status: str, status_id: int) -> Any:
+            a = create_mock_attendee(1000018, sid, year=2026, status=status, status_id=status_id, gender="F")
+            a.effective_date = registered
+            a.enrollment_date = f"{changed} 18:00:00.000Z"
+            a.expand["session"] = prior[sid]
+            return a
+
+        moved = (
+            record(9200003, "2025-11-12", "2025-11-15", "cancelled", 32),
+            record(9200039, "2026-01-10", "2026-01-10", "enrolled", 2),
+        )
+        result = await _fill(prior=prior, also_prior=moved, pick=9200031)
+        assert _by_name(result)["Session 3 North"].prior == 4
+        assert result.headline_prior == 4
+        assert _pace_now(result) == 4
 
     @pytest.mark.asyncio
     async def test_last_years_campers_count_once_too(self) -> None:
@@ -1522,3 +1562,17 @@ class TestOtherLinksKeepTheirFigures:
         result = await _fill(prior=prior, rows=rows, held_prior=((1000001, 9200031), (1000002, 9200032)), pick=9200032)
         assert [(r.session_name, r.prior) for r in result.rows] == [("Session 3 North", 1), ("Session 3 South", 1)]
         assert result.picked_parts == ["Session 3 North", "Session 3 South"]
+
+    @pytest.mark.asyncio
+    async def test_either_such_pick_reads_one_headline_with_what_folded_into_any_part(self) -> None:
+        """#51 over every part: an embedded session folded into South is last year's figure for a pick of North too."""
+        prior = {
+            **_summer(
+                2026, (9200031, "Session 3 North", "07-12", "07-18"), (9200032, "Session 3 South", "07-19", "08-01")
+            ),
+            9200034: _embedded(9200034, "Session 3b", "2026-07-20", "2026-07-26"),
+        }
+        rows = tuple(LineageRow(2026, cm, "SUM:three", role="part") for cm in (9200031, 9200032))
+        held = ((1000001, 9200031), (1000002, 9200031), (1000003, 9200032), (1000004, 9200034))
+        for pick in (9200031, 9200032):
+            assert (await _fill(prior=prior, rows=rows, held_prior=held, pick=pick)).headline_prior == 4
