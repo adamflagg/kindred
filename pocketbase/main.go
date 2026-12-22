@@ -114,7 +114,7 @@ var (
 	registryHasRowsFn       = lodging.RegistryHasRows
 	registryFilePresentFn   = lodging.RegistryFilePresent
 	seedRegistryFn          = lodging.SeedRegistry
-	loadSessionLineagesFn   = lineage.LoadAtBoot
+	loadSessionLineagesFn   = lineage.SeedIfEmpty
 	startLineageAuditFn     = startLineageAudit
 	initializeSyncServiceFn = sync.InitializeSyncService
 )
@@ -282,11 +282,10 @@ func main() {
 	// the phantom season forward as though it were real.
 	app.OnServe().BindFunc(lodgingRegistryOnServeHook)
 
-	// Session lineages are loaded at boot, not by a migration, for the lodging registry's
-	// reason: the rows are private camp data (config/session_lineages.json, never
-	// committed), and a migration is committed code that runs on every clone and in CI.
-	// The loader reconciles the table to the file when one exists and leaves it alone
-	// when none does; a present-but-broken file fails the boot. See
+	// Session lineages are staff data: the table is the master copy and a boot never changes
+	// a table that has rows. Only an empty one is seeded, from the private
+	// config/session_lineages.json where a dev checkout has it; no migration does it because
+	// the rows are private camp data and migrations are committed. See
 	// docs/reference/session-lineages.md.
 	app.OnServe().BindFunc(sessionLineagesOnServeHook)
 
@@ -323,9 +322,11 @@ func main() {
 		return e.Next()
 	})
 
-	// The session lineage audit read endpoint behind Admin > Sync (pocketbase/lineage).
+	// The session lineage endpoints (pocketbase/lineage): the audit behind Admin > Sync, and the
+	// route that saves a planned edit of the links.
 	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
 		lineage.RegisterRoutes(e)
+		lineage.RegisterEditRoute(e)
 		return e.Next()
 	})
 
@@ -501,15 +502,11 @@ func lodgingRegistryOnServeHook(e *core.ServeEvent) error {
 	return e.Next()
 }
 
-// sessionLineagesOnServeHook reconciles the session_lineages table to the private lineage
-// file (bound in main()). A loader error is recorded as a boot failure, as the lodging
-// hook does, so a broken file stops the deploy instead of booting to stale lineages.
+// sessionLineagesOnServeHook seeds an empty session_lineages table and starts the lineage audit
+// (bound in main()). Unlike the lodging hook it never stops the boot: with no rows, sessions
+// still pair by a kept id, and the audit warns that the table is empty.
 func sessionLineagesOnServeHook(e *core.ServeEvent) error {
-	if _, err := loadSessionLineagesFn(e.App); err != nil {
-		bootErr := fmt.Errorf("loading session lineages: %w", err)
-		recordBootFailure(bootErr)
-		return bootErr
-	}
+	loadSessionLineagesFn(e.App)
 	startLineageAuditFn(e.App)
 	return e.Next()
 }

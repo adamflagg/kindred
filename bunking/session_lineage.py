@@ -2,8 +2,8 @@
 
 CampMinder ids are not stable: a summer session is renamed and gets a new id, a weekend keeps an id but is renumbered,
 an id is reused by another program. A lineage is the stable name for "the same session" across seasons; the
-`session_lineages` table (a private file reconciled in by the PocketBase loader) holds only the exceptions, and this
-module reads it. Pure: it takes rows and sessions and does no I/O, so every consumer (the metrics services, the solver
+`session_lineages` table (staff data; the database is its master copy) holds only the exceptions, and this module
+reads it. Pure: it takes rows and sessions and does no I/O, so every consumer (the metrics services, the solver
 input, the lodging card, the semantic checker) gets the same answer. `tests/fixtures/session_lineage_cases.json` pins it
 case by case.
 

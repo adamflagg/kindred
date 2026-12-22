@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// session_lineages is the private-file-loaded table that links a session to the
+// session_lineages is the staff-edited table that links a session to the
 // same program in another season (lineage package, spec 2026-12-17). Like the other
 // migration tests this asserts on the migration FILE, because tests.NewTestApp()
 // does not run JS migrations.
@@ -62,9 +62,9 @@ func TestSessionLineagesMigrationShape(t *testing.T) {
 }
 
 // In PocketBase an API rule of "" is PUBLIC and null is superuser-only. The
-// collection holds session ids and program labels from a private file, so a signed-in
-// user may read it (the board's resolver runs as them) and nobody writes through the API:
-// the boot loader writes it as the app.
+// collection holds real session ids and program labels, so a signed-in user may read it
+// (the board's resolver runs as them) and nobody writes through the collection API: the
+// lineage edit route, which checks a permission and writes an audit row, writes it as the app.
 func TestSessionLineagesMigrationRules(t *testing.T) {
 	up, _ := splitSessionLineagesMigration(t)
 	want := map[string]string{

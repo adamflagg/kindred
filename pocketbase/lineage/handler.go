@@ -41,7 +41,7 @@ type auditResponse struct {
 }
 
 // summarizeAudit shapes findings for the wire. Session ids and names come from camp_sessions;
-// nothing read from the lineage file (keys, notes, reviewed names) is returned, and a row
+// nothing read from the lineage rows (keys, notes, reviewed names) is returned, and a row
 // without a session is only counted.
 func summarizeAudit(findings []Finding) auditResponse {
 	out := auditResponse{Loaded: true, Unreviewed: []auditSessionJSON{}, LengthChanged: []auditLengthJSON{}}

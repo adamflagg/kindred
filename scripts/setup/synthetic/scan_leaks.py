@@ -715,7 +715,7 @@ def scan(
                 violations.append(Violation("nonempty_lodging_table", table, f"{n} row(s) in lodging table"))
 
         # 12. session_lineages must be empty. Private lineage rows (real session ids
-        # and keys) are loaded from config/session_lineages.json on boot; the builder
+        # and keys) are staff's links, in every copy of a real database; the builder
         # empties the table directly, and this gate catches a regression in --artifact-only
         # mode with no denylist. Not on DROP_LIST_TABLES, same reasoning as check 6.
         if "session_lineages" in present:

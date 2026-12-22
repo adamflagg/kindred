@@ -1,5 +1,5 @@
-// Command lineage-check validates a session lineage file the way the PocketBase boot
-// loader does, so a maintainer finds a problem before it stops a server from starting:
+// Command lineage-check validates a session lineage file the way PocketBase does before it
+// seeds an empty table from one, so a maintainer finds a problem before a boot skips the file:
 //
 //	cd pocketbase && go run ./cmd/lineage-check ../config/session_lineages.json
 //

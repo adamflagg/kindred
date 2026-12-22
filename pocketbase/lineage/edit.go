@@ -273,9 +273,9 @@ func writeOps(txApp core.App, ops []RowOp, byKey map[rowKey]*core.Record) ([]Row
 // The route
 // ---------------------------------------------------------------------------
 
-// RegisterEditRoute mounts the edit endpoint. It must not be called while the boot loader still
-// makes the table equal to the private file: the next restart would erase every edit.
-// tests/unit/scripts/test_lineage_switch_order.py holds that order.
+// RegisterEditRoute mounts the edit endpoint. It may be served only while the boot loader leaves
+// a table with rows alone: one that made the table equal to the private file would erase every
+// edit at the next restart. tests/unit/scripts/test_lineage_switch_order.py holds that.
 func RegisterEditRoute(e *core.ServeEvent) {
 	e.Router.POST(RowsPath, pbsync.RequirePermission("registration.manage", handleEdit))
 }
@@ -288,8 +288,8 @@ type editSubject struct {
 type editRequest struct {
 	Edit     string      `json:"edit"` // what the person did, for the audit log
 	Undo     bool        `json:"undo"`
-	Subject  editSubject `json:"subject"` // the session they did it to
-	Revision string      `json:"revision"`
+	Subject  editSubject `json:"subject"`  // the session they did it to
+	Revision string      `json:"revision"` // the table's version it was planned on; for an undo, the save's reply
 	Rows     []RowOp     `json:"rows"`
 }
 
@@ -301,7 +301,7 @@ func (r *editRequest) problems() []string {
 	if !validYear(r.Subject.Year) || r.Subject.CMID < 1 {
 		problems = append(problems, "subject: must name a session's year and cm_id")
 	}
-	if r.Revision == "" && !r.Undo {
+	if r.Revision == "" {
 		problems = append(problems, "revision: is required")
 	}
 	return problems
@@ -309,7 +309,19 @@ func (r *editRequest) problems() []string {
 
 type editResponse struct {
 	Changes      []RowChange `json:"changes"`
+	Revision     string      `json:"revision"` // the table's version after this edit: what its undo sends back
 	CacheCleared bool        `json:"cache_cleared"`
+}
+
+// staleWords is what the person reads when a link changed since their plan or save. An undo
+// checks the whole table's version too: its own row can be untouched while someone else has
+// filled the place it would put back, and two sessions in one place change what staff count.
+func staleWords(undo bool) string {
+	if undo {
+		return "Someone else just changed a link, so this wasn't undone. " +
+			"Check the session and change it back by hand if you still want to."
+	}
+	return "Someone else just changed this session."
 }
 
 type errorResponse struct {
@@ -327,11 +339,17 @@ func handleEdit(re *core.RequestEvent) error {
 	}
 
 	var changes []RowChange
+	var revision string
 	err := re.App.RunInTransaction(func(txApp core.App) error {
 		var err error
 		if changes, err = ApplyRows(txApp, req.Rows, req.Revision); err != nil {
 			return err
 		}
+		recs, err := storedRecords(txApp)
+		if err != nil {
+			return err
+		}
+		revision = tableRevision(recs)
 		detail, err := auditDetail(&req, changes)
 		if err != nil {
 			return err
@@ -341,14 +359,16 @@ func handleEdit(re *core.RequestEvent) error {
 	var bad *BadRowError
 	switch {
 	case errors.Is(err, ErrStale):
-		return editError(re, http.StatusConflict, "Someone else just changed this session.")
+		return editError(re, http.StatusConflict, staleWords(req.Undo))
 	case errors.As(err, &bad):
 		return editError(re, http.StatusBadRequest, bad.Error())
 	case err != nil:
 		slog.Error("session lineage edit not saved", "err", err)
 		return editError(re, http.StatusInternalServerError, "the edit could not be saved")
 	}
-	return re.JSON(http.StatusOK, editResponse{Changes: changes, CacheCleared: clearCache(re)})
+	return re.JSON(http.StatusOK, editResponse{
+		Changes: changes, Revision: revision, CacheCleared: clearCache(re),
+	})
 }
 
 func editError(re *core.RequestEvent, status int, words string) error {

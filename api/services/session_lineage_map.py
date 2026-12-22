@@ -4,7 +4,7 @@ The resolver (``bunking.session_lineage.SessionLineages``) stays on the server; 
 resolved for every scope session, ``(year, cm_id) -> key, role, position``, and pairs two sessions when the keys are
 equal and the position is the season asked. That rule over these entries is ``same_session_in`` exactly
 (``tests/unit/api/routers/test_session_lineages_route.py`` checks it case by case), so no TypeScript copy of the
-read rule exists to drift. The lineage file's free text (``note``, ``reviewed_name``) is never served.
+read rule exists to drift. A row's free text (``note``, ``reviewed_name``) is never served.
 """
 
 from __future__ import annotations

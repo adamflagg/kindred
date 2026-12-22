@@ -351,6 +351,7 @@ DOCKERIGNORE="$REPO_ROOT/.dockerignore"
 never_ship=(
   config/google_sheets.json
   config/lodging_registry.json
+  config/session_lineages.json
   config/sheets_sharing.local.json
 )
 di_problem=""
@@ -366,9 +367,9 @@ else
   done
 fi
 if [[ -z "$di_problem" ]]; then
-  check "TEST 21: .dockerignore excludes the service-account key, registry and sharing config" ok
+  check "TEST 21: .dockerignore excludes the service-account key, registry, lineage and sharing config" ok
 else
-  check "TEST 21: .dockerignore excludes the service-account key, registry and sharing config ($di_problem)" no
+  check "TEST 21: .dockerignore excludes the service-account key, registry, lineage and sharing config ($di_problem)" no
 fi
 
 # --- TEST 11: every consumer of the action passes a `paths` allowlist -------
