@@ -58,20 +58,32 @@ function ColumnHead({
 
 export interface BookProps extends Pick<
   BookColumnProps,
-  'onOpen' | 'onEdit' | 'onPick' | 'saving'
+  'onOpen' | 'onEdit' | 'onPick' | 'onMore' | 'moreId' | 'pointedId' | 'saving'
 > {
   readonly data: SessionLineageExplorerResponse
   readonly tab: string
   readonly left: number
   /** False while a turn or a tab switch runs: the lines are away, and nothing is measured. */
   readonly still: boolean
+  /** A card is being dragged: no line lights up on the way. */
+  readonly dragging?: boolean
   readonly scroll: RefObject<HTMLDivElement | null>
   readonly maxHeight: number
   readonly onStep: (step: -1 | 1) => void
 }
 
 /** Two seasons side by side, older on the left, in one bounded box whose heads stay on top as it scrolls. */
-export function Book({ data, tab, left, still, scroll, maxHeight, onStep, ...card }: BookProps) {
+export function Book({
+  data,
+  tab,
+  left,
+  still,
+  dragging = false,
+  scroll,
+  maxHeight,
+  onStep,
+  ...card
+}: BookProps) {
   const { sessions, tabs } = data
   const right = left + 1
   const book = useMemo(() => bookModel(sessions, tab, left, tabs), [sessions, tab, left, tabs])
@@ -81,7 +93,8 @@ export function Book({ data, tab, left, still, scroll, maxHeight, onStep, ...car
 
   const [over, setOver] = useState<string | null>(null)
   const lit = useMemo(() => {
-    const session: Session | undefined = still && over ? sessionById(sessions, over) : undefined
+    const session: Session | undefined =
+      still && !dragging && over ? sessionById(sessions, over) : undefined
     if (!session) return NONE
     const ids = lineageIds(session, sessions)
     // With no line of its own on show, lighting it would only dim everyone else's.
@@ -91,7 +104,7 @@ export function Book({ data, tab, left, still, scroll, maxHeight, onStep, ...car
         : ids.has(l.child.id) && ids.has(l.parent.id)
     )
     return joined ? ids : NONE
-  }, [book, sessions, over, still])
+  }, [book, sessions, over, still, dragging])
 
   const label = tabLabel(tabs, tab)
   const head = (side: Side, year: number) => (
@@ -162,7 +175,7 @@ export function Book({ data, tab, left, still, scroll, maxHeight, onStep, ...car
             <div className="bg-bark-200 dark:bg-bark-700 absolute inset-y-2 left-1/2 w-px" />
           </div>
           <BookColumn side="newer" column={book.newer} {...shared} />
-          {shapes && <ConnectorLayer shapes={shapes} lit={lit} over={over} />}
+          {shapes && <ConnectorLayer shapes={shapes} lit={lit} over={dragging ? null : over} />}
           <div data-turn-layer="" className="pointer-events-none absolute inset-0" />
         </div>
       </div>

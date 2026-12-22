@@ -696,10 +696,14 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
   {
     shape: 'r-1.5x0.5-10-b',
     export: 'Chip',
-    tones: ['forest-600.white.nodark'],
-    origin: ['frontend/src/kit/Timeline.tsx'],
+    tones: [
+      'forest-600.white.nodark',
+      'forest-100.forest-700.d-forest-900_30.forest-300',
+      'amber-100.amber-700.d-amber-900_30.amber-300',
+    ],
+    origin: ['frontend/src/kit/Timeline.tsx', 'frontend/src/components/lineage/HistoryDrawer.tsx'],
     nearest: ['chip.full-1p5x0p5-10-b', 'chip.r-1p5x0-10-b-leading-4'],
-    note: '1 call-site file',
+    note: '2 call-site files',
   },
   {
     shape: 'r-1.5x0.5-10-m+nowrap',

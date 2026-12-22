@@ -177,6 +177,28 @@ describe('PairCard: dragged, dropped on, and its More button', () => {
       }
   })
 
+  it('has an amber ring of its own while something beside the page points at it', () => {
+    expect(look({ pointed: false })).toBe(look({}))
+    for (const tone of ['plain', 'attention', 'watch', 'quiet'] as const) {
+      const shadows = look({ tone, pointed: true })
+        .split(' ')
+        .filter((c) => c.startsWith('shadow-'))
+      expect(shadows).toHaveLength(1)
+      expect(look({ tone })).not.toContain(shadows[0])
+    }
+    // The line under the pointer, and a drop, come first.
+    expect(look({ lit: true, pointed: true })).toBe(look({ lit: true }))
+  })
+
+  it('can switch its More button off', () => {
+    const onClick = vi.fn()
+    render(<PairCard title="A" more={{ onClick, open: false, title: 'More', disabled: true }} />)
+    const more = screen.getByRole('button', { name: 'More' })
+    expect(more).toBeDisabled()
+    fireEvent.click(more)
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
   it('is picked up from anywhere but its own buttons', () => {
     const onPointerDown = vi.fn()
     render(

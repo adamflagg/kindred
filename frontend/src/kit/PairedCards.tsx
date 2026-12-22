@@ -39,6 +39,8 @@ const SHADOW: Readonly<Record<PairCardTone, string>> = {
 }
 const LIT_RING =
   'shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-forest-400)_22%,transparent),0_8px_22px_hsl(var(--shadow-color)/0.1)]'
+const POINTED_RING =
+  'shadow-[0_0_0_5px_color-mix(in_oklab,var(--color-amber-500)_34%,transparent),0_8px_28px_color-mix(in_oklab,var(--color-amber-500)_40%,transparent)] dark:shadow-[0_0_0_5px_color-mix(in_oklab,var(--color-amber-500)_34%,transparent)]'
 const LIT_EDGE = '[--glow-edge:var(--color-forest-400)]'
 
 /** While another card is dragged: `open` may take it, and `over` is the one a drop would land on. */
@@ -52,7 +54,7 @@ const OVER_FACE =
 
 /** On the card's corner, over whatever is there: seen with the pointer on the card, and always on a quiet one. */
 const MORE =
-  'text-bark-500 hover:bg-muted hover:text-foreground dark:text-bark-300 absolute right-[5px] bottom-1 z-[1] grid h-[18px] w-[22px] cursor-pointer place-items-center rounded-md transition-opacity duration-150 focus-visible:opacity-100'
+  'text-bark-500 hover:bg-muted hover:text-foreground dark:text-bark-300 absolute right-[5px] bottom-1 z-[1] grid h-[18px] w-[22px] cursor-pointer place-items-center rounded-md transition-opacity duration-150 focus-visible:opacity-100 disabled:cursor-default'
 
 /** A card of either column: a title that wraps to two lines, one line of facts and chips, a note, and its buttons. */
 export function PairCard({
@@ -64,6 +66,7 @@ export function PairCard({
   foot,
   tone = 'plain',
   lit = false,
+  pointed = false,
   onOpen,
   more,
   drag,
@@ -84,6 +87,8 @@ export function PairCard({
   readonly tone?: PairCardTone
   /** On the line under the pointer. */
   readonly lit?: boolean
+  /** The pointer is on what stands for it beside the page (an item of the side queue). */
+  readonly pointed?: boolean
   /** The title becomes a button, and the card's face opens it too. A button on the card keeps its own click. */
   readonly onOpen?: (() => void) | undefined
   /** The corner's "…" button. `onClick` is handed the button, for the menu to hang from. */
@@ -92,6 +97,7 @@ export function PairCard({
         readonly title: string
         /** Its menu is open. */
         readonly open: boolean
+        readonly disabled?: boolean
         readonly onClick: (button: HTMLElement) => void
       }
     | undefined
@@ -111,7 +117,7 @@ export function PairCard({
     CARD,
     face,
     edge,
-    lit || over ? LIT_RING : SHADOW[tone],
+    lit || over ? LIT_RING : pointed ? POINTED_RING : SHADOW[tone],
     onOpen && 'cursor-pointer',
     more && 'group/pair',
     lifted && 'opacity-45',
@@ -174,6 +180,7 @@ export function PairCard({
           type="button"
           aria-label="More"
           title={more.title}
+          disabled={more.disabled}
           className={`${MORE} ${more.open ? 'bg-muted' : tone === 'quiet' ? 'opacity-60 group-hover/pair:opacity-100' : 'bg-[var(--glow-face,var(--color-card))] opacity-0 group-hover/pair:opacity-100'}`}
           {...NO_DRAG}
           onClick={(e) => more.onClick(e.currentTarget)}

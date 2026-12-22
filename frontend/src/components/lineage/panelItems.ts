@@ -119,6 +119,15 @@ export function panelLede(due: readonly PanelItem[], right: number): string {
     .join(' ')
 }
 
+/** An item's button, in the panel's narrow column: short where the item's own words already say the rest. */
+export function panelLabel(action: Action, item: Pick<PanelItem, 'suggestion'>): string {
+  const short =
+    action.kind === 'link' ||
+    action.kind === 'not_same' ||
+    (action.kind === 'pick' && item.suggestion !== null)
+  return short ? action.short : action.label
+}
+
 /** The count in the panel head and on the strip: to link and to check, of one season, or of one tab of it. */
 export function dueCount(all: readonly Session[], season: number, tab?: string): number {
   return all.filter((s) => s.season === season && (!tab || s.tab === tab) && isDue(s)).length

@@ -1,6 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { first, session, unlinked, TABS } from '../../test/explorerSession'
-import { dueCount, panelItems, panelLede, panelStartsOpen, railInitials } from './panelItems'
+import type { Session } from './lineageIndex'
+import {
+  dueCount,
+  panelItems,
+  panelLabel,
+  panelLede,
+  panelStartsOpen,
+  railInitials,
+} from './panelItems'
 
 const prior = session(2026, 9100001, { name: 'Lakeside Week', prev: [], order: 0 })
 const sum = unlinked(2027, 9100002, { name: 'Lakeside Week', order: 0 })
@@ -212,5 +220,18 @@ describe('an item to check', () => {
   })
   it('has nothing to say above a session with no link', () => {
     expect(panelItems([prior, sum], 2027, 'summer', TABS).due[0]?.kick).toBe('')
+  })
+})
+
+describe('panelLabel', () => {
+  const words = (s: Session, over: Session[] = []) => {
+    const [item] = panelItems([s, ...over], 2027, 'summer', TABS).due
+    return item?.actions.map((a) => panelLabel(a, item))
+  }
+  it('shortens what the item already says, and nothing else', () => {
+    const s = unlinked(2027, 9100090, { name: 'Session K' })
+    const p = session(2026, 9100091, { name: 'Session K', prev: [], state: 'new', link: 'none' })
+    expect(words(s, [p])).toEqual(['Link', 'Pick', 'New this year'])
+    expect(words(s)).toEqual(['Pick a match', 'New this year'])
   })
 })
