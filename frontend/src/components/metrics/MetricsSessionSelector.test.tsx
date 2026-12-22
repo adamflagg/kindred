@@ -133,7 +133,7 @@ describe('MetricsSessionSelector — presets as headings (2B, 5i)', () => {
     const order = [...screen.getByRole('listbox').children].map((c) => c.textContent)
     expect(order.indexOf('By session')).toBeLessThan(order.indexOf('Session 1'))
     expect(order.indexOf('Session 1')).toBeLessThan(order.indexOf('By length'))
-    expect(order.indexOf('By length')).toBeLessThan(order.findIndex((t) => t?.startsWith('Quests')))
+    expect(order.indexOf('By length')).toBeLessThan(order.findIndex((t) => t.startsWith('Quests')))
   })
 
   it('draws the presets as bold headings and their sessions indented', async () => {
