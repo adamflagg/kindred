@@ -8,6 +8,8 @@ import { rollUpTliSessions } from '../../utils/tliRollup'
 /** One row of the Overview's Session Details table. */
 export interface SessionDetailRow {
   key: string
+  /** The session's CampMinder id; null on a retired row. */
+  cmId: number | null
   /** The session's own name: the current year's, or the prior year's for a retired row. */
   sessionName: string
   /** Current-year figures; null on a retired row. */
@@ -154,6 +156,7 @@ export function buildSessionDetailRows(
     const only = matches.length === 1 ? matches[0] : undefined
     return {
       key: `current-${session.session_cm_id}-${session.session_name}`,
+      cmId: session.session_cm_id,
       sessionName: session.session_name,
       enrolled: session.count,
       capacity: session.capacity,
@@ -201,6 +204,7 @@ export function buildSessionDetailRows(
   for (const p of retired) {
     rows.push({
       key: `retired-${p.session_cm_id}-${p.session_name}`,
+      cmId: null,
       sessionName: p.session_name,
       enrolled: null,
       capacity: null,

@@ -750,7 +750,8 @@ export default function RegistrationOverview() {
                 compData.by_session,
                 { lineages: lineages.data, year: currentYear, priorYear: compareYear },
                 sessionDateLookup,
-                sessionTypeLookup
+                sessionTypeLookup,
+                samePairs?.pairs
               )}
               matchKey="pairKey"
               categoryLabel="Session"

@@ -237,4 +237,21 @@ describe('RegistrationOverview with no session picked, sessions a split or a mer
     show(1000032, metrics(2026, 84, PARTS), THREE, pairs)
     expect(cells('Session 3 North').slice(-2)).toEqual(['89', '−584 together with Session 3 South'])
   })
+
+  it('the Session Enrollment Comparison agrees with Session Details, and its bars name the parts in full', () => {
+    show(null, current, prior, pairs)
+    const table = screen
+      .getByText('Session Enrollment Comparison')
+      .closest('.overflow-hidden') as HTMLElement
+    const row = (name: string) =>
+      within(table)
+        .getAllByRole('row')
+        .find((r) => r.firstElementChild?.textContent.startsWith(name)) as HTMLElement
+    expect(row('Session 3 North')).toHaveTextContent('80 together with Session 3 South')
+    expect(row('Session 3 North')).toHaveTextContent('−4(−4.8%)')
+    expect(row('Session 3 South')).toHaveTextContent('counted with Session 3 North')
+    expect(row('Session 3 South')).not.toHaveTextContent('NEW')
+    expect(row('Session 6')).toHaveTextContent('−30')
+    expect(screen.queryAllByText('Session 3 North').length).toBeGreaterThan(1)
+  })
 })

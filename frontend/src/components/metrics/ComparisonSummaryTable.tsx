@@ -104,13 +104,17 @@ export function ComparisonSummaryTable({
               'Change',
               'Change %',
             ]}
-            rows={merged.map((row) => [
-              row.name,
-              row.primaryValue,
-              row.compareValue,
-              row.change,
-              row.changePercent,
-            ])}
+            rows={merged.map((row) =>
+              row.skipChange
+                ? [`${row.name} (${row.note ?? ''})`, row.primaryValue, null, null, null]
+                : [
+                    row.note ? `${row.name} (${row.note})` : row.name,
+                    row.primaryValue,
+                    row.compareValue,
+                    row.change,
+                    row.changePercent,
+                  ]
+            )}
           />
         )}
       </div>
@@ -154,8 +158,8 @@ export function ComparisonSummaryTable({
           </thead>
           <tbody>
             {merged.map((row) => {
-              const isNew = row.compareValue === 0 && row.primaryValue > 0
-              const isGone = row.primaryValue === 0 && row.compareValue > 0
+              const isNew = !row.skipChange && row.compareValue === 0 && row.primaryValue > 0
+              const isGone = !row.skipChange && row.primaryValue === 0 && row.compareValue > 0
 
               // The app-wide delta tokens (#3207 PR 8): 'neutral' is grey either way (ruling #17).
               const changeClass = deltaInk(
@@ -181,32 +185,41 @@ export function ComparisonSummaryTable({
                     )}
                   </td>
                   <td className={LOOK.tdNum}>{formatCount(row.primaryValue)}</td>
-                  <td className={LOOK.tdNum}>{formatCount(row.compareValue)}</td>
+                  <td className={LOOK.tdNum}>
+                    {row.skipChange ? '—' : formatCount(row.compareValue)}
+                  </td>
                   <td className={`${LOOK.tdDelta} ${changeClass}`}>
-                    <span className="flex items-center justify-end gap-1">
-                      {isNew ? (
-                        <Chip
-                          shape="r-1.5x0.5-xs-m"
-                          tone="forest-100.forest-700.d-forest-900_30.forest-300"
-                        >
-                          NEW
-                        </Chip>
-                      ) : isGone ? (
-                        <Chip shape="r-1.5x0.5-xs-m" tone="red-100.red-700.d-red-900_30.red-400">
-                          GONE
-                        </Chip>
-                      ) : (
-                        <>
-                          <Icon className="h-4 w-4" />
-                          {formatSignedCount(row.change)}
-                          {row.changePercent !== null && (
-                            <span className="text-muted-foreground ml-0.5 text-xs">
-                              ({formatSignedPercent(row.changePercent)})
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </span>
+                    {row.skipChange ? null : (
+                      <span className="flex items-center justify-end gap-1">
+                        {isNew ? (
+                          <Chip
+                            shape="r-1.5x0.5-xs-m"
+                            tone="forest-100.forest-700.d-forest-900_30.forest-300"
+                          >
+                            NEW
+                          </Chip>
+                        ) : isGone ? (
+                          <Chip shape="r-1.5x0.5-xs-m" tone="red-100.red-700.d-red-900_30.red-400">
+                            GONE
+                          </Chip>
+                        ) : (
+                          <>
+                            <Icon className="h-4 w-4" />
+                            {formatSignedCount(row.change)}
+                            {row.changePercent !== null && (
+                              <span className="text-muted-foreground ml-0.5 text-xs">
+                                ({formatSignedPercent(row.changePercent)})
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </span>
+                    )}
+                    {row.note && (
+                      <span className="text-muted-foreground block text-right text-xs font-normal">
+                        {row.note}
+                      </span>
+                    )}
                   </td>
                 </tr>
               )

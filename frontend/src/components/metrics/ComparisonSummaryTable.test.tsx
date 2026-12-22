@@ -387,4 +387,64 @@ describe('ComparisonSummaryTable footer (#2898)', () => {
     expect(warned).not.toHaveBeenCalled()
     warned.mockRestore()
   })
+
+  describe('a split carried on one row', () => {
+    const renderSplit = () =>
+      render(
+        <ComparisonSummaryTable
+          title="Session Enrollment Comparison"
+          primaryYear={2027}
+          compareYear={2026}
+          sortable
+          matchKey="pairKey"
+          categoryLabel="Session"
+          primaryData={[
+            {
+              name: 'Session 3 North',
+              value: 41,
+              pairKey: 'a',
+              compared: 84,
+              note: '84 together with Session 3 South',
+            },
+            {
+              name: 'Session 3 South',
+              value: 50,
+              pairKey: 'b',
+              skipChange: true,
+              note: 'counted with Session 3 North',
+            },
+          ]}
+          compareData={[{ name: 'Session 3 North', value: 63, pairKey: 'a' }]}
+        />
+      )
+
+    it("reads the change from the campers together and says so in Today's words", () => {
+      renderSplit()
+      const north = screen.getByText('Session 3 North').closest('tr')!
+      expect(north).toHaveTextContent('+21')
+      expect(north).toHaveTextContent('(+33.3%)')
+      expect(north).toHaveTextContent('84 together with Session 3 South')
+    })
+
+    it('shows the other part without NEW or a change', () => {
+      renderSplit()
+      const south = screen.getByText('Session 3 South').closest('tr')!
+      expect(south).toHaveTextContent('counted with Session 3 North')
+      expect(south).not.toHaveTextContent('NEW')
+      expect(south).toHaveTextContent('—')
+    })
+
+    it('writes the same words and figures on the export', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+      renderSplit()
+      fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalled())
+      const lines = String(writeText.mock.calls[0]?.[0]).split('\n')
+      expect(lines).toContain(
+        'Session 3 North (84 together with Session 3 South)\t41\t63\t21\t33.3'
+      )
+      expect(lines).toContain('Session 3 South (counted with Session 3 North)\t50\t\t\t')
+    })
+  })
 })

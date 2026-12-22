@@ -7,6 +7,7 @@ import type { SessionBreakdown } from '../types/metrics'
 import { mergeDataForComparison } from './comparisonUtils'
 import { buildSessionComparisonData } from './sessionComparisonData'
 import { lineageMap } from '../test/lineageFixtures'
+import type { ApiOverviewPair } from '../types/api-types'
 
 function s(
   id: number,
@@ -110,5 +111,73 @@ describe('buildSessionComparisonData', () => {
     )
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ primaryValue: 6, compareValue: 5 })
+  })
+})
+
+describe('with a split or a merge linked (the same figures as Session Details)', () => {
+  const north = s(31, 'Session 3 North', 41)
+  const south = s(32, 'Session 3 South', 50)
+  const six = s(60, 'Session 6', 38)
+  const cur = [north, south, six]
+  const prior = [s(3, 'Session 3', 63), s(61, 'Session 6 East', 50), s(62, 'Session 6 West', 39)]
+  const lineages = lineageMap([
+    { year: 2026, cm_id: 31, key: 'SUM:three', role: 'part' },
+    { year: 2026, cm_id: 32, key: 'SUM:three', role: 'part' },
+    { year: 2025, cm_id: 3, key: 'SUM:three' },
+    { year: 2026, cm_id: 60, key: 'SUM:six' },
+    { year: 2025, cm_id: 61, key: 'SUM:six', role: 'part' },
+    { year: 2025, cm_id: 62, key: 'SUM:six', role: 'part' },
+  ])
+  const seasons = { lineages, year: 2026, priorYear: 2025 }
+  const pair = (p: Partial<ApiOverviewPair> & { session_cm_id: number }): ApiOverviewPair => ({
+    prior: null,
+    compared_enrolled: null,
+    split_with: null,
+    ...p,
+  })
+  const pairs = [
+    pair({ session_cm_id: 31, prior: 63, compared_enrolled: 84, split_with: ['Session 3 South'] }),
+    pair({ session_cm_id: 32, lead_session_cm_id: 31, split_with: ['Session 3 North'] }),
+    pair({ session_cm_id: 60, prior: 68 }),
+  ]
+  const rows = (withPairs = pairs) => {
+    const { primaryData, compareData } = buildSessionComparisonData(
+      cur,
+      prior,
+      seasons,
+      {},
+      {},
+      withPairs
+    )
+    return mergeDataForComparison(primaryData, compareData, 'name', 'pairKey')
+  }
+
+  it('compares a split once, on the part that carries it, by the campers together', () => {
+    const [a, b] = rows()
+    expect(a).toMatchObject({
+      name: 'Session 3 North',
+      primaryValue: 41,
+      compareValue: 63,
+      change: 21,
+      changePercent: 33.3,
+      note: '84 together with Session 3 South',
+    })
+    expect(b).toMatchObject({
+      name: 'Session 3 South',
+      primaryValue: 50,
+      skipChange: true,
+      note: 'counted with Session 3 North',
+    })
+  })
+
+  it('counts a merge by last year campers once', () => {
+    expect(rows()[2]).toMatchObject({ primaryValue: 38, compareValue: 68, change: -30 })
+  })
+
+  it('keeps the page pairing until the pairs arrive', () => {
+    const [a, b, c] = rows([])
+    expect(a).toMatchObject({ compareValue: 63 })
+    expect(b).toMatchObject({ compareValue: 0 })
+    expect(c).toMatchObject({ compareValue: 89 })
   })
 })
