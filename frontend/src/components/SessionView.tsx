@@ -280,8 +280,8 @@ export default function SessionView() {
   }, [session?.id, setLockGroupSessionPbId])
 
   // Locks and overflow are per-session ephemeral state; clear both when the
-  // session changes so they never leak into a different session's solve (#1609).
-  useResetPartialResolveOnSessionChange(selectedSession, unlockAll)
+  // session or season changes so they never leak into a different solve (#1609).
+  useResetPartialResolveOnSessionChange(selectedSession, currentYear, unlockAll)
 
   // When the user unlocks the last bunk in scope (lockedCount >0 → 0), reset
   // overflow so a partial-re-solve opt-in doesn't silently carry into the

@@ -73,9 +73,9 @@ export const queryKeys = {
   bunksPrefix: () => ['bunks'] as const,
   campersPrefix: () => ['campers'] as const,
   // `useBunkNames` (hooks/useBunkNames.ts) — the social graph's bunk picker and
-  // its label fallback. Inline key again, and it reads `bunk_plans` and `bunks`.
+  // its label fallback. An inline key, and it reads `bunk_plans` and `bunks`.
   bunkNamesPrefix: () => ['bunk-names'] as const,
-  // Three more inline `bunk_plans` readers, none of which the two roots above
+  // Three inline `bunk_plans` readers, none of which the two roots above
   // reach: a prefix matches from the FIRST element, so `['bunks']` does not
   // match `['session-bunks', …]`. All three sit behind the app default 30
   // minute staleTime like everything else on this list.

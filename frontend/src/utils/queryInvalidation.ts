@@ -56,7 +56,7 @@ export function invalidateBunkingQueries(qc: QueryClient): void {
   // The AG tab's gate: it exists only once the linked AG session has bunk_plans,
   // which the chain's second job is what writes.
   void qc.invalidateQueries({ queryKey: queryKeys.linkedAgSessionPrefix() })
-  // Three further inline `bunk_plans` readers. A prefix matches from the FIRST
+  // Three inline `bunk_plans` readers. A prefix matches from the FIRST
   // element, so none of them is reached by `bunksPrefix()` above however much
   // the names look alike — `['bunks']` does not match `['session-bunks', …]`.
   // The camper table's bunk filter, the social graph's own bunk navigation, and
