@@ -184,8 +184,8 @@ describe('ManageLayout tab bar', () => {
     renderAt('/manage/geo')
     const geoLink = screen.getByRole('link', { name: /Geo Data/i })
     const syncLink = screen.getByRole('link', { name: /Sync Operations/i })
-    expect(geoLink.className).toContain('shadow-sm')
-    expect(syncLink.className).not.toContain('shadow-sm')
+    expect(geoLink).toHaveClass('bg-primary')
+    expect(syncLink).not.toHaveClass('bg-primary')
   })
 
   it('tab links point at the right paths', () => {

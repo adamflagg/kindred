@@ -118,23 +118,25 @@ export function GeoManagementPage() {
       </div>
 
       {/* Horizontal tab bar */}
-      <div data-testid="category-tabs" className={`${PAGE_TAB_BAR['rule-row']} px-4`}>
-        {SUB_TABS.map((tab) => {
-          const Icon = tab.icon
-          const isActive = activeSubTab === tab.id
-          return (
-            <PageTab
-              key={tab.id}
-              look="pill"
-              to={`${basePath}/${tab.slug}`}
-              active={isActive}
-              data-active={isActive}
-              icon={Icon}
-            >
-              {tab.label}
-            </PageTab>
-          )
-        })}
+      <div data-testid="category-tabs" className={`${PAGE_TAB_BAR['sub-rule']} px-4`}>
+        <div className={PAGE_TAB_BAR['sub-well']}>
+          {SUB_TABS.map((tab) => {
+            const Icon = tab.icon
+            const isActive = activeSubTab === tab.id
+            return (
+              <PageTab
+                key={tab.id}
+                look="sub"
+                to={`${basePath}/${tab.slug}`}
+                active={isActive}
+                data-active={isActive}
+                icon={Icon}
+              >
+                {tab.label}
+              </PageTab>
+            )
+          })}
+        </div>
       </div>
 
       {/* Split panels */}

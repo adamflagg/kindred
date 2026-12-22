@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { BUTTON_LOOK } from './buttonLooks'
 import { CopyButton, CsvButton } from './CsvButton'
-import { KIT_BTN_CSV } from './tokens'
+import { KIT_BTN_CSV, KIT_BTN_CSV_ON_WHITE } from './tokens'
 
 describe('CsvButton', () => {
   it('is the small 26px Download CSV button, and downloads on click', async () => {
@@ -116,6 +116,14 @@ describe('CsvButton captured looks', () => {
     expect(button.querySelector('sup')).toHaveTextContent('2')
   })
 
+  it('is green on a white surface, and changes nothing but colour', () => {
+    render(<CsvButton onWhite onDownload={vi.fn()} />)
+    expect(screen.getByRole('button').className).toBe(KIT_BTN_CSV_ON_WHITE)
+    const shape = (s: string) =>
+      s.split(' ').filter((c) => !/(^|:)(bg|border|text|shadow)-(?!\[12)/.test(c) || c === 'border')
+    expect(shape(KIT_BTN_CSV_ON_WHITE)).toEqual(shape(KIT_BTN_CSV))
+  })
+
   it('the kit look is unchanged', () => {
     render(<CsvButton onDownload={vi.fn()} />)
     expect(screen.getByRole('button')).toHaveAttribute('type', 'button')
@@ -129,6 +137,16 @@ const SOURCES = import.meta.glob<string>(['../**/*.tsx', '!../**/*.test.tsx', '!
 })
 
 describe('every page draws the one Download CSV button', () => {
+  it.each(['metrics/DrillDownModal.tsx', 'camperships/household/HouseholdTabs.tsx'])(
+    '%s stands on white, so its button is green',
+    (file) => {
+      const source = SOURCES[`../components/${file}`] ?? ''
+      const buttons = source.match(/<CsvButton\b/g) ?? []
+      expect(buttons.length).toBeGreaterThan(0)
+      expect(source.match(/<CsvButton\s+onWhite\b/g)).toHaveLength(buttons.length)
+    }
+  )
+
   it('only the cabin card, which has room for an icon alone, asks for another look', () => {
     const withLook = Object.entries(SOURCES)
       .filter(([, source]) => /<CsvButton\b[^>]*?\blook=/.test(source))

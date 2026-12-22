@@ -429,7 +429,7 @@
     "kit/registry/pickers.tsx#picker": 66,
     "kit/registry/states.tsx#state": 109,
     "kit/registry/tables.tsx#table": 40,
-    "kit/registry/tabs.tsx#page-tabs": 23,
+    "kit/registry/tabs.tsx#page-tabs": 16,
     "kit/registry/tabs.tsx#switch": 31,
     "kit/registry/tiles.tsx#card": 23,
     "kit/registry/tiles.tsx#chart-frame": 7,

@@ -30,12 +30,6 @@ const LOOKS: readonly LookRow[] = [
     off: 'text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-muted/80',
   },
   {
-    look: 'raised',
-    base: 'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors sm:flex-none sm:px-3.5',
-    on: 'bg-card text-forest-800 dark:text-forest-200 shadow-sm',
-    off: 'text-muted-foreground hover:text-foreground',
-  },
-  {
     look: 'on-band',
     base: 'inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors',
     on: 'bg-white text-forest-800 shadow-sm',
@@ -84,17 +78,7 @@ function button(look: PageTabLook, active: boolean) {
 describe('PageTab', () => {
   it('covers every look', () => {
     expect(LOOKS.map((l) => l.look).sort()).toEqual(
-      [
-        'pill',
-        'sub',
-        'raised',
-        'on-band',
-        'on-band-icon',
-        'fold',
-        'jump',
-        'tint-strip',
-        'tint-side',
-      ].sort()
+      ['pill', 'sub', 'on-band', 'on-band-icon', 'fold', 'jump', 'tint-strip', 'tint-side'].sort()
     )
   })
 
@@ -245,21 +229,6 @@ describe('PageTab', () => {
     expect(container.querySelector('button > span')?.getAttribute('class')).toBe('hidden sm:inline')
   })
 
-  it('raised keeps eight Manage tabs on one row: small text, a 16 px icon and a bare label', () => {
-    const { container } = render(
-      <PageTab look="raised" active onClick={noop} icon={Info}>
-        Sync
-      </PageTab>
-    )
-    const tab = container.querySelector('button')
-    expect(tab).toHaveClass('text-sm', 'sm:px-3.5')
-    expect(tab?.className).not.toMatch(/sm:text-|sm:px-5/)
-    const icon = container.querySelector('svg')
-    expect(icon).toHaveClass('h-4', 'w-4')
-    expect(icon?.getAttribute('class')).not.toContain('sm:')
-    expect(container.querySelector('button > span')).toBeNull()
-  })
-
   it('count draws per look', () => {
     const pill = render(
       <PageTab look="pill" active onClick={noop} count={2}>
@@ -332,9 +301,7 @@ describe('PageTab', () => {
       'rule-row': `${KIT_TABBAR} flex flex-wrap items-center gap-1`,
       'sub-rule': 'border-border/50 border-b py-2.5',
       'sub-well':
-        'bg-muted/50 dark:bg-muted/30 border-border/50 flex w-fit items-center gap-1 rounded-xl border p-1',
-      'raised-well':
-        'bg-muted/50 dark:bg-muted flex w-full flex-wrap gap-1.5 rounded-lg p-1.5 sm:w-fit',
+        'bg-muted/50 dark:bg-muted/30 border-border/50 flex w-fit flex-wrap items-center gap-1 rounded-xl border p-1',
       'on-band': 'flex flex-wrap gap-1',
       'on-band-well': 'flex items-center gap-2 rounded-xl bg-white/10 p-1',
       fold: '-mx-1.5 -my-1 flex flex-wrap items-stretch gap-1',

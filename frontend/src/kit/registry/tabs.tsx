@@ -20,7 +20,6 @@ const SRC = 'frontend/src/'
 const BAR_OF: Readonly<Record<PageTabLook, PageTabBarLook>> = {
   pill: 'rule-row',
   sub: 'sub-well',
-  raised: 'raised-well',
   'on-band': 'on-band',
   'on-band-icon': 'on-band-well',
   fold: 'fold',
@@ -33,7 +32,6 @@ const WITH_COUNT: readonly PageTabLook[] = ['pill', 'on-band', 'tint-strip']
 const WITH_ICON: readonly PageTabLook[] = [
   'pill',
   'sub',
-  'raised',
   'on-band',
   'on-band-icon',
   'tint-strip',
@@ -81,13 +79,16 @@ function look(
   }
 }
 
+/** The bars of the two settled rows (C2). */
+const SETTLED_BARS: readonly PageTabBarLook[] = ['row', 'rule-row', 'sub-rule', 'sub-well']
+
 function bar(key: PageTabBarLook, origin: string[], nearest: string[], note: string): KitEntry {
   return {
     id: `page-tabs.bar-${key}`,
     family: 'page-tabs',
     export: 'PAGE_TAB_BAR',
     variant: key,
-    status: 'provisional',
+    status: SETTLED_BARS.includes(key) ? 'final' : 'provisional',
     origin: origin.map((p) => SRC + p),
     nearest,
     note,
@@ -128,13 +129,11 @@ export const entries: KitEntry[] = [
     'final',
     [
       'components/camperships/shell/AidTabNav.tsx',
-      'components/admin/lodging/LodgingSettingsTab.tsx',
-      'components/admin/lodging/JotformPanel.tsx',
+      'components/ManageLayout.tsx',
       'components/session/SessionTabs.tsx',
       'pages/WeekendRosterPage.tsx',
       'components/metrics/MetricsTypeTabs.tsx',
       'components/debug/DebugTabs.tsx',
-      'components/admin/geo/GeoManagementPage.tsx',
       'components/pipeline-debug/panels/IntentTabs.tsx',
       'components/pipeline-debug/NewTraceModal.tsx',
     ],
@@ -143,17 +142,15 @@ export const entries: KitEntry[] = [
   ),
   look(
     'sub',
-    'provisional',
-    ['components/metrics/MetricsSubNav.tsx'],
+    'final',
+    [
+      'components/metrics/MetricsSubNav.tsx',
+      'components/admin/geo/GeoManagementPage.tsx',
+      'components/admin/lodging/LodgingSettingsTab.tsx',
+      'components/admin/lodging/JotformPanel.tsx',
+    ],
     ['switch.well'],
-    'same item as switch.well plus icon and flex; the well has w-fit (nearest also switch.well)'
-  ),
-  look(
-    'raised',
-    'provisional',
-    ['components/ManageLayout.tsx'],
-    ['switch.mini', 'switch.raised-lead'],
-    'raised card on a muted well, responsive sizes (nearest also switch.mini, switch.raised-lead)'
+    'a row of tabs under another: small green in the grey well (owner, 2026-12-22)'
   ),
   look(
     'on-band',
@@ -203,8 +200,6 @@ export const entries: KitEntry[] = [
       'components/session/SessionTabs.tsx',
       'pages/WeekendRosterPage.tsx',
       'components/metrics/MetricsTypeTabs.tsx',
-      'components/admin/lodging/LodgingSettingsTab.tsx',
-      'components/admin/lodging/JotformPanel.tsx',
     ],
     ['page-tabs.bar-rule-row'],
     'inner tab row, gap 1.5, centred'
@@ -213,8 +208,8 @@ export const entries: KitEntry[] = [
     'rule-row',
     [
       'components/camperships/shell/AidTabNav.tsx',
+      'components/ManageLayout.tsx',
       'components/debug/DebugTabs.tsx',
-      'components/admin/geo/GeoManagementPage.tsx',
       'components/pipeline-debug/panels/IntentTabs.tsx',
       'components/pipeline-debug/NewTraceModal.tsx',
     ],
@@ -230,14 +225,8 @@ export const entries: KitEntry[] = [
   bar(
     'sub-well',
     ['components/metrics/MetricsSubNav.tsx'],
-    ['page-tabs.bar-raised-well'],
-    'muted well with a border, w-fit'
-  ),
-  bar(
-    'raised-well',
-    ['components/ManageLayout.tsx'],
-    ['page-tabs.bar-sub-well'],
-    'muted well for raised tabs, full width on small screens'
+    ['switch.well'],
+    'the grey well around a second row of tabs'
   ),
   bar(
     'on-band',
@@ -471,7 +460,7 @@ export const switchEntries: KitEntry[] = [
   swLook(
     'mini',
     ['components/weekend/FloatingUnplacedBadge.tsx'],
-    ['switch.compact', 'page-tabs.raised'],
+    ['switch.compact'],
     'tiny raised-when-on switch'
   ),
   swLook(
@@ -489,7 +478,7 @@ export const switchEntries: KitEntry[] = [
   swLook(
     'raised-lead',
     ['components/camperships/household/ReceiptVersions.tsx'],
-    ['page-tabs.raised'],
+    ['switch.mini'],
     'multi-part version label'
   ),
   swLook(

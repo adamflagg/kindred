@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { BUTTON_LOOK } from './buttonLooks'
 import { DefRef } from './DefinitionNotes'
-import { KIT_BTN_CSV } from './tokens'
+import { KIT_BTN_CSV, KIT_BTN_CSV_ON_WHITE } from './tokens'
 
 const ICON = 'text-muted-foreground h-3.5 w-3.5 flex-none'
 
@@ -23,6 +23,7 @@ export function CsvButton({
   title,
   disabled = false,
   look = 'kit',
+  onWhite = false,
   className,
   note,
 }: {
@@ -32,6 +33,8 @@ export function CsvButton({
   readonly title?: string
   readonly disabled?: boolean
   readonly look?: CsvLook
+  /** On a white dialog or card: green, so it does not vanish (without a menu). */
+  readonly onWhite?: boolean
   /** Placement on its row only (`ml-auto`), without a menu. */
   readonly className?: string
   /** The footnote number beside the label, without a menu. */
@@ -66,15 +69,16 @@ export function CsvButton({
     )
   }
   if (!hasMenu) {
+    const face = onWhite ? KIT_BTN_CSV_ON_WHITE : KIT_BTN_CSV
     return (
       <button
         type="button"
-        className={className === undefined ? KIT_BTN_CSV : `${KIT_BTN_CSV} ${className}`}
+        className={className === undefined ? face : `${face} ${className}`}
         title={title}
         disabled={disabled}
         onClick={onDownload}
       >
-        <Download className={ICON} />
+        <Download className={onWhite ? 'h-3.5 w-3.5 flex-none' : ICON} />
         {label}
         {note !== undefined && <DefRef n={note} />}
       </button>

@@ -24,7 +24,6 @@ import { JotformPanel } from './JotformPanel'
 import { LodgingAliasesPanel } from './LodgingAliasesPanel'
 import { LodgingUnitsPanel } from './LodgingUnitsPanel'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
-import { KIT_TABBAR } from '../../../kit/tokens'
 import { SeasonRollForwardPanel } from './SeasonRollForwardPanel'
 import { UnresolvedAliasQueue } from './UnresolvedAliasQueue'
 import { WeekendStatusPanel } from './WeekendStatusPanel'
@@ -69,14 +68,14 @@ export function LodgingSettingsTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      <nav className={KIT_TABBAR} aria-label="Lodging settings sections">
-        <div className={PAGE_TAB_BAR.row}>
+      <nav className={PAGE_TAB_BAR['sub-rule']} aria-label="Lodging settings sections">
+        <div className={PAGE_TAB_BAR['sub-well']}>
           {SECTIONS.map((entry) => {
             const isActive = entry.id === active
             return (
               <PageTab
                 key={entry.id}
-                look="pill"
+                look="sub"
                 to={`/manage/lodging/${entry.id}`}
                 active={isActive}
                 aria-current={isActive ? 'page' : undefined}

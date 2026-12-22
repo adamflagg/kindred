@@ -219,6 +219,8 @@ export const SESSION_CHIP_FIX: Readonly<Record<'ok' | 'amber' | 'stone', string>
 }
 /** Download CSV and Copy: the secondary button, the same on every page, always last on its row. */
 export const KIT_BTN_CSV = KIT_BTN2
+/** The same button on a WHITE surface (a dialog, a white card), in the band's green: white on white disappears. */
+export const KIT_BTN_CSV_ON_WHITE = `${BTN_SHAPE} ${KIT_BAND} ${KIT_BAND_BORDER} text-forest-700 dark:text-forest-300 hover:bg-forest-100 dark:hover:bg-forest-900`
 /** @deprecated The 38px tool button; Download CSV is the small one now. */
 export const KIT_BTN_TOOL = KIT_BTN_CSV
 

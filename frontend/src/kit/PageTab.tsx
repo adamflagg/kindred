@@ -5,19 +5,12 @@ import { Link, NavLink, type To } from 'react-router'
 import { KIT_TAB_ACTIVE, KIT_TAB_IDLE, KIT_TABBAR } from './tokens'
 
 /**
- * A page tab: a tab is a place, a route or a panel of the page. `pill` is the standard tab.
+ * A page tab: a tab is a place, a route or a panel of the page. `pill` is the standard tab,
+ * and `sub`, small in the grey well, is a row of tabs under it (owner, 2026-12-22).
  * The others are captured (C1) exactly as their call sites drew them and are not design choices yet (C2 merges them).
  */
 export type PageTabLook =
-  | 'pill'
-  | 'sub'
-  | 'raised'
-  | 'on-band'
-  | 'on-band-icon'
-  | 'fold'
-  | 'jump'
-  | 'tint-strip'
-  | 'tint-side'
+  'pill' | 'sub' | 'on-band' | 'on-band-icon' | 'fold' | 'jump' | 'tint-strip' | 'tint-side'
 
 interface DataAttrs {
   [key: `data-${string}`]: string | boolean | undefined
@@ -60,8 +53,6 @@ interface LookClasses {
 
 const SUB =
   'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200'
-const RAISED =
-  'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors sm:flex-none sm:px-3.5'
 const ON_BAND =
   'inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors'
 const ON_BAND_ICON =
@@ -81,10 +72,6 @@ const LOOK: Readonly<Record<PageTabLook, LookClasses>> = {
   sub: {
     on: `${SUB} bg-primary text-primary-foreground shadow-lodge-sm`,
     off: `${SUB} text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-muted/80`,
-  },
-  raised: {
-    on: `${RAISED} bg-card text-forest-800 dark:text-forest-200 shadow-sm`,
-    off: `${RAISED} text-muted-foreground hover:text-foreground`,
   },
   'on-band': {
     on: `${ON_BAND} bg-white text-forest-800 shadow-sm`,
@@ -116,7 +103,6 @@ const LOOK: Readonly<Record<PageTabLook, LookClasses>> = {
 const ICON_SIZE: Partial<Record<PageTabLook, string>> = {
   pill: 'h-4 w-4',
   sub: 'h-3.5 w-3.5',
-  raised: 'h-4 w-4',
   'on-band': 'h-4 w-4',
   'on-band-icon': 'h-4 w-4',
   'tint-strip': 'h-4 w-4',
@@ -128,7 +114,6 @@ export type PageTabBarLook =
   | 'rule-row'
   | 'sub-rule'
   | 'sub-well'
-  | 'raised-well'
   | 'on-band'
   | 'on-band-well'
   | 'fold'
@@ -144,9 +129,7 @@ export const PAGE_TAB_BAR: Readonly<Record<PageTabBarLook, string>> = {
   'rule-row': `${KIT_TABBAR} flex flex-wrap items-center gap-1`,
   'sub-rule': 'border-border/50 border-b py-2.5',
   'sub-well':
-    'bg-muted/50 dark:bg-muted/30 border-border/50 flex w-fit items-center gap-1 rounded-xl border p-1',
-  'raised-well':
-    'bg-muted/50 dark:bg-muted flex w-full flex-wrap gap-1.5 rounded-lg p-1.5 sm:w-fit',
+    'bg-muted/50 dark:bg-muted/30 border-border/50 flex w-fit flex-wrap items-center gap-1 rounded-xl border p-1',
   'on-band': 'flex flex-wrap gap-1',
   'on-band-well': 'flex items-center gap-2 rounded-xl bg-white/10 p-1',
   fold: '-mx-1.5 -my-1 flex flex-wrap items-stretch gap-1',
