@@ -45,6 +45,11 @@ export interface SlideInPanelProps {
   onClose: () => void
   /** See `FamilyDetailsPanelProps.backdropInteractive`. */
   backdropInteractive?: boolean
+  /**
+   * A visible scrim behind the panel whose click closes it (the lineage explorer's history panel).
+   * Default off: the layer stays invisible, exactly as before.
+   */
+  scrim?: boolean
   /** The panel's own test handle; the backdrop's is derived from it. */
   testId?: string
   backdropTestId?: string
@@ -61,6 +66,7 @@ export function SlideInPanel({
   requestClose = false,
   onClose,
   backdropInteractive = false,
+  scrim = false,
   testId = 'family-details-panel',
   backdropTestId = 'family-panel-backdrop',
   children,
@@ -93,6 +99,13 @@ export function SlideInPanel({
     setShownIdentity(identity)
     setIsClosing(false)
   }
+
+  // The scrim is a visible tint the click closes through; otherwise the layer is invisible.
+  const backdropClass = scrim
+    ? 'pointer-events-auto bg-[hsl(var(--shadow-color)/0.12)]'
+    : backdropInteractive
+      ? 'pointer-events-auto'
+      : 'pointer-events-none'
 
   const exiting = requestClose || isClosing
 
@@ -168,7 +181,7 @@ export function SlideInPanel({
       {/* Click-outside layer, as the summer board lays over the page. */}
       <div
         data-testid={backdropTestId}
-        className={`${backdropInteractive ? 'pointer-events-auto' : 'pointer-events-none'} fixed inset-0 z-[59]`}
+        className={`${backdropClass} fixed inset-0 z-[59]`}
         onClick={handleBackdropClick}
         aria-hidden="true"
       />

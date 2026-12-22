@@ -81,4 +81,54 @@ describe('Segmented', () => {
     await userEvent.click(off)
     expect(onChange).not.toHaveBeenCalled()
   })
+
+  describe('flagged', () => {
+    it('draws the second, amber count with its title', () => {
+      render(
+        <Segmented
+          label="Show"
+          value="a"
+          options={[
+            { value: 'a', label: 'All', count: 9, flagged: { count: 2, title: '2 to link' } },
+            { value: 'b', label: 'Other', count: 1 },
+          ]}
+          onChange={vi.fn()}
+        />
+      )
+      const flag = screen.getByTitle('2 to link')
+      expect(flag).toHaveTextContent('2')
+      expect(screen.getAllByTitle(/to link/)).toHaveLength(1)
+    })
+
+    it('draws nothing at 0', () => {
+      render(
+        <Segmented
+          label="Show"
+          value="a"
+          options={[{ value: 'a', label: 'All', flagged: { count: 0, title: 'none to link' } }]}
+          onChange={vi.fn()}
+        />
+      )
+      expect(screen.queryByTitle('none to link')).toBeNull()
+      expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument()
+    })
+
+    it('renders options without it exactly as before', () => {
+      // The markup this part drew before `flagged` existed, pinned as a literal.
+      const { container } = render(
+        <Segmented
+          label="Show"
+          value="a"
+          options={[
+            { value: 'a', label: 'All', count: 3 },
+            { value: 'b', label: 'Other' },
+          ]}
+          onChange={vi.fn()}
+        />
+      )
+      expect(container.innerHTML).toBe(
+        '<div role="group" aria-label="Show" class="border-border box-border inline-flex h-[26px] flex-none gap-0.5 rounded-[9px] border bg-[color-mix(in_oklab,var(--color-muted)_55%,transparent)] p-0.5 dark:bg-[color-mix(in_oklab,var(--color-muted)_35%,transparent)]"><button type="button" aria-pressed="true" class="inline-flex h-5 cursor-pointer items-center rounded-md px-2.5 text-xs leading-4 font-medium whitespace-nowrap bg-primary text-primary-foreground ">All <span class="ml-[3px] tabular-nums opacity-75">3</span></button><button type="button" aria-pressed="false" class="inline-flex h-5 cursor-pointer items-center rounded-md px-2.5 text-xs leading-4 font-medium whitespace-nowrap text-muted-foreground hover:text-foreground bg-transparent ">Other</button></div>'
+      )
+    })
+  })
 })

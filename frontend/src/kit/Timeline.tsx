@@ -210,3 +210,91 @@ export function TimelineGrid({
     </TimelineRail>
   )
 }
+
+export interface SeasonTimelineItem {
+  readonly id: string
+  readonly name: string
+  /** The small grey line after the name ("Jun 1, 3 weeks"). */
+  readonly detail: string
+  /** The flags under the name (kit chips). */
+  readonly chips: ReactNode
+  /** The right-hand badge ("Now", "To link"); a kit chip. */
+  readonly badge?: ReactNode
+  readonly tone: TimelineDotTone
+}
+
+export interface SeasonTimelineRow {
+  readonly season: number
+  readonly items: readonly SeasonTimelineItem[]
+}
+
+/**
+ * A session's years as a rail (design-language: Season timeline): one row per item, the year on its
+ * first item, the open item boxed, older seasons dimmed. A season with nothing reads "Not in <year>"
+ * on a dashed dot. Rows come in the order the page wants them (newest first).
+ */
+export function SeasonTimeline({
+  rows,
+  currentId,
+  onOpen,
+}: {
+  readonly rows: readonly SeasonTimelineRow[]
+  readonly currentId: string
+  readonly onOpen: (id: string) => void
+}) {
+  const newest = rows.reduce((max, r) => Math.max(max, r.season), 0)
+  return (
+    <TimelineRail line="gradient">
+      <div className={`grid items-start ${VARIANTS.full.grid}`}>
+        {rows.map((row) => {
+          const current = row.season === newest
+          const dim = current ? '' : 'opacity-75'
+          const yearClass = current ? VARIANTS.full.currentYear : VARIANTS.full.pastYear
+          if (row.items.length === 0) {
+            return (
+              <Fragment key={`gap-${row.season}`}>
+                <span className="border-muted-foreground/50 bg-card relative z-10 mt-1 box-border h-3 w-3 rounded-full border-2 border-dashed" />
+                <div className={`${yearClass} ${dim}`}>{row.season}</div>
+                <div className={`text-muted-foreground text-sm italic ${dim}`}>
+                  Not in {row.season}
+                </div>
+                <span />
+                <span />
+              </Fragment>
+            )
+          }
+          return row.items.map((item, i) => {
+            const open = item.id === currentId
+            return (
+              <Fragment key={item.id}>
+                <div className="mt-1">
+                  <TimelineDot tone={item.tone} dimmed={!current} />
+                </div>
+                <div className={`${yearClass} ${dim}`}>{i === 0 ? row.season : ''}</div>
+                <button
+                  type="button"
+                  aria-current={open ? 'true' : undefined}
+                  onClick={() => onOpen(item.id)}
+                  className={`hover:bg-forest-50 dark:hover:bg-forest-900/40 col-span-2 -ml-2 flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-lg px-2 py-1 text-left ${dim} ${
+                    open
+                      ? 'bg-forest-50 ring-forest-300 dark:bg-forest-900/40 dark:ring-forest-700 opacity-100 ring-[1.5px]'
+                      : ''
+                  }`}
+                >
+                  <span className={`text-foreground text-sm ${open ? 'font-bold' : 'font-medium'}`}>
+                    {item.name}{' '}
+                    <span className="text-muted-foreground text-xs font-normal">{item.detail}</span>
+                  </span>
+                  {item.chips !== null && item.chips !== undefined && (
+                    <span className="flex flex-wrap gap-1">{item.chips}</span>
+                  )}
+                </button>
+                <div className={`mt-1.5 ${dim}`}>{item.badge}</div>
+              </Fragment>
+            )
+          })
+        })}
+      </div>
+    </TimelineRail>
+  )
+}

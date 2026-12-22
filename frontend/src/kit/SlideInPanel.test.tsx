@@ -105,4 +105,29 @@ describe('SlideInPanel', () => {
     })
     expect(screen.getByRole('dialog').className).toContain('animate-slide-in-right')
   })
+
+  describe('scrim', () => {
+    it('draws a visible scrim whose click closes the panel', () => {
+      panel({ scrim: true })
+      const backdrop = screen.getByTestId('family-panel-backdrop')
+      expect(backdrop.className).toContain('pointer-events-auto')
+      expect(backdrop.className).toBe(
+        'pointer-events-auto bg-[hsl(var(--shadow-color)/0.12)] fixed inset-0 z-[59]'
+      )
+      fireEvent.click(backdrop)
+      expect(screen.getByRole('dialog').className).toContain('animate-slide-out-right')
+    })
+
+    it('leaves the markup unchanged without the prop', () => {
+      // The markup this panel drew before `scrim` existed, pinned as a literal.
+      const { container } = render(
+        <SlideInPanel identity="a" title="T" subtitle="S" ariaLabel="D" onClose={vi.fn()}>
+          <p>Body</p>
+        </SlideInPanel>
+      )
+      expect(container.innerHTML).toBe(
+        '<div data-testid="family-panel-backdrop" class="pointer-events-none fixed inset-0 z-[59]" aria-hidden="true"></div><div data-panel="family-details" data-testid="family-details-panel" role="dialog" aria-label="D" class="bg-card shadow-lodge-xl border-border fixed top-0 right-0 bottom-0 z-[60] flex w-[26rem] max-w-full flex-col border-l animate-slide-in-right"><div class="from-forest-700 via-forest-800 to-forest-900 flex flex-shrink-0 items-start gap-3 bg-gradient-to-br p-4 text-white"><div class="min-w-0 flex-1"><h2 class="truncate text-lg font-bold">T</h2><p class="text-forest-100 mt-0.5 text-xs">S</p></div><button type="button" aria-label="Close panel" class="-mr-1 rounded-lg p-1.5 transition-colors hover:bg-white/10"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x h-4 w-4" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div><div class="flex-1 overflow-y-auto"><p>Body</p></div></div>'
+      )
+    })
+  })
 })

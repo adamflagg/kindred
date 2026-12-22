@@ -1,10 +1,12 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   TimelineDot,
   TimelineGrid,
   TimelineRail,
+  SeasonTimeline,
   type TimelineDotTone,
   type TimelineRow,
 } from './Timeline'
@@ -159,5 +161,44 @@ describe('Timeline', () => {
       'rounded px-1 py-0.5 leading-none font-bold text-[10px] bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300'
     )
     expect(badge.getAttribute('title')).toBe('Waitlisted')
+  })
+})
+
+describe('SeasonTimeline', () => {
+  const rows = [
+    {
+      season: 2025,
+      items: [
+        {
+          id: 'a',
+          name: 'Session A',
+          detail: 'Jun 1, 3 weeks',
+          chips: <span>chip</span>,
+          badge: <span>Now</span>,
+          tone: 'current' as const,
+        },
+      ],
+    },
+    { season: 2024, items: [] },
+  ]
+
+  it('says "Not in 2024" for a season with nothing', () => {
+    render(<SeasonTimeline rows={rows} currentId="a" onOpen={vi.fn()} />)
+    expect(screen.getByText('Not in 2024')).toBeInTheDocument()
+  })
+
+  it('opens the item with its id when its name is clicked', async () => {
+    const onOpen = vi.fn()
+    render(<SeasonTimeline rows={rows} currentId="a" onOpen={onOpen} />)
+    await userEvent.click(screen.getByRole('button', { name: /Session A/ }))
+    expect(onOpen).toHaveBeenCalledWith('a')
+  })
+
+  it('marks the current item', () => {
+    render(<SeasonTimeline rows={rows} currentId="a" onOpen={vi.fn()} />)
+    expect(screen.getByRole('button', { name: /Session A/ })).toHaveAttribute(
+      'aria-current',
+      'true'
+    )
   })
 })
