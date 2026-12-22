@@ -15,6 +15,7 @@ vi.mock('../../hooks/useDrilldownAttendees', () => ({
 }))
 
 vi.mock('react-router', () => ({
+  useLocation: () => ({ search: '' }),
   Link: ({
     children,
     to,

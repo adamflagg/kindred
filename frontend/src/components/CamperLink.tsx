@@ -1,4 +1,5 @@
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { keepSeason } from '../utils/programUrls'
 import { ExternalLink } from 'lucide-react'
 import clsx from 'clsx'
 
@@ -31,6 +32,7 @@ export default function CamperLink({
   showUnresolved = false,
   className,
 }: CamperLinkProps) {
+  const { search } = useLocation()
   // Determine if we can create a valid link
   const hasValidId = personCmId != null && personCmId > 0
   const canLink = hasValidId && isConfirmed
@@ -44,7 +46,7 @@ export default function CamperLink({
   if (canLink) {
     return (
       <Link
-        to={`/camper/${personCmId}`}
+        to={keepSeason(`/camper/${personCmId}`, search)}
         target="_blank"
         rel="noopener noreferrer"
         className={clsx(

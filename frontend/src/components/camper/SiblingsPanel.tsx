@@ -3,7 +3,8 @@
  */
 import { InitialTile } from '../../kit/Avatar'
 import { Fragment } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { keepSeason } from '../../utils/programUrls'
 import { Users, Home, Calendar, ChevronRight } from 'lucide-react'
 import { getAvatarColor, getInitial } from '../../utils/avatarUtils'
 import { formatAge } from '../../utils/age'
@@ -35,6 +36,7 @@ export function SiblingsPanel({
   title = 'Siblings',
   viewingYear: viewingYearProp,
 }: SiblingsPanelProps) {
+  const { search } = useLocation()
   const globalYear = useYear()
   const viewingYear = viewingYearProp ?? globalYear
 
@@ -53,7 +55,7 @@ export function SiblingsPanel({
             {siblings.map((sibling) => (
               <Link
                 key={sibling.id}
-                to={`/camper/${sibling.cm_id}`}
+                to={keepSeason(`/camper/${sibling.cm_id}`, search)}
                 className="bg-muted/30 hover:bg-muted/50 hover:border-border group flex items-center gap-3 rounded-xl border border-transparent p-3 transition-all"
               >
                 {/* Sibling avatar */}

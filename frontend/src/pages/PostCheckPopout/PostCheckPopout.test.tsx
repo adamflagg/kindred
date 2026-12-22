@@ -144,12 +144,12 @@ vi.mock('../../lib/pocketbase', () => ({
   },
 }))
 
-const { seasons } = vi.hoisted(() => ({
+const { seasons } = vi.hoisted((): { seasons: { index: unknown } } => ({
   seasons: {
     index: {
       lineages: { byRef: new Map(), byKey: new Map(), yearsByCmId: new Map() },
       sessions: [],
-    } as unknown,
+    },
   },
 }))
 vi.mock('../../hooks/useSeasonIndex', () => ({

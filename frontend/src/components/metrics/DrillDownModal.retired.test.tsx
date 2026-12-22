@@ -23,6 +23,7 @@ vi.mock('../../utils/csvExport', async (importOriginal) => ({
   downloadCsv: (...args: unknown[]) => mockTriggerCsvDownload(...args) as unknown,
 }))
 vi.mock('react-router', () => ({
+  useLocation: () => ({ search: '' }),
   Link: ({ children, to, ...props }: { children: React.ReactNode; to: string }) => (
     <a href={to} {...props}>
       {children}

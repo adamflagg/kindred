@@ -267,7 +267,7 @@ export function resolveSession({
   if (isFlip) {
     const { session: last, chosen } = flipped
     const moved = chosen.year !== last.year || chosen.cm_id !== last.cm_id
-    const session = (moved && flipTo(chosen, target)) || flipTo(last, target, direct)
+    const session = (moved ? flipTo(chosen, target) : undefined) ?? flipTo(last, target, direct)
     return session ? { status: 'found', session } : nothing(chosen, target)
   }
 

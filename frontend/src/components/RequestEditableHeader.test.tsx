@@ -30,6 +30,7 @@ vi.mock('../lib/pocketbase', () => ({
 }))
 
 vi.mock('react-router', () => ({
+  useLocation: () => ({ search: '' }),
   Link: ({ children, ...p }: React.PropsWithChildren<Record<string, unknown>>) => (
     <a {...p}>{children}</a>
   ),

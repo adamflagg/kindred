@@ -42,6 +42,7 @@ vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u1' }, isLoading: false }),
 }))
 vi.mock('react-router', () => ({
+  useLocation: () => ({ search: '' }),
   Link: ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>) => (
     <a {...props}>{children}</a>
   ),

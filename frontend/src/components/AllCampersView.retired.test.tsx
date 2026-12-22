@@ -71,6 +71,10 @@ function camper(person_cm_id: number, session_cm_id: number, name: string): Camp
 let sessionsFixture: CampSessionsResponse[] = []
 let campersFixture: Camper[] = []
 
+// The session filter's lineage (hooks/useSessionFilter.ts) is not what is under test here.
+vi.mock('../hooks/useSeasonIndex', () => ({
+  useSeasonIndex: () => ({ index: 'loading', error: null, retry: vi.fn() }),
+}))
 vi.mock('../hooks/useCurrentYear', () => ({ useYear: () => 2025 }))
 vi.mock('../lib/pocketbase', () => ({
   pb: { collection: () => ({ getFullList: () => Promise.resolve(sessionsFixture) }) },

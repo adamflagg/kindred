@@ -21,6 +21,7 @@ vi.mock('../../hooks/useDrilldownAttendees', () => ({
 }))
 vi.mock('react-router', async (importActual) => ({
   ...(await importActual<typeof import('react-router')>()),
+  useLocation: () => ({ search: '' }),
   Link: ({ children, to, ...props }: { children: React.ReactNode; to: string }) => (
     <a href={to} {...props}>
       {children}

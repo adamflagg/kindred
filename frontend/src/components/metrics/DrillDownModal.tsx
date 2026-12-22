@@ -16,7 +16,8 @@
 
 import { formatCount } from '../../utils/numberFormat'
 import { Fragment, useState, useMemo, useEffect } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { keepSeason } from '../../utils/programUrls'
 import { X, ArrowUpDown } from 'lucide-react'
 import { SortIcon } from './SortIcon'
 import {
@@ -204,6 +205,7 @@ export function DrillDownModal({
   duration,
   onClose,
 }: DrillDownModalProps) {
+  const { search } = useLocation()
   // `??` never reached waitlistContext (startsWith returns a boolean), so the Waitlist page's grade
   // bars and gender rings opened the default columns (decision 43).
   const isWaitlistDrilldown =
@@ -579,7 +581,7 @@ export function DrillDownModal({
         title={`${attendee.preferred_name ?? attendee.first_name} ${attendee.last_name}`}
       >
         <Link
-          to={`/camper/${attendee.person_id}`}
+          to={keepSeason(`/camper/${attendee.person_id}`, search)}
           target="_blank"
           rel="noopener noreferrer"
           className="hover:text-forest-700 dark:hover:text-forest-400 transition-colors"

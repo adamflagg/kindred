@@ -41,8 +41,9 @@ function open(segment: string, year: number) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   )
+  const initialProps: { segment: string; year: number; listed?: boolean } = { segment, year }
   return renderHook(
-    (props: { segment: string; year: number; listed?: boolean }) =>
+    (props: typeof initialProps) =>
       useSessionForSeason({
         segment: props.segment,
         year: props.year,
@@ -51,7 +52,7 @@ function open(segment: string, year: number) {
       }),
     {
       wrapper,
-      initialProps: { segment, year } as { segment: string; year: number; listed?: boolean },
+      initialProps,
     }
   )
 }

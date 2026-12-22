@@ -15,7 +15,8 @@
  * this tab when that run finishes (`useJotformPull`).
  */
 import { lazy, Suspense } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useSearchParams, useLocation } from 'react-router'
+import { keepSeason } from '../../../utils/programUrls'
 
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useJotformForms, useJotformQueue } from '../../../hooks/useJotformAdmin'
@@ -41,6 +42,7 @@ const JotformQueue = lazy(() => import('./JotformQueue').then((m) => ({ default:
  * readily as a slug, so this tab needs no weekend list of its own.
  */
 function RequestsLink({ sessionCmId, needsAGuest }: { sessionCmId: number; needsAGuest: number }) {
+  const { search } = useLocation()
   const count =
     needsAGuest === 0
       ? 'No filings need a guest.'
@@ -49,7 +51,7 @@ function RequestsLink({ sessionCmId, needsAGuest }: { sessionCmId: number; needs
     <p data-testid="jotform-requests-link" className="text-muted-foreground text-sm">
       {`${count} `}
       <Link
-        to={`/weekend/${String(sessionCmId)}/requests`}
+        to={keepSeason(`/weekend/${String(sessionCmId)}/requests`, search)}
         className="text-primary font-semibold hover:underline"
       >
         Review filings on the weekend&apos;s Requests tab

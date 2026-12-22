@@ -12,7 +12,7 @@ import { seasonIndex, type SeasonIndexState } from '../../utils/sessionForSeason
 import { useSessionHierarchy } from './useSessionHierarchy'
 
 const season = vi.hoisted(() => ({ year: 2027 }))
-const read = vi.hoisted(() => ({ index: 'loading' as unknown }))
+const read = vi.hoisted((): { index: unknown } => ({ index: 'loading' }))
 
 const SESSIONS = [
   {

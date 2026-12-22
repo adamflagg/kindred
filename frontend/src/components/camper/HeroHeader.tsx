@@ -2,6 +2,7 @@
  * Hero header for camper detail page
  * Displays avatar, name, quick stats bar, and CampMinder link
  */
+import { useLocation } from 'react-router'
 import { InitialTile } from '../../kit/Avatar'
 import { RecordHero, RecordHeroFact, RecordHeroLine } from '../../kit/RecordHero'
 import { ExternalLink, MapPin, Calendar, Home, TreePine } from 'lucide-react'
@@ -15,6 +16,7 @@ import { formatAge } from '../../utils/age'
 import { formatGenderFull } from '../../utils/genderUtils'
 import { formatGradeName } from '../../utils/gradeUtils'
 import { earliestSessionStart, getDisplayAgeForYear } from '../../utils/displayAge'
+import { keepSeason } from '../../utils/programUrls'
 import { sessionNameToUrl } from '../../utils/sessionUtils'
 import { journeyCountLabel } from '../../utils/journeyCountLabel'
 import { isQuestSessionType } from '../../utils/sessionTypePredicates'
@@ -54,6 +56,7 @@ export function HeroHeader({
   isAdultProgram,
   retiredAt,
 }: HeroHeaderProps) {
+  const { search } = useLocation()
   const countLabel = journeyCountLabel(journeyCounts)
   // Quest option A (owner ruling 2026-09-23): only used by the
   // single-enrollment cabin/trip chip below (the multi-enrollment branch
@@ -62,7 +65,7 @@ export function HeroHeader({
   const gradeLabel = formatGradeName(camper.grade_name, 'long')
   return (
     <RecordHero
-      back={{ to: '/campers', label: 'Back to All Campers' }}
+      back={{ to: keepSeason('/campers', search), label: 'Back to All Campers' }}
       avatar={
         <InitialTile size="hero" toneClass={getAvatarColor(camper.gender)}>
           {getInitial(camper.first_name ?? '')}
@@ -113,7 +116,10 @@ export function HeroHeader({
                     <RecordHeroFact
                       key={ec.id}
                       {...(isQuest ? {} : { icon: Home })}
-                      to={`/summer/session/${sessionNameToUrl(ec.expand?.session?.name ?? '')}/board`}
+                      to={keepSeason(
+                        `/summer/session/${sessionNameToUrl(ec.expand?.session?.name ?? '')}/board`,
+                        search
+                      )}
                     >
                       {isQuest
                         ? `Quest · ${ec.expand?.assigned_bunk?.name}`
@@ -124,7 +130,10 @@ export function HeroHeader({
             : camper.expand?.assigned_bunk && (
                 <RecordHeroFact
                   {...(isSingleQuest ? {} : { icon: Home })}
-                  to={`/summer/session/${sessionNameToUrl(camper.expand.session?.name ?? '')}/board`}
+                  to={keepSeason(
+                    `/summer/session/${sessionNameToUrl(camper.expand.session?.name ?? '')}/board`,
+                    search
+                  )}
                 >
                   {isSingleQuest
                     ? `Quest · ${camper.expand.assigned_bunk.name}`
