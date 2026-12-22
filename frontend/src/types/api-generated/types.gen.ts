@@ -5656,21 +5656,125 @@ export type FlagOut = {
 }
 
 /**
- * ForecastPriorTotals
+ * ForecastLengthRow
+ *
+ * Every camp session of one length, whatever its lineage.
  */
-export type ForecastPriorTotals = {
+export type ForecastLengthRow = {
+  /**
+   * Length
+   *
+   * None on the total
+   */
+  length: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | 'unknown' | null
+  /**
+   * Sessions
+   *
+   * This year's sessions of this length, largest first
+   */
+  sessions: Array<LengthSession>
+  /**
+   * Prior Sessions
+   */
+  prior_sessions: Array<LengthSession>
+  /**
+   * Two Year Sessions
+   */
+  two_year_sessions: Array<LengthSession>
+  /**
+   * Enrolled
+   */
+  enrolled: number
   /**
    * Prior Year Count
    *
-   * Last year's whole-scope total for this section
+   * None when last year ran no session of this length
+   */
+  prior_year_count?: number | null
+  /**
+   * Participants Vs Prior Year
+   *
+   * None when either season ran none
+   */
+  participants_vs_prior_year?: number | null
+  /**
+   * Two Year Prior Count
+   */
+  two_year_prior_count?: number | null
+  /**
+   * Participant Goal
+   *
+   * The sessions' goals added up; None when any has none
+   */
+  participant_goal?: number | null
+  /**
+   * Pct Of Goal
+   */
+  pct_of_goal?: number | null
+  /**
+   * Beds
+   *
+   * Availability's beds added up; None when any session has none planned
+   */
+  beds?: number | null
+  /**
+   * Prior Beds
+   */
+  prior_beds?: number | null
+  /**
+   * By Session
+   *
+   * When last year ran none of this length: each session's own comparison instead
+   */
+  by_session?: Array<LengthOwnComparison> | null
+}
+
+/**
+ * ForecastLengthTable
+ */
+export type ForecastLengthTable = {
+  /**
+   * Rows
+   *
+   * Shortest first: every length any of the three seasons ran
+   */
+  rows: Array<ForecastLengthRow>
+  /**
+   * The camp section's own totals
+   */
+  total: ForecastLengthRow
+}
+
+/**
+ * ForecastOutsideRow
+ *
+ * What a section's prior totals count beyond its session rows, so the rows shown add up to them.
+ */
+export type ForecastOutsideRow = {
+  /**
+   * Kind
+   *
+   * not_offered: sessions that year that nothing this year continues; repeats: the places of campers who held two sessions a split or a merge links, whom the session's row counts once
+   */
+  kind: 'not_offered' | 'repeats'
+  /**
+   * Prior Year Count
    */
   prior_year_count?: number | null
   /**
    * Two Year Prior Count
-   *
-   * Two years ago's whole-scope total for this section
    */
   two_year_prior_count?: number | null
+  /**
+   * Prior Parts
+   *
+   * not_offered: the sessions by name
+   */
+  prior_parts?: Array<TodayPriorPart> | null
+  /**
+   * Two Year Parts
+   */
+  two_year_parts?: Array<TodayPriorPart> | null
 }
 
 /**
@@ -5722,13 +5826,29 @@ export type ForecastResponse = {
    */
   prior_day_offset?: number | null
   /**
-   * Section Priors
+   * Section Totals
    *
-   * Prior whole-scope totals by section: camp (main/embedded/ag), quest, teen (scit/tli)
+   * Totals by section: camp (main/embedded/ag), quest, teen (scit/tli). Each session, goal and price counts once; the prior years are the section's whole scope that year
    */
-  section_priors?: {
-    [key: string]: ForecastPriorTotals
+  section_totals?: {
+    [key: string]: SessionForecast
   }
+  /**
+   * Outside Rows
+   *
+   * By section: what the prior totals count beyond the rows; absent when nothing
+   */
+  outside_rows?: {
+    [key: string]: Array<ForecastOutsideRow>
+  }
+  /**
+   * At Camp by program length. None with a session or a length picked, and in a scope with no camp sessions
+   */
+  lengths?: ForecastLengthTable | null
+  /**
+   * Set with a length picked, unless a season has no day
+   */
+  picked_length?: PickedLength | null
 }
 
 /**
@@ -10693,6 +10813,64 @@ export type LeftToTickOut = {
 }
 
 /**
+ * LengthOwnComparison
+ *
+ * A session's own comparison, for a length last year ran none of.
+ */
+export type LengthOwnComparison = {
+  /**
+   * Session Name
+   */
+  session_name: string
+  /**
+   * Enrolled
+   *
+   * This year's figure: a split's parts together, each camper once
+   */
+  enrolled: number
+  /**
+   * Prior Year Count
+   *
+   * As on the session's row; None when nothing matches
+   */
+  prior_year_count?: number | null
+  /**
+   * Prior Sessions
+   *
+   * The last-year sessions that figure counts
+   */
+  prior_sessions: Array<string>
+  /**
+   * Prior Beds
+   *
+   * Their beds; None when any of them has none planned
+   */
+  prior_beds?: number | null
+  /**
+   * Split With
+   *
+   * As on the session's row
+   */
+  split_with?: Array<string> | null
+}
+
+/**
+ * LengthSession
+ *
+ * One session counted in a length, its all-gender cabins with it.
+ */
+export type LengthSession = {
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Count
+   */
+  count: number
+}
+
+/**
  * LeverEffectOut
  */
 export type LeverEffectOut = {
@@ -13367,6 +13545,16 @@ export type PhaseRunResponse = {
    * Error message if execution failed
    */
   error?: string | null
+}
+
+/**
+ * PickedLength
+ *
+ * With a length picked: the sessions each earlier season's total counts, as Today names them.
+ */
+export type PickedLength = {
+  prior: TodayLengthComparison
+  two_year: TodayLengthComparison
 }
 
 /**
@@ -18921,15 +19109,27 @@ export type SessionForecast = {
   /**
    * Session Type
    *
-   * main, embedded, ag
+   * main, embedded, ag, quest, scit, tli, or total
    */
   session_type: string
   /**
+   * Parent Cm Id
+   *
+   * Set on an all-gender cabin: the session row that already counts it (enrolled, waitlist, prior years, goal and revenue). None on every row that counts on its own
+   */
+  parent_cm_id?: number | null
+  /**
    * Participant Goal
    *
-   * Target enrollment from budget config
+   * Target enrollment from the budget config. A session's adds its all-gender cabins'; None when any of them has none (`goal_missing`), never a partial total
    */
   participant_goal?: number | null
+  /**
+   * Goal Missing
+   *
+   * When some of a session's parts have a goal and some do not: the ones with none, which is why `participant_goal` is None
+   */
+  goal_missing?: Array<string> | null
   /**
    * Price
    *
@@ -18957,15 +19157,51 @@ export type SessionForecast = {
   /**
    * Prior Year Count
    *
-   * Same session name, year-1
+   * Last year's figure for the session, the one Today shows (`season_pairing.py`): its lineage match with its all-gender cabins, plus the embedded sessions with no match this year that it contains. None when nothing matches, with a length picked, and on a split's rows that do not carry its comparison
    */
   prior_year_count?: number | null
   /**
    * Two Year Prior Count
    *
-   * Same session name, year-2
+   * The same figure two years ago
    */
   two_year_prior_count?: number | null
+  /**
+   * Prior Parts
+   *
+   * What `prior_year_count` adds up, when that is more than one session; the matched ones first
+   */
+  prior_parts?: Array<TodayPriorPart> | null
+  /**
+   * Two Year Parts
+   *
+   * The same for `two_year_prior_count`
+   */
+  two_year_parts?: Array<TodayPriorPart> | null
+  /**
+   * Prior Cabins Not Offered
+   *
+   * Last year's campers in the session's all-gender cabins that no cabin row this year shows, counted in `prior_year_count`
+   */
+  prior_cabins_not_offered?: number | null
+  /**
+   * Compared Enrolled
+   *
+   * On the row that carries a split's comparison: this year's campers in all its parts, each once, the figure `prior_year_count` compares with. None elsewhere, where `enrolled` compares
+   */
+  compared_enrolled?: number | null
+  /**
+   * Split With
+   *
+   * For a part of a split: on the row that carries the comparison, the other parts' names; on the others, that row's name
+   */
+  split_with?: Array<string> | null
+  /**
+   * Two Year Split With
+   *
+   * The same for `two_year_prior_count`
+   */
+  two_year_split_with?: Array<string> | null
   /**
    * Participants Vs Budget
    *
@@ -18975,7 +19211,7 @@ export type SessionForecast = {
   /**
    * Participants Vs Prior Year
    *
-   * enrolled - prior_year_count
+   * enrolled (or compared_enrolled) - prior_year_count
    */
   participants_vs_prior_year?: number | null
   /**

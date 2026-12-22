@@ -261,7 +261,7 @@ async def test_teen_rows_carry_prior_by_type(service, repo):
     assert by_type["scit"].participants_vs_prior_year == 3 - 6
     assert by_type["tli"].prior_year_count == 5
     assert by_type["scit"].two_year_prior_count is None
-    assert result.section_priors["teen"].prior_year_count == 11
+    assert result.section_totals["teen"].prior_year_count == 11
 
 
 @pytest.mark.asyncio

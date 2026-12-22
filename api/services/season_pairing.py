@@ -1,0 +1,509 @@
+"""What a session this year compares with in an earlier season: the one rule Analytics Today and Forecast share.
+
+A session's figure in an earlier season (``prior_figure_for_session``) is:
+
+- its match by session lineage (``match_prior_sessions``: a kept id, or a row in the lineage table for a renamed one;
+  ``docs/reference/session-lineages.md``), with its all-gender cabins. Teen programs (SCIT, TLI) match by program;
+- plus ruling #15's "embedded add": an embedded session of that season with no match this year is added to the main
+  session whose dates contain it (``fold_embedded_sessions``), with its own cabins. The figure carries its breakdown
+  (``prior_breakdown``, #50).
+
+A split (several sessions this year continue one) compares as one program on one part's row
+(``pair_split_sessions``), and a camper in two sessions a split or a merge links counts once on that row
+(``campers_once_per_row``). ``pair_season`` and ``read_season`` put these together for one earlier season: Today reads
+last season with them, Forecast the last two. Velocity's pace card reuses ``fold_embedded_sessions`` when asked (#97).
+
+With a session length instead (``compare_length``, and Forecast's length table), every session of that length counts
+under its own length, whatever its lineage: nothing is matched and nothing is added to another session.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from typing import Any, Literal
+
+from api.schemas.today import TodayLengthComparison, TodayPriorPart
+from api.services.reconstruction import get_enrollment_date, people_once
+from api.utils.retired import is_retired
+from api.utils.session_metrics import (
+    DISPLAY_SESSION_TYPES,
+    SUMMER_TEEN_TYPES,
+    SessionPick,
+    get_person_from_expand,
+    get_session_from_expand,
+    lineage_row_map,
+    match_lineage_in_year,
+    resolve_cohort_session_ids,
+)
+from bunking.session_lineage import SessionLineages
+
+# The breakdown line that takes off campers who held more than one of the sessions it lists
+REPEATS_NAME = "in more than one"
+
+# A prior count's gender key: the two cabin genders, or "" for anyone else.
+_GENDERS = {"F": "F", "M": "M"}
+
+
+def is_row_session(session: Any) -> bool:
+    """A session that is its own Session fill row: summer, not an AG cabin, not a teen program."""
+    stype = getattr(session, "session_type", "")
+    return stype in DISPLAY_SESSION_TYPES and stype != "ag" and stype not in SUMMER_TEEN_TYPES
+
+
+def match_prior_sessions(
+    current: Mapping[int, Any],
+    prior_all: Mapping[int, Any],
+    lineages: SessionLineages,
+    year: int,
+    prior_year: int | None = None,
+) -> dict[int, tuple[int, ...]]:
+    """This year's (``year``'s) row sessions → their sessions last year (ruling #15), by session lineage.
+    ``prior_year`` reads another earlier season the same way (Forecast's "2yr Prior").
+
+    ``match_lineage_in_year`` decides each match: usually one session, several when last year's ran as parts of
+    one program (their figures add up). A row with nothing last year is absent. AG cabins ride with their
+    parent and teens match by program, so neither is listed here.
+
+    A last-year session sits on ONE row only, so it can never count twice in the fill total. When several
+    rows this year match it (parts of one program), it goes to the row that kept its id, else to the row with
+    the lowest id; the other rows drop it, and a row left with nothing is absent (``pair_split_sessions``
+    then compares it with the row that has it).
+    """
+    matched: dict[int, tuple[int, ...]] = {}
+    for sid, session in sorted(current.items()):
+        if not is_row_session(session):
+            continue
+        prior_ids = match_lineage_in_year(
+            prior_all,
+            SessionPick(year=year, cm_id=int(sid), lineages=lineages),
+            year - 1 if prior_year is None else prior_year,
+        )
+        if prior_ids:
+            matched[int(sid)] = tuple(sorted(prior_ids))
+
+    owner: dict[int, int] = {}
+    for sid, ids in matched.items():
+        for prior_sid in ids:
+            if prior_sid not in owner or sid == prior_sid:
+                owner[prior_sid] = sid  # rows come in ascending id: the first claim is the lowest, a kept id wins
+    one_row: dict[int, tuple[int, ...]] = {}
+    for sid, ids in matched.items():
+        kept = tuple(p for p in ids if owner[p] == sid)
+        if kept:
+            one_row[sid] = kept
+    return one_row
+
+
+def pair_split_sessions(
+    current: Mapping[int, Any],
+    shown: set[int],
+    matched: Mapping[int, tuple[int, ...]],
+    lineages: SessionLineages,
+    year: int,
+) -> tuple[dict[int, tuple[int, ...]], dict[int, tuple[int, ...]]]:
+    """``matched`` with each split on one row, and those rows: the row's session → all the split's parts.
+
+    The parts are the sessions ``lineage_row_map`` puts on one row, as Velocity, Cancellations and Waitlist read them,
+    whatever the page's filters hide: half a session is never compared with the whole of last year's. The comparison
+    sits on that map's row, or on the lowest id in view (``shown``) when that one is hidden. A split with no part in
+    view, or nothing last year, is left alone, and so are parts that each have a match of their own (both ids kept
+    from last year): those compare one by one and none reads as new.
+    """
+    rows = {int(sid): s for sid, s in current.items() if is_row_session(s)}
+    parts_of: dict[int, list[int]] = {}
+    for sid, row in lineage_row_map(rows, lineages, year).items():
+        parts_of.setdefault(row, [row]).append(sid)
+
+    paired = dict(matched)
+    splits: dict[int, tuple[int, ...]] = {}
+    for row, parts in parts_of.items():
+        prior_ids = tuple(sorted(p for sid in parts for p in matched.get(sid, ())))
+        in_view = shown.intersection(parts)
+        if not prior_ids or not in_view or all(sid in matched for sid in parts):
+            continue
+        for sid in parts:
+            paired.pop(sid, None)
+        lead = row if row in in_view else min(in_view)
+        paired[lead] = prior_ids
+        splits[lead] = tuple(sorted(parts))
+    return paired, splits
+
+
+def split_partners(splits: Mapping[int, Sequence[int]], sid: int, sessions: Mapping[int, Any]) -> list[str] | None:
+    """The names a part of a split shows: the other parts on the row that carries the comparison (``splits``' key), and
+    that row's own on the rest. None for any other session."""
+    for lead, parts in splits.items():
+        if sid in parts:
+            others = [p for p in parts if p != lead] if sid == lead else [lead]
+            return [str(getattr(sessions.get(p), "name", "") or "") for p in others]
+    return None
+
+
+def matched_prior_ids(matched: Mapping[int, Sequence[int]]) -> set[int]:
+    """Every prior-year session some row matched."""
+    return {prior_sid for prior_ids in matched.values() for prior_sid in prior_ids}
+
+
+def folded_into(prior_ids: Sequence[int], folds: Mapping[int, list[int]]) -> list[int]:
+    return [sid for host in prior_ids for sid in folds.get(host, [])]
+
+
+def ag_children(sessions: Mapping[int, Any], parent_cm_id: int) -> list[int]:
+    return [
+        int(sid)
+        for sid, s in sessions.items()
+        if getattr(s, "session_type", "") == "ag" and as_int(getattr(s, "parent_id", None)) == parent_cm_id
+    ]
+
+
+def as_int(value: Any) -> int | None:
+    try:
+        return int(value) if value not in (None, "") else None
+    except TypeError, ValueError:
+        return None
+
+
+def _count(counts: Mapping[tuple[int, str], int], sid: int, gender: str | None = None) -> int:
+    if gender is not None:
+        return counts.get((sid, gender), 0)
+    return sum(n for (s, _g), n in counts.items() if s == sid)
+
+
+def _session_day(session: Any, field: str) -> date | None:
+    raw = str(getattr(session, field, "") or "").split("T")[0].split(" ")[0]
+    try:
+        return date.fromisoformat(raw) if raw else None
+    except ValueError:
+        return None
+
+
+def fold_embedded_sessions(prior_sessions: Mapping[int, Any], matched_prior_ids: set[int]) -> dict[int, list[int]]:
+    """Ruling #15's embedded add: prior main session → the unmatched prior embedded sessions it contains.
+
+    An embedded session folds when nothing this year matched it and a main session's dates contain it: its
+    start and end fall within the main's, a shared start or end included. Pure dates, read each time. When
+    more than one main contains it, the shortest one does (the tightest fit). Each host's list is in date
+    order. A session missing a date never folds.
+    """
+    mains: list[tuple[int, date, date]] = []
+    for sid, session in prior_sessions.items():
+        start, end = _session_day(session, "start_date"), _session_day(session, "end_date")
+        if getattr(session, "session_type", "") == "main" and start is not None and end is not None:
+            mains.append((int(sid), start, end))
+
+    folds: dict[int, list[tuple[date, int]]] = {}
+    for sid, session in prior_sessions.items():
+        if getattr(session, "session_type", "") != "embedded" or int(sid) in matched_prior_ids:
+            continue
+        start, end = _session_day(session, "start_date"), _session_day(session, "end_date")
+        if start is None or end is None:
+            continue
+        hosts = [(m_end - m_start, m_sid) for m_sid, m_start, m_end in mains if m_start <= start and end <= m_end]
+        if hosts:
+            folds.setdefault(min(hosts)[1], []).append((start, int(sid)))
+    return {host: [sid for _start, sid in sorted(items)] for host, items in folds.items()}
+
+
+def own_figure(
+    cm_id: int,
+    prior_sessions: Mapping[int, Any],
+    prior_counts: Mapping[tuple[int, str], int],
+    part: Literal["F", "M", "AG"] | None,
+) -> int:
+    """One prior session's figure: its own campers (of one gender for a part) and, with no part, its AG cabins."""
+    ag = ag_children(prior_sessions, cm_id)
+    if part == "AG":
+        return sum(_count(prior_counts, a) for a in ag)
+    if part is not None:
+        return _count(prior_counts, cm_id, part)
+    return _count(prior_counts, cm_id) + sum(_count(prior_counts, a) for a in ag)
+
+
+def prior_figure_for_session(
+    prior_cm_ids: Sequence[int],
+    prior_sessions: Mapping[int, Any],
+    prior_counts: Mapping[tuple[int, str], int],
+    part: Literal["F", "M", "AG"] | None = None,
+    folded: Sequence[int] = (),
+) -> int | None:
+    """Last year's figure for one row (ruling #15): its matched sessions' own enrolled plus their AG cabins
+    (several when last year's ran in parts), plus the embedded sessions folded into them
+    (``fold_embedded_sessions``), each with its own AG cabins.
+
+    None when the row has no match last year. ``part`` reads one cabin group: "F" or "M" the
+    campers of that gender, "AG" the all-gender cabins, in each matched session and each folded one.
+    """
+    if not prior_cm_ids:
+        return None
+    return sum(own_figure(sid, prior_sessions, prior_counts, part) for sid in (*prior_cm_ids, *folded))
+
+
+def prior_breakdown(
+    prior_cm_ids: Sequence[int],
+    folded: Sequence[int],
+    prior_sessions: Mapping[int, Any],
+    prior_counts: Mapping[tuple[int, str], int],
+    part: Literal["F", "M", "AG"] | None = None,
+    figure: int | None = None,
+) -> list[TodayPriorPart] | None:
+    """A figure's breakdown for its tooltip (#50): each matched session first, then each folded session
+    that adds to it. None when the figure is one session's alone (one match, nothing folded adds anything),
+    so it reads as a plain one. When ``figure`` counts each camper once and some held more than one of these
+    sessions, a last line takes the repeats off, so the parts add up to it."""
+    if not prior_cm_ids:
+        return None
+    own = [(sid, own_figure(sid, prior_sessions, prior_counts, part)) for sid in prior_cm_ids]
+    added = [(sid, n) for sid in folded if (n := own_figure(sid, prior_sessions, prior_counts, part)) > 0]
+    if len(own) + len(added) < 2:
+        return None
+
+    def name(sid: int) -> str:
+        return str(getattr(prior_sessions.get(sid), "name", "") or "")
+
+    parts = [
+        *(TodayPriorPart(name=name(sid), prior=n, folded=False) for sid, n in own),
+        *(TodayPriorPart(name=name(sid), prior=n, folded=True) for sid, n in added),
+    ]
+    repeats = 0 if figure is None else sum(p.prior for p in parts) - figure
+    if repeats > 0:
+        parts.append(TodayPriorPart(name=REPEATS_NAME, prior=-repeats, folded=False))
+    return parts
+
+
+def with_ag(prior_sessions: Mapping[int, Any], ids: Iterable[int]) -> set[int]:
+    out: set[int] = set()
+    for sid in ids:
+        out.add(sid)
+        out.update(ag_children(prior_sessions, sid))
+    return out
+
+
+def count_campers_once(attendees: Iterable[Any], session_ids: set[int]) -> int:
+    """The campers enrolled in any of ``session_ids``, each counted once (#51's headline, a split's parts)."""
+    people: set[int] = set()
+    for att in attendees:
+        session = get_session_from_expand(att)
+        sid = as_int(getattr(session, "cm_id", None)) if session is not None else None
+        if sid is None:
+            sid = as_int(getattr(att, "session_cm_id", None))
+        pid = as_int(getattr(att, "person_id", None))
+        if sid in session_ids and pid is not None:
+            people.add(pid)
+    return len(people)
+
+
+def campers_once_per_row(attendees: Iterable[Any], row_of: Mapping[int, int]) -> list[Any]:
+    """``attendees`` with one record per camper on each split's or merge's last-year sessions (``row_of``: session →
+    the row's first one), as Velocity counts a program (``people_once``). Records on any other session are untouched."""
+    linked: list[Any] = []
+    rest: list[Any] = []
+    for att in attendees:
+        sid = as_int(getattr(get_session_from_expand(att), "cm_id", None))
+        (linked if sid in row_of else rest).append(att)
+    return rest + people_once(linked, dict(row_of))
+
+
+def _camper_on_row(att: Any, row_of: Mapping[int, int]) -> tuple[Any, int | None]:
+    """(camper, the split's or merge's row their record sits on); None for a record on any other session."""
+    sid = as_int(getattr(get_session_from_expand(att), "cm_id", None))
+    return getattr(att, "person_id", None), None if sid is None else row_of.get(sid)
+
+
+def placed_that_day(once: Iterable[Any], each_session: Iterable[Any], row_of: Mapping[int, int]) -> list[Any]:
+    """``once`` with each linked row's camper in a session they held that day (``each_session``), so a later move to
+    another half does not put them in another cabin group. Someone between two sessions that day stays as they are."""
+    held: dict[tuple[Any, int | None], list[Any]] = {}
+    for att in each_session:
+        held.setdefault(_camper_on_row(att, row_of), []).append(att)
+
+    def place(att: Any) -> Any:
+        key = _camper_on_row(att, row_of)
+        records = held.get(key, []) if key[1] is not None else []
+        now = get_session_from_expand(att)
+        if not records or any(get_session_from_expand(r).cm_id == now.cm_id for r in records):
+            return att
+        return min(records, key=lambda r: get_enrollment_date(r) or "")
+
+    return [place(att) for att in once]
+
+
+def counted_by_itself(each_session: Sequence[Any], once: Sequence[Any], row_of: Mapping[int, int]) -> list[Any]:
+    """The records each last-year session counts by itself, for a row's breakdown: ``each_session``, plus anyone
+    ``once`` counts on a row though they were in none of its sessions that day (moving from one to another)."""
+    held = {_camper_on_row(att, row_of) for att in each_session}
+    new = [att for att in once if (key := _camper_on_row(att, row_of))[1] is not None and key not in held]
+    return [*each_session, *new]
+
+
+def sessions_that_ran(
+    sessions: Mapping[int, Any], scope: set[int], counts: Mapping[tuple[int, str], int]
+) -> dict[int, int]:
+    """The sessions of ``scope`` a season ran, each with its campers, all-gender cabins in their session.
+
+    An embedded session has a parent too, but is a session of its own. One CampMinder no longer returns, with nobody in
+    it, did not run."""
+    figures = {
+        sid: own_figure(sid, sessions, counts, None)
+        for sid in sorted(scope)
+        if getattr(sessions[sid], "session_type", "") != "ag"
+        or as_int(getattr(sessions[sid], "parent_id", None)) not in scope
+    }
+    return {sid: n for sid, n in figures.items() if n or not is_retired(sessions[sid])}
+
+
+def compare_length(
+    *,
+    year: int,
+    duration: str,
+    current_sessions: Mapping[int, Any],
+    current_scope: set[int],
+    current_enrolled: int,
+    prior_sessions: Mapping[int, Any],
+    prior_scope: set[int],
+    prior_enrolled: Iterable[Any],
+    prior_year: int | None = None,
+) -> TodayLengthComparison:
+    """The comparison with a session length picked: the scopes are each season's sessions of that length.
+
+    ``prior_enrolled`` are last year's records at the same registration day. A camper in two of the sessions counts in
+    each, as the rows count this year's (``current_enrolled``, their total). With no such session in either season there
+    is nothing to compare.
+    """
+    ran = sessions_that_ran(prior_sessions, prior_scope, count_prior_by_session(prior_enrolled))
+    if not current_enrolled and not sessions_that_ran(current_sessions, current_scope, {}):
+        return TodayLengthComparison(duration=duration, prior=None, counted=[], missing_year=year)
+    if not ran:
+        return TodayLengthComparison(
+            duration=duration, prior=None, counted=[], missing_year=year - 1 if prior_year is None else prior_year
+        )
+    counted = [
+        TodayPriorPart(name=str(getattr(prior_sessions[sid], "name", "") or ""), prior=n, folded=False)
+        for sid, n in ran.items()
+    ]
+    counted.sort(key=lambda part: (-part.prior, part.name))
+    prior = sum(part.prior for part in counted)
+    return TodayLengthComparison(duration=duration, prior=prior, counted=counted, missing_year=None)
+
+
+def prior_figure_for_program(
+    teen_type: str,
+    prior_sessions: Mapping[int, Any],
+    prior_counts: Mapping[tuple[int, str], int],
+) -> int | None:
+    """Last year's figure for a teen program (SCIT, TLI), matched by program: every summer session of
+    that type last year. None when last year ran none."""
+    ids = resolve_cohort_session_ids(dict(prior_sessions), [teen_type])
+    if not ids:
+        return None
+    return sum(_count(prior_counts, sid) for sid in ids)
+
+
+def count_prior_by_session(attendees: Iterable[Any]) -> dict[tuple[int, str], int]:
+    """Enrolled camper-sessions by (session CampMinder id, gender): "F", "M", or "" for anyone else."""
+    counts: dict[tuple[int, str], int] = {}
+    for att in attendees:
+        session = get_session_from_expand(att)
+        sid = as_int(getattr(session, "cm_id", None)) if session is not None else None
+        if sid is None:
+            sid = as_int(getattr(att, "session_cm_id", None))
+        if sid is None:
+            continue
+        person = get_person_from_expand(att)
+        gender = _GENDERS.get(str(getattr(person, "gender", "") or "").upper(), "") if person is not None else ""
+        key = (sid, gender)
+        counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+@dataclass(frozen=True)
+class Split:
+    """A split on the row that carries its comparison: its sessions this year, and their campers, each once."""
+
+    parts: tuple[int, ...]
+    enrolled: int
+    part_hidden: bool = False
+    """A page filter hides one of the parts."""
+
+
+@dataclass(frozen=True)
+class SeasonPairing:
+    """What each of this year's rows compares with in one earlier season."""
+
+    matched: dict[int, tuple[int, ...]]
+    """A row's session → its sessions that season; a split's are on one of its rows."""
+    splits: dict[int, tuple[int, ...]]
+    """The row that carries a split's comparison → every part of the split this year."""
+    folds: dict[int, list[int]]
+    """A main session of that season → the embedded sessions added to it."""
+
+    @property
+    def counted_once(self) -> set[int]:
+        """The rows that count a camper once across several sessions: a split's or a merge's."""
+        return set(self.splits) | {sid for sid, ids in self.matched.items() if len(ids) > 1}
+
+    @property
+    def lead_of(self) -> dict[int, int]:
+        """Each part of a split → the row that carries its comparison."""
+        return {sid: lead for lead, parts in self.splits.items() for sid in parts}
+
+    def folded(self, row: int) -> list[int]:
+        return folded_into(self.matched.get(row, ()), self.folds)
+
+
+def pair_season(
+    current: Mapping[int, Any],
+    shown: set[int],
+    prior_sessions: Mapping[int, Any],
+    lineages: SessionLineages,
+    year: int,
+    prior_year: int,
+) -> SeasonPairing:
+    """Pair ``year``'s rows with ``prior_year``'s sessions. Both session maps are the WHOLE season, whatever the page's
+    filters show (``shown``): an embedded session whose match is out of view still has one, so it is not added elsewhere.
+    """
+    matched, splits = pair_split_sessions(
+        current,
+        shown,
+        match_prior_sessions(current, prior_sessions, lineages, year, prior_year),
+        lineages,
+        year,
+    )
+    return SeasonPairing(matched, splits, fold_embedded_sessions(prior_sessions, matched_prior_ids(matched)))
+
+
+@dataclass(frozen=True)
+class SeasonCampers:
+    """One earlier season's records, as its rows and its sessions count them."""
+
+    linked_once: list[Any]
+    """Every record of any day, with one per camper on each split's or merge's sessions."""
+    enrolled: list[Any]
+    """``linked_once`` on the day read: what a row's figure counts."""
+    each_session: list[Any]
+    """The records on the day read as they stand: what a length, and a season's total, count."""
+    by_itself: list[Any]
+    """What each session of a row's breakdown counts."""
+
+
+def read_season(
+    records: Sequence[Any],
+    pairing: SeasonPairing,
+    prior_sessions: Mapping[int, Any],
+    on_the_day: Callable[[list[Any]], list[Any]],
+) -> SeasonCampers:
+    """``records`` counted for ``pairing``. ``on_the_day`` keeps the ones enrolled on the day the season is read at.
+
+    A split's or a merge's campers become one record each BEFORE that day is read, so a move between those sessions
+    reads one way in every figure built from them.
+    """
+    row_of = {
+        sid: pairing.matched[row][0]
+        for row in pairing.counted_once
+        for sid in with_ag(prior_sessions, [*pairing.matched[row], *pairing.folded(row)])
+    }
+    each_session = on_the_day(list(records))
+    linked_once = campers_once_per_row(records, row_of)
+    enrolled = placed_that_day(on_the_day(linked_once), each_session, row_of)
+    return SeasonCampers(linked_once, enrolled, each_session, counted_by_itself(each_session, enrolled, row_of))

@@ -6,8 +6,8 @@ Owner rulings this pins (2026-10-14 and 2026-10-15 ~22:00 PT):
   the fill total compares only matched sessions. The prior-year figure per matched session lives in one
   function, ``prior_figure_for_session``.
 - PR 8b, the embedded add (#15, #50, #51): a prior-year embedded session with no match this year folds, by
-  dates, into the prior-year figure of the main session that contains it (shared start or end included), on
-  Today only. A single-session headline counts the folded campers once (#51), and Pace's prior compares the
+  dates, into the prior-year figure of the main session that contains it (shared start or end included).
+  Forecast reads the same rule (``season_pairing.py``, test_forecast_comparison.py). A single-session headline counts the folded campers once (#51), and Pace's prior compares the
   same sessions as the fill total.
 - Every comparison is "vs same point last year" while the season is live (decision 7): registered by that
   day and not cancelled by it.
@@ -29,19 +29,21 @@ from api.schemas.session_availability import (
     SessionAvailabilityResponse,
     TeenSessionAvailability,
 )
-from api.services.today_service import (
-    TodayService,
-    build_pace_prior,
-    build_recent_lines,
-    build_session_fill_rows,
+from api.services.season_pairing import (
     count_campers_once,
     count_prior_by_session,
-    count_waitlist_joins,
     fold_embedded_sessions,
     match_prior_sessions,
     prior_breakdown,
     prior_figure_for_program,
     prior_figure_for_session,
+)
+from api.services.today_service import (
+    TodayService,
+    build_pace_prior,
+    build_recent_lines,
+    build_session_fill_rows,
+    count_waitlist_joins,
 )
 from bunking.session_lineage import LineageRow, SessionLineages
 from tests.unit.api.conftest import (

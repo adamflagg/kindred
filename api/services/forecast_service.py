@@ -1,19 +1,20 @@
 """Forecast service - budget goals and revenue projections.
 
-Computes per-session enrollment vs budget goals, prior year comparison,
-and revenue projections.
+Computes per-session enrollment vs budget goals, prior year comparison, revenue projections, and the same season by
+program length (``forecast_comparison.py`` has the comparison rules).
 """
 
 from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Callable, Iterable
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from functools import cmp_to_key
 from typing import TYPE_CHECKING, Any, Literal
 
-from api.schemas.forecast import ForecastPriorTotals, ForecastResponse, SessionForecast, WeekOption
+from api.schemas.forecast import ForecastLengthTable, ForecastResponse, PickedLength, SessionForecast, WeekOption
 from api.services.camp_calendar import (
     REGISTRATION_TIERS,
     SEASON_WEEKS,
@@ -22,22 +23,35 @@ from api.services.camp_calendar import (
     phase_clamp_offsets,
     same_point_offset,
 )
-from api.services.reconstruction import (
-    parse_date_only,
-    reconstruct_enrollment_at_offset,
-    reconstruct_enrollment_with_gender,
+from api.services.forecast_comparison import (
+    SECTION_BY_TYPE,
+    PriorSeason,
+    counted_by_rows,
+    length_table,
+    outside_rows,
+    session_rows,
 )
+from api.services.reconstruction import attendees_at_cutoff, parse_date_only, reconstruct_enrollment_with_gender
 from api.services.same_point import SamePointUnavailableReason, read_live_same_point
-from api.services.session_lineage_loader import load_session_lineages, load_session_pick
+from api.services.season_pairing import (
+    SeasonPairing,
+    as_int,
+    compare_length,
+    count_campers_once,
+    pair_season,
+    read_season,
+    with_ag,
+)
+from api.services.session_availability_service import SessionAvailabilityService
+from api.services.session_lineage_loader import load_session_lineages
+from api.utils.retired import is_retired
 from api.utils.session_metrics import (
+    DISPLAY_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
     SessionPick,
-    build_ag_parent_map,
     get_person_from_expand,
     get_session_from_expand,
-    get_summer_window,
-    is_summer_teen_session,
-    resolve_duration_sessions,
+    match_lineage_in_year,
     resolve_scope_ids,
     teen_config_key,
     teen_display_name,
@@ -79,15 +93,14 @@ def _page_row_compare(a: Any, b: Any) -> int:
     return (suffix_a > suffix_b) - (suffix_a < suffix_b)
 
 
-# Session type -> the forecast section its whole-scope prior total belongs to.
-_SECTION_BY_TYPE: dict[str, str] = {
-    "main": "camp",
-    "embedded": "camp",
-    "ag": "camp",
-    "quest": "quest",
-    "scit": "teen",
-    "tli": "teen",
-}
+def _week0_start(anchor: date, offset: int, week0_window: bool) -> date | None:
+    """Week 0's week mode counts registrations from a week before the anchor; every other read has no lower bound."""
+    return anchor - timedelta(days=7) if offset < 0 and week0_window else None
+
+
+def _sum_known(values: Iterable[int | None]) -> int | None:
+    known = [v for v in values if v is not None]
+    return sum(known) if known else None
 
 
 class ForecastService:
@@ -238,26 +251,24 @@ class ForecastService:
         if session_types is None:
             session_types = ["main", "embedded", "ag", "quest"]
 
-        # Fetch current year sessions
-        sessions = await self.repository.fetch_sessions(year, session_types)
-
-        # Window-gate teen sessions: scit/tli must overlap the year's main-camp
-        # window (excludes fall Family-Camp CIT, year-round Teen Interns, Feb LA Trip).
-        if any(getattr(s, "session_type", "") in SUMMER_TEEN_TYPES for s in sessions.values()):
-            window = get_summer_window(sessions)
-            if window is None:
-                # Requested scope had no main sessions (e.g. teens-only) — fetch mains.
-                window = get_summer_window(await self.repository.fetch_sessions(year, ["main"]))
-            sessions = {
-                sid: s
-                for sid, s in sessions.items()
-                if getattr(s, "session_type", "") not in SUMMER_TEEN_TYPES or is_summer_teen_session(s, window)
+        # The whole season, so a session paired by another out of view is still paired; the scope narrows it
+        season = await self.repository.fetch_sessions(year, list(DISPLAY_SESSION_TYPES))
+        lineages = await self._load_lineages()
+        # A picked session that runs in parts lists every part, as Today does
+        picked: set[int] | None = None
+        if session_cm_id is not None:
+            picked = {session_cm_id}
+            if lineages is not None:
+                picked |= match_lineage_in_year(season, SessionPick(year, session_cm_id, lineages), year)
+        scope = resolve_scope_ids(season, session_types, duration=duration)
+        if picked is not None:
+            # A pick lists sessions, never a teen program's row
+            scope &= {
+                sid
+                for sid, s in season.items()
+                if sid in picked or (s.session_type == "ag" and as_int(s.parent_id) in picked)
             }
-
-        # Filter sessions by duration category
-        if duration:
-            duration_session_ids = resolve_duration_sessions(sessions, duration)
-            sessions = {sid: s for sid, s in sessions.items() if sid in duration_session_ids}
+        sessions = {sid: s for sid, s in season.items() if sid in scope}
 
         # How prior years are counted: at the same registration day ("same_point") or
         # at their final. Week mode is always same-point; live mode is same-point
@@ -320,40 +331,12 @@ class ForecastService:
                 self.repository.fetch_session_prices(year),
             )
 
-        # Fetch prior year comparison data: counts by prior session, paired with this year's rows by lineage
-        lineages = await self._load_lineages()
-        prior_counts, two_year_counts = await self._fetch_prior_year_counts(
-            year, session_types, prior_offset, duration, week0_window
-        )
-
-        # Whole-scope prior totals by type (resolved with last year's own scope)
-        prior_by_type = await self._fetch_scope_prior_by_type(
-            year, session_types, session_cm_id, duration, prior_offset, week0_window
-        )
-        section_priors = self._build_section_priors(session_types, prior_by_type)
-
-        # Build AG parent map for session_cm_id filtering
-        ag_parent_map = build_ag_parent_map(sessions)
-
-        # AG priors resolve per parent, not per row (decision 43)
-        ag_priors = self._resolve_ag_priors(prior_counts, sessions, lineages, year, year - 1)
-        ag_two_year_priors = self._resolve_ag_priors(two_year_counts, sessions, lineages, year, year - 2)
-
-        # Build per-session forecasts (AG sessions as separate rows)
-        session_forecasts: list[SessionForecast] = []
+        # Each session by itself first (its all-gender cabins apart); the totals add these up, so nothing counts twice
+        own_rows: dict[int, SessionForecast] = {}
         for sid, session in sessions.items():
             session_type = getattr(session, "session_type", "")
             if session_type in SUMMER_TEEN_TYPES:
                 continue  # teens are aggregated into merged SCIT/TLI rows below
-
-            # If filtering to specific session, include it + its AG children
-            if session_cm_id is not None:
-                if session_type == "ag":
-                    parent_id = ag_parent_map.get(sid)
-                    if parent_id != session_cm_id:
-                        continue
-                elif sid != session_cm_id:
-                    continue
 
             # Each session counts only its own attendees (no AG merging)
             if reconstruction is not None:
@@ -391,69 +374,207 @@ class ForecastService:
 
             participants_vs_budget = enrolled - participant_goal if participant_goal is not None else None
 
-            session_name = getattr(session, "name", "")
-            if session_type == "ag":
-                prior_year_count = ag_priors.get(sid)
-                two_year_prior_count = ag_two_year_priors.get(sid)
-            else:
-                prior_year_count = self._prior_by_lineage(prior_counts, lineages, year, sid, year - 1)
-                two_year_prior_count = self._prior_by_lineage(two_year_counts, lineages, year, sid, year - 2)
-            participants_vs_prior_year = enrolled - prior_year_count if prior_year_count is not None else None
+            if (
+                session_type == "ag"
+                and is_retired(session)
+                and participant_goal is None
+                and not (enrolled or waitlisted)
+            ):
+                continue  # a cabin CampMinder no longer returns: it would only blank its session's goal
 
-            session_forecasts.append(
-                SessionForecast(
-                    session_cm_id=sid,
-                    session_name=session_name,
-                    session_type=session_type,
-                    participant_goal=participant_goal,
-                    price=price,
-                    enrolled=enrolled,
-                    waitlisted=waitlisted,
-                    pct_of_goal=pct_of_goal,
-                    prior_year_count=prior_year_count,
-                    two_year_prior_count=two_year_prior_count,
-                    participants_vs_budget=participants_vs_budget,
-                    participants_vs_prior_year=participants_vs_prior_year,
-                    budget_revenue=budget_revenue,
-                    actual_revenue=actual_revenue,
-                    revenue_delta=revenue_delta,
-                    revenue_pct=revenue_pct,
-                    enrolled_boys=enrolled_boys,
-                    enrolled_girls=enrolled_girls,
-                )
+            own_rows[sid] = SessionForecast(
+                session_cm_id=sid,
+                session_name=getattr(session, "name", ""),
+                session_type=session_type,
+                participant_goal=participant_goal,
+                price=price,
+                enrolled=enrolled,
+                waitlisted=waitlisted,
+                pct_of_goal=pct_of_goal,
+                participants_vs_budget=participants_vs_budget,
+                budget_revenue=budget_revenue,
+                actual_revenue=actual_revenue,
+                revenue_delta=revenue_delta,
+                revenue_pct=revenue_pct,
+                enrolled_boys=enrolled_boys,
+                enrolled_girls=enrolled_girls,
             )
+
+        # The two earlier seasons, read on the same day and paired with these rows as Today pairs last year
+        camp_types = [t for t in session_types if SECTION_BY_TYPE.get(t) == "camp"]
+        by_length = picked is None and duration is None and bool(camp_types)
+        pair = None if lineages is None or duration is not None else (season, set(own_rows), lineages)
+        prior, two_year = await asyncio.gather(
+            *(
+                self._read_prior_season(
+                    year,
+                    year - back,
+                    session_types,
+                    duration,
+                    prior_offset,
+                    week0_window,
+                    pair,
+                    with_beds=by_length and back == 1,
+                )
+                for back in (1, 2)
+            )
+        )
+
+        split_enrolled: dict[int, int] = {}
+        if prior is not None and prior.pairing is not None and prior.pairing.splits:
+            campers = enrolled_attendees
+            if day_offset is not None:
+                campers = attendees_at_cutoff(
+                    await self.repository.fetch_attendees_with_dates(year),
+                    anchor_date + timedelta(days=day_offset),
+                    _week0_start(anchor_date, day_offset, True),
+                )[0]
+            split_enrolled = {
+                lead: count_campers_once(campers, with_ag(season, parts))
+                for lead, parts in prior.pairing.splits.items()
+            }
+
+        def by_page_order(a: int, b: int) -> int:
+            return _page_row_compare(season[a], season[b])
+
+        rows = session_rows(own_rows, sessions, prior, two_year, split_enrolled, cmp_to_key(by_page_order))
 
         # Aggregated teen rows (SCIT = CIT+SIT summed; TLI), in live and week mode, but
         # not for single-session drill-downs (teens have no AG children / drill target).
+        teen_rows: list[SessionForecast] = []
         if session_cm_id is None:
-            session_forecasts.extend(
-                self._build_teen_forecast_rows(
-                    sessions,
-                    enrolled_attendees,
-                    waitlisted_attendees,
-                    budget_config,
-                    session_prices,
-                    reconstruction=reconstruction,
-                    prior_by_type=prior_by_type[0],
-                    two_year_by_type=prior_by_type[1],
-                )
+            teen_rows = self._build_teen_forecast_rows(
+                sessions,
+                enrolled_attendees,
+                waitlisted_attendees,
+                budget_config,
+                session_prices,
+                reconstruction=reconstruction,
+                prior_by_type=prior.by_type() if prior else None,
+                two_year_by_type=two_year.by_type() if two_year else None,
             )
+        rows = [*rows, *teen_rows]
 
-        # Grand total over everything displayed — teen rows included (they're a
-        # shown cohort, so the total reflects them).
-        grand_total = self._compute_grand_total(session_forecasts, section_priors)
+        # A total's prior is that season's whole scope, or the sessions a pick compares with
+        def by_section(earlier: PriorSeason | None) -> dict[str, int]:
+            if earlier is None:
+                return {}
+            if picked is None:
+                return earlier.by_section(earlier.scope)
+            return earlier.by_section(counted_by_rows(rows, sessions, earlier))
+
+        prior_sections, two_year_sections = by_section(prior), by_section(two_year)
+        sections = list(dict.fromkeys(SECTION_BY_TYPE[t] for t in session_types if t in SECTION_BY_TYPE))
+        section_priors = {s: (prior_sections.get(s), two_year_sections.get(s)) for s in sections}
+        counted_rows = [*own_rows.values(), *teen_rows]
+        section_totals = {
+            section: self._compute_total(
+                [r for r in counted_rows if SECTION_BY_TYPE.get(r.session_type) == section], *priors, name="Total"
+            )
+            for section, priors in section_priors.items()
+        }
+
+        lengths: ForecastLengthTable | None = None
+        if by_length:
+            camp_sessions = {sid: s for sid, s in sessions.items() if SECTION_BY_TYPE.get(s.session_type) == "camp"}
+            beds = await SessionAvailabilityService(self.repository).planned_beds(year, camp_sessions)
+            lengths = length_table(rows, own_rows, sessions, beds, prior, two_year, section_totals["camp"])
+
+        picked_length: PickedLength | None = None
+        if duration is not None and prior is not None and two_year is not None:
+            picked_length = PickedLength(
+                **{
+                    field: compare_length(
+                        year=year,
+                        duration=duration,
+                        current_sessions=season,
+                        current_scope=scope,
+                        current_enrolled=sum(r.enrolled for r in counted_rows),
+                        prior_sessions=earlier.sessions,
+                        prior_scope=earlier.scope,
+                        prior_enrolled=earlier.campers.each_session,
+                        prior_year=year - back,
+                    )
+                    for field, earlier, back in (("prior", prior, 1), ("two_year", two_year, 2))
+                }
+            )
 
         return ForecastResponse(
             year=year,
-            sessions=session_forecasts,
-            grand_total=grand_total,
+            sessions=rows,
+            grand_total=self._compute_total(
+                counted_rows,
+                _sum_known(p for p, _ in section_priors.values()),
+                _sum_known(p for _, p in section_priors.values()),
+                name="Grand Total",
+            ),
             week_number=(day_offset // 7) + 1 if day_offset is not None else None,
             day_offset=day_offset,
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
             prior_day_offset=prior_offset if prior_basis == "same_point" else None,
-            section_priors=section_priors,
+            section_totals=section_totals,
+            outside_rows=outside_rows(
+                rows, sessions, prior, two_year, section_priors, teen_display_name, picked=picked is not None
+            ),
+            lengths=lengths,
+            picked_length=picked_length,
         )
+
+    async def _read_prior_season(
+        self,
+        year: int,
+        prior_year: int,
+        session_types: list[str],
+        duration: str | None,
+        offset: int | None,
+        week0_window: bool,
+        pair: tuple[dict[int, Any], set[int], SessionLineages] | None,
+        *,
+        with_beds: bool,
+    ) -> PriorSeason | None:
+        """``prior_year`` on registration day ``offset`` (at its final when None), paired with this year's rows.
+
+        ``pair`` is this year's whole season, the rows shown and the lineages; None pairs nothing. None when the season
+        has no session in scope or no registration anchor to read a day from; a failed read is logged and reads the
+        same, so the forecast still returns with no comparison.
+        """
+        try:
+            sessions = await self.repository.fetch_sessions(prior_year, list(DISPLAY_SESSION_TYPES))
+            scope = resolve_scope_ids(sessions, session_types, duration=duration)
+            if not sessions:
+                return None
+            on_the_day: Callable[[list[Any]], list[Any]]
+            if offset is None:
+                records = await self.repository.fetch_attendees(prior_year)
+
+                def on_the_day(found: list[Any]) -> list[Any]:
+                    return found
+            else:
+                anchor = await self._fetch_anchor(prior_year)
+                if anchor is None:
+                    return None
+                cutoff = anchor + timedelta(days=offset)
+                since = _week0_start(anchor, offset, week0_window)
+                records = await self.repository.fetch_attendees_with_dates(prior_year)
+
+                def on_the_day(found: list[Any]) -> list[Any]:
+                    return attendees_at_cutoff(found, cutoff, since)[0]
+
+            pairing = None
+            if pair is not None:
+                season, shown, lineages = pair
+                pairing = pair_season(season, shown, sessions, lineages, year, prior_year)
+            campers = read_season(records, pairing or SeasonPairing({}, {}, {}), sessions, on_the_day)
+            beds = (
+                await SessionAvailabilityService(self.repository).planned_beds(prior_year, sessions)
+                if with_beds
+                else {}
+            )
+            return PriorSeason(sessions, scope, campers, pairing, beds)
+        except Exception:
+            logger.warning("Failed to read %d for the comparison, continuing without it", prior_year, exc_info=True)
+            return None
 
     async def _fetch_phase_offsets(self, year: int) -> tuple[int, ...]:
         """Offsets of the year's priority, early and open dates from its anchor; ``(0,)`` when unreadable."""
@@ -479,149 +600,6 @@ class ForecastService:
         except Exception:
             logger.warning("Failed to load session lineages, continuing without comparison", exc_info=True)
             return None
-
-    @staticmethod
-    def _matched_in(lineages: SessionLineages | None, year: int, cm_id: int, target_year: int) -> list[int]:
-        """``year``'s session ``cm_id`` in ``target_year``, by its lineage (several when it ran in parts)."""
-        if lineages is None:
-            return []
-        return [
-            int(s.cm_id) for s in lineages.same_session_in(year, int(cm_id), target_year) if int(s.year) == target_year
-        ]
-
-    def _prior_by_lineage(
-        self,
-        counts: dict[str, int],
-        lineages: SessionLineages | None,
-        year: int,
-        cm_id: int,
-        target_year: int,
-    ) -> int | None:
-        """A row's prior count: its lineage's sessions in ``target_year``, summed (parts add up).
-
-        ``counts`` holds every session offered in scope that year (0 when nobody is counted, ruling 7), so a match
-        outside that scope is skipped, and a row with no match in it reads None ("new").
-        """
-        found = [
-            counts[key]
-            for sid in self._matched_in(lineages, year, cm_id, target_year)
-            if (key := f"cm:{sid}") in counts
-        ]
-        return sum(found) if found else None
-
-    async def _fetch_scope_prior_by_type(
-        self,
-        year: int,
-        session_types: list[str],
-        session_cm_id: int | None,
-        duration: str | None,
-        offset: int | None,
-        week0_window: bool,
-    ) -> tuple[dict[str, int], dict[str, int]]:
-        """Last year's and two years ago's whole-scope enrolled counts, by session type.
-
-        The prior scope is resolved the way this year's is (``resolve_scope_ids``):
-        summer types only, teens window-gated, AG cabins as members, retired
-        sessions included. A picked session is ``year``'s (the picker lists the
-        forecast year) and is found in each prior year by its session lineage.
-        A type with no in-scope session is absent (no comparison), a type with
-        sessions but no attendees is 0. Failures leave that year empty (or both,
-        when the lineage table cannot be read) so the forecast still returns.
-        """
-        try:
-            pick = await load_session_pick(self.repository, year, session_cm_id)
-        except Exception:
-            logger.warning(
-                "Failed to load session lineages for the prior scope, continuing without comparison", exc_info=True
-            )
-            return {}, {}
-        results: list[dict[str, int]] = []
-        for offset_years in (1, 2):
-            try:
-                results.append(
-                    await self._count_scope_by_type(
-                        year - offset_years,
-                        session_types,
-                        pick,
-                        duration,
-                        offset,
-                        week0_window,
-                    )
-                )
-            except Exception:
-                logger.warning(
-                    "Failed to compute %d-year-prior scope total, continuing without comparison",
-                    offset_years,
-                    exc_info=True,
-                )
-                results.append({})
-        return results[0], results[1]
-
-    async def _count_scope_by_type(
-        self,
-        prior_year: int,
-        session_types: list[str],
-        pick: SessionPick | None,
-        duration: str | None,
-        offset: int | None,
-        week0_window: bool,
-    ) -> dict[str, int]:
-        # The resolver needs the year's mains to define the teen summer window.
-        fetch_types = list(dict.fromkeys([*session_types, "main"]))
-        all_sessions = await self.repository.fetch_sessions(prior_year, fetch_types)
-        if not all_sessions:
-            return {}
-        scope_ids = resolve_scope_ids(all_sessions, session_types, pick, duration, year=prior_year)
-        scope = {sid: all_sessions[sid] for sid in scope_ids if sid in all_sessions}
-        if not scope:
-            return {}
-
-        counts: dict[int, int]
-        if offset is None:
-            counts = {}
-            for a in await self.repository.fetch_attendees(prior_year):
-                att_session = get_session_from_expand(a)
-                att_cm_id = getattr(att_session, "cm_id", None) if att_session else None
-                if att_cm_id in scope:
-                    counts[att_cm_id] = counts.get(att_cm_id, 0) + 1
-        else:
-            prior_anchor = await self._fetch_anchor(prior_year)
-            if prior_anchor is None:
-                return {}
-            counts = await reconstruct_enrollment_at_offset(
-                self.repository,
-                prior_year,
-                scope,
-                offset,
-                datetime(prior_anchor.year, prior_anchor.month, prior_anchor.day),  # noqa: DTZ001
-                week0_window=week0_window,
-            )
-
-        by_type: dict[str, int] = {}
-        for sid, sess in scope.items():
-            stype = getattr(sess, "session_type", "")
-            by_type[stype] = by_type.get(stype, 0) + counts.get(sid, 0)
-        return by_type
-
-    @staticmethod
-    def _build_section_priors(
-        session_types: list[str],
-        prior_by_type: tuple[dict[str, int], dict[str, int]],
-    ) -> dict[str, ForecastPriorTotals]:
-        """Fold per-type prior counts into the camp / quest / teen section totals."""
-        sections = list(dict.fromkeys(_SECTION_BY_TYPE[t] for t in session_types if t in _SECTION_BY_TYPE))
-
-        def total(by_type: dict[str, int], section: str) -> int | None:
-            present = [c for t, c in by_type.items() if _SECTION_BY_TYPE.get(t) == section]
-            return sum(present) if present else None
-
-        return {
-            section: ForecastPriorTotals(
-                prior_year_count=total(prior_by_type[0], section),
-                two_year_prior_count=total(prior_by_type[1], section),
-            )
-            for section in sections
-        }
 
     def _count_attendees_for_session(
         self,
@@ -665,262 +643,22 @@ class ForecastService:
                         girls += 1
         return count, (boys if has_gender else None), (girls if has_gender else None)
 
-    async def _fetch_prior_year_counts(
-        self,
-        year: int,
-        session_types: list[str],
-        day_offset: int | None,
-        duration: str | None = None,
-        week0_window: bool = True,
-    ) -> tuple[dict[str, int], dict[str, int]]:
-        """Fetch prior year and two-year-prior enrollment counts by prior session (``_prior_count_keys``).
-
-        When day_offset is set, uses reconstruction at the same offset relative to
-        each prior year's own registration anchor. When None, uses live attendee data.
-
-        Args:
-            year: Current year.
-            session_types: Session types to include.
-            day_offset: Days since registration anchor, or None for live data.
-            duration: Duration category filter (e.g., '1-week'). When set, only
-                prior-year sessions matching this duration are included.
-
-        Returns:
-            Tuple of (prior_year_counts, two_year_prior_counts), each mapping a
-            prior-count key (``_prior_count_keys``) to enrolled count. Empty dicts on failure.
-        """
-        try:
-            if day_offset is not None:
-                return await self._reconstruct_prior_year_counts(
-                    year, session_types, day_offset, duration, week0_window
-                )
-            else:
-                return await self._fetch_live_prior_year_counts(year, session_types, duration)
-        except Exception:
-            logger.warning(
-                "Failed to fetch prior year data, continuing without comparison",
-                exc_info=True,
-            )
-            return {}, {}
-
-    async def _fetch_live_prior_year_counts(
-        self,
-        year: int,
-        session_types: list[str],
-        duration: str | None = None,
-    ) -> tuple[dict[str, int], dict[str, int]]:
-        """Fetch prior year counts from live attendee data (existing behavior)."""
-        prior_sessions, prior_attendees, two_year_sessions, two_year_attendees = await asyncio.gather(
-            self.repository.fetch_sessions(year - 1, session_types),
-            self.repository.fetch_attendees(year - 1),
-            self.repository.fetch_sessions(year - 2, session_types),
-            self.repository.fetch_attendees(year - 2),
-        )
-
-        # Filter prior-year sessions by duration category
-        if duration:
-            prior_duration_ids = resolve_duration_sessions(prior_sessions, duration)
-            prior_sessions = {sid: s for sid, s in prior_sessions.items() if sid in prior_duration_ids}
-            two_year_duration_ids = resolve_duration_sessions(two_year_sessions, duration)
-            two_year_sessions = {sid: s for sid, s in two_year_sessions.items() if sid in two_year_duration_ids}
-
-        prior_counts = self._count_by_session(prior_sessions, prior_attendees)
-        two_year_counts = self._count_by_session(two_year_sessions, two_year_attendees)
-        return prior_counts, two_year_counts
-
-    async def _reconstruct_prior_year_counts(
-        self,
-        year: int,
-        session_types: list[str],
-        day_offset: int,
-        duration: str | None = None,
-        week0_window: bool = True,
-    ) -> tuple[dict[str, int], dict[str, int]]:
-        """Reconstruct prior year counts at the same day_offset using each year's anchor."""
-        prior_counts: dict[str, int] = {}
-        two_year_counts: dict[str, int] = {}
-
-        for offset_years, target_counts in [(1, prior_counts), (2, two_year_counts)]:
-            prior_year = year - offset_years
-            try:
-                prior_sessions = await self.repository.fetch_sessions(prior_year, session_types)
-                if not prior_sessions:
-                    continue
-
-                # Filter prior-year sessions by duration category
-                if duration:
-                    dur_ids = resolve_duration_sessions(prior_sessions, duration)
-                    prior_sessions = {sid: s for sid, s in prior_sessions.items() if sid in dur_ids}
-                    if not prior_sessions:
-                        continue
-
-                prior_reg_dates = await self.repository.fetch_registration_dates(prior_year)
-                prior_anchor_str = prior_reg_dates.get("priority_reg_date") or prior_reg_dates.get("early_reg_date")
-                if not prior_anchor_str:
-                    continue
-
-                prior_season_start = datetime.strptime(parse_date_only(prior_anchor_str), "%Y-%m-%d")
-
-                reconstructed = await reconstruct_enrollment_at_offset(
-                    self.repository,
-                    prior_year,
-                    prior_sessions,
-                    day_offset,
-                    prior_season_start,
-                    ag_parent_map=None,
-                    week0_window=week0_window,
-                )
-
-                # Convert cm_id → prior-count keys (the session; AG its cm_id, name and parent)
-                # Ruling 7: every offered session contributes its keys, with 0 when nobody is
-                # counted (all cancelled, or no event in the window), so a match reads 0, not "---".
-                for cm_id, session_obj in prior_sessions.items():
-                    count = reconstructed.get(cm_id) or 0
-                    for key in self._prior_count_keys(cm_id, session_obj, prior_sessions):
-                        target_counts[key] = target_counts.get(key, 0) + count
-            except Exception:
-                logger.warning(
-                    "Failed to reconstruct %d-year-prior data, skipping",
-                    offset_years,
-                    exc_info=True,
-                )
-
-        return prior_counts, two_year_counts
-
-    def _count_by_session(
-        self,
-        sessions: dict[int, Any],
-        attendees: list[Any],
-    ) -> dict[str, int]:
-        """Count enrolled attendees under each session's prior-count keys (``_prior_count_keys``)."""
-        cm_id_to_keys: dict[int, list[str]] = {
-            sid: self._prior_count_keys(sid, session, sessions) for sid, session in sessions.items()
-        }
-
-        # Ruling 7: an offered session with nobody left still has its keys, at 0, so it reads 0 not "---".
-        counts: dict[str, int] = {key: 0 for keys in cm_id_to_keys.values() for key in keys}
-        for a in attendees:
-            session = get_session_from_expand(a)
-            if not session:
-                continue
-            att_cm_id: int | None = getattr(session, "cm_id", None)
-            keys = cm_id_to_keys.get(att_cm_id, []) if att_cm_id is not None else []
-            for key in keys:
-                counts[key] = counts.get(key, 0) + 1
-        return counts
-
     @staticmethod
-    def _ag_parent_id(session: Any, sessions: dict[int, Any]) -> int | None:
-        """An AG session's PARENT, when that parent is among ``sessions`` (None otherwise)."""
-        parent_id = getattr(session, "parent_id", None)
-        return int(parent_id) if parent_id and int(parent_id) in sessions else None
-
-    def _prior_count_keys(self, cm_id: int, session: Any, sessions: dict[int, Any]) -> list[str]:
-        """Keys under which a prior-year session's enrolled count is accumulated.
-
-        Non-AG: the session itself (``cm:<id>``); this year's rows find it by lineage. AG: its cm_id, its exact
-        name, and its parent (``ag-parent:<parent id>``, found by the parent's lineage), so the current row can
-        pick the right match. AG cabin names carry a grade band that changes most years, hence the parent.
-        """
-        if getattr(session, "session_type", "") != "ag":
-            return [f"cm:{cm_id}"]
-        keys = [f"ag-cm:{cm_id}"]
-        name = getattr(session, "name", "")
-        if name:
-            keys.append(f"ag-name:{name}")
-        parent_id = self._ag_parent_id(session, sessions)
-        if parent_id is not None:
-            keys.append(f"ag-parent:{parent_id}")
-        return keys
-
-    def _resolve_ag_priors(
-        self,
-        counts: dict[str, int],
-        sessions: dict[int, Any],
-        lineages: SessionLineages | None,
-        year: int,
-        target_year: int,
-    ) -> dict[int, int | None]:
-        """Prior count for every current-year AG row, resolved per PARENT (decision 43).
-
-        A lone AG row under its parent takes the SUM of the ``target_year`` AG cabins
-        under the parent's lineage match. With several AG rows under one parent each keeps
-        its own cm_id, then exact-name, match. The remainder (the parent-level sum
-        minus the matched cabins) goes to the FIRST unmatched sibling in the order the
-        page shows them (see _page_row_compare), so the rows add up to the section
-        prior; further unmatched siblings stay None ("new"). Nothing is attributed
-        when every sibling matched or the remainder is not positive, so a retired
-        cabin is never double counted.
-        """
-        by_parent: dict[Any, list[int]] = {}
-        for sid, session in sessions.items():
-            if getattr(session, "session_type", "") == "ag":
-                by_parent.setdefault(getattr(session, "parent_id", None), []).append(sid)
-
-        def own_match(session: Any) -> int | None:
-            cm_id = getattr(session, "cm_id", None)
-            if cm_id is not None and f"ag-cm:{cm_id}" in counts:
-                return counts[f"ag-cm:{cm_id}"]
-            name = getattr(session, "name", "")
-            return counts.get(f"ag-name:{name}") if name else None
-
-        def parent_sum_of(session: Any) -> int | None:
-            parent_id = self._ag_parent_id(session, sessions)
-            if parent_id is None:
-                return None
-            found = [
-                counts[key]
-                for prior_parent in self._matched_in(lineages, year, parent_id, target_year)
-                if (key := f"ag-parent:{prior_parent}") in counts
-            ]
-            return sum(found) if found else None
-
-        def page_order(a: int, b: int) -> int:
-            return _page_row_compare(sessions[a], sessions[b])
-
-        resolved: dict[int, int | None] = {}
-        for unordered_ids in by_parent.values():
-            # A stable sort over the API row order (sessions order), as the page's toSorted is
-            sibling_ids = sorted(unordered_ids, key=cmp_to_key(page_order))
-            parent_sum = parent_sum_of(sessions[sibling_ids[0]])
-            if len(sibling_ids) == 1 and parent_sum is not None:
-                resolved[sibling_ids[0]] = parent_sum
-                continue
-            matched = {sid: own_match(sessions[sid]) for sid in sibling_ids}
-            resolved.update(matched)
-            unmatched = [sid for sid in sibling_ids if matched[sid] is None]
-            if parent_sum is not None and unmatched:
-                remainder = parent_sum - sum(v for v in matched.values() if v is not None)
-                if remainder > 0:
-                    resolved[unmatched[0]] = remainder
-        return resolved
-
-    def _compute_grand_total(
-        self,
-        session_forecasts: list[SessionForecast],
-        section_priors: dict[str, ForecastPriorTotals],
+    def _compute_total(
+        rows: list[SessionForecast], prior: int | None, two_year: int | None, *, name: str
     ) -> SessionForecast:
-        """Compute grand total across all sessions.
+        """A total over ``rows``, each session, all-gender cabin and teen program by itself.
 
-        Enrolled, goals and revenue sum the displayed rows. The prior-year
-        comparison is last year's WHOLE-SCOPE total (sum of the section priors),
-        not the sum of the rows that happened to match a current session.
+        Enrolled, goals and revenue add the rows up. The prior years are that season's WHOLE SCOPE
+        (``PriorSeason.by_section``), not the sum of the rows that happened to match a current session.
         """
-        total_enrolled = sum(s.enrolled for s in session_forecasts)
+        total_enrolled = sum(s.enrolled for s in rows)
         # Unknown (None) when no row has a waitlist figure, e.g. week mode
-        has_waitlist = any(s.waitlisted is not None for s in session_forecasts)
-        total_waitlisted = sum(s.waitlisted or 0 for s in session_forecasts)
-        total_goal = sum(s.participant_goal or 0 for s in session_forecasts)
-        priors = [p.prior_year_count for p in section_priors.values() if p.prior_year_count is not None]
-        two_year_priors = [
-            p.two_year_prior_count for p in section_priors.values() if p.two_year_prior_count is not None
-        ]
-        total_prior = sum(priors)
-        total_two_year = sum(two_year_priors)
+        has_waitlist = any(s.waitlisted is not None for s in rows)
+        total_waitlisted = sum(s.waitlisted or 0 for s in rows)
+        total_goal = sum(s.participant_goal or 0 for s in rows)
 
-        has_goal = any(s.participant_goal is not None for s in session_forecasts)
-        has_prior = bool(priors)
-        has_two_year = bool(two_year_priors)
+        has_goal = any(s.participant_goal is not None for s in rows)
 
         pct_of_goal = None
         if has_goal and total_goal > 0:
@@ -928,32 +666,32 @@ class ForecastService:
 
         # Delta fields from totals
         participants_vs_budget = total_enrolled - total_goal if has_goal else None
-        participants_vs_prior_year = total_enrolled - total_prior if has_prior else None
+        participants_vs_prior_year = total_enrolled - prior if prior is not None else None
 
-        total_budget_rev = sum(s.budget_revenue or 0 for s in session_forecasts)
-        total_actual_rev = sum(s.actual_revenue or 0 for s in session_forecasts)
-        has_revenue = any(s.budget_revenue is not None for s in session_forecasts)
+        total_budget_rev = sum(s.budget_revenue or 0 for s in rows)
+        total_actual_rev = sum(s.actual_revenue or 0 for s in rows)
+        has_revenue = any(s.budget_revenue is not None for s in rows)
         revenue_delta = total_actual_rev - total_budget_rev if has_revenue else None
         revenue_pct = None
         if has_revenue and total_budget_rev > 0:
             revenue_pct = round(total_actual_rev / total_budget_rev * 100, 1)
 
         # Gender totals (null-aware)
-        total_boys = sum(s.enrolled_boys or 0 for s in session_forecasts)
-        total_girls = sum(s.enrolled_girls or 0 for s in session_forecasts)
-        has_gender = any(s.enrolled_boys is not None for s in session_forecasts)
+        total_boys = sum(s.enrolled_boys or 0 for s in rows)
+        total_girls = sum(s.enrolled_girls or 0 for s in rows)
+        has_gender = any(s.enrolled_boys is not None for s in rows)
 
         return SessionForecast(
             session_cm_id=0,
-            session_name="Grand Total",
+            session_name=name,
             session_type="total",
             participant_goal=total_goal if has_goal else None,
             price=None,
             enrolled=total_enrolled,
             waitlisted=total_waitlisted if has_waitlist else None,
             pct_of_goal=pct_of_goal,
-            prior_year_count=total_prior if has_prior else None,
-            two_year_prior_count=total_two_year if has_two_year else None,
+            prior_year_count=prior,
+            two_year_prior_count=two_year,
             participants_vs_budget=participants_vs_budget,
             participants_vs_prior_year=participants_vs_prior_year,
             budget_revenue=total_budget_rev if has_revenue else None,

@@ -143,14 +143,15 @@ def _in_window(day: date | None, lower_bound: date | None, cutoff: date) -> bool
     return day is not None and (lower_bound is None or lower_bound <= day) and day <= cutoff
 
 
-def attendees_at_cutoff(attendees: list[Any], cutoff: date) -> tuple[list[Any], list[Any]]:
+def attendees_at_cutoff(attendees: list[Any], cutoff: date, since: date | None = None) -> tuple[list[Any], list[Any]]:
     """The records as they stood at the end of ``cutoff``: (enrolled, cancelled).
 
     Decision 7: enrolled at day N = registered by N and not cancelled by N, over the statuses the
     rebuild counts (enrolled, cancelled, withdrawn), the same rule ``_reconstruct_core`` counts per
     session for Velocity and Forecast, applied to records so every Overview breakdown can use it.
     ``cancelled`` holds the cancelled and withdrawn records that had left by ``cutoff``.
-    No lower bound: this is the live "registered by day N" read, not Week-0 week mode.
+    ``since`` is Forecast's Week 0 week mode: only registrations from that day on count as enrolled. Everything
+    else reads "registered by day N", with no lower bound.
     """
     enrolled: list[Any] = []
     cancelled: list[Any] = []
@@ -159,7 +160,7 @@ def attendees_at_cutoff(attendees: list[Any], cutoff: date) -> tuple[list[Any], 
             continue
         if _in_window(cancelled_day(att), None, cutoff):
             cancelled.append(att)
-        elif _in_window(registered_day(att), None, cutoff):
+        elif _in_window(registered_day(att), since, cutoff):
             enrolled.append(att)
     return enrolled, cancelled
 
