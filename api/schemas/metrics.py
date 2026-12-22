@@ -467,6 +467,13 @@ class RegistrationMetricsResponse(BaseModel):
             "are not in a length. Today's rule (`compare_length`)"
         ),
     )
+    length_teens_only: bool = Field(
+        default=False,
+        description=(
+            "Set with `length_not_run`: the season ran no camp session of the length but a teen program as long as it "
+            "(which no length counts), so a page says so rather than a plain no program"
+        ),
+    )
     day_offset: int | None = Field(
         default=None,
         description="Same-point reads: the registration day (days from its anchor) the same_point_of season is on",
@@ -770,6 +777,13 @@ class WaitlistMetricsResponse(BaseModel):
             "(`compare_length`)"
         ),
     )
+    length_teens_only: bool = Field(
+        default=False,
+        description=(
+            "Set with `length_not_run`: the season ran no camp session of the length but a teen program as long as it "
+            "(which no length counts), so a page says so rather than a plain no program"
+        ),
+    )
 
 
 # ============================================================================
@@ -875,6 +889,13 @@ class CancellationMetricsResponse(BaseModel):
             "A session length was asked for (duration) and this season ran no camp session of it, so its zeros are "
             "no answer: a page says there was no such program and shows no gain or loss against it. Today's rule "
             "(`compare_length`)"
+        ),
+    )
+    length_teens_only: bool = Field(
+        default=False,
+        description=(
+            "Set with `length_not_run`: the season ran no camp session of the length but a teen program as long as it "
+            "(which no length counts), so a page says so rather than a plain no program"
         ),
     )
     day_offset: int | None = Field(

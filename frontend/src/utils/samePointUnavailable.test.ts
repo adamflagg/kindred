@@ -80,6 +80,21 @@ describe('lengthNotRunLine', () => {
     ).toBe('No 2.5-week program in 2027')
   })
 
+  it('says camp sessions did not run where only a teen program of the length did, for the season that ran none', () => {
+    expect(
+      lengthNotRunLine('4-week+', {
+        primary: { year: 2027 },
+        compare: { year: 2025, length_not_run: true, length_teens_only: true },
+      })
+    ).toBe('No camp session of 4+ weeks in 2025')
+    expect(
+      lengthNotRunLine('4-week+', {
+        primary: { year: 2027, length_not_run: true, length_teens_only: false },
+        compare: { year: 2025, length_not_run: true, length_teens_only: true },
+      })
+    ).toBe('No 4-week+ program in 2027')
+  })
+
   it('is silent with no length picked, with both seasons run, or with no compare season', () => {
     expect(
       lengthNotRunLine(undefined, { primary: { year: 2027, length_not_run: true } })

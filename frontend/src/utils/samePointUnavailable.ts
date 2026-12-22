@@ -3,6 +3,8 @@
  * `prior_basis: 'unavailable'` and no page may compare with last year's final instead. This is the one
  * line every same-point page shows in place of the comparison (Retention's wording, PM-4 A).
  */
+import { noProgramIn } from './noProgramIn'
+
 interface Basis {
   prior_basis?: string | null | undefined
   prior_unavailable_reason?: string | null | undefined
@@ -32,11 +34,13 @@ export function samePointUnavailableLine(
 interface LengthSeason {
   year: number
   length_not_run?: boolean | null | undefined
+  /** With `length_not_run`: a teen program as long as the length ran, so it was camp sessions that did not run. */
+  length_teens_only?: boolean | null | undefined
 }
 
 /**
  * With a length picked, a season that ran no camp session of it has no figure to compare, so the comparison reads
- * "No 2.5-week program in 2026" instead of 186 against 0 (all gain). Today's words (`noProgramWords`); this season
+ * "No 2.5-week program in 2026" instead of 186 against 0 (all gain). Today's words (`noProgramIn`); this season
  * is named first when neither ran it. Null with no length picked, or when both seasons ran it.
  */
 export function lengthNotRunLine(
@@ -45,5 +49,5 @@ export function lengthNotRunLine(
 ): string | null {
   if (!duration) return null
   const none = [seasons.primary, seasons.compare].find((s) => s?.length_not_run)
-  return none ? `No ${duration} program in ${String(none.year)}` : null
+  return none ? noProgramIn(duration, none.year, none.length_teens_only === true) : null
 }

@@ -458,9 +458,38 @@ describe('MetricsLayout — a saved link to a length this season did not run as 
     (page) => {
       renderWithRouter(`/analytics/registration/${page}?duration=4-week%2B`)
       expect(screen.queryByTestId('child')).not.toBeInTheDocument()
-      expect(screen.getByText('No 4-week+ program in 2026')).toBeInTheDocument()
+      const line = screen.getByText(/No camp session of 4\+ weeks in 2026\./)
+      expect(line).toHaveTextContent('Teen programs are under Teens.')
     }
   )
+
+  it('links Teens to the same page, season and compare year, as teens with no length', () => {
+    renderWithRouter(
+      '/analytics/registration/overview?duration=4-week%2B&year=2026&compare=2025&view=all'
+    )
+    const link = screen.getByRole('link', { name: 'Teens' })
+    const url = new URL(link.getAttribute('href') ?? '', 'http://x')
+    expect(url.pathname).toBe('/analytics/registration/overview')
+    expect(url.searchParams.get('view')).toBe('teens')
+    expect(url.searchParams.has('duration')).toBe(false)
+    expect(url.searchParams.get('year')).toBe('2026')
+    expect(url.searchParams.get('compare')).toBe('2025')
+  })
+
+  it('keeps the plain no program where nothing of the length ran, teens included', () => {
+    renderWithRouter('/analytics/registration/overview?duration=2.5-week')
+    expect(screen.getByText('No 2.5-week program in 2026')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Teens' })).not.toBeInTheDocument()
+  })
+
+  it('does not count a teen program CampMinder no longer returns', () => {
+    vi.mocked(useMetricsSessions).mockReturnValue({
+      data: [lengthSessions[0], { ...lengthSessions[1], retired_at: '2026-11-03 00:00:00.000Z' }],
+      isLoading: false,
+    } as unknown as ReturnType<typeof useMetricsSessions>)
+    renderWithRouter('/analytics/registration/overview?duration=4-week%2B')
+    expect(screen.getByText('No 4-week+ program in 2026')).toBeInTheDocument()
+  })
 
   it('draws the page for a length camp does run, and with no length picked', () => {
     renderWithRouter('/analytics/registration/overview?duration=3-week')

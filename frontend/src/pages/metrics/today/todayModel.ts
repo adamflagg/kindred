@@ -12,6 +12,7 @@ import type {
 } from '../../../types/api-types'
 import { PRIORITY_DAY_NOTE } from '../../../utils/priorityDay'
 import { sessionName } from '../../../utils/sessionName'
+import { noProgramIn } from '../../../utils/noProgramIn'
 
 /**
  * PM-8 A: Today compares with last year at the same registration day all year and never with its
@@ -41,7 +42,7 @@ export function priorBasisOf(prior: { prior_basis?: string | null } | undefined)
  */
 export function noProgramWords(length: ApiTodayLengthComparison | null | undefined): string | null {
   return length?.missing_year
-    ? `No ${length.duration} program in ${String(length.missing_year)}`
+    ? noProgramIn(length.duration, length.missing_year, length.teens_only === true)
     : null
 }
 

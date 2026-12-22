@@ -267,6 +267,12 @@ describe("GeoAnalysis — a length one season did not run (Today's words)", () =
     expect(screen.queryByText('vs same point')).toBeNull()
   })
 
+  it('says camp sessions did not run where a teen program of the length did', () => {
+    none(city, { length_not_run: true, length_teens_only: true })
+    render(<GeoAnalysis />)
+    expect(screen.getByText(/No camp session of 2\.5 weeks in 2025/)).toBeInTheDocument()
+  })
+
   it('says this season ran none, the other way round', () => {
     none({ length_not_run: true }, {})
     render(<GeoAnalysis />)

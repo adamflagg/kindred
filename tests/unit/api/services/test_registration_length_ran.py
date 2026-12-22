@@ -131,3 +131,44 @@ class TestLengthNotRun:
         assert result.total_enrolled == 2
         empty = await _ask([], {}, None)
         assert empty.length_not_run is False
+
+
+class TestLengthOnlyTeensRan:
+    """With no camp session of the length, a teen program that long is said apart: "No camp session of 2.5 weeks"
+    (``length_teens_only``), never a plain no program. Teens are still not counted in the length."""
+
+    @pytest.mark.asyncio
+    async def test_a_length_only_a_teen_program_ran_says_so(self) -> None:
+        inside = _Session(
+            6, "Teen program", session_type="tli", start_date="2026-06-20", end_date="2026-07-05"
+        )  # 16 days
+        result = await _ask([THREE_WEEK, inside], {1: 2, 6: 4}, "2.5-week")
+        assert (result.length_not_run, result.length_teens_only) == (True, True)
+        assert result.total_enrolled == 0
+
+    @pytest.mark.asyncio
+    async def test_a_length_nobody_ran_is_the_plain_no_program(self) -> None:
+        result = await _ask([THREE_WEEK, TEEN_TWO_AND_A_HALF], {1: 2, 3: 4}, "1-week")
+        assert (result.length_not_run, result.length_teens_only) == (True, False)
+
+    @pytest.mark.asyncio
+    async def test_a_camp_session_of_the_length_is_never_teens_only(self) -> None:
+        result = await _ask([TWO_AND_A_HALF, TEEN_TWO_AND_A_HALF], {2: 1, 3: 4}, "2.5-week")
+        assert (result.length_not_run, result.length_teens_only) == (False, False)
+
+    @pytest.mark.asyncio
+    async def test_a_teen_program_campminder_dropped_does_not_count(self) -> None:
+        gone_teen = _Session(
+            5,
+            "Old teen",
+            session_type="tli",
+            start_date="2026-07-08",
+            end_date="2026-07-23",
+            retired_at="2026-11-03 00:00:00.000Z",
+        )
+        result = await _ask([THREE_WEEK, gone_teen], {1: 2}, "2.5-week")
+        assert (result.length_not_run, result.length_teens_only) == (True, False)
+
+    @pytest.mark.asyncio
+    async def test_no_length_asked_for_is_never_teens_only(self) -> None:
+        assert (await _ask([THREE_WEEK, TEEN_TWO_AND_A_HALF], {1: 2}, None)).length_teens_only is False

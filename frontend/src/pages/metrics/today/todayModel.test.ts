@@ -689,6 +689,18 @@ describe('a length picked (2026-12-22): the page compares by length, never by ro
     expect(noProgramWords(null)).toBeNull()
   })
 
+  it('says camp sessions did not run where a teen program of the length did', () => {
+    const teens = {
+      duration: '4-week+',
+      prior: null,
+      counted: [],
+      missing_year: 2027,
+      teens_only: true,
+    }
+    expect(noProgramWords(teens)).toBe('No camp session of 4+ weeks in 2027')
+    expect(noProgramWords({ ...teens, teens_only: false })).toBe('No 4-week+ program in 2027')
+  })
+
   it('Pace reads the same figure, and draws nothing for a length that never ran', () => {
     const data = {
       year: 2027,

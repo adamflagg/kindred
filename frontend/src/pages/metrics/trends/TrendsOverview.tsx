@@ -191,7 +191,11 @@ export default function TrendsOverview() {
   // A length last year ran no camp session of has no figure to compare: no program, never a gain from nothing
   const lengthLine = lengthNotRunLine(filterOptions.duration, {
     primary: { year: currentYear },
-    compare: { year: compareYear, length_not_run: samePointData?.length_not_run },
+    compare: {
+      year: compareYear,
+      length_not_run: samePointData?.length_not_run,
+      length_teens_only: samePointData?.length_teens_only,
+    },
   })
   const live: LiveCompare | null =
     lengthLine === null && samePointData?.prior_basis === 'same_point' && samePointData.as_of_date

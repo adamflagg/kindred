@@ -36,6 +36,7 @@ from api.utils.session_metrics import (
     lineage_row_map,
     match_lineage_in_year,
     resolve_cohort_session_ids,
+    resolve_scope_ids,
 )
 from bunking.session_lineage import SessionLineages
 
@@ -359,6 +360,16 @@ def season_ran_length(sessions: Mapping[int, Any], scope: set[int], enrolled: It
     return bool(sessions_that_ran(sessions, scope, count_prior_by_session(enrolled)))
 
 
+def season_ran_teens_of_length(sessions: Mapping[int, Any], duration: str | None) -> bool:
+    """Whether a season ran a teen program (SCIT, TLI) as long as ``duration``, which no length counts: a teen program
+    can change length from one season to the next. ``sessions`` are all the season's sessions, which define the teen
+    summer window. One CampMinder no longer returns did not run."""
+    if not duration:
+        return False
+    ids = resolve_scope_ids(sessions, list(SUMMER_TEEN_TYPES), duration=duration)
+    return any(not is_retired(sessions[sid]) for sid in ids)
+
+
 def compare_length(
     *,
     year: int,
@@ -379,10 +390,20 @@ def compare_length(
     """
     ran = sessions_that_ran(prior_sessions, prior_scope, count_prior_by_session(prior_enrolled))
     if not current_enrolled and not sessions_that_ran(current_sessions, current_scope, {}):
-        return TodayLengthComparison(duration=duration, prior=None, counted=[], missing_year=year)
+        return TodayLengthComparison(
+            duration=duration,
+            prior=None,
+            counted=[],
+            missing_year=year,
+            teens_only=season_ran_teens_of_length(current_sessions, duration),
+        )
     if not ran:
         return TodayLengthComparison(
-            duration=duration, prior=None, counted=[], missing_year=year - 1 if prior_year is None else prior_year
+            duration=duration,
+            prior=None,
+            counted=[],
+            missing_year=year - 1 if prior_year is None else prior_year,
+            teens_only=season_ran_teens_of_length(prior_sessions, duration),
         )
     counted = [
         TodayPriorPart(name=str(getattr(prior_sessions[sid], "name", "") or ""), prior=n, folded=False)

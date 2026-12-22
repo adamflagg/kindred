@@ -21,7 +21,11 @@ export function waitlistCompareView(
   comparison:
     | Pick<
         WaitlistMetrics,
-        'prior_basis' | 'prior_unavailable_reason' | 'offers_recorded' | 'length_not_run'
+        | 'prior_basis'
+        | 'prior_unavailable_reason'
+        | 'offers_recorded'
+        | 'length_not_run'
+        | 'length_teens_only'
       >
     | undefined,
   /** The viewed season: MG-8 names it when its registration dates can't be used. */
@@ -29,13 +33,22 @@ export function waitlistCompareView(
   /** With a length picked: a season that ran none of it has no comparison either (Today's words). */
   length?: {
     duration: string | undefined
-    primary: { length_not_run?: boolean | undefined } | undefined
+    primary:
+      { length_not_run?: boolean | undefined; length_teens_only?: boolean | undefined } | undefined
   }
 ): WaitlistCompareView {
   if (compareYear === null) return { comparable: false, offersComparable: false, line: null }
   const none = lengthNotRunLine(length?.duration, {
-    primary: { year: season, length_not_run: length?.primary?.length_not_run },
-    compare: { year: compareYear, length_not_run: comparison?.length_not_run },
+    primary: {
+      year: season,
+      length_not_run: length?.primary?.length_not_run,
+      length_teens_only: length?.primary?.length_teens_only,
+    },
+    compare: {
+      year: compareYear,
+      length_not_run: comparison?.length_not_run,
+      length_teens_only: comparison?.length_teens_only,
+    },
   })
   if (none !== null) return { comparable: false, offersComparable: false, line: none }
   if (comparison?.prior_basis === 'unavailable') {

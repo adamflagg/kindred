@@ -39,17 +39,26 @@ export function samePointUnavailable<T extends SamePointUnavailableFields>(
   /** With a length picked: a season that ran none of it has no comparison either (Today's words). */
   length?: {
     duration: string | undefined
-    primary: { length_not_run?: boolean | undefined } | undefined
+    primary:
+      { length_not_run?: boolean | undefined; length_teens_only?: boolean | undefined } | undefined
     compareYear: number | null
   }
 ): { line: string | null; comparison: T | undefined } {
   const line =
     samePointUnavailableLine(season, comparison) ??
     lengthNotRunLine(length?.duration, {
-      primary: { year: season, length_not_run: length?.primary?.length_not_run },
+      primary: {
+        year: season,
+        length_not_run: length?.primary?.length_not_run,
+        length_teens_only: length?.primary?.length_teens_only,
+      },
       compare:
         length?.compareYear != null
-          ? { year: length.compareYear, length_not_run: comparison?.length_not_run }
+          ? {
+              year: length.compareYear,
+              length_not_run: comparison?.length_not_run,
+              length_teens_only: comparison?.length_teens_only,
+            }
           : undefined,
     })
   return { line, comparison: line === null ? comparison : undefined }
@@ -57,7 +66,7 @@ export function samePointUnavailable<T extends SamePointUnavailableFields>(
 
 type SamePointUnavailableFields = Pick<
   RegistrationMetrics,
-  'prior_basis' | 'prior_unavailable_reason' | 'length_not_run'
+  'prior_basis' | 'prior_unavailable_reason' | 'length_not_run' | 'length_teens_only'
 >
 
 /** The first note: how the compare year was rebuilt for the day (`day` is "Mar 2, 2025"). */

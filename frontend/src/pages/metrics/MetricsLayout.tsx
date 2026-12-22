@@ -3,7 +3,7 @@
  * Provides sticky navigation with primary tabs and conditional sub-nav
  * Wraps content with MetricsSessionProvider for unified session filtering
  */
-import { Outlet, useLocation } from 'react-router'
+import { Link, Outlet, useLocation, useSearchParams } from 'react-router'
 import MetricsTypeTabs from '../../components/metrics/MetricsTypeTabs'
 import MetricsSubNav from '../../components/metrics/MetricsSubNav'
 import type { SubNavItem } from '../../components/metrics/MetricsSubNav'
@@ -25,6 +25,7 @@ import { AnalyticsPrintFrame } from '../../components/metrics/AnalyticsPrintFram
 import { LoadingBlock, StateLine } from '../../kit/States'
 import { isTeenProgram } from '../../utils/sessionTypePredicates'
 import { liveOnly } from '../../utils/retired'
+import { noProgramIn } from '../../utils/noProgramIn'
 
 /** Pages that count every part of a picked session that runs in parts (a split). */
 const COUNTS_EVERY_PART = new Set([
@@ -140,6 +141,7 @@ function SeasonGatedOutlet() {
     isLoading,
     sessions,
   } = useMetricsSession()
+  const inLength = selectedDuration ? liveOnly(durationGroups.get(selectedDuration) ?? []) : []
   const noProgram =
     selectedDuration !== null &&
     selectedSessionCmId === null &&
@@ -147,9 +149,15 @@ function SeasonGatedOutlet() {
     !isLoading &&
     sessions.length > 0 && // a sessions list that failed to load is empty: never read that as no program
     NEEDS_THE_LENGTH_THIS_SEASON.has(pathname) &&
-    !liveOnly(durationGroups.get(selectedDuration) ?? []).some((s) => !isTeenProgram(s))
+    !inLength.some((s) => !isTeenProgram(s))
       ? selectedDuration
       : null
+  // A teen program of the length runs: it is not in a length, so the line points to Teens instead of "no program"
+  const teensOnly = noProgram !== null && inLength.some(isTeenProgram)
+  const [searchParams] = useSearchParams()
+  const teensLink = new URLSearchParams(searchParams)
+  teensLink.delete('duration')
+  teensLink.set('view', 'teens')
 
   // Fails closed: a count that errored shows an error, never a normal-looking page (ub:PR#3219:0).
   if (error) {
@@ -172,7 +180,16 @@ function SeasonGatedOutlet() {
   if (noProgram !== null) {
     return (
       <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        No {noProgram} program in {currentYear}
+        {noProgramIn(noProgram, currentYear, teensOnly)}
+        {teensOnly && (
+          <>
+            . Teen programs are under{' '}
+            <Link to={{ pathname, search: `?${teensLink.toString()}` }} className="underline">
+              Teens
+            </Link>
+            .
+          </>
+        )}
       </StateLine>
     )
   }

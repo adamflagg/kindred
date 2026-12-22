@@ -412,3 +412,26 @@ class TestCancellationsLengthNotRun:
     @pytest.mark.asyncio
     async def test_no_length_asked_for_is_never_not_run(self) -> None:
         assert (await _same_day(_repo())).length_not_run is False
+
+    @pytest.mark.asyncio
+    async def test_a_length_only_a_teen_program_ran_says_so(self) -> None:
+        """A 1-week teen program, no 1-week camp session: "No camp session of 1 week", not a plain no program."""
+        repo = _repo()
+        plain = repo.fetch_sessions.side_effect
+
+        async def with_teen(year: int, session_types: Any = None) -> dict[int, _Session]:
+            found = await plain(year, session_types)
+            teen = _Session(1002, "Teen program", "tli", start_date=f"{year}-07-01", end_date=f"{year}-07-05")
+            if session_types is None or "tli" in session_types:
+                found[1002] = teen
+            return found
+
+        repo.fetch_sessions.side_effect = with_teen
+        result = await CancellationService(repo).calculate_cancellations(
+            PRIOR, session_types=TYPES, duration="1-week", same_point_of=CURRENT, today=date(2026, 3, 2)
+        )
+        assert (result.length_not_run, result.length_teens_only) == (True, True)
+        nobody = await CancellationService(_repo()).calculate_cancellations(
+            PRIOR, session_types=TYPES, duration="1-week", same_point_of=CURRENT, today=date(2026, 3, 2)
+        )
+        assert (nobody.length_not_run, nobody.length_teens_only) == (True, False)

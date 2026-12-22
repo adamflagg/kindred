@@ -34,6 +34,7 @@ import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { describeGeoCompareBasis, samePointUnavailable } from './overviewCompareBasis'
 import { aggregateCityCountsByRegion, REGION_DISPLAY_NAMES } from '../../../utils/regionUtils'
 import { EmptyPanel } from '../../../kit/States'
+import { noProgramIn } from '../../../utils/noProgramIn'
 
 /** Default status filter for enrolled campers */
 const DEFAULT_STATUS_FILTER = ['enrolled']
@@ -271,9 +272,7 @@ export default function GeoAnalysis() {
                 title="No Geographic Data"
                 detail={
                   data?.length_not_run && durationParam ? (
-                    <>
-                      No {durationParam} program in {currentYear}.
-                    </>
+                    <>{noProgramIn(durationParam, currentYear, data.length_teens_only)}.</>
                   ) : (
                     <>Geographic breakdown data is not yet available for {currentYear}.</>
                   )

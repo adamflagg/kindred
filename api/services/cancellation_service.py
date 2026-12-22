@@ -31,7 +31,7 @@ from api.services.same_point import (
     registration_anchor,
     status_history_covers_registration,
 )
-from api.services.season_pairing import season_ran_length
+from api.services.season_pairing import season_ran_length, season_ran_teens_of_length
 from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
@@ -348,6 +348,9 @@ class CancellationService:
             if int(getattr(get_session_from_expand(att), "cm_id", 0)) in valid_session_ids
         }
         total_re_enrolled = len(re_enrolled_persons & enrolled_in_scope)
+        length_not_run = bool(duration) and not season_ran_length(
+            filtered_sessions, set(filtered_sessions), enrolled_attendees
+        )
         return CancellationMetricsResponse(
             year=year,
             total_cancelled=len(seen_for_summary),
@@ -370,8 +373,8 @@ class CancellationService:
             gender_fallback_count=count_binary_fallbacks(seen_for_summary, persons),
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
-            length_not_run=bool(duration)
-            and not season_ran_length(filtered_sessions, set(filtered_sessions), enrolled_attendees),
+            length_not_run=length_not_run,
+            length_teens_only=length_not_run and season_ran_teens_of_length(year_sessions, duration),
             day_offset=day_offset,
             prior_day_offset=prior_day_offset,
             as_of_date=cutoff.isoformat() if cutoff is not None else None,
