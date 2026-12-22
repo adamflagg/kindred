@@ -110,7 +110,9 @@ cd frontend && npx vitest run                         # one-shot tests
 cd frontend && npx vitest run src/path/file.test.ts   # single test
 ```
 
-Pre-push runs `tsc --noEmit` for both `tsconfig.json` and `tsconfig.node.json`. Prettier runs at commit time; eslint and vitest run in CI only. Failing pre-push blocks push.
+Pre-push runs `npm run type-check` (both `tsconfig.json` and `tsconfig.node.json`). Prettier runs at commit time; eslint and vitest run in CI only. Failing pre-push blocks push.
+
+**Two TypeScripts.** `npm run type-check` and `npm run build` check types with native TypeScript 7 (`@typescript/native`, an alias of `typescript@7.x`). `typescript` itself stays on 6.x because typescript-eslint and openapi-ts need its JS API. Both ship a `tsc` bin, so **never run a bare `tsc` or `npx tsc`**: use the npm script or the full path in it. The alias is pinned exactly and nothing bumps it: Dependabot skips npm aliases, so raise it by hand.
 
 **Vitest pools.** The `unit` project runs on `pool: 'vmForks'` with `vmMemoryLimit: '512MB'`: worker processes are reused across files, and each file still gets a fresh jsdom and vm context. A new test file that cannot run under vmForks (it redefines `window.location`, runs a bundler in-test, or otherwise fails only under vm) goes in the `vmIncompatible` list in `vitest.config.ts`, which feeds the `unit-forks` project, with a one-line reason. **Never use `vmThreads` or `threads`:** worker threads ignore `process.env.TZ` assignment, so the DrillDownModal date regressions would silently run in UTC and pass with the bug present (`src/test/processEnvTz.test.ts` fails if that ever happens). Under vmForks `process.env` persists across files in one worker, so any test that edits it must restore it in `afterEach` (`vi.unstubAllEnvs()` after `vi.stubEnv`).
 
@@ -131,4 +133,4 @@ In a fresh worktree, hit the **Vite dev port printed by `new.sh`** (the port off
 
 ## Tech versions
 
-React 19, TypeScript 6.0+/ES2022, Vite, Tailwind CSS, @tanstack/react-query, @dnd-kit, Cytoscape.js. Node 22+.
+React 19, TypeScript (native 7.x type-check, 6.x for lint tooling)/ES2024, Vite, Tailwind CSS, @tanstack/react-query, @dnd-kit, Cytoscape.js. Node 22+.
