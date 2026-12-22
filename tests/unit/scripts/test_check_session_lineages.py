@@ -333,6 +333,22 @@ def make_db(path: Path, sessions: list[S], with_retired_column: bool = True) -> 
     return path
 
 
+def add_rows(db: Path, *rows: LineageRow) -> None:
+    """Create `session_lineages` with the migration's columns and insert these rows (an unset season is stored as 0)."""
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "CREATE TABLE session_lineages (id TEXT PRIMARY KEY, year INTEGER NOT NULL, session_cm_id INTEGER NOT NULL, "
+        "lineage_key TEXT NOT NULL, role TEXT NOT NULL, lineage_season INTEGER, note TEXT, reviewed_name TEXT)"
+    )
+    for index, r in enumerate(rows):
+        conn.execute(
+            "INSERT INTO session_lineages VALUES (?,?,?,?,?,?,?,?)",
+            (f"lin_{index}", r.year, r.session_cm_id, r.lineage_key, r.role, r.lineage_season or 0, r.note or "", ""),
+        )
+    conn.commit()
+    conn.close()
+
+
 def make_file(path: Path, rows: list[dict[str, Any]], **extra: Any) -> Path:
     path.write_text(json.dumps({"format_version": 1, "_notes": ["x"], **extra, "rows": rows}))
     return path
@@ -530,3 +546,65 @@ def test_it_runs_by_file_path_from_any_directory(clean: tuple[Path, Path], tmp_p
     )
     assert done.returncode == 0, done.stderr
     assert "0 problems" in done.stdout
+
+
+# -- reading the database's own rows (no --file) ----------------------------------------------------------------------
+
+
+def test_with_no_file_the_checker_reads_the_databases_own_rows(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = make_db(tmp_path / "data.db", [S(2026, 9100001), S(2027, 9100002, "Session B")])
+    add_rows(db, row(2026, 9100001, "SUM:ALPHA"), row(2027, 9100002, "SUM:ALPHA"))
+    assert mod.main(["--db", str(db)]) == 0
+    assert "0 problems" in capsys.readouterr().out
+
+
+def test_a_problem_in_the_databases_rows_exits_1(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = make_db(tmp_path / "data.db", [S(2027, 9100001)])
+    add_rows(db, row(2027, 9100099, "SUM:ALPHA"))
+    assert mod.main(["--db", str(db)]) == 1
+    assert "no session with that year and id" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("create", "words"), [(False, "no session_lineages table"), (True, "session_lineages is empty")]
+)
+def test_a_database_without_rows_is_an_input_error_not_a_pass(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], create: bool, words: str
+) -> None:
+    db = make_db(tmp_path / "data.db", [S(2027, 9100001)])
+    if create:
+        add_rows(db)
+    assert mod.main(["--db", str(db)]) == 2
+    assert words in capsys.readouterr().err
+
+
+def test_a_stored_zero_lineage_season_reads_as_unset(tmp_path: Path) -> None:
+    db = make_db(tmp_path / "data.db", [S(2027, 9100001)])
+    add_rows(db, row(2027, 9100001, "SUM:ALPHA", lineage_season=0))
+    assert mod.read_table_rows(db)[0].lineage_season is None
+
+
+def test_a_non_numeric_field_in_the_database_is_an_input_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = make_db(tmp_path / "data.db", [S(2027, 9100001)])
+    add_rows(db, row(2027, 9100001, "SUM:ALPHA"))
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE session_lineages SET session_cm_id = 'abc'")
+    conn.commit()
+    conn.close()
+    assert mod.main(["--db", str(db)]) == 2
+    assert "field session_cm_id is not a number" in capsys.readouterr().err
+
+
+def test_a_null_season_and_note_in_the_database_read_as_unset_and_blank(tmp_path: Path) -> None:
+    db = make_db(tmp_path / "data.db", [S(2027, 9100001)])
+    add_rows(db, row(2027, 9100001, "SUM:ALPHA"))
+    conn = sqlite3.connect(db)
+    conn.execute("UPDATE session_lineages SET lineage_season = NULL, note = NULL")
+    conn.commit()
+    conn.close()
+    found = mod.read_table_rows(db)[0]
+    assert (found.lineage_season, found.note) == (None, "")
