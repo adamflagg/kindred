@@ -45,7 +45,6 @@ from api.services.reconstruction import (
     people_once,
     reconstruct_daily_by_group,
     reconstruct_daily_multi,
-    row_key,
 )
 from api.services.same_point import read_live_same_point, season_end
 from api.services.season_pairing import fold_embedded_sessions
@@ -264,7 +263,6 @@ def _daily_counts_to_weekly_points(
     daily_counts: dict[str, int],
     season_start: datetime,
     *,
-    track_gross: bool = False,
     today: date | None = None,
 ) -> list[WeeklyDataPoint]:
     """Bucket daily counts into weekly periods and build cumulative WeeklyDataPoints.
@@ -272,9 +270,6 @@ def _daily_counts_to_weekly_points(
     Args:
         daily_counts: date_key -> count mapping.
         season_start: priority_reg_date for bucketing.
-        track_gross: If True, set gross_enrolled/weekly_new from the count
-                     (used for enrollment). If False, leave them at 0
-                     (used for cancellation curves).
         today: Override for current date (testing).
     """
     weekly_counts: dict[str, int] = defaultdict(int)
@@ -306,8 +301,8 @@ def _daily_counts_to_weekly_points(
                 enrolled=cumulative,
                 delta=delta,
                 data_source="reconstructed",
-                gross_enrolled=cumulative if track_gross else 0,
-                weekly_new=new_count if track_gross else 0,
+                gross_enrolled=cumulative,
+                weekly_new=new_count,
                 weekly_cancelled=0,
                 is_partial=is_partial,
                 days_in_week=days_in_week,
@@ -315,15 +310,6 @@ def _daily_counts_to_weekly_points(
         )
 
     return points
-
-
-def _enrolled_on_row(attendees: list[Any], row_of: dict[int, int]) -> set[tuple[int, int]]:
-    """``(person, row)`` for every enrolled record: the people still on a row."""
-    return {
-        key
-        for att in attendees
-        if (getattr(att, "status_id", 0) or 0) == 2 and (key := row_key(att, row_of)) is not None
-    }
 
 
 class _CurveResult:
@@ -920,36 +906,17 @@ class VelocityService:
         session_swap_count = 0
         if metric == "cancellation":
             all_attendees = await self.repo.fetch_attendees_with_dates(year, session_cm_id=session_cm_id)
-            # Filter attendees to duration-scoped sessions so swap count
-            # reflects the same scope as the cancellation curves.
-            # A swap crosses sessions, so the swap's other half is looked up in the
-            # whole type/duration scope, not just the picked session (narrowed below).
+            # A swap crosses sessions, so the other half is looked up in the whole type/duration scope, not just
+            # the picked session.
             duration_scoped_sids = resolve_scope_ids(all_sessions, session_types, None, duration)
-            # A move within a program is no cancellation (#3550), so no swap either: the banner's swaps stay a
-            # share of the cancellations the curve counts.
-            moved = _enrolled_on_row(all_attendees, ag_parent_map)
-            cancelled_atts = [
-                a
-                for a in all_attendees
-                if getattr(a, "status", "") in ("cancelled", "withdrawn", "dismissed")
-                and self._attendee_session_in(a, duration_scoped_sids)
-                and row_key(a, ag_parent_map) not in moved
-            ]
             enrolled_atts = [
                 a
                 for a in all_attendees
                 if getattr(a, "status", "") == "enrolled" and self._attendee_session_in(a, duration_scoped_sids)
             ]
-            swap_pids = detect_session_swaps(cancelled_atts, enrolled_atts)
-            if session_cm_id is not None:
-                # Filter swap_pids to those with cancellations in the viewed session.
-                # `scope` is the resolver's picked-session scope, so the session's
-                # AG cabins count with it, as everywhere else on the page.
-                picked_sids = scope & duration_scoped_sids
-                scoped_pids: set[int] = {
-                    int(getattr(a, "person_id", 0)) for a in cancelled_atts if self._attendee_session_in(a, picked_sids)
-                }
-                swap_pids = swap_pids & scoped_pids
+            # The cancelled half is the line's own cancellations, so the banner's "N of M" swaps are a share of M:
+            # no move within a program (#3550), and none dated after the line ends.
+            swap_pids = detect_session_swaps(cancellations.cancelled if cancellations else [], enrolled_atts)
             session_swap_count = len(swap_pids)
 
         # PR 12, ruling #98: the viewed season decides; the one live rule PR 11 uses, no second one.
@@ -1114,8 +1081,7 @@ class VelocityService:
     def _recompute_deltas(points: list[WeeklyDataPoint]) -> list[WeeklyDataPoint]:
         """Recompute delta, weekly_new, weekly_cancelled across a concatenated sequence.
 
-        Handles both enrollment mode (has gross_enrolled) and cancellation mode
-        (gross_enrolled=0, enrolled tracks cumulative cancelled count).
+        A week with nobody registered yet (gross_enrolled=0) has no new or cancelled count.
         """
         result: list[WeeklyDataPoint] = []
         prev_enrolled = 0
@@ -1124,7 +1090,6 @@ class VelocityService:
 
         for p in points:
             delta = p.enrolled - prev_enrolled
-            # For cancellation mode (gross_enrolled=0), keep weekly_new/weekly_cancelled as-is
             if p.gross_enrolled == 0:
                 result.append(
                     WeeklyDataPoint(
@@ -2043,7 +2008,7 @@ class VelocityService:
                 session_daily = {sid: dates for sid, dates in session_daily.items() if sid == session_cm_id}
 
             gender_per_session[gender] = {
-                sid: _daily_counts_to_weekly_points(daily, ctx.season_start, track_gross=True, today=ctx.today)
+                sid: _daily_counts_to_weekly_points(daily, ctx.season_start, today=ctx.today)
                 for sid, daily in session_daily.items()
             }
 
@@ -2236,10 +2201,11 @@ class VelocityService:
     ) -> tuple[list[VelocityCurve], list[SessionGenderBreakdown], int]:
         """Cancellation curves split by the Gender field (always both M and F) or by gender identity group (each
         group with any cancellations, #2898 answer #78), the breakdown, and the identity split's Gender field count."""
-        if read is None or not read.cancelled:
+        if read is None:
             return [], [], 0
         days: dict[str, list[date]] = defaultdict(list)
-        totals: dict[int, dict[str, int]] = defaultdict(lambda: defaultdict(int) if identity else {"M": 0, "F": 0})
+        # Every row, at zero when nobody left, as in the total beside it
+        totals: dict[int, dict[str, int]] = {row: defaultdict(int) for row in read.rows}
         fallback_pids: set[int] = set()
         for c in read.cancelled:
             if identity:

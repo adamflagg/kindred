@@ -551,7 +551,7 @@ describe('CancellationVelocityPage By Session with a comparison year that has no
     mockState.data = mockVelocityData
   })
 
-  it('reads "—" rather than "new" when the comparison year has no status history (ruling 6)', () => {
+  it('reads "—" rather than "new" when the comparison year has no records (ruling 6)', () => {
     useComparison({
       ...comparedData,
       prior_years: [{ year: 2025, daily: [], weekly: [] }],

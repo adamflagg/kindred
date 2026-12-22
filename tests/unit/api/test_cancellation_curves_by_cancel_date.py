@@ -256,6 +256,52 @@ async def test_a_camper_with_no_boy_or_girl_answer_is_counted_as_off_the_field_l
 
 
 @pytest.mark.asyncio
+async def test_with_the_split_on_a_session_nobody_left_reads_zero_not_missing(repo: Any) -> None:
+    """Its Total reads 0, so Boys and Girls do too: a dash means missing data."""
+    service = _wire(
+        repo, {CURRENT: [_camper(1, S1, "2026-11-12 20:00:00.000Z"), _camper(2, S2, "2026-11-04", status="enrolled")]}
+    )
+
+    result = await _get(service, split_by_gender=True)
+
+    assert {b.session_cm_id: (b.boys_enrolled, b.girls_enrolled) for b in result.session_gender_breakdown} == {
+        S1: (0, 1),
+        S2: (0, 0),
+    }
+
+
+@pytest.mark.asyncio
+async def test_the_field_lines_run_flat_at_zero_before_anyone_has_cancelled(repo: Any) -> None:
+    """The total draws at zero then, so blank boys and girls lines would look like missing data."""
+    service = _wire(repo, {CURRENT: [_camper(2, S2, "2026-11-04", status="enrolled")]})
+
+    result = await _get(service, split_by_gender=True)
+
+    assert [(c.gender, _on(c.daily, 0), _on(c.daily, 35)) for c in result.by_gender] == [("M", 0, 0), ("F", 0, 0)]
+
+
+@pytest.mark.asyncio
+async def test_a_swap_the_line_leaves_out_is_not_in_the_swap_count(repo: Any) -> None:
+    """The banner reads "N of M cancellations are session swaps", so N counts only cancellations in M."""
+    service = _wire(
+        repo,
+        {
+            CURRENT: [
+                _camper(1, S1, "2026-11-12 20:00:00.000Z"),
+                _camper(1, S2, "2026-11-12", status="enrolled"),
+                # Tidied after the season's last chart day: off the line
+                _camper(2, S1, "2027-11-20 20:00:00.000Z"),
+                _camper(2, S2, "2026-11-12", status="enrolled"),
+            ]
+        },
+    )
+
+    result = await _get(service, today=date(2027, 12, 1))
+
+    assert (result.session_swap_count, result.cancelled_to_date) == (1, 1)
+
+
+@pytest.mark.asyncio
 async def test_neither_the_snapshots_nor_the_status_history_is_read(repo: Any) -> None:
     service = _wire(repo, {CURRENT: [_camper(1, S1, "2026-11-12 20:00:00.000Z")]})
     repo.fetch_enrollment_snapshots = AsyncMock(side_effect=AssertionError("snapshots read"))
