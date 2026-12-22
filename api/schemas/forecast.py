@@ -43,6 +43,13 @@ class SessionForecast(BaseModel):
             "`participant_goal` is None"
         ),
     )
+    goal_enrolled: int | None = Field(
+        None,
+        description=(
+            "On a total: the campers in the sessions whose goal is complete, the figure `participant_goal` is compared "
+            "with (as on Today's total). `enrolled` stays everyone. None on a session row and when no session has a goal"
+        ),
+    )
     price: float | None = Field(None, description="Per-participant price from the session record")
     enrolled: int = Field(description="Current enrolled count")
     waitlisted: int | None = Field(
@@ -149,6 +156,9 @@ class ForecastLengthRow(BaseModel):
     participants_vs_prior_year: int | None = Field(None, description="None when either season ran none")
     two_year_prior_count: int | None = None
     participant_goal: int | None = Field(None, description="The sessions' goals added up; None when any has none")
+    goal_enrolled: int | None = Field(
+        None, description="On the total: the campers in the sessions with a goal, which `pct_of_goal` divides"
+    )
     pct_of_goal: float | None = None
     beds: int | None = Field(None, description="Availability's beds added up; None when any session has none planned")
     prior_beds: int | None = None

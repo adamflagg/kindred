@@ -475,9 +475,13 @@ class ForecastService:
         sections = list(dict.fromkeys(SECTION_BY_TYPE[t] for t in session_types if t in SECTION_BY_TYPE))
         section_priors = {s: (prior_sections.get(s), two_year_sections.get(s)) for s in sections}
         counted_rows = [*own_rows.values(), *teen_rows]
+        with_goal = self._rows_with_goal(rows, counted_rows)
         section_totals = {
             section: self._compute_total(
-                [r for r in counted_rows if SECTION_BY_TYPE.get(r.session_type) == section], *priors, name="Total"
+                [r for r in counted_rows if SECTION_BY_TYPE.get(r.session_type) == section],
+                *priors,
+                name="Total",
+                with_goal=[r for r in with_goal if SECTION_BY_TYPE.get(r.session_type) == section],
             )
             for section, priors in section_priors.items()
         }
@@ -516,6 +520,7 @@ class ForecastService:
                 _sum_known(p for p, _ in section_priors.values()),
                 _sum_known(p for _, p in section_priors.values()),
                 name="Grand Total",
+                with_goal=with_goal,
             ),
             week_number=(day_offset // 7) + 1 if day_offset is not None else None,
             day_offset=day_offset,
@@ -667,8 +672,32 @@ class ForecastService:
         return count, (boys if has_gender else None), (girls if has_gender else None)
 
     @staticmethod
+    def _rows_with_goal(shown: list[SessionForecast], counted: list[SessionForecast]) -> list[SessionForecast]:
+        """The counted rows of the sessions whose goal is complete: Today's rule for a total (``fillTotal``).
+
+        A session counts, with its all-gender cabins, only when its shown row has a goal: that row's is None when it or
+        any cabin has none (``goal_with_cabins``), and 0 is not a goal, as on Today. Teen programs are one row each.
+        """
+
+        def unit(row: SessionForecast, parents: dict[int, int]) -> int | str:
+            return (
+                row.session_type
+                if row.session_type in SUMMER_TEEN_TYPES
+                else parents.get(row.session_cm_id, row.session_cm_id)
+            )
+
+        parents = {r.session_cm_id: r.parent_cm_id for r in shown if r.parent_cm_id is not None}
+        done = {unit(r, {}) for r in shown if r.parent_cm_id is None and r.participant_goal}
+        return [r for r in counted if unit(r, parents) in done]
+
+    @staticmethod
     def _compute_total(
-        rows: list[SessionForecast], prior: int | None, two_year: int | None, *, name: str
+        rows: list[SessionForecast],
+        prior: int | None,
+        two_year: int | None,
+        *,
+        name: str,
+        with_goal: list[SessionForecast] | None = None,
     ) -> SessionForecast:
         """A total over ``rows``, each session, all-gender cabin and teen program by itself.
 
@@ -679,21 +708,26 @@ class ForecastService:
         # Unknown (None) when no row has a waitlist figure, e.g. week mode
         has_waitlist = any(s.waitlisted is not None for s in rows)
         total_waitlisted = sum(s.waitlisted or 0 for s in rows)
-        total_goal = sum(s.participant_goal or 0 for s in rows)
 
-        has_goal = any(s.participant_goal is not None for s in rows)
+        # The goal and what it is compared with count the same sessions (those with a complete goal), as on Today:
+        # % of goal, vs Budget and the revenue never mix sessions with a goal and without one
+        goal_rows = rows if with_goal is None else with_goal
+        total_goal = sum(s.participant_goal or 0 for s in goal_rows)
+        goal_enrolled = sum(s.enrolled for s in goal_rows)
+
+        has_goal = any(s.participant_goal is not None for s in goal_rows)
 
         pct_of_goal = None
         if has_goal and total_goal > 0:
-            pct_of_goal = round(total_enrolled / total_goal * 100, 1)
+            pct_of_goal = round(goal_enrolled / total_goal * 100, 1)
 
         # Delta fields from totals
-        participants_vs_budget = total_enrolled - total_goal if has_goal else None
+        participants_vs_budget = goal_enrolled - total_goal if has_goal else None
         participants_vs_prior_year = total_enrolled - prior if prior is not None else None
 
-        total_budget_rev = sum(s.budget_revenue or 0 for s in rows)
-        total_actual_rev = sum(s.actual_revenue or 0 for s in rows)
-        has_revenue = any(s.budget_revenue is not None for s in rows)
+        total_budget_rev = sum(s.budget_revenue or 0 for s in goal_rows)
+        total_actual_rev = sum(s.actual_revenue or 0 for s in goal_rows)
+        has_revenue = any(s.budget_revenue is not None for s in goal_rows)
         revenue_delta = total_actual_rev - total_budget_rev if has_revenue else None
         revenue_pct = None
         if has_revenue and total_budget_rev > 0:
@@ -709,6 +743,7 @@ class ForecastService:
             session_name=name,
             session_type="total",
             participant_goal=total_goal if has_goal else None,
+            goal_enrolled=goal_enrolled if has_goal else None,
             price=None,
             enrolled=total_enrolled,
             waitlisted=total_waitlisted if has_waitlist else None,

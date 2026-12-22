@@ -5708,6 +5708,12 @@ export type ForecastLengthRow = {
    */
   participant_goal?: number | null
   /**
+   * Goal Enrolled
+   *
+   * On the total: the campers in the sessions with a goal, which `pct_of_goal` divides
+   */
+  goal_enrolled?: number | null
+  /**
    * Pct Of Goal
    */
   pct_of_goal?: number | null
@@ -19202,6 +19208,12 @@ export type SessionForecast = {
    * When some of a session's parts have a goal and some do not: the ones with none, which is why `participant_goal` is None
    */
   goal_missing?: Array<string> | null
+  /**
+   * Goal Enrolled
+   *
+   * On a total: the campers in the sessions whose goal is complete, the figure `participant_goal` is compared with (as on Today's total). `enrolled` stays everyone. None on a session row and when no session has a goal
+   */
+  goal_enrolled?: number | null
   /**
    * Price
    *

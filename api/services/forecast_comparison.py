@@ -499,6 +499,7 @@ def length_table(
             participants_vs_prior_year=camp.participants_vs_prior_year,
             two_year_prior_count=camp.two_year_prior_count,
             participant_goal=camp.participant_goal,
+            goal_enrolled=camp.goal_enrolled,
             pct_of_goal=camp.pct_of_goal,
             beds=beds_now(r.session_cm_id for here in now.values() for r in here),
             prior_beds=beds_then(s for before in then.values() for s in before),

@@ -24,7 +24,10 @@ export function sectionTotals(
     const share = (a: number | null, b: number | null) =>
       a === null || !b ? null : Math.round((a / b) * 1000) / 10
     const enrolled = add((r) => r.enrolled) ?? 0
-    const goal = add((r) => r.participant_goal)
+    // Only the sessions with a goal count toward it, on both sides (Today's rule)
+    const counted = own.filter((r) => r.participant_goal)
+    const goal = counted.length ? counted.reduce((a, r) => a + (r.participant_goal ?? 0), 0) : null
+    const goalEnrolled = goal === null ? null : counted.reduce((a, r) => a + r.enrolled, 0)
     const prior = priors[section]?.prior_year_count ?? add((r) => r.prior_year_count)
     const budget = add((r) => r.budget_revenue)
     const actual = add((r) => r.actual_revenue)
@@ -33,14 +36,15 @@ export function sectionTotals(
       session_name: 'Total',
       session_type: 'total',
       participant_goal: goal,
+      goal_enrolled: goalEnrolled,
       price: null,
       enrolled,
       waitlisted: add((r) => r.waitlisted),
-      pct_of_goal: share(enrolled, goal),
+      pct_of_goal: share(goalEnrolled, goal),
       prior_year_count: prior,
       two_year_prior_count:
         priors[section]?.two_year_prior_count ?? add((r) => r.two_year_prior_count),
-      participants_vs_budget: less(enrolled, goal),
+      participants_vs_budget: less(goalEnrolled, goal),
       participants_vs_prior_year: less(enrolled, prior),
       budget_revenue: budget,
       actual_revenue: actual,

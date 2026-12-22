@@ -32,15 +32,16 @@ import { LoadingBlock, StateLine } from '../../../kit/States'
 import { pctColor } from './forecastFormat'
 import {
   PRIOR_FIELDS,
+  countsLessThanEnrolled,
   forecastCsvHeaders,
   forecastCsvRows,
   forecastSortValue,
   type ForecastField,
   type SectionInView,
 } from './forecastRows'
-import { ForecastFrame, ForecastHeading, type ForecastRead } from './forecastParts'
+import { ForecastFrame, ForecastHeading, ForecastNotes, type ForecastRead } from './forecastParts'
 import { ForecastLengthTable } from './ForecastLengthTable'
-import { ForecastSessionNotes } from './ForecastSessionNotes'
+import { ForecastSessionNotes, GoalCountNote } from './ForecastSessionNotes'
 import { ForecastSessionTable, SessionRow } from './ForecastSessionTable'
 
 export default function ForecastPage() {
@@ -154,6 +155,9 @@ export default function ForecastPage() {
   const showSectionHeadings = sections.length >= 2
   const showGrandTotal = sections.length >= 2 && selectedSessionCmId === null
   const lengths = data.lengths ?? null
+  // The goal's total compares only the sessions that have one, as Today's does; Enrolled stays everyone
+  const headlineEnrolled = grand_total.goal_enrolled ?? grand_total.enrolled
+  const grandGoalNote = showGrandTotal && countsLessThanEnrolled(grand_total)
 
   return (
     <Busy busy={isPlaceholderData} what={String(currentYear)}>
@@ -164,9 +168,11 @@ export default function ForecastPage() {
             {grand_total.participant_goal !== null && grand_total.participant_goal > 0 && (
               <span className="text-muted-foreground text-sm">
                 <span className="text-foreground font-medium">
-                  {formatCount(grand_total.enrolled)}/{formatCount(grand_total.participant_goal)}
+                  {formatCount(headlineEnrolled)}/{formatCount(grand_total.participant_goal)}
                 </span>
-                {' enrolled'}
+                {headlineEnrolled === grand_total.enrolled
+                  ? ' enrolled'
+                  : ' enrolled in sessions with a goal'}
                 {grand_total.pct_of_goal !== null && (
                   <span className={`ml-1 font-medium ${pctColor(grand_total.pct_of_goal)}`}>
                     ({formatPercent(grand_total.pct_of_goal)} of goal)
@@ -243,6 +249,22 @@ export default function ForecastPage() {
                 <SessionRow row={grand_total} name="Grand Total" kind="total" read={read} />
               </tbody>
             </ForecastFrame>
+          )}
+          {grandGoalNote && (
+            <ForecastNotes
+              testId="forecast-total-notes"
+              notes={[
+                {
+                  key: 'goal-total',
+                  text: (
+                    <GoalCountNote
+                      total={grand_total}
+                      rows={sections.flatMap((s) => s.groups.map((g) => g.session))}
+                    />
+                  ),
+                },
+              ]}
+            />
           )}
         </div>
 

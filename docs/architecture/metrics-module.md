@@ -109,6 +109,10 @@ their final. One rule, one place:
   counts in each), so what the rows leave out gets a muted row of its own, only when there is any: sessions nothing
   this year continues, and the second place of a camper a split's (this year) or a merge's (last year) row compares once
   (`outside_rows`). A session with no match has no change of its own, so a note under the table names it.
+  A total's goal side follows Today's total (owner, 2026-12-22; `fillTotal` in `todayModel.ts`): Goal, % Goal, vs Budget
+  and the revenue columns count only the sessions whose goal is complete (its own and every all-gender cabin's; 0 is not
+  a goal), on both sides, so a session with none is left out of the campers too. `goal_enrolled` is the campers that
+  % Goal divides; Enrolled stays everyone, and a note under the table says how many were compared and who is left out.
 - **Forecast by program length** (`forecast_comparison.py` `length_table`), the table below it: every camp session
   counts under its own length, whatever its lineage, in all three seasons; an embedded session is never added to the
   one it ran inside. Beds are Availability's (`planned_beds`). A length last year ran none of says "no match" and shows

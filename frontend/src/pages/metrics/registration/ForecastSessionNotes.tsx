@@ -14,7 +14,7 @@ import { sessionName } from '../../../utils/sessionName'
 import { noProgramWords } from '../today/todayModel'
 import { fmtSigned } from './forecastFormat'
 import { Figure, ForecastNotes, Joined, Term, type ForecastRead } from './forecastParts'
-import { outsideLabel, type SectionInView } from './forecastRows'
+import { countsLessThanEnrolled, outsideLabel, type SectionInView } from './forecastRows'
 
 const short = (name: string) => sessionName(name, undefined, 'short')
 
@@ -94,6 +94,41 @@ function cabinNote(section: SectionInView, showPrior: boolean) {
   if (!gone.length && !section.groups.some((g) => g.cabins.length)) return []
   return [{ key: 'cabins', gone }]
 }
+
+/**
+ * What a total's Goal, % Goal, vs Budget and revenue count (Today's rule, owner 2026-12-22): only the sessions whose
+ * goal is set, on both sides, so the total's % is not Enrolled over Goal. Null when every session is counted.
+ */
+export function GoalCountNote({
+  total,
+  rows,
+}: {
+  total: SessionForecast
+  rows: readonly SessionForecast[]
+}) {
+  const { enrolled, goal_enrolled: counted } = total
+  if (counted == null) return null
+  const left = rows.filter((r) => r.enrolled > 0 && !r.participant_goal)
+  return (
+    <>
+      <Term>Total</Term>&apos;s Goal, % Goal, vs Budget and revenue count only sessions whose goal
+      is set: <Figure>{formatCount(counted)}</Figure> of {formatCount(enrolled)} campers.
+      {left.length > 0 && (
+        <>
+          {' '}
+          Left out: <Joined items={leftOut(left)} mark=";" />.
+        </>
+      )}
+    </>
+  )
+}
+
+const leftOut = (rows: readonly SessionForecast[]) =>
+  rows.map((r) => (
+    <>
+      {short(r.session_name)} <Figure>{formatCount(r.enrolled)}</Figure>
+    </>
+  ))
 
 function goalNote(session: string, missing: readonly string[]): string {
   const blank = `${short(session)}'s goal is blank until`
@@ -220,6 +255,9 @@ export function ForecastSessionNotes({
           ]
         : []
     ),
+    ...(section.withTotal && section.total && countsLessThanEnrolled(section.total)
+      ? [{ key: 'goal-total', text: <GoalCountNote total={section.total} rows={rows} /> }]
+      : []),
     ...section.outside.map((row) => ({ key: row.kind, text: outsideNote(row, section, year) })),
     ...(showPrior && !picked ? unmatchedNote(section, read) : []),
   ]

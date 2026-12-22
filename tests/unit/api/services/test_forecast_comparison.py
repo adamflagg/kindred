@@ -494,10 +494,13 @@ class TestAllGenderInTheirSession:
             assert total.actual_revenue == 4000 + 18000 + 15000 + 7500 + 900
 
     @pytest.mark.asyncio
-    async def test_a_missing_goal_leaves_the_totals_as_they_were(self) -> None:
-        """The page's total adds the goals that are set, before and after the cabins joined their session."""
+    async def test_a_missing_goal_takes_its_whole_session_out_of_the_total(self) -> None:
+        """As on Today (owner, 2026-12-22): the total's goal adds only sessions whose goal is complete, a cabin's included."""
         some = {k: v for k, v in ALL_GOALS.items() if k != 9100022}
-        assert (await whole_summer(goals=some).forecast()).grand_total.participant_goal == 36
+        total = (await whole_summer(goals=some).forecast()).grand_total
+        assert total.participant_goal == 22
+        assert total.goal_enrolled is not None
+        assert total.goal_enrolled < total.enrolled
 
 
 class TestRowsAddUpToTheSection:
