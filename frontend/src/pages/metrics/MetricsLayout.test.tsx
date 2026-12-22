@@ -255,7 +255,7 @@ describe('MetricsLayout', () => {
     it('reads last season into this one on Retention', () => {
       renderWithRouter('/analytics/retention')
       expect(line()).toHaveTextContent(
-        /^2025 → 2026 · At Camp — Quests and Teens not counted · counted in last year's campers/
+        /^2025 → 2026 · At Camp — Quests and Teens not counted, except as a return · counted in last year's campers/
       )
       expect(screen.queryByText(/prior year.*current year.*returning/i)).not.toBeInTheDocument()
     })

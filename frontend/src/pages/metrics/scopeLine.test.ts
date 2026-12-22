@@ -99,23 +99,21 @@ describe('scopeLine — per page', () => {
   it('Retention reads last season into this one, over last year’s campers', () => {
     expect(scopeLine('/analytics/retention', 2026, atCamp)).toEqual({
       head: '2025 → 2026 · At Camp',
-      left: 'Quests and Teens not counted',
+      left: 'Quests and Teens not counted, except as a return',
       unit: "counted in last year's campers",
     })
   })
 
   it.each(['/analytics/retention', '/analytics/retention/flow', '/analytics/trends'])(
-    '%s with a length picked counts another length as a return, not as a camper',
+    '%s counts a return to any summer program, whatever is picked',
     (path) => {
-      const oneWeek = scopeWords({
-        viewMode: 'sessions',
-        selectedSession: undefined,
-        selectedDuration: '1-week',
-        selectedTeenType: null,
-      })
-      expect(scopeLine(path, 2026, oneWeek).left).toBe(
-        'other session lengths not counted, except as a return'
+      expect(scopeLine(path, 2026, atCamp).left).toBe(
+        'Quests and Teens not counted, except as a return'
       )
+      expect(
+        scopeLine(path, 2026, { label: '1 Week', left: 'other session lengths not counted' }).left
+      ).toBe('other session lengths not counted, except as a return')
+      expect(scopeLine(path, 2026, { label: 'All Summer', left: null }).left).toBeNull()
     }
   )
 

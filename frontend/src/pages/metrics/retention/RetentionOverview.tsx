@@ -357,8 +357,8 @@ export default function RetentionOverview() {
               <>
                 Excluding {formatCount(tenthExcluded)} rising 10th {graderS(tenthExcluded)} and{' '}
                 {formatCount(gradExcluded)} rising 12th {graderS(gradExcluded)}. Only showing
-                retention within camp sessions or teen programs — check the box above to include
-                10th grader retention stats.
+                retention within summer programs — check the box above to include 10th grader
+                retention stats.
               </>
             )
           } else if (tenthExcluded > 0) {
@@ -366,8 +366,8 @@ export default function RetentionOverview() {
               noteContent = (
                 <>
                   Excluding {formatCount(tenthExcluded)} rising 10th {graderS(tenthExcluded)}. Only
-                  showing retention within camp sessions or teen programs — check the box above to
-                  include 10th grader retention stats.
+                  showing retention within summer programs — check the box above to include 10th
+                  grader retention stats.
                 </>
               )
             } else {

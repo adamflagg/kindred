@@ -1,8 +1,8 @@
-"""What "returned" means when a session LENGTH is picked on Retention.
+"""What "returned" means on Retention when a view, a length or a session is picked.
 
-Owner's rule: with "1 Week" picked, the group is last year's 1-week campers, and a camper in it
-has returned when they are in ANY session of the picked view this year, whatever its length. The
-length narrows the base season only. A picked SESSION still narrows both seasons (not ruled on).
+Owner's rule (2026-12-22): the view, the length and a picked session choose LAST year's group only.
+A camper in that group has returned when they are in any summer program this year (camp, quest or
+teen, with the summer-window gate), whatever is picked.
 
 Fictional data: 2025 has a 1-week and a 2-week main session, 2026 the same two.
 """
@@ -52,14 +52,18 @@ ATTENDEES = {
 PERSONS = {pid: create_mock_person(pid, f"Camper{pid}", "Testfamily", "F", 5, years_at_camp=2) for pid in range(1, 6)}
 
 
-def _repo() -> Mock:
+def _repo(
+    extra_attendees: dict[int, list[Mock]] | None = None, extra_sessions: dict[int, dict[int, Mock]] | None = None
+) -> Mock:
     repo = Mock()
+    attendees_by_year = {y: ATTENDEES[y] + (extra_attendees or {}).get(y, []) for y in ATTENDEES}
+    sessions_by_year = {y: {**SESSIONS[y], **(extra_sessions or {}).get(y, {})} for y in SESSIONS}
 
     async def fetch_attendees(year: int, status_filter: list[str] | None = None) -> list[Mock]:
-        return ATTENDEES.get(year, [])
+        return attendees_by_year.get(year, [])
 
     async def fetch_sessions(year: int, types: list[str] | None = None) -> dict[int, Mock]:
-        sessions = SESSIONS.get(year, {})
+        sessions = sessions_by_year.get(year, {})
         if not types:
             return sessions
         return {cid: s for cid, s in sessions.items() if s.session_type in types}
@@ -70,7 +74,7 @@ def _repo() -> Mock:
     repo.fetch_bunk_assignments = AsyncMock(return_value=[])
     repo.fetch_summer_enrollment_history = AsyncMock(return_value=[])
     repo.fetch_drilldown_households = AsyncMock(return_value={})
-    wire_session_lineages(repo, SESSIONS)
+    wire_session_lineages(repo, sessions_by_year)
     return repo
 
 
@@ -161,3 +165,79 @@ class TestDrilldownMatchesTheCard:
 
         assert {r.person_id for r in result} == {2, 4}
         assert all(r.is_returning for r in result)
+
+
+QUEST_26 = create_mock_session(2003, "Rock Quest", 2026, "quest", "2026-06-14", "2026-06-26")
+
+
+class TestAnyProgramCountsAsAReturn:
+    @pytest.mark.asyncio
+    async def test_at_camp_camper_who_goes_on_a_quest_returned(self) -> None:
+        # camper 3 (gone from camp) is on a Quest this year; At Camp is picked
+        repo = _repo({2026: [create_mock_attendee(3, 2003, 2026, session=QUEST_26)]}, {2026: {2003: QUEST_26}})
+
+        result = await RetentionService(repo).calculate_retention(2025, 2026, session_types=["main", "embedded"])
+
+        assert (result.base_year_total, result.returned_count) == (5, 5)
+
+    @pytest.mark.asyncio
+    async def test_quests_view_camper_who_goes_to_camp_returned(self) -> None:
+        quest_25 = create_mock_session(1003, "Rock Quest", 2025, "quest", "2025-06-15", "2025-06-27")
+        repo = _repo(
+            {
+                2025: [create_mock_attendee(7, 1003, 2025, session=quest_25)],
+                2026: [create_mock_attendee(7, 2002, 2026, session=TWO_WEEK_26)],
+            },
+            {2025: {1003: quest_25}},
+        )
+        persons = {**PERSONS, 7: create_mock_person(7, "Camper7", "Testfamily", "F", 5, years_at_camp=2)}
+        repo.fetch_persons = AsyncMock(return_value=persons)
+
+        result = await RetentionService(repo).calculate_retention(2025, 2026, session_types=["quest"])
+
+        assert (result.base_year_total, result.returned_count) == (1, 1)
+
+    @pytest.mark.asyncio
+    async def test_picked_session_returns_to_any_session(self) -> None:
+        # Last year's Long Stay (1002) holds camper 5, who is in this year's 1-week session
+        repo = _repo()
+        from bunking.session_lineage import LineageRow
+
+        wire_session_lineages(
+            repo,
+            SESSIONS,
+            [
+                LineageRow(year=2025, session_cm_id=1002, lineage_key="SUM:LONG", role="member"),
+                LineageRow(year=2026, session_cm_id=2002, lineage_key="SUM:LONG", role="member"),
+            ],
+        )
+
+        result = await RetentionService(repo).calculate_retention(
+            2025, 2026, session_types=["main"], session_cm_id=2002
+        )
+
+        assert (result.base_year_total, result.returned_count) == (1, 1)  # camper 5: in this year's other session
+
+    @pytest.mark.asyncio
+    async def test_trends_transition_counts_a_quest_as_a_return(self) -> None:
+        repo = _repo({2026: [create_mock_attendee(3, 2003, 2026, session=QUEST_26)]}, {2026: {2003: QUEST_26}})
+
+        result = await RetentionTrendsService(repo).calculate_retention_trends(
+            current_year=2026, num_years=1, session_types=["main", "embedded"]
+        )
+
+        assert (result.years[0].base_count, result.years[0].returned_count) == (5, 5)
+
+    @pytest.mark.asyncio
+    async def test_drilldown_lists_a_quest_return_as_returned(self) -> None:
+        repo = _repo({2026: [create_mock_attendee(3, 2003, 2026, session=QUEST_26)]}, {2026: {2003: QUEST_26}})
+
+        result = await DrilldownService(repo).get_attendees_for_breakdown(
+            year=2025,
+            breakdown_type="retention_returned",
+            breakdown_value="all",
+            compare_year=2026,
+            session_types=["main", "embedded"],
+        )
+
+        assert {r.person_id for r in result} == {1, 2, 3, 4, 5}

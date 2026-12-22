@@ -87,8 +87,9 @@ class RetentionTrendsService:
             num_years: Number of year-to-year transitions to include (default: 3).
             session_types: Optional list of session types to filter.
             session_cm_id: Optional specific session ID to filter.
-            duration: Optional duration category (e.g., "1-week", "2-week"). A year is narrowed by it
-                when it is the base of a transition, not when it is the year returned to.
+            duration: Optional duration category (e.g., "1-week", "2-week"). With the view and the
+                picked session it narrows a year when it is the base of a transition, never when it
+                is the year returned to (any summer program there is a return).
             include_teen_pipeline: When True, credit the grade-10 -> teen-program
                 bridge (so grade-10 campers are kept in the base pool).  Only
                 meaningful when the selected scope includes teen sessions; in a
@@ -129,13 +130,9 @@ class RetentionTrendsService:
 
             cohort_ids = resolve_scope_ids(sessions, session_types, pick, duration, year=year)
             year_data["cohort_ids"] = cohort_ids
-            # The length narrows a year when it is the BASE of a transition, never when it is the year
-            # returned to (owner, 2026-12-22). A picked session narrows both, as before.
-            returned_to_ids = (
-                cohort_ids
-                if pick is not None or not duration
-                else resolve_scope_ids(sessions, session_types, None, None, year=year)
-            )
+            # The view, length and picked session choose a year's group when it is the BASE of a transition.
+            # Never when it is the year returned to: any summer program there counts as a return (owner, 2026-12-22).
+            returned_to_ids = resolve_scope_ids(sessions, None, None, None, year=year)
             # cohort_ids: who a year COUNTS as (base, enrollment). returned_to_ids: where a base camper may
             # have RETURNED to (the transition's compare year and the same-point read).
             year_data["returned_to_ids"] = returned_to_ids

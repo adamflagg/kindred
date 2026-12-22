@@ -517,9 +517,7 @@ class DrilldownService:
             # Window-gate the returned set to match the retention card (off-season
             # teen sessions don't count as a summer return), carrying the same
             # session/duration scope this path applies to its base attendees.
-            returned_person_ids = await self._gated_returned_person_ids(
-                compare_attendees, compare_year, session_types, session_cm_id=session_cm_id, duration=duration
-            )
+            returned_person_ids = await self._gated_returned_person_ids(compare_attendees, compare_year)
             enrolled_attendee_groups = {}
             for a in compare_attendees:
                 pid = getattr(a, "person_id", None)
@@ -542,33 +540,16 @@ class DrilldownService:
         self,
         compare_attendees: list[Any],
         compare_year: int,
-        session_types: list[str] | None,
-        session_cm_id: int | None = None,
-        duration: str | None = None,
     ) -> set[int]:
-        """Compute the window-gated "returned" person set, matching the retention card.
+        """The "returned" person set, matching the retention card: in any summer program this year.
 
-        The retention card derives its returned pool from
-        ``resolve_cohort_session_ids(sessions_compare_all, session_types)`` —
-        which applies the summer-window gate to teen (scit/tli) sessions — so an
-        off-season teen session (e.g. a Feb city trip) does NOT count as a return.
-        We apply the IDENTICAL gate here so drilldown lists reconcile with the
-        card's returned_count. ``session_types=None`` resolves to the full summer
-        cohort, same as the card.
-
-        When the caller scopes the view to a specific session, the card intersects its
-        compare pool with that session too, so the returned set carries the same gate.
-        ``session_cm_id`` expands to include the session's AG children. A session LENGTH
-        narrows the base season only (owner, 2026-12-22): ``duration`` narrows the returned
-        set only together with a picked session (the generic breakdown path; the retention card and
-        by-session handlers pass no session).
+        The view, a session length and a picked session choose LAST year's group only (owner, 2026-12-22),
+        so the compare side takes no scope. The summer-window gate on teen (scit/tli) sessions still
+        applies (``resolve_cohort_session_ids(..., None)``): an off-season teen session (a Feb city trip)
+        does not count as a return.
         """
         compare_sessions = await self.repo.fetch_sessions(compare_year, None)
-        cohort_ids = resolve_cohort_session_ids(compare_sessions, session_types)
-        if session_cm_id is not None:
-            cohort_ids &= {session_cm_id, *find_ag_sessions_for_parent(compare_sessions, session_cm_id)}
-        if duration is not None and session_cm_id is not None:
-            cohort_ids &= resolve_duration_sessions(compare_sessions, duration)
+        cohort_ids = resolve_cohort_session_ids(compare_sessions, None)
         returned: set[int] = set()
         for a in compare_attendees:
             pid = getattr(a, "person_id", None)
@@ -787,7 +768,7 @@ class DrilldownService:
         # Window-gate the returned set to match the retention card (off-season
         # teen sessions don't count as a summer return). A length narrows the base only: a
         # camper returned to any length of this year's view.
-        returned_person_ids = await self._gated_returned_person_ids(compare_attendees, compare_year, session_types)
+        returned_person_ids = await self._gated_returned_person_ids(compare_attendees, compare_year)
 
         # Find compare year person_ids enrolled in the target (clicked) session.
         # target_person_ids is the drilldown's own filter criterion and is NOT
@@ -876,7 +857,7 @@ class DrilldownService:
         # Build returned_person_ids (window-gated to match the retention card so
         # off-season teen sessions don't count as a summer return; a length narrows the
         # base only, so any length this year counts) and enrolled_attendee_groups from compare year.
-        returned_person_ids = await self._gated_returned_person_ids(compare_attendees, compare_year, session_types)
+        returned_person_ids = await self._gated_returned_person_ids(compare_attendees, compare_year)
         enrolled_attendee_groups: dict[int, list[Any]] = {}
         for a in compare_attendees:
             pid = getattr(a, "person_id", None)
