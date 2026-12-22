@@ -231,4 +231,64 @@ describe('UsersTable', () => {
     renderTable()
     expect(screen.getByRole('columnheader', { name: 'Joined' })).toBeInTheDocument()
   })
+
+  const shownIds = () =>
+    screen
+      .getAllByTestId(/^user-row-/)
+      .map((r) => r.getAttribute('data-testid')?.replace('user-row-', ''))
+
+  it('sorts the whole list before paging, not just the page on screen', () => {
+    renderTable({ sort: { key: 'person', dir: 'desc' } })
+    expect(shownIds().slice(0, 3)).toEqual(['u-admin', 'u-p16', 'u-p15'])
+  })
+
+  it('asks for a sort when any column header is clicked', async () => {
+    mockIsAdmin = true
+    const { url } = renderTable()
+    for (const [label, key] of [
+      ['Person', 'person'],
+      ['Email', 'email'],
+      ['Roles', 'roles'],
+      ['Last active', 'last_active'],
+      ['Joined', 'joined'],
+    ] as const) {
+      const header = screen.getByRole('columnheader', { name: label })
+      await userEvent.click(within(header).getByRole('button'))
+      expect(url.toggleSort).toHaveBeenLastCalledWith(key, { key: 'roles', dir: 'asc' })
+    }
+  })
+
+  it('marks only the sorted column, with its direction', () => {
+    renderTable({ sort: { key: 'joined', dir: 'desc' } })
+    expect(screen.getByRole('columnheader', { name: 'Joined' })).toHaveAttribute(
+      'aria-sort',
+      'descending'
+    )
+    expect(screen.getByRole('columnheader', { name: 'Joined' })).toHaveTextContent('↓')
+    expect(screen.getByRole('columnheader', { name: 'Person' })).not.toHaveAttribute('aria-sort')
+  })
+
+  it('ignores a Last active sort in the URL for a viewer who cannot see that column', () => {
+    mockHasPermission.mockReturnValue(false)
+    renderTable({ sort: { key: 'last_active', dir: 'desc' } })
+    expect(shownIds().slice(0, 3)).toEqual(['u-emma', 'u-liam', 'u-olivia'])
+    expect(screen.getByRole('columnheader', { name: 'Person' })).toHaveAttribute(
+      'aria-sort',
+      'ascending'
+    )
+  })
+
+  it('flips from the order on screen, not from the Last active sort it is ignoring', async () => {
+    mockHasPermission.mockReturnValue(false)
+    const { url } = renderTable({ sort: { key: 'last_active', dir: 'desc' } })
+    const header = screen.getByRole('columnheader', { name: 'Person' })
+    await userEvent.click(within(header).getByRole('button'))
+    expect(url.toggleSort).toHaveBeenLastCalledWith('person', { key: 'person', dir: 'asc' })
+  })
+
+  it("shows a person's role chips A to Z, not in the order they were given", () => {
+    renderTable()
+    const chips = within(screen.getByTestId('user-row-u-emma')).getAllByRole('button')
+    expect(chips.map((c) => c.textContent)).toEqual(['Bunking Staff', 'Executive'])
+  })
 })

@@ -15,15 +15,21 @@ import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import {
   bucketCounts,
   canOpenUserDrawer,
+  DEFAULT_SORT,
+  displayName,
   filterUsers,
   freshness,
   pageOf,
+  rolesAtoZ,
+  sortUsers,
   type Bucket,
+  type SortKey,
 } from './usersPageModel'
 import { UserDrawer } from './UserDrawer'
 import { UserAvatar } from './UserAvatar'
 import { Chip, ChipButton } from '../../../kit/Chip'
 import type { UsersPageProps } from './types'
+import { SortableColumnHeader } from '../../../kit/SortableColumnHeader'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { BUTTON_LOOK } from '../../../kit/buttonLooks'
 
@@ -35,6 +41,14 @@ const BUCKETS: Array<[Bucket | null, string]> = [
   ['exec', 'Executive'],
   ['other', 'Other roles'],
   ['none', 'No role'],
+]
+
+const COLUMNS: Array<[SortKey, string]> = [
+  ['person', 'Person'],
+  ['email', 'Email'],
+  ['roles', 'Roles'],
+  ['last_active', 'Last active'],
+  ['joined', 'Joined'],
 ]
 
 const FRESH_DOT: Record<string, string> = {
@@ -64,7 +78,14 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
     () => filterUsers(data.users, data.held, { search, bucket: url.bucket, roleId }),
     [data.users, data.held, search, url.bucket, roleId]
   )
-  const paged = pageOf(filtered, url.page, PER_PAGE)
+  // A ?sort=last_active link opened by someone without that column falls back to the opening order.
+  const { key: sortKey, dir: sortDir } =
+    url.sort.key === 'last_active' && !canSeeLastLogin ? DEFAULT_SORT : url.sort
+  const sorted = useMemo(
+    () => sortUsers(filtered, data.held, { key: sortKey, dir: sortDir }),
+    [filtered, data.held, sortKey, sortDir]
+  )
+  const paged = pageOf(sorted, url.page, PER_PAGE)
   const openUser = openUserId ? data.users.find((u) => u.id === openUserId) : undefined
   const now = new Date()
 
@@ -168,23 +189,35 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
             <table className={LOOK.table}>
               <thead>
                 <tr className={LOOK.headRow}>
-                  <th className={LOOK.th}>Person</th>
-                  <th className={LOOK.th}>Email</th>
-                  <th className={LOOK.th}>Roles</th>
-                  {canSeeLastLogin && <th className={LOOK.th}>Last active</th>}
-                  <th className={LOOK.th}>Joined</th>
+                  {COLUMNS.filter(([key]) => key !== 'last_active' || canSeeLastLogin).map(
+                    ([key, label]) => (
+                      <SortableColumnHeader
+                        key={key}
+                        label={label}
+                        direction={
+                          sortKey !== key ? null : sortDir === 'asc' ? 'ascending' : 'descending'
+                        }
+                        onSort={() => url.toggleSort(key, { key: sortKey, dir: sortDir })}
+                        className={LOOK.th}
+                        // Browsers reset a button's text-transform, so the header's caps are set again here.
+                        buttonClassName="uppercase"
+                        {...(sortKey !== key && {
+                          indicator: <span className="opacity-40">↕</span>,
+                        })}
+                      />
+                    )
+                  )}
                   <th className={LOOK.th} />
                 </tr>
               </thead>
               <tbody>
                 {paged.items.map((user) => {
                   const email = String(user['email'] ?? '')
-                  const rawName = String(user['name'] ?? '')
-                  const name = rawName === '' ? (email.split('@')[0] ?? '') : rawName
+                  const name = displayName(user)
                   const isSelf = user.id === currentUser?.id
                   const isAdminUser = Boolean(user['is_admin'])
                   const manageable = canManage(user)
-                  const mine = data.held.get(user.id) ?? []
+                  const mine = rolesAtoZ(data.held.get(user.id) ?? [])
                   const lastSeen = String(user['last_seen'] ?? '')
                   const created = String(user['created'] ?? '')
                   const fresh = freshness(lastSeen, now)

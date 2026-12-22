@@ -52,4 +52,42 @@ describe('useUsersPageUrl', () => {
     act(() => result.current.url.setTab('permissions', 'metrics.geo'))
     expect(result.current.url).toMatchObject({ tab: 'permissions', focus: 'metrics.geo' })
   })
+  it('opens sorted by person, A to Z', () => {
+    const { result } = setup()
+    expect(result.current.url.sort).toEqual({ key: 'person', dir: 'asc' })
+  })
+  it('sorts by a new column ascending, then flips it, going back to page 1 and keeping the filter', () => {
+    const { result } = setup('/users?bucket=none&page=2')
+    act(() => result.current.url.toggleSort('joined'))
+    expect(result.current.url).toMatchObject({
+      sort: { key: 'joined', dir: 'asc' },
+      bucket: 'none',
+      page: 1,
+    })
+    act(() => result.current.url.toggleSort('joined'))
+    expect(result.current.url.sort).toEqual({ key: 'joined', dir: 'desc' })
+  })
+  it('flips the opening sort on the first click of Person', () => {
+    const { result } = setup()
+    act(() => result.current.url.toggleSort('person'))
+    expect(result.current.url.sort).toEqual({ key: 'person', dir: 'desc' })
+  })
+  it('flips from the order the table says it is showing, when that is not the URL sort', () => {
+    const { result } = setup('/users?sort=last_active:desc')
+    act(() => result.current.url.toggleSort('person', { key: 'person', dir: 'asc' }))
+    expect(result.current.url.sort).toEqual({ key: 'person', dir: 'desc' })
+  })
+  it('ignores an unknown sort column', () => {
+    const { result } = setup('/users?sort=bogus:desc')
+    expect(result.current.url.sort).toEqual({ key: 'person', dir: 'asc' })
+  })
+  it('keeps the sort when a filter changes, and drops it on leaving the tab', () => {
+    const { result } = setup('/users?sort=email:desc')
+    act(() => result.current.url.setBucket('exec'))
+    expect(result.current.url.sort).toEqual({ key: 'email', dir: 'desc' })
+    act(() => result.current.url.setRole('r-fin'))
+    expect(result.current.url.sort).toEqual({ key: 'email', dir: 'desc' })
+    act(() => result.current.url.setTab('roles'))
+    expect(result.current.loc.search).toBe('?tab=roles')
+  })
 })
