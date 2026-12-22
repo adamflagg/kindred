@@ -1555,6 +1555,16 @@ class TestMergedSession:
         ]
 
     @pytest.mark.asyncio
+    async def test_the_breakdown_puts_a_later_move_where_the_camper_was_that_day(self) -> None:
+        """In West on the day, moved to East since: West's own count holds the camper, East's does not."""
+        moved = _held(2026, MERGE_2026, (1000009, 9200052), (1000009, 9200051))
+        moved[0].status, moved[0].status_id, moved[0].enrollment_date = "cancelled", 32, "2026-03-01 18:00:00.000Z"
+        moved[1].effective_date, moved[1].enrollment_date = "2026-03-01", "2026-03-01 18:00:00.000Z"
+        (row,) = (await _merge(pick=9200053, held_prior=(), also_prior=moved)).rows
+        assert row.prior == 1
+        assert [(p.name, p.prior) for p in row.prior_parts] == [("Session 6 East", 0), ("Session 6 West", 1)]
+
+    @pytest.mark.asyncio
     async def test_the_breakdown_says_who_was_in_both(self) -> None:
         """Each half keeps its own count, and the line that takes the repeats off makes them add up."""
         held = (*MERGE_BOTH, (1000004, 9200052))

@@ -352,13 +352,16 @@ def campers_once_per_row(attendees: Iterable[Any], row_of: Mapping[int, int]) ->
     return rest + people_once(linked, dict(row_of))
 
 
-def one_per_session(attendees: Iterable[Any]) -> list[Any]:
-    """One record per camper per session: what each of a row's last-year sessions counted by itself (its breakdown)."""
-    kept: dict[tuple[Any, Any], Any] = {}
-    for att in attendees:
-        sid = getattr(get_session_from_expand(att), "cm_id", None)
-        kept.setdefault((getattr(att, "person_id", None), sid), att)
-    return list(kept.values())
+def counted_by_itself(each_session: Sequence[Any], once: Sequence[Any], row_of: Mapping[int, int]) -> list[Any]:
+    """The records each last-year session counts by itself, for a row's breakdown: ``each_session``, plus anyone
+    ``once`` counts on a row though they were in none of its sessions that day (moving from one to another)."""
+
+    def key(att: Any) -> tuple[Any, int | None]:
+        sid = _as_int(getattr(get_session_from_expand(att), "cm_id", None))
+        return getattr(att, "person_id", None), None if sid is None else row_of.get(sid)
+
+    held = {key(att) for att in each_session}
+    return [*each_session, *(att for att in once if key(att)[1] is not None and key(att) not in held)]
 
 
 def build_pace_prior(attendees: Iterable[Any], anchor: date, session_ids: set[int]) -> list[TodayPacePoint]:
@@ -899,14 +902,12 @@ class TodayService:
         # Before the cutoff, so the row, the headline and Pace's curve all read a move between those sessions one way
         counted_once = splits.keys() | {sid for sid, ids in matched.items() if len(ids) > 1}
         each_session, _left = attendees_at_cutoff(dated, cutoff)
-        dated = campers_once_per_row(
-            dated,
-            {
-                sid: matched[row][0]
-                for row in counted_once
-                for sid in _with_ag(prior_sessions, [*matched[row], *_folded_into(matched[row], folds)])
-            },
-        )
+        prior_row_of = {
+            sid: matched[row][0]
+            for row in counted_once
+            for sid in _with_ag(prior_sessions, [*matched[row], *_folded_into(matched[row], folds)])
+        }
+        dated = campers_once_per_row(dated, prior_row_of)
         prior_enrolled, _left = attendees_at_cutoff(dated, cutoff)
 
         rows = build_session_fill_rows(
@@ -917,8 +918,7 @@ class TodayService:
             prior_counts=count_prior_by_session(prior_enrolled),
             matched=matched,
             splits=splits,
-            # A camper who moved between two of a row's sessions counts in the one the row counts them in
-            own_counts=count_prior_by_session(one_per_session([*prior_enrolled, *each_session])),
+            own_counts=count_prior_by_session(counted_by_itself(each_session, prior_enrolled, prior_row_of)),
         )
 
         headline_prior: int | None = None
