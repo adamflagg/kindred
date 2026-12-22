@@ -49,6 +49,8 @@ MEASURES = (
     "globalButtonClass",
     "rawSup",
     "rawDateFormat",
+    "handStyledButton",
+    "handStyledBox",
     "provisional",
 )
 CAPTURED_KEY = "capturedFamilies"

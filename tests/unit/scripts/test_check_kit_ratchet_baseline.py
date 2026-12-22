@@ -39,6 +39,8 @@ def _baseline(captured: list[str] | None = None, **measures: dict[str, int]) -> 
         "globalButtonClass": {},
         "rawSup": {},
         "rawDateFormat": {},
+        "handStyledButton": {},
+        "handStyledBox": {},
         "provisional": {},
         "capturedFamilies": captured if captured is not None else [],
     }
@@ -102,7 +104,8 @@ def test_a_boolean_count_fails(tmp_path: Path) -> None:
             '{"nativeSelect": {"a.tsx": true}, "listboxImport": {}, "rawTable": {}, "csvBypass": {}, '
             '"darkUnpaired": {}, "nativeDetails": {}, "rawKbd": {}, "rawDl": {}, "chartColor": {}, "rawSpinner": {}, '
             '"rawNavLink": {}, "rawPageBand": {}, "rawCard": {}, "windowConfirm": {}, "toastImport": {}, "nativeCheck": {}, '
-            '"globalButtonClass": {}, "rawSup": {}, "rawDateFormat": {}, "provisional": {}, "capturedFamilies": []}',
+            '"globalButtonClass": {}, "rawSup": {}, "rawDateFormat": {}, "handStyledButton": {}, '
+            '"handStyledBox": {}, "provisional": {}, "capturedFamilies": []}',
         ),
         ("base", '{"nativeSelect": {"a.tsx": true}}', _baseline()),
     ):
@@ -283,6 +286,20 @@ def test_raw_date_format_joins_against_a_base_that_predates_it(tmp_path: Path) -
     assert result.returncode == 0, result.stdout + result.stderr
     assert "::notice::kit ratchet: rawDateFormat is new" in result.stdout
     assert "rawDateFormat=7" in result.stdout
+
+
+def test_the_hand_styled_measures_join_then_hold(tmp_path: Path) -> None:
+    # The PR that adds them (kindred#3596) starts their totals; after it, neither may rise.
+    head = _baseline(handStyledButton={"a.tsx": 2}, handStyledBox={"b.tsx": 3})
+    base = _baseline()
+    del base["handStyledButton"]
+    del base["handStyledBox"]
+    joined = _run(tmp_path, base, head)
+    assert joined.returncode == 0, joined.stdout + joined.stderr
+    assert "handStyledButton=2 handStyledBox=3" in joined.stdout
+    risen = _run(tmp_path, head, _baseline(handStyledButton={"a.tsx": 2, "c.tsx": 1}, handStyledBox={"b.tsx": 3}))
+    assert risen.returncode == 1
+    assert "handStyledButton total rose from 2 to 3" in risen.stdout
 
 
 def test_a_head_that_drops_a_base_measure_fails(tmp_path: Path) -> None:
