@@ -10,6 +10,10 @@ import RegistrationOverview from './RegistrationOverview'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 
+vi.mock('../../../hooks/useOverviewPairs', () => ({
+  useOverviewPairs: () => ({ data: undefined }),
+}))
+
 const setFilter = vi.fn()
 
 const byAge = (counts: number[]) =>

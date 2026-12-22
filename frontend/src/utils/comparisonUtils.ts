@@ -14,6 +14,10 @@ export interface ComparisonMergedItem {
   change: number
   /** null when compareValue is 0 (can't calculate percent from zero base) */
   changePercent: number | null
+  /** Words under the change (a split's "84 together with …"), from the primary item's `note` */
+  note?: string | undefined
+  /** A part another row carries: no comparison of its own, so no NEW and no change */
+  skipChange?: boolean | undefined
 }
 
 export interface DeltaResult {
@@ -37,7 +41,10 @@ export function mergeDataForComparison<T extends Record<string, unknown>>(
   const mk = matchKey ?? nameKey
 
   // Map: matchKeyValue → { displayName, value }
-  const primaryMap = new Map<string, { displayName: string; value: number }>()
+  const primaryMap = new Map<
+    string,
+    { displayName: string; value: number; compared?: number; note?: string; skipChange?: boolean }
+  >()
   const compareMap = new Map<string, { displayName: string; value: number }>()
 
   const groupKey = (item: T): string => String(item[mk] ?? '')
@@ -46,9 +53,14 @@ export function mergeDataForComparison<T extends Record<string, unknown>>(
     const key = groupKey(item)
     const displayName = String(item[nameKey] ?? '')
     const rawPrimaryValue = item['value']
+    const compared = item['compared']
+    const note = item['note']
     primaryMap.set(key, {
       displayName,
       value: typeof rawPrimaryValue === 'number' ? rawPrimaryValue : 0,
+      ...(typeof compared === 'number' ? { compared } : {}),
+      ...(typeof note === 'string' ? { note } : {}),
+      ...(item['skipChange'] === true ? { skipChange: true } : {}),
     })
   }
 
@@ -73,14 +85,16 @@ export function mergeDataForComparison<T extends Record<string, unknown>>(
     const cEntry = compareMap.get(key)
     const pv = pEntry?.value ?? 0
     const cv = cEntry?.value ?? 0
-    const change = pv - cv
+    // A split's lead compares the campers of all its parts together; the row still shows its own count
+    const basis = pEntry?.compared ?? pv
+    const change = basis - cv
     // Primary year's display name wins; fall back to compare's
     const displayName = pEntry?.displayName ?? cEntry?.displayName ?? key
 
     let changePercent: number | null = null
     if (cv !== 0) {
-      changePercent = Math.round(((pv - cv) / cv) * 1000) / 10
-    } else if (pv === 0) {
+      changePercent = Math.round(((basis - cv) / cv) * 1000) / 10
+    } else if (basis === 0) {
       // Both zero — 0% change
       changePercent = 0
     }
@@ -96,6 +110,8 @@ export function mergeDataForComparison<T extends Record<string, unknown>>(
       compareValue: cv,
       change,
       changePercent,
+      ...(pEntry?.note ? { note: pEntry.note } : {}),
+      ...(pEntry?.skipChange ? { skipChange: true } : {}),
     })
   }
 

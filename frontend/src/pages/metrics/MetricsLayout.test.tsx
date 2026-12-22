@@ -277,10 +277,18 @@ describe('MetricsLayout', () => {
       '/analytics/registration/day1',
       '/analytics/registration/forecast',
       '/analytics/trends/cancellations',
+      '/analytics/trends',
     ])('names every part %s counts when one part of a split is picked', (path) => {
       renderWithRouter(`${path}?session=1003`)
       expect(line()).toHaveTextContent(
-        /^(2024–)?2026 · Session 2 and Session 2 South — other sessions not counted/
+        /^(\d{4}(–| → ))?2026 · Session 2 and Session 2 South — other sessions not counted/
+      )
+    })
+
+    it('names every part Retention follows when one part of a split is picked', () => {
+      renderWithRouter('/analytics/retention?session=1003')
+      expect(line()).toHaveTextContent(
+        /^2025 → 2026 · Session 2 and Session 2 South — follows 2025's Session 2 and Session 2 South campers/
       )
     })
 

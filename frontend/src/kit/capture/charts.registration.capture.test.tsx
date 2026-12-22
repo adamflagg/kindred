@@ -7,6 +7,8 @@ import RegistrationOverview from '../../pages/metrics/registration/RegistrationO
 import { normalisedOuterHtml } from './renderSnapshot'
 import { expectFixture } from './fixture'
 
+vi.mock('../../hooks/useOverviewPairs', () => ({ useOverviewPairs: () => ({ data: undefined }) }))
+
 process.env['TZ'] = 'UTC'
 
 const data = {

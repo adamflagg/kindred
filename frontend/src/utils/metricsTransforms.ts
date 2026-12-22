@@ -98,8 +98,11 @@ export function transformSessionData(
   const sorted = sessionTypeLookup
     ? sortSessionDataByCampThenQuest(data, sessionDateLookup, sessionTypeLookup)
     : sortSessionDataByDate(data, sessionDateLookup)
-  return sorted.map((s) => ({
-    name: sessionName(s.session_name, undefined, 'chart'),
+  const short = sorted.map((s) => sessionName(s.session_name, undefined, 'chart'))
+  // Two sessions the short form gives one name (the parts of a split) keep their full names, so each can be told apart
+  const clashing = new Set(short.filter((n, i) => short.indexOf(n) !== i))
+  return sorted.map((s, i) => ({
+    name: clashing.has(short[i] ?? '') ? s.session_name : (short[i] ?? s.session_name),
     value: s.count,
     percentage: s.utilization ?? 0,
     id: String(s.session_cm_id),

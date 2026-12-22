@@ -1,3 +1,4 @@
+import type { ApiOverviewPair } from '../../types/api-types'
 import type { SessionBreakdown } from '../../types/metrics'
 import type { SessionLineageMap } from '../../utils/sessionLineage'
 import { sessionName } from '../../utils/sessionName'
@@ -52,6 +53,7 @@ export function SessionDetailsTable({
   compareYear,
   lineages,
   picked,
+  pairs,
   fullNames = false,
 }: {
   current: readonly SessionBreakdown[]
@@ -63,14 +65,22 @@ export function SessionDetailsTable({
   lineages: SessionLineageMap | undefined
   /** With one session picked, its campers each year, as the cards count them. */
   picked?: PickedCampers | undefined
+  /** With no session picked, the sessions a split or a merge links to several of last year's, by Today's rule. */
+  pairs?: readonly ApiOverviewPair[] | undefined
   /** A picked split: its parts' names in full, since the short form of "Session 3 North" and "South" is one name. */
   fullNames?: boolean
 }) {
-  const rowName = (name: string) => (fullNames ? name : sessionName(name, undefined, 'chart'))
+  // Two sessions the short form gives one name (the parts of a split) show in full, so each can be told apart
+  const shortNames = current.map((c) => sessionName(c.session_name, undefined, 'chart'))
+  const clashing = new Set(shortNames.filter((n, i) => shortNames.indexOf(n) !== i))
+  const rowName = (name: string) => {
+    const short = sessionName(name, undefined, 'chart')
+    return fullNames || clashing.has(short) ? name : short
+  }
   const seasons =
     lineages && compareYear != null ? { lineages, year: currentYear, priorYear: compareYear } : null
   const comparing = isComparing && prior != null && seasons != null
-  const naturalRows = buildSessionDetailRows(current, prior, isComparing, seasons, picked)
+  const naturalRows = buildSessionDetailRows(current, prior, isComparing, seasons, picked, pairs)
   const sort = useTableSort<Field>('name')
   const rows = sort.apply(naturalRows, (row, field) => {
     switch (field) {

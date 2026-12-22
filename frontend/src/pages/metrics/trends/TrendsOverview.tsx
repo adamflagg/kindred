@@ -182,8 +182,10 @@ export default function TrendsOverview() {
     pairingError,
     retryPairing,
   } = useCompareYearFilter(currentYear, compareYear, filterOptions)
+  // A picked session that runs in parts counts every part, a merge both of last year's halves, as the other pages do
   const { data: samePointData } = useRegistrationMetrics(compareReady ? compareYear : 0, {
     ...compareFilter,
+    ...(filterOptions.sessionCmId === undefined ? {} : { allParts: true }),
     samePointOf: currentYear,
   })
   const live: LiveCompare | null =

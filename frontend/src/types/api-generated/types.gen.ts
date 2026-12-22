@@ -12516,6 +12516,70 @@ export type OverrideRow = {
 }
 
 /**
+ * OverviewPair
+ *
+ * One of this year's sessions that is linked to last year's other than one to one (a split or a merge).
+ */
+export type OverviewPair = {
+  /**
+   * Session Cm Id
+   *
+   * This year's session
+   */
+  session_cm_id: number
+  /**
+   * Prior
+   *
+   * Last year's campers in the sessions this row compares with, each counted once; None on the parts of a split that do not carry its comparison
+   */
+  prior: number | null
+  /**
+   * Compared Enrolled
+   *
+   * On the part of a split that carries its comparison: all its parts' campers, each counted once
+   */
+  compared_enrolled?: number | null
+  /**
+   * Lead Session Cm Id
+   *
+   * A part of a split that does not carry its comparison: the part that does
+   */
+  lead_session_cm_id?: number | null
+  /**
+   * Split With
+   *
+   * A part of a split: on the part that carries the comparison, the other parts' names; on the others, that part's name. None for a session that is not part of a split
+   */
+  split_with?: Array<string> | null
+}
+
+/**
+ * OverviewPairsResponse
+ */
+export type OverviewPairsResponse = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Prior Year
+   */
+  prior_year: number
+  /**
+   * Pairs
+   *
+   * Only the sessions a split or a merge links; the rest compare one to one
+   */
+  pairs: Array<OverviewPair>
+  /**
+   * Prior Basis
+   *
+   * How last year was read, as Overview's own comparison reads it. None: no pairing, so the page keeps its one-to-one pairs (not last season, or no usable registration dates)
+   */
+  prior_basis?: 'same_point' | 'final' | null
+}
+
+/**
  * ParseAnalysisDetailItem
  *
  * Extended parse analysis with raw AI response for detail view.
@@ -26542,6 +26606,46 @@ export type GetTodaySessionsApiMetricsTodaySessionsGetResponses = {
 
 export type GetTodaySessionsApiMetricsTodaySessionsGetResponse =
   GetTodaySessionsApiMetricsTodaySessionsGetResponses[keyof GetTodaySessionsApiMetricsTodaySessionsGetResponses]
+
+export type GetSessionPairsApiMetricsSessionPairsGetData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Year
+     *
+     * Season
+     */
+    year: number
+    /**
+     * Compare Year
+     *
+     * The season Overview compares with
+     */
+    compare_year: number
+  }
+  url: '/api/metrics/session-pairs'
+}
+
+export type GetSessionPairsApiMetricsSessionPairsGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type GetSessionPairsApiMetricsSessionPairsGetError =
+  GetSessionPairsApiMetricsSessionPairsGetErrors[keyof GetSessionPairsApiMetricsSessionPairsGetErrors]
+
+export type GetSessionPairsApiMetricsSessionPairsGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: OverviewPairsResponse
+}
+
+export type GetSessionPairsApiMetricsSessionPairsGetResponse =
+  GetSessionPairsApiMetricsSessionPairsGetResponses[keyof GetSessionPairsApiMetricsSessionPairsGetResponses]
 
 export type GetTodayRecentApiMetricsTodayRecentGetData = {
   body?: never

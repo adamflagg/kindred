@@ -236,9 +236,17 @@ in both halves of a merge is on one row once and in the total twice; a muted row
 
 With one part picked, Today's summer card, Overview and Geo count every part too, each camper once, and so do the
 lists behind them: they send `all_parts=true` to `/api/metrics/registration` and `/api/metrics/drilldown` (on both
-seasons, so a picked merge reads both of last year's sessions). Without it those two count the picked session alone,
-which is what Trends' same-day line still does. Overview's Session Details puts a picked split's one comparison on
-one part's row, in Today's words; with no session picked it pairs each session by itself. The scope line under the
+seasons, so a picked merge reads both of last year's sessions), and so does Trends' same-day line. Without it those
+two count the picked session alone. Overview's Session Details puts a picked split's one comparison on one part's
+row, in Today's words. With no session picked it asks `GET /api/metrics/session-pairs` for the sessions a split or
+a merge links, and shows them as Today does: a split on one row ("84 together with Session 3 South", "counted with
+Session 3 North"), a merge with each of last year's campers once. The server reads Today's own matching
+(`match_prior_sessions`, `pair_split_sessions`, `count_campers_once`), at the registration day Overview's own
+comparison uses (the same day while the season is live, last year's final after). Only last season is paired: for any
+other compare season, or a season with no usable registration dates, the page keeps its one-to-one pairing. Overview
+does not fold last year's embedded sessions into a parent, as Today does, so a row whose last year has one can still
+differ from Today's. A split with a part the table does not show is left to the one-to-one pairing. Plain links and
+sessions with no link are not listed and do not move. The scope line under the
 title names every part on the pages that count them (`MetricsLayout.tsx`, `usePickedParts`).
 
 **The frontend** pairs seasons through the same table, served by

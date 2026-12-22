@@ -33,8 +33,10 @@ const COUNTS_EVERY_PART = new Set([
   '/analytics/registration/cancellations',
   '/analytics/registration/day1',
   '/analytics/registration/forecast',
+  '/analytics/trends',
   '/analytics/trends/velocity',
   '/analytics/trends/cancellations',
+  '/analytics/retention',
 ])
 
 /**

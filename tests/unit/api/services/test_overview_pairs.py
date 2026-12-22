@@ -1,0 +1,165 @@
+"""Overview's Session Details, with no session picked, counts a split and a merge the way Today does.
+
+The figures come from Today's own functions (``match_prior_sessions``, ``pair_split_sessions``, ``count_campers_once``),
+so these tests compare them with Today's rows for the same data, and pin that a plain link, a session with no link and a
+comparison with a season that is not last season produce no pair, so the page keeps its own figures for them.
+"""
+
+from datetime import date
+from typing import Any
+from unittest.mock import AsyncMock
+
+import pytest
+
+from api.services.overview_pairs_service import overview_pairs
+from tests.unit.api.conftest import wire_session_lineages
+from tests.unit.api.services.test_today_service import (
+    MERGE_2026,
+    MERGE_2027,
+    MERGE_BACK,
+    MERGE_BOTH,
+    MERGE_ROWS,
+    REG_DATES,
+    SPLIT_2026,
+    SPLIT_2027,
+    SPLIT_HELD_2026,
+    SPLIT_HELD_2027,
+    SPLIT_ROWS,
+    _by_name,
+    _fill,
+    _held,
+    _merge,
+    _repo_for_fill,
+    _summer,
+)
+
+LIVE = date(2026, 11, 21)  # registration day 10 of 2027: the season is live
+OVER = date(2027, 9, 1)  # past the last summer session's start: Overview reads last year at its final
+
+
+async def _pairs(
+    *,
+    prior: dict[int, Any] = SPLIT_2026,
+    current: dict[int, Any] = SPLIT_2027,
+    rows: Any = SPLIT_ROWS,
+    held_prior: Any = SPLIT_HELD_2026,
+    held_current: Any = SPLIT_HELD_2027,
+    compare_year: int = 2026,
+    today: date = LIVE,
+    reg_dates: dict[int, dict[str, str]] = REG_DATES,
+    also_prior: Any = (),
+) -> Any:
+    repo = _repo_for_fill([*_held(2026, prior, *held_prior), *also_prior], reg_dates)
+    enrolled = {2027: _held(2027, current, *held_current), 2026: _held(2026, prior, *held_prior)}
+
+    async def fetch_sessions(year: int, session_types: Any = None) -> dict[int, Any]:
+        source = current if year == 2027 else prior
+        return {k: v for k, v in source.items() if session_types is None or v.session_type in session_types}
+
+    async def fetch_attendees_with_persons(year: int, **_: Any) -> list[Any]:
+        return enrolled[year]
+
+    repo.fetch_sessions = AsyncMock(side_effect=fetch_sessions)
+    repo.fetch_attendees_with_persons = AsyncMock(side_effect=fetch_attendees_with_persons)
+    wire_session_lineages(repo, {2026: prior, 2027: current}, rows)
+    return await overview_pairs(repo, 2027, compare_year, today=today)
+
+
+def _by_id(result: Any) -> dict[int, Any]:
+    return {p.session_cm_id: p for p in result.pairs}
+
+
+class TestSplit:
+    @pytest.mark.asyncio
+    async def test_the_parts_carry_the_figures_today_gives_them(self) -> None:
+        today = _by_name(await _fill())
+        pairs = _by_id(await _pairs())
+        for name in ("Session 3 North", "Session 3 South"):
+            row = today[name]
+            pair = pairs[row.session_cm_id]
+            assert (pair.prior, pair.compared_enrolled, pair.split_with) == (
+                row.prior,
+                row.compared_enrolled,
+                row.split_with,
+            )
+        assert (today["Session 3 North"].prior, today["Session 3 North"].compared_enrolled) == (3, 4)
+        assert pairs[9200032].lead_session_cm_id == 9200031  # the other part names the one that carries it
+        assert pairs[9200031].lead_session_cm_id is None
+
+    @pytest.mark.asyncio
+    async def test_the_figures_are_the_same_once_the_season_is_over(self) -> None:
+        """Past the season Overview reads last year at its final, as its cards do; the pair follows."""
+        result = await _pairs(today=OVER)
+        assert result.prior_basis == "final"
+        north = _by_id(result)[9200031]
+        assert (north.prior, north.compared_enrolled, north.split_with) == (3, 4, ["Session 3 South"])
+
+    @pytest.mark.asyncio
+    async def test_the_basis_says_it_was_read_at_the_same_day_while_the_season_is_live(self) -> None:
+        assert (await _pairs()).prior_basis == "same_point"
+
+    @pytest.mark.asyncio
+    async def test_parts_that_each_kept_their_id_compare_one_by_one(self) -> None:
+        """Both ids ran last year too, so no part reads as new and nothing is split."""
+        prior = _summer(
+            2026,
+            (9200002, "Session 2", "06-21", "07-11"),
+            (9200031, "Session 3 North", "07-12", "07-18"),
+            (9200032, "Session 3 South", "07-19", "08-01"),
+            (9200005, "Session 5", "08-02", "08-15"),
+        )
+        held = ((1000001, 9200002), (1000011, 9200031), (1000012, 9200032))
+        assert _by_id(await _pairs(prior=prior, rows=(), held_prior=held)) == {}
+
+
+class TestMerge:
+    @pytest.mark.asyncio
+    async def test_a_camper_in_both_halves_counts_once_as_on_today(self) -> None:
+        today = _by_name(await _merge())["Session 6"]
+        pair = _by_id(
+            await _pairs(
+                prior=MERGE_2026, current=MERGE_2027, rows=MERGE_ROWS, held_prior=MERGE_BOTH, held_current=MERGE_BACK
+            )
+        )[9200053]
+        assert pair.prior == today.prior
+        assert pair.prior == 3  # three campers in both halves, not six
+        assert (pair.compared_enrolled, pair.split_with) == (None, None)
+
+    @pytest.mark.asyncio
+    async def test_a_move_between_the_halves_reads_as_it_does_on_today(self) -> None:
+        """Left East before the day, joined West after it: one stretch in the program, so enrolled on the day."""
+        moved = _held(2026, MERGE_2026, (1000009, 9200051), (1000009, 9200052))
+        moved[0].status, moved[0].status_id, moved[0].enrollment_date = "cancelled", 32, "2025-11-15 18:00:00.000Z"
+        moved[1].effective_date, moved[1].enrollment_date = "2026-02-01", "2026-02-01 18:00:00.000Z"
+        today = _by_name(await _merge(pick=9200053, held_prior=(), also_prior=moved))["Session 6"]
+        pair = _by_id(
+            await _pairs(
+                prior=MERGE_2026,
+                current=MERGE_2027,
+                rows=MERGE_ROWS,
+                held_prior=(),
+                held_current=MERGE_BACK,
+                also_prior=moved,
+            )
+        )[9200053]
+        assert today.prior == 1
+        assert pair.prior == today.prior
+
+
+class TestLeftAlone:
+    @pytest.mark.asyncio
+    async def test_a_plain_link_and_a_session_with_no_link_give_no_pair(self) -> None:
+        ids = set(_by_id(await _pairs()))
+        assert 9200002 not in ids  # Session 2 kept its id: one to one
+        assert 9200005 not in ids  # Session 5 has no link
+
+    @pytest.mark.asyncio
+    async def test_only_last_season_is_paired(self) -> None:
+        """Another comparison season (a skipped one) keeps the page's own pairing."""
+        result = await _pairs(compare_year=2025)
+        assert (result.pairs, result.prior_basis) == ([], None)
+
+    @pytest.mark.asyncio
+    async def test_no_registration_dates_means_no_pairing(self) -> None:
+        result = await _pairs(reg_dates={})
+        assert (result.pairs, result.prior_basis) == ([], None)

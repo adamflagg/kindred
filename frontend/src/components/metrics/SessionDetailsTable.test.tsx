@@ -193,4 +193,69 @@ describe('SessionDetailsTable', () => {
       expect(screen.getByRole('button', { name: /^copy/i })).toBeInTheDocument()
     })
   })
+
+  describe('with no session picked, a split in two parts', () => {
+    const parts = [
+      { ...s('Session A', 48), session_cm_id: 9100011, session_name: 'Session 3 North' },
+      { ...s('Session A', 40), session_cm_id: 9100012, session_name: 'Session 3 South' },
+    ]
+    const renderParts = () =>
+      render(
+        <SessionDetailsTable
+          current={[s('Session A', 10), ...parts]}
+          prior={[s('Session A', 8), { ...s('Session A', 89), session_cm_id: 9100003 }]}
+          isComparing
+          currentYear={2026}
+          compareYear={2025}
+          lineages={lineageMap([
+            ...[2025, 2026].map((year) => ({ year, cm_id: 9100001 })),
+            { year: 2026, cm_id: 9100011, key: 'SUM:three', role: 'part' as const },
+            { year: 2026, cm_id: 9100012, key: 'SUM:three', role: 'part' as const },
+            { year: 2025, cm_id: 9100003, key: 'SUM:three', role: 'part' as const },
+          ])}
+          pairs={[
+            {
+              session_cm_id: 9100011,
+              prior: 89,
+              compared_enrolled: 84,
+              split_with: ['Session 3 South'],
+            },
+            {
+              session_cm_id: 9100012,
+              prior: null,
+              compared_enrolled: null,
+              lead_session_cm_id: 9100011,
+              split_with: ['Session 3 North'],
+            },
+          ]}
+        />
+      )
+
+    it('names each part in full, which the short form would make one name', () => {
+      renderParts()
+      expect(screen.getByText('Session 3 North')).toBeInTheDocument()
+      expect(screen.getByText('Session 3 South')).toBeInTheDocument()
+    })
+
+    it("says what the comparison counts in Today's words", () => {
+      renderParts()
+      const north = screen.getByText('Session 3 North').closest('tr')!
+      expect(north).toHaveTextContent('84 together with Session 3 South')
+      expect(north).toHaveTextContent('\u22125')
+      expect(screen.getByText('Session 3 South').closest('tr')).toHaveTextContent(
+        'counted with Session 3 North'
+      )
+    })
+
+    it('writes the same words on the export row', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+      renderParts()
+      fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalled())
+      expect(String(writeText.mock.calls[0]?.[0])).toContain(
+        'Session 3 North (84 together with Session 3 South)'
+      )
+    })
+  })
 })

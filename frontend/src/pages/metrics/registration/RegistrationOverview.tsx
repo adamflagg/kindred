@@ -23,6 +23,7 @@ import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegis
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { usePickedParts } from '../../../hooks/usePickedParts'
+import { useOverviewPairs } from '../../../hooks/useOverviewPairs'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import { MetricCard } from '../../../components/metrics/MetricCard'
@@ -177,6 +178,19 @@ export default function RegistrationOverview() {
   // against the whole of last year's session, and a picked merge reads each of last year's
   const allParts = selectedSessionCmId === null ? {} : { allParts: true }
   const pickedParts = usePickedParts()
+  // With none picked, the sessions a split or a merge links are counted as Today counts them (each camper once)
+  const sessionPairs = useOverviewPairs(
+    currentYear,
+    compareYear,
+    isComparing && selectedSessionCmId === null
+  )
+  // The query keeps its previous answer while another loads: use it only for the seasons on screen
+  const samePairs =
+    selectedSessionCmId === null &&
+    sessionPairs.data?.year === currentYear &&
+    sessionPairs.data.prior_year === compareYear
+      ? sessionPairs.data
+      : undefined
 
   // Drilldown state management
   const { setFilter, DrilldownModal } = useDrilldown({
@@ -736,7 +750,8 @@ export default function RegistrationOverview() {
                 compData.by_session,
                 { lineages: lineages.data, year: currentYear, priorYear: compareYear },
                 sessionDateLookup,
-                sessionTypeLookup
+                sessionTypeLookup,
+                samePairs?.pairs
               )}
               matchKey="pairKey"
               categoryLabel="Session"
@@ -958,6 +973,7 @@ export default function RegistrationOverview() {
             compareYear={compareYear}
             lineages={lineages.data}
             fullNames={pickedParts !== null}
+            pairs={samePairs?.pairs}
             picked={
               selectedSessionCmId !== null && compData
                 ? { enrolled: data.total_enrolled, prior: compData.total_enrolled }

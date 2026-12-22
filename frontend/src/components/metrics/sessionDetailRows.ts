@@ -1,3 +1,4 @@
+import type { ApiOverviewPair } from '../../types/api-types'
 import type { SessionBreakdown } from '../../types/metrics'
 import { formatCount } from '../../utils/numberFormat'
 import { sameSessionIn } from '../../utils/sessionLineage'
@@ -7,6 +8,8 @@ import { rollUpTliSessions } from '../../utils/tliRollup'
 /** One row of the Overview's Session Details table. */
 export interface SessionDetailRow {
   key: string
+  /** The session's CampMinder id; null on a retired row. */
+  cmId: number | null
   /** The session's own name: the current year's, or the prior year's for a retired row. */
   sessionName: string
   /** Current-year figures; null on a retired row. */
@@ -23,8 +26,10 @@ export interface SessionDetailRow {
   retired: boolean
   /** A picked split: who this row's comparison counts, or whose row counts this one (Today's words). */
   together: string | null
-  /** The campers `delta` compares when that is not `enrolled`: a picked split's parts together, each camper once. */
+  /** The campers `delta` compares when that is not `enrolled`: a split's parts together, each camper once. */
   compared: number | null
+  /** A part of a split whose campers another row compares ("counted with …"): its own Enrolled stays out of the compared total. */
+  partOfLead: boolean
 }
 
 /** A picked session's campers in each season, each counted once: the figures the page's cards compare. */
@@ -65,6 +70,49 @@ function pairSplit(
 }
 
 /**
+ * With no session picked, the sessions a split or a merge links to several of last year's carry Today's figures
+ * (`pairs`, from the server: each camper once, which a sum of session counts cannot give). A merge row compares with
+ * its campers last year, once each. A split reads on one row in Today's words and its other parts say "counted with" it.
+ * A split with a part that is not in view is left as the page pairs it, and so is every session the server did not list.
+ */
+function applyServerPairs(
+  rows: SessionDetailRow[],
+  ids: readonly number[],
+  pairs: readonly ApiOverviewPair[]
+): void {
+  const rowOf = new Map(ids.map((id, i) => [id, rows[i]]))
+  for (const pair of pairs) {
+    const row = rowOf.get(pair.session_cm_id)
+    if (!row || pair.prior == null) continue
+    if (pair.split_with == null) {
+      row.priorEnrolled = pair.prior
+      row.delta = row.enrolled != null ? row.enrolled - pair.prior : null
+      row.priorName = null
+      continue
+    }
+    const others = pairs.filter(
+      (p) => p.lead_session_cm_id === pair.session_cm_id && rowOf.has(p.session_cm_id)
+    )
+    if (others.length !== pair.split_with.length) continue
+    const together = pair.compared_enrolled ?? row.enrolled ?? 0
+    row.priorEnrolled = pair.prior
+    row.delta = together - pair.prior
+    row.priorName = null
+    row.compared = together
+    row.together = `${formatCount(together)} together with ${pair.split_with.join(' and ')}`
+    for (const other of others) {
+      const part = rowOf.get(other.session_cm_id)
+      if (!part) continue
+      part.priorEnrolled = null
+      part.delta = null
+      part.priorName = null
+      part.together = `counted with ${(other.split_with ?? []).join(', ')}`
+      part.partOfLead = true
+    }
+  }
+}
+
+/**
  * Session Details rows. Current sessions keep their order, paired with the prior year by
  * `pairSessions` (the session lineage; epic #3207 D-SESSION-MATCH). In compare mode, each prior
  * session no current session matches follows them as a retired row (decision 43 / K8), so the
@@ -89,7 +137,8 @@ export function buildSessionDetailRows(
   priorRows: readonly SessionBreakdown[] | null | undefined,
   isComparing: boolean,
   seasons: PairingSeasons | null,
-  picked?: PickedCampers
+  picked?: PickedCampers,
+  serverPairs?: readonly ApiOverviewPair[]
 ): SessionDetailRow[] {
   const comparing = isComparing && priorRows != null && seasons != null
   const current = comparing ? rollUpTliSessions(currentRows) : currentRows
@@ -107,6 +156,7 @@ export function buildSessionDetailRows(
     const only = matches.length === 1 ? matches[0] : undefined
     return {
       key: `current-${session.session_cm_id}-${session.session_name}`,
+      cmId: session.session_cm_id,
       sessionName: session.session_name,
       enrolled: session.count,
       capacity: session.capacity,
@@ -117,10 +167,17 @@ export function buildSessionDetailRows(
       retired: false,
       together: null,
       compared: null,
+      partOfLead: false,
     }
   })
 
   if (!comparing) return rows
+  if (!picked && serverPairs?.length)
+    applyServerPairs(
+      rows,
+      current.map((c) => c.session_cm_id),
+      serverPairs
+    )
   // One row alone compares together too when it is a merge, or TLI's routes rolled into one line
   const merged = rows.length === 1 && (currentRows.length > 1 || priorRows.length > 1)
   const lead = split ? rows[split.lead ?? -1] : merged ? rows[0] : undefined
@@ -140,12 +197,14 @@ export function buildSessionDetailRows(
       r.priorEnrolled = null
       r.delta = null
       r.together = `counted with ${lead.sessionName}`
+      r.partOfLead = true
     }
     return rows
   }
   for (const p of retired) {
     rows.push({
       key: `retired-${p.session_cm_id}-${p.session_name}`,
+      cmId: null,
       sessionName: p.session_name,
       enrolled: null,
       capacity: null,
@@ -156,6 +215,7 @@ export function buildSessionDetailRows(
       retired: true,
       together: null,
       compared: null,
+      partOfLead: false,
     })
   }
   return rows
@@ -174,13 +234,13 @@ export function sessionDetailTotals(rows: readonly SessionDetailRow[]) {
   const enrolledWithCapacity = sum((r) => (r.capacity ? r.enrolled : null))
   const enrolled = sum((r) => r.enrolled)
   const priorEnrolled = sum((r) => r.priorEnrolled)
-  const compared = rows.find((r) => r.compared != null)?.compared ?? null
+  const compared = sum((r) => (r.partOfLead ? null : (r.compared ?? r.enrolled)))
   return {
     enrolled,
     capacity,
     utilization: capacity > 0 ? (enrolledWithCapacity / capacity) * 100 : null,
     priorEnrolled,
-    delta: (compared ?? enrolled) - priorEnrolled,
+    delta: compared - priorEnrolled,
     compared: compared === enrolled ? null : compared,
   }
 }

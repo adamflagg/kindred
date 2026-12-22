@@ -559,3 +559,20 @@ describe('getTrendDirection', () => {
     expect(result.label).toBe('Stable')
   })
 })
+
+describe('transformSessionData names', () => {
+  const row = (session_cm_id: number, session_name: string) => ({
+    session_cm_id,
+    session_name,
+    count: 10,
+    capacity: 20,
+    utilization: 50,
+  })
+  it('gives two sessions that shorten to one name their full names, and only those', () => {
+    const names = transformSessionData(
+      [row(1, 'Session 3 North'), row(2, 'Session 3 South'), row(3, 'Session 4')],
+      {}
+    ).map((p) => p.name)
+    expect(names).toEqual(['Session 3 North', 'Session 3 South', 'Session 4'])
+  })
+})

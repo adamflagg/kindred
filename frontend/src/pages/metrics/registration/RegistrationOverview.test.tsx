@@ -10,6 +10,10 @@ import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegis
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
 
+vi.mock('../../../hooks/useOverviewPairs', () => ({
+  useOverviewPairs: () => ({ data: undefined }),
+}))
+
 const mockData = {
   year: 2026,
   total_enrolled: 1134,

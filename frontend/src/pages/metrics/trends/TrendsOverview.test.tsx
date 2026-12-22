@@ -388,6 +388,34 @@ describe('TrendsOverview — live season compares at the same registration day (
   })
 })
 
+describe('TrendsOverview — the same-day line counts every part of a picked session', () => {
+  const original = { ...mockMetricsSession.filterOptions }
+  const originalPick = mockMetricsSession.selectedSessionCmId as number | null
+  afterEach(() => {
+    mockMetricsSession.filterOptions = original
+    mockMetricsSession.selectedSessionCmId = originalPick as null
+  })
+  const sameDayCall = () =>
+    vi
+      .mocked(useRegistrationMetrics)
+      .mock.calls.map((c) => c[1])
+      .find((o) => o?.samePointOf !== undefined)
+
+  it("asks for every part when a session is picked, so a merge reads both of last year's halves", () => {
+    mockMetricsSession.filterOptions = { sessionTypes: 'main', sessionCmId: 1000060 } as never
+    mockMetricsSession.selectedSessionCmId = 1000060 as never
+    vi.mocked(useRegistrationMetrics).mockClear()
+    renderWithClient()
+    expect(sameDayCall()).toMatchObject({ samePointOf: 2026, sessionCmId: 1000060, allParts: true })
+  })
+
+  it('asks for nothing new with no session picked', () => {
+    vi.mocked(useRegistrationMetrics).mockClear()
+    renderWithClient()
+    expect(sameDayCall()).not.toHaveProperty('allParts')
+  })
+})
+
 describe('TrendsOverview — a year with nobody enrolled: "No camp" only on the default At Camp view', () => {
   const emptyYear = {
     ...mockHistoricalYear,

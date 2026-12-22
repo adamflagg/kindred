@@ -1,4 +1,6 @@
 import type { SessionBreakdown } from '../types/metrics'
+import type { ApiOverviewPair } from '../types/api-types'
+import { buildSessionDetailRows } from '../components/metrics/sessionDetailRows'
 import { transformSessionData, type ChartDataPoint } from './metricsTransforms'
 import { pairSessions, type PairingSeasons } from './sessionPairing'
 import { rollUpTliSessions } from './tliRollup'
@@ -16,7 +18,8 @@ export function buildSessionComparisonData(
   priorRows: readonly SessionBreakdown[] | undefined,
   seasons: PairingSeasons,
   sessionDateLookup: SessionDateLookup,
-  sessionTypeLookup?: SessionTypeLookup
+  sessionTypeLookup?: SessionTypeLookup,
+  serverPairs?: readonly ApiOverviewPair[]
 ): { primaryData: ChartDataPoint[]; compareData: ChartDataPoint[] } {
   const current = rollUpTliSessions(currentRows ?? [])
   const prior = rollUpTliSessions(priorRows ?? [])
@@ -39,7 +42,9 @@ export function buildSessionComparisonData(
         (r) =>
           !taken.has(r) &&
           String(r.session_cm_id) === point['id'] &&
-          transformSessionData([r], sessionDateLookup, sessionTypeLookup)[0]?.name === point.name
+          // the chart name is the short form, or the full name where two sessions share a short one
+          (r.session_name === point.name ||
+            transformSessionData([r], sessionDateLookup, sessionTypeLookup)[0]?.name === point.name)
       )
       if (row) taken.add(row)
       return row
@@ -72,6 +77,32 @@ export function buildSessionComparisonData(
     } else {
       compareByKey.set(pair.key, { ...point, pairKey: pair.key })
     }
+  }
+  // The sessions a split or a merge links read as Session Details reads them (one rule, `buildSessionDetailRows`)
+  if (serverPairs?.length) {
+    const detail = buildSessionDetailRows(
+      currentRows ?? [],
+      priorRows,
+      true,
+      seasons,
+      undefined,
+      serverPairs
+    )
+    current.forEach((_, i) => {
+      const row = detail[i]
+      const key = `pair-${i}`
+      const point = primaryData.find((p) => p.pairKey === key)
+      if (!row || !point) return
+      if (row.compared != null) Object.assign(point, { compared: row.compared })
+      if (row.together) Object.assign(point, { note: row.together })
+      if (row.partOfLead) {
+        Object.assign(point, { skipChange: true })
+        compareByKey.delete(key)
+      } else if (row.priorEnrolled != null && (row.together || compareByKey.has(key))) {
+        const existing = compareByKey.get(key)
+        compareByKey.set(key, { ...(existing ?? point), pairKey: key, value: row.priorEnrolled })
+      }
+    })
   }
   return { primaryData, compareData: [...compareByKey.values()] }
 }
