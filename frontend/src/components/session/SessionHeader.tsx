@@ -3,7 +3,7 @@
  * Optimized for quick session/scenario switching with minimal vertical space
  */
 
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { Tent, Trash2, GitCompare, Settings } from 'lucide-react'
 import {
   ListPicker,
@@ -12,6 +12,7 @@ import {
   ListPickerOptions,
 } from '../../kit/ListPicker'
 import type { Session } from '../../types/app-types'
+import { keepSeason } from '../../utils/programUrls'
 import { getFormattedSessionName } from '../../utils/sessionDisplay'
 import {
   sessionNameToUrl,
@@ -96,6 +97,7 @@ export default function SessionHeader({
   onSelectScenario,
   canManage = true,
 }: SessionHeaderProps) {
+  const { search } = useLocation()
   const selectableSessions = sortSessionsByDate(
     filterSelectableSessions(allSessions, session.cm_id)
   )
@@ -221,7 +223,7 @@ export default function SessionHeader({
 
           {scenarios.length > 0 && (
             <Link
-              to={`/summer/session/${sessionNameToUrl(session.name)}/compare`}
+              to={keepSeason(`/summer/session/${sessionNameToUrl(session.name)}/compare`, search)}
               className={BUTTON_LOOK.lodgeGhostIconMuted}
               title="Compare scenarios"
             >

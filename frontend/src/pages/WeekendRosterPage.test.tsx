@@ -300,6 +300,7 @@ function LocationProbe() {
   return (
     <>
       <div data-testid="location">{location.pathname}</div>
+      <div data-testid="search">{location.search}</div>
       <button
         type="button"
         onClick={() => {
@@ -312,8 +313,8 @@ function LocationProbe() {
   )
 }
 
-function renderPage(ref = '1000001', view = '') {
-  const path = `/weekend/${ref}${view === '' ? '' : `/${view}`}`
+function renderPage(ref = '1000001', view = '', search = '') {
+  const path = `/weekend/${ref}${view === '' ? '' : `/${view}`}${search}`
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -494,6 +495,18 @@ describe('header', () => {
     await userEvent.click(screen.getByRole('button', { name: /Family Camp 1/ }))
     await userEvent.click(await screen.findByRole('option', { name: "Women's Weekend" }))
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/weekend\/ww\/map$/)
+  })
+
+  it('keeps the linked season across a tab click and a weekend switch', async () => {
+    renderPage('fc1', 'housing', '?year=2026')
+    await userEvent.click(screen.getByRole('tab', { name: /^Map/ }))
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/weekend\/fc1\/map$/)
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\?year=2026$/)
+
+    await userEvent.click(screen.getByRole('button', { name: /Family Camp 1/ }))
+    await userEvent.click(await screen.findByRole('option', { name: "Women's Weekend" }))
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/weekend\/ww\/map$/)
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\?year=2026$/)
   })
 
   it('orders the picker by date, not by CampMinder sort_order', async () => {

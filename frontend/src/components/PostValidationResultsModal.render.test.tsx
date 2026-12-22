@@ -26,9 +26,10 @@ const mockNavigate = vi.fn()
 // Individual tests can set mockLocationPathname to a /post-check path to
 // exercise the isPopoutRoute=true branch of handleCamperClick/handlePopout.
 let mockLocationPathname = '/session/1000001/bunking'
+let mockLocationSearch = ''
 vi.mock('react-router', () => ({
   useNavigate: () => mockNavigate,
-  useLocation: () => ({ pathname: mockLocationPathname }),
+  useLocation: () => ({ pathname: mockLocationPathname, search: mockLocationSearch }),
   Link: ({ children, ...p }: React.PropsWithChildren<Record<string, unknown>>) => (
     <a {...p}>{children}</a>
   ),
@@ -1574,6 +1575,51 @@ describe('PostValidationResultsModal — Open in popout button (Task 16)', () =>
       expect.stringMatching(/width=\d+/)
     )
     openSpy.mockRestore()
+  })
+
+  it('keeps the linked season in the popout and in the camper windows it opens', () => {
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue({} as Window)
+    mockLocationSearch = '?year=2025'
+    const stats = makeStats({
+      negative_request_violations_detail: [
+        {
+          requester_cm_id: '1001',
+          target_cm_id: '1002',
+          requester_name: 'Emma Johnson',
+          target_name: 'Liam Garcia',
+          bunk_cm_id: '2001',
+          bunk_name: 'Pine 3',
+          session_cm_id: '1000001',
+          requester_grade: 5,
+        },
+      ],
+    })
+    const modal = (
+      <PostValidationResultsModal
+        sessionCmId={1000001}
+        scenarioId="abc"
+        sessionName="Session 2"
+        isOpen={true}
+        onClose={() => {}}
+        results={makeResults(stats)}
+      />
+    )
+    try {
+      const { unmount } = render(modal)
+      fireEvent.click(screen.getByRole('button', { name: /open in popout/i }))
+      expect(openSpy.mock.calls[0]?.[0]).toBe('/session/2/post-check?scenario=abc&year=2025')
+      unmount()
+
+      mockLocationPathname = '/session/2/post-check'
+      mockLocationSearch = '?scenario=abc&year=2025'
+      render(modal)
+      fireEvent.click(screen.getByText('Emma Johnson'))
+      expect(openSpy.mock.calls[1]?.[0]).toBe('/camper/1001/popout?session=1000001&year=2025')
+    } finally {
+      mockLocationPathname = '/session/1000001/bunking'
+      mockLocationSearch = ''
+      openSpy.mockRestore()
+    }
   })
 
   it('falls back to cm_id in URL when no sessionName is provided', () => {

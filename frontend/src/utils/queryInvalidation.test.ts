@@ -22,16 +22,13 @@ const SESSION_CM_ID = 1000001
 
 /** The real keys the summer board reads bunks / plans / assignments through. */
 const BOARD_READER_KEYS: Array<[string, readonly unknown[]]> = [
-  // useSessionBunks — an inline key, not a factory (hooks/session/useSessionData.ts)
-  ['useSessionBunks', ['bunks', '1000001', SESSION_CM_ID, ['ag-1']]],
+  ['useSessionBunks', queryKeys.bunksForSession('1000001', SESSION_CM_ID, ['ag-1'], YEAR)],
   // useSessionCampers — carries the bunk assignment for every camper
-  ['useSessionCampers', ['campers', '1000001', ['ag-1'], undefined]],
-  ['campersForSession', queryKeys.campersForSession('sess-1', [], YEAR)],
-  ['bunksForSession', queryKeys.bunksForSession('sess-1', [])],
+  ['useSessionCampers', queryKeys.campersForSession('1000001', ['ag-1'], YEAR, undefined)],
   ['cohortBunkAssignments', queryKeys.cohortBunkAssignments(null, SESSION_CM_ID, YEAR, [1, 2])],
   ['bunkStaff', queryKeys.bunkStaff(YEAR)],
   // The social graph's bunk picker and label fallback (hooks/useBunkNames.ts).
-  // An inline key again, and it reads `bunk_plans` + `bunks` — two of the three
+  // An inline key, and it reads `bunk_plans` + `bunks` — two of the three
   // tables the chain rewrites. Sweeping the graph's EDGES but not the names it
   // draws them under is the half-invalidation this list exists to prevent.
   ['useBunkNames', ['bunk-names', SESSION_CM_ID, YEAR]],
@@ -40,7 +37,7 @@ const BOARD_READER_KEYS: Array<[string, readonly unknown[]]> = [
   // Gates the AG tab on whether the linked AG session has bunk_plans yet — so a
   // refresh that creates them must be what makes the tab appear.
   ['linkedAgSession', queryKeys.linkedAgSession(SESSION_CM_ID, YEAR)],
-  // Three more inline `bunk_plans` readers. Their names all START with a word
+  // Three inline `bunk_plans` readers. Their names all START with a word
   // other than `bunks`, so `bunksPrefix()` reaches none of them — which is
   // exactly why they were missed the first time this list was written.
   ['allBunksWithPlans', ['all-bunks-with-plans', YEAR]],

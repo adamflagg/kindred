@@ -1,6 +1,8 @@
+import { useLocation } from 'react-router'
 import { KIT_TABBAR } from '../../kit/tokens'
 import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
 import { Home, Users, Link2, UsersRound, type LucideIcon } from 'lucide-react'
+import { keepSeason } from '../../utils/programUrls'
 import type { ValidTab } from '../../utils/sessionUtils'
 import SessionLastUploadChip from './SessionLastUploadChip'
 
@@ -46,6 +48,7 @@ export default function SessionTabs({
   agSessionCmIds,
   sessionName,
 }: SessionTabsProps) {
+  const { search } = useLocation()
   const tabs = createTabs({ camperCount, requestCount }).filter(
     (tab) => tab.id !== 'requests' || canManage
   )
@@ -57,7 +60,7 @@ export default function SessionTabs({
           <PageTab
             key={tab.id}
             look="pill-session"
-            to={`/summer/session/${sessionId}/${tab.id}`}
+            to={keepSeason(`/summer/session/${sessionId}/${tab.id}`, search)}
             active={activeTab === tab.id}
             icon={tab.icon}
           >

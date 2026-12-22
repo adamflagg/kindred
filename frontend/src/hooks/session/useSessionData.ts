@@ -153,7 +153,12 @@ export function useSessionBunks({
 }: UseSessionBunksOptions) {
   const queryClient = useQueryClient()
   return useQuery({
-    queryKey: ['bunks', selectedSession, sessionCmId, agSessions.map((s) => s.id).sort()],
+    queryKey: queryKeys.bunksForSession(
+      selectedSession,
+      sessionCmId,
+      agSessions.map((s) => s.id),
+      currentYear
+    ),
     queryFn: async (): Promise<Bunk[]> => {
       if (!selectedSession) return []
 
@@ -211,7 +216,12 @@ export function useSessionCampers({
 }: UseSessionCampersOptions) {
   const queryClient = useQueryClient()
   return useQuery({
-    queryKey: ['campers', selectedSession, agSessions.map((s) => s.id).sort(), scenarioId],
+    queryKey: queryKeys.campersForSession(
+      selectedSession,
+      agSessions.map((s) => s.id),
+      currentYear,
+      scenarioId
+    ),
     queryFn: async (): Promise<Camper[]> => {
       if (!selectedSession) return []
 

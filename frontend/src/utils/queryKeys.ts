@@ -39,34 +39,43 @@ export const queryKeys = {
   /** The Rules card's session catalog (type, parent, date, order): `camp-sessions`, so a completed sync refreshes it. */
   campSessionCatalog: (year: number) => ['camp-sessions', 'catalog', year] as const,
   allSessionsList: (year: number) => ['sessions', 'list', year] as const,
-  session: (id: string) => ['session', id] as const,
+  /** One season's record: CampMinder reuses a session id across years, so the id alone names several. */
+  session: (year: number, cmId: number | undefined) => ['session', year, cmId] as const,
   sessionGroups: (year: number) => ['session-groups', year] as const,
   sessionPrograms: (year: number) => ['session-programs', year] as const,
 
   // Campers (Tier 1 - sync data)
   allCampers: () => ['all-campers'] as const,
   camper: (id: string) => ['camper', id] as const,
-  campersForSession: (sessionId: string, agSessions: string[], year?: number) =>
-    year
-      ? (['campers', sessionId, agSessions.sort(), year] as const)
-      : (['campers', sessionId, agSessions.sort()] as const),
+  // The board's bunks and campers. The session is the SECOND segment because the solver and
+  // drag-drop writers invalidate by `['bunks' | 'campers', selectedSession]`; the year is in the key
+  // because that id is a CampMinder id, reused across seasons.
+  campersForSession: (
+    selectedSession: string | undefined,
+    agSessionIds: string[],
+    year: number,
+    scenarioId: string | undefined
+  ) => ['campers', selectedSession, agSessionIds.toSorted(), year, scenarioId] as const,
 
   // Bunks (Tier 1 - sync data)
-  bunksForSession: (sessionId: string, agSessions: string[]) =>
-    ['bunks', sessionId, agSessions.sort()] as const,
+  bunksForSession: (
+    selectedSession: string | undefined,
+    sessionCmId: number | undefined,
+    agSessionIds: string[],
+    year: number
+  ) => ['bunks', selectedSession, sessionCmId, agSessionIds.toSorted(), year] as const,
 
   // Invalidation prefixes for the two roots the summer board reads through.
-  // `useSessionBunks` / `useSessionCampers` (hooks/session/useSessionData.ts)
-  // build their keys INLINE rather than from the factories above, with a
-  // different arity again — so a writer that knows only "the bunking data
-  // moved" has to invalidate by root or it matches nothing that is cached.
-  // See `invalidateBunkingQueries` (utils/queryInvalidation.ts).
+  // A writer that knows only "the bunking data moved" cannot name the session,
+  // its AG children or the open scenario, so it has to invalidate by root or it
+  // matches nothing that is cached. See `invalidateBunkingQueries`
+  // (utils/queryInvalidation.ts).
   bunksPrefix: () => ['bunks'] as const,
   campersPrefix: () => ['campers'] as const,
   // `useBunkNames` (hooks/useBunkNames.ts) — the social graph's bunk picker and
-  // its label fallback. Inline key again, and it reads `bunk_plans` and `bunks`.
+  // its label fallback. An inline key, and it reads `bunk_plans` and `bunks`.
   bunkNamesPrefix: () => ['bunk-names'] as const,
-  // Three more inline `bunk_plans` readers, none of which the two roots above
+  // Three inline `bunk_plans` readers, none of which the two roots above
   // reach: a prefix matches from the FIRST element, so `['bunks']` does not
   // match `['session-bunks', …]`. All three sit behind the app default 30
   // minute staleTime like everything else on this list.

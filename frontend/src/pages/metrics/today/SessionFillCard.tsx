@@ -24,7 +24,6 @@ import { formatCount } from '../../../utils/numberFormat'
 import type { ApiTodaySessions } from '../../../types/api-types'
 import { Change, FoldedFigure } from './todayParts'
 import {
-  analyticsHref,
   basisWords,
   priorBasisOf,
   fillGroups,
@@ -34,6 +33,7 @@ import {
   type FillBasis,
   type FillRow,
 } from './todayModel'
+import { keepSeason } from '../../../utils/programUrls'
 
 const LOOK = TABLE_LOOK.reportMid
 
@@ -108,7 +108,7 @@ export function SessionFillHead({
           <Link
             data-app-chrome
             className={`${KIT_LINK_SM} whitespace-nowrap`}
-            to={analyticsHref('/analytics/registration/availability', location.search)}
+            to={keepSeason('/analytics/registration/availability', location.search)}
           >
             Availability ›
           </Link>
@@ -116,7 +116,7 @@ export function SessionFillHead({
           <Link
             data-app-chrome
             className={`${KIT_LINK_SM} whitespace-nowrap`}
-            to={analyticsHref('/analytics/registration/forecast', location.search)}
+            to={keepSeason('/analytics/registration/forecast', location.search)}
           >
             Forecast ›
           </Link>

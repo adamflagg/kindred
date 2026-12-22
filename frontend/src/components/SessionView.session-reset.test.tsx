@@ -15,6 +15,7 @@
  * Behavioral cases:
  *   (a) unlockAll is called on session change
  *   (b) unlockAll is NOT called when session is unchanged
+ *   (c) unlockAll is called on a season change, though the session id is the same
  */
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
@@ -26,7 +27,7 @@ describe('useResetPartialResolveOnSessionChange', () => {
     const unlockAll = vi.fn()
     const { rerender } = renderHook(
       ({ session }: { session: string }) =>
-        useResetPartialResolveOnSessionChange(session, unlockAll),
+        useResetPartialResolveOnSessionChange(session, 2026, unlockAll),
       { initialProps: { session: 'session-1' } }
     )
 
@@ -42,7 +43,7 @@ describe('useResetPartialResolveOnSessionChange', () => {
     const unlockAll = vi.fn()
     const { rerender } = renderHook(
       ({ session }: { session: string }) =>
-        useResetPartialResolveOnSessionChange(session, unlockAll),
+        useResetPartialResolveOnSessionChange(session, 2026, unlockAll),
       { initialProps: { session: 'session-1' } }
     )
 
@@ -51,5 +52,19 @@ describe('useResetPartialResolveOnSessionChange', () => {
     rerender({ session: 'session-1' })
 
     expect(unlockAll).not.toHaveBeenCalled()
+  })
+
+  it('(c) calls unlockAll when the season changes and the session id is reused', () => {
+    const unlockAll = vi.fn()
+    const { rerender } = renderHook(
+      ({ year }: { year: number }) =>
+        useResetPartialResolveOnSessionChange('1001', year, unlockAll),
+      { initialProps: { year: 2027 } }
+    )
+    unlockAll.mockClear()
+
+    rerender({ year: 2026 })
+
+    expect(unlockAll).toHaveBeenCalledTimes(1)
   })
 })

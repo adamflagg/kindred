@@ -116,3 +116,15 @@ export function getUserUrl(): string {
 export function getSessionsListUrl(): string {
   return '/summer/sessions'
 }
+
+/**
+ * The path with the season the current URL names (`?year=`), and nothing else from this page.
+ *
+ * A `?year=` that came from a link is a view override, never saved (`CurrentYearContext`), so a
+ * link that drops it sends the viewer back to their own saved season. `path` may have a query.
+ */
+export function keepSeason(path: string, search: string): string {
+  const year = new URLSearchParams(search).get('year')
+  if (!year) return path
+  return `${path}${path.includes('?') ? '&' : '?'}year=${encodeURIComponent(year)}`
+}

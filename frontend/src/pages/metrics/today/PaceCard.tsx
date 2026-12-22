@@ -39,7 +39,8 @@ import {
   storedCountAsOf,
   type LivePoint,
 } from '../../../components/velocity/velocityLive'
-import { analyticsHref, type PacePrior } from './todayModel'
+import type { PacePrior } from './todayModel'
+import { keepSeason } from '../../../utils/programUrls'
 import { FoldedFigure } from './todayParts'
 import { CardHead } from '../../../kit/CardSurface'
 
@@ -317,7 +318,7 @@ export function PaceHead({ sessionsNote }: { sessionsNote: number | undefined })
         <Link
           data-app-chrome
           className={`${KIT_LINK_SM} ml-auto whitespace-nowrap`}
-          to={analyticsHref('/analytics/trends/velocity', location.search)}
+          to={keepSeason('/analytics/trends/velocity', location.search)}
         >
           Velocity ›
         </Link>

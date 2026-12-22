@@ -35,6 +35,10 @@ function wrapper({ children }: { children: ReactNode }) {
   )
 }
 
+const withoutRouter = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={client}>{children}</QueryClientProvider>
+)
+
 const FAMILY_CAMP_1 = {
   session_id: 'sess_1',
   session_cm_id: 1000001,
@@ -96,6 +100,19 @@ describe('header', () => {
 })
 
 describe('rows', () => {
+  it('keeps the linked season when a weekend is opened', () => {
+    render(
+      <MemoryRouter initialEntries={['/weekend/sessions?year=2026']}>
+        <WeekendSessionList />
+      </MemoryRouter>,
+      { wrapper: withoutRouter }
+    )
+    expect(screen.getByRole('link', { name: /Family Camp 1/ })).toHaveAttribute(
+      'href',
+      '/weekend/fc1?year=2026'
+    )
+  })
+
   it('links each weekend to its roster by readable slug, not CampMinder id', () => {
     render(<WeekendSessionList />, { wrapper })
     expect(screen.getByRole('link', { name: /Family Camp 1/ })).toHaveAttribute(

@@ -320,12 +320,6 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
   return all.filter(([, , shown]) => shown).map(([key, text], idx) => ({ key, n: idx + 1, text }))
 }
 
-/** A path inside Analytics that keeps the viewed season (`?year=`) and nothing else from this page. */
-export function analyticsHref(path: string, search: string): string {
-  const year = new URLSearchParams(search).get('year')
-  return year ? `${path}?year=${encodeURIComponent(year)}` : path
-}
-
 /** A note's number by key (the cards mark their figures with it). */
 export function noteNumber(notes: readonly TodayNote[], key: TodayNoteKey): number | undefined {
   return notes.find((n) => n.key === key)?.n

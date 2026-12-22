@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { useParams } from 'react-router'
+import { useLocation, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowRight,
@@ -49,6 +49,7 @@ import { useApiWithAuth } from '../hooks/useApiWithAuth'
 import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { filterToEnrolled } from '../utils/enrollment'
+import { keepSeason } from '../utils/programUrls'
 import { findSessionByUrlSegment } from '../utils/sessionUtils'
 import {
   compareCamperByName,
@@ -294,6 +295,7 @@ function useGroupMap(
 
 export default function ScenarioComparisonPage() {
   const { sessionId: sessionUrlSegment } = useParams<{ sessionId: string }>()
+  const { search } = useLocation()
   const currentYear = useYear()
   const { user, isLoading: authLoading } = useAuth()
   const { fetchWithAuth } = useApiWithAuth()
@@ -798,7 +800,7 @@ export default function ScenarioComparisonPage() {
     <div className="bg-background min-h-screen">
       {/* Header - matches card-lodge style with rounded corners, dark mode aware */}
       <BackBand
-        backTo={`/summer/session/${sessionUrlSegment}/bunks`}
+        backTo={keepSeason(`/summer/session/${sessionUrlSegment}/bunks`, search)}
         icon={GitCompare}
         title="Scenario Comparison"
         subtitle="Compare bunk assignments between scenarios"
