@@ -148,6 +148,9 @@ describe('railInitials', () => {
     expect(railInitials('Lakeside')).toBe('LA')
     expect(railInitials('Week of the Lake')).toBe('WL')
   })
+  it('does not let a leading number stand for the initial', () => {
+    expect(railInitials('2 Week Session')).toBe('W2')
+  })
   it('never fails on an odd name', () => {
     expect(railInitials('')).toBe('?')
   })

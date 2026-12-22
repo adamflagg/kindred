@@ -124,6 +124,16 @@ describe('bestMatch', () => {
     expect(bestMatch(s, [old, later, target, s])?.target.id).toBe('2026:9100002')
   })
 
+  it('does not offer a hint that has since become a marker', () => {
+    const old = {
+      ...session(2023, 9100003, { name: 'Different Name', prev: [] }),
+      marker: 'placeholder' as const,
+      state: 'marker' as const,
+    }
+    const s = unlinked(2027, 9100003, { name: 'Lakeside Week', hint: '2023:9100003' })
+    expect(bestMatch(s, [old, target, s])?.target.id).toBe('2026:9100002')
+  })
+
   it('never suggests a marker', () => {
     const marker = { ...target, marker: 'placeholder' as const, state: 'marker' as const }
     expect(bestMatch(want, [marker, want])).toBeNull()

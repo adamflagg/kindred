@@ -120,6 +120,25 @@ describe('editWords: toasts (spec 4.9)', () => {
     ).toBe('Session B now counts toward 2027, where it is filed.')
   })
 
+  it('never prints "undefined" when a session of the edit is not on the page', () => {
+    const c = session(2027, 9100002, {
+      name: 'Session B',
+      prev: ['2026:9100001'],
+      check: 'renamed',
+    })
+    for (const request of [
+      { action: 'keep', year: 2027, cm_id: 9100002 },
+      { action: 'new', year: 2027, cm_id: 9100002 },
+      { action: 'unlink', year: 2027, cm_id: 9100002 },
+      { action: 'set_season', year: 2027, cm_id: 9100002, lineage_season: 2026 },
+    ] as const) {
+      for (const page of [[c], []]) {
+        const w = editWords(request, plan(), page)
+        expect(`${w.change} ${w.toast}`).not.toMatch(/undefined|NaN/)
+      }
+    }
+  })
+
   it('an edit that is already true saves nothing and claims no change', () => {
     const w = editWords(link(), plan({ rows: [], pairs: [] }), all)
     expect(w.nothing).toBe(true)

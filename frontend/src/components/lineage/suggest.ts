@@ -98,7 +98,7 @@ export function bestMatch(s: Session, all: readonly Session[]): Match | null {
   if (s.hint) {
     const c = sessionById(all, s.hint)
     // Unless something later continues it: the planner would refuse a link past it.
-    if (c && !kidsOf(c, all).some((k) => k.season > c.season && k.id !== s.id)) {
+    if (c && !isMarker(c) && !kidsOf(c, all).some((k) => k.season > c.season && k.id !== s.id)) {
       const { score, nameLikeness } = scoreMatch(s, c, all)
       return { target: c, score, nameLikeness, reason: `same CampMinder id, ran in ${c.season}` }
     }

@@ -32,6 +32,13 @@ describe('cardChips', () => {
     expect(text(s, [far, s])).toEqual(['skips 2026'])
   })
 
+  it('names only the seasons nobody in a merge occupies', () => {
+    const near = session(2026, 9100001, { name: 'Near', prev: [] })
+    const far = session(2024, 9100002, { name: 'Far', prev: [] })
+    const s = session(2027, 9100011, { prev: [near.id, far.id], gap: true })
+    expect(text(s, [near, far, s])).toEqual(['merged from Near + Far', 'skips 2025'])
+  })
+
   it('"19→12 nights" when the length changed, and not for a change inside the drift of a long session', () => {
     const long = session(2026, 9100005, { nights: 19, prev: [] })
     const s = session(2027, 9100005, { nights: 12, prev: [long.id] })

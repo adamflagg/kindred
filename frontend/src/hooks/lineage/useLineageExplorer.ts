@@ -1,7 +1,7 @@
 /**
  * The session lineage explorer's read: every session of every season shown, with its link and what it needs
- * (`GET /api/session-lineages/explorer`, registration.manage). Inherits the queryClient defaults; a save refetches it
- * by key (`queryKeys.lineageExplorer`).
+ * (`GET /api/session-lineages/explorer`, registration.manage). Inherits the queryClient defaults, so every writer must
+ * invalidate `queryKeys.lineageExplorer()` after a save.
  */
 import { useQuery } from '@tanstack/react-query'
 import type { SessionLineageExplorerResponse } from '../../types/api-generated'

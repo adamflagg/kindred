@@ -68,13 +68,17 @@ function sentences(request: EditRequest, s: Session | undefined, all: readonly S
   const target = request.target
     ? sessionById(all, `${request.target.year}:${request.target.cm_id}`)
     : undefined
-  const mine = s ? `${s.name} (${s.season})` : 'This session'
-  const where = s ? named(s) : 'This session'
-  const prior = s ? s.prev.map((p) => label(all, p)).join(' + ') : ''
-  const was = s ? s.prev.map((p) => sessionById(all, p)?.name ?? 'another session').join(' + ') : ''
+  // A session the page does not hold (it came and went since the page loaded): say it plainly, never "undefined".
+  if (!s) return { change: 'This edit will be saved.', toast: 'Saved.' }
+  const mine = `${s.name} (${s.season})`
+  const where = named(s)
+  const prior = s.prev.map((p) => label(all, p)).join(' + ') || 'another session'
+  const was =
+    s.prev.map((p) => sessionById(all, p)?.name ?? 'another session').join(' + ') ||
+    'another session'
   switch (request.action) {
     case 'link': {
-      if (!s || !target) return { change: 'The link will change.', toast: 'Linked.' }
+      if (!target) return { change: 'The link will change.', toast: 'Linked.' }
       const skip = target.season < s.season - 1
       return {
         change: `${where} will continue ${named(target)}${skip ? `, skipping ${s.season - 1}` : ''}.`,
@@ -84,16 +88,16 @@ function sentences(request: EditRequest, s: Session | undefined, all: readonly S
       }
     }
     case 'new': {
-      const first = s ? sessionById(all, s.prev[0] ?? '') : undefined
-      if (s?.state === 'linked' && first) {
+      const first = sessionById(all, s.prev[0] ?? '')
+      if (s.state === 'linked' && first) {
         return {
           change: `${where} will no longer continue ${named(first)}, even with the same CampMinder id. It counts as new in ${s.season}.`,
           toast: `${mine} is not the same session as ${first.name} (${first.season}). It counts as new in ${s.season}.`,
         }
       }
       return {
-        change: `${where} will count as new in ${s?.season}, linked to nothing in ${(s?.season ?? 0) - 1}.`,
-        toast: `Marked ${s?.name} as new in ${s?.season}.`,
+        change: `${where} will count as new in ${s.season}, linked to nothing in ${s.season - 1}.`,
+        toast: `Marked ${s.name} as new in ${s.season}.`,
       }
     }
     case 'unlink':
@@ -107,10 +111,10 @@ function sentences(request: EditRequest, s: Session | undefined, all: readonly S
         toast: `${mine} is no longer marked as new.`,
       }
     case 'keep': {
-      const p = s ? sessionById(all, s.prev[0] ?? '') : undefined
+      const p = sessionById(all, s.prev[0] ?? '')
       return {
         change: `${where} keeps its link to ${p ? named(p) : 'last season'}, and the link is saved.`,
-        toast: `Kept ${mine} linked to ${p?.name} (${p?.season})${s?.check === 'renamed' ? ', renamed' : ''}.`,
+        toast: `Kept ${mine} linked${p ? ` to ${p.name} (${p.season})` : ''}${s.check === 'renamed' ? ', renamed' : ''}.`,
       }
     }
     case 'mark_placeholder':
@@ -122,23 +126,23 @@ function sentences(request: EditRequest, s: Session | undefined, all: readonly S
       }
     }
     case 'clear_marker': {
-      const word = s?.marker === 'duplicate' ? 'a duplicate' : 'a placeholder'
+      const word = s.marker === 'duplicate' ? 'a duplicate' : 'a placeholder'
       return {
         change: `${where} stops being ${word}.`,
         toast: `${mine} is no longer ${word}.`,
       }
     }
     case 'set_season': {
-      const to = request.lineage_season ?? s?.year ?? 0
-      if (s && to < s.year) {
+      const to = request.lineage_season ?? s.year
+      if (to < s.year) {
         return {
           change: `${s.name}, filed under ${s.year}, will count toward ${to} in its lineage (it moves from the ${s.season} page to the ${to} page).`,
           toast: `${s.name} (filed under ${s.year}) now counts toward ${to}.`,
         }
       }
       return {
-        change: `${s?.name} will count toward ${to}, where CampMinder filed it (it moves from the ${s?.season} page to the ${to} page).`,
-        toast: `${s?.name} now counts toward ${to}, where it is filed.`,
+        change: `${s.name} will count toward ${to}, where CampMinder filed it (it moves from the ${s.season} page to the ${to} page).`,
+        toast: `${s.name} now counts toward ${to}, where it is filed.`,
       }
     }
   }

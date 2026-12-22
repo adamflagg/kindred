@@ -72,8 +72,16 @@ export function cardChips(s: Session, all: readonly Session[], view?: { left: nu
   }
   if (needsCheck(s)) chips.push({ kind: 'check', text: 'to check' })
   if (s.gap) {
+    // The seasons between the oldest prior and this one that no prior sits in.
     const oldest = priors.length ? Math.min(...priors.map((p) => p.season)) : s.season - 2
-    chips.push({ kind: 'gap', text: `skips ${range(oldest + 1, s.season - 1)}` })
+    const held = new Set(priors.map((p) => p.season))
+    const skipped = Array.from({ length: s.season - 1 - oldest }, (_, i) => oldest + 1 + i).filter(
+      (y) => !held.has(y)
+    )
+    chips.push({
+      kind: 'gap',
+      text: `skips ${range(skipped[0] ?? oldest + 1, skipped.at(-1) ?? s.season - 1)}`,
+    })
   }
   if (only && priors.length === 1 && lengthChanged(only.nights, s.nights)) {
     chips.push({ kind: 'len', text: `${only.nights}→${nightsText(s.nights as number)}` })
@@ -121,12 +129,14 @@ export function statusSentence(s: Session, all: readonly Session[]): string {
   }
   if (s.state === 'new') return `Marked as new in ${s.season}.`
   const skip = priors.some((p) => p.season < s.season - 1)
+  // The server says "same id" only for the same id's own last season; read it off the session it links to.
+  const sameId = priors.find((p) => p.cm_id === s.cm_id)?.season ?? s.season - 1
   const how = s.kept
-    ? `Same CampMinder id as ${s.season - 1}, and the link is saved.`
+    ? `Same CampMinder id as ${sameId}, and the link is saved.`
     : s.link === 'hand'
       ? 'Set by hand.'
       : s.via === 'same_id'
-        ? `By rule: same CampMinder id as ${s.season - 1}.`
+        ? `By rule: same CampMinder id as ${sameId}.`
         : "By rule: it kept last season's CampMinder id, and that session's lineage continues here."
   const names = priors.map(named).join(' and ')
   return `Continues ${names}${skip ? `, skipping ${s.season - 1}` : ''}. ${how}`

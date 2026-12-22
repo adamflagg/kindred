@@ -53,6 +53,28 @@ describe('bookModel', () => {
     expect(block.kind === 'block' && block.parts).toBe(2)
   })
 
+  it('orders the older column by the newer column as drawn, with a frame pulled together', () => {
+    const o = [1, 2, 3].map((n) =>
+      session(2025, 9100000 + n, { name: `Old ${n}`, order: n - 1, prev: [] })
+    )
+    const a = session(2026, 9100011, {
+      name: 'Part 1',
+      order: 0,
+      group: 'Taste of Camp',
+      prev: [o[0]!.id],
+    })
+    const mid = session(2026, 9100012, { name: 'Middle', order: 1, prev: [o[1]!.id] })
+    const b = session(2026, 9100013, {
+      name: 'Part 2',
+      order: 2,
+      group: 'Taste of Camp',
+      prev: [o[2]!.id],
+    })
+    const m = bookModel([...o, a, mid, b], 'summer', 2025)
+    expect(keys(m.newer.nodes)).toEqual(['[Taste of Camp]', a.id, b.id, mid.id])
+    expect(keys(m.older.nodes)).toEqual([o[0]!.id, o[2]!.id, o[1]!.id])
+  })
+
   it('does not frame a lone session named like its group', () => {
     const a = session(2026, 9100011, { name: 'Solo', order: 0, group: 'Solo', prev: [] })
     expect(bookModel([a], 'summer', 2025).newer.nodes[0]!.kind).toBe('card')

@@ -112,8 +112,10 @@ export function railInitials(name: string): string {
     .split(/\s+/)
     .filter((w) => w && !SKIP.test(w))
   if (!words.length) return '?'
+  // The initial comes from the first word that starts with a letter, so a leading "2" is the number, not the initial.
+  const named = words.filter((w) => /^[A-Za-z]/.test(w))
+  const [one = '', two = ''] = named.length ? named : words
   const num = words.find((w) => /^\d{1,2}$/.test(w))
-  const [one = '', two = ''] = words
-  if (num) return ((one[0] ?? '') + num).toUpperCase()
+  if (num) return ((one[0] ?? '') + (one === num ? '' : num)).toUpperCase()
   return (two ? (one[0] ?? '') + (two[0] ?? '') : one.slice(0, 2)).toUpperCase()
 }

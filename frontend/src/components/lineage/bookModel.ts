@@ -103,7 +103,19 @@ export function bookModel(
   const inTab = (season: number) =>
     all.filter((s) => s.season === season && s.tab === tab).sort(byOrder)
 
-  const newer = inTab(right)
+  const newerFlat = inTab(right)
+  const newerNodes = frame(
+    newerFlat.map((s) => ({ kind: 'card' as const, key: cardKey(s), session: s })),
+    right
+  )
+  // The newer column is drawn framed, parts together; the older one follows it as drawn.
+  const newer = newerNodes.flatMap((n) =>
+    n.kind === 'block'
+      ? n.children.flatMap((c) => (c.kind === 'card' ? [c.session] : []))
+      : n.kind === 'card'
+        ? [n.session]
+        : []
+  )
   const older = inTab(left)
   const links: BookLink[] = []
   const ghosts: GhostNode[] = []
@@ -181,13 +193,7 @@ export function bookModel(
   const strip = ({ rank: _rank, ...leaf }: Leaf & { rank: number }): Leaf => leaf
   return {
     older: { year: left, nodes: frame(ordered.map(strip), left) },
-    newer: {
-      year: right,
-      nodes: frame(
-        newer.map((s) => ({ kind: 'card' as const, key: cardKey(s), session: s })),
-        right
-      ),
-    },
+    newer: { year: right, nodes: newerNodes },
     links,
   }
 }
