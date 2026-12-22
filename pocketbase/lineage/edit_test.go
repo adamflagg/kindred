@@ -647,7 +647,8 @@ func TestEditRouteWritesOneAuditRow(t *testing.T) {
 		setup: func(t testing.TB, app core.App) { seedMember(t, app, 2027, 9100002, "SUM:old") },
 		body: func(t testing.TB, app core.App) any {
 			version := stored(t, app, 2027, 9100002).Updated
-			row := WireRow{Year: 2027, SessionCMID: 9100002, LineageKey: "ID:9100001", Role: RolePart}
+			season := 2026
+			row := WireRow{Year: 2027, SessionCMID: 9100002, LineageKey: "ID:9100001", Role: RolePart, LineageSeason: &season}
 			req := requestFor(t, app, upsert(row, &version))
 			req.Undo = true
 			return req
@@ -663,8 +664,8 @@ func TestEditRouteWritesOneAuditRow(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := `{"edit":"link","rows":[{"after":{"lineage_key":"ID:9100001","role":"part"},` +
-				`"before":{"lineage_key":"SUM:old","role":"member"},"session_cm_id":9100002,"year":2027}],` +
+			want := `{"edit":"link","rows":[{"after":{"lineage_key":"ID:9100001","lineage_season":2026,"role":"part"},` +
+				`"before":{"lineage_key":"SUM:old","lineage_season":null,"role":"member"},"session_cm_id":9100002,"year":2027}],` +
 				`"rows_omitted":0,"subject":{"cm_id":9100002,"year":2027},"undo":true}`
 			if string(got) != want {
 				t.Errorf("detail = %s\nwant     %s", got, want)

@@ -369,8 +369,9 @@ func clearCache(re *core.RequestEvent) bool {
 }
 
 type auditImage struct {
-	LineageKey string `json:"lineage_key"`
-	Role       string `json:"role"`
+	LineageKey    string `json:"lineage_key"`
+	Role          string `json:"role"`
+	LineageSeason *int   `json:"lineage_season"`
 }
 
 type auditChange struct {
@@ -384,7 +385,7 @@ func auditImageOf(img *RowImage) *auditImage {
 	if img == nil {
 		return nil
 	}
-	return &auditImage{LineageKey: img.LineageKey, Role: img.Role}
+	return &auditImage{LineageKey: img.LineageKey, Role: img.Role, LineageSeason: img.LineageSeason}
 }
 
 // auditDetail is the audit row's detail: who changed what link, without the notes. A long edit

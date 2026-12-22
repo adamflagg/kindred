@@ -66,8 +66,9 @@ def route_registered(main_go: str) -> bool:
 
 def seed_only(main_go: str, reconcile_go: str) -> bool:
     bound = re.findall(r"\bloadSessionLineagesFn\s*=\s*([\w.\s]*?\w)\s*(?:\n|;|$)", go_code(main_go))
+    # `loadAtBoot` is where today's loader reconciles, so a renamed wrapper around it is no better.
     reconciles = any(_names(name, main_go) for name in ("LoadAtBoot", "Reconcile")) or _names(
-        "LoadAtBoot", reconcile_go
+        "[lL]oadAtBoot", reconcile_go
     )
     seeder_exists = re.search(r"\bfunc\s+SeedIfEmpty\s*\(", go_code(reconcile_go)) is not None
     return bound == ["lineage.SeedIfEmpty"] and seeder_exists and not reconciles
@@ -319,6 +320,11 @@ def test_a_comment_or_a_string_is_not_a_registration(text: str) -> None:
 def test_a_loader_that_may_still_reconcile_is_not_seed_only(binding: str) -> None:
     main_go = ROUTE_ON.replace("loadSessionLineagesFn = lineage.LoadAtBoot", binding)
     assert named(SWITCHED | {"main_go": main_go}) == [LOADER]
+
+
+def test_a_seeder_that_is_the_old_loader_renamed_is_not_seed_only() -> None:
+    renamed = SEED_ONLY + "func loadAtBoot(app core.App, path string, found bool) (bool, error) {}\n"
+    assert named(SWITCHED | {"reconcile_go": renamed}) == [LOADER]
 
 
 def test_frontend_calls_are_found_and_tests_are_not(tmp_path: Path) -> None:
