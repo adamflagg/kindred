@@ -84,7 +84,7 @@ describe('the kit ratchet', () => {
       // The written file is today's counts; any run without the variable checks it.
       return
     }
-    expect(compare(baselineJson as Baseline, counts)).toEqual([])
+    expect(compare(baselineJson, counts)).toEqual([])
     // Parsing every app file with the TypeScript compiler takes about 2 s alone; a busy CI shard can
     // pass the 5 s default.
   }, 30_000)

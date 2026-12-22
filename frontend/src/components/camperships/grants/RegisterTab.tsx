@@ -156,7 +156,7 @@ export function RegisterTab({ view }: { view: AidView }) {
   const [recording, setRecording] = useState(false)
   // The last write's words, until the next (P-26); another season is another page (#2990 F).
   const [note, setNote] = useState<{ words: string; year: number } | null>(null)
-  const shown = note !== null && note.year === view.year ? note : null
+  const shown = note?.year === view.year ? note : null
   const done = useCallback(
     (words: string) => {
       setRecording(false)
