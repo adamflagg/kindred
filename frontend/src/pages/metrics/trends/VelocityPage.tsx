@@ -1326,6 +1326,7 @@ export default function VelocityPage() {
             priorWeekMap={priorWeekMap}
             columns={deltaColumns}
             firstWeeks={12}
+            currentWeek={todayDayOffset != null ? latestWeek?.week_number : undefined}
             exportFile={csvFilename(currentYear, 'Trends velocity weekly')}
             phaseByWeek={phaseByWeek}
           />

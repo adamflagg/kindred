@@ -212,3 +212,24 @@ describe('buildYearRows with a withheld year (MG-8)', () => {
     expect(rows.find((r) => r.year === 2026)!.change).toBe(-153)
   })
 })
+
+describe('YearByYearTable alignment', () => {
+  it('centres every figure column: header and value share one centre line, the Year column stays left', () => {
+    render(<YearByYearTable years={YEARS} live={null} retention={RETENTION_LIVE} />)
+    const headers = screen
+      .getAllByRole('columnheader')
+      .filter((h) => h.querySelector('button') !== null)
+    const row = screen.getByText('2024').closest('tr')!
+    const cells = within(row).getAllByRole('cell')
+    expect(cells).toHaveLength(headers.length)
+    headers.forEach((h, i) => {
+      const left = i === 0
+      expect(h.className).toContain(left ? 'text-left' : 'text-center')
+      expect(h.querySelector('button')!.className).toContain(
+        left ? 'justify-start' : 'justify-center'
+      )
+      expect(cells[i]!.className).toContain(left ? 'font-medium' : 'text-center')
+      expect(cells[i]!.className).not.toContain('text-right')
+    })
+  })
+})

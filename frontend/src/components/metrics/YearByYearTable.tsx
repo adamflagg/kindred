@@ -35,6 +35,15 @@ import { Card } from '../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.reportTight
 
+/** Figure columns sit centred under their headers (owner, 2026-12-22); only the Year column stays left. */
+const centred = (cls: string) => `${cls.replace('text-right', 'text-center')} tabular-nums`
+const TD = {
+  num: centred(LOOK.tdNum),
+  delta: centred(LOOK.tdDelta),
+  muted: centred(LOOK.tdMuted),
+  figure: centred(LOOK.tdFigure),
+}
+
 type Field =
   | 'year'
   | 'total'
@@ -204,7 +213,7 @@ export function YearByYearTable({
     ...(hasRetention ? [{ name: 'Retention', span: 2 }] : []),
   ]
 
-  const h = (label: string, field: Field, align: 'left' | 'right' = 'right', mark?: number) => (
+  const h = (label: string, field: Field, align: 'left' | 'center' = 'center', mark?: number) => (
     <TableSortHeader
       label={label}
       align={align}
@@ -212,7 +221,13 @@ export function YearByYearTable({
       onSort={() => sort.toggle(field)}
       // #3207 PR 11: fifteen columns fit a 1440 screen with tighter cells, the card edges kept (no side scroll)
       bare
-      className={`${LOOK.th} text-${align}`}
+      hangMarks={align === 'center'}
+      // Centred headers hang the arrow and note mark into their side padding: 8px, or 14px beside a mark
+      className={
+        align === 'left'
+          ? `${LOOK.th} text-left`
+          : `${LOOK.th.replace('px-1', mark === undefined ? 'px-2' : 'px-3.5')} text-center`
+      }
       labelSuffix={mark === undefined ? undefined : <DefRef n={mark} />}
     />
   )
@@ -279,7 +294,7 @@ export function YearByYearTable({
               <tr className={LOOK.headRow}>
                 {h('Year', 'year', 'left')}
                 {h('Total', 'total')}
-                {h('vs final', 'change', 'right', 1)}
+                {h('vs final', 'change', 'center', 1)}
                 {h('New', 'new')}
                 {h('Returning', 'returning')}
                 {h('New %', 'newPct')}
@@ -288,9 +303,9 @@ export function YearByYearTable({
                     {h(g === ANOTHER_IDENTITY ? 'Another' : genderDisplayName(g), `g:${g}`)}
                   </Fragment>
                 ))}
-                {h('Count', 'cancelled', 'right', 2)}
-                {h('%', 'cancelPct', 'right', 3)}
-                {hasRetention && h('%', 'retention', 'right', RETENTION_NOTE_N)}
+                {h('Count', 'cancelled', 'center', 2)}
+                {h('%', 'cancelPct', 'center', 3)}
+                {hasRetention && h('%', 'retention', 'center', RETENTION_NOTE_N)}
                 {hasRetention && h('Change', 'retentionChange')}
               </tr>
             </thead>
@@ -308,22 +323,22 @@ export function YearByYearTable({
                       <DefRef n={genderN} />
                     )}
                   </td>
-                  <td className={LOOK.tdNum}>{formatCount(r.total)}</td>
-                  <td className={LOOK.tdDelta}>
+                  <td className={TD.num}>{formatCount(r.total)}</td>
+                  <td className={TD.delta}>
                     <ChangeCell row={r} liveN={liveN} />
                   </td>
-                  <td className={LOOK.tdNum}>{formatCount(r.newCount)}</td>
-                  <td className={LOOK.tdNum}>{formatCount(r.returning)}</td>
-                  <td className={LOOK.tdMuted}>{formatPercent(r.newPct)}</td>
+                  <td className={TD.num}>{formatCount(r.newCount)}</td>
+                  <td className={TD.num}>{formatCount(r.returning)}</td>
+                  <td className={TD.muted}>{formatPercent(r.newPct)}</td>
                   {tableGroups.map((g) => (
-                    <td key={g} className={LOOK.tdNum}>
+                    <td key={g} className={TD.num}>
                       {formatCount(r.groups[g] ?? 0)}
                     </td>
                   ))}
-                  <td className={LOOK.tdNum}>
+                  <td className={TD.num}>
                     {r.cancelled === null ? '—' : formatCount(r.cancelled)}
                   </td>
-                  <td className={LOOK.tdMuted}>
+                  <td className={TD.muted}>
                     {r.noEnrollment
                       ? noEnrollmentText
                       : r.cancelPct === null
@@ -331,7 +346,7 @@ export function YearByYearTable({
                         : formatPercent(r.cancelPct)}
                   </td>
                   {hasRetention && (
-                    <td className={LOOK.tdFigure}>
+                    <td className={TD.figure}>
                       {r.retention !== null
                         ? formatPercent(r.retention)
                         : r.noEnrollment
@@ -340,7 +355,7 @@ export function YearByYearTable({
                     </td>
                   )}
                   {hasRetention && (
-                    <td className={LOOK.tdDelta}>
+                    <td className={TD.delta}>
                       <RetentionChangeCell row={r} liveN={liveN} />
                     </td>
                   )}

@@ -218,3 +218,61 @@ describe('WeeklyDeltaTable first weeks', () => {
     expect(tsv.trim().split('\n')).toHaveLength(15)
   })
 })
+
+describe('WeeklyDeltaTable keeps the current week in view', () => {
+  const make = (n: number) =>
+    Array.from({ length: n }, (_, i) =>
+      makeWeek({ week_number: i, week_label: `Wk ${i}`, week_start: `week-${i}` })
+    )
+  const columns = [{ header: 'Total', accessor: (w: WeeklyDataPoint) => w.enrolled }]
+  const labels = () =>
+    screen
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) => r.textContent ?? '')
+
+  it('past week 11: weeks 0-11, the Show all row, then the current week', () => {
+    render(
+      <WeeklyDeltaTable
+        weeks={make(16)}
+        priorWeekMap={null}
+        columns={columns}
+        firstWeeks={12}
+        currentWeek={15}
+      />
+    )
+    const rows = labels()
+    expect(rows).toHaveLength(14)
+    expect(rows[0]).toContain('Wk 0')
+    expect(rows[11]).toContain('Wk 11')
+    expect(rows[12]).toContain('Show all 16 weeks')
+    expect(rows[13]).toContain('Wk 15')
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 16 weeks' }))
+    expect(labels().filter((r) => r.startsWith('Wk '))).toHaveLength(16)
+    expect(labels()[15]).toContain('Wk 15')
+    expect(screen.getByRole('button', { name: 'Show the first 12 weeks' })).toBeInTheDocument()
+  })
+
+  it('in week 7 nothing changes: the first 12 weeks and the button below the table', () => {
+    render(
+      <WeeklyDeltaTable
+        weeks={make(8)}
+        priorWeekMap={null}
+        columns={columns}
+        firstWeeks={12}
+        currentWeek={7}
+      />
+    )
+    expect(labels()).toHaveLength(8)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('a finished season has no current week, so it collapses as before', () => {
+    render(
+      <WeeklyDeltaTable weeks={make(16)} priorWeekMap={null} columns={columns} firstWeeks={12} />
+    )
+    expect(labels()).toHaveLength(12)
+    expect(screen.queryByText('Wk 15')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show all 16 weeks' })).toBeInTheDocument()
+  })
+})
