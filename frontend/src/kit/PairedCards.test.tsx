@@ -171,9 +171,9 @@ describe('PairCard: dragged, dropped on, and its More button', () => {
     for (const tone of ['plain', 'attention', 'watch', 'quiet'] as const)
       for (const drop of ['open', 'over'] as const) {
         const classes = look({ tone, drop }).split(' ')
-        expect(classes.filter((c) => /^shadow-/.test(c))).toHaveLength(1)
-        expect(classes.filter((c) => /^\[--glow-face:/.test(c)).length).toBeLessThanOrEqual(1)
-        expect(classes.filter((c) => /^\[--glow-edge:/.test(c)).length).toBeLessThanOrEqual(1)
+        expect(classes.filter((c) => c.startsWith('shadow-'))).toHaveLength(1)
+        expect(classes.filter((c) => c.startsWith('[--glow-face:')).length).toBeLessThanOrEqual(1)
+        expect(classes.filter((c) => c.startsWith('[--glow-edge:')).length).toBeLessThanOrEqual(1)
       }
   })
 
