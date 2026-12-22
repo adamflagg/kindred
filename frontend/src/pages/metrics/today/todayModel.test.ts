@@ -10,8 +10,6 @@ import {
   basisWords,
   fillGroups,
   fillTotal,
-  foldName,
-  foldedLine,
   noProgramWords,
   openPlaces,
   pacePrior,
@@ -19,6 +17,7 @@ import {
   scopeRows,
   todayNotes,
 } from './todayModel'
+import { foldName, foldedLine } from '../../../components/metrics/foldedLine'
 
 function row(over: Partial<ApiTodaySessionRow>): ApiTodaySessionRow {
   return {
@@ -222,6 +221,21 @@ describe('todayNotes', () => {
       recentWaitlist: false,
     })
     expect(notes.map((n) => n.key)).toEqual(['enrolled', 'same', 'sessions', 'fill'])
+  })
+
+  it("says a session's goal counts its all-gender cabins', as Forecast's does", () => {
+    const fill = todayNotes({
+      basis: 'same_point',
+      dayOffset: null,
+      priorYear: 2026,
+      throughNextDay: false,
+      dash: false,
+      fill: 'goal',
+      recent: false,
+      recentWaitlist: false,
+    }).at(-1)!.text
+    expect(fill).toContain("with its all-gender cabins' goals, as on Forecast")
+    expect(fill).toContain('until each of them has one, the session reads "goal not set yet"')
   })
 
   it('says what a waitlist join is only when the waitlist-joins line shows', () => {

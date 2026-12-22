@@ -1,4 +1,10 @@
-/** Per-session forecast data with budget goals and revenue. */
+import type { ApiTodayLengthComparison, ApiTodayPriorPart } from './api-types'
+import type { DurationCategory } from '../utils/sessionUtils'
+
+/**
+ * Per-session forecast data with budget goals and revenue. The optional fields are the comparison's own (what they
+ * mean: api/schemas/forecast.py); a total has none of them.
+ */
 export interface SessionForecast {
   session_cm_id: number
   session_name: string
@@ -19,6 +25,68 @@ export interface SessionForecast {
   revenue_pct: number | null
   enrolled_boys: number | null
   enrolled_girls: number | null
+  /** An all-gender cabin: the session row that already counts it. */
+  parent_cm_id?: number | null
+  /** The session or cabins with no goal, which leave the session's blank while the others have theirs. */
+  goal_missing?: string[] | null
+  /** What each prior figure adds up, when that is more than one session. */
+  prior_parts?: ApiTodayPriorPart[] | null
+  two_year_parts?: ApiTodayPriorPart[] | null
+  prior_cabins_not_offered?: number | null
+  /** The row that carries a split's comparison: this year's campers in all its parts, each once. */
+  compared_enrolled?: number | null
+  split_with?: string[] | null
+  two_year_split_with?: string[] | null
+}
+
+/** What a section's prior totals count beyond its session rows, so the rows shown add up to them. */
+export interface ForecastOutsideRow {
+  kind: 'not_offered' | 'repeats'
+  /** repeats: this year's second places in a split. */
+  enrolled?: number | null
+  prior_year_count?: number | null
+  two_year_prior_count?: number | null
+  prior_parts?: ApiTodayPriorPart[] | null
+  two_year_parts?: ApiTodayPriorPart[] | null
+}
+
+export interface ForecastLengthSession {
+  name: string
+  count: number
+}
+
+/** A session's own comparison, shown for a length last year ran none of. */
+export interface ForecastOwnComparison {
+  session_name: string
+  enrolled: number
+  prior_year_count?: number | null
+  prior_sessions: string[]
+  prior_beds?: number | null
+  split_with?: string[] | null
+}
+
+/** Every camp session of one length, whatever its lineage. */
+export interface ForecastLengthRow {
+  /** null on the total. */
+  length: DurationCategory | 'unknown' | null
+  sessions: ForecastLengthSession[]
+  prior_sessions: ForecastLengthSession[]
+  two_year_sessions: ForecastLengthSession[]
+  enrolled: number
+  prior_year_count?: number | null
+  participants_vs_prior_year?: number | null
+  two_year_prior_count?: number | null
+  participant_goal?: number | null
+  pct_of_goal?: number | null
+  beds?: number | null
+  prior_beds?: number | null
+  by_session?: ForecastOwnComparison[] | null
+}
+
+/** With a length picked: the sessions each earlier season's total counts. */
+export interface ForecastPickedLength {
+  prior: ApiTodayLengthComparison | null
+  two_year: ApiTodayLengthComparison | null
 }
 
 /** Whole-scope prior totals for a section (camp / quest / teen). */
@@ -41,7 +109,11 @@ export interface ForecastResponse {
   /** Same-point reads: the day the priors were read at; one more than this year's day on a phase date. */
   prior_day_offset?: number | null
   /** Keys: camp, quest, teen. */
-  section_priors: Record<string, ForecastPriorTotals>
+  section_totals: Record<string, SessionForecast>
+  outside_rows?: Record<string, ForecastOutsideRow[]>
+  /** At Camp by program length; null with a session or a length picked, and with no camp sessions in scope. */
+  lengths?: { rows: ForecastLengthRow[]; total: ForecastLengthRow } | null
+  picked_length?: ForecastPickedLength | null
 }
 
 /** A selectable week in the forecast dropdown. */

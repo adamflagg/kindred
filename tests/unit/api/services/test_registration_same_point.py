@@ -310,7 +310,7 @@ class TestRegistrationSameDayAllYear:
 
 
 class TestMetricsDoesNotFold:
-    """#15: the embedded add is Today only. Overview's one-session read keeps the session's own campers."""
+    """#15: the embedded add is Today's and Forecast's. Overview's one-session read keeps the session's own campers."""
 
     @pytest.mark.asyncio
     async def test_a_picked_session_does_not_add_the_embedded_sessions_it_contains(self) -> None:

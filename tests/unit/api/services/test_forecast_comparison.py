@@ -1,0 +1,815 @@
+"""What Forecast compares with (owner, 2026-12-22): by session exactly as Today does, and by program length below.
+
+- By session: each row's Prior Yr is Today's figure for that session, and 2yr Prior reads the season before by the same
+  rule. One test holds the two pages together over every kind of link.
+- All-gender cabins are counted inside their session's row (goals and revenue too) and listed under it.
+- By program length: every session of a length counts, whatever its lineage. Its total is the session table's.
+"""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from api.schemas.forecast import ForecastResponse, SessionForecast
+from api.services.forecast_service import ForecastService
+from api.services.today_service import TodayService
+from bunking.session_lineage import LineageRow
+from tests.unit.api.conftest import create_mock_attendee, create_mock_session, wire_session_lineages
+
+CAMP = ["main", "embedded", "ag"]
+TODAY = date(2026, 11, 21)  # registration day 10 of the 2027 season
+REG_DATES = {
+    2027: {"priority_reg_date": "2026-11-11"},
+    2026: {"priority_reg_date": "2025-11-12"},
+    2025: {"priority_reg_date": "2024-11-13"},
+}
+
+# (cm_id, name, session type, first day, last day, parent)
+SessionSpec = tuple[int, str, str, str, str, int | None]
+
+
+def season(year: int, *specs: SessionSpec) -> dict[int, Any]:
+    return {
+        cm: create_mock_session(
+            cm,
+            name,
+            year=year,
+            session_type=stype,
+            start_date=f"{year}-{start}",
+            end_date=f"{year}-{end}",
+            parent_id=parent,
+        )
+        for cm, name, stype, start, end, parent in specs
+    }
+
+
+@dataclass
+class World:
+    """Three seasons of sessions and who holds them, all registered on each season's priority day."""
+
+    current: dict[int, Any]
+    prior: dict[int, Any]
+    older: dict[int, Any] = field(default_factory=dict)
+    held: Mapping[int, Mapping[int, Iterable[int]]] = field(default_factory=dict)
+    """season → session → the campers in it."""
+    rows: tuple[LineageRow, ...] = ()
+    goals: dict[Any, dict[str, Any]] = field(default_factory=dict)
+    prices: dict[int, Decimal] = field(default_factory=dict)
+    bunks: Mapping[int, Mapping[int, tuple[str, ...]]] = field(default_factory=dict)
+    """season → session → its cabins' genders, eight beds each."""
+    late: Mapping[int, Mapping[int, Iterable[int]]] = field(default_factory=dict)
+    """Registered on day 40: not counted at day 10."""
+
+    def sessions(self, year: int) -> dict[int, Any]:
+        return {2027: self.current, 2026: self.prior, 2025: self.older}.get(year, {})
+
+    def attendees(self, year: int) -> list[Any]:
+        out: list[Any] = []
+        for source, offset in ((self.held, 0), (self.late, 40)):
+            for sid, pids in source.get(year, {}).items():
+                day = date.fromordinal(date.fromisoformat(REG_DATES[year]["priority_reg_date"]).toordinal() + offset)
+                for pid in pids:
+                    att = create_mock_attendee(
+                        pid,
+                        sid,
+                        year=year,
+                        gender="F" if pid % 2 else "M",
+                        effective_date=day.isoformat(),
+                        enrollment_date=f"{day.isoformat()} 18:00:00.000Z",
+                    )
+                    att.expand["session"] = self.sessions(year)[sid]
+                    out.append(att)
+        return out
+
+    def repo(self) -> MagicMock:
+        repo = MagicMock()
+
+        async def fetch_sessions(year: int, session_types: Any = None) -> dict[int, Any]:
+            return {
+                k: v for k, v in self.sessions(year).items() if session_types is None or v.session_type in session_types
+            }
+
+        async def fetch_attendees(year: int, status_filter: Any = None, expand_person: bool = False) -> list[Any]:
+            return [] if status_filter == "waitlisted" else self.attendees(year)
+
+        async def with_persons(year: int, status_filter: Any = None) -> list[Any]:
+            return self.attendees(year)
+
+        async def with_dates(year: int, session_cm_id: Any = None, expand_person: bool = False) -> list[Any]:
+            return self.attendees(year)
+
+        async def reg_dates(year: int, *, strict: bool = False) -> dict[str, str]:
+            return REG_DATES.get(year, {})
+
+        async def bunk_plans(year: int) -> list[Any]:
+            return [
+                SimpleNamespace(session=f"pb_{sid}", expand={"bunk": SimpleNamespace(gender=g)})
+                for sid, genders in self.bunks.get(year, {}).items()
+                for g in genders
+            ]
+
+        repo.fetch_sessions = AsyncMock(side_effect=fetch_sessions)
+        repo.fetch_attendees = AsyncMock(side_effect=fetch_attendees)
+        repo.fetch_attendees_with_persons = AsyncMock(side_effect=with_persons)
+        repo.fetch_attendees_with_dates = AsyncMock(side_effect=with_dates)
+        repo.fetch_registration_dates = AsyncMock(side_effect=reg_dates)
+        repo.fetch_budget_config = AsyncMock(return_value=self.goals)
+        repo.fetch_session_prices = AsyncMock(return_value=self.prices)
+        repo.fetch_bunk_plans = AsyncMock(side_effect=bunk_plans)
+        repo.fetch_capacity_config = AsyncMock(return_value=8)
+        repo.fetch_availability_config = AsyncMock(return_value=[])
+        wire_session_lineages(repo, {2025: self.older, 2026: self.prior, 2027: self.current}, self.rows)
+        return repo
+
+    async def forecast(self, types: list[str] | None = None, **kwargs: Any) -> ForecastResponse:
+        return await ForecastService(self.repo()).calculate_forecast(
+            **{"year": 2027, "session_types": types or CAMP, "today": TODAY, **kwargs}
+        )
+
+    async def today(self, **kwargs: Any) -> Any:
+        return await TodayService(self.repo()).session_fill(2027, CAMP, today=TODAY, **kwargs)
+
+
+def row(result: ForecastResponse, name: str) -> SessionForecast:
+    return next(s for s in result.sessions if s.session_name == name)
+
+
+def top_rows(result: ForecastResponse) -> list[SessionForecast]:
+    """The rows that count on their own: an all-gender cabin is inside its session's."""
+    return [s for s in result.sessions if s.parent_cm_id is None]
+
+
+# ---------------------------------------------------------------------------
+# Today and Forecast read one figure
+# ---------------------------------------------------------------------------
+
+TWO = (9100002, "Session 2", "main", "06-21", "07-11", None)
+
+LINKS: dict[str, World] = {
+    "plain link": World(
+        current=season(2027, TWO),
+        prior=season(2026, TWO),
+        held={2027: {9100002: range(1, 4)}, 2026: {9100002: range(1, 6)}},
+    ),
+    "rename": World(
+        current=season(2027, (9100901, "Starter Camp", "embedded", "06-13", "06-19", None)),
+        prior=season(2026, (9100001, "Starter Camp 1", "embedded", "06-14", "06-20", None)),
+        rows=(LineageRow(2026, 9100001, "SUM:starter"), LineageRow(2027, 9100901, "SUM:starter")),
+        held={2027: {9100901: range(1, 4)}, 2026: {9100001: range(1, 3)}},
+    ),
+    "split": World(
+        current=season(
+            2027,
+            (9100031, "Session 3 North", "main", "07-11", "07-17", None),
+            (9100032, "Session 3 South", "main", "07-18", "07-31", None),
+        ),
+        prior=season(2026, (9100003, "Session 3", "main", "07-12", "08-01", None)),
+        rows=(
+            LineageRow(2026, 9100003, "SUM:three"),
+            LineageRow(2027, 9100031, "SUM:three", role="part"),
+            LineageRow(2027, 9100032, "SUM:three", role="part"),
+        ),
+        held={2027: {9100031: (11, 12), 9100032: (12, 14, 15)}, 2026: {9100003: (11, 12, 13)}},
+    ),
+    "merge": World(
+        current=season(2027, (9100053, "Session 5", "main", "07-11", "07-31", None)),
+        prior=season(
+            2026,
+            (9100051, "Session 5 East", "main", "07-12", "07-18", None),
+            (9100052, "Session 5 West", "main", "07-19", "08-01", None),
+        ),
+        rows=(
+            LineageRow(2026, 9100051, "SUM:five", role="part"),
+            LineageRow(2026, 9100052, "SUM:five", role="part"),
+            LineageRow(2027, 9100053, "SUM:five"),
+        ),
+        held={2027: {9100053: (1, 2, 3)}, 2026: {9100051: (1, 2, 3), 9100052: (1, 2, 3, 4)}},
+    ),
+    "embedded fold": World(
+        current=season(2027, TWO),
+        prior=season(
+            2026,
+            TWO,
+            (9100012, "Session 2a", "embedded", "06-21", "07-04", 9100002),
+            (9100013, "Session 2a AG", "ag", "06-21", "07-04", 9100012),
+        ),
+        held={2027: {9100002: range(1, 4)}, 2026: {9100002: range(1, 6), 9100012: range(20, 24), 9100013: (30,)}},
+    ),
+    "all-gender in both years": World(
+        current=season(2027, TWO, (9100021, "Session 2 AG", "ag", "06-21", "07-11", 9100002)),
+        prior=season(2026, TWO, (9100021, "Session 2 AG", "ag", "06-21", "07-11", 9100002)),
+        held={2027: {9100002: (1, 2), 9100021: (3,)}, 2026: {9100002: range(1, 6), 9100021: (7, 8)}},
+    ),
+    "all-gender only last year": World(
+        current=season(2027, TWO),
+        prior=season(2026, TWO, (9100021, "Session 2 AG", "ag", "06-21", "07-11", 9100002)),
+        held={2027: {9100002: (1, 2)}, 2026: {9100002: range(1, 6), 9100021: (7, 8)}},
+    ),
+    "no link": World(
+        current=season(2027, TWO, (9100007, "Session 7", "main", "08-01", "08-14", None)),
+        prior=season(2026, TWO),
+        held={2027: {9100002: (1,), 9100007: (4, 5)}, 2026: {9100002: range(1, 6)}},
+    ),
+}
+
+FIGURES = {
+    "plain link": {"Session 2": 5},
+    "rename": {"Starter Camp": 2},
+    "split": {"Session 3 North": 3, "Session 3 South": None},
+    "merge": {"Session 5": 4},
+    "embedded fold": {"Session 2": 10},
+    "all-gender in both years": {"Session 2": 7},
+    "all-gender only last year": {"Session 2": 7},
+    "no link": {"Session 2": 5, "Session 7": None},
+}
+
+
+class TestTodayAndForecastAgree:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("link", LINKS)
+    async def test_each_session_has_one_prior_figure(self, link: str) -> None:
+        """Every kind of link: the figure, its breakdown and what it compares with are the same on both pages."""
+
+        def seen(name: str, r: Any) -> tuple[Any, ...]:
+            parts = None if r.prior_parts is None else [(p.name, p.prior, p.folded) for p in r.prior_parts]
+            return name, r.enrolled, parts, r.compared_enrolled, r.split_with
+
+        world = LINKS[link]
+        today = (await world.today()).rows
+        forecast = top_rows(await world.forecast())
+        assert {r.session_name: r.prior_year_count for r in forecast} == FIGURES[link]
+        assert {r.session_name: r.prior for r in today} == FIGURES[link]
+        assert [seen(r.session_name, r) for r in forecast] == [seen(r.session_name, r) for r in today]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("link", LINKS)
+    async def test_one_session_picked_agrees_too(self, link: str) -> None:
+        world = LINKS[link]
+        for sid in world.current:
+            if world.current[sid].session_type == "ag":
+                continue
+            today = {r.session_name: r.prior for r in (await world.today(session_cm_id=sid)).rows}
+            forecast = {r.session_name: r.prior_year_count for r in top_rows(await world.forecast(session_cm_id=sid))}
+            assert forecast == today
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("link", LINKS)
+    async def test_the_season_before_reads_the_same_way(self, link: str) -> None:
+        """2yr Prior: the same sessions one season earlier give the figure Prior Yr gives here."""
+        world = LINKS[link]
+        older = {cm: MagicMock(**{**vars_of(s), "year": 2025}) for cm, s in world.prior.items()}
+        for s in older.values():
+            s.start_date, s.end_date = (d.replace("2026", "2025") for d in (s.start_date, s.end_date))
+        shifted = World(
+            current=world.current,
+            prior={},
+            older=older,
+            rows=tuple(
+                LineageRow(r.year - (r.year == 2026), r.session_cm_id, r.lineage_key, r.role) for r in world.rows
+            )
+            + tuple(
+                LineageRow(year, cm, f"SUM:kept-{cm}")
+                for cm in older
+                if cm in world.current and older[cm].session_type != "ag"
+                for year in (2025, 2027)
+            ),
+            held={2027: world.held[2027], 2025: world.held[2026]},
+        )
+        rows = top_rows(await shifted.forecast())
+        assert {r.session_name: r.two_year_prior_count for r in rows} == FIGURES[link]
+        assert all(r.prior_year_count is None for r in rows)
+
+
+def vars_of(session: Any) -> dict[str, Any]:
+    return {
+        k: getattr(session, k)
+        for k in ("id", "cm_id", "name", "session_type", "start_date", "end_date", "parent_id", "retired_at")
+    }
+
+
+# ---------------------------------------------------------------------------
+# A whole season with every case in it
+# ---------------------------------------------------------------------------
+
+
+def whole_summer(**over: Any) -> World:
+    """2027: Starter Camp (1 week, renamed), Session 2 (now 2 weeks, two all-gender cabins), Session 3 (3 weeks),
+    Session 4 (now 2.5 weeks) and Session 7 (new, 1 week). 2026: Session 2 ran 3 weeks with 2a and Starter Camp 2
+    inside its dates; Session 4 ran 2 weeks with an all-gender cabin; Session 6 is not offered in 2027."""
+    base: dict[str, Any] = {
+        "current": season(
+            2027,
+            (9100901, "Starter Camp", "embedded", "06-13", "06-19", None),
+            (9100002, "Session 2", "main", "06-20", "07-03", None),
+            (9100021, "AG 2 (7-8)", "ag", "06-20", "07-03", 9100002),
+            (9100022, "AG 2 (5-6)", "ag", "06-20", "07-03", 9100002),
+            (9100003, "Session 3", "main", "07-05", "07-25", None),
+            (9100004, "Session 4", "main", "07-27", "08-12", None),
+            (9100007, "Session 7", "main", "08-14", "08-20", None),
+        ),
+        "prior": season(
+            2026,
+            (9100001, "Starter Camp 1", "embedded", "06-14", "06-20", None),
+            (9100002, "Session 2", "main", "06-21", "07-11", None),
+            (9100021, "AG 2 (7-8)", "ag", "06-21", "07-11", 9100002),
+            (9100012, "Session 2a", "embedded", "06-21", "07-04", 9100002),
+            (9100011, "Starter Camp 2", "embedded", "07-05", "07-11", 9100002),
+            (9100003, "Session 3", "main", "07-12", "08-01", None),
+            (9100004, "Session 4", "main", "08-02", "08-15", None),
+            (9100041, "AG 4 (4-6)", "ag", "08-02", "08-15", 9100004),
+            (9100006, "Session 6", "main", "08-16", "08-22", None),
+        ),
+        "older": season(
+            2025,
+            (9100001, "Starter Camp 1", "embedded", "06-15", "06-21", None),
+            (9100002, "Session 2", "main", "06-22", "07-12", None),
+            (9100015, "Session 2b", "embedded", "06-29", "07-12", 9100002),
+            (9100004, "Session 4", "main", "07-27", "08-12", None),
+        ),
+        "rows": (LineageRow(2025, 9100001, "SUM:starter"), LineageRow(2027, 9100901, "SUM:starter")),
+        "held": {
+            2027: {
+                9100901: range(100, 104),
+                9100002: range(200, 206),
+                9100021: range(210, 212),
+                9100022: (220,),
+                9100003: range(300, 305),
+                9100004: range(400, 403),
+                9100007: (700,),
+            },
+            2026: {
+                9100001: range(100, 103),
+                9100002: range(200, 205),
+                9100021: range(210, 212),
+                9100012: range(230, 234),
+                9100011: range(240, 242),
+                9100003: range(300, 306),
+                9100004: range(400, 404),
+                9100041: (410,),
+                9100006: range(600, 602),
+            },
+            2025: {
+                9100001: range(100, 102),
+                9100002: range(200, 203),
+                9100015: range(230, 232),
+                9100004: range(400, 406),
+            },
+        },
+    }
+    return World(**{**base, **over})
+
+
+def goals(**by_id: int) -> dict[Any, dict[str, Any]]:
+    return {int(k.removeprefix("s")): {"participant_goal": v} for k, v in by_id.items()}
+
+
+ALL_GOALS = goals(s9100901=5, s9100002=10, s9100021=4, s9100022=2, s9100003=8, s9100004=6, s9100007=3)
+PRICES = {
+    9100901: Decimal(1000),
+    9100002: Decimal(2000),
+    9100021: Decimal(2000),
+    9100022: Decimal(2000),
+    9100003: Decimal(3000),
+    9100004: Decimal(2500),
+    9100007: Decimal(900),
+}
+
+
+class TestAllGenderInTheirSession:
+    @pytest.mark.asyncio
+    async def test_the_session_row_counts_its_cabins_and_each_keeps_a_row(self) -> None:
+        result = await whole_summer().forecast()
+        two = row(result, "Session 2")
+        assert (two.enrolled, two.enrolled_boys, two.enrolled_girls, two.waitlisted) == (9, 5, 4, 0)
+        assert (two.prior_year_count, two.two_year_prior_count) == (13, 5)
+        cabins = [s for s in result.sessions if s.parent_cm_id == 9100002]
+        assert [(c.session_name, c.enrolled, c.prior_year_count) for c in cabins] == [
+            ("AG 2 (5-6)", 1, None),
+            ("AG 2 (7-8)", 2, 2),
+        ]
+
+    @pytest.mark.asyncio
+    async def test_a_cabin_only_last_year_had_counts_and_is_named_in_the_count(self) -> None:
+        four = row(await whole_summer().forecast(), "Session 4")
+        assert four.prior_year_count == 5
+        assert four.prior_cabins_not_offered == 1
+        assert row(await whole_summer().forecast(), "Session 2").prior_cabins_not_offered is None
+
+    @pytest.mark.asyncio
+    async def test_goals_and_revenue_include_the_cabins(self) -> None:
+        two = row(await whole_summer(goals=ALL_GOALS, prices=PRICES).forecast(), "Session 2")
+        assert (two.participant_goal, two.pct_of_goal, two.participants_vs_budget) == (16, 56.2, -7)
+        assert (two.budget_revenue, two.actual_revenue, two.revenue_delta) == (32000, 18000, -14000)
+        assert two.revenue_pct == 56.2
+
+    @pytest.mark.asyncio
+    async def test_one_missing_goal_leaves_the_session_blank_never_partial(self) -> None:
+        some = {k: v for k, v in ALL_GOALS.items() if k != 9100022}
+        result = await whole_summer(goals=some, prices=PRICES).forecast()
+        two = row(result, "Session 2")
+        assert (two.participant_goal, two.pct_of_goal, two.participants_vs_budget) == (None, None, None)
+        assert (two.budget_revenue, two.actual_revenue, two.revenue_delta, two.revenue_pct) == (None,) * 4
+        assert row(result, "AG 2 (7-8)").participant_goal == 4
+        assert two.goal_missing == ["AG 2 (5-6)"]
+        assert row(result, "Session 3").goal_missing is None
+
+    @pytest.mark.asyncio
+    async def test_the_sessions_own_missing_goal_is_named_too(self) -> None:
+        some = {k: v for k, v in ALL_GOALS.items() if k != 9100002}
+        two = row(await whole_summer(goals=some).forecast(), "Session 2")
+        assert (two.participant_goal, two.goal_missing) == (None, ["Session 2"])
+
+    @pytest.mark.asyncio
+    async def test_with_no_goal_anywhere_nothing_is_missing(self) -> None:
+        two = row(await whole_summer().forecast(), "Session 2")
+        assert (two.participant_goal, two.goal_missing) == (None, None)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("missing", "goal", "named"),
+        [
+            ((), 16, None),
+            ((9100022,), None, ["AG 2 (5-6)"]),
+            ((9100002,), None, ["Session 2"]),
+            ((9100002, 9100021, 9100022), None, None),
+        ],
+        ids=["all set", "a cabin's missing", "the session's own missing", "none set"],
+    )
+    async def test_todays_goal_is_forecasts(
+        self, missing: tuple[int, ...], goal: int | None, named: list[str] | None
+    ) -> None:
+        """Owner, 2026-12-22: Today's goal counts the all-gender cabins' too, so % of goal is one figure."""
+        world = whole_summer(goals={k: v for k, v in ALL_GOALS.items() if k not in missing})
+        today = {r.session_name: (r.enrolled, r.goal, r.goal_missing) for r in (await world.today()).rows}
+        forecast = {
+            r.session_name: (r.enrolled, r.participant_goal, r.goal_missing) for r in top_rows(await world.forecast())
+        }
+        assert today == forecast
+        assert today["Session 2"] == (9, goal, named)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(("retired", "missing"), [(True, None), (False, ["AG 2 (3-4)"])])
+    async def test_a_cabin_campminder_no_longer_returns_waits_for_no_goal(
+        self, retired: bool, missing: list[str] | None
+    ) -> None:
+        world = whole_summer(goals=ALL_GOALS)
+        world.current.update(season(2027, (9100023, "AG 2 (3-4)", "ag", "06-20", "07-03", 9100002)))
+        world.current[9100023].retired_at = "2026-12-01 00:00:00.000Z" if retired else ""
+        today = next(r for r in (await world.today()).rows if r.session_name == "Session 2")
+        forecast = row(await world.forecast(), "Session 2")
+        assert today.goal == forecast.participant_goal == (None if missing else 16)
+        assert today.goal_missing == forecast.goal_missing == missing
+
+    @pytest.mark.asyncio
+    async def test_a_cabin_with_no_row_takes_no_other_cabins_figure(self) -> None:
+        """Cabins change grade band and id most years: the one that runs takes last year's, not the empty retired one."""
+        world = World(
+            current=season(
+                2027,
+                TWO,
+                (9100021, "AG 2 (6-7)", "ag", "06-21", "07-11", 9100002),
+                (9100022, "AG 2 (7-8)", "ag", "06-21", "07-11", 9100002),
+            ),
+            prior=season(2026, TWO, (9100023, "AG 2 (8-9)", "ag", "06-21", "07-11", 9100002)),
+            held={2027: {9100002: (1, 2), 9100022: (3,)}, 2026: {9100002: (1, 2), 9100023: (7, 8)}},
+        )
+        world.current[9100021].retired_at = "2026-12-01 00:00:00.000Z"
+        result = await world.forecast()
+        assert [s.session_name for s in result.sessions] == ["Session 2", "AG 2 (7-8)"]
+        assert row(result, "AG 2 (7-8)").prior_year_count == 2
+        assert row(result, "Session 2").prior_cabins_not_offered is None
+
+    @pytest.mark.asyncio
+    async def test_the_totals_count_every_goal_and_price_once(self) -> None:
+        result = await whole_summer(goals=ALL_GOALS, prices=PRICES).forecast()
+        for total in (result.section_totals["camp"], result.grand_total):
+            assert (total.enrolled, total.participant_goal) == (22, 38)
+            assert total.budget_revenue == 5000 + 32000 + 24000 + 15000 + 2700
+            assert total.actual_revenue == 4000 + 18000 + 15000 + 7500 + 900
+
+    @pytest.mark.asyncio
+    async def test_a_missing_goal_leaves_the_totals_as_they_were(self) -> None:
+        """The page's total adds the goals that are set, before and after the cabins joined their session."""
+        some = {k: v for k, v in ALL_GOALS.items() if k != 9100022}
+        assert (await whole_summer(goals=some).forecast()).grand_total.participant_goal == 36
+
+
+class TestRowsAddUpToTheSection:
+    @staticmethod
+    def _adds_up(result: ForecastResponse, section: str = "camp") -> None:
+        total = result.section_totals[section]
+        rows = top_rows(result)
+        outside = result.outside_rows.get(section, [])
+        for f in ("enrolled", "enrolled_boys", "enrolled_girls", "waitlisted"):
+            assert sum(getattr(r, f) or 0 for r in rows) == (getattr(total, f) or 0), f
+        for f in ("prior_year_count", "two_year_prior_count"):
+            assert sum(getattr(r, f) or 0 for r in [*rows, *outside]) == (getattr(total, f) or 0), f
+        # The change adds up too: a session with no match is all gain, and a split's other parts are on its first row
+        if total.participants_vs_prior_year is not None:
+            alone = [r.enrolled for r in rows if r.prior_year_count is None and not r.split_with]
+            changes = [r.participants_vs_prior_year or 0 for r in rows]
+            beyond = [(r.enrolled or 0) - (r.prior_year_count or 0) for r in outside]
+            assert sum([*alone, *changes, *beyond]) == total.participants_vs_prior_year
+
+    @pytest.mark.asyncio
+    async def test_the_whole_summer(self) -> None:
+        result = await whole_summer().forecast()
+        self._adds_up(result)
+        assert (result.section_totals["camp"].prior_year_count, result.grand_total.prior_year_count) == (29, 29)
+        # Session 6 ran last year and nothing continues it: the total counts it, so a last row says so
+        (gone,) = result.outside_rows["camp"]
+        assert (gone.kind, gone.prior_year_count, gone.two_year_prior_count) == ("not_offered", 2, None)
+        assert [(p.name, p.prior) for p in gone.prior_parts or []] == [("Session 6", 2)]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("link", LINKS)
+    async def test_every_kind_of_link(self, link: str) -> None:
+        self._adds_up(await LINKS[link].forecast())
+
+    @pytest.mark.asyncio
+    async def test_a_camper_in_both_halves_of_a_merge_is_counted_once_on_the_row(self) -> None:
+        """The total still counts places, so a row says how many the merge's row left out."""
+        (repeats,) = (await LINKS["merge"].forecast()).outside_rows["camp"]
+        assert (repeats.kind, repeats.prior_year_count, repeats.prior_parts) == ("repeats", 3, None)
+        assert repeats.enrolled is None
+
+    @pytest.mark.asyncio
+    async def test_a_camper_in_both_parts_of_a_split_is_compared_once_on_the_row(self) -> None:
+        """This year's second place: both rows' Enrolled count it, their comparison does not, the total's change does."""
+        for picked in (None, 9100032):
+            result = await LINKS["split"].forecast(session_cm_id=picked)
+            (repeats,) = result.outside_rows["camp"]
+            assert (repeats.kind, repeats.enrolled, repeats.prior_year_count) == ("repeats", 1, None)
+            assert row(result, "Session 3 North").participants_vs_prior_year == 1
+            assert result.section_totals["camp"].participants_vs_prior_year == 2
+
+    @pytest.mark.asyncio
+    async def test_nothing_is_outside_the_rows_when_every_session_is_matched(self) -> None:
+        assert (await LINKS["embedded fold"].forecast()).outside_rows == {}
+
+    @pytest.mark.asyncio
+    async def test_a_session_that_changed_section_is_nobodys_second_place(self) -> None:
+        moved = (9100005, "Session 5", "main", "07-12", "07-25", None)
+        world = World(
+            current=season(2027, TWO, (*moved[:2], "quest", *moved[3:])),
+            prior=season(2026, TWO, moved, (9100500, "Quest 1", "quest", "06-21", "07-04", None)),
+            rows=(LineageRow(2026, 9100005, "SUM:five"), LineageRow(2027, 9100005, "SUM:five")),
+            held={2027: {9100002: (1,), 9100005: (4,)}, 2026: {9100002: (1, 2), 9100005: (4, 5, 6), 9100500: (9,)}},
+        )
+        result = await world.forecast([*CAMP, "quest"])
+        assert row(result, "Session 5").prior_year_count == 3
+        outside = {
+            section: [(r.kind, [(p.name, p.prior) for p in r.prior_parts or []]) for r in rows]
+            for section, rows in result.outside_rows.items()
+        }
+        assert outside == {
+            "camp": [("not_offered", [("Session 5", 3)])],
+            "quest": [("not_offered", [("Quest 1", 1)])],
+        }
+
+    @pytest.mark.asyncio
+    async def test_a_past_week_adds_up_the_same_way(self) -> None:
+        world = whole_summer(late={2026: {9100002: (299,)}, 2027: {9100003: (399,)}})
+        result = await world.forecast(day_offset=13)
+        self._adds_up(result)
+        assert row(result, "Session 2").prior_year_count == 13
+        assert row(result, "Session 3").enrolled == 5
+
+
+class TestOneSessionPicked:
+    @pytest.mark.asyncio
+    async def test_its_total_is_its_own_figure_with_no_length_table(self) -> None:
+        result = await whole_summer().forecast(session_cm_id=9100002)
+        assert [s.session_name for s in result.sessions] == ["Session 2", "AG 2 (5-6)", "AG 2 (7-8)"]
+        assert result.grand_total.prior_year_count == row(result, "Session 2").prior_year_count == 13
+        assert result.grand_total.enrolled == 9
+        assert (result.lengths, result.outside_rows) == (None, {})
+
+    @pytest.mark.asyncio
+    async def test_either_part_of_a_split_shows_both(self) -> None:
+        for sid in (9100031, 9100032):
+            result = await LINKS["split"].forecast(session_cm_id=sid)
+            assert [s.session_name for s in result.sessions] == ["Session 3 North", "Session 3 South"]
+            assert result.grand_total.prior_year_count == 3
+
+
+# ---------------------------------------------------------------------------
+# By program length
+# ---------------------------------------------------------------------------
+
+
+def counted(parts: Any) -> list[tuple[str, int]]:
+    return [(p.name, p.count) for p in parts]
+
+
+class TestByProgramLength:
+    @pytest.mark.asyncio
+    async def test_every_session_counts_under_its_own_length(self) -> None:
+        lengths = (await whole_summer().forecast()).lengths
+        assert lengths is not None
+        rows = {r.length: r for r in lengths.rows}
+        assert list(rows) == ["1-week", "2-week", "2.5-week", "3-week"]
+        # Session 2 is 2 weeks now and was 3; 2a and Starter Camp 2 count as what they were, not in Session 2
+        assert counted(rows["2-week"].sessions) == [("Session 2", 9)]
+        assert counted(rows["2-week"].prior_sessions) == [("Session 4", 5), ("Session 2a", 4)]
+        assert counted(rows["2-week"].two_year_sessions) == [("Session 2b", 2)]
+        assert counted(rows["3-week"].prior_sessions) == [("Session 2", 7), ("Session 3", 6)]
+        assert counted(rows["1-week"].prior_sessions) == [
+            ("Starter Camp 1", 3),
+            ("Session 6", 2),
+            ("Starter Camp 2", 2),
+        ]
+        two = rows["2-week"]
+        assert (two.enrolled, two.prior_year_count, two.participants_vs_prior_year, two.two_year_prior_count) == (
+            9,
+            9,
+            0,
+            2,
+        )
+
+    @pytest.mark.asyncio
+    async def test_a_length_last_year_did_not_run_has_no_gain_and_shows_its_sessions_own_comparison(self) -> None:
+        lengths = (await whole_summer(bunks={2026: {9100004: ("M", "F"), 9100041: ("Mixed",)}}).forecast()).lengths
+        assert lengths is not None
+        half = next(r for r in lengths.rows if r.length == "2.5-week")
+        assert (half.enrolled, half.prior_year_count, half.participants_vs_prior_year) == (3, None, None)
+        assert half.prior_sessions == []
+        assert half.two_year_prior_count == 6  # 2025's Session 4 ran 2.5 weeks
+        (own,) = half.by_session or []
+        assert (own.session_name, own.enrolled, own.prior_year_count, own.prior_sessions) == (
+            "Session 4",
+            3,
+            5,
+            ["Session 4"],
+        )
+        assert own.prior_beds == 24
+        assert all(r.by_session is None for r in lengths.rows if r.length != "2.5-week")
+
+    @pytest.mark.asyncio
+    async def test_a_length_only_last_year_ran_keeps_its_line(self) -> None:
+        """Or the table would not add up to the session table."""
+        world = whole_summer()
+        world.prior[9100006].end_date = "2026-09-10"
+        lengths = (await world.forecast()).lengths
+        assert lengths is not None
+        long = next(r for r in lengths.rows if r.length == "4-week+")
+        assert (long.enrolled, long.sessions, long.prior_year_count) == (0, [], 2)
+        assert long.participants_vs_prior_year is None
+
+    @pytest.mark.asyncio
+    async def test_the_total_is_the_session_tables(self) -> None:
+        for world in (whole_summer(goals=ALL_GOALS), *LINKS.values()):
+            result = await world.forecast()
+            assert result.lengths is not None
+            total, camp = result.lengths.total, result.section_totals["camp"]
+            for f in ("enrolled", "prior_year_count", "two_year_prior_count", "participant_goal", "pct_of_goal"):
+                assert getattr(total, f) == getattr(camp, f), f
+            assert total.participants_vs_prior_year == camp.participants_vs_prior_year
+            for f in ("enrolled", "prior_year_count", "two_year_prior_count"):
+                assert sum(getattr(r, f) or 0 for r in result.lengths.rows) == (getattr(total, f) or 0), f
+
+    @pytest.mark.asyncio
+    async def test_a_missing_goal_or_bed_count_is_a_dash_never_partial(self) -> None:
+        bunks = {
+            2027: {
+                9100901: ("M", "F"),
+                9100007: ("M",),  # only one gender planned
+                9100002: ("M", "F", "F"),
+                9100021: ("Mixed",),  # the other all-gender cabin holds a camper and has no beds planned
+                9100003: ("M", "F"),
+                9100004: ("M", "F"),
+            },
+            2026: {9100003: ("M", "M", "F"), 9100002: ("M", "F"), 9100021: ("Mixed",)},
+        }
+        some = {k: v for k, v in ALL_GOALS.items() if k != 9100022}
+        lengths = (await whole_summer(goals=some, bunks=bunks).forecast()).lengths
+        assert lengths is not None
+        rows = {r.length: r for r in lengths.rows}
+        assert rows["1-week"].participant_goal == 8
+        assert rows["2-week"].participant_goal is None
+        assert rows["2-week"].pct_of_goal is None
+        assert (rows["1-week"].beds, rows["2-week"].beds, rows["3-week"].beds) == (None, None, 16)
+        assert rows["3-week"].prior_beds == 48
+        assert rows["2-week"].prior_beds is None
+        assert (lengths.total.beds, lengths.total.prior_beds) == (None, None)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("broken", [2026, 2027])
+    async def test_beds_that_cannot_be_read_blank_only_the_beds(self, broken: int) -> None:
+        world = whole_summer(bunks={2026: {9100003: ("M", "F")}, 2027: {9100003: ("M", "F")}})
+        repo = world.repo()
+        plans = repo.fetch_bunk_plans.side_effect
+
+        async def fails(year: int) -> list[Any]:
+            if year == broken:
+                raise RuntimeError("no plans")
+            return list(await plans(year))
+
+        repo.fetch_bunk_plans = AsyncMock(side_effect=fails)
+        result = await ForecastService(repo).calculate_forecast(year=2027, session_types=CAMP, today=TODAY)
+        assert result.grand_total.prior_year_count == 29
+        assert result.lengths is not None
+        three = next(r for r in result.lengths.rows if r.length == "3-week")
+        assert (three.beds, three.prior_beds) == ((None, None) if broken == 2027 else (16, None))
+
+    @pytest.mark.asyncio
+    async def test_beds_add_up_with_the_cabins(self) -> None:
+        plan = {sid: ("Mixed",) if s.session_type == "ag" else ("M", "F") for sid, s in whole_summer().current.items()}
+        lengths = (await whole_summer(bunks={2027: plan}).forecast()).lengths
+        assert lengths is not None
+        assert {r.length: r.beds for r in lengths.rows} == {"1-week": 32, "2-week": 32, "2.5-week": 16, "3-week": 16}
+        assert lengths.total.beds == 96
+
+    @pytest.mark.asyncio
+    async def test_quests_and_teens_stay_out_of_it(self) -> None:
+        world = whole_summer()
+        world.current[9100500] = create_mock_session(
+            9100500, "Quest 1", year=2027, session_type="quest", start_date="2027-06-20", end_date="2027-07-03"
+        )
+        with_quests = await world.forecast([*CAMP, "quest", "scit", "tli"])
+        assert with_quests.lengths is not None
+        assert "Quest 1" not in {p.name for r in with_quests.lengths.rows for p in r.sessions}
+        assert (await world.forecast(["quest"])).lengths is None
+
+
+class TestLengthPicked:
+    """One story, as Today tells it: the whole length compares, and no row has a figure of its own."""
+
+    @pytest.mark.asyncio
+    async def test_no_row_compares_and_the_total_does(self) -> None:
+        result = await whole_summer().forecast(duration="2-week")
+        assert [s.session_name for s in top_rows(result)] == ["Session 2"]
+        for s in result.sessions:
+            assert (s.prior_year_count, s.participants_vs_prior_year, s.two_year_prior_count) == (None, None, None)
+            assert (s.prior_parts, s.two_year_parts, s.split_with) == (None, None, None)
+        total = result.grand_total
+        assert (total.enrolled, total.prior_year_count, total.two_year_prior_count) == (9, 9, 2)
+        assert total.participants_vs_prior_year == 0
+        assert result.picked_length is not None
+        assert result.picked_length.prior is not None
+        assert result.picked_length.two_year is not None
+        assert counted_today(result.picked_length.prior) == [("Session 4", 5), ("Session 2a", 4)]
+        assert counted_today(result.picked_length.two_year) == [("Session 2b", 2)]
+        assert (result.lengths, result.outside_rows) == (None, {})
+
+    @pytest.mark.asyncio
+    async def test_it_reads_what_the_length_table_and_today_read(self) -> None:
+        table = (await whole_summer().forecast()).lengths
+        assert table is not None
+        for r in table.rows:
+            picked = (await whole_summer().forecast(duration=r.length)).grand_total
+            assert (picked.enrolled, picked.prior_year_count, picked.two_year_prior_count) == (
+                r.enrolled,
+                r.prior_year_count,
+                r.two_year_prior_count,
+            )
+            assert (await whole_summer().today(duration=r.length)).length.prior == r.prior_year_count
+
+    @pytest.mark.asyncio
+    async def test_a_length_last_year_did_not_run_says_so(self) -> None:
+        result = await whole_summer().forecast(duration="2.5-week")
+        assert result.picked_length is not None
+        assert result.picked_length.prior is not None
+        assert result.picked_length.two_year is not None
+        assert result.picked_length.prior.missing_year == 2026
+        assert result.picked_length.two_year.missing_year is None
+        assert (result.grand_total.prior_year_count, result.grand_total.participants_vs_prior_year) == (None, None)
+
+    @pytest.mark.asyncio
+    async def test_a_retired_session_with_nobody_in_it_did_not_run(self) -> None:
+        """The total says what the line under it says, and what Today says: no such program, not a gain on 0."""
+        world = World(
+            current=season(2027, (9100007, "Session 7", "main", "08-14", "08-20", None)),
+            prior=season(2026, TWO, (9100006, "Session 6", "main", "08-16", "08-22", None)),
+            held={2027: {9100007: (1, 2)}, 2026: {9100002: (5,)}},
+        )
+        world.prior[9100006].retired_at = "2026-12-01 00:00:00.000Z"
+        result = await world.forecast(duration="1-week")
+        assert result.picked_length is not None
+        assert result.picked_length.prior is not None
+        assert result.picked_length.prior.missing_year == 2026
+        total = result.grand_total
+        assert (total.enrolled, total.prior_year_count, total.participants_vs_prior_year) == (2, None, None)
+
+    @pytest.mark.asyncio
+    async def test_last_years_line_does_not_wait_for_the_year_before(self) -> None:
+        world = whole_summer(older={}, held={k: v for k, v in whole_summer().held.items() if k != 2025})
+        picked = (await world.forecast(duration="2-week")).picked_length
+        assert picked is not None
+        assert picked.prior is not None
+        assert counted_today(picked.prior) == [("Session 4", 5), ("Session 2a", 4)]
+        assert picked.two_year is None
+
+    @pytest.mark.asyncio
+    async def test_no_length_picked_sends_no_such_line(self) -> None:
+        assert (await whole_summer().forecast()).picked_length is None
+
+
+def counted_today(comparison: Any) -> list[tuple[str, int]]:
+    return [(p.name, p.prior) for p in comparison.counted]

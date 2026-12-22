@@ -177,8 +177,8 @@ const PINNED: Array<[string, string, string, string]> = [
   [
     'forecast',
     'w-full border-collapse',
-    'px-3 py-2 text-right text-xs font-semibold',
-    'px-3 py-2 text-sm whitespace-nowrap',
+    'px-2 py-2 text-right text-xs font-semibold',
+    'px-2 py-2 text-sm whitespace-nowrap',
   ],
   [
     'heatmap',

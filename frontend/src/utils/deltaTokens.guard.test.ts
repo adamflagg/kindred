@@ -41,7 +41,7 @@ describe('Analytics change figures use the shared delta tokens', () => {
   })
 
   it('Forecast colours its changes with the tokens (its % of goal is a status, not a change, and stays)', () => {
-    const src = read('pages/metrics/registration/ForecastPage.tsx')
+    const src = read('pages/metrics/registration/forecastFormat.ts')
     expect(src).not.toContain("return value > 0 ? 'text-emerald-600")
     expect(src).toMatch(/deltaInk\(/)
   })

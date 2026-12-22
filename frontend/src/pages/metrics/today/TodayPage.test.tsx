@@ -565,6 +565,20 @@ describe('Today › Session fill', () => {
     expect(s2).toHaveTextContent('goal not set yet')
   })
 
+  it("names the all-gender cabin a session's goal waits on", () => {
+    const missing = ['All-Gender Cabin-Session 2 (7th & 8th grades)']
+    const rows = SESSIONS.rows.map((r) =>
+      r.session_cm_id === 1000200 ? { ...r, goal_missing: missing } : r
+    )
+    vi.mocked(useTodaySessions).mockReturnValue(
+      q({ ...SESSIONS, rows }) as unknown as ReturnType<typeof useTodaySessions>
+    )
+    renderPage('/analytics/today?fill=goal')
+    expect(within(fill()).getAllByRole('row')[2]!).toHaveTextContent(
+      'goal not set yet for AG 2 (7-8)'
+    )
+  })
+
   it('a failed load offers "Try again" in this card only (per-card isolation)', () => {
     const refetch = vi.fn()
     vi.mocked(useTodaySessions).mockReturnValue(
@@ -1059,7 +1073,7 @@ const FOLDED: ApiTodaySessions = {
     { day_offset: 262, enrolled: 540 },
   ],
 }
-const FOOT = 'Sessions with no 2027 match are added to the session that contains them. Today only.'
+const FOOT = 'Sessions with no 2027 match are added to the session that contains them.'
 
 function withSessions(data: ApiTodaySessions | undefined, over: Record<string, unknown> = {}) {
   vi.mocked(useTodaySessions).mockReturnValue(
@@ -1079,6 +1093,7 @@ describe('Today › the embedded add (PR 8b)', () => {
     const tip = screen.getByRole('tooltip')
     expect(tip).toHaveTextContent('2026: Session 2 268 · Starter Camp 2 58 · 2b 66')
     expect(tip).toHaveTextContent(FOOT)
+    expect(tip).not.toHaveTextContent('Today only')
   })
 
   it('a row whose last year was two matched parts names both in full, with no folded-in note', () => {

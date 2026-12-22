@@ -275,6 +275,7 @@ describe('MetricsLayout', () => {
       '/analytics/registration/cancellations',
       '/analytics/trends/velocity',
       '/analytics/registration/day1',
+      '/analytics/registration/forecast',
       '/analytics/trends/cancellations',
     ])('names every part %s counts when one part of a split is picked', (path) => {
       renderWithRouter(`${path}?session=1003`)

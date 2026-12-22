@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { BUDGET, SOURCES } from '../../components/camperships/today/todayFixtures'
 import { DevelopmentHero, FinanceHero } from '../../components/camperships/today/TodayHeroes'
 import type { ForecastResponse, SessionForecast } from '../../types/forecast'
+import { sectionTotals } from '../../test/forecastTotals'
 import { expectFixture } from './fixture'
 import { normalisedHtml } from './renderSnapshot'
 import { CAPTURE_WAIT } from './wait'
@@ -89,7 +90,7 @@ describe('type capture 12b: money text', () => {
       week_number: null,
       day_offset: null,
       prior_basis: 'final',
-      section_priors: {},
+      section_totals: sectionTotals(VALUES.map((v, i) => session(i, v))),
     }
     mockFetch.mockResolvedValue({ ok: true, json: async () => response })
     const { default: ForecastPage } = await import('../../pages/metrics/registration/ForecastPage')

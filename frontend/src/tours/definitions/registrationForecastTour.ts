@@ -2,7 +2,7 @@ import type { TourDefinition } from '../types'
 
 const registrationForecastTour: TourDefinition = {
   id: 'registration-forecast',
-  version: 1,
+  version: 2,
   layers: ['metrics-header'],
   steps: [
     {
@@ -19,9 +19,9 @@ const registrationForecastTour: TourDefinition = {
     {
       element: '[data-tour="reg-forecast-table"]',
       popover: {
-        title: 'Forecast Table',
+        title: 'Forecast by Session and by Length',
         description:
-          'Shows goal, enrolled, waitlist, and revenue per session. Columns compare against budget and prior year. Green = ahead of target.',
+          "Goal, enrolled, waitlist and revenue per session, against the budget and the prior years. Each session's prior year is the figure Today shows, and dotted figures show what they add up. All-gender cabins count in their session. Below, At Camp by program length compares with every session of the same length, whatever its name.",
         side: 'top',
         align: 'start',
       },

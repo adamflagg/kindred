@@ -11,6 +11,7 @@ import type {
   ApiTodaySessions,
 } from '../../../types/api-types'
 import { PRIORITY_DAY_NOTE } from '../../../utils/priorityDay'
+import { sessionName } from '../../../utils/sessionName'
 
 /**
  * PM-8 A: Today compares with last year at the same registration day all year and never with its
@@ -67,6 +68,8 @@ export interface FillRow {
   readonly waitlisted: number
   readonly beds: number | null
   readonly goal: number | null
+  /** "goal not set yet", naming the session or all-gender cabin it waits on when the others have theirs. */
+  readonly goalGap: string
   /** A cabin group: its session's goal is set per session, not per group. */
   readonly goalPerSession: boolean
   /** Last year's figure from the session's own match (ruling #15); null when nothing matched. */
@@ -89,6 +92,12 @@ export interface FillRow {
 
 const PART_NAMES: Record<string, string> = { Girls: 'Girls', Boys: 'Boys', AG: 'AG cabins' }
 
+/** Why a session has no goal to show. */
+export function goalGap(row: Pick<ApiTodaySessionRow, 'goal_missing'>): string {
+  const names = row.goal_missing?.map((name) => sessionName(name, undefined, 'short'))
+  return `goal not set yet${names?.length ? ` for ${names.join(', ')}` : ''}`
+}
+
 /** The table's rows: each session, or, for a one-session scope, that session's cabin groups (the mock). */
 export function scopeRows(rows: readonly ApiTodaySessionRow[], oneSession: boolean): FillRow[] {
   const only = rows[0]
@@ -103,6 +112,7 @@ export function scopeRows(rows: readonly ApiTodaySessionRow[], oneSession: boole
       waitlisted: p.waitlisted,
       beds: p.beds,
       goal: null,
+      goalGap: 'goal is set per session',
       goalPerSession: true,
       prior: p.prior,
       priorParts: p.prior_parts ?? null,
@@ -120,6 +130,7 @@ export function scopeRows(rows: readonly ApiTodaySessionRow[], oneSession: boole
     waitlisted: r.waitlisted,
     beds: r.beds,
     goal: r.goal,
+    goalGap: goalGap(r),
     goalPerSession: false,
     prior: r.prior,
     priorParts: r.prior_parts ?? null,
@@ -246,16 +257,6 @@ function addByName(rows: readonly FillRow[], folded: boolean): Map<string, numbe
   return out
 }
 
-/** A folded session's name in the tooltip (wording A): "Session 3" reads "3". */
-export function foldName(name: string): string {
-  return name.replace(/^Session /, '')
-}
-
-/** The tooltip's line (#50, wording A): last year's matched session(s) as named, then each folded one, shortened. */
-export function foldedLine(parts: readonly ApiTodayPriorPart[]): Array<[string, number]> {
-  return parts.map((p) => [p.folded ? foldName(p.name) : p.name, p.prior])
-}
-
 export interface PacePrior {
   /** Last year's curve over the sessions the fill total compares. */
   readonly curve: readonly ApiTodayPacePoint[]
@@ -354,7 +355,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
   const fill =
     i.fill === 'plan'
       ? 'Fill: Beds are the bunk plan, cabins planned times beds per cabin, as Overview\'s Capacity counts them, with all-gender cabins in their session. They answer "is there a bed?". Quests and teen programs have no cabins and use the places set in Manage. A group is "full" at its beds and shows the places left once Availability calls it limited.'
-      : 'Fill: Goal is the participant goal set for each session in the budget config, the figure Forecast plans against. It answers "is registration on plan?". Goals are usually set in October; until then a session reads "goal not set yet".'
+      : `Fill: Goal is the participant goal set for each session in the budget config, with its all-gender cabins' goals, as on Forecast. It answers "is registration on plan?". Goals are usually set in October; until each of them has one, the session reads "goal not set yet".`
   const all: Array<[TodayNoteKey, string, boolean]> = [
     [
       'enrolled',

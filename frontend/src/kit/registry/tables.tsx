@@ -152,7 +152,7 @@ export const entries: KitEntry[] = [
     'forecast',
     ['table.year-grid', 'table.analytics-report'],
     'collapsed borders in a framed box, bold total row',
-    ['frontend/src/pages/metrics/registration/ForecastPage.tsx']
+    ['frontend/src/pages/metrics/registration/forecastParts.tsx']
   ),
   look(
     'heatmap',

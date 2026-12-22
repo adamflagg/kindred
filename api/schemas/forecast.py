@@ -1,11 +1,14 @@
 """Pydantic models for registration forecast response.
 
-Per-session forecast data with budget goals and revenue projections.
+Per-session forecast data with budget goals and revenue projections, and the same season by program length.
 """
 
 from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from api.schemas.today import TodayLengthComparison, TodayPriorPart
+from api.utils.session_metrics import SessionLength
 
 
 class WeekOption(BaseModel):
@@ -18,18 +21,74 @@ class WeekOption(BaseModel):
 class SessionForecast(BaseModel):
     session_cm_id: int = Field(description="Session CampMinder ID")
     session_name: str = Field(description="Session display name")
-    session_type: str = Field(description="main, embedded, ag")
-    participant_goal: int | None = Field(None, description="Target enrollment from budget config")
+    session_type: str = Field(description="main, embedded, ag, quest, scit, tli, or total")
+    parent_cm_id: int | None = Field(
+        None,
+        description=(
+            "Set on an all-gender cabin: the session row that already counts it (enrolled, waitlist, prior years, goal "
+            "and revenue). None on every row that counts on its own"
+        ),
+    )
+    participant_goal: int | None = Field(
+        None,
+        description=(
+            "Target enrollment from the budget config. A session's adds its all-gender cabins'; None when any of them "
+            "has none (`goal_missing`), never a partial total"
+        ),
+    )
+    goal_missing: list[str] | None = Field(
+        None,
+        description=(
+            "When some of a session's parts have a goal and some do not: the ones with none, which is why "
+            "`participant_goal` is None"
+        ),
+    )
     price: float | None = Field(None, description="Per-participant price from the session record")
     enrolled: int = Field(description="Current enrolled count")
     waitlisted: int | None = Field(
         description="Current waitlist count; None in week mode (a past waitlist cannot be rebuilt)"
     )
     pct_of_goal: float | None = Field(None, description="enrolled / goal * 100")
-    prior_year_count: int | None = Field(None, description="Same session name, year-1")
-    two_year_prior_count: int | None = Field(None, description="Same session name, year-2")
+    prior_year_count: int | None = Field(
+        None,
+        description=(
+            "Last year's figure for the session, the one Today shows (`season_pairing.py`): its lineage match with its "
+            "all-gender cabins, plus the embedded sessions with no match this year that it contains. None when nothing "
+            "matches, with a length picked, and on a split's rows that do not carry its comparison"
+        ),
+    )
+    two_year_prior_count: int | None = Field(None, description="The same figure two years ago")
+    prior_parts: list[TodayPriorPart] | None = Field(
+        None,
+        description="What `prior_year_count` adds up, when that is more than one session; the matched ones first",
+    )
+    two_year_parts: list[TodayPriorPart] | None = Field(None, description="The same for `two_year_prior_count`")
+    prior_cabins_not_offered: int | None = Field(
+        None,
+        description=(
+            "Last year's campers in the session's all-gender cabins that no cabin row this year shows, counted in "
+            "`prior_year_count`"
+        ),
+    )
+    compared_enrolled: int | None = Field(
+        None,
+        description=(
+            "On the row that carries a split's comparison: this year's campers in all its parts, each once, the figure "
+            "`prior_year_count` compares with. None elsewhere, where `enrolled` compares"
+        ),
+    )
+    split_with: list[str] | None = Field(
+        None,
+        description=(
+            "For a part of a split: on the row that carries the comparison, the other parts' names; on the others, that "
+            "row's name"
+        ),
+    )
+    two_year_split_with: list[str] | None = Field(None, description="The same for `two_year_prior_count`")
     participants_vs_budget: int | None = Field(None, description="enrolled - participant_goal")
-    participants_vs_prior_year: int | None = Field(None, description="enrolled - prior_year_count")
+    participants_vs_prior_year: int | None = Field(
+        None, description="enrolled (or compared_enrolled) - prior_year_count"
+    )
     budget_revenue: float | None = Field(None, description="goal * fee")
     actual_revenue: float | None = Field(None, description="enrolled * fee")
     revenue_delta: float | None = Field(None, description="actual_revenue - budget_revenue")
@@ -38,9 +97,78 @@ class SessionForecast(BaseModel):
     enrolled_girls: int | None = Field(None, description="Enrolled female count (from reconstruction or live)")
 
 
-class ForecastPriorTotals(BaseModel):
-    prior_year_count: int | None = Field(None, description="Last year's whole-scope total for this section")
-    two_year_prior_count: int | None = Field(None, description="Two years ago's whole-scope total for this section")
+class ForecastOutsideRow(BaseModel):
+    """What a section's comparison counts beyond its session rows, so the rows shown add up to its totals."""
+
+    kind: Literal["not_offered", "repeats"] = Field(
+        description=(
+            "not_offered: sessions that year that nothing this year continues; repeats: the places of campers who held "
+            "two sessions a split or a merge links, whom the session's row counts once"
+        )
+    )
+    enrolled: int | None = Field(
+        None,
+        description=(
+            "repeats: this year's second places in a split. Its rows' own enrolled count them already; only their "
+            "comparison leaves them out"
+        ),
+    )
+    prior_year_count: int | None = None
+    two_year_prior_count: int | None = None
+    prior_parts: list[TodayPriorPart] | None = Field(None, description="not_offered: the sessions by name")
+    two_year_parts: list[TodayPriorPart] | None = None
+
+
+class LengthSession(BaseModel):
+    """One session counted in a length, its all-gender cabins with it."""
+
+    name: str
+    count: int
+
+
+class LengthOwnComparison(BaseModel):
+    """A session's own comparison, for a length last year ran none of."""
+
+    session_name: str
+    enrolled: int = Field(description="This year's figure: a split's parts together, each camper once")
+    prior_year_count: int | None = Field(None, description="As on the session's row; None when nothing matches")
+    prior_sessions: list[str] = Field(description="The last-year sessions that figure counts")
+    prior_beds: int | None = Field(None, description="Their beds; None when any of them has none planned")
+    split_with: list[str] | None = Field(None, description="As on the session's row")
+
+
+class ForecastLengthRow(BaseModel):
+    """Every camp session of one length, whatever its lineage."""
+
+    length: SessionLength | Literal["unknown"] | None = Field(description="None on the total")
+    sessions: list[LengthSession] = Field(description="This year's sessions of this length, largest first")
+    prior_sessions: list[LengthSession]
+    two_year_sessions: list[LengthSession]
+    enrolled: int
+    prior_year_count: int | None = Field(None, description="None when last year ran no session of this length")
+    participants_vs_prior_year: int | None = Field(None, description="None when either season ran none")
+    two_year_prior_count: int | None = None
+    participant_goal: int | None = Field(None, description="The sessions' goals added up; None when any has none")
+    pct_of_goal: float | None = None
+    beds: int | None = Field(None, description="Availability's beds added up; None when any session has none planned")
+    prior_beds: int | None = None
+    by_session: list[LengthOwnComparison] | None = Field(
+        None, description="When last year ran none of this length: each session's own comparison instead"
+    )
+
+
+class ForecastLengthTable(BaseModel):
+    rows: list[ForecastLengthRow] = Field(description="Shortest first: every length any of the three seasons ran")
+    total: ForecastLengthRow = Field(description="The camp section's own totals")
+
+
+class PickedLength(BaseModel):
+    """With a length picked: the sessions each earlier season's total counts, as Today names them.
+
+    One is null when that season could not be read, or has no registration date to read it at."""
+
+    prior: TodayLengthComparison | None = None
+    two_year: TodayLengthComparison | None = None
 
 
 class ForecastResponse(BaseModel):
@@ -67,7 +195,20 @@ class ForecastResponse(BaseModel):
             "day on a priority, early or open date, where the prior is read through the next day (decision 45)"
         ),
     )
-    section_priors: dict[str, ForecastPriorTotals] = Field(
+    section_totals: dict[str, SessionForecast] = Field(
         default_factory=dict,
-        description="Prior whole-scope totals by section: camp (main/embedded/ag), quest, teen (scit/tli)",
+        description=(
+            "Totals by section: camp (main/embedded/ag), quest, teen (scit/tli). Each session, goal and price counts "
+            "once; the prior years are the section's whole scope that year"
+        ),
     )
+    outside_rows: dict[str, list[ForecastOutsideRow]] = Field(
+        default_factory=dict, description="By section: what the prior totals count beyond the rows; absent when nothing"
+    )
+    lengths: ForecastLengthTable | None = Field(
+        None,
+        description=(
+            "At Camp by program length. None with a session or a length picked, and in a scope with no camp sessions"
+        ),
+    )
+    picked_length: PickedLength | None = Field(None, description="Set with a length picked, unless a season has no day")

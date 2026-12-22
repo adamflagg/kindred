@@ -288,14 +288,11 @@ class TestForecastWithBudgetConfig:
 
 
 class TestForecastAGSeparateRows:
-    """Test that AG sessions appear as separate rows with own counts."""
+    """An AG session has its own row, and its session's row counts it (owner, 2026-12-22)."""
 
     @pytest.mark.asyncio
     async def test_forecast_ag_as_separate_row(self, service, mock_repository):
-        """AG session appears as its own row, not merged into parent.
-
-        Each session counts only its own attendees.
-        """
+        """The AG session keeps a row with its own attendees, marked as inside its session, which counts them too."""
         sessions = {
             1001: create_mock_session(1001, "Session 1", session_type="main"),
             2001: create_mock_session(2001, "AG Session 1", session_type="ag", parent_id=1001),
@@ -324,15 +321,13 @@ class TestForecastAGSeparateRows:
         session_types = {s.session_type for s in result.sessions}
         assert "ag" in session_types
 
-        # Main session counts only its own 2 attendees
         s1 = next(s for s in result.sessions if s.session_cm_id == 1001)
-        assert s1.enrolled == 2
+        assert (s1.enrolled, s1.parent_cm_id) == (4, None)
 
-        # AG session counts its own 2 attendees
         ag = next(s for s in result.sessions if s.session_cm_id == 2001)
-        assert ag.enrolled == 2
+        assert (ag.enrolled, ag.parent_cm_id) == (2, 1001)
 
-        # Grand total is still 4
+        # The grand total counts each camper's place once
         assert result.grand_total.enrolled == 4
 
 
@@ -541,7 +536,7 @@ class TestForecastSessionFilter:
         assert len(result.sessions) == 2
 
         s1 = next(s for s in result.sessions if s.session_cm_id == 1001)
-        assert s1.enrolled == 10  # Only main attendees
+        assert s1.enrolled == 13  # Its own 10 and its AG cabin's 3
 
         ag = next(s for s in result.sessions if s.session_cm_id == 2001)
         assert ag.enrolled == 3  # Only AG attendees
@@ -590,12 +585,12 @@ class TestForecastScopePriorByLineage:
             (LineageRow(2024, 9100001, "MAIN:session-a"), LineageRow(2026, 9100002, "MAIN:session-a")),
         )
 
-        prior, two_years = await service._fetch_scope_prior_by_type(
-            year=2026, session_types=["main"], session_cm_id=9100002, duration=None, offset=None, week0_window=False
+        result = await service.calculate_forecast(
+            year=2026, session_types=["main"], session_cm_id=9100002, today=date(2027, 6, 1)
         )
 
-        assert prior == {"main": 2}
-        assert two_years == {"main": 4}
+        camp = result.section_totals["camp"]
+        assert (camp.prior_year_count, camp.two_year_prior_count) == (2, 4)
 
     @pytest.mark.asyncio
     async def test_a_new_id_with_last_years_name_and_no_row_has_no_prior(self, service, mock_repository):
@@ -609,11 +604,11 @@ class TestForecastScopePriorByLineage:
             {2025: [create_mock_attendee(i, 9100030, year=2025) for i in range(3)]},
         )
 
-        prior, _ = await service._fetch_scope_prior_by_type(
-            year=2026, session_types=["main"], session_cm_id=9100031, duration=None, offset=None, week0_window=False
+        result = await service.calculate_forecast(
+            year=2026, session_types=["main"], session_cm_id=9100031, today=date(2027, 6, 1)
         )
 
-        assert prior == {}
+        assert result.section_totals["camp"].prior_year_count is None
 
 
 # ============================================================================
@@ -721,7 +716,8 @@ class TestForecastRowPriorByLineage:
         assert next(s for s in result.sessions if s.session_cm_id == 9100053).prior_year_count == 10
 
     @pytest.mark.asyncio
-    async def test_parts_this_year_each_read_last_years_whole_session(self, service, mock_repository):
+    async def test_parts_this_year_compare_together_with_last_years_session(self, service, mock_repository):
+        """As Today pairs a split: one part carries the comparison, and neither is compared with the whole alone."""
         _wire_lineage_years(
             mock_repository,
             {
@@ -742,8 +738,8 @@ class TestForecastRowPriorByLineage:
         result = await service.calculate_forecast(year=2026, session_types=["quest"])
 
         by_id = {s.session_cm_id: s for s in result.sessions}
-        assert by_id[9100051].prior_year_count == 8
-        assert by_id[9100052].prior_year_count == 8
+        assert (by_id[9100051].prior_year_count, by_id[9100051].split_with) == (8, ["Quest North B"])
+        assert (by_id[9100052].prior_year_count, by_id[9100052].split_with) == (None, ["Quest North A"])
 
     @pytest.mark.asyncio
     async def test_a_placeholder_has_no_prior(self, service, mock_repository):
@@ -777,7 +773,7 @@ class TestForecastRowPriorByLineage:
 
         by_id = {s.session_cm_id: s for s in result.sessions}
         assert by_id[9100082].prior_year_count == 6
-        assert by_id[9100072].prior_year_count == 3
+        assert by_id[9100072].prior_year_count == 9  # its own 3 and the cabin's 6
 
 
 # ============================================================================
@@ -1877,7 +1873,7 @@ class TestForecastAGPriorByParent:
         assert ag.prior_year_count == 20
         assert ag.two_year_prior_count == 7
         main = next(s for s in result.sessions if s.session_cm_id == 1002)
-        assert main.prior_year_count == 5  # non-AG row unchanged
+        assert main.prior_year_count == 25  # its own 5 and both cabins
 
     @pytest.mark.asyncio
     async def test_several_ag_rows_match_by_cm_id_or_exact_name_remainder_goes_to_first_unmatched(
@@ -2236,9 +2232,9 @@ class TestForecastScopeTotalPrior:
         result = await service.calculate_forecast(year=2026, session_types=["main", "ag", "scit"])
 
         main_row = next(s for s in result.sessions if s.session_cm_id == 1001)
-        assert main_row.prior_year_count == 4  # per-session rows keep their matching
-        assert result.section_priors["camp"].prior_year_count == 9  # 4 + retired 2 + AG 3
-        assert result.section_priors["teen"].prior_year_count == 5
+        assert main_row.prior_year_count == 7  # its match's 4 and AG 3; the retired session is not in it
+        assert result.section_totals["camp"].prior_year_count == 9  # 4 + retired 2 + AG 3
+        assert result.section_totals["teen"].prior_year_count == 5
         assert result.grand_total.prior_year_count == 14
         assert result.grand_total.participants_vs_prior_year == 2 - 14
         assert result.grand_total.two_year_prior_count is None
@@ -2253,7 +2249,7 @@ class TestForecastScopeTotalPrior:
             out.append(
                 (
                     r.grand_total.prior_year_count,
-                    {k: v.prior_year_count for k, v in r.section_priors.items()},
+                    {k: v.prior_year_count for k, v in r.section_totals.items()},
                 )
             )
         assert out[0] == out[1]
@@ -2276,10 +2272,10 @@ class TestForecastScopeTotalPrior:
         result = await service.calculate_forecast(year=2026, session_types=["main", "ag"], day_offset=30)
 
         assert result.grand_total.prior_year_count == 3
-        assert result.section_priors["camp"].prior_year_count == 3
+        assert result.section_totals["camp"].prior_year_count == 3
 
     @pytest.mark.asyncio
-    async def test_prior_failure_leaves_section_priors_empty(self, service, mock_repository):
+    async def test_prior_failure_leaves_section_totals_empty(self, service, mock_repository):
         sessions = {1001: create_mock_session(1001, "Session 1")}
 
         async def fetch_sessions(year, session_types=None):
@@ -2293,7 +2289,7 @@ class TestForecastScopeTotalPrior:
         result = await service.calculate_forecast(year=2026)
 
         assert result.grand_total.prior_year_count is None
-        assert all(v.prior_year_count is None for v in result.section_priors.values())
+        assert all(v.prior_year_count is None for v in result.section_totals.values())
 
 
 async def _attendees_or_boom(year, status_filter=None, **kwargs):
@@ -2337,7 +2333,7 @@ class TestForecastPriorityDayPrior:
 
         assert result.prior_basis == "same_point"
         assert result.sessions[0].prior_year_count == 7
-        assert result.section_priors["camp"].prior_year_count == 7
+        assert result.section_totals["camp"].prior_year_count == 7
 
     @pytest.mark.asyncio
     async def test_week_mode_offset_zero_includes_the_next_day(self, service, mock_repository):
@@ -2346,7 +2342,7 @@ class TestForecastPriorityDayPrior:
         result = await service.calculate_forecast(year=2026, day_offset=0)
 
         assert result.sessions[0].prior_year_count == 7
-        assert result.section_priors["camp"].prior_year_count == 7
+        assert result.section_totals["camp"].prior_year_count == 7
 
     @pytest.mark.asyncio
     async def test_offset_three_is_unchanged_in_live_and_week_mode(self, service, mock_repository):
@@ -2357,7 +2353,7 @@ class TestForecastPriorityDayPrior:
 
         assert live.sessions[0].prior_year_count == 10  # 2 + 5 + 3, not the anchor + 4 batch
         assert week.sessions[0].prior_year_count == 10
-        assert live.section_priors["camp"].prior_year_count == 10
+        assert live.section_totals["camp"].prior_year_count == 10
 
 
 class TestForecastEarlyRegDatePrior:
@@ -2457,7 +2453,7 @@ class TestForecastAGPriorRemainder:
         assert by_id[2002].prior_year_count == 12  # first sibling in row order carries it
         assert by_id[2003].prior_year_count is None
         row_sum = sum(s.prior_year_count or 0 for s in result.sessions if s.session_type == "ag")
-        assert row_sum == result.section_priors["camp"].prior_year_count
+        assert row_sum == result.section_totals["camp"].prior_year_count
 
     @pytest.mark.asyncio
     async def test_first_means_the_order_the_page_shows_not_fetch_order(self, service, mock_repository):
@@ -2590,7 +2586,7 @@ class TestForecastAGPriorRemainder:
         assert by_id[2002].prior_year_count == 12
         assert by_id[2003].prior_year_count is None
         row_sum = sum(s.prior_year_count or 0 for s in result.sessions if s.session_type == "ag")
-        assert row_sum == result.section_priors["camp"].prior_year_count
+        assert row_sum == result.section_totals["camp"].prior_year_count
 
 
 class TestForecastPriorOfferedButEmptyReadsZero:

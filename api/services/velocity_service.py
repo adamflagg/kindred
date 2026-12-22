@@ -46,8 +46,8 @@ from api.services.reconstruction import (
     row_key,
 )
 from api.services.same_point import read_live_same_point, season_end
+from api.services.season_pairing import fold_embedded_sessions
 from api.services.session_lineage_loader import load_session_lineages
-from api.services.today_service import fold_embedded_sessions
 from api.utils.session_metrics import (
     SessionPick,
     get_person_from_expand,
@@ -936,7 +936,7 @@ class VelocityService:
                     phase_offsets=phase_offsets,
                     history_from=history_from,
                 )
-                # PR 12, ruling #97: where each retired embedded session would fold (Today's rule, reused).
+                # PR 12, ruling #97: where each retired embedded session would fold (the shared rule, reused).
                 folds_into: dict[int, int] = {}
                 for host, folded in fold_embedded_sessions(prior_sessions, set(current_by_prior_sid)).items():
                     current_hosts = current_by_prior_sid.get(host)

@@ -239,6 +239,30 @@ class SessionAvailabilityService:
             limited_threshold=threshold,
         )
 
+    async def planned_beds(self, year: int, sessions: dict[int, Any]) -> dict[int, int | None]:
+        """Each of ``sessions``' beds in its own cabins, as the availability matrix counts them: planned cabins times
+        beds per cabin, or the places set for it. An all-gender cabin's beds are its own session's, not its parent's.
+
+        None when they are not planned, or planned for one gender only: half a session's beds are not its beds.
+        """
+        bunk_plans, default_capacity, config_records = await asyncio.gather(
+            self.repository.fetch_bunk_plans(year),
+            self.repository.fetch_capacity_config(),
+            self.repository.fetch_availability_config(year),
+        )
+        capacity = self._calculate_gender_capacity(
+            sessions, bunk_plans, default_capacity, self._parse_session_configs(config_records)
+        )
+        beds: dict[int, int | None] = {}
+        for cm_id, session in sessions.items():
+            caps = capacity[int(cm_id)]
+            boys, girls = caps.get("M"), caps.get("F")
+            if getattr(session, "session_type", "") == "ag":
+                beds[int(cm_id)] = caps.get("mixed")
+            else:
+                beds[int(cm_id)] = None if boys is None or girls is None else boys + girls
+        return beds
+
     def _parse_session_configs(self, config_records: list[Any]) -> dict[int | str, dict[str, Any]]:
         """Parse config records into a dict keyed by session cm_id or type string.
 
