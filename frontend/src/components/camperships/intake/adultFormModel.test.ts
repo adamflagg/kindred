@@ -406,7 +406,7 @@ describe('refusedBand (the warn row on the grid, in every segment)', () => {
       '⚠ Google sent back only 9 of 12 aid forms at 2:20 PM, so nothing was removed from this list.'
     )
     expect(refusedBand({ ...REFUSED, returned: 0, expected: 1 })?.lead).toBe(
-      "⚠ Google didn't send back the 1 aid form it had at 2:20 PM, so nothing was removed from this list."
+      '⚠ Google sent back no aid forms at 2:20 PM, where there was 1, so nothing was removed from this list.'
     )
     expect(refusedBand({ failed: true, last_pulled_at: '' })?.lead).toBe(
       "⚠ Couldn't get new aid forms from Google. This is the list from the last time it worked."

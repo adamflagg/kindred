@@ -708,6 +708,18 @@ describe('What to do: every other reason in plain words', () => {
       became: [lost, { ...row.became![1]!, status: 'cancelled' as const }],
     }
     expect(rowFixes(cancelled, names)).toEqual([])
+    expect(todoText(cancelled, names, programs)).toBe(
+      'The aid form asks for S4, but Riley is in S3, which already has a cancelled request. Decide which one stands.'
+    )
+    // One cancelled before it had a session holds none, so a form that names none still says so.
+    const never = {
+      ...row,
+      answers: [answer(0)],
+      became: [lost, { ...row.became![1]!, session_cm_id: 0, status: 'cancelled' as const }],
+    }
+    expect(todoText(never, names, programs)).toBe(
+      "The aid form doesn't say which session, and Riley is in S3. Pick the right one."
+    )
     const unnamed = { ...row, answers: [answer(0), answer(S3)] }
     expect(todoText(unnamed, names, programs)).toBe(
       'Riley is in S3, which already has a request. Decide which one stands.'

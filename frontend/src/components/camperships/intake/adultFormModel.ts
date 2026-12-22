@@ -582,7 +582,7 @@ function incompleteLead(g: GoogleFormStatusOut, at: string): string {
   if (returned == null || expected == null || returned >= expected)
     return `Google sent back an incomplete list${at}, so nothing was removed.`
   if (expected === 1)
-    return `Google didn't send back the 1 aid form it had${at}, so nothing was removed from this list.`
+    return `Google sent back no aid forms${at}, where there was 1, so nothing was removed from this list.`
   const how =
     returned === 0
       ? `none of the ${String(expected)}`

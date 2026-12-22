@@ -309,7 +309,7 @@ const LIVE: ReadonlySet<BecameOut['status']> = new Set([
 
 /**
  * The sessions the adult's other requests hold: settling a request there would be refused. A cancelled one still holds
- * its session on the server.
+ * its session on the server. Read for an adult aid form's request only: other requests keep all their choices.
  */
 const heldByOthers = (row: FormIntakeRowOut, b: BecameOut): ReadonlySet<number> =>
   new Set(
@@ -318,12 +318,14 @@ const heldByOthers = (row: FormIntakeRowOut, b: BecameOut): ReadonlySet<number> 
       : (row.became ?? [])
           .filter(
             (o) =>
-              o.request_id !== b.request_id && (o.status === 'active' || o.status === 'cancelled')
+              o.request_id !== b.request_id &&
+              o.session_cm_id > 0 &&
+              (o.status === 'active' || o.status === 'cancelled')
           )
           .map((o) => o.session_cm_id)
   )
 
-/** What Settle Session… offers a request with no session: its choices that no other request of the adult's holds. */
+/** What Settle Session… offers a request with no session: its choices, less those `heldByOthers` names. */
 export function freeChoices(row: FormIntakeRowOut, b: BecameOut): number[] {
   if (b.status !== 'session_unclear') return []
   const held = heldByOthers(row, b)
@@ -439,9 +441,13 @@ export function todoParts(
       const asks = `The aid form asks for ${andList(named.map(tiny))}`
       // No form to speak for: the one it was decided on is no longer theirs, or is another request's too.
       if (free.length === 0) {
+        const live = (row.became ?? []).some(
+          (o) => o.status === 'active' && could.includes(o.session_cm_id)
+        )
+        const kind = live ? '' : 'cancelled '
         const speaks = named.length > 0 && !named.includes(0)
         say(
-          `${speaks ? `${asks}, but ${isIn(false, could)}` : isIn(true, could)}, which already ${could.length > 1 ? 'have requests' : 'has a request'}. Decide which one stands.`
+          `${speaks ? `${asks}, but ${isIn(false, could)}` : isIn(true, could)}, which already ${could.length > 1 ? `have ${kind}requests` : `has a ${kind}request`}. Decide which one stands.`
         )
         out.push({ household: OPEN_HOUSEHOLD })
       } else if (b.form_source !== 'google_form' || named.includes(0))
