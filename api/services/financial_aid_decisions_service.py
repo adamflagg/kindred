@@ -1264,7 +1264,7 @@ _REFUND_STATUSES: Final = _LIVE | {STATUS_WITHDRAWN}
 @dataclass(frozen=True)
 class RefundDue:
     """What the camp owes a full-cost partner back on one request: the partner's award type label, the amount, the
-    sessions it paid for, and the session the request moved to when it is on none of those ("" otherwise)."""
+    sessions it paid for, and the session the camper moved to and is enrolled in ("" otherwise)."""
 
     label: str
     amount: Decimal
@@ -1309,9 +1309,9 @@ def refunds_due(
     session, else (a line with no session, or whose request intake moved with the camper to another session) any of
     their summer requests; a live one before a withdrawn one, then one in `cancelled`. A line the other way (a refund
     CampMinder posts as its own line) comes off whatever the camper still owes that fund, so the to-do clears after the
-    sync that reads it, or that reads the line reversed. The camper moved to their request's session only when they are
-    enrolled there (`enrolled`: camper, session); applied or waitlisted, they attend nothing. A dollar or less left
-    raises nothing, as the lowering's tolerance."""
+    sync that reads it, or that reads the line reversed. A camper has moved only when `enrolled` (camper, session) puts
+    them in a summer session: their request's, else another (a session staff chose stays on the request). Applied or
+    waitlisted, they attend nothing. A dollar or less left raises nothing, as the lowering's tolerance."""
     if year < FIRST_AWARD_TYPE_SEASON or not funds:
         return {}
     by_person: dict[int, list[RequestRecord]] = defaultdict(list)
@@ -1340,6 +1340,11 @@ def refunds_due(
         held[person, line.grantor_key][sid] += line.amount
         if left or line.cancelled:
             lost.add((person, sid))
+    attending: dict[int, list[int]] = defaultdict(list)
+    for person, sid in sorted(enrolled):
+        at = sessions.get(sid)
+        if at is not None and program_family_for_session_type(at.session_type) == SUMMER:
+            attending[person].append(sid)
     out: dict[str, RefundDue] = {}
     for (person, fund), by_session in sorted(held.items()):
         # Lines that are not cancelled are not owed back, but what they net below zero is a refund of ones that are.
@@ -1353,20 +1358,21 @@ def refunds_due(
             if amount - taken <= LOWER_TOLERANCE:
                 continue
             mine = by_person[person]
-            on = next((r for r in mine if r.session_cm_id == sid), mine[0])
+            goes = attending.get(person, [])
+            on = next((r for r in mine if r.session_cm_id == sid), None) or next(
+                (r for r in mine if r.session_cm_id in goes and r.status in _LIVE and r.id not in cancelled), mine[0]
+            )
             paid = sessions.get(sid or on.session_cm_id)
             name = paid.name if paid is not None else f"Session {sid}"
-            here = sessions[on.session_cm_id].name
-            attends = on.status in _LIVE and on.id not in cancelled and (person, on.session_cm_id) in enrolled
-            moved = attends and sid not in (0, on.session_cm_id)
-            moved_to = here if moved else ""
+            moved = bool(goes) and sid != 0 and on.status in _LIVE and on.id not in cancelled
+            to = on.session_cm_id if on.session_cm_id in goes else next(iter(goes), 0)
+            moved_to = sessions[to].name if moved else ""
             due = out.get(on.id)
             if due is None:
                 out[on.id] = RefundDue(funds[fund], amount - taken, (name,), moved_to)
             elif due.label == funds[fund]:  # a second partner's refund on one request waits for the first to clear
                 names = due.sessions if name in due.sessions else (*due.sessions, name)
-                left_all = moved_to if here not in names else ""
-                out[on.id] = RefundDue(due.label, due.amount + amount - taken, names, left_all)
+                out[on.id] = RefundDue(due.label, due.amount + amount - taken, names, moved_to or due.moved_to)
     return out
 
 

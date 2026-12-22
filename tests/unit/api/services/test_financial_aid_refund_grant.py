@@ -166,6 +166,30 @@ def test_the_moved_note_starts_with_a_capital_when_the_camper_has_no_name() -> N
 
 
 @pytest.mark.asyncio
+async def test_a_moved_line_shows_on_the_request_for_the_session_the_camper_is_enrolled_in() -> None:
+    """Two live requests, the first only waitlisted: the camper moved to the second's session."""
+    store = _two(second_session=1000102)
+    store.enrollments = [_registration(2, 1000102)]
+    line = _partner_line("1500", cancelled=True, session_cm_id=STARTER, requests=())
+    rows = (await _service(store, register=[line]).grid(YEAR)).rows
+    ((on, todo),) = [(row.request_id, todo) for row in rows for todo in _refund(row)]
+    assert (on, todo.moved) == (LATER, True)
+    assert "moved from Starter Camp 1 to Session 2a," in todo.message
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("paid", [STARTER, 1000101], ids=["another session", "the request's own session"])
+async def test_a_request_staff_keep_on_a_session_moves_to_the_one_the_camper_is_enrolled_in(paid: int) -> None:
+    """Intake keeps a session staff chose, and an enrollment elsewhere in the program is a switch (_scope)."""
+    store = _emma()
+    store.requests[EMMA] = replace(store.requests[EMMA], session_resolution="staff")
+    store.enrollments = [_registration(32), _registration(2, 1000102)]
+    (todo,) = _refund(await _row(store, [_partner_line("1500", cancelled=True, session_cm_id=paid, requests=())]))
+    assert todo.moved is True
+    assert "to Session 2a, and Full-cost program paid $1,500" in todo.message
+
+
+@pytest.mark.asyncio
 async def test_a_request_the_family_withdrew_is_not_a_move_to_its_session() -> None:
     store = FakeDecisionsStore()
     seed_request(store, EMMA, status="withdrawn")
