@@ -307,6 +307,24 @@ const LIVE: ReadonlySet<BecameOut['status']> = new Set([
   'duplicate_pending',
 ])
 
+/** The sessions the adult's other requests are active on: settling a request there would be refused. */
+const heldByOthers = (row: FormIntakeRowOut, b: BecameOut): ReadonlySet<number> =>
+  new Set(
+    b.form_source !== 'google_form'
+      ? []
+      : (row.became ?? [])
+          .filter((o) => o.request_id !== b.request_id && o.status === 'active')
+          .map((o) => o.session_cm_id)
+  )
+
+/** Whether Settle Session… has a session to offer: a request with no session, and a choice no other request holds. */
+export function canSettle(row: FormIntakeRowOut, b: BecameOut): boolean {
+  const held = heldByOthers(row, b)
+  return (
+    b.status === 'session_unclear' && (b.candidate_session_cm_ids ?? []).some((id) => !held.has(id))
+  )
+}
+
 /**
  * The row's What to do: a sentence per thing to do, in the order staff would do them. Empty when there is nothing to
  * do (a row on another tab, a reviewed row kept in view, a closed season).
@@ -399,23 +417,36 @@ export function todoParts(
     for (const b of row.became ?? []) {
       const could = b.candidate_session_cm_ids ?? []
       if (b.status !== 'session_unclear' || could.length === 0) continue
+      const held = heldByOthers(row, b)
+      // Not the weekends of the adult's other forms, which have their own requests.
       // An adult aid form can name a weekend its adult isn't in (someone linked from another one): it did say which.
       const named = [
         ...new Set(
           (row.answers ?? [])
             .filter((a) => a.form_source === 'google_form' && a.program_key === b.program_key)
             .map((a) => a.named_session_cm_id ?? 0)
+            .filter((id) => !held.has(id))
         ),
       ]
       const are = `${who(row, false)} is in ${andList(could.map(tiny))}`
       if (b.form_source !== 'google_form' || named.includes(0))
         say(`The aid form doesn't say which session, and ${are}. Pick the right one.`)
-      // The form this request was decided on is no longer theirs: there is none to speak for.
-      else if (named.length === 0)
-        say(`${who(row, true)} is in ${andList(could.map(tiny))}. Confirm the session.`)
-      else if (named.some((id) => could.includes(id)))
-        say(`The aid form asks for ${andList(named.map(tiny))}, and ${are}. Confirm the session.`)
-      else say(`The aid form asks for ${andList(named.map(tiny))}, but ${are}. Pick the right one.`)
+      else {
+        const asks = `The aid form asks for ${andList(named.map(tiny))}`
+        // No form named: the one it was decided on is no longer theirs, or is another request's too.
+        const start =
+          named.length === 0 ? `${who(row, true)} is in ${andList(could.map(tiny))}` : null
+        if (!canSettle(row, b)) {
+          say(
+            `${start ?? `${asks}, but ${are}`}, which already has a request. Decide which one stands. `
+          )
+          out.push({ household: OPEN_HOUSEHOLD })
+        } else if (start !== null)
+          say(`${start}. ${could.length > 1 ? 'Pick the right one' : 'Confirm the session'}.`)
+        else if (named.some((id) => could.includes(id)))
+          say(`${asks}, and ${are}. Confirm the session.`)
+        else say(`${asks}, but ${are}. Pick the right one.`)
+      }
     }
 
   // CampMinder aid with no request behind it.

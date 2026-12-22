@@ -4,12 +4,14 @@
  * The six B3 rows are pinned to the mock's sentences; every other Needs a look reason has its own plain sentence.
  * Fictional households only (tests/CLAUDE.md).
  */
+import { rowFixes } from './rowFixes'
 import { describe, expect, it } from 'vitest'
 
 import type { FormIntakeRowOut, FormResponseOut, IntakeSessionOut } from './intakeTypes'
 import { became, intakeRow } from './intakeFixtures'
 import { sessionIndex } from './intakeModel'
 import {
+  OPEN_HOUSEHOLD,
   JARGON,
   REASON_TODO,
   onFormLines,
@@ -661,6 +663,53 @@ describe('What to do: every other reason in plain words', () => {
     )
     // The form it was decided on is no longer theirs, so there is no form to speak for.
     expect(waiting([], [S3])).toBe('Riley is in S3. Confirm the session.')
+    expect(waiting([], [S2, S3])).toBe('Riley is in S2 and S3. Pick the right one.')
+  })
+
+  it("never sends staff to settle on a session the adult's other request already holds", () => {
+    // Decided on S4, then the adult moved to S3 and sent a form for it: S3 has that form's own request.
+    const answer = (named: number) => ({
+      program_key: 'summer',
+      option_text: 'as typed',
+      ask: 350,
+      named_session_cm_id: named,
+      form_source: 'google_form' as const,
+    })
+    const lost = became({
+      request_id: 'lost',
+      session_cm_id: 0,
+      status: 'session_unclear',
+      candidate_session_cm_ids: [S3],
+      form_source: 'google_form',
+    })
+    const row = look({
+      enrolled_session_cm_ids: [S3],
+      answers: [answer(S4), answer(S3)],
+      became: [
+        lost,
+        became({
+          request_id: 'other',
+          session_cm_id: S3,
+          status: 'active',
+          form_source: 'google_form',
+        }),
+      ],
+      look_reasons: ['session_unclear'],
+    })
+    expect(todoText(row, names, programs)).toBe(
+      'The aid form asks for S4, but Riley is in S3, which already has a request. Decide which one stands. '
+    )
+    expect(todoParts(row, names, programs)).toContainEqual({ household: OPEN_HOUSEHOLD })
+    expect(rowFixes(row, names)).toEqual([])
+    // With another choice free, there is still a session to settle.
+    const two = {
+      ...row,
+      became: [{ ...lost, candidate_session_cm_ids: [S2, S3] }, row.became![1]!],
+    }
+    expect(todoText(two, names, programs)).toBe(
+      'The aid form asks for S4, but Riley is in S2 and S3. Pick the right one.'
+    )
+    expect(rowFixes(two, names).map((f) => f.kind)).toEqual(['session'])
   })
 
   it('the adult aid form: sent again, deleted in Google, unlinked, and a weekend choice that matches none', () => {

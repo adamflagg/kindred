@@ -8,7 +8,7 @@
 import type { SessionChipFix } from '../../../kit/SessionChip'
 import type { BecameOut, FormIntakeRowOut } from './intakeTypes'
 import { tinyName, type SessionIndex } from './intakeModel'
-import type { SessionLine } from './sessionsAndTodo'
+import { canSettle, type SessionLine } from './sessionsAndTodo'
 
 /** What a fix opens: an editor in the row's detail line ('view' only from a plain chip: the request, to read). */
 export type FixKind = 'check' | 'update' | 'add' | 'cancel' | 'reason' | 'session' | 'view'
@@ -73,8 +73,7 @@ export function rowFixes(row: FormIntakeRowOut, names: SessionIndex): RowFix[] {
   }
   if (reasons.has('session_unclear'))
     for (const b of row.became ?? [])
-      if (b.status === 'session_unclear' && (b.candidate_session_cm_ids ?? []).length > 0)
-        out.push(fix('session', b.request_id, null))
+      if (canSettle(row, b)) out.push(fix('session', b.request_id, null))
   if (row.can_add === true && (row.gap_sessions ?? []).length > 0) out.push(fix('add', '', null))
   if (out.length < 2) return out
   return out.map((f) =>
