@@ -212,7 +212,7 @@ sessions to their last cancellation there, and only when they end with no enroll
 record on it. So its prior line, session summaries (one per current row), current
 by-session table and cancellation curve all count people who left. A season
 Velocity reads from stored weekly snapshots has only counts, so its parts still
-add there, and its cancellation curve still counts a move within the program.
+add there. Its cancellation curve always reads the campers' own records, so it folds in every season.
 
 **Analytics Today and Forecast compare a split together too, but keep its rows.** When several sessions this year
 continue one of last year's, `pair_split_sessions` (`api/services/season_pairing.py`) groups them with

@@ -10,7 +10,9 @@ import type { GenderHistoryGap } from '../../types/velocity'
 import { formatCount } from '../../utils/numberFormat'
 
 const gapText = (unseen: number): string =>
-  `${formatCount(unseen)} cancellations this season are campers with no boy/girl answer, so they're in the total but not in these lines.`
+  unseen === 1
+    ? "1 cancellation this season is a camper with no boy/girl answer, so it's in the total but not in these lines."
+    : `${formatCount(unseen)} cancellations this season are campers with no boy/girl answer, so they're in the total but not in these lines.`
 
 /** One numbered note per season with a gap above 0, numbered from `firstN`; a season is named only beside another. */
 export function historyGapNotes(

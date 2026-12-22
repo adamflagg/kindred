@@ -53,7 +53,8 @@ async def _get(service: VelocityService, today: date = date(2026, 12, 8), **kw: 
 
 
 def _on(curve: Any, day_offset: int) -> int:
-    return next(p.enrolled for p in curve if p.day_offset == day_offset)
+    enrolled: int = next(p.enrolled for p in curve if p.day_offset == day_offset)
+    return enrolled
 
 
 @pytest.mark.asyncio
@@ -136,6 +137,26 @@ async def test_a_cancellation_before_registration_opened_is_in_the_total_from_th
     result = await _get(service)
 
     assert _on(result.combined.daily, 0) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_record_cancelled_after_the_season_is_over_is_not_on_its_line(repo: Any) -> None:
+    """The office tidies a record months later. The camper was enrolled all summer, so no day of the season has it."""
+    service = _wire(
+        repo,
+        {
+            CURRENT: [_camper(1, S1, "2026-11-12 20:00:00.000Z")],
+            PRIOR: [
+                _camper(11, P1, "2026-06-01 20:00:00.000Z", PRIOR),
+                _camper(12, P1, "2026-12-01 20:00:00.000Z", PRIOR),
+            ],
+        },
+    )
+
+    result = await _get(service, compare_years=[PRIOR])
+
+    assert result.prior_years[0].daily[-1].enrolled == 1
+    assert result.prior_year_cancelled_to_date[0].cancelled_final == 1
 
 
 @pytest.mark.asyncio
