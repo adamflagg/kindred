@@ -1,14 +1,21 @@
 import { useCallback } from 'react'
 import { useSearchParams } from 'react-router'
-import type { Bucket } from './usersPageModel'
+import { formatSort, nextSort, parseSort } from '../../../kit/table'
+import {
+  DEFAULT_SORT,
+  SORT_KEYS,
+  type Bucket,
+  type SortKey,
+  type UsersSort,
+} from './usersPageModel'
 
 export type UsersTab = 'users' | 'roles' | 'permissions'
 const TABS: readonly UsersTab[] = ['users', 'roles', 'permissions']
 const BUCKETS: readonly Bucket[] = ['admin', 'exec', 'other', 'none']
 
 /**
- * The Users page's state in the URL (spec P2): a tab, filter or page is
- * linkable and survives reload. Updates replace, so Back leaves the page —
+ * The Users page's state in the URL (spec P2): a tab, filter, sort or page
+ * is linkable and survives reload. Updates replace, so Back leaves the page —
  * the useTableUrl convention. Search stays in component state.
  */
 export function useUsersPageUrl() {
@@ -18,6 +25,9 @@ export function useUsersPageUrl() {
   const rawBucket = params.get('bucket') as Bucket | null
   const bucket = rawBucket && BUCKETS.includes(rawBucket) ? rawBucket : null
   const page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1)
+
+  // parseSort only returns a key from SORT_KEYS.
+  const sort = (parseSort(params.get('sort'), SORT_KEYS) as UsersSort | null) ?? DEFAULT_SORT
 
   const write = useCallback(
     (changes: Record<string, string | null>) =>
@@ -40,6 +50,7 @@ export function useUsersPageUrl() {
     bucket,
     roleId: params.get('role'),
     page,
+    sort,
     focus: params.get('focus'),
     setTab: (t: UsersTab, focus?: string) =>
       write({
@@ -47,6 +58,7 @@ export function useUsersPageUrl() {
         focus: focus ?? null,
         bucket: null,
         role: null,
+        sort: null,
         page: null,
       }),
     // Buckets live on the Users tab; landing there lets the Roles tab's Admin count use it.
@@ -54,6 +66,7 @@ export function useUsersPageUrl() {
       write({ tab: null, bucket: b, role: null, page: null, focus: null }),
     setRole: (id: string | null) =>
       write({ tab: null, role: id, bucket: null, page: null, focus: null }),
+    toggleSort: (key: SortKey) => write({ sort: formatSort(nextSort(sort, key)), page: null }),
     setPage: (p: number) => write({ page: p > 1 ? String(p) : null }),
   }
 }

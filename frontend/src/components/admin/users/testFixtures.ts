@@ -179,10 +179,13 @@ export function makeProps(
       bucket: null,
       roleId: null,
       page: 1,
+      // By role, so the four named people (admin, two role holders, one without) share page 1.
+      sort: { key: 'roles', dir: 'asc' },
       focus: null,
       setTab: vi.fn(),
       setBucket: vi.fn(),
       setRole: vi.fn(),
+      toggleSort: vi.fn(),
       setPage: vi.fn(),
       ...url,
     },

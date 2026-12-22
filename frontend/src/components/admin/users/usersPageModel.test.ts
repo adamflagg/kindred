@@ -16,6 +16,7 @@ import {
   roleEditImpact,
   roleHolders,
   rolesByUser,
+  sortUsers,
   type RoleLike,
   type UserLike,
 } from './usersPageModel'
@@ -241,5 +242,64 @@ describe('descriptions', () => {
     expect(overrideWriteFor(e, 'o1', '   ')).toEqual({ kind: 'delete', id: 'o1' })
     expect(overrideWriteFor(e, 'o1', e.description)).toEqual({ kind: 'delete', id: 'o1' })
     expect(overrideWriteFor(e, null, e.description)).toEqual({ kind: 'none' })
+  })
+})
+
+describe('sortUsers', () => {
+  const people: UserLike[] = [
+    {
+      id: 'noah',
+      name: 'Noah Park',
+      email: 'b@example.com',
+      created: '2026-05-03 10:00:00.000Z',
+      last_seen: '',
+    },
+    {
+      id: 'blank',
+      name: '',
+      email: 'mia@example.com',
+      created: '2026-07-01 10:00:00.000Z',
+      last_seen: '2026-09-01 10:00:00.000Z',
+    },
+    {
+      id: 'emma',
+      name: 'emma Johnson',
+      email: 'c@example.com',
+      created: '2026-06-01 10:00:00.000Z',
+      last_seen: '2026-09-30 10:00:00.000Z',
+    },
+    {
+      id: 'riley',
+      name: 'Riley Sam',
+      email: 'a@example.com',
+      is_admin: true,
+      created: '2026-04-01 10:00:00.000Z',
+      last_seen: '2026-08-01 10:00:00.000Z',
+    },
+  ]
+  const heldBy = new Map<string, RoleLike[]>([
+    ['noah', [finance]],
+    ['emma', [bunking]],
+  ])
+  const ids = (key: Parameters<typeof sortUsers>[2]['key'], dir: 'asc' | 'desc') =>
+    sortUsers(people, heldBy, { key, dir }).map((u) => u.id)
+
+  it('sorts Person by the name shown, so a nameless person files under their email name', () => {
+    expect(ids('person', 'asc')).toEqual(['emma', 'blank', 'noah', 'riley'])
+    expect(ids('person', 'desc')).toEqual(['riley', 'noah', 'blank', 'emma'])
+  })
+  it('sorts Email', () => {
+    expect(ids('email', 'asc')).toEqual(['riley', 'noah', 'emma', 'blank'])
+  })
+  it('sorts Roles by the text shown, people with no role last either way', () => {
+    expect(ids('roles', 'asc')).toEqual(['riley', 'emma', 'noah', 'blank'])
+    expect(ids('roles', 'desc')).toEqual(['noah', 'emma', 'riley', 'blank'])
+  })
+  it('sorts Last active by time, people never seen last either way', () => {
+    expect(ids('last_active', 'asc')).toEqual(['riley', 'blank', 'emma', 'noah'])
+    expect(ids('last_active', 'desc')).toEqual(['emma', 'blank', 'riley', 'noah'])
+  })
+  it('sorts Joined by date', () => {
+    expect(ids('joined', 'desc')).toEqual(['blank', 'emma', 'noah', 'riley'])
   })
 })

@@ -108,7 +108,7 @@ describe('Users page shell', () => {
     renderUsers()
     expect(screen.getByRole('heading', { name: 'System Access' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: /Users\s*3/ })).toBeInTheDocument() // stand-in excluded
-    expect(screen.getByRole('button', { name: /Roles/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Roles\s*\d/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Permissions\s*11/ })).toBeInTheDocument()
   })
 
@@ -120,7 +120,7 @@ describe('Users page shell', () => {
   it('switching tab writes the URL', async () => {
     const user = userEvent.setup()
     renderUsers()
-    await user.click(await screen.findByRole('button', { name: /Roles/ }))
+    await user.click(await screen.findByRole('button', { name: /^Roles\s*\d/ }))
     expect(await screen.findByTestId('roles-matrix')).toBeInTheDocument()
   })
 

@@ -231,4 +231,50 @@ describe('UsersTable', () => {
     renderTable()
     expect(screen.getByRole('columnheader', { name: 'Joined' })).toBeInTheDocument()
   })
+
+  const shownIds = () =>
+    screen
+      .getAllByTestId(/^user-row-/)
+      .map((r) => r.getAttribute('data-testid')?.replace('user-row-', ''))
+
+  it('sorts the whole list before paging, not just the page on screen', () => {
+    renderTable({ sort: { key: 'person', dir: 'desc' } })
+    expect(shownIds().slice(0, 3)).toEqual(['u-admin', 'u-p16', 'u-p15'])
+  })
+
+  it('asks for a sort when any column header is clicked', async () => {
+    mockIsAdmin = true
+    const { url } = renderTable()
+    for (const [label, key] of [
+      ['Person', 'person'],
+      ['Email', 'email'],
+      ['Roles', 'roles'],
+      ['Last active', 'last_active'],
+      ['Joined', 'joined'],
+    ] as const) {
+      const header = screen.getByRole('columnheader', { name: label })
+      await userEvent.click(within(header).getByRole('button'))
+      expect(url.toggleSort).toHaveBeenLastCalledWith(key)
+    }
+  })
+
+  it('marks only the sorted column, with its direction', () => {
+    renderTable({ sort: { key: 'joined', dir: 'desc' } })
+    expect(screen.getByRole('columnheader', { name: 'Joined' })).toHaveAttribute(
+      'aria-sort',
+      'descending'
+    )
+    expect(screen.getByRole('columnheader', { name: 'Joined' })).toHaveTextContent('↓')
+    expect(screen.getByRole('columnheader', { name: 'Person' })).not.toHaveAttribute('aria-sort')
+  })
+
+  it('ignores a Last active sort in the URL for a viewer who cannot see that column', () => {
+    mockHasPermission.mockReturnValue(false)
+    renderTable({ sort: { key: 'last_active', dir: 'desc' } })
+    expect(shownIds().slice(0, 3)).toEqual(['u-emma', 'u-liam', 'u-olivia'])
+    expect(screen.getByRole('columnheader', { name: 'Person' })).toHaveAttribute(
+      'aria-sort',
+      'ascending'
+    )
+  })
 })

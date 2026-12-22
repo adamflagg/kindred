@@ -5,6 +5,7 @@
  * Counts join role links to the loaded people and roles, so an orphaned
  * user_roles row (prod has four) is never counted.
  */
+import { sortRows, type CellValue, type SortDir } from '../../../kit/table'
 
 export type Bucket = 'admin' | 'exec' | 'other' | 'none'
 export const EXEC_SLUG = 'exec'
@@ -14,6 +15,8 @@ export interface UserLike {
   is_admin?: boolean
   name?: string
   email?: string
+  created?: string
+  last_seen?: string
 }
 export interface RoleLike {
   id: string
@@ -83,6 +86,37 @@ export function filterUsers<U extends UserLike>(
     if (f.roleId && !mine.some((r) => r.id === f.roleId)) return false
     return true
   })
+}
+
+/** The name a row shows: a nameless person goes by the front of their email. */
+export function displayName(user: UserLike): string {
+  const name = user.name ?? ''
+  return name === '' ? ((user.email ?? '').split('@')[0] ?? '') : name
+}
+
+export const SORT_KEYS = ['person', 'email', 'roles', 'last_active', 'joined'] as const
+export type SortKey = (typeof SORT_KEYS)[number]
+export interface UsersSort {
+  key: SortKey
+  dir: SortDir
+}
+/** The order the list opens in. */
+export const DEFAULT_SORT: UsersSort = { key: 'person', dir: 'asc' }
+
+/** Each column sorts by what it shows; a blank ("No role", "Never") goes last either way. */
+export function sortUsers<U extends UserLike>(
+  users: U[],
+  held: Map<string, RoleLike[]>,
+  sort: UsersSort
+): U[] {
+  const value: Record<SortKey, (u: U) => CellValue> = {
+    person: displayName,
+    email: (u) => u.email ?? '',
+    roles: (u) => (u.is_admin ? 'Admin' : (held.get(u.id) ?? []).map((r) => r.name).join(', ')),
+    last_active: (u) => u.last_seen ?? '',
+    joined: (u) => u.created ?? '',
+  }
+  return sortRows(users, value[sort.key], sort.dir)
 }
 
 export function pageOf<T>(items: T[], page: number, perPage: number) {
