@@ -305,7 +305,7 @@ class WaitlistService:
             gender_fallback_count=count_binary_fallbacks(all_waitlisted_pids, persons),
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
-            length_not_run=duration is not None
+            length_not_run=bool(duration)
             and not season_ran_length(filtered_sessions, set(filtered_sessions), enrolled_attendees),
             offers_recorded=offers_recorded,
         )

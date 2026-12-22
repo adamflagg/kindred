@@ -132,13 +132,20 @@ function SeasonGatedOutlet() {
   const priorityDate = usePriorityRegDate(hasRows === false ? currentYear : 0)
   const viewSeason = useViewSeason()
   const { pathname } = useLocation()
-  const { selectedDuration, selectedSessionCmId, selectedTeenType, durationGroups, isLoading } =
-    useMetricsSession()
+  const {
+    selectedDuration,
+    selectedSessionCmId,
+    selectedTeenType,
+    durationGroups,
+    isLoading,
+    sessions,
+  } = useMetricsSession()
   const noProgram =
     selectedDuration !== null &&
     selectedSessionCmId === null &&
     selectedTeenType === null &&
     !isLoading &&
+    sessions.length > 0 && // a sessions list that failed to load is empty: never read that as no program
     NEEDS_THE_LENGTH_THIS_SEASON.has(pathname) &&
     !liveOnly(durationGroups.get(selectedDuration) ?? []).some((s) => !isTeenProgram(s))
       ? selectedDuration

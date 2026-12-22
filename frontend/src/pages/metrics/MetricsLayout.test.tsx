@@ -470,6 +470,15 @@ describe('MetricsLayout — a saved link to a length this season did not run as 
     expect(screen.getByTestId('child')).toBeInTheDocument()
   })
 
+  it('never reads a sessions list that did not load as no program', () => {
+    vi.mocked(useMetricsSessions).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useMetricsSessions>)
+    renderWithRouter('/analytics/registration/overview?duration=3-week')
+    expect(screen.getByTestId('child')).toBeInTheDocument()
+  })
+
   it('leaves Today, which says so itself, and the multi-season pages alone', () => {
     renderWithRouter('/analytics/today?duration=4-week%2B')
     expect(screen.getByTestId('child')).toBeInTheDocument()

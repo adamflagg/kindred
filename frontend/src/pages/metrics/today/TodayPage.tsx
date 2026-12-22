@@ -300,8 +300,8 @@ export default function TodayPage() {
     selectedDuration,
     filterOptions: pickedOptions,
   } = useMetricsSession()
-  // The filter's own scope for a length holds the teen programs, whose lengths change apart from camp's (27 days one
-  // season, 20 the next): here a length is camp sessions only, or they would join it for one season and not the other.
+  // A length is camp sessions only on every page (the filter's own scope, MetricsSessionContext): a teen program's
+  // length changes apart from camp's (27 days one season, 20 the next). Kept explicit here beside a session or teen link.
   // A link can name a session or a teen program beside a length; the filter's label reads that one, so the page does too
   const length = selectedSessionCmId !== null || selectedTeenType ? null : selectedDuration
   const byLength = Boolean(length)
