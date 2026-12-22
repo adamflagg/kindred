@@ -253,7 +253,7 @@ class _Table:
                 lineage_key=key,
                 role=ROLE_PLACEHOLDER if self.is_carried(ref) else ROLE_MEMBER,
                 note=before.note if before else "",
-                reviewed_name=self._last_checked_name(ref),
+                reviewed_name=before.reviewed_name if before else self._last_checked_name(ref),
             )
         self.rows[ref] = replace(row, lineage_key=key, role=role or row.role)
         self._changed()
@@ -374,12 +374,14 @@ class _Table:
                     )
                 self.put(ref, key)
 
-    def settle_roles(self, before: Mapping[tuple[str, int], list[Ref]]) -> None:
+    def settle_roles(self, before: _Table) -> None:
         """Sessions sharing a place are parts, one alone is a member: in every place the edit changed. One pass is
         enough, because member against part never changes who shares a key or a position."""
+        old_places = before.places()
         touched = {ref for ref in self.stored.keys() | self.rows.keys() if self.stored.get(ref) != self.rows.get(ref)}
+        touched |= {ref for ref in self.live if before.is_carried(ref) != self.is_carried(ref)}
         for place, refs in self.places().items():
-            if refs == before.get(place) and not touched.intersection(refs):
+            if refs == old_places.get(place) and not touched.intersection(refs):
                 continue
             key = place[0]
             real = [ref for ref in refs if not self.is_carried(ref)]
@@ -441,14 +443,16 @@ def _link(table: _Table, subject: Ref, target: Ref | None) -> None:
 
 
 def _new(table: _Table, subject: Ref) -> None:
+    key = table.lineage(subject).key
     already = (
         subject in table.rows
+        and not key.startswith(ID_KEY_PREFIX)  # an id would link again if CampMinder returned the session it names
         and not table.is_holder(subject)
         and not table.continues(subject)
         and not table.siblings(subject)
     )
     followers = table.followers(subject)
-    table.put_subject(subject, table.lineage(subject).key if already else _mint(table, subject), ROLE_MEMBER)
+    table.put_subject(subject, key if already else _mint(table, subject), ROLE_MEMBER)
     table.move_followers(subject, followers)
 
 
@@ -457,6 +461,19 @@ def _drop_row(table: _Table, subject: Ref) -> None:
     followers = table.followers(subject)
     table.drop(subject)
     table.move_followers(subject, followers)
+
+
+def _linked_by_kept_id(before: _Table, after: _Table, subject: Ref) -> bool:
+    """The rule gives the same history without the row, whose lineage season alone made the link look different."""
+    year, cm_id = subject
+    last = before.live.get((year - 1, cm_id))
+    return (
+        before.rows[subject].lineage_season is not None
+        and bool(before.lineages.prior(*subject))
+        and last is not None
+        and last.session_type == before.live[subject].session_type
+        and before.lineage(subject).key == after.lineage(subject).key
+    )
 
 
 def _keep(table: _Table, subject: Ref) -> None:
@@ -496,16 +513,20 @@ def _set_season(table: _Table, subject: Ref, season: int | None) -> None:
         raise EditRefused(_SEASON_BEFORE_ONLY)
     row = table.rows.get(subject)
     current = row.lineage_season if row else None
-    start = _day(getattr(table.live[subject], "start_date", None))
-    if current is None and (start is None or start.month not in _WINTER_MONTHS):
-        raise EditRefused(_WINTER_ONLY)
     if season == current:
         return
+    start = _day(getattr(table.live[subject], "start_date", None))
+    if season is not None and (start is None or start.month not in _WINTER_MONTHS):
+        raise EditRefused(_WINTER_ONLY)
     key = table.lineage(subject).key
     position = season or year
-    occupant = next((ref for ref in table.at(key, position) if ref != subject), None)
-    if occupant is not None:
+    run = table.lineage_refs(subject)
+    there = [ref for ref in table.at(key, position) if ref != subject]
+    if occupant := next((ref for ref in there if ref in run), None):
         raise EditRefused(f"{table.live[occupant].name} already counts toward {position}. Change that one first.")
+    if there:  # another program had the same CampMinder id that season
+        key = _mint(table, run[0])
+        table.rekey(run, key)
     table.put_subject(subject, key)
     table.set_season(subject, season)
 
@@ -544,11 +565,13 @@ def plan_edit(rows: Sequence[StoredRow], sessions: Sequence[Any], edit: EditRequ
             _clear_marker(table, subject)
         case "set_season":
             _set_season(table, subject, edit.lineage_season)
-    table.settle_roles(before.places())
+    table.settle_roles(before)
 
     # Without its row the session can still be the same thing: the rule, or a part beside it, says so.
     now = table.lineages.lineage_of(*subject)
-    if edit.action == "unlink" and before.continues(subject) == table.continues(subject):
+    if edit.action == "unlink" and (
+        before.continues(subject) == table.continues(subject) or _linked_by_kept_id(before, table, subject)
+    ):
         raise EditRefused(_BY_RULE)
     if edit.action == "undo_new" and subject in table.rows and was and now and was.key == now.key:
         raise EditRefused(_NOT_NEW)
@@ -565,6 +588,9 @@ def _difference(before: _Table, after: _Table, subject: Ref, revision: str) -> E
             old, new = _links(before, after, ref)
             beside = tuple(joins.get(ref, ()))
             if old == new and not beside:
+                # A hand link past a season is still a link, but the season it compared with may be gone.
+                if _refs(before.lineages.prior(*ref)) != _refs(after.lineages.prior(*ref)):
+                    positions |= {before.lineage(ref).position, after.lineage(ref).position}
                 continue
             moves.append(Move(ref, old, new, beside, _joins_words(after, ref, beside)))
         positions |= {before.lineage(ref).position, after.lineage(ref).position}

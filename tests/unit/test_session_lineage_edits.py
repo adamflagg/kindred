@@ -854,6 +854,73 @@ def test_a_season_the_lineage_already_has_is_refused() -> None:
     assert refusal(rows, sessions, EditRequest("set_season", 2028, 9100006)) == words
 
 
+def test_a_season_change_that_opens_a_gap_names_the_comparison_it_drops() -> None:
+    """2028 keeps its hand link, now past a season, so nothing moves; but it no longer compares with 2027."""
+    first, second = s(2027, 9100006, "Retreat", "teen", "01-14", 2), s(2028, 9100007, "Retreat B", "teen", "01-14", 2)
+    rows = [r(2027, 9100006, "TEEN:r"), r(2028, 9100007, "TEEN:r")]
+    plan = plan_edit(rows, [first, second], EditRequest("set_season", 2027, 9100006, lineage_season=2026))
+    assert plan.also_moves == ()
+    assert plan.pairs == ((2025, 2026), (2026, 2027), (2027, 2028))
+
+
+def test_another_program_that_had_the_id_does_not_hold_the_season_before() -> None:
+    weekend = s(2027, 9100006, "Weekend 1", "family")
+    plan = plan_edit([], [weekend, RETREAT], EditRequest("set_season", 2028, 9100006, lineage_season=2027))
+    assert keys(plan) == [("upsert", 2028, 9100006, "TEEN:retreat", "member")]
+    assert plan.ops[0].lineage_season == 2027
+    assert check(list(after([], plan)), [weekend, RETREAT]) == []
+
+
+def test_clearing_a_season_that_is_not_set_changes_nothing() -> None:
+    assert plan_edit([], [B27], EditRequest("set_season", 2027, 9100002)).ops == ()
+
+
+def test_a_summer_row_with_another_season_still_cannot_count_toward_the_season_before() -> None:
+    rows = [r(2027, 9100002, "SUM:b", lineage_season=2028)]
+    words = "Only a January or February session can count toward the season before."
+    assert refusal(rows, [B27], EditRequest("set_season", 2027, 9100002, lineage_season=2026)) == words
+    assert plan_edit(rows, [B27], EditRequest("set_season", 2027, 9100002)).ops[0].lineage_season is None
+
+
+def test_a_retreat_linked_by_its_kept_id_cannot_be_unlinked() -> None:
+    """Without its row it would keep the same history and only lose the season it counts toward."""
+    sessions = [s(y, 9100006, "Retreat", "teen", "01-14", 2) for y in (2026, 2027, 2028)]
+    rows = [r(y, 9100006, "ID:9100006", lineage_season=y - 1) for y in (2026, 2027, 2028)]
+    assert refusal(rows, sessions, EditRequest("unlink", 2028, 9100006)) == BY_RULE
+
+
+def test_a_retreat_linked_by_hand_past_its_ids_gap_can_be_unlinked() -> None:
+    earlier = s(2026, 9100006, "Retreat", "teen", "12-10", 2)
+    rows = [r(2028, 9100006, "ID:9100006", lineage_season=2027)]
+    assert keys(plan_edit(rows, [earlier, RETREAT], EditRequest("unlink", 2028, 9100006)))[0][0] == "delete"
+
+
+def test_clearing_a_placeholder_settles_the_seasons_it_carried_to() -> None:
+    """Rows from before the planner: nobody wrote 2027 down as a placeholder beside the link."""
+    sessions = [A26, s(2027, 9100001, "Session A"), B27]
+    rows = [r(2026, 9100001, "ID:9100001", "placeholder"), r(2027, 9100002, "ID:9100001")]
+    plan = plan_edit(rows, sessions, EditRequest("clear_marker", 2026, 9100001))
+    assert [(op.year, op.session_cm_id, op.role) for op in plan.ops if op.op == "upsert"] == [
+        (2027, 9100001, "part"),
+        (2027, 9100002, "part"),
+    ]
+    assert check(list(after(rows, plan)), sessions) == []
+
+
+def test_a_session_unlinked_onto_another_keeps_the_name_a_person_checked() -> None:
+    sessions = [A26, s(2026, 9100002, "Session B, old name"), B27, C27]
+    rows = [r(2027, 9100002, "ID:9100001", reviewed_name="Session B"), r(2027, 9100005, "ID:9100002")]
+    plan = plan_edit(rows, sessions, EditRequest("unlink", 2027, 9100002))
+    assert [op.reviewed_name for op in plan.ops if op.session_cm_id == 9100002] == ["Session B"]
+
+
+def test_new_leaves_the_id_of_a_session_that_is_gone() -> None:
+    """It continues nothing today, but would again if CampMinder returned the session."""
+    gone = s(2026, 9100001, "Session A", retired_at="2026-12-01")
+    plan = plan_edit([r(2027, 9100002, "ID:9100001")], [gone, B27], EditRequest("new", 2027, 9100002))
+    assert keys(plan) == [("upsert", 2027, 9100002, "SUM:session-b", "member")]
+
+
 # -- names, revision, holders -----------------------------------------------------------------------------------------
 
 
