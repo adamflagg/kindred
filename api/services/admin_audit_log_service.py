@@ -9,7 +9,8 @@ Three things the screen needs that the table does not hold directly:
   screen shows ONE line. Stop rows are filtered out of the page and each start
   row on the page gets `ended` from its stop, so `total` counts lines.
 * A session lineage edit holds its session's year and CampMinder id only, so
-  each one on the page gets the session's name as its `target_label`.
+  each one on the page gets the session's name as its `target_label`. The name
+  is not stored with the edit, so `q` does not find it.
 * `q` searches who did it, the target, collection, record id and changed field
   names -- never the before/after values, which can be long and would surface
   family data in results.

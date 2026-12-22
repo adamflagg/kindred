@@ -36,7 +36,7 @@ import { undoRows } from './undoRows'
 
 /** How long an edit waits for the page to show it. */
 const REFRESH_MS = 4000
-/** A failure's words are longer than most toasts, and nothing else on the page repeats them. */
+/** For a failure's words, and a save's warning: longer than most toasts, and nothing else on the page repeats them. */
 const FAILURE_MS = 8000
 
 const fail = (words: string) => void toast.error(words, { duration: FAILURE_MS })
@@ -109,7 +109,10 @@ async function undoEdit(
     rows: undoRows(saved.changes),
   })
   if ('saved' in end) {
-    toast.success(`Undone. It is back as it was.${await settled(qc, fetchWithAuth, end.saved)}`)
+    const warning = await settled(qc, fetchWithAuth, end.saved)
+    const words = `Undone. It is back as it was.${warning}`
+    if (warning) toast.success(words, { duration: FAILURE_MS })
+    else toast.success(words)
     return
   }
   const fresh = await ('unclear' in end ? rereadAll(qc) : reread(qc))
@@ -133,9 +136,10 @@ async function saveEdit(
   })
   if ('saved' in end) {
     const { saved } = end
-    const message = words.toast + (await settled(qc, fetchWithAuth, saved))
+    const warning = await settled(qc, fetchWithAuth, saved)
     showUndoToast({
-      message,
+      message: words.toast + warning,
+      ...(warning && { ms: FAILURE_MS }),
       onUndo: () =>
         void oneEdit(() => undoEdit(qc, fetchWithAuth, request, saved)).then(
           (ran) => !ran && fail(UNDO_BUSY),

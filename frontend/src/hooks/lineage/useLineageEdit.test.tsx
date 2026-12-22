@@ -9,7 +9,7 @@ import type { LineagePlanResponse, LineageRowOp } from '../../types/api-generate
 
 const { toast, showUndoToast, fetchWithAuth } = vi.hoisted(() => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
-  showUndoToast: vi.fn<(t: { message: string; onUndo: () => void }) => void>(),
+  showUndoToast: vi.fn<(t: { message: string; onUndo: () => void; ms?: number }) => void>(),
   fetchWithAuth: vi.fn(),
 }))
 vi.mock('../../kit/toast', () => ({ default: toast, toast }))
@@ -461,6 +461,22 @@ describe('useLineageEdit: the server cache', () => {
     expect(everything()).toBe(1)
     expect(showUndoToast.mock.lastCall?.[0].message).toBe(
       'Linked Session B (2027) to Session A (2026). Other pages may show the old numbers for up to two hours.'
+    )
+    expect(showUndoToast.mock.lastCall?.[0].ms).toBe(8000)
+  })
+
+  it('keeps a warning about old numbers up as long as a failure, after an Undo too', async () => {
+    const view = await page()
+    await send(view)
+    expect(showUndoToast.mock.lastCall?.[0].ms).toBeUndefined()
+    replies[ROWS] = answer(200, saved({ cache_cleared: false }))
+    replies[CLEAR] = answer(503, {})
+    await undo()
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        'Undone. It is back as it was. Other pages may show the old numbers for up to two hours.',
+        { duration: 8000 }
+      )
     )
   })
 })
