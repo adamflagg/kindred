@@ -95,8 +95,13 @@ export function slideTurn(
         scale: true,
         prune: true,
         onEnter: (els) => {
+          // A frame that arrives brings its cards with it.
+          const arrived = new Set(els)
           const entering = gsap.fromTo(
-            els,
+            els.filter((el) => {
+              const frame = el.parentElement?.closest('[data-flip-id]')
+              return !frame || !arrived.has(frame)
+            }),
             { opacity: 0, x: -dir * ENTER_PX },
             { opacity: 1, x: 0, duration: 0.26, delay: 0.04, ease: 'power2.out' }
           )

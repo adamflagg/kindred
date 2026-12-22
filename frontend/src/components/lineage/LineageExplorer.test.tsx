@@ -324,6 +324,14 @@ describe('LineageExplorer: the lines', () => {
     shows(2025)
   })
 
+  it('stay up when a refetch changes a session, so nothing is drawn in again', () => {
+    const view = page()
+    const layer = screen.getByTestId('lineage-lines')
+    query.data = { ...PAYLOAD, sessions: PAYLOAD.sessions.map((s) => ({ ...s })) }
+    view.season(2027)
+    expect(screen.getByTestId('lineage-lines')).toBe(layer)
+  })
+
   it('are gone during a turn and back after it', async () => {
     page('/x', 2027)
     fireEvent.click(year(2026))
@@ -361,6 +369,12 @@ describe('LineageExplorer: its states', () => {
     expect(screen.getByText('Loading session lineage data...')).toBeInTheDocument()
     view.season(2026)
     shows(2025)
+  })
+
+  it("says why it failed even while the app's season is not known", () => {
+    Object.assign(query, { data: undefined, error: new Error('no luck') })
+    page('/x', 0)
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument()
   })
 
   it('says why it failed, and tries again', () => {

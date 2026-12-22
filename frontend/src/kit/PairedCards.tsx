@@ -173,13 +173,13 @@ export function PairGhost({
 }: {
   readonly kind: 'skip' | 'elsewhere'
   readonly words: string
-  /** The name inside `words`, drawn bold. */
+  /** The name inside `words`, drawn bold: its last place there, since a tab's name can hold it too. */
   readonly strong?: string
   readonly lit?: boolean
   readonly onOpen?: (() => void) | undefined
   readonly data?: Readonly<Record<`data-${string}`, string>>
 }) {
-  const at = strong ? words.indexOf(strong) : -1
+  const at = strong ? words.lastIndexOf(strong) : -1
   const Icon = kind === 'skip' ? CalendarX : CornerUpLeft
   const classes = `${GHOST} ${lit ? GHOST_LIT : GHOST_OFF}`
   const inner = (

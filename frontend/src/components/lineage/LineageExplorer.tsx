@@ -28,7 +28,7 @@ const STATUS_MS = 4000
 export interface LineageExplorerProps {
   /** The app's season, for the right page; 0 while it is not known yet. A change of it turns the book. */
   readonly initialSeason: number
-  /** Saves one edit. Without it no edit control is drawn. */
+  /** Saves one edit, and says itself when that fails: it never rejects. Without it no edit control is drawn. */
   readonly onEdit?: (request: EditRequest) => Promise<void>
   /** A save is running: every edit control is off. */
   readonly saving?: boolean
@@ -51,7 +51,8 @@ export function LineageExplorer({ initialSeason, onEdit, saving = false }: Linea
         label="session lineage"
         // A failed refetch leaves the page that is already up.
         error={data ? null : error}
-        isLoading={initialSeason <= 0 || (isPending && !error)}
+        // Loading comes first in the guard, so a failure must not count as it.
+        isLoading={!(error && !data) && (initialSeason <= 0 || isPending)}
         data={data?.sessions.length ? data : undefined}
         emptyMessage="No sessions yet."
         onRetry={() => void refetch()}

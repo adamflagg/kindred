@@ -48,6 +48,21 @@ function setup() {
 }
 
 describe('useGlowGroup', () => {
+  it('measures every card before it writes to any, so a frame lays the page out once', () => {
+    const { group, left, right } = setup()
+    let written = ''
+    placeAt(right, 400, 20)
+    const place = right.getBoundingClientRect
+    right.getBoundingClientRect = () => {
+      written = left.style.getPropertyValue('--glow-x')
+      return place()
+    }
+    fireEvent.pointerMove(group, { clientX: 150, clientY: 40 })
+    flushFrames()
+    expect(written).toBe('')
+    expect(left.style.getPropertyValue('--glow-x')).toBe('50px')
+  })
+
   it('gives every card the pointer position relative to itself, not only the hovered one', () => {
     const { group, left, right } = setup()
 

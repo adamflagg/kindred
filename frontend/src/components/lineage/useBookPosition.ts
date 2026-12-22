@@ -5,12 +5,17 @@
  * Not `?year=`: that is the season being viewed on every page (`CurrentYearContext`), so writing it here would change
  * the season in the app's bar on every turn, and turning a page must not. A link here with `?year=` still opens on that
  * season, because it is the app's season by then.
+ *
+ * A turn needs its change in the page at once, and the router commits a URL later, so the position is held here too. A
+ * link that names another page of the book is followed; the book's own writes carry `OWN` and are not.
  */
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import type { SessionLineageExplorerResponse } from '../../types/api-generated'
 
 export const BOOK_PARAM = 'book'
+
+const OWN = 'lineage-book'
 
 type Data = Pick<
   SessionLineageExplorerResponse,
@@ -46,10 +51,19 @@ function openingLeft(data: Data, param: string | null, initialSeason: number): n
 
 export function useBookPosition(data: Data, initialSeason: number): BookPosition {
   const [params, setParams] = useSearchParams()
-  const [at, setAt] = useState(() => ({
+  const { state } = useLocation()
+  const opening = () => ({
     tab: params.get('type') ?? '',
     left: openingLeft(data, params.get(BOOK_PARAM), initialSeason),
-  }))
+  })
+  const [at, setAt] = useState(opening)
+
+  const asked = `${params.get('type') ?? ''} ${params.get(BOOK_PARAM) ?? ''}`
+  const [seen, setSeen] = useState(asked)
+  if (asked !== seen) {
+    setSeen(asked)
+    if (state !== OWN) setAt(opening())
+  }
   // A refetch can drop a tab, so the choice is checked on every render, not only on the way in.
   const tab = data.tabs.some((t) => t.key === at.tab) ? at.tab : (data.tabs[0]?.key ?? '')
 
@@ -62,7 +76,7 @@ export function useBookPosition(data: Data, initialSeason: number): BookPosition
         search.set('type', next.tab)
         return search
       },
-      { replace: true }
+      { replace: true, state: OWN }
     )
   }
   return {

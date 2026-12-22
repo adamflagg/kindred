@@ -93,7 +93,9 @@ export function useBookLayout(
   book: Book,
   still: boolean
 ): LineShape[] | null {
-  const [drawn, setDrawn] = useState<{ book: Book; shapes: LineShape[] } | null>(null)
+  const [drawn, setDrawn] = useState<LineShape[] | null>(null)
+  // Gone the moment it moves, so after the move they are drawn in from nothing.
+  if (!still && drawn) setDrawn(null)
 
   useLayoutEffect(() => {
     const el = body.current
@@ -109,11 +111,10 @@ export function useBookLayout(
       align(el, book.links)
       const shapes = shapesOf(el, book.links)
       setDrawn((was) =>
-        was?.book === book &&
-        was.shapes.length === shapes.length &&
-        was.shapes.every((s, i) => s.d === shapes[i]?.d)
+        was?.length === shapes.length &&
+        was.every((s, i) => s.link === shapes[i]?.link && s.d === shapes[i].d)
           ? was
-          : { book, shapes }
+          : shapes
       )
     }
     measure()
@@ -128,5 +129,7 @@ export function useBookLayout(
     }
   }, [body, book, still])
 
-  return still && drawn?.book === book ? drawn.shapes : null
+  // After a refetch these are the old book's for one render, never painted: the effect above replaces them. Dropping
+  // them instead would take every line away and draw it in again.
+  return still ? drawn : null
 }

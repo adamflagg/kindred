@@ -108,6 +108,8 @@ describe('PairGhost', () => {
     )
     expect(container).toHaveTextContent('From Teen Programs: Trip (2025)')
     expect(container.querySelector('b')).toHaveTextContent(/^Trip$/)
+    rerender(<PairGhost kind="elsewhere" words="From Trips: Trip (2025)" strong="Trip" />)
+    expect(container.querySelector('b')?.previousSibling).toHaveTextContent('From Trips:')
     rerender(<PairGhost kind="skip" words="Session A skips 2025" strong="Trip" />)
     expect(container).toHaveTextContent('Session A skips 2025')
     expect(container.querySelector('b')).toBeNull()

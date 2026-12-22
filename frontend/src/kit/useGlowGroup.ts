@@ -26,8 +26,10 @@ export function useGlowGroup<T extends HTMLElement>() {
     frame.current = requestAnimationFrame(() => {
       frame.current = 0
       const { x, y } = pointer.current
-      group.querySelectorAll<HTMLElement>('[data-glow-card]').forEach((card) => {
-        const rect = card.getBoundingClientRect()
+      // Every read, then every write: a write between two reads would lay the page out once per card.
+      const cards = [...group.querySelectorAll<HTMLElement>('[data-glow-card]')]
+      const rects = cards.map((card) => ({ card, rect: card.getBoundingClientRect() }))
+      rects.forEach(({ card, rect }) => {
         card.style.setProperty('--glow-x', `${x - rect.left}px`)
         card.style.setProperty('--glow-y', `${y - rect.top}px`)
       })

@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { MemoryRouter, useLocation } from 'react-router'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { PAYLOAD } from './testPayload'
 import { useBookPosition } from './useBookPosition'
@@ -10,7 +10,11 @@ function at(url: string, initialSeason: number, data = PAYLOAD) {
     <MemoryRouter initialEntries={['/somewhere', url]}>{children}</MemoryRouter>
   )
   const hook = renderHook(
-    () => ({ book: useBookPosition(data, initialSeason), search: useLocation().search }),
+    () => ({
+      book: useBookPosition(data, initialSeason),
+      search: useLocation().search,
+      go: useNavigate(),
+    }),
     { wrapper }
   )
   const now = () => hook.result.current
@@ -68,5 +72,31 @@ describe('useBookPosition', () => {
     })
     expect(now().search).toContain('type=quest')
     expect(now().search).toContain('book=2024')
+  })
+
+  it('follows a link to another page of the book, and one that names no page', () => {
+    const { now } = at('/x?type=quest&book=2025', 2027)
+    act(() => void now().go('/x?type=teen&book=2024'))
+    expect(now().book).toMatchObject({ tab: 'teen', left: 2023 })
+    act(() => void now().go('/x'))
+    expect(now().book).toMatchObject({ tab: 'summer', left: 2026 })
+  })
+
+  it('stays where it is when only another parameter changes', () => {
+    const { now } = at('/x', 2027)
+    act(() => {
+      now().book.setLeft(2023)
+    })
+    act(() => void now().go('/x?year=2025&type=summer&book=2024'))
+    expect(now().book.left).toBe(2023)
+  })
+
+  it('is not pulled back by its own older writes when two turns come at once', () => {
+    const { now } = at('/x', 2027)
+    act(() => {
+      now().book.setLeft(2024)
+      now().book.setLeft(2023)
+    })
+    expect(now().book.left).toBe(2023)
   })
 })

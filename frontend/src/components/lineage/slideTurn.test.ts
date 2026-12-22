@@ -115,6 +115,16 @@ describe('slideTurn', () => {
     expect(layer.children).toHaveLength(0)
   })
 
+  it('slides a frame that arrives as one piece, not its cards again inside it', async () => {
+    const { root, swap } = book('a')
+    void slideTurn(root, () => swap('frame', 'b'), { from: 2025, to: 2026 })
+    const [frame, b] = [...root.querySelectorAll('[data-flip-id]')] as [Element, Element]
+    frame.innerHTML = '<article data-flip-id="part">part</article>'
+    const part = frame.firstElementChild as Element
+    ;(flips[0]?.vars['onEnter'] as (els: Element[]) => void)([frame, part, b])
+    expect(gsap.fromTo.mock.lastCall?.[0]).toEqual([frame, b])
+  })
+
   it('jumps, with nothing measured and nothing slid, for someone who asked for no motion', async () => {
     reduceMotion(true)
     const { root } = book('a')
