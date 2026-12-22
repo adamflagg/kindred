@@ -22562,7 +22562,7 @@ export type WaitlistMetricsResponse = {
   /**
    * Offers Recorded
    *
-   * Set when same_point_of was asked: False when this year has no status history from its own season, so total_accepted and total_declined are 0 because nothing was recorded and are no comparison
+   * Set when same_point_of was asked: False when this year's status history starts after its registration did, so total_accepted and total_declined are 0 or part counts because the offers were not all recorded, and are no comparison
    */
   offers_recorded?: boolean | null
 }

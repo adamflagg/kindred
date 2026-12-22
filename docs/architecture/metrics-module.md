@@ -65,7 +65,7 @@ Three sections via `MetricsLayout.tsx` with sticky two-level navigation. Above e
 - **Aged-out logic**: Grade >= 10 excluded from retention base (no eligible session to return to)
 - **Demographics**: Use normalized fields when available (`normalized_school`, `normalized_city`, `normalized_congregation`), fall back to raw fields
 - **AG sessions**: Linked to parent via `parent_id`; metrics for AG fold into parent main session
-- **Card and list count the same campers**: each Cancellations card opens a `/drilldown` breakdown that reads the card's own rule. The four "status before cancelling" lists share `classify_prior_status`, and a picked session goes through `resolve_scope_ids`, as the card's does. Re-enrolled is the exception: its card counts the whole scope whatever session is picked, and its list narrows to the pick. Overview's Total Cancelled opens the same breakdown with a filter of `cancelled` only, and its card and list count every part through `all_parts`
+- **Card and list count the same campers**: each Cancellations card opens a `/drilldown` breakdown that reads the card's own rule. The four "status before cancelling" lists share `classify_prior_status`, and a picked session goes through `resolve_scope_ids`, as the card's does. Re-enrolled follows the pick too: its card counts who re-enrolled and is enrolled in the picked scope, as its list does. Waitlist lists read a pick by lineage as well (`_pick_by_lineage`). Overview's Total Cancelled opens the same breakdown with a filter of `cancelled` only, and its card and list count every part through `all_parts`
 - **Session swaps** (`api/utils/session_swap.py`): a cancelled camper with any enrolled record in the season, no time window (decision 46). Swaps + true departures split the cancelled exactly as still-enrolled / not-enrolled do, on the caller's scope
 - **Number formatting** (frontend): every displayed number goes through `utils/numberFormat.ts` (separators, one-decimal percent, U+2212 minus; decision 43). Definitions are numbered notes via the kit's `DefinitionNotes`/`DefRef`, never hover text (decision 11)
 
@@ -107,14 +107,17 @@ their final. One rule, one place:
   then (`attendees_at_cutoff`); by session, grade, gender, time to cancel and registration month are
   computed over that set. The status before cancelling and Re-enrolled need status history: they read
   the changes detected by the cutoff only when the year's history starts by its anchor, and are None
-  (no comparison, never a final) otherwise. The response carries the same basis fields as Overview.
+  (no comparison, never a final) otherwise. A final read applies the same rule
+  (`same_point.status_history_covers_registration`), so a season whose history was never kept shows no
+  comparison on those cards while Total, Has Other and No Other keep theirs. The response carries the same basis fields as Overview.
 - **Waitlist** (`/waitlist?same_point_of=<season>`): a past waitlist can't be rebuilt for a day, so
   while the season is live the answer is `prior_basis: 'unavailable'` and the tab shows no comparison;
   after it, or for a season with no registration anchor, `'final'`. Overview's Total Waitlisted keeps
   its own "no compare".
   Accepted and Declined are read from status history, so the compare response also says `offers_recorded`:
-  false when that season has no history of its own (none, or only a correction first seen after its last
-  session started). Those two cards then show no comparison, since a 0 there means "not recorded".
+  false when that season's history does not start by its registration anchor (none, or part of the year
+  missing): the same `status_history_covers_registration` rule as Cancellations, read from the data and
+  never from a year. Those two cards then show no comparison, since their figure there means "not recorded".
 - **Velocity** compares each prior line at `same_point_offset(current_day_offset)`. Its TODAY line
   and live point (`today_day_offset`) end on the same day the comparison does, the day the last
   summer session starts (`same_point.season_end`), not `SEASON_WEEKS` after the anchor.

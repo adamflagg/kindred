@@ -21,9 +21,13 @@ from api.schemas.metrics import (
     WaitlistSessionBreakdown,
 )
 from api.services.breakdown_calculator import calculate_percentage, compute_registration_breakdown
-from api.services.camp_calendar import camp_day
 from api.services.extractors import count_binary_fallbacks, extract_gender_identity, extract_grade
-from api.services.same_point import SamePointUnavailableReason, read_live_same_point, season_end
+from api.services.same_point import (
+    SamePointUnavailableReason,
+    read_live_same_point,
+    registration_anchor,
+    status_history_covers_registration,
+)
 from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
@@ -304,16 +308,17 @@ class WaitlistService:
         )
 
     async def _offers_recorded(self, year: int) -> bool:
-        """False when ``year``'s accepted and declined offers were never recorded, so 0 is no answer.
+        """False when ``year``'s accepted and declined offers were not all recorded, so its totals are no comparison.
 
-        Both are read from status history. A season with none has nothing to count, and a row first seen after its
-        last session started is a late correction to an old record, not a history of its waitlist.
+        Both are read from status history: a season with none has nothing to count, and one whose history starts
+        after its registration did is only part recorded (the same rule as Cancellations' status figures).
         """
-        start = camp_day(await self.repository.fetch_status_history_start(year))
-        if start is None:
+        try:
+            anchor = registration_anchor(await self.repository.fetch_registration_dates(year))
+        except Exception:
+            logger.warning("Failed to read the %d registration dates", year, exc_info=True)
             return False
-        # The anchor is only season_end's fallback, for a season with no session dates
-        return start < await season_end(self.repository, year, date(year, 1, 1))
+        return await status_history_covers_registration(self.repository, year, anchor)
 
     def _filter_to_sessions(
         self,

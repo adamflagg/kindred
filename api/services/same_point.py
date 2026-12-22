@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Literal
 
-from api.services.camp_calendar import SEASON_WEEKS, get_camp_today, phase_clamp_offsets, same_point_offset
+from api.services.camp_calendar import SEASON_WEEKS, camp_day, get_camp_today, phase_clamp_offsets, same_point_offset
 from api.utils.session_metrics import resolve_cohort_session_ids
 from bunking.logging_config import get_logger
 
@@ -49,6 +49,18 @@ def registration_anchor(reg_dates: dict[str, str]) -> date | None:
         return date.fromisoformat(raw.split("T")[0].split(" ")[0])
     except ValueError:
         return None
+
+
+async def status_history_covers_registration(repo: MetricsRepository, year: int, anchor: date | None) -> bool:
+    """True when ``year``'s status history starts by its registration anchor, so all of its registration year was kept.
+
+    The one rule for every figure read from status history (the status before cancelling, Re-enrolled, Accepted,
+    Declined): a season whose history starts later is only part recorded, and its totals are no comparison. The start
+    is read from the data, so a later season is judged by when its own recording began. With no anchor there is no
+    registration year to cover, so the answer is no.
+    """
+    start = camp_day(await repo.fetch_status_history_start(year))
+    return anchor is not None and start is not None and start <= anchor
 
 
 def _start_day(raw: object) -> date | None:

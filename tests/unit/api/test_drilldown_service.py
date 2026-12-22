@@ -19,6 +19,7 @@ from tests.unit.api.conftest import (
     create_mock_person,
     create_mock_session,
     create_mock_status_history,
+    wire_session_lineages,
 )
 
 # ============================================================================
@@ -1413,6 +1414,8 @@ class TestWaitlistDrilldowns:
         mock_repository.fetch_attendees = AsyncMock(
             side_effect=lambda year, status_filter=None: waitlisted if status_filter == ["waitlisted"] else []
         )
+        # A picked session is read by its lineage, as its card reads it
+        wire_session_lineages(mock_repository, {2026: waitlist_sessions})
 
         # Filter to Session 1 only
         result = await drilldown_service.get_attendees_for_breakdown(
@@ -1911,6 +1914,8 @@ class TestWaitlistDrilldownFullSessionsList:
         mock_repository.fetch_attendees = AsyncMock(
             side_effect=lambda year, status_filter=None: waitlisted if status_filter == ["waitlisted"] else []
         )
+        # A picked session is read by its lineage, as its card reads it
+        wire_session_lineages(mock_repository, {2026: waitlist_sessions})
 
         # Drilldown on waitlist_no_enrollment filtered to Session 1
         result = await drilldown_service.get_attendees_for_breakdown(

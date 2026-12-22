@@ -266,7 +266,7 @@ class TestCancellationsUnavailable:
 class TestCancellationsFinal:
     @pytest.mark.asyncio
     async def test_after_the_season_reads_the_year_as_it_stands(self) -> None:
-        result = await CancellationService(_repo()).calculate_cancellations(
+        result = await CancellationService(_repo(history_start="2024-10-01 12:00:00.000Z")).calculate_cancellations(
             PRIOR, session_types=TYPES, same_point_of=CURRENT, today=date(2026, 7, 26)
         )
 
@@ -275,6 +275,28 @@ class TestCancellationsFinal:
         assert result.total_cancelled == 6
         assert result.has_other_sessions == 2
         assert result.was_enrolled is not None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("history_start", [None, "2025-02-11 23:10:17.859Z"])
+    async def test_a_final_with_no_history_for_its_whole_year_has_no_status_comparison(
+        self, history_start: str | None
+    ) -> None:
+        """Nothing was recorded (or only part), so its 0 is no answer: only the figures that need history go."""
+        repo = _repo(history_start=history_start)
+
+        result = await CancellationService(repo).calculate_cancellations(
+            PRIOR, session_types=TYPES, same_point_of=CURRENT, today=date(2026, 7, 26)
+        )
+
+        assert result.prior_basis == "final"
+        assert result.was_enrolled is None
+        assert result.was_waitlisted is None
+        assert result.was_applied is None
+        assert result.other_prior_status is None
+        assert result.total_re_enrolled is None
+        # Cards that don't read the history keep their comparison
+        assert result.total_cancelled == 6
+        assert result.has_other_sessions == 2
 
     @pytest.mark.asyncio
     async def test_a_plain_read_has_no_basis(self) -> None:
