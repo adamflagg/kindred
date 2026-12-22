@@ -24,6 +24,9 @@ REPO = Path(__file__).resolve().parents[3]
         ("scripts/guide/facts.json", True),
         ("frontend/src/help/helpKeys.json", True),
         ("api/routers/financial_aid.py", True),
+        ("api/services/financial_aid_today.py", True),
+        ("api/schemas/financial_aid.py", False),
+        ("tests/unit/api/services/test_drilldown_service.py", False),
         ("tests/unit/test_x.py", False),
         (".github/workflows/ci.yml", False),
         ("bunking/solver/direct_solver.py", False),
@@ -77,7 +80,7 @@ def test_decide():
 # is no answer; the `type-override` label waives it when the type is right.
 
 UI = ["frontend/src/pages/X.tsx"]
-BACKEND = ["api/services/x.py"]
+BACKEND = ["pocketbase/pb_migrations/x.js"]
 
 
 @pytest.mark.parametrize(
@@ -108,7 +111,7 @@ def test_a_feat_failure_says_how_to_answer_it():
 
 def test_cli_fails_a_feat_with_its_own_exit_code_and_annotation(tmp_path, monkeypatch, capsys):
     changed = tmp_path / "changed.txt"
-    changed.write_text("api/services/x.py\n")
+    changed.write_text("pocketbase/pb_migrations/x.js\n")
     body = tmp_path / "body.md"
     body.write_text("Docs: none — dark phase\n")
     argv = [
@@ -130,7 +133,7 @@ def test_cli_fails_a_feat_with_its_own_exit_code_and_annotation(tmp_path, monkey
 
 def test_cli_without_a_title_keeps_the_docs_only_verdict(tmp_path, monkeypatch):
     changed = tmp_path / "changed.txt"
-    changed.write_text("api/services/x.py\n")
+    changed.write_text("pocketbase/pb_migrations/x.js\n")
     body = tmp_path / "body.md"
     body.write_text("")
     argv = ["impact_check", "--changed-file", str(changed), "--body-file", str(body), "--paired-has-commits", "false"]

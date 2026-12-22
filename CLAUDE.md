@@ -230,7 +230,7 @@ Staff documentation lives in a private guide repo. CI reads its name from the `G
 - **Refer to a paired guide PR as "guide #N", never by its repo name.** The PR body becomes the squash commit on main, which is public. `Validate PR title` fails a PR whose title, body or commit messages name the guide repo, and re-runs when you edit the body. Read that fresh run: a manual "re-run failed jobs" replays the old event, so it checks the old body.
 - **Docs impact re-runs by itself when you edit the PR body**, because it is a step in `Validate PR title`, which runs on `edited`. A guide branch pushed later triggers nothing here, so after pushing one, re-run whichever failed — the **latest** `Validate PR title` run (Docs impact) and CI (Guide build): `gh run rerun <id> --failed`. Re-run only the latest title run: an older one replays its old title and body, and cancels any newer run still in progress.
 
-The check counts these as staff-visible: `.ts`, `.tsx` and `.css` under `frontend/src/` (not tests, `frontend/src/test/`, or generated types), anything under `api/routers/`, `bunking/rbac/permissions.py`, `frontend/src/help/helpKeys.json`, `scripts/guide/facts.json`.
+The check counts these as staff-visible: `.ts`, `.tsx` and `.css` under `frontend/src/` (not tests, `frontend/src/test/`, or generated types), anything under `api/routers/` or `api/services/` (the server's rules decide what staff see, with or without a screen change), `bunking/rbac/permissions.py`, `frontend/src/help/helpKeys.json`, `scripts/guide/facts.json`.
 
 ### Test-Driven Development
 

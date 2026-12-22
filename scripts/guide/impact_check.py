@@ -16,7 +16,7 @@ from pathlib import Path
 _EXCLUDED = re.compile(r"(\.(test|spec)\.|^frontend/src/test/|/types/api-generated/|pocketbase-types\.ts$)")
 _STAFF_VISIBLE = re.compile(
     r"^(frontend/src/.*\.(tsx|ts|css)$|bunking/rbac/permissions\.py$|scripts/guide/facts\.json$"
-    r"|frontend/src/help/helpKeys\.json$|api/routers/)"
+    r"|frontend/src/help/helpKeys\.json$|api/(routers|services)/)"
 )
 _DOCS_NONE = re.compile(r"^Docs: none [—–-] \S.*$")
 _FENCE_OPEN = re.compile(r"^(`{3,}|~{3,})")
