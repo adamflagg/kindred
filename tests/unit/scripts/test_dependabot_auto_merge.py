@@ -104,3 +104,13 @@ def test_no_workflows_permission_is_granted():
     """The fix is timing, not scope: the job must not be able to edit Actions files."""
     perms = yaml.safe_load(WORKFLOW.read_text())["permissions"]
     assert perms == {"contents": "write", "pull-requests": "write"}
+
+
+def test_job_runs_only_for_dependabots_own_pull_requests():
+    """Who triggered the run is not who wrote the pull request, so the author and the source repo are checked too."""
+    condition = yaml.safe_load(WORKFLOW.read_text())["jobs"]["auto-merge"]["if"]
+    assert [part.strip() for part in condition.split("&&")] == [
+        "github.triggering_actor == 'dependabot[bot]'",
+        "github.event.pull_request.user.login == 'dependabot[bot]'",
+        "github.event.pull_request.head.repo.full_name == github.repository",
+    ]

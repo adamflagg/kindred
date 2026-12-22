@@ -8,7 +8,12 @@ permissions:
 
 jobs:
   auto-merge:
-    if: github.triggering_actor == 'dependabot[bot]'
+    # Who triggered the run is not who wrote the pull request, so check both,
+    # and that the branch is in this repo.
+    if: >-
+      github.triggering_actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Harden runner

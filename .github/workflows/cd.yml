@@ -55,8 +55,11 @@ jobs:
   detect-changes:
     name: Detect Changed Files
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Reads each :latest image's revision label.
+      packages: read
     outputs:
-      initial_commit: ${{ steps.get-base-sha.outputs.initial_commit }}
       short_sha: ${{ steps.short-sha.outputs.short_sha }}
       # The git-describe version every rebuilt image bakes in, computed once so
       # the build arg and integration-test's check read the same string.
@@ -120,94 +123,88 @@ jobs:
         fetch-depth: 0
         persist-credentials: false
 
-    - name: Get base SHA for comparison
-      id: get-base-sha
-      env:
-        GH_TOKEN: ${{ github.token }}
-        GH_SHA: ${{ github.sha }}
-      run: |
-        echo "Checking for last successful CD run..."
-        echo "Current commit SHA: $GH_SHA"
-
-        LAST_SUCCESS_SHA=$(gh run list \
-          --workflow cd.yml \
-          --branch main \
-          --status success \
-          --limit 5 \
-          --json headSha \
-          --jq ".[] | select(.headSha != \"$GH_SHA\") | .headSha" | head -1 || echo "")
-
-        if [ -n "$LAST_SUCCESS_SHA" ]; then
-          echo "Found previous successful run: $LAST_SUCCESS_SHA"
-          BASE_SHA=$LAST_SUCCESS_SHA
-          echo "initial_commit=false" >> $GITHUB_OUTPUT
-        elif git rev-parse HEAD~1 >/dev/null 2>&1; then
-          echo "No previous successful runs found, falling back to HEAD~1"
-          BASE_SHA=$(git rev-parse HEAD~1)
-          echo "Using previous commit: $BASE_SHA"
-          echo "initial_commit=false" >> $GITHUB_OUTPUT
-        else
-          echo "Initial commit detected (no parent) - building all images"
-          # For initial commit, use HEAD as base (no changes detected by paths-filter)
-          # but set flag to force all builds
-          BASE_SHA=$GH_SHA
-          echo "initial_commit=true" >> $GITHUB_OUTPUT
-        fi
-
-        echo "base_sha=$BASE_SHA" >> $GITHUB_OUTPUT
-        echo "Comparing changes from $BASE_SHA to $GH_SHA"
-
-        if [ "$BASE_SHA" != "$GH_SHA" ]; then
-          echo "=== Change Detection Summary ==="
-          echo "Files changed:"
-          git diff --name-only $BASE_SHA HEAD 2>/dev/null | head -20
-          echo "Total files changed: $(git diff --name-only $BASE_SHA HEAD 2>/dev/null | wc -l)"
-        else
-          echo "=== Initial commit - all files are new ==="
-        fi
-
-    - name: Check for file changes
-      uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
-      id: filter
+    # A failure here leaves every label below unreadable, which rebuilds
+    # every image.
+    - name: Log in to GitHub Container Registry
+      continue-on-error: true
+      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
       with:
-        base: ${{ steps.get-base-sha.outputs.base_sha }}
-        filters: |
-          # Per-image triggers — decide whether each image is rebuilt (a
-          # build-and-scan leg) or retagged :latest -> :test-<sha> (retag-unchanged).
-          # Be conservative: anything COPY'd into the Dockerfile triggers a rebuild.
-          # .dockerignore controls what gets COPY'd into every image, so an
-          # edit (especially one that excludes a previously-included file) must
-          # trigger a rebuild for every image to catch the regression.
-          caddy:
-            - 'frontend/**'
-            - 'config/branding*.json'
-            - 'docker/Caddyfile'
-            - 'docker/Dockerfile.caddy'
-            - 'docker/healthcheck/**'
-            - '.dockerignore'
-          pocketbase:
-            - 'pocketbase/**'
-            - 'docker/Dockerfile.pocketbase'
-            - 'docker/healthcheck/**'
-            - '.dockerignore'
-          api:
-            - 'api/**'
-            - 'bunking/**'
-            - 'campminder/**'
-            - 'config/**'
-            - 'pyproject.toml'
-            - 'uv.lock'
-            - 'docker/Dockerfile.api'
-            - '.dockerignore'
-          init:
-            - 'pocketbase/**'
-            - 'docker/init-entrypoint.sh'
-            - 'docker/Dockerfile.init'
-            - '.dockerignore'
-          # Deployment-metadata changes — affect how images run together but not
-          # image content. Triggers integration-test + promote without rebuilds.
-          deployment:
-            - 'docker-compose*.yml'
+        registry: ${{ env.REGISTRY }}
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    # Per-image triggers — decide whether each image is rebuilt (a
+    # build-and-scan leg) or retagged :latest -> :test-<sha> (retag-unchanged).
+    #
+    # Each image is compared with the commit its own :latest was built from,
+    # which its revision label names. Run history can't say that: a dry run
+    # succeeds without moving :latest, and a release, a re-run or a promote that
+    # died halfway moves it out of step. An image whose label is missing, can't
+    # be read, or names a commit outside this one's history is rebuilt.
+    #
+    # Be conservative: anything COPY'd into the Dockerfile triggers a rebuild.
+    # .dockerignore controls what gets COPY'd into every image, so an edit
+    # (especially one that excludes a previously-included file) must trigger a
+    # rebuild for every image to catch the regression.
+    - name: Compare each :latest with this commit
+      id: compare
+      run: |
+        NEWEST=""  # the latest commit any :latest was built from
+
+        compare() {
+          local IMG="$1" REV CHANGED=true
+          shift
+          REV=$(docker buildx imagetools inspect "${REGISTRY}/${USERNAME}/kindred-${IMG}:latest" --format '{{json .Image}}' \
+            | jq -r '.config.Labels["org.opencontainers.image.revision"] // ""') || REV=""
+          if [ -z "$REV" ] || ! git merge-base --is-ancestor "$REV" HEAD; then
+            echo "::warning::kindred-${IMG}:latest was built from '${REV:-unknown}', which can't be compared with this commit - rebuilding it"
+          else
+            if git diff --quiet "$REV" HEAD -- "$@"; then CHANGED=false; fi
+            if [ -z "$NEWEST" ] || git merge-base --is-ancestor "$NEWEST" "$REV"; then NEWEST="$REV"; fi
+            echo "kindred-${IMG}:latest was built from ${REV}; its files changed since: ${CHANGED}"
+          fi
+          echo "${IMG}=${CHANGED}" >> "$GITHUB_OUTPUT"
+        }
+
+        compare caddy \
+          ':(glob)frontend/**' \
+          ':(glob)config/branding*.json' \
+          docker/Caddyfile \
+          docker/Dockerfile.caddy \
+          ':(glob)docker/healthcheck/**' \
+          .dockerignore
+        compare pocketbase \
+          ':(glob)pocketbase/**' \
+          ':(glob)config/branding*.json' \
+          ':(glob)config/session_lineages*.json' \
+          docker/Dockerfile.pocketbase \
+          ':(glob)docker/healthcheck/**' \
+          .dockerignore
+        compare api \
+          ':(glob)api/**' \
+          ':(glob)bunking/**' \
+          ':(glob)campminder/**' \
+          ':(glob)config/**' \
+          pyproject.toml \
+          uv.lock \
+          docker/Dockerfile.api \
+          .dockerignore
+        compare init \
+          ':(glob)pocketbase/**' \
+          docker/init-entrypoint.sh \
+          docker/Dockerfile.init \
+          .dockerignore
+
+        # Deployment-metadata changes — affect how images run together but not
+        # image content. Triggers integration-test + promote without rebuilds,
+        # until some :latest was built after the change. Only the newest image
+        # says which compose files the four last ran with: an older one matches
+        # again after a revert.
+        DEPLOYMENT=true
+        if [ -n "$NEWEST" ] && git diff --quiet "$NEWEST" HEAD -- ':(glob)docker-compose*.yml'; then
+          DEPLOYMENT=false
+        fi
+        echo "deployment=${DEPLOYMENT}" >> "$GITHUB_OUTPUT"
 
     - name: Compute short SHA for staging tag
       id: short-sha
@@ -249,18 +246,17 @@ jobs:
 
     - name: Decide per-image build vs retag
       id: decide-builds
-      # Always-run + safety fallback: if per-image filter outputs are empty
+      # Always-run + safety fallback: if per-image compare outputs are empty
       # (detect failed), force all rebuilds. Otherwise compute per-image
-      # build flags from filter outputs + the "rebuild everything" triggers
-      # (initial commit, workflow_dispatch, schedule).
+      # build flags from those outputs + the "rebuild everything" triggers
+      # (workflow_dispatch, schedule).
       if: always()
       env:
-        CHANGES_CADDY: ${{ steps.filter.outputs.caddy }}
-        CHANGES_POCKETBASE: ${{ steps.filter.outputs.pocketbase }}
-        CHANGES_API: ${{ steps.filter.outputs.api }}
-        CHANGES_INIT: ${{ steps.filter.outputs.init }}
-        CHANGES_DEPLOYMENT: ${{ steps.filter.outputs.deployment }}
-        CHANGES_INITIAL: ${{ steps.get-base-sha.outputs.initial_commit }}
+        CHANGES_CADDY: ${{ steps.compare.outputs.caddy }}
+        CHANGES_POCKETBASE: ${{ steps.compare.outputs.pocketbase }}
+        CHANGES_API: ${{ steps.compare.outputs.api }}
+        CHANGES_INIT: ${{ steps.compare.outputs.init }}
+        CHANGES_DEPLOYMENT: ${{ steps.compare.outputs.deployment }}
         EVENT_NAME: ${{ github.event_name }}
         # The build matrix for every image. Only the entries being rebuilt are
         # handed to build-and-scan.
@@ -309,18 +305,18 @@ jobs:
              "private_paths": []}
           ]
       run: |
-        # Safety fallback: empty filter outputs mean detection failed.
+        # Safety fallback: empty compare outputs mean detection failed.
         DETECT_FAILED=false
         if [ -z "$CHANGES_CADDY" ] && [ -z "$CHANGES_POCKETBASE" ] && \
            [ -z "$CHANGES_API" ] && [ -z "$CHANGES_INIT" ]; then
-          echo "::warning::Per-image filter outputs empty — forcing all rebuilds as safety fallback"
+          echo "::warning::Per-image compare outputs empty — forcing all rebuilds as safety fallback"
           DETECT_FAILED=true
         fi
 
-        # "Rebuild everything" triggers: first commit, manual dispatch, weekly
+        # "Rebuild everything" triggers: manual dispatch, weekly
         # CVE scan, or detect-changes failure. These force build_X=true for every image.
         REBUILD_ALL=false
-        if [ "$DETECT_FAILED" == "true" ] || [ "$CHANGES_INITIAL" == "true" ] || \
+        if [ "$DETECT_FAILED" == "true" ] || \
            [ "$EVENT_NAME" == "workflow_dispatch" ] || [ "$EVENT_NAME" == "schedule" ]; then
           REBUILD_ALL=true
         fi
