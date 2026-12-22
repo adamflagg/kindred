@@ -53,7 +53,7 @@ from ..dependencies import (
     pb,
 )
 from ..schemas.day1 import Day1Response
-from ..schemas.forecast import ForecastResponse, WeekOption
+from ..schemas.forecast import ForecastResponse, Opening, WeekOption
 from ..schemas.metrics import (
     CancellationMetricsResponse,
     DrilldownAttendee,
@@ -669,11 +669,16 @@ async def get_forecast(
     day_offset: int | None = Query(
         None, ge=-1, description="Days since registration anchor (week-relative mode); -1 for Week 0"
     ),
+    opening: Opening | None = Query(
+        None, description="Day 1 of an opening, instead of day_offset: each season at the end of the day after its own"
+    ),
     duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     user: AuthUser = Depends(get_current_user),
 ) -> ForecastResponse:
     """Get registration forecast with budget goals and revenue projections."""
     check_duration_session_exclusive(duration, session_cm_id)
+    if opening is not None and day_offset is not None:
+        raise HTTPException(status_code=422, detail="opening and day_offset are mutually exclusive")
 
     # The camp day is in the key: the forecast's current point moves with it (see get_velocity).
     camp_today = get_camp_today()
@@ -683,6 +688,7 @@ async def get_forecast(
         "session_types": session_types,
         "session_cm_id": session_cm_id,
         "day_offset": day_offset,
+        "opening": opening,
         "duration": duration,
     }
     cached: ForecastResponse | None = metrics_cache.get("forecast", **cache_params)
@@ -697,6 +703,7 @@ async def get_forecast(
         session_types=type_filter,
         session_cm_id=session_cm_id,
         day_offset=day_offset,
+        opening=opening,
         duration=duration,
         today=camp_today,
     )

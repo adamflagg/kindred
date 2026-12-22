@@ -10,12 +10,22 @@ from pydantic import BaseModel, Field
 from api.schemas.today import TodayLengthComparison, TodayPriorPart
 from api.utils.session_metrics import SessionLength
 
+Opening = Literal["priority", "early", "open"]
+"""A registration opening (``camp_calendar.REGISTRATION_TIERS``)."""
+
 
 class WeekOption(BaseModel):
     week_number: int = Field(description="1-based week number from registration anchor")
     day_offset: int = Field(description="Days since registration anchor (canonical param for forecast)")
     label: str = Field(description="Display label, e.g. 'Week 5 · Nov 19'")
     is_today: bool = Field(description="Whether this entry represents today's live data")
+    opening: Opening | None = Field(
+        None,
+        description=(
+            "Set on 'Priority Day 1' and the like: the forecast's `opening` param, sent instead of `day_offset`, since "
+            "each earlier season is read at its own opening"
+        ),
+    )
 
 
 class SessionForecast(BaseModel):
@@ -59,7 +69,7 @@ class SessionForecast(BaseModel):
     prior_year_count: int | None = Field(
         None,
         description=(
-            "Last year's figure for the session, the one Today shows (`season_pairing.py`): its lineage match with its "
+            "Last year's figure for the session, paired as Today pairs it (`season_pairing.py`): its lineage match with its "
             "all-gender cabins, plus the embedded sessions with no match this year that it contains. None when nothing "
             "matches, with a length picked, and on a split's rows that do not carry its comparison"
         ),
@@ -181,6 +191,15 @@ class PickedLength(BaseModel):
     two_year: TodayLengthComparison | None = None
 
 
+class ForecastNewAndBoys(BaseModel):
+    """A section's new campers and boys, counted as its Enrolled is: a camper in two sessions counts in each."""
+
+    new: int = Field(description="Never enrolled in a summer session (Quests and teen programs too) before this season")
+    prior_new: int | None = Field(None, description="Last year's, new to that season; None when it can't be read")
+    boys: int = Field(description="By the Gender field, as B / G")
+    prior_boys: int | None = None
+
+
 class ForecastResponse(BaseModel):
     year: int
     sessions: list[SessionForecast] = Field(description="Per-session forecast data")
@@ -205,6 +224,14 @@ class ForecastResponse(BaseModel):
             "day on a priority, early or open date, where the prior is read through the next day (decision 45)"
         ),
     )
+    opening: Opening | None = Field(
+        None,
+        description=(
+            "Set when Day 1 of an opening was asked for: every season is read at the end of the day after its own"
+        ),
+    )
+    as_of_date: str | None = Field(None, description="A past read: the day whose end this season is counted at")
+    prior_as_of_date: str | None = Field(None, description="Same-point reads: the day last year is counted at")
     section_totals: dict[str, SessionForecast] = Field(
         default_factory=dict,
         description=(
@@ -220,5 +247,8 @@ class ForecastResponse(BaseModel):
         description=(
             "At Camp by program length. None with a session or a length picked, and in a scope with no camp sessions"
         ),
+    )
+    new_and_boys: dict[str, ForecastNewAndBoys] | None = Field(
+        None, description="For camp and quest in the scope. None with a session or a length picked"
     )
     picked_length: PickedLength | None = Field(None, description="Set with a length picked, unless a season has no day")

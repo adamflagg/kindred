@@ -7,6 +7,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from fastapi import HTTPException
 
 from api.dependencies import metrics_cache
 from bunking.auth_middleware import AuthUser
@@ -30,9 +31,15 @@ async def _velocity(metrics: Any) -> Any:
     )
 
 
-async def _forecast(metrics: Any) -> Any:
+async def _forecast(metrics: Any, opening: str | None = None, day_offset: int | None = None) -> Any:
     return await metrics.get_forecast(
-        year=2027, session_types=None, session_cm_id=None, day_offset=None, duration=None, user=_user()
+        year=2027,
+        session_types=None,
+        session_cm_id=None,
+        day_offset=day_offset,
+        opening=opening,
+        duration=None,
+        user=_user(),
     )
 
 
@@ -68,3 +75,30 @@ async def test_a_new_camp_day_is_a_new_cache_entry_computed_for_that_day(read: A
     calls = getattr(svc, method).await_args_list
     assert [c.kwargs["today"] for c in calls] == [date(2027, 2, 9), date(2027, 2, 10)]
     metrics_cache.invalidate_all()
+
+
+@pytest.mark.asyncio
+async def test_forecasts_day_one_of_each_opening_is_its_own_cache_entry() -> None:
+    from api.routers import metrics
+
+    metrics_cache.invalidate_all()
+    with (
+        patch("api.routers.metrics._create_repository", return_value=object()),
+        patch("api.routers.metrics.get_camp_today", return_value=date(2027, 2, 9)),
+        patch("api.routers.metrics.ForecastService") as svc_cls,
+    ):
+        svc_cls.return_value.calculate_forecast = AsyncMock(side_effect=lambda **kw: kw["opening"])
+        read = [await _forecast(metrics, opening) for opening in (None, "priority", "early", "early")]
+        calls = svc_cls.return_value.calculate_forecast.await_count
+    assert read == [None, "priority", "early", "early"]
+    assert calls == 3
+    metrics_cache.invalidate_all()
+
+
+@pytest.mark.asyncio
+async def test_forecast_reads_a_day_or_an_opening_never_both() -> None:
+    from api.routers import metrics
+
+    with pytest.raises(HTTPException) as refused:
+        await _forecast(metrics, opening="early", day_offset=6)
+    assert refused.value.status_code == 422

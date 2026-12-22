@@ -19,6 +19,7 @@ import pytest
 from api.services.forecast_service import ForecastService
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import create_mock_attendee, create_mock_session, wire_session_lineages
+from tests.unit.api.test_week_options import weekly
 
 # ============================================================================
 # Test Data Factories
@@ -96,6 +97,7 @@ def mock_repository():
     repo.fetch_session_prices = AsyncMock(return_value={})
     repo.fetch_registration_dates = AsyncMock(return_value={})
     repo.fetch_attendees_with_dates = AsyncMock(return_value=[])
+    repo.fetch_first_charges = AsyncMock(return_value={})
     repo.has_pre_anchor_enrollments = AsyncMock(return_value=False)
     _serve_same_name_lineages(repo)
     return repo
@@ -1682,7 +1684,7 @@ class TestGetWeekOptions:
         mock_repository.fetch_registration_dates.return_value = {
             "priority_reg_date": "2025-11-12",
         }
-        result = await service.get_week_options(2026, today=date(2025, 11, 25))
+        result = weekly(await service.get_week_options(2026, today=date(2025, 11, 25)))
         # Week 1 should have date range and Priority Reg suffix
         wk1 = next(o for o in result if o.week_number == 1 and not o.is_today)
         assert "Nov 12" in wk1.label
@@ -1709,7 +1711,7 @@ class TestGetWeekOptions:
             "early_reg_date": "2025-11-19",
             "open_reg_date": "2025-12-03",
         }
-        result = await service.get_week_options(2026, today=date(2025, 12, 10))
+        result = weekly(await service.get_week_options(2026, today=date(2025, 12, 10)))
         wk2 = next(o for o in result if o.week_number == 2 and not o.is_today)
         assert "Early Reg" in wk2.label
         wk4 = next(o for o in result if o.week_number == 4 and not o.is_today)

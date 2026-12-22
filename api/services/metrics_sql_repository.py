@@ -741,6 +741,17 @@ class MetricsSQLRepository:
             times.setdefault(int(r["cm_id"]), []).append(r["last_updated"])
         return times
 
+    async def fetch_first_charges(self, year: int) -> dict[tuple[int, int], str]:
+        """(person, session) CampMinder ids → when their first charge posted (``day_enrolled.py``)."""
+        rows = self._query(
+            """SELECT person_cm_id, session_cm_id, MIN(post_date) AS posted
+               FROM financial_transactions
+               WHERE year = ? AND amount > 0 AND person_cm_id > 0 AND session_cm_id > 0 AND post_date != ''
+               GROUP BY person_cm_id, session_cm_id""",
+            (year,),
+        )
+        return {(int(r["person_cm_id"]), int(r["session_cm_id"])): r["posted"] for r in rows}
+
     # ------------------------------------------------------------------
     # 14. fetch_budget_config
     # ------------------------------------------------------------------

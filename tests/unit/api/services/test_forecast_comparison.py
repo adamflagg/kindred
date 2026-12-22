@@ -119,6 +119,8 @@ class World:
         repo.fetch_attendees_with_persons = AsyncMock(side_effect=with_persons)
         repo.fetch_attendees_with_dates = AsyncMock(side_effect=with_dates)
         repo.fetch_registration_dates = AsyncMock(side_effect=reg_dates)
+        repo.fetch_first_charges = AsyncMock(return_value={})
+        repo.fetch_summer_enrollment_history = AsyncMock(return_value=[])
         repo.fetch_budget_config = AsyncMock(return_value=self.goals)
         repo.fetch_session_prices = AsyncMock(return_value=self.prices)
         repo.fetch_bunk_plans = AsyncMock(side_effect=bunk_plans)

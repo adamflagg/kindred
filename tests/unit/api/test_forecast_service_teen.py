@@ -24,6 +24,7 @@ def repo():
     r.fetch_budget_config = AsyncMock(return_value={})
     r.fetch_session_prices = AsyncMock(return_value={})
     r.fetch_registration_dates = AsyncMock(return_value={})
+    r.fetch_first_charges = AsyncMock(return_value={})
     return r
 
 
