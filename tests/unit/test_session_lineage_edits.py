@@ -640,6 +640,30 @@ def test_a_session_a_link_lands_beside_is_reported(by_hand: bool) -> None:
     assert joined(plan) == {(2026, 9100001): (((2026, 9100002),), words)}
 
 
+@pytest.mark.parametrize("by_hand", [True, False])
+def test_a_split_is_reported_for_the_other_part_and_its_later_seasons(by_hand: bool) -> None:
+    """The other part has an id of its own that a person linked to the target, or kept the target's id with no row. Each
+    later season the two still share is said too."""
+    other = 9100002 if by_hand else 9100001
+    sessions = [
+        A26,
+        *(s(y, other, "Session B") for y in (2027, 2028)),
+        *(s(y, 9100005, "Session C") for y in (2027, 2028)),
+    ]
+    rows = [r(2027, other, "ID:9100001")] if by_hand else []
+    plan = plan_edit(rows, sessions, EditRequest("link", 2027, 9100005, target=(2026, 9100001)))
+    assert joined(plan) == {
+        (2027, other): (
+            ((2027, 9100005),),
+            "Session B (2027) will count together with Session C as parts of one session",
+        ),
+        (2028, 9100005): (
+            ((2028, other),),
+            "Session C (2028) will count together with Session B as parts of one session",
+        ),
+    }
+
+
 def test_joining_two_parts_names_only_the_new_one_for_each() -> None:
     d26 = s(2026, 9100005, "Session D")
     rows = [r(2026, 9100001, "ID:9100001", "part"), r(2026, 9100005, "ID:9100001", "part")]
