@@ -116,7 +116,7 @@ export function RowName({
   minimum?: boolean
   /** A row switched Off reads muted and struck through. */
   off?: boolean
-  /** The weekend table leaves the program out: its rows are all weekends. */
+  /** The weekend table leaves these out: its rows are all weekends, and "matches no weekend" has its own cell there. */
   tag?: boolean
 }) {
   const { name, full } = cardNames(row)
@@ -142,7 +142,9 @@ export function RowName({
         </>
       )}
       {tag && row.tag !== null && <span className={`${KIT_META} ml-1.5`}>{row.tag}</span>}
-      {row.noWeekend && <span className={`${KIT_PILL.amber} ml-1.5`}>matches no weekend</span>}
+      {tag && row.noWeekend && (
+        <span className={`${KIT_PILL.amber} ml-1.5`}>matches no weekend</span>
+      )}
       {minimum && row.minimumOnly && (
         <span className={`${KIT_PILL.muted} ml-1.5`}>minimum only</span>
       )}

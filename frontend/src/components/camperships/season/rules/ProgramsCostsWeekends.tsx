@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react'
 
-import { KIT_SMALL } from '../../../../kit/tokens'
+import { KIT_PILL, KIT_SMALL } from '../../../../kit/tokens'
 import { RULE } from './programsCostsLayout'
 import { adultRegWords, cardNames, weekendDates, type CardRow } from './programsCostsModel'
 import { Fig, RowName } from './ProgramsCostsParts'
@@ -74,7 +74,13 @@ export function WeekendTable({
           >
             {editing?.box(row)}
             <RowName row={row} minimum={editing === undefined} off={off} tag={false} />
-            <span className="text-muted-foreground min-w-0">{cardNames(row).yearName}</span>
+            <span className="text-muted-foreground min-w-0">
+              {row.noWeekend ? (
+                <span className={KIT_PILL.amber}>matches no weekend</span>
+              ) : (
+                cardNames(row).yearName
+              )}
+            </span>
             <span className="text-muted-foreground whitespace-nowrap">
               {weekendDates(row.session)}
             </span>

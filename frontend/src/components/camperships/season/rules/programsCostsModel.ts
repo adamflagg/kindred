@@ -396,17 +396,23 @@ export function buildContents(
   const cost = structuredClone(doc.cost)
   const rows = rowsOf(view)
   const byId = new Map(sessions.map((s) => [s.cmId, s] as const))
-  const place = (cmId: number, target: string) => {
+  const unlist = (cmId: number) => {
     // Only a program that lists the id is rewritten, so an unmoved program serialises exactly as stored.
     for (const p of Object.values(programs)) {
       if ((p.session_cm_ids ?? []).map(Number).includes(cmId))
         p.session_cm_ids = (p.session_cm_ids ?? []).map(Number).filter((id) => id !== cmId)
     }
+  }
+  const place = (cmId: number, target: string) => {
+    unlist(cmId)
     const t = programs[target]
     if (t !== undefined) t.session_cm_ids = [...(t.session_cm_ids ?? []), cmId]
   }
   // 1. Group picks (§4.5): the target program of the picked group and the row's kind.
   let moved = 0
+  // An Adult Reg session has no row, so what is done to its weekend is done to it. Only for a weekend this save touches.
+  const adultRegsOf = (weekend: CardRow) =>
+    sessions.filter((s) => s.parentId === weekend.session.cmId && isPairedAdultReg(s, byId))
   const endsIn = new Map(rows.map((r) => [r.session.cmId, r.group] as const))
   for (const row of rows) {
     const picked = edits.get(editKey(row.session.cmId, 'g'))
@@ -414,6 +420,14 @@ export function buildContents(
     const target = pickTarget(doc, picked, kindFor(row, doc))
     if (target !== null) {
       place(row.session.cmId, target)
+      for (const { cmId, type } of adultRegsOf(row)) {
+        // Unlisted, it resolves through its weekend, on the server too. Listed there by id it would need a per-person
+        // fee of its own; that is only for a season where a program claims its session type first.
+        unlist(cmId)
+        const weekend = { cmId: row.session.cmId, type: row.session.type }
+        if (resolveProgram({ ...doc, programs }, cmId, type, weekend) !== target)
+          place(cmId, target)
+      }
       endsIn.set(row.session.cmId, picked)
       moved += 1
     }
@@ -434,8 +448,11 @@ export function buildContents(
   const notRunning = new Set((cost.not_running_session_cm_ids ?? []).map(Number))
   for (const row of rows) {
     const nr = edits.get(editKey(row.session.cmId, 'nr'))
-    if (nr === 'true') notRunning.add(row.session.cmId)
-    if (nr === 'false') notRunning.delete(row.session.cmId)
+    if (nr === undefined) continue
+    for (const { cmId } of [row.session, ...adultRegsOf(row)]) {
+      if (nr === 'true') notRunning.add(cmId)
+      else notRunning.delete(cmId)
+    }
   }
   const start = (id: number) => byId.get(id)?.startDate ?? ''
   const oldNotRunning = new Set((doc.cost.not_running_session_cm_ids ?? []).map(Number))

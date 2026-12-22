@@ -214,7 +214,11 @@ export function ProgramsCostsEditor({
     pickTarget(doc, group, kindFor(original(r.session.cmId) ?? r, doc)) !== null
 
   const offBox = (r: CardRow) => (
-    <Checkbox checked={isOff(r)} onChange={() => typeRow(r, 'nr', String(!isOff(r)))} />
+    <Checkbox
+      className="mr-auto"
+      checked={isOff(r)}
+      onChange={() => typeRow(r, 'nr', String(!isOff(r)))}
+    />
   )
   const groupPicker = (r: CardRow) => (
     <Picker
@@ -354,8 +358,8 @@ export function ProgramsCostsEditor({
         <span
           className={`${KIT_SMALL} shrink-0 font-semibold whitespace-nowrap`}
         >{`Editing Programs and costs in the rules draft (v${String(draft.version)})`}</span>
-        <span className={KIT_SMALL}>Esc cancels</span>
-        <span className={KIT_SMALL}>Off: not running this season</span>
+        <span className={`${KIT_SMALL} shrink-0`}>Esc cancels</span>
+        <span className={`${KIT_SMALL} shrink-0`}>Off: not running this season</span>
         {banner !== null && (
           <span className={`${KIT_SMALL} min-w-0 truncate`} title={banner}>
             {banner}
