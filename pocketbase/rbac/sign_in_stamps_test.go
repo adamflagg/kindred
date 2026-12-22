@@ -265,3 +265,75 @@ func TestOAuth2AdminSyncSaveFailureIsNotReported(t *testing.T) {
 	}
 	s.Test(t)
 }
+
+// TestRefusedOAuth2SignInChangesNothing: PocketBase can refuse a sign-in after
+// the sign-in hooks ran -- the account it resolved already has a link to another
+// identity, or the users auth rule says no. The account then keeps its admin
+// flag and its timestamps.
+func TestRefusedOAuth2SignInChangesNothing(t *testing.T) {
+	headers := map[string]string{}
+	perms := []string{"bunking.manage"}
+	var before *core.Record
+	// Another identity than the one linkedUser linked.
+	asOther := func(t testing.TB, email string, groups []any) {
+		useMockIDP(t, &auth.AuthUser{Id: "idp-other", Email: email, RawUser: map[string]any{"groups": groups}})
+	}
+	cases := []struct {
+		name   string
+		email  string
+		status int
+		setup  func(t testing.TB, app *tests.TestApp)
+	}{
+		{
+			name: "an admin's email on an identity outside the admin group", email: "ava.martinez@example.com",
+			status: http.StatusBadRequest,
+			setup: func(t testing.TB, app *tests.TestApp) {
+				before = linkedUser(t, app, "ava.martinez@example.com", true, perms, []any{testAdminGroup})
+				asOther(t, "ava.martinez@example.com", nil)
+			},
+		},
+		{
+			name: "a signed-in account and an unlinked identity in the admin group", email: "noah.williams@example.com",
+			status: http.StatusBadRequest,
+			setup: func(t testing.TB, app *tests.TestApp) {
+				before = linkedUser(t, app, "noah.williams@example.com", false, perms, nil)
+				authAs(t, headers, before)
+				asOther(t, "olivia.chen@example.com", []any{testAdminGroup})
+			},
+		},
+		{
+			name: "the auth rule refuses the account", email: "liam.garcia@example.com",
+			status: http.StatusForbidden,
+			setup: func(t testing.TB, app *tests.TestApp) {
+				before = linkedUser(t, app, "liam.garcia@example.com", false, perms, []any{testAdminGroup})
+				setRule(t, app, "users", func(c *core.Collection) { c.AuthRule = types.Pointer(`name = "nobody"`) })
+			},
+		},
+	}
+	for _, tc := range cases {
+		(&tests.ApiScenario{
+			Name: tc.name, Method: http.MethodPost, URL: "/api/collections/users/auth-with-oauth2",
+			Body: strings.NewReader(oauth2PlainLogin), Headers: headers,
+			TestAppFactory: func(t testing.TB) *tests.TestApp {
+				clear(headers)
+				app := newAuthTestApp(t, testAdminGroup)
+				audittest.Setup(t, app)
+				return app
+			},
+			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, _ *core.ServeEvent) { tc.setup(t, app) },
+			ExpectedStatus: tc.status, NotExpectedContent: []string{`"token"`},
+			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
+				u := findUser(t, app, tc.email)
+				assertAccess(t, u, before.GetBool("is_admin"), perms)
+				for _, f := range []string{"last_login", "last_seen"} {
+					if got, want := u.GetDateTime(f).String(), before.GetDateTime(f).String(); got != want {
+						t.Errorf("%s = %s after a refused sign-in, want unchanged %s", f, got, want)
+					}
+				}
+				if u.GetBool("emailVisibility") {
+					t.Error("emailVisibility was set by a refused sign-in")
+				}
+			},
+		}).Test(t)
+	}
+}
