@@ -7,6 +7,7 @@ import { describe, it, vi } from 'vitest'
 import { ScenarioCompareModal } from '../../components/weekend/ScenarioCompareModal'
 import type { ScenarioCompare } from '../../types/lodging'
 import { expectFixture } from './fixture'
+import { settled } from './pickerHelpers'
 import { normalisedHtml } from './renderSnapshot'
 import { CAPTURE_WAIT } from './wait'
 
@@ -180,6 +181,10 @@ describe('chip capture 03b: scenario compare modal', () => {
     await screen.findAllByTestId('compare-difference-row', undefined, CAPTURE_WAIT)
     await userEvent.click(screen.getByRole('button', { name: /3 matching famil/i }))
     await userEvent.click(screen.getByRole('button', { name: /1 matching write-in/i }))
+    // The modal's enter transition is still running when the rows appear; its attributes
+    // (data-enter, data-transition) and classes are in the DOM until Headless UI finishes it.
+    // The fixture is the resting state, so wait for it instead of racing it.
+    await settled(document.body)
     expectFixture('chip', 'scenario-compare-modal-verdicts', normalisedHtml(document.body))
   })
 })

@@ -16,7 +16,7 @@ const TRANSITION_ATTRS = '[data-closed],[data-enter],[data-leave],[data-transiti
  * Resolves once no element inside (or being) `el` is mid-transition. Written as a poll rather than
  * `waitFor`, which hangs when a test has faked setTimeout (the analytics tests do).
  */
-async function settled(el: Element): Promise<void> {
+export async function settled(el: Element): Promise<void> {
   for (let i = 0; i < 100; i += 1) {
     if (!el.matches(TRANSITION_ATTRS) && !el.querySelector(TRANSITION_ATTRS)) return
     await act(async () => {
