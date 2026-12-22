@@ -509,3 +509,76 @@ describe('TrendsOverview — session pairing failure', () => {
     expect(screen.queryByText(/Failed to load session pairing data/)).not.toBeInTheDocument()
   })
 })
+
+describe('TrendsOverview — summary cards for a length that did not run in every season', () => {
+  const original = { ...mockMetricsSession.filterOptions }
+  const seasons = (...totals: number[]) =>
+    totals.map((total, i) => ({
+      ...mockHistoricalYear,
+      year: 2023 + i,
+      total_enrolled: total,
+      new_campers: 0,
+      returning_campers: total,
+    }))
+  const show = (totals: number[], duration?: string) => {
+    mockMetricsSession.filterOptions = (
+      duration
+        ? { sessionTypes: 'main,embedded,ag', duration }
+        : { sessionTypes: 'main,embedded,ag' }
+    ) as typeof mockMetricsSession.filterOptions
+    vi.mocked(useHistoricalTrends).mockReturnValue({
+      data: { years: seasons(...totals) },
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useHistoricalTrends>)
+    renderWithClient()
+  }
+  // The card: the label's widest ancestor that does not also hold the first card
+  const card = (title: string) => {
+    let el = screen.getByText(title)
+    while (el.parentElement && !el.parentElement.textContent.includes('Years Analyzed')) {
+      el = el.parentElement
+    }
+    return el
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockMetricsSession.includeTeenPipeline = false
+    vi.mocked(useRetentionTrends).mockReturnValue(
+      mockRetentionTrends as unknown as ReturnType<typeof useRetentionTrends>
+    )
+  })
+  afterEach(() => {
+    mockMetricsSession.filterOptions = original
+  })
+
+  it('a length first run in the newest season has no change and no growth, and says why', () => {
+    show([0, 0, 0, 76], '3-week')
+    expect(card('Total Change')).toHaveTextContent('—')
+    expect(card('Total Change')).toHaveTextContent('First season of this length')
+    expect(card('Avg. Annual Growth')).toHaveTextContent('—')
+    expect(card('Avg. Annual Growth')).toHaveTextContent('First season of this length')
+    expect(screen.queryByText('+76')).toBeNull()
+  })
+
+  it('reads the change from the first season that ran the length', () => {
+    show([0, 0, 70, 90], '3-week')
+    expect(card('Total Change')).toHaveTextContent('+20')
+    expect(card('Total Change')).toHaveTextContent('since 2025')
+    expect(card('Avg. Annual Growth')).toHaveTextContent('+20')
+  })
+
+  it('a middle season that ran none does not move the ends', () => {
+    show([50, 0, 60, 80], '3-week')
+    expect(card('Total Change')).toHaveTextContent('+30')
+    expect(card('Avg. Annual Growth')).toHaveTextContent('+10')
+  })
+
+  it('with no length picked the cards read the first season shown, as before', () => {
+    show([0, 0, 0, 76])
+    expect(card('Total Change')).toHaveTextContent('+76')
+    expect(card('Total Change')).toHaveTextContent('over 4 years')
+    expect(card('Avg. Annual Growth')).toHaveTextContent('+25')
+  })
+})
