@@ -1253,6 +1253,8 @@ TODO_REFUND_GRANT: Final = "refund_grant"
 # The letter's deadline, month and day of the season's year (owner: hardcode, not a setting). The Today line's words
 # (todayModel.ts LINE_WORDS.refund_grant) say it too.
 REFUND_BY: Final = (10, 30)
+# From this day the refund is due soon, so Today lifts its line until the deadline (owner ruling 2026-12-21).
+REFUND_SOON_FROM: Final = (10, 1)
 # The requests the refund can sit on: a live one, or one the family withdrew (the money is still on the camper); never a
 # duplicate, whose original carries it.
 _REFUND_STATUSES: Final = _LIVE | {STATUS_WITHDRAWN}
@@ -1272,6 +1274,11 @@ class RefundDue:
 def refund_by(year: int) -> date:
     """The season's refund deadline (REFUND_BY)."""
     return date(year, *REFUND_BY)
+
+
+def refund_due_soon(year: int, today: date) -> bool:
+    """The season's last month to refund: October 1 through the deadline, both included. Past it, it is overdue."""
+    return date(year, *REFUND_SOON_FROM) <= today <= refund_by(year)
 
 
 def refund_funds(rules: AidRules | None) -> dict[str, str]:
@@ -1360,19 +1367,24 @@ def refunds_due(
 
 
 def refund_grant_todo(due: RefundDue, year: int, camper_name: str) -> TodoOut:
-    """The registrar's "refund the partner by Oct 30" to-do for a refund due (refunds_due)."""
-    amount, by = dollars(due.amount), refund_by(year)
-    moved = f" If {due.label} still pays for {due.moved_to}, move the line to that session instead."
-    return TodoOut(
-        code=TODO_REFUND_GRANT,
-        message=(
-            f"Refund {due.label} by {by:%b} {by.day}, {year}: {camper_name or 'the camper'} is cancelled or withdrawn "
-            f"from {' and '.join(due.sessions)} in CampMinder, and {due.label} paid {amount} for it. Once it is "
-            "refunded, reverse that line in CampMinder; this clears after the next sync."
-            f"{moved if due.moved_to else ''}"
-        ),
-        amount=money(due.amount),
-    )
+    """The registrar's "refund the partner by Oct 30" to-do for a refund due (refunds_due). A camper who switched
+    sessions still attends, so theirs says to move the line and settle the difference first (owner 2026-12-21).
+    Kindred doesn't work the difference out."""
+    amount, by = dollars(due.amount), f"{refund_by(year):%b} {refund_by(year).day}, {year}"
+    left = " and ".join(due.sessions)
+    if due.moved_to:
+        message = (
+            f"{camper_name or 'The camper'} moved from {left} to {due.moved_to}, and {due.label} paid {amount} for "
+            f"{left}. Move the line to {due.moved_to} in CampMinder and settle any difference with {due.label}. If "
+            f"they won't cover {due.moved_to}, refund it by {by}."
+        )
+    else:
+        message = (
+            f"Refund {due.label} by {by}: {camper_name or 'the camper'} is cancelled or withdrawn from {left} in "
+            f"CampMinder, and {due.label} paid {amount} for it. Once it is refunded, reverse that line in CampMinder; "
+            "this clears after the next sync."
+        )
+    return TodoOut(code=TODO_REFUND_GRANT, message=message, amount=money(due.amount))
 
 
 def _lowered_rounds(priced: PricedRequest, drop: Decimal) -> list[tuple[int, Decimal]] | None:

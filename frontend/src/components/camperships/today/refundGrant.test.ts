@@ -21,6 +21,40 @@ describe("today's refund-the-grant line", () => {
     expect(top.map((l) => l.key)).toEqual(['refund_grant'])
   })
 
+  // Owner 2026-12-21: from Oct 1 the server says the refund is due soon; after Oct 30, overdue.
+  const busy = [
+    line('needs_offer', 1),
+    line('grants', 1),
+    line('waiting_on_family', 1, { overdue: true }),
+    line('holds', 1),
+    line('not_reconciled', 1),
+    line('to_reverse', 1),
+  ]
+  const ranked = (over: Parameters<typeof line>[2]) => {
+    const { top, rest } = rankLines([...busy, line('refund_grant', 1, over)], REGISTRAR_ORDER)
+    return { top: top.map((l) => l.key), rest: rest.map((l) => l.key) }
+  }
+
+  it('keeps its fixed place, under Everything else on a busy day, until it is due soon', () => {
+    expect(ranked({}).rest).toEqual(['to_reverse', 'refund_grant'])
+  })
+
+  it('rises into the top five once due soon, after the overdue lines, and the fifth line gives way', () => {
+    expect(ranked({ due_soon: true })).toEqual({
+      top: ['waiting_on_family', 'refund_grant', 'needs_offer', 'grants', 'holds'],
+      rest: ['not_reconciled', 'to_reverse'],
+    })
+  })
+
+  it('is among the overdue lines once overdue', () => {
+    expect(ranked({ overdue: true }).top.slice(0, 2)).toEqual(['waiting_on_family', 'refund_grant'])
+  })
+
+  it('does not rise with nothing to refund', () => {
+    const { top } = rankLines([line('refund_grant', 0, { due_soon: true })], REGISTRAR_ORDER)
+    expect(top).toEqual([])
+  })
+
   it('is worded with its deadline, and opens Requests', () => {
     expect(LINE_WORDS.refund_grant).toBe('Cancelled: refund by Oct 30')
     expect(openHref('refund_grant', VIEW)).toBe('/aid/requests?year=2027')

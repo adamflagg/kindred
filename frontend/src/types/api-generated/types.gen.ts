@@ -20758,6 +20758,10 @@ export type TodayLineOut = {
    */
   overdue?: boolean
   /**
+   * Due Soon
+   */
+  due_soon?: boolean
+  /**
    * Overdue After Days
    */
   overdue_after_days?: number | null

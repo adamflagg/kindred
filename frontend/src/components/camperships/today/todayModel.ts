@@ -75,7 +75,9 @@ export function rankLines(
     .map((key) => lines.find((l) => l.key === key))
     .filter((l): l is ApiAidTodayLine => l !== undefined)
   const live = ordered.filter((l) => l.items > 0)
-  const ranked = [...live.filter((l) => l.overdue), ...live.filter((l) => !l.overdue)]
+  // Overdue lines rise first, then one due soon (owner 2026-12-21: the refund, from Oct 1), then the fixed order.
+  const urgency = (l: ApiAidTodayLine) => (l.overdue ? 0 : l.due_soon ? 1 : 2)
+  const ranked = live.toSorted((a, b) => urgency(a) - urgency(b))
   const top = ranked.slice(0, TOP_N)
   return { top, rest: ordered.filter((l) => !top.includes(l)) }
 }

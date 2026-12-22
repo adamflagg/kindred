@@ -54,6 +54,7 @@ from api.services.financial_aid_decisions_service import (
     RefundDue,
     Season,
     refund_by,
+    refund_due_soon,
 )
 from api.services.financial_aid_form_intake import FormIntakeLook
 from api.services.financial_aid_grants_register import RegisterRow
@@ -185,6 +186,7 @@ def _line(
     largest_gap: float | None = None,
     listed: bool = False,
     overdue: bool = False,
+    due_soon: bool = False,
     next_up: list[TodayNextUpOut] | None = None,
 ) -> TodayLineOut:
     """A line counting grid rows: families and requests. `listed` lines that are no Requests view name their
@@ -201,6 +203,7 @@ def _line(
         largest_gap=largest_gap,
         request_ids=[row.request_id for row in rows] if listed else [],
         overdue=overdue,
+        due_soon=due_soon,
         overdue_after_days=TODAY_OVERDUE_DAYS.get(key),
         next_up=next_up or [],
     )
@@ -449,8 +452,8 @@ def _lower_award_line(rows: Sequence[GridRowOut], today: date) -> TodayLineOut:
 def _refund_grant_line(rows: Sequence[GridRowOut], year: int, today: date) -> TodayLineOut:
     """Owner ruling 2026-12-21: the requests whose camper cancelled while a full-cost partner's grant is still on them,
     each to be refunded to the partner by Oct 30 of the season (the row's `refund_grant` to-do, which names it).
-    Listed, since it is no Requests view; `amount` is the line's total to refund. Overdue once the deadline has passed.
-    A row clears once the sync reads the partner's line reversed or offset."""
+    Listed, since it is no Requests view; `amount` is the line's total to refund. Due soon from Oct 1, overdue once
+    the deadline has passed. A row clears once the sync reads the partner's line reversed or offset."""
     todos = {row.request_id: todo for row in rows for todo in row.todos or [] if todo.code == TODO_REFUND_GRANT}
     listed = [row for row in rows if row.request_id in todos]
     total = sum((Decimal(str(t.amount)) for t in todos.values() if t.amount is not None), Decimal(0))
@@ -460,6 +463,7 @@ def _refund_grant_line(rows: Sequence[GridRowOut], year: int, today: date) -> To
         amount=money(total),
         listed=True,
         overdue=bool(listed) and today > refund_by(year),
+        due_soon=bool(listed) and refund_due_soon(year, today),
         next_up=_next_up(listed, today, None),
     )
 

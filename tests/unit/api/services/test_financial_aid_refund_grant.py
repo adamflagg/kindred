@@ -21,7 +21,7 @@ import pytest
 
 from api.schemas.financial_aid_decisions import GridRowOut, TodoOut
 from api.schemas.financial_aid_grants import GrantsResponse
-from api.services.financial_aid_decisions_service import TODO_REFUND_GRANT, RefundDue, refunds_due
+from api.services.financial_aid_decisions_service import TODO_REFUND_GRANT, RefundDue, refund_grant_todo, refunds_due
 from api.services.financial_aid_grants_register import RegisterRow
 from api.services.financial_aid_today import CASEWORK_LINES, TodayService, build_today
 from tests.unit.api.services.decisions_fakes import (
@@ -130,12 +130,18 @@ async def test_the_partners_line_on_a_session_the_camper_left_shows_on_the_reque
     row = await _row(_emma(), [left])
     (todo,) = _refund(row)
     assert todo.amount == 1500.0
-    assert "is cancelled or withdrawn from Starter Camp 1 in CampMinder" in todo.message
-    # They may still attend with the partner paying, so the note says what to do then too.
-    assert todo.message.endswith(
-        "this clears after the next sync. If Full-cost program still pays for Session 2, move the line to that "
-        "session instead."
+    # Owner 2026-12-21: they still attend, so staff expect to move the line and settle the difference, or refund it.
+    # The note names no difference: Kindred doesn't work one out.
+    assert todo.message == (
+        f"{row.camper_name} moved from Starter Camp 1 to Session 2, and Full-cost program paid $1,500 for Starter "
+        "Camp 1. Move the line to Session 2 in CampMinder and settle any difference with Full-cost program. If they "
+        f"won't cover Session 2, refund it by Oct 30, {YEAR}."
     )
+
+
+def test_the_moved_note_starts_with_a_capital_when_the_camper_has_no_name() -> None:
+    due = RefundDue("Full-cost program", Decimal(1500), ("Session 2",), moved_to="Session 3")
+    assert refund_grant_todo(due, YEAR, "").message.startswith("The camper moved from Session 2 to Session 3, and ")
 
 
 @pytest.mark.asyncio
@@ -367,12 +373,28 @@ def test_today_lists_the_requests_to_refund_with_the_total_and_names_their_house
     assert line.overdue is False
 
 
-def test_the_refund_line_is_overdue_once_the_seasons_october_30_has_passed() -> None:
+@pytest.mark.parametrize(
+    ("today", "due_soon", "overdue"),
+    [
+        (date(2031, 9, 30), False, False),
+        (date(2031, 10, 1), True, False),
+        (date(2031, 10, 30), True, False),
+        (date(2031, 10, 31), False, True),
+    ],
+)
+def test_the_refund_line_is_due_soon_from_october_1_and_overdue_after_october_30(
+    today: date, due_soon: bool, overdue: bool
+) -> None:
+    """Owner 2026-12-21: due soon lifts the line in the list for its last month without calling it overdue."""
     rows = [_refund_row("reqemma00000001", 1000001, 1500.0, "Emma Johnson")]
-    on_time = _inputs(rows, today=date(2031, 10, 30))
-    late = _inputs(rows, today=date(2031, 10, 31))
-    assert _line(build_today(on_time, casework=True, finance=False).casework, "refund_grant").overdue is False
-    assert _line(build_today(late, casework=True, finance=False).casework, "refund_grant").overdue is True
+    line = _line(build_today(_inputs(rows, today=today), casework=True, finance=False).casework, "refund_grant")
+    assert (line.due_soon, line.overdue) == (due_soon, overdue)
+
+
+@pytest.mark.parametrize("today", [date(2031, 10, 1), date(2031, 10, 31)])
+def test_a_refund_line_with_nothing_to_refund_is_neither(today: date) -> None:
+    line = _line(build_today(_inputs([], today=today), casework=True, finance=False).casework, "refund_grant")
+    assert (line.due_soon, line.overdue) == (False, False)
 
 
 def test_the_refund_line_sits_after_to_reverse_the_other_money_owed_back_on_a_cancellation() -> None:

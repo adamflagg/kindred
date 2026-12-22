@@ -151,6 +151,7 @@ class TodayLineOut(BaseModel):
     overdue: bool = (
         False  # past the line's TODAY_OVERDUE_DAYS threshold (spec 2026-10-10 §5.2); never on a line without one
     )
+    due_soon: bool = False  # refund_grant, from Oct 1 to its Oct 30 deadline: ranked right after the overdue lines
     overdue_after_days: int | None = None  # the line's TODAY_OVERDUE_DAYS threshold; None on a line without one
     next_up: list[TodayNextUpOut] = Field(default_factory=list)  # oldest first, at most NEXT_UP_CAP households
     names: list[str] = Field(

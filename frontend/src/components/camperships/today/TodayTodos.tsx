@@ -440,7 +440,9 @@ export function TodayTodos({
                                   : `Past this line's ${String(limit)}-day threshold, so it moved to the top.`
                               }
                             >
-                              Overdue · {String(line.oldest_days)} days
+                              {line.oldest_days == null
+                                ? 'Overdue'
+                                : `Overdue · ${String(line.oldest_days)} days`}
                             </StatusPill>
                           )}
                         </td>
