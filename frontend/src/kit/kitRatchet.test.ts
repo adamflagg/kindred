@@ -1028,3 +1028,87 @@ describe('countHits handStyledBox', () => {
     expect(count('<p>rounded border p-2</p>')).toBe(0)
   })
 })
+
+describe('hand-styled measures, review of #3638', () => {
+  const button = (source: string) => countHits('handStyledButton', source, 'components/a.tsx')
+  const box = (source: string) => countHits('handStyledBox', source, 'components/a.tsx')
+
+  it("counts a class imported from a module file, never the kit's or the joiner", () => {
+    expect(
+      button("import { FOO } from './styles'\nconst a = <a className={`${FOO} ml-2`} />")
+    ).toBe(1)
+    expect(
+      button(
+        "import { cn } from '../utils/cn'\nimport { KIT_LINK } from '../kit/tokens'\nconst a = <a className={cn(KIT_LINK, 'ml-2')} />"
+      )
+    ).toBe(0)
+  })
+
+  it('counts a look once, inline or pulled into a const', () => {
+    const source = "const F = 'rounded border p-2'\nconst a = <button className={F} />"
+    expect(button(source)).toBe(1)
+    expect(box(source)).toBe(0)
+    expect(box("const F = 'rounded border p-2'\nconst a = <div className={F} />")).toBe(1)
+  })
+
+  it('reads what a condition picks, not the condition', () => {
+    expect(button("<button className={k === 'border' ? KIT_BTN : KIT_BTN2} />")).toBe(0)
+    expect(button("<button className={cn(KIT_BTN, k === 'italic' && 'ml-2')} />")).toBe(0)
+    expect(
+      button(
+        "const on = rows.some((r) => r.s === 'italic')\nconst a = <button className={on ? KIT_BTN : KIT_BTN2} />"
+      )
+    ).toBe(0)
+    expect(button("<button className={on ? KIT_BTN : 'bg-card'} />")).toBe(1)
+    expect(button("<button className={cn(KIT_BTN, on && 'bg-card')} />")).toBe(1)
+  })
+
+  it('resolves a name in its own scope', () => {
+    const b = "function B() { const cls = 'bg-card'; return <div className={cls} /> }"
+    expect(
+      button(`function A() { const cls = KIT_BTN; return <button className={cls} /> }\n${b}`)
+    ).toBe(0)
+    expect(
+      button("const cls = 'bg-card'\nfunction A({ cls }) { return <button className={cls} /> }")
+    ).toBe(0)
+  })
+
+  it('follows mapped arrays, destructuring and default props, by property', () => {
+    const T = "const T = [{ c: 'bg-red-500', plain: 'ml-2' }]\n"
+    expect(button(`${T}const a = T.map((t) => <button className={t.c} />)`)).toBe(1)
+    expect(button(`${T}const a = T.map(({ c }) => <button className={c} />)`)).toBe(1)
+    expect(button(`${T}const a = T.map((t) => <button className={t.plain} />)`)).toBe(0)
+    expect(
+      button("const S = { c: 'bg-red-500' }\nconst { c } = S\nconst a = <button className={c} />")
+    ).toBe(1)
+    expect(button("function B({ c = 'bg-red-500' }) { return <button className={c} /> }")).toBe(1)
+  })
+
+  it('joins the pieces of one class string', () => {
+    expect(box("const F = 'rounded border ' + 'p-2'")).toBe(1)
+    expect(box("const a = <div className={cn('rounded border', cn('p-2'))} />")).toBe(1)
+    expect(box("const F = `rounded border ${cn(on && 'p-2')}`")).toBe(1)
+    expect(box("const F = ['rounded border', 'p-2'].join(' ')")).toBe(1)
+  })
+
+  it('counts every look in a wrapped map', () => {
+    const a = "'rounded border p-2'"
+    const b = "'rounded bg-card p-2'"
+    expect(box(`const M = Object.freeze({ a: ${a}, b: ${b} })`)).toBe(2)
+    expect(box(`const M = new Map([['a', ${a}], ['b', ${b}]])`)).toBe(2)
+  })
+
+  it('counts a painted Headless UI trigger', () => {
+    const tag = '<MenuButton className="bg-card" />'
+    expect(button(`import { MenuButton } from '@headlessui/react'\nconst a = ${tag}`)).toBe(1)
+    expect(button(`import { MenuButton } from '../kit/Menu'\nconst a = ${tag}`)).toBe(0)
+  })
+
+  it('knows every edge and every reset', () => {
+    expect(button('<button className="outline-1" />')).toBe(1)
+    expect(button('<button className="inset-ring-1" />')).toBe(1)
+    expect(button('<button className="drop-shadow-md" />')).toBe(1)
+    expect(button('<button className="focus:outline-none outline-hidden" />')).toBe(0)
+    expect(box('<div className="rounded-t-none border-b-0 p-2" />')).toBe(0)
+  })
+})
