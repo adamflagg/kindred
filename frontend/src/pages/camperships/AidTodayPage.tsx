@@ -274,7 +274,7 @@ function RegistrarBody({ today, view }: { today: ApiAidToday; view: AidView }) {
         head={
           <Heading
             title="Your to-dos"
-            meta={`${String(top.length)} of ${String(waiting)} waiting${overdueWords(overdueCount(top))} · overdue first, then a fixed order`}
+            meta={`${String(top.length)} of ${String(waiting)} waiting${overdueWords(overdueCount(top))} · overdue first,${top.some((l) => l.due_soon) ? ' then due soon,' : ''} then a fixed order`}
           />
         }
         left={

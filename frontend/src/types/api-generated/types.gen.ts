@@ -21215,6 +21215,10 @@ export type TodoOut = {
    * Amount
    */
   amount?: number | null
+  /**
+   * Moved
+   */
+  moved?: boolean
 }
 
 /**

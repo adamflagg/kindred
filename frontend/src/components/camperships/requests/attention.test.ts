@@ -125,6 +125,17 @@ describe('attentionFor (§4.4; D24, D31)', () => {
     })
   })
 
+  // Owner 2026-12-21: a camper who switched sessions still attends, so the line moves with them; the step agrees.
+  it('says to move the line, or refund it, for a camper who switched sessions', () => {
+    const row = gridRow({
+      todos: [{ code: 'refund_grant', message: 'Moved', amount: 1500, moved: true }],
+    })
+    expect(attentionFor(row, 'all', TODAY)?.next).toEqual({
+      kind: 'text',
+      text: 'Move the line in CampMinder, or refund it and reverse it; it clears after the next sync',
+    })
+  })
+
   it('draws nothing for a to-do it does not know (only the cancel-reason one has a pill)', () => {
     const withTodo = gridRow({ todos: [{ code: 'something_new', message: 'Check the new thing' }] })
     expect(attentionFor(withTodo, 'all', TODAY)).toEqual(attentionFor(gridRow({}), 'all', TODAY))

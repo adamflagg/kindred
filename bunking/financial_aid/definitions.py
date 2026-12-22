@@ -919,8 +919,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="today_todos",
         term="To-dos",
         text=(
-            "To-dos: overdue lines first (Needs an offer past 10 days, Waiting on the family past 14), then a fixed "
-            "order. Next up names the oldest households."
+            "To-dos: overdue lines first (Needs an offer past 10 days, Waiting on the family past 14), then "
+            "Cancelled: refund by Oct 30 during October, then a fixed order. Next up names the oldest households."
         ),
         spec="§7.4",
         rulings=("D24",),

@@ -232,6 +232,24 @@ describe('AidTodayPage', () => {
     )
   })
 
+  // Owner 2026-12-21: from Oct 1 the refund line rises above the fixed order, so the heading says so.
+  it('says a due-soon line comes before the fixed order, only while there is one', async () => {
+    granted = ['financial_aid.view', 'financial_aid.casework']
+    const refund = (due_soon: boolean) => ({
+      ...REGISTRAR_TODAY,
+      casework: [...(REGISTRAR_TODAY.casework ?? []), line('refund_grant', 1, { due_soon })],
+    })
+    todayData = refund(true)
+    const { unmount } = renderPage()
+    expect(
+      await screen.findByText(/overdue first, then due soon, then a fixed order$/)
+    ).toBeInTheDocument()
+    unmount()
+    todayData = refund(false)
+    renderPage()
+    expect(await screen.findByText(/overdue first, then a fixed order$/)).toBeInTheDocument()
+  })
+
   it('draws no closing warning without one', async () => {
     granted = ['financial_aid.view', 'financial_aid.casework']
     renderPage()

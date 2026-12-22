@@ -21,6 +21,7 @@ import pytest
 
 from api.schemas.financial_aid_decisions import GridRowOut, TodoOut
 from api.schemas.financial_aid_grants import GrantsResponse
+from api.services.financial_aid_cancellations import EnrollmentState
 from api.services.financial_aid_decisions_service import TODO_REFUND_GRANT, RefundDue, refund_grant_todo, refunds_due
 from api.services.financial_aid_grants_register import RegisterRow
 from api.services.financial_aid_today import CASEWORK_LINES, TodayService, build_today
@@ -51,6 +52,13 @@ def _partner_line(amount: str = "1500", **over: object) -> RegisterRow:
 async def _row(store: FakeDecisionsStore, register: list[RegisterRow]) -> GridRowOut:
     (row,) = (await _service(store, register=register).grid(YEAR)).rows
     return row
+
+
+def _registration(status: int, session: int = 1000101) -> EnrollmentState:
+    """Emma's registration in a session (2 enrolled), as the season reads it."""
+    return EnrollmentState(
+        person_cm_id=1000011, household_cm_id=1000001, session_cm_id=session, status_id=status, changed_on=None
+    )
 
 
 def _refund(row: GridRowOut) -> list[TodoOut]:
@@ -127,7 +135,9 @@ async def test_the_partners_line_on_a_session_the_camper_left_shows_on_the_reque
     """Intake moves a request with its camper, so the paid session can have no request left. The line there is still
     owed back: it shows on the camper's request, naming the session the partner paid for."""
     left = _partner_line("1500", cancelled=True, session_cm_id=STARTER, requests=())
-    row = await _row(_emma(), [left])
+    store = _emma()
+    store.enrollments = [_registration(2)]
+    row = await _row(store, [left])
     (todo,) = _refund(row)
     assert todo.amount == 1500.0
     # Owner 2026-12-21: they still attend, so staff expect to move the line and settle the difference, or refund it.
@@ -135,8 +145,19 @@ async def test_the_partners_line_on_a_session_the_camper_left_shows_on_the_reque
     assert todo.message == (
         f"{row.camper_name} moved from Starter Camp 1 to Session 2, and Full-cost program paid $1,500 for Starter "
         "Camp 1. Move the line to Session 2 in CampMinder and settle any difference with Full-cost program. If they "
-        f"won't cover Session 2, refund it by Oct 30, {YEAR}."
+        f"won't cover Session 2, refund it by Oct 30, {YEAR}, then reverse the line."
     )
+    assert todo.moved is True
+
+
+@pytest.mark.asyncio
+async def test_a_camper_not_enrolled_in_the_requests_session_has_not_moved_to_it() -> None:
+    """Applied or waitlisted there, CampMinder shows no enrollment: they attend nothing, so the whole grant goes back."""
+    left = _partner_line("1500", cancelled=True, session_cm_id=STARTER, requests=())
+    (todo,) = _refund(await _row(_emma(), [left]))
+    assert todo.message.startswith("Refund Full-cost program by Oct 30")
+    assert "is cancelled or withdrawn from Starter Camp 1 in CampMinder" in todo.message
+    assert todo.moved is False
 
 
 def test_the_moved_note_starts_with_a_capital_when_the_camper_has_no_name() -> None:
@@ -148,6 +169,7 @@ def test_the_moved_note_starts_with_a_capital_when_the_camper_has_no_name() -> N
 async def test_a_request_the_family_withdrew_is_not_a_move_to_its_session() -> None:
     store = FakeDecisionsStore()
     seed_request(store, EMMA, status="withdrawn")
+    store.enrollments = [_registration(2)]
     left = _partner_line("1500", cancelled=True, session_cm_id=STARTER, requests=())
     (todo,) = _refund(await _row(store, [left]))
     assert todo.message.endswith("this clears after the next sync.")

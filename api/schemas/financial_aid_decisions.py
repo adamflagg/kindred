@@ -242,6 +242,7 @@ class TodoOut(BaseModel):
     code: str
     message: str
     amount: float | None = None  # the to-do's own figure: what to lower the posted award by; None when it has none
+    moved: bool = False  # refund_grant: the camper switched sessions and still attends, so the line moves with them
 
 
 # The Requests views a row belongs to (spec §6.2; D21: the server decides queue membership). Today's

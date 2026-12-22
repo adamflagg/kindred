@@ -50,6 +50,7 @@ from api.constants.collections import (
     AID_REQUEST_ADDITIONS,
     AID_REQUESTS,
 )
+from api.constants.filters import ACTIVE_ENROLLED_STATUS_ID
 from api.schemas.financial_aid_decisions import (
     AcceptedIn,
     AidOnNoRequestOut,
@@ -1296,6 +1297,7 @@ def refunds_due(
     register: Iterable[RegisterRow],
     funds: Mapping[str, str],
     cancelled: Collection[str] = (),
+    enrolled: Collection[tuple[int, int]] = (),
 ) -> dict[str, RefundDue]:
     """Each request that owes a full-cost partner a refund, and how much (owner ruling 2026-12-21), from 2027.
 
@@ -1307,8 +1309,9 @@ def refunds_due(
     session, else (a line with no session, or whose request intake moved with the camper to another session) any of
     their summer requests; a live one before a withdrawn one, then one in `cancelled`. A line the other way (a refund
     CampMinder posts as its own line) comes off whatever the camper still owes that fund, so the to-do clears after the
-    sync that reads it, or that reads the line reversed. A dollar or less left raises nothing, as the lowering's
-    tolerance."""
+    sync that reads it, or that reads the line reversed. The camper moved to their request's session only when they are
+    enrolled there (`enrolled`: camper, session); applied or waitlisted, they attend nothing. A dollar or less left
+    raises nothing, as the lowering's tolerance."""
     if year < FIRST_AWARD_TYPE_SEASON or not funds:
         return {}
     by_person: dict[int, list[RequestRecord]] = defaultdict(list)
@@ -1354,7 +1357,8 @@ def refunds_due(
             paid = sessions.get(sid or on.session_cm_id)
             name = paid.name if paid is not None else f"Session {sid}"
             here = sessions[on.session_cm_id].name
-            moved = sid not in (0, on.session_cm_id) and on.status in _LIVE and on.id not in cancelled
+            attends = on.status in _LIVE and on.id not in cancelled and (person, on.session_cm_id) in enrolled
+            moved = attends and sid not in (0, on.session_cm_id)
             moved_to = here if moved else ""
             due = out.get(on.id)
             if due is None:
@@ -1376,7 +1380,7 @@ def refund_grant_todo(due: RefundDue, year: int, camper_name: str) -> TodoOut:
         message = (
             f"{camper_name or 'The camper'} moved from {left} to {due.moved_to}, and {due.label} paid {amount} for "
             f"{left}. Move the line to {due.moved_to} in CampMinder and settle any difference with {due.label}. If "
-            f"they won't cover {due.moved_to}, refund it by {by}."
+            f"they won't cover {due.moved_to}, refund it by {by}, then reverse the line."
         )
     else:
         message = (
@@ -1384,7 +1388,7 @@ def refund_grant_todo(due: RefundDue, year: int, camper_name: str) -> TodoOut:
             f"CampMinder, and {due.label} paid {amount} for it. Once it is refunded, reverse that line in CampMinder; "
             "this clears after the next sync."
         )
-    return TodoOut(code=TODO_REFUND_GRANT, message=message, amount=money(due.amount))
+    return TodoOut(code=TODO_REFUND_GRANT, message=message, amount=money(due.amount), moved=bool(due.moved_to))
 
 
 def _lowered_rounds(priced: PricedRequest, drop: Decimal) -> list[tuple[int, Decimal]] | None:
@@ -2582,7 +2586,15 @@ class FinancialAidDecisionsService:
             cancellations=cancellations,
             cancelled_in_campminder=frozenset(rid for rid, c in cancellations.items() if c.by == "campminder"),
             to_reverse=to_reverse,
-            refunds=refunds_due(year, side.requests, session_map, register, refund_funds(document), cancellations),
+            refunds=refunds_due(
+                year,
+                side.requests,
+                session_map,
+                register,
+                refund_funds(document),
+                cancellations,
+                {(e.person_cm_id, e.session_cm_id) for e in enrollments if e.status_id == ACTIVE_ENROLLED_STATUS_ID},
+            ),
             inputs=items,
             live_tiers=live_tiers,
             cost_only=cost_only,

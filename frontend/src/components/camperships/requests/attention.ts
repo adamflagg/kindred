@@ -169,6 +169,10 @@ export const TODO_REFUND_GRANT = 'refund_grant'
 const REFUND_THEN_REVERSE = say(
   'Refund it, then reverse the line in CampMinder; it clears after the next sync'
 )
+/** A camper who switched sessions still attends, so the partner's line moves with them (owner 2026-12-21). */
+const MOVE_OR_REFUND = say(
+  'Move the line in CampMinder, or refund it and reverse it; it clears after the next sync'
+)
 
 const STEP_BY_CODE: Readonly<Record<string, NextStep | null>> = {
   household_income_conflict: ENTER_INCOME,
@@ -338,7 +342,7 @@ export function attentionItems(
         `Refund ${formatMoney(refund.amount)}`,
         refund.message,
         null,
-        REFUND_THEN_REVERSE,
+        refund.moved ? MOVE_OR_REFUND : REFUND_THEN_REVERSE,
         'Refund the grant'
       )
     )
