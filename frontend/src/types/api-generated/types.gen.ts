@@ -12517,7 +12517,8 @@ export type OverrideRow = {
 /**
  * OverviewPair
  *
- * One of this year's sessions that is linked to last year's other than one to one (a split or a merge).
+ * One of this year's sessions that is linked to last year's other than one to one: a split, a merge, or last
+ * year's embedded sessions added to it.
  */
 export type OverviewPair = {
   /**
@@ -12532,6 +12533,18 @@ export type OverviewPair = {
    * Last year's campers in the sessions this row compares with, each counted once; None on the parts of a split that do not carry its comparison
    */
   prior: number | null
+  /**
+   * Prior Parts
+   *
+   * The breakdown of `prior` when it adds up several of last year's sessions (a merge's, an embedded session added in), in Today's words and order; None when it is one session's alone
+   */
+  prior_parts?: Array<TodayPriorPart> | null
+  /**
+   * Folded Session Cm Ids
+   *
+   * Last year's embedded sessions added into `prior`: they are not a row of their own on the page
+   */
+  folded_session_cm_ids?: Array<number>
   /**
    * Compared Enrolled
    *
@@ -12567,7 +12580,7 @@ export type OverviewPairsResponse = {
   /**
    * Pairs
    *
-   * Only the sessions a split or a merge links; the rest compare one to one
+   * Only the sessions a split, a merge or an added embedded session links; the rest compare one to one
    */
   pairs: Array<OverviewPair>
   /**

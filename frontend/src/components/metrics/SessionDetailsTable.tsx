@@ -3,6 +3,7 @@ import type { SessionBreakdown } from '../../types/metrics'
 import type { SessionLineageMap } from '../../utils/sessionLineage'
 import { sessionName } from '../../utils/sessionName'
 import { Chip } from '../../kit/Chip'
+import { FoldedFigure } from './FoldedFigure'
 import {
   buildSessionDetailRows,
   sessionDetailTotals,
@@ -211,7 +212,15 @@ export function SessionDetailsTable({
                 </td>
                 {comparing && (
                   <>
-                    <td className={LOOK.tdNum}>{formatCount(row.priorEnrolled)}</td>
+                    <td className={LOOK.tdNum}>
+                      <FoldedFigure
+                        parts={row.priorParts}
+                        year={currentYear}
+                        priorYear={compareYear ?? currentYear - 1}
+                      >
+                        {formatCount(row.priorEnrolled)}
+                      </FoldedFigure>
+                    </td>
                     <td className={`${LOOK.tdDelta} ${deltaClass(row.delta)}`}>
                       {row.delta !== null
                         ? formatSignedCount(row.delta)

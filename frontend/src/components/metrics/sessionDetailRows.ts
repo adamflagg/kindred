@@ -1,4 +1,4 @@
-import type { ApiOverviewPair } from '../../types/api-types'
+import type { ApiOverviewPair, ApiTodayPriorPart } from '../../types/api-types'
 import type { SessionBreakdown } from '../../types/metrics'
 import { formatCount } from '../../utils/numberFormat'
 import { sameSessionIn } from '../../utils/sessionLineage'
@@ -30,6 +30,8 @@ export interface SessionDetailRow {
   compared: number | null
   /** A part of a split whose campers another row compares ("counted with …"): its own Enrolled stays out of the compared total. */
   partOfLead: boolean
+  /** Last year's figure added up from several sessions (a merge, an embedded session added in), in Today's order. */
+  priorParts: readonly ApiTodayPriorPart[] | null
 }
 
 /** A picked session's campers in each season, each counted once: the figures the page's cards compare. */
@@ -74,16 +76,22 @@ function pairSplit(
  * (`pairs`, from the server: each camper once, which a sum of session counts cannot give). A merge row compares with
  * its campers last year, once each. A split reads on one row in Today's words and its other parts say "counted with" it.
  * A split with a part that is not in view is left as the page pairs it, and so is every session the server did not list.
+ * A row that last year's embedded sessions are added to carries their campers too, with Today's breakdown; the
+ * sessions added are returned so the page drops their own "not offered" rows.
  */
 function applyServerPairs(
   rows: SessionDetailRow[],
   ids: readonly number[],
   pairs: readonly ApiOverviewPair[]
-): void {
+): Set<number> {
   const rowOf = new Map(ids.map((id, i) => [id, rows[i]]))
+  const added = new Set<number>()
   for (const pair of pairs) {
     const row = rowOf.get(pair.session_cm_id)
     if (!row || pair.prior == null) continue
+    // Last year's embedded sessions added to this row are not a row of their own
+    for (const id of pair.folded_session_cm_ids ?? []) added.add(id)
+    row.priorParts = pair.prior_parts ?? null
     if (pair.split_with == null) {
       row.priorEnrolled = pair.prior
       row.delta = row.enrolled != null ? row.enrolled - pair.prior : null
@@ -110,6 +118,7 @@ function applyServerPairs(
       part.partOfLead = true
     }
   }
+  return added
 }
 
 /**
@@ -168,16 +177,19 @@ export function buildSessionDetailRows(
       together: null,
       compared: null,
       partOfLead: false,
+      priorParts: null,
     }
   })
 
   if (!comparing) return rows
-  if (!picked && serverPairs?.length)
-    applyServerPairs(
-      rows,
-      current.map((c) => c.session_cm_id),
-      serverPairs
-    )
+  const addedIn =
+    !picked && serverPairs?.length
+      ? applyServerPairs(
+          rows,
+          current.map((c) => c.session_cm_id),
+          serverPairs
+        )
+      : new Set<number>()
   // One row alone compares together too when it is a merge, or TLI's routes rolled into one line
   const merged = rows.length === 1 && (currentRows.length > 1 || priorRows.length > 1)
   const lead = split ? rows[split.lead ?? -1] : merged ? rows[0] : undefined
@@ -202,6 +214,7 @@ export function buildSessionDetailRows(
     return rows
   }
   for (const p of retired) {
+    if (addedIn.has(p.session_cm_id)) continue
     rows.push({
       key: `retired-${p.session_cm_id}-${p.session_name}`,
       cmId: null,
@@ -216,6 +229,7 @@ export function buildSessionDetailRows(
       together: null,
       compared: null,
       partOfLead: false,
+      priorParts: null,
     })
   }
   return rows

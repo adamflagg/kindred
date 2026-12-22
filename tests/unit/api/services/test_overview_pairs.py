@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from api.services.overview_pairs_service import overview_pairs
-from tests.unit.api.conftest import wire_session_lineages
+from tests.unit.api.conftest import create_mock_session, wire_session_lineages
 from tests.unit.api.services.test_today_service import (
     MERGE_2026,
     MERGE_2027,
@@ -163,3 +163,74 @@ class TestLeftAlone:
     async def test_no_registration_dates_means_no_pairing(self) -> None:
         result = await _pairs(reg_dates={})
         assert (result.pairs, result.prior_basis) == ([], None)
+
+
+# 2026's Session 2 holds two embedded sessions within its dates (one inside, one sharing its end) and Session 3 one.
+# Nothing in 2027 matches them, so Today adds each into the session whose dates contain it.
+FOLD_2026 = {
+    **SPLIT_2026,
+    9200022: create_mock_session(
+        9200022, "Session 2a", year=2026, session_type="embedded", start_date="2026-06-28", end_date="2026-07-11"
+    ),
+    9200033: create_mock_session(
+        9200033, "Session 3a", year=2026, session_type="embedded", start_date="2026-07-19", end_date="2026-08-01"
+    ),
+}
+# Camper 1000001 is in Session 2 and its embedded 2a; Today adds the figures, so that camper counts in both
+FOLD_HELD_2026 = (*SPLIT_HELD_2026, (1000001, 9200022), (1000003, 9200022), (1000004, 9200033))
+
+
+class TestFold:
+    @pytest.mark.asyncio
+    async def test_a_row_carries_last_years_embedded_sessions_as_today_does(self) -> None:
+        today = _by_name(await _fill(prior=FOLD_2026, held_prior=FOLD_HELD_2026))
+        pairs = _by_id(await _pairs(prior=FOLD_2026, held_prior=FOLD_HELD_2026))
+        for name in ("Session 2", "Session 3 North"):
+            row, pair = today[name], pairs[today[name].session_cm_id]
+            assert (pair.prior, pair.prior_parts) == (row.prior, row.prior_parts)
+        assert today["Session 2"].prior == 4  # two in Session 2, two in 2a (one of them the same camper)
+        assert pairs[9200002].folded_session_cm_ids == [9200022]
+        assert pairs[9200031].folded_session_cm_ids == [9200033]
+
+    @pytest.mark.asyncio
+    async def test_the_figures_are_the_same_once_the_season_is_over(self) -> None:
+        result = await _pairs(prior=FOLD_2026, held_prior=FOLD_HELD_2026, today=OVER)
+        row = _by_id(result)[9200002]
+        assert (row.prior, [(p.name, p.prior, p.folded) for p in row.prior_parts or []]) == (
+            4,
+            [("Session 2", 2, False), ("Session 2a", 2, True)],
+        )
+
+    @pytest.mark.asyncio
+    async def test_a_session_with_nothing_folded_is_not_listed(self) -> None:
+        assert _by_id(await _pairs()).get(9200002) is None
+
+    @pytest.mark.asyncio
+    async def test_a_session_this_year_matches_is_not_folded(self) -> None:
+        """2026's 2a is the lineage of a 2027 session, so it is that session's own match, not an add."""
+        current = {
+            **SPLIT_2027,
+            9200022: create_mock_session(
+                9200022,
+                "Session 2a",
+                year=2027,
+                session_type="embedded",
+                start_date="2027-06-27",
+                end_date="2027-07-10",
+            ),
+        }
+        pairs = _by_id(await _pairs(prior=FOLD_2026, current=current, held_prior=FOLD_HELD_2026))
+        assert pairs[9200031].folded_session_cm_ids == [9200033]
+        assert 9200002 not in pairs
+
+    @pytest.mark.asyncio
+    async def test_a_merge_says_who_was_in_both(self) -> None:
+        today = _by_name(await _merge())["Session 6"]
+        pair = _by_id(
+            await _pairs(
+                prior=MERGE_2026, current=MERGE_2027, rows=MERGE_ROWS, held_prior=MERGE_BOTH, held_current=MERGE_BACK
+            )
+        )[9200053]
+        assert pair.prior_parts == today.prior_parts
+        assert pair.prior_parts is not None
+        assert sum(p.prior for p in pair.prior_parts) == pair.prior  # the repeats line takes the three off

@@ -1,5 +1,5 @@
 import type { SessionBreakdown } from '../types/metrics'
-import type { ApiOverviewPair } from '../types/api-types'
+import type { ApiOverviewPair, ApiTodayPriorPart } from '../types/api-types'
 import { buildSessionDetailRows } from '../components/metrics/sessionDetailRows'
 import { transformSessionData, type ChartDataPoint } from './metricsTransforms'
 import { pairSessions, type PairingSeasons } from './sessionPairing'
@@ -13,6 +13,14 @@ import type { SessionDateLookup, SessionTypeLookup } from './sessionUtils'
  * `matchKey="pairKey"`. Several prior teen rows sum into one compare item; a prior session with
  * no pair keeps its own key and shows as GONE. Order is the chart order of each year.
  */
+/** A compare item: a chart point, with last year's breakdown when sessions were added to its figure. */
+export interface ComparePoint {
+  name: string
+  value: number
+  priorParts?: readonly ApiTodayPriorPart[]
+  [key: string]: unknown
+}
+
 export function buildSessionComparisonData(
   currentRows: readonly SessionBreakdown[] | undefined,
   priorRows: readonly SessionBreakdown[] | undefined,
@@ -20,7 +28,7 @@ export function buildSessionComparisonData(
   sessionDateLookup: SessionDateLookup,
   sessionTypeLookup?: SessionTypeLookup,
   serverPairs?: readonly ApiOverviewPair[]
-): { primaryData: ChartDataPoint[]; compareData: ChartDataPoint[] } {
+): { primaryData: ChartDataPoint[]; compareData: ComparePoint[] } {
   const current = rollUpTliSessions(currentRows ?? [])
   const prior = rollUpTliSessions(priorRows ?? [])
   const { pairs, retired } = pairSessions(current, prior, seasons)
@@ -60,7 +68,7 @@ export function buildSessionComparisonData(
 
   // One compare item per pair, at the place of its first prior row in the prior year's order.
   const priorPoints = transformSessionData(prior, sessionDateLookup, sessionTypeLookup)
-  const compareByKey = new Map<string, ChartDataPoint>()
+  const compareByKey = new Map<string, ComparePoint>()
   const priorRowOf = rowOfPoint(prior, new Set())
   for (const point of priorPoints) {
     const row = priorRowOf(point)
@@ -100,7 +108,12 @@ export function buildSessionComparisonData(
         compareByKey.delete(key)
       } else if (row.priorEnrolled != null && (row.together || compareByKey.has(key))) {
         const existing = compareByKey.get(key)
-        compareByKey.set(key, { ...(existing ?? point), pairKey: key, value: row.priorEnrolled })
+        compareByKey.set(key, {
+          ...(existing ?? point),
+          pairKey: key,
+          value: row.priorEnrolled,
+          ...(row.priorParts ? { priorParts: row.priorParts } : {}),
+        })
       }
     })
   }
