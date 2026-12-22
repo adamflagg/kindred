@@ -21,6 +21,9 @@ export const DURATION_LABELS: Record<DurationCategory, string> = {
   '4-week+': '4 Week+',
 }
 
+/** Between "At Camp" and the length under it: "At Camp · 3 Week" (the button, the title line, the print header). */
+const LENGTH_SEP = ' · '
+
 export const TEEN_TYPE_LABELS: Record<'scit' | 'tli', string> = {
   scit: 'SCIT',
   tli: 'TLI',
@@ -66,7 +69,11 @@ export function scopeWords(s: ScopeInputs): ScopeWords {
     return { label: s.selectedSession.name, left: 'other sessions not counted' }
   if (s.selectedTeenType)
     return { label: TEEN_TYPE_LABELS[s.selectedTeenType], left: 'other sessions not counted' }
-  if (s.selectedDuration) return { label: DURATION_LABELS[s.selectedDuration], left: LENGTH_LEFT }
+  if (s.selectedDuration)
+    return {
+      label: `${VIEW_MODE_LABELS.sessions}${LENGTH_SEP}${DURATION_LABELS[s.selectedDuration]}`,
+      left: LENGTH_LEFT,
+    }
   return { label: VIEW_MODE_LABELS[s.viewMode], left: VIEW_MODE_LEFT[s.viewMode] }
 }
 
@@ -125,7 +132,7 @@ export function scopeLine(pathname: string, year: number, scope: ScopeWords): Sc
       left:
         scope.label === 'All Summer'
           ? `follows all of ${last}'s summer campers`
-          : `follows ${last}'s ${scope.label} campers`,
+          : `follows ${last}'s ${scope.label.replace(LENGTH_SEP, ' ')} campers`,
       unit: `any summer program in ${String(year)} counts as returning`,
     }
   }

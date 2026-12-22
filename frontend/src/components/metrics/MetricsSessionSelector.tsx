@@ -5,7 +5,8 @@
  * - All Summer, then each preset as a pickable heading with its sessions under it, one option per
  *   row (pick 2B): At Camp › camp sessions, Quests › quest sessions, Teens › SCIT / TLI.
  * - The headings are the kit Picker's heading level with a session count (board 5, option i).
- * - By Duration stays a plain, unpickable label: the contrast that shows the headings are choices.
+ * - Under At Camp, "By session" and "By length" are plain, unpickable labels: the contrast that shows the headings are
+ *   choices. A length is camp sessions only, so it lives there (owner, 2026-12-22); the URL is still ?duration=.
  * - About ten rows tall (board 7), in Analytics' own button.
  * - On a page that reads unfiltered data it shows disabled and says so (pick 4B).
  * - A length counts camp sessions only (every page), so a length only teen programs run is not listed.
@@ -103,7 +104,22 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
       value: s.cm_id.toString(),
       label: s.name,
       level: 'indent' as const,
+      group: 'By session',
     })),
+    // A length is camp sessions only, so it sits under At Camp: listed only while a live camp session is in it, the
+    // selected length being the one exception. (A selected retired session does not keep its length: the session row
+    // itself stays listed.) "By session" and "By length" are plain labels, not choices.
+    ...[...durationGroups.entries()]
+      .filter(
+        ([category, group]) =>
+          category === selectedDuration || liveOnly(group).some((s) => !isTeenProgram(s))
+      )
+      .map(([category]) => ({
+        value: `${DURATION_PREFIX}${category}`,
+        label: DURATION_LABELS[category],
+        level: 'indent' as const,
+        group: 'By length',
+      })),
     { value: ALL_QUESTS_VALUE, label: 'Quests', level: 'heading', count: liveQuest.length },
     ...liveQuest.map((s) => ({
       value: s.cm_id.toString(),
@@ -126,18 +142,6 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
           })),
         ]
       : []),
-    // A duration is listed only while a live session is in it; the selected duration is the one exception.
-    // (A selected retired session does not keep its duration: the session row itself stays listed.)
-    ...[...durationGroups.entries()]
-      .filter(
-        ([category, group]) =>
-          category === selectedDuration || liveOnly(group).some((s) => !isTeenProgram(s))
-      )
-      .map(([category]) => ({
-        value: `${DURATION_PREFIX}${category}`,
-        label: DURATION_LABELS[category],
-        group: 'By Duration',
-      })),
   ]
 
   return (

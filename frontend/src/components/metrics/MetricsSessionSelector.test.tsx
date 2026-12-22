@@ -113,12 +113,27 @@ describe('MetricsSessionSelector — presets as headings (2B, 5i)', () => {
       'All Summer',
       '✓At Camp1',
       'Session 1',
+      '1 Week',
       'Quests0',
       'Teens2',
       'SCIT',
       'TLI',
-      '1 Week',
     ])
+  })
+
+  it('puts the lengths under At Camp, after its sessions, each part under a plain label', async () => {
+    await open()
+    const labels = screen.getAllByText(/^By (session|length)$/)
+    expect(labels.map((l) => l.textContent)).toEqual(['By session', 'By length'])
+    for (const label of labels) expect(label).toHaveAttribute('role', 'presentation')
+    expect(screen.queryByRole('option', { name: /^By / })).not.toBeInTheDocument()
+    expect(screen.queryByText('By Duration')).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: '1 Week' }).style.paddingLeft).toBe('34px')
+    // the first label heads At Camp's sessions, the second its lengths
+    const order = [...screen.getByRole('listbox').children].map((c) => c.textContent)
+    expect(order.indexOf('By session')).toBeLessThan(order.indexOf('Session 1'))
+    expect(order.indexOf('Session 1')).toBeLessThan(order.indexOf('By length'))
+    expect(order.indexOf('By length')).toBeLessThan(order.findIndex((t) => t?.startsWith('Quests')))
   })
 
   it('draws the presets as bold headings and their sessions indented', async () => {
@@ -128,12 +143,6 @@ describe('MetricsSessionSelector — presets as headings (2B, 5i)', () => {
     }
     expect(screen.getByRole('option', { name: 'Session 1' }).style.paddingLeft).toBe('34px')
     expect(screen.getByRole('option', { name: 'SCIT' }).style.paddingLeft).toBe('34px')
-  })
-
-  it('keeps By Duration as a plain, unpickable label', async () => {
-    await open()
-    expect(screen.getByText('By Duration')).toHaveAttribute('role', 'presentation')
-    expect(screen.queryByRole('option', { name: /By Duration/ })).not.toBeInTheDocument()
   })
 
   it('opens about ten rows tall', async () => {
@@ -206,7 +215,7 @@ describe('MetricsSessionSelector — presets as headings (2B, 5i)', () => {
       [{ selectedTeenType: 'scit' as const }, 'SCIT'],
       [{ selectedTeenType: 'tli' as const }, 'TLI'],
       [{ viewMode: 'teens' as const, selectedTeenType: null }, 'Teens'],
-      [{ selectedDuration: '2-week' as const }, '2 Week'],
+      [{ selectedDuration: '2-week' as const }, 'At Camp · 2 Week'],
     ])('reads %o as "%s"', (over, label) => {
       mockUseMetricsSession.mockReturnValue({ ...baseMockContext, ...over })
       render(<MetricsSessionSelector />)
