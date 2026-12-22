@@ -431,6 +431,42 @@ class TestAllGenderInTheirSession:
         assert (two.participant_goal, two.goal_missing) == (None, None)
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("missing", "goal", "named"),
+        [
+            ((), 16, None),
+            ((9100022,), None, ["AG 2 (5-6)"]),
+            ((9100002,), None, ["Session 2"]),
+            ((9100002, 9100021, 9100022), None, None),
+        ],
+        ids=["all set", "a cabin's missing", "the session's own missing", "none set"],
+    )
+    async def test_todays_goal_is_forecasts(
+        self, missing: tuple[int, ...], goal: int | None, named: list[str] | None
+    ) -> None:
+        """Owner, 2026-12-22: Today's goal counts the all-gender cabins' too, so % of goal is one figure."""
+        world = whole_summer(goals={k: v for k, v in ALL_GOALS.items() if k not in missing})
+        today = {r.session_name: (r.enrolled, r.goal, r.goal_missing) for r in (await world.today()).rows}
+        forecast = {
+            r.session_name: (r.enrolled, r.participant_goal, r.goal_missing) for r in top_rows(await world.forecast())
+        }
+        assert today == forecast
+        assert today["Session 2"] == (9, goal, named)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(("retired", "missing"), [(True, None), (False, ["AG 2 (3-4)"])])
+    async def test_a_cabin_campminder_no_longer_returns_waits_for_no_goal(
+        self, retired: bool, missing: list[str] | None
+    ) -> None:
+        world = whole_summer(goals=ALL_GOALS)
+        world.current.update(season(2027, (9100023, "AG 2 (3-4)", "ag", "06-20", "07-03", 9100002)))
+        world.current[9100023].retired_at = "2026-12-01 00:00:00.000Z" if retired else ""
+        today = next(r for r in (await world.today()).rows if r.session_name == "Session 2")
+        forecast = row(await world.forecast(), "Session 2")
+        assert today.goal == forecast.participant_goal == (None if missing else 16)
+        assert today.goal_missing == forecast.goal_missing == missing
+
+    @pytest.mark.asyncio
     async def test_the_totals_count_every_goal_and_price_once(self) -> None:
         result = await whole_summer(goals=ALL_GOALS, prices=PRICES).forecast()
         for total in (result.section_totals["camp"], result.grand_total):

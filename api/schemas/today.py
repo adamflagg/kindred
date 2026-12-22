@@ -65,7 +65,15 @@ class TodaySessionRow(BaseModel):
     enrolled: int = Field(description="Enrolled camper-sessions, all-gender cabins included")
     waitlisted: int
     beds: int | None = Field(description="Bunk-plan beds or Manage's places; None when none are set")
-    goal: int | None = Field(description="The budget config's participant goal; None when not set yet")
+    goal: int | None = Field(
+        description=(
+            "The budget config's participant goal, a session's all-gender cabins' added; None when any of them has none"
+        )
+    )
+    goal_missing: list[str] | None = Field(
+        None,
+        description="When a session or its all-gender cabins have goals only in part: the ones with none (`goal` is None)",
+    )
     prior: int | None = Field(
         description=(
             "Last year's enrolled camper-sessions in the matched session, plus the unmatched embedded sessions "

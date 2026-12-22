@@ -81,7 +81,7 @@
     "kit/ReportTable.tsx": 1,
     "pages/metrics/registration/CancellationAnalysis.tsx": 1,
     "pages/metrics/registration/Day1Page.tsx": 1,
-    "pages/metrics/registration/ForecastPage.tsx": 2,
+    "pages/metrics/registration/forecastParts.tsx": 1,
     "pages/metrics/registration/SessionAvailability.tsx": 3,
     "pages/metrics/registration/WaitlistAnalysis.tsx": 1,
     "pages/metrics/retention/StaffCabinAnalysisPage.tsx": 1,

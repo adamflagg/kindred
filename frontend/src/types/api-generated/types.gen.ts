@@ -21650,9 +21650,15 @@ export type TodaySessionRow = {
   /**
    * Goal
    *
-   * The budget config's participant goal; None when not set yet
+   * The budget config's participant goal, a session's all-gender cabins' added; None when any of them has none
    */
   goal: number | null
+  /**
+   * Goal Missing
+   *
+   * When a session or its all-gender cabins have goals only in part: the ones with none (`goal` is None)
+   */
+  goal_missing?: Array<string> | null
   /**
    * Prior
    *

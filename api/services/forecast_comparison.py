@@ -41,6 +41,7 @@ from api.services.season_pairing import (
     split_partners,
     with_ag,
 )
+from api.services.session_goals import goal_with_cabins
 from api.utils.retired import is_retired
 from api.utils.session_metrics import SESSION_LENGTH_ORDER, SUMMER_TEEN_TYPES, get_session_length_category
 
@@ -193,8 +194,7 @@ def _with_cabins(own: SessionForecast, cabins: Sequence[SessionForecast]) -> Ses
         return own
     parts = [own, *cabins]
     enrolled = sum(p.enrolled for p in parts)
-    goal = _total(p.participant_goal for p in parts)
-    missing = [p.session_name for p in parts if p.participant_goal is None]
+    goal, missing = goal_with_cabins((p.session_name, p.participant_goal) for p in parts)
     budget = _total(p.budget_revenue for p in parts)
     actual = _total(p.actual_revenue for p in parts)
     return own.model_copy(
@@ -204,7 +204,7 @@ def _with_cabins(own: SessionForecast, cabins: Sequence[SessionForecast]) -> Ses
             "enrolled_boys": _sum_known(p.enrolled_boys for p in parts),
             "enrolled_girls": _sum_known(p.enrolled_girls for p in parts),
             "participant_goal": goal,
-            "goal_missing": missing if 0 < len(missing) < len(parts) else None,
+            "goal_missing": missing,
             "pct_of_goal": round(enrolled / goal * 100, 1) if goal else None,
             "participants_vs_budget": None if goal is None else enrolled - goal,
             "budget_revenue": budget,
@@ -417,7 +417,9 @@ def length_table(
     then, older = _earlier_by_length(prior), _earlier_by_length(two_year)
 
     def beds_now(sids: Iterable[int]) -> int | None:
-        total: int | None = _total(_beds(s, sessions, beds, lambda c: own_rows[c].enrolled) for s in sids)
+        total: int | None = _total(
+            _beds(s, sessions, beds, lambda c: own_rows[c].enrolled if c in own_rows else 0) for s in sids
+        )
         return total
 
     def beds_then(sids: Iterable[int]) -> int | None:

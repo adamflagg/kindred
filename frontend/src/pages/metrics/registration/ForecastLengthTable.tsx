@@ -1,0 +1,412 @@
+/**
+ * Forecast by program length (owner, 2026-12-22): every camp session counts under its own length, whatever its lineage,
+ * beside every session of that length in the two seasons before. A length last year ran none of has no gain or loss, so
+ * its sessions' own comparisons are said there instead. Its total is the session table's.
+ */
+import { Fragment, type ReactNode } from 'react'
+import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
+import { csvFilename } from '../../../components/metrics/exportFilename'
+import { useTableSort } from '../../../hooks/useTableSort'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+import type {
+  ForecastLengthRow,
+  ForecastLengthSession,
+  ForecastOwnComparison,
+  ForecastResponse,
+} from '../../../types/forecast'
+import { formatCount } from '../../../utils/numberFormat'
+import { sessionName } from '../../../utils/sessionName'
+import type { SortValue } from '../../../utils/tableSort'
+import {
+  NO_FIGURE,
+  deltaColor,
+  fmt,
+  fmtPct,
+  fmtSigned,
+  lengthWords,
+  pctColor,
+  vsPriorLabel,
+} from './forecastFormat'
+import {
+  Figure,
+  ForecastFrame,
+  ForecastHeading,
+  ForecastNotes,
+  ForecastSortHead,
+  PendingChange,
+  PriorityMark,
+  Term,
+  type ForecastRead,
+} from './forecastParts'
+import { PRIOR_FIELDS } from './forecastRows'
+
+const LOOK = TABLE_LOOK.forecast
+const MUTED = 'text-muted-foreground'
+/** A row is as tall as its list of sessions; its figures stay on the first line. */
+const TOP = 'align-top whitespace-nowrap'
+
+type LengthField =
+  | 'length'
+  | 'enrolled'
+  | 'prior'
+  | 'vsPrior'
+  | 'twoYear'
+  | 'goal'
+  | 'pctGoal'
+  | 'beds'
+  | 'priorBeds'
+
+const short = (name: string) => sessionName(name, undefined, 'short')
+const share = (campers: number | null | undefined, beds: number | null | undefined) =>
+  campers == null || !beds ? null : Math.round((campers / beds) * 100)
+
+function sortValue(row: ForecastLengthRow, field: LengthField, at: number): SortValue {
+  switch (field) {
+    case 'length':
+      return at
+    case 'enrolled':
+      return row.sessions.length ? row.enrolled : null
+    case 'prior':
+      return row.prior_year_count ?? null
+    case 'vsPrior':
+      return row.participants_vs_prior_year ?? null
+    case 'twoYear':
+      return row.two_year_prior_count ?? null
+    case 'goal':
+      return row.participant_goal ?? null
+    case 'pctGoal':
+      return row.pct_of_goal ?? null
+    case 'beds':
+      return share(row.enrolled, row.beds)
+    case 'priorBeds':
+      return share(row.prior_year_count, row.prior_beds)
+  }
+}
+
+function Beds({
+  campers,
+  beds,
+}: {
+  campers: number | null | undefined
+  beds: number | null | undefined
+}) {
+  const filled = share(campers, beds)
+  if (filled === null) return NO_FIGURE
+  return (
+    <>
+      {String(filled)}%{' '}
+      <span className={`${MUTED} text-xs font-normal`}>of {formatCount(beds)}</span>
+    </>
+  )
+}
+
+/** A session's own comparison: "30 vs 50 in 2026's Session 4, −20 · it was 50% full". */
+function OwnComparison({
+  own,
+  named,
+  read,
+}: {
+  own: ForecastOwnComparison
+  /** Several sessions share the length, so each says its name. */
+  named: boolean
+  read: ForecastRead
+}) {
+  const name = short(own.session_name)
+  const priorYear = String(read.year - 1)
+  if (own.prior_year_count == null) {
+    return own.split_with ? (
+      <>
+        {name} is counted with {own.split_with.map(short).join(', ')}
+      </>
+    ) : (
+      <>
+        {name} has no match in {priorYear}
+      </>
+    )
+  }
+  const change = own.enrolled - own.prior_year_count
+  const filled = share(own.prior_year_count, own.prior_beds)
+  return (
+    <>
+      {named && `${name} `}
+      {formatCount(own.enrolled)}
+      {own.split_with && ` with ${own.split_with.map(short).join(' and ')}`} vs{' '}
+      {formatCount(own.prior_year_count)} in {priorYear}&apos;s{' '}
+      {own.prior_sessions.map(short).join(' and ')},{' '}
+      {read.deltaPending ? (
+        <PendingChange />
+      ) : (
+        <span className={`font-medium ${deltaColor(change)}`}>{fmtSigned(change)}</span>
+      )}
+      {filled !== null && <span className={MUTED}> · it was {String(filled)}% full</span>}
+    </>
+  )
+}
+
+/** The sessions each season counts in this length, the season on screen first. */
+function Counted({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) {
+  const line = (back: number, sessions: readonly ForecastLengthSession[], always: boolean) =>
+    sessions.length || always ? (
+      <div className={back ? MUTED : ''}>
+        <span className={`${MUTED} tabular-nums`}>{String(read.year - back)}</span>{' '}
+        {sessions.length
+          ? sessions.map((s, i) => (
+              <Fragment key={`${s.name}-${String(i)}`}>
+                {i > 0 && ' · '}
+                <span className="whitespace-nowrap">
+                  {short(s.name)} <Figure>{formatCount(s.count)}</Figure>
+                </span>
+              </Fragment>
+            ))
+          : `no ${row.length ?? ''} program`}
+      </div>
+    ) : null
+  const own = read.showPrior ? (row.by_session ?? []) : []
+  return (
+    <>
+      {line(0, row.sessions, true)}
+      {read.showPrior && line(1, row.prior_sessions, true)}
+      {read.showPrior && line(2, row.two_year_sessions, false)}
+      {own.map((o, i) => (
+        <div key={o.session_name}>
+          {i === 0 && 'By session: '}
+          <OwnComparison own={o} named={own.length > 1} read={read} />
+        </div>
+      ))}
+    </>
+  )
+}
+
+function LengthRow({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) {
+  const total = row.length === null
+  const num = `${LOOK.tdNum} ${TOP}`
+  const strong = `${LOOK.tdStrong} ${TOP}`
+  const ran = total || row.sessions.length > 0
+  const change = row.participants_vs_prior_year
+  const oneSided = !total && (row.prior_year_count == null) !== !ran
+  return (
+    <tr className={total ? LOOK.totalRow : LOOK.row}>
+      <td className={`${LOOK.td} align-top ${total ? '' : 'font-medium'}`}>
+        {lengthWords(row.length)}
+      </td>
+      <td className="px-3 py-2 align-top text-xs leading-5">
+        {!total && <Counted row={row} read={read} />}
+      </td>
+      <td className={strong}>{ran ? formatCount(row.enrolled) : NO_FIGURE}</td>
+      {read.showPrior && (
+        <>
+          <td className={num}>{fmt(row.prior_year_count)}</td>
+          <td className={`${num} ${change == null ? MUTED : deltaColor(change)}`}>
+            {oneSided ? (
+              'no match'
+            ) : read.deltaPending && change != null ? (
+              <PendingChange />
+            ) : (
+              fmtSigned(change)
+            )}
+          </td>
+          <td className={num}>{fmt(row.two_year_prior_count)}</td>
+        </>
+      )}
+      <td className={num}>{fmt(row.participant_goal)}</td>
+      <td className={`${strong} ${pctColor(row.pct_of_goal)}`}>{fmtPct(row.pct_of_goal)}</td>
+      <td className={num}>
+        <Beds campers={row.enrolled} beds={row.beds} />
+      </td>
+      {read.showPrior && (
+        <td className={num}>
+          <Beds campers={row.prior_year_count} beds={row.prior_beds} />
+        </td>
+      )}
+    </tr>
+  )
+}
+
+/** "−14, −107 and −104" */
+function listed(items: readonly string[]): string {
+  return items.length > 1
+    ? `${items.slice(0, -1).join(', ')} and ${items.at(-1) ?? ''}`
+    : items.join('')
+}
+
+/** How the lines make the total's change, when a line with no match is part of it and so shows none of its own. */
+function totalNote(
+  rows: readonly ForecastLengthRow[],
+  total: ForecastLengthRow,
+  year: number
+): ReactNode {
+  if (total.participants_vs_prior_year == null) return null
+  const gains = rows.filter((r) => !r.prior_sessions.length && r.enrolled > 0)
+  const losses = rows.filter((r) => !r.sessions.length && (r.prior_year_count ?? 0) > 0)
+  if (!gains.length && !losses.length) return null
+  const parts = [
+    listed(
+      rows.flatMap((r) =>
+        r.participants_vs_prior_year == null ? [] : [fmtSigned(r.participants_vs_prior_year)]
+      )
+    ),
+    ...gains.map((r) => `plus ${lengthWords(r.length)}' ${formatCount(r.enrolled)} with no match`),
+    ...losses.map(
+      (r) =>
+        `less ${lengthWords(r.length)}' ${formatCount(r.prior_year_count)} that ${String(year)} doesn't run`
+    ),
+  ].filter(Boolean)
+  return (
+    <>
+      <Term>At Camp</Term>: {parts.join(', ')}, make {fmtSigned(total.participants_vs_prior_year)}.
+    </>
+  )
+}
+
+const CSV_LIST = (sessions: readonly ForecastLengthSession[]) =>
+  sessions.map((s) => `${short(s.name)} ${String(s.count)}`).join('; ')
+
+export function ForecastLengthTable({
+  lengths,
+  read,
+  heading,
+  hasCabins,
+  pastWeek,
+}: {
+  lengths: NonNullable<ForecastResponse['lengths']>
+  read: ForecastRead
+  heading: string
+  /** Some session here has all-gender cabins, so the note says where they count. */
+  hasCabins: boolean
+  /** A week of this season is picked: goals and beds are today's all the same. */
+  pastWeek: boolean
+}) {
+  const { year, showPrior, deltaPending } = read
+  const sort = useTableSort<LengthField>('length')
+  const at = new Map(lengths.rows.map((row, i) => [row, i]))
+  const rows = sort.apply(lengths.rows, (row, field) =>
+    (deltaPending && field === 'vsPrior') || (!showPrior && PRIOR_FIELDS.has(field))
+      ? null
+      : sortValue(row, field, at.get(row) ?? 0)
+  )
+  const { total } = lengths
+  const mark = read.priorityDay ? <PriorityMark /> : undefined
+  const head = (label: string, field: LengthField, suffix?: ReactNode) => (
+    <ForecastSortHead label={label} field={field} sort={sort} suffix={suffix} />
+  )
+
+  const made = showPrior && !deltaPending ? totalNote(lengths.rows, total, year) : null
+  const bedsShown = [...rows, total].some(
+    (r) => r.beds != null || (showPrior && r.prior_beds != null)
+  )
+  const goalsShown = rows.some((r) => r.participant_goal != null)
+  const plans = [...(goalsShown ? ['Goals'] : []), ...(bedsShown ? ['beds'] : [])].join(' and ')
+  const notes = [
+    ...(made ? [{ key: 'total', text: made }] : []),
+    ...(hasCabins
+      ? [
+          {
+            key: 'cabins',
+            text: (
+              <>
+                <Term>All-gender cabins</Term> count in their session&apos;s length.
+              </>
+            ),
+          },
+        ]
+      : []),
+    ...(bedsShown
+      ? [
+          {
+            key: 'beds',
+            text: (
+              <>
+                <Term>Beds</Term>: cabins that one session uses after another count once for each.
+              </>
+            ),
+          },
+        ]
+      : []),
+    ...(pastWeek && plans
+      ? [
+          {
+            key: 'past',
+            text: `${plans.charAt(0).toUpperCase()}${plans.slice(1)} are the plan as it stands now, not that week's.`,
+          },
+        ]
+      : []),
+  ]
+
+  const csvHeaders = [
+    'Length',
+    `${String(year)} sessions`,
+    ...(showPrior ? [`${String(year - 1)} sessions`, `${String(year - 2)} sessions`] : []),
+    'Enrolled',
+    ...(showPrior ? ['Prior Yr', vsPriorLabel(read.priorBasis), '2yr Prior'] : []),
+    'Goal',
+    '% Goal',
+    'Beds',
+    '% of beds',
+    ...(showPrior ? ['Prior Yr beds', 'Prior Yr % of beds'] : []),
+  ]
+  const csvRows = [...rows, total].map((r) => [
+    lengthWords(r.length),
+    CSV_LIST(r.sessions),
+    ...(showPrior ? [CSV_LIST(r.prior_sessions), CSV_LIST(r.two_year_sessions)] : []),
+    r.length === null || r.sessions.length ? r.enrolled : null,
+    ...(showPrior
+      ? [
+          r.prior_year_count,
+          deltaPending ? null : r.participants_vs_prior_year,
+          r.two_year_prior_count,
+        ]
+      : []),
+    r.participant_goal,
+    r.pct_of_goal,
+    r.beds,
+    share(r.enrolled, r.beds),
+    ...(showPrior ? [r.prior_beds, share(r.prior_year_count, r.prior_beds)] : []),
+  ])
+
+  return (
+    <div>
+      <ForecastHeading
+        right={
+          <TableExportButtons
+            filename={csvFilename(year, 'Forecast by program length')}
+            headers={csvHeaders}
+            rows={csvRows}
+          />
+        }
+      >
+        {heading}
+      </ForecastHeading>
+      <ForecastFrame>
+        <thead>
+          <tr className={LOOK.headRow}>
+            <ForecastSortHead label="Length" field="length" sort={sort} align="left" />
+            <th className={`${LOOK.thSort} text-left`}>
+              <span className="font-medium">Sessions counted</span>
+            </th>
+            {head('Enrolled', 'enrolled')}
+            {showPrior && (
+              <>
+                {head('Prior Yr', 'prior', mark)}
+                {head(vsPriorLabel(read.priorBasis), 'vsPrior')}
+                {head('2yr Prior', 'twoYear', mark)}
+              </>
+            )}
+            {head('Goal', 'goal')}
+            {head('% Goal', 'pctGoal')}
+            {head('Beds filled', 'beds')}
+            {showPrior && head('Prior Yr beds', 'priorBeds')}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <LengthRow key={row.length ?? 'total'} row={row} read={read} />
+          ))}
+        </tbody>
+        <tfoot>
+          <LengthRow row={total} read={read} />
+        </tfoot>
+      </ForecastFrame>
+      <ForecastNotes testId="forecast-length-notes" notes={notes} />
+    </div>
+  )
+}

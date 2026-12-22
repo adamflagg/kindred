@@ -29,13 +29,15 @@ import {
 } from '../../../kit/reportStyles'
 import { formatCount } from '../../../utils/numberFormat'
 import type { ApiTodaySessions } from '../../../types/api-types'
-import { Change, FoldedFigure } from './todayParts'
+import { FoldedFigure } from '../../../components/metrics/FoldedFigure'
+import { foldedLine } from '../../../components/metrics/foldedLine'
+import { Change } from './todayParts'
 import {
   basisWords,
   priorBasisOf,
   fillGroups,
   fillTotal,
-  foldedLine,
+  goalGap,
   openPlaces,
   scopeRows,
   type FillBasis,
@@ -107,7 +109,9 @@ export function SessionFillHead({
         {unit} · counted in camper-sessions
         {notes.sessions !== undefined && <DefRef n={notes.sessions} />}
         {plan && !bedsKnown && ` · ${noBeds}`}
-        {!plan && !goalsKnown && ' · goal not set yet'}
+        {!plan &&
+          !goalsKnown &&
+          ` · ${data.rows.length === 1 && data.rows[0] ? goalGap(data.rows[0]) : 'goal not set yet'}`}
       </span>
       <span className="ml-auto flex flex-none items-center gap-3">
         <span data-app-chrome className="flex items-center gap-1.5">
@@ -172,8 +176,7 @@ export function SessionFillTable({
   // A row whose basis can't be read says why across the basis columns, with no hover needed.
   const basisGap = (r: FillRow): string | null => {
     if (showBeds && r.beds == null) return 'no beds or places set'
-    if (showGoal && r.goal == null)
-      return r.goalPerSession ? 'goal is set per session' : 'goal not set yet'
+    if (showGoal && r.goal == null) return r.goalGap
     return null
   }
 
@@ -189,7 +192,7 @@ export function SessionFillTable({
       {prior != null && !pending && (
         <span className="text-muted-foreground font-normal">
           {' · '}
-          <FoldedFigure parts={priorParts} priorYear={data.prior_year}>
+          <FoldedFigure parts={priorParts} year={data.year} priorYear={data.prior_year}>
             {formatCount(prior)}
           </FoldedFigure>
         </span>

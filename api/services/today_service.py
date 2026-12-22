@@ -3,8 +3,9 @@
 Session fill lists this year's sessions in session order (ruling 1, B) and nothing else (ruling #14: a
 session last year ran that this year does not is not drawn). Each row's beds, cabin groups and waitlist
 come from the Availability page's own read (``SessionAvailabilityService``), its goal from the budget
-config (Forecast's), and its comparison from its own match last year (ruling #15), read at the same
-registration day all year (decision 7; PM-8 A: Today never switches to finals, ``same_day_point``):
+config with its all-gender cabins' added, as Forecast adds them (``session_goals.py``), and its
+comparison from its own match last year (ruling #15), read at the same registration day all year
+(decision 7; PM-8 A: Today never switches to finals, ``same_day_point``):
 
 - the figure is ``prior_figure_for_session``, the one rule Today and Forecast share (``season_pairing.py``: the
   session's lineage match, plus last year's embedded sessions with no match that it contains). With one session
@@ -32,7 +33,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
-from api.schemas.session_availability import SessionAvailabilityResponse
+from api.schemas.session_availability import SessionAvailability, SessionAvailabilityResponse
 from api.schemas.today import (
     RecentSignupLine,
     RecentSignupsResponse,
@@ -52,6 +53,7 @@ from api.services.reconstruction import (
 from api.services.same_point import registration_anchor, same_day_point
 from api.services.season_pairing import (
     Split,
+    ag_children,
     as_int,
     compare_length,
     count_campers_once,
@@ -69,6 +71,7 @@ from api.services.season_pairing import (
     with_ag,
 )
 from api.services.session_availability_service import SessionAvailabilityService
+from api.services.session_goals import goal_with_cabins, never_ran
 from api.services.session_lineage_loader import load_session_lineages, load_session_pick
 from api.utils.retired import is_retired
 from api.utils.session_metrics import (
@@ -158,9 +161,9 @@ def _sum_beds(*beds: int | None) -> int | None:
     return sum(known) if known else None
 
 
-def _goal(goals: Mapping[Any, Mapping[str, Any]], key: Any) -> int | None:
+def _set_goal(goals: Mapping[Any, Mapping[str, Any]], key: Any) -> int | None:
     value = (goals.get(key) or {}).get("participant_goal")
-    return int(value) if value else None
+    return None if value is None or value == "" else int(value)
 
 
 def build_session_fill_rows(
@@ -207,6 +210,17 @@ def build_session_fill_rows(
         parent = as_int(getattr(current_sessions.get(ag.session_cm_id), "parent_id", None))
         if parent is not None:
             ag_by_parent.setdefault(parent, []).append(ag)
+
+    held_by_cabin = {a.session_cm_id: a.enrolled + a.waitlisted for a in availability.ag_sessions}
+
+    def goal_of(row: SessionAvailability) -> dict[str, Any]:
+        cabins = [
+            (str(cabin.name), _set_goal(goals, sid))
+            for sid in ag_children(current_sessions, row.session_cm_id)
+            if not never_ran(cabin := current_sessions[sid], _set_goal(goals, sid), held_by_cabin.get(sid, 0))
+        ]
+        goal, missing = goal_with_cabins([(row.session_name, _set_goal(goals, row.session_cm_id)), *cabins])
+        return {"goal": goal or None, "goal_missing": missing}
 
     rows: list[tuple[_Orderable, TodaySessionRow]] = []
     for s in availability.sessions:
@@ -267,7 +281,7 @@ def build_session_fill_rows(
                     enrolled=sum(p.enrolled for p in parts),
                     waitlisted=sum(p.waitlisted for p in parts),
                     beds=_sum_beds(*(p.beds for p in parts)),
-                    goal=_goal(goals, s.session_cm_id),
+                    **goal_of(s),
                     **prior_of(prior_ids),
                     merged=len(prior_ids) > 1,
                     **split_fields(s.session_cm_id),
@@ -294,7 +308,7 @@ def build_session_fill_rows(
                     enrolled=teen.enrolled,
                     waitlisted=teen.waitlisted,
                     beds=teen.capacity,
-                    goal=_goal(goals, teen_config_key(teen.session_type)),
+                    goal=_set_goal(goals, teen_config_key(teen.session_type)) or None,
                     prior=prior,
                     parts=[
                         TodaySessionPart(

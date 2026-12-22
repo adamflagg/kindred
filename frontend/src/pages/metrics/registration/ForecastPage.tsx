@@ -1,5 +1,10 @@
-import { useState, useMemo, useEffect, type ReactNode } from 'react'
-import { formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
+/**
+ * Analytics › Registration › Forecast: enrollment against the budget goals and the two seasons before, by session as
+ * Today compares them, and At Camp by program length below (owner, 2026-12-22). A picked week reads both tables on that
+ * day. With a length picked the page compares that length alone, as Today does, so the second table goes.
+ */
+import { Fragment, useState, useMemo, useEffect } from 'react'
+import { formatCount, formatPercent } from '../../../utils/numberFormat'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useForecast } from '../../../hooks/useForecast'
@@ -10,313 +15,39 @@ import {
   buildSessionTypeLookup,
   sortSessionDataByCampThenQuest,
 } from '../../../utils/sessionUtils'
-import {
-  isMainOrEmbedded,
-  isAgSession,
-  isQuestSession,
-  isTeenProgram,
-} from '../../../utils/sessionTypePredicates'
-import { sessionName } from '../../../utils/sessionName'
+import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
 import { buildForecastSections } from '../../../utils/forecastUtils'
 import { resolveWeekOffset } from '../../../utils/resolveWeekOffset'
-import type { SessionForecast } from '../../../types/forecast'
-import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
-import { formatDollarsLocale, formatSignedDollarsLocale } from '../../../kit/moneyFormats'
+import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import {
-  PRIORITY_DAY_NOTE,
   PRIORITY_DAY_NOTES,
-  PRIORITY_DAY_PENDING,
-  PRIORITY_DAY_PENDING_CLASS,
   isPriorityDayOffset,
   readsThroughNextDay,
 } from '../../../utils/priorityDay'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
-import { deltaInk } from '../../../utils/deltaTokens'
 import { useTableSort } from '../../../hooks/useTableSort'
-import { TableSortHeader } from '../../../kit/TableSortHeader'
-import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
-import type { SortValue } from '../../../utils/tableSort'
 import { LoadingBlock, StateLine } from '../../../kit/States'
-
-type ForecastField =
-  | 'name'
-  | 'goal'
-  | 'enrolled'
-  | 'waitlisted'
-  | 'pctGoal'
-  | 'vsBudget'
-  | 'prior'
-  | 'vsPrior'
-  | 'twoYear'
-  | 'budgetRev'
-  | 'actualRev'
-  | 'revDelta'
-  | 'revPct'
-
-const LOOK = TABLE_LOOK.forecast
-
-/** The columns that compare with prior years: gone when the season has no comparison (MG-8). */
-const PRIOR_FIELDS: ReadonlySet<ForecastField> = new Set(['prior', 'vsPrior', 'twoYear'])
-
-interface ForecastSort {
-  direction: (field: ForecastField) => 'ascending' | 'descending' | null
-  toggle: (field: ForecastField) => void
-}
-
-function forecastSortValue(s: SessionForecast, field: ForecastField): SortValue {
-  switch (field) {
-    case 'name':
-      return sessionName(s.session_name, undefined, 'short')
-    case 'goal':
-      return s.participant_goal
-    case 'enrolled':
-      return s.enrolled
-    case 'waitlisted':
-      return s.waitlisted
-    case 'pctGoal':
-      return s.pct_of_goal
-    case 'vsBudget':
-      return s.participants_vs_budget
-    case 'prior':
-      return s.prior_year_count
-    case 'vsPrior':
-      return s.participants_vs_prior_year
-    case 'twoYear':
-      return s.two_year_prior_count
-    case 'budgetRev':
-      return s.budget_revenue
-    case 'actualRev':
-      return s.actual_revenue
-    case 'revDelta':
-      return s.revenue_delta
-    case 'revPct':
-      return s.revenue_pct
-  }
-}
-
-function pctColor(pct: number | null): string {
-  if (pct === null) return ''
-  if (pct >= 90) return 'text-emerald-600 dark:text-emerald-400'
-  if (pct >= 70) return 'text-amber-600 dark:text-amber-400'
-  return 'text-red-600 dark:text-red-400'
-}
-
-function fmt(value: number | null, suffix = ''): string {
-  if (value === null) return '---'
-  return `${formatCount(value)}${suffix}`
-}
-
-function deltaColor(value: number | null): string {
-  return deltaInk(value ?? 0, 'up-good')
-}
-
-function fmtSigned(value: number | null): string {
-  if (value === null) return '---'
-  return formatSignedCount(value)
-}
-
-function fmtPct(value: number | null): string {
-  if (value === null) return '---'
-  return formatPercent(value)
-}
-
-function ForecastTableHeader({
-  priorBasis,
-  priorityDay,
-  sort,
-}: {
-  priorBasis: 'same_point' | 'final' | 'unavailable'
-  /** The prior columns are read through the next day: a priority, early or open date (decision 45). */
-  priorityDay: boolean
-  sort: ForecastSort
-}) {
-  const mark = priorityDay ? <DefRef n={1} title={PRIORITY_DAY_NOTE} /> : null
-  const h = (
-    label: string,
-    field: ForecastField,
-    align: 'left' | 'right' = 'right',
-    hide = false,
-    suffix?: ReactNode
-  ) => (
-    <TableSortHeader
-      bare
-      label={label}
-      labelSuffix={suffix}
-      align={align}
-      direction={sort.direction(field)}
-      onSort={() => sort.toggle(field)}
-      className={`${hide ? 'hidden lg:table-cell' : ''} ${LOOK.thSort} text-${align}`}
-    />
-  )
-  return (
-    <thead>
-      <tr className={LOOK.headRow}>
-        {h('Session', 'name', 'left')}
-        {h('Goal', 'goal')}
-        {h('Enrolled', 'enrolled')}
-        <th className={LOOK.th}>B / G</th>
-        {h('WL', 'waitlisted')}
-        {h('% Goal', 'pctGoal')}
-        {h('vs Budget', 'vsBudget')}
-        {priorBasis !== 'unavailable' && (
-          <>
-            {h('Prior Yr', 'prior', 'right', false, mark)}
-            {h(priorBasis === 'same_point' ? 'vs same point' : 'vs final', 'vsPrior')}
-            {h('2yr Prior', 'twoYear', 'right', false, mark)}
-          </>
-        )}
-        {h('Budget Rev', 'budgetRev', 'right', true)}
-        {h('Actual Rev', 'actualRev', 'right', true)}
-        {h('Delta $', 'revDelta', 'right', true)}
-        {h('Rev%', 'revPct', 'right', true)}
-      </tr>
-    </thead>
-  )
-}
-
-function SessionRow({
-  session,
-  isTotal,
-  deltaPending = false,
-  showPrior = true,
-}: {
-  session: SessionForecast
-  isTotal?: boolean
-  /** MG-8: false when the season's dates can't be used: the prior columns have no comparison to show. */
-  showPrior?: boolean
-  /** On the priority date itself the same-point delta reads "updates tomorrow" (ruling 9). */
-  deltaPending?: boolean
-}) {
-  const rowClass = isTotal ? LOOK.totalRow : LOOK.row
-
-  return (
-    <tr className={rowClass}>
-      <td className={LOOK.td}>{sessionName(session.session_name, undefined, 'short')}</td>
-      <td className={LOOK.tdNum}>{fmt(session.participant_goal)}</td>
-      <td className={LOOK.tdStrong}>{formatCount(session.enrolled)}</td>
-      <td className={LOOK.tdNowrap}>
-        {session.enrolled_boys !== null && session.enrolled_girls !== null ? (
-          <>
-            <span className="text-blue-800 dark:text-blue-300">
-              {formatCount(session.enrolled_boys)}
-            </span>
-            <span className="text-muted-foreground"> / </span>
-            <span className="text-pink-800 dark:text-pink-300">
-              {formatCount(session.enrolled_girls)}
-            </span>
-          </>
-        ) : (
-          <span className="text-muted-foreground">--</span>
-        )}
-      </td>
-      <td className={LOOK.tdNum}>{fmt(session.waitlisted)}</td>
-      <td className={`${LOOK.tdStrong} ${pctColor(session.pct_of_goal)}`}>
-        {fmtPct(session.pct_of_goal)}
-      </td>
-      <td className={`${LOOK.tdNum} ${deltaColor(session.participants_vs_budget)}`}>
-        {fmtSigned(session.participants_vs_budget)}
-      </td>
-      {showPrior && (
-        <>
-          <td className={LOOK.tdNum}>{fmt(session.prior_year_count)}</td>
-          <td className={`${LOOK.tdNum} ${deltaColor(session.participants_vs_prior_year)}`}>
-            {deltaPending && session.participants_vs_prior_year !== null ? (
-              <span className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</span>
-            ) : (
-              fmtSigned(session.participants_vs_prior_year)
-            )}
-          </td>
-          <td className={LOOK.tdNum}>{fmt(session.two_year_prior_count)}</td>
-        </>
-      )}
-      <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
-        {formatDollarsLocale(session.budget_revenue)}
-      </td>
-      <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
-        {formatDollarsLocale(session.actual_revenue)}
-      </td>
-      <td className={`hidden ${LOOK.tdNum} lg:table-cell ${deltaColor(session.revenue_delta)}`}>
-        {formatSignedDollarsLocale(session.revenue_delta)}
-      </td>
-      <td className={`hidden ${LOOK.tdNum} lg:table-cell ${pctColor(session.revenue_pct)}`}>
-        {fmtPct(session.revenue_pct)}
-      </td>
-    </tr>
-  )
-}
-
-function forecastCsvHeaders(
-  priorBasis: 'same_point' | 'final' | 'unavailable',
-  withSection: boolean
-): string[] {
-  return [
-    ...(withSection ? ['Section'] : []),
-    'Session',
-    'Goal',
-    'Enrolled',
-    'Boys',
-    'Girls',
-    'Waitlisted',
-    '% Goal',
-    'vs Budget',
-    ...(priorBasis === 'unavailable'
-      ? []
-      : ['Prior Yr', priorBasis === 'same_point' ? 'vs same point' : 'vs final', '2yr Prior']),
-    'Budget Rev',
-    'Actual Rev',
-    'Delta $',
-    'Rev %',
-  ]
-}
-
-/** Every section's rows in the order on screen, each section's Total after it, the grand total last. */
-function forecastCsvRows(
-  sections: ReadonlyArray<{ label: string; sessions: SessionForecast[]; total: SessionForecast }>,
-  withSection: boolean,
-  withGrandTotal: boolean,
-  grandTotal: SessionForecast,
-  deltaPending: boolean,
-  showPrior: boolean
-): Array<Array<string | number | null>> {
-  const line = (section: string, name: string, s: SessionForecast) => [
-    ...(withSection ? [section] : []),
-    name,
-    s.participant_goal,
-    s.enrolled,
-    s.enrolled_boys,
-    s.enrolled_girls,
-    s.waitlisted,
-    s.pct_of_goal,
-    s.participants_vs_budget,
-    ...(showPrior
-      ? [
-          s.prior_year_count,
-          deltaPending ? null : s.participants_vs_prior_year,
-          s.two_year_prior_count,
-        ]
-      : []),
-    s.budget_revenue,
-    s.actual_revenue,
-    s.revenue_delta,
-    s.revenue_pct,
-  ]
-  const out: Array<Array<string | number | null>> = []
-  for (const section of sections) {
-    for (const s of section.sessions) {
-      out.push(line(section.label, sessionName(s.session_name, undefined, 'short'), s))
-    }
-    if (section.sessions.length >= 2) out.push(line(section.label, 'Total', section.total))
-  }
-  if (withGrandTotal) out.push(line('', 'Grand total', grandTotal))
-  return out
-}
+import { pctColor } from './forecastFormat'
+import {
+  PRIOR_FIELDS,
+  forecastCsvHeaders,
+  forecastCsvRows,
+  forecastSortValue,
+  type ForecastField,
+  type SectionInView,
+} from './forecastRows'
+import { ForecastFrame, ForecastHeading, type ForecastRead } from './forecastParts'
+import { ForecastLengthTable } from './ForecastLengthTable'
+import { ForecastSessionNotes } from './ForecastSessionNotes'
+import { ForecastSessionTable, SessionRow } from './ForecastSessionTable'
 
 export default function ForecastPage() {
   const { currentYear, availableYears } = useCurrentYear()
   const {
     selectedSessionCmId,
+    selectedDuration,
     sessionTypesParam,
     sessions: metricsSessions,
     durationParam,
@@ -345,9 +76,11 @@ export default function ForecastPage() {
     }
   }, [weekOptions, todayWeek]) // eslint-disable-line react-hooks/exhaustive-deps -- dayOffset excluded to avoid feedback loop
 
+  // A length is camp sessions only, as on Today: a teen program's length changes apart from camp's
+  const byLength = Boolean(selectedDuration)
   const { data, isLoading, error, refetch, isPlaceholderData } = useForecast(currentYear, {
     sessionCmId: selectedSessionCmId,
-    sessionTypes: sessionTypesParam,
+    sessionTypes: byLength ? AT_CAMP_TYPES.join(',') : sessionTypesParam,
     dayOffset,
     duration: durationParam,
   })
@@ -361,16 +94,6 @@ export default function ForecastPage() {
     () => (data ? sortSessionDataByCampThenQuest(data.sessions, dateLookup, typeLookup) : []),
     [data, dateLookup, typeLookup]
   )
-
-  // Split into camp table: main/embedded first (by date), then AG at bottom (by date)
-  const campSessions = useMemo(() => {
-    const mainEmbedded = allSessions.filter(isMainOrEmbedded)
-    const ag = allSessions.filter(isAgSession)
-    return [...mainEmbedded, ...ag]
-  }, [allSessions])
-  const questSessions = useMemo(() => allSessions.filter(isQuestSession), [allSessions])
-
-  const teenSessions = useMemo(() => (data ? data.sessions.filter(isTeenProgram) : []), [data])
 
   if (isLoading) {
     return <LoadingBlock variant="pageMuted">Loading forecast data...</LoadingBlock>
@@ -398,25 +121,37 @@ export default function ForecastPage() {
   // Ruling 9: only the priority date itself waits a day for this year's data.
   const deltaPending = data.prior_basis === 'same_point' && isPriorityDayOffset(thisYearOffset)
 
-  const sections = buildForecastSections(
-    campSessions,
-    questSessions,
-    teenSessions,
-    data.section_priors
-  ).map((section) => ({
-    ...section,
-    // A pending vs-prior cell reads "updates tomorrow" and is blank in the CSV, so it sorts as a blank.
-    // MG-8: a sort left on a prior column that is no longer shown leaves the rows in order.
-    sessions: sort.apply(section.sessions, (row, field) =>
-      (deltaPending && field === 'vsPrior') || (!showPrior && PRIOR_FIELDS.has(field))
-        ? null
-        : forecastSortValue(row, field)
-    ),
-  }))
+  const read: ForecastRead = {
+    year: currentYear,
+    priorBasis: data.prior_basis,
+    showPrior,
+    deltaPending,
+    priorityDay:
+      data.prior_basis === 'same_point' &&
+      readsThroughNextDay(thisYearOffset, data.prior_day_offset),
+  }
+
+  const sections: SectionInView[] = buildForecastSections(allSessions, data).map((section) => {
+    const outside = showPrior ? section.outside : []
+    // One session picked needs no total, so nothing to add up to
+    const lines = section.groups.length + (selectedSessionCmId === null ? outside.length : 0)
+    const withTotal = lines >= 2 || byLength
+    return {
+      ...section,
+      outside: withTotal ? outside : [],
+      withTotal,
+      // A cabin stays under its session. A pending vs-prior cell reads "updates tomorrow" and is blank in the CSV, so
+      // it sorts as a blank. MG-8: a sort left on a prior column that is no longer shown leaves the rows in order.
+      groups: sort.apply(section.groups, ({ session }, field) =>
+        (deltaPending && field === 'vsPrior') || (!showPrior && PRIOR_FIELDS.has(field))
+          ? null
+          : forecastSortValue(session, field)
+      ),
+    }
+  })
   const showSectionHeadings = sections.length >= 2
   const showGrandTotal = sections.length >= 2 && selectedSessionCmId === null
-  const priorityDay =
-    data.prior_basis === 'same_point' && readsThroughNextDay(thisYearOffset, data.prior_day_offset)
+  const lengths = data.lengths ?? null
 
   return (
     <Busy busy={isPlaceholderData} what={String(currentYear)}>
@@ -441,14 +176,13 @@ export default function ForecastPage() {
               <TableExportButtons
                 filename={csvFilename(currentYear, 'Enrollment Forecast')}
                 headers={forecastCsvHeaders(data.prior_basis, showSectionHeadings)}
-                rows={forecastCsvRows(
-                  sections,
-                  showSectionHeadings,
-                  showGrandTotal,
-                  grand_total,
+                rows={forecastCsvRows(sections, {
+                  year: currentYear,
+                  withSection: showSectionHeadings,
+                  grandTotal: showGrandTotal ? grand_total : null,
                   deltaPending,
-                  showPrior
-                )}
+                  showPrior,
+                })}
               />
               <div data-app-chrome>
                 <SnapshotDateSelector
@@ -468,66 +202,50 @@ export default function ForecastPage() {
 
         {/* Section tables */}
         <div className="space-y-6" data-tour="reg-forecast-table">
-          {sections.map((section) => {
-            const showSectionTotal = section.sessions.length >= 2
-            return (
-              <div key={section.key}>
-                {showSectionHeadings && (
-                  <h3 className="text-muted-foreground mb-2 text-sm font-semibold uppercase">
-                    {section.label}
-                  </h3>
+          {sections.map((section) => (
+            <Fragment key={section.key}>
+              <div>
+                {showSectionHeadings ? (
+                  <ForecastHeading>{section.label}</ForecastHeading>
+                ) : (
+                  lengths && <ForecastHeading>By session</ForecastHeading>
                 )}
-                <div className={LOOK.wrap}>
-                  <table className={LOOK.table}>
-                    <ForecastTableHeader
-                      priorBasis={data.prior_basis}
-                      priorityDay={priorityDay}
-                      sort={sort}
-                    />
-                    <tbody>
-                      {section.sessions.map((s) => (
-                        <SessionRow
-                          key={`${s.session_type}-${s.session_cm_id}`}
-                          session={s}
-                          deltaPending={deltaPending}
-                          showPrior={showPrior}
-                        />
-                      ))}
-                    </tbody>
-                    {showSectionTotal && (
-                      <tfoot>
-                        <SessionRow
-                          session={section.total}
-                          isTotal
-                          deltaPending={deltaPending}
-                          showPrior={showPrior}
-                        />
-                      </tfoot>
-                    )}
-                  </table>
-                </div>
+                <ForecastSessionTable
+                  section={section}
+                  read={read}
+                  sort={sort}
+                  byLength={byLength}
+                />
+                <ForecastSessionNotes
+                  section={section}
+                  read={read}
+                  picked={data.picked_length ?? null}
+                  duration={durationParam}
+                />
               </div>
-            )
-          })}
+              {section.key === 'camp' && lengths && (
+                <ForecastLengthTable
+                  lengths={lengths}
+                  read={read}
+                  heading={showSectionHeadings ? 'At Camp by program length' : 'By program length'}
+                  hasCabins={section.groups.some((g) => g.cabins.length > 0)}
+                  pastWeek={data.day_offset !== null}
+                />
+              )}
+            </Fragment>
+          ))}
 
           {/* Grand total (standalone row when 2+ sections visible) */}
           {showGrandTotal && (
-            <div className={LOOK.wrap}>
-              <table className={LOOK.table}>
-                <tbody>
-                  <SessionRow
-                    session={grand_total}
-                    isTotal
-                    deltaPending={deltaPending}
-                    showPrior={showPrior}
-                  />
-                </tbody>
-              </table>
-            </div>
+            <ForecastFrame>
+              <tbody>
+                <SessionRow row={grand_total} name="Grand Total" kind="total" read={read} />
+              </tbody>
+            </ForecastFrame>
           )}
         </div>
 
-        {priorityDay && <DefinitionNotes notes={PRIORITY_DAY_NOTES} />}
+        {read.priorityDay && <DefinitionNotes notes={PRIORITY_DAY_NOTES} />}
       </div>
     </Busy>
   )

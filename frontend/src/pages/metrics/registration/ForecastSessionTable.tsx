@@ -1,0 +1,275 @@
+/**
+ * Forecast by session (owner, 2026-12-22): each session's Prior Yr is the figure Today shows for it, with the
+ * breakdown on the dotted figures, and 2yr Prior reads the season before the same way. All-gender cabins count inside
+ * their session and are listed under it, muted. The rows add up to the total: what it counts beyond the sessions has a
+ * muted row of its own, last.
+ */
+import type { ReactNode } from 'react'
+import { FoldedFigure } from '../../../components/metrics/FoldedFigure'
+import { formatDollarsLocale, formatSignedDollarsLocale } from '../../../kit/moneyFormats'
+import { TABLE_LOOK } from '../../../kit/tableLooks'
+import type { ApiTodayPriorPart } from '../../../types/api-types'
+import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecast'
+import { formatCount } from '../../../utils/numberFormat'
+import { sessionName } from '../../../utils/sessionName'
+import { deltaColor, fmt, fmtPct, fmtSigned, pctColor, vsPriorLabel } from './forecastFormat'
+import {
+  ForecastFrame,
+  ForecastSortHead,
+  PendingChange,
+  PriorityMark,
+  type ForecastRead,
+} from './forecastParts'
+import {
+  cabinLabel,
+  outsideChange,
+  outsideLabel,
+  type ForecastField,
+  type ForecastSort,
+  type SectionInView,
+} from './forecastRows'
+
+const LOOK = TABLE_LOOK.forecast
+const MUTED = 'text-muted-foreground'
+
+function SessionHead({ read, sort }: { read: ForecastRead; sort: ForecastSort }) {
+  const mark = read.priorityDay ? <PriorityMark /> : undefined
+  const head = (label: string, field: ForecastField, suffix?: ReactNode) => (
+    <ForecastSortHead label={label} field={field} sort={sort} suffix={suffix} />
+  )
+  return (
+    <thead>
+      <tr className={LOOK.headRow}>
+        <ForecastSortHead label="Session" field="name" sort={sort} align="left" />
+        {head('Goal', 'goal')}
+        {head('Enrolled', 'enrolled')}
+        <th className={LOOK.th}>B / G</th>
+        {head('WL', 'waitlisted')}
+        {head('% Goal', 'pctGoal')}
+        {head('vs Budget', 'vsBudget')}
+        {read.showPrior && (
+          <>
+            {head('Prior Yr', 'prior', mark)}
+            {head(vsPriorLabel(read.priorBasis), 'vsPrior')}
+            {head('2yr Prior', 'twoYear', mark)}
+          </>
+        )}
+        <ForecastSortHead wide label="Budget Rev" field="budgetRev" sort={sort} />
+        <ForecastSortHead wide label="Actual Rev" field="actualRev" sort={sort} />
+        <ForecastSortHead wide label="Delta $" field="revDelta" sort={sort} />
+        <ForecastSortHead wide label="Rev%" field="revPct" sort={sort} />
+      </tr>
+    </thead>
+  )
+}
+
+function Genders({
+  boys,
+  girls,
+  muted,
+}: {
+  boys: number | null
+  girls: number | null
+  muted: boolean
+}) {
+  if (boys === null || girls === null) return <span className={MUTED}>--</span>
+  return (
+    <>
+      <span className={muted ? '' : 'text-blue-800 dark:text-blue-300'}>{formatCount(boys)}</span>
+      <span className={MUTED}> / </span>
+      <span className={muted ? '' : 'text-pink-800 dark:text-pink-300'}>{formatCount(girls)}</span>
+    </>
+  )
+}
+
+/** Where a split's row says its comparison is, in Today's words: the figure cells never wrap, these do. */
+const SPLIT_WORDS = 'text-muted-foreground block text-xs font-normal whitespace-normal'
+
+function PriorCells({
+  row,
+  read,
+  blank,
+  ink,
+}: {
+  row: SessionForecast
+  read: ForecastRead
+  /** A length is picked: only the total compares. */
+  blank: boolean
+  ink: (color: string) => string
+}) {
+  if (blank) {
+    return (
+      <>
+        <td className={LOOK.tdNum} />
+        <td className={LOOK.tdNum} />
+        <td className={LOOK.tdNum} />
+      </>
+    )
+  }
+  const figure = (
+    value: number | null,
+    parts: ApiTodayPriorPart[] | null | undefined,
+    back: number
+  ) =>
+    value === null ? (
+      fmt(value)
+    ) : (
+      <FoldedFigure parts={parts} year={read.year} priorYear={read.year - back}>
+        {formatCount(value)}
+      </FoldedFigure>
+    )
+  const elsewhere = (names: string[] | null | undefined) => (
+    <span className={SPLIT_WORDS}>counted with {names?.join(', ')}</span>
+  )
+  const change = row.participants_vs_prior_year
+  return (
+    <>
+      {row.prior_year_count === null && row.split_with ? (
+        <td colSpan={2} className={LOOK.tdNum}>
+          {elsewhere(row.split_with)}
+        </td>
+      ) : (
+        <>
+          <td className={LOOK.tdNum}>{figure(row.prior_year_count, row.prior_parts, 1)}</td>
+          <td className={`${LOOK.tdNum} ${ink(deltaColor(change))}`}>
+            {read.deltaPending && change !== null ? <PendingChange /> : fmtSigned(change)}
+            {row.split_with && row.compared_enrolled != null && (
+              <span className={SPLIT_WORDS}>
+                {formatCount(row.compared_enrolled)} together with {row.split_with.join(' and ')}
+              </span>
+            )}
+          </td>
+        </>
+      )}
+      <td className={LOOK.tdNum}>
+        {row.two_year_prior_count === null && row.two_year_split_with
+          ? elsewhere(row.two_year_split_with)
+          : figure(row.two_year_prior_count, row.two_year_parts, 2)}
+      </td>
+    </>
+  )
+}
+
+export function SessionRow({
+  row,
+  name,
+  read,
+  kind = 'session',
+  blankPriors = false,
+}: {
+  row: SessionForecast
+  name: string
+  read: ForecastRead
+  kind?: 'session' | 'cabin' | 'total'
+  blankPriors?: boolean
+}) {
+  const muted = kind === 'cabin'
+  // A cabin's figures are already in its session's row, so none of them carries a color of its own
+  const ink = (color: string) => (muted ? '' : color)
+  const strong = muted ? LOOK.tdNum : LOOK.tdStrong
+  const look = kind === 'total' ? LOOK.totalRow : LOOK.row
+  return (
+    <tr className={muted ? `${look} ${MUTED}` : look}>
+      <td className={muted ? `${LOOK.td} ${MUTED}` : LOOK.td}>
+        {muted ? <span className="pl-2 text-xs">{name}</span> : name}
+      </td>
+      <td className={LOOK.tdNum}>{fmt(row.participant_goal)}</td>
+      <td className={strong}>{formatCount(row.enrolled)}</td>
+      <td className={LOOK.tdNowrap}>
+        <Genders boys={row.enrolled_boys} girls={row.enrolled_girls} muted={muted} />
+      </td>
+      <td className={LOOK.tdNum}>{fmt(row.waitlisted)}</td>
+      <td className={`${strong} ${ink(pctColor(row.pct_of_goal))}`}>{fmtPct(row.pct_of_goal)}</td>
+      <td className={`${LOOK.tdNum} ${ink(deltaColor(row.participants_vs_budget))}`}>
+        {fmtSigned(row.participants_vs_budget)}
+      </td>
+      {read.showPrior && <PriorCells row={row} read={read} blank={blankPriors} ink={ink} />}
+      <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
+        {formatDollarsLocale(row.budget_revenue)}
+      </td>
+      <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
+        {formatDollarsLocale(row.actual_revenue)}
+      </td>
+      <td className={`hidden ${LOOK.tdNum} lg:table-cell ${ink(deltaColor(row.revenue_delta))}`}>
+        {formatSignedDollarsLocale(row.revenue_delta)}
+      </td>
+      <td className={`hidden ${LOOK.tdNum} lg:table-cell ${ink(pctColor(row.revenue_pct))}`}>
+        {fmtPct(row.revenue_pct)}
+      </td>
+    </tr>
+  )
+}
+
+/** Only the prior figures: nothing this year continues these sessions, or a row above counts the camper once. */
+function OutsideRow({ row, read }: { row: ForecastOutsideRow; read: ForecastRead }) {
+  const figure = (
+    value: number | null | undefined,
+    parts: ForecastOutsideRow['prior_parts'],
+    back: number
+  ) =>
+    value == null ? null : (
+      <FoldedFigure parts={parts} year={read.year} priorYear={read.year - back}>
+        {formatCount(value)}
+      </FoldedFigure>
+    )
+  const change = outsideChange(row)
+  return (
+    <tr className={`${LOOK.row} ${MUTED}`}>
+      <td className={`${LOOK.td} ${MUTED}`}>{outsideLabel(row.kind, read.year)}</td>
+      <td colSpan={6} />
+      <td className={LOOK.tdNum}>{figure(row.prior_year_count, row.prior_parts, 1)}</td>
+      <td className={LOOK.tdNum}>
+        {change !== null && (read.deltaPending ? <PendingChange /> : fmtSigned(change))}
+      </td>
+      <td className={LOOK.tdNum}>{figure(row.two_year_prior_count, row.two_year_parts, 2)}</td>
+      <td colSpan={4} className="hidden lg:table-cell" />
+    </tr>
+  )
+}
+
+export function ForecastSessionTable({
+  section,
+  read,
+  sort,
+  byLength,
+}: {
+  section: SectionInView
+  read: ForecastRead
+  sort: ForecastSort
+  byLength: boolean
+}) {
+  return (
+    <ForecastFrame>
+      <SessionHead read={read} sort={sort} />
+      <tbody>
+        {section.groups.flatMap(({ session, cabins }) => [
+          <SessionRow
+            key={`${session.session_type}-${String(session.session_cm_id)}`}
+            row={session}
+            name={sessionName(session.session_name, undefined, 'short')}
+            read={read}
+            blankPriors={byLength}
+          />,
+          ...cabins.map((cabin) => (
+            <SessionRow
+              key={`cabin-${String(cabin.session_cm_id)}`}
+              row={cabin}
+              name={cabinLabel(cabin)}
+              kind="cabin"
+              read={read}
+              blankPriors={byLength}
+            />
+          )),
+        ])}
+        {section.outside.map((row) => (
+          <OutsideRow key={row.kind} row={row} read={read} />
+        ))}
+      </tbody>
+      {section.withTotal && section.total && (
+        <tfoot>
+          <SessionRow row={section.total} name={section.label} kind="total" read={read} />
+        </tfoot>
+      )}
+    </ForecastFrame>
+  )
+}

@@ -1782,7 +1782,7 @@ const textEntries: KitEntry[] = (Object.keys(TEXT_META) as TextLook[]).map((key)
   specimen: textSpecimen(TEXT_LOOK[key]),
 }))
 
-const FORECAST_PAGE = 'frontend/src/pages/metrics/registration/ForecastPage.tsx'
+const FORECAST_PAGE = 'frontend/src/pages/metrics/registration/ForecastSessionTable.tsx'
 const TODAY = (file: string) => c(`camperships/today/${file}`)
 
 const moneyEntries: KitEntry[] = [

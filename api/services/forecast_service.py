@@ -43,8 +43,8 @@ from api.services.season_pairing import (
     with_ag,
 )
 from api.services.session_availability_service import SessionAvailabilityService
+from api.services.session_goals import never_ran
 from api.services.session_lineage_loader import load_session_lineages
-from api.utils.retired import is_retired
 from api.utils.session_metrics import (
     DISPLAY_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
@@ -374,13 +374,8 @@ class ForecastService:
 
             participants_vs_budget = enrolled - participant_goal if participant_goal is not None else None
 
-            if (
-                session_type == "ag"
-                and is_retired(session)
-                and participant_goal is None
-                and not (enrolled or waitlisted)
-            ):
-                continue  # a cabin CampMinder no longer returns: it would only blank its session's goal
+            if session_type == "ag" and never_ran(session, participant_goal, enrolled + (waitlisted or 0)):
+                continue
 
             own_rows[sid] = SessionForecast(
                 session_cm_id=sid,

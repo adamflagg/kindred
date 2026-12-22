@@ -41,7 +41,7 @@ import {
 } from '../../../components/velocity/velocityLive'
 import type { PacePrior } from './todayModel'
 import { keepSeason } from '../../../utils/programUrls'
-import { FoldedFigure } from './todayParts'
+import { FoldedFigure } from '../../../components/metrics/FoldedFigure'
 import { CardHead } from '../../../kit/CardSurface'
 
 const LABEL_W = 110
@@ -238,7 +238,7 @@ function PaceChart({
                   textAlign: anchor === 'start' ? 'left' : 'right',
                 }}
               >
-                <FoldedFigure parts={fold.parts} priorYear={priorYear}>
+                <FoldedFigure parts={fold.parts} year={year} priorYear={priorYear}>
                   {String(priorYear)}: {formatCount(priorNow)}
                 </FoldedFigure>
               </div>

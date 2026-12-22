@@ -635,9 +635,15 @@ class TestBuildSessionFillRows:
         """Teens read their goal from the program's type key, as Forecast does."""
         rows = {
             r.session_name: r
-            for r in self._rows({1000200: {"participant_goal": 285}, "type:scit": {"participant_goal": 38}})
+            for r in self._rows(
+                {
+                    1000200: {"participant_goal": 285},
+                    1000211: {"participant_goal": 12},
+                    "type:scit": {"participant_goal": 38},
+                }
+            )
         }
-        assert rows["Session 2"].goal == 285
+        assert rows["Session 2"].goal == 285 + 12  # its all-gender cabins' goal too (owner, 2026-12-22)
         assert rows["SCIT"].goal == 38
         assert rows["Starter Camp"].goal is None
 
