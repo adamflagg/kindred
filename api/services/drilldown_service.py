@@ -1557,6 +1557,24 @@ class DrilldownService:
             enrolled_attendee_groups=enrolled_attendee_groups,
         )
 
+    async def _pick_by_lineage(
+        self,
+        year: int,
+        session_cm_id: int | None,
+        ag_session_ids: set[int],
+        effective_types: list[str],
+        scope_session_ids: set[int] | None,
+    ) -> tuple[int | None, set[int], set[int] | None]:
+        """A picked session read as the cards read it: by lineage, so every part of its program and each one's AG cabins.
+
+        Returns the (session, AG sessions, scope) a list filters by; with nothing picked they come back as given.
+        """
+        if session_cm_id is None:
+            return session_cm_id, ag_session_ids, scope_session_ids
+        pick = SessionPick(year=year, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
+        picked_ids = resolve_scope_ids(await self.repo.fetch_sessions(year, None), effective_types, pick, year=year)
+        return None, set(), picked_ids if scope_session_ids is None else scope_session_ids & picked_ids
+
     async def _handle_cancellation_breakdown(
         self,
         year: int,
@@ -1579,6 +1597,9 @@ class DrilldownService:
         # Re-enrolled is a special case: these are currently enrolled campers
         # who have a cancelled->enrolled status history transition
         if breakdown_type == "cancellation_re_enrolled":
+            session_cm_id, ag_session_ids, scope_session_ids = await self._pick_by_lineage(
+                year, session_cm_id, ag_session_ids, effective_types, scope_session_ids
+            )
             return await self._handle_cancellation_re_enrolled(
                 year=year,
                 sessions=sessions,
@@ -1603,11 +1624,10 @@ class DrilldownService:
         # The Cancellations page's own scope for a picked session: its cards resolve it by lineage, so a pick of one
         # part of a program counts every part (and each one's AG cabins), and the list reads the same sessions.
         # Overview's card (the narrowed filter above) asks for every part with all_parts, so its list widens above.
-        if session_cm_id is not None and set(cancelled_statuses) == set(CANCELLED_STATUSES):
-            pick = SessionPick(year=year, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
-            picked_ids = resolve_scope_ids(await self.repo.fetch_sessions(year, None), effective_types, pick, year=year)
-            scope_session_ids = picked_ids if scope_session_ids is None else scope_session_ids & picked_ids
-            session_cm_id, ag_session_ids = None, set()
+        if set(cancelled_statuses) == set(CANCELLED_STATUSES):
+            session_cm_id, ag_session_ids, scope_session_ids = await self._pick_by_lineage(
+                year, session_cm_id, ag_session_ids, effective_types, scope_session_ids
+            )
 
         # A by-session bar opens cancellation_total with its session as the value (as waitlist_total does)
         moved_within_row: set[int] = set()

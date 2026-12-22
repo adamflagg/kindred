@@ -8,6 +8,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import WaitlistAnalysis from './WaitlistAnalysis'
+import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import type { WaitlistSessionBreakdown } from '../../../types/metrics'
@@ -793,5 +794,34 @@ describe('WaitlistAnalysis — sessions paired through the lineage map', () => {
     expect(screen.queryByText('Loading waitlist data...')).not.toBeInTheDocument()
     // The picked session's compare read is held: nothing asks 2025 for an unmapped id
     expect(mockUseWaitlistMetrics.mock.calls.some((c) => c[0] === 2025)).toBe(false)
+  })
+})
+
+describe('WaitlistAnalysis: a list holds the campers its card counts', () => {
+  const pick = (selectedSessionCmId: number | null) =>
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId,
+      selectedSession: undefined,
+      sessions: [],
+      activeSessionTypes: ['main', 'embedded', 'ag'],
+      compareYear: null,
+      isComparing: false,
+      durationParam: undefined,
+      filterOptions: {},
+    } as unknown as ReturnType<typeof useMetricsSession>)
+
+  it('asks for every part of the picked program, as its cards count them', () => {
+    pick(9100020)
+    renderWithClient()
+    expect(vi.mocked(useDrilldown).mock.lastCall?.[0]).toMatchObject({
+      sessionCmId: 9100020,
+      allParts: true,
+    })
+  })
+
+  it('asks for no parts when no session is picked', () => {
+    pick(null)
+    renderWithClient()
+    expect(vi.mocked(useDrilldown).mock.lastCall?.[0]).not.toHaveProperty('allParts', true)
   })
 })

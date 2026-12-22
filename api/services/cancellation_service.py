@@ -25,7 +25,12 @@ from api.services.breakdown_calculator import calculate_percentage, compute_regi
 from api.services.camp_calendar import camp_day
 from api.services.extractors import count_binary_fallbacks, extract_gender_identity, extract_grade
 from api.services.reconstruction import attendees_at_cutoff, parse_date_only
-from api.services.same_point import SamePointUnavailableReason, read_live_same_point, registration_anchor
+from api.services.same_point import (
+    SamePointUnavailableReason,
+    read_live_same_point,
+    registration_anchor,
+    status_history_covers_registration,
+)
 from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
@@ -96,7 +101,9 @@ class CancellationService:
                 Cancelled by then = a cancellation dated (``enrollment_date``) on or before the cutoff;
                 still attending = enrolled elsewhere then (``attendees_at_cutoff``). The status before
                 cancelling and Re-enrolled need status history: they read the same day only when the
-                history covers ``year``'s whole registration year, and are None otherwise.
+                history covers ``year``'s whole registration year, and are None otherwise (a final
+                read too: a season whose history starts after its registration did has no figure to
+                compare). Re-enrolled counts who re-enrolled and is enrolled in the picked scope.
             today: Override for the camp today (tests). Only a same-point read uses it.
 
         Returns:
@@ -115,7 +122,7 @@ class CancellationService:
             if live.unavailable is not None:
                 # MG-8: dates that cannot be used are no comparison, never a quiet final
                 prior_basis, prior_unavailable_reason = "unavailable", live.unavailable
-            anchor = await self._fetch_anchor(year) if point is not None else None
+            anchor = await self._fetch_anchor(year)
             if point is not None and anchor is not None:
                 prior_basis = "same_point"
                 day_offset = point.day_offset
@@ -180,7 +187,10 @@ class CancellationService:
         # --- Fetch ALL status transitions to cancelled in a single call ---
         # A same-point read uses the changes recorded by the cutoff, and only when the history covers
         # the whole registration year; otherwise those figures are None (no comparison, never a final).
-        history_rebuilt = cutoff is None or (anchor is not None and await self._history_covers(year, anchor))
+        # A final read needs the same: a season whose history was never kept has no status figures to compare.
+        history_rebuilt = same_point_of is None or await status_history_covers_registration(
+            self.repository, year, anchor
+        )
         all_to_cancelled: list[Any] = []
         re_enrolled_history: list[Any] = []
         if history_rebuilt:
@@ -329,7 +339,14 @@ class CancellationService:
         # --- Registration month breakdown ---
         by_registration_month = self._compute_registration_month_breakdown(cancelled_attendees, seen_for_summary)
 
-        total_re_enrolled = len(re_enrolled_persons & seen_for_summary) if duration else len(re_enrolled_persons)
+        # Re-enrolled follows the session, length and view picked, as its list does: whoever re-enrolled and is
+        # enrolled in a session of the scope
+        enrolled_in_scope = {
+            int(getattr(att, "person_id", 0))
+            for att in enrolled_attendees
+            if int(getattr(get_session_from_expand(att), "cm_id", 0)) in valid_session_ids
+        }
+        total_re_enrolled = len(re_enrolled_persons & enrolled_in_scope)
         return CancellationMetricsResponse(
             year=year,
             total_cancelled=len(seen_for_summary),
@@ -364,11 +381,6 @@ class CancellationService:
         except Exception:
             logger.warning("Failed to read the %d registration dates, reading it as it stands", year, exc_info=True)
             return None
-
-    async def _history_covers(self, year: int, anchor: date) -> bool:
-        """True when ``year``'s status history starts by its anchor, so any day of its registration year can be read."""
-        start = camp_day(await self.repository.fetch_status_history_start(year))
-        return start is not None and start <= anchor
 
     @staticmethod
     def _detected_by(record: Any, cutoff: date) -> bool:

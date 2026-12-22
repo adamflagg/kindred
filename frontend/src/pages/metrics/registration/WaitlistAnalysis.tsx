@@ -196,6 +196,8 @@ export default function WaitlistAnalysis() {
     sessionTypes: [...activeSessionTypes],
     statusFilter: ['waitlisted'],
     duration: durationParam,
+    // The cards count every part of a picked program (as Today's do), so its lists open on every part too
+    ...(selectedSessionCmId === null ? {} : { allParts: true }),
   })
 
   const primarySession = useMemo(

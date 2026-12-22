@@ -14,7 +14,7 @@ import pytest
 from api.services.waitlist_service import WaitlistService
 from tests.unit.api.conftest import create_mock_session
 
-ANCHORS = {2026: "2025-11-12", 2025: "2024-11-12"}
+ANCHORS = {2028: "2027-11-12", 2027: "2026-11-12", 2026: "2025-11-12", 2025: "2024-11-12"}
 
 
 def _repo(history_start: str | None = None) -> Mock:
@@ -111,12 +111,43 @@ class TestOffersRecorded:
         assert result.offers_recorded is False
 
     @pytest.mark.asyncio
-    async def test_a_season_whose_history_starts_while_it_runs_recorded_its_offers(self) -> None:
+    async def test_a_season_whose_history_starts_part_way_through_its_registration_year_is_half_recorded(self) -> None:
+        """History from March, registration from November: the first months of offers were never kept."""
         repo = _repo("2025-03-01 10:00:00.000Z")
 
         result = await WaitlistService(repo).calculate_waitlist(2025, same_point_of=2026, today=self.AFTER)
 
+        assert result.offers_recorded is False
+
+    @pytest.mark.asyncio
+    async def test_a_season_whose_history_starts_by_its_anchor_recorded_its_offers(self) -> None:
+        repo = _repo("2024-10-01 10:00:00.000Z")
+
+        result = await WaitlistService(repo).calculate_waitlist(2025, same_point_of=2026, today=self.AFTER)
+
         assert result.offers_recorded is True
+
+    @pytest.mark.asyncio
+    async def test_the_next_season_after_recording_began_compares_normally(self) -> None:
+        """2027 registered after history began in early 2026, so 2028 against it is a fair comparison."""
+        repo = _repo("2026-02-10 10:00:00.000Z")
+
+        result = await WaitlistService(repo).calculate_waitlist(2027, same_point_of=2028, today=date(2028, 8, 30))
+
+        assert result.offers_recorded is True
+
+    @pytest.mark.asyncio
+    async def test_a_season_with_no_anchor_cannot_say_its_offers_were_recorded(self) -> None:
+        repo = _repo("2020-01-01 10:00:00.000Z")
+
+        async def fetch_dates(year: int, *, strict: bool = False) -> dict[str, str]:
+            return {"priority_reg_date": ANCHORS[2026]} if year == 2026 else {}
+
+        repo.fetch_registration_dates.side_effect = fetch_dates
+
+        result = await WaitlistService(repo).calculate_waitlist(2025, same_point_of=2026, today=self.AFTER)
+
+        assert result.offers_recorded is False
 
     @pytest.mark.asyncio
     async def test_a_plain_read_does_not_ask(self) -> None:
