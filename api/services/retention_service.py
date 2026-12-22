@@ -37,6 +37,7 @@ from api.utils.session_metrics import (
     match_lineage_in_year,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
+    scope_has_teen_destination,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
 from bunking.logging_config import get_logger
@@ -62,6 +63,16 @@ if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
 
 logger = get_logger(__name__)
+
+
+def _compare_types(
+    session_types: list[str] | None, duration: str | None, session_cm_id: int | None
+) -> list[str] | None:
+    """The types of this year's sessions "Retention by <this year> Session" lists. With a length picked its group is
+    camp only, but the teen programs it can go on to are listed as they were before a length stopped counting teens."""
+    if session_types is None or not scope_has_teen_destination(session_types, duration, session_cm_id):
+        return session_types
+    return [*session_types, *(t for t in SUMMER_TEEN_TYPES if t not in session_types)]
 
 
 class RetentionService:
@@ -152,7 +163,7 @@ class RetentionService:
             self.repo.fetch_persons(base_year),
             self.repo.fetch_bunk_assignments(base_year),
             self.repo.fetch_sessions(base_year, None),
-            self.repo.fetch_sessions(compare_year, session_types),
+            self.repo.fetch_sessions(compare_year, _compare_types(session_types, duration, session_cm_id)),
             self.repo.fetch_sessions(compare_year, None),
         )
         attendees_base = cast(list[Any], _results[0])
@@ -208,7 +219,7 @@ class RetentionService:
         # teen sessions (All Summer / Teens / a specific SCIT·TLI). In a non-teen scope
         # (At Camp / Quests) a rising-11th-grader has no teen destination, so the flag is
         # inert and grade-10 is simply aged out.
-        scope_has_teens = session_types is None or any(t in SUMMER_TEEN_TYPES for t in session_types)
+        scope_has_teens = scope_has_teen_destination(session_types, duration, session_cm_id)
         effective_pipeline = include_teen_pipeline and scope_has_teens
 
         # Exclude aged-out persons from retention base pools (spec §8). The flag credits

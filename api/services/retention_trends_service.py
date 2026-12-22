@@ -26,12 +26,12 @@ from api.schemas.metrics import (
     YearEnrollment,
 )
 from api.utils.session_metrics import (
-    SUMMER_TEEN_TYPES,
     compute_first_summer_years,
     fetch_summer_windows,
     filter_attendees_by_session,
     newest_year_with_session,
     resolve_scope_ids,
+    scope_has_teen_destination,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
 from bunking.logging_config import get_logger
@@ -107,7 +107,7 @@ class RetentionTrendsService:
 
         # Determine whether the selected scope includes teen sessions so we know
         # whether include_teen_pipeline is meaningful (mirrors retention_service).
-        scope_has_teens = session_types is None or any(t in SUMMER_TEEN_TYPES for t in session_types)
+        scope_has_teens = scope_has_teen_destination(session_types, duration, session_cm_id)
         effective_pipeline = include_teen_pipeline and scope_has_teens
 
         # Fetch data for all years in parallel

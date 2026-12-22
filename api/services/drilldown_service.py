@@ -25,9 +25,7 @@ from api.services.session_lineage_loader import load_session_lineages, load_sess
 from api.services.waitlist_service import DECLINED_STATUSES
 from api.utils.location_label import person_city_state_for_display
 from api.utils.retired import retired_at
-from api.utils.session_metrics import (
-    DEFAULT_SUMMER_SESSION_TYPES as SUMMER_SESSION_TYPES,
-)
+from api.utils.session_metrics import DEFAULT_SUMMER_SESSION_TYPES as SUMMER_SESSION_TYPES
 from api.utils.session_metrics import (
     SUMMER_TEEN_TYPES,
     SessionPick,
@@ -45,6 +43,7 @@ from api.utils.session_metrics import (
     resolve_cohort_session_ids,
     resolve_duration_sessions,
     resolve_scope_ids,
+    scope_has_teen_destination,
 )
 
 if TYPE_CHECKING:
@@ -337,7 +336,7 @@ class DrilldownService:
         # teen sessions (All Summer / Teens / a specific SCIT·TLI). In a non-teen scope
         # (At Camp / Quests) a rising-11th-grader has no teen destination, so the flag is
         # inert and grade-10 is simply aged out. Mirrors RetentionService.calculate_retention.
-        scope_has_teens = session_types is None or any(t in SUMMER_TEEN_TYPES for t in session_types)
+        scope_has_teens = scope_has_teen_destination(session_types, duration, session_cm_id)
         effective_pipeline = include_teen_pipeline and scope_has_teens
 
         # Fetch sessions first to find AG sessions with matching parent
