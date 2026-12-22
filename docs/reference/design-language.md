@@ -395,7 +395,11 @@ Owner rulings, 2026-12-10 (they replace the earlier "three futures" for other mo
 | `chartColor` | a string literal that opens with a colour (hex, `hsl(`, `rgb(`) in a file that imports Recharts or `kit/charts/` | `kit/charts/chartLook.ts` |
 | `rawSpinner` | each `animate-spin` / `spinner-lodge` | `Spinner`, `SpinnerRing`, `LoadingBlock` |
 | `rawCard` | each `card-lodge` class token | `Card` (popovers, dialogs and states use their own pieces) |
+| `handStyledButton` | each `<button>`, `<a>`, `Link` or `NavLink` whose `className` paints (a face, edge, corner or type class), read through the file's own consts, maps and functions; placement, layout and padding are free | a kit button, link or tab look with placement classes only |
+| `handStyledBox` | each class string outside `kit/` that rounds, pads and paints a box (a hand-made tile, chip, pill, card or panel) | `Card`, the kit tiles, `Chip` and the pills, `PopoverCard`, the `kit/States` panels |
 | `provisional` | provisional registry entries, per registry file and family | a final kit piece (C2); a family's count only falls once it is captured |
+
+`handStyledButton` and `handStyledBox` skip `kit/`, where a new look needs a registry entry. So a look no kit piece covers is added to the kit, never to a module. They do not see a box split across several elements or a component that takes its paint as a prop; review still covers those.
 
 Raw type sizes, raw colours themselves (only their missing dark partner counts today), spacing, corners and pixel-exact values join after the look-setting pass; checkboxes, radios, toggles, confirms, toasts and charts join once the kit has them.
 

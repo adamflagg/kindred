@@ -29,6 +29,8 @@ export type SourceMeasure =
   | 'globalButtonClass'
   | 'rawSup'
   | 'rawDateFormat'
+  | 'handStyledButton'
+  | 'handStyledBox'
 export type Measure = SourceMeasure | 'provisional'
 
 export const SOURCE_MEASURES: readonly SourceMeasure[] = [
@@ -51,6 +53,8 @@ export const SOURCE_MEASURES: readonly SourceMeasure[] = [
   'globalButtonClass',
   'rawSup',
   'rawDateFormat',
+  'handStyledButton',
+  'handStyledBox',
 ]
 
 export const MEASURES: readonly Measure[] = [...SOURCE_MEASURES, 'provisional']
@@ -77,6 +81,10 @@ export const KIT_REPLACEMENT: Readonly<Record<Measure, string>> = {
   rawSup: 'DefRef (kit/DefinitionNotes.tsx)',
   rawDateFormat:
     'kit/dates.ts (formatShortDate, formatLongDate, formatCampDateTime, campToday) or a captured formatDateLook key (kit/dateFormats.ts)',
+  handStyledButton:
+    'a kit button, link or tab look (KIT_BTN, KIT_BTN2, KIT_ROW_BTN, KIT_LINK, PageTab, Segmented) with placement classes only',
+  handStyledBox:
+    'a kit surface (Card, the kit tiles, Chip and the pills, PopoverCard, the kit/States panels); a new look joins kit/ with a registry entry',
   provisional: 'a final kit piece (C2 merges it or marks it final)',
 }
 
@@ -552,6 +560,138 @@ function importsHotToast(file: ts.SourceFile): number {
     : 0
 }
 
+// ── handStyledButton and handStyledBox ───────────────────────────────────────────────────────────────
+// The looks with no tag or class name of their own (kindred#3596): a button, tab, tile or chip written
+// straight in Tailwind. Both leave kit/ alone, where a look needs a registry entry instead.
+
+/** Tags staff click. A Headless UI or kit component is not one: its look is its own file's. */
+const CLICKABLE = new Set(['button', 'a', 'Link', 'NavLink'])
+/** Alignment, wrapping and resets that share a prefix with paint but draw nothing. */
+const NOT_PAINT =
+  /^(?:text-(?:left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|inherit|current)|bg-(?:transparent|none|inherit)|border-(?:0|none|collapse|separate)|rounded-none|shadow-none|ring-0)$/
+const ROUNDED = /^rounded(?:-|$)/
+const PADDED = /^p[xytrblse]?-(?!0$)/
+/** What draws a box's face or edge. */
+const SURFACE = /^(?:bg|border|shadow|ring)(?:-|$)/
+/** What gives a control a look of its own: a face, an edge, corners or type. Padding alone is a hit target. */
+const PAINT =
+  /^(?:(?:bg|border|rounded|shadow|ring)(?:-|$)|(?:text|font|tracking|from|via|to)-|(?:underline|line-through|uppercase|lowercase|capitalize|italic)$)/
+
+/** Every utility in a class string, variants and `!` split off, resets left out. */
+function utilitiesOf(text: string): string[] {
+  return text
+    .split(/\s+/)
+    .map((token) => splitVariants(token).utility.replace(/^!|!$/g, ''))
+    .filter((utility) => utility !== '' && !NOT_PAINT.test(utility))
+}
+
+/** The file's own variables and functions by name, so a class held in a const, map or helper is followed. */
+function localBindings(file: ts.SourceFile): Map<string, ts.Node[]> {
+  const bindings = new Map<string, ts.Node[]>()
+  const visit = (node: ts.Node) => {
+    const value = ts.isVariableDeclaration(node)
+      ? node.initializer
+      : ts.isFunctionDeclaration(node)
+        ? node.body
+        : undefined
+    const name =
+      ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node) ? node.name : undefined
+    if (value !== undefined && name !== undefined && ts.isIdentifier(name))
+      bindings.set(name.text, [...(bindings.get(name.text) ?? []), value])
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return bindings
+}
+
+function clickableTag(node: ts.Node, file: ts.SourceFile): node is ts.JsxOpeningLikeElement {
+  return (
+    (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+    CLICKABLE.has(node.tagName.getText(file))
+  )
+}
+
+/** The value a tag's className attribute holds (never the attribute, whose name is an identifier too). */
+function classNameOf(element: ts.JsxOpeningLikeElement, file: ts.SourceFile): ts.Node | undefined {
+  for (const attribute of element.attributes.properties)
+    if (ts.isJsxAttribute(attribute) && attribute.name.getText(file) === 'className')
+      return attribute.initializer
+  return undefined
+}
+
+/**
+ * Clickable tags whose className paints: any string it holds, or reaches through the file's own names,
+ * with a face, edge, corner or type utility. A kit look is an import, so it adds nothing, and layout,
+ * placement and padding are allowed beside it. A class imported from another module file is not followed.
+ */
+function countHandStyledButtons(file: ts.SourceFile): number {
+  const bindings = localBindings(file)
+  const paints = (node: ts.Node, seen: Set<ts.Node>): boolean => {
+    if (seen.has(node)) return false
+    seen.add(node)
+    if (STRINGISH.has(node.kind))
+      return utilitiesOf((node as ts.LiteralLikeNode).text).some((u) => PAINT.test(u))
+    if (ts.isIdentifier(node))
+      return (bindings.get(node.text) ?? []).some((value) => paints(value, seen))
+    // `row.tone` reads `row`; a variable that happens to be called `tone` is not it.
+    if (ts.isPropertyAccessExpression(node)) return paints(node.expression, seen)
+    // A plain key (`{ on: … }`) is a label; a quoted one is clsx's class string, so that is read.
+    if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name))
+      return paints(node.initializer, seen)
+    return ts.forEachChild(node, (child) => paints(child, seen)) ?? false
+  }
+  let count = 0
+  const visit = (node: ts.Node) => {
+    if (clickableTag(node, file)) {
+      const className = classNameOf(node, file)
+      if (className !== undefined && paints(className, new Set())) count++
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return count
+}
+
+/**
+ * Class units that round, pad and paint a box: a hand-made tile, chip, pill, card or panel. The unit is
+ * darkUnpaired's (a JSX attribute, a call's arguments, a template, else the single string), with every
+ * branch read together. A clickable tag's own className is handStyledButton's, so it is skipped here.
+ */
+function countHandStyledBoxes(file: ts.SourceFile): number {
+  const units = new Map<ts.Node, string[]>()
+  const stack: ts.Node[] = []
+  const unitOf = (node: ts.Node): ts.Node => {
+    let template: ts.Node | null = null
+    for (let i = stack.length - 1; i >= 0; i--) {
+      const parent = stack[i] as ts.Node
+      if (UNIT.has(parent.kind)) return parent
+      if (!PASS_THROUGH.has(parent.kind)) break
+      if (ts.isTemplateExpression(parent)) template = parent
+    }
+    return template ?? node
+  }
+  const visit = (node: ts.Node, owner: ts.Node | undefined) => {
+    if (node === owner) return
+    if (STRINGISH.has(node.kind)) {
+      const unit = unitOf(node)
+      units.set(unit, [
+        ...(units.get(unit) ?? []),
+        ...utilitiesOf((node as ts.LiteralLikeNode).text),
+      ])
+    }
+    const skip = clickableTag(node, file) ? classNameOf(node, file) : owner
+    stack.push(node)
+    ts.forEachChild(node, (child) => {
+      visit(child, skip)
+    })
+    stack.pop()
+  }
+  visit(file, undefined)
+  return [...units.values()].filter((utilities) =>
+    [ROUNDED, PADDED, SURFACE].every((part) => utilities.some((u) => part.test(u)))
+  ).length
+}
+
 // ── csvBypass ────────────────────────────────────────────────────────────────────────────────────────
 
 /** The `look` a `<CsvButton>` tag passes: 'kit' when it passes none, null when it is not a plain string. */
@@ -650,6 +790,10 @@ export function countHits(measure: SourceMeasure, source: string, path: string):
       return jsx ? (code.match(RAW_SUP)?.length ?? 0) : 0
     case 'rawDateFormat':
       return (code.match(RAW_DATE_CALL)?.length ?? 0) + (IMPORTS_FNS_FORMAT.test(code) ? 1 : 0)
+    case 'handStyledButton':
+      return jsx && !path.startsWith('kit/') ? countHandStyledButtons(last.file) : 0
+    case 'handStyledBox':
+      return path.startsWith('kit/') ? 0 : countHandStyledBoxes(last.file)
   }
 }
 

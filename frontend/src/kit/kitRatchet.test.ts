@@ -31,6 +31,8 @@ const empty = (): Baseline => ({
   globalButtonClass: {},
   rawSup: {},
   rawDateFormat: {},
+  handStyledButton: {},
+  handStyledBox: {},
   provisional: {},
 })
 
@@ -913,8 +915,116 @@ describe('countHits rawDateFormat (kit capture 12c)', () => {
     )
   })
 
-  it('is the last source measure', () => {
-    expect(SOURCE_MEASURES.at(-1)).toBe('rawDateFormat')
+  it('is a source measure', () => {
+    expect(SOURCE_MEASURES).toContain('rawDateFormat')
     expect(MEASURES.at(-1)).toBe('provisional')
+  })
+})
+
+describe('countHits handStyledButton', () => {
+  const count = (source: string, path = 'a.tsx') => countHits('handStyledButton', source, path)
+
+  it('counts a button, link or nav link that paints itself', () => {
+    expect(count('<button className="rounded bg-blue-500 px-2">x</button>')).toBe(1)
+    expect(count('<Link className="text-primary" to="/x">x</Link>')).toBe(1)
+    expect(count('<a className="hover:underline" href="/x">x</a>')).toBe(1)
+    expect(
+      count("<NavLink className={({ isActive }) => (isActive ? 'border-b-2' : '')} to='/x' />")
+    ).toBe(1)
+  })
+
+  it('counts a tag once, however many painted strings it holds', () => {
+    expect(
+      count("<button className={cn('rounded', on ? 'bg-primary' : 'bg-card', 'font-medium')} />")
+    ).toBe(1)
+  })
+
+  it('allows a kit look with a placement tail', () => {
+    expect(count('<button className={KIT_BTN} />')).toBe(0)
+    expect(count('<button className={`${KIT_BTN} ml-2 w-full`} />')).toBe(0)
+    expect(count("<button className={cn(BUTTON_LOOK.plain, 'absolute top-2')} />")).toBe(0)
+  })
+
+  it('allows a bare hit target: layout, padding, alignment and resets', () => {
+    expect(count('<button className="flex w-full items-center gap-2 px-3 text-left" />')).toBe(0)
+    expect(count('<button className="border-0 bg-transparent text-inherit" />')).toBe(0)
+    expect(count('<button onClick={go} />')).toBe(0)
+  })
+
+  it('counts paint added on top of a kit look', () => {
+    expect(count('<button className={`${KIT_BTN} bg-red-600`} />')).toBe(1)
+  })
+
+  it("follows a class held in the file's own const, map or function", () => {
+    expect(count("const FACE = 'rounded bg-card'\nconst a = <button className={FACE} />")).toBe(1)
+    expect(
+      count("const T = { on: 'bg-primary', off: '' }\nconst a = <button className={T[k]} />")
+    ).toBe(1)
+    expect(
+      count(
+        "function tab(on: boolean) { return on ? 'border-b-2' : '' }\nconst a = <button className={tab(on)} />"
+      )
+    ).toBe(1)
+    expect(count('const a = b\nconst b = a\nconst c = <button className={a} />')).toBe(0)
+  })
+
+  it("does not take an attribute or property name for one of the file's names", () => {
+    expect(
+      count("const className = 'bg-card'\nconst a = <button className={BUTTON_LOOK.plain} />")
+    ).toBe(0)
+    expect(
+      count("const plain = 'bg-card'\nconst a = <button className={BUTTON_LOOK.plain} />")
+    ).toBe(0)
+    expect(
+      count("const on = 'bg-card'\nconst a = <button className={pick({ on: KIT_BTN })} />")
+    ).toBe(0)
+  })
+
+  it('reads no other tag, no other attribute, no comment and no .ts file', () => {
+    expect(count('<div className="rounded bg-card" />')).toBe(0)
+    expect(count('<button title="bg-red-500" />')).toBe(0)
+    expect(count('{/* <button className="bg-red-500" /> */}')).toBe(0)
+    expect(count("const a = 'bg-red-500'", 'a.ts')).toBe(0)
+  })
+
+  it("leaves the kit's own files to the registry", () => {
+    expect(count('<button className="bg-red-500" />', 'kit/Chip.tsx')).toBe(0)
+  })
+})
+
+describe('countHits handStyledBox', () => {
+  const count = (source: string, path = 'a.tsx') => countHits('handStyledBox', source, path)
+
+  it('counts a class unit that rounds, pads and paints a box', () => {
+    expect(count('<div className="rounded-lg border p-4" />')).toBe(1)
+    expect(count('<span className="bg-muted rounded-full px-2 text-xs" />')).toBe(1)
+    expect(count("<div className={cn('rounded-lg p-4', on && 'shadow-sm')} />")).toBe(1)
+    expect(count('<div className={`rounded ${a} bg-card ${b} py-1`} />')).toBe(1)
+  })
+
+  it('needs all three', () => {
+    expect(count('<div className="rounded-lg border" />')).toBe(0)
+    expect(count('<div className="border-b p-4" />')).toBe(0)
+    expect(count('<div className="rounded-lg p-4" />')).toBe(0)
+    expect(count('<div className="rounded-none border-0 p-0" />')).toBe(0)
+  })
+
+  it('counts each class constant and map value, in .ts files too', () => {
+    expect(count("export const TILE = 'rounded border p-2'", 'a.ts')).toBe(1)
+    expect(
+      count("const M = { a: 'rounded bg-card p-2', b: 'rounded border px-1', c: 'p-2' }", 'a.ts')
+    ).toBe(2)
+  })
+
+  it('leaves a button or link to handStyledButton, and the kit to the registry', () => {
+    expect(count('<button className="rounded border p-2" />')).toBe(0)
+    expect(count("<button className={cn('rounded border p-2')} />")).toBe(0)
+    expect(count('<Link to="/"><b className="rounded border p-2" /></Link>')).toBe(1)
+    expect(count('<div className="rounded border p-2" />', 'kit/Tiles.tsx')).toBe(0)
+  })
+
+  it('ignores comments and prose', () => {
+    expect(count('// "rounded border p-2"\nconst a = 1')).toBe(0)
+    expect(count('<p>rounded border p-2</p>')).toBe(0)
   })
 })
