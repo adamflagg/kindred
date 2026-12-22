@@ -19,7 +19,6 @@ from typing import TYPE_CHECKING
 from api.schemas.overview_pairs import OverviewPair, OverviewPairsResponse
 from api.services.reconstruction import attendees_at_cutoff
 from api.services.same_point import read_live_same_point, registration_anchor
-from api.services.session_lineage_loader import load_session_lineages
 from api.services.season_pairing import (
     campers_once_per_row,
     count_campers_once,
@@ -27,6 +26,7 @@ from api.services.season_pairing import (
     pair_split_sessions,
     with_ag,
 )
+from api.services.session_lineage_loader import load_session_lineages
 
 if TYPE_CHECKING:
     from api.services.metrics_repository import MetricsRepository
