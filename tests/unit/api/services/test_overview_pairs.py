@@ -47,8 +47,9 @@ async def _pairs(
     compare_year: int = 2026,
     today: date = LIVE,
     reg_dates: dict[int, dict[str, str]] = REG_DATES,
+    also_prior: Any = (),
 ) -> Any:
-    repo = _repo_for_fill(_held(2026, prior, *held_prior), reg_dates)
+    repo = _repo_for_fill([*_held(2026, prior, *held_prior), *also_prior], reg_dates)
     enrolled = {2027: _held(2027, current, *held_current), 2026: _held(2026, prior, *held_prior)}
 
     async def fetch_sessions(year: int, session_types: Any = None) -> dict[int, Any]:
@@ -76,13 +77,14 @@ class TestSplit:
         for name in ("Session 3 North", "Session 3 South"):
             row = today[name]
             pair = pairs[row.session_cm_id]
-            assert (pair.prior, pair.compared_enrolled, pair.split_with, pair.merged) == (
+            assert (pair.prior, pair.compared_enrolled, pair.split_with) == (
                 row.prior,
                 row.compared_enrolled,
                 row.split_with,
-                row.merged,
             )
         assert (today["Session 3 North"].prior, today["Session 3 North"].compared_enrolled) == (3, 4)
+        assert pairs[9200032].lead_session_cm_id == 9200031  # the other part names the one that carries it
+        assert pairs[9200031].lead_session_cm_id is None
 
     @pytest.mark.asyncio
     async def test_the_figures_are_the_same_once_the_season_is_over(self) -> None:
@@ -119,9 +121,29 @@ class TestMerge:
                 prior=MERGE_2026, current=MERGE_2027, rows=MERGE_ROWS, held_prior=MERGE_BOTH, held_current=MERGE_BACK
             )
         )[9200053]
-        assert (pair.prior, pair.merged) == (today.prior, True)
+        assert pair.prior == today.prior
         assert pair.prior == 3  # three campers in both halves, not six
         assert (pair.compared_enrolled, pair.split_with) == (None, None)
+
+    @pytest.mark.asyncio
+    async def test_a_move_between_the_halves_reads_as_it_does_on_today(self) -> None:
+        """Left East before the day, joined West after it: one stretch in the program, so enrolled on the day."""
+        moved = _held(2026, MERGE_2026, (1000009, 9200051), (1000009, 9200052))
+        moved[0].status, moved[0].status_id, moved[0].enrollment_date = "cancelled", 32, "2025-11-15 18:00:00.000Z"
+        moved[1].effective_date, moved[1].enrollment_date = "2026-02-01", "2026-02-01 18:00:00.000Z"
+        today = _by_name(await _merge(pick=9200053, held_prior=(), also_prior=moved))["Session 6"]
+        pair = _by_id(
+            await _pairs(
+                prior=MERGE_2026,
+                current=MERGE_2027,
+                rows=MERGE_ROWS,
+                held_prior=(),
+                held_current=MERGE_BACK,
+                also_prior=moved,
+            )
+        )[9200053]
+        assert today.prior == 1
+        assert pair.prior == today.prior
 
 
 class TestLeftAlone:

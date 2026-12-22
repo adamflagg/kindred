@@ -15,10 +15,12 @@ class OverviewPair(BaseModel):
             "split that do not carry its comparison"
         )
     )
-    merged: bool = Field(description="Several of last year's sessions continue in this session")
     compared_enrolled: int | None = Field(
         None,
         description="On the part of a split that carries its comparison: all its parts' campers, each counted once",
+    )
+    lead_session_cm_id: int | None = Field(
+        None, description="A part of a split that does not carry its comparison: the part that does"
     )
     split_with: list[str] | None = Field(
         None,

@@ -217,15 +217,14 @@ describe('SessionDetailsTable', () => {
             {
               session_cm_id: 9100011,
               prior: 89,
-              merged: false,
               compared_enrolled: 84,
               split_with: ['Session 3 South'],
             },
             {
               session_cm_id: 9100012,
               prior: null,
-              merged: false,
               compared_enrolled: null,
+              lead_session_cm_id: 9100011,
               split_with: ['Session 3 North'],
             },
           ]}

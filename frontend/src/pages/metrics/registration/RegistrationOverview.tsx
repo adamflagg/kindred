@@ -184,6 +184,13 @@ export default function RegistrationOverview() {
     compareYear,
     isComparing && selectedSessionCmId === null
   )
+  // The query keeps its previous answer while another loads: use it only for the seasons on screen
+  const samePairs =
+    selectedSessionCmId === null &&
+    sessionPairs.data?.year === currentYear &&
+    sessionPairs.data.prior_year === compareYear
+      ? sessionPairs.data
+      : undefined
 
   // Drilldown state management
   const { setFilter, DrilldownModal } = useDrilldown({
@@ -965,7 +972,7 @@ export default function RegistrationOverview() {
             compareYear={compareYear}
             lineages={lineages.data}
             fullNames={pickedParts !== null}
-            pairs={selectedSessionCmId === null ? sessionPairs.data?.pairs : undefined}
+            pairs={samePairs?.pairs}
             picked={
               selectedSessionCmId !== null && compData
                 ? { enrolled: data.total_enrolled, prior: compData.total_enrolled }

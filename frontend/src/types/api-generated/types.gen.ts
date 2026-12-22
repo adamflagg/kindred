@@ -12534,17 +12534,17 @@ export type OverviewPair = {
    */
   prior: number | null
   /**
-   * Merged
-   *
-   * Several of last year's sessions continue in this session
-   */
-  merged: boolean
-  /**
    * Compared Enrolled
    *
    * On the part of a split that carries its comparison: all its parts' campers, each counted once
    */
   compared_enrolled?: number | null
+  /**
+   * Lead Session Cm Id
+   *
+   * A part of a split that does not carry its comparison: the part that does
+   */
+  lead_session_cm_id?: number | null
   /**
    * Split With
    *

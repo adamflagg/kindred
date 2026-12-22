@@ -22,6 +22,7 @@ from api.services.same_point import read_live_same_point, registration_anchor
 from api.services.session_lineage_loader import load_session_lineages
 from api.services.today_service import (
     _with_ag,
+    campers_once_per_row,
     count_campers_once,
     match_prior_sessions,
     pair_split_sessions,
@@ -65,8 +66,13 @@ async def overview_pairs(
         return OverviewPairsResponse(year=year, prior_year=prior_year, pairs=[], prior_basis=basis)
 
     if cutoff is not None:
-        dated = await repo.fetch_attendees_with_dates(prior_year, expand_person=True)
-        prior_enrolled, _left = attendees_at_cutoff(list(dated), cutoff)
+        # As Today reads it: a camper who moved between a split's or merge's sessions last year is one stretch on the
+        # row, read before the cutoff, so a move across the day reads the same way on both pages
+        prior_row_of = {sid: matched[row][0] for row in linked for sid in _with_ag(prior_sessions, matched[row])}
+        dated = campers_once_per_row(
+            await repo.fetch_attendees_with_dates(prior_year, expand_person=True), prior_row_of
+        )
+        prior_enrolled, _left = attendees_at_cutoff(dated, cutoff)
     else:
         prior_enrolled = list(await repo.fetch_attendees_with_persons(prior_year, status_filter="enrolled"))
     enrolled = list(await repo.fetch_attendees_with_persons(year, status_filter="enrolled"))
@@ -81,13 +87,14 @@ async def overview_pairs(
             OverviewPair(
                 session_cm_id=lead,
                 prior=count_campers_once(prior_enrolled, _with_ag(prior_sessions, prior_ids)),
-                merged=len(prior_ids) > 1,
                 compared_enrolled=count_campers_once(enrolled, _with_ag(current_sessions, parts)),
                 split_with=[name(p) for p in parts if p != lead],
             )
         )
         pairs.extend(
-            OverviewPair(session_cm_id=p, prior=None, merged=False, split_with=[name(lead)]) for p in parts if p != lead
+            OverviewPair(session_cm_id=p, prior=None, lead_session_cm_id=lead, split_with=[name(lead)])
+            for p in parts
+            if p != lead
         )
     for sid, prior_ids in sorted(merges.items()):
         if sid in split_parts:
@@ -96,7 +103,6 @@ async def overview_pairs(
             OverviewPair(
                 session_cm_id=sid,
                 prior=count_campers_once(prior_enrolled, _with_ag(prior_sessions, prior_ids)),
-                merged=True,
             )
         )
     return OverviewPairsResponse(year=year, prior_year=prior_year, pairs=pairs, prior_basis=basis)

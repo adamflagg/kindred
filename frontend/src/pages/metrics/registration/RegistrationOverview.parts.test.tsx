@@ -67,9 +67,15 @@ vi.mock('../../../hooks/useDrilldown', () => ({
 vi.mock('../../../hooks/useMetricsSession', () => ({ useMetricsSession: vi.fn() }))
 vi.mock('../../../hooks/useOverviewPairs', () => ({ useOverviewPairs: vi.fn() }))
 
-function show(pick: number | null, primary: object, comparison: object | null, pairs?: object[]) {
+function show(
+  pick: number | null,
+  primary: object,
+  comparison: object | null,
+  pairs?: object[],
+  pairsFor = 2025
+) {
   vi.mocked(useOverviewPairs).mockReturnValue({
-    data: pairs && { pairs },
+    data: pairs && { year: 2026, prior_year: pairsFor, pairs },
   } as unknown as ReturnType<typeof useOverviewPairs>)
   vi.mocked(useMetricsSession).mockReturnValue({
     selectedSessionCmId: pick,
@@ -174,18 +180,17 @@ describe('RegistrationOverview with no session picked, sessions a split or a mer
     {
       session_cm_id: 1000031,
       prior: 84,
-      merged: false,
       compared_enrolled: 80,
       split_with: ['Session 3 South'],
     },
     {
       session_cm_id: 1000032,
       prior: null,
-      merged: false,
       compared_enrolled: null,
+      lead_session_cm_id: 1000031,
       split_with: ['Session 3 North'],
     },
-    { session_cm_id: 1000060, prior: 68, merged: true, compared_enrolled: null, split_with: null },
+    { session_cm_id: 1000060, prior: 68, compared_enrolled: null, split_with: null },
   ]
   const current = metrics(2026, 150, [...PARTS, session(1000060, 'Session 6', 38)])
   const prior = metrics(2025, 150, [
@@ -221,6 +226,11 @@ describe('RegistrationOverview with no session picked, sessions a split or a mer
     vi.clearAllMocks()
     show(1000031, metrics(2026, 84, PARTS), THREE)
     expect(useOverviewPairs).toHaveBeenLastCalledWith(2026, 2025, false)
+  })
+
+  it("does not apply another season's pairs, which a changed comparison keeps until the new ones load", () => {
+    show(null, current, prior, pairs, 2024)
+    expect(detail('Session 6').slice(-2)).toEqual(['89', '−51'])
   })
 
   it('does not apply the pairs to a picked session, which the cards decide', () => {

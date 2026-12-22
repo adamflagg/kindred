@@ -500,7 +500,6 @@ describe('with no session picked, a split and a merge count as Today counts them
   const seasonsOf = { lineages, year: 2026, priorYear: 2025 }
   const pair = (extra: Partial<ApiOverviewPair> & { session_cm_id: number }): ApiOverviewPair => ({
     prior: null,
-    merged: false,
     compared_enrolled: null,
     split_with: null,
     ...extra,
@@ -512,8 +511,12 @@ describe('with no session picked, a split and a merge count as Today counts them
       compared_enrolled: 80,
       split_with: ['Session 3 South'],
     }),
-    pair({ session_cm_id: 1000032, split_with: ['Session 3 North'] }),
-    pair({ session_cm_id: 1000060, prior: 68, merged: true }),
+    pair({
+      session_cm_id: 1000032,
+      lead_session_cm_id: 1000031,
+      split_with: ['Session 3 North'],
+    }),
+    pair({ session_cm_id: 1000060, prior: 68 }),
   ]
   const current = [plain, north, south, six]
   const prior = [s('Session 2', 55, { session_cm_id: 1000002 }), three, sixEast, sixWest]

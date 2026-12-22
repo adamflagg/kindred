@@ -79,7 +79,6 @@ function applyServerPairs(
   pairs: readonly ApiOverviewPair[]
 ): void {
   const rowOf = new Map(ids.map((id, i) => [id, rows[i]]))
-  const names = new Set(rows.map((r) => r.sessionName))
   for (const pair of pairs) {
     const row = rowOf.get(pair.session_cm_id)
     if (!row || pair.prior == null) continue
@@ -90,10 +89,9 @@ function applyServerPairs(
       continue
     }
     const others = pairs.filter(
-      (p) => p.prior == null && p.split_with?.[0] === row.sessionName && rowOf.has(p.session_cm_id)
+      (p) => p.lead_session_cm_id === pair.session_cm_id && rowOf.has(p.session_cm_id)
     )
-    if (!pair.split_with.every((n) => names.has(n)) || others.length !== pair.split_with.length)
-      continue
+    if (others.length !== pair.split_with.length) continue
     const together = pair.compared_enrolled ?? row.enrolled ?? 0
     row.priorEnrolled = pair.prior
     row.delta = together - pair.prior
@@ -106,7 +104,7 @@ function applyServerPairs(
       part.priorEnrolled = null
       part.delta = null
       part.priorName = null
-      part.together = `counted with ${row.sessionName}`
+      part.together = `counted with ${(other.split_with ?? []).join(', ')}`
       part.partOfLead = true
     }
   }
