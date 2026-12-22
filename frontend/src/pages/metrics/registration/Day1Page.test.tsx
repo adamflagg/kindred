@@ -8,7 +8,7 @@
  * TDD: Tests written BEFORE implementation.
  */
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import Day1Page from './Day1Page'
 import type { Day1Response } from '../../../types/day1'
@@ -169,6 +169,10 @@ describe('Day1Page', () => {
       expect(within(card).getByText('Teens').parentElement).toHaveTextContent('Teens 0')
     })
 
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
     it('copies only those columns', async () => {
       const writeText = vi.fn((_text: string) => Promise.resolve())
       vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
@@ -182,7 +186,6 @@ describe('Day1Page', () => {
       const [head, first] = (writeText.mock.calls[0]?.[0] ?? '').split('\n')
       expect(head?.split('\t')).toEqual(['Tier', 'Year', 'At Camp', 'Total'])
       expect(first?.split('\t')).toEqual(['Priority', '2026', '10', '10'])
-      vi.unstubAllGlobals()
     })
   })
 

@@ -20,7 +20,10 @@ class Day1TierData(BaseModel):
     window_start: str = Field(description="ISO datetime with timezone")
     window_end: str = Field(description="ISO datetime with timezone")
     categories: list[Day1Category] = Field(
-        description="The programs in the picked scope only, the same list in every year; 0 means none signed up"
+        description=(
+            "The programs in the picked scope only, the same list in every year; 0 means no sign-ups that "
+            "year, whether or not the program ran a matching session"
+        )
     )
     total: Day1CategoryCounts
     approximate: bool = Field(False, description="True when using date-only fallback")
