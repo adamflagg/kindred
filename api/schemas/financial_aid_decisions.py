@@ -604,7 +604,11 @@ class Round3AmountIn(BaseModel):
 
 
 class Round3ApprovalIn(BaseModel):
+    """Finance's answer to a pending Round 3 amount. `amount` is the pending amount finance was shown: a re-key since
+    then is refused (409), so an approval or refusal never lands on an amount finance did not read."""
+
     approve: bool
+    amount: _Amount
     note: _Reason
 
 

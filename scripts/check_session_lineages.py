@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The semantic checker for the session lineage file (spec: session lineages §5). A local maintainer tool.
 
-The Go validator (`cd pocketbase && go run ./cmd/lineage-check <file>`) proves the file is well formed. This proves it
-says what you mean, against a database's real sessions, using the same resolver every reader uses
+The Go validator (`cd pocketbase && go run ./cmd/lineage-check <file>`) proves the file is well formed. This proves the
+rows say what you mean (the file's, or with no `--file` the database's own `session_lineages` table), against the
+database's real sessions, using the same resolver every reader uses
 (`bunking/session_lineage.py`):
 
   PROBLEM  a row that matches no live scope session (no such year and id, a fold or out-of-scope type, or retired)
@@ -13,9 +14,9 @@ says what you mean, against a database's real sessions, using the same resolver 
   INFO     a lineage whose length changed from the season before (not a problem: 2027 shortens some programs)
 
 Usage:
-    uv run python scripts/check_session_lineages.py --db <data.db> --file <session_lineages.json> [--from YEAR]
+    uv run python scripts/check_session_lineages.py --db <data.db> [--file <session_lineages.json>] [--from YEAR]
 
-`--from` is the first season whose length changes are listed; it defaults to the latest season in the database minus one. The database is
+With no `--file` the rows come from the database's `session_lineages` table. `--from` is the first season whose length changes are listed; it defaults to the latest season in the database minus one. The database is
 opened read-only and never changed. Exit 0 when there is no problem, 1 when there is one, 2 when an input cannot be read.
 Output stays on this terminal: the real file holds real session ids and programs, so it is never logged.
 """
@@ -215,15 +216,45 @@ def read_rows(path: Path) -> list[LineageRow]:
     for index, record in enumerate(records):
         if not isinstance(record, dict):
             raise InputError(f"row {index}: not an object")
-        for name in _REQUIRED_FIELDS:
-            if record.get(name) in (None, ""):
-                raise InputError(f"row {index}: missing field {name}")
-        for name in _NUMBER_FIELDS:
-            try:
-                float(record.get(name) or 0)
-            except TypeError, ValueError:
-                raise InputError(f"row {index}: field {name} is not a number") from None
-        rows.extend(rows_from_records([record]))
+        rows.extend(_checked_rows(index, record))
+    return rows
+
+
+def _checked_rows(index: int, record: dict[str, Any]) -> list[LineageRow]:
+    """One record as rows, after the required and numeric fields are checked (an `InputError` otherwise)."""
+    for name in _REQUIRED_FIELDS:
+        if record.get(name) in (None, ""):
+            raise InputError(f"row {index}: missing field {name}")
+    for name in _NUMBER_FIELDS:
+        try:
+            float(record.get(name) or 0)
+        except TypeError, ValueError:
+            raise InputError(f"row {index}: field {name} is not a number") from None
+    return rows_from_records([record])
+
+
+def read_table_rows(path: Path) -> list[LineageRow]:
+    """The database's own `session_lineages` rows (a stored 0 `lineage_season` reads as unset)."""
+    try:
+        conn = open_readonly(path)
+        try:
+            columns = {r[1] for r in conn.execute("PRAGMA table_info(session_lineages)")}
+            if not columns:
+                raise InputError("the database has no session_lineages table")
+            found = conn.execute(
+                "SELECT year, session_cm_id, lineage_key, role, lineage_season, note FROM session_lineages "
+                "ORDER BY year, session_cm_id, lineage_key"
+            ).fetchall()
+        finally:
+            conn.close()
+    except sqlite3.Error as error:
+        raise InputError(f"cannot read the database: {error}") from error
+    if not found:
+        raise InputError("session_lineages is empty (the table holds no rows to check)")
+    keys = ("year", "session_cm_id", "lineage_key", "role", "lineage_season", "note")
+    rows: list[LineageRow] = []
+    for index, record in enumerate(found):
+        rows.extend(_checked_rows(index, dict(zip(keys, record, strict=True))))
     return rows
 
 
@@ -235,9 +266,15 @@ def _plural(count: int, noun: str) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Check a session lineage file against a database's real sessions.")
+    parser = argparse.ArgumentParser(
+        description="Check a session lineage file, or the database's own rows, against its real sessions."
+    )
     parser.add_argument("--db", required=True, type=Path, help="PocketBase data.db (opened read-only)")
-    parser.add_argument("--file", required=True, type=Path, help="the lineage JSON file (config/session_lineages.json)")
+    parser.add_argument(
+        "--file",
+        type=Path,
+        help="the lineage JSON file (config/session_lineages.json); without it the database's own rows are checked",
+    )
     parser.add_argument(
         "--from",
         dest="audit_from",
@@ -248,7 +285,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         sessions = read_sessions(args.db)
-        rows = read_rows(args.file)
+        rows = read_rows(args.file) if args.file is not None else read_table_rows(args.db)
     except InputError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

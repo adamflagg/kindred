@@ -312,7 +312,7 @@ def test_the_programs_editor_writes_the_flag_and_no_r1_table() -> None:
     assert rules.awards.minimum_without_table is True
 
 
-CULLED = {
+CULLED: dict[str, Any] = {
     "stages": {"stages": [{"code": "r1_offered", "label": "Round 1 offered", "round": 1, "is_offer": True}]},
 }
 

@@ -972,8 +972,7 @@ describe('the editor row (§4.6; D22; owner rulings A and B)', () => {
   // saves first and folds only when it can leave.
   const groupHeadingOf = (camper: string) => {
     let tr = screen.getByText(camper).closest('tr')?.previousElementSibling ?? null
-    while (tr !== null && tr.querySelector('[data-group-heading]') === null)
-      tr = tr.previousElementSibling
+    while (tr?.querySelector('[data-group-heading]') === null) tr = tr.previousElementSibling
     if (tr === null) throw new Error(`no group heading above ${camper}`)
     return tr.querySelector('[data-group-heading]') as HTMLElement
   }

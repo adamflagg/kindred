@@ -68,7 +68,7 @@ export function buildYearRows(
     const retentionChange =
       !withheld && intoRate !== null && priorRate != null ? (intoRate - priorRate) * 100 : null
     const prev = ordered[i - 1]
-    const isLive = live !== null && year.year === live.year
+    const isLive = year.year === live?.year
     const base = withheld ? null : isLive ? live.priorTotal : (prev?.total_enrolled ?? null)
     const change = base === null ? null : year.total_enrolled - base
     const hasCancel = year.has_cancellation_data !== false

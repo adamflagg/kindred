@@ -25,7 +25,7 @@ dependencies = [
     # Web framework
     "fastapi>=0.168.3",
     "python-multipart>=0.0.36",
-    "uvicorn[standard]>=0.56.0",
+    "uvicorn[standard]>=0.58.0",
     # Database
     "pocketbase>=0.17.3",
     # HTTP clients
@@ -55,7 +55,7 @@ dependencies = [
     "openpyxl>=3.1.5",
     # System
     "psutil>=7.2.2",
-    "rapidfuzz>=3.14.7",
+    "rapidfuzz>=4.0.1",
     # Phonetic & fuzzy matching
     "jellyfish>=1.3.0",
     "nicknames>=1.0.1",

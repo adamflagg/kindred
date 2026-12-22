@@ -430,7 +430,7 @@ export function FundersTab({ view }: { view: AidView }) {
     return null
   }
 
-  const shown = result !== null && result.year === view.year ? result.words : null
+  const shown = result?.year === view.year ? result.words : null
   const status =
     shown !== null ? <ToolbarStatus title={shown}>{`✓ ${shown}`}</ToolbarStatus> : undefined
 
