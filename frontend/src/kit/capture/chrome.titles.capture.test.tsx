@@ -50,6 +50,7 @@ vi.mock('../../hooks/useCurrentYear', () => ({
 vi.mock('../../hooks/useGeoOverrideCoords', () => ({
   useGeoOverrideCoords: () => ({ data: undefined }),
 }))
+vi.mock('../../hooks/usePickedParts', () => ({ usePickedParts: () => null }))
 vi.mock('../../hooks/useDrilldown', () => ({
   useDrilldown: () => ({ setFilter: vi.fn(), DrilldownModal: () => null }),
 }))
