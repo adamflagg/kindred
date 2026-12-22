@@ -97,7 +97,9 @@ export function SessionFillHead({
       ? 'beds and places not set yet'
       : 'beds not planned yet'
   const unit =
-    oneSession !== null ? `${oneSession} by cabin group` : `${String(rows.length)} sessions`
+    oneSession !== null
+      ? `${oneSession} by cabin group`
+      : `${String(rows.length)} ${rows.length === 1 ? 'session' : 'sessions'}`
   return (
     <div className="flex items-center gap-2.5">
       <h2 className={KIT_CARD_HEADING}>Session fill</h2>

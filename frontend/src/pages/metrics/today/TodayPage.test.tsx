@@ -668,6 +668,9 @@ describe('Today › a length picked (owner, 2026-12-22)', () => {
     expect(fill()).not.toHaveTextContent(/▲|▼|same day/)
     const pace = screen.getByTestId('today-pace')
     expect(pace).toHaveTextContent('No 2.5-week program in 2026')
+    // The axis still runs the whole season, as it does beside a year that ran one
+    expect(pace).toHaveTextContent(/Dec.*Feb.*Apr.*Jun/)
+    expect(fill()).toHaveTextContent('1 session · counted')
     expect(pace).not.toHaveTextContent(/2026:|2026 final/)
   })
 
