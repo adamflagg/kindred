@@ -135,7 +135,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 
 ## 4. Buttons and Download CSV
 
-- **Buttons are 26px, 12.5/600, radius 8, and Title Case:** `KIT_BTN` (primary) and `KIT_BTN2` (secondary).
+- **Buttons are 26px, 12.5/600, radius 8, and Title Case:** `KIT_BTN` (primary) and `KIT_BTN2` (secondary). One that holds only an icon is `KIT_BTN_ICON`, the same height, square.
 - **Download CSV is `CsvButton`**, the same small button on every page and always the **last control on its row**. With `menu`, it becomes a split button with a 22px caret (Requests › Needs an offer › R1: the March File).
 - **Copy is `CopyButton`**: the same button at a fixed 80px, so "✓ Copied" doesn't move its neighbours.
 - **A row's own action is the row button (rule 20).** Inside a grid cell (Form intake's Add a Request… and Mark Reviewed, Season's fold-line rows) a 26px button makes its row taller than its neighbours. Use `KIT_ROW_BTN` instead: 20px, border-box, 12/16 600 in forest ink, the household card's Set Cost… grammar, so the row stays 5px · 20px · 5px. `actionColumn` (`kit/RowAction.tsx`) is the column that holds it: no header words, no sort (`DataColumn.sortable` false), no CSV, and an empty cell, never a dash, on a row with nothing to do. A row with two actions (Form intake's Link… · Ignore…) returns both: two row buttons side by side, the cell titled with both. **A row's fix (rule 29, Form intake B4)** passes `tone: 'main'`: the same 20px box, forest-filled. Mark Reviewed passes `tone: 'quiet'` and sits under it, smaller and grey. A row with two fixes tags each with its session (`tag: 'S3'`) and they stack. A click on it is also a click on the row, so the row opens and the editor goes in its detail line (§11: an editor opened from a row takes the whole opened row).
@@ -200,7 +200,7 @@ A line that **replaces** the table (loading, failed, empty) is allowed. So is a 
 
 - **A single-choice view filter is `Segmented`** (`kit/Segmented.tsx`, `KIT_SEG_*`): a 26px tinted well, primary fill on the picked choice, and each count inside its own segment ("All 16"). Labels stay short, so the toolbar keeps one row.
 - **A choice's second, amber count is `flagged`** (`SegmentedOption.flagged`, `KIT_SEG_FLAG`): the to-link number beside the choice's own count. It draws nothing at 0 and carries its words in a `title`.
-- **Two seasons side by side are a `SeasonPairStrip`** (`kit/SeasonPairStrip.tsx`, rules in `kit/seasonPair.ts`): the segmented well with a white two-page spread and a spine over the two seasons on show, older on the left. A year on screen swaps sides; an earlier year off screen lands on the left page, a later one on the right; at either end the spread nudges 5px and settles (300ms) and the page says why in the toolbar's status slot.
+- **Two seasons side by side are a `SeasonPairStrip`** (`kit/SeasonPairStrip.tsx`, rules in `kit/seasonPair.ts`): the segmented well with a white two-page spread and a spine over the two seasons on show, older on the left. A year on screen swaps sides; an earlier year off screen lands on the left page, a later one on the right; at either end the spread nudges 5px and settles (300ms) and the page says why in the toolbar's status slot. A page whose arrow keys reach the same edge nudges it through its `ref` (`SeasonPairStripHandle`).
 - **The count-bearing lens strip** (`REQUEST_STRIP`, `kit/kitStyles.ts`) is used **only for a pipeline navigator**: stages that run in order, a lens that narrows every count beside it, and exception badges. Requests' strip is the only one.
 - **The test:** if the choices have no order and no second dimension, it is a switcher.
 - **Controls never disappear between views.** If a control does not apply in one view, keep it in place rather than dropping it.
@@ -267,6 +267,8 @@ A season older than the prior season N−1 of the configured season N is closed 
 - Captured, provisional (C1): `formatDollarsLocale`, `formatSignedDollarsLocale` (the forecast's browser-locale dollars) and `formatRoundDollars` (Today's rounded dollars) in `kit/moneyFormats.ts`, each moved verbatim from its page. Never use one for new work; new code uses `formatWholeMoney` and the `kit/money.ts` helpers. C2 merges them.
 - Captured, provisional (C1): `StatTile`, `IconTile`, `ScorePanel`, `ScoreFigure`, `StatStrip`, `StatItem`, `StatDivider`, `BandFigure`, `TierHeroCard` (`kit/Tiles.tsx`), and `ChartFrame`, `ChartEmpty` (`kit/ChartFrame.tsx`), each exactly as it looked; new code uses `FoldCard`, `FigureCards` and `HeroCard` where they fit, and these exports rather than drawing its own.
 - Captured, provisional (C1): `Card`, `CardHead`, `FoldSection`, `PanelBand`, `PanelFold`, `AlertFold`, `AlertFoldDone` (`kit/CardSurface.tsx`), each exactly as it looked; a card or panel surface is a `Card` (its `surface`, `pad` and `tint` name the look), never a raw `card-lodge`. Popovers, dialogs and state boxes keep their own kit pieces.
+- **A box of white cards that sits on a white card is `Card surface="paper"`** (`KIT_PAPER`, off-white, rule 14); its sticky head repeats `KIT_PAPER` so cards slide under it.
+- **Two columns of cards joined by lines are paired cards** (`kit/PairedCards.tsx`): `PairCard` (`plain`; `attention`, filled amber, asks for something; `watch`, edged amber, asks for a look; `quiet`, greyed, asks for nothing; `lit` while its line is under the pointer), `PairFrame` round several parts of one thing, `PairGhost` for the slim dashed row a line passes through, and `PairTag` for the word on a line (`group`, a split or a merge, is berry). A rename's tag is `neutral`, never blue. The page draws the lines.
 
 ## 14. Sessions and programs
 
@@ -336,7 +338,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 
 ## Keycaps
 
-- Captured, provisional (C1): `Keycap` (`kit/Keycap.tsx`); new code uses it until C2 settles a final piece.
+- Captured, provisional (C1): `Keycap` (`kit/Keycap.tsx`); new code uses it until C2 settles a final piece. Its `key` look is final: one key in a legend line.
 
 ## Split panes
 

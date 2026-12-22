@@ -53,6 +53,10 @@ function descendants(s: Session, all: readonly Session[]): Session[] {
   return [...seen.values()]
 }
 
+/** The session, everything it came from and everything that came from it, by id: what lights up under the pointer. */
+export const lineageIds = (s: Session, all: readonly Session[]): Set<string> =>
+  new Set([s, ...ancestors(s, all), ...descendants(s, all)].map((x) => x.id))
+
 /** The session, what it came from, what came from it, and this season's other parts of the same program. */
 function lineageOf(s: Session, all: readonly Session[]): Session[] {
   const found = new Map<string, Session>([[s.id, s]])

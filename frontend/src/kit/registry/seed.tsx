@@ -1,5 +1,5 @@
-import { Tent } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronLeft, Tent } from 'lucide-react'
+import { createElement, useState } from 'react'
 
 import { FigureCards, FoldCard, SwatchLegend } from '../Cards'
 import { CopyButton, CsvButton } from '../CsvButton'
@@ -10,11 +10,13 @@ import { Does, Effects } from '../Effects'
 import { EditorActions, EditorCheck, EditorField, EditorForm, EditorGrid } from '../EditorLayout'
 import { FloatingQueueBadge } from '../FloatingQueueBadge'
 import { FoldPanel, FoldToggle } from '../FoldRow'
+import { Card } from '../CardSurface'
 import { HeroBar, HeroCard, HeroKeys, type HeroSegment } from '../HeroBar'
 import { Modal } from '../Modal'
 import { Money, MoneyCompact } from '../MoneyText'
 import { NameChips, NameWithChip } from '../NameChips'
 import { PageHead } from '../PageHead'
+import { PairCard, PairFrame, PairGhost, PairTag } from '../PairedCards'
 import { Pagination } from '../Pagination'
 import { Picker, PickerMulti } from '../Picker'
 import { CancelMark, IdChip, StatusPill } from '../Pills'
@@ -30,6 +32,7 @@ import { SortableColumnHeader } from '../SortableColumnHeader'
 import { TitleSwitcher } from '../TitleSwitcher'
 import { Toolbar, ToolbarLabel, FilterChip } from '../Toolbar'
 import { SeasonTimeline } from '../Timeline'
+import { KIT_BTN_ICON } from '../tokens'
 import { Tooltip } from '../Tooltip'
 import { KitToaster } from '../Toaster'
 import { showUndoToast } from '../undoToast'
@@ -218,6 +221,121 @@ export const entries: KitEntry[] = [
     'the newest pair: a click on the newest year nudges the spread and says so',
     ['switch.season-pair-strip'],
     () => <SeasonPairSpecimen start={2026} />
+  ),
+  make(
+    'card.pair-card',
+    'card',
+    'PairCard',
+    'a card of a two-column compare: title, one line of facts and chips, a note, its buttons',
+    ['card.kit'],
+    () => (
+      <PairCard
+        title="Session A"
+        aside="12 nights"
+        line={
+          <>
+            <span>Jun 13</span>
+            <StatusPill tone="purple">split from Session B</StatusPill>
+          </>
+        }
+        note="with AG 2 (7-8)"
+      />
+    )
+  ),
+  make(
+    'card.pair-card-attention',
+    'card',
+    'PairCard',
+    'filled amber: it asks for something, with its buttons under a dashed rule',
+    ['card.pair-card', 'card.pair-card-watch'],
+    () => (
+      <PairCard
+        title="Session C"
+        aside="5 nights"
+        tone="attention"
+        line={<span>Jul 2</span>}
+        foot={<button type="button">Pick a match</button>}
+      />
+    )
+  ),
+  make(
+    'card.pair-card-watch',
+    'card',
+    'PairCard',
+    'amber edge only: it is linked, and asks for a look',
+    ['card.pair-card-attention'],
+    () => <PairCard title="Session D" aside="5 nights" tone="watch" line={<span>Jul 9</span>} />
+  ),
+  make(
+    'card.pair-card-quiet',
+    'card',
+    'PairCard',
+    'greyed: it asks for nothing',
+    ['card.pair-card'],
+    () => <PairCard title="Session E" aside="5 nights" tone="quiet" line={<span>Jul 16</span>} />
+  ),
+  make(
+    'card.pair-card-lit',
+    'card',
+    'PairCard',
+    'on the line under the pointer: a forest ring',
+    ['card.pair-card'],
+    () => <PairCard title="Session F" aside="5 nights" lit line={<span>Jul 23</span>} />
+  ),
+  make(
+    'card.pair-frame',
+    'card',
+    'PairFrame',
+    'several parts of one session, framed and named',
+    ['card.pair-card'],
+    () => (
+      <PairFrame title="Session D" parts={2}>
+        <PairCard title="Session D, first half" aside="6 nights" />
+        <PairCard title="Session D, second half" aside="6 nights" />
+      </PairFrame>
+    )
+  ),
+  make(
+    'card.pair-ghost',
+    'card',
+    'PairGhost',
+    'the slim dashed row a line passes through',
+    ['card.pair-card'],
+    () => <PairGhost kind="skip" words="Session A skips 2025" />
+  ),
+  make(
+    'button.kit-btn-icon',
+    'button',
+    'KIT_BTN_ICON',
+    'the secondary button holding one icon: a 26px square',
+    ['button.kit-btn2'],
+    () =>
+      createElement(
+        'button',
+        { type: 'button', className: KIT_BTN_ICON, 'aria-label': 'Older season' },
+        createElement(ChevronLeft, { size: 16 })
+      )
+  ),
+  make(
+    'card.paper',
+    'card',
+    'Card',
+    'surface paper: an off-white box on a white card, holding white cards of its own',
+    ['card.kit'],
+    () => <Card surface="paper">Card content</Card>
+  ),
+  make(
+    'chip.pair-tag',
+    'chip',
+    'PairTag',
+    'the word on a line between two cards; neutral for a rename',
+    [],
+    () => (
+      <>
+        <PairTag tone="neutral">renamed</PairTag> <PairTag tone="group">split</PairTag>{' '}
+        <PairTag tone="skip">skips 2025</PairTag> <PairTag tone="likely">likely</PairTag>
+      </>
+    )
   ),
   make(
     'timeline.season-timeline',

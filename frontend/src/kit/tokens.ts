@@ -180,6 +180,9 @@ const BTN_SHAPE = `${KIT_CTL_H} box-border inline-flex flex-none cursor-pointer 
 export const KIT_BTN = `${BTN_SHAPE} bg-forest-700 border-forest-700 text-white hover:bg-forest-800 hover:border-forest-800 dark:bg-forest-500 dark:border-forest-500 dark:hover:bg-forest-600 dark:hover:border-forest-600`
 /** The secondary action (Close, Back, Clear). */
 export const KIT_BTN2 = `${BTN_SHAPE} bg-card border-border text-foreground shadow-[0_1px_2px_hsl(var(--shadow-color)/0.07)] hover:border-[color-mix(in_oklab,var(--color-primary)_45%,var(--color-border))]`
+/** The secondary button holding one icon (a season's chevrons): a 26px square. */
+export const KIT_BTN_ICON =
+  'border-border bg-card text-forest-700 hover:border-forest-300 hover:bg-forest-50 dark:text-forest-300 dark:hover:border-forest-600 dark:hover:bg-forest-900/40 box-border inline-grid h-[26px] w-[26px] flex-none cursor-pointer place-items-center rounded-lg border disabled:cursor-default disabled:opacity-35 disabled:hover:border-border disabled:hover:bg-card'
 /**
  * A row's own action inside a grid cell (design-language rule 20; the household card's Set Cost… grammar,
  * HH_DETAILS_BUTTON): 20px, border-box, 12/16 600 in forest ink. The 26px buttons would make the row taller
@@ -269,6 +272,10 @@ export const KIT_CUT = 'inline-block max-w-full truncate align-bottom'
 // ── Scroll boxes (§23; .cf-card.is-bounded): a bounded card in the page flow, never sticky to the window ──
 export const KIT_BOUNDED =
   'bg-card border-border shadow-lodge-sm max-h-[420px] overflow-auto rounded-xl border'
+
+/** The off-white of a bounded box on a white card (rule 14); its sticky head repeats it. */
+export const KIT_PAPER =
+  'bg-[color-mix(in_oklab,var(--color-parchment-100)_70%,var(--color-card))] dark:bg-[color-mix(in_oklab,var(--color-bark-900)_35%,var(--color-card))]'
 
 // ── Editors (§24; .cf-ed, .cf-form2, .cf-fgrid, .cf-edrow): wide and short ──
 // ONE card in two fills (owner 10-10, editors.html option 3): "white on not white, and green on white".

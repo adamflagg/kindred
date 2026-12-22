@@ -63,6 +63,7 @@
  */
 import gsap from 'gsap'
 
+import { prefersReducedMotion } from '../../utils/prefersReducedMotion'
 import type { ShareAnchorSpec, ShareClusterMark } from './shareMarks'
 
 /**
@@ -125,6 +126,8 @@ export interface ShareEmphasisBurst {
   kill: () => void
 }
 
+export { prefersReducedMotion }
+
 /** Injectable for tests, exactly as `BoardMorphRunner` is. */
 export interface ShareEmphasisRunner {
   /** `null` when there is nothing to animate, or nothing that should be. */
@@ -144,12 +147,6 @@ export function anchorIsEmphasized(anchor: ShareAnchorSpec | null): boolean {
  */
 export function clusterIsEmphasized(cluster: readonly ShareClusterMark[]): boolean {
   return cluster.some((mark) => mark.key === 'with' || mark.key === 'similar_ages')
-}
-
-/** True when the viewer asked for no motion. jsdom honours no media query; tests mock this. */
-export function prefersReducedMotion(): boolean {
-  if (typeof window.matchMedia !== 'function') return false
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 /**

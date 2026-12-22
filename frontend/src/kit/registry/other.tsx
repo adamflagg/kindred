@@ -713,6 +713,17 @@ export const entries: KitEntry[] = [
     specimen: () => <Keycap variant="inline">Ctrl+S</Keycap>,
   },
   {
+    id: 'kbd.key',
+    family: 'kbd',
+    export: 'Keycap',
+    variant: 'key',
+    status: 'final',
+    origin: [],
+    nearest: ['kbd.in-field'],
+    note: 'one key in a legend line: bordered, a heavier foot',
+    specimen: () => <Keycap variant="key">←</Keycap>,
+  },
+  {
     id: 'layout.split',
     family: 'layout',
     export: 'SplitPane',

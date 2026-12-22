@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import type { ComponentType, CSSProperties, ReactNode, Ref } from 'react'
 
-import { KIT_CARD_HEADING, KIT_SMALL } from './tokens'
+import { KIT_CARD_HEADING, KIT_PAPER, KIT_SMALL } from './tokens'
 
 /**
  * Card surfaces (C1 capture, provisional): the box a panel or section sits in, copied class for
@@ -22,6 +22,7 @@ export type CardSurface =
   | 'flat'
   | 'flat-bare'
   | 'kit'
+  | 'paper'
   | 'panel'
   | 'panel-white'
   | 'stone'
@@ -36,6 +37,8 @@ const SURFACE: Record<CardSurface, string> = {
   flat: 'border-border bg-card rounded-xl border',
   'flat-bare': 'bg-card rounded-xl border',
   kit: 'bg-card border-border shadow-lodge-sm rounded-xl border',
+  /** Off-white, for a bounded box that sits on a white card and holds white cards of its own. */
+  paper: `${KIT_PAPER} border-border shadow-lodge-sm rounded-xl border`,
   panel: 'bg-card border-border rounded-2xl border shadow-sm',
   'panel-white': 'dark:bg-card border-border rounded-2xl border bg-white shadow-sm',
   stone: 'dark:bg-card dark:border-border rounded-2xl border border-stone-200 bg-white shadow-sm',

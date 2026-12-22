@@ -44,6 +44,7 @@ const glow = useGlowGroup<HTMLDivElement>()
 
 - Put every card that should respond in **one** group container; the neighbour-edge effect only works within a group.
 - Set `--glow` per card to its colour. It defaults to the primary green. A per-theme colour takes two classes: `[--glow:var(--color-amber-600)] dark:[--glow:var(--color-accent)]`.
+- A card that is not card-white, or not edged in the border colour, sets `--glow-face` and `--glow-edge` (`kit/PairedCards.tsx`); a `bg-*` or `border-*` class would be painted over.
 - Tuning: `--glow-size` (default `360px`) sets the reach of both the fill and the border light; the hover fill strength is `--glow-fill: 18` (percent of the card colour).
 
 **What it costs:** one animation frame per burst of pointer moves, measuring each card's rectangle once and writing two custom properties. Nothing runs when the pointer is outside the group. That is trivial for a handful of cards. **Before using it on a dense surface** (dozens of cards), cache the rectangles and refresh them on resize and scroll, rather than measuring every card every frame.
