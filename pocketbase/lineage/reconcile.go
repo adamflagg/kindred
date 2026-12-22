@@ -179,7 +179,7 @@ func seedFrom(app core.App, path string) error {
 	if err != nil {
 		return fmt.Errorf("parsing session lineage file: %w", err)
 	}
-	if err := f.Validate(); err != nil {
+	if err = f.Validate(); err != nil {
 		return fmt.Errorf("session lineage file invalid: %w", err)
 	}
 	if len(f.UnknownFields) > 0 {

@@ -933,8 +933,8 @@ func TestEditRouteUndoIsRefusedAfterAnyLinkChanged(t *testing.T) {
 				t.Fatalf("unlink: status %d, reply %+v", status, saved)
 			}
 			time.Sleep(5 * time.Millisecond) // the version has millisecond grain
-			if status, reply := post(requestFor(t, app, since(t, app))); status != http.StatusOK {
-				t.Fatalf("the edit in between: status %d, reply %+v", status, reply)
+			if code, reply := post(requestFor(t, app, since(t, app))); code != http.StatusOK {
+				t.Fatalf("the edit in between: status %d, reply %+v", code, reply)
 			}
 			before, logged := snapshot(t, app), len(audittest.Rows(t, app))
 

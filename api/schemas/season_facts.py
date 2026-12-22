@@ -17,7 +17,7 @@ class SessionPriceOut(BaseModel):
     # The server reads all three, so a registrar sees them without the aid view or lodging permissions.
     # Not running: the latest approved aid rules list it (or its AG parent) as not running. Shown read-only.
     not_running: bool
-    # A holder: the lineage file marks it `placeholder` or `duplicate` for the year (or its AG parent). Never shown.
+    # A holder: its lineage row marks it `placeholder` or `duplicate` for the year (or its AG parent). Never shown.
     placeholder: bool
     # The lodging board marked the weekend cancelled (`lodging_session_status`). Shown read-only.
     cancelled: bool
