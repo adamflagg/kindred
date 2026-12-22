@@ -232,6 +232,11 @@ class RegisterRow:
     # A ledger line's own program (its session's program family), whoever it sits on; "" for a commitment or an older
     # logged row. The grant hold reads it (CS-30 B3): a line for a non-camper program holds no camper request.
     line_program_family: str = ""
+    # On a ledger line that sits on no camper: the family's one camper, once they cancelled, and the session they left
+    # (0 when they left several). The sole-camper tie reads enrolled campers only, so it lets go of a line the day its
+    # camper cancels; the refund to-do still needs to know whose it was. No figure reads these.
+    left_person_cm_id: int = 0
+    left_session_cm_id: int = 0
 
 
 @dataclass(frozen=True)
@@ -352,6 +357,29 @@ def _tie(
     if applied and _others_registered(line, sole.person_cm_id, by_person, inputs):
         return unplaced
     return sole
+
+
+def _left(line: GrantLine, inputs: RegisterInputs, by_person: Mapping[int, Sequence[Enrollment]]) -> tuple[int, int]:
+    """The camper an unplaced line was for when they have cancelled, and the session they left (0 for several): the one
+    person in the family registered in a camper program this season, in any status, whose registrations the grant can
+    pay for are cancelled. (0, 0) when there is none, or another child is registered: Kindred never guesses."""
+    if _names_non_camper_program(line):
+        return 0, 0
+    group = line.meaning.program_families
+    pays_for = group & CAMPER_PROGRAM_FAMILIES if group else CAMPER_PROGRAM_FAMILIES
+    registered = {
+        person: mine
+        for person in inputs.household_people.get(line.household_cm_id, frozenset())
+        if (mine := [e for e in by_person.get(person, ()) if e.program_family in CAMPER_PROGRAM_FAMILIES])
+    }
+    if len(registered) != 1:
+        return 0, 0
+    ((person, mine),) = registered.items()
+    paid = [e for e in mine if e.program_family in pays_for]
+    if not registrations_cancelled(e.status_id for e in paid):
+        return 0, 0
+    sessions = {e.session_cm_id for e in paid if e.status_id in CANCELLED_STATUS_IDS}
+    return person, sessions.pop() if len(sessions) == 1 else 0
 
 
 def _fulfilments(
@@ -552,6 +580,8 @@ def build_register(inputs: RegisterInputs) -> list[RegisterRow]:
             basis: CamperBasis = camper.basis if camper.basis != "none" else "household"
             camper = replace(camper, session_cm_id=session, basis=basis)
         counts = not line.is_reversed and (camper.person_cm_id > 0 or household_target)
+        on_no_one = camper.person_cm_id <= 0 and not household_target
+        left_person, left_session = _left(line, inputs, by_person) if on_no_one else (0, 0)
         recorded_at = parse_pb_datetime(line.post_date)
         if commitment is not None and commitment.created is not None:
             if recorded_at is None or commitment.created < recorded_at:
@@ -567,6 +597,8 @@ def build_register(inputs: RegisterInputs) -> list[RegisterRow]:
                 session_cm_id=camper.session_cm_id,
                 program_family=family,
                 line_program_family=line.program_family,
+                left_person_cm_id=left_person,
+                left_session_cm_id=left_session,
                 grantor_key=line.meaning.grantor_key,
                 source_key=line.source_key,
                 side=line.meaning.side,

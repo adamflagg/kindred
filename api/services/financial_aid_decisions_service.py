@@ -1294,8 +1294,9 @@ def refunds_due(
 
     A refund is owed on a fund's CampMinder line, not reversed, that the register calls cancelled: its session's
     enrollment (all the camper's summer ones, for a line with no session) is cancelled or withdrawn with none still
-    enrolled. The lines are the camper's, not the register's shares, which name only live requests; a commitment is not
-    money on the camper. Each line counts on ONE request, so no total counts it twice: the camper's request for its
+    enrolled. A line posted to the family counts too, for its one camper who left (the register's left_person_cm_id).
+    The lines are the camper's, not the register's shares, which name only live requests; a commitment is not money on
+    the camper. Each line counts on ONE request, so no total counts it twice: the camper's request for its
     session, else (a line with no session, or whose request intake moved with the camper to another session) any of
     their summer requests; a live one before a withdrawn one, then one in `cancelled`. A line the other way (a refund
     CampMinder posts as its own line) comes off whatever the camper still owes that fund, so the to-do clears after the
@@ -1314,17 +1315,21 @@ def refunds_due(
     held: dict[tuple[int, str], dict[int, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
     lost: set[tuple[int, int]] = set()  # (camper, session): cancelled
     for line in register:
-        if (
-            line.kind == "ledger"
-            and line.side == "outside"
-            and line.grantor_key in funds
-            and not line.is_reversed
-            and line.program_family == SUMMER
-            and line.person_cm_id in by_person
-        ):
-            held[line.person_cm_id, line.grantor_key][line.session_cm_id] += line.amount
-            if line.cancelled:
-                lost.add((line.person_cm_id, line.session_cm_id))
+        if line.kind != "ledger" or line.side != "outside" or line.grantor_key not in funds or line.is_reversed:
+            continue
+        # A line posted to the family sits on no camper once its one camper cancels: it was for the one who left.
+        left = line.person_cm_id <= 0 and line.left_person_cm_id > 0
+        person, sid = (
+            (line.left_person_cm_id, line.left_session_cm_id) if left else (line.person_cm_id, line.session_cm_id)
+        )
+        # The session says the program; a line with none has its own, or none named (then it is for all they do).
+        at = sessions.get(sid)
+        family = program_family_for_session_type(at.session_type) if at is not None else line.program_family
+        if person not in by_person or family not in (SUMMER, ""):
+            continue
+        held[person, line.grantor_key][sid] += line.amount
+        if left or line.cancelled:
+            lost.add((person, sid))
     out: dict[str, RefundDue] = {}
     for (person, fund), by_session in sorted(held.items()):
         # Lines that are not cancelled are not owed back, but what they net below zero is a refund of ones that are.

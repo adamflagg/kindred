@@ -1122,6 +1122,49 @@ def test_an_applied_family_with_two_enrolled_campers_waits_for_staff() -> None:
     assert [n.row.transaction_cm_id for n in attention.needs_camper] == [9201]
 
 
+# --- the camper a household-level line was for, once they cancel (owner ruling 2026-12-21: the refund to-do) ----------
+# The tie reads enrolled campers only, so it lets go of the line the day its camper cancels. The row then names the
+# camper who left beside it; nothing else about it moves.
+
+
+@pytest.mark.parametrize("status_id", [32, 256], ids=["cancelled", "withdrawn"])
+def test_an_untied_line_names_the_familys_one_camper_who_cancelled(status_id: int) -> None:
+    row, attention = _applied(Enrollment(OLIVIA, S1, "summer", status_id), Enrollment(PARENT, AW1, "adult_weekend", 2))
+    assert (row.left_person_cm_id, row.left_session_cm_id) == (OLIVIA, S1)
+    # The line itself is where it was: on no camper, counted nowhere, waiting for staff.
+    assert (row.person_cm_id, row.camper_basis, row.counts, row.requests) == (0, "none", False, ())
+    assert (row.session_cm_id, row.cancelled) == (0, False)
+    assert [n.row.transaction_cm_id for n in attention.needs_camper] == [9201]
+
+
+def test_a_camper_who_cancelled_two_sessions_is_named_without_one() -> None:
+    row, _ = _applied(Enrollment(OLIVIA, S1, "summer", 32), Enrollment(OLIVIA, S2, "summer", 32))
+    assert (row.left_person_cm_id, row.left_session_cm_id) == (OLIVIA, 0)
+
+
+def test_no_one_is_named_when_another_child_might_be_the_grants_camper() -> None:
+    row, _ = _applied(Enrollment(OLIVIA, S1, "summer", 32), Enrollment(RILEY, Q1, "quest", 32))
+    assert (row.left_person_cm_id, row.left_session_cm_id) == (0, 0)
+
+
+@pytest.mark.parametrize("status_id", [4, 8], ids=["pending", "waitlisted"])
+def test_a_camper_who_never_cancelled_has_not_left(status_id: int) -> None:
+    row, _ = _applied(Enrollment(OLIVIA, S1, "summer", status_id))
+    assert row.left_person_cm_id == 0
+
+
+def test_a_line_on_a_camper_names_no_one_who_left() -> None:
+    tied, _ = _applied(Enrollment(OLIVIA, S1, "summer", 2), Enrollment(OLIVIA, S2, "summer", 32))
+    placed, _ = _applied(Enrollment(OLIVIA, S1, "summer", 32), placements={9201: Placement(9201, OLIVIA, S1, "summer")})
+    assert (tied.person_cm_id, tied.left_person_cm_id) == (OLIVIA, 0)
+    assert (placed.person_cm_id, placed.cancelled, placed.left_person_cm_id) == (OLIVIA, True, 0)
+
+
+def test_a_line_for_a_program_that_is_not_a_campers_names_no_one() -> None:
+    row, _ = _applied(Enrollment(OLIVIA, S1, "summer", 32), line={"program_family": "adult_weekend"})
+    assert row.left_person_cm_id == 0
+
+
 def test_the_sole_campers_own_other_registrations_do_not_stop_the_tie() -> None:
     """The guard is about OTHER children: Olivia's own waitlisted second session is no second camper."""
     row, _ = _applied(Enrollment(OLIVIA, S1, "summer", 2), Enrollment(OLIVIA, Q1, "quest", 8))

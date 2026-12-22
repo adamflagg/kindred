@@ -40,6 +40,7 @@ from tests.unit.api.services.test_financial_aid_today import _row as _today_row
 FUND = "full_cost_program"  # the full-cost award type's key, which is its fund's key (who pays)
 LATER = "reqemma00000002"  # a second request of Emma's
 STARTER = 1000104  # Starter Camp 1, another summer session
+QUEST = 1000106
 
 
 def _partner_line(amount: str = "1500", **over: object) -> RegisterRow:
@@ -267,6 +268,55 @@ async def test_one_campers_refund_never_offsets_a_siblings() -> None:
     owed = _partner_line("1500", cancelled=True)
     theirs = _partner_line("-1500", cancelled=True, person_cm_id=1000012, transaction_cm_id=9002, requests=())
     assert await _owed(store, [owed, theirs]) == {EMMA: 1500.0}
+
+
+# --- the partner's line posted to the family, not the camper (how CampMinder's outside grants mostly come) -----------
+
+
+def _family_line(amount: str = "1500", **over: object) -> RegisterRow:
+    """A household-level line whose one camper cancelled, so the register's sole-camper tie let go of it."""
+    left = {"left_person_cm_id": 1000011, "left_session_cm_id": 1000101} | over
+    return _partner_line(
+        amount,
+        person_cm_id=0,
+        session_cm_id=0,
+        program_family="",
+        camper_basis="none",
+        counts=False,
+        requests=(),
+        **left,
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_line_on_the_family_is_refunded_for_the_one_camper_who_cancelled() -> None:
+    (todo,) = _refund(await _row(_emma(), [_family_line()]))
+    assert todo.amount == 1500.0
+    assert "is cancelled or withdrawn from Session 2 in CampMinder" in todo.message
+
+
+@pytest.mark.asyncio
+async def test_a_refund_posted_to_the_family_clears_it() -> None:
+    assert await _owed(_emma(), [_family_line(), _family_line("-1500", transaction_cm_id=9002)]) == {}
+
+
+@pytest.mark.asyncio
+async def test_a_family_line_whose_camper_is_not_known_raises_nothing() -> None:
+    assert await _owed(_emma(), [_family_line(left_person_cm_id=0, left_session_cm_id=0)]) == {}
+
+
+@pytest.mark.asyncio
+async def test_a_family_line_for_a_session_outside_summer_raises_nothing() -> None:
+    assert await _owed(_emma(), [_family_line(left_session_cm_id=QUEST)]) == {}
+
+
+@pytest.mark.asyncio
+async def test_a_line_on_the_camper_that_names_no_program_counts() -> None:
+    """CampMinder's line can sit on the camper with neither session nor program; the register calls it cancelled only
+    when every one of their registrations is."""
+    assert await _owed(_emma(), [_partner_line("1500", cancelled=True, session_cm_id=0, program_family="")]) == {
+        EMMA: 1500.0
+    }
 
 
 @pytest.mark.asyncio
