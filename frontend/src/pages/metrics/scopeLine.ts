@@ -54,6 +54,9 @@ interface ScopeInputs {
   selectedTeenType: 'scit' | 'tli' | null
 }
 
+/** Retention reads last year's group; any summer program this year counts as a return (owner, 2026-12-22). */
+const RETURN_PAGES = ['/analytics/retention', '/analytics/retention/flow']
+
 const LENGTH_LEFT = 'other session lengths not counted'
 /** Today counts camp sessions only by length: a teen program can change length in one season (2026-12-22). */
 const LENGTH_LEFT_TODAY = 'other session lengths, Quests and Teens not counted'
@@ -83,7 +86,7 @@ const UNITS: Record<string, string | null> = {
   '/analytics/registration/forecast': null,
   '/analytics/registration/cancellations': CAMPERS,
   '/analytics/registration/day1': CAMPER_SESSIONS,
-  '/analytics/retention': LAST_YEARS,
+  '/analytics/retention': null,
   '/analytics/retention/flow': null,
   '/analytics/retention/bunks': LAST_YEARS,
   '/analytics/retention/staff': LAST_YEARS,
@@ -114,6 +117,17 @@ export function scopeLine(pathname: string, year: number, scope: ScopeWords): Sc
       head: `${seasons(pathname, year)} · every ${year - 1} cabin`,
       left: "the session filter doesn't apply here",
       unit,
+    }
+  }
+  if (RETURN_PAGES.includes(pathname)) {
+    const last = String(year - 1)
+    return {
+      head: `${seasons(pathname, year)} · ${scope.label}`,
+      left:
+        scope.label === 'All Summer'
+          ? `follows all of ${last}'s summer campers`
+          : `follows ${last}'s ${scope.label} campers`,
+      unit: `any summer program in ${String(year)} counts as returning`,
     }
   }
   const left =
