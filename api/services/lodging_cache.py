@@ -50,11 +50,13 @@ kindred#2760, and the on-demand `person_custom_values`).
 
 kindred#2766 added one more, `fetch_adult_need_values`: the same
 `person_custom_values` table and writers as `fetch_adult_cabin_values`, read at
-the board's own year rather than `year - 1`, and only on an adult board.
+the board's own year rather than `year - 1`, on an adult board or a family board
+that has Adult Reg adults.
 
 `fetch_prior_adult_reg_person_cm_ids` (owner ruling 2026-12-21) is
 `fetch_prior_adult_person_cm_ids` for Adult Reg sessions: same table, same
-writers, read only on a family board that has Adult Reg adults.
+writers. A family board that has Adult Reg adults reads both; an adult board
+reads only the older one.
 
 kindred#2775 added two more, both only ever read for a PRIOR season:
 `fetch_live_assignments` (live `lodging_assignments`, written by the Go ingest

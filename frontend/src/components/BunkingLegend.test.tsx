@@ -353,6 +353,15 @@ describe('WeekendLegendButton on the board', () => {
     expect(screen.queryByText(/near bathhouse/i)).not.toBeInTheDocument()
   })
 
+  it('says an adult-only card also counts the adult’s own earlier weekends', async () => {
+    await openGuide('housing')
+    expect(
+      screen.getByText(
+        /Adult Reg card also counts an adult's own earlier adult weekend or Adult Reg/
+      )
+    ).toBeInTheDocument()
+  })
+
   it('carries none of the summer-only camper content', async () => {
     await openGuide('housing')
     expect(screen.queryByText(/friend group/i)).not.toBeInTheDocument()

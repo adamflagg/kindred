@@ -458,7 +458,8 @@ const WEEKEND_BOARD_SECTIONS: LegendGuideSection[] = [
         >
           <p className="text-muted-foreground text-sm">
             Bottom-right of the card. Green loop for a family who has been to Family Camp before,
-            amber star for their first. Amber is the card's "notice this household" tone — the
+            amber star for their first. An Adult Reg card also counts an adult's own earlier adult
+            weekend or Adult Reg. Amber is the card's "notice this household" tone — the
             single-parent mark on line 2 wears it too.
           </p>
         </LegendGuideEntry>

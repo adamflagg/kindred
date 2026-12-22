@@ -402,10 +402,13 @@ class TestTheWarmCoversEveryCachedReadAPageIssues:
         service = LodgingRosterService(repo)
 
         with patch.object(repo, "fetch_adult_reg_attendees", AsyncMock(return_value=[attendee])):
+            # Sanity: unwarmed, the board itself fills the adult-history read.
+            await service.build_roster(2027, 1000001)
+            assert lodging_cache.get("fetch_prior_adult_reg_person_cm_ids", 2027) is not None
+            lodging_cache.invalidate_all()
+
             await warm_lodging_year(2027, pb=pb)
             assert await _misses_during(lambda: service.build_roster(2027, 1000001)) == 0
-            # Sanity: the adult-history reads really are on this path.
-            assert lodging_cache.get("fetch_prior_adult_reg_person_cm_ids", 2027) is not None
 
     @pytest.mark.asyncio
     async def test_a_failed_warm_is_logged_not_raised(self) -> None:
