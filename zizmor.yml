@@ -6,7 +6,6 @@ rules:
     ignore:
       - ci.yml
       - cd.yml
-      - claude.yml
       - release.yml
       - docs-check.yml
       - setup-labels.yml
@@ -16,17 +15,14 @@ rules:
     ignore:
       - ci.yml
       - cd.yml
-      - claude.yml
       - release.yml
       - docs-check.yml
       - setup-labels.yml
       - dependabot-auto-merge.yml
 
   artipacked:
-    # claude.yml: claude-code-action needs credentials to push commits to PRs
     # release.yml: pushes tags via git push, needs credentials
     ignore:
-      - claude.yml
       - release.yml
 
   cache-poisoning:
@@ -39,7 +35,6 @@ rules:
     # Solo repo — GitHub Environments add overhead with no security benefit
     ignore:
       - cd.yml
-      - claude.yml
       - release.yml
 
   bot-conditions:
