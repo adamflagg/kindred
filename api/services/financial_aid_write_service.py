@@ -53,7 +53,7 @@ from bunking.financial_aid.change_diff import changed_fields
 from bunking.financial_aid.change_log import AidWrite, AidWriteConflictError, commit_aid_writes, race_conflict
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.payer import NOT_AID, UNDECIDED, PayerIndex, Side
-from bunking.pocketbase_batch import MAX_BATCH_REQUESTS, BatchRequestFailedError
+from bunking.pocketbase_batch import MAX_BATCH_REQUESTS, BatchRequestFailedError, refused_as_not_unique
 
 # A bulk load is ONE atomic operation: each changed row is two batch requests
 # (the record and its log row), all in one batch. A reviewed load is one finance
@@ -301,12 +301,7 @@ class FinancialAidWriteService:
                 raise AidWriteConflictError(collection=AID_HOUSEHOLD_LINKS, record_id=str(write.record_id)) from exc
             # The mirror race: the sync created the automatic row after we read none, so the staff create hits the
             # (household, family key, year) unique index. Same refusal: reload.
-            if (
-                write.action == "create"
-                and exc.index == 0
-                and exc.status == 400
-                and any("unique" in message.lower() for message in exc.field_errors.values())
-            ):
+            if write.action == "create" and exc.index == 0 and exc.status == 400 and refused_as_not_unique(exc):
                 raise AidWriteConflictError(collection=AID_HOUSEHOLD_LINKS, record_id="") from exc
             raise
         return HouseholdLinkRow(id=result.record_ids[0], **payload)

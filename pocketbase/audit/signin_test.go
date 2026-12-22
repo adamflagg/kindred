@@ -72,12 +72,14 @@ func TestSuccessfulSignInsAreLoggedExceptTheService(t *testing.T) {
 	}
 }
 
-// TestImpersonationIsLoggedExceptTheService: a superuser impersonating another
+// TestImpersonationIsLoggedEvenByTheService: a superuser impersonating another
 // account (POST /api/collections/{collection}/impersonate/{id}) fires
 // OnRecordAuthRequest with an empty AuthMethod, same as a token refresh
-// (apis/record_auth_impersonate.go). Only the impersonate path is logged; the
-// service account's impersonation, and a plain token refresh, stay silent.
-func TestImpersonationIsLoggedExceptTheService(t *testing.T) {
+// (apis/record_auth_impersonate.go). Every impersonation is logged, the service
+// account's included: what it then does is recorded as the other person, so this
+// row is the only trace of who acted (owner ruling 2026-12-06). A plain token
+// refresh stays silent.
+func TestImpersonationIsLoggedEvenByTheService(t *testing.T) {
 	headers := map[string]string{}
 	var people map[string]*core.Record
 	factory := func(t testing.TB) *tests.TestApp {
@@ -103,8 +105,20 @@ func TestImpersonationIsLoggedExceptTheService(t *testing.T) {
 			},
 		},
 		{
-			Name: "the service impersonating writes nothing", Method: http.MethodPost,
+			Name: "the service impersonating a user writes one pb_admin row", Method: http.MethodPost,
 			URL: "/api/collections/users/impersonate/" + samID, Body: strings.NewReader(`{}`),
+			BeforeTestFunc: as("service"), ExpectedStatus: 200, ExpectedContent: []string{`"token"`},
+			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
+				row := onlyRow(t, app, audit.TypePBAdmin)
+				expect(t, row, map[string]string{
+					"action": "impersonate", "actor_kind": "superuser", "actor_email": audittest.ServiceEmail,
+					"collection": "users", "record_id": samID, "target_label": "Sam Patel",
+				})
+			},
+		},
+		{
+			Name: "the service refreshing its own token writes nothing", Method: http.MethodPost,
+			URL:            "/api/collections/_superusers/auth-refresh",
 			BeforeTestFunc: as("service"), ExpectedStatus: 200, ExpectedContent: []string{`"token"`},
 			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) { expectNoRows(t, app) },
 		},

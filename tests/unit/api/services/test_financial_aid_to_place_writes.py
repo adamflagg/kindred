@@ -1005,6 +1005,27 @@ async def test_a_batch_refused_for_another_reason_is_a_nothing_was_written_refus
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("message", ["Value must be unique.", "That value is taken."])
+async def test_a_batch_a_unique_index_refused_is_a_conflict_whatever_its_wording(message: str) -> None:
+    store = one_line()
+    _failing_commit(
+        store,
+        BatchRequestFailedError(
+            index=0,
+            total=1,
+            request=None,
+            status=400,
+            message="Failed to create record.",
+            field_errors={"transaction_cm_id": message},
+            field_codes={"transaction_cm_id": "validation_not_unique"},
+            response=None,
+        ),
+    )
+    with pytest.raises(AidWriteConflictError):
+        await to_place_service(store).place(YEAR, 9001, _place((EMMA, "1500")), ACTOR)
+
+
+@pytest.mark.asyncio
 async def test_a_class_too_big_for_one_batch_is_refused_to_place_in_smaller_groups() -> None:
     store = one_line()
     _failing_commit(store, BatchLimitError("too many"))

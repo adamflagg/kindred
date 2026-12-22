@@ -26,7 +26,7 @@ from bunking.financial_aid.change_log import AidOperationResult, AidWrite, commi
 from bunking.financial_aid.errors import FinancialAidError
 from bunking.financial_aid.rules import AidRules
 from bunking.financial_aid.scenarios import ScenarioResults
-from bunking.pocketbase_batch import BatchRequestFailedError
+from bunking.pocketbase_batch import BatchRequestFailedError, refused_as_not_unique
 
 PAGE_SIZE: Final = 1000
 _PB_ID: Final = re.compile(r"^[a-z0-9]{15}$")
@@ -268,11 +268,11 @@ class ScenarioRepository:
 
     async def commit(self, writes: Sequence[AidWrite], *, actor: str, reason: str | None = None) -> AidOperationResult:
         """Each write and its aid_change_log row in ONE PocketBase batch. The unique (year, code) index is the only
-        refusal expected; it arrives as a 400 whose field errors say "Value must be unique."."""
+        refusal expected; it arrives as a 400 with PocketBase's not-unique code (refused_as_not_unique)."""
         check_snapshot_sizes(writes)
         try:
             return await asyncio.to_thread(commit_aid_writes, self.pb, writes, actor=actor, reason=reason)
         except BatchRequestFailedError as exc:
-            if exc.status == 400 and any("unique" in message.lower() for message in exc.field_errors.values()):
+            if exc.status == 400 and refused_as_not_unique(exc):
                 raise OptionCodeTakenError("Someone added an option at the same moment: try again.") from exc
             raise

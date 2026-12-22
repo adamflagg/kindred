@@ -577,7 +577,7 @@ async def test_season_readers_reads_one_row_of_each_reader_for_the_year() -> Non
         assert args[2]["filter"] == "year = 2031"
 
 
-def _batch_failure(field_errors: dict[str, str]) -> BatchRequestFailedError:
+def _batch_failure(field_errors: dict[str, str], *, code: str = "validation_not_unique") -> BatchRequestFailedError:
     return BatchRequestFailedError(
         index=0,
         total=2,
@@ -585,6 +585,7 @@ def _batch_failure(field_errors: dict[str, str]) -> BatchRequestFailedError:
         status=400,
         message="Failed to create record.",
         field_errors=field_errors,
+        field_codes=dict.fromkeys(field_errors, code),
         response=None,
     )
 
@@ -602,8 +603,9 @@ async def test_commit_sends_the_writes_through_commit_aid_writes() -> None:
 
 
 @pytest.mark.asyncio
-async def test_commit_maps_a_unique_index_collision_to_version_exists_error() -> None:
-    failure = _batch_failure({"year": "Value must be unique.", "version": "Value must be unique."})
+@pytest.mark.parametrize("message", ["Value must be unique.", "That value is taken."])
+async def test_commit_maps_a_unique_index_collision_to_version_exists_error(message: str) -> None:
+    failure = _batch_failure({"year": message, "version": message})
     with patch("api.services.financial_aid_rules_service.commit_aid_writes", side_effect=failure):
         with pytest.raises(VersionExistsError) as exc_info:
             await AidRulesRepository(MagicMock()).commit(_A_CREATE, actor=FINANCE)
@@ -613,7 +615,7 @@ async def test_commit_maps_a_unique_index_collision_to_version_exists_error() ->
 
 @pytest.mark.asyncio
 async def test_commit_reraises_any_other_batch_failure() -> None:
-    failure = _batch_failure({"document": "Must be no more than 2000000 bytes."})
+    failure = _batch_failure({"document": "Must be no more than 2000000 bytes."}, code="validation_json_size_limit")
     with patch("api.services.financial_aid_rules_service.commit_aid_writes", side_effect=failure):
         with pytest.raises(BatchRequestFailedError):
             await AidRulesRepository(MagicMock()).commit(_A_CREATE, actor=FINANCE)

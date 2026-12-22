@@ -104,7 +104,7 @@ from bunking.financial_aid.change_log import AidOperationResult, AidWrite, AidWr
 from bunking.financial_aid.decisions import PricedRequest
 from bunking.financial_aid.decisions.pricing import RoundView
 from bunking.financial_aid.money import ZERO, dollars
-from bunking.pocketbase_batch import BatchLimitError, BatchRequestFailedError
+from bunking.pocketbase_batch import BatchLimitError, BatchRequestFailedError, refused_as_not_unique
 
 if TYPE_CHECKING:
     from api.services.financial_aid_household_page import HouseholdLabeler
@@ -368,7 +368,7 @@ def not_ticked_outs(held: Sequence[tuple[int, LedgerTick, Sequence[ChangedReason
 
 def _raced(exc: BatchRequestFailedError) -> bool:
     """Someone created the same row first (a unique index) or removed it first (404): a race, not a refusal."""
-    return exc.status == 404 or any("unique" in message.lower() for message in exc.field_errors.values())
+    return exc.status == 404 or refused_as_not_unique(exc)
 
 
 # A reversal counts as "just before" a posting when CampMinder reversed it within this many days of it.

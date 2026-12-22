@@ -29,7 +29,7 @@ func bindSignInHooks(app core.App) {
 				return nil
 			}
 			if e.AuthMethod == "" {
-				logImpersonation(e, cfg)
+				logImpersonation(e)
 				return nil
 			}
 			if !slices.Contains(signInMethods, e.AuthMethod) || cfg.isService(e.Record) {
@@ -77,12 +77,14 @@ func bindSignInHooks(app core.App) {
 // token refresh, so it is told apart by the path: a token refresh never
 // contains "/impersonate/". e.Auth is the superuser making the request (their
 // own token authenticated the call); e.Record is the account impersonated.
-// Fails open, like every sign-in path.
-func logImpersonation(e *core.RecordAuthRequestEvent, cfg Config) {
+// Kindred's service account is NOT excluded here, unlike its own writes: what it
+// does with the token is recorded as the other person, so this row is the only
+// trace of who acted (owner ruling 2026-12-06). Fails open, like every sign-in path.
+func logImpersonation(e *core.RecordAuthRequestEvent) {
 	if !strings.Contains(e.Request.URL.Path, "/impersonate/") {
 		return
 	}
-	if e.Auth == nil || !e.Auth.IsSuperuser() || cfg.isService(e.Auth) {
+	if e.Auth == nil || !e.Auth.IsSuperuser() {
 		return
 	}
 	row := Row{

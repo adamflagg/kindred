@@ -230,7 +230,7 @@ async def test_a_malformed_record_id_is_refused() -> None:
         await ScenarioRepository(_pb()).trail_row('x" || year > 0 || "')
 
 
-def _batch_failure(field_errors: dict[str, str]) -> BatchRequestFailedError:
+def _batch_failure(field_errors: dict[str, str], *, code: str = "validation_not_unique") -> BatchRequestFailedError:
     return BatchRequestFailedError(
         index=0,
         total=2,
@@ -238,16 +238,18 @@ def _batch_failure(field_errors: dict[str, str]) -> BatchRequestFailedError:
         status=400,
         message="Failed to create record.",
         field_errors=field_errors,
+        field_codes=dict.fromkeys(field_errors, code),
         response=None,
     )
 
 
 @pytest.mark.asyncio
-async def test_a_unique_code_collision_is_a_conflict() -> None:
+@pytest.mark.parametrize("message", ["Value must be unique.", "That value is taken."])
+async def test_a_unique_code_collision_is_a_conflict(message: str) -> None:
     with (
         patch(
             "api.services.financial_aid_scenarios_repository.commit_aid_writes",
-            side_effect=_batch_failure({"code": "Value must be unique."}),
+            side_effect=_batch_failure({"code": message}),
         ),
         pytest.raises(OptionCodeTakenError),
     ):
@@ -259,7 +261,7 @@ async def test_any_other_batch_failure_propagates() -> None:
     with (
         patch(
             "api.services.financial_aid_scenarios_repository.commit_aid_writes",
-            side_effect=_batch_failure({"change": "Cannot be blank."}),
+            side_effect=_batch_failure({"change": "Cannot be blank."}, code="validation_required"),
         ),
         pytest.raises(BatchRequestFailedError),
     ):

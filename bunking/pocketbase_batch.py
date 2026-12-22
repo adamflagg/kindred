@@ -52,6 +52,9 @@ Method = Literal["POST", "PATCH", "DELETE"]
 IF_MATCH = "If-Match"
 PRECONDITION_FAILED = 412
 
+# PocketBase's field error code for a value a unique index refuses (core/validators/db.go).
+NOT_UNIQUE = "validation_not_unique"
+
 # What PocketBase answers a request whose superuser token has died (see send_batch).
 _AUTH_DENIED = frozenset({401, 403})
 
@@ -153,7 +156,8 @@ class BatchRequestFailedError(BatchError):
 
     ``index`` is the failing sub-request's 0-based position and ``request`` the
     request itself; ``status``/``message`` are that sub-request's own response;
-    ``field_errors`` maps each invalid field to PocketBase's message.
+    ``field_errors`` maps each invalid field to PocketBase's message, and
+    ``field_codes`` to its error code: show the message, decide by the code.
     """
 
     def __init__(
@@ -166,12 +170,14 @@ class BatchRequestFailedError(BatchError):
         message: str,
         field_errors: dict[str, str],
         response: Any,
+        field_codes: dict[str, str] | None = None,
     ) -> None:
         self.index = index
         self.total = total
         self.request = request
         self.message = message
         self.field_errors = field_errors
+        self.field_codes = field_codes or {}
         target = f"{request.method} {request.url}" if request is not None else "an unknown request"
         detail = "; ".join(f"{name}: {text}" for name, text in field_errors.items())
         text = f"batch request {index + 1} of {total} ({target}) failed with {status}: {message}"
@@ -179,6 +185,13 @@ class BatchRequestFailedError(BatchError):
             text += f" [{detail}]"
         text += " -- the batch rolled back; nothing was committed"
         super().__init__(text, status=status, response=response)
+
+
+def refused_as_not_unique(exc: BatchRequestFailedError) -> bool:
+    """A unique index refused the sub-request: some other row already holds one of its values.
+
+    Read from PocketBase's error code, never its message, whose wording may change."""
+    return NOT_UNIQUE in exc.field_codes.values()
 
 
 def _encode(requests: Sequence[BatchRequest]) -> bytes:
@@ -199,6 +212,12 @@ def _field_errors(data: object) -> dict[str, str]:
         else:
             out[str(name)] = str(err)
     return out
+
+
+def _field_codes(data: object) -> dict[str, str]:
+    if not isinstance(data, Mapping):
+        return {}
+    return {str(name): str(err["code"]) for name, err in data.items() if isinstance(err, Mapping) and "code" in err}
 
 
 def _raise_for_failure(response: httpx.Response, requests: Sequence[BatchRequest]) -> None:
@@ -228,6 +247,7 @@ def _raise_for_failure(response: httpx.Response, requests: Sequence[BatchRequest
             status=sub.get("status"),
             message=str(sub.get("message") or item.get("message") or message),
             field_errors=_field_errors(sub.get("data")),
+            field_codes=_field_codes(sub.get("data")),
             response=body,
         )
     detail = "; ".join(f"{k}: {v}" for k, v in _field_errors(data).items())

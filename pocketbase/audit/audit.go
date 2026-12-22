@@ -4,7 +4,8 @@
 // It is not a log of the business work done in the app. Bunking work, financial
 // aid (which keeps its own aid_change_log), metrics, the CampMinder sync, reads,
 // token refreshes and failed sign-ins are never logged, and neither is anything
-// Kindred's own service account does (spec 2026-09-26-admin-audit-log-design §2).
+// Kindred's own service account does (spec 2026-09-26-admin-audit-log-design §2),
+// except impersonating another account, which is always logged (signin.go).
 //
 // Three rules hold everywhere:
 //   - A logged record, schema or settings write commits in ONE transaction with
@@ -141,7 +142,7 @@ func Register(app core.App, cfg Config) {
 		slog.Warn("admin audit log: " + ServiceEmailEnv + " is not set; no account is treated as " +
 			"Kindred's service, so every superuser action will be logged")
 	} else {
-		slog.Info("admin audit log: Kindred's service account is excluded")
+		slog.Info("admin audit log: Kindred's service account is excluded, except when it impersonates")
 	}
 	app.Store().Set(configStoreKey, cfg)
 	bindAppendOnlyGuards(app)

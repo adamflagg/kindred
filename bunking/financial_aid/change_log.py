@@ -57,6 +57,7 @@ from bunking.pocketbase_batch import (
     BatchRequest,
     BatchRequestFailedError,
     BatchTransportError,
+    refused_as_not_unique,
     send_batch,
 )
 from pocketbase import PocketBase
@@ -319,7 +320,7 @@ def race_conflict(exc: BatchRequestFailedError) -> AidWriteConflictError | None:
     if request is None:
         return None
     vanished = exc.status == 404 and request.method in ("PATCH", "DELETE")
-    taken = request.method == "POST" and any("unique" in message.lower() for message in exc.field_errors.values())
+    taken = request.method == "POST" and refused_as_not_unique(exc)
     if not (vanished or taken):
         return None
     parts = request.url.strip("/").split("/")  # api/collections/<collection>/records[/<record id>]
