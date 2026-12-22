@@ -31,6 +31,7 @@ import {
   Tent,
   Users,
 } from 'lucide-react'
+import { useLocation } from 'react-router'
 
 import { formatDayRange } from '../kit/dateFormats'
 import { QueryGuard } from '../kit/QueryGuard'
@@ -45,6 +46,7 @@ import { RetiredMark } from '../kit/RetiredMark'
 import { BandFigure } from '../kit/Tiles'
 import { useWeekendSummary } from '../hooks/useWeekendRoster'
 import type { RosterCountSummary, WeekendSession } from '../types/lodging'
+import { keepSeason } from '../utils/programUrls'
 import { sessionName } from '../utils/sessionName'
 import { Chip } from '../kit/Chip'
 import { Card } from '../kit/CardSurface'
@@ -159,6 +161,7 @@ function WeekendRow({
    */
   stats: WeekendStats | undefined
 }) {
+  const { search } = useLocation()
   const isCompleted = status === 'completed'
   const isCancelled = status === 'cancelled'
   // Both states mean "there is nothing to do here", and the row says so the
@@ -174,7 +177,7 @@ function WeekendRow({
   return (
     <LanderRow
       variant="weekend"
-      to={`/weekend/${weekendRef(session, siblings)}`}
+      to={keepSeason(`/weekend/${weekendRef(session, siblings)}`, search)}
       className={weekendLinkClass(isMuted)}
       tileClass={weekendTileClass(isMuted, isAdult)}
       icon={

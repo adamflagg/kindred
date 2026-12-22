@@ -25,6 +25,7 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { useNavigate, useLocation } from 'react-router'
+import { keepSeason } from '../utils/programUrls'
 import { sessionNameToUrl } from '../utils/sessionUtils'
 import toast from '../kit/toast'
 import { Modal } from '../kit/Modal'
@@ -636,9 +637,10 @@ export function PostCheckContents({
 
   const handlePopout = useCallback(() => {
     const seg = sessionName ? sessionNameToUrl(sessionName) : String(sessionCmId)
-    const url = scenarioId
+    const path = scenarioId
       ? `/session/${seg}/post-check?scenario=${scenarioId}`
       : `/session/${seg}/post-check`
+    const url = keepSeason(path, location.search)
     const win = window.open(url, 'post-check', 'width=512,height=900')
     if (!win) {
       toast.error(
@@ -646,7 +648,7 @@ export function PostCheckContents({
       )
       void navigate(url)
     }
-  }, [sessionCmId, sessionName, scenarioId, navigate])
+  }, [sessionCmId, sessionName, scenarioId, location.search, navigate])
 
   const [showDetails, setShowDetails] = useState(false)
   const [selectedCamperId, setSelectedCamperId] = useState<string | null>(null)
@@ -654,7 +656,7 @@ export function PostCheckContents({
   const handleCamperClick = useCallback(
     (cmId: string) => {
       if (isPopoutRoute) {
-        const url = `/camper/${cmId}/popout?session=${sessionCmId}`
+        const url = keepSeason(`/camper/${cmId}/popout?session=${sessionCmId}`, location.search)
         // Match the slide-in panel width (w-[28rem] = 448px). Offset the new
         // window just to the right of THIS popout so it doesn't cover it
         // (best-effort; browsers may clamp position).
@@ -675,7 +677,7 @@ export function PostCheckContents({
         setSelectedCamperId(cmId)
       }
     },
-    [isPopoutRoute, sessionCmId, navigate]
+    [isPopoutRoute, sessionCmId, location.search, navigate]
   )
   // Need to compute these even when modal is closed since Modal might render conditionally
   const statistics = results.statistics

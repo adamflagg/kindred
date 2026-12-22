@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useQuery, useQueries } from '@tanstack/react-query'
+import { useLocation } from 'react-router'
 import { isBefore, isAfter, isWithinInterval, startOfDay } from 'date-fns'
 import {
   Calendar,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react'
 import { pb } from '../lib/pocketbase'
 import { useAuth } from '../contexts/AuthContext'
+import { keepSeason } from '../utils/programUrls'
 import { sessionNameToUrl } from '../utils/sessionUtils'
 import { useYear } from '../hooks/useCurrentYear'
 import { DEFAULT_BUNK_CAPACITY } from '../utils/capacityConstants'
@@ -240,6 +242,7 @@ function SessionRow({
   isEmbedded?: boolean
   status: SessionStatus
 }) {
+  const { search } = useLocation()
   const stats = session.statistics
   const isLoading = session.isLoadingStats
   const isCompleted = status === 'completed'
@@ -247,7 +250,7 @@ function SessionRow({
   return (
     <LanderRow
       variant="summer"
-      to={`/summer/session/${sessionNameToUrl(session.name)}`}
+      to={keepSeason(`/summer/session/${sessionNameToUrl(session.name)}`, search)}
       className={rowLinkClass(isEmbedded, isCompleted)}
       tileClass={rowTileClass(status, isEmbedded)}
       icon={

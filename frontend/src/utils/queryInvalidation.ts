@@ -34,11 +34,9 @@ export function invalidateAssignmentDerivedQueries(qc: QueryClient): void {
  * that module cannot import this one without a cycle.
  */
 export function invalidateBunkingQueries(qc: QueryClient): void {
-  // The board's own two read paths. BY PREFIX: `useSessionBunks` and
-  // `useSessionCampers` build inline keys of a different arity from the
-  // `bunksForSession` / `campersForSession` factories, and a completion handler
-  // knows neither the selected session nor its AG children nor the open
-  // scenario, so an exact key would match nothing that is cached.
+  // The board's own two read paths. BY PREFIX: a completion handler knows
+  // neither the selected session nor its AG children nor the open scenario, so
+  // an exact key would match nothing that is cached.
   void qc.invalidateQueries({ queryKey: queryKeys.bunksPrefix() })
   void qc.invalidateQueries({ queryKey: queryKeys.campersPrefix() })
   // The cohort drill-down's inline "5th grade · Bunk 4" — reads

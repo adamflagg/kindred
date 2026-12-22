@@ -127,6 +127,20 @@ describe('SessionHeader scenario name truncation', () => {
   })
 })
 
+describe('SessionHeader compare link', () => {
+  it('keeps the linked season', () => {
+    render(
+      <MemoryRouter initialEntries={['/summer/session/session-1/bunks?year=2025']}>
+        <SessionHeader {...defaultProps} />
+      </MemoryRouter>
+    )
+    expect(screen.getByTitle('Compare scenarios')).toHaveAttribute(
+      'href',
+      '/summer/session/session-1/compare?year=2025'
+    )
+  })
+})
+
 // ---------------------------------------------------------------------------
 // DOM rendering tests — action button visibility by mode (#1413)
 // ---------------------------------------------------------------------------

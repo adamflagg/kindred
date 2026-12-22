@@ -38,7 +38,6 @@ import { RecentSignupsCard } from './RecentSignupsCard'
 import { SessionFillHead, SessionFillTable } from './SessionFillCard'
 import { CardState, Change } from './todayParts'
 import {
-  analyticsHref,
   basisWords,
   noteNumber,
   pacePrior,
@@ -48,6 +47,7 @@ import {
   type FillBasis,
   type PriorBasis,
 } from './todayModel'
+import { keepSeason } from '../../../utils/programUrls'
 import { Card } from '../../../kit/CardSurface'
 
 interface StatusRow {
@@ -101,7 +101,7 @@ function StatusRows({
           >
             {r.href ? (
               <Link
-                to={analyticsHref(r.href, location.search)}
+                to={keepSeason(r.href, location.search)}
                 className="text-foreground truncate font-semibold hover:underline"
               >
                 {r.label} ›

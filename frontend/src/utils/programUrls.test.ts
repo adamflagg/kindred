@@ -14,6 +14,7 @@ import {
   getUsersUrl,
   getUserUrl,
   getSessionsListUrl,
+  keepSeason,
 } from './programUrls'
 
 describe('programUrls', () => {
@@ -224,5 +225,26 @@ describe('programUrls', () => {
       expect(getProgramUrl('requests', 'aid')).toBe('/aid/requests')
       expect(getProgramUrl('users', 'aid')).toBe('/users')
     })
+  })
+})
+
+describe('keepSeason', () => {
+  it('carries the viewed season and nothing else from the page', () => {
+    expect(keepSeason('/summer/session/2/campers', '?units=ridge&year=2026')).toBe(
+      '/summer/session/2/campers?year=2026'
+    )
+  })
+
+  it('leaves the path alone when the URL names no season', () => {
+    expect(keepSeason('/summer/session/2/campers', '?units=ridge')).toBe(
+      '/summer/session/2/campers'
+    )
+    expect(keepSeason('/summer/session/2/campers', '')).toBe('/summer/session/2/campers')
+  })
+
+  it('joins a path that already has a query', () => {
+    expect(keepSeason('/session/2/post-check?scenario=abc', '?year=2026')).toBe(
+      '/session/2/post-check?scenario=abc&year=2026'
+    )
   })
 })

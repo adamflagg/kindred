@@ -1063,7 +1063,7 @@ describe('AppLayout Refresh Bunking staleness (kindred#2587)', () => {
   let currentStatus: SyncStatusResponse = bunkingStatus()
 
   /**
-   * What the bunking board renders, on the real inline key from useSessionBunks.
+   * What the bunking board renders, on the real key from useSessionBunks.
    *
    * `bunksFetches` counts the QUERY FUNCTION, not the render. Asserting on the
    * rendered text cannot detect a wrongful invalidation: React Query keeps
@@ -1074,7 +1074,7 @@ describe('AppLayout Refresh Bunking staleness (kindred#2587)', () => {
   const bunksFetches = vi.fn()
   function BunksProbe() {
     const { data } = useQuery({
-      queryKey: ['bunks', '1000001', SESSION_CM_ID, []],
+      queryKey: queryKeys.bunksForSession('1000001', SESSION_CM_ID, [], 2026),
       queryFn: () => {
         bunksFetches()
         return Promise.resolve(bunksFromServer)

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, Activity } from 'react'
-import { useParams, useNavigate } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from '../kit/toast'
 import { socialGraphService } from '../services/socialGraph'
 import { useAuth } from '../contexts/AuthContext'
@@ -27,6 +27,7 @@ import type { SolverDiagnostics } from '../services/solver'
 import { resolveYields, hasReviewableDiagnostics } from '../utils/solverDiagnostics'
 
 import { isValidTab, type ValidTab, sessionNameToUrl } from '../utils/sessionUtils'
+import { keepSeason } from '../utils/programUrls'
 import BunkingBoardByArea from './BunkingBoardByArea'
 import RequestReviewPanel from './RequestReviewPanel'
 import CampersView from './CampersView'
@@ -57,6 +58,7 @@ export default function SessionView() {
     '*': string
   }>() // sessionId can be friendly URL or numeric
   const navigate = useNavigate()
+  const { search } = useLocation()
   const currentYear = useYear()
   const { isLoading: authLoading } = useAuth()
   const { fetchWithAuth } = useApiWithAuth()
@@ -80,9 +82,9 @@ export default function SessionView() {
   // Redirect non-manage users away from the requests tab
   useEffect(() => {
     if (!canManage && activeTab === 'requests' && sessionId) {
-      void navigate(`/summer/session/${sessionId}/bunks`, { replace: true })
+      void navigate(keepSeason(`/summer/session/${sessionId}/bunks`, search), { replace: true })
     }
-  }, [canManage, activeTab, sessionId, navigate])
+  }, [canManage, activeTab, sessionId, search, navigate])
 
   // Session hierarchy hook - handles session lookups, sub-sessions, AG sessions
   const { session, allSessionsForLookup, subSessions, agSessions, showAgArea, selectedSession } =
@@ -406,7 +408,12 @@ export default function SessionView() {
           const selectedSess = allSessionsForLookup.find((s) => s.cm_id.toString() === sessionCmId)
           if (selectedSess) {
             // Preserve the current tab when switching sessions
-            void navigate(`/summer/session/${sessionNameToUrl(selectedSess.name)}/${activeTab}`)
+            void navigate(
+              keepSeason(
+                `/summer/session/${sessionNameToUrl(selectedSess.name)}/${activeTab}`,
+                search
+              )
+            )
           }
         }}
         onRunSolver={handleRunSolver}

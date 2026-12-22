@@ -38,15 +38,15 @@ import SessionList from './SessionList'
 
 // A session's stored start and end are calendar days. Read through `new Date(...)` they are midnight UTC,
 // which a US browser shows as the evening before, so every card's date range read one day early.
-describe('SessionList date range in a US browser', () => {
+describe('SessionList rows', () => {
   afterEach(() => vi.unstubAllEnvs())
 
-  const renderList = () =>
+  const renderList = (path = '/summer/sessions') =>
     render(
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>
           <SessionList />
         </MemoryRouter>
       </QueryClientProvider>
@@ -60,4 +60,12 @@ describe('SessionList date range in a US browser', () => {
       expect(await screen.findByText('Jun 14 - Jun 28')).toBeInTheDocument()
     }
   )
+
+  it('keeps the linked season when a session is opened', async () => {
+    renderList('/summer/sessions?year=2026')
+    expect(await screen.findByRole('link', { name: /Session 2/ })).toHaveAttribute(
+      'href',
+      '/summer/session/2?year=2026'
+    )
+  })
 })

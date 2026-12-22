@@ -15,6 +15,8 @@ import {
   findSessionByUrlSegment,
   sessionNameToUrl,
 } from '../../utils/sessionUtils'
+import { keepSeason } from '../../utils/programUrls'
+import { queryKeys } from '../../utils/queryKeys'
 import type { Session } from '../../types/app-types'
 import type { SessionHierarchy } from './types'
 import { isEmbeddedSession, isAgSession, isMainSession } from '../../utils/sessionTypePredicates'
@@ -170,7 +172,7 @@ export function useSessionHierarchy(
 
   // Fetch session data
   const { data: session } = useQuery({
-    queryKey: ['session', resolvedSession?.cm_id],
+    queryKey: queryKeys.session(currentYear, resolvedSession?.cm_id),
     queryFn: () => {
       if (!resolvedSession) throw new Error('Session not found')
       return Promise.resolve(resolvedSession)
@@ -250,9 +252,11 @@ export function useSessionHierarchy(
   // Redirect to default tab if no tab specified
   useEffect(() => {
     if (enableRedirects && session && sessionId && !tabPath) {
-      void navigate(`/summer/session/${sessionId}/bunks`, { replace: true })
+      void navigate(keepSeason(`/summer/session/${sessionId}/bunks`, location.search), {
+        replace: true,
+      })
     }
-  }, [enableRedirects, session, sessionId, tabPath, navigate])
+  }, [enableRedirects, session, sessionId, tabPath, location.search, navigate])
 
   return {
     session: session ?? null,

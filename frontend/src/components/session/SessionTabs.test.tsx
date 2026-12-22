@@ -66,6 +66,20 @@ describe('SessionTabs', () => {
       expect(campersTab).toHaveClass('bg-primary')
     })
 
+    it('keeps the linked season on every tab, and no other page state', () => {
+      render(
+        <MemoryRouter initialEntries={['/summer/session/toc/bunks?year=2026&units=ridge']}>
+          <SessionTabs {...defaultProps} sessionId="toc" />
+        </MemoryRouter>
+      )
+
+      expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(
+        ['bunks', 'campers', 'requests', 'friends'].map(
+          (tab) => `/summer/session/toc/${tab}?year=2026`
+        )
+      )
+    })
+
     it('links to correct URLs', () => {
       render(
         <MemoryRouter>

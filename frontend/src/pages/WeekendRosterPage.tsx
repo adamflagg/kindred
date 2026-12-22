@@ -27,7 +27,7 @@
 import { Heart, Home, Link2, Map as MapIcon, Printer, Users } from 'lucide-react'
 import { Activity, lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 
 import { WeekendLegendButton } from '../components/BunkingLegend'
 import { ErrorBoundary } from '../components/ErrorBoundary'
@@ -68,6 +68,7 @@ import { usePermissions } from '../hooks/usePermissions'
 import { useScenario } from '../hooks/useScenario'
 import { useWeekendFriendGroups } from '../hooks/useWeekendFriendGroups'
 import { useWeekendRoster, useWeekendSessions } from '../hooks/useWeekendRoster'
+import { keepSeason } from '../utils/programUrls'
 import { sessionName } from '../utils/sessionName'
 import { isAdultSessionType } from '../utils/sessionTypePredicates'
 import { isRetired } from '../utils/retired'
@@ -188,6 +189,7 @@ function offeredViews(showRequests: boolean): View[] {
 export default function WeekendRosterPage() {
   const { sessionRef, view: viewParam } = useParams<{ sessionRef: string; view: string }>()
   const navigate = useNavigate()
+  const { search } = useLocation()
   const { currentYear } = useCurrentYear()
   // Gated on bunking.manage, which is what the lodging_* write rules gate on —
   // an admin flag would let the wrong people in and keep bunking staff out.
@@ -468,7 +470,7 @@ export default function WeekendRosterPage() {
             // on the roster every time is what makes you use the lander
             // instead. PUSH, unlike the tabs: the weekend is the
             // destination, so Back belongs to it.
-            void navigate(`/weekend/${value}/${view}`)
+            void navigate(keepSeason(`/weekend/${value}/${view}`, search))
           }}
           optionsClassName="min-w-[220px]"
         />
@@ -528,9 +530,10 @@ export default function WeekendRosterPage() {
                         // of the tabs you just left; the weekend is the
                         // destination, the tab is where you are standing in
                         // it.
-                        void navigate(`/weekend/${sessionRef ?? ''}/${tab.id}`, {
-                          replace: true,
-                        })
+                        void navigate(
+                          keepSeason(`/weekend/${sessionRef ?? ''}/${tab.id}`, search),
+                          { replace: true }
+                        )
                       }}
                     >
                       {tab.label} ({tab.count})
