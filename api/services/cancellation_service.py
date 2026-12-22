@@ -22,7 +22,7 @@ from api.schemas.metrics import (
     TimeBucket,
 )
 from api.services.breakdown_calculator import calculate_percentage, compute_registration_breakdown
-from api.services.camp_calendar import get_camp_date
+from api.services.camp_calendar import camp_day
 from api.services.extractors import count_binary_fallbacks, extract_gender_identity, extract_grade
 from api.services.reconstruction import attendees_at_cutoff, parse_date_only
 from api.services.same_point import SamePointUnavailableReason, read_live_same_point, registration_anchor
@@ -55,6 +55,19 @@ _ENROLLED_STATUS = "enrolled"
 _WAITLISTED_STATUS = "waitlisted"
 _APPLIED_STATUS = "applied"
 # Everything else (inquiry, incomplete, none, left_early) → other_prior_status
+
+PriorStatus = Literal["enrolled", "waitlisted", "applied", "other"]
+
+
+def classify_prior_status(old_status: str) -> PriorStatus:
+    """The card a status before cancelling counts on; the drill-down lists read it too, so each matches its card."""
+    if old_status == _ENROLLED_STATUS:
+        return "enrolled"
+    if old_status == _WAITLISTED_STATUS:
+        return "waitlisted"
+    if old_status == _APPLIED_STATUS:
+        return "applied"
+    return "other"
 
 
 class CancellationService:
@@ -203,7 +216,7 @@ class CancellationService:
             session_info = get_session_from_expand(record)
             session_cmid = int(getattr(session_info, "cm_id", 0)) if session_info else 0
 
-            category = self._classify_prior_status(old_status)
+            category = classify_prior_status(old_status)
             prior_status_persons[category].add(pid)
             if session_cmid:
                 prior_status_by_session[category][row_of.get(session_cmid, session_cmid)].add(pid)
@@ -354,22 +367,12 @@ class CancellationService:
 
     async def _history_covers(self, year: int, anchor: date) -> bool:
         """True when ``year``'s status history starts by its anchor, so any day of its registration year can be read."""
-        start = self._camp_day(await self.repository.fetch_status_history_start(year))
+        start = camp_day(await self.repository.fetch_status_history_start(year))
         return start is not None and start <= anchor
 
     @staticmethod
-    def _camp_day(value: Any) -> date | None:
-        """The camp date of a UTC timestamp string, or None when it can't be read."""
-        if not value:
-            return None
-        try:
-            return get_camp_date(datetime.fromisoformat(str(value)))
-        except ValueError:
-            return None
-
-    @classmethod
-    def _detected_by(cls, record: Any, cutoff: date) -> bool:
-        day = cls._camp_day(getattr(record, "detected_at", None))
+    def _detected_by(record: Any, cutoff: date) -> bool:
+        day = camp_day(getattr(record, "detected_at", None))
         return day is not None and day <= cutoff
 
     @staticmethod
@@ -383,17 +386,6 @@ class CancellationService:
             return bool(raw) and date.fromisoformat(parse_date_only(raw)) <= cutoff
         except ValueError:
             return False
-
-    @staticmethod
-    def _classify_prior_status(old_status: str) -> str:
-        """Classify an old_status into one of the four prior status categories."""
-        if old_status == _ENROLLED_STATUS:
-            return "enrolled"
-        if old_status == _WAITLISTED_STATUS:
-            return "waitlisted"
-        if old_status == _APPLIED_STATUS:
-            return "applied"
-        return "other"
 
     def _filter_to_sessions(
         self,

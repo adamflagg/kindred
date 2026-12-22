@@ -21,8 +21,9 @@ from api.schemas.metrics import (
     WaitlistSessionBreakdown,
 )
 from api.services.breakdown_calculator import calculate_percentage, compute_registration_breakdown
+from api.services.camp_calendar import camp_day
 from api.services.extractors import count_binary_fallbacks, extract_gender_identity, extract_grade
-from api.services.same_point import SamePointUnavailableReason, read_live_same_point
+from api.services.same_point import SamePointUnavailableReason, read_live_same_point, season_end
 from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
@@ -87,6 +88,7 @@ class WaitlistService:
                 prior_basis, prior_unavailable_reason = "unavailable", "waitlist_not_rebuildable"
             else:
                 prior_basis = "final"
+        offers_recorded = await self._offers_recorded(year) if same_point_of is not None else None
         # Fetch ALL summer sessions for display + cross-session enrollment lookup.
         all_sessions = await self.repository.fetch_sessions(year, list(SUMMER_SESSION_TYPES))
 
@@ -298,7 +300,20 @@ class WaitlistService:
             gender_fallback_count=count_binary_fallbacks(all_waitlisted_pids, persons),
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
+            offers_recorded=offers_recorded,
         )
+
+    async def _offers_recorded(self, year: int) -> bool:
+        """False when ``year``'s accepted and declined offers were never recorded, so 0 is no answer.
+
+        Both are read from status history. A season with none has nothing to count, and a row first seen after its
+        last session started is a late correction to an old record, not a history of its waitlist.
+        """
+        start = camp_day(await self.repository.fetch_status_history_start(year))
+        if start is None:
+            return False
+        # The anchor is only season_end's fallback, for a season with no session dates
+        return start < await season_end(self.repository, year, date(year, 1, 1))
 
     def _filter_to_sessions(
         self,

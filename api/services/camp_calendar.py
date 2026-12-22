@@ -53,6 +53,16 @@ def get_camp_date(utc_dt: datetime) -> date:
     return pacific.date()
 
 
+def camp_day(value: object) -> date | None:
+    """The camp date of a UTC timestamp string, or None when it can't be read."""
+    if not value:
+        return None
+    try:
+        return get_camp_date(datetime.fromisoformat(str(value)))
+    except ValueError:
+        return None
+
+
 # The camp season rolls over at this Pacific date: from Oct 15 00:00 Pacific the primary season is
 # the next calendar year. MIRRORS seasonRolloverMonth/Day in pocketbase/sync/year.go, which owns
 # the rule; Python reads it from PocketBase's sync status and uses this only as a last resort.

@@ -11,7 +11,7 @@ import asyncio
 from typing import TYPE_CHECKING, Any
 
 from api.schemas.metrics import DrilldownAttendee, DrilldownSession
-from api.services.cancellation_service import CANCELLED_STATUSES
+from api.services.cancellation_service import CANCELLED_STATUSES, PriorStatus, classify_prior_status
 from api.services.extractors import (
     counted_by_binary_field,
     extract_age_band,
@@ -30,6 +30,7 @@ from api.utils.session_metrics import (
 )
 from api.utils.session_metrics import (
     SUMMER_TEEN_TYPES,
+    SessionPick,
     compute_first_summer_years,
     fetch_summer_windows,
     filter_attendees_by_session,
@@ -42,6 +43,7 @@ from api.utils.session_metrics import (
     lineage_row_map,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
+    resolve_scope_ids,
 )
 
 if TYPE_CHECKING:
@@ -72,6 +74,8 @@ PERSON_LEVEL_BREAKDOWNS = frozenset(
         "cancellation_total",
         "cancellation_was_enrolled",
         "cancellation_was_waitlisted",
+        "cancellation_was_applied",
+        "cancellation_other_prior",
         "cancellation_has_other_sessions",
         "cancellation_no_other_sessions",
         "cancellation_re_enrolled",
@@ -104,11 +108,21 @@ CANCELLATION_BREAKDOWNS = frozenset(
         "cancellation_total",
         "cancellation_was_enrolled",
         "cancellation_was_waitlisted",
+        "cancellation_was_applied",
+        "cancellation_other_prior",
         "cancellation_has_other_sessions",
         "cancellation_no_other_sessions",
         "cancellation_re_enrolled",
     }
 )
+
+# The Cancellations cards that count by the status before cancelling, and the status each counts
+PRIOR_STATUS_BREAKDOWNS: dict[str, PriorStatus] = {
+    "cancellation_was_enrolled": "enrolled",
+    "cancellation_was_waitlisted": "waitlisted",
+    "cancellation_was_applied": "applied",
+    "cancellation_other_prior": "other",
+}
 
 
 # Where "Enrolled In" / "Has Other Sessions" look for a camper's other enrollments: every summer
@@ -1577,6 +1591,14 @@ class DrilldownService:
             self.repo.fetch_persons(year),
         )
 
+        # The page's own scope for a picked session: the card resolves it by lineage, so a pick of one part of a
+        # program counts every part (and each one's AG cabins), and the list reads the same sessions.
+        if session_cm_id is not None:
+            pick = SessionPick(year=year, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
+            picked_ids = resolve_scope_ids(await self.repo.fetch_sessions(year, None), effective_types, pick, year=year)
+            scope_session_ids = picked_ids if scope_session_ids is None else scope_session_ids & picked_ids
+            session_cm_id, ag_session_ids = None, set()
+
         # A by-session bar opens cancellation_total with its session as the value (as waitlist_total does)
         moved_within_row: set[int] = set()
         if breakdown_type == "cancellation_total" and breakdown_value != "all":
@@ -1607,23 +1629,19 @@ class DrilldownService:
         enrolled_attendee_groups = _group_enrolled_by_person(enrolled_attendees, ENROLLED_ELSEWHERE_TYPES)
         enrolled_person_ids = set(enrolled_attendee_groups.keys())
 
-        # Build was_enrolled / was_waitlisted person sets from status history
-        enrolled_to_cancelled, waitlisted_to_cancelled = await asyncio.gather(
-            self.repo.fetch_status_history(year, old_status="enrolled", new_statuses=CANCELLED_STATUSES),
-            self.repo.fetch_status_history(year, old_status="waitlisted", new_statuses=CANCELLED_STATUSES),
-        )
-
-        was_enrolled_persons: set[int] = set()
-        for record in enrolled_to_cancelled:
-            pid = int(getattr(record, "person_id", 0))
-            if pid:
-                was_enrolled_persons.add(pid)
-
-        was_waitlisted_persons: set[int] = set()
-        for record in waitlisted_to_cancelled:
-            pid = int(getattr(record, "person_id", 0))
-            if pid:
-                was_waitlisted_persons.add(pid)
+        # Who had this card's status before cancelling, read as the card reads it: any change to a cancelled
+        # status this season. "Other" is every status that is not one of the three, so it has none to ask for.
+        prior_status = PRIOR_STATUS_BREAKDOWNS.get(breakdown_type)
+        prior_status_persons: set[int] = set()
+        if prior_status is not None:
+            history = await self.repo.fetch_status_history(
+                year, old_status=None if prior_status == "other" else prior_status, new_statuses=CANCELLED_STATUSES
+            )
+            prior_status_persons = {
+                int(getattr(record, "person_id", 0))
+                for record in history
+                if prior_status != "other" or classify_prior_status(getattr(record, "old_status", "") or "") == "other"
+            }
 
         # Deduplicate cancelled by person, filter by breakdown type
         seen_persons: set[int] = set()
@@ -1643,8 +1661,7 @@ class DrilldownService:
 
             if (
                 breakdown_type == "cancellation_total"
-                or (breakdown_type == "cancellation_was_enrolled" and pid in was_enrolled_persons)
-                or (breakdown_type == "cancellation_was_waitlisted" and pid in was_waitlisted_persons)
+                or pid in prior_status_persons
                 or (breakdown_type == "cancellation_has_other_sessions" and pid in enrolled_person_ids)
                 or (breakdown_type == "cancellation_no_other_sessions" and pid not in enrolled_person_ids)
             ):
