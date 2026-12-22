@@ -420,7 +420,7 @@ class TestCancellationsLengthNotRun:
         plain = repo.fetch_sessions.side_effect
 
         async def with_teen(year: int, session_types: Any = None) -> dict[int, _Session]:
-            found = await plain(year, session_types)
+            found: dict[int, _Session] = await plain(year, session_types)
             teen = _Session(1002, "Teen program", "tli", start_date=f"{year}-07-01", end_date=f"{year}-07-05")
             if session_types is None or "tli" in session_types:
                 found[1002] = teen

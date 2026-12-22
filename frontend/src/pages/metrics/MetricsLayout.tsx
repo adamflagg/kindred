@@ -23,6 +23,7 @@ import { PageTitle } from '../../kit/PageTitle'
 import { StickyNav } from '../../kit/AppNav'
 import { AnalyticsPrintFrame } from '../../components/metrics/AnalyticsPrintFrame'
 import { LoadingBlock, StateLine } from '../../kit/States'
+import { KIT_LINK } from '../../kit/tokens'
 import { isTeenProgram } from '../../utils/sessionTypePredicates'
 import { liveOnly } from '../../utils/retired'
 import { noProgramIn } from '../../utils/noProgramIn'
@@ -184,7 +185,7 @@ function SeasonGatedOutlet() {
         {teensOnly && (
           <>
             . Teen programs are under{' '}
-            <Link to={{ pathname, search: `?${teensLink.toString()}` }} className="underline">
+            <Link to={{ pathname, search: `?${teensLink.toString()}` }} className={KIT_LINK}>
               Teens
             </Link>
             .
