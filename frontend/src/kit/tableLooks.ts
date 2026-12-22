@@ -52,21 +52,29 @@ const REPORT = {
   tdDelta: 'px-4 py-3 text-right',
   totalRow: 'border-border bg-muted/30 border-t font-semibold',
   totalCell: 'text-foreground px-4 py-3 whitespace-nowrap',
+  /** Under the last row: the link that opens the rest of a long table. */
+  footBar: 'border-border border-t px-4 py-3',
 } as const
 
-/** `report` with 6px side padding and edge padding on the first and last cells (Year by year). */
+/**
+ * `report` with 4px side padding and edge padding on the first and last cells (Year by year). Its columns sit
+ * under group headings, each group after the first ruled off by its `<colgroup>`, and no line wraps: at 1280px the
+ * live season's row ("to date", a note mark) fits its card only at this padding.
+ */
 const REPORT_TIGHT = {
   headBarSplit: HEAD_BAR_SPLIT,
   table: REPORT.table,
   headRow: REPORT.headRow,
-  th: 'text-muted-foreground px-1.5 py-3 font-medium first:pl-4 last:pr-4',
+  colGroupRuled: 'border-border border-l',
+  thGroup: 'text-muted-foreground px-1 py-3 text-center font-medium',
+  th: 'text-muted-foreground px-1 py-3 font-medium whitespace-nowrap first:pl-4 last:pr-4',
   row: REPORT.row,
-  td: 'px-1.5 py-3 first:pl-4 last:pr-4',
-  tdLabel: 'text-foreground px-1.5 py-3 font-medium first:pl-4 last:pr-4',
-  tdNum: 'text-foreground px-1.5 py-3 text-right first:pl-4 last:pr-4',
-  tdDelta: 'px-1.5 py-3 text-right first:pl-4 last:pr-4',
-  tdMuted: 'text-muted-foreground px-1.5 py-3 text-right first:pl-4 last:pr-4',
-  tdFigure: 'text-foreground px-1.5 py-3 text-right tabular-nums first:pl-4 last:pr-4',
+  td: 'px-1 py-3 first:pl-4 last:pr-4',
+  tdLabel: 'text-foreground px-1 py-3 font-medium whitespace-nowrap first:pl-4 last:pr-4',
+  tdNum: 'text-foreground px-1 py-3 text-right first:pl-4 last:pr-4',
+  tdDelta: 'px-1 py-3 text-right whitespace-nowrap first:pl-4 last:pr-4',
+  tdMuted: 'text-muted-foreground px-1 py-3 text-right first:pl-4 last:pr-4',
+  tdFigure: 'text-foreground px-1 py-3 text-right tabular-nums first:pl-4 last:pr-4',
 } as const
 
 /** Geo detail: a solid sticky head, 8px row padding, top-ruled rows. */

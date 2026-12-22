@@ -165,33 +165,6 @@ describe('StatTile', () => {
     expect(container.querySelector('p')).toBeNull()
   })
 
-  it('tinted red uses the red box and ink', () => {
-    const { container } = render(
-      <StatTile variant="tinted" tone="red" icon={Clock} label="Wait" value="9" />
-    )
-    expect(root(container).className).toBe(
-      'rounded-lg border border-red-200 bg-red-50/50 p-4 dark:border-red-800 dark:bg-red-950/30'
-    )
-    expect(screen.getByText('9').className).toBe(
-      'mt-1 text-2xl font-bold text-red-700 dark:text-red-400'
-    )
-    expect(screen.getByText('Wait').className).toBe(
-      'flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400'
-    )
-  })
-
-  it('tinted green uses the green box and ink', () => {
-    const { container } = render(
-      <StatTile variant="tinted" tone="green" icon={Clock} label="Wait" value="9" />
-    )
-    expect(root(container).className).toBe(
-      'rounded-lg border border-green-200 bg-green-50/50 p-4 dark:border-green-800 dark:bg-green-950/30'
-    )
-    expect(screen.getByText('9').className).toBe(
-      'mt-1 text-2xl font-bold text-green-700 dark:text-green-400'
-    )
-  })
-
   it('caps puts the tone class on the root and the testId on it', () => {
     const { container } = render(
       <StatTile

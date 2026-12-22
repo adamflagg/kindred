@@ -4,6 +4,8 @@ import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 export interface WaitlistCompareView {
   /** Show the compare year's figures, columns and deltas. */
   comparable: boolean
+  /** Compare Accepted and Declined too: false when the compare year never recorded its offers, so its 0 is no answer. */
+  offersComparable: boolean
   /** The one plain line shown instead of a comparison, or null. */
   line: string | null
 }
@@ -16,18 +18,25 @@ export interface WaitlistCompareView {
  */
 export function waitlistCompareView(
   compareYear: number | null,
-  comparison: Pick<WaitlistMetrics, 'prior_basis' | 'prior_unavailable_reason'> | undefined,
+  comparison:
+    | Pick<WaitlistMetrics, 'prior_basis' | 'prior_unavailable_reason' | 'offers_recorded'>
+    | undefined,
   /** The viewed season: MG-8 names it when its registration dates can't be used. */
   season: number
 ): WaitlistCompareView {
-  if (compareYear === null) return { comparable: false, line: null }
+  if (compareYear === null) return { comparable: false, offersComparable: false, line: null }
   if (comparison?.prior_basis === 'unavailable') {
     return {
       comparable: false,
+      offersComparable: false,
       line:
         samePointUnavailableLine(season, comparison) ??
         "No comparison: a past waitlist can't be rebuilt for a day.",
     }
   }
-  return { comparable: true, line: null }
+  return {
+    comparable: true,
+    offersComparable: comparison?.offers_recorded !== false,
+    line: null,
+  }
 }

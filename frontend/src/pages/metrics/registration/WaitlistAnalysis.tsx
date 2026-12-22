@@ -8,7 +8,6 @@
  * 4. Previously waitlisted, declined (cancelled/withdrawn/dismissed)
  */
 
-import { StatTile } from '../../../kit/Tiles'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 import { useMemo } from 'react'
 import { AlertTriangle, CheckCircle, XCircle, Users, Clock } from 'lucide-react'
@@ -50,6 +49,19 @@ import { CHART_HUE } from '../../../kit/charts/chartLook'
 import { Card } from '../../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.reportCompact
+
+/** "Wait: average 58 days, median 51": how long the campers on an offer card waited. Nothing when no date says. */
+function waitLine(average: number | null | undefined, median: number | null | undefined) {
+  if (average == null) return undefined
+  const days = Math.round(average)
+  const line = `Wait: average ${formatCount(days)} ${days === 1 ? 'day' : 'days'}`
+  return (
+    // Tight, so two-digit waits keep to one line in a card five across
+    <span className="tracking-tight">
+      {median == null ? line : `${line}, median ${formatCount(Math.round(median))}`}
+    </span>
+  )
+}
 
 const SESSION_COLORS = [
   CHART_HUE.green,
@@ -159,6 +171,7 @@ export default function WaitlistAnalysis() {
   const compareView = waitlistCompareView(pickedCompareYear, comparison?.data, currentYear)
   const compareYear = compareView.comparable ? pickedCompareYear : null
   const isComparing = compareYear !== null
+  const { offersComparable } = compareView
   const compData = compareView.comparable ? comparison?.data : undefined
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
@@ -323,7 +336,8 @@ export default function WaitlistAnalysis() {
                 title="Accepted"
                 value={data.total_accepted}
                 subtitle="From waitlist"
-                compareValue={compData?.total_accepted}
+                detail={waitLine(data.avg_days_to_acceptance, data.median_days_to_acceptance)}
+                compareValue={offersComparable ? compData?.total_accepted : undefined}
                 compareYear={compareYear ?? undefined}
                 onClick={() =>
                   setFilter({
@@ -338,7 +352,8 @@ export default function WaitlistAnalysis() {
                 value={data.total_declined}
                 subtitle="From waitlist"
                 sentiment="inverse"
-                compareValue={compData?.total_declined}
+                detail={waitLine(data.avg_days_to_decline, data.median_days_to_decline)}
+                compareValue={offersComparable ? compData?.total_declined : undefined}
                 compareYear={compareYear ?? undefined}
                 onClick={() =>
                   setFilter({
@@ -349,51 +364,6 @@ export default function WaitlistAnalysis() {
                 }
               />
             </div>
-
-            {/* Waitlist Duration Insights */}
-            {(data.avg_days_to_acceptance != null ||
-              data.median_days_to_acceptance != null ||
-              data.avg_days_to_decline != null ||
-              data.median_days_to_decline != null) && (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                {data.avg_days_to_acceptance != null && (
-                  <StatTile
-                    variant="tinted"
-                    tone="green"
-                    icon={Clock}
-                    label="Avg Wait to Accept"
-                    value={<>{formatCount(Math.round(data.avg_days_to_acceptance))} days</>}
-                  />
-                )}
-                {data.median_days_to_acceptance != null && (
-                  <StatTile
-                    variant="tinted"
-                    tone="green"
-                    icon={Clock}
-                    label="Median Wait to Accept"
-                    value={<>{formatCount(Math.round(data.median_days_to_acceptance))} days</>}
-                  />
-                )}
-                {data.avg_days_to_decline != null && (
-                  <StatTile
-                    variant="tinted"
-                    tone="red"
-                    icon={Clock}
-                    label="Avg Time to Decline"
-                    value={<>{formatCount(Math.round(data.avg_days_to_decline))} days</>}
-                  />
-                )}
-                {data.median_days_to_decline != null && (
-                  <StatTile
-                    variant="tinted"
-                    tone="red"
-                    icon={Clock}
-                    label="Median Time to Decline"
-                    value={<>{formatCount(Math.round(data.median_days_to_decline))} days</>}
-                  />
-                )}
-              </div>
-            )}
 
             {/* Session Chart */}
             {data.by_session.length > 0 && primarySession && (

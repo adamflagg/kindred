@@ -19,11 +19,19 @@ describe('waitlistCompareView', () => {
   })
 
   it('says nothing without a compare year', () => {
-    expect(waitlistCompareView(null, undefined, 2026)).toEqual({ comparable: false, line: null })
+    expect(waitlistCompareView(null, undefined, 2026)).toEqual({
+      comparable: false,
+      offersComparable: false,
+      line: null,
+    })
   })
 
   it('keeps comparing while the compare year loads, so its busy cue still shows', () => {
-    expect(waitlistCompareView(2025, undefined, 2026)).toEqual({ comparable: true, line: null })
+    expect(waitlistCompareView(2025, undefined, 2026)).toEqual({
+      comparable: true,
+      offersComparable: true,
+      line: null,
+    })
   })
 
   it("says the season's dates could not be read, not that a waitlist can't be rebuilt (MG-8)", () => {
@@ -44,5 +52,14 @@ describe('waitlistCompareView', () => {
     )
     expect(view.comparable).toBe(false)
     expect(view.line).toBe('No comparison: 2026 has no registration dates set.')
+  })
+
+  it('compares the offers only when the compare year recorded them', () => {
+    const view = (offers_recorded: boolean | null) =>
+      waitlistCompareView(2025, { prior_basis: 'final', offers_recorded }, 2026)
+    expect(view(true).offersComparable).toBe(true)
+    // A response that does not say: compare as before
+    expect(view(null).offersComparable).toBe(true)
+    expect(view(false)).toEqual({ comparable: true, offersComparable: false, line: null })
   })
 })

@@ -1,4 +1,4 @@
-// Kit capture 02a (tiles): WaitlistAnalysis's duration tiles, under the page test's hook mocks.
+// Kit capture (cards): WaitlistAnalysis's session details card, under the page test's hook mocks.
 // Fixtures generated on the unmigrated code (commit A).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
@@ -105,29 +105,6 @@ vi.mock('../../hooks/useDrilldown', () => ({
 }))
 
 describe('waitlist analysis capture', () => {
-  it('waitlist-duration', () => {
-    mockUseWaitlistMetrics.mockReturnValue({
-      data: {
-        ...mockWaitlistData,
-        avg_days_to_acceptance: 12.4,
-        median_days_to_acceptance: 9,
-        avg_days_to_decline: 20.2,
-        median_days_to_decline: 18,
-      },
-      isLoading: false,
-      error: null,
-    })
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={queryClient}>
-        <WaitlistAnalysis />
-      </QueryClientProvider>
-    )
-    const grid = screen.getByText('Avg Wait to Accept').parentElement?.parentElement
-    if (!grid) throw new Error('duration tiles not found')
-    expectFixture('tile', 'waitlist-duration', normalisedOuterHtml(grid))
-  })
-
   it('card surfaces: waitlist analysis session details', () => {
     mockUseWaitlistMetrics.mockReturnValue({
       data: mockWaitlistData,

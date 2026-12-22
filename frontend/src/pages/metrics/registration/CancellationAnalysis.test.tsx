@@ -2,10 +2,11 @@
  * Registration › Cancellations: its "cancelled" and its swaps are labelled with numbered notes
  * (decisions 11 and 46, #3207), never hover text, and its numbers read with separators.
  */
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import CancellationAnalysis from './CancellationAnalysis'
 import { useComparisonCancellationData } from '../../../hooks/useComparisonCancellationData'
+import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import type { CancellationSessionBreakdown } from '../../../types/metrics'
@@ -92,6 +93,45 @@ describe('CancellationAnalysis — numbered notes (decisions 11, 46)', () => {
     render(<CancellationAnalysis />)
     expect(screen.getByText('1,172')).toBeInTheDocument()
     expect(screen.getAllByText('1,091').length).toBeGreaterThan(0)
+  })
+})
+
+describe('CancellationAnalysis: every card opens its list', () => {
+  afterEach(() => {
+    vi.mocked(useComparisonCancellationData).mockReset()
+    vi.mocked(useComparisonCancellationData).mockReturnValue({
+      primary: { data: mockData, isLoading: false, error: null },
+      comparison: null,
+    } as unknown as ReturnType<typeof useComparisonCancellationData>)
+  })
+
+  it.each([
+    ['Was Applied', 'cancellation_was_applied'],
+    ['Other Prior', 'cancellation_other_prior'],
+  ])('%s opens %s', (title, type) => {
+    const setFilter = vi.fn()
+    vi.mocked(useDrilldown).mockReturnValue({
+      setFilter,
+      DrilldownModal: () => null,
+    } as unknown as ReturnType<typeof useDrilldown>)
+    vi.mocked(useComparisonCancellationData).mockReturnValue({
+      primary: {
+        data: { ...mockData, was_applied: 4, other_prior_status: 2 },
+        isLoading: false,
+        error: null,
+      },
+      comparison: null,
+    } as unknown as ReturnType<typeof useComparisonCancellationData>)
+
+    render(<CancellationAnalysis />)
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(title) }))
+
+    expect(setFilter).toHaveBeenCalledWith({
+      type,
+      value: 'true',
+      label: title,
+      titleFormat: 'adjective',
+    })
   })
 })
 

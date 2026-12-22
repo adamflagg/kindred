@@ -341,8 +341,8 @@ describe('TrendsOverview — numbered notes and number formatting (decisions 11,
     renderWithClient()
     const table = screen.getByRole('table')
     const headers = Array.from(table.querySelectorAll('th'))
-    const cancelled = headers.find((th) => th.textContent.startsWith('Cancelled'))
-    const rate = headers.find((th) => th.textContent.startsWith('Cancel %'))
+    const cancelled = headers.find((th) => th.textContent.startsWith('Count'))
+    const rate = headers.find((th) => th.textContent.startsWith('%'))
     // "vs final" takes note 1 (#66), so the cancelled notes follow it as 2 and 3
     expect(cancelled?.querySelector('sup')?.textContent).toBe('2')
     expect(rate?.querySelector('sup')?.textContent).toBe('3')

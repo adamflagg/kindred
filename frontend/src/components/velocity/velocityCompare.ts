@@ -3,7 +3,7 @@
  * page compares with, the same-point "vs" value, and the small labels around them.
  */
 
-import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
+import type { PriorYearSessionSummary, VelocityCurve, WeeklyDataPoint } from '../../types/velocity'
 import { formatCount } from '../../utils/numberFormat'
 
 /**
@@ -40,6 +40,21 @@ export function vsPriorSamePoint(
 ): number | null {
   if (current == null || priorAtSamePoint == null) return null
   return current - priorAtSamePoint
+}
+
+/**
+ * The prior year's enrolled for a row of the week-by-week table: that whole week, except on the latest row,
+ * which may still be in progress and so reads the same registration day the cards above it do.
+ */
+export function priorSameWeek(
+  week: WeeklyDataPoint,
+  weeks: readonly WeeklyDataPoint[],
+  priorWeekMap: ReadonlyMap<number, WeeklyDataPoint>,
+  priorAtCurrentPoint: number | null | undefined
+): number | null {
+  const wholeWeek = priorWeekMap.get(week.week_number)?.enrolled ?? null
+  const isLatest = week.week_number === weeks.at(-1)?.week_number
+  return isLatest ? (priorAtCurrentPoint ?? wholeWeek) : wholeWeek
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

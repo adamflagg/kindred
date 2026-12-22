@@ -14,7 +14,11 @@ import { DefinitionNotes, DefRef, type DefinitionNote } from '../../kit/Definiti
 import { CANCELLED_FINAL_NOTE, CANCEL_RATE_NOTE } from '../../pages/metrics/cancelledNotes'
 import { AnotherIdentityLine, GenderFallbackSeasonsLine } from './genderIdentityNotes'
 import { genderNote } from './genderNotes'
-import { GENDER_IDENTITY_GROUPS, genderDisplayName } from '../../kit/genderIdentity'
+import {
+  ANOTHER_IDENTITY,
+  GENDER_IDENTITY_GROUPS,
+  genderDisplayName,
+} from '../../kit/genderIdentity'
 import {
   buildYearRows,
   retentionByYear,
@@ -30,6 +34,15 @@ import { TABLE_LOOK } from '../../kit/tableLooks'
 import { Card } from '../../kit/CardSurface'
 
 const LOOK = TABLE_LOOK.reportTight
+
+/** Figure columns sit centred under their headers (owner, 2026-12-22); only the Year column stays left. */
+const centred = (cls: string) => `${cls.replace('text-right', 'text-center')} tabular-nums`
+const TD = {
+  num: centred(LOOK.tdNum),
+  delta: centred(LOOK.tdDelta),
+  muted: centred(LOOK.tdMuted),
+  figure: centred(LOOK.tdFigure),
+}
 
 type Field =
   | 'year'
@@ -192,8 +205,15 @@ export function YearByYearTable({
   const sort = useTableSort<Field>('year')
   const rows = sort.apply(natural, sortValue)
   const newest = natural.at(-1)?.year ?? 0
+  // The group says what its columns are, so each heading is short enough for one line
+  const columnGroups = [
+    { name: 'Enrollment', span: 6 },
+    ...(tableGroups.length > 0 ? [{ name: 'Gender identity', span: tableGroups.length }] : []),
+    { name: 'Cancelled', span: 2 },
+    ...(hasRetention ? [{ name: 'Retention', span: 2 }] : []),
+  ]
 
-  const h = (label: string, field: Field, align: 'left' | 'right' = 'right', mark?: number) => (
+  const h = (label: string, field: Field, align: 'left' | 'center' = 'center', mark?: number) => (
     <TableSortHeader
       label={label}
       align={align}
@@ -201,7 +221,13 @@ export function YearByYearTable({
       onSort={() => sort.toggle(field)}
       // #3207 PR 11: fifteen columns fit a 1440 screen with tighter cells, the card edges kept (no side scroll)
       bare
-      className={`${LOOK.th} text-${align}`}
+      hangMarks={align === 'center'}
+      // Centred headers hang the arrow and note mark into their side padding: 8px, or 14px beside a mark
+      className={
+        align === 'left'
+          ? `${LOOK.th} text-left`
+          : `${LOOK.th.replace('px-1', mark === undefined ? 'px-2' : 'px-3.5')} text-center`
+      }
       labelSuffix={mark === undefined ? undefined : <DefRef n={mark} />}
     />
   )
@@ -250,21 +276,37 @@ export function YearByYearTable({
         </div>
         <div className="overflow-x-auto">
           <table className={LOOK.table}>
+            {columnGroups.map((group, i) => (
+              <colgroup
+                key={group.name}
+                span={group.span}
+                className={i > 0 ? LOOK.colGroupRuled : undefined}
+              />
+            ))}
             <thead>
+              <tr className={LOOK.headRow}>
+                {columnGroups.map((group) => (
+                  <th key={group.name} colSpan={group.span} className={LOOK.thGroup}>
+                    {group.name}
+                  </th>
+                ))}
+              </tr>
               <tr className={LOOK.headRow}>
                 {h('Year', 'year', 'left')}
                 {h('Total', 'total')}
-                {h('vs final', 'change', 'right', 1)}
+                {h('vs final', 'change', 'center', 1)}
                 {h('New', 'new')}
                 {h('Returning', 'returning')}
                 {h('New %', 'newPct')}
                 {tableGroups.map((g) => (
-                  <Fragment key={g}>{h(genderDisplayName(g), `g:${g}`)}</Fragment>
+                  <Fragment key={g}>
+                    {h(g === ANOTHER_IDENTITY ? 'Another' : genderDisplayName(g), `g:${g}`)}
+                  </Fragment>
                 ))}
-                {h('Cancelled', 'cancelled', 'right', 2)}
-                {h('Cancel %', 'cancelPct', 'right', 3)}
-                {hasRetention && h('Retention', 'retention', 'right', RETENTION_NOTE_N)}
-                {hasRetention && h('Retention change', 'retentionChange')}
+                {h('Count', 'cancelled', 'center', 2)}
+                {h('%', 'cancelPct', 'center', 3)}
+                {hasRetention && h('%', 'retention', 'center', RETENTION_NOTE_N)}
+                {hasRetention && h('Change', 'retentionChange')}
               </tr>
             </thead>
             <tbody>
@@ -281,22 +323,22 @@ export function YearByYearTable({
                       <DefRef n={genderN} />
                     )}
                   </td>
-                  <td className={LOOK.tdNum}>{formatCount(r.total)}</td>
-                  <td className={LOOK.tdDelta}>
+                  <td className={TD.num}>{formatCount(r.total)}</td>
+                  <td className={TD.delta}>
                     <ChangeCell row={r} liveN={liveN} />
                   </td>
-                  <td className={LOOK.tdNum}>{formatCount(r.newCount)}</td>
-                  <td className={LOOK.tdNum}>{formatCount(r.returning)}</td>
-                  <td className={LOOK.tdMuted}>{formatPercent(r.newPct)}</td>
+                  <td className={TD.num}>{formatCount(r.newCount)}</td>
+                  <td className={TD.num}>{formatCount(r.returning)}</td>
+                  <td className={TD.muted}>{formatPercent(r.newPct)}</td>
                   {tableGroups.map((g) => (
-                    <td key={g} className={LOOK.tdNum}>
+                    <td key={g} className={TD.num}>
                       {formatCount(r.groups[g] ?? 0)}
                     </td>
                   ))}
-                  <td className={LOOK.tdNum}>
+                  <td className={TD.num}>
                     {r.cancelled === null ? '—' : formatCount(r.cancelled)}
                   </td>
-                  <td className={LOOK.tdMuted}>
+                  <td className={TD.muted}>
                     {r.noEnrollment
                       ? noEnrollmentText
                       : r.cancelPct === null
@@ -304,7 +346,7 @@ export function YearByYearTable({
                         : formatPercent(r.cancelPct)}
                   </td>
                   {hasRetention && (
-                    <td className={LOOK.tdFigure}>
+                    <td className={TD.figure}>
                       {r.retention !== null
                         ? formatPercent(r.retention)
                         : r.noEnrollment
@@ -313,7 +355,7 @@ export function YearByYearTable({
                     </td>
                   )}
                   {hasRetention && (
-                    <td className={LOOK.tdDelta}>
+                    <td className={TD.delta}>
                       <RetentionChangeCell row={r} liveN={liveN} />
                     </td>
                   )}
@@ -323,7 +365,12 @@ export function YearByYearTable({
           </table>
         </div>
         <div className="px-4 pb-3">
-          <AnotherIdentityLine counts={rows.map((r) => r.groups)} />
+          {/* Every label, not the table's groups: the line says who each group holds */}
+          <AnotherIdentityLine
+            counts={years.map((y) =>
+              Object.fromEntries(y.by_gender.map((g) => [g.gender, g.count]))
+            )}
+          />
           {genderN !== undefined && (
             <GenderFallbackSeasonsLine n={genderN} seasons={fallbackSeasons} />
           )}

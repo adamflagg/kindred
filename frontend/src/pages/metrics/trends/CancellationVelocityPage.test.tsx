@@ -152,14 +152,20 @@ vi.mock('../../../hooks/useVelocityChartData', () => ({
   }),
 }))
 
+/** The reset key each chart's zoom was given on the last render: weekly, then daily. */
+const zoomKeys: string[] = []
+
 vi.mock('../../../hooks/useChartZoom', () => ({
-  useChartZoom: () => ({
-    zoomRange: null,
-    handleBrushChange: vi.fn(),
-    resetZoom: vi.fn(),
-    setZoomRange: vi.fn(),
-    isZoomedIn: false,
-  }),
+  useChartZoom: (_length: number, resetKey = '') => {
+    zoomKeys.push(resetKey)
+    return {
+      zoomRange: null,
+      handleBrushChange: vi.fn(),
+      resetZoom: vi.fn(),
+      setZoomRange: vi.fn(),
+      isZoomedIn: false,
+    }
+  },
 }))
 
 // The real tables render, so the column headers and cells the page builds are visible.
@@ -224,6 +230,40 @@ describe('CancellationVelocityPage cards when the prior year has no matching ses
       expect(document.body.textContent).not.toMatch(/null/)
     } finally {
       mockControls.selectedPriorYears = []
+    }
+  })
+})
+
+describe('CancellationVelocityPage zoom', () => {
+  it('clears the daily zoom when the split by gender draws other days', () => {
+    const original = mockChart.dailyChartData
+    const { rerender } = render(<CancellationVelocityPage />)
+    const [weeklyBefore, dailyBefore] = zoomKeys.slice(-2)
+    // Unsplit, only the days with a cancellation have a row; split, every day has one
+    mockChart.dailyChartData = [
+      { day_offset: 0, date: '2026-01-01' },
+      { day_offset: 1, date: '' },
+    ]
+    try {
+      rerender(<CancellationVelocityPage />)
+      const [weeklyAfter, dailyAfter] = zoomKeys.slice(-2)
+      expect(dailyAfter).not.toBe(dailyBefore)
+      expect(weeklyAfter).toBe(weeklyBefore)
+    } finally {
+      mockChart.dailyChartData = original
+    }
+  })
+
+  it('clears the daily zoom when as many other days are drawn, as another session can', () => {
+    const original = mockChart.dailyChartData
+    const { rerender } = render(<CancellationVelocityPage />)
+    const dailyBefore = zoomKeys.at(-1)
+    mockChart.dailyChartData = [{ day_offset: 9, date: '2026-01-10' }]
+    try {
+      rerender(<CancellationVelocityPage />)
+      expect(zoomKeys.at(-1)).not.toBe(dailyBefore)
+    } finally {
+      mockChart.dailyChartData = original
     }
   })
 })

@@ -65,6 +65,7 @@ Three sections via `MetricsLayout.tsx` with sticky two-level navigation. Above e
 - **Aged-out logic**: Grade >= 10 excluded from retention base (no eligible session to return to)
 - **Demographics**: Use normalized fields when available (`normalized_school`, `normalized_city`, `normalized_congregation`), fall back to raw fields
 - **AG sessions**: Linked to parent via `parent_id`; metrics for AG fold into parent main session
+- **Card and list count the same campers**: each Cancellations card opens a `/drilldown` breakdown that reads the card's own rule. The four "status before cancelling" lists share `classify_prior_status`, and a picked session goes through `resolve_scope_ids`, as the card's does. Re-enrolled is the exception: its card counts the whole scope whatever session is picked, and its list narrows to the pick. Overview's Total Cancelled opens the same breakdown but counts the picked session alone, so its list (a filter of `cancelled` only) does not widen
 - **Session swaps** (`api/utils/session_swap.py`): a cancelled camper with any enrolled record in the season, no time window (decision 46). Swaps + true departures split the cancelled exactly as still-enrolled / not-enrolled do, on the caller's scope
 - **Number formatting** (frontend): every displayed number goes through `utils/numberFormat.ts` (separators, one-decimal percent, U+2212 minus; decision 43). Definitions are numbered notes via the kit's `DefinitionNotes`/`DefRef`, never hover text (decision 11)
 
@@ -111,9 +112,14 @@ their final. One rule, one place:
   while the season is live the answer is `prior_basis: 'unavailable'` and the tab shows no comparison;
   after it, or for a season with no registration anchor, `'final'`. Overview's Total Waitlisted keeps
   its own "no compare".
+  Accepted and Declined are read from status history, so the compare response also says `offers_recorded`:
+  false when that season has no history of its own (none, or only a correction first seen after its last
+  session started). Those two cards then show no comparison, since a 0 there means "not recorded".
 - **Velocity** compares each prior line at `same_point_offset(current_day_offset)`. Its TODAY line
   and live point (`today_day_offset`) end on the same day the comparison does, the day the last
   summer session starts (`same_point.season_end`), not `SEASON_WEEKS` after the anchor.
+  In the week-by-week table "`<prior>` same week" is that whole prior week, except on the latest row, which
+  reads the same registration day as the cards (`priorSameWeek`), so the two always agree.
 
 **Two bases (K13).** Velocity's current season reads the nightly `enrollment_snapshots` from the
 first snapshot on (main, embedded and AG sessions only); everything else is rebuilt: every season

@@ -81,6 +81,9 @@ import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { LoadingBlock, StateLine } from '../../../kit/States'
 import { Card } from '../../../kit/CardSurface'
 
+/** One season's charts, two to a row; an odd one out at the end fills its row. */
+const PAIRED = 'grid grid-cols-1 gap-6 lg:grid-cols-2 lg:*:last:odd:col-span-2'
+
 interface StackedChartItem {
   name: string
   total: number
@@ -533,7 +536,7 @@ export default function RegistrationOverview() {
           )}
         </div>
 
-        {/* Charts Row 2: New vs Returning + Grade */}
+        {/* Charts Row 2: New vs Returning, Grade and Age; one season's session charts pair up in the same grid */}
         {compareYear !== null && compData ? (
           <>
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -598,7 +601,7 @@ export default function RegistrationOverview() {
             />
           </>
         ) : (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className={PAIRED}>
             <BreakdownChart
               title="New vs Returning Campers"
               data={newVsReturningData}
@@ -622,153 +625,8 @@ export default function RegistrationOverview() {
               data={data.by_age}
               onBarClick={setFilter}
             />
-          </div>
-        )}
-
-        {/* Charts Row 3: Session + Session Length (hidden when single session selected) */}
-        {!selectedSessionCmId && (
-          <>
-            {compareYear !== null && compData && lineages.data ? (
+            {!selectedSessionCmId && (
               <>
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                  <HorizontalBarChart
-                    title={`${currentYear} Session`}
-                    data={sessionChartData}
-                    height={300}
-                    labelWidth={SESSION_LABEL_WIDTH}
-                    breakdownType="session"
-                    onBarClick={setFilter}
-                    percentageLabel="Capacity"
-                  />
-                  <HorizontalBarChart
-                    title={`${compareYear} Session`}
-                    data={transformSessionData(
-                      compData.by_session,
-                      sessionDateLookup,
-                      sessionTypeLookup
-                    )}
-                    height={300}
-                    labelWidth={SESSION_LABEL_WIDTH}
-                    percentageLabel="Capacity"
-                  />
-                </div>
-                <ComparisonSummaryTable
-                  title="Session Enrollment Comparison"
-                  sortable
-                  primaryYear={currentYear}
-                  compareYear={compareYear}
-                  {...buildSessionComparisonData(
-                    data.by_session,
-                    compData.by_session,
-                    { lineages: lineages.data, year: currentYear, priorYear: compareYear },
-                    sessionDateLookup,
-                    sessionTypeLookup
-                  )}
-                  matchKey="pairKey"
-                  categoryLabel="Session"
-                />
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                  {(() => {
-                    const result = buildSessionLengthCssData(
-                      data.by_session_length_by_session ?? [],
-                      sessionDateLookup,
-                      sessionTypeLookup
-                    )
-                    if (!result) return null
-                    return (
-                      <VerticalStackedBarChart
-                        data={result.chartData}
-                        segments={result.segments}
-                        title={`${currentYear} Session Length`}
-                        showTotalLabel
-                        rotateLabels={result.chartData.length > 3}
-                        height={300}
-                        onBarClick={(item) =>
-                          setFilter({
-                            type: 'session_length',
-                            value: String(item['name'] ?? ''),
-                            label: `${String(item['name'] ?? '')} Sessions`,
-                          })
-                        }
-                      />
-                    )
-                  })()}
-                  {(() => {
-                    const result = buildSessionLengthCssData(
-                      compData.by_session_length_by_session ?? [],
-                      sessionDateLookup,
-                      sessionTypeLookup
-                    )
-                    if (!result) return null
-                    return (
-                      <VerticalStackedBarChart
-                        data={result.chartData}
-                        segments={result.segments}
-                        title={`${compareYear} Session Length`}
-                        showTotalLabel
-                        rotateLabels={result.chartData.length > 3}
-                        height={300}
-                      />
-                    )
-                  })()}
-                </div>
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                  {genderByLengthData.length > 0 && (
-                    <VerticalStackedBarChart
-                      title={`${currentYear} Gender by Session Length`}
-                      data={genderByLengthData}
-                      segments={genderGroupSegments(genderByLengthData)}
-                      footer={
-                        <>
-                          {groupLine(data.by_gender_by_session_length)}
-                          {fallbackLine(data.gender_fallback_count)}
-                        </>
-                      }
-                      showTotalLabel
-                      height={300}
-                      onBarClick={(item) =>
-                        setFilter({
-                          type: 'session_length',
-                          value: String(item['name'] ?? ''),
-                          label: `${String(item['name'] ?? '')} Sessions`,
-                        })
-                      }
-                    />
-                  )}
-                  {compGenderByLengthData.length > 0 && (
-                    <VerticalStackedBarChart
-                      title={`${compareYear} Gender by Session Length`}
-                      data={compGenderByLengthData}
-                      segments={genderGroupSegments(compGenderByLengthData)}
-                      footer={
-                        <>
-                          {groupLine(compData.by_gender_by_session_length)}
-                          {fallbackLine(compData.gender_fallback_count)}
-                        </>
-                      }
-                      showTotalLabel
-                      height={300}
-                    />
-                  )}
-                </div>
-                {genderByLengthData.length > 0 && (
-                  <ComparisonSummaryTable
-                    title="Gender by Session Length Comparison"
-                    primaryYear={currentYear}
-                    compareYear={compareYear}
-                    primaryData={genderByLengthData.map((g) => ({
-                      name: g.name,
-                      value: g.total,
-                    }))}
-                    compareData={compGenderByLengthData.map((g) => ({
-                      name: g.name,
-                      value: g.total,
-                    }))}
-                  />
-                )}
-              </>
-            ) : (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <HorizontalBarChart
                   key={`session-${selectedSessionCmId ?? 'all'}`}
                   title="Enrollment by Session"
@@ -827,7 +685,149 @@ export default function RegistrationOverview() {
                     }
                   />
                 )}
-              </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Charts Row 3, comparing: Session + Session Length (hidden when single session selected) */}
+        {!selectedSessionCmId && compareYear !== null && compData && lineages.data && (
+          <>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <HorizontalBarChart
+                title={`${currentYear} Session`}
+                data={sessionChartData}
+                height={300}
+                labelWidth={SESSION_LABEL_WIDTH}
+                breakdownType="session"
+                onBarClick={setFilter}
+                percentageLabel="Capacity"
+              />
+              <HorizontalBarChart
+                title={`${compareYear} Session`}
+                data={transformSessionData(
+                  compData.by_session,
+                  sessionDateLookup,
+                  sessionTypeLookup
+                )}
+                height={300}
+                labelWidth={SESSION_LABEL_WIDTH}
+                percentageLabel="Capacity"
+              />
+            </div>
+            <ComparisonSummaryTable
+              title="Session Enrollment Comparison"
+              sortable
+              primaryYear={currentYear}
+              compareYear={compareYear}
+              {...buildSessionComparisonData(
+                data.by_session,
+                compData.by_session,
+                { lineages: lineages.data, year: currentYear, priorYear: compareYear },
+                sessionDateLookup,
+                sessionTypeLookup
+              )}
+              matchKey="pairKey"
+              categoryLabel="Session"
+            />
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {(() => {
+                const result = buildSessionLengthCssData(
+                  data.by_session_length_by_session ?? [],
+                  sessionDateLookup,
+                  sessionTypeLookup
+                )
+                if (!result) return null
+                return (
+                  <VerticalStackedBarChart
+                    data={result.chartData}
+                    segments={result.segments}
+                    title={`${currentYear} Session Length`}
+                    showTotalLabel
+                    rotateLabels={result.chartData.length > 3}
+                    height={300}
+                    onBarClick={(item) =>
+                      setFilter({
+                        type: 'session_length',
+                        value: String(item['name'] ?? ''),
+                        label: `${String(item['name'] ?? '')} Sessions`,
+                      })
+                    }
+                  />
+                )
+              })()}
+              {(() => {
+                const result = buildSessionLengthCssData(
+                  compData.by_session_length_by_session ?? [],
+                  sessionDateLookup,
+                  sessionTypeLookup
+                )
+                if (!result) return null
+                return (
+                  <VerticalStackedBarChart
+                    data={result.chartData}
+                    segments={result.segments}
+                    title={`${compareYear} Session Length`}
+                    showTotalLabel
+                    rotateLabels={result.chartData.length > 3}
+                    height={300}
+                  />
+                )
+              })()}
+            </div>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {genderByLengthData.length > 0 && (
+                <VerticalStackedBarChart
+                  title={`${currentYear} Gender by Session Length`}
+                  data={genderByLengthData}
+                  segments={genderGroupSegments(genderByLengthData)}
+                  footer={
+                    <>
+                      {groupLine(data.by_gender_by_session_length)}
+                      {fallbackLine(data.gender_fallback_count)}
+                    </>
+                  }
+                  showTotalLabel
+                  height={300}
+                  onBarClick={(item) =>
+                    setFilter({
+                      type: 'session_length',
+                      value: String(item['name'] ?? ''),
+                      label: `${String(item['name'] ?? '')} Sessions`,
+                    })
+                  }
+                />
+              )}
+              {compGenderByLengthData.length > 0 && (
+                <VerticalStackedBarChart
+                  title={`${compareYear} Gender by Session Length`}
+                  data={compGenderByLengthData}
+                  segments={genderGroupSegments(compGenderByLengthData)}
+                  footer={
+                    <>
+                      {groupLine(compData.by_gender_by_session_length)}
+                      {fallbackLine(compData.gender_fallback_count)}
+                    </>
+                  }
+                  showTotalLabel
+                  height={300}
+                />
+              )}
+            </div>
+            {genderByLengthData.length > 0 && (
+              <ComparisonSummaryTable
+                title="Gender by Session Length Comparison"
+                primaryYear={currentYear}
+                compareYear={compareYear}
+                primaryData={genderByLengthData.map((g) => ({
+                  name: g.name,
+                  value: g.total,
+                }))}
+                compareData={compGenderByLengthData.map((g) => ({
+                  name: g.name,
+                  value: g.total,
+                }))}
+              />
             )}
           </>
         )}

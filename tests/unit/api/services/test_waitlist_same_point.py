@@ -17,8 +17,9 @@ from tests.unit.api.conftest import create_mock_session
 ANCHORS = {2026: "2025-11-12", 2025: "2024-11-12"}
 
 
-def _repo() -> Mock:
+def _repo(history_start: str | None = None) -> Mock:
     repo = Mock()
+    repo.fetch_status_history_start = AsyncMock(return_value=history_start)
     repo.fetch_attendees = AsyncMock(return_value=[])
     repo.fetch_persons = AsyncMock(return_value={})
     repo.fetch_status_history = AsyncMock(return_value=[])
@@ -83,3 +84,45 @@ class TestWaitlistSamePoint:
 
         assert result.prior_basis is None
         assert result.prior_unavailable_reason is None
+
+
+class TestOffersRecorded:
+    """Accepted and Declined are read from status history, which no season before the first recorded one has.
+
+    A season with none reads 0 accepted, which is "not recorded", not "nobody": the response says so and the
+    page shows no comparison on those cards.
+    """
+
+    AFTER = date(2026, 8, 30)
+
+    @pytest.mark.asyncio
+    async def test_a_season_with_no_history_recorded_no_offers(self) -> None:
+        result = await WaitlistService(_repo()).calculate_waitlist(2025, same_point_of=2026, today=self.AFTER)
+
+        assert result.offers_recorded is False
+
+    @pytest.mark.asyncio
+    async def test_a_change_first_seen_after_the_season_ended_is_not_that_seasons_history(self) -> None:
+        """One late correction to a past season's record leaves a history row dated long after its waitlist closed."""
+        repo = _repo("2026-01-15 10:00:00.000Z")
+
+        result = await WaitlistService(repo).calculate_waitlist(2025, same_point_of=2026, today=self.AFTER)
+
+        assert result.offers_recorded is False
+
+    @pytest.mark.asyncio
+    async def test_a_season_whose_history_starts_while_it_runs_recorded_its_offers(self) -> None:
+        repo = _repo("2025-03-01 10:00:00.000Z")
+
+        result = await WaitlistService(repo).calculate_waitlist(2025, same_point_of=2026, today=self.AFTER)
+
+        assert result.offers_recorded is True
+
+    @pytest.mark.asyncio
+    async def test_a_plain_read_does_not_ask(self) -> None:
+        repo = _repo()
+
+        result = await WaitlistService(repo).calculate_waitlist(2025)
+
+        assert result.offers_recorded is None
+        repo.fetch_status_history_start.assert_not_awaited()

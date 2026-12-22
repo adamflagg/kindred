@@ -746,6 +746,13 @@ class WaitlistMetricsResponse(BaseModel):
     prior_unavailable_reason: (
         Literal["waitlist_not_rebuildable", "season_dates_unreadable", "no_registration_anchor"] | None
     ) = Field(default=None, description="Why prior_basis is 'unavailable'")
+    offers_recorded: bool | None = Field(
+        default=None,
+        description=(
+            "Set when same_point_of was asked: False when this year has no status history from its own season, so "
+            "total_accepted and total_declined are 0 because nothing was recorded and are no comparison"
+        ),
+    )
 
 
 # ============================================================================

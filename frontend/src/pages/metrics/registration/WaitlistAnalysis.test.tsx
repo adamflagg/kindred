@@ -373,6 +373,45 @@ describe('WaitlistAnalysis', () => {
       )
     })
 
+    describe('wait times', () => {
+      const card = (title: string) =>
+        screen
+          .getAllByText(title)
+          .map((el) => el.closest<HTMLElement>('[role="button"]'))
+          .find((el) => el !== null)!
+      const withTimes = (times: Partial<typeof mockWaitlistData> & Record<string, unknown>) => {
+        mockUseWaitlistMetrics.mockReturnValue({
+          data: { ...mockWaitlistData, ...times },
+          isLoading: false,
+          error: null,
+        })
+        renderWithClient()
+      }
+
+      it('sit on the Accepted and Declined cards, and the boxes are gone', () => {
+        withTimes({
+          avg_days_to_acceptance: 57.6,
+          median_days_to_acceptance: 51,
+          avg_days_to_decline: 1204.2,
+          median_days_to_decline: 8.5,
+        })
+        expect(card('Accepted')).toHaveTextContent('Wait: average 58 days, median 51')
+        expect(card('Declined')).toHaveTextContent('Wait: average 1,204 days, median 9')
+        expect(screen.queryByText(/Avg Wait|Median Wait|Time to Decline/)).not.toBeInTheDocument()
+      })
+
+      it('says "1 day", and leaves a card with no times as it was', () => {
+        withTimes({
+          avg_days_to_acceptance: 1,
+          median_days_to_acceptance: 1,
+          avg_days_to_decline: null,
+          median_days_to_decline: null,
+        })
+        expect(card('Accepted')).toHaveTextContent('Wait: average 1 day, median 1')
+        expect(card('Declined')).not.toHaveTextContent('Wait:')
+      })
+    })
+
     it('calls setFilter when Declined card is clicked', () => {
       renderWithClient()
 
@@ -462,7 +501,7 @@ describe('WaitlistAnalysis number format', () => {
       error: null,
     })
     renderWithClient()
-    expect(screen.getByText('1,234 days')).toBeInTheDocument()
+    expect(screen.getByText('Wait: average 1,234 days')).toBeInTheDocument()
   })
   it('dims the page under "Loading 2024…" while a newly picked compare year loads', () => {
     // The compare query (2024) keeps 2025's result on screen while it loads
@@ -540,6 +579,38 @@ describe('WaitlistAnalysis — no comparison while registration is live (PM-8 A)
     ).toHaveLength(1)
     expect(screen.queryByText(/past waitlist/)).toBeNull()
     expect(screen.queryByText(/vs 2025/)).toBeNull()
+  })
+
+  it.each([
+    [false, 0],
+    [true, 2],
+  ])('compares the two offer cards only when 2025 recorded them (%s)', (recorded, shown) => {
+    mockUseWaitlistMetrics.mockImplementation((year: number) => ({
+      data:
+        year === 2025
+          ? {
+              ...mockWaitlistData,
+              year: 2025,
+              total_waitlisted: 3,
+              total_accepted: 0,
+              total_declined: 0,
+              prior_basis: 'final',
+              offers_recorded: recorded,
+            }
+          : mockWaitlistData,
+      isLoading: false,
+      error: null,
+    }))
+    comparing()
+    renderWithClient()
+    const compared = screen
+      .getAllByRole('button')
+      .filter(
+        (el) => /^(Accepted|Declined)/.test(el.textContent) && el.textContent.includes('vs 2025')
+      )
+    expect(compared).toHaveLength(shown)
+    // The waitlist itself still compares
+    expect(screen.getByText('+2 vs 2025')).toBeInTheDocument()
   })
 
   it("compares with the compare year's final once the season is over", () => {

@@ -22551,6 +22551,12 @@ export type WaitlistMetricsResponse = {
    */
   prior_unavailable_reason?:
     'waitlist_not_rebuildable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
+  /**
+   * Offers Recorded
+   *
+   * Set when same_point_of was asked: False when this year has no status history from its own season, so total_accepted and total_declined are 0 because nothing was recorded and are no comparison
+   */
+  offers_recorded?: boolean | null
 }
 
 /**
@@ -25944,7 +25950,7 @@ export type GetDrilldownAttendeesApiMetricsDrilldownGetData = {
     /**
      * Breakdown Type
      *
-     * Type of breakdown: session, gender, grade, age_band, school, years_at_camp, status, waitlist_no_enrollment, waitlist_has_enrollment, waitlist_accepted, waitlist_declined
+     * Type of breakdown: session, gender, grade, age_band, school, years_at_camp, status, waitlist_no_enrollment, waitlist_has_enrollment, waitlist_accepted, waitlist_declined, cancellation_was_applied, cancellation_other_prior
      */
     breakdown_type: string
     /**

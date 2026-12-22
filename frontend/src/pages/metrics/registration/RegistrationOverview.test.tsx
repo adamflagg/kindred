@@ -2,6 +2,7 @@
  * Registration › Overview: Total Cancelled carries the numbered note that says what it counts
  * (decision 11, #3207), never hover text, and the cards read with separators (decision 43).
  */
+import { compile } from 'tailwindcss'
 import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import RegistrationOverview from './RegistrationOverview'
@@ -208,5 +209,68 @@ describe('RegistrationOverview — pairing waits for the session lineage map (se
     render(<RegistrationOverview />)
     screen.getByRole('button', { name: 'Try again' }).click()
     expect(refetch).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('RegistrationOverview: one season draws its charts in pairs, with no gap', () => {
+  const session = (cm_id: number, name: string) => ({
+    session_cm_id: cm_id,
+    session_name: name,
+    count: 10,
+    capacity: null,
+    utilization: null,
+  })
+  const full = {
+    ...mockData,
+    by_grade: [{ grade: 5, count: 10, percentage: 100 }],
+    by_age: [{ band: '8-10', count: 10, percentage: 100 }],
+    by_session: [session(9100001, 'Session 1')],
+    by_session_length_by_session: [
+      { length_category: '1-week', sessions: [session(9100001, 'Session 1')] },
+    ],
+    by_gender_by_session_length: [
+      { length_category: '1-week', by_gender: { 'Girl/woman': 10 }, total: 10 },
+    ],
+  }
+  const show = (data: object, selectedSessionCmId: number | null) => {
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId,
+      sessions: [],
+      activeSessionTypes: ['main', 'embedded', 'ag'],
+      compareYear: null,
+      isComparing: false,
+      durationParam: undefined,
+      filterOptions: {},
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useComparisonRegistrationData).mockReturnValue({
+      primary: { data, isLoading: false, error: null },
+      comparison: null,
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+    render(<RegistrationOverview />)
+    const grid = screen.getByText('Enrollment by Age').closest('.grid')!
+    return { grid, titles: [...grid.querySelectorAll('h3')].map((h) => h.textContent) }
+  }
+
+  it('puts all six charts in one grid, Age beside Session', () => {
+    expect(show(full, null).titles).toEqual([
+      'New vs Returning Campers',
+      'Enrollment by Grade',
+      expect.stringContaining('Enrollment by Age'),
+      'Enrollment by Session',
+      'Enrollment by Session Length',
+      'Gender by Session Length',
+    ])
+  })
+
+  it('a picked session leaves three, and the last fills its row', async () => {
+    const { grid, titles } = show(full, 9100001)
+    expect(titles).toHaveLength(3)
+    // Compiled, because Tailwind drops a class it doesn't know without a word
+    const { build } = await compile('@theme { --breakpoint-lg: 64rem; } @tailwind utilities;')
+    const css = build([...grid.classList].filter((c) => c.includes('col-span'))).replace(
+      /\s+/g,
+      ' '
+    )
+    expect(css).toContain(':last-child:nth-child(odd) { grid-column: span 2 / span 2;')
   })
 })

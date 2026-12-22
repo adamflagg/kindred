@@ -140,7 +140,7 @@ describe('Trends › gender identity (#2898)', () => {
   it('heads the Year-by-Year table with the groups, and marks each season that fell back', () => {
     renderPage()
     const table = card('Year-by-Year Summary')
-    const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent)
+    const heads = [...table.querySelectorAll('thead tr:last-child th')].map((th) => th.textContent)
     expect(heads).toEqual([
       'Year↑',
       'Total↕',
@@ -151,10 +151,10 @@ describe('Trends › gender identity (#2898)', () => {
       'Girl/woman↕',
       'Boy/man↕',
       'Non-binary↕',
-      'Another identity↕',
+      'Another↕',
       'No answer↕',
-      'Cancelled2↕',
-      'Cancel %3↕',
+      'Count2↕',
+      '%3↕',
     ])
 
     const row2018 = [...table.querySelectorAll('tbody tr')].find((tr) =>

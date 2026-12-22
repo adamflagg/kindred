@@ -216,7 +216,7 @@ describe('while registration is live', () => {
   it('adds Retention and Retention change to the table, the live row to date', () => {
     renderWithClient()
     const table = screen.getByRole('table')
-    expect(within(table).getByRole('button', { name: /^Retention4/ })).toBeInTheDocument()
+    expect(within(table).getByRole('button', { name: /^%4/ })).toBeInTheDocument()
     const row = within(table).getByText('2026', { selector: 'td' }).closest('tr')!
     expect(within(row).getByText('to date')).toBeInTheDocument()
     expect(within(row).getByText('▲ +2.8 pts')).toBeInTheDocument()

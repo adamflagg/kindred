@@ -32,7 +32,6 @@ const METRICS = 'frontend/src/components/metrics/MetricCard.tsx'
 const VELOCITY = 'frontend/src/pages/metrics/trends/VelocityPage.tsx'
 const CANCEL_VELOCITY = 'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx'
 const CANCEL = 'frontend/src/pages/metrics/registration/CancellationAnalysis.tsx'
-const WAITLIST = 'frontend/src/pages/metrics/registration/WaitlistAnalysis.tsx'
 const COMPARE = 'frontend/src/components/weekend/ScenarioCompareModal.tsx'
 const GEO_CARDS = 'frontend/src/components/metrics/geo/GeoSummaryCards.tsx'
 const SCENARIO = 'frontend/src/pages/ScenarioComparisonPage.tsx'
@@ -413,7 +412,7 @@ export const entries: KitEntry[] = [
     'tile.labelled',
     'labelled',
     [CANCEL],
-    ['tile.metric', 'tile.tinted'],
+    ['tile.metric'],
     '1px rounded-lg fill (not card-lodge), icon in the label row; tabular on two of four (accidental)',
     () => (
       <StatTile
@@ -423,22 +422,6 @@ export const entries: KitEntry[] = [
         value="21 days"
         sub="From registration to cancellation"
         tabular
-      />
-    )
-  ),
-  make(
-    'tile.tinted',
-    'tinted',
-    [WAITLIST],
-    ['tile.labelled'],
-    'green/red box, gray-500 label (not the muted token)',
-    () => (
-      <StatTile
-        variant="tinted"
-        tone="green"
-        icon={Clock}
-        label="Avg Wait to Accept"
-        value="6 days"
       />
     )
   ),
@@ -525,7 +508,7 @@ export const entries: KitEntry[] = [
     'tile.score-panel',
     'tone',
     [SCENARIO],
-    ['tile.tinted', 'card.fold-card'],
+    ['tile.labelled', 'card.fold-card'],
     'border-2 tinted panel; dashed amber = live snapshot',
     () => (
       <ScorePanel title="Baseline" tone="production">
