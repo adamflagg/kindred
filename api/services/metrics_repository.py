@@ -19,8 +19,10 @@ from api.constants.collections import (
     BUNKS,
     CAMP_SESSIONS,
     CONFIG,
+    CUSTOM_FIELD_DEFS,
     ENROLLMENT_SNAPSHOTS,
     HOUSEHOLDS,
+    PERSON_CUSTOM_VALUES,
     PERSONS,
     SESSION_LINEAGES,
 )
@@ -40,6 +42,10 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+# The two answers every camper's registration form holds, whatever the season. CampMinder stamps each with the second it
+# was saved, which is when the family signed up. Only the time is read, never the answer.
+APPLICATION_FORM_FIELDS: tuple[str, ...] = ("CA-Donation amount", "CA-FinancialAssistanceInterest")
+
 # Every table either metrics repository reads (this one's collections and expands, MetricsSQLRepository's FROM and
 # JOIN), and so every table a metrics_cache entry is built from: every metrics service reads through one of the two.
 # The sync notify clears that cache only when the finished job writes one of these (`sync_writes_any`).
@@ -54,8 +60,10 @@ METRICS_READ_TABLES: frozenset[str] = frozenset(
         BUNKS,
         CAMP_SESSIONS,
         CONFIG,
+        CUSTOM_FIELD_DEFS,
         ENROLLMENT_SNAPSHOTS,
         HOUSEHOLDS,
+        PERSON_CUSTOM_VALUES,
         PERSONS,
         SESSION_LINEAGES,
     }
@@ -466,6 +474,30 @@ class MetricsRepository:
             self.pb.collection(ATTENDEES).get_full_list,
             query_params={"filter": live_filter(filter_str), "expand": expand},
         )
+
+    async def fetch_application_times(self, year: int) -> dict[int, list[str]]:
+        """When each camper's family saved the registration form (``APPLICATION_FORM_FIELDS``), by CampMinder id."""
+        names = " || ".join(f'name = "{pb_escape(name)}"' for name in APPLICATION_FORM_FIELDS)
+        defs = await asyncio.to_thread(
+            self.pb.collection(CUSTOM_FIELD_DEFS).get_full_list, query_params={"filter": names, "fields": "id"}
+        )
+        if not defs:  # with no field to name, the filter below would match every custom value of the season
+            return {}
+        fields = " || ".join(f'field_definition = "{pb_escape(str(d.id))}"' for d in defs)
+        rows = await asyncio.to_thread(
+            self.pb.collection(PERSON_CUSTOM_VALUES).get_full_list,
+            query_params={
+                "filter": f"year = {year} && last_updated != '' && ({fields})",
+                "expand": "person",
+                "fields": "id,last_updated,expand.person.cm_id",
+            },
+        )
+        times: dict[int, list[str]] = {}
+        for row in rows:
+            person = (getattr(row, "expand", None) or {}).get("person")
+            if person is not None:
+                times.setdefault(int(person.cm_id), []).append(str(getattr(row, "last_updated", "")))
+        return times
 
     async def fetch_status_transitions(
         self, year: int, to_statuses: list[str], expand_person: bool = False

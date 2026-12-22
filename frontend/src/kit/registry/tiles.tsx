@@ -623,7 +623,7 @@ export const entries: KitEntry[] = [
         tone="purple"
         title="Early"
         date="Dec 1"
-        chip="First 2 days"
+        chip="First 24 hours"
         figure="128"
         breakdown={[
           { label: 'At Camp', value: '90' },

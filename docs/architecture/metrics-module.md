@@ -20,7 +20,7 @@ Frontend Pages → React Query hooks → FastAPI Router → Domain Services → 
 | `registration_service.py` | `/registration` | Single-year enrollment by gender, grade, session, demographics |
 | `velocity_service.py` | `/velocity` | Week-over-week enrollment curves with prior year overlay |
 | `forecast_service.py` | `/forecast`, `/forecast/week-options` | Budget goals, revenue projections, by session and by program length |
-| `day1_service.py` | `/registration/day1` | Enrollments on the first two days of each registration tier opening (the opening day and the day after) |
+| `day1_service.py` | `/registration/day1` | Enrollments signed up for in the first 24 hours of each registration tier (opening day to 9am the next morning) |
 | `cancellation_service.py` | `/cancellations` | Prior status + re-enrollment analysis |
 | `waitlist_service.py` | `/waitlist` | Four-category waitlist analysis |
 | `historical_service.py` | `/historical` | Multi-year trends (default 5 years) |
@@ -154,6 +154,13 @@ a season's first snapshot, and Quests and teen programs always. Each point says 
 `data_source`; the page labels the lines with a numbered note when the lines on screen do not share
 one basis (`components/velocity/velocityBases.ts`). Overview's same-point compare is the same mix:
 this season's live count against a rebuilt prior, and its note says so.
+
+**Day 1's clock.** Day 1 counts by when the family signed up (owner, 2026-12-22), and `effective_date` cannot say:
+it has no time, and bulk approvals overwrote it in 2023 and 2025. A tier the hourly sync was already running for
+(any attendee of the season `created` before its 24 hours ended) reads `attendees.created`. An older one reads the
+registration form's `last_updated` (`fetch_application_times`), from up to four days before the application date, which
+must be the opening date or the next day. With no such time, the application date must be the opening date. The
+same-point compares do not use this: they read a prior year by date, through the next day (`PRIORITY_DAY_DAYS`).
 
 ## Week 0 (Pre-Registration Enrollment)
 

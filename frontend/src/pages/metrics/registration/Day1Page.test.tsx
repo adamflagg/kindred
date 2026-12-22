@@ -56,7 +56,7 @@ function makeData(
         categories,
         total: { count: categories.reduce((sum, c) => sum + c.count, 0) },
         approximate: false,
-        opening_day: false,
+        pending: false,
       },
     ],
     prior_years: [],
@@ -134,7 +134,7 @@ describe('Day1Page', () => {
 
     /** The card's breakdown and the table's row heads, in order. */
     function drawn() {
-      const card = screen.getByText('First 2 days').closest('div.rounded-xl') as HTMLElement
+      const card = screen.getByText('First 24 hours').closest('div.rounded-xl') as HTMLElement
       const rows = within(screen.getByRole('table')).getAllByRole('row').slice(2)
       return {
         card: Object.values(LABEL).filter((label) => within(card).queryByText(label)),
@@ -165,7 +165,7 @@ describe('Day1Page', () => {
 
       const teens = within(screen.getByRole('table')).getByRole('row', { name: /^Teens/ })
       expect(within(teens).getAllByRole('cell')[1]).toHaveTextContent(/^0$/)
-      const card = screen.getByText('First 2 days').closest('div.rounded-xl') as HTMLElement
+      const card = screen.getByText('First 24 hours').closest('div.rounded-xl') as HTMLElement
       expect(within(card).getByText('Teens').parentElement).toHaveTextContent('Teens 0')
     })
 
@@ -213,50 +213,47 @@ describe('Day1Page', () => {
     })
   })
 
-  describe('first two days (decision 45)', () => {
-    it('labels each hero card "First 2 days"', () => {
+  describe('the first 24 hours (owner, 2026-12-22)', () => {
+    it('labels each hero card "First 24 hours"', () => {
       setSession('main,embedded,ag,quest')
       mockUseDay1.mockReturnValue({ data: makeData(0), isLoading: false, error: null })
 
       renderPage()
 
-      expect(screen.getByText('First 2 days')).toBeInTheDocument()
-      expect(screen.queryByText('First 24h')).not.toBeInTheDocument()
+      expect(screen.getByText('First 24 hours')).toBeInTheDocument()
     })
 
-    it('subtitles the page with the two-day window and a note mark', () => {
+    it('subtitles the page with the 24-hour window and a note mark', () => {
       setSession('main,embedded,ag,quest')
       mockUseDay1.mockReturnValue({ data: makeData(0), isLoading: false, error: null })
 
       renderPage()
 
-      const subtitle = screen.getByText(
-        /First two days of enrollment at each registration phase opening/
-      )
+      const subtitle = screen.getByText(/Sign-ups in the first 24 hours of each registration phase/)
       expect(subtitle.querySelector('sup')).toHaveTextContent('1')
     })
 
-    it('explains the next day in a numbered note', () => {
+    it('says which sign-ups count, and that they wait for approval, in a numbered note', () => {
       setSession('main,embedded,ag,quest')
       mockUseDay1.mockReturnValue({ data: makeData(0), isLoading: false, error: null })
 
       renderPage()
 
       const note = screen.getByText(
-        'Counts the opening day and the next day: in 2023 and 2025 CampMinder dated most opening-day sign-ups the following day.'
+        'Counts sign-ups from the opening day until 9am the next morning, by when the family signed up. A sign-up shows here once the office approves it.'
       )
       expect(note.closest('li')).toHaveTextContent(/^1\./)
     })
   })
-  describe('on a phase opening day the compare reads "updates tomorrow" (ruling 4)', () => {
-    /** This year's priority tier (12 so far) against last year's full first two days (40). */
+  describe('while the first day is still coming in the compare reads "updates tomorrow" (ruling 4)', () => {
+    /** This year's priority tier (12 so far) against last year's full 24 hours (40). */
     function openingDayData(openingDay: boolean): Day1Response {
       const tier = (count: number, flag: boolean) => ({
         tier: 'priority' as const,
         tier_label: 'Priority Registration',
         date: '2025-11-12',
         window_start: '2025-11-12T09:00:00-08:00',
-        window_end: '2025-11-14T09:00:00-08:00',
+        window_end: '2025-11-13T09:00:00-08:00',
         categories: [
           { category: 'at_camp' as const, label: 'At Camp', count },
           { category: 'quest' as const, label: 'Quest', count: 0 },
@@ -264,7 +261,7 @@ describe('Day1Page', () => {
         ],
         total: { count },
         approximate: false,
-        opening_day: flag,
+        pending: flag,
       })
       return {
         year: 2026,
@@ -279,7 +276,7 @@ describe('Day1Page', () => {
 
       renderPage()
 
-      const card = screen.getByText('First 2 days').closest('div.rounded-xl') as HTMLElement
+      const card = screen.getByText('First 24 hours').closest('div.rounded-xl') as HTMLElement
       expect(within(card).getByText('updates tomorrow')).toBeInTheDocument()
       expect(within(card).queryByText(/vs 2025/)).not.toBeInTheDocument()
       expect(within(card).getAllByText('12').length).toBeGreaterThan(0)
@@ -311,7 +308,7 @@ describe('Day1Page', () => {
 
       expect(
         screen.getByText(
-          'Counts the opening day and the next day: in 2023 and 2025 CampMinder dated most opening-day sign-ups the following day.'
+          'Counts sign-ups from the opening day until 9am the next morning, by when the family signed up. A sign-up shows here once the office approves it.'
         )
       ).toBeInTheDocument()
     })

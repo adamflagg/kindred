@@ -67,7 +67,7 @@ function tier(
     ],
     total: { count: counts.at_camp + counts.quest + counts.teen },
     approximate: false,
-    opening_day: false,
+    pending: false,
     ...more,
   }
 }
@@ -100,7 +100,7 @@ describe('day 1 capture', () => {
             quest: 3,
             teen: 4,
           },
-          { opening_day: true }
+          { pending: true }
         ),
         tier('early', 'Early Registration', '2026-12-01', '2026-12-01T00:00:00-08:00', {
           at_camp: 0,

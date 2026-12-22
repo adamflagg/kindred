@@ -19,7 +19,7 @@ from bunking.session_fees import ag_fee_parents, inherit_ag_fees
 from bunking.session_lineage import SCOPE_TYPES
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
-from .metrics_repository import PERSON_FIELDS, DrilldownHousehold
+from .metrics_repository import APPLICATION_FORM_FIELDS, PERSON_FIELDS, DrilldownHousehold
 from .metrics_sql_connection import get_connection
 
 logger = get_logger(__name__)
@@ -752,7 +752,7 @@ class MetricsSQLRepository:
             person_join = "\n                     LEFT JOIN persons p ON a.person = p.id"
 
         sql = f"""SELECT a.person_id, a.year, a.status, a.status_id,
-                            a.enrollment_date, a.effective_date,
+                            a.enrollment_date, a.effective_date, a.created,
                             cs.cm_id AS _session_cm_id, cs.name AS _session_name,
                             cs.session_type AS _session_type,
                             cs.parent_id AS _session_parent_id,
@@ -780,10 +780,27 @@ class MetricsSQLRepository:
                     status_id=r["status_id"],
                     enrollment_date=r["enrollment_date"],
                     effective_date=r["effective_date"],
+                    created=r["created"],
                     expand=expand,
                 )
             )
         return results
+
+    async def fetch_application_times(self, year: int) -> dict[int, list[str]]:
+        """When each camper's family saved the registration form (``APPLICATION_FORM_FIELDS``), by CampMinder id."""
+        marks = ",".join("?" * len(APPLICATION_FORM_FIELDS))
+        rows = self._query(
+            f"""SELECT p.cm_id, v.last_updated
+                FROM person_custom_values v
+                JOIN persons p ON p.id = v.person
+                WHERE v.year = ? AND v.last_updated != ''
+                  AND v.field_definition IN (SELECT id FROM custom_field_defs WHERE name IN ({marks}))""",
+            (year, *APPLICATION_FORM_FIELDS),
+        )
+        times: dict[int, list[str]] = {}
+        for r in rows:
+            times.setdefault(int(r["cm_id"]), []).append(r["last_updated"])
+        return times
 
     # ------------------------------------------------------------------
     # 14. fetch_budget_config

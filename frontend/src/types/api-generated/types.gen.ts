@@ -4040,7 +4040,7 @@ export type Day1Category = {
   /**
    * Count
    *
-   * Enrollments in the first two days for this category
+   * Enrollments signed up for in the first 24 hours, for this category
    */
   count: number
 }
@@ -4052,7 +4052,7 @@ export type Day1CategoryCounts = {
   /**
    * Count
    *
-   * Number of enrollments in the first two days (phase date and the next day)
+   * Enrollments signed up for in the first 24 hours (to 9am the day after the phase date)
    */
   count: number
 }
@@ -4121,15 +4121,15 @@ export type Day1TierData = {
   /**
    * Approximate
    *
-   * True when using date-only fallback
+   * True when some of the count is campers with no registration form time on file
    */
   approximate?: boolean
   /**
-   * Opening Day
+   * Pending
    *
-   * True on this tier's opening date itself (camp today, current year only): the year holds only that day until the next morning's sync, so the page reads 'updates tomorrow'
+   * True on this tier's opening date and the day after (camp today, current year only): the 24 hours are still running, or the office is still approving them, and a sign-up counts once it is approved. The page reads 'updates tomorrow' in place of the comparison
    */
-  opening_day?: boolean
+  pending?: boolean
 }
 
 /**

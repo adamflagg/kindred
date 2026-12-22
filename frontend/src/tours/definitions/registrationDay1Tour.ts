@@ -2,7 +2,7 @@ import type { TourDefinition } from '../types'
 
 const registrationDay1Tour: TourDefinition = {
   id: 'registration-day1',
-  version: 2,
+  version: 3,
   layers: ['metrics-header', 'registration-intro'],
   steps: [
     {
@@ -10,7 +10,7 @@ const registrationDay1Tour: TourDefinition = {
       popover: {
         title: 'Day 1 Metrics',
         description:
-          'Shows sign-ups in the first two days of each registration phase — priority, early, and open — against the same days in prior years.',
+          'Shows sign-ups in the first 24 hours of each registration phase — priority, early, and open — against the same 24 hours in prior years.',
         side: 'bottom',
         align: 'start',
       },
