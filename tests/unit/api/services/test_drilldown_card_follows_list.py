@@ -106,7 +106,7 @@ def _repo(
 
 
 class TestWaitlistListsReadTheCardsScope:
-    """The Waitlist page asks for every part (``all_parts``, as Today does); Overview's card counts the pick alone."""
+    """The Waitlist page asks for every part (``all_parts``, as Today does); without it a list is the pick alone."""
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -195,7 +195,7 @@ class TestReEnrolledCardFollowsThePick:
 
     @pytest.mark.asyncio
     async def test_without_all_parts_the_list_stays_on_the_picked_part(self) -> None:
-        """Overview's Total Waitlisted counts the picked session alone, so its list must not widen."""
+        """A list asked for without ``all_parts`` holds the picked session alone."""
         repo = _repo(attendees=[(1, PART_A, "waitlisted"), (2, PART_B, "waitlisted")])
 
         rows = await DrilldownService(repo).get_attendees_for_breakdown(
