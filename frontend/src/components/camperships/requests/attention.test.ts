@@ -108,6 +108,23 @@ describe('attentionFor (§4.4; D24, D31)', () => {
     })
   })
 
+  // Owner ruling 2026-12-21: a full-cost partner's grant sits on a camper who didn't attend. The camp refunds the
+  // partner, then the line is reversed in CampMinder; nothing in Kindred is the fix, so the step is plain words.
+  it('names the grant to refund to the partner, with a CampMinder step', () => {
+    const fact =
+      "Refund Full-cost program by Oct 30, 2027: Emma Johnson didn't attend Session 2 (or left early), and Full-cost program paid $1,500 for it. Once it is refunded, reverse or offset that line in CampMinder; this clears after the next sync."
+    const row = gridRow({ todos: [{ code: 'refund_grant', message: fact, amount: 1500 }] })
+    expect(attentionFor(row, 'all', TODAY)).toEqual({
+      item: { level: 'note', pill: 'Refund $1,500', fact },
+      reason: 'Refund the grant',
+      queue: null,
+      next: {
+        kind: 'text',
+        text: 'Refund it, then reverse the line in CampMinder; it clears after the next sync',
+      },
+    })
+  })
+
   it('draws nothing for a to-do it does not know (only the cancel-reason one has a pill)', () => {
     const withTodo = gridRow({ todos: [{ code: 'something_new', message: 'Check the new thing' }] })
     expect(attentionFor(withTodo, 'all', TODAY)).toEqual(attentionFor(gridRow({}), 'all', TODAY))

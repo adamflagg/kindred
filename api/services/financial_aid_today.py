@@ -44,11 +44,13 @@ from api.services.financial_aid_decisions_service import (
     FIRST_TICKED_SEASON,
     LOWERED_FOR_COST,
     TODO_LOWER_AWARD,
+    TODO_REFUND_GRANT,
     DecisionsStore,
     FinancialAidDecisionsService,
     Names,
     PricingRules,
     Season,
+    refund_by,
 )
 from api.services.financial_aid_form_intake import FormIntakeLook
 from api.services.financial_aid_grants_register import RegisterRow
@@ -85,6 +87,7 @@ CASEWORK_LINES: Final[tuple[TodayKey, ...]] = (
     "waiting_on_family",
     "not_reconciled",
     "to_reverse",
+    "refund_grant",
     "session_not_settled",
     "form_intake",
     "duplicates",
@@ -440,6 +443,24 @@ def _lower_award_line(rows: Sequence[GridRowOut], today: date) -> TodayLineOut:
     return _line("lower_award", listed, amount=money(total), listed=True, next_up=_next_up(listed, today, None))
 
 
+def _refund_grant_line(rows: Sequence[GridRowOut], year: int, today: date) -> TodayLineOut:
+    """Owner ruling 2026-12-21: the requests whose camper didn't attend while a full-cost partner's grant is still on
+    them, each to be refunded to the partner by Oct 30 of the season (the row's `refund_grant` to-do, which names it).
+    Listed, since it is no Requests view; `amount` is the line's total to refund. Overdue once the deadline has passed.
+    A row clears once the sync reads the partner's line reversed or offset."""
+    todos = {row.request_id: todo for row in rows for todo in row.todos or [] if todo.code == TODO_REFUND_GRANT}
+    listed = [row for row in rows if row.request_id in todos]
+    total = sum((Decimal(str(t.amount)) for t in todos.values() if t.amount is not None), Decimal(0))
+    return _line(
+        "refund_grant",
+        listed,
+        amount=money(total),
+        listed=True,
+        overdue=bool(listed) and today > refund_by(year),
+        next_up=_next_up(listed, today, None),
+    )
+
+
 def _to_place_line(found: OpenToPlace | None) -> TodayLineOut:
     """§6.4's To place: Money › To place's open lines, exactly its open_count and open_total, and the households
     CampMinder posted them to. Lines left at family level or awaiting a reclassification are not counted (SP11).
@@ -546,6 +567,7 @@ def _casework(inputs: TodayInputs) -> list[TodayLineOut]:
             next_up=_next_up(unreconciled, inputs.today, _posted_clock),
         ),
         "to_reverse": _line("to_reverse", _in(rows, "to_reverse")),
+        "refund_grant": _refund_grant_line(rows, inputs.year, inputs.today),
         "session_not_settled": _line("session_not_settled", _in(rows, "session_not_settled")),
         "form_intake": _form_intake_line(inputs.form_intake),
         "duplicates": _line("duplicates", _in(rows, "duplicates")),

@@ -20672,6 +20672,7 @@ export type TodayLineOut = {
     | 'grants'
     | 'late_outside_grant'
     | 'lower_award'
+    | 'refund_grant'
     | 'late_match'
     | 'ohc_both'
     | 'pending_approval'

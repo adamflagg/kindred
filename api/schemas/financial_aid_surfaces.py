@@ -79,6 +79,9 @@ TodayKey = Literal[
     # Owner ruling 2026-12-16: a posted award that the request's outside grants now take past the cost; the registrar
     # lowers it in CampMinder by just the extra (listed; the row's `lower_award` to-do)
     "lower_award",
+    # Owner ruling 2026-12-21: a full-cost partner's grant on a camper who didn't attend; the registrar refunds the
+    # partner by Oct 30 of the season (listed; the row's `refund_grant` to-do)
+    "refund_grant",
     # Spec A v2: a match recorded after Round 1 posted, still owed its own offer (listed; also a Needs an offer reason)
     "late_match",
     # N12 (spec A v2): a camper with an outside One Happy Camper grant and the camp's match both (the match priced, the
