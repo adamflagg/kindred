@@ -229,7 +229,7 @@ describe('WeeklyDeltaTable keeps the current week in view', () => {
     screen
       .getAllByRole('row')
       .slice(1)
-      .map((r) => r.textContent ?? '')
+      .map((r) => r.textContent)
 
   it('past week 11: weeks 0-11, the Show all row, then the current week', () => {
     render(

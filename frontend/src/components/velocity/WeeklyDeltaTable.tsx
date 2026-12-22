@@ -48,7 +48,8 @@ export function WeeklyDeltaTable({
 
   const currentIndex =
     currentWeek === undefined ? -1 : weeks.findIndex((w) => w.week_number === currentWeek)
-  const gapped = !showAll && currentIndex >= firstWeeks
+  const current = weeks[currentIndex]
+  const gapped = !showAll && currentIndex >= firstWeeks && current !== undefined
   const shown = showAll ? weeks : weeks.slice(0, firstWeeks)
   const toggle = (
     <button
@@ -124,7 +125,7 @@ export function WeeklyDeltaTable({
               </td>
             </tr>
           )}
-          {gapped && renderWeek(weeks[currentIndex]!)}
+          {gapped && renderWeek(current)}
         </tbody>
       </table>
       {weeks.length > firstWeeks && !gapped && (
