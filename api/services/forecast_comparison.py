@@ -118,10 +118,14 @@ class PriorSeason:
         figure = prior_figure_for_session(matched, self.sessions, self.row_counts, None, folded)
         return figure, prior_breakdown(matched, folded, self.sessions, self.own_counts, None, figure)
 
+    def _ran(self, scope: Iterable[int]) -> list[int]:
+        """A session CampMinder no longer returns, with nobody in it, did not run (as ``sessions_that_ran``)."""
+        return [sid for sid in scope if self.places_in([sid]) or not is_retired(self.sessions[sid])]
+
     def by_section(self, scope: Iterable[int]) -> dict[str, int]:
         """The scope's places by section. A section that ran no session is absent; one with nobody in it is 0."""
         out: dict[str, int] = {}
-        for sid in scope:
+        for sid in self._ran(scope):
             section = SECTION_BY_TYPE.get(_type(self.sessions[sid]))
             if section is not None:
                 out[section] = out.get(section, 0) + self.places_in([sid])
@@ -129,7 +133,7 @@ class PriorSeason:
 
     def by_type(self) -> dict[str, int]:
         out: dict[str, int] = {}
-        for sid in self.scope:
+        for sid in self._ran(self.scope):
             stype = _type(self.sessions[sid])
             out[stype] = out.get(stype, 0) + self.places_in([sid])
         return out
@@ -139,6 +143,8 @@ def cabin_figures(
     sessions: Mapping[int, Any], season: PriorSeason, page_order: Callable[[int], Any]
 ) -> tuple[dict[int, int | None], set[int]]:
     """Each all-gender cabin's own figure, and the earlier cabins counted by cabins whose session is out of scope.
+
+    ``sessions`` are the ones with a row: an empty retired cabin has none, and must not take another cabin's figure.
 
     Cabins change grade band, and so name and id, most years, so they resolve per session (decision 43): a lone cabin
     takes all of the matched session's; several each keep the one with their id, or their exact name, and what is left
@@ -228,8 +234,9 @@ def session_rows(
     ``own_rows`` are each session by itself, with no comparison. ``split_enrolled``: a split's row → this year's
     campers in all its parts, each once.
     """
-    prior_cabins = cabin_figures(sessions, prior, page_order)[0] if prior else {}
-    two_year_cabins = cabin_figures(sessions, two_year, page_order)[0] if two_year else {}
+    shown = {sid: s for sid, s in sessions.items() if sid in own_rows}
+    prior_cabins = cabin_figures(shown, prior, page_order)[0] if prior else {}
+    two_year_cabins = cabin_figures(shown, two_year, page_order)[0] if two_year else {}
 
     def partners(season: PriorSeason | None, sid: int) -> list[str] | None:
         pairing = season.pairing if season else None
@@ -298,7 +305,9 @@ def _compared(row: SessionForecast, update: dict[str, Any]) -> SessionForecast:
 
 def counted_by_rows(rows: Iterable[SessionForecast], sessions: Mapping[int, Any], season: PriorSeason) -> set[int]:
     """The earlier sessions some row counts, all-gender cabins and added sessions included."""
-    ids: set[int] = set(cabin_figures(sessions, season, lambda sid: sid)[1])
+    rows = list(rows)
+    shown = {r.session_cm_id: sessions[r.session_cm_id] for r in rows if r.session_cm_id in sessions}
+    ids: set[int] = set(cabin_figures(shown, season, lambda sid: sid)[1])
     for row in rows:
         matched, folded = season.compared(row.session_cm_id)
         ids |= with_ag(season.sessions, [*matched, *folded])
@@ -324,30 +333,34 @@ def outside_rows(
     ):
         if season is None or season.pairing is None:
             continue
-        rest = set() if picked else season.scope - counted_by_rows(tops, sessions, season)
         for section, totals in section_priors.items():
-            total = totals[total_at]
-            if total is None:
+            if totals[total_at] is None:
                 continue
+            here = [r for r in tops if SECTION_BY_TYPE.get(r.session_type) == section]
             if section == "teen":
-                shown = {r.session_type for r in tops}
+                shown = {r.session_type for r in here}
                 gone = {
                     teen_name(t): n for t, n in season.by_type().items() if t in SUMMER_TEEN_TYPES and t not in shown
                 }
             else:
+                rest = set() if picked else season.scope - counted_by_rows(here, sessions, season)
                 ids = {sid for sid in rest if SECTION_BY_TYPE.get(_type(season.sessions[sid])) == section}
                 ran = sessions_that_ran(season.sessions, ids, season.places)
                 gone = {_name(season.sessions[sid]): 0 for sid in ran}
                 for sid, n in ran.items():
                     gone[_name(season.sessions[sid])] += n
-            in_rows = sum(getattr(r, at) or 0 for r in tops if SECTION_BY_TYPE.get(r.session_type) == section)
             not_offered = sum(gone.values())
             if not_offered:
                 parts = [TodayPriorPart(name=k, prior=n, folded=False) for k, n in _largest_first(gone) if n]
                 found.setdefault(section, {}).setdefault("not_offered", {}).update(
                     {count_field: not_offered, parts_field: parts}
                 )
-            if repeats := total - in_rows - not_offered:
+            repeats = 0
+            for r in here:
+                matched, folded = season.compared(r.session_cm_id)
+                if matched:
+                    repeats += season.places_in(with_ag(season.sessions, [*matched, *folded])) - (getattr(r, at) or 0)
+            if repeats:
                 found.setdefault(section, {}).setdefault("repeats", {})[count_field] = repeats
     for section, (prior_total, _) in section_priors.items():
         split = [r for r in tops if r.split_with and SECTION_BY_TYPE.get(r.session_type) == section]

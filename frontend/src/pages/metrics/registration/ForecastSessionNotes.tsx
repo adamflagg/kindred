@@ -97,9 +97,12 @@ function cabinNote(section: SectionInView, showPrior: boolean) {
 
 function goalNote(session: string, missing: readonly string[]): string {
   const blank = `${short(session)}'s goal is blank until`
-  if (missing.includes(session))
-    return `${blank} it has one of its own, not only its all-gender cabins.`
-  return `${blank} ${missing.map(short).join(' and ')} ${missing.length === 1 ? 'has' : 'have'} one too.`
+  const cabins = missing.filter((name) => name !== session)
+  if (cabins.length === missing.length)
+    return `${blank} ${cabins.map(short).join(' and ')} ${cabins.length === 1 ? 'has' : 'have'} one too.`
+  return cabins.length
+    ? `${blank} it and ${cabins.map(short).join(' and ')} have one too.`
+    : `${blank} it has one of its own, not only its all-gender cabins.`
 }
 
 const outsideNote = (row: ForecastOutsideRow, section: SectionInView, year: number): ReactNode => {
@@ -169,10 +172,10 @@ function lengthNotes(picked: ForecastPickedLength, year: number) {
       key: 'why',
       text: 'A session can change length from one year to the next, so only the total compares.',
     },
-    { key: 'prior', text: line(picked.prior, 1) },
-    ...(picked.prior.missing_year === year
-      ? []
-      : [{ key: 'two-year', text: line(picked.two_year, 2) }]),
+    ...(picked.prior ? [{ key: 'prior', text: line(picked.prior, 1) }] : []),
+    ...(picked.two_year && picked.prior?.missing_year !== year
+      ? [{ key: 'two-year', text: line(picked.two_year, 2) }]
+      : []),
   ]
 }
 

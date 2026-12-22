@@ -163,10 +163,12 @@ class ForecastLengthTable(BaseModel):
 
 
 class PickedLength(BaseModel):
-    """With a length picked: the sessions each earlier season's total counts, as Today names them."""
+    """With a length picked: the sessions each earlier season's total counts, as Today names them.
 
-    prior: TodayLengthComparison
-    two_year: TodayLengthComparison
+    One is null when that season could not be read, or has no registration date to read it at."""
+
+    prior: TodayLengthComparison | None = None
+    two_year: TodayLengthComparison | None = None
 
 
 class ForecastResponse(BaseModel):

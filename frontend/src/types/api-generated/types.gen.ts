@@ -13557,10 +13557,12 @@ export type PhaseRunResponse = {
  * PickedLength
  *
  * With a length picked: the sessions each earlier season's total counts, as Today names them.
+ *
+ * One is null when that season could not be read, or has no registration date to read it at.
  */
 export type PickedLength = {
-  prior: TodayLengthComparison
-  two_year: TodayLengthComparison
+  prior?: TodayLengthComparison | null
+  two_year?: TodayLengthComparison | null
 }
 
 /**

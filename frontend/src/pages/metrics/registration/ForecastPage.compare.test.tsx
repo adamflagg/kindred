@@ -301,6 +301,19 @@ describe('Forecast by session', () => {
     )
   })
 
+  it('names the cabins with no goal beside a session that has none either', async () => {
+    show({
+      sessions: [
+        { ...TWO, goal_missing: ['Session 2', 'All-Gender Cabin-Session 2 (7th & 8th grades)'] },
+        CABIN,
+        FOUR,
+      ],
+    })
+    expect(await screen.findByTestId('forecast-session-notes')).toHaveTextContent(
+      "Session 2's goal is blank until it and AG 2 (7-8) have one too."
+    )
+  })
+
   it("compares a split's parts together on one row, in Today's words", async () => {
     show({
       sessions: [
@@ -385,7 +398,7 @@ describe('Forecast by program length', () => {
     expect(
       within(table)
         .getAllByRole('columnheader')
-        .map((h) => h.textContent?.replace(/[↑↓↕]/g, ''))
+        .map((h) => h.textContent.replace(/[↑↓↕]/g, ''))
     ).toEqual([
       'Length',
       'Sessions counted',
@@ -558,6 +571,14 @@ describe('Forecast with a length picked', () => {
       durationParam: '2-week',
       sessions: [],
     })
+  })
+
+  it("names what last year's total counts when the year before can't be read", async () => {
+    show({ ...PICKED, picked_length: { prior: PICKED.picked_length!.prior, two_year: null } })
+    await sessionTable()
+    const notes = screen.getByTestId('forecast-session-notes')
+    expect(notes).toHaveTextContent('2026 counted: Session 4 50 · Session 2a 40')
+    expect(notes).not.toHaveTextContent('2025')
   })
 
   it('asks for camp sessions only, as Today does', async () => {

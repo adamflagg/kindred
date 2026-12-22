@@ -485,14 +485,15 @@ class ForecastService:
         lengths: ForecastLengthTable | None = None
         if by_length:
             camp_sessions = {sid: s for sid, s in sessions.items() if SECTION_BY_TYPE.get(s.session_type) == "camp"}
-            beds = await SessionAvailabilityService(self.repository).planned_beds(year, camp_sessions)
+            beds = await self._planned_beds(year, camp_sessions)
             lengths = length_table(rows, own_rows, sessions, beds, prior, two_year, section_totals["camp"])
 
         picked_length: PickedLength | None = None
-        if duration is not None and prior is not None and two_year is not None:
+        if duration is not None and (prior is not None or two_year is not None):
             picked_length = PickedLength(
                 **{
-                    field: compare_length(
+                    field: earlier
+                    and compare_length(
                         year=year,
                         duration=duration,
                         current_sessions=season,
@@ -570,15 +571,19 @@ class ForecastService:
                 season, shown, lineages = pair
                 pairing = pair_season(season, shown, sessions, lineages, year, prior_year)
             campers = read_season(records, pairing or SeasonPairing({}, {}, {}), sessions, on_the_day)
-            beds = (
-                await SessionAvailabilityService(self.repository).planned_beds(prior_year, sessions)
-                if with_beds
-                else {}
-            )
+            beds = await self._planned_beds(prior_year, sessions) if with_beds else {}
             return PriorSeason(sessions, scope, campers, pairing, beds)
         except Exception:
             logger.warning("Failed to read %d for the comparison, continuing without it", prior_year, exc_info=True)
             return None
+
+    async def _planned_beds(self, year: int, sessions: dict[int, Any]) -> dict[int, int | None]:
+        """Availability's beds; none when they cannot be read (logged), so only the beds columns go blank."""
+        try:
+            return await SessionAvailabilityService(self.repository).planned_beds(year, sessions)
+        except Exception:
+            logger.warning("Failed to read the %d beds for the length table, continuing without", year, exc_info=True)
+            return {}
 
     async def _prior_read_day(self, prior_year: int, offset: int | None, week0_window: bool) -> ReadDay | None:
         """The date registration day ``offset`` falls on in ``prior_year``; its final when None. None when the season

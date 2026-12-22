@@ -85,8 +85,8 @@ export interface ForecastLengthRow {
 
 /** With a length picked: the sessions each earlier season's total counts. */
 export interface ForecastPickedLength {
-  prior: ApiTodayLengthComparison
-  two_year: ApiTodayLengthComparison
+  prior: ApiTodayLengthComparison | null
+  two_year: ApiTodayLengthComparison | null
 }
 
 /** Whole-scope prior totals for a section (camp / quest / teen). */
