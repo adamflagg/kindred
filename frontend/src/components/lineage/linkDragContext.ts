@@ -25,12 +25,15 @@ export const DragContext = createContext<Dragging>({
 })
 
 export function useDragParts(kind: 'card' | 'item' | 'chip', session: Session, disabled: boolean) {
+  const { dragged } = useContext(DragContext)
   const { listeners, setNodeRef, isDragging } = useDraggable({
     id: `${kind}:${session.id}`,
     data: { session: session.id },
     disabled,
   })
-  const parts: DragParts = disabled ? {} : { drag: listeners, lifted: isDragging, ref: setNodeRef }
+  const parts: DragParts = disabled
+    ? {}
+    : { drag: listeners, lifted: isDragging && dragged !== null, ref: setNodeRef }
   return parts
 }
 

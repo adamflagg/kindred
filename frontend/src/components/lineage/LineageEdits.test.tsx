@@ -493,6 +493,22 @@ describe('dragging', () => {
     await drop()
   })
 
+  it('keeps its grips while the page moves, but starts nothing then', async () => {
+    page()
+    motion.hold = true
+    fireEvent.click(screen.getByRole('button', { name: 'Fold the list' }))
+    await finishMotion()
+    fireEvent.click(screen.getByRole('button', { name: 'Open the list' }))
+    expect(within(item(F)).getByTestId('queue-grip')).toBeInTheDocument()
+    press(item(F))
+    await moveTo(card('2026:9100006'))
+    expect(ghost()).toBeNull()
+    expect(item(F).className).not.toMatch(/opacity-45/)
+    await finishMotion()
+    await drop()
+    expect(onEdit).not.toHaveBeenCalled()
+  })
+
   it('stops at Escape, and the arrow keys stand aside meanwhile', async () => {
     page()
     press(card(F))

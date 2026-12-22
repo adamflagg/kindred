@@ -130,7 +130,8 @@ function OpenBook({
   const drag = useLinkDrag({
     sessions,
     right,
-    off: !edit || editing || moving,
+    off: !edit || editing,
+    still: !moving,
     book: root,
     scroll,
     onEdit: edit,

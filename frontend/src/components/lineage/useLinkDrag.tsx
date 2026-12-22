@@ -47,6 +47,7 @@ export function useLinkDrag({
   sessions,
   right,
   off,
+  still,
   book,
   scroll,
   onEdit,
@@ -55,6 +56,8 @@ export function useLinkDrag({
   /** The season on the right page. */
   readonly right: number
   readonly off: boolean
+  /** Nothing on the page is moving: a drag starts only then. */
+  readonly still: boolean
   readonly book: RefObject<HTMLElement | null>
   /** The book's own scrolling box. */
   readonly scroll: RefObject<HTMLElement | null>
@@ -145,7 +148,7 @@ export function useLinkDrag({
   const onDragStart = ({ active, activatorEvent }: DragStartEvent) => {
     const press = activatorEvent as PointerEvent
     const el = (press.target as Element).closest('[data-item], article[data-key]')
-    if (!el) return
+    if (!el || !still) return
     const id = String(active.data.current?.['session'])
     held.current = {
       el,
