@@ -99,9 +99,40 @@ describe('scopeLine — per page', () => {
   it('Retention reads last season into this one, over last year’s campers', () => {
     expect(scopeLine('/analytics/retention', 2026, atCamp)).toEqual({
       head: '2025 → 2026 · At Camp',
-      left: 'Quests and Teens not counted',
-      unit: "counted in last year's campers",
+      left: "follows 2025's At Camp campers",
+      unit: 'any summer program in 2026 counts as returning',
     })
+  })
+
+  it.each(['/analytics/retention', '/analytics/retention/flow'])(
+    '%s says whose campers it follows and what counts as returning',
+    (path) => {
+      expect(
+        scopeLine(path, 2027, { label: '1 Week', left: 'other session lengths not counted' })
+      ).toEqual({
+        head: '2026 → 2027 · 1 Week',
+        left: "follows 2026's 1 Week campers",
+        unit: 'any summer program in 2027 counts as returning',
+      })
+      expect(scopeLine(path, 2027, atCamp).left).toBe("follows 2026's At Camp campers")
+      expect(
+        scopeLine(path, 2027, { label: 'Session 2', left: 'other sessions not counted' }).left
+      ).toBe("follows 2026's Session 2 campers")
+      expect(scopeLine(path, 2027, { label: 'All Summer', left: null }).left).toBe(
+        "follows all of 2026's summer campers"
+      )
+    }
+  )
+
+  it('Trends keeps its own line: its enrollment half still leaves other programs out', () => {
+    expect(scopeLine('/analytics/trends', 2027, atCamp).left).toBe('Quests and Teens not counted')
+  })
+
+  it('a page that counts no returns keeps "other lengths not counted"', () => {
+    const oneWeek = { label: '1 Week', left: 'other session lengths not counted' }
+    expect(scopeLine('/analytics/registration/overview', 2026, oneWeek).left).toBe(
+      'other session lengths not counted'
+    )
   })
 
   it.each([
@@ -131,7 +162,6 @@ describe('scopeLine — per page', () => {
     ['/analytics/registration/cancellations', 'counted in campers'],
     ['/analytics/registration/availability', null],
     ['/analytics/registration/forecast', null],
-    ['/analytics/retention/flow', null],
     ['/analytics/trends/velocity', 'counted in camper-sessions'],
     ['/analytics/trends/cancellations', 'counted in cancelled camper-sessions'],
   ])('%s is %s', (path, unit) => {

@@ -93,8 +93,9 @@ class RetentionService:
             compare_year: The comparison year (e.g., 2026).
             session_types: Optional list of session types to filter.
             session_cm_id: Optional specific session ID to filter.
-            duration: Optional duration category (e.g., "1-week", "2-week") to filter
-                sessions by length.
+            duration: Optional duration category (e.g., "1-week", "2-week"). Narrows the BASE
+                season only; so does a picked session. A camper returned when they are in any summer
+                program this year.
             include_teen_pipeline: credit grade-10 campers who continue into a summer
                 teen program (the main->teen bridge).
             same_point_of: Read ``compare_year`` as a comparison for this season (decision 7,
@@ -166,29 +167,22 @@ class RetentionService:
         # membership + the summer-window gate, so only summer teens enter the pools.
         # session_types=None resolves to "all summer cohorts" (DISPLAY non-teen + gated teens).
         cohort_ids_base = resolve_cohort_session_ids(sessions_base_all, session_types)
-        cohort_ids_compare = resolve_cohort_session_ids(sessions_compare_all, session_types)
         # Unfiltered ("returned to camp at all?") pools always span the full summer cohort.
         display_cohort_base = resolve_cohort_session_ids(sessions_base_all, None)
         display_cohort_compare = resolve_cohort_session_ids(sessions_compare_all, None)
 
-        # Resolve duration filter for both years
+        # The view, the session length and a picked session choose LAST year's group only. A camper of that
+        # group has RETURNED when they are in any summer program this year (camp, quest or teen, with the
+        # summer-window gate), whatever is picked (owner, 2026-12-22).
         duration_session_ids_base = resolve_duration_sessions(sessions_base_all, duration) if duration else None
-        duration_session_ids_compare = resolve_duration_sessions(sessions_compare_all, duration) if duration else None
-
-        # Combine cohort gating with the duration restriction when present.
         filtered_ids_base = (
             cohort_ids_base if duration_session_ids_base is None else cohort_ids_base & duration_session_ids_base
         )
-        filtered_ids_compare = (
-            cohort_ids_compare
-            if duration_session_ids_compare is None
-            else cohort_ids_compare & duration_session_ids_compare
-        )
 
         # A picked session is the compare year's (the picker lists it; a prior-season read maps the pick onto
-        # its own compare year first). Its session lineage finds it in each year: a renamed session under its
-        # new id, and every part of a program that runs in parts (TLI is one program, 2026-10-14 ruling).
-        base_session_ids, compare_session_ids = self._resolve_session_cm_ids(
+        # its own compare year first). Its session lineage finds it in last year: a renamed session under its
+        # old id, and every part of a program that runs in parts (TLI is one program, 2026-10-14 ruling).
+        base_session_ids, _ = self._resolve_session_cm_ids(
             await load_session_pick(self.repo, compare_year, session_cm_id),
             base_year,
             compare_year,
@@ -196,15 +190,9 @@ class RetentionService:
             sessions_compare_all,
         )
         picked_ids_base = filtered_ids_base if base_session_ids is None else filtered_ids_base & base_session_ids
-        picked_ids_compare = (
-            filtered_ids_compare if compare_session_ids is None else filtered_ids_compare & compare_session_ids
-        )
 
         # Get unique person IDs for base year, filtered by cohort (+ specific session)
         person_ids_base, _ = self._filter_base_attendees(attendees_base, None, None, picked_ids_base)
-
-        # Compare-year person IDs, filtered the same way
-        person_ids_compare, _ = self._filter_base_attendees(attendees_compare, None, None, picked_ids_compare)
 
         # "Unfiltered" pools: full summer cohort (window-gated teens included), no cm_id filter.
         # Attendees with no resolvable session (expand missing / cm_id None) are excluded from
@@ -251,13 +239,13 @@ class RetentionService:
             )
         else:
             person_ids_base_grade = person_ids_base  # non-teen scope: by_grade matches the headline
-        returned_ids_grade = person_ids_base_grade & person_ids_compare
+        returned_ids_grade = person_ids_base_grade & person_ids_compare_unfiltered
 
         # Base year attendee sessions (cohort + specific session) for session flow
         _, attendee_sessions_base_filtered = self._filter_base_attendees(attendees_base, None, None, picked_ids_base)
 
         # Calculate returned campers
-        returned_ids = person_ids_base & person_ids_compare
+        returned_ids = person_ids_base & person_ids_compare_unfiltered
 
         # Overall metrics
         base_total = len(person_ids_base)

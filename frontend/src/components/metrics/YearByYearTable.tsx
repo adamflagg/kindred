@@ -61,7 +61,7 @@ const VS_FINAL_NOTE =
   'Total against the year before, always, however the table is sorted. “Final” is that year’s end-of-season total, because families come off waitlists until the day before a session starts.'
 
 const RETENTION_NOTE =
-  'Retention: of the campers enrolled the year before, the share enrolled this year. Not the Returning column, which counts campers by CampMinder years at camp. Retention change is in points, against the year before.'
+  'Retention: of the campers enrolled the year before, the share enrolled this year. A camper has returned when they are in any summer program the next year. Not the Returning column, which counts campers by CampMinder years at camp. Retention change is in points, against the year before.'
 
 function liveNote(live: LiveCompare, retention?: RetentionTrendsResponse): string {
   const day = formatShortDate(live.asOf)

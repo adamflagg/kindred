@@ -87,8 +87,9 @@ class RetentionTrendsService:
             num_years: Number of year-to-year transitions to include (default: 3).
             session_types: Optional list of session types to filter.
             session_cm_id: Optional specific session ID to filter.
-            duration: Optional duration category (e.g., "1-week", "2-week") to filter
-                sessions by length.
+            duration: Optional duration category (e.g., "1-week", "2-week"). With the view and the
+                picked session it narrows a year when it is the base of a transition, never when it
+                is the year returned to (any summer program there is a return).
             include_teen_pipeline: When True, credit the grade-10 -> teen-program
                 bridge (so grade-10 campers are kept in the base pool).  Only
                 meaningful when the selected scope includes teen sessions; in a
@@ -129,14 +130,21 @@ class RetentionTrendsService:
 
             cohort_ids = resolve_scope_ids(sessions, session_types, pick, duration, year=year)
             year_data["cohort_ids"] = cohort_ids
+            # The view, length and picked session choose a year's group when it is the BASE of a transition.
+            # Never when it is the year returned to: any summer program there counts as a return (owner, 2026-12-22).
+            returned_to_ids = resolve_scope_ids(sessions, None, None, None, year=year)
+            # cohort_ids: who a year COUNTS as (base, enrollment). returned_to_ids: where a base camper may
+            # have RETURNED to (the transition's compare year and the same-point read).
+            year_data["returned_to_ids"] = returned_to_ids
 
+            year_data["returned_to_person_ids"] = self._person_ids(
+                filter_attendees_by_session(attendees, None, session_cm_ids=returned_to_ids)
+            )
             attendees = filter_attendees_by_session(attendees, None, session_cm_ids=cohort_ids)
 
             # Update attendees and compute person_ids
             year_data["attendees"] = attendees
-            year_data["person_ids"] = {
-                int(getattr(a, "person_id", 0)) for a in attendees if getattr(a, "person_id", None)
-            }
+            year_data["person_ids"] = self._person_ids(attendees)
 
         # Calculate retention for each year transition
         retention_years = self._calculate_retention_transitions(
@@ -166,6 +174,10 @@ class RetentionTrendsService:
             enrollment_by_year=enrollment_by_year,
             **same_point_fields,
         )
+
+    @staticmethod
+    def _person_ids(attendees: list[Any]) -> set[int]:
+        return {int(getattr(a, "person_id", 0)) for a in attendees if getattr(a, "person_id", None)}
 
     async def _apply_same_point(
         self,
@@ -216,7 +228,7 @@ class RetentionTrendsService:
             cutoff = anchor + timedelta(days=point.prior_offset)
             enrolled, _left = attendees_at_cutoff(list(dated_by_year[transition.to_year]), cutoff)
             scoped = filter_attendees_by_session(
-                enrolled, None, session_cm_ids=data_by_year[transition.to_year]["cohort_ids"]
+                enrolled, None, session_cm_ids=data_by_year[transition.to_year]["returned_to_ids"]
             )
             returned_by_then = {int(getattr(a, "person_id", 0)) for a in scoped if getattr(a, "person_id", None)}
             base_ids = data_by_year[transition.from_year]["retention_base_ids"]
@@ -316,7 +328,8 @@ class RetentionTrendsService:
             compare_data = data_by_year[compare_year]
 
             base_person_ids = base_data["person_ids"]
-            compare_person_ids = compare_data["person_ids"]
+            # The year returned to: any summer program that year, whatever is picked
+            compare_person_ids = compare_data["returned_to_person_ids"]
             persons_base = base_data["persons"]
 
             # Exclude aged-out persons from retention base (not from enrollment).
