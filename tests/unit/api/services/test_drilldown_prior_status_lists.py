@@ -186,8 +186,8 @@ class TestPriorStatusLists:
         assert getattr(card, figure) == 2
 
     @pytest.mark.asyncio
-    async def test_the_overview_cards_list_stays_on_the_picked_session(self) -> None:
-        """Overview's Total Cancelled counts the picked session alone, so its list does too, not the whole program."""
+    async def test_a_cancelled_only_list_stays_on_the_picked_session_unless_asked_for_every_part(self) -> None:
+        """Overview asks with all_parts, as its Total Cancelled card does (TestAllParts, test_drilldown_lists_pr6.py)."""
         repo = _repo([(1, PART_A, "enrolled"), (2, PART_B, "enrolled")])
 
         card = await RegistrationService(repo).calculate_registration(

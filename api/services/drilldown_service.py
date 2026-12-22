@@ -1602,7 +1602,7 @@ class DrilldownService:
 
         # The Cancellations page's own scope for a picked session: its cards resolve it by lineage, so a pick of one
         # part of a program counts every part (and each one's AG cabins), and the list reads the same sessions.
-        # Overview's card (the narrowed filter above) counts the picked session alone, so its list does not widen.
+        # Overview's card (the narrowed filter above) asks for every part with all_parts, so its list widens above.
         if session_cm_id is not None and set(cancelled_statuses) == set(CANCELLED_STATUSES):
             pick = SessionPick(year=year, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
             picked_ids = resolve_scope_ids(await self.repo.fetch_sessions(year, None), effective_types, pick, year=year)
