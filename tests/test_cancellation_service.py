@@ -242,6 +242,17 @@ class TestCancellationCounts:
 # ============================================================================
 
 
+def _enrolled_only(*person_ids: int) -> Any:
+    """A repository read that holds these people enrolled in Session 1 and nobody cancelled."""
+
+    async def fetch_attendees(year: int, status_filter: Any = None) -> list[Any]:
+        if status_filter == "enrolled" or status_filter == ["enrolled"]:
+            return [_make_attendee(pid, 1001, "Session 1", "enrolled") for pid in person_ids]
+        return []
+
+    return fetch_attendees
+
+
 class TestReEnrolled:
     """Tests for cancelled -> enrolled transitions (recovery)."""
 
@@ -250,8 +261,9 @@ class TestReEnrolled:
         """re_enrolled counts persons who cancelled then later re-enrolled."""
         sessions = {1001: _make_session(1001, "Session 1")}
         mock_repo.fetch_sessions.return_value = sessions
-        mock_repo.fetch_attendees.return_value = []
         mock_repo.fetch_persons.return_value = {}
+        # Re-enrolled campers are enrolled now: the card counts them in the scope shown, as its list does
+        mock_repo.fetch_attendees.side_effect = _enrolled_only(201, 202)
 
         # Status history: 2 people went cancelled -> enrolled
         re_enrolled_history = [
@@ -276,8 +288,8 @@ class TestReEnrolled:
         """Re-enrolled should be unique by person, not by record."""
         sessions = {1001: _make_session(1001, "Session 1")}
         mock_repo.fetch_sessions.return_value = sessions
-        mock_repo.fetch_attendees.return_value = []
         mock_repo.fetch_persons.return_value = {}
+        mock_repo.fetch_attendees.side_effect = _enrolled_only(201)
 
         # Same person re-enrolled twice (different sessions)
         re_enrolled_history = [
