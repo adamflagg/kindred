@@ -819,7 +819,7 @@ describe('What to do for an adult aid form response no person holds', () => {
         names
       )
     ).toBe(
-      "This adult aid form's weekend couldn't be read, so no one was looked for. Link it to the right person or Ignore it."
+      "This adult aid form's weekend couldn't be read, so it was not matched. Link it to the right person or Ignore it."
     )
   })
 

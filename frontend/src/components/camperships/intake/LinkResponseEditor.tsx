@@ -231,9 +231,11 @@ export function LinkResponseEditor({
         <div
           className={`${MUTED} border-border bg-card rounded-lg border border-dashed px-2.5 py-1.5 ${KIT_BODY}`}
         >
-          {weekendUnread(response)
-            ? "The form's weekend couldn't be read, so no one was suggested. Search for them under Someone else."
-            : `No ${String(year)} registration matches “${link.name_typed ?? ''}” by name, birthdate or email. Checked every hour.`}
+          {blocked
+            ? 'The form names no weekend, so no one was suggested.'
+            : weekendUnread(response)
+              ? "The form's weekend couldn't be read, so no one was suggested. Search for them under Someone else."
+              : `No ${String(year)} registration matches “${link.name_typed ?? ''}” by name, birthdate or email. Checked every hour.`}
         </div>
       ) : (
         <>

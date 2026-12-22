@@ -234,6 +234,7 @@ describe('Link…', () => {
       response: { ...RILEY, program_key: '', program_choice: '' },
       link: { ...NOBODY, name_typed: 'Riley Sam', program_choice: '' },
     })
+    expect(screen.queryByText(/Search for them/)).toBeNull()
     await userEvent.type(screen.getByLabelText('Someone else'), 'Ochoa{Enter}')
     await userEvent.click(await screen.findByRole('radio', { name: 'Link to Dana Ochoa' }))
     expect(screen.getByRole('button', { name: 'Link Response' })).toBeDisabled()

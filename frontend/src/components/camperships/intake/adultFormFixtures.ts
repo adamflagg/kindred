@@ -279,7 +279,7 @@ export const CASEY = response({
   candidates: [],
 })
 
-/** The weekend on the form maps to none this season, so no one was looked for (match_status unmatched). */
+/** The weekend on the form maps to none this season, so it was not matched (match_status unmatched). */
 export const RILEY = response({
   id: 'rec000000000012',
   response_id: 'resp-riley',

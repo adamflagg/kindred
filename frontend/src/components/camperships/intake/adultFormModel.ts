@@ -73,7 +73,7 @@ const candidatesOf = (r: FormResponseOut): readonly FormCandidateOut[] => r.cand
 const signalsOf = (c: FormCandidateOut | undefined): readonly MatchSignal[] =>
   (c?.signals ?? []).filter((s): s is MatchSignal => SIGNAL_ORDER.includes(s as MatchSignal))
 const weekendOf = (r: FormResponseOut) => r.weekend_session_cm_id ?? 0
-/** The form names no weekend of the season, so the hourly read had no registrations to look in: not "not registered". */
+/** The form names no weekend of the season, so the hourly read never links it: it only names who clearly matches. */
 export const weekendUnread = (r: FormResponseOut) =>
   r.match_status === 'unmatched' && weekendOf(r) === 0
 /** The form names no Family Camp or adult weekend: the server refuses to link it, so only Ignore… clears it. */
@@ -266,7 +266,7 @@ export function matchEvidence(
           segs: [{ text: unreadWords(r), bold: true }],
           muted:
             first === undefined
-              ? '· no one was looked for'
+              ? `· no clear match among ${String(registrationYear(r))} registrations`
               : `· ${wordsOr(first.camper_name, 'someone')} matches on ${signalWords(signalsOf(first))}`,
         }
       return {
@@ -415,7 +415,7 @@ function unreadTitle(r: FormResponseOut): string {
   if (cannotLink(r)) return `${unreadWords(r)}, so it can't be linked. Ignore… clears it.`
   const people = candidatesOf(r).map((c) => wordsOr(c.camper_name, 'someone'))
   return people.length === 0
-    ? `${unreadWords(r)}, so no one was looked for. They may well be registered: Link… finds them by name.`
+    ? `${unreadWords(r)}, so it was not matched. No one registered clearly matches it: Link… finds someone by name.`
     : `${unreadWords(r)}, so it was not matched. It may be from ${people.join(' or ')}: Link… shows the evidence.`
 }
 

@@ -488,6 +488,10 @@ describe('a form whose weekend could not be read', () => {
     expect(became.words).toBe('Weekend not read')
     expect(became.why).toBe("Couldn't read the weekend: “Fall Family Weekend”")
     expect(became.title).not.toMatch(/not registered|registration found/i)
+    expect(became.title).toBe(
+      "Couldn't read the weekend: “Fall Family Weekend”, so it was not matched. No one registered clearly matches it: Link… finds someone by name."
+    )
+    expect(matchEvidence(RILEY, names).muted).toBe('· no clear match among 2027 registrations')
     expect(
       matchEvidence(RILEY, names)
         .segs.map((s) => s.text)
@@ -523,7 +527,7 @@ describe('a form whose weekend could not be read, but someone matches it', () =>
     ],
   }
 
-  it('names them, never saying no one was looked for', () => {
+  it('names them, never saying no one matches', () => {
     expect(responseBecame(maybe, names).title).toBe(
       "Couldn't read the weekend: “Fall Family Weekend”, so it was not matched. It may be from Riley Sam: Link… shows the evidence."
     )

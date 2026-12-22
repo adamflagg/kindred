@@ -561,7 +561,7 @@ export function responseTodo(r: FormResponseOut, names: SessionIndex): string {
       if (cannotLink(r))
         return "This adult aid form names no Family Camp or adult weekend, so it can't be linked. Ignore it, and ask them to send it again if they want aid."
       if (weekendUnread(r))
-        return `This adult aid form's weekend couldn't be read, so ${people.length === 0 ? 'no one was looked for' : `it was not matched, but it may be from ${people.join(' or ')}`}. Link it to the right person or Ignore it.`
+        return `This adult aid form's weekend couldn't be read, so it was not matched${people.length === 0 ? '' : `, but it may be from ${people.join(' or ')}`}. Link it to the right person or Ignore it.`
       return 'No one registered matches this adult aid form yet. The dashboard checks every hour: Link it if you know who it is, or Ignore it.'
   }
 }
