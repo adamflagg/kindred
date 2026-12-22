@@ -104,6 +104,28 @@ describe('scopeLine — per page', () => {
     })
   })
 
+  it.each(['/analytics/retention', '/analytics/retention/flow', '/analytics/trends'])(
+    '%s with a length picked counts another length as a return, not as a camper',
+    (path) => {
+      const oneWeek = scopeWords({
+        viewMode: 'sessions',
+        selectedSession: undefined,
+        selectedDuration: '1-week',
+        selectedTeenType: null,
+      })
+      expect(scopeLine(path, 2026, oneWeek).left).toBe(
+        'other session lengths not counted, except as a return'
+      )
+    }
+  )
+
+  it('a page that counts no returns keeps "other lengths not counted"', () => {
+    const oneWeek = { label: '1 Week', left: 'other session lengths not counted' }
+    expect(scopeLine('/analytics/registration/overview', 2026, oneWeek).left).toBe(
+      'other session lengths not counted'
+    )
+  })
+
   it.each([
     ['/analytics/retention/bunks', 'Bunk Analysis'],
     ['/analytics/retention/staff', 'Staff Analysis'],

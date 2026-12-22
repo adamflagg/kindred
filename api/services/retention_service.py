@@ -171,19 +171,14 @@ class RetentionService:
         display_cohort_base = resolve_cohort_session_ids(sessions_base_all, None)
         display_cohort_compare = resolve_cohort_session_ids(sessions_compare_all, None)
 
-        # Resolve duration filter for both years
+        # The session length narrows the BASE season only: with "1 Week" picked the group is last year's
+        # 1-week campers, and one of them returned when they are in any session of the picked view this
+        # year, whatever its length (owner, 2026-12-22). A picked SESSION still narrows both seasons.
         duration_session_ids_base = resolve_duration_sessions(sessions_base_all, duration) if duration else None
-        duration_session_ids_compare = resolve_duration_sessions(sessions_compare_all, duration) if duration else None
-
-        # Combine cohort gating with the duration restriction when present.
         filtered_ids_base = (
             cohort_ids_base if duration_session_ids_base is None else cohort_ids_base & duration_session_ids_base
         )
-        filtered_ids_compare = (
-            cohort_ids_compare
-            if duration_session_ids_compare is None
-            else cohort_ids_compare & duration_session_ids_compare
-        )
+        filtered_ids_compare = cohort_ids_compare
 
         # A picked session is the compare year's (the picker lists it; a prior-season read maps the pick onto
         # its own compare year first). Its session lineage finds it in each year: a renamed session under its
@@ -196,9 +191,13 @@ class RetentionService:
             sessions_compare_all,
         )
         picked_ids_base = filtered_ids_base if base_session_ids is None else filtered_ids_base & base_session_ids
-        picked_ids_compare = (
-            filtered_ids_compare if compare_session_ids is None else filtered_ids_compare & compare_session_ids
-        )
+        if compare_session_ids is None:
+            picked_ids_compare = filtered_ids_compare
+        else:
+            # A session pick keeps the length on this side too, as before (the owner has not ruled on it)
+            if duration:
+                filtered_ids_compare = filtered_ids_compare & resolve_duration_sessions(sessions_compare_all, duration)
+            picked_ids_compare = filtered_ids_compare & compare_session_ids
 
         # Get unique person IDs for base year, filtered by cohort (+ specific session)
         person_ids_base, _ = self._filter_base_attendees(attendees_base, None, None, picked_ids_base)

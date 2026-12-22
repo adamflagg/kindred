@@ -508,7 +508,10 @@ class _DurationFixtures:
 
 
 class TestDrilldownReconcilesWithDurationFilter:
-    """retention_returned drilldown must equal the card returned_count under a duration filter."""
+    """retention_returned drilldown must equal the card returned_count under a duration filter.
+
+    A length narrows the base season only: a 2-week camper who came back for a 1-week session returned.
+    """
 
     @pytest.mark.asyncio
     async def test_returned_drilldown_respects_duration_filter(self) -> None:
@@ -521,7 +524,7 @@ class TestDrilldownReconcilesWithDurationFilter:
             compare_year=2026,
             duration="2-week",
         )
-        # Compare-year enrollment is a 1-week session, so the camper is NOT a
-        # 2-week returner; the card and the drilldown must both report zero.
-        assert card.returned_count == 0
+        # Compare-year enrollment is a 1-week session; the camper was a 2-week camper last year, so
+        # they are in the base and have returned, whatever the length of the session they came back to.
+        assert card.returned_count == 1
         assert len(returned) == card.returned_count
