@@ -241,3 +241,5 @@ class TestAnyProgramCountsAsAReturn:
         )
 
         assert {r.person_id for r in result} == {1, 2, 3, 4, 5}
+        # and the list says where each of them went
+        assert all(r.enrolled_sessions for r in result)

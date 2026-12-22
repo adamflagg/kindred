@@ -94,8 +94,8 @@ class RetentionService:
             session_types: Optional list of session types to filter.
             session_cm_id: Optional specific session ID to filter.
             duration: Optional duration category (e.g., "1-week", "2-week"). Narrows the BASE
-                season only: a camper returned to any session of the picked view, whatever its length
-                (with a picked session it still narrows both seasons).
+                season only; so does a picked session. A camper returned when they are in any summer
+                program this year.
             include_teen_pipeline: credit grade-10 campers who continue into a summer
                 teen program (the main->teen bridge).
             same_point_of: Read ``compare_year`` as a comparison for this season (decision 7,

@@ -515,8 +515,7 @@ class DrilldownService:
         if compare_year is not None:
             compare_attendees = await self.repo.fetch_attendees(compare_year, ["enrolled"])
             # Window-gate the returned set to match the retention card (off-season
-            # teen sessions don't count as a summer return), carrying the same
-            # session/duration scope this path applies to its base attendees.
+            # teen sessions don't count as a summer return). It takes no view, length or session scope.
             returned_person_ids = await self._gated_returned_person_ids(compare_attendees, compare_year)
             enrolled_attendee_groups = {}
             for a in compare_attendees:
@@ -525,6 +524,7 @@ class DrilldownService:
                     pid_int = int(pid)
                     if self._matches_session_types(a, session_types):
                         enrolled_attendee_groups.setdefault(pid_int, []).append(a)
+            self._add_returned_elsewhere(enrolled_attendee_groups, compare_attendees, returned_person_ids)
 
         # Build response
         return self._build_response(
@@ -562,6 +562,20 @@ class DrilldownService:
             if sid is not None and int(sid) in cohort_ids:
                 returned.add(int(pid))
         return returned
+
+    @staticmethod
+    def _add_returned_elsewhere(
+        enrolled_attendee_groups: dict[int, list[Any]], compare_attendees: list[Any], returned_person_ids: set[int]
+    ) -> None:
+        """A returned camper whose sessions are all outside the viewed types still shows where they went.
+
+        The view picks last year's group only, so someone can have returned to another program (a Quest from
+        At Camp). Without this their "enrolled in" list would be empty beside "returned".
+        """
+        for a in compare_attendees:
+            pid = getattr(a, "person_id", None)
+            if pid is not None and int(pid) in returned_person_ids and int(pid) not in enrolled_attendee_groups:
+                enrolled_attendee_groups.setdefault(int(pid), []).append(a)
 
     def _matches_session_types(self, attendee: Any, session_types: list[str] | None) -> bool:
         """Check if an attendee's session matches the allowed session types.
@@ -788,6 +802,8 @@ class DrilldownService:
                 if sid is not None and int(sid) == target_session_cm_id:
                     target_person_ids.add(pid_int)
 
+        self._add_returned_elsewhere(enrolled_attendee_groups, compare_attendees, returned_person_ids)
+
         # Filter base year attendees to those who returned to the target session
         filtered: list[Any] = []
         seen_persons: set[int] = set()
@@ -865,6 +881,8 @@ class DrilldownService:
                 pid_int = int(pid)
                 if self._matches_session_types(a, session_types):
                     enrolled_attendee_groups.setdefault(pid_int, []).append(a)
+
+        self._add_returned_elsewhere(enrolled_attendee_groups, compare_attendees, returned_person_ids)
 
         # Deduplicate base year by person, build groups for sessions list
         seen_persons: set[int] = set()

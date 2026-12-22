@@ -469,8 +469,8 @@ class TestRetentionServiceCalculateRetention:
         assert result.returned_count == 2
 
     @pytest.mark.asyncio
-    async def test_compare_year_filters_by_session_cm_id(self) -> None:
-        """Compare year attendees are filtered by session_cm_id (CampMinder reuses IDs across years)."""
+    async def test_picked_session_camper_who_is_in_another_session_this_year_returned(self) -> None:
+        """A picked session chooses last year's group only: a camper from it in ANOTHER session this year returned."""
         from api.services.retention_service import RetentionService
 
         mock_repo = AsyncMock()
@@ -489,12 +489,17 @@ class TestRetentionServiceCalculateRetention:
                     expand={"session": MockSession(cm_id=1000, name="Session 1", session_type="main")},
                 ),
             ],
-            # Compare year: person 1 in cm_id=1000 (returned), person 3 in cm_id=1001 (different session)
+            # Compare year: person 1 in cm_id=1000, person 2 in cm_id=1001 (a different session), person 3 is new
             [
                 MockAttendee(
                     person_id=1,
                     year=2026,
                     expand={"session": MockSession(cm_id=1000, name="Session 1", session_type="main")},
+                ),
+                MockAttendee(
+                    person_id=2,
+                    year=2026,
+                    expand={"session": MockSession(cm_id=1001, name="Session 2", session_type="main")},
                 ),
                 MockAttendee(
                     person_id=3,
@@ -511,6 +516,7 @@ class TestRetentionServiceCalculateRetention:
 
         mock_repo.fetch_sessions.return_value = {
             1000: MockSession(cm_id=1000, name="Session 1", session_type="main"),
+            1001: MockSession(cm_id=1001, name="Session 2", session_type="main"),
         }
         mock_repo.fetch_bunk_assignments.return_value = []
         mock_repo.fetch_summer_enrollment_history.return_value = []
@@ -523,8 +529,8 @@ class TestRetentionServiceCalculateRetention:
             session_cm_id=1000,
         )
 
-        # Compare year should only count person 1 (cm_id=1000), not person 3 (cm_id=1001)
-        assert result.returned_count == 1
+        # Persons 1 and 2 were in the picked session; both are in a session this year, so both returned
+        assert (result.base_year_total, result.returned_count) == (2, 2)
 
     @pytest.mark.asyncio
     async def test_session_cm_id_resolves_through_its_lineage_row_across_years(self) -> None:
