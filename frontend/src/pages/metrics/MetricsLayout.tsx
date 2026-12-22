@@ -134,13 +134,15 @@ function SeasonGatedOutlet() {
   const { pathname } = useLocation()
   const { selectedDuration, selectedSessionCmId, selectedTeenType, durationGroups, isLoading } =
     useMetricsSession()
-  const lengthRan =
-    selectedDuration === null ||
-    selectedSessionCmId !== null ||
-    selectedTeenType !== null ||
-    isLoading ||
-    !NEEDS_THE_LENGTH_THIS_SEASON.has(pathname) ||
-    liveOnly(durationGroups.get(selectedDuration) ?? []).some((s) => !isTeenProgram(s))
+  const noProgram =
+    selectedDuration !== null &&
+    selectedSessionCmId === null &&
+    selectedTeenType === null &&
+    !isLoading &&
+    NEEDS_THE_LENGTH_THIS_SEASON.has(pathname) &&
+    !liveOnly(durationGroups.get(selectedDuration) ?? []).some((s) => !isTeenProgram(s))
+      ? selectedDuration
+      : null
 
   // Fails closed: a count that errored shows an error, never a normal-looking page (ub:PR#3219:0).
   if (error) {
@@ -160,10 +162,10 @@ function SeasonGatedOutlet() {
       />
     )
   }
-  if (!lengthRan && selectedDuration) {
+  if (noProgram !== null) {
     return (
       <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        No {selectedDuration} program in {currentYear}
+        No {noProgram} program in {currentYear}
       </StateLine>
     )
   }
