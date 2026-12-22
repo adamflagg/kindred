@@ -209,6 +209,20 @@ describe('over the drawer', () => {
     expect(onYes).not.toHaveBeenCalled()
   })
 
+  it('a small confirm for the winter dialog opens at the More button it came from', () => {
+    render(<Page start={WINTER} />)
+    const more = screen.getByText('More').closest('button') as HTMLElement
+    more.getBoundingClientRect = () => ({ top: 50, left: 300, width: 20, height: 20 }) as DOMRect
+    press(more)
+    press(screen.getByText('Filed a season late…'))
+    fireEvent.click(screen.getByText('2026, the winter before'))
+    press(screen.getByRole('button', { name: 'Count it toward 2026' }))
+    expect(sent).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('dialog', { name: 'This also changes:' })).toHaveStyle({
+      left: '310px',
+    })
+  })
+
   it.each([
     ['its own button', () => press(screen.getByText('Unlink'))],
     [

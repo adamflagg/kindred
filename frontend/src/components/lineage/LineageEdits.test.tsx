@@ -178,6 +178,9 @@ describe('the to-link panel in the page', () => {
     expect(card(F).className).not.toBe(plain)
     fireEvent.pointerLeave(document.querySelector('[data-side]') as HTMLElement)
     expect(card(F).className).toBe(plain)
+    // One that is linked and only asks for a look, too.
+    fireEvent.pointerOver(item('2027:9100007'))
+    expect(card('2027:9100007').className).toContain('34%')
   })
 })
 
@@ -232,6 +235,20 @@ describe('showing a card', () => {
     expect(flashCard).not.toHaveBeenCalled()
     await finishMotion()
     expect(flashCard).toHaveBeenCalledWith(card('2027:9100001'), false)
+  })
+
+  it('waits for an edit to end: its question would take the scroll for a no', async () => {
+    page()
+    motion.hold = true
+    show('Quest South')
+    await tick()
+    fireEvent.click(within(item(F)).getByRole('button', { name: 'Link' }))
+    await finishMotion()
+    expect(onEdit).toHaveBeenCalledTimes(1)
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled()
+    await act(async () => finishEdit())
+    await tick()
+    expect(flashCard).toHaveBeenCalledWith(card('2027:9100033'), true)
   })
 
   it('gives up on a session the data has lost, and one whose tab is gone', async () => {

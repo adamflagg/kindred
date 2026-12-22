@@ -19,7 +19,7 @@ import { BookLegend } from './BookLegend'
 import { BookLayers } from './BookLayers'
 import { edgeWords } from './bookWords'
 import { foldPanel } from './foldPanel'
-import { isUnlinked, sessionById, type EditRequest } from './lineageIndex'
+import { isDue, sessionById, type EditRequest } from './lineageIndex'
 import { LineageToolbar } from './LineageToolbar'
 import { ChipDrag, ItemDrag } from './ListDrag'
 import { settleScroll } from './ownScroll'
@@ -222,7 +222,8 @@ function OpenBook({
   const showCard = useShowCard({
     root,
     sessions,
-    still,
+    // Not while an edit runs either: its small question would take the scroll for a "no".
+    still: still && !editing,
     isShown: (s) => s.tab === tab && (s.season === left || s.season === right),
     go: (s) => {
       const next =
@@ -243,11 +244,11 @@ function OpenBook({
   })
   const [ping, setPing] = useState<string | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
-  // An item for a card that is linked by now points at nothing.
+  // One that asks for nothing any more has no item to point with.
   const pointed = dragging
     ? drag.fromList && drag.dragged
     : hovered && sessionById(sessions, hovered)
-  const pointedId = pointed && isUnlinked(pointed) ? pointed.id : null
+  const pointedId = pointed && isDue(pointed) ? pointed.id : null
   const layers = useLayers()
   const list = { data, right, tab, maxHeight, saving: editing }
 

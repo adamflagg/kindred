@@ -129,6 +129,18 @@ describe('HistoryDrawer', () => {
     expect(onOpen).toHaveBeenCalledWith(F)
   })
 
+  it('stays open on a session it was leaving, once that one is opened again', () => {
+    const { again } = setup('2026:9100001', { right: 2024 })
+    const leaving = () => screen.getByTestId('history-drawer').className.includes('slide-out')
+    fireEvent.click(screen.getByRole('button', { name: 'Open 2026 in the book' }))
+    expect(leaving()).toBe(true)
+    fireEvent.click(within(screen.getByTestId('history-rows')).getAllByRole('button')[0] as Element)
+    again({ id: A })
+    expect(leaving()).toBe(false)
+    again({ id: '2026:9100001' })
+    expect(leaving()).toBe(false)
+  })
+
   it('only reads when nothing can be edited', () => {
     setup(A, { onEdit: undefined })
     expect(buttons()).toEqual([])

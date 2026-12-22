@@ -161,7 +161,11 @@ function Drawer({
               <SeasonTimeline
                 currentId={s.id}
                 currentSeason={newest}
-                onOpen={onOpen}
+                onOpen={(next) => {
+                  // Else a way back to the session it was leaving would close it.
+                  setLeaving(null)
+                  onOpen(next)
+                }}
                 rows={rows.map(({ season, items }) => ({
                   season,
                   items: items.map((item) => ({

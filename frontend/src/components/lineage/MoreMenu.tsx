@@ -85,11 +85,12 @@ function Menu({
   const choose = ({ request }: MoreItem) => {
     // The row goes away: what opens next hands the focus back to the button. A scroll would close a small confirm.
     anchor.focus({ preventScroll: true })
+    // For the winter dialog's edit too: the dialog is gone by the time a question opens.
+    recordAsker(anchor)
     if (!request) {
       onWinter()
       return
     }
-    recordAsker(anchor)
     onClose()
     void onEdit(request)
   }
