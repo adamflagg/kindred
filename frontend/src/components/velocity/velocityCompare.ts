@@ -57,17 +57,6 @@ export function priorSameWeek(
   return isLatest ? (priorAtCurrentPoint ?? wholeWeek) : wholeWeek
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-/** "2026-02-11" (or a full ISO timestamp) → "11 Feb 2026"; null when absent or malformed. */
-export function formatHistoryStart(iso: string | null | undefined): string | null {
-  const match = iso?.match(/^(\d{4})-(\d{2})-(\d{2})/)
-  if (!match) return null
-  const month = MONTHS[Number(match[2]) - 1]
-  if (!month) return null
-  return `${Number(match[3])} ${month} ${match[1]}`
-}
-
 /** The 1-based week a day offset falls in, matching the weekly charts' x-axis. */
 export function todayWeekNumber(todayDayOffset: number): number {
   return Math.floor(todayDayOffset / 7) + 1

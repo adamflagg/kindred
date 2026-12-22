@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import {
   pickComparisonYear,
   vsPriorSamePoint,
-  formatHistoryStart,
   todayWeekNumber,
   buildLegendLabels,
   sessionPriorOf,
@@ -50,22 +49,6 @@ describe('vsPriorSamePoint', () => {
   it('treats zero as a real value', () => {
     expect(vsPriorSamePoint(0, 5)).toBe(-5)
     expect(vsPriorSamePoint(5, 0)).toBe(5)
-  })
-})
-
-describe('formatHistoryStart', () => {
-  it('formats an ISO date as "11 Feb 2026"', () => {
-    expect(formatHistoryStart('2026-02-11')).toBe('11 Feb 2026')
-  })
-
-  it('accepts a full ISO timestamp', () => {
-    expect(formatHistoryStart('2026-02-01T08:30:00Z')).toBe('1 Feb 2026')
-  })
-
-  it('returns null for null or malformed input', () => {
-    expect(formatHistoryStart(null)).toBeNull()
-    expect(formatHistoryStart(undefined)).toBeNull()
-    expect(formatHistoryStart('not a date')).toBeNull()
   })
 })
 

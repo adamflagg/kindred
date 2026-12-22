@@ -1,7 +1,6 @@
 /**
- * Cancellation Velocity, split by gender: campers already cancelled when the dashboard first saw them are in the
- * total but on no gender line. A numbered note under the chart says how many (never at 0), per season; a season
- * with no day-by-day history says so in place of the empty lines and keeps its total. Both picker modes.
+ * Cancellation Velocity, split by gender: a camper with another or no boy/girl answer is in the total but on neither
+ * line. A numbered note under the chart says how many (never at 0), per season.
  */
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
@@ -90,12 +89,8 @@ const state = {
   priorYears: [] as number[],
 }
 
-// The Gender field's lines are boys and girls only, so a camper with another or no answer lands in N too; the
-// identity lines hold every answer, so only the date cause applies there.
-const GAP = (n: number, basis: 'field' | 'identity') =>
-  `The gender lines count each cancellation on the day the dashboard first saw it. ${n} cancellations this season have no date${basis === 'field' ? ' or no boy/girl answer' : ''}, so they're in the total but not in these lines.`
-const NO_HISTORY =
-  'No day-by-day cancellation history for this season: the dashboard first saw every cancellation already made.'
+const GAP = (n: number) =>
+  `${n} cancellations this season are campers with no boy/girl answer, so they're in the total but not in these lines.`
 
 vi.mock('../../../hooks/useCurrentYear', () => ({
   useCurrentYear: () => ({ currentYear: 2026, availableYears: [2025, 2026] }),
@@ -160,7 +155,7 @@ const show = () =>
 
 const withGaps = (
   basis: 'field' | 'identity',
-  gaps: Array<{ year: number; unseen_count: number; no_history: boolean }>
+  gaps: Array<{ year: number; unseen_count: number }>
 ): VelocityResponse => ({ ...response(basis, 0), gender_history_gaps: gaps })
 
 describe.each(['field', 'identity'] as const)(
@@ -173,62 +168,48 @@ describe.each(['field', 'identity'] as const)(
     })
 
     it('shows the numbered note with N when cancellations are missing from the lines', () => {
-      state.data = withGaps(basis, [{ year: 2026, unseen_count: 75, no_history: false }])
+      state.data = withGaps(basis, [{ year: 2026, unseen_count: 75 }])
       show()
-      const note = screen.getByText(GAP(75, basis)).closest('li') as HTMLElement
+      const note = screen.getByText(GAP(75)).closest('li') as HTMLElement
       expect(note.textContent).toMatch(/^\d+\. /)
-      expect(screen.queryByText(NO_HISTORY)).toBeNull()
     })
 
     it('shows no note at 0', () => {
-      state.data = withGaps(basis, [{ year: 2026, unseen_count: 0, no_history: false }])
+      state.data = withGaps(basis, [{ year: 2026, unseen_count: 0 }])
       show()
-      expect(screen.queryByText(/cancellations this season have no date/)).toBeNull()
-      expect(screen.queryByText(NO_HISTORY)).toBeNull()
-    })
-
-    it('says there is no history in place of empty lines, and keeps the total', () => {
-      state.data = {
-        ...withGaps(basis, [{ year: 2026, unseen_count: 233, no_history: true }]),
-        by_gender: [],
-      }
-      show()
-      expect(screen.getByText(NO_HISTORY)).toBeInTheDocument()
-      expect(screen.queryByText(/cancellations this season have no date/)).toBeNull()
-      // The total keeps its column in the weekly table; only the gender lines are replaced.
-      expect(screen.getAllByRole('columnheader', { name: 'Total' }).length).toBeGreaterThan(0)
+      expect(screen.queryByText(/cancellations this season are campers/)).toBeNull()
     })
 
     it('names the season when more than one season is drawn', () => {
       state.priorYears = [2025]
       state.data = withGaps(basis, [
-        { year: 2026, unseen_count: 75, no_history: false },
-        { year: 2025, unseen_count: 233, no_history: true },
+        { year: 2026, unseen_count: 75 },
+        { year: 2025, unseen_count: 1200 },
       ])
       show()
-      expect(screen.getByText(`2026: ${GAP(75, basis)}`)).toBeInTheDocument()
-      expect(screen.getByText(`2025: ${NO_HISTORY}`)).toBeInTheDocument()
+      expect(screen.getByText(`2026: ${GAP(75)}`)).toBeInTheDocument()
+      expect(screen.getByText(`2025: ${GAP(1200).replace('1200', '1,200')}`)).toBeInTheDocument()
     })
 
     it('leaves the season unnamed when only one drawn season has words', () => {
       state.priorYears = [2025]
       state.data = withGaps(basis, [
-        { year: 2026, unseen_count: 75, no_history: false },
-        { year: 2025, unseen_count: 0, no_history: false },
+        { year: 2026, unseen_count: 75 },
+        { year: 2025, unseen_count: 0 },
       ])
       show()
-      expect(screen.getByText(GAP(75, basis))).toBeInTheDocument()
+      expect(screen.getByText(GAP(75))).toBeInTheDocument()
     })
 
     it('numbers several history notes one after another, after the page notes', () => {
       state.priorYears = [2025]
       state.data = withGaps(basis, [
-        { year: 2026, unseen_count: 75, no_history: false },
-        { year: 2025, unseen_count: 12, no_history: false },
+        { year: 2026, unseen_count: 75 },
+        { year: 2025, unseen_count: 12 },
       ])
       show()
-      const first = screen.getByText(`2026: ${GAP(75, basis)}`).closest('li') as HTMLElement
-      const second = screen.getByText(`2025: ${GAP(12, basis)}`).closest('li') as HTMLElement
+      const first = screen.getByText(`2026: ${GAP(75)}`).closest('li') as HTMLElement
+      const second = screen.getByText(`2025: ${GAP(12)}`).closest('li') as HTMLElement
       const numberOf = (li: HTMLElement) => Number(/^(\d+)\./.exec(li.textContent ?? '')?.[1])
       expect(numberOf(second)).toBe(numberOf(first) + 1)
       // Every note on the page is numbered once, so the two never share a number.
@@ -238,9 +219,9 @@ describe.each(['field', 'identity'] as const)(
 
     it('shows nothing while the split is off', () => {
       state.splitByGender = false
-      state.data = withGaps(basis, [{ year: 2026, unseen_count: 75, no_history: false }])
+      state.data = withGaps(basis, [{ year: 2026, unseen_count: 75 }])
       show()
-      expect(screen.queryByText(/cancellations this season have no date/)).toBeNull()
+      expect(screen.queryByText(/cancellations this season are campers/)).toBeNull()
     })
   }
 )
@@ -252,11 +233,11 @@ describe('Cancellation Velocity › history gap numbering after the page notes',
     state.priorYears = []
     state.data = {
       ...response('identity', 3),
-      gender_history_gaps: [{ year: 2026, unseen_count: 75, no_history: false }],
+      gender_history_gaps: [{ year: 2026, unseen_count: 75 }],
     }
     show()
     const items = Array.from(document.querySelectorAll('li')).map((li) => li.textContent ?? '')
-    const gap = items.findIndex((t) => t.includes(GAP(75, 'identity')))
+    const gap = items.findIndex((t) => t.includes(GAP(75)))
     expect(gap).toBeGreaterThan(0)
     expect(items[gap]).toMatch(new RegExp(`^${gap + 1}\\. `))
   })

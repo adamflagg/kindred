@@ -7393,9 +7393,8 @@ export type GenderEnrollment = {
  *
  * Cancellation Velocity, split by gender: how much of a season's total the gender lines cannot show.
  *
- * Campers already cancelled when the dashboard first saw them have no status history row (no date), and on the
- * Gender field's boys and girls lines a camper with another or no answer has no line: either way they are in the
- * snapshot total but never on a line.
+ * On the Gender field's boys and girls lines a camper with another or no answer has no line, so they are in the
+ * total but never on a line. The identity lines hold every answer.
  */
 export type GenderHistoryGap = {
   /**
@@ -7408,12 +7407,6 @@ export type GenderHistoryGap = {
    * The season's cancellation total minus the gender lines' sum (never below 0)
    */
   unseen_count: number
-  /**
-   * No History
-   *
-   * True when the season has no day-by-day cancellation history at all (the lines draw nothing)
-   */
-  no_history: boolean
 }
 
 /**
@@ -14544,7 +14537,7 @@ export type PriorYearCancelledSummary = {
   /**
    * Has Cancellation Data
    *
-   * False exactly when cancelled_final is None for lack of cancellation history
+   * False exactly when cancelled_final is None because the year has no registration records
    */
   has_cancellation_data?: boolean
 }
@@ -22692,20 +22685,6 @@ export type VelocityResponse = {
    * (today - season_start) in days while the season is live, else None; drives the TODAY line
    */
   today_day_offset?: number | null
-  /**
-   * Status History Start
-   *
-   * ISO date of the requested season's own earliest attendee_status_history row; cancellation metric only
-   */
-  status_history_start?: string | null
-  /**
-   * Prior Year History Starts
-   *
-   * Each compared season's own earliest attendee_status_history date (ISO), keyed by year; a year with no history is absent. Cancellation metric only
-   */
-  prior_year_history_starts?: {
-    [key: string]: string
-  }
   /**
    * Snapshots Start
    *

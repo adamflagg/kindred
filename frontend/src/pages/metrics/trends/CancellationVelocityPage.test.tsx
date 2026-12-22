@@ -235,35 +235,15 @@ describe('CancellationVelocityPage cards when the prior year has no matching ses
 })
 
 describe('CancellationVelocityPage zoom', () => {
-  it('clears the daily zoom when the split by gender draws other days', () => {
-    const original = mockChart.dailyChartData
+  it('keeps the daily zoom when the split by gender redraws the same days', () => {
     const { rerender } = render(<CancellationVelocityPage />)
-    const [weeklyBefore, dailyBefore] = zoomKeys.slice(-2)
-    // Unsplit, only the days with a cancellation have a row; split, every day has one
-    mockChart.dailyChartData = [
-      { day_offset: 0, date: '2026-01-01' },
-      { day_offset: 1, date: '' },
-    ]
+    const before = zoomKeys.slice(-2)
+    mockControls.splitByGender = true
     try {
       rerender(<CancellationVelocityPage />)
-      const [weeklyAfter, dailyAfter] = zoomKeys.slice(-2)
-      expect(dailyAfter).not.toBe(dailyBefore)
-      expect(weeklyAfter).toBe(weeklyBefore)
+      expect(zoomKeys.slice(-2)).toEqual(before)
     } finally {
-      mockChart.dailyChartData = original
-    }
-  })
-
-  it('clears the daily zoom when as many other days are drawn, as another session can', () => {
-    const original = mockChart.dailyChartData
-    const { rerender } = render(<CancellationVelocityPage />)
-    const dailyBefore = zoomKeys.at(-1)
-    mockChart.dailyChartData = [{ day_offset: 9, date: '2026-01-10' }]
-    try {
-      rerender(<CancellationVelocityPage />)
-      expect(zoomKeys.at(-1)).not.toBe(dailyBefore)
-    } finally {
-      mockChart.dailyChartData = original
+      mockControls.splitByGender = false
     }
   })
 })
@@ -292,7 +272,6 @@ function cancelledSummary(
 const comparedData: VelocityResponse = {
   ...mockVelocityData,
   today_day_offset: 20,
-  status_history_start: '2026-02-11',
   prior_years: [
     { year: 2025, daily: [], weekly: [wk({ enrolled: 3 }), wk({ week_number: 2, enrolled: 7 })] },
   ],
@@ -340,12 +319,11 @@ describe('CancellationVelocityPage compares with one year at the same point (#32
     expect(cardValue('2025 Final Cancelled')).toMatch(/^—/)
   })
 
-  it('marks a year with no status history on the Final card', () => {
-    // A year with no history has an empty curve, so the response may omit it from prior_years.
+  it('marks a year with no records at all on the Final card, with no date', () => {
+    // Its curve is empty, so the response may omit it from prior_years.
     useComparison({
       ...comparedData,
       prior_years: [],
-      prior_year_history_starts: { 2025: '2026-02-11' },
       prior_year_cancelled_to_date: [
         cancelledSummary({
           cancelled_at_current_week: null,
@@ -357,46 +335,13 @@ describe('CancellationVelocityPage compares with one year at the same point (#32
     render(<CancellationVelocityPage />)
     const card = screen.getByText('2025 Final Cancelled').parentElement!
     expect(within(card).getByText('—')).toBeInTheDocument()
-    expect(within(card).getByText('no history before 11 Feb 2026')).toBeInTheDocument()
+    expect(within(card).getByText('no history')).toBeInTheDocument()
   })
 
-  it("uses the comparison year's own history start, not the viewed season's or any year's", () => {
-    useComparison({
-      ...comparedData,
-      status_history_start: '2026-02-11',
-      prior_year_history_starts: { 2025: '2025-03-02' },
-      prior_year_cancelled_to_date: [
-        cancelledSummary({ cancelled_final: null, has_cancellation_data: false }),
-      ],
-    })
+  it('does not name a source for each week: every week is counted the same way', () => {
+    useComparison()
     render(<CancellationVelocityPage />)
-    expect(screen.getByText('no history before 2 Mar 2025')).toBeInTheDocument()
-  })
-
-  it('reads plain "no history" when the comparison year has no history start of its own', () => {
-    // The viewed season starts 11 Feb 2026, but that is not 2025's start: 2025 has no rows at all.
-    useComparison({
-      ...comparedData,
-      status_history_start: '2026-02-11',
-      prior_year_history_starts: {},
-      prior_year_cancelled_to_date: [
-        cancelledSummary({ cancelled_final: null, has_cancellation_data: false }),
-      ],
-    })
-    render(<CancellationVelocityPage />)
-    expect(screen.getByText('no history')).toBeInTheDocument()
-  })
-
-  it('reads plain "no history" when the history start is unknown', () => {
-    useComparison({
-      ...comparedData,
-      status_history_start: null,
-      prior_year_cancelled_to_date: [
-        cancelledSummary({ cancelled_final: null, has_cancellation_data: false }),
-      ],
-    })
-    render(<CancellationVelocityPage />)
-    expect(screen.getByText('no history')).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Source' })).toBeNull()
   })
 
   it('By Session names the year and compares with the prior same point', () => {
