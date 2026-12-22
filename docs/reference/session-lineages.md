@@ -276,7 +276,7 @@ number is compared with, and which sessions share one row:
 | Link, Change link | The session is compared with the linked one, where it read as new or was compared with another. A session linked there before may lose its comparison; the page says so first. |
 | New this year, Not the same session, Unlink | The session has nothing to compare with and reads as new; last season's reads as gone. |
 | Keep the link | Nothing. It stores the link already in use. |
-| Two sessions linked to one | They count as parts of one program: one row, each person once, and a move between the parts is no cancellation. A by-session row can move within a season too. |
+| Two sessions linked to one | They count as parts of one program: one row, each person once, and a move between the parts is no cancellation. A by-session row can move within a season too. On Today each part keeps its row, and one comparison covers them all. |
 | Mark placeholder, Mark duplicate | The session is compared with nothing and leaves that year's price table. |
 | Count it toward the season before | It is compared one season earlier. |
 
