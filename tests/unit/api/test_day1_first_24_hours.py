@@ -117,6 +117,8 @@ LIVE_BEFORE = "2025-10-17 06:00:01.575Z"
         ("2025-11-13 17:00:03.000Z", True),  # the 9am sync next day: they signed up before 9
         ("2025-11-13 18:00:03.000Z", False),  # the 10am sync: they signed up after 9
         ("2025-11-12 07:00:03.000Z", False),  # the night before
+        ("2025-11-12 08:00:03.000Z", False),  # the midnight sync: they signed up before midnight
+        ("2025-11-12 09:00:03.000Z", True),  # the 1am sync
     ],
 )
 async def test_a_season_synced_live_counts_by_when_the_hourly_sync_first_saw_the_camper(
@@ -141,6 +143,25 @@ async def test_each_phase_picks_its_source_by_whether_the_sync_was_running_when_
     ]
     service = _service(campers, {1: ["2025-11-12T18:00:00+00:00"]}, priority_reg_date=OPENS, open_reg_date="2025-12-03")
     assert (await _count(service), await _count(service, "open")) == (1, 1)
+
+
+@pytest.mark.asyncio
+async def test_a_season_first_imported_during_the_24_hours_does_not_count_everyone_already_enrolled() -> None:
+    """The import first saw them all that evening, which says nothing about when they signed up."""
+    evening = "2025-11-13 04:00:03.000Z"
+    campers = [
+        _camper(1, "2025-10-16", created=evening),
+        _camper(2, OPENS, created=evening),
+        _camper(3, "2025-11-13", created="2025-11-13 16:00:03.000Z"),
+    ]
+    assert await _count(_service(campers, {3: ["2025-11-13T15:30:00+00:00"]})) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_form_time_that_is_not_a_time_reads_as_none_on_file() -> None:
+    """.NET's empty date is year 1, which has no Pacific equivalent."""
+    forms = {1: ["0001-01-01T00:00:00+00:00"], 2: ["soon"], 3: [""]}
+    assert await _count(_service([_camper(1, OPENS), _camper(2, OPENS), _camper(3, "2025-11-13")], forms)) == 2
 
 
 @pytest.mark.asyncio

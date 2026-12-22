@@ -792,7 +792,7 @@ async def get_day1(
 ) -> Day1Response:
     """Get Day 1 (first 24 hours) registration counts by tier."""
     check_duration_session_exclusive(duration, session_cm_id)
-    # The camp day is in the key: a tier's opening-day flag moves with it (see get_velocity).
+    # The camp day is in the key: a tier's `pending` flag moves with it (see get_velocity).
     camp_today = get_camp_today()
     cache_params = {
         "year": year,

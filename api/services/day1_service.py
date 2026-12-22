@@ -56,7 +56,7 @@ _APPROVAL = timedelta(days=1)
 # A form answer belongs to an application dated up to this many days later. One saved further away (a month ahead,
 # or corrected in the spring) says nothing about the day the family signed up.
 _FORM_LOOKBACK = timedelta(days=4)
-# The sync runs every hour, so what it first sees at 9:00 was signed up for before 9.
+# The sync runs every hour, so what it first sees at 9:00 was signed up for before 9, and at midnight before midnight.
 _SYNC_EVERY = timedelta(hours=1)
 
 
@@ -69,7 +69,10 @@ def _moment(value: object) -> datetime | None:
             return None
     if not isinstance(value, datetime):
         return None
-    return (value if value.tzinfo else value.replace(tzinfo=UTC)).astimezone(CAMP_TZ)
+    try:
+        return (value if value.tzinfo else value.replace(tzinfo=UTC)).astimezone(CAMP_TZ)
+    except OverflowError:  # .NET's empty date, 0001-01-01
+        return None
 
 
 def _midnight(day: date) -> datetime:
@@ -92,7 +95,7 @@ class _Tier:
         start, end = _midnight(self.opens), self.window[1]
         if self.synced_live:
             first_seen = _moment(attendee.created)
-            return first_seen is not None and start <= first_seen < end + _SYNC_EVERY
+            return first_seen is not None and start + _SYNC_EVERY <= first_seen < end + _SYNC_EVERY
 
         applied_on = parse_date_only(getattr(attendee, "effective_date", "") or "")
         if not applied_on:
@@ -223,7 +226,8 @@ class Day1Service:
                 continue
             opens = date.fromisoformat(parse_date_only(date_str))
             window = day1_window(opens)
-            synced_live = first_sync is not None and first_sync < window[1]
+            # A first import during the 24 hours sees everyone already enrolled at once, so it can't be the clock.
+            synced_live = first_sync is not None and first_sync < _midnight(opens)
             tiers.append(_Tier(tier_key, tier_label, opens, window, synced_live))
 
         if not tiers:
