@@ -2,7 +2,7 @@
 
 Overview pairs each of this year's sessions with one of last year's, one to one, in the browser. For a session that
 a split or a merge links to several, "each camper once" needs people, not a sum of session counts, so the server
-gives those figures. It uses Today's own functions (``match_prior_sessions``, ``pair_split_sessions``,
+gives those figures. It uses Today's own functions, shared in ``season_pairing`` (``match_prior_sessions``, ``pair_split_sessions``,
 ``count_campers_once``), so the two pages cannot disagree about a link, and reads last year the way Overview's own
 comparison does: at the same registration day while the season is live, at its final after it.
 
@@ -20,12 +20,12 @@ from api.schemas.overview_pairs import OverviewPair, OverviewPairsResponse
 from api.services.reconstruction import attendees_at_cutoff
 from api.services.same_point import read_live_same_point, registration_anchor
 from api.services.session_lineage_loader import load_session_lineages
-from api.services.today_service import (
-    _with_ag,
+from api.services.season_pairing import (
     campers_once_per_row,
     count_campers_once,
     match_prior_sessions,
     pair_split_sessions,
+    with_ag,
 )
 
 if TYPE_CHECKING:
@@ -68,7 +68,7 @@ async def overview_pairs(
     if cutoff is not None:
         # As Today reads it: a camper who moved between a split's or merge's sessions last year is one stretch on the
         # row, read before the cutoff, so a move across the day reads the same way on both pages
-        prior_row_of = {sid: matched[row][0] for row in linked for sid in _with_ag(prior_sessions, matched[row])}
+        prior_row_of = {sid: matched[row][0] for row in linked for sid in with_ag(prior_sessions, matched[row])}
         dated = campers_once_per_row(
             await repo.fetch_attendees_with_dates(prior_year, expand_person=True), prior_row_of
         )
@@ -86,8 +86,8 @@ async def overview_pairs(
         pairs.append(
             OverviewPair(
                 session_cm_id=lead,
-                prior=count_campers_once(prior_enrolled, _with_ag(prior_sessions, prior_ids)),
-                compared_enrolled=count_campers_once(enrolled, _with_ag(current_sessions, parts)),
+                prior=count_campers_once(prior_enrolled, with_ag(prior_sessions, prior_ids)),
+                compared_enrolled=count_campers_once(enrolled, with_ag(current_sessions, parts)),
                 split_with=[name(p) for p in parts if p != lead],
             )
         )
@@ -102,7 +102,7 @@ async def overview_pairs(
         pairs.append(
             OverviewPair(
                 session_cm_id=sid,
-                prior=count_campers_once(prior_enrolled, _with_ag(prior_sessions, prior_ids)),
+                prior=count_campers_once(prior_enrolled, with_ag(prior_sessions, prior_ids)),
             )
         )
     return OverviewPairsResponse(year=year, prior_year=prior_year, pairs=pairs, prior_basis=basis)
