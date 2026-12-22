@@ -1,0 +1,552 @@
+/**
+ * Forecast compares two ways (owner, 2026-12-22): by session as Today does, with the all-gender cabins inside their
+ * session, and by program length below it.
+ */
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  ForecastLengthRow,
+  ForecastResponse,
+  SessionForecast,
+  WeekOption,
+} from '../../../types/forecast'
+import { downloadCsv } from '../../../utils/csvExport'
+
+const mockFetch = vi.fn()
+vi.mock('../../../hooks/useCurrentYear', () => ({
+  useCurrentYear: () => ({ currentYear: 2027, availableYears: [2025, 2026, 2027] }),
+}))
+const mockSession = vi.fn()
+vi.mock('../../../hooks/useMetricsSession', () => ({ useMetricsSession: () => mockSession() }))
+vi.mock('../../../hooks/useApiWithAuth', () => ({
+  useApiWithAuth: () => ({ fetchWithAuth: mockFetch, isAuthenticated: true }),
+}))
+const mockWeeks: { data: WeekOption[] } = { data: [] }
+vi.mock('../../../hooks/useWeekOptions', () => ({ useWeekOptions: () => mockWeeks }))
+vi.mock('../../../utils/csvExport', async (original) => ({
+  ...(await original<typeof import('../../../utils/csvExport')>()),
+  downloadCsv: vi.fn(),
+}))
+
+const { default: ForecastPage } = await import('./ForecastPage')
+
+function row(over: Partial<SessionForecast>): SessionForecast {
+  return {
+    session_cm_id: 1,
+    session_name: 'Session 2',
+    session_type: 'main',
+    participant_goal: null,
+    price: null,
+    enrolled: 0,
+    waitlisted: 0,
+    pct_of_goal: null,
+    prior_year_count: null,
+    two_year_prior_count: null,
+    participants_vs_budget: null,
+    participants_vs_prior_year: null,
+    budget_revenue: null,
+    actual_revenue: null,
+    revenue_delta: null,
+    revenue_pct: null,
+    enrolled_boys: 0,
+    enrolled_girls: 0,
+    ...over,
+  }
+}
+
+const TWO = row({
+  session_cm_id: 9100002,
+  session_name: 'Session 2',
+  enrolled: 90,
+  enrolled_boys: 40,
+  enrolled_girls: 50,
+  prior_year_count: 130,
+  participants_vs_prior_year: -40,
+  two_year_prior_count: 105,
+  prior_parts: [
+    { name: 'Session 2', prior: 70, folded: false },
+    { name: 'Session 2a', prior: 40, folded: true },
+    { name: 'Starter Camp 2', prior: 20, folded: true },
+  ],
+  two_year_parts: [
+    { name: 'Session 2', prior: 80, folded: false },
+    { name: 'Session 2b', prior: 25, folded: true },
+  ],
+})
+const CABIN = row({
+  session_cm_id: 9100021,
+  session_name: 'All-Gender Cabin-Session 2 (7th & 8th grades)',
+  session_type: 'ag',
+  parent_cm_id: 9100002,
+  enrolled: 7,
+  prior_year_count: 6,
+  participants_vs_prior_year: 1,
+})
+const FOUR = row({
+  session_cm_id: 9100004,
+  session_name: 'Session 4',
+  enrolled: 30,
+  prior_year_count: 50,
+  prior_cabins_not_offered: 5,
+  participants_vs_prior_year: -20,
+})
+const TOTAL = row({
+  session_cm_id: 0,
+  session_name: 'Total',
+  session_type: 'total',
+  enrolled: 120,
+  prior_year_count: 182,
+  participants_vs_prior_year: -62,
+  two_year_prior_count: 105,
+})
+
+function length(over: Partial<ForecastLengthRow>): ForecastLengthRow {
+  return {
+    length: '2-week',
+    sessions: [],
+    prior_sessions: [],
+    two_year_sessions: [],
+    enrolled: 0,
+    prior_year_count: null,
+    participants_vs_prior_year: null,
+    two_year_prior_count: null,
+    participant_goal: null,
+    pct_of_goal: null,
+    beds: null,
+    prior_beds: null,
+    by_session: null,
+    ...over,
+  }
+}
+
+const LENGTHS: NonNullable<ForecastResponse['lengths']> = {
+  rows: [
+    length({
+      length: '2-week',
+      sessions: [{ name: 'Session 2', count: 90 }],
+      prior_sessions: [
+        { name: 'Session 4', count: 50 },
+        { name: 'Session 2a', count: 40 },
+      ],
+      two_year_sessions: [{ name: 'Session 2b', count: 25 }],
+      enrolled: 90,
+      prior_year_count: 90,
+      participants_vs_prior_year: 0,
+      two_year_prior_count: 25,
+      participant_goal: 100,
+      pct_of_goal: 90,
+      beds: 120,
+      prior_beds: 100,
+    }),
+    length({
+      length: '2.5-week',
+      sessions: [{ name: 'Session 4', count: 30 }],
+      enrolled: 30,
+      by_session: [
+        {
+          session_name: 'Session 4',
+          enrolled: 30,
+          prior_year_count: 50,
+          prior_sessions: ['Session 4'],
+          prior_beds: 100,
+          split_with: null,
+        },
+      ],
+    }),
+    length({
+      length: '3-week',
+      prior_sessions: [{ name: 'Session 2', count: 92 }],
+      two_year_sessions: [{ name: 'Session 2', count: 80 }],
+      prior_year_count: 92,
+      two_year_prior_count: 80,
+    }),
+  ],
+  total: length({
+    length: null,
+    enrolled: 120,
+    prior_year_count: 182,
+    participants_vs_prior_year: -62,
+    two_year_prior_count: 105,
+  }),
+}
+
+function response(over: Partial<ForecastResponse> = {}): ForecastResponse {
+  return {
+    year: 2027,
+    sessions: [TWO, CABIN, FOUR],
+    grand_total: TOTAL,
+    week_number: null,
+    day_offset: null,
+    prior_basis: 'same_point',
+    prior_day_offset: 35,
+    section_totals: { camp: TOTAL },
+    outside_rows: {
+      camp: [
+        {
+          kind: 'not_offered',
+          prior_year_count: 2,
+          two_year_prior_count: null,
+          prior_parts: [{ name: 'Session 6', prior: 2, folded: false }],
+          two_year_parts: null,
+        },
+      ],
+    },
+    lengths: LENGTHS,
+    picked_length: null,
+    ...over,
+  }
+}
+
+function show(over: Partial<ForecastResponse> = {}) {
+  mockFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve(response(over)) })
+  return render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter>
+        <ForecastPage />
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+}
+
+const sessionTable = async () => (await screen.findAllByRole('table'))[0]!
+const lengthTable = async () => (await screen.findAllByRole('table'))[1]!
+const cells = (tr: HTMLElement) =>
+  within(tr)
+    .getAllByRole('cell')
+    .map((c) => c.textContent)
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mockWeeks.data = []
+  mockSession.mockReturnValue({
+    selectedSessionCmId: null,
+    selectedDuration: null,
+    sessionTypesParam: 'main,embedded,ag',
+    durationParam: undefined,
+    sessions: [],
+  })
+})
+
+describe('Forecast by session', () => {
+  it('lists each all-gender cabin right under its session, muted, and keeps it there when sorted', async () => {
+    show()
+    const table = await sessionTable()
+    const names = () =>
+      within(table)
+        .getAllByRole('row')
+        .slice(1)
+        .map((r) => cells(r)[0])
+    const natural = ['Session 2', 'incl. AG 2 (7-8)', 'Session 4', 'Not offered in 2027', 'At Camp']
+    expect(names()).toEqual(natural)
+    expect(within(table).getByText('incl. AG 2 (7-8)').closest('td')!.className).toContain(
+      'text-muted-foreground'
+    )
+    fireEvent.click(within(table).getByRole('button', { name: /vs same point/ }))
+    expect(names()).toEqual([
+      'Session 4',
+      'Session 2',
+      'incl. AG 2 (7-8)',
+      'Not offered in 2027',
+      'At Camp',
+    ])
+  })
+
+  it("dots a figure that added sessions, with Today's breakdown, both years", async () => {
+    show()
+    const table = await sessionTable()
+    fireEvent.focus(within(table).getByRole('button', { name: '130' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      '2026: Session 2 70 · 2a 40 · Starter Camp 2 20Sessions with no 2027 match are added to the session that contains them.'
+    )
+    fireEvent.blur(within(table).getByRole('button', { name: '130' }))
+    fireEvent.focus(within(table).getAllByRole('button', { name: '105' })[0]!)
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      '2025: Session 2 80 · 2b 25Sessions with no 2027 match are added to the session that contains them.'
+    )
+    expect(within(table).queryByRole('button', { name: '50' })).toBeNull()
+  })
+
+  it('says the same under the table without hovering', async () => {
+    show()
+    const notes = await screen.findByTestId('forecast-session-notes')
+    expect(notes).toHaveTextContent(
+      'Dotted figures add sessions with no match in 2027 to the session whose dates contain them.'
+    )
+    expect(notes).toHaveTextContent(
+      '2026: Session 2 130 = Session 2 70 + Session 2a 40 + Starter Camp 2 20'
+    )
+    expect(notes).toHaveTextContent('2025: Session 2 105 = Session 2 80 + Session 2b 25')
+    expect(notes).toHaveTextContent(
+      "All-gender cabins count in their session, this year and last. Session 4's 50 includes 5 campers in all-gender cabins not offered in 2027."
+    )
+    expect(notes).toHaveTextContent(
+      'Not offered in 2027 counts in At Camp but in no session: Session 6 2 (2026).'
+    )
+  })
+
+  it("names what leaves a session's goal blank", async () => {
+    show({
+      sessions: [
+        { ...TWO, goal_missing: ['All-Gender Cabin-Session 2 (7th & 8th grades)'] },
+        CABIN,
+        FOUR,
+      ],
+    })
+    expect(await screen.findByTestId('forecast-session-notes')).toHaveTextContent(
+      "Session 2's goal is blank until AG 2 (7-8) has one too."
+    )
+  })
+
+  it("compares a split's parts together on one row, in Today's words", async () => {
+    show({
+      sessions: [
+        {
+          ...FOUR,
+          session_name: 'Session 3 North',
+          compared_enrolled: 44,
+          split_with: ['Session 3 South'],
+        },
+        row({
+          session_cm_id: 9100032,
+          session_name: 'Session 3 South',
+          enrolled: 20,
+          split_with: ['Session 3 North'],
+          two_year_split_with: ['Session 3 North'],
+        }),
+      ],
+      outside_rows: {
+        camp: [
+          {
+            kind: 'repeats',
+            prior_year_count: 3,
+            two_year_prior_count: null,
+            prior_parts: null,
+            two_year_parts: null,
+          },
+        ],
+      },
+      lengths: null,
+    })
+    const table = await sessionTable()
+    expect(table).toHaveTextContent('44 together with Session 3 South')
+    expect(within(table).getAllByText('counted with Session 3 North')).toHaveLength(2)
+    expect(table).toHaveTextContent('Second place, same camper')
+    expect(screen.getByTestId('forecast-session-notes')).toHaveTextContent(
+      'Second place, same camper: a camper who held two linked sessions counts once on their row and twice in At Camp.'
+    )
+  })
+
+  it('exports the cabins and the row outside the sessions, as on screen', async () => {
+    show()
+    await sessionTable()
+    fireEvent.click(screen.getAllByRole('button', { name: /CSV/ })[0]!)
+    const csv = vi.mocked(downloadCsv).mock.calls[0]![0]
+    const names = csv.split('\n').map((l) => l.split(',')[0]!.replaceAll('"', '').trim())
+    expect(names.slice(0, 6)).toEqual([
+      'Session',
+      'Session 2',
+      'incl. AG 2 (7-8)',
+      'Session 4',
+      'Not offered in 2027',
+      'Total',
+    ])
+  })
+})
+
+describe('Forecast by program length', () => {
+  it('names the sessions each year counts, with the two-year prior beside the prior', async () => {
+    show()
+    const table = await lengthTable()
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent?.replace(/[↑↓↕]/g, ''))
+    ).toEqual([
+      'Length',
+      'Sessions counted',
+      'Enrolled',
+      'Prior Yr',
+      'vs same point',
+      '2yr Prior',
+      'Goal',
+      '% Goal',
+      'Beds filled',
+      'Prior Yr beds',
+    ])
+    const two = cells(within(table).getAllByRole('row')[1]!)
+    expect(two[0]).toBe('2 weeks')
+    expect(two[1]).toMatch(
+      /2027\s*Session 2 90.*2026\s*Session 4 50 · Session 2a 40.*2025\s*Session 2b 25/
+    )
+    expect(two.slice(2)).toEqual([
+      '90',
+      '90',
+      '0',
+      '25',
+      '100',
+      '90.0%',
+      '75% of 120',
+      '90% of 100',
+    ])
+  })
+
+  it("a length last year did not run has no gain or loss, and shows its session's own comparison", async () => {
+    show()
+    const half = within(await lengthTable()).getAllByRole('row')[2]!
+    const c = cells(half)
+    expect(c[0]).toBe('2.5 weeks')
+    expect(c[1]).toContain('no 2.5-week program')
+    expect(c[1]).toContain("By session: 30 vs 50 in 2026's Session 4, −20 · it was 50% full")
+    expect(c.slice(2)).toEqual(['30', '---', 'no match', '---', '---', '---', '---', '---'])
+  })
+
+  it('a length only last year ran has no match either', async () => {
+    show()
+    const c = cells(within(await lengthTable()).getAllByRole('row')[3]!)
+    expect(c[1]).toContain('no 3-week program')
+    expect(c.slice(2, 5)).toEqual(['---', '92', 'no match'])
+  })
+
+  it('ends on the same total as the session table, and says how the lines make it', async () => {
+    show()
+    const total = cells(
+      within(await lengthTable())
+        .getAllByRole('row')
+        .at(-1)!
+    )
+    expect(total.slice(0, 6)).toEqual(['At Camp', '', '120', '182', '−62', '105'])
+    const notes = screen.getByTestId('forecast-length-notes')
+    expect(notes).toHaveTextContent(
+      "At Camp: 0, plus 2.5 weeks' 30 with no match, less 3 weeks' 92 that 2027 doesn't run, make −62."
+    )
+    expect(notes).toHaveTextContent('Beds')
+  })
+
+  it('has its own Copy and CSV', async () => {
+    show()
+    await lengthTable()
+    const buttons = screen.getAllByRole('button', { name: /CSV/ })
+    expect(buttons).toHaveLength(2)
+    fireEvent.click(buttons[1]!)
+    const [csv, file] = vi.mocked(downloadCsv).mock.calls[0]!
+    expect(file).toContain('program-length')
+    expect(csv).toContain('Session 4 50; Session 2a 40')
+    expect(csv.trim().split('\n')).toHaveLength(5)
+  })
+
+  it('heads the two tables only when both show', async () => {
+    show()
+    await sessionTable()
+    expect(screen.getByRole('heading', { name: 'By session' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'By program length' })).toBeInTheDocument()
+  })
+
+  it('names At Camp when Quests show too', async () => {
+    const quest = row({
+      session_cm_id: 9100500,
+      session_name: 'Quest 1',
+      session_type: 'quest',
+      enrolled: 4,
+    })
+    show({
+      sessions: [TWO, CABIN, FOUR, quest],
+      section_totals: { camp: TOTAL, quest: { ...TOTAL, enrolled: 4 } },
+    })
+    await sessionTable()
+    expect(screen.queryByRole('heading', { name: 'By session' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'At Camp by program length' })).toBeInTheDocument()
+  })
+
+  it("says nothing of earlier years when the season's dates can't be used (MG-8)", async () => {
+    show({ prior_basis: 'unavailable' })
+    const table = await lengthTable()
+    expect(table).not.toHaveTextContent('2026')
+    expect(table).not.toHaveTextContent('Prior')
+    expect(await sessionTable()).not.toHaveTextContent('Not offered')
+    expect(screen.queryByTestId('forecast-session-notes')).not.toHaveTextContent('2026')
+  })
+
+  it('waits a day on the priority date, as the session table does', async () => {
+    show({ day_offset: 0, prior_day_offset: 1 })
+    expect(cells(within(await lengthTable()).getAllByRole('row')[1]!)[4]).toBe('updates tomorrow')
+  })
+
+  it("a past week says the beds are today's plan", async () => {
+    show({ day_offset: 13, week_number: 2 })
+    await lengthTable()
+    expect(screen.getByTestId('forecast-length-notes')).toHaveTextContent(
+      'the plan as it stands now'
+    )
+  })
+})
+
+describe('Forecast with a length picked', () => {
+  const PICKED: Partial<ForecastResponse> = {
+    sessions: [
+      {
+        ...TWO,
+        prior_year_count: null,
+        participants_vs_prior_year: null,
+        two_year_prior_count: null,
+        prior_parts: null,
+        two_year_parts: null,
+      },
+    ],
+    section_totals: {
+      camp: {
+        ...TOTAL,
+        enrolled: 90,
+        prior_year_count: 90,
+        participants_vs_prior_year: 0,
+        two_year_prior_count: null,
+      },
+    },
+    outside_rows: {},
+    lengths: null,
+    picked_length: {
+      prior: {
+        prior: 90,
+        counted: [
+          { name: 'Session 4', prior: 50, folded: false },
+          { name: 'Session 2a', prior: 40, folded: false },
+        ],
+        missing_year: null,
+      },
+      two_year: { prior: null, counted: [], missing_year: 2025 },
+    },
+  }
+
+  beforeEach(() => {
+    mockSession.mockReturnValue({
+      selectedSessionCmId: null,
+      selectedDuration: '2-week',
+      sessionTypesParam: 'main,embedded,ag,scit,tli',
+      durationParam: '2-week',
+      sessions: [],
+    })
+  })
+
+  it('asks for camp sessions only, as Today does', async () => {
+    show(PICKED)
+    await sessionTable()
+    await waitFor(() => expect(mockFetch).toHaveBeenCalled())
+    const url = String(mockFetch.mock.calls[0]![0])
+    expect(decodeURIComponent(url)).toContain('session_types=main,embedded,ag&')
+    expect(url).toContain('duration=2-week')
+  })
+
+  it('leaves the rows blank, totals even one session, and names what the total counts', async () => {
+    show(PICKED)
+    const rows = within(await sessionTable()).getAllByRole('row')
+    expect(cells(rows[1]!).slice(7, 10)).toEqual(['', '', ''])
+    expect(cells(rows.at(-1)!).slice(7, 10)).toEqual(['90', '0', '---'])
+    const line = screen.getByTestId('forecast-session-notes')
+    expect(line).toHaveTextContent('2026 counted: Session 4 50 · Session 2a 40')
+    expect(line).toHaveTextContent('No 2-week program in 2025')
+    expect(screen.getAllByRole('table')).toHaveLength(1)
+  })
+})

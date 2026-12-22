@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { SessionForecast, ForecastResponse, WeekOption } from '../../../types/forecast'
+import { sectionTotals } from '../../../test/forecastTotals'
 
 // Mock fetch for API call
 const mockFetch = vi.fn()
@@ -102,7 +103,7 @@ function mockResponse(
     week_number: null,
     day_offset: null,
     prior_basis: 'final',
-    section_priors: {},
+    section_totals: sectionTotals(sessions),
     ...extra,
   }
 }
@@ -314,8 +315,7 @@ describe('ForecastPage', () => {
     }
   })
 
-  it('shows section total when single session selected with AG child', async () => {
-    // User selected Session 2; backend returns main + AG child → 2 rows → show total
+  it('a picked session with an all-gender cabin needs no total: its own row counts the cabin', async () => {
     mockUseMetricsSession.mockReturnValue({
       ...defaultMetricsSession(),
       selectedSessionCmId: 1002,
@@ -325,12 +325,13 @@ describe('ForecastPage', () => {
       session_cm_id: 1002,
       session_name: 'Session 2',
       session_type: 'main',
-      enrolled: 80,
+      enrolled: 95,
     })
     const agSession = session({
       session_cm_id: 2002,
       session_name: 'AG Session 2',
       session_type: 'ag',
+      parent_cm_id: 1002,
       enrolled: 15,
     })
     setupMockFetch(mockResponse([mainSession, agSession], { enrolled: 95 }))
@@ -340,12 +341,10 @@ describe('ForecastPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Session 2')).toBeInTheDocument()
       // sessionName("AG Session 2", undefined, 'short') → "AG 2"
-      expect(screen.getByText('AG 2')).toBeInTheDocument()
+      expect(screen.getByText('incl. AG 2')).toBeInTheDocument()
     })
 
-    // 2 rows (main + AG) → section total should be present in tfoot
-    const tfoot = document.querySelector('tfoot')
-    expect(tfoot).not.toBeNull()
+    expect(document.querySelector('tfoot')).toBeNull()
   })
 
   // ---------- grand total ----------
@@ -742,25 +741,30 @@ describe('ForecastPage like-with-like (#3209 rows 23, 24, 26)', () => {
     expect(screen.queryByText(/No comparison/)).not.toBeInTheDocument()
   })
 
-  it('uses the section prior for the section total row', async () => {
+  it("shows the server's section total, which counts last year's whole scope", async () => {
+    const ROWS = [
+      session({
+        session_cm_id: 1,
+        session_name: 'Session 2',
+        enrolled: 50,
+        prior_year_count: 1,
+      }),
+      session({
+        session_cm_id: 2,
+        session_name: 'Session 3',
+        enrolled: 30,
+        prior_year_count: 1,
+      }),
+    ]
     setupMockFetch(
       mockResponse(
-        [
-          session({
-            session_cm_id: 1,
-            session_name: 'Session 2',
-            enrolled: 50,
-            prior_year_count: 1,
-          }),
-          session({
-            session_cm_id: 2,
-            session_name: 'Session 3',
-            enrolled: 30,
-            prior_year_count: 1,
-          }),
-        ],
+        ROWS,
         {},
-        { section_priors: { camp: { prior_year_count: 777, two_year_prior_count: 555 } } }
+        {
+          section_totals: sectionTotals(ROWS, {
+            camp: { prior_year_count: 777, two_year_prior_count: 555 },
+          }),
+        }
       )
     )
     renderWithProviders(<ForecastPage />)

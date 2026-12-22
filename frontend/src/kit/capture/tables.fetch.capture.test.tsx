@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 
 import type { ForecastResponse, SessionForecast, WeekOption } from '../../types/forecast'
+import { sectionTotals } from '../../test/forecastTotals'
 import { expectFixture } from './fixture'
 import { tablesOf } from './tablesOf'
 import { CAPTURE_WAIT } from './wait'
@@ -190,23 +191,24 @@ afterEach(() => {
 
 describe('Analytics pages (fetch)', () => {
   it('forecast-page', async () => {
+    const sessions = [
+      forecastSession(),
+      forecastSession({
+        session_cm_id: 1002,
+        session_name: 'Session 2',
+        revenue_delta: 25000,
+        participants_vs_budget: 4,
+      }),
+      forecastSession({
+        session_cm_id: 2001,
+        session_name: 'Teen Quests',
+        session_type: 'quest',
+        price: null,
+      }),
+    ]
     const response: ForecastResponse = {
       year: 2026,
-      sessions: [
-        forecastSession(),
-        forecastSession({
-          session_cm_id: 1002,
-          session_name: 'Session 2',
-          revenue_delta: 25000,
-          participants_vs_budget: 4,
-        }),
-        forecastSession({
-          session_cm_id: 2001,
-          session_name: 'Teen Quests',
-          session_type: 'quest',
-          price: null,
-        }),
-      ],
+      sessions,
       grand_total: forecastSession({
         session_cm_id: 0,
         session_name: 'Grand Total',
@@ -216,7 +218,7 @@ describe('Analytics pages (fetch)', () => {
       week_number: null,
       day_offset: null,
       prior_basis: 'final',
-      section_priors: {},
+      section_totals: sectionTotals(sessions),
     }
     mockFetch.mockResolvedValue({ ok: true, json: async () => response })
     const { container } = renderWithProviders(<ForecastPage />)
