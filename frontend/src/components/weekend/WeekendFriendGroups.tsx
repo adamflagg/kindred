@@ -126,7 +126,7 @@ export interface WeekendFriendGroupsProps {
    * state of an adult weekend (person grain, nothing to group -- ever), and
    * it is ALSO the ordinary, temporary state of a family weekend nobody has
    * registered for yet. Without this the empty state told every zero-household
-   * weekend "this weekend enrols individual guests rather than households",
+   * weekend "this weekend enrolls individual guests rather than households",
    * which is simply false for the second case.
    */
   sessionType: string
@@ -691,13 +691,13 @@ export function WeekendFriendGroups({
                 <StateLine tone="mutedSm">
                   {sessionType === 'adult' ? (
                     <>
-                      Friend groups are authored at household grain, and this weekend enrols
+                      Friend groups are authored at household grain, and this weekend enrolls
                       individual guests rather than households. There is nothing here to group.
                     </>
                   ) : (
                     <>
                       No households are registered for this weekend yet. Friend groups can be made
-                      once families enrol.
+                      once families enroll.
                     </>
                   )}
                 </StateLine>

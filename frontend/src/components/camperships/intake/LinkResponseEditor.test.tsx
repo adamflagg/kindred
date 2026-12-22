@@ -3,10 +3,10 @@
  * candidates first with their evidence, a search for someone else, what linking does, and Link Response.
  * Fictional data (adultFormFixtures).
  */
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LinkCandidatesOut } from './intakeTypes'
 import { ADULT_SESSIONS, CASEY, DANA, DANA_LINK, FC4A, LIN, RILEY } from './adultFormFixtures'
@@ -182,6 +182,108 @@ describe('Link…', () => {
     expect(onLink).not.toHaveBeenCalled()
     expect(await screen.findByText('Dana Ochoa')).toBeInTheDocument()
     expect(rowOf(1000201)).toHaveTextContent('✗ name')
+  })
+
+  describe('searching as you type', () => {
+    const DANA_OCHOA = {
+      person_cm_id: 1000201,
+      household_cm_id: 1000020,
+      camper_name: 'Dana Ochoa',
+      signals: [],
+    }
+    const type = (value: string) =>
+      fireEvent.change(screen.getByLabelText('Someone else'), { target: { value } })
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('searches once, for the last words, when typing stops', async () => {
+      const search = vi.fn(() => Promise.resolve([DANA_OCHOA]))
+      renderEditor({ search })
+      type('Oc')
+      await pass(300)
+      type('Ochoa ')
+      expect(screen.getByText('Searching…')).toBeInTheDocument()
+      await pass(300)
+      expect(search).not.toHaveBeenCalled()
+      await pass(100)
+      expect(search.mock.calls).toEqual([['Ochoa']])
+      expect(screen.getByText('Dana Ochoa')).toBeInTheDocument()
+      expect(screen.queryByText('Searching…')).toBeNull()
+    })
+
+    it('waits for a second character', async () => {
+      const { search } = renderEditor()
+      type('O')
+      await pass(1000)
+      expect(search).not.toHaveBeenCalled()
+      expect(screen.queryByText('Searching…')).toBeNull()
+    })
+
+    it('Enter searches at once and only once, and never links', async () => {
+      const { search, onLink } = renderEditor()
+      type('Ochoa')
+      const box = screen.getByLabelText('Someone else')
+      // The browser submits a form on Enter unless the key is stopped.
+      expect(fireEvent.keyDown(box, { key: 'Enter' })).toBe(false)
+      expect(search).toHaveBeenCalledTimes(1)
+      await pass(1000)
+      expect(search).toHaveBeenCalledTimes(1)
+      type('')
+      expect(fireEvent.keyDown(box, { key: 'Enter' })).toBe(false)
+      expect(onLink).not.toHaveBeenCalled()
+    })
+
+    it('says no one was found only once the current words are answered, and drops older answers', async () => {
+      const land: Array<(people: Array<typeof DANA_OCHOA>) => void> = []
+      const search = vi.fn(
+        () => new Promise<Array<typeof DANA_OCHOA>>((resolve) => land.push(resolve))
+      )
+      renderEditor({ search })
+      type('Ochoa')
+      await pass(400)
+      type('Ochoazz')
+      await pass(400)
+      expect(search).toHaveBeenCalledTimes(2)
+      land[0]!([DANA_OCHOA])
+      await pass(0)
+      expect(screen.queryByText('Dana Ochoa')).toBeNull()
+      expect(screen.getByText('Searching…')).toBeInTheDocument()
+      expect(screen.queryByText(/No one with a 2027 registration/)).toBeNull()
+      land[1]!([])
+      await pass(0)
+      expect(
+        screen.getByText('No one with a 2027 registration matches “Ochoazz”')
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Searching…')).toBeNull()
+    })
+
+    it('clearing the box clears what it found, and what was still being looked for', async () => {
+      const search = vi.fn(() => Promise.resolve([DANA_OCHOA]))
+      renderEditor({ search })
+      type('Ochoa')
+      await pass(400)
+      expect(screen.getByText('Dana Ochoa')).toBeInTheDocument()
+      type('')
+      expect(screen.queryByText('Dana Ochoa')).toBeNull()
+      type('Och')
+      type('')
+      await pass(1000)
+      expect(search).toHaveBeenCalledTimes(1)
+      expect(screen.queryByText('Searching…')).toBeNull()
+    })
+
+    it('stops when the editor closes', async () => {
+      const { search } = renderEditor()
+      type('Ochoa')
+      cleanup()
+      await pass(1000)
+      expect(search).not.toHaveBeenCalled()
+    })
   })
 
   it('ticks what a found person matches, and shows no birthdate or email of theirs', async () => {

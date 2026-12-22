@@ -1,5 +1,5 @@
 import { Radio } from '../../../kit/Checkbox'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { DataTable, type DataColumn } from '../../../kit/DataTable'
 import {
@@ -33,6 +33,9 @@ import type {
 import { tinyName, wordsOr, type SessionIndex } from './intakeModel'
 
 const KEYS = 'Enter saves · Esc cancels'
+/** A search starts by itself this long after typing stops, from this many characters. Enter never waits. */
+const SEARCH_PAUSE_MS = 400
+const SEARCH_MIN = 2
 const MUTED = 'text-muted-foreground'
 
 function Clue({ hit, children }: { hit: boolean; children: string }) {
@@ -87,6 +90,15 @@ export function LinkResponseEditor({
   const [query, setQuery] = useState('')
   /** Bumped by each search and each change of the words, so an answer to older words is dropped. */
   const latest = useRef(0)
+  /** The words in the box are waiting to be searched, or being searched. */
+  const [searching, setSearching] = useState(false)
+  const pause = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(
+    () => () => {
+      if (pause.current !== null) clearTimeout(pause.current)
+    },
+    []
+  )
   const offered = useMemo(() => link.candidates ?? [], [link.candidates])
   // A tie between the people offered picks no one, so staff choose (owner, 12-06); one clear best is picked. Derived
   // from the current list, so a refreshed list that now ties drops it. Staff's own pick outranks it and survives one.
@@ -121,9 +133,11 @@ export function LinkResponseEditor({
       setSaving(false)
     }
   }
-  const find = async () => {
-    const q = query.trim()
+  const find = async (words: string) => {
+    if (pause.current !== null) clearTimeout(pause.current)
+    const q = words.trim()
     if (q === '') return
+    setSearching(true)
     setError(null)
     setNobody(null)
     const mine = ++latest.current
@@ -135,7 +149,19 @@ export function LinkResponseEditor({
     } catch (caught) {
       if (mine !== latest.current) return
       setError(caught instanceof Error ? caught.message : "Couldn't search the registrations")
+    } finally {
+      if (mine === latest.current) setSearching(false)
     }
+  }
+  const type = (words: string) => {
+    setQuery(words)
+    setNobody(null)
+    latest.current += 1
+    if (pause.current !== null) clearTimeout(pause.current)
+    const enough = words.trim().length >= SEARCH_MIN
+    setSearching(enough)
+    if (enough) pause.current = setTimeout(() => void find(words), SEARCH_PAUSE_MS)
+    else setFound([])
   }
 
   const columns = useMemo(
@@ -314,19 +340,16 @@ export function LinkResponseEditor({
             className={`${KIT_FIELD} min-w-0 flex-1`}
             placeholder={`Search ${String(year)} registrations: a name, birthdate or CampMinder id`}
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value)
-              setNobody(null)
-              latest.current += 1
-            }}
+            onChange={(event) => type(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault()
-                void find()
+                void find(query)
               }
             }}
           />
         </div>
+        {searching && <p className={`${KIT_POPEN_META} mt-1`}>Searching…</p>}
         {nobody !== null && (
           <p className={`${KIT_AMBER_NOTE} mt-1`}>
             {`No one with a ${String(year)} registration matches “${nobody}”`}

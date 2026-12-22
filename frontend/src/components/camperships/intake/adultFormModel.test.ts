@@ -357,18 +357,18 @@ describe("responseNoRequestLine (the opened row's second line, for a response no
 describe('the K4 status slot: Last read from Google, beside Pull Now', () => {
   it('reads the last read in camp time, the title saying it reads hourly', () => {
     expect(lastReadWords(LAST_READ)).toEqual({
-      text: 'Last read from Google: 14:20',
+      text: 'Last read from Google: 2:20 PM',
       title:
-        'Adult aid form last read from Google Nov 12, 14:20. The dashboard reads it every hour.',
+        'Adult aid form last read from Google Nov 12, 2:20 PM. The dashboard reads it every hour.',
       tone: 'muted',
     })
   })
 
-  it('turns amber when the read was refused', () => {
+  it('turns amber when Google sent an incomplete list', () => {
     expect(lastReadWords(REFUSED)).toEqual({
-      text: '⚠ Read refused 14:20',
+      text: '⚠ Incomplete list from Google',
       title:
-        'The 14:20 read from Google was refused: it returned 0 of 12 responses, so nothing was removed.',
+        'Google sent back none of the 12 aid forms at 2:20 PM, so nothing was removed from this list. The dashboard tries again every hour. To try now, press Pull Now.',
       tone: 'warn',
     })
   })
@@ -385,14 +385,14 @@ describe('the K4 status slot: Last read from Google, beside Pull Now', () => {
 })
 
 describe('refusedBand (the warn row on the grid, in every segment)', () => {
-  it('says what was refused and why nothing was removed, then what happens next', () => {
+  it('says what Google sent back and that nothing was removed, then what happens next', () => {
     expect(refusedBand(REFUSED)).toEqual({
-      lead: '⚠ The 14:20 read was refused: Google returned 0 of 12 responses, so nothing was removed.',
-      meta: 'The hourly read tries again; Pull Now tries now.',
+      lead: '⚠ Google sent back none of the 12 aid forms at 2:20 PM, so nothing was removed from this list.',
+      meta: 'The dashboard tries again every hour. To try now, press Pull Now.',
     })
   })
 
-  it('falls back to the status words when the counts are not sent, and draws nothing for a good read', () => {
+  it('leaves the counts out when they are not sent or would not read as fewer, and draws nothing for a good read', () => {
     expect(
       refusedBand({
         last_pulled_at: '2026-11-12T22:20:00Z',
@@ -401,7 +401,14 @@ describe('refusedBand (the warn row on the grid, in every segment)', () => {
         expected: null,
         last_pull_status: 'refused: 4 of 6 responses missing',
       })?.lead
-    ).toBe('⚠ The 14:20 read was refused (4 of 6 responses missing), so nothing was removed.')
+    ).toBe('⚠ Google sent back an incomplete list at 2:20 PM, so nothing was removed.')
+    expect(refusedBand({ ...REFUSED, returned: 9, expected: 12 })?.lead).toBe(
+      '⚠ Google sent back only 9 of 12 aid forms at 2:20 PM, so nothing was removed from this list.'
+    )
+    // Enough new forms can make up the number while others are still missing.
+    expect(refusedBand({ ...REFUSED, returned: 14, expected: 12 })?.lead).toBe(
+      '⚠ Google sent back an incomplete list at 2:20 PM, so nothing was removed.'
+    )
     expect(refusedBand(LAST_READ)).toBeNull()
     expect(refusedBand(null)).toBeNull()
   })
@@ -557,7 +564,7 @@ describe('the words after Link Response', () => {
       "✓ Linked “Dana Okafor”'s response: its request is made from its own figures"
     )
     expect(linkedWords(DANA, [])).toBe(
-      "✓ Linked “Dana Okafor”'s response: its request is made once they enrol"
+      "✓ Linked “Dana Okafor”'s response: its request is made once they enroll"
     )
     expect(linkedWords(DANA, [FC4, FC6])).toBe(
       "✓ Linked “Dana Okafor”'s response: its request is made, and needs its session settled"
@@ -568,21 +575,24 @@ describe('the words after Link Response', () => {
 describe('a read from Google that failed', () => {
   it('a form with a question changed says so, since trying again never mends it', () => {
     expect(refusedBand({ ...FAILED, form_changed: true })).toEqual({
-      lead: '⚠ The 14:20 read was stopped: a question the dashboard needs is missing from the Google form, or is on it twice. Nothing was changed.',
-      meta: 'Fix the question on the form, then Pull Now.',
+      lead: "⚠ Couldn't get new aid forms at 2:20 PM: a question the dashboard needs is missing from the Google form, or is on it twice. Nothing was changed.",
+      meta: 'Fix the question on the form, then press Pull Now.',
     })
+    expect(lastReadWords({ ...FAILED, form_changed: true })?.title).toBe(
+      "Couldn't get new aid forms at 2:20 PM: a question the dashboard needs is missing from the Google form, or is on it twice. Nothing was changed. Fix the question on the form, then press Pull Now."
+    )
   })
 
-  it('says the last try failed, in the refused read’s style', () => {
+  it('says the last try did not work, and which list this is', () => {
     expect(lastReadWords(FAILED)).toEqual({
-      text: '⚠ Read failed 14:20',
+      text: "⚠ Couldn't get new forms",
       title:
-        'The 14:20 read from Google failed, so nothing was changed. This list is as of an earlier read.',
+        "Couldn't get new aid forms from Google at 2:20 PM. This is the list from the last time it worked. The dashboard tries again every hour. To try now, press Pull Now.",
       tone: 'warn',
     })
     expect(refusedBand(FAILED)).toEqual({
-      lead: '⚠ The 14:20 read from Google failed, so nothing was changed. This list is as of an earlier read.',
-      meta: 'The hourly read tries again; Pull Now tries now.',
+      lead: "⚠ Couldn't get new aid forms from Google at 2:20 PM. This is the list from the last time it worked.",
+      meta: 'The dashboard tries again every hour. To try now, press Pull Now.',
     })
   })
 })
@@ -591,12 +601,12 @@ describe('Link…', () => {
   const at = (ids: number[], over: object = {}) =>
     linkEffects(DANA, { ...DANA_LINK.candidates![0]!, request_session_cm_ids: ids, ...over }, names)
 
-  it('someone not enrolled: no request until they enrol', () => {
+  it('someone not enrolled: no request until they enroll', () => {
     const effects = at([], { registration_status: 'waitlisted' })
     expect(effects[0]).toEqual({
       sym: 'ok',
       lead: 'Links the response to Dana Okafor',
-      then: '→ no request yet: they are enrolled for no weekend of this kind. It is made once they enrol',
+      then: '→ no request yet: they are enrolled for no weekend of this kind. It is made once they enroll',
     })
     expect(effects.some((e) => (e.rest ?? '').includes('follows the registration'))).toBe(false)
   })

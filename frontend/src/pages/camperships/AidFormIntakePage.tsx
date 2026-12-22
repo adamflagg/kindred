@@ -593,7 +593,9 @@ function IntakeBody({ data, view }: { data: FormIntakeResponse; view: AidView })
               .catch((caught: unknown) =>
                 setStatus(
                   warn(
-                    caught instanceof Error ? caught.message : "Couldn't start the read from Google"
+                    caught instanceof Error
+                      ? caught.message
+                      : "Couldn't start getting new forms from Google"
                   )
                 )
               )

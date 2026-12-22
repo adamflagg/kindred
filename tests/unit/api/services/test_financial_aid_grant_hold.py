@@ -109,7 +109,7 @@ def _holds(
 
 def test_the_hold_clears_only_by_attaching_the_grant_never_by_a_release() -> None:
     assert UNRELEASABLE[GRANT_NOT_ATTACHED] == (
-        "place the grant on a camper, an adult, or the family (a Family Camp enrolment), and it clears"
+        "place the grant on a camper, an adult, or the family (a Family Camp enrollment), and it clears"
     )
     assert GRANT_NOT_ATTACHED == "grant_not_attached"
     assert GRANT_HOLD_FIRST_SEASON == 2027

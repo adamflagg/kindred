@@ -43,12 +43,16 @@ export interface Seg {
 
 const who = (actor: string | undefined) => INTAKE_WORDS.who(actor ?? '')
 const day = (iso: string | undefined) => (iso ? campDayOf(iso) : '')
-/** "14:20": a stored time's clock on camp time. */
-const clock = (iso: string) => formatCampDateTime(iso).split(' ')[2] ?? ''
-/** "Nov 12, 14:20". */
+/** "2:20 PM": a stored time's clock on camp time. */
+const clock = (iso: string) => {
+  const [hour = '', minute = ''] = (formatCampDateTime(iso).split(' ')[2] ?? '').split(':')
+  const h = Number(hour)
+  return `${String(h % 12 === 0 ? 12 : h % 12)}:${minute} ${h < 12 ? 'AM' : 'PM'}`
+}
+/** "Nov 12, 2:20 PM". */
 const dayClock = (iso: string) => {
-  const [month, d, time] = formatCampDateTime(iso).split(' ')
-  return `${month ?? ''} ${d ?? ''}, ${time ?? ''}`
+  const [month, d] = formatCampDateTime(iso).split(' ')
+  return `${month ?? ''} ${d ?? ''}, ${clock(iso)}`
 }
 
 /** "A", "A and B", "A, B and C". */
@@ -558,40 +562,61 @@ export const formChangeToReview = (row: FormIntakeRowOut): BecameOut | undefined
     return change != null && change.reviewed !== true
   })
 
-// ── the K4 status slot and the refused read's warn row ────────────────────────────────────────
+// ── the K4 status slot and the warn row, when the last try did not bring a whole list ─────────
 
-/** "it returned 0 of 12 responses", or the status words when the read did not say how many. */
-function refusedCounts(g: GoogleFormStatusOut): string | null {
-  return g.returned != null && g.expected != null
-    ? `${String(g.returned)} of ${String(g.expected)} responses`
-    : null
+/**
+ * The status slot, the band and its hover say one thing: the band with the time and what to do next, the slot in the
+ * few words that fit the one-row toolbar (its hover and the band just below it carry the time).
+ */
+interface PullTrouble {
+  readonly slot: string
+  readonly lead: string
+  readonly next: string
 }
-const refusedStatus = (g: GoogleFormStatusOut) =>
-  (g.last_pull_status ?? 'refused').replace(/^refused:\s*/, '').split(' · ')[0] ?? ''
+const TRIES_AGAIN = 'The dashboard tries again every hour.'
 
-const FAILED_READ = 'failed, so nothing was changed. This list is as of an earlier read.'
+function incompleteLead(g: GoogleFormStatusOut, at: string): string {
+  const { returned, expected } = g
+  // New forms count toward what came back, so the number can reach the one expected while others are missing.
+  if (returned == null || expected == null || returned >= expected)
+    return `Google sent back an incomplete list at ${at}, so nothing was removed.`
+  const how =
+    returned === 0
+      ? `none of the ${String(expected)}`
+      : `only ${String(returned)} of ${String(expected)}`
+  return `Google sent back ${how} aid forms at ${at}, so nothing was removed from this list.`
+}
+
+function pullTrouble(g: GoogleFormStatusOut): PullTrouble | null {
+  const at = clock(g.last_pulled_at ?? '')
+  if (g.failed === true)
+    return g.form_changed === true
+      ? {
+          slot: "Couldn't get new forms",
+          lead: `Couldn't get new aid forms at ${at}: a question the dashboard needs is missing from the Google form, or is on it twice. Nothing was changed.`,
+          next: 'Fix the question on the form, then press Pull Now.',
+        }
+      : {
+          slot: "Couldn't get new forms",
+          lead: `Couldn't get new aid forms from Google at ${at}. This is the list from the last time it worked.`,
+          next: `${TRIES_AGAIN} To try now, press Pull Now.`,
+        }
+  if (g.refused === true)
+    return {
+      slot: 'Incomplete list from Google',
+      lead: incompleteLead(g, at),
+      next: `${TRIES_AGAIN} To try now, press Pull Now.`,
+    }
+  return null
+}
 
 export function lastReadWords(
   g: GoogleFormStatusOut | null
 ): { text: string; title: string; tone: 'muted' | 'warn' } | null {
   if (!g?.last_pulled_at) return null
-  if (g.failed === true) {
-    const at = clock(g.last_pulled_at)
-    return {
-      text: `⚠ Read failed ${at}`,
-      title: `The ${at} read from Google ${FAILED_READ}`,
-      tone: 'warn',
-    }
-  }
-  if (g.refused === true) {
-    const at = clock(g.last_pulled_at)
-    const counts = refusedCounts(g)
-    return {
-      text: `⚠ Read refused ${at}`,
-      title: `The ${at} read from Google was refused: ${counts === null ? refusedStatus(g) : `it returned ${counts}`}, so nothing was removed.`,
-      tone: 'warn',
-    }
-  }
+  const trouble = pullTrouble(g)
+  if (trouble !== null)
+    return { text: `⚠ ${trouble.slot}`, title: `${trouble.lead} ${trouble.next}`, tone: 'warn' }
   return {
     text: `Last read from Google: ${clock(g.last_pulled_at)}`,
     title: `Adult aid form last read from Google ${dayClock(g.last_pulled_at)}. The dashboard reads it every hour.`,
@@ -600,21 +625,8 @@ export function lastReadWords(
 }
 
 export function refusedBand(g: GoogleFormStatusOut | null): { lead: string; meta: string } | null {
-  if (g?.refused !== true && g?.failed !== true) return null
-  const at = clock(g.last_pulled_at ?? '')
-  const meta = 'The hourly read tries again; Pull Now tries now.'
-  if (g.form_changed === true)
-    return {
-      lead: `⚠ The ${at} read was stopped: a question the dashboard needs is missing from the Google form, or is on it twice. Nothing was changed.`,
-      meta: 'Fix the question on the form, then Pull Now.',
-    }
-  if (g.failed === true) return { lead: `⚠ The ${at} read from Google ${FAILED_READ}`, meta }
-  const counts = refusedCounts(g)
-  const lead =
-    counts === null
-      ? `⚠ The ${at} read was refused (${refusedStatus(g)}), so nothing was removed.`
-      : `⚠ The ${at} read was refused: Google returned ${counts}, so nothing was removed.`
-  return { lead, meta }
+  const trouble = g === null ? null : pullTrouble(g)
+  return trouble === null ? null : { lead: `⚠ ${trouble.lead}`, meta: trouble.next }
 }
 
 /** Pull Now only starts the read (202): the list refreshes when it lands. */
@@ -743,7 +755,7 @@ export function linkEffects(
   const asking = `${r.ask == null ? '' : `, asking ${formatMoney(r.ask)}`}, priced from this form's own figures`
   const makes =
     session === undefined
-      ? 'no request yet: they are enrolled for no weekend of this kind. It is made once they enrol'
+      ? 'no request yet: they are enrolled for no weekend of this kind. It is made once they enroll'
       : sessions.length > 1
         ? `makes the request with its session not settled${asking}`
         : `makes the ${tinyName(session, names)} request${asking}`
@@ -789,7 +801,7 @@ export function linkEffects(
 export function linkedWords(r: FormResponseOut, requestSessions: readonly number[]): string {
   const request =
     requestSessions.length === 0
-      ? 'its request is made once they enrol'
+      ? 'its request is made once they enroll'
       : requestSessions.length === 1
         ? 'its request is made from its own figures'
         : 'its request is made, and needs its session settled'

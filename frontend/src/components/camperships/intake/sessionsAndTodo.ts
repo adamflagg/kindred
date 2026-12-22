@@ -274,7 +274,7 @@ export const REASON_TODO: Readonly<Record<string, string>> = {
   form_choice_unclear:
     "The adult aid form's weekend choice doesn't match one weekend. Find out which weekend they mean, then add the request for it.",
   form_pull_refused:
-    'Shown once, as the band above the list: Google refused the last read, so some responses may be missing. It tries again on its own.',
+    'Shown once, as the band above the list: Google sent back an incomplete list, so some aid forms may be missing here. The dashboard tries again every hour.',
 }
 
 /** "A", "A and B", "A, B and C". */

@@ -316,7 +316,7 @@ export const entries: KitEntry[] = [
     status: 'provisional',
     origin: ['frontend/src/components/CamperDetail.tsx'],
     nearest: ['page-head.record-hero', 'page-head.title-account'],
-    note: 'light card head for a person with no enrolment',
+    note: 'light card head for a person with no enrollment',
     specimen: () => (
       <RecordCardHead
         back={{ to: '/campers', label: '← Back to All Campers' }}
