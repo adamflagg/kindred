@@ -234,6 +234,8 @@ Meaning, against a database's real sessions and the Python resolver:
 uv run python scripts/check_session_lineages.py --db <data.db> --file config/session_lineages.json [--from YEAR]
 ```
 
+Leave out `--file` to check a database's own `session_lineages` rows instead (an empty or missing table exits 2, not 0).
+
 It reports a row that matches no live session, a `lineage_season` that no
 reader looks at, two `member` sessions at one position, and (as information)
 lineages whose length changed and rows whose named key has no prior.
