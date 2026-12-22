@@ -1,7 +1,6 @@
 /**
  * Programs and costs' column flow (spec §5.2 F; programs-costs-v3's packCols / layoutFlows, ported). A group's lines
- * are cut into at most n columns at the lowest height that fits, found by binary search. A label (a sub-section's, or
- * the per-person column head) is kept with its next line, and a column that carries its run on starts with the label
+ * are cut into at most n columns at the lowest height that fits, found by binary search. A label (a sub-section's) is kept with its next line, and a column that carries its run on starts with the label
  * again, marked continued. Pure, so it is tested on heights; `useFlowColumns` measures the DOM.
  */
 export interface FlowCell {
@@ -9,8 +8,8 @@ export interface FlowCell {
   readonly continued: boolean
 }
 
-// An edit row: checkbox, name, group pick and (one line, or per person one line each) ‹old› → $ box.
-export const MIN_COLUMN = { read: 250, edit: 400, editPerPerson: 360 } as const
+// An edit row: Off, name, fee, group pick.
+export const MIN_COLUMN = { read: 250, edit: 400 } as const
 const GAP = 28
 
 export function columnCount(width: number, minColumn: number): number {

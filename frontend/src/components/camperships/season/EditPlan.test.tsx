@@ -119,16 +119,14 @@ describe('Edit Plan… as an editor (design-language §24)', () => {
     expect(within(holder).queryByLabelText('Total')).toBeNull()
   })
 
-  it('lays Total and the pool shares in the two-column field grid, the split words beside them', () => {
+  it('lays Total and the pool shares in the two-column field grid, each pool’s dollars beside its share', () => {
     render(<Harness />)
     const grid = screen.getByTestId('aid-editor-grid')
     expect(within(grid).getByLabelText('Total')).toBeInTheDocument()
     expect(within(grid).getByLabelText('Pool A')).toBeInTheDocument()
     expect(within(grid).getByLabelText('Pool B')).toBeInTheDocument()
-    const form = screen.getByTestId('aid-editor-form')
-    expect(
-      within(form).getByText('sums to 100% · Pool A $900,000 · Pool B $100,000')
-    ).toBeInTheDocument()
+    expect(within(grid).getByTestId('aid-split-pool_a')).toHaveTextContent(/^Pool A%\$900,000$/)
+    expect(within(grid).getByTestId('aid-split-pool_b')).toHaveTextContent(/^Pool B%\$100,000$/)
   })
 
   it('puts the buttons, Esc and the reason on ONE row, Title Case', () => {
@@ -154,10 +152,13 @@ describe('Edit Plan… editor as the final design draws it (rounds-12; §24)', (
     expect(head).toHaveClass('uppercase', 'text-[11px]', 'font-bold', 'text-muted-foreground')
   })
 
-  it('sets the split line as a result: 600, in the ok ink (mock .cf-res)', () => {
+  it('says the shares add up as a result: 600, in the ok ink, and only while they do', async () => {
     render(<Harness />)
-    const line = screen.getByText('sums to 100% · Pool A $900,000 · Pool B $100,000')
-    expect(line).toHaveClass('font-semibold', 'text-forest-800')
+    expect(screen.getByText('✓ adds up to 100%')).toHaveClass('font-semibold', 'text-forest-800')
+    await userEvent.clear(screen.getByLabelText('Pool B'))
+    await userEvent.type(screen.getByLabelText('Pool B'), '9')
+    expect(screen.queryByText('✓ adds up to 100%')).toBeNull()
+    expect(screen.getByTestId('aid-split-pool_b')).toHaveTextContent('$90,000')
   })
 
   it('lays Total and Program split in the two-column grid, label then field', () => {
@@ -175,12 +176,13 @@ describe('Edit Plan… editor as the final design draws it (rounds-12; §24)', (
     expect(within(field).getAllByTestId('aid-split-divider')).toHaveLength(1)
   })
 
-  it('keeps the split line on ONE line: truncated, with its whole words as the title', () => {
+  // The owner's screenshot of Oct 30: the last program's dollars were cut off the card's corner.
+  it('cuts no program’s dollars: the split wraps, and nothing in it is truncated', () => {
     render(<Harness />)
-    const words = 'sums to 100% · Pool A $900,000 · Pool B $100,000'
-    const line = screen.getByText(words)
-    expect(line).toHaveClass('truncate')
-    expect(line).toHaveAttribute('title', words)
+    const field = screen.getByTestId('aid-split-field')
+    expect(field).toHaveClass('flex-wrap')
+    expect(field.querySelector('.truncate')).toBeNull()
+    expect(field.closest('.truncate')).toBeNull()
   })
 
   it('ends the button row with "saving prices nothing until it\'s approved"', () => {
@@ -192,11 +194,11 @@ describe('Edit Plan… editor as the final design draws it (rounds-12; §24)', (
 })
 
 describe('Edit Plan… (spec §5.2 B)', () => {
-  it('shows Total $, Program split with a box per pool, the split words and No change yet', () => {
+  it('shows Total $, Program split with a box per pool, its dollars and No change yet', () => {
     render(<Harness />)
     expect(screen.getByLabelText('Total')).toHaveValue('1000000')
     expect(screen.getByLabelText('Pool A')).toHaveValue('90')
-    expect(screen.getByText('sums to 100% · Pool A $900,000 · Pool B $100,000')).toBeInTheDocument()
+    expect(screen.getByText('$900,000')).toBeInTheDocument()
     expect(screen.getByText('No change yet')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save to Rules Draft' })).toBeDisabled()
   })

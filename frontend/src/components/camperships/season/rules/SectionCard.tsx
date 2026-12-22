@@ -37,6 +37,7 @@ export function SectionCardHead({
   canEdit,
   editOff = null,
   onEdit,
+  aside,
   extra,
   list,
 }: {
@@ -51,6 +52,8 @@ export function SectionCardHead({
    */
   editOff?: string | null
   onEdit: () => void
+  /** Muted words after the pills, on the head's own line (Programs and costs: where the fees are set). */
+  aside?: ReactNode
   extra?: ReactNode
   /**
    * A card that opens this head's list from elsewhere too (the tier grid's cell ⚠) holds it: what it shows (null:
@@ -103,6 +106,7 @@ export function SectionCardHead({
             {words}
           </button>
         )}
+        {aside}
         <span className="ml-auto flex items-baseline gap-2">
           {extra}
           {canEdit && (

@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, Eye, X } from 'lucide-react'
 import { NavMenuCheck, PreviewStrip, PreviewStripButton } from '../kit/AppNav'
+import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { usePermissions } from '../hooks/usePermissions'
 import { useCanViewAs } from '../hooks/useCanViewAs'
 import { useRoles } from '../hooks/useRoles'
@@ -81,19 +82,15 @@ export function ViewAsSwitcher({ open, onOpenChange }: ViewAsSwitcherProps) {
 
   const toggleMenu = () => setIsOpen(!isOpen)
 
+  useOverlayEscape(isOpen, () => setIsOpen(false))
   useEffect(() => {
     if (!isOpen) return
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) setIsOpen(false)
     }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsOpen(false)
-    }
     document.addEventListener('mousedown', handleClickOutside)
-    document.addEventListener('keydown', handleKeyDown)
     return () => {
       document.removeEventListener('mousedown', handleClickOutside)
-      document.removeEventListener('keydown', handleKeyDown)
     }
   }, [isOpen, setIsOpen])
 

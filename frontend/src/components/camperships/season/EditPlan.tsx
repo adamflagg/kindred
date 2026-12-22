@@ -19,12 +19,13 @@ import {
 } from '../../../kit/tokens'
 import { savePrecondition } from './rules/precondition'
 import { useSeasonChrome } from './seasonChrome'
-import { planContent, planIssues, splitWords, type PlanPool, type TypedPlan } from './planModel'
+import { planContent, planIssues, splitFigures, type PlanPool, type TypedPlan } from './planModel'
 import { KIT_FIELD_LOOKS, KIT_FIELD_MARKS } from '../../../kit/fieldLooks'
 
-/** The Program split as ONE joined field (the mock's cf-splitf): each pool's share, a divider between pools. */
-const SPLIT_FIELD =
-  'bg-card border-border focus-within:border-primary/50 inline-flex h-[30px] items-center rounded-lg border pr-1 pl-2.5 text-sm whitespace-nowrap'
+/** The Program split as ONE line: each pool's share and its dollars, a divider between pools. It wraps when the card is
+ *  narrow, so no pool's dollars are ever cut off (owner 2026-12-21). */
+const SPLIT_FIELD = 'flex min-h-[30px] flex-wrap items-center gap-y-1 text-[13px]'
+const POOL = 'inline-flex items-center gap-1 whitespace-nowrap'
 
 const CONFLICT =
   'Someone else changed the rules draft since you opened this section. Nothing was saved; your typing is kept.'
@@ -81,7 +82,7 @@ export function EditPlan({
       ? `Draft v${String(draft.version)} · in effect ${formatMoney(inEffectTotal)}`
       : issue
   )
-  const split = splitWords(typed, pools)
+  const split = splitFigures(typed, keys)
   // Owner 10-08: the first approved budget (or a posted round, 10-06 (b)) locks the TOTAL only; the shares stay editable all season. The server's flag, not
   // the section's state: a shares save lifts the section's lock in the version it writes, and the total stays locked.
   const totalLocked = draft.budget_total_locked === true
@@ -117,17 +118,6 @@ export function EditPlan({
     <EditorForm
       title="Edit Plan · the rules draft's budget section"
       heading="phead"
-      side={
-        <div className="space-y-1">
-          {totalLocked && <p className={KIT_SMALL}>{LOCKED}</p>}
-          {split !== null && (
-            // One line, ellipsised, the whole words as its title (the mock's cf-res).
-            <p className={`${KIT_OK_INK} truncate text-[12.5px] font-semibold`} title={split}>
-              {split}
-            </p>
-          )}
-        </div>
-      }
       actions={
         <EditorActions>
           <button
@@ -170,6 +160,7 @@ export function EditPlan({
                 className="size-3.5 text-stone-500 dark:text-stone-400"
               />
             )}
+            {totalLocked && <span className={KIT_SMALL}>{LOCKED}</span>}
           </span>
         </EditorField>
         <EditorField label={<>Program split{shareNote !== null && <DefRef n={shareNote} />}</>}>
@@ -177,23 +168,35 @@ export function EditPlan({
             {pools.map((pool, i) => (
               <Fragment key={pool.key}>
                 {i > 0 && (
-                  <span data-testid="aid-split-divider" className="bg-border mx-2.5 h-4 w-px" />
+                  <span data-testid="aid-split-divider" className="bg-border mx-3.5 h-4 w-px" />
                 )}
-                <span className={`${KIT_FGRID_LABEL} mr-1`}>{pool.label}</span>
-                <input
-                  aria-label={pool.label}
-                  className={`${KIT_FIELD_LOOKS.splitUnderline} w-[46px]`}
-                  value={typed.shares[pool.key] ?? ''}
-                  onChange={(event) =>
-                    onType({
-                      ...typed,
-                      shares: { ...typed.shares, [pool.key]: event.target.value },
-                    })
-                  }
-                />
-                <span className="text-muted-foreground mr-0.5 ml-px">%</span>
+                <span data-testid={`aid-split-${pool.key}`} className={POOL}>
+                  <span className={KIT_FGRID_LABEL}>{pool.label}</span>
+                  <input
+                    aria-label={pool.label}
+                    className={`${KIT_FIELD_LOOKS.splitUnderline} w-[46px]`}
+                    value={typed.shares[pool.key] ?? ''}
+                    onChange={(event) =>
+                      onType({
+                        ...typed,
+                        shares: { ...typed.shares, [pool.key]: event.target.value },
+                      })
+                    }
+                  />
+                  <span className="text-muted-foreground">%</span>
+                  <b className="min-w-[66px] text-right font-semibold tabular-nums">
+                    {split.amounts[pool.key]}
+                  </b>
+                </span>
               </Fragment>
             ))}
+            {split.whole && (
+              <span
+                className={`${KIT_OK_INK} ml-3.5 text-[12.5px] font-semibold whitespace-nowrap`}
+              >
+                ✓ adds up to 100%
+              </span>
+            )}
           </span>
         </EditorField>
       </EditorGrid>

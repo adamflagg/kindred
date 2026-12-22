@@ -5,27 +5,29 @@
  * for the hooks, one place the tests mock).
  */
 import { ArrowRight } from 'lucide-react'
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
 import type { ApiAidGroup, ApiAidValidationIssue } from '../../../../types/api-types'
-import { KIT_CARD, KIT_LINK, KIT_META, KIT_PILL, KIT_SMALL } from '../../../../kit/tokens'
+import { KIT_CARD, KIT_LINK_SM, KIT_META, KIT_PILL, KIT_SMALL } from '../../../../kit/tokens'
 import { ChangedSince } from './ChangedSince'
 import { SectionCardHead } from './SectionCard'
 import { MIN_COLUMN } from './programsCostsFlow'
-import { ROW, flowItems, useBoxWidth } from './programsCostsLayout'
+import { RULE, flowItems, useBoxWidth } from './programsCostsLayout'
 import {
+  AG_WORDS,
   NOT_OPEN,
-  agWords,
+  cardNames,
   cardView,
   changesSince,
   docOf,
   groupPill,
-  noGroupCount,
-  noGroupPins,
-  priceWords,
+  layoutRows,
+  notOpenNames,
+  type NotOpenName,
   pricePins,
+  rowsOf,
   shareRows,
   type CardGroup,
   type CardRow,
@@ -34,8 +36,8 @@ import {
   withSeasonPrices,
 } from './programsCostsModel'
 import { isNote, type StatusWords } from './rulesModel'
-import { Flow, FormulaLine, PerPersonHead, RowName } from './ProgramsCostsParts'
-import { BUTTON_LOOK } from '../../../../kit/buttonLooks'
+import { Fig, Flow, FormulaLine, NoGroupYet, RowName } from './ProgramsCostsParts'
+import { WeekendTable } from './ProgramsCostsWeekends'
 
 interface Sections {
   programs: unknown
@@ -96,31 +98,6 @@ export function combinedStatus(
 
 // ── Read-only rows ─────────────────────────────────────────────────────────────
 
-function Fig({
-  value,
-  amber,
-  pending,
-  wide,
-}: {
-  value: string | null
-  amber: boolean
-  /** The season's prices are still loading: no figure, and never "No fee yet". */
-  pending: boolean
-  wide?: boolean
-}) {
-  const box = `${wide ? 'min-w-16' : 'min-w-[60px]'} shrink-0 text-right font-medium tabular-nums whitespace-nowrap`
-  if (pending) return <span className={`${box} text-muted-foreground text-xs font-normal`}>…</span>
-  return value === null ? (
-    <span
-      className={`${box} text-xs ${amber ? 'font-semibold text-amber-700 dark:text-amber-300' : 'text-muted-foreground font-normal'}`}
-    >
-      No fee yet
-    </span>
-  ) : (
-    <span className={box}>{priceWords(value)}</span>
-  )
-}
-
 /** ‹old› → ‹new›, the new one bold: a line of Changed since. */
 function OldToNew({ was, now }: { was: string; now: string }) {
   return (
@@ -133,39 +110,23 @@ function OldToNew({ was, now }: { was: string; now: string }) {
 
 function ReadRow({ row, amber, pending }: { row: CardRow; amber: boolean; pending: boolean }) {
   return (
-    <div data-testid={`pc-row-${String(row.session.cmId)}`} className={`${ROW} flex-wrap gap-y-0`}>
+    <div
+      data-testid={`pc-row-${String(row.session.cmId)}`}
+      className={`grid min-h-6 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 ${RULE}`}
+    >
       <RowName row={row} />
-      {row.kind === 'per_person' ? (
-        <>
-          <Fig value={row.standard} amber={amber} pending={pending} wide />
-          <Fig value={row.infant} amber={amber} pending={pending} wide />
-        </>
-      ) : row.kind === 'typed' ? null : (
-        <Fig value={row.tuition} amber={amber} pending={pending} />
-      )}
+      {row.kind !== 'typed' && <Fig value={row.tuition} amber={amber} pending={pending} />}
     </div>
   )
 }
 
-const FOLD = 'mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-muted-foreground'
-const LIST = 'basis-full pl-4 text-[13px] text-foreground'
-
-function Names({ children }: { children: readonly ReactNode[] }) {
-  return (
-    <>
-      {children.map((child, i) => (
-        <Fragment key={i}>
-          {i > 0 && <span className="text-muted-foreground mx-1.5">·</span>}
-          {child}
-        </Fragment>
-      ))}
-    </>
-  )
+/** A name in a list that changed since the version in effect: "newly", "moved here". */
+function Changed({ children }: { children: string }) {
+  return <span className={`${KIT_META} ml-1 text-amber-700 dark:text-amber-300`}>{children}</span>
 }
 
 export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
   const [boxRef, width] = useBoxWidth()
-  const [folds, setFolds] = useState<ReadonlySet<string>>(new Set())
   const [listed, setListed] = useState<readonly ApiAidValidationIssue[] | null>(null)
   const cancelled = p.cancelled ?? NO_SESSIONS
   const prices = p.prices ?? NO_PRICES
@@ -197,24 +158,14 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
     [approvedDoc, doc, p.groups, sessions]
   )
   const pins = useMemo(() => pricePins(p.issues), [p.issues])
-  const noGroup = useMemo(() => noGroupPins(p.issues), [p.issues])
 
-  const toggle = (key: string) =>
-    setFolds((prev) => {
-      const next = new Set(prev)
-      if (!next.delete(key)) next.add(key)
-      return next
-    })
   const counted = p.issues.filter((i) => !isNote(i))
-  // The pills' lists: the group's price warnings, or the sessions in no group.
-  const listFor = (ids: ReadonlySet<number>, match: (issue: ApiAidValidationIssue) => boolean) =>
-    setListed(counted.filter((i) => match(i) && (i.session_cm_ids ?? []).some((id) => ids.has(id))))
+  // The fee pill's list: the group's price warnings.
+  const listFees = (ids: ReadonlySet<number>) =>
+    setListed(counted.filter((i) => [...pricePins([i])].some((id) => ids.has(id))))
 
   const was = new Map(
-    [
-      ...(wasView?.groups.flatMap((g) => [...g.running, ...g.notRunning]) ?? []),
-      ...(wasView?.notOpen ?? []),
-    ].map((r) => [r.session.cmId, r] as const)
+    (wasView === null ? [] : rowsOf(wasView)).map((r) => [r.session.cmId, r] as const)
   )
   // "newly" is the flag's own change (programs-costs-v3: `changed(id, 'nr')`), wherever the row was drawn: a session
   // already not running while Not open to aid isn't newly so after a move into a group.
@@ -235,115 +186,81 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
   const group = (g: CardGroup) => {
     const pill = pricesPending ? null : groupPill(g, pins)
     const partly = pill !== 'No fees yet'
-    const hasPerPerson = g.running.some((r) => r.kind === 'per_person')
+    const isAmber = (r: CardRow) => pins.has(r.session.cmId) && partly
+    const { columns, weekends } = layoutRows(g.running)
     // SCIT shares a row only where nothing the card marks on a row (a price warning) tells them apart
     const shown = shareRows(
-      g.running,
+      columns,
       (a, b) => pins.has(a.session.cmId) === pins.has(b.session.cmId)
     )
-    const items = flowItems(shown, g.subLabels, <PerPersonHead />, (row) => (
-      <ReadRow row={row} amber={pins.has(row.session.cmId) && partly} pending={pricesPending} />
+    const items = flowItems(shown, g.subLabels, (row) => (
+      <ReadRow row={row} amber={isAmber(row)} pending={pricesPending} />
     ))
-    const key = `nr:${g.pool}`
     return (
-      <div
-        key={g.pool}
-        data-testid={`pc-group-${g.pool}`}
-        className="border-border/70 [&+&]:mt-2 [&+&]:border-t [&+&]:pt-1.5"
-      >
+      <div key={g.pool} data-testid={`pc-group-${g.pool}`} className="mt-2.5">
         <div className="text-muted-foreground flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs">
           <b data-testid="pc-group-name" className="text-foreground text-[13px] font-bold">
             {g.label}
           </b>
-          <span>{`· ${String(shown.length)} running`}</span>
+          <span>{`· ${String(shown.length + weekends.length)} running`}</span>
           {pill !== null && (
             <button
               type="button"
               className={`${KIT_PILL.amber} cursor-pointer self-center`}
-              onClick={() =>
-                listFor(
-                  new Set(g.running.map((r) => r.session.cmId)),
-                  (i) => pricePins([i]).size > 0
-                )
-              }
+              onClick={() => listFees(new Set(g.running.map((r) => r.session.cmId)))}
             >
               {pill}
             </button>
           )}
-          {g.agCount > 0 && <span>{`· ${agWords(g.agCount)}`}</span>}
+          {g.notRunning.length > 0 && (
+            <span data-testid="pc-not-running">
+              {`· ${String(g.notRunning.length)} not running: `}
+              {g.notRunning.map((r, i) => (
+                <span key={r.session.cmId} data-testid={`pc-off-${String(r.session.cmId)}`}>
+                  {i > 0 && ', '}
+                  <span title={cardNames(r).full}>{cardNames(r).name}</span>
+                  {wasView !== null && !wasNotRunning.has(r.session.cmId) && (
+                    <Changed>newly</Changed>
+                  )}
+                </span>
+              ))}
+            </span>
+          )}
+          {g.agCount > 0 && <span>{`· ${AG_WORDS}`}</span>}
         </div>
-        {hasPerPerson && <FormulaLine />}
         {items.length > 0 && <Flow items={items} width={width} minColumn={MIN_COLUMN.read} />}
-        {g.notRunning.length > 0 && (
-          <div className={FOLD}>
-            <button type="button" className={BUTTON_LOOK.semibold} onClick={() => toggle(key)}>
-              {`${folds.has(key) ? '▾' : '▸'} Not running (${String(g.notRunning.length)})`}
-            </button>
-            {folds.has(key) && (
-              <span className={LIST}>
-                <Names>
-                  {g.notRunning.map((r) => (
-                    <span key={r.session.cmId} data-testid={`pc-off-${String(r.session.cmId)}`}>
-                      {r.session.name}
-                      {wasView !== null && !wasNotRunning.has(r.session.cmId) && (
-                        <span className={`${KIT_META} ml-1 text-amber-700 dark:text-amber-300`}>
-                          newly
-                        </span>
-                      )}
-                    </span>
-                  ))}
-                </Names>
-              </span>
-            )}
-          </div>
+        {weekends.some((r) => r.kind === 'per_person') && (
+          <FormulaLine adultReg={weekends.some((r) => r.adultRegs.length > 0)} />
+        )}
+        {weekends.length > 0 && (
+          <WeekendTable
+            rows={weekends}
+            amber={isAmber}
+            pins={pins}
+            pending={pricesPending}
+            feesUnknown={p.prices === undefined}
+          />
         )}
       </div>
     )
   }
 
-  const notOpenLine = (rows: readonly CardRow[]) => {
-    const n = noGroupCount({ groups: [], notOpen: rows }, noGroup)
-    return (
-      <div className={FOLD}>
-        <button type="button" className={BUTTON_LOOK.semibold} onClick={() => toggle('na')}>
-          {`${folds.has('na') ? '▾' : '▸'} Not open to aid (${String(rows.length)})`}
-        </button>
-        {n > 0 && (
-          <button
-            type="button"
-            className={`${KIT_PILL.red} cursor-pointer self-center`}
-            onClick={() =>
-              listFor(new Set(rows.map((r) => r.session.cmId)), (i) => noGroupPins([i]).size > 0)
-            }
-          >
-            {`${String(n)} in no group`}
-          </button>
-        )}
-        {folds.has('na') && (
-          <span className={LIST}>
-            <Names>
-              {rows.map((r) => {
-                const old = was.get(r.session.cmId)
-                return (
-                  <span key={r.session.cmId} data-testid={`pc-noopen-${String(r.session.cmId)}`}>
-                    {r.session.name}
-                    {old !== undefined && old.group !== NOT_OPEN && (
-                      <span className={`${KIT_META} ml-1 text-amber-700 dark:text-amber-300`}>
-                        moved here
-                      </span>
-                    )}
-                    {noGroup.has(r.session.cmId) && (
-                      <span className={`${KIT_PILL.red} ml-1.5`}>in no group</span>
-                    )}
-                  </span>
-                )
-              })}
-            </Names>
-          </span>
-        )}
-      </div>
-    )
+  const movedHere = (r: CardRow) => {
+    const old = was.get(r.session.cmId)
+    return old !== undefined && old.group !== NOT_OPEN
   }
+  const notOpenLine = (names: readonly NotOpenName[]) => (
+    <p data-testid="pc-not-open" className={`${KIT_SMALL} mt-1.5`}>
+      <b>{`Not open to aid (${String(names.length)})`}</b>{' '}
+      {names.map((n, i) => (
+        <span key={n.name}>
+          {i > 0 && ' · '}
+          <span title={n.full}>{n.name}</span>
+          {n.rows.some(movedHere) && <Changed>moved here</Changed>}
+        </span>
+      ))}
+    </p>
+  )
 
   return (
     <section id="card-programs_costs" data-card="programs_costs" className={KIT_CARD}>
@@ -355,22 +272,24 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
         canEdit={p.canEdit && p.editor === undefined}
         editOff={p.editOff ?? null}
         onEdit={p.onEdit}
+        aside={
+          <span data-testid="pc-prices-note" className={KIT_SMALL}>
+            {p.pricesError
+              ? `Couldn't load the season's fees: ${p.pricesError}. `
+              : pricesPending
+                ? 'Fees are on their way from the season record… '
+                : ''}
+            Fees are set on{' '}
+            <Link to="/manage/registration" className={KIT_LINK_SM}>
+              Manage › Registration ›
+            </Link>
+          </span>
+        }
         list={{
           shown: listed,
           onChip: () => setListed((prev) => (prev === null ? counted : null)),
         }}
       />
-      <p data-testid="pc-prices-note" className={`${KIT_SMALL} mt-1`}>
-        {p.pricesError
-          ? `Couldn't load the season's fees: ${p.pricesError}. `
-          : pricesPending
-            ? 'Fees are on their way from the season record… '
-            : 'Fees come from the season record, read-only here. '}
-        Set them on{' '}
-        <Link to="/manage/registration" className={KIT_LINK}>
-          Manage › Registration ›
-        </Link>
-      </p>
       {p.editor !== undefined ? (
         p.editor
       ) : (
@@ -397,8 +316,9 @@ export function ProgramsCostsCard(p: ProgramsCostsCardProps) {
             </p>
           ) : (
             <>
+              <NoGroupYet rows={view.unfiled} />
               {view.groups.map(group)}
-              {view.notOpen.length > 0 && <div className="mt-2">{notOpenLine(view.notOpen)}</div>}
+              {view.notOpen.length > 0 && notOpenLine(notOpenNames(view.notOpen))}
             </>
           )}
         </div>

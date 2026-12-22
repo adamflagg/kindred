@@ -9,7 +9,7 @@ import {
   planIssues,
   planOf,
   previewFigures,
-  splitWords,
+  splitFigures,
 } from './planModel'
 
 const RULES_BUDGET = {
@@ -55,8 +55,24 @@ describe('Edit Plan… words (spec §5.2 B)', () => {
   })
 
   it('reads the split in dollars, cents half up, as the server rounds', () => {
-    expect(splitWords(OPENED, POOLS)).toBe('sums to 100% · Pool A $900,000 · Pool B $100,000')
-    expect(splitWords({ ...OPENED, shares: { pool_a: '50', pool_b: '40' } }, POOLS)).toBeNull()
+    expect(splitFigures(OPENED, KEYS)).toEqual({
+      amounts: { pool_a: '$900,000', pool_b: '$100,000' },
+      whole: true,
+    })
+    // Off 100%, each share still says what it comes to; only the check goes.
+    expect(splitFigures({ ...OPENED, shares: { pool_a: '50', pool_b: '40' } }, KEYS)).toEqual({
+      amounts: { pool_a: '$500,000', pool_b: '$400,000' },
+      whole: false,
+    })
+    // A box that is not a share, or a total that is not money, has no dollars to show.
+    expect(splitFigures({ ...OPENED, shares: { pool_a: 'x', pool_b: '40' } }, KEYS)).toEqual({
+      amounts: { pool_a: '—', pool_b: '$400,000' },
+      whole: false,
+    })
+    expect(splitFigures({ ...OPENED, total: '' }, KEYS).amounts).toEqual({
+      pool_a: '—',
+      pool_b: '—',
+    })
     expect(allocationCents(10001, 500000)).toBe(5001) // $100.01 × 50% = $50.005 → $50.01
   })
 
@@ -64,10 +80,10 @@ describe('Edit Plan… words (spec §5.2 B)', () => {
     // 4.2% of $1,111,000 is exactly $46,662.00 (111,100,000 cents × 42,000 units ÷ 1,000,000).
     expect(allocationCents(111_100_000, 42_000)).toBe(4_666_200)
     const golden = { total: '1111000', shares: { pool_a: '4.2', pool_b: '95.8' } }
-    expect(splitWords(golden, POOLS)).toBe('sums to 100% · Pool A $46,662 · Pool B $1,064,338')
+    expect(splitFigures(golden, KEYS).amounts).toEqual({ pool_a: '$46,662', pool_b: '$1,064,338' })
     // 50% of $100.01 is $50.005: half up to $50.01 in each pool, never banker's $50.00.
     const half = { total: '100.01', shares: { pool_a: '50', pool_b: '50' } }
-    expect(splitWords(half, POOLS)).toBe('sums to 100% · Pool A $50.01 · Pool B $50.01')
+    expect(splitFigures(half, KEYS).amounts).toEqual({ pool_a: '$50.01', pool_b: '$50.01' })
   })
 })
 

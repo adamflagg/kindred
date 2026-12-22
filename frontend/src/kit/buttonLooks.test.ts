@@ -342,7 +342,6 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   ['mutedTextXsStatusSlot', 'text-muted-foreground hover:text-foreground cursor-pointer text-xs'],
   ['linkSmPointer', 'text-primary font-medium hover:underline text-xs cursor-pointer'],
   ['pointer', 'cursor-pointer'],
-  ['semibold', 'font-semibold'],
   [
     'kitBtnSmDim',
     'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-[7px] border border-border bg-card px-2 py-px text-xs leading-[1.5] font-semibold text-forest-700 hover:bg-muted dark:text-forest-300 disabled:cursor-not-allowed disabled:opacity-45',

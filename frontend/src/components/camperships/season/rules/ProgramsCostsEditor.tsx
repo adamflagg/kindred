@@ -1,6 +1,7 @@
 /**
- * Programs and costs' editor (spec §5.2 J): every session of the season is a row — Not running, name, Group, and the
- * `$` boxes for the kind its pick lands on. Save sends only the sections the typing changed, each with the fingerprint
+ * Programs and costs' editor (spec §5.2 J): every session of the season is a row (Off, name, fee, Group), a paired
+ * Adult Reg on its weekend's and SCIT's two on one; one nobody has filed is asked about first. Fees are shown, never
+ * typed. Save sends only the sections the typing changed, each with the fingerprint
  * the fresh read holds (Review Focus 8); a section someone else changed since the editor opened is never overwritten.
  */
 import { Checkbox } from '../../../../kit/Checkbox'
@@ -13,59 +14,60 @@ import {
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
 import { useOverlayEscape } from '../../../../hooks/useOverlayEscape'
 import type { ApiAidGroup, ApiAidRulesDraft } from '../../../../types/api-types'
+import { FoldToggle } from '../../../../kit/FoldRow'
 import { Picker } from '../../../../kit/Picker'
 import { EditorActions } from '../../../../kit/EditorLayout'
 import { KIT_AMBER_NOTE, KIT_BTN, KIT_BTN2, KIT_SMALL } from '../../../../kit/tokens'
 import { MIN_COLUMN } from './programsCostsFlow'
 import { ANOTHER_SAVING, useSaveTurn } from './saveTurn'
-import { ROW, flowItems, useBoxWidth } from './programsCostsLayout'
+import { RULE, flowItems, useBoxWidth } from './programsCostsLayout'
 import {
+  AG_WORDS,
   NOT_OPEN,
-  SUBSECTION_LABELS,
-  agWords,
+  UNFILED,
   buildContents,
+  bySessionOrder,
   cardView,
   docOf,
-  withSeasonPrices,
   editKey,
   kindFor,
+  layoutRows,
+  notOpenNames,
   pickTarget,
-  priceWords,
+  rowsOf,
+  shareRows,
+  withSeasonPrices,
   type CardRow,
   type CardSection,
+  type EditField,
   type Edits,
-  type SeasonPrice,
-  bySessionOrder,
   type ProgramShape,
   type ProgramsCostsDoc,
+  type SeasonPrice,
+  type SubSection,
 } from './programsCostsModel'
-import { Flow, FormulaLine, PerPersonHead, RowName } from './ProgramsCostsParts'
+import { Fig, Flow, FormulaLine, NoGroupYet, RowName } from './ProgramsCostsParts'
+import { WeekendTable } from './ProgramsCostsWeekends'
 
 const SECTIONS: readonly CardSection[] = ['programs', 'cost']
-const SUB_ORDER = Object.keys(SUBSECTION_LABELS)
+/** At Camp, then Teen Programs, then Quests: two columns then hold a season's camp rows with no sub-section cut in two. */
+const EDIT_ORDER: readonly SubSection[] = ['summer', 'teen', 'quest', 'other']
 
-/** A group's rows, running and not running alike (a checked row stays where it was), in the read view's order. */
-const inPlace = (rows: readonly CardRow[]): CardRow[] => [
-  ...rows
-    .filter((r) => r.kind !== 'per_person')
-    .sort((a, b) => SUB_ORDER.indexOf(a.sub) - SUB_ORDER.indexOf(b.sub) || bySessionOrder(a, b)),
-  ...rows.filter((r) => r.kind === 'per_person').sort(bySessionOrder),
-]
-
-/** A price as the season record holds it: shown, never typed (#3048). Set on Manage › Registration. */
-function ReadPrice({ testId, value }: { testId?: string; value: string | null }) {
-  return (
-    <span
-      data-testid={testId}
-      className={`min-w-[92px] text-right text-[13px] tabular-nums ${value === null ? 'text-muted-foreground' : ''}`}
-    >
-      {priceWords(value)}
-    </span>
+/** A group's column rows, running and not running alike (a row switched off stays where it was). */
+const inPlace = (rows: readonly CardRow[]): CardRow[] =>
+  [...rows].sort(
+    (a, b) => EDIT_ORDER.indexOf(a.sub) - EDIT_ORDER.indexOf(b.sub) || bySessionOrder(a, b)
   )
-}
 
-/** A per-person price on its own line under the row (owner 10-08): the session's name keeps the row's width. */
-const PRICE_LINE = 'flex items-center justify-end gap-2 pl-5'
+const COLUMNS = 'grid grid-cols-[22px_minmax(0,1fr)_64px_134px] items-center gap-x-3'
+const COLUMN_HEAD = (
+  <div className={`${COLUMNS} ${KIT_SMALL} border-border border-b leading-[22px] font-semibold`}>
+    <span>Off</span>
+    <span>Session</span>
+    <span className="text-right">Fee</span>
+    <span>Group</span>
+  </div>
+)
 
 export function ProgramsCostsEditor({
   draft: current,
@@ -76,8 +78,8 @@ export function ProgramsCostsEditor({
   onDone,
 }: {
   draft: ApiAidRulesDraft
-  /** The season record's prices, shown read-only; a save never writes them. */
-  prices: readonly SeasonPrice[]
+  /** The season record's prices, shown read-only; a save never writes them. Undefined: not read (yet). */
+  prices: readonly SeasonPrice[] | undefined
   groups: readonly ApiAidGroup[]
   sessions: readonly CatalogSession[]
   cancelled: ReadonlySet<number>
@@ -93,21 +95,17 @@ export function ProgramsCostsEditor({
   const [edits, setEdits] = useState<Edits>(new Map())
   const [error, setError] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
+  const [notOpenShown, setNotOpenShown] = useState(false)
 
   // What a save compares against, and what it carries through: the stored document, whose own prices are inert.
   const stored = useMemo(() => docOf(draft.document), [draft])
-  const doc = useMemo(() => withSeasonPrices(stored, prices), [stored, prices])
+  const doc = useMemo(() => withSeasonPrices(stored, prices ?? []), [stored, prices])
   const opened = useMemo(
     () => cardView(doc, groups, sessions, cancelled),
     [doc, groups, sessions, cancelled]
   )
   const openedRows = useMemo(
-    () =>
-      new Map(
-        [...opened.groups.flatMap((g) => [...g.running, ...g.notRunning]), ...opened.notOpen].map(
-          (r) => [r.session.cmId, r] as const
-        )
-      ),
+    () => new Map(rowsOf(opened).map((r) => [r.session.cmId, r] as const)),
     [opened]
   )
   // The card as the group picks leave it: a moved row changes group at once, a checked row stays where it is.
@@ -200,94 +198,134 @@ export function ProgramsCostsEditor({
     }
   }
 
-  const row = (r: CardRow) => {
-    const id = r.session.cmId
-    const original = openedRows.get(id) ?? r
-    const off = (edits.get(editKey(id, 'nr')) ?? String(original.notRunning)) === 'true'
-    const inGroup = r.group !== NOT_OPEN
-    const perPerson = inGroup && r.kind === 'per_person'
-    const kind = kindFor(original, doc)
-    const head = (
-      <>
-        {inGroup && (
-          <Checkbox
-            checked={off}
-            onChange={() => type(editKey(id, 'nr'), String(!off), String(original.notRunning))}
-          />
-        )}
-        <RowName row={r} minimum={false} off={off} />
-        <Picker
-          size="field"
-          label="Group"
-          className="w-[170px] shrink-0"
-          value={r.group}
-          options={[
-            ...groups.map((g) => [g.pool, g.label] as const),
-            [NOT_OPEN, 'Not open to aid'] as const,
-          ].map(([value, label]) => {
-            const reachable = value === r.group || pickTarget(doc, value, kind) !== null
-            return {
-              value,
-              label: reachable ? label : `${label} (no program prices this kind here)`,
-              disabled: !reachable,
-            }
-          })}
-          onChange={(picked) => type(editKey(id, 'g'), picked, original.group)}
-        />
-      </>
-    )
-    if (perPerson) {
-      return (
-        <div
-          data-testid={`pc-row-${String(id)}`}
-          className={`${ROW} flex-col items-stretch gap-0.5 py-0.5`}
-        >
-          <div className="flex items-center gap-1.5">{head}</div>
-          <div data-testid="pc-price-s" className={PRICE_LINE}>
-            <span className={`${KIT_SMALL} mr-auto`}>Fee</span>
-            <ReadPrice value={r.standard} />
-          </div>
-          <div data-testid="pc-price-i" className={PRICE_LINE}>
-            <span className={`${KIT_SMALL} mr-auto`}>Infant fee</span>
-            <ReadPrice value={r.infant} />
-          </div>
-        </div>
-      )
-    }
-    return (
-      <div data-testid={`pc-row-${String(id)}`} className={`${ROW} items-center gap-1.5 py-px`}>
-        {head}
-        {inGroup && r.kind !== 'typed' && <ReadPrice testId="pc-price-t" value={r.tuition} />}
-      </div>
-    )
-  }
-
+  const original = (cmId: number) => openedRows.get(cmId)
   const isOff = (r: CardRow) =>
     (edits.get(editKey(r.session.cmId, 'nr')) ??
-      String(openedRows.get(r.session.cmId)?.notRunning ?? false)) === 'true'
-  const notOpenItems = flowItems(typed.notOpen, false, null, row)
+      String(original(r.session.cmId)?.notRunning ?? false)) === 'true'
+  /** A change to a row is a change to each of its sessions (SCIT shares one). */
+  const typeRow = (r: CardRow, field: EditField, value: string) => {
+    for (const { cmId } of [r.session, ...(r.also ?? [])]) {
+      const was = original(cmId)
+      if (was === undefined) continue
+      type(editKey(cmId, field), value, field === 'g' ? was.group : String(was.notRunning))
+    }
+  }
+  const reachable = (r: CardRow, group: string) =>
+    group === r.group ||
+    group === UNFILED ||
+    pickTarget(doc, group, kindFor(original(r.session.cmId) ?? r, doc)) !== null
+
+  const offBox = (r: CardRow) => (
+    <Checkbox
+      className="mr-auto"
+      checked={isOff(r)}
+      onChange={() => typeRow(r, 'nr', String(!isOff(r)))}
+    />
+  )
+  const groupPicker = (r: CardRow) => (
+    <Picker
+      fill
+      label="Group"
+      value={r.group}
+      placeholder="Choose a group"
+      options={[
+        ...groups.map((g) => [g.pool, g.label] as const),
+        [NOT_OPEN, 'Not open to aid'] as const,
+        // one filed by this edit can go back to being asked about
+        ...(original(r.session.cmId)?.group === UNFILED && r.group !== UNFILED
+          ? [[UNFILED, 'No group yet'] as const]
+          : []),
+      ].map(([value, label]) => {
+        const can = reachable(r, value)
+        return {
+          value,
+          label: can ? label : `${label} (no program prices this kind here)`,
+          disabled: !can,
+        }
+      })}
+      onChange={(picked) => typeRow(r, 'g', picked)}
+    />
+  )
+  const row = (r: CardRow) => (
+    <div
+      data-testid={`pc-row-${String(r.session.cmId)}`}
+      className={`${COLUMNS} ${RULE} min-h-[30px]`}
+    >
+      {offBox(r)}
+      <RowName row={r} minimum={false} off={isOff(r)} />
+      {r.kind === 'typed' ? (
+        <span />
+      ) : (
+        <Fig testId="pc-price-t" value={r.tuition} pending={prices === undefined} off={isOff(r)} />
+      )}
+      {groupPicker(r)}
+    </div>
+  )
+  const notOpenRow = (r: CardRow) => (
+    <div
+      data-testid={`pc-row-${String(r.session.cmId)}`}
+      className={`grid grid-cols-[minmax(0,1fr)_146px] items-center gap-x-3 ${RULE} min-h-[30px]`}
+    >
+      <RowName row={r} minimum={false} />
+      {groupPicker(r)}
+    </div>
+  )
+
+  // The count is the names'. Open, the fold has a row per class time, each with its own Group: say so when that is more.
+  const notOpen = notOpenNames(typed.notOpen)
+  const notOpenCount =
+    notOpenShown && typed.notOpen.length !== notOpen.length
+      ? `${String(notOpen.length)} ${notOpen.length === 1 ? 'name' : 'names'}, ${String(typed.notOpen.length)} rows`
+      : String(notOpen.length)
+  let headed = false // the column names once, atop the first group drawn in columns
 
   return (
     <div className="mt-1.5 space-y-2" data-testid="programs-costs-editor" ref={boxRef}>
+      <NoGroupYet
+        rows={typed.unfiled}
+        controls={(r) => (
+          <>
+            <span className="w-[146px]">{groupPicker(r)}</span>
+            <button
+              type="button"
+              className={KIT_BTN2}
+              disabled={!reachable(r, NOT_OPEN)}
+              title={reachable(r, NOT_OPEN) ? undefined : 'No program is closed to aid this season'}
+              onClick={() => typeRow(r, 'g', NOT_OPEN)}
+            >
+              Not Open to Aid
+            </button>
+          </>
+        )}
+      />
       {typed.groups.map((g) => {
-        const rows = inPlace([...g.running, ...g.notRunning])
-        const perPerson = rows.some((r) => r.kind === 'per_person')
-        const items = flowItems(rows, g.subLabels, <PerPersonHead editing />, row)
+        const { columns, weekends } = layoutRows([...g.running, ...g.notRunning])
+        const inColumns = shareRows(inPlace(columns), (a, b) => isOff(a) === isOff(b))
+        const items = flowItems(inColumns, g.subLabels, row)
+        const head = items.length > 0 && !headed ? COLUMN_HEAD : undefined
+        if (head !== undefined) headed = true
+        const running = [...inColumns, ...weekends].filter((r) => !isOff(r)).length
         return (
           <div key={g.pool} data-testid={`pc-group-${g.pool}`}>
             <div className="text-muted-foreground flex flex-wrap items-baseline gap-x-2 text-xs">
               <b data-testid="pc-group-name" className="text-foreground text-[13px] font-bold">
                 {g.label}
               </b>
-              <span>{`· ${String(rows.filter((r) => !isOff(r)).length)} running`}</span>
-              {g.agCount > 0 && <span>{`· ${agWords(g.agCount)}`}</span>}
+              <span>{`· ${String(running)} running`}</span>
+              {g.agCount > 0 && <span>{`· ${AG_WORDS}`}</span>}
             </div>
-            {perPerson && <FormulaLine />}
             {items.length > 0 && (
-              <Flow
-                items={items}
-                width={width}
-                minColumn={perPerson ? MIN_COLUMN.editPerPerson : MIN_COLUMN.edit}
+              <Flow items={items} width={width} minColumn={MIN_COLUMN.edit} columnHead={head} />
+            )}
+            {weekends.some((r) => r.kind === 'per_person') && (
+              <FormulaLine adultReg={weekends.some((r) => r.adultRegs.length > 0)} />
+            )}
+            {weekends.length > 0 && (
+              <WeekendTable
+                rows={weekends}
+                pending={prices === undefined}
+                feesUnknown={prices === undefined}
+                editing={{ off: isOff, box: offBox, group: groupPicker }}
               />
             )}
           </div>
@@ -295,11 +333,22 @@ export function ProgramsCostsEditor({
       })}
       {typed.notOpen.length > 0 && (
         <div data-testid="pc-group-none">
-          <div className="text-muted-foreground text-xs">
-            <b className="text-foreground text-[13px] font-bold">Not open to aid</b>
-            {` (${String(typed.notOpen.length)})`}
+          <div className="flex min-w-0 items-baseline gap-x-1.5 text-[13px]">
+            <FoldToggle open={notOpenShown} onToggle={() => setNotOpenShown((open) => !open)}>
+              Not open to aid
+            </FoldToggle>
+            <span className={KIT_SMALL}>
+              {`(${notOpenCount}) `}
+              {notOpen.map((n) => n.name).join(' · ')}
+            </span>
           </div>
-          <Flow items={notOpenItems} width={width} minColumn={MIN_COLUMN.edit} />
+          {notOpenShown && (
+            <Flow
+              items={flowItems(typed.notOpen, false, notOpenRow)}
+              width={width}
+              minColumn={MIN_COLUMN.edit}
+            />
+          )}
         </div>
       )}
       <EditorActions>
@@ -319,8 +368,8 @@ export function ProgramsCostsEditor({
         <span
           className={`${KIT_SMALL} shrink-0 font-semibold whitespace-nowrap`}
         >{`Editing Programs and costs in the rules draft (v${String(draft.version)})`}</span>
-        <span className={KIT_SMALL}>Esc cancels</span>
-        <span className={KIT_SMALL}>a checked box: not running this season</span>
+        <span className={`${KIT_SMALL} shrink-0`}>Esc cancels</span>
+        <span className={`${KIT_SMALL} shrink-0`}>Off: not running this season</span>
         {banner !== null && (
           <span className={`${KIT_SMALL} min-w-0 truncate`} title={banner}>
             {banner}

@@ -11,6 +11,7 @@ import {
   KIT_PICKER_OPTIONS,
   KIT_PICKER_CHECK,
 } from './tokens'
+import { useHoldEscape } from './useHoldEscape'
 
 interface PickerBase<V extends string | number> {
   /** The control's name ("Program"): the button reads "Program: All" to a test or a screen reader. */
@@ -79,6 +80,12 @@ function OptionList<V extends string | number>({
   })
 }
 
+/** `useHoldEscape`, where the button's render prop says whether the list is open. */
+function HoldEscape({ open }: { open: boolean }) {
+  useHoldEscape(open)
+  return null
+}
+
 function Face({
   shown,
   title,
@@ -92,8 +99,13 @@ function Face({
 }) {
   return (
     <ListboxButton className={className} title={title} aria-label={`${label}: ${shown}`}>
-      <span className="min-w-0 truncate">{shown}</span>
-      <ChevronDown className="text-muted-foreground h-3.5 w-3.5 flex-none" aria-hidden />
+      {({ open }) => (
+        <>
+          <HoldEscape open={open} />
+          <span className="min-w-0 truncate">{shown}</span>
+          <ChevronDown className="text-muted-foreground h-3.5 w-3.5 flex-none" aria-hidden />
+        </>
+      )}
     </ListboxButton>
   )
 }

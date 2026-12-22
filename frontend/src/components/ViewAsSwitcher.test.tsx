@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, renderHook } from '@testing-library/react'
 import { createElement, useState } from 'react'
 import { AuthContext } from '../contexts/AuthContext'
 import { createMockAuthContext, createMockUser } from '../test/test-helpers'
@@ -27,6 +27,7 @@ vi.mock('../hooks/useRoles', () => ({
   useRoles: () => mockRolesQuery,
 }))
 
+import { useOverlayEscape } from '../hooks/useOverlayEscape'
 import { ViewAsSwitcher } from './ViewAsSwitcher'
 import { useCanViewAs } from '../hooks/useCanViewAs'
 
@@ -90,6 +91,18 @@ describe('ViewAsSwitcher', () => {
     expect(screen.getByTestId('view-as-menu')).toBeTruthy()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByTestId('view-as-menu')).toBeNull()
+  })
+
+  it('Escape in the menu closes it and not the editor open under it (owner 2026-12-21)', () => {
+    const onEscape = vi.fn()
+    renderHook(() => useOverlayEscape(true, onEscape))
+    renderAs({ isAdmin: true })
+    openMenu()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByTestId('view-as-menu')).toBeNull()
+    expect(onEscape).not.toHaveBeenCalled()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onEscape).toHaveBeenCalledOnce()
   })
 
   // Owner ruling 2026-10-01 (supersedes the amber pill in the nav bar): while

@@ -656,7 +656,7 @@ function ChaptersBody({
             <ProgramsCostsEditor
               key={`${String(year)}:programs_costs`}
               draft={draft}
-              prices={seasonFacts.data?.prices ?? []}
+              prices={seasonFacts.data?.prices}
               groups={groups}
               sessions={catalog}
               cancelled={cancelled ?? NO_CANCELLED}

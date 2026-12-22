@@ -9,6 +9,7 @@ import {
 import { ChevronDown } from 'lucide-react'
 
 import { KIT_PICKER, KIT_PICKER_CHECK, KIT_PICKER_OPTION, KIT_PICKER_OPTIONS } from './tokens'
+import { useHoldEscape } from './useHoldEscape'
 
 /**
  * Today's Headless UI Listbox pickers in the global `.listbox-*` dress, as parts. PROVISIONAL
@@ -112,6 +113,12 @@ export function ListPicker<V>({
   )
 }
 
+/** `useHoldEscape`, where the button's render prop says whether the list is open. */
+function HoldEscape({ open }: { open: boolean }) {
+  useHoldEscape(open)
+  return null
+}
+
 export function ListPickerButton({
   face,
   className,
@@ -134,8 +141,13 @@ export function ListPickerButton({
   const words = join(f.words, muted && 'text-muted-foreground') || undefined
   return (
     <ListboxButton className={join(f.button, className)} title={title} aria-label={ariaLabel}>
-      <span className={words}>{children}</span>
-      <ChevronDown className={f.chevron} />
+      {({ open }) => (
+        <>
+          <HoldEscape open={open} />
+          <span className={words}>{children}</span>
+          <ChevronDown className={f.chevron} />
+        </>
+      )}
     </ListboxButton>
   )
 }
