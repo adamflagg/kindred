@@ -1,5 +1,5 @@
-import { useSearchParams, useParams } from 'react-router'
-import { useEffect, useMemo } from 'react'
+import { useLocation, useNavigate, useSearchParams, useParams } from 'react-router'
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   PostCheckContents,
@@ -7,15 +7,18 @@ import {
 } from '../../components/PostValidationResultsModal'
 import { solverService } from '../../services/solver'
 import { useApiWithAuth } from '../../hooks/useApiWithAuth'
-import { useYear } from '../../hooks/useCurrentYear'
+import { useCurrentYear } from '../../hooks/useCurrentYear'
 import { queryKeys } from '../../utils/queryKeys'
 import type { PreCheckCacheValue } from '../../services/solver'
 import { pb } from '../../lib/pocketbase'
-import { findSessionByUrlSegment } from '../../utils/sessionUtils'
+import { SUMMER_ADDRESSES } from '../../utils/sessionForSeason'
+import { useSessionForSeason } from '../../hooks/useSessionForSeason'
+import { noSessionLine } from '../../components/SessionMissing'
 import type { Session } from '../../types/app-types'
 import { RequirePermission } from '../../components/RequirePermission'
 import { Permission } from '../../constants/permissions'
 import { ErrorPanel, StateLine } from '../../kit/States'
+import { KIT_BTN } from '../../kit/tokens'
 
 interface CampSessionsResponse {
   id: string
@@ -44,7 +47,7 @@ interface CampSessionsResponse {
  * the result is cached and shareable.
  *
  * The :sessionId path segment is a friendly URL segment (e.g. "2", "taste-1")
- * resolved via findSessionByUrlSegment. The ?scenario= query param is optional.
+ * resolved via useSessionForSeason. The ?scenario= query param is optional.
  *
  * OD-59 (owner 12-08, A): validating needs bunking.manage on the server, so only a manager gets past the gate, as only
  * a manager sees SessionHeader's Validate Bunking. Anyone else gets the access page, never a validate call and its 403.
@@ -61,11 +64,11 @@ function PostCheckPopoutPage() {
   const { sessionId: sessionIdSegment } = useParams<{ sessionId: string }>()
   const [params] = useSearchParams()
   const scenarioId = params.get('scenario') ?? undefined
-  const year = useYear()
+  const { currentYear: year, setCurrentYear, availableYears } = useCurrentYear()
 
   // Fetch all sessions to resolve the friendly URL segment
   const {
-    data: allSessions = [],
+    data: allSessions,
     isLoading: sessionsLoading,
     isError: sessionsError,
     error: sessionsErrorObj,
@@ -94,10 +97,18 @@ function PostCheckPopoutPage() {
     retry: false,
   })
 
-  const session = useMemo(() => {
-    if (!sessionIdSegment || allSessions.length === 0) return null
-    return findSessionByUrlSegment(allSessions, sessionIdSegment)
-  }, [sessionIdSegment, allSessions])
+  const { session, rewriteTo, missing } = useSessionForSeason({
+    segment: sessionIdSegment,
+    year,
+    sessions: allSessions,
+    book: SUMMER_ADDRESSES,
+  })
+  const navigate = useNavigate()
+  const { search } = useLocation()
+  useEffect(() => {
+    if (rewriteTo === null) return
+    void navigate(`/session/${rewriteTo}/post-check${search}`, { replace: true })
+  }, [rewriteTo, search, navigate])
 
   useEffect(() => {
     document.title = session ? `Post-Check · ${session.name}` : 'Post-Check'
@@ -113,7 +124,7 @@ function PostCheckPopoutPage() {
     )
   }
 
-  if (sessionsLoading) {
+  if (sessionsLoading || (!sessionsError && missing?.status === 'loading')) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <StateLine tone="mutedSm">Loading session…</StateLine>
@@ -122,8 +133,7 @@ function PostCheckPopoutPage() {
   }
 
   // A query failure must surface as an explicit error, not collapse into the
-  // "Session not found" state below (which would be reached because allSessions
-  // defaults to [] on error). frontend/CLAUDE.md: all 4 query states handled.
+  // "Session not found" state below. frontend/CLAUDE.md: all 4 query states handled.
   if (sessionsError) {
     return (
       <ErrorPanel
@@ -133,6 +143,45 @@ function PostCheckPopoutPage() {
           sessionsErrorObj instanceof Error
             ? sessionsErrorObj.message
             : 'An unexpected error occurred.'
+        }
+      />
+    )
+  }
+
+  if (missing?.status === 'failed') {
+    return (
+      <ErrorPanel
+        variant="popout"
+        title="Failed to load sessions"
+        detail={missing.error.message}
+        action={
+          <button type="button" className={`${KIT_BTN} mt-3`} onClick={missing.retry}>
+            Try again
+          </button>
+        }
+      />
+    )
+  }
+
+  // No season picker and no session list here, so the way back is the whole offer.
+  if (missing?.status === 'none') {
+    const { from } = missing
+    return (
+      <ErrorPanel
+        variant="popoutPlain"
+        title={noSessionLine(from, year, 'summer')}
+        action={
+          availableYears.includes(from.year) && (
+            <button
+              type="button"
+              className={`${KIT_BTN} mt-3`}
+              onClick={() => {
+                setCurrentYear(from.year)
+              }}
+            >
+              Back to {from.year}
+            </button>
+          )
         }
       />
     )

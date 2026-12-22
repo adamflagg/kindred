@@ -11,6 +11,8 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import WeekendRosterPage from './WeekendRosterPage'
+import { lineageMap } from '../test/lineageFixtures'
+import { seasonIndex, type SeasonIndexState } from '../utils/sessionForSeason'
 import { stubWindowReportError } from '../test/test-helpers'
 
 const sessionsQuery = { data: undefined as unknown, isLoading: false, error: null as Error | null }
@@ -34,6 +36,11 @@ vi.mock('../hooks/useWeekendRoster', () => ({
 // `printSuspends` holds the sheet in a never-settling load, as a slow chunk would.
 let printSuspends = false
 const NEVER = new Promise<never>(() => {})
+let seasons: SeasonIndexState
+vi.mock('../hooks/useSeasonIndex', () => ({
+  useSeasonIndex: () => ({ index: seasons, error: new Error('no map'), retry: vi.fn() }),
+}))
+
 vi.mock('../components/weekend/PrintableLodgingBoard', () => ({
   PrintableLodgingBoard: () => {
     if (printSuspends) throw NEVER
@@ -53,7 +60,11 @@ vi.mock('../hooks/useWeekendFriendGroups', () => ({
 }))
 
 vi.mock('../hooks/useCurrentYear', () => ({
-  useCurrentYear: () => ({ currentYear: 2026, setCurrentYear: vi.fn() }),
+  useCurrentYear: () => ({
+    currentYear: 2026,
+    setCurrentYear: vi.fn(),
+    availableYears: [2026, 2025],
+  }),
   useYear: () => 2026,
 }))
 
@@ -313,6 +324,21 @@ function LocationProbe() {
   )
 }
 
+const NO_SEASONS = seasonIndex(lineageMap([]), [])
+/** 2025's weekends beside the two of 2026: one renamed since, one that did not run again. */
+const TWO_SEASONS = seasonIndex(
+  lineageMap([
+    { year: 2025, cm_id: 1000009, key: 'WOMENS' },
+    { year: 2025, cm_id: 1000008, type: 'adult' },
+    { year: 2026, cm_id: 1000001, type: 'family' },
+    { year: 2026, cm_id: 1000002, key: 'WOMENS' },
+  ]),
+  [
+    { year: 2025, cm_id: 1000009, name: 'Autumn Gathering', session_type: 'adult' },
+    { year: 2025, cm_id: 1000008, name: "Men's Weekend: Lake", session_type: 'adult' },
+  ]
+)
+
 function renderPage(ref = '1000001', view = '', search = '') {
   const path = `/weekend/${ref}${view === '' ? '' : `/${view}`}${search}`
   return render(
@@ -332,6 +358,7 @@ function renderHeader(ref = '1000001') {
 }
 
 beforeEach(() => {
+  seasons = NO_SEASONS
   isAdmin = true
   permissions = new Set()
   sessionsQuery.data = { year: 2026, sessions: [FAMILY_CAMP_1, WOMENS] }
@@ -662,6 +689,44 @@ describe('addressing a weekend by slug', () => {
   it('says so once the list has loaded and the slug still names nothing', () => {
     renderPage('zz')
     expect(screen.getByRole('button', { name: /Weekend not found/ })).toBeInTheDocument()
+  })
+})
+
+describe('addressing a weekend from another season', () => {
+  beforeEach(() => {
+    seasons = TWO_SEASONS
+  })
+
+  it.each(['ag', '1000009'])(
+    'opens its lineage in this season from %s, at this season’s address',
+    (ref) => {
+      renderPage(ref, 'map', '?year=2026')
+      expect(screen.getByRole('button', { name: /Women's Weekend/ })).toBeInTheDocument()
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/weekend\/ww\/map$/)
+      expect(screen.getByTestId('search')).toHaveTextContent(/^\?year=2026$/)
+    }
+  )
+
+  it('names a weekend with nothing this season, and keeps the switcher', async () => {
+    renderPage('mw')
+    expect(screen.getByText("Men's Weekend has no 2026 session")).toBeInTheDocument()
+    expect(screen.queryByText('No data available')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Men's Weekend/ }))
+    expect(await screen.findByRole('option', { name: 'Family Camp 1' })).toBeInTheDocument()
+  })
+
+  it('never calls it unknown while the map loads', () => {
+    seasons = 'loading'
+    renderPage('mw')
+    expect(screen.getByRole('button', { name: /Loading weekends/ })).toBeInTheDocument()
+    expect(screen.queryByText(/not found|No data available/)).not.toBeInTheDocument()
+  })
+
+  it('offers Try again when the map failed', () => {
+    seasons = 'failed'
+    renderPage('mw')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.queryByText(/not found/)).not.toBeInTheDocument()
   })
 })
 

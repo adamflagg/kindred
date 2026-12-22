@@ -50,7 +50,6 @@ import {
   indexUnitsByCode,
   partySpots,
   resolvePartyUnit,
-  resolveWeekendRef,
   scenarioForWeekend,
   sortWeekendsByDate,
   weekendRef,
@@ -68,7 +67,10 @@ import { usePermissions } from '../hooks/usePermissions'
 import { useScenario } from '../hooks/useScenario'
 import { useWeekendFriendGroups } from '../hooks/useWeekendFriendGroups'
 import { useWeekendRoster, useWeekendSessions } from '../hooks/useWeekendRoster'
+import { useSessionForSeason } from '../hooks/useSessionForSeason'
+import { SessionMissing } from '../components/SessionMissing'
 import { keepSeason } from '../utils/programUrls'
+import { WEEKEND_ADDRESSES } from '../utils/sessionForSeason'
 import { sessionName } from '../utils/sessionName'
 import { isAdultSessionType } from '../utils/sessionTypePredicates'
 import { isRetired } from '../utils/retired'
@@ -204,9 +206,31 @@ export default function WeekendRosterPage() {
   // A NUMERIC reference resolves without the list; a slug cannot. Reading the
   // number directly keeps the roster fetch off the back of the sessions fetch,
   // which would otherwise be a waterfall on every load.
+  // Once the list is here it decides: an id from another season opens that weekend's
+  // lineage in this one.
   const numericRef = /^\d+$/.test(sessionRef ?? '') ? Number(sessionRef) : null
-  const resolved = resolveWeekendRef(sessions, sessionRef)
-  const selectedCmId = resolved?.session_cm_id ?? numericRef
+  const {
+    session: opened,
+    rewriteTo,
+    missing,
+  } = useSessionForSeason({
+    segment: sessionRef,
+    year: currentYear,
+    sessions: sessionsQuery.data?.sessions?.map((session) => ({
+      cm_id: session.session_cm_id,
+      name: session.name,
+      session_type: session.session_type,
+    })),
+    book: WEEKEND_ADDRESSES,
+  })
+  const selectedCmId = opened?.cm_id ?? (sessionsQuery.data === undefined ? numericRef : null)
+
+  // The season's own address, keeping the tab and the query.
+  useEffect(() => {
+    if (rewriteTo === null) return
+    const tab = viewParam === undefined ? '' : `/${viewParam}`
+    void navigate(`/weekend/${rewriteTo}${tab}${search}`, { replace: true })
+  }, [rewriteTo, viewParam, search, navigate])
 
   // `useSavedScenarios` filters on `currentSessionId`. Left unset, the picker
   // would offer whatever session summer last looked at — the slot is global.
@@ -256,7 +280,10 @@ export default function WeekendRosterPage() {
   // spelled from the two fields so it holds on any query-shaped value; a
   // failed load ends it, so a broken list falls back instead of waiting forever.
   const sessionsPending = sessionsQuery.data === undefined && !sessionsQuery.error
-  const requestsPending = canManageLodging && selectedSession === undefined && sessionsPending
+  // The list is here but the address needs the lineage map, which is still loading.
+  const lineagePending = sessionsQuery.data !== undefined && missing?.status === 'loading'
+  const resolving = sessionsPending || lineagePending
+  const requestsPending = canManageLodging && selectedSession === undefined && resolving
   const view = parseView(viewParam, offeredViews(showRequests || requestsPending))
 
   // Read here for the tab's count as well as inside the tab — one cache entry
@@ -452,9 +479,13 @@ export default function WeekendRosterPage() {
           label={
             selectedSession
               ? sessionName(selectedSession.name, selectedSession.session_type, 'identity')
-              : sessionsPending
+              : resolving
                 ? 'Loading weekends…'
-                : 'Weekend not found'
+                : missing?.status === 'none'
+                  ? sessionName(missing.from.name, missing.from.session_type, 'identity')
+                  : missing?.status === 'failed'
+                    ? 'Weekend not loaded'
+                    : 'Weekend not found'
           }
           value={selectedSession ? weekendRef(selectedSession, sessions) : ''}
           options={switcherSessions.map((session) => ({
@@ -500,88 +531,91 @@ export default function WeekendRosterPage() {
         )}
       </SessionHead>
 
-      <QueryGuard
-        isLoading={rosterQuery.isLoading}
-        error={rosterQuery.error}
-        data={rosterQuery.data}
-        label="weekend roster"
-      >
-        {(roster) => (
-          <>
-            {/* Unified navigation region — tabs + contextual stats, sticky,
+      {missing && (lineagePending || missing.status === 'none' || missing.status === 'failed') ? (
+        <SessionMissing missing={missing} program="weekend" />
+      ) : (
+        <QueryGuard
+          isLoading={rosterQuery.isLoading}
+          error={rosterQuery.error}
+          data={rosterQuery.data}
+          label="weekend roster"
+        >
+          {(roster) => (
+            <>
+              {/* Unified navigation region — tabs + contextual stats, sticky,
                 exactly as the summer session view stacks them. */}
-            <StickyNav printHidden={view === 'housing'}>
-              <nav className={KIT_TABBAR} aria-label="View">
-                <div className={PAGE_TAB_BAR.row} role="tablist">
-                  {TABS.map((tab) => (
-                    <PageTab
-                      key={tab.id}
-                      look="pill-session"
-                      type="button"
-                      role="tab"
-                      id={`weekend-tab-${tab.id}`}
-                      aria-selected={view === tab.id}
-                      aria-controls={`weekend-panel-${tab.id}`}
-                      active={view === tab.id}
-                      icon={tab.icon}
-                      onClick={() => {
-                        // REPLACE, not push. Three tabs and a habit of
-                        // clicking through them would turn Back into a tour
-                        // of the tabs you just left; the weekend is the
-                        // destination, the tab is where you are standing in
-                        // it.
-                        void navigate(
-                          keepSeason(`/weekend/${sessionRef ?? ''}/${tab.id}`, search),
-                          { replace: true }
-                        )
-                      }}
-                    >
-                      {tab.label} ({tab.count})
-                    </PageTab>
-                  ))}
-                  {view === 'housing' && (
-                    // The printed board (OD-52) is the Housing tab's paper copy.
-                    <button
-                      type="button"
-                      data-testid="weekend-print-board"
-                      onClick={() => window.print()}
-                      className={`${BUTTON_LOOK.mutedTextSmWeekendRoster} ml-auto`}
-                    >
-                      <Printer className="h-4 w-4" />
-                      <span>Print</span>
-                    </button>
-                  )}
-                </div>
-              </nav>
-
-              <WeekendStatsBar
-                counts={roster.counts ?? {}}
-                spotsNeeded={spotsNeeded}
-                spacesUnmeasured={spacesUnmeasured}
-                sessionType={sessionType}
-                parties={parties}
-                units={units}
-                attributionChip={
-                  <CabinWeekendEntry
-                    sessionCmId={selectedCmId ?? 0}
-                    weekendLabel={
-                      selectedSession
-                        ? sessionName(
-                            selectedSession.name,
-                            selectedSession.session_type,
-                            'identity'
+              <StickyNav printHidden={view === 'housing'}>
+                <nav className={KIT_TABBAR} aria-label="View">
+                  <div className={PAGE_TAB_BAR.row} role="tablist">
+                    {TABS.map((tab) => (
+                      <PageTab
+                        key={tab.id}
+                        look="pill-session"
+                        type="button"
+                        role="tab"
+                        id={`weekend-tab-${tab.id}`}
+                        aria-selected={view === tab.id}
+                        aria-controls={`weekend-panel-${tab.id}`}
+                        active={view === tab.id}
+                        icon={tab.icon}
+                        onClick={() => {
+                          // REPLACE, not push. Three tabs and a habit of
+                          // clicking through them would turn Back into a tour
+                          // of the tabs you just left; the weekend is the
+                          // destination, the tab is where you are standing in
+                          // it.
+                          void navigate(
+                            keepSeason(`/weekend/${sessionRef ?? ''}/${tab.id}`, search),
+                            { replace: true }
                           )
-                        : ''
-                    }
-                    canManage={canManageLodging}
-                    parties={parties}
-                    onOpenFamily={openFamilyPanel}
-                  />
-                }
-              />
-            </StickyNav>
+                        }}
+                      >
+                        {tab.label} ({tab.count})
+                      </PageTab>
+                    ))}
+                    {view === 'housing' && (
+                      // The printed board (OD-52) is the Housing tab's paper copy.
+                      <button
+                        type="button"
+                        data-testid="weekend-print-board"
+                        onClick={() => window.print()}
+                        className={`${BUTTON_LOOK.mutedTextSmWeekendRoster} ml-auto`}
+                      >
+                        <Printer className="h-4 w-4" />
+                        <span>Print</span>
+                      </button>
+                    )}
+                  </div>
+                </nav>
 
-            {/* FOUR STATIC PANELS (five where Requests is offered: its panel
+                <WeekendStatsBar
+                  counts={roster.counts ?? {}}
+                  spotsNeeded={spotsNeeded}
+                  spacesUnmeasured={spacesUnmeasured}
+                  sessionType={sessionType}
+                  parties={parties}
+                  units={units}
+                  attributionChip={
+                    <CabinWeekendEntry
+                      sessionCmId={selectedCmId ?? 0}
+                      weekendLabel={
+                        selectedSession
+                          ? sessionName(
+                              selectedSession.name,
+                              selectedSession.session_type,
+                              'identity'
+                            )
+                          : ''
+                      }
+                      canManage={canManageLodging}
+                      parties={parties}
+                      onOpenFamily={openFamilyPanel}
+                    />
+                  }
+                />
+              </StickyNav>
+
+              {/* FOUR STATIC PANELS (five where Requests is offered: its panel
                 exists exactly while its tab does), not one panel whose id follows `view`.
                 Under `Activity` all four subtrees stay mounted at once, so a
                 single dynamic id would either collide across them (all four
@@ -613,14 +647,14 @@ export default function WeekendRosterPage() {
                 never broke. `ErrorBoundary`'s default fallback supplies the
                 retry — the ONLY way back for a panel that already crashed,
                 since `Activity` no longer remounts it on a tab switch. */}
-            <div className="pt-4">
-              <div
-                role="tabpanel"
-                id="weekend-panel-housing"
-                aria-labelledby="weekend-tab-housing"
-                hidden={view !== 'housing'}
-              >
-                {/* The board takes the scenario AND the manage permission
+              <div className="pt-4">
+                <div
+                  role="tabpanel"
+                  id="weekend-panel-housing"
+                  aria-labelledby="weekend-tab-housing"
+                  hidden={view !== 'housing'}
+                >
+                  {/* The board takes the scenario AND the manage permission
                     because it WRITES now (#1989) — main's note that drag
                     placement "is what earns plumbing it back down" is this.
                     The map and roster table still take neither; they only
@@ -636,35 +670,35 @@ export default function WeekendRosterPage() {
                     so the board's chunk can genuinely still be loading in the
                     background at the same moment the map's Suspense starts —
                     one loading must not hold up the other. */}
-                {openedViews.has('housing') && (
-                  <Activity mode={view === 'housing' ? 'visible' : 'hidden'}>
-                    <ErrorBoundary>
-                      {/* Board notes: one read per board, in the SAME
+                  {openedViews.has('housing') && (
+                    <Activity mode={view === 'housing' ? 'visible' : 'hidden'}>
+                      <ErrorBoundary>
+                        {/* Board notes: one read per board, in the SAME
                           scoped scenario the roster reads (never another
                           weekend's -- scenarioForWeekend above). */}
-                      <SubjectNotesScope
-                        year={currentYear}
-                        sessionCmId={selectedCmId ?? 0}
-                        scenarioId={scenario}
-                        scenarioName={scenario === '' ? '' : (currentScenario?.name ?? '')}
-                        canManage={canManageLodging}
-                      >
-                        <Suspense fallback={<TabLoadingFallback />}>
-                          <div className="print:hidden">
-                            <LodgingBoard
-                              parties={parties}
-                              units={units}
-                              year={currentYear}
-                              scenario={scenario}
-                              sessionCmId={selectedCmId ?? 0}
-                              canManage={canManageLodging}
-                              sessionType={sessionType}
-                              maleOnly={maleOnly}
-                              weekendName={weekendName}
-                            />
-                          </div>
-                        </Suspense>
-                        {/* The printed sheet (OD-52) mounts ONLY while Housing
+                        <SubjectNotesScope
+                          year={currentYear}
+                          sessionCmId={selectedCmId ?? 0}
+                          scenarioId={scenario}
+                          scenarioName={scenario === '' ? '' : (currentScenario?.name ?? '')}
+                          canManage={canManageLodging}
+                        >
+                          <Suspense fallback={<TabLoadingFallback />}>
+                            <div className="print:hidden">
+                              <LodgingBoard
+                                parties={parties}
+                                units={units}
+                                year={currentYear}
+                                scenario={scenario}
+                                sessionCmId={selectedCmId ?? 0}
+                                canManage={canManageLodging}
+                                sessionType={sessionType}
+                                maleOnly={maleOnly}
+                                weekendName={weekendName}
+                              />
+                            </div>
+                          </Suspense>
+                          {/* The printed sheet (OD-52) mounts ONLY while Housing
                             is showing: `Activity` keeps this tab mounted once
                             opened, and the print rule in index.css drops the app
                             chrome whenever the sheet is in the DOM -- so a
@@ -672,59 +706,59 @@ export default function WeekendRosterPage() {
                             print too. Its own boundary draws nothing, because
                             the sheet is hidden on screen and its chunk must
                             never hold up the board's. */}
-                        {view === 'housing' && (
-                          <Suspense fallback={null}>
-                            <PrintableLodgingBoard
-                              parties={parties}
-                              units={units}
-                              weekendName={weekendName}
-                              year={currentYear}
-                              sessionType={sessionType}
-                            />
-                          </Suspense>
-                        )}
-                      </SubjectNotesScope>
-                    </ErrorBoundary>
-                  </Activity>
-                )}
-              </div>
+                          {view === 'housing' && (
+                            <Suspense fallback={null}>
+                              <PrintableLodgingBoard
+                                parties={parties}
+                                units={units}
+                                weekendName={weekendName}
+                                year={currentYear}
+                                sessionType={sessionType}
+                              />
+                            </Suspense>
+                          )}
+                        </SubjectNotesScope>
+                      </ErrorBoundary>
+                    </Activity>
+                  )}
+                </div>
 
-              <div
-                role="tabpanel"
-                id="weekend-panel-roster"
-                aria-labelledby="weekend-tab-roster"
-                hidden={view !== 'roster'}
-              >
-                {openedViews.has('roster') && (
-                  <Activity mode={view === 'roster' ? 'visible' : 'hidden'}>
-                    <ErrorBoundary>
-                      <HouseholdRosterTable
-                        parties={parties}
-                        units={units}
-                        year={currentYear}
-                        sessionCmId={selectedCmId ?? 0}
-                        /* The roster export (kindred#2433) is family-only and
+                <div
+                  role="tabpanel"
+                  id="weekend-panel-roster"
+                  aria-labelledby="weekend-tab-roster"
+                  hidden={view !== 'roster'}
+                >
+                  {openedViews.has('roster') && (
+                    <Activity mode={view === 'roster' ? 'visible' : 'hidden'}>
+                      <ErrorBoundary>
+                        <HouseholdRosterTable
+                          parties={parties}
+                          units={units}
+                          year={currentYear}
+                          sessionCmId={selectedCmId ?? 0}
+                          /* The roster export (kindred#2433) is family-only and
                            gated on bunking.manage, same pair `WeekendFriendGroups`
                            below already takes. */
-                        sessionType={sessionType}
-                        canManage={canManageLodging}
-                        weekendName={weekendName}
-                      />
-                    </ErrorBoundary>
-                  </Activity>
-                )}
-              </div>
+                          sessionType={sessionType}
+                          canManage={canManageLodging}
+                          weekendName={weekendName}
+                        />
+                      </ErrorBoundary>
+                    </Activity>
+                  )}
+                </div>
 
-              <div
-                role="tabpanel"
-                id="weekend-panel-groups"
-                aria-labelledby="weekend-tab-groups"
-                hidden={view !== 'groups'}
-              >
-                {openedViews.has('groups') && (
-                  <Activity mode={view === 'groups' ? 'visible' : 'hidden'}>
-                    <ErrorBoundary>
-                      {/* No `Suspense`: this tab is not code-split. The board
+                <div
+                  role="tabpanel"
+                  id="weekend-panel-groups"
+                  aria-labelledby="weekend-tab-groups"
+                  hidden={view !== 'groups'}
+                >
+                  {openedViews.has('groups') && (
+                    <Activity mode={view === 'groups' ? 'visible' : 'hidden'}>
+                      <ErrorBoundary>
+                        {/* No `Suspense`: this tab is not code-split. The board
                           and the map are, because each carries a large
                           dependency (dnd-kit, the map model) that a visitor who
                           never opens the tab should not download. This one is
@@ -734,132 +768,133 @@ export default function WeekendRosterPage() {
                           has no scenario dimension (migration 1500000146): it
                           records what households asked for, which is true of
                           the weekend in every plan for it. */}
-                      <WeekendFriendGroups
-                        year={currentYear}
-                        sessionCmId={selectedCmId ?? 0}
-                        parties={parties}
-                        canManage={canManageLodging}
-                        sessionType={sessionType}
-                      />
-                    </ErrorBoundary>
-                  </Activity>
-                )}
-              </div>
-
-              <div
-                role="tabpanel"
-                id="weekend-panel-map"
-                aria-labelledby="weekend-tab-map"
-                hidden={view !== 'map'}
-              >
-                {openedViews.has('map') && (
-                  <Activity mode={view === 'map' ? 'visible' : 'hidden'}>
-                    <ErrorBoundary>
-                      <Suspense fallback={<TabLoadingFallback />}>
-                        <LodgingMap
-                          parties={parties}
-                          units={units}
+                        <WeekendFriendGroups
                           year={currentYear}
                           sessionCmId={selectedCmId ?? 0}
+                          parties={parties}
+                          canManage={canManageLodging}
                           sessionType={sessionType}
-                          maleOnly={maleOnly}
-                          weekendName={weekendName}
                         />
-                      </Suspense>
-                    </ErrorBoundary>
-                  </Activity>
-                )}
-              </div>
+                      </ErrorBoundary>
+                    </Activity>
+                  )}
+                </div>
 
-              {showRequests && (
                 <div
                   role="tabpanel"
-                  id="weekend-panel-requests"
-                  aria-labelledby="weekend-tab-requests"
-                  hidden={view !== 'requests'}
+                  id="weekend-panel-map"
+                  aria-labelledby="weekend-tab-map"
+                  hidden={view !== 'map'}
                 >
-                  {/* In the scenario being viewed, as the board is: a write-in
-                      link says whether THIS scenario places it. */}
-                  {openedViews.has('requests') && (
-                    <Activity mode={view === 'requests' ? 'visible' : 'hidden'}>
+                  {openedViews.has('map') && (
+                    <Activity mode={view === 'map' ? 'visible' : 'hidden'}>
                       <ErrorBoundary>
                         <Suspense fallback={<TabLoadingFallback />}>
-                          <JotformQueue
+                          <LodgingMap
+                            parties={parties}
+                            units={units}
                             year={currentYear}
                             sessionCmId={selectedCmId ?? 0}
-                            scenario={scenario}
+                            sessionType={sessionType}
+                            maleOnly={maleOnly}
+                            weekendName={weekendName}
                           />
                         </Suspense>
                       </ErrorBoundary>
                     </Activity>
                   )}
                 </div>
-              )}
-            </div>
 
-            {familyPanelParty !== null &&
-              // ⚠️ DIVERGES FROM THE OTHER THREE `FamilyDetailsPanel` CALL
-              // SITES, in THREE ways, all downstream of the same fact: this
-              // opener is the first to open the panel FROM INSIDE an
-              // already-open `ui/Modal` (`CabinWeekendModal`, via a
-              // family-name click in `SessionAttributionRow` — kindred#2650)
-              // instead of beside a board.
-              //
-              // 1. PORTALED to `document.body`, unlike every other
-              // `FamilyDetailsPanel` (a plain descendant of `#root`).
-              // `ui/Modal` marks `#root` `inert` while open
-              // (`acquireBackgroundInert`, documented in `frontend/CLAUDE.md`
-              // as blocking MOUSE CLICKS, not merely an a11y label) — that is
-              // correct for the direction every other call site uses (a
-              // modal opening ON TOP of an already-visible panel should make
-              // that panel non-interactive), but exactly backwards here,
-              // where the PANEL is what opens on top. Left un-portaled, the
-              // panel would still PAINT above the modal (z-[110] below still
-              // handles that) but be entirely unclickable underneath its own
-              // pixels — `inert` ignores z-index, it is a DOM-tree property —
-              // measured against real Chromium: `elementFromPoint` over the
-              // panel's own visible close button resolved to the modal's
-              // backdrop instead, and a real click there did nothing.
-              // `position: relative` (not `fixed`) on the wrapper is still
-              // deliberate: it creates the z-[110] stacking context WITHOUT
-              // becoming a containing block for the panel's own `fixed`
-              // children, so `FamilyDetailsPanel`'s `inset-0`/
-              // `top-0 right-0 bottom-0` still resolve against the viewport.
-              //
-              // 2. `backdropInteractive` — the panel's click-outside layer is
-              // `pointer-events-none` everywhere else so a click can pass
-              // through it to a board card underneath and switch families
-              // directly. There is no board here, only the modal this panel
-              // sits on top of, so the backdrop must catch a genuine outside
-              // click itself; left `pointer-events-none`, that click would
-              // fall through to the MODAL's own backdrop instead — which
-              // cannot tell "outside both" apart from "inside this panel",
-              // since inert already erased the distinction once, and
-              // `event.target` cannot recover it. See
-              // `FamilyDetailsPanel.tsx`'s prop doc for the fuller version.
-              //
-              // 3. Escape ordering, fixed at the source: see
-              // `FamilyDetailsPanel.tsx`'s `ui/modalStack` token
-              // participation and its own "Escape when opened ON TOP of an
-              // existing overlay" tests.
-              createPortal(
-                <div className="relative z-[110]">
-                  <FamilyDetailsPanel
-                    party={familyPanelParty}
-                    unit={resolvePartyUnit(familyPanelParty, unitsByCode)}
-                    year={currentYear}
-                    requestClose={familyPanelRequestClose}
-                    onClose={closeFamilyPanel}
-                    backdropInteractive
-                    sessionType={sessionType}
-                    weekendName={weekendName}
-                  />
-                </div>,
-                document.body
-              )}
-          </>
-        )}
-      </QueryGuard>
+                {showRequests && (
+                  <div
+                    role="tabpanel"
+                    id="weekend-panel-requests"
+                    aria-labelledby="weekend-tab-requests"
+                    hidden={view !== 'requests'}
+                  >
+                    {/* In the scenario being viewed, as the board is: a write-in
+                      link says whether THIS scenario places it. */}
+                    {openedViews.has('requests') && (
+                      <Activity mode={view === 'requests' ? 'visible' : 'hidden'}>
+                        <ErrorBoundary>
+                          <Suspense fallback={<TabLoadingFallback />}>
+                            <JotformQueue
+                              year={currentYear}
+                              sessionCmId={selectedCmId ?? 0}
+                              scenario={scenario}
+                            />
+                          </Suspense>
+                        </ErrorBoundary>
+                      </Activity>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {familyPanelParty !== null &&
+                // ⚠️ DIVERGES FROM THE OTHER THREE `FamilyDetailsPanel` CALL
+                // SITES, in THREE ways, all downstream of the same fact: this
+                // opener is the first to open the panel FROM INSIDE an
+                // already-open `ui/Modal` (`CabinWeekendModal`, via a
+                // family-name click in `SessionAttributionRow` — kindred#2650)
+                // instead of beside a board.
+                //
+                // 1. PORTALED to `document.body`, unlike every other
+                // `FamilyDetailsPanel` (a plain descendant of `#root`).
+                // `ui/Modal` marks `#root` `inert` while open
+                // (`acquireBackgroundInert`, documented in `frontend/CLAUDE.md`
+                // as blocking MOUSE CLICKS, not merely an a11y label) — that is
+                // correct for the direction every other call site uses (a
+                // modal opening ON TOP of an already-visible panel should make
+                // that panel non-interactive), but exactly backwards here,
+                // where the PANEL is what opens on top. Left un-portaled, the
+                // panel would still PAINT above the modal (z-[110] below still
+                // handles that) but be entirely unclickable underneath its own
+                // pixels — `inert` ignores z-index, it is a DOM-tree property —
+                // measured against real Chromium: `elementFromPoint` over the
+                // panel's own visible close button resolved to the modal's
+                // backdrop instead, and a real click there did nothing.
+                // `position: relative` (not `fixed`) on the wrapper is still
+                // deliberate: it creates the z-[110] stacking context WITHOUT
+                // becoming a containing block for the panel's own `fixed`
+                // children, so `FamilyDetailsPanel`'s `inset-0`/
+                // `top-0 right-0 bottom-0` still resolve against the viewport.
+                //
+                // 2. `backdropInteractive` — the panel's click-outside layer is
+                // `pointer-events-none` everywhere else so a click can pass
+                // through it to a board card underneath and switch families
+                // directly. There is no board here, only the modal this panel
+                // sits on top of, so the backdrop must catch a genuine outside
+                // click itself; left `pointer-events-none`, that click would
+                // fall through to the MODAL's own backdrop instead — which
+                // cannot tell "outside both" apart from "inside this panel",
+                // since inert already erased the distinction once, and
+                // `event.target` cannot recover it. See
+                // `FamilyDetailsPanel.tsx`'s prop doc for the fuller version.
+                //
+                // 3. Escape ordering, fixed at the source: see
+                // `FamilyDetailsPanel.tsx`'s `ui/modalStack` token
+                // participation and its own "Escape when opened ON TOP of an
+                // existing overlay" tests.
+                createPortal(
+                  <div className="relative z-[110]">
+                    <FamilyDetailsPanel
+                      party={familyPanelParty}
+                      unit={resolvePartyUnit(familyPanelParty, unitsByCode)}
+                      year={currentYear}
+                      requestClose={familyPanelRequestClose}
+                      onClose={closeFamilyPanel}
+                      backdropInteractive
+                      sessionType={sessionType}
+                      weekendName={weekendName}
+                    />
+                  </div>,
+                  document.body
+                )}
+            </>
+          )}
+        </QueryGuard>
+      )}
     </div>
   )
 }

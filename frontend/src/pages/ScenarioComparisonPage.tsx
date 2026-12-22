@@ -1,6 +1,6 @@
-import { useState, useMemo, useCallback, useRef } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { useLocation, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowRight,
@@ -50,7 +50,9 @@ import { queryKeys, userDataOptions, syncDataOptions } from '../utils/queryKeys'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { filterToEnrolled } from '../utils/enrollment'
 import { keepSeason } from '../utils/programUrls'
-import { findSessionByUrlSegment } from '../utils/sessionUtils'
+import { SUMMER_ADDRESSES } from '../utils/sessionForSeason'
+import { useSessionForSeason } from '../hooks/useSessionForSeason'
+import { SessionMissing } from '../components/SessionMissing'
 import {
   compareCamperByName,
   sortCampersByName,
@@ -308,7 +310,7 @@ export default function ScenarioComparisonPage() {
   const [selectedBunkArea, setSelectedBunkArea] = useState<BunkArea>('all')
 
   // Fetch all sessions for the current year to resolve the URL segment
-  const { data: allSessions = [] } = useQuery({
+  const { data: allSessions } = useQuery({
     queryKey: queryKeys.sessions(currentYear),
     queryFn: async () => {
       const result = await pb.collection('camp_sessions').getFullList<CampSessionsResponse>({
@@ -333,11 +335,23 @@ export default function ScenarioComparisonPage() {
     enabled: !!user,
   })
 
-  // Resolve session from URL segment
-  const session = useMemo(() => {
-    if (!sessionUrlSegment || allSessions.length === 0) return null
-    return findSessionByUrlSegment(allSessions, sessionUrlSegment)
-  }, [sessionUrlSegment, allSessions])
+  // Resolve session from URL segment: this season's own, else through the session lineage
+  const {
+    session: opened,
+    rewriteTo,
+    missing,
+  } = useSessionForSeason({
+    segment: sessionUrlSegment,
+    year: currentYear,
+    sessions: allSessions,
+    book: SUMMER_ADDRESSES,
+  })
+  const session = (opened && allSessions?.find((s) => s.cm_id === opened.cm_id)) ?? null
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (rewriteTo === null) return
+    void navigate(`/summer/session/${rewriteTo}/compare${search}`, { replace: true })
+  }, [rewriteTo, search, navigate])
 
   // Get session CM ID for queries
   const sessionCmId = session?.cm_id ?? 0
@@ -792,6 +806,20 @@ export default function ScenarioComparisonPage() {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <SpinnerRing variant="lodge" size="8" />
+      </div>
+    )
+  }
+
+  if (missing && missing.status !== 'loading') {
+    return (
+      <div className="space-y-4">
+        <BackBand
+          backTo={keepSeason(`/summer/session/${sessionUrlSegment}/bunks`, search)}
+          icon={GitCompare}
+          title="Scenario Comparison"
+          subtitle="Compare bunk assignments between scenarios"
+        />
+        <SessionMissing missing={missing} program="summer" />
       </div>
     )
   }

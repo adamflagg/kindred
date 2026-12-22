@@ -7,6 +7,9 @@ import { solverService } from '../../services/solver'
 
 // OD-59 (owner 12-08, A): validating needs bunking.manage on the server, so the popout gates it as SessionHeader does.
 const { perms } = vi.hoisted(() => ({ perms: { granted: ['bunking.manage'] as string[] } }))
+import { lineageMap } from '../../test/lineageFixtures'
+import { seasonIndex } from '../../utils/sessionForSeason'
+
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({
     hasPermission: (p: string) => perms.granted.includes(p),
@@ -141,6 +144,18 @@ vi.mock('../../lib/pocketbase', () => ({
   },
 }))
 
+const { seasons } = vi.hoisted(() => ({
+  seasons: {
+    index: {
+      lineages: { byRef: new Map(), byKey: new Map(), yearsByCmId: new Map() },
+      sessions: [],
+    } as unknown,
+  },
+}))
+vi.mock('../../hooks/useSeasonIndex', () => ({
+  useSeasonIndex: () => ({ index: seasons.index, error: null, retry: vi.fn() }),
+}))
+
 const renderRoute = (path: string) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -180,6 +195,26 @@ describe('PostCheckPopout', () => {
     await waitFor(() => {
       expect(screen.getByText(/session not found/i)).toBeInTheDocument()
     })
+  })
+
+  it('opens the same session of the season for an address from another one', async () => {
+    seasons.index = seasonIndex(
+      lineageMap([
+        { year: 2024, cm_id: 1050, key: 'TWO' },
+        { year: 2025, cm_id: DEFAULT_SESSIONS[0]?.cm_id ?? 0, key: 'TWO' },
+      ]),
+      [{ year: 2024, cm_id: 1050, name: 'Session B', session_type: 'main' }]
+    )
+    renderRoute('/session/session-b/post-check')
+    expect(await screen.findByText(/families to contact/i)).toBeInTheDocument()
+  })
+
+  it('names a session with nothing this season', async () => {
+    seasons.index = seasonIndex(lineageMap([{ year: 2024, cm_id: 1050 }]), [
+      { year: 2024, cm_id: 1050, name: 'Session B', session_type: 'main' },
+    ])
+    renderRoute('/session/session-b/post-check')
+    expect(await screen.findByText('Session B has no 2025 session')).toBeInTheDocument()
   })
 
   it('shows an error state (not "Session not found") when the session query fails', async () => {
