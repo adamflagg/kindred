@@ -71,6 +71,7 @@ function Drawer({
   onClose,
 }: HistoryDrawerProps & { readonly session: Session }) {
   const { rows, facts } = historyOf(s, all)
+  const newest = newestSeason(all)
   const shown = s.tab === tab && (s.season === right || s.season === right - 1)
   // The session it is sliding away from: opening another one stops the slide.
   const [leaving, setLeaving] = useState<string | null>(null)
@@ -159,6 +160,7 @@ function Drawer({
             <Card surface="panel" pad="4" testId="history-rows">
               <SeasonTimeline
                 currentId={s.id}
+                currentSeason={newest}
                 onOpen={onOpen}
                 rows={rows.map(({ season, items }) => ({
                   season,
@@ -166,17 +168,11 @@ function Drawer({
                     id: item.session.id,
                     name: item.session.name,
                     detail: detailOf(item.session, s, tabs),
-                    chips:
-                      item.chips.length > 0 ? (
-                        // The words that are no chip ("was …") take their size from here.
-                        <span className={`${KIT_SMALL} contents`}>
-                          <SessionChips chips={item.chips} />
-                        </span>
-                      ) : null,
+                    chips: item.chips.length > 0 ? <SessionChips chips={item.chips} /> : null,
                     badge: <Badge of={item.badge} />,
                     tone: isUnlinked(item.session)
                       ? 'flagged'
-                      : season === newestSeason(all)
+                      : season === newest
                         ? 'current'
                         : 'pastFull',
                   })),

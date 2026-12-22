@@ -12,6 +12,42 @@ type State = 'rest' | 'lit' | 'dim'
 
 const keyOf = (l: BookLink) => `${l.from}>${l.to}`
 
+/** A likely match that is now linked is another line, though it joins the same two cards. */
+const lineOf = (l: BookLink) => `${keyOf(l)}${l.kind === 'likely' ? '?' : ''}`
+
+function drawIn({
+  solid,
+  dashed,
+  ends,
+  tags,
+}: Readonly<Record<'solid' | 'dashed' | 'ends' | 'tags', readonly Element[]>>): void {
+  if (solid.length) {
+    gsap.fromTo(
+      solid,
+      { strokeDasharray: 1, strokeDashoffset: 1 },
+      {
+        strokeDashoffset: 0,
+        duration: 0.32,
+        stagger: 0.014,
+        ease: 'power2.out',
+        clearProps: 'strokeDasharray,strokeDashoffset',
+      }
+    )
+  }
+  if (dashed.length) gsap.from(dashed, { opacity: 0, duration: 0.3, stagger: 0.015 })
+  if (ends.length) gsap.from(ends, { opacity: 0, duration: 0.2, delay: 0.1 })
+  if (tags.length) {
+    gsap.from(tags, {
+      opacity: 0,
+      scale: 0.7,
+      duration: 0.22,
+      delay: 0.18,
+      stagger: 0.015,
+      ease: 'back.out(2)',
+    })
+  }
+}
+
 /** On the lit lineage, or a suggestion for the very card under the pointer. */
 function isLit(link: BookLink, lit: ReadonlySet<string>, over: string | null): boolean {
   if (link.kind === 'likely') return link.child.id === over || link.parent.id === over
@@ -63,46 +99,36 @@ export function ConnectorLayer({
   readonly over: string | null
 }) {
   const root = useRef<HTMLDivElement>(null)
+  const drawing = useRef<gsap.Context | null>(null)
+  const drawn = useRef<ReadonlySet<string>>(new Set())
 
   useLayoutEffect(() => {
-    if (prefersReducedMotion()) return
-    const drawing = gsap.context((self) => {
-      const all = (selector: string) => self.selector?.(selector) as Element[]
-      const solid = all('path[data-solid]')
-      const dashed = all('path:not([data-solid])')
-      const tags = all('[data-line-tag]')
-      if (solid.length) {
-        gsap.fromTo(
-          solid,
-          { strokeDasharray: 1, strokeDashoffset: 1 },
-          {
-            strokeDashoffset: 0,
-            duration: 0.32,
-            stagger: 0.014,
-            ease: 'power2.out',
-            clearProps: 'strokeDasharray,strokeDashoffset',
-          }
-        )
-      }
-      if (dashed.length) gsap.from(dashed, { opacity: 0, duration: 0.3, stagger: 0.015 })
-      if (shapes.length) gsap.from(all('circle'), { opacity: 0, duration: 0.2, delay: 0.1 })
-      if (tags.length) {
-        gsap.from(tags, {
-          opacity: 0,
-          scale: 0.7,
-          duration: 0.22,
-          delay: 0.18,
-          stagger: 0.015,
-          ease: 'back.out(2)',
-        })
-      }
-    }, root)
+    drawing.current = gsap.context(() => undefined)
     return () => {
-      drawing.revert()
+      drawing.current?.revert()
+      drawn.current = new Set()
     }
-    // Once, on mount: a line that only moves is not drawn in again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // All of them when it comes up. After that only what an edit joined: a line that moved stays as it is.
+  useLayoutEffect(() => {
+    const before = drawn.current
+    drawn.current = new Set(shapes.map((s) => lineOf(s.link)))
+    const box = root.current
+    if (!box || prefersReducedMotion()) return
+    const fresh = (selector: string) =>
+      [...box.querySelectorAll<HTMLElement | SVGElement>(selector)].filter(
+        (el) => !before.has(el.dataset['line'] ?? '')
+      )
+    drawing.current?.add(() => {
+      drawIn({
+        solid: fresh('path[data-solid]'),
+        dashed: fresh('path:not([data-solid])'),
+        ends: fresh('circle'),
+        tags: fresh('[data-line-tag]'),
+      })
+    })
+  }, [shapes])
 
   const states = shapes.map((s) => isLit(s.link, lit, over))
   const any = states.includes(true)
@@ -117,6 +143,7 @@ export function ConnectorLayer({
             <path
               key={keyOf(link)}
               data-testid="lineage-line"
+              data-line={lineOf(link)}
               data-from={link.from}
               data-to={link.to}
               data-kind={link.kind}
@@ -134,6 +161,7 @@ export function ConnectorLayer({
           [from, to].map((end, j) => (
             <circle
               key={`${keyOf(link)}:${j}`}
+              data-line={lineOf(link)}
               cx={end.x}
               cy={end.y}
               r={link.kind === 'rule' ? 2 : 3}
@@ -150,7 +178,7 @@ export function ConnectorLayer({
           className="absolute -translate-x-1/2 -translate-y-1/2"
           style={{ left: middle.x, top: middle.y }}
         >
-          <div data-line-tag="" className="pointer-events-auto flex">
+          <div data-line-tag="" data-line={lineOf(link)} className="pointer-events-auto flex">
             <Tag link={link} dim={stateOf(i) === 'dim'} />
           </div>
         </div>

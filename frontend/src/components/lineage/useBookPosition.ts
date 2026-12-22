@@ -28,6 +28,8 @@ export interface BookPosition {
   left: number
   setTab: (tab: string) => void
   setLeft: (left: number) => void
+  /** Both at once. */
+  goTo: (next: { tab: string; left: number }) => void
 }
 
 const hasSessions = (data: Data, season: number) => data.sessions.some((s) => s.season === season)
@@ -84,5 +86,6 @@ export function useBookPosition(data: Data, initialSeason: number): BookPosition
     left: at.left,
     setTab: (next) => go({ tab: next, left: at.left }),
     setLeft: (left) => go({ tab, left }),
+    goTo: go,
   }
 }

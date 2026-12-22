@@ -54,6 +54,15 @@ describe('useBookPosition', () => {
     expect(at('/x', 2027).now().book.tab).toBe('summer')
   })
 
+  it('can go to another tab and season in one step', () => {
+    const { now } = at('/x', 2027)
+    act(() => {
+      now().book.goTo({ tab: 'quest', left: 2023 })
+    })
+    expect(now().book).toMatchObject({ tab: 'quest', left: 2023 })
+    expect(now().search).toBe('?book=2024&type=quest')
+  })
+
   it("writes the page to the URL and keeps every other parameter, the app's season included", () => {
     const { now } = at('/x?year=2026&other=1', 2026)
     act(() => {

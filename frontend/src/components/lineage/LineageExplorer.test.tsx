@@ -398,13 +398,17 @@ describe('LineageExplorer: its states', () => {
     expect(screen.queryByText(/blip/)).toBeNull()
   })
 
-  it('is read only without onEdit: no edit button anywhere', () => {
+  it('is read only without onEdit: the only buttons turn a page or open a history', () => {
     page('/x', 2027)
     const inBook = within(screen.getByTestId('lineage-book')).getAllByRole('button')
-    expect(inBook.map((b) => b.getAttribute('aria-label'))).toEqual([
+    const names = new Set(PAYLOAD.sessions.map((s) => s.name))
+    const others = inBook.filter((b) => !names.has(b.textContent) && !b.hasAttribute('data-key'))
+    expect(others.map((b) => b.getAttribute('aria-label'))).toEqual([
       'Older season',
       'Newer season',
     ])
+    for (const words of [/^Link/, /match/, /New this year/, /Keep the link/, /More/])
+      expect(screen.queryByRole('button', { name: words })).toBeNull()
   })
 
   it('draws one path for two sessions with the same name, and no key twice', () => {

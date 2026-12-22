@@ -1,5 +1,5 @@
 /** The to-link list beside the book: what the season on show still needs, with the buttons to do it. */
-import { History, ListTodo } from 'lucide-react'
+import { History, ListTodo, Pencil } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { QueueDone, QueueItem, QueuePanel, QueueSection } from '../../kit/SideQueue'
 import { KIT_SMALL } from '../../kit/tokens'
@@ -95,6 +95,7 @@ export function ToLinkPanel({
               name={item.session.name}
               meta={item.meta}
               kick={item.kick}
+              kickIcon={Pencil}
               tone={item.old ? 'quiet' : item.kind === 'check' ? 'watch' : 'attention'}
               hint={item.hint}
               drag={parts.drag}

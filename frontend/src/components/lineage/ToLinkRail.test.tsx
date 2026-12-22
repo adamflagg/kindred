@@ -45,6 +45,7 @@ describe('ToLinkRail', () => {
     )
     expect(screen.getByRole('button', { name: 'Q2' })).toBeInTheDocument()
     expect(screen.getByText('earlier').previousSibling).toHaveTextContent('1')
+    expect(screen.getByTitle('1 left over from earlier seasons')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'SO' })).toBeNull()
   })
 

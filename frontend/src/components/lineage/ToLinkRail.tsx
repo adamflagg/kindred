@@ -1,5 +1,5 @@
 /** The to-link list folded beside the book: its count, two letters for each item, and what waits from earlier. */
-import { ListTodo } from 'lucide-react'
+import { History, ListTodo } from 'lucide-react'
 import { QueueChip, QueueRail } from '../../kit/SideQueue'
 import { WithDrag } from './DragSlot'
 import { panelItems, railInitials, type PanelItem } from './panelItems'
@@ -25,6 +25,8 @@ export function ToLinkRail({ data, right, tab, maxHeight, saving, Drag, onOpen }
       title={`${n > 0 ? `${n} to link in ${right}` : `Every ${right} session is linked or marked new`}. Click to open the list.`}
       maxHeight={maxHeight}
       earlier={leftOver.length}
+      earlierIcon={History}
+      earlierTitle={`${leftOver.length} left over from earlier seasons`}
       onOpen={() => onOpen()}
     >
       {due.map((item) => (

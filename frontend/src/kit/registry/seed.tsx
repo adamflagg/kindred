@@ -353,6 +353,14 @@ export const entries: KitEntry[] = [
     )
   ),
   make(
+    'card.pair-card-pointed',
+    'card',
+    'PairCard',
+    'pointed: an amber ring while the pointer is on its item in the side queue',
+    ['card.pair-card', 'card.queue-item'],
+    () => <PairCard title="Session K" aside="5 nights" pointed line={<span>Aug 3</span>} />
+  ),
+  make(
     'card.pair-card-drop-open',
     'card',
     'PairCard',

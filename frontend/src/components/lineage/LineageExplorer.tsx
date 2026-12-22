@@ -16,11 +16,23 @@ import { useFitToViewport } from '../../kit/useFitToViewport'
 import type { SessionLineageExplorerResponse } from '../../types/api-generated'
 import { Book } from './Book'
 import { BookLegend } from './BookLegend'
+import { BookLayers } from './BookLayers'
 import { edgeWords } from './bookWords'
-import type { EditRequest } from './lineageIndex'
+import { foldPanel } from './foldPanel'
+import { isUnlinked, sessionById, type EditRequest } from './lineageIndex'
 import { LineageToolbar } from './LineageToolbar'
+import { ChipDrag, ItemDrag } from './ListDrag'
+import { settleScroll } from './ownScroll'
 import { fadeUp, openBook, slideTurn } from './slideTurn'
+import { ToLinkPanel } from './ToLinkPanel'
+import { ToLinkRail } from './ToLinkRail'
 import { leftForSeason, useBookPosition } from './useBookPosition'
+import { useChangeFlash } from './useChangeFlash'
+import { useEditGate } from './useEditGate'
+import { useLayers } from './useLayers'
+import { useLinkDrag } from './useLinkDrag'
+import { usePanelMode } from './usePanelMode'
+import { useShowCard } from './useShowCard'
 
 /** How long an edge's words stay in the toolbar. */
 const STATUS_MS = 4000
@@ -28,7 +40,11 @@ const STATUS_MS = 4000
 export interface LineageExplorerProps {
   /** The app's season, for the right page; 0 while it is not known yet. A change of it turns the book. */
   readonly initialSeason: number
-  /** Saves one edit, and says itself when that fails: it never rejects. Without it no edit control is drawn. */
+  /**
+   * Saves one edit, and says itself when that fails: it never rejects. Its promise must settle when the edit is over,
+   * however it ends, a "no" to its question included: every edit control is off until then. Without it no edit control
+   * is drawn, and a session's history can only be read.
+   */
   readonly onEdit?: (request: EditRequest) => Promise<void>
   /** A save is running: every edit control is off. */
   readonly saving?: boolean
@@ -76,8 +92,9 @@ function OpenBook({
   readonly onEdit: LineageExplorerProps['onEdit']
   readonly saving: boolean
 }) {
-  const { seasons } = data
-  const { tab, left, setTab, setLeft } = useBookPosition(data, initialSeason)
+  const { seasons, sessions } = data
+  const { tab, left, setTab, setLeft, goTo } = useBookPosition(data, initialSeason)
+  const right = left + 1
   const root = useRef<HTMLDivElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const strip = useRef<SeasonPairStripHandle>(null)
@@ -109,11 +126,24 @@ function OpenBook({
     return () => page.abort()
   }, [])
 
+  const { edit, busy: editing } = useEditGate(onEdit, saving, () => settleScroll(scroll.current))
+  const drag = useLinkDrag({
+    sessions,
+    right,
+    off: !edit || editing || moving,
+    book: root,
+    scroll,
+    onEdit: edit,
+  })
+  const dragging = drag.dragged !== null
+  // Nothing starts to move under a drag.
+  const still = !moving && !dragging
+
   const move = (
     run: (root: HTMLElement, change: () => void, signal?: AbortSignal) => Promise<void>,
     change: () => void
   ) => {
-    if (busy.current || !root.current) return
+    if (busy.current || dragging || !root.current) return
     busy.current = true
     const settle = () => {
       busy.current = false
@@ -144,7 +174,7 @@ function OpenBook({
   }
   const edge = (side: 'left' | 'right') => setStatus({ words: edgeWords(seasons, side) })
   const step = (by: -1 | 1) => {
-    if (busy.current) return
+    if (busy.current || dragging) return
     const next = pairAfterStep(seasons, left, by)
     if (next.kind === 'turn') turnTo(next.left)
     else {
@@ -174,7 +204,7 @@ function OpenBook({
     follow.current = turnTo
   })
   useEffect(() => {
-    if (moving || followed.current === initialSeason) return
+    if (!still || followed.current === initialSeason) return
     let gone = false
     // Out of the effect, because the turn commits its change at once.
     queueMicrotask(() => {
@@ -186,10 +216,42 @@ function OpenBook({
     return () => {
       gone = true
     }
-  }, [initialSeason, moving, data])
+  }, [initialSeason, still, data])
 
-  return (
-    <div ref={root}>
+  const showCard = useShowCard({
+    root,
+    sessions,
+    still,
+    isShown: (s) => s.tab === tab && (s.season === left || s.season === right),
+    go: (s) => {
+      const next =
+        s.season === left || s.season === right ? left : (leftForSeason(data, s.season) ?? left)
+      if (s.tab === tab) turnTo(next)
+      else
+        move(
+          (el, change, signal) => fadeUp(el, change, { signal }),
+          () => goTo({ tab: s.tab, left: next })
+        )
+    },
+  })
+  useChangeFlash(root, sessions, still)
+
+  const panel = usePanelMode(sessions, right, {
+    still: still && edit !== undefined,
+    run: (change, open) => move((el, now, signal) => foldPanel(el, now, { open, signal }), change),
+  })
+  const [ping, setPing] = useState<string | null>(null)
+  const [hovered, setHovered] = useState<string | null>(null)
+  // An item for a card that is linked by now points at nothing.
+  const pointed = dragging
+    ? drag.fromList && drag.dragged
+    : hovered && sessionById(sessions, hovered)
+  const pointedId = pointed && isUnlinked(pointed) ? pointed.id : null
+  const layers = useLayers()
+  const list = { data, right, tab, maxHeight, saving: editing }
+
+  return drag.provide(
+    <div ref={root} className={dragging ? 'select-none [&_*]:cursor-grabbing!' : undefined}>
       <LineageToolbar
         data={data}
         tab={tab}
@@ -207,15 +269,65 @@ function OpenBook({
             tab={tab}
             left={left}
             still={!moving}
+            dragging={dragging}
             scroll={scroll}
             maxHeight={maxHeight}
             onStep={step}
-            onEdit={onEdit}
-            saving={saving}
+            onOpen={layers.openHistory}
+            onEdit={edit}
+            onPick={layers.openPicker}
+            onMore={edit && layers.toggleMore}
+            moreId={layers.more?.id ?? null}
+            pointedId={pointedId}
+            saving={editing}
           />
-          <BookLegend data={data} right={left + 1} />
+          <BookLegend data={data} right={right} />
         </div>
+        {edit && (
+          <div
+            data-side=""
+            className={`flex-none ${panel.open ? 'w-[300px]' : 'w-14'}`}
+            onPointerOver={(e) => {
+              const el = (e.target as Element).closest<HTMLElement>('[data-item]')
+              setHovered(el?.dataset['item'] ?? null)
+            }}
+            onPointerLeave={() => setHovered(null)}
+          >
+            {panel.open ? (
+              <ToLinkPanel
+                {...list}
+                Drag={ItemDrag}
+                onEdit={edit}
+                onPick={layers.openPicker}
+                onShow={showCard}
+                onFold={() => {
+                  setPing(null)
+                  panel.choose(false)
+                }}
+                ping={ping}
+              />
+            ) : (
+              <ToLinkRail
+                {...list}
+                Drag={ChipDrag}
+                onOpen={(id) => {
+                  setPing(id ?? null)
+                  panel.choose(true)
+                }}
+              />
+            )}
+          </div>
+        )}
       </div>
+      <BookLayers
+        layers={layers}
+        data={data}
+        right={right}
+        tab={tab}
+        saving={editing}
+        onEdit={edit}
+        onShow={showCard}
+      />
     </div>
   )
 }

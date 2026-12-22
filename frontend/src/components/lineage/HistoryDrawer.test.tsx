@@ -143,6 +143,10 @@ describe('HistoryDrawer', () => {
     expect(names[0]).toHaveTextContent('Jun 13, 5 nights')
     expect(names[0]).toHaveAttribute('aria-current', 'true')
     expect(rows).toHaveTextContent('Now')
+    // The newest season of the page is the current one, whichever season this session ended in.
+    expect(within(rows).getByText('2027').className).not.toBe(
+      within(rows).getByText('2025').className
+    )
   })
 
   it('names the tab of a session that came from another one, and says what still needs a link', () => {
