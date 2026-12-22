@@ -20,6 +20,8 @@ from bunking.session_lineage_edits import (
     Move,
     PriceMove,
     StoredRow,
+    _difference,
+    _Table,
     holder_ids,
     plan_edit,
     stored_rows_from_records,
@@ -854,13 +856,60 @@ def test_a_season_the_lineage_already_has_is_refused() -> None:
     assert refusal(rows, sessions, EditRequest("set_season", 2028, 9100006)) == words
 
 
-def test_a_season_change_that_opens_a_gap_names_the_comparison_it_drops() -> None:
-    """2028 keeps its hand link, now past a season, so nothing moves; but it no longer compares with 2027."""
-    first, second = s(2027, 9100006, "Retreat", "teen", "01-14", 2), s(2028, 9100007, "Retreat B", "teen", "01-14", 2)
-    rows = [r(2027, 9100006, "TEEN:r"), r(2028, 9100007, "TEEN:r")]
-    plan = plan_edit(rows, [first, second], EditRequest("set_season", 2027, 9100006, lineage_season=2026))
+WINTER_A = s(2028, 9100006, "Winter A", "teen", "01-14", 2)
+WINTER_B = s(2029, 9100007, "Winter B", "teen", "01-14", 2)
+WINTER_LINKED = [r(2028, 9100006, "TEEN:winter"), r(2029, 9100007, "TEEN:winter")]
+NOT_COMPARED = (
+    "Winter B (2029) stays linked to Winter A, but the two won't be compared year over year any more, "
+    "because they'd be more than one season apart."
+)
+
+
+def test_a_season_change_that_drops_a_later_comparison_says_so() -> None:
+    """Winter B keeps its hand link, now past a season, so its link does not move; but the numbers stop comparing it."""
+    edit = EditRequest("set_season", 2028, 9100006, lineage_season=2027)
+    plan = plan_edit(WINTER_LINKED, [WINTER_A, WINTER_B], edit)
+    kept = ((2028, 9100006),)
+    assert plan.also_moves == (Move((2029, 9100007), before=kept, after=kept, joins=(), words=NOT_COMPARED),)
+    assert plan.pairs == ((2026, 2027), (2027, 2028), (2028, 2029))
+
+
+def test_a_plain_move_and_an_untouched_comparison_have_no_words() -> None:
+    # A move past the season before: Winter B's own link changes, which `before` and `after` already say.
+    earlier = s(2027, 9100008, "Winter Z", "teen", "01-14", 2)
+    rows = [r(2027, 9100008, "TEEN:winter"), *WINTER_LINKED]
+    plan = plan_edit(rows, [earlier, WINTER_A, WINTER_B], EditRequest("mark_duplicate", 2028, 9100006))
+    assert plan.also_moves == (Move((2029, 9100007), before=((2028, 9100006),), after=((2027, 9100008),)),)
+    # Still compared: nothing to say.
+    kept = plan_edit(WINTER_LINKED, [WINTER_A, WINTER_B], EditRequest("keep", 2029, 9100007))
+    assert kept.also_moves == ()
+    untouched = plan_edit(WINTER_LINKED, [WINTER_A, WINTER_B], EditRequest("mark_duplicate", 2029, 9100007))
+    assert untouched.also_moves == ()
+
+
+def test_losing_a_comparison_and_joining_another_session_says_both() -> None:
+    """No single edit is known to do both to one session, so this compares two tables directly: Winter A moves a season
+    earlier while Winter C lands beside Winter B."""
+    winter_c = s(2029, 9100009, "Winter C", "teen", "01-14", 2)
+    sessions = [WINTER_A, WINTER_B, winter_c]
+    old = [*WINTER_LINKED, r(2029, 9100009, "TEEN:other")]
+    new = [
+        r(2028, 9100006, "TEEN:winter", lineage_season=2027),
+        r(2029, 9100007, "TEEN:winter", "part"),
+        r(2029, 9100009, "TEEN:winter", "part"),
+    ]
+    plan = _difference(_Table(old, sessions), _Table(new, sessions), (2029, 9100009), "3:U")
+    kept = ((2028, 9100006),)
+    both = "Winter B (2029) will count together with Winter C as parts of one session. " + NOT_COMPARED
+    assert plan.also_moves == (Move((2029, 9100007), before=kept, after=kept, joins=((2029, 9100009),), words=both),)
+
+
+def test_a_comparison_a_season_change_brings_back_is_only_in_pairs() -> None:
+    """No sentence is agreed for a gain, so it is not in `also_moves`; `pairs` names its seasons."""
+    rows = [r(2028, 9100006, "TEEN:winter", lineage_season=2027), r(2029, 9100007, "TEEN:winter")]
+    plan = plan_edit(rows, [WINTER_A, WINTER_B], EditRequest("set_season", 2028, 9100006))
     assert plan.also_moves == ()
-    assert plan.pairs == ((2025, 2026), (2026, 2027), (2027, 2028))
+    assert plan.pairs == ((2026, 2027), (2027, 2028), (2028, 2029))
 
 
 def test_another_program_that_had_the_id_does_not_hold_the_season_before() -> None:

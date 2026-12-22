@@ -59,6 +59,7 @@ from api.constants.collections import (
     ORIGINAL_BUNK_REQUESTS,
     PERSON_CUSTOM_VALUES,
     PERSONS,
+    SESSION_LINEAGES,
 )
 
 SYNC_JOB_WRITES: dict[str, frozenset[str]] = {
@@ -140,6 +141,13 @@ SYNC_JOB_WRITES: dict[str, frozenset[str]] = {
     "multi_workbook_export": frozenset({"sheets_workbooks"}),
 }
 
+# Writers that are a staff edit, not a sync job, but clear the server caches through the same call: the name they send as
+# its `sync_type`, and the tables they write. Apart from SYNC_JOB_WRITES because that one is exactly the Go registry.
+EDIT_WRITES: dict[str, frozenset[str]] = {
+    # pocketbase/lineage/edit.go, after each saved edit.
+    "session_lineages": frozenset({SESSION_LINEAGES}),
+}
+
 
 def sync_writes_any(sync_type: str | None, tables: Iterable[str]) -> bool:
     """Whether a completed `sync_type` writes any of `tables`.
@@ -151,12 +159,12 @@ def sync_writes_any(sync_type: str | None, tables: Iterable[str]) -> bool:
     Fails safe. True when no sync is named (the endpoint's non-sync callers --
     the registration-config hook, the registration-dates panel -- clear
     everything, as they always did) and when the sync is not in
-    `SYNC_JOB_WRITES` at all, since a job nobody has classified may write
-    anything.
+    `SYNC_JOB_WRITES` or `EDIT_WRITES` at all, since a job nobody has
+    classified may write anything.
     """
     if sync_type is None:
         return True
-    writes = SYNC_JOB_WRITES.get(sync_type)
+    writes = SYNC_JOB_WRITES.get(sync_type, EDIT_WRITES.get(sync_type))
     if writes is None:
         return True
     return not writes.isdisjoint(tables)

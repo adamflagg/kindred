@@ -47,7 +47,8 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             role TEXT NOT NULL,
             lineage_season INTEGER DEFAULT 0,
             note TEXT DEFAULT '',
-            reviewed_name TEXT DEFAULT ''
+            reviewed_name TEXT DEFAULT '',
+            updated TEXT DEFAULT ''
         );
 
         CREATE TABLE camp_sessions (

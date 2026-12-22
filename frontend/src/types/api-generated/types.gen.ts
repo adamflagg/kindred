@@ -5266,6 +5266,146 @@ export type ExpectedOut = {
 }
 
 /**
+ * ExplorerRider
+ *
+ * A session that rides with its parent and has no history of its own.
+ */
+export type ExplorerRider = {
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Session Type
+   */
+  session_type: string
+}
+
+/**
+ * ExplorerSession
+ */
+export type ExplorerSession = {
+  /**
+   * Id
+   */
+  id: string
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Season
+   */
+  season: number
+  /**
+   * Cm Id
+   */
+  cm_id: number
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Session Type
+   */
+  session_type: string
+  /**
+   * Tab
+   */
+  tab: string
+  /**
+   * Start Date
+   */
+  start_date: string | null
+  /**
+   * End Date
+   */
+  end_date: string | null
+  /**
+   * Nights
+   */
+  nights: number | null
+  /**
+   * Group
+   */
+  group: string | null
+  /**
+   * Order
+   */
+  order: number
+  /**
+   * Riders
+   */
+  riders: Array<ExplorerRider>
+  /**
+   * Prev
+   */
+  prev: Array<string>
+  /**
+   * Gap
+   */
+  gap: boolean
+  /**
+   * Link
+   */
+  link: 'hand' | 'rule' | 'none'
+  /**
+   * Via
+   */
+  via: 'same_id' | 'id_lineage' | null
+  /**
+   * State
+   */
+  state: 'first' | 'linked' | 'to_link' | 'new' | 'marker'
+  /**
+   * Marker
+   */
+  marker: 'placeholder' | 'duplicate' | null
+  /**
+   * Kept
+   */
+  kept: boolean
+  /**
+   * Not Same
+   */
+  not_same: string | null
+  /**
+   * Check
+   */
+  check: 'renamed' | 'inherited_offset' | null
+  /**
+   * Role
+   */
+  role: string
+  /**
+   * Key
+   */
+  key: string
+  /**
+   * Note
+   */
+  note: string
+  /**
+   * Hint
+   */
+  hint: string | null
+}
+
+/**
+ * ExplorerTab
+ */
+export type ExplorerTab = {
+  /**
+   * Key
+   */
+  key: string
+  /**
+   * Label
+   */
+  label: string
+}
+
+/**
  * FaRequested
  */
 export type FaRequested = {
@@ -10535,6 +10675,168 @@ export type LeverEffectOut = {
    * Round1 Change
    */
   round1_change: number
+}
+
+/**
+ * LineageMove
+ */
+export type LineageMove = {
+  /**
+   * Id
+   */
+  id: string
+  /**
+   * Before
+   */
+  before: Array<string>
+  /**
+   * After
+   */
+  after: Array<string>
+  /**
+   * Joins
+   */
+  joins: Array<string>
+  /**
+   * Words
+   */
+  words: string
+}
+
+/**
+ * LineagePlanRequest
+ */
+export type LineagePlanRequest = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Cm Id
+   */
+  cm_id: number
+  /**
+   * Action
+   */
+  action:
+    | 'link'
+    | 'new'
+    | 'unlink'
+    | 'undo_new'
+    | 'keep'
+    | 'mark_placeholder'
+    | 'mark_duplicate'
+    | 'clear_marker'
+    | 'set_season'
+  target?: LineageSessionRef | null
+  /**
+   * Lineage Season
+   */
+  lineage_season?: number | null
+}
+
+/**
+ * LineagePlanResponse
+ *
+ * `rows` may be empty: the edit is already true, and there is nothing to save.
+ */
+export type LineagePlanResponse = {
+  /**
+   * Rows
+   */
+  rows: Array<LineageRowOp>
+  /**
+   * Revision
+   */
+  revision: string
+  /**
+   * Also Moves
+   */
+  also_moves: Array<LineageMove>
+  /**
+   * Price Moves
+   */
+  price_moves: Array<LineagePriceMove>
+  /**
+   * Also Reviewed
+   */
+  also_reviewed: Array<string>
+  /**
+   * Pairs
+   */
+  pairs: Array<[number, number]>
+}
+
+/**
+ * LineagePriceMove
+ */
+export type LineagePriceMove = {
+  /**
+   * Id
+   */
+  id: string
+  /**
+   * Listed
+   */
+  listed: boolean
+}
+
+/**
+ * LineageRowOp
+ *
+ * One row change, field for field the Go edit route's RowOp: the page passes it on untouched.
+ */
+export type LineageRowOp = {
+  /**
+   * Op
+   */
+  op: 'upsert' | 'delete'
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * Lineage Key
+   */
+  lineage_key: string
+  /**
+   * Role
+   */
+  role: string
+  /**
+   * Lineage Season
+   */
+  lineage_season: number | null
+  /**
+   * Note
+   */
+  note: string
+  /**
+   * Reviewed Name
+   */
+  reviewed_name: string
+  /**
+   * Expect
+   */
+  expect: string | null
+}
+
+/**
+ * LineageSessionRef
+ */
+export type LineageSessionRef = {
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Cm Id
+   */
+  cm_id: number
 }
 
 /**
@@ -18790,6 +19092,40 @@ export type SessionLineageEntry = {
    * The season the session occupies in its lineage's chain
    */
   position: number
+}
+
+/**
+ * SessionLineageExplorerResponse
+ */
+export type SessionLineageExplorerResponse = {
+  /**
+   * Seasons
+   */
+  seasons: Array<number>
+  /**
+   * First Season
+   */
+  first_season: number
+  /**
+   * Newest Season
+   */
+  newest_season: number
+  /**
+   * Tabs
+   */
+  tabs: Array<ExplorerTab>
+  /**
+   * Sessions
+   */
+  sessions: Array<ExplorerSession>
+  /**
+   * Untracked
+   */
+  untracked: {
+    [key: string]: {
+      [key: string]: number
+    }
+  }
 }
 
 /**
@@ -31674,6 +32010,50 @@ export type SetSessionPricesApiSeasonFactsYearSessionPricesPutResponses = {
 
 export type SetSessionPricesApiSeasonFactsYearSessionPricesPutResponse =
   SetSessionPricesApiSeasonFactsYearSessionPricesPutResponses[keyof SetSessionPricesApiSeasonFactsYearSessionPricesPutResponses]
+
+export type GetSessionLineageExplorerApiSessionLineagesExplorerGetData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/session-lineages/explorer'
+}
+
+export type GetSessionLineageExplorerApiSessionLineagesExplorerGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: SessionLineageExplorerResponse
+}
+
+export type GetSessionLineageExplorerApiSessionLineagesExplorerGetResponse =
+  GetSessionLineageExplorerApiSessionLineagesExplorerGetResponses[keyof GetSessionLineageExplorerApiSessionLineagesExplorerGetResponses]
+
+export type PlanSessionLineageEditApiSessionLineagesPlanPostData = {
+  body: LineagePlanRequest
+  path?: never
+  query?: never
+  url: '/api/session-lineages/plan'
+}
+
+export type PlanSessionLineageEditApiSessionLineagesPlanPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type PlanSessionLineageEditApiSessionLineagesPlanPostError =
+  PlanSessionLineageEditApiSessionLineagesPlanPostErrors[keyof PlanSessionLineageEditApiSessionLineagesPlanPostErrors]
+
+export type PlanSessionLineageEditApiSessionLineagesPlanPostResponses = {
+  /**
+   * Successful Response
+   */
+  200: LineagePlanResponse
+}
+
+export type PlanSessionLineageEditApiSessionLineagesPlanPostResponse =
+  PlanSessionLineageEditApiSessionLineagesPlanPostResponses[keyof PlanSessionLineageEditApiSessionLineagesPlanPostResponses]
 
 export type GetCamperJourneyApiCampersPersonCmIdJourneyGetData = {
   body?: never

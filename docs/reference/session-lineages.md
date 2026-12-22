@@ -219,6 +219,13 @@ two hours), and nothing clears that cache when the table changes. Today the
 table changes only when PocketBase boots; `POST /api/metrics/cache/invalidate`
 clears it at once. An editable table would need each edit to clear it.
 
+**The lineage explorer's API** (`api/routers/session_lineages.py`, both `registration.manage`; no screen calls it yet).
+`GET /api/session-lineages/explorer` serves every session from 2022 on with its link, its state (`linked`, `to_link`,
+`new`, `marker`, or `first` for the first season) and whether a person should look at it. `POST /api/session-lineages/plan`
+answers what one edit would write and what else it would change, or 422 with the reason it cannot be made. Neither writes,
+and neither is cached. Both read SQLite even with `METRICS_SQL_ENABLED` off: PocketBase's Python client cuts the
+milliseconds off `updated`, and a plan names each row's exact version.
+
 ## Checking the file
 
 Syntax and rules, the same as the boot loader (exit 1 on any problem, 0 with
