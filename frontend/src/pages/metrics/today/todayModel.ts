@@ -35,14 +35,12 @@ export function priorBasisOf(prior: { prior_basis?: string | null } | undefined)
 
 /**
  * With a length picked: "No 2.5-week program in 2026" when a season ran no session that long, so there is no gain
- * or loss to show. Null when there is a comparison, or no length is picked.
+ * or loss to show. Null when there is a comparison, or no length is picked. The length is the answer's own: the page
+ * holds the last pick's answer while the next loads.
  */
-export function noProgramWords(
-  length: ApiTodayLengthComparison | null | undefined,
-  duration: string | undefined
-): string | null {
-  return length?.missing_year && duration
-    ? `No ${duration} program in ${String(length.missing_year)}`
+export function noProgramWords(length: ApiTodayLengthComparison | null | undefined): string | null {
+  return length?.missing_year
+    ? `No ${length.duration} program in ${String(length.missing_year)}`
     : null
 }
 
@@ -269,8 +267,8 @@ export interface PacePrior {
 /**
  * Pace's comparison (PR 8b): the same sessions the fill total compares (matched plus folded), not
  * Velocity's whole scope. A split with a part out of view is left out, as the server's curve leaves it: this
- * year's line draws only the sessions in view. With a length picked it is the length's own figure. Null when Session fill sent no curve, so Pace keeps Velocity's
- * own prior.
+ * year's line draws only the sessions in view. With a length picked it is the length's own figure. Null when Session
+ * fill sent no curve, so Pace keeps Velocity's own prior.
  */
 export function pacePrior(data: ApiTodaySessions, oneSession: boolean): PacePrior | null {
   if (!data.pace_prior) return null
@@ -325,6 +323,8 @@ interface NoteInputs {
   readonly merge?: boolean
   /** A length is picked: the page compares by length, so none of the per-session rules apply. */
   readonly byLength?: boolean
+  /** `noProgramWords`: a season ran nothing that long, so the page makes no comparison at all. */
+  readonly noProgram?: string | null
 }
 
 /** The page's numbered notes (decision 11), in page order, only the ones that show; never on hover. */
@@ -340,7 +340,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
   const pairs = i.byLength
     ? `With a length picked, every session of that length in ${String(i.priorYear + 1)} compares with every one in ${py}, all-gender cabins with their session. A session can change length, so no row has a ${py} figure of its own; the line under the total names the ${py} sessions counted. Quests and teen programs are left out.`
     : `Each session compares with its own match in ${py} (the same session, a renamed one, or the same name; teen programs by program), and the total adds only those, so a ${py} session not offered this year is not counted.${split}${merge} ${fold}`
-  const same =
+  const comparison =
     i.basis === 'same_point'
       ? `Same day: ${String(i.priorYear)}'s registration on this day, counted from priority day${
           i.dayOffset != null && i.dayOffset >= 0
@@ -348,6 +348,9 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
             : ''
         }. Enrolled then means registered by that day and not cancelled by it. Registration never closes: families come off waitlists until the day before a session starts, so every change on this page compares this way, all year, even after the season. ${pairs}`
       : `No comparison: this season's or ${py}'s registration dates aren't set in Kindred, so there is no same registration day to read ${py} at. Today never compares with another day in its place.`
+  const same = i.noProgram
+    ? `${i.noProgram}, so there is no comparison and no gain or loss to show. A session can change length from one season to the next. Quests and teen programs are left out.`
+    : comparison
   const fill =
     i.fill === 'plan'
       ? 'Fill: Beds are the bunk plan, cabins planned times beds per cabin, as Overview\'s Capacity counts them, with all-gender cabins in their session. They answer "is there a bed?". Quests and teen programs have no cabins and use the places set in Manage. A group is "full" at its beds and shows the places left once Availability calls it limited.'

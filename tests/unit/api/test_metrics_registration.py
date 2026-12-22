@@ -891,7 +891,8 @@ class TestSessionLengthBySessionBreakdown:
         Categories:
         - 1-week: 1-7 days
         - 2-week: 8-14 days
-        - 3-week: 15-21 days
+        - 2.5-week: 15-18 days
+        - 3-week: 19-21 days
         - 4-week+: 22+ days
         - unknown: missing or invalid dates
         """

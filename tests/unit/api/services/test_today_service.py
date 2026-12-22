@@ -1773,16 +1773,17 @@ def _dated(
 
 
 # Every session kept its id, so with no length picked each compares with itself. Session 2 went from 3 weeks to 2 and
-# Session 4 from 2 weeks to 2.5; 2a and 3a are not run in 2027; CIT went from 4 weeks to 3.
+# Session 4 from 2 weeks to 2.5; 2a and 3a are not run in 2027; CIT went from 4 weeks to 3. An embedded session names
+# the main one it runs inside as its parent, as the CampMinder sync writes it.
 LENGTH_2026 = {
     s.cm_id: s
     for s in (
         _dated(2026, 9300001, "Starter Camp", "06-07", "06-12"),
         _dated(2026, 9300002, "Session 2", "06-14", "07-03"),
-        _dated(2026, 9300021, "Session 2a", "06-14", "06-26", "embedded"),
+        _dated(2026, 9300021, "Session 2a", "06-14", "06-26", "embedded", 9300002),
         _dated(2026, 9300003, "Session 3", "07-05", "07-24"),
         _dated(2026, 9300031, "Session 3 AG", "07-05", "07-24", "ag", 9300003),
-        _dated(2026, 9300032, "Session 3a", "07-05", "07-17", "embedded"),
+        _dated(2026, 9300032, "Session 3a", "07-05", "07-17", "embedded", 9300003),
         _dated(2026, 9300004, "Session 4", "07-26", "08-07"),
         _dated(2026, 9300041, "Session 4 AG", "07-26", "08-07", "ag", 9300004),
         _dated(2026, 9300005, "CIT", "06-07", "07-03", "scit"),
@@ -1879,6 +1880,15 @@ class TestLengthPicked:
         assert _counted(result) == [("Session 3", 6), ("Session 2", 4)]
 
     @pytest.mark.asyncio
+    async def test_an_embedded_session_as_long_as_its_parent_counts_too(self) -> None:
+        """Both are the picked length, and each is a line of its own; only an AG cabin is counted in its parent."""
+        inside = _dated(2026, 9300042, "Session 4a", "07-26", "08-05", "embedded", 9300004)
+        held = (*_each(LENGTH_HELD_2026), (1000501, 9300042), (1000502, 9300042))
+        result = await _fill_length("2-week", prior={**LENGTH_2026, 9300042: inside}, held_prior=held)
+        assert _counted(result) == [("Session 4", 6), ("Session 2a", 2), ("Session 4a", 2), ("Session 3a", 1)]
+        assert (result.length.prior, _pace_now(result)) == (11, 11)
+
+    @pytest.mark.asyncio
     async def test_a_length_last_year_did_not_run_has_no_comparison(self) -> None:
         result = await _fill_length("2.5-week")
         assert [(r.session_name, r.enrolled) for r in result.rows] == [("Session 4", 4)]
@@ -1892,6 +1902,25 @@ class TestLengthPicked:
         result = await _fill_length("3-week", current=current, held_current=())
         assert (result.length.prior, result.length.missing_year) == (None, 2027)
         assert result.pace_prior == []
+
+    @pytest.mark.asyncio
+    async def test_this_year_ran_a_length_when_campers_are_in_it(self) -> None:
+        """The same rule as last year's: a session CampMinder no longer returns still ran if campers are in it, and
+        its row shows them."""
+        gone = _dated(2027, 9300003, "Session 3", "07-04", "07-23")
+        gone.retired_at = "2026-11-05 00:00:00.000Z"
+        result = await _fill_length("3-week", current={**LENGTH_2027, 9300003: gone})
+        assert [(r.session_name, r.enrolled) for r in result.rows] == [("Session 3", 6)]
+        assert (result.length.prior, result.length.missing_year) == (10, None)
+        nobody = tuple(h for h in LENGTH_HELD_2027 if h[1] != 9300003)
+        empty = await _fill_length("3-week", current={**LENGTH_2027, 9300003: gone}, held_current=_each(nobody))
+        assert empty.length.missing_year == 2027
+
+    @pytest.mark.asyncio
+    async def test_the_answer_names_its_own_length(self) -> None:
+        """The page holds one pick's answer on screen while the next loads, so the words come from the answer."""
+        for length in ("2-week", "2.5-week"):
+            assert (await _fill_length(length)).length.duration == length
 
     @pytest.mark.asyncio
     async def test_a_session_campminder_no_longer_returns_did_not_run(self) -> None:

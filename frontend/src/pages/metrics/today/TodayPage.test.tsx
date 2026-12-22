@@ -591,6 +591,7 @@ describe('Today › a length picked (owner, 2026-12-22)', () => {
       { day_offset: 262, enrolled: 330 },
     ],
     length: {
+      duration: '2-week',
       prior: 302,
       counted: [
         { name: 'Session 4', prior: 201, folded: false },
@@ -620,7 +621,7 @@ describe('Today › a length picked (owner, 2026-12-22)', () => {
     within(within(fill()).getByText(name).closest('tr')!).getAllByRole('cell')
   const NONE = byLength({
     pace_prior: [],
-    length: { prior: null, counted: [], missing_year: 2026 },
+    length: { duration: '2.5-week', prior: null, counted: [], missing_year: 2026 },
   })
 
   it('the total and Pace read one figure, and a row gives none of its own', () => {
@@ -672,6 +673,33 @@ describe('Today › a length picked (owner, 2026-12-22)', () => {
     expect(pace).toHaveTextContent(/Dec.*Feb.*Apr.*Jun/)
     expect(fill()).toHaveTextContent('1 session · counted')
     expect(pace).not.toHaveTextContent(/2026:|2026 final/)
+  })
+
+  it('never says a new pick did not run while the last answer is still on screen', () => {
+    pick('2-week', NONE) // 2.5 Week's answer, held while 2 Week loads
+    renderPage()
+    expect(document.body).not.toHaveTextContent('No 2-week program')
+  })
+
+  it("a link that names a teen program and a length shows the teen program, as the filter's label does", () => {
+    vi.mocked(useMetricsSession).mockReturnValue(
+      session({
+        selectedTeenType: 'scit',
+        selectedDuration: '3-week',
+        durationParam: '3-week',
+        activeSessionTypes: ['scit'],
+        sessionTypesParam: 'scit',
+        filterOptions: { sessionTypes: 'scit', duration: '3-week' },
+      })
+    )
+    renderPage()
+    expect(within(hero()).getByRole('heading', { name: 'Summer 2027' })).toBeInTheDocument()
+    expect(useTodaySessions).toHaveBeenLastCalledWith(2027, { sessionTypes: 'scit' })
+    expect(vi.mocked(useVelocity).mock.lastCall?.[1]).toMatchObject({ duration: undefined })
+    expect(vi.mocked(useDrilldown).mock.lastCall?.[0]).toMatchObject({
+      sessionTypes: ['scit'],
+      duration: undefined,
+    })
   })
 
   it('never counts a teen program in a camp length, on any card', () => {

@@ -54,7 +54,7 @@ DEFAULT_SUMMER_SESSION_TYPES = ("main", "embedded", "ag", "quest")
 BUNK_SESSION_TYPES = ("main", "embedded", "ag")
 
 # The session lengths, shortest first (get_session_length_category has the days). The `duration` filter of every summer
-# metrics endpoint takes one. Kept matched with DURATION_CATEGORIES in frontend/src/utils/sessionUtils.ts by a test.
+# metrics endpoint takes one (Day 1's is still a plain string). Kept matched with DURATION_CATEGORIES in frontend/src/utils/sessionUtils.ts by a test.
 SessionLength = Literal["1-week", "2-week", "2.5-week", "3-week", "4-week+"]
 DURATION_DESCRIPTION = f"Filter by session length ({', '.join(get_args(SessionLength))})"
 

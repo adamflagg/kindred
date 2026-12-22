@@ -21038,6 +21038,12 @@ export type TodayFlagsOut = {
  */
 export type TodayLengthComparison = {
   /**
+   * Duration
+   *
+   * The length this compares, as the ``duration`` filter names it
+   */
+  duration: string
+  /**
    * Prior
    *
    * Last year's enrolled camper-sessions, at the same registration day, in every session of the picked length, all-gender cabins included. None when a season ran none (`missing_year`)

@@ -296,18 +296,23 @@ export default function TodayPage() {
     selectedSession,
     activeSessionTypes,
     sessionTypesParam,
+    selectedTeenType,
     selectedDuration,
-    durationParam,
     filterOptions: pickedOptions,
   } = useMetricsSession()
   // The filter's own scope for a length holds the teen programs, whose lengths change apart from camp's (27 days one
-  // season, 20 the next): here a length is camp sessions only, or they would join it for one season and not the other
-  const byLength = Boolean(selectedDuration)
+  // season, 20 the next): here a length is camp sessions only, or they would join it for one season and not the other.
+  // A link can name a session or a teen program beside a length; the filter's label reads that one, so the page does too
+  const length = selectedSessionCmId !== null || selectedTeenType ? null : selectedDuration
+  const byLength = Boolean(length)
+  const durationParam = length ?? undefined
   const scopeTypes: readonly string[] = byLength ? AT_CAMP_TYPES : activeSessionTypes
   const scopeTypesParam = byLength ? AT_CAMP_TYPES.join(',') : sessionTypesParam
-  const filterOptions = byLength
-    ? { ...pickedOptions, sessionTypes: scopeTypesParam }
-    : pickedOptions
+  const filterOptions = length
+    ? { sessionTypes: scopeTypesParam, duration: length }
+    : selectedDuration && selectedTeenType
+      ? { sessionTypes: scopeTypesParam }
+      : pickedOptions
   const [params, setParams] = useSearchParams()
   const fill: FillBasis = params.get('fill') === 'goal' ? 'goal' : 'plan'
   const setFill = useCallback(
@@ -363,7 +368,9 @@ export default function TodayPage() {
   // With no anchor there is no same day: no comparison, and never another figure in its place (PM-4 A). A length a
   // season did not run has none either, and says so (`noProgram`)
   const sameDay = priorBasisOf(comparison?.data)
-  const noProgram = noProgramWords(sessions.data?.length, durationParam)
+  // Session fill and Pace read it off the answer they draw; the summer card only while a length is picked
+  const fillNoProgram = noProgramWords(sessions.data?.length)
+  const noProgram = byLength ? fillNoProgram : null
   const basis: PriorBasis = noProgram !== null ? 'none' : sameDay
   const prior = basis === 'same_point' ? comparison?.data : undefined
   const pending = basis === 'same_point' && prior?.day_offset === 0
@@ -388,6 +395,7 @@ export default function TodayPage() {
     split: sessions.data?.rows.some((r) => r.split_with != null) ?? false,
     merge: sessions.data?.rows.some((r) => r.merged) ?? false,
     byLength,
+    noProgram,
   })
   const n = {
     enrolled: noteNumber(notes, 'enrolled'),
@@ -407,8 +415,8 @@ export default function TodayPage() {
   const paceFold = sessions.data ? pacePrior(sessions.data, oneSession !== null) : null
   const title = selectedSession
     ? `${pickedParts ?? selectedSession.name}, ${String(year)}`
-    : selectedDuration
-      ? `${DURATION_LABELS[selectedDuration]}, ${String(year)}`
+    : length
+      ? `${DURATION_LABELS[length]}, ${String(year)}`
       : `Summer ${String(year)}`
   const priorityLabel = priorityDate ? formatShortDate(priorityDate) : null
   const busyWhat = String(year)
@@ -490,7 +498,7 @@ export default function TodayPage() {
                   basis={fill}
                   pending={pending}
                   notes={n}
-                  noProgram={noProgram}
+                  noProgram={fillNoProgram}
                 />
               </>
             )}
@@ -523,7 +531,7 @@ export default function TodayPage() {
                     fold={paceFold}
                     live={livePoint(data, liveSync, now)}
                     storedDate={staleStoredDate(data, now)}
-                    noProgram={noProgram}
+                    noProgram={fillNoProgram}
                   />
                 )}
               </CardState>

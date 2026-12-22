@@ -25,6 +25,7 @@ class TodayPacePoint(BaseModel):
 class TodayLengthComparison(BaseModel):
     """What the page compares when a session length is picked: every session that long in each season."""
 
+    duration: str = Field(description="The length this compares, as the ``duration`` filter names it")
     prior: int | None = Field(
         description=(
             "Last year's enrolled camper-sessions, at the same registration day, in every session of the picked "

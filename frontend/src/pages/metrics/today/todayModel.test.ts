@@ -647,6 +647,7 @@ describe('a length picked (2026-12-22): the page compares by length, never by ro
   const NO_PRIOR = { prior: null, prior_parts: null }
   const rows = [row({ ...NO_PRIOR, enrolled: 295 })]
   const length = {
+    duration: '2-week',
     prior: 402,
     counted: [
       { name: 'Session 4', prior: 231, folded: false },
@@ -655,7 +656,7 @@ describe('a length picked (2026-12-22): the page compares by length, never by ro
     ],
     missing_year: null,
   }
-  const none = { prior: null, counted: [], missing_year: 2026 }
+  const none = { duration: '2.5-week', prior: null, counted: [], missing_year: 2026 }
 
   it("the total compares every enrolled camper-session with the length's own figure", () => {
     const total = fillTotal(scopeRows(rows, false), length)
@@ -669,9 +670,9 @@ describe('a length picked (2026-12-22): the page compares by length, never by ro
   })
 
   it('says which season ran no session that long', () => {
-    expect(noProgramWords(none, '2.5-week')).toBe('No 2.5-week program in 2026')
-    expect(noProgramWords(length, '2-week')).toBeNull()
-    expect(noProgramWords(null, '2-week')).toBeNull()
+    expect(noProgramWords(none)).toBe('No 2.5-week program in 2026')
+    expect(noProgramWords(length)).toBeNull()
+    expect(noProgramWords(null)).toBeNull()
   })
 
   it('Pace reads the same figure, and draws nothing for a length that never ran', () => {
@@ -692,8 +693,8 @@ describe('a length picked (2026-12-22): the page compares by length, never by ro
     })
   })
 
-  it('the same-day note explains the comparison by length, not by session', () => {
-    const text = todayNotes({
+  const sameNote = (over: { noProgram?: string | null }) =>
+    todayNotes({
       basis: 'same_point',
       dayOffset: 90,
       priorYear: 2026,
@@ -703,7 +704,18 @@ describe('a length picked (2026-12-22): the page compares by length, never by ro
       recent: false,
       recentWaitlist: false,
       byLength: true,
+      ...over,
     }).find((n) => n.key === 'same')?.text
+
+  it('with nothing to compare, the note says why and claims no comparison', () => {
+    const text = sameNote({ noProgram: 'No 2.5-week program in 2026' })
+    expect(text).toMatch(/^No 2.5-week program in 2026, so there is no comparison/)
+    expect(text).toMatch(/A session can change length/)
+    expect(text).not.toMatch(/Same day|names the 2026 sessions|compares with every one/)
+  })
+
+  it('the same-day note explains the comparison by length, not by session', () => {
+    const text = sameNote({})
     expect(text).toMatch(/today is day 91/)
     expect(text).toMatch(/every session of that length in 2027 .* every one in 2026/)
     expect(text).toMatch(/all-gender cabins/)
