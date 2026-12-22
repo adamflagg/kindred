@@ -567,6 +567,92 @@ async def test_day1_summer_numbers_unchanged_by_family_adult_and_bmitzvah_sessio
         assert mixed.model_dump() == plain.model_dump(), kw
 
 
+# ============================================================================
+# Only the programs in scope are listed (a row outside the picked scope read as "0 sign-ups")
+# ============================================================================
+
+
+def _categories(result: Any, which: str = "current") -> dict[str, int]:
+    tiers = result.tiers if which == "current" else result.prior_years[0 if which == "prior1" else 1].tiers
+    return {c.category: c.count for c in next(t for t in tiers if t.tier == "priority").categories}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("session_types", "expected"),
+    [
+        (["main", "embedded", "ag"], {"at_camp": 2}),
+        (["quest"], {"quest": 1}),
+        (["scit", "tli"], {"teen": 1}),
+        (["tli"], {"teen": 0}),
+        (["main", "embedded", "ag", "quest"], {"at_camp": 2, "quest": 1}),
+        (["main", "embedded", "ag", "quest", "scit", "tli"], {"at_camp": 2, "quest": 1, "teen": 1}),
+        (None, {"at_camp": 2, "quest": 1}),
+    ],
+)
+async def test_only_the_picked_programs_are_listed(session_types: list[str] | None, expected: dict[str, int]) -> None:
+    result = await Day1Service(_make_repo_with_mixed_sessions()).get_day1(2026, session_types=session_types)
+
+    for which in ("current", "prior1", "prior2"):
+        assert _categories(result, which) == expected, which
+
+
+@pytest.mark.asyncio
+async def test_a_program_in_scope_with_no_sign_ups_still_reads_zero():
+    repo = _repo_by_year({2026: {1001: _make_session(1001, "main")}}, {2026: [_att(1001)]})
+    result = await Day1Service(repo).get_day1(2026, session_types=[*_SUMMER_TYPES, "scit", "tli"])
+
+    assert _categories(result) == {"at_camp": 1, "quest": 0, "teen": 0}
+
+
+@pytest.mark.asyncio
+async def test_a_picked_session_lists_only_its_own_program():
+    """The picker sends every summer type with a single session, so the types alone cannot say what is in scope."""
+    sessions = {1001: _make_session(1001, "main"), 1002: _make_session(1002, "quest")}
+    repo = _repo_by_year({2026: sessions, 2025: sessions}, {2026: [_att(1001), _att(1002, "quest")]})
+
+    camp = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=1001)
+    quest = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=1002)
+
+    assert _categories(camp) == {"at_camp": 1}
+    assert _categories(quest) == {"quest": 1}
+    assert _categories(quest, "prior1") == {"quest": 0}
+    # 2024 ran neither session: its columns still carry the picked program's row, at 0.
+    assert _categories(quest, "prior2") == {"quest": 0}
+
+
+@pytest.mark.asyncio
+async def test_a_duration_lists_only_programs_with_a_session_that_long():
+    sessions = {
+        1001: _make_session(1001, "main", start_date="2026-06-21", end_date="2026-06-27"),  # 1-week
+        1002: _make_session(1002, "quest", start_date="2026-06-28", end_date="2026-07-18"),  # 3-week
+        1301: _make_session(1301, "scit", start_date="2026-06-21", end_date="2026-06-27"),  # 1-week, no sign-ups
+    }
+    repo = _repo_by_year({2026: sessions}, {2026: [_att(1001), _att(1002, "quest")]})
+    types = [*_SUMMER_TYPES, "scit", "tli"]
+
+    one_week = await Day1Service(repo).get_day1(2026, session_types=types, duration="1-week")
+    three_week = await Day1Service(repo).get_day1(2026, session_types=types, duration="3-week")
+
+    assert _categories(one_week) == {"at_camp": 1, "teen": 0}
+    assert _categories(three_week) == {"quest": 1}
+
+
+@pytest.mark.asyncio
+async def test_a_program_only_a_prior_year_ran_at_that_length_is_listed_in_every_year():
+    """The table has one set of rows for all its years, so a program any of them ran is a row in each."""
+    this_year = {1001: _make_session(1001, "main", start_date="2026-06-21", end_date="2026-06-27")}
+    last_year = {
+        1001: _make_session(1001, "main", start_date="2025-06-22", end_date="2025-06-28"),
+        1002: _make_session(1002, "quest", start_date="2025-06-22", end_date="2025-06-28"),
+    }
+    repo = _repo_by_year({2026: this_year, 2025: last_year}, {2026: [_att(1001)], 2025: [_att(1002, "quest")] * 3})
+    result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, duration="1-week")
+
+    assert _categories(result) == {"at_camp": 1, "quest": 0}
+    assert _categories(result, "prior1") == {"at_camp": 0, "quest": 3}
+
+
 def _three_phase_repo() -> AsyncMock:
     repo = AsyncMock()
     repo.fetch_registration_dates.return_value = {

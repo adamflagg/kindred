@@ -4113,6 +4113,8 @@ export type Day1TierData = {
   window_end: string
   /**
    * Categories
+   *
+   * The programs in the picked scope only, the same list in every year; 0 means no sign-ups that year, whether or not the program ran a matching session
    */
   categories: Array<Day1Category>
   total: Day1CategoryCounts
