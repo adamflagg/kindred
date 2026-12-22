@@ -182,7 +182,7 @@ export function sessionOptions(
 
 function suggestedSession(need: ApiAidNeedsCamper, personCmId: number): number | null {
   const s = need.suggestion
-  return s !== null && s.person_cm_id === personCmId && s.session_cm_id > 0 ? s.session_cm_id : null
+  return s?.person_cm_id === personCmId && s.session_cm_id > 0 ? s.session_cm_id : null
 }
 
 /**

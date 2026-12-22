@@ -91,9 +91,7 @@ export function formsDisagreeWords(
     // An answer that splits the forms as the one before it does reads in that order, unnamed.
     const prev = order
     const lined =
-      prev !== null &&
-      c.variants.length === prev.length &&
-      c.variants.every((v) => prev.includes(formsOf(v)))
+      c.variants.length === prev?.length && c.variants.every((v) => prev.includes(formsOf(v)))
     const variants = lined
       ? [...c.variants].sort((a, b) => prev.indexOf(formsOf(a)) - prev.indexOf(formsOf(b)))
       : c.variants

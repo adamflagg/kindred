@@ -41,8 +41,8 @@ export function useReportExport({
       setStatus({ failed: COPY_FAILED, text })
     }
   }, [text])
-  const current = status !== null && status.text === text ? status : null
-  const copied = current !== null && current.failed === null
+  const current = status?.text === text ? status : null
+  const copied = current?.failed === null
   const failed = current?.failed ?? null
   const download = useCallback(() => {
     // absolute, like every other CSV's Link line: a relative path goes nowhere once the file leaves the app

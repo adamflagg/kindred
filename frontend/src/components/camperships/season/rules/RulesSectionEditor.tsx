@@ -194,10 +194,7 @@ export function RulesSectionEditor({
     fingerprintOf(fresh, section) !== fingerprintOf(opened.draft, section)
   // The page's own save in another card started `fresh`, from the version this editor opened, and left this section be.
   const carriedOnto = (fresh: ApiAidRulesDraft) =>
-    carried !== null &&
-    carried.from === opened.draft.version &&
-    carried.to === fresh.version &&
-    !sectionMoved(fresh)
+    carried?.from === opened.draft.version && carried.to === fresh.version && !sectionMoved(fresh)
   const moved = (fresh: ApiAidRulesDraft) =>
     fresh.version !== opened.draft.version ||
     sectionChanges(opened.content, sectionContent(fresh.document, section)).length > 0

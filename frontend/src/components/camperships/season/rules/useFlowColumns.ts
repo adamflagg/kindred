@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flowColumns, type FlowCell } from './programsCostsFlow'
 
 const sameHeights = (a: readonly number[] | null, b: readonly number[]) =>
-  a !== null && a.length === b.length && a.every((h, i) => Math.abs(h - (b[i] ?? 0)) < 0.5)
+  a?.length === b.length && a.every((h, i) => Math.abs(h - (b[i] ?? 0)) < 0.5)
 
 /**
  * Programs and costs' flow, measured (spec §5.2 F). `ref` goes on the flow box; after every render each drawn item
@@ -43,7 +43,7 @@ export function useFlowColumns(count: number): {
   })
 
   const cut = (heights: number[], heads: Set<number>) => {
-    const use = measured !== null && measured.length === heights.length ? [...measured] : heights
+    const use = measured?.length === heights.length ? [...measured] : heights
     return flowColumns(use, heads, count)
   }
   return { ref, cut }

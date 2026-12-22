@@ -17,7 +17,7 @@ describe('isCamperEffectivelyUnassigned', () => {
     // omit assigned_bunk entirely to avoid exactOptionalPropertyTypes constraint
     const { assigned_bunk: _, ...rest } = camper({ assigned_bunk: 'bunkA' })
     void _
-    expect(isCamperEffectivelyUnassigned(rest as Camper, validBunkIds)).toBe(true)
+    expect(isCamperEffectivelyUnassigned(rest, validBunkIds)).toBe(true)
   })
 
   it('treats a camper assigned to a displayed bunk as assigned', () => {

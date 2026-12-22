@@ -97,9 +97,7 @@ function ToPlaceBody({
   const onMatchingChange = useCallback(
     (keys: ReadonlySet<string>) =>
       setMatching((prev) =>
-        prev !== null && prev.size === keys.size && [...keys].every((k) => prev.has(k))
-          ? prev
-          : keys
+        prev?.size === keys.size && [...keys].every((k) => prev.has(k)) ? prev : keys
       ),
     []
   )
@@ -312,7 +310,7 @@ export function ToPlaceTab({
   )
   const inFlight = useInFlightLines()
   // Another season is another page: its last write's note is not shown (no reset effect needed).
-  const shown = note !== null && note.year === view.year ? note : null
+  const shown = note?.year === view.year ? note : null
 
   return (
     <div className="space-y-3">

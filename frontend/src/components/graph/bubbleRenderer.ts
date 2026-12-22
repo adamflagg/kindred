@@ -255,7 +255,7 @@ function createPopperLabel(
   // is clipped by overflow:hidden (slides cleanly under the card header)
   // and stays visible inside the fixed-positioned card in fullscreen
   // mode. Falls back to document.body only if the container isn't ready.
-  getLabelParent(containerRef as { current: HTMLElement | null }).appendChild(labelEl)
+  getLabelParent(containerRef).appendChild(labelEl)
 
   // Create virtual element for Popper that tracks the node position
   const virtualElement = {
