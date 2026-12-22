@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -17,46 +18,55 @@ import (
 	pbtests "github.com/pocketbase/pocketbase/tests"
 )
 
-func TestSanitizeFilename(t *testing.T) {
-	tests := []struct {
-		name  string
-		input string
-		want  string
-	}{
-		{
-			name:  "simple filename unchanged",
-			input: "screenshot.png",
-			want:  "screenshot.png",
-		},
-		{
-			name:  "strips parent directory traversal",
-			input: "../../evil.png",
-			want:  "evil.png",
-		},
-		{
-			name:  "strips deep traversal",
-			input: "../../../.github/workflows/pwn.yml",
-			want:  "pwn.yml",
-		},
-		{
-			name:  "strips leading path components",
-			input: "path/to/file.png",
-			want:  "file.png",
-		},
-		{
-			name:  "handles filename with spaces",
-			input: "Screen Shot 2026-03-11.png",
-			want:  "Screen Shot 2026-03-11.png",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := sanitizeFilename(tt.input)
-			if got != tt.want {
-				t.Errorf("sanitizeFilename(%q) = %q, want %q", tt.input, got, tt.want)
+// TestScreenshotPathIgnoresTheUploadedName: the file's own name never reaches
+// the GitHub URL or the commit message, whatever it holds.
+func TestScreenshotPathIgnoresTheUploadedName(t *testing.T) {
+	png := "\x89PNG\x0D\x0A\x1A\x0A"
+	want := regexp.MustCompile(
+		`^/repos/org/feedback/contents/attachments/\d{4}-\d\d-\d\dT\d\d-\d\d-\d\dZ-screenshot-[a-z0-9]{8}\.png$`)
+	for _, name := range []string{
+		"shot.png",
+		"Screen Shot 2026-03-11.png",
+		"a%2F..%2F..%2Fprobe.png",
+		"shot.png?ref=other",
+		"shot.png#x",
+		"../../evil.yml",
+	} {
+		t.Run(name, func(t *testing.T) {
+			var uploadURI, message string
+			postFeedback(t, func(r *http.Request, payload map[string]any) string {
+				if r.Method != http.MethodPut {
+					return `{"number": 7}`
+				}
+				uploadURI = r.RequestURI
+				message, _ = payload["message"].(string)
+				return `{"content": {"html_url": "https://github.com/org/feedback/blob/main/attachments/x.png"}}`
+			}, nil, name, png)
+			if !want.MatchString(uploadURI) {
+				t.Errorf("upload URI = %q, want it to match %s", uploadURI, want)
+			}
+			if message != "Upload screenshot" {
+				t.Errorf("commit message = %q", message)
 			}
 		})
+	}
+}
+
+func TestScreenshotExtensionComesFromTheContent(t *testing.T) {
+	for content, want := range map[string]string{
+		"\x89PNG\x0D\x0A\x1A\x0A":    ".png",
+		"\xFF\xD8\xFF\xE0":           ".jpg",
+		"GIF89a":                     ".gif",
+		"RIFF\x00\x00\x00\x00WEBPVP": ".webp",
+		"BM":                         ".bmp",
+		"\x00\x00\x01\x00":           ".ico",
+	} {
+		if err := validateScreenshotContent([]byte(content)); err != nil {
+			t.Errorf("%q is not accepted as an image: %v", content, err)
+		}
+		if got := screenshotExtension([]byte(content)); got != want {
+			t.Errorf("screenshotExtension(%q) = %q, want %q", content, got, want)
+		}
 	}
 }
 
@@ -155,7 +165,9 @@ func TestValidateScreenshotContent(t *testing.T) {
 
 // feedbackForm builds the multipart body FeedbackModal posts. extra carries
 // the optional fields, so an old client is simply one that omits them.
-func feedbackForm(t testing.TB, extra map[string]string) (body *bytes.Buffer, contentType string) {
+func feedbackForm(
+	t testing.TB, extra map[string]string, fileName, fileContent string,
+) (body *bytes.Buffer, contentType string) {
 	t.Helper()
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
@@ -172,10 +184,76 @@ func feedbackForm(t testing.TB, extra map[string]string) (body *bytes.Buffer, co
 			t.Fatalf("write field %s: %v", k, err)
 		}
 	}
+	if fileName != "" {
+		part, err := w.CreateFormFile("screenshot", fileName)
+		if err != nil {
+			t.Fatalf("create form file: %v", err)
+		}
+		if _, err := io.WriteString(part, fileContent); err != nil {
+			t.Fatalf("write form file: %v", err)
+		}
+	}
 	if err := w.Close(); err != nil {
 		t.Fatalf("close multipart: %v", err)
 	}
 	return &buf, w.FormDataContentType()
+}
+
+// postFeedback sends the form through the real route as a signed-in user and
+// answers each GitHub call with whatever github returns for it. fileName ""
+// sends no screenshot.
+func postFeedback(
+	t *testing.T, github func(r *http.Request, payload map[string]any) string,
+	extra map[string]string, fileName, fileContent string,
+) {
+	t.Helper()
+	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload map[string]any
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &payload)
+		answer := github(r, payload)
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(answer))
+	}))
+	defer gh.Close()
+	t.Setenv("GITHUB_FEEDBACK_TOKEN", "test-token")
+	t.Setenv("GITHUB_FEEDBACK_REPO", "org/feedback")
+	prev := githubBaseURL
+	githubBaseURL = gh.URL
+	defer func() { githubBaseURL = prev }()
+
+	body, contentType := feedbackForm(t, extra, fileName, fileContent)
+	headers := map[string]string{"Content-Type": contentType}
+	(&pbtests.ApiScenario{
+		Name: t.Name(), Method: http.MethodPost, URL: "/api/custom/feedback", Body: body, Headers: headers,
+		TestAppFactory: func(t testing.TB) *pbtests.TestApp {
+			app, err := testapp.NewTestApp()
+			if err != nil {
+				t.Fatalf("new test app: %v", err)
+			}
+			return app
+		},
+		BeforeTestFunc: func(t testing.TB, app *pbtests.TestApp, e *core.ServeEvent) {
+			RegisterRoutes(e)
+			users, err := app.FindCollectionByNameOrId("users")
+			if err != nil {
+				t.Fatalf("find users: %v", err)
+			}
+			u := core.NewRecord(users)
+			u.SetEmail("emma.johnson@example.com")
+			u.SetPassword("correct-horse-battery-staple")
+			if err = app.Save(u); err != nil {
+				t.Fatalf("save user: %v", err)
+			}
+			token, err := u.NewAuthToken()
+			if err != nil {
+				t.Fatalf("auth token: %v", err)
+			}
+			headers["Authorization"] = token
+		},
+		ExpectedStatus:  http.StatusOK,
+		ExpectedContent: []string{`"success":true`},
+	}).Test(t)
 }
 
 // TestHandleFeedbackVersions drives the real route: the issue it files names
@@ -211,53 +289,10 @@ func TestHandleFeedbackVersions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var issueBody string
 			t.Setenv(version.EnvVar, "v6.4.0-250-gserverpb")
-			gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				var payload map[string]any
-				raw, _ := io.ReadAll(r.Body)
-				_ = json.Unmarshal(raw, &payload)
+			postFeedback(t, func(_ *http.Request, payload map[string]any) string {
 				issueBody, _ = payload["body"].(string)
-				w.WriteHeader(http.StatusCreated)
-				_, _ = w.Write([]byte(`{"number": 7}`))
-			}))
-			defer gh.Close()
-			t.Setenv("GITHUB_FEEDBACK_TOKEN", "test-token")
-			t.Setenv("GITHUB_FEEDBACK_REPO", "org/feedback")
-			prev := githubBaseURL
-			githubBaseURL = gh.URL
-			defer func() { githubBaseURL = prev }()
-
-			body, contentType := feedbackForm(t, tc.extra)
-			headers := map[string]string{"Content-Type": contentType}
-			(&pbtests.ApiScenario{
-				Name: tc.name, Method: http.MethodPost, URL: "/api/custom/feedback", Body: body, Headers: headers,
-				TestAppFactory: func(t testing.TB) *pbtests.TestApp {
-					app, err := testapp.NewTestApp()
-					if err != nil {
-						t.Fatalf("new test app: %v", err)
-					}
-					return app
-				},
-				BeforeTestFunc: func(t testing.TB, app *pbtests.TestApp, e *core.ServeEvent) {
-					RegisterRoutes(e)
-					users, err := app.FindCollectionByNameOrId("users")
-					if err != nil {
-						t.Fatalf("find users: %v", err)
-					}
-					u := core.NewRecord(users)
-					u.SetEmail("emma.johnson@example.com")
-					u.SetPassword("correct-horse-battery-staple")
-					if err = app.Save(u); err != nil {
-						t.Fatalf("save user: %v", err)
-					}
-					token, err := u.NewAuthToken()
-					if err != nil {
-						t.Fatalf("auth token: %v", err)
-					}
-					headers["Authorization"] = token
-				},
-				ExpectedStatus:  http.StatusOK,
-				ExpectedContent: []string{`"success":true`},
-			}).Test(t)
+				return `{"number": 7}`
+			}, tc.extra, "", "")
 
 			if !strings.Contains(issueBody, tc.wantVer) {
 				t.Errorf("issue body missing %q:\n%s", tc.wantVer, issueBody)

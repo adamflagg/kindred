@@ -120,6 +120,8 @@ func (c *GitHubClient) CreateIssue(params *IssueParams) error {
 }
 
 // UploadScreenshot uploads an image to the repo's attachments/ directory.
+// filename goes into the API path as it is, so it must be the server's own
+// (screenshotFilename), never a name the client sent.
 // Returns a stable URL for embedding in the issue body.
 //
 // For private repos, GitHub's contents API returns a download_url with an
@@ -129,14 +131,11 @@ func (c *GitHubClient) CreateIssue(params *IssueParams) error {
 // When a logged-in collaborator's browser hits this URL, GitHub redirects to a
 // freshly-minted raw.githubusercontent.com URL bound to their session, so the
 // embedded image renders indefinitely.
-func (c *GitHubClient) UploadScreenshot(data []byte, filename, timestamp string) (string, error) {
-	// Sanitize timestamp for filename: replace colons
-	safeTimestamp := strings.ReplaceAll(timestamp, ":", "-")
-	path := fmt.Sprintf("attachments/%s-%s", safeTimestamp, filename)
-	url := c.apiURL(fmt.Sprintf("/repos/%s/contents/%s", c.Repo, path))
+func (c *GitHubClient) UploadScreenshot(data []byte, filename string) (string, error) {
+	url := c.apiURL(fmt.Sprintf("/repos/%s/contents/attachments/%s", c.Repo, filename))
 
 	body := map[string]string{
-		"message": fmt.Sprintf("Upload screenshot: %s", filename),
+		"message": "Upload screenshot",
 		"content": base64.StdEncoding.EncodeToString(data),
 	}
 

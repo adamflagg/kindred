@@ -265,3 +265,128 @@ func TestOAuth2AdminSyncSaveFailureIsNotReported(t *testing.T) {
 	}
 	s.Test(t)
 }
+
+// TestRefusedOAuth2SignInChangesNothing: PocketBase can refuse a sign-in after
+// the sign-in hooks ran -- the account it resolved already has a link to another
+// identity, or the users auth rule says no. The account then keeps its admin
+// flag and its timestamps.
+func TestRefusedOAuth2SignInChangesNothing(t *testing.T) {
+	headers := map[string]string{}
+	perms := []string{"bunking.manage"}
+	var before *core.Record
+	// Another identity than the one linkedUser linked.
+	asOther := func(t testing.TB, email string, groups []any) {
+		useMockIDP(t, &auth.AuthUser{Id: "idp-other", Email: email, RawUser: map[string]any{"groups": groups}})
+	}
+	cases := []struct {
+		name   string
+		email  string
+		status int
+		setup  func(t testing.TB, app *tests.TestApp)
+	}{
+		{
+			name: "an admin's email on an identity outside the admin group", email: "ava.martinez@example.com",
+			status: http.StatusBadRequest,
+			setup: func(t testing.TB, app *tests.TestApp) {
+				before = linkedUser(t, app, "ava.martinez@example.com", true, perms, []any{testAdminGroup})
+				asOther(t, "ava.martinez@example.com", nil)
+			},
+		},
+		{
+			name: "a signed-in account and an unlinked identity in the admin group", email: "noah.williams@example.com",
+			status: http.StatusBadRequest,
+			setup: func(t testing.TB, app *tests.TestApp) {
+				before = linkedUser(t, app, "noah.williams@example.com", false, perms, nil)
+				authAs(t, headers, before)
+				asOther(t, "olivia.chen@example.com", []any{testAdminGroup})
+			},
+		},
+		{
+			name: "the auth rule refuses the account", email: "liam.garcia@example.com",
+			status: http.StatusForbidden,
+			setup: func(t testing.TB, app *tests.TestApp) {
+				before = linkedUser(t, app, "liam.garcia@example.com", false, perms, []any{testAdminGroup})
+				setRule(t, app, "users", func(c *core.Collection) { c.AuthRule = types.Pointer(`name = "nobody"`) })
+			},
+		},
+	}
+	for _, tc := range cases {
+		(&tests.ApiScenario{
+			Name: tc.name, Method: http.MethodPost, URL: "/api/collections/users/auth-with-oauth2",
+			Body: strings.NewReader(oauth2PlainLogin), Headers: headers,
+			TestAppFactory: func(t testing.TB) *tests.TestApp {
+				clear(headers)
+				app := newAuthTestApp(t, testAdminGroup)
+				audittest.Setup(t, app)
+				return app
+			},
+			BeforeTestFunc: func(t testing.TB, app *tests.TestApp, _ *core.ServeEvent) { tc.setup(t, app) },
+			ExpectedStatus: tc.status, NotExpectedContent: []string{`"token"`},
+			AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
+				u := findUser(t, app, tc.email)
+				assertAccess(t, u, before.GetBool("is_admin"), perms)
+				for _, f := range []string{"last_login", "last_seen"} {
+					if got, want := u.GetDateTime(f).String(), before.GetDateTime(f).String(); got != want {
+						t.Errorf("%s = %s after a refused sign-in, want unchanged %s", f, got, want)
+					}
+				}
+				if u.GetBool("emailVisibility") {
+					t.Error("emailVisibility was set by a refused sign-in")
+				}
+				if n := adminGrants(t, app) + adminRemovals(t, app); n != 0 {
+					t.Errorf("admin audit rows = %d after a refused sign-in, want 0", n)
+				}
+			},
+		}).Test(t)
+	}
+}
+
+func auditRowsWith(t testing.TB, app core.App, action string) int {
+	t.Helper()
+	n := 0
+	for _, r := range audittest.Rows(t, app) {
+		if r.GetString("action") == action {
+			n++
+		}
+	}
+	return n
+}
+
+func adminGrants(t testing.TB, app core.App) int {
+	return auditRowsWith(t, app, audit.ActionAdminGranted)
+}
+
+func adminRemovals(t testing.TB, app core.App) int {
+	return auditRowsWith(t, app, audit.ActionAdminRemoved)
+}
+
+// TestRefusedFirstSignInStillAuditsTheAdminItCreated: PocketBase checks the auth
+// rule after it has stored a new account, so a refused first sign-in leaves the
+// row behind. If the admin group made it an admin, the audit log says so.
+func TestRefusedFirstSignInStillAuditsTheAdminItCreated(t *testing.T) {
+	(&tests.ApiScenario{
+		Name: "first sign-in by an admin that the auth rule refuses", Method: http.MethodPost,
+		URL: "/api/collections/users/auth-with-oauth2", Body: strings.NewReader(oauth2PlainLogin),
+		TestAppFactory: func(t testing.TB) *tests.TestApp {
+			app := newAuthTestApp(t, testAdminGroup)
+			audittest.Setup(t, app)
+			return app
+		},
+		BeforeTestFunc: func(t testing.TB, app *tests.TestApp, _ *core.ServeEvent) {
+			setRule(t, app, "users", func(c *core.Collection) { c.AuthRule = types.Pointer(`name = "nobody"`) })
+			useMockIDP(t, &auth.AuthUser{
+				Id: "idp-new", Email: "emma.johnson@example.com", Name: "Emma Johnson",
+				RawUser: map[string]any{"groups": []any{testAdminGroup}},
+			})
+		},
+		ExpectedStatus: http.StatusForbidden, NotExpectedContent: []string{`"token"`},
+		AfterTestFunc: func(t testing.TB, app *tests.TestApp, _ *http.Response) {
+			if !findUser(t, app, "emma.johnson@example.com").GetBool("is_admin") {
+				t.Fatal("the new account is not an admin, so this test proves nothing")
+			}
+			if n := adminGrants(t, app); n != 1 {
+				t.Errorf("admin_granted audit rows = %d, want 1", n)
+			}
+		},
+	}).Test(t)
+}

@@ -7,13 +7,13 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/camp/kindred/pocketbase/version"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/security"
 )
 
 // MaxScreenshotSize is the maximum allowed screenshot file size (5MB).
@@ -133,8 +133,7 @@ func HandleFeedback(e *core.RequestEvent) error {
 			return apis.NewBadRequestError(contentErr.Error(), nil)
 		}
 
-		filename := sanitizeFilename(header.Filename)
-		screenshotURL, uploadErr := client.UploadScreenshot(data, filename, timestamp)
+		screenshotURL, uploadErr := client.UploadScreenshot(data, screenshotFilename(data, timestamp))
 		if uploadErr != nil {
 			slog.Error("Failed to upload screenshot to GitHub", "error", uploadErr)
 			return apis.NewApiError(502, "Failed to submit feedback. Please try again.", nil)
@@ -158,9 +157,32 @@ func HandleFeedback(e *core.RequestEvent) error {
 	return e.JSON(http.StatusOK, map[string]bool{"success": true})
 }
 
-// sanitizeFilename strips path components from a user-supplied filename.
-func sanitizeFilename(name string) string {
-	return filepath.Base(name)
+// screenshotFilename names an upload from the server's clock and the file's
+// content. The name the client sent is never used: it would become part of the
+// GitHub API path. The random part keeps two uploads in one second apart.
+func screenshotFilename(data []byte, timestamp string) string {
+	return strings.ReplaceAll(timestamp, ":", "-") + "-screenshot-" +
+		security.RandomStringWithAlphabet(8, "abcdefghijklmnopqrstuvwxyz0123456789") + screenshotExtension(data)
+}
+
+// screenshotExtension maps every image type http.DetectContentType can return,
+// so GitHub renders the file. An unknown one gets no extension.
+func screenshotExtension(data []byte) string {
+	switch http.DetectContentType(data) {
+	case "image/png":
+		return ".png"
+	case "image/jpeg":
+		return ".jpg"
+	case "image/gif":
+		return ".gif"
+	case "image/webp":
+		return ".webp"
+	case "image/bmp":
+		return ".bmp"
+	case "image/x-icon":
+		return ".ico"
+	}
+	return ""
 }
 
 // validateDescription checks that a description is non-empty after trimming whitespace.
