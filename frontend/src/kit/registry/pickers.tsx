@@ -317,8 +317,8 @@ export const entries: KitEntry[] = [
     'picker.native-grade-cell',
     'gradeCell',
     ['components/admin/SessionConfigTable.tsx'],
-    ['picker.native-chart-zoom'],
-    'Captured native select look gradeCell.'
+    [],
+    'KIT_NUM_FIELD on a select, beside the number boxes (C2)'
   ),
   native(
     'picker.native-audit-person',

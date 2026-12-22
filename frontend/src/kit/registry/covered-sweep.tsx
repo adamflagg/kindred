@@ -205,7 +205,6 @@ const SIBLING: Partial<Record<ButtonLook, ButtonLook>> = {
   amber600MdIconDim: 'amber600Md',
   amberXs: 'amberMd',
   solidMdIconDim: 'solidMdIcon',
-  forestSaveDim: 'forestSave',
   solidSmDim40: 'solidSm',
   hubActive: 'hubIdle',
   hubIdle: 'hubActive',
@@ -423,8 +422,7 @@ function buttonNearest(key: ButtonLook): string[] {
   if (key === 'lodgeSecondaryDim') return [buttonId('lodgeSecondary'), finalId('KIT_BTN2')]
   if (key === 'lodgeSecondaryIconDim') return [buttonId('lodgeSecondaryIcon'), finalId('KIT_BTN2')]
   if (key.startsWith('lodgeSecondary') || key.startsWith('outline')) return [finalId('KIT_BTN2')]
-  if (key === 'hhButton' || key === 'candidateOutlineXs' || key === 'mutedPill')
-    return [finalId('KIT_BTN2')]
+  if (key === 'hhButton' || key === 'candidateOutlineXs') return [finalId('KIT_BTN2')]
   if (
     key.startsWith('lodgeGhost') ||
     key.startsWith('quiet') ||
@@ -593,10 +591,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [c('session/SessionHeader.tsx'), c('weekend/WeekendScenarioPicker.tsx')],
     note: 'btn-ghost icon at p-1.5 in muted ink',
   },
-  lodgeGhostIconText: {
-    origin: [c('AllCampersView.tsx'), c('CampersView.tsx')],
-    note: "btn-ghost with an icon and a label: the campers lists' Export",
-  },
   lodgeGhostCompact: {
     origin: [c('notes/SubjectNoteEditor.tsx')],
     note: "btn-ghost forced to 12.5px: the note editor's Cancel",
@@ -709,14 +703,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     origin: [LODGING('SessionAttributionRow')],
     note: 'any other candidate: the lodging outline at px-3 py-1.5 text-xs',
   },
-  mutedPill: {
-    origin: ['frontend/src/pages/ScenarioComparisonPage.tsx'],
-    note: "a muted pill with an icon: scenario compare's Export (CsvButton mutedPill)",
-  },
-  solidCsv: {
-    origin: [c('metrics/DrillDownModal.tsx')],
-    note: "a primary fill at radius md: the drill-down's Download (CsvButton primaryNote)",
-  },
   loginHero: {
     origin: ['frontend/src/pages/LoginPage.tsx'],
     note: "the login page's large primary fill that lifts on hover",
@@ -826,14 +812,6 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   amberXs: {
     origin: [c('pipeline-debug/sidebar/RequestContext.tsx')],
     note: 'an amber-500 fill at px-3 py-1.5 text-xs',
-  },
-  forestSave: {
-    origin: [c('admin/SessionConfigTable.tsx')],
-    note: "admin's forest-600 Save with an icon",
-  },
-  forestSaveDim: {
-    origin: [c('admin/PopulateFromPreviousYear.tsx')],
-    note: "admin's forest Save that dims when disabled",
   },
   forestSaveLg: {
     origin: [c('admin/ConfigTab.tsx')],
@@ -1568,35 +1546,11 @@ const CSV_META: Record<
   Exclude<CsvLook, 'kit'>,
   { id: string; button: ButtonLook; origin: string[]; note: string }
 > = {
-  ghostLabel: {
-    id: 'csv.ghost-label',
-    button: 'lodgeGhostIconText',
-    origin: [c('AllCampersView.tsx'), c('CampersView.tsx')],
-    note: 'a ghost icon button whose Export label hides below sm',
-  },
   ghostIcon: {
     id: 'csv.ghost-icon',
     button: 'lodgeGhostIcon',
     origin: [c('BunkCard.tsx')],
     note: "the board's ghost icon button, icon only",
-  },
-  mutedPill: {
-    id: 'csv.muted-pill',
-    button: 'mutedPill',
-    origin: ['frontend/src/pages/ScenarioComparisonPage.tsx'],
-    note: 'a muted pill with an icon and a label',
-  },
-  primaryNote: {
-    id: 'csv.primary-note',
-    button: 'solidCsv',
-    origin: [c('metrics/DrillDownModal.tsx')],
-    note: 'a primary fill carrying a footnote mark (DefRef onPrimary)',
-  },
-  hhDownload: {
-    id: 'csv.hh-download',
-    button: 'hhButton',
-    origin: [HOUSEHOLD('HouseholdTabs')],
-    note: "the household page's outline button with a small icon and a bare label",
   },
 }
 
@@ -1611,13 +1565,7 @@ const csvEntries: KitEntry[] = (Object.keys(CSV_META) as Array<Exclude<CsvLook, 
     nearest: [finalId('CsvButton'), buttonId(CSV_META[look].button)],
     note: CSV_META[look].note,
     specimen: () => (
-      <CsvButton
-        look={look}
-        onDownload={noop}
-        title="Export to CSV"
-        label="Download Postings"
-        {...(look === 'primaryNote' ? { note: 2 } : {})}
-      />
+      <CsvButton look={look} onDownload={noop} title="Export to CSV" label="Download Postings" />
     ),
   })
 )
@@ -1635,11 +1583,6 @@ const NOTE_META: Record<
     id: 'note.chart-title',
     origin: ['frontend/src/kit/charts/VerticalStackedBarChart.tsx'],
     note: "a chart title's mark at 0.6em, aria-hidden",
-  },
-  onPrimary: {
-    id: 'note.on-primary',
-    origin: [c('metrics/DrillDownModal.tsx')],
-    note: 'the kit mark at 75% opacity, inside a primary fill button',
   },
   onForestBand: {
     id: 'note.on-forest-band',
@@ -1826,37 +1769,36 @@ const s = (path: string) => `frontend/src/${path}`
 const AUDIT_SENTENCES = c('admin/audit/auditSentences.ts')
 
 const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
-  localeDate: {
-    origin: [c('RequestReviewPanel.tsx'), c('SplitRequestModal.tsx'), s('utils/rawDataDates.ts')],
-    note: "the browser locale's default date, 7/4/2026 in en-US",
-  },
-  localeDateTime: {
-    origin: [c('camper/ParsedRequestsPanel.tsx'), POST_VALIDATION],
-    note: "the browser locale's default date and time",
-  },
-  localeMonthDayTime: {
-    origin: [s('pages/summer/SolverDebugPage/runTitle.ts')],
-    note: 'browser locale: short month, day, hour, 2-digit minute',
-  },
-  localeMonthDayTime2: {
-    origin: [c('pipeline-debug/PipelineRunSelector.tsx')],
-    note: 'browser locale: short month, day, 2-digit hour and minute',
-  },
-  localeMonthDayTime2Date: {
-    origin: [c('admin/SheetsTab.tsx')],
-    note: 'as localeMonthDayTime2, through toLocaleDateString',
-  },
-  localeYearMonthDayTime2: {
-    origin: [c('debug/PromptEditorTab.tsx')],
-    note: 'browser locale: year, short month, day, 2-digit hour and minute',
-  },
-  usMonthDayYearTime2Date: {
-    origin: [c('ScenarioManagementModal.tsx')],
-    note: 'en-US short month, day, year, 2-digit hour and minute',
+  usMonthDayYearTime: {
+    origin: [
+      c('ScenarioManagementModal.tsx'),
+      c('camper/ParsedRequestsPanel.tsx'),
+      POST_VALIDATION,
+      c('debug/PromptEditorTab.tsx'),
+    ],
+    note: 'en-US "Jul 4, 2026, 4:05 PM"',
   },
   usMonthDayTime: {
-    origin: [s('utils/formatTimestamp.ts')],
-    note: 'en-US short month, day, hour, 2-digit minute (the caller swaps in " at ")',
+    origin: [
+      s('utils/formatTimestamp.ts'),
+      s('pages/summer/SolverDebugPage/runTitle.ts'),
+      c('pipeline-debug/PipelineRunSelector.tsx'),
+      c('admin/SheetsTab.tsx'),
+      c('admin/SyncTab.tsx'),
+      s('layouts/AppLayout.tsx'),
+    ],
+    note: 'en-US "Jul 4, 4:05 PM" (formatTimestamp swaps in " at ")',
+  },
+  usMonthDayYear: {
+    origin: [
+      c('weekend/PrintableLodgingBoard.tsx'),
+      c('RequestReviewPanel.tsx'),
+      c('SplitRequestModal.tsx'),
+      s('utils/rawDataDates.ts'),
+      USERS('UsersTable'),
+      USERS('UserDrawer'),
+    ],
+    note: 'en-US "Jul 4, 2026" in the browser zone',
   },
   usMonthDay: {
     origin: [
@@ -1892,10 +1834,6 @@ const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
     origin: [s('hooks/useRegistrationDates.ts')],
     note: 'en-US long weekday, short month, day',
   },
-  usMonthDayYear: {
-    origin: [c('weekend/PrintableLodgingBoard.tsx')],
-    note: 'en-US "Jul 4, 2026" in the browser zone',
-  },
   usLongMonthDayYear: {
     origin: [c('PdfExport/BunkPlanReport.tsx')],
     note: 'en-US long month, "July 4, 2026" (PDF text)',
@@ -1911,21 +1849,13 @@ const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
     ],
     note: 'date-fns relative time with a suffix, "3 days ago"; the kit has no designed relative format yet',
   },
-  fnsMonthDayTime: {
-    origin: [c('admin/SyncTab.tsx'), s('layouts/AppLayout.tsx')],
-    note: 'date-fns "MMM d, h:mm a"',
-  },
-  fnsMonthDayYear: {
-    origin: [USERS('UsersTable'), USERS('UserDrawer')],
-    note: 'date-fns "MMM d, yyyy"',
-  },
 }
 
 /** Section 3: a time → formatCampDateTime; a year → formatLongDate; a month and day → formatShortDate; ago → none. */
 function dateNearest(key: DateLook): string[] {
   if (key === 'fnsAgo') return []
   if (/Time|Clock/.test(key)) return [finalId('formatCampDateTime')]
-  if (key.includes('Year') || key === 'localeDate') return [finalId('formatLongDate')]
+  if (key.includes('Year')) return [finalId('formatLongDate')]
   return [finalId('formatShortDate')]
 }
 

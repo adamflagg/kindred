@@ -1,18 +1,12 @@
 /**
- * Date formats captured from the app's raw `toLocale*` / `Intl.DateTimeFormat` / date-fns calls (kit capture 12c).
- * PROVISIONAL: each look prints exactly what its raw call printed, browser-locale and day-shift behaviour
- * included. Parsing (`new Date(x)`) stays at the call site. The designed formats are `kit/dates.ts`.
+ * Every date and time the app prints outside `kit/dates.ts`, in one voice (C2, 2026-12-22): "Jun 3, 2026",
+ * "2:05 PM" with no leading zero, "Jun 3, 2:05 PM", always en-US. Parsing (`new Date(x)`) stays at the call site,
+ * and a look prints in the browser's zone. The looks left are PROVISIONAL (kit capture 12c).
  */
-import { format, formatDistanceToNow } from 'date-fns'
+import { formatDistanceToNow } from 'date-fns'
 
 export type DateLook =
-  | 'localeDate'
-  | 'localeDateTime'
-  | 'localeMonthDayTime'
-  | 'localeMonthDayTime2'
-  | 'localeMonthDayTime2Date'
-  | 'localeYearMonthDayTime2'
-  | 'usMonthDayYearTime2Date'
+  | 'usMonthDayYearTime'
   | 'usMonthDayTime'
   | 'usMonthDay'
   | 'usWeekdayMonthDay'
@@ -24,25 +18,23 @@ export type DateLook =
   | 'usMonthDayYear'
   | 'usLongMonthDayYear'
   | 'fnsAgo'
-  | 'fnsMonthDayTime'
-  | 'fnsMonthDayYear'
 
 type Method = 'date' | 'time' | 'string'
 type Spec =
   | {
       readonly kind: 'intl'
       readonly method: Method
-      readonly locale: 'en-US' | undefined
+      readonly locale: 'en-US'
       readonly options: Intl.DateTimeFormatOptions | undefined
     }
-  | { readonly kind: 'fns'; readonly pattern: 'MMM d, h:mm a' | 'MMM d, yyyy' }
   | { readonly kind: 'fnsAgo' }
 
-const intl = (
-  method: Method,
-  locale: 'en-US' | undefined,
-  options?: Intl.DateTimeFormatOptions
-): Spec => ({ kind: 'intl', method, locale, options })
+const intl = (method: Method, locale: 'en-US', options?: Intl.DateTimeFormatOptions): Spec => ({
+  kind: 'intl',
+  method,
+  locale,
+  options,
+})
 
 const MONTH_DAY_TIME: Intl.DateTimeFormatOptions = {
   month: 'short',
@@ -50,27 +42,9 @@ const MONTH_DAY_TIME: Intl.DateTimeFormatOptions = {
   hour: 'numeric',
   minute: '2-digit',
 }
-const MONTH_DAY_TIME2: Intl.DateTimeFormatOptions = {
-  month: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-}
 
 const DATE_LOOK: Record<DateLook, Spec> = {
-  localeDate: intl('date', undefined),
-  localeDateTime: intl('string', undefined),
-  localeMonthDayTime: intl('string', undefined, MONTH_DAY_TIME),
-  localeMonthDayTime2: intl('string', undefined, MONTH_DAY_TIME2),
-  localeMonthDayTime2Date: intl('date', undefined, MONTH_DAY_TIME2),
-  localeYearMonthDayTime2: intl('string', undefined, { year: 'numeric', ...MONTH_DAY_TIME2 }),
-  usMonthDayYearTime2Date: intl('date', 'en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }),
+  usMonthDayYearTime: intl('string', 'en-US', { year: 'numeric', ...MONTH_DAY_TIME }),
   usMonthDayTime: intl('string', 'en-US', MONTH_DAY_TIME),
   usMonthDay: intl('date', 'en-US', { month: 'short', day: 'numeric' }),
   usWeekdayMonthDay: intl('date', 'en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
@@ -96,15 +70,12 @@ const DATE_LOOK: Record<DateLook, Spec> = {
   usMonthDayYear: intl('date', 'en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
   usLongMonthDayYear: intl('date', 'en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
   fnsAgo: { kind: 'fnsAgo' },
-  fnsMonthDayTime: { kind: 'fns', pattern: 'MMM d, h:mm a' },
-  fnsMonthDayYear: { kind: 'fns', pattern: 'MMM d, yyyy' },
 }
 
 /** One captured date format. `timeZone` joins the Intl options only when passed (subjectNoteModel's usMonthDay). */
 export function formatDateLook(at: Date, look: DateLook, timeZone?: string): string {
   const spec = DATE_LOOK[look]
   if (spec.kind === 'fnsAgo') return formatDistanceToNow(at, { addSuffix: true })
-  if (spec.kind === 'fns') return format(at, spec.pattern)
   const options = timeZone === undefined ? spec.options : { ...(spec.options ?? {}), timeZone }
   if (spec.method === 'date') return at.toLocaleDateString(spec.locale, options)
   if (spec.method === 'time') return at.toLocaleTimeString(spec.locale, options)

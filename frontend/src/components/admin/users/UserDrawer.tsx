@@ -234,9 +234,9 @@ function DrawerBody({
   const facts = [
     lastSeen ? `Active ${formatDateLook(parseDate(lastSeen), 'fnsAgo')}` : 'Never active',
     lastLogin
-      ? `signed in via Pocket ID ${formatDateLook(parseDate(lastLogin), 'fnsMonthDayYear')}`
+      ? `signed in via Pocket ID ${formatDateLook(parseDate(lastLogin), 'usMonthDayYear')}`
       : '',
-    created ? `joined ${formatDateLook(parseDate(created), 'fnsMonthDayYear')}` : '',
+    created ? `joined ${formatDateLook(parseDate(created), 'usMonthDayYear')}` : '',
   ].filter(Boolean)
 
   const heldRoles = saved

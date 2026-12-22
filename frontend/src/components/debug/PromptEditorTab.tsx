@@ -41,7 +41,7 @@ function formatPromptName(name: string): string {
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return 'Unknown'
   try {
-    return formatDateLook(new Date(dateStr), 'localeYearMonthDayTime2')
+    return formatDateLook(new Date(dateStr), 'usMonthDayYearTime')
   } catch {
     return 'Unknown'
   }

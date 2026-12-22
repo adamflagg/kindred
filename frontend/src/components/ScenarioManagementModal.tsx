@@ -120,7 +120,7 @@ export default function ScenarioManagementModal({
   const formatDate = (dateString?: string) => {
     if (!dateString) return 'Unknown'
     const date = new Date(dateString)
-    return formatDateLook(date, 'usMonthDayYearTime2Date')
+    return formatDateLook(date, 'usMonthDayYearTime')
   }
 
   const handleDelete = async (scenario: Scenario) => {

@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { BUTTON_LOOK } from './buttonLooks'
 import { CopyButton, CsvButton } from './CsvButton'
+import { KIT_BTN_CSV } from './tokens'
 
 describe('CsvButton', () => {
   it('is the small 26px Download CSV button, and downloads on click', async () => {
@@ -98,21 +99,6 @@ describe('button titles', () => {
 })
 
 describe('CsvButton captured looks', () => {
-  const tokens = (value: string) => value.split(/\s+/)
-
-  it('ghostLabel draws the ghost Export button with no type attribute', () => {
-    render(
-      <CsvButton look="ghostLabel" label="Export" title="Export to CSV" onDownload={vi.fn()} />
-    )
-    const button = screen.getByRole('button')
-    expect(tokens(button.className).sort()).toEqual(tokens(BUTTON_LOOK.lodgeGhostIconText).sort())
-    expect(button.hasAttribute('type')).toBe(false)
-    expect(button).toHaveAttribute('title', 'Export to CSV')
-    const label = button.querySelector('span')
-    expect(label).toHaveClass('hidden', 'sm:inline')
-    expect(label).toHaveTextContent('Export')
-  })
-
   it('ghostIcon draws only the icon', () => {
     render(<CsvButton look="ghostIcon" title="Export bunk to CSV" onDownload={vi.fn()} />)
     const button = screen.getByRole('button')
@@ -122,41 +108,31 @@ describe('CsvButton captured looks', () => {
     expect(button.querySelector('svg')).toHaveClass('h-4', 'w-4')
   })
 
-  it('mutedPill adds placement classes', () => {
-    render(
-      <CsvButton look="mutedPill" label="Export All" className="ml-auto" onDownload={vi.fn()} />
-    )
-    const button = screen.getByRole('button')
-    expect(button.className).toBe(`${BUTTON_LOOK.mutedPill} ml-auto`)
-    expect(button.hasAttribute('type')).toBe(false)
-    expect(button.querySelector('span')).toHaveTextContent('Export All')
-  })
-
-  it('primaryNote carries the note mark and disabled', () => {
-    render(<CsvButton look="primaryNote" note={2} disabled onDownload={vi.fn()} />)
-    const button = screen.getByRole('button')
-    expect(button.className).toBe(BUTTON_LOOK.solidCsv)
+  it('the kit look takes a footnote mark, and placement on the row', () => {
+    render(<CsvButton note={2} className="ml-auto" disabled onDownload={vi.fn()} />)
+    const button = screen.getByRole('button', { name: /Download CSV/ })
+    expect(button.className).toBe(`${KIT_BTN_CSV} ml-auto`)
     expect(button).toBeDisabled()
-    expect(button.hasAttribute('type')).toBe(false)
-    const sup = button.querySelector('sup')
-    expect(sup).toHaveTextContent('2')
-    expect(sup?.className).toBe(
-      'static ml-px align-super text-[0.72em] leading-[0] font-medium tabular-nums opacity-75'
-    )
-  })
-
-  it('hhDownload keeps type="button" and a bare label', () => {
-    render(<CsvButton look="hhDownload" label="Download Postings" onDownload={vi.fn()} />)
-    const button = screen.getByRole('button')
-    expect(button).toHaveAttribute('type', 'button')
-    expect(button.className).toBe(BUTTON_LOOK.hhButton)
-    expect(button.querySelector('span')).toBeNull()
-    expect(button.querySelector('svg')).toHaveClass('h-3.5', 'w-3.5')
-    expect(button).toHaveTextContent('Download Postings')
+    expect(button.querySelector('sup')).toHaveTextContent('2')
   })
 
   it('the kit look is unchanged', () => {
     render(<CsvButton onDownload={vi.fn()} />)
     expect(screen.getByRole('button')).toHaveAttribute('type', 'button')
+  })
+})
+
+const SOURCES = import.meta.glob<string>(['../**/*.tsx', '!../**/*.test.tsx', '!./**'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
+
+describe('every page draws the one Download CSV button', () => {
+  it('only the cabin card, which has room for an icon alone, asks for another look', () => {
+    const withLook = Object.entries(SOURCES)
+      .filter(([, source]) => /<CsvButton\b[^>]*?\blook=/.test(source))
+      .map(([file]) => file.replace('../', ''))
+    expect(withLook).toEqual(['components/BunkCard.tsx'])
   })
 })

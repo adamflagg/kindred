@@ -390,7 +390,7 @@ function SplitRequestForm({
                       )}
                       {link.created && (
                         <span className="text-muted-foreground mt-1 block text-xs">
-                          Added: {formatDateLook(new Date(link.created), 'localeDate')}
+                          Added: {formatDateLook(new Date(link.created), 'usMonthDayYear')}
                         </span>
                       )}
 

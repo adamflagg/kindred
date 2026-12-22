@@ -173,6 +173,8 @@ export const KIT_DATE = `${KIT_CTL_H} ${CTL_FACE} ${CTL_FOCUS} pr-1.5 pl-2 tabul
 export const KIT_DATE_FIELD = `${FIELD_FACE} ${CTL_FOCUS} pr-1.5 pl-2 tabular-nums [color-scheme:light] dark:[color-scheme:dark] disabled:cursor-not-allowed disabled:opacity-45`
 /** An editor's text or number field (.cf-field): 30px at 13.5px on card white. */
 export const KIT_FIELD = `${FIELD_FACE} ${CTL_FOCUS} px-2`
+/** A number box: KIT_FIELD centred, dimmed when it cannot be edited (Manage › Registration's grades, goals and fees). */
+export const KIT_NUM_FIELD = `${FIELD_FACE} ${CTL_FOCUS} px-2 text-center tabular-nums disabled:cursor-not-allowed disabled:opacity-45`
 
 // ── Buttons (§4; .cf-btn, .cf-btn2, .cf-csv): 26px, 12.5/600, radius 8, Title Case words ──
 const BTN_SHAPE = `${KIT_CTL_H} box-border inline-flex flex-none cursor-pointer items-center gap-[5px] rounded-lg border px-2.5 text-[12.5px] leading-[18px] font-semibold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45`

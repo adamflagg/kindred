@@ -2,6 +2,7 @@ import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { NativeSelect, type NativeSelectLook } from './NativeSelect'
+import { KIT_NUM_FIELD } from './tokens'
 
 const sorted = (s: string) => s.split(/\s+/).filter(Boolean).sort()
 
@@ -51,10 +52,7 @@ const LOOKS_TODAY: [NativeSelectLook, string, string?][] = [
     'syncControl',
     'bg-background focus:ring-primary/20 cursor-pointer rounded-lg border-none px-3 py-2 text-sm font-medium focus:ring-2 focus:outline-none',
   ],
-  [
-    'gradeCell',
-    'bg-muted/30 dark:bg-muted/50 border-border rounded border px-1 py-1 text-center text-sm disabled:opacity-60',
-  ],
+  ['gradeCell', KIT_NUM_FIELD],
   [
     'auditPerson',
     'bg-background border-border rounded-lg border px-3 py-2 text-sm font-medium focus:outline-none',

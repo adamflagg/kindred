@@ -203,33 +203,21 @@ function fieldSpecimen(look: FieldLook, mark?: FieldMark): KitEntry['specimen'] 
 
 const FIELDS: ReadonlyArray<readonly [FieldLook, readonly string[], readonly string[], string]> = [
   [
-    'adminMuted',
-    ['frontend/src/components/admin/SessionConfigTable.tsx'],
-    ['field.geo-dialog', 'field.config-text'],
-    'muted admin field (session config)',
-  ],
-  [
-    'adminCell',
-    ['frontend/src/components/admin/SessionConfigTable.tsx'],
-    ['field.sweep', 'field.admin-muted'],
-    'compact centred admin cell',
-  ],
-  [
     'configText',
     ['frontend/src/components/admin/ConfigInputs.tsx'],
-    ['field.config-number', 'field.admin-muted'],
+    ['field.config-number'],
     'mono config text input',
   ],
   [
     'configNumber',
     ['frontend/src/components/admin/ConfigInputs.tsx'],
-    ['field.config-text', 'field.admin-cell'],
+    ['field.config-text'],
     'mono centred config number input',
   ],
   [
     'geoDialog',
     ['frontend/src/components/admin/geo/ResolveDialog.tsx'],
-    ['field.admin-muted', 'field.geo-dialog-search'],
+    ['field.geo-dialog-search'],
     'geo dialog field',
   ],
   [
@@ -375,7 +363,7 @@ const FIELDS: ReadonlyArray<readonly [FieldLook, readonly string[], readonly str
   [
     'sweep',
     ['frontend/src/pages/summer/SolverDebugPage/SweepPanel.tsx'],
-    ['field.sweep-wide', 'field.admin-cell'],
+    ['field.sweep-wide'],
     'solver sweep small field',
   ],
   [

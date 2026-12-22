@@ -1,14 +1,7 @@
-import { Spinner, StateLine } from '../../kit/States'
+import { StateLine } from '../../kit/States'
 import { useState, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  ArrowRight,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  ClipboardCopy,
-  AlertTriangle,
-} from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronUp, ClipboardCopy, AlertTriangle } from 'lucide-react'
 import toast from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
@@ -35,7 +28,7 @@ import {
 import { SUMMER_CAMP_TYPES } from '../../utils/sessionTypePredicates'
 import { liveOnly } from '../../utils/retired'
 import { TABLE_LOOK } from '../../kit/tableLooks'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
+import { KIT_BTN } from '../../kit/tokens'
 
 const LOOK = TABLE_LOOK.populate
 
@@ -368,7 +361,7 @@ export function PopulateFromPreviousYear() {
         <button
           onClick={() => setExpanded(!expanded)}
           disabled={noCurrentSessions}
-          className={BUTTON_LOOK.forestSaveDim}
+          className={KIT_BTN}
           aria-label={noCurrentSessions ? 'Run a sync first' : 'Preview & Populate'}
         >
           {noCurrentSessions ? (
@@ -376,7 +369,11 @@ export function PopulateFromPreviousYear() {
           ) : (
             <>
               Preview
-              {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              {expanded ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
             </>
           )}
         </button>
@@ -505,20 +502,14 @@ export function PopulateFromPreviousYear() {
             <button
               onClick={handleApply}
               disabled={isApplying || preview.summary.toCreate === 0}
-              className={BUTTON_LOOK.forestSaveDim}
+              className={KIT_BTN}
               aria-label={preview.summary.toCreate === 0 ? 'Nothing to populate' : 'Apply'}
             >
-              {isApplying ? (
-                <>
-                  <Spinner size="4" /> Applying...
-                </>
-              ) : preview.summary.toCreate === 0 ? (
-                'Nothing to populate'
-              ) : (
-                <>
-                  <Check className="h-4 w-4" /> Apply {preview.summary.toCreate} values
-                </>
-              )}
+              {isApplying
+                ? 'Applying...'
+                : preview.summary.toCreate === 0
+                  ? 'Nothing to populate'
+                  : `Apply ${String(preview.summary.toCreate)} values`}
             </button>
           </div>
         </div>

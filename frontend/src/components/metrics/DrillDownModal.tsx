@@ -699,7 +699,6 @@ export function DrillDownModal({
         </div>
         <div className="flex items-center gap-3">
           <CsvButton
-            look="primaryNote"
             onDownload={downloadCsv}
             disabled={sortedAttendees.length === 0}
             note={csvNote}

@@ -71,7 +71,6 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   ['lodgeGhostIcon', 'btn-ghost p-2'],
   ['lodgeGhostIconXs', 'btn-ghost p-1'],
   ['lodgeGhostIconMuted', 'btn-ghost text-muted-foreground hover:text-foreground p-1.5'],
-  ['lodgeGhostIconText', 'btn-ghost flex items-center gap-1.5 px-2 py-1.5 text-sm'],
   ['lodgeGhostCompact', 'btn-ghost !px-2.5 !py-1 !text-[12.5px]'],
   [
     'lodgeAccentIcon',
@@ -136,14 +135,6 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   [
     'candidateOutlineXs',
     'border-border text-muted-foreground hover:text-foreground hover:bg-muted/50 inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50',
-  ],
-  [
-    'mutedPill',
-    'bg-muted/50 text-muted-foreground hover:bg-muted flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all',
-  ],
-  [
-    'solidCsv',
-    'bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50',
   ],
   [
     'loginHero',
@@ -233,14 +224,6 @@ const PINNED: ReadonlyArray<readonly [ButtonLook, string]> = [
   [
     'amberXs',
     'rounded-md bg-amber-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-600',
-  ],
-  [
-    'forestSave',
-    'bg-forest-600 hover:bg-forest-700 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors',
-  ],
-  [
-    'forestSaveDim',
-    'bg-forest-600 hover:bg-forest-700 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors disabled:opacity-50',
   ],
   [
     'forestSaveLg',

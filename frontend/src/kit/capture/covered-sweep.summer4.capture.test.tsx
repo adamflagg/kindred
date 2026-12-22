@@ -83,16 +83,18 @@ const mainSession = {
   updated: '',
 }
 
+const csvButton = () => q('button').filter((b) => b.textContent === 'Download CSV')
+
 describe('button/csv capture 12a: Summer lists, login and debug', () => {
-  it('components/AllCampersView.tsx:578 export (csv ghostLabel)', async () => {
+  it('components/AllCampersView.tsx:578 Download CSV (KIT_BTN_CSV since C2)', async () => {
     state.sessions = [mainSession]
     state.campers = [camper(1, 'Emma Johnson', mainSession.cm_id)]
     render(<AllCampersView />, { wrapper: createWrapper() })
-    await waitFor(() => expect(q('button[title="Export to CSV"]').length).toBe(1), CAPTURE_WAIT)
-    expectFixture('csv', 'all-campers-view-578', snip(q('button[title="Export to CSV"]')))
+    await waitFor(() => expect(csvButton().length).toBe(1), CAPTURE_WAIT)
+    expectFixture('csv', 'all-campers-view-578', snip(csvButton()))
   })
 
-  it('components/CampersView.tsx:320 export (csv ghostLabel)', () => {
+  it('components/CampersView.tsx:320 Download CSV (KIT_BTN_CSV since C2)', () => {
     render(
       <CampersView
         sessionId="1000001"
@@ -102,7 +104,7 @@ describe('button/csv capture 12a: Summer lists, login and debug', () => {
       />,
       { wrapper: createWrapper() }
     )
-    expectFixture('csv', 'campers-view-320', snip(q('button[title="Export to CSV"]')))
+    expectFixture('csv', 'campers-view-320', snip(csvButton()))
   })
 
   it('pages/LoginPage.tsx:170 try again (btn-primary text-sm)', async () => {

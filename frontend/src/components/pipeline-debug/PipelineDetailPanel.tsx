@@ -19,6 +19,20 @@ import { DispositionDetail } from './panels/DispositionDetail'
 import { DedupDetail } from './panels/DedupDetail'
 import { Card } from '../../kit/CardSurface'
 
+/**
+ * Some match methods record no name in phases 2 and 3, so each request takes the name phase 1 read from the text.
+ * A request that names nobody (an age preference) is called by its kind.
+ */
+function withNames<T extends { target_name: string }>(items: T[], traceData: TraceData): T[] {
+  return items.map((item, idx) => {
+    if (item.target_name) return item
+    const parsed = traceData.phase1_parse.parsed_intents[idx]
+    const kind = (parsed?.request_type ?? '').replace(/_/g, ' ').toLowerCase()
+    const name = parsed?.target_name || kind.charAt(0).toUpperCase() + kind.slice(1)
+    return { ...item, target_name: name }
+  })
+}
+
 interface PipelineDetailPanelProps {
   selectedStage: PipelineStage
   traceData: TraceData
@@ -67,7 +81,7 @@ export function PipelineDetailPanel({
       case 'phase2_resolve':
         return (
           <Phase2Detail
-            data={traceData.phase2_resolution}
+            data={withNames(traceData.phase2_resolution, traceData)}
             activeTab={activeIntentIndex}
             onTabChange={onTabChange}
             {...sharedProps}
@@ -78,7 +92,7 @@ export function PipelineDetailPanel({
       case 'phase3_disambig':
         return (
           <Phase3Detail
-            data={traceData.phase3_disambiguation}
+            data={withNames(traceData.phase3_disambiguation, traceData)}
             activeTab={activeIntentIndex}
             onTabChange={onTabChange}
             {...sharedProps}

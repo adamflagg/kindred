@@ -308,10 +308,14 @@ function RequestDetails({ request }: { request: EnhancedBunkRequest }) {
           {request.confidence_score ? `${(request.confidence_score * 100).toFixed(2)}%` : 'N/A'}
         </KeyValueRow>
         <KeyValueRow variant="stacked" label="Created">
-          {request.created ? formatDateLook(new Date(request.created), 'localeDateTime') : 'N/A'}
+          {request.created
+            ? formatDateLook(new Date(request.created), 'usMonthDayYearTime')
+            : 'N/A'}
         </KeyValueRow>
         <KeyValueRow variant="stacked" label="Updated">
-          {request.updated ? formatDateLook(new Date(request.updated), 'localeDateTime') : 'N/A'}
+          {request.updated
+            ? formatDateLook(new Date(request.updated), 'usMonthDayYearTime')
+            : 'N/A'}
         </KeyValueRow>
       </div>
 

@@ -188,7 +188,6 @@ function Tabs({
         {open === 'grants' && (
           <span className="ml-auto self-center pr-1.5">
             <CsvButton
-              look="hhDownload"
               label="Download Postings"
               onDownload={() => download(postingsCsv(page), householdCsvName(page, 'postings'))}
             />
@@ -197,7 +196,6 @@ function Tabs({
         {open === 'history' && lines.length > 0 && (
           <span className="ml-auto self-center pr-1.5">
             <CsvButton
-              look="hhDownload"
               label="Download History"
               onDownload={() => download(historyCsv(page), householdCsvName(page, 'history'))}
             />
