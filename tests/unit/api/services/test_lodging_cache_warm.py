@@ -29,7 +29,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from pocketbase.models.record import Record
@@ -76,6 +76,7 @@ EXPECTED_CACHED_READ_TABLES = {
     "fetch_family_enrolled_attendees": {"attendees", "camp_sessions", "persons"},
     "fetch_live_assignments": {"lodging_assignments"},
     "fetch_prior_adult_person_cm_ids": {"attendees", "camp_sessions"},
+    "fetch_prior_adult_reg_person_cm_ids": {"attendees", "camp_sessions"},
     "fetch_adult_weekend_attendees": {"attendees", "camp_sessions"},
     "fetch_adult_cabin_values": {"person_custom_values", "persons", "custom_field_defs"},
     "fetch_adult_need_values": {"person_custom_values", "persons", "custom_field_defs"},
@@ -388,6 +389,26 @@ class TestTheWarmCoversEveryCachedReadAPageIssues:
         # Jotform bunking rows -- the read a staff link/ignore/unlink clears.
         # The router passes include_bunking_request for exactly those callers.
         assert await _misses_during(lambda: service.build_roster(year, 1000002, include_bunking_request=True)) == 0
+
+    @pytest.mark.asyncio
+    async def test_a_family_board_with_adult_reg_adults_misses_nothing_either(self) -> None:
+        """The board reads need answers and adult history only when the paired
+        Adult Reg session has someone in it, which the fake above never does."""
+        pb = _fake_pb(2027)
+        repo = LodgingRepository(pb)
+        person = Record({"cm_id": 1000060, "first_name": "Olivia", "last_name": "Chen", "household_id": 2000009})
+        attendee = Record({"person_id": 1000060})
+        attendee.expand = {"person": person}
+        service = LodgingRosterService(repo)
+
+        with patch.object(repo, "fetch_adult_reg_attendees", AsyncMock(return_value=[attendee])):
+            # Sanity: unwarmed, the board itself fills the adult-history read.
+            await service.build_roster(2027, 1000001)
+            assert lodging_cache.get("fetch_prior_adult_reg_person_cm_ids", 2027) is not None
+            lodging_cache.invalidate_all()
+
+            await warm_lodging_year(2027, pb=pb)
+            assert await _misses_during(lambda: service.build_roster(2027, 1000001)) == 0
 
     @pytest.mark.asyncio
     async def test_a_failed_warm_is_logged_not_raised(self) -> None:

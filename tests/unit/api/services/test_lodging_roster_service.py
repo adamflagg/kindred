@@ -251,6 +251,7 @@ def _repo(**overrides: Any) -> MagicMock:
         # kindred#2767's adult cohort reads. Empty by default: most guests
         # have no prior adult weekend, and no cabin value is keyed yet.
         "fetch_prior_adult_person_cm_ids": set(),
+        "fetch_prior_adult_reg_person_cm_ids": set(),
         "fetch_adult_weekend_attendees": [],
         "fetch_adult_cabin_values": [],
         # kindred#2766: an adult guest's own housing-need answers, the four
@@ -1936,6 +1937,127 @@ class TestAdultRegOnFamilyBoard:
         await LodgingRosterService(repo).build_summary(2026)
 
         repo.fetch_adult_need_values.assert_not_awaited()
+
+
+class TestAdultRegReturning:
+    """Owner ruling 2026-12-21: an Adult Reg OWN card is also Returning when
+    that adult came before to an adult weekend or an Adult Reg session. The
+    household's Family Camp history still counts, a family card (with kids)
+    never reads an adult's own history, and the adult-weekend boards keep
+    their own rule."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("history", "expected"),
+        [
+            pytest.param({}, False, id="new-adult"),
+            pytest.param({"fetch_prior_adult_person_cm_ids": {1000060}}, True, id="past-adult-weekend"),
+            pytest.param({"fetch_prior_adult_reg_person_cm_ids": {1000060}}, True, id="past-adult-reg"),
+            pytest.param({"fetch_prior_household_cm_ids": {2000009}}, True, id="household-family-camp"),
+            pytest.param(
+                {
+                    # Someone else's history, and the adult's HOUSEHOLD id in
+                    # the person-keyed sets: neither is this adult's.
+                    "fetch_prior_adult_person_cm_ids": {1000061, 2000009},
+                    "fetch_prior_adult_reg_person_cm_ids": {1000061, 2000009},
+                },
+                False,
+                id="another-persons-history",
+            ),
+        ],
+    )
+    async def test_a_lone_adult_card(self, history: dict[str, set[int]], expected: bool) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_adult_reg_attendees=[_adult_reg(1000060, "Olivia", "Chen", "hh_9", 2000009)],
+            **history,
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        assert [(p.grain, p.is_returning) for p in roster.parties] == [("person", expected)]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("history", "expected"),
+        [
+            pytest.param({}, False, id="both-new"),
+            pytest.param({"fetch_prior_adult_person_cm_ids": {1000071}}, True, id="one-came-to-an-adult-weekend"),
+            pytest.param({"fetch_prior_adult_reg_person_cm_ids": {1000070}}, True, id="one-came-on-adult-reg"),
+            pytest.param({"fetch_prior_household_cm_ids": {2000007}}, True, id="household-family-camp"),
+        ],
+    )
+    async def test_an_adults_only_household_card_reads_every_member(
+        self, history: dict[str, set[int]], expected: bool
+    ) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_7": _household(cm_id=2000007)},
+            fetch_adult_reg_attendees=[
+                _adult_reg(1000071, "Samuel", "Garcia", "hh_7", 2000007),
+                _adult_reg(1000070, "Emma", "Garcia", "hh_7", 2000007),
+            ],
+            **history,
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        assert [(p.grain, p.adult_reg, p.is_returning) for p in roster.parties] == [("household", True, expected)]
+
+    @pytest.mark.asyncio
+    async def test_a_joined_adults_history_never_marks_the_family(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+            fetch_adult_reg_attendees=[_adult_reg(1000050, "Grace", "Johnson", "hh_1", 2000001)],
+            fetch_prior_adult_person_cm_ids={1000050},
+            fetch_prior_adult_reg_person_cm_ids={1000050},
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        assert len(roster.parties) == 1
+        assert roster.parties[0].adults[-1].adult_reg is True
+        assert roster.parties[0].is_returning is False
+
+    @pytest.mark.asyncio
+    async def test_a_past_adult_reg_does_not_mark_an_adult_weekend_guest(self) -> None:
+        repo = _repo(
+            fetch_session=ADULT_SESSION,
+            fetch_attendees_for_session=[_guest(cm_id=1000004)],
+            fetch_prior_adult_reg_person_cm_ids={1000004},
+        )
+
+        roster = await LodgingRosterService(repo).build_roster(2026, 1000002)
+
+        assert roster.parties[0].is_returning is False
+        repo.fetch_prior_adult_reg_person_cm_ids.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_a_family_weekend_without_adult_reg_reads_no_adult_history(self) -> None:
+        repo = _repo(
+            fetch_session=FAMILY_SESSION,
+            fetch_households={"hh_1": _household()},
+            fetch_attendees_for_session=[_child()],
+        )
+
+        await LodgingRosterService(repo).build_roster(2026, 1000001)
+
+        repo.fetch_prior_adult_person_cm_ids.assert_not_awaited()
+        repo.fetch_prior_adult_reg_person_cm_ids.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_the_lander_reads_no_adult_history(self) -> None:
+        repo = _repo(
+            fetch_weekend_sessions=[FAMILY_SESSION],
+            fetch_adult_reg_attendees=[_adult_reg(1000060, "Olivia", "Chen", "hh_9", 2000009)],
+        )
+
+        await LodgingRosterService(repo).build_summary(2026)
+
+        repo.fetch_prior_adult_person_cm_ids.assert_not_awaited()
+        repo.fetch_prior_adult_reg_person_cm_ids.assert_not_awaited()
 
 
 class TestAdultWeekendParties:

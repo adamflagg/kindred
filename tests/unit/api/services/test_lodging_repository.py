@@ -120,6 +120,7 @@ class TestStableSort:
             pytest.param(lambda r: r.fetch_family_camp_adults(2026), id="fetch_adults"),
             pytest.param(lambda r: r.fetch_family_enrolled_household_cm_ids(2025), id="fetch_family_enrolled"),
             pytest.param(lambda r: r.fetch_prior_adult_person_cm_ids(2026), id="fetch_prior_adult_ids"),
+            pytest.param(lambda r: r.fetch_prior_adult_reg_person_cm_ids(2026), id="fetch_prior_adult_reg_ids"),
             pytest.param(lambda r: r.fetch_adult_weekend_attendees(2025), id="fetch_adult_attendees_year"),
             pytest.param(lambda r: r.fetch_adult_cabin_values(2025), id="fetch_adult_cabin_values_year"),
             pytest.param(lambda r: r.fetch_adult_need_values(2026), id="fetch_adult_need_values_year"),
@@ -1269,6 +1270,28 @@ class TestFetchPriorAdultPersonCmIds:
         assert result == {3000001, 3000002}
 
 
+class TestFetchPriorAdultRegPersonCmIds:
+    """The Adult Reg twin of the read above (owner ruling 2026-12-21): same
+    enrolled, earlier-season rule, its own session type."""
+
+    @pytest.mark.asyncio
+    async def test_reads_prior_enrolled_adult_reg_attendees_by_person_id(
+        self, repo: LodgingRepository, pb: MagicMock
+    ) -> None:
+        pb.collection.return_value.get_full_list.return_value = [_record(person_id=3000001), _record(person_id=0)]
+
+        result = await repo.fetch_prior_adult_reg_person_cm_ids(2028)
+
+        pb.collection.assert_called_with("attendees")
+        params = _last_query(pb)
+        assert "year < 2028" in params["filter"]
+        assert 'session.session_type = "family_adult"' in params["filter"]
+        assert '"adult"' not in params["filter"]
+        assert '"family"' not in params["filter"]
+        assert "status_id = 2" in params["filter"]
+        assert result == {3000001}
+
+
 class TestFetchAdultWeekendAttendees:
     """kindred#2767's cohort read: one year's enrolled adult-weekend rows, for
     every guest at once -- `build_person_housing` is per person and the roster
@@ -2334,6 +2357,7 @@ CACHED_YEAR_SCOPED_READS = [
     # kindred#2767: attendees and person_custom_values, both sync-written only.
     "fetch_family_enrolled_household_cm_ids",
     "fetch_prior_adult_person_cm_ids",
+    "fetch_prior_adult_reg_person_cm_ids",
     "fetch_adult_weekend_attendees",
     "fetch_adult_cabin_values",
     # kindred#2766: person_custom_values, sync-written only.

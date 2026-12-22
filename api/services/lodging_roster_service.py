@@ -2724,6 +2724,7 @@ class LodgingRosterService:
 
         adult_reg_attendees = adult_reg_task.result() if adult_reg_task is not None else []
         flags_by_person: dict[int, AccessibilityFlagSummary] = {}
+        prior_person_cm_ids = prior_adult_task.result() if prior_adult_task is not None else set()
         if adult_needs_task is not None:
             flags_by_person = adult_need_flags_by_person(adult_needs_task.result())
         elif adult_reg_attendees:
@@ -2734,7 +2735,15 @@ class LodgingRosterService:
             # family weekend without one pays nothing. Cached per year, shared
             # with the adult boards. Absent from `build_summary`: no count
             # reads a flag.
-            flags_by_person = adult_need_flags_by_person(await self.repository.fetch_adult_need_values(year))
+            #
+            # Owner ruling 2026-12-21: an Adult Reg own card is Returning on
+            # the adult's OWN history too, at either adult-only program.
+            async with asyncio.TaskGroup() as tg:
+                needs_task = tg.create_task(self.repository.fetch_adult_need_values(year))
+                prior_weekend_task = tg.create_task(self.repository.fetch_prior_adult_person_cm_ids(year))
+                prior_adult_reg_task = tg.create_task(self.repository.fetch_prior_adult_reg_person_cm_ids(year))
+            flags_by_person = adult_need_flags_by_person(needs_task.result())
+            prior_person_cm_ids = prior_weekend_task.result() | prior_adult_reg_task.result()
         households = await self._resolve_households(
             session_type, [*attendees_task.result(), *adult_reg_attendees], households_task.result()
         )
@@ -2875,7 +2884,7 @@ class LodgingRosterService:
                 },
                 **live_family_cabins,
             },
-            prior_person_cm_ids=prior_adult_task.result() if prior_adult_task is not None else set(),
+            prior_person_cm_ids=prior_person_cm_ids,
             last_year_cabins_by_person=(
                 _last_year_adult_cabins(
                     adult_values_task.result(),
@@ -3811,7 +3820,8 @@ class LodgingRosterService:
         # Same default and the same reason as `build_roster`'s: withhold.
         include_staff_notes: bool = False,
         # kindred#2767's person-grain twins of `prior_cm_ids` and
-        # `last_year_cabins`, keyed by the guest's own CampMinder id.
+        # `last_year_cabins`, keyed by the guest's own CampMinder id. On a
+        # family board the first holds the Adult Reg own cards' history.
         # DEFAULTED for `last_year_cabins`' reason: the lander keeps only
         # counts, and neither is a count.
         prior_person_cm_ids: set[int] | None = None,
@@ -3854,6 +3864,7 @@ class LodgingRosterService:
             placement_by_person=placement_by_person,
             adult_reg_attendees=adult_reg_attendees,
             adult_reg_flags=flags_by_person or {},
+            adult_reg_prior_person_cm_ids=prior_person_cm_ids or set(),
             bathroom_index=unit_index,
         )
 
@@ -3990,6 +4001,7 @@ class LodgingRosterService:
         adult_reg_attendees: list[Any],
         bathroom_index: _BathroomIndex,
         adult_reg_flags: Mapping[int, AccessibilityFlagSummary] | None = None,
+        adult_reg_prior_person_cm_ids: set[int] | None = None,
     ) -> list[RosterParty]:
         if session_start is None:
             # SAY IT. The keyword above is required rather than defaulted so a
@@ -4102,6 +4114,7 @@ class LodgingRosterService:
                 placement_by_person=placement_by_person,
                 bathroom_index=bathroom_index,
                 flags_by_person=adult_reg_flags or {},
+                prior_person_cm_ids=adult_reg_prior_person_cm_ids or set(),
             )
         )
         parties.sort(key=lambda p: (p.sort_name.casefold(), p.display_name.casefold()))
@@ -4120,6 +4133,7 @@ class LodgingRosterService:
         placement_by_person: dict[int, _Placement],
         bathroom_index: _BathroomIndex,
         flags_by_person: Mapping[int, AccessibilityFlagSummary],
+        prior_person_cm_ids: set[int],
     ) -> list[RosterParty]:
         """OD-52: put the paired Adult Reg adults on the board.
 
@@ -4132,6 +4146,11 @@ class LodgingRosterService:
         adult-weekend read), never a household registration row. A joined
         adult's needs OR into the family card's -- an answer can add a need,
         never clear one -- and an adults-only card is the OR of its members.
+
+        RETURNING on an own card is the household's Family Camp history, as on
+        a family card, OR any member's own earlier adult weekend or Adult Reg
+        (`prior_person_cm_ids`, owner ruling 2026-12-21). A joined adult's
+        history is never read: it must not mark a whole family as returning.
         """
         adult_reg_people: list[tuple[Any, int]] = []
         seen: set[int] = set()
@@ -4227,7 +4246,9 @@ class LodgingRosterService:
                     party_size=len(group),
                     **self._placement_fields(placement, bathroom_index),
                     placement_person_cm_id=carried_from_person,
-                    is_returning=household_cm_id in prior_cm_ids,
+                    is_returning=(
+                        household_cm_id in prior_cm_ids or any(cm_id in prior_person_cm_ids for _, cm_id in group)
+                    ),
                     last_year_cabin=last_year_cabins.get(household_cm_id, ""),
                     share=ShareRequestSummary(eligibility="not_asked"),
                     flags=_or_flags(*(flags_by_person.get(cm_id, AccessibilityFlagSummary()) for _, cm_id in group)),
@@ -4275,7 +4296,7 @@ class LodgingRosterService:
                     party_size=1,
                     **self._placement_fields(placement, bathroom_index),
                     placement_household_cm_id=carried_from_household,
-                    is_returning=household_cm_id in prior_cm_ids,
+                    is_returning=household_cm_id in prior_cm_ids or person_cm_id in prior_person_cm_ids,
                     last_year_cabin=last_year_cabins.get(household_cm_id, ""),
                     share=ShareRequestSummary(eligibility="not_asked"),
                     flags=flags_by_person.get(person_cm_id, AccessibilityFlagSummary()),
