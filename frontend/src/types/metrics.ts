@@ -443,6 +443,8 @@ export interface DrilldownFilter {
     | 'cancellation_total'
     | 'cancellation_was_enrolled'
     | 'cancellation_was_waitlisted'
+    | 'cancellation_was_applied'
+    | 'cancellation_other_prior'
     | 'cancellation_has_other_sessions'
     | 'cancellation_no_other_sessions'
     | 'cancellation_re_enrolled'
@@ -543,6 +545,8 @@ export interface WaitlistMetrics {
   prior_basis?: 'final' | 'unavailable' | null
   prior_unavailable_reason?:
     'waitlist_not_rebuildable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
+  /** Set when asked with same_point_of: false when this year's accepted and declined offers were never recorded. */
+  offers_recorded?: boolean | null
 }
 
 // Cancellation analysis types

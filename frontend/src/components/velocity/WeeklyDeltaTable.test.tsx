@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { WeeklyDeltaTable } from './WeeklyDeltaTable'
 import type { WeeklyDataPoint } from '../../types/velocity'
 
@@ -86,9 +86,24 @@ describe('WeeklyDeltaTable', () => {
   })
 
   it('renders phase badge when phaseByWeek provided', () => {
-    const phaseByWeek = new Map([[1, { phase: 'priority', label: 'Priority Registration' }]])
+    const phaseByWeek = new Map([[1, [{ phase: 'priority', label: 'Priority Registration' }]]])
     render(<WeeklyDeltaTable {...defaultProps} phaseByWeek={phaseByWeek} />)
     expect(screen.getByText('Priority')).toBeInTheDocument()
+  })
+
+  it('shows every opening that fell in a week', () => {
+    const phaseByWeek = new Map([
+      [
+        1,
+        [
+          { phase: 'priority', label: 'Priority Registration' },
+          { phase: 'early', label: 'Early Registration' },
+        ],
+      ],
+    ])
+    render(<WeeklyDeltaTable {...defaultProps} phaseByWeek={phaseByWeek} />)
+    expect(screen.getByText('Priority')).toBeInTheDocument()
+    expect(screen.getByText('Early')).toBeInTheDocument()
   })
 
   it('shows empty message when no weeks', () => {
@@ -155,5 +170,51 @@ describe('WeeklyDeltaTable CSV (#3207 PR 10)', () => {
     expect(screen.getByRole('button', { name: /download csv/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^copy/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Change/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('WeeklyDeltaTable first weeks', () => {
+  const weeks = Array.from({ length: 14 }, (_, i) =>
+    makeWeek({ week_number: i + 1, week_label: `Wk ${i + 1}`, week_start: `week-${i + 1}` })
+  )
+  const props = {
+    weeks,
+    priorWeekMap: null,
+    columns: [
+      {
+        header: 'Total',
+        accessor: (w: WeeklyDataPoint) => w.enrolled,
+        value: (w: WeeklyDataPoint) => w.enrolled,
+      },
+    ],
+  }
+
+  it('shows the first weeks and opens the rest with one click', () => {
+    render(<WeeklyDeltaTable {...props} firstWeeks={12} />)
+    expect(screen.getByText('Wk 12')).toBeInTheDocument()
+    expect(screen.queryByText('Wk 13')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 14 weeks' }))
+    expect(screen.getByText('Wk 14')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show the first 12 weeks' }))
+    expect(screen.queryByText('Wk 13')).not.toBeInTheDocument()
+  })
+
+  it('shows every week, and no button, without a limit or within it', () => {
+    const { rerender } = render(<WeeklyDeltaTable {...props} />)
+    expect(screen.getByText('Wk 14')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    rerender(<WeeklyDeltaTable {...props} firstWeeks={14} />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('copies every week, shown or not', async () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+    render(<WeeklyDeltaTable {...props} firstWeeks={12} exportFile="x.csv" />)
+    fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled())
+    const tsv = vi.mocked(navigator.clipboard.writeText).mock.calls[0]![0]
+    expect(tsv.trim().split('\n')).toHaveLength(15)
   })
 })

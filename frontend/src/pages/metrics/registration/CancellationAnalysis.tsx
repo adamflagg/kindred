@@ -4,9 +4,10 @@
  * Analyzes cancelled/withdrawn/dismissed attendees:
  * 1. Was Enrolled - cancelled after being enrolled (lost confirmed spot)
  * 2. Was Waitlisted - cancelled after being waitlisted (left the waitlist)
- * 3. Has Other Sessions - cancelled but still enrolled elsewhere
- * 4. No Other Sessions - cancelled with no remaining enrollment
- * 5. Re-enrolled - cancelled then later re-enrolled (recovery)
+ * 3. Was Applied / Other Prior - cancelled before ever holding a spot
+ * 4. Has Other Sessions - cancelled but still enrolled elsewhere
+ * 5. No Other Sessions - cancelled with no remaining enrollment
+ * 6. Re-enrolled - cancelled then later re-enrolled (recovery)
  */
 
 import { StatTile } from '../../../kit/Tiles'
@@ -354,6 +355,14 @@ export default function CancellationAnalysis() {
                   {...comparedTrend(compData?.was_applied)}
                   compareYear={compareYear ?? undefined}
                   sentiment="inverse"
+                  onClick={() =>
+                    setFilter({
+                      type: 'cancellation_was_applied',
+                      value: 'true',
+                      label: 'Was Applied',
+                      titleFormat: 'adjective',
+                    })
+                  }
                 />
               )}
               {(data.other_prior_status ?? 0) > 0 && (
@@ -365,6 +374,14 @@ export default function CancellationAnalysis() {
                   {...comparedTrend(compData?.other_prior_status)}
                   compareYear={compareYear ?? undefined}
                   sentiment="inverse"
+                  onClick={() =>
+                    setFilter({
+                      type: 'cancellation_other_prior',
+                      value: 'true',
+                      label: 'Other Prior',
+                      titleFormat: 'adjective',
+                    })
+                  }
                 />
               )}
               <MetricCard

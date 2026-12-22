@@ -1105,6 +1105,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
   },
   primaryLinkXsCancellationVelocity: {
     origin: [
+      'frontend/src/components/velocity/WeeklyDeltaTable.tsx',
       'frontend/src/pages/metrics/trends/CancellationVelocityPage.tsx',
       'frontend/src/pages/metrics/trends/VelocityPage.tsx',
     ],

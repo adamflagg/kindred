@@ -110,4 +110,22 @@ describe('useChartZoom', () => {
     rerender({ length: 20 })
     expect(result.current.isZoomedIn).toBe(true)
   })
+
+  it('clears the zoom when its reset key changes, and keeps it while the key stays', () => {
+    const { result, rerender } = renderHook(
+      ({ length, key }: { length: number; key: string }) => useChartZoom(length, key),
+      { initialProps: { length: 41, key: '2026:41' } }
+    )
+    act(() => {
+      result.current.handleBrushChange({ startIndex: 20, endIndex: 30 })
+    })
+
+    // Splitting by gender redraws the same weeks
+    rerender({ length: 41, key: '2026:41' })
+    expect(result.current.zoomRange).toEqual([20, 30])
+
+    rerender({ length: 8, key: '2027:8' })
+    expect(result.current.zoomRange).toBeNull()
+    expect(result.current.isZoomedIn).toBe(false)
+  })
 })

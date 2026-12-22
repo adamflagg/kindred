@@ -6,6 +6,7 @@ export type { DeltaColumnDef } from './WeeklyDeltaTable'
 export {
   pickComparisonYear,
   vsPriorSamePoint,
+  priorSameWeek,
   formatHistoryStart,
   todayWeekNumber,
   buildLegendLabels,

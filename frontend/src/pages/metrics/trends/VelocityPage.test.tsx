@@ -138,6 +138,7 @@ const mockChart = {
   sortedBySession: [] as VelocityCurve[],
   priorSessionMap: new Map<number, PriorYearSessionSummary>(),
   priorWeekMap: null as Map<number, WeeklyDataPoint> | null,
+  phaseLines: [] as Array<{ phase: string; label: string; weekNumber: number }>,
 }
 
 vi.mock('../../../hooks/useVelocityChartData', () => ({
@@ -146,7 +147,7 @@ vi.mock('../../../hooks/useVelocityChartData', () => ({
     dailyChartData: [{ day_offset: 0, date: '2026-01-01' }],
     sortedBySession: mockChart.sortedBySession,
     weekLabelMap: new Map([[1, 'Jan 5']]),
-    phaseLines: [],
+    phaseLines: mockChart.phaseLines,
     phaseDayOffsets: [],
     dailyTickFormatter: () => '',
     dailyZoomMilestones: [],
@@ -209,7 +210,10 @@ vi.mock('./PartialWeekDot', () => ({
 }))
 
 vi.mock('./phaseColors', () => ({
-  PHASE_COLORS: {} as Record<string, string>,
+  PHASE_COLORS: { priority: 'hsl(270, 70%, 60%)', early: 'hsl(200, 70%, 50%)' } as Record<
+    string,
+    string
+  >,
 }))
 
 vi.mock('../../../utils/chartFormatters', () => ({
@@ -424,6 +428,98 @@ describe('VelocityPage compares with one year at the same point (#3209)', () => 
   })
 })
 
+describe('VelocityPage week-by-week table says who is ahead', () => {
+  const WEEKS = [
+    wk({ week_label: 'Wk 1', enrolled: 100, delta: 10 }),
+    wk({
+      week_label: 'Wk 2',
+      week_start: '2026-01-12',
+      week_number: 2,
+      enrolled: 120,
+      delta: 20,
+      is_partial: true,
+      days_in_week: 3,
+    }),
+  ]
+
+  function showWeeks(overrides: Partial<VelocityResponse> = {}) {
+    mockControls.selectedPriorYears = [2025]
+    mockChart.comparisonYear = 2025
+    mockChart.priorWeekMap = new Map([
+      [1, wk({ enrolled: 110, delta: 77 })],
+      [2, wk({ week_number: 2, enrolled: 150, delta: 40 })],
+    ])
+    mockState.data = {
+      ...comparedData,
+      // Same day last year: 105, where the whole second week ended at 150
+      prior_years: [{ ...comparedData.prior_years[1]!, at_current_point: 105 }],
+      combined: { ...comparedData.combined, weekly: WEEKS },
+      ...overrides,
+    }
+    render(<VelocityPage />)
+  }
+  const cells = (label: string) =>
+    within(screen.getByText(label).closest('tr')!)
+      .getAllByRole('cell')
+      .map((c) => c.textContent)
+
+  afterEach(() => {
+    mockControls.selectedPriorYears = []
+    mockChart.comparisonYear = null
+    mockChart.priorWeekMap = null
+    mockChart.phaseLines = []
+    mockState.data = mockVelocityData
+  })
+
+  it('heads the columns "2025 same week" and "vs 2025", with no "2025 Delta"', () => {
+    showWeeks()
+    const heads = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(heads.slice(-2)).toEqual(['2025 same week', 'vs 2025'])
+    expect(screen.queryByText('2025 Delta')).not.toBeInTheDocument()
+  })
+
+  it('a finished week compares with the whole week last year', () => {
+    showWeeks()
+    expect(cells('Wk 1').slice(-2)).toEqual(['110', '▼ −10'])
+  })
+
+  it('the week in progress compares at the same day, as the top card does', () => {
+    showWeeks()
+    expect(cells('Wk 2').slice(-2)).toEqual(['105', '▲ +15'])
+    // The first "vs 2025" is the card's
+    expect(screen.getAllByText('vs 2025')[0]?.nextElementSibling?.textContent).toBe('+15')
+  })
+
+  it('waits a day on the priority date, as the top card does', () => {
+    showWeeks({ current_day_offset: 0, prior_day_offset: 1 })
+    expect(cells('Wk 2').at(-1)).toBe('updates tomorrow')
+    expect(cells('Wk 1').at(-1)).toBe('▼ −10')
+  })
+
+  it('copies the comparison as numbers, and a blank while it waits', async () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+    showWeeks({ current_day_offset: 0, prior_day_offset: 1 })
+    fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+    await vi.waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled())
+    const tsv = vi.mocked(navigator.clipboard.writeText).mock.calls[0]![0]
+    const rows = tsv.split('\n').map((l) => l.split('\t').slice(-2))
+    expect(rows.slice(0, 3)).toEqual([
+      ['2025 same week', 'vs 2025'],
+      ['110', '-10'],
+      ['105', ''],
+    ])
+  })
+
+  it('tags a week with both openings when two fell in it', () => {
+    mockChart.phaseLines = [
+      { phase: 'priority', label: 'Priority Registration', weekNumber: 1 },
+      { phase: 'early', label: 'Early Registration', weekNumber: 1 },
+    ]
+    showWeeks()
+    expect(cells('Wk 1')[0]).toBe('Wk 1PriorityEarly')
+  })
+})
+
 describe('VelocityPage priority-day note (decision 45)', () => {
   const NOTE =
     'Counts the opening day and the next day: in 2023 and 2025 CampMinder dated most opening-day sign-ups the following day.'
@@ -619,7 +715,7 @@ describe('VelocityPage number format', () => {
         .getAllByRole('cell')
         .map((c) => c.textContent)
     ).toEqual(
-      expect.arrayContaining(['+1,234', '2,345', '−1,200', '1,293', '1,300', '1,543', '−56'])
+      expect.arrayContaining(['+1,234', '2,345', '−1,200', '1,293', '1,300', '1,543', '▼ −250'])
     )
   })
 })

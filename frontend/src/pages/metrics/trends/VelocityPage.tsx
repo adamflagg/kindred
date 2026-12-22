@@ -45,6 +45,7 @@ import {
   SessionBreakdownTable,
   WeeklyDeltaTable,
   vsPriorSamePoint,
+  priorSameWeek,
   todayWeekNumber,
   buildLegendLabels,
 } from '../../../components/velocity'
@@ -87,6 +88,7 @@ import { genderNote } from '../../../components/metrics/genderNotes'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { Chip } from '../../../kit/Chip'
 import { DELTA_INK, deltaInk } from '../../../utils/deltaTokens'
+import { changeArrow } from '../../../utils/retentionCompare'
 import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 import { useLiveSync } from '../../../hooks/useLiveSync'
 import {
@@ -172,8 +174,11 @@ export default function VelocityPage() {
   const storedWhen = storedCountWhen(data ? staleStoredDate(data, now) : null)
 
   // Separate zoom state per chart to avoid cross-contamination (#510)
-  const weeklyZoom = useChartZoom(chartData.weeklyChartData.length)
-  const dailyZoom = useChartZoom(chartData.dailyChartData.length)
+  // A zoom belongs to one season's weeks: it clears when either changes (while a new season loads, the page
+  // still holds the last one's rows, so both years count), and stays when the split by gender redraws them.
+  const zoomKey = `${currentYear}:${data?.year ?? ''}:${chartData.weeklyChartData.length}`
+  const weeklyZoom = useChartZoom(chartData.weeklyChartData.length, zoomKey)
+  const dailyZoom = useChartZoom(chartData.dailyChartData.length, zoomKey)
 
   // #3207 PR 12: the pace card reads the By Session table's own rows and prior lookup
   const pace = useVelocityPace(
@@ -187,11 +192,11 @@ export default function VelocityPage() {
   // MG-8: dates that can't be used are no comparison, said in one line where the pace card would be
   const paceUnavailableLine = samePointUnavailableLine(currentYear, data)
 
-  // Map week_number -> PhaseMarker for table badge lookup (page-specific)
+  // Map week_number -> its PhaseMarkers for table badge lookup (page-specific): two can open in one week
   const phaseByWeek = useMemo(() => {
-    const map = new Map<number, (typeof phaseLines)[0]>()
+    const map = new Map<number, typeof phaseLines>()
     for (const phase of phaseLines) {
-      map.set(phase.weekNumber, phase)
+      map.set(phase.weekNumber, [...(map.get(phase.weekNumber) ?? []), phase])
     }
     return map
   }, [phaseLines])
@@ -492,7 +497,17 @@ export default function VelocityPage() {
     },
   ]
 
-  // Column definitions for weekly delta table
+  // Column definitions for weekly delta table. The prior year's figure is the same week's; the latest week, which
+  // may still be running, reads the same registration day as the cards, and waits a day when they do (ruling 9).
+  const { priorWeekMap } = chartData
+  const priorAtCurrentPoint = data.prior_years.find(
+    (py) => py.year === comparisonYear
+  )?.at_current_point
+  const priorOf = (week: WeeklyDataPoint) =>
+    priorWeekMap && priorSameWeek(week, data.combined.weekly, priorWeekMap, priorAtCurrentPoint)
+  const vsPriorOf = (week: WeeklyDataPoint) => vsPriorSamePoint(week.enrolled, priorOf(week))
+  const waits = (week: WeeklyDataPoint) =>
+    deltaPending && week.week_number === latestWeek?.week_number
   const deltaColumns: DeltaColumnDef[] = [
     {
       header: 'New',
@@ -532,26 +547,32 @@ export default function VelocityPage() {
       ),
       className: 'text-right',
     },
-    ...(hasPriorYear && chartData.priorWeekMap
+    ...(hasPriorYear && priorWeekMap
       ? [
           {
-            header: priorLabel ?? 'Prior Year',
-            value: (_week: WeeklyDataPoint, priorPoint?: WeeklyDataPoint) =>
-              priorPoint?.enrolled ?? null,
-            accessor: (_week: WeeklyDataPoint, priorPoint?: WeeklyDataPoint) => (
-              <span className="text-muted-foreground">{formatCount(priorPoint?.enrolled)}</span>
+            header: `${priorLabel ?? 'Prior year'} same week`,
+            value: priorOf,
+            accessor: (week: WeeklyDataPoint) => (
+              <span className="text-muted-foreground">{formatCount(priorOf(week))}</span>
             ),
             className: 'text-right',
           } satisfies DeltaColumnDef,
           {
-            header: priorLabel ? `${priorLabel} Delta` : 'Prior Delta',
-            value: (_week: WeeklyDataPoint, priorPoint?: WeeklyDataPoint) =>
-              priorPoint?.delta ?? null,
-            accessor: (_week: WeeklyDataPoint, priorPoint?: WeeklyDataPoint) => (
-              <span className={deltaColorClass(priorPoint?.delta ?? null)}>
-                {priorPoint ? formatSignedCount(priorPoint.delta) : '—'}
-              </span>
-            ),
+            header: `vs ${priorLabel ?? 'prior year'}`,
+            value: (week: WeeklyDataPoint) => (waits(week) ? null : vsPriorOf(week)),
+            accessor: (week: WeeklyDataPoint) => {
+              const vsPrior = vsPriorOf(week)
+              if (vsPrior === null) return '—'
+              if (waits(week)) {
+                return <span className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</span>
+              }
+              return (
+                <span className={`whitespace-nowrap ${deltaColorClass(vsPrior)}`}>
+                  {changeArrow(vsPrior)}
+                  {formatSignedCount(vsPrior)}
+                </span>
+              )
+            },
             className: 'text-right',
           } satisfies DeltaColumnDef,
         ]
@@ -1302,8 +1323,9 @@ export default function VelocityPage() {
           </div>
           <WeeklyDeltaTable
             weeks={data.combined.weekly}
-            priorWeekMap={chartData.priorWeekMap}
+            priorWeekMap={priorWeekMap}
             columns={deltaColumns}
+            firstWeeks={12}
             exportFile={csvFilename(currentYear, 'Trends velocity weekly')}
             phaseByWeek={phaseByWeek}
           />

@@ -45,13 +45,6 @@ export type StatTileProps =
       readonly sub?: ReactNode
     }
   | {
-      readonly variant: 'tinted'
-      readonly tone: 'green' | 'red'
-      readonly icon: TileIcon
-      readonly label: ReactNode
-      readonly value: ReactNode
-    }
-  | {
       readonly variant: 'caps'
       readonly toneClass: string
       readonly label: ReactNode
@@ -147,17 +140,6 @@ const TOGGLE_CALM = {
 
 const TREND_ICON = { up: TrendingUp, down: TrendingDown, neutral: Minus } as const
 
-const TINTED = {
-  green: {
-    box: 'rounded-lg border border-green-200 bg-green-50/50 p-4 dark:border-green-800 dark:bg-green-950/30',
-    ink: 'mt-1 text-2xl font-bold text-green-700 dark:text-green-400',
-  },
-  red: {
-    box: 'rounded-lg border border-red-200 bg-red-50/50 p-4 dark:border-red-800 dark:bg-red-950/30',
-    ink: 'mt-1 text-2xl font-bold text-red-700 dark:text-red-400',
-  },
-} as const
-
 const CAPS_LABEL = 'text-xs font-bold tracking-wider uppercase opacity-80'
 const CAPS_VALUE = 'text-xl font-bold tabular-nums'
 
@@ -245,18 +227,6 @@ export function StatTile(props: StatTileProps) {
             {value}
           </div>
           {sub !== undefined && <p className="text-muted-foreground mt-1 text-xs">{sub}</p>}
-        </div>
-      )
-    }
-    case 'tinted': {
-      const { tone, icon: Icon, label, value } = props
-      return (
-        <div className={TINTED[tone].box}>
-          <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-            <Icon className="h-4 w-4" />
-            {label}
-          </div>
-          <div className={TINTED[tone].ink}>{value}</div>
         </div>
       )
     }

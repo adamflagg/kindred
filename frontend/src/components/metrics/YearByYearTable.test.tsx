@@ -20,6 +20,9 @@ function y(year: number, total: number, extra: Partial<YearMetrics> = {}): YearM
   } as YearMetrics
 }
 
+/** The table's year rows, top to bottom, without its two heading rows. */
+const yearRows = () => screen.getAllByRole('row').filter((r) => r.querySelector('td') !== null)
+
 const YEARS = [y(2023, 2000), y(2024, 2040), y(2025, 2080), y(2026, 1927)]
 const LIVE = { year: 2026, priorYear: 2025, priorTotal: 1965, asOf: '2026-10-15', pending: false }
 
@@ -63,11 +66,7 @@ describe('YearByYearTable', () => {
 
   it('sorts a number column high to low first, then flips; the year column runs oldest first', () => {
     render(<YearByYearTable years={YEARS} live={null} />)
-    const order = () =>
-      screen
-        .getAllByRole('row')
-        .slice(1)
-        .map((r) => r.querySelector('td')?.textContent)
+    const order = () => yearRows().map((r) => r.querySelector('td')?.textContent)
     expect(order()).toEqual(['2023', '2024', '2025', '2026'])
     fireEvent.click(screen.getByRole('button', { name: /^Total/ }))
     expect(order()).toEqual(['2025', '2024', '2023', '2026'])
@@ -78,11 +77,7 @@ describe('YearByYearTable', () => {
   it('on the priority date the live row reads "updates tomorrow", sorts with the blanks and leaves its CSV change empty', async () => {
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
     render(<YearByYearTable years={YEARS} live={{ ...LIVE, pending: true }} />)
-    const order = () =>
-      screen
-        .getAllByRole('row')
-        .slice(1)
-        .map((r) => r.querySelector('td')?.textContent)
+    const order = () => yearRows().map((r) => r.querySelector('td')?.textContent)
     fireEvent.click(screen.getByRole('button', { name: /^vs final/ }))
     // 2026's hidden change (−38) would sort it above nothing; it sits with 2023's blank at the bottom.
     expect(order()).toEqual(['2024', '2025', '2023', '2026'])
@@ -181,5 +176,68 @@ describe('YearByYearTable — a year with nobody enrolled', () => {
     expect(row.cancelled).toBe(1400)
     expect(row.cancelPct).toBeNull()
     expect(rows.find((r) => r.year === 2021)!.noEnrollment).toBe(false)
+  })
+})
+
+describe('YearByYearTable: one line per row, under four group headings', () => {
+  const answered = (year: number) =>
+    y(year, 100, {
+      by_gender: [
+        { gender: 'Girl/woman', count: 50, percentage: 50 },
+        { gender: 'Boy/man', count: 40, percentage: 40 },
+        { gender: 'Self-described', count: 6, percentage: 6 },
+        { gender: 'Prefer not to answer', count: 3, percentage: 3 },
+        { gender: 'not given', count: 1, percentage: 1 },
+      ],
+    })
+  const heads = (row: number) =>
+    within(screen.getAllByRole('row')[row]!)
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent.replace(/[↕↑↓\d]/g, '').trim())
+
+  it('groups the columns, with short names under each group', () => {
+    render(<YearByYearTable years={[answered(2024)]} live={null} />)
+    expect(heads(0)).toEqual(['Enrollment', 'Gender identity', 'Cancelled'])
+    expect(heads(1)).toEqual([
+      'Year',
+      'Total',
+      'vs final',
+      'New',
+      'Returning',
+      'New %',
+      'Girl/woman',
+      'Boy/man',
+      'Another',
+      'No answer',
+      'Count',
+      '%',
+    ])
+  })
+
+  it('leaves the gender heading out when no year has a gender split', () => {
+    render(<YearByYearTable years={[y(2024, 0, { by_gender: [] })]} live={null} />)
+    expect(heads(0)).toEqual(['Enrollment', 'Cancelled'])
+  })
+
+  it('says who is in Another identity, not the names of the groups', () => {
+    render(<YearByYearTable years={[answered(2024), answered(2025)]} live={null} />)
+    const note = screen.getByText(/Every label stays separate/)
+    expect(note).toHaveTextContent(
+      'Another identity = Self-described 12. No answer = Prefer not to answer + Not given.'
+    )
+  })
+
+  it('keeps the full column names in the download', async () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+    render(<YearByYearTable years={[answered(2024)]} live={null} />)
+    fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled())
+    const head = vi.mocked(navigator.clipboard.writeText).mock.calls[0]![0].split('\n')[0]!
+    expect(head.split('\t').slice(-4)).toEqual([
+      'Another identity',
+      'No answer',
+      'Cancelled',
+      'Cancel %',
+    ])
   })
 })

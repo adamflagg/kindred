@@ -79,12 +79,13 @@ describe('buildYearRows retention (#90)', () => {
 })
 
 describe('YearByYearTable retention columns', () => {
-  it('heads them Retention and Retention change, after the existing columns', () => {
+  it('heads them % and Change under Retention, after the existing columns', () => {
     render(<YearByYearTable years={YEARS} live={null} retention={RETENTION_FINAL} />)
     const headers = screen
       .getAllByRole('columnheader')
       .map((h) => h.textContent.replace(/[↕↑↓]/g, ''))
-    expect(headers.slice(-3)).toEqual(['Cancel %3', 'Retention4', 'Retention change'])
+    expect(headers.slice(0, 4)).toEqual(['Enrollment', 'Gender identity', 'Cancelled', 'Retention'])
+    expect(headers.slice(-4)).toEqual(['Count2', '%3', '%4', 'Change'])
     const row = screen.getByText('2024').closest('tr')!
     expect(within(row).getByText('69.7%')).toBeInTheDocument()
     expect(within(row).getByText('▲ +0.8 pts')).toBeInTheDocument()
@@ -117,9 +118,9 @@ describe('YearByYearTable retention columns', () => {
     const order = () =>
       screen
         .getAllByRole('row')
-        .slice(1)
+        .filter((r) => r.querySelector('td') !== null)
         .map((r) => r.querySelector('td')?.firstChild?.textContent)
-    fireEvent.click(screen.getByRole('button', { name: /^Retention4/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^%4/ }))
     expect(order()).toEqual(['2025', '2024', '2023', '2026'])
     // both the count change and the retention change wait a day on the live row
     const liveRow = screen.getByText('2026').closest('tr')!

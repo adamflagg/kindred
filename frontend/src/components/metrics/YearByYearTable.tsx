@@ -14,7 +14,11 @@ import { DefinitionNotes, DefRef, type DefinitionNote } from '../../kit/Definiti
 import { CANCELLED_FINAL_NOTE, CANCEL_RATE_NOTE } from '../../pages/metrics/cancelledNotes'
 import { AnotherIdentityLine, GenderFallbackSeasonsLine } from './genderIdentityNotes'
 import { genderNote } from './genderNotes'
-import { GENDER_IDENTITY_GROUPS, genderDisplayName } from '../../kit/genderIdentity'
+import {
+  ANOTHER_IDENTITY,
+  GENDER_IDENTITY_GROUPS,
+  genderDisplayName,
+} from '../../kit/genderIdentity'
 import {
   buildYearRows,
   retentionByYear,
@@ -192,6 +196,13 @@ export function YearByYearTable({
   const sort = useTableSort<Field>('year')
   const rows = sort.apply(natural, sortValue)
   const newest = natural.at(-1)?.year ?? 0
+  // The group says what its columns are, so each heading is short enough for one line
+  const columnGroups = [
+    { name: 'Enrollment', span: 6 },
+    ...(tableGroups.length > 0 ? [{ name: 'Gender identity', span: tableGroups.length }] : []),
+    { name: 'Cancelled', span: 2 },
+    ...(hasRetention ? [{ name: 'Retention', span: 2 }] : []),
+  ]
 
   const h = (label: string, field: Field, align: 'left' | 'right' = 'right', mark?: number) => (
     <TableSortHeader
@@ -250,7 +261,21 @@ export function YearByYearTable({
         </div>
         <div className="overflow-x-auto">
           <table className={LOOK.table}>
+            {columnGroups.map((group, i) => (
+              <colgroup
+                key={group.name}
+                span={group.span}
+                className={i > 0 ? LOOK.colGroupRuled : undefined}
+              />
+            ))}
             <thead>
+              <tr className={LOOK.headRow}>
+                {columnGroups.map((group) => (
+                  <th key={group.name} colSpan={group.span} className={LOOK.thGroup}>
+                    {group.name}
+                  </th>
+                ))}
+              </tr>
               <tr className={LOOK.headRow}>
                 {h('Year', 'year', 'left')}
                 {h('Total', 'total')}
@@ -259,12 +284,14 @@ export function YearByYearTable({
                 {h('Returning', 'returning')}
                 {h('New %', 'newPct')}
                 {tableGroups.map((g) => (
-                  <Fragment key={g}>{h(genderDisplayName(g), `g:${g}`)}</Fragment>
+                  <Fragment key={g}>
+                    {h(g === ANOTHER_IDENTITY ? 'Another' : genderDisplayName(g), `g:${g}`)}
+                  </Fragment>
                 ))}
-                {h('Cancelled', 'cancelled', 'right', 2)}
-                {h('Cancel %', 'cancelPct', 'right', 3)}
-                {hasRetention && h('Retention', 'retention', 'right', RETENTION_NOTE_N)}
-                {hasRetention && h('Retention change', 'retentionChange')}
+                {h('Count', 'cancelled', 'right', 2)}
+                {h('%', 'cancelPct', 'right', 3)}
+                {hasRetention && h('%', 'retention', 'right', RETENTION_NOTE_N)}
+                {hasRetention && h('Change', 'retentionChange')}
               </tr>
             </thead>
             <tbody>
@@ -323,7 +350,12 @@ export function YearByYearTable({
           </table>
         </div>
         <div className="px-4 pb-3">
-          <AnotherIdentityLine counts={rows.map((r) => r.groups)} />
+          {/* Every label, not the table's groups: the line says who each group holds */}
+          <AnotherIdentityLine
+            counts={years.map((y) =>
+              Object.fromEntries(y.by_gender.map((g) => [g.gender, g.count]))
+            )}
+          />
           {genderN !== undefined && (
             <GenderFallbackSeasonsLine n={genderN} seasons={fallbackSeasons} />
           )}

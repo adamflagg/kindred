@@ -6,9 +6,10 @@ import {
   todayWeekNumber,
   buildLegendLabels,
   sessionPriorOf,
+  priorSameWeek,
 } from './velocityCompare'
 import { buildPriorSessionMap } from '../../hooks/mergePriorSummaries'
-import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
+import type { PriorYearSessionSummary, VelocityCurve, WeeklyDataPoint } from '../../types/velocity'
 
 describe('pickComparisonYear', () => {
   it('picks the most recent selected year present in the response', () => {
@@ -141,5 +142,32 @@ describe('sessionPriorOf', () => {
   it('never pairs by name when the server matched no current session', () => {
     const map = buildPriorSessionMap([prior({ current_session_cm_id: null })], 2025)
     expect(sessionPriorOf(row(9100012, 'Session A'), map)).toBeUndefined()
+  })
+})
+
+describe('priorSameWeek', () => {
+  const wk = (week_number: number, enrolled: number) =>
+    ({ week_number, enrolled }) as unknown as WeeklyDataPoint
+  const prior = new Map([
+    [1, wk(1, 90)],
+    [2, wk(2, 130)],
+  ])
+  const weeks = [wk(1, 100), wk(2, 120)]
+
+  it('reads a finished week against the whole prior week', () => {
+    expect(priorSameWeek(weeks[0]!, weeks, prior, 110)).toBe(90)
+  })
+
+  it("reads the latest week at the same day, the cards' own figure", () => {
+    expect(priorSameWeek(weeks[1]!, weeks, prior, 110)).toBe(110)
+  })
+
+  it('falls back to the prior week when the response has no same-day figure', () => {
+    expect(priorSameWeek(weeks[1]!, weeks, prior, null)).toBe(130)
+    expect(priorSameWeek(weeks[1]!, weeks, prior, undefined)).toBe(130)
+  })
+
+  it('is null for a week the prior year does not have', () => {
+    expect(priorSameWeek(wk(3, 5), weeks, prior, 110)).toBeNull()
   })
 })

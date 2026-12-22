@@ -145,7 +145,7 @@ const PINNED: Array<[string, string, string, string]> = [
   [
     'reportTight',
     'w-full text-sm',
-    'text-muted-foreground px-1.5 py-3 font-medium first:pl-4 last:pr-4',
+    'text-muted-foreground px-1.5 py-3 font-medium whitespace-nowrap first:pl-4 last:pr-4',
     'px-1.5 py-3 first:pl-4 last:pr-4',
   ],
   [
