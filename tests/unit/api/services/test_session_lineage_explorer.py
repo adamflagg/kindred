@@ -6,11 +6,14 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from api.schemas.session_lineages import ExplorerSession
 from api.services import session_lineage_explorer
 from api.services.financial_aid_program_labels import BMITZVAH_FALLBACK, FAMILY_WORDS
 from api.services.session_lineage_explorer import EXPLORER_FIRST_SEASON, explorer_payload
 from bunking.session_lineage import SCOPE_TYPES
+from bunking.session_lineage_edits import EditRefused, EditRequest, plan_edit
 from tests.unit.test_session_lineage_edits import r
 from tests.unit.test_session_lineage_edits import s as plain
 
@@ -111,6 +114,27 @@ def test_a_skipped_season_sets_gap_and_points_at_the_newest_earlier_one() -> Non
     assert (session.state, session.prev, session.gap) == ("linked", ["2024:9100001"], True)
 
 
+def test_a_placeholder_carried_from_last_season_is_not_a_link() -> None:
+    """2024 is marked, 2025 carries it, and the marker was cleared in 2026."""
+    sessions = [s(y, 9100001, "Session A") for y in (2024, 2025, 2026)]
+    rows = [r(2024, 9100001, "ID:9100001", "placeholder"), r(2026, 9100001, "ID:9100001")]
+    found = by_id(rows, sessions)
+    assert (found["2025:9100001"].state, found["2025:9100001"].marker) == ("marker", "placeholder")
+    session = found["2026:9100001"]
+    assert (session.state, session.prev, session.gap, session.link, session.kept) == ("new", [], False, "none", False)
+    assert session.not_same is None
+    assert plan_edit(rows, sessions, EditRequest("undo_new", 2026, 9100001)).ops
+
+
+@pytest.mark.parametrize("written_down", [False, True])
+def test_a_link_past_a_carried_placeholder_reaches_the_real_session(written_down: bool) -> None:
+    sessions = [s(y, 9100001, "Session A") for y in (2023, 2024, 2025, 2026)]
+    rows = [r(2024, 9100001, "ID:9100001", "placeholder"), r(2026, 9100001, "ID:9100001")]
+    rows += [r(2025, 9100001, "ID:9100001", "placeholder")] if written_down else []
+    session = by_id(rows, sessions)["2026:9100001"]
+    assert (session.state, session.prev, session.gap, session.kept) == ("linked", ["2023:9100001"], True, False)
+
+
 def test_the_hint_is_the_same_id_after_a_gap_and_only_when_to_link() -> None:
     sessions = [
         s(2023, 9100001, "Session A"),
@@ -135,6 +159,24 @@ def test_the_hint_is_never_a_session_that_cannot_be_linked_to() -> None:
     assert by_id([], [another_type, back])["2026:9100001"].hint is None
     not_shown = s(2021, 9100001, "Session A")
     assert by_id([], [not_shown, back])["2026:9100001"].hint is None
+
+
+def test_the_hint_is_never_a_session_something_in_between_already_continues() -> None:
+    """The planner refuses that link, so the page must not offer it."""
+    sessions = [s(2024, 9100001, "Session A"), s(2025, 9100002, "Session B"), s(2026, 9100001, "Session A")]
+    link = EditRequest("link", 2026, 9100001, target=(2024, 9100001))
+    continued = [r(2025, 9100002, "ID:9100001")]
+    with pytest.raises(EditRefused):
+        plan_edit(continued, sessions, link)
+    # An id key gives 2026 a history of its own only while nothing holds the season between.
+    named = [r(2024, 9100001, "SUM:a"), r(2025, 9100002, "SUM:a")]
+    with pytest.raises(EditRefused):
+        plan_edit(named, sessions, link)
+    assert by_id(named, sessions)["2026:9100001"].hint is None
+    # A placeholder in between holds nothing.
+    marked = [named[0], r(2025, 9100002, "SUM:a", "placeholder")]
+    assert plan_edit(marked, sessions, link).ops
+    assert by_id(marked, sessions)["2026:9100001"].hint == "2024:9100001"
 
 
 def test_not_same_names_last_seasons_session_with_the_same_id() -> None:
@@ -311,6 +353,23 @@ def test_two_groups_in_one_season_never_share_a_name() -> None:
     ]
 
 
+def test_two_parents_with_one_name_keep_their_own_frames() -> None:
+    sessions = [
+        s(2027, 9100001, "Session A"),
+        s(2027, 9100002, "Session A"),
+        s(2027, 9100003, "Short A", "embedded", parent_id=9100001),
+        s(2027, 9100004, "Short A", "embedded", parent_id=9100002),
+    ]
+    rows = [r(2027, 9100002, "ID:9100002", "duplicate")]
+    found = by_id(rows, sessions)
+    assert {key: session.group for key, session in found.items()} == {
+        "2027:9100001": "Session A",
+        "2027:9100003": "Session A",
+        "2027:9100002": "Session A (2)",
+        "2027:9100004": "Session A (2)",
+    }
+
+
 def test_a_parent_loop_or_a_parent_on_another_tab_makes_no_group_and_loses_no_session() -> None:
     sessions = [
         s(2027, 9100001, "Session A", parent_id=9100001),
@@ -336,6 +395,19 @@ def test_untracked_counts_other_types_and_skips_retired_sessions() -> None:
     payload = explorer_payload([], sessions)
     assert payload.untracked == {2022: {}, 2023: {}, 2024: {}, 2025: {}, 2026: {}, 2027: {"hebrew": 2, "school": 1}}
     assert {session.cm_id for session in payload.sessions} == {9100001}
+
+
+def test_a_rider_with_no_parent_on_the_page_is_counted_as_untracked() -> None:
+    sessions = [
+        s(2027, 9100001, "Session A"),
+        s(2027, 9100002, "Session B", retired_at="2026-12-01"),
+        s(2027, 9100010, "Rides along", "ag", parent_id=9100001),
+        s(2027, 9100011, "Its parent is gone", "ag", parent_id=9100002),
+        s(2027, 9100012, "Filed under nothing", "family_adult"),
+    ]
+    payload = explorer_payload([], sessions)
+    assert [rider.name for rider in payload.sessions[0].riders] == ["Rides along"]
+    assert payload.untracked[2027] == {"ag": 1, "family_adult": 1}
 
 
 def test_retired_sessions_are_not_served() -> None:

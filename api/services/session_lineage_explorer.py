@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Collection, Iterable, Mapping, Sequence
+from itertools import chain, count
 from typing import Any, Final, Literal
 
 from api.schemas.session_lineages import (
@@ -56,6 +57,11 @@ def _ref(session: Any) -> Ref:
     return (int(session.year), int(session.cm_id))
 
 
+def _parent(session: Any) -> Ref:
+    """The session CampMinder files it under; an id of 0 when there is none."""
+    return (int(session.year), int(getattr(session, "parent_id", 0) or 0))
+
+
 def _iso(value: Any) -> str | None:
     day = _day(value)
     return day.isoformat() if day else None
@@ -68,7 +74,9 @@ class _Explorer:
         self.live: Final[dict[Ref, Any]] = {_ref(s): s for s in self.lineages.live_sessions()}
         self.holders = {year: holder_ids(rows, sessions, year) for year in {year for year, _ in self.live}}
         # Every link is read before the seasons under the first shown are dropped, or a link to one would read as new.
-        self.links = {ref: linked_to(self.lineages, ref, has_row=ref in self.rows) for ref in self.live}
+        self.links = {
+            ref: linked_to(self.lineages, ref, has_row=ref in self.rows, is_holder=self.is_holder) for ref in self.live
+        }
         self.season = {ref: lineage.position for ref in self.live if (lineage := self.lineages.lineage_of(*ref))}
         self.shown = [ref for ref in self.live if self.season[ref] >= EXPLORER_FIRST_SEASON]
         self.newest = max((self.season[ref] for ref in self.shown), default=EXPLORER_FIRST_SEASON)
@@ -121,7 +129,8 @@ class _Explorer:
         return str(before.name)
 
     def hint(self, ref: Ref) -> str | None:
-        """The newest earlier session with the same id and type, when it can be linked to and is on the page."""
+        """The newest earlier session with the same id and type, when it can be linked to and is on the page. The
+        planner refuses a link past a session that already continues it, so that one is no hint."""
         earlier = [
             other
             for other in self.shown
@@ -130,14 +139,22 @@ class _Explorer:
             and self.live[other].session_type == self.live[ref].session_type
             and not self.is_holder(other)
         ]
-        return _id(max(earlier)) if earlier else None
+        if not earlier:
+            return None
+        found = max(earlier)
+        between = (
+            _ref(other)
+            for season in range(self.season[found] + 1, self.season[ref])
+            for other in self.lineages.same_session_in(*found, season)
+        )
+        return _id(found) if all(self.is_holder(other) for other in between) else None
 
     # -- frames and order --------------------------------------------------------------------------------------------
 
     def parent(self, ref: Ref) -> Ref | None:
         """The session it is filed under, when that one is beside it: the same season and tab."""
         session = self.live[ref]
-        parent = (ref[0], int(getattr(session, "parent_id", 0) or 0))
+        parent = _parent(session)
         if parent == ref or parent not in self.live or self.season[parent] != self.season[ref]:
             return None
         return parent if _TAB_OF[self.live[parent].session_type] == _TAB_OF[session.session_type] else None
@@ -174,7 +191,8 @@ class _Explorer:
 
         def frame(refs: Collection[Ref], *names: str) -> None:
             used = taken.setdefault(self.season[next(iter(refs))], set())
-            name = next((name for name in names if name not in used), names[-1])
+            numbered = (f"{names[-1]} ({n})" for n in count(2))
+            name = next(name for name in chain(names, numbered) if name not in used)
             used.add(name)
             named.update(dict.fromkeys(refs, name))
 
@@ -208,16 +226,18 @@ def _riders(sessions: Iterable[Any]) -> dict[Ref, list[ExplorerRider]]:
     riders: dict[Ref, list[ExplorerRider]] = {}
     for s in sorted(sessions, key=lambda s: (str(s.name), session_order(s))):
         if s.session_type in FOLD_TYPES and not _is_retired(s):
-            parent = (int(s.year), int(s.parent_id or 0))
-            riders.setdefault(parent, []).append(ExplorerRider(name=str(s.name), session_type=s.session_type))
+            riders.setdefault(_parent(s), []).append(ExplorerRider(name=str(s.name), session_type=s.session_type))
     return riders
 
 
-def _untracked(sessions: Iterable[Any], seasons: Iterable[int]) -> dict[int, dict[str, int]]:
+def _untracked(sessions: Iterable[Any], seasons: Iterable[int], parents: Collection[Ref]) -> dict[int, dict[str, int]]:
+    """Sessions with no history: another type, or one that rides with a parent and has none among `parents`."""
     counts: dict[int, dict[str, int]] = {season: {} for season in seasons}
     for s in sessions:
         type_ = str(s.session_type or "")
-        if type_ not in SCOPE_TYPES | FOLD_TYPES and not _is_retired(s) and (of := counts.get(int(s.year))) is not None:
+        if type_ in SCOPE_TYPES or _is_retired(s) or (type_ in FOLD_TYPES and _parent(s) in parents):
+            continue
+        if (of := counts.get(int(s.year))) is not None:
             of[type_] = of.get(type_, 0) + 1
     return {season: dict(sorted(of.items())) for season, of in counts.items()}
 
@@ -229,7 +249,7 @@ def explorer_payload(rows: Sequence[StoredRow], sessions: Sequence[Any]) -> Sess
     groups, riders = page.groups(order), _riders(sessions)
     seasons = list(range(EXPLORER_FIRST_SEASON, page.newest + 1))
     shown = set(page.shown)
-    count = dict.fromkeys(seasons, 0)
+    placed = dict.fromkeys(seasons, 0)
     served: list[ExplorerSession] = []
     for ref in order:
         session, row, season = page.live[ref], page.rows.get(ref), page.season[ref]
@@ -255,7 +275,7 @@ def explorer_payload(rows: Sequence[StoredRow], sessions: Sequence[Any]) -> Sess
                 end_date=_iso(session.end_date),
                 nights=_nights(session),
                 group=groups.get(ref),
-                order=count[season],
+                order=placed[season],
                 riders=riders.get(ref, []),
                 prev=[_id(other) for other in links if other in shown],
                 gap=any(page.season[other] < season - 1 for other in links),
@@ -272,7 +292,7 @@ def explorer_payload(rows: Sequence[StoredRow], sessions: Sequence[Any]) -> Sess
                 hint=page.hint(ref) if state == "to_link" else None,
             )
         )
-        count[season] += 1
+        placed[season] += 1
     present = {session.tab for session in served}
     return SessionLineageExplorerResponse(
         seasons=seasons,
@@ -280,7 +300,7 @@ def explorer_payload(rows: Sequence[StoredRow], sessions: Sequence[Any]) -> Sess
         newest_season=page.newest,
         tabs=[ExplorerTab(key=key, label=label) for key, (label, _) in _TABS.items() if key in present],
         sessions=served,
-        untracked=_untracked(sessions, seasons),
+        untracked=_untracked(sessions, seasons, page.live),
     )
 
 

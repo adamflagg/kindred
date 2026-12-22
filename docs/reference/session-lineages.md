@@ -215,9 +215,11 @@ current row and never adds two. While it loads, a page shows its loading
 state; if it fails, an error line with Try again. Nothing falls back to names.
 
 The answer is cached, as metric responses are (the API's in-memory metrics cache,
-two hours), and nothing clears that cache when the table changes. Today the
-table changes only when PocketBase boots; `POST /api/metrics/cache/invalidate`
-clears it at once. An editable table would need each edit to clear it.
+two hours). Today the table changes only when PocketBase boots, and a boot does
+not clear that cache; `POST /api/metrics/cache/invalidate` clears it at once. The
+edit route that saves a planned edit is built but not registered yet. It asks the
+API to clear what `session_lineages` feeds, which `EDIT_WRITES`
+(`api/constants/sync_job_writes.py`) names: the metrics cache and no other.
 
 **The lineage explorer's API** (`api/routers/session_lineages.py`, both `registration.manage`; no screen calls it yet).
 `GET /api/session-lineages/explorer` serves every session from 2022 on with its link, its state (`linked`, `to_link`,
@@ -225,6 +227,12 @@ clears it at once. An editable table would need each edit to clear it.
 answers what one edit would write and what else it would change, or 422 with the reason it cannot be made. Neither writes,
 and neither is cached. Both read SQLite even with `METRICS_SQL_ENABLED` off: PocketBase's Python client cuts the
 milliseconds off `updated`, and a plan names each row's exact version.
+
+Both read links more strictly than the metrics do in one place: a `placeholder` carried from last season with no row of
+its own is not a link. The read rule calls such a session a member, so the metrics can still pair with it; the explorer
+and the planner look past it, as they do past one with a row, to the newest earlier real session, or find none. Besides the
+sessions whose link moves, a plan lists in `also_moves` another session that keeps its link but stops being compared with
+it year over year, or is compared again, with a sentence saying so.
 
 ## Checking the file
 
