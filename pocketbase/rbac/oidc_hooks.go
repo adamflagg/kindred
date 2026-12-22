@@ -125,7 +125,9 @@ func registerSignUpIdentityGuard(app core.App) {
 // OnRecordAuthWithOAuth2Request hooks ran (the account is already linked to
 // another identity, or the auth rule says no), and a write made there would
 // outlive the refusal. OnRecordAuthRequest fires after both checks and before
-// the response is built, so a value fn sets on e.Record reaches the client.
+// the response is built, so a value fn sets on e.Record reaches the client. The
+// users collection must therefore not have an auth rule that reads what fn
+// writes (is_admin), and turning on its MFA would run fn before the second step.
 //
 // A new account is not passed on: its fields go in through CreateData.
 func onAcceptedOAuth2SignIn(app core.App, key string, fn func(e *core.RecordAuthRequestEvent, idp *auth.AuthUser)) {
@@ -222,13 +224,13 @@ func registerAdminSyncHook(app core.App, adminGroup string) {
 			"is_admin", isAdmin,
 		)
 
-		if err := e.Next(); err != nil {
-			return err
-		}
+		// PocketBase stores the account before it checks the auth rule, so a
+		// refused first sign-in can still leave an admin behind: audit that too.
+		err := e.Next()
 		if isAdmin && e.Record != nil {
 			auditAdminChange(e.App, e.RequestEvent, e.Record.Id, isAdmin)
 		}
-		return nil
+		return err
 	})
 
 	onAcceptedOAuth2SignIn(app, "kindredAdminSync", func(e *core.RecordAuthRequestEvent, idp *auth.AuthUser) {
