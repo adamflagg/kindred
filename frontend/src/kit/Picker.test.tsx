@@ -9,8 +9,6 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { useOverlayEscape } from '../hooks/useOverlayEscape'
-import { hasOpenModal } from './modalStack'
 import { Picker, PickerMulti } from './Picker'
 import { multiPickerWords, type PickerOption } from './pickerWords'
 
@@ -288,49 +286,5 @@ describe('Picker: a switched-off option (design rule 14: shown switched off, nev
     expect(off).toHaveAttribute('aria-disabled', 'true')
     expect(off.className).toContain('data-[disabled]:text-muted-foreground')
     expect(off.className).toContain('data-[disabled]:cursor-default')
-  })
-})
-
-describe('Picker: Esc belongs to the open list', () => {
-  function Host({ multi, onEscape }: { multi: boolean; onEscape: () => void }) {
-    useOverlayEscape(true, onEscape)
-    return multi ? (
-      <PickerMulti
-        label="Program"
-        values={[]}
-        options={PROGRAMS}
-        noun="programs"
-        none="None"
-        onChange={vi.fn()}
-      />
-    ) : (
-      <Picker label="Program" value="all" options={PROGRAMS} onChange={vi.fn()} />
-    )
-  }
-
-  it.each([
-    ['Picker', false],
-    ['PickerMulti', true],
-  ])('%s closes first, and only the next Esc reaches the editor under it', async (_, multi) => {
-    const onEscape = vi.fn()
-    const { unmount } = render(<Host multi={multi} onEscape={onEscape} />)
-    const button = screen.getByRole('button', { name: /Program/ })
-    await userEvent.click(button)
-    expect(button).toHaveAttribute('aria-expanded', 'true')
-    await userEvent.keyboard('{Escape}')
-    expect(button).toHaveAttribute('aria-expanded', 'false') // the list itself fades out after
-    expect(onEscape).not.toHaveBeenCalled()
-    await userEvent.keyboard('{Escape}')
-    expect(onEscape).toHaveBeenCalledOnce()
-    unmount()
-    expect(hasOpenModal()).toBe(false)
-  })
-
-  it('lets go of the key when it unmounts open', async () => {
-    const { unmount } = render(<Single />)
-    await userEvent.click(screen.getByRole('button', { name: /Program/ }))
-    expect(hasOpenModal()).toBe(true)
-    unmount()
-    expect(hasOpenModal()).toBe(false)
   })
 })

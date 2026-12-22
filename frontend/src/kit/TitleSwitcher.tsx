@@ -14,6 +14,8 @@
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react'
 import { ChevronDown, type LucideIcon } from 'lucide-react'
 
+import { useHoldEscape } from './useHoldEscape'
+
 export interface TitleSwitcherOption {
   /** What `onChange` reports — a session cm_id, a weekend slug. */
   value: string
@@ -40,6 +42,12 @@ export interface TitleSwitcherProps {
   optionsClassName?: string
 }
 
+/** `useHoldEscape`, where the button's render prop says whether the list is open. */
+function HoldEscape({ open }: { open: boolean }) {
+  useHoldEscape(open)
+  return null
+}
+
 export function TitleSwitcher({
   icon: Icon,
   label,
@@ -54,8 +62,13 @@ export function TitleSwitcher({
       <Listbox value={value} onChange={onChange}>
         <div className="relative">
           <ListboxButton className="font-display hover:text-primary flex cursor-pointer items-center gap-1 bg-transparent text-xl font-bold transition-colors focus:outline-none sm:text-2xl">
-            {label}
-            <ChevronDown className="text-muted-foreground h-4 w-4" />
+            {({ open }) => (
+              <>
+                <HoldEscape open={open} />
+                {label}
+                <ChevronDown className="text-muted-foreground h-4 w-4" />
+              </>
+            )}
           </ListboxButton>
           <ListboxOptions transition className={`listbox-options w-auto ${optionsClassName}`}>
             {options.map((option) => (

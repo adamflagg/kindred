@@ -271,11 +271,11 @@ export function ProgramsCostsEditor({
     </div>
   )
 
-  // The count is the names'. Open, the fold has a row per session, each with its own Group: say so when that is more.
+  // The count is the names'. Open, the fold has a row per class time, each with its own Group: say so when that is more.
   const notOpen = notOpenNames(typed.notOpen)
   const notOpenCount =
     notOpenShown && typed.notOpen.length !== notOpen.length
-      ? `${String(notOpen.length)} names, ${String(typed.notOpen.length)} sessions`
+      ? `${String(notOpen.length)} ${notOpen.length === 1 ? 'name' : 'names'}, ${String(typed.notOpen.length)} rows`
       : String(notOpen.length)
   let headed = false // the column names once, atop the first group drawn in columns
 

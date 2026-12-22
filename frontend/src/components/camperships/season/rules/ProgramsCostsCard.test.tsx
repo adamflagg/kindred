@@ -774,9 +774,18 @@ describe('a season of weekends', () => {
     const none = screen.getByTestId('pc-group-none')
     expect(none).toHaveTextContent('(2) Hebrew 1 · Staff Kids at Camp')
     await userEvent.click(screen.getByRole('button', { name: /Not open to aid$/ }))
-    expect(none).toHaveTextContent('(2 names, 3 sessions) Hebrew 1 · Staff Kids at Camp')
+    expect(none).toHaveTextContent('(2 names, 3 rows) Hebrew 1 · Staff Kids at Camp')
     await userEvent.click(screen.getByRole('button', { name: 'Not Open to Aid' }))
-    expect(none).toHaveTextContent('(3 names, 4 sessions)')
+    expect(none).toHaveTextContent('(3 names, 4 rows)')
+  })
+
+  it('words one name as one', async () => {
+    const doc = seasonDoc()
+    doc.programs['not_aided']!.session_cm_ids = [1002901, 1002902]
+    doc.programs['summer']!.session_cm_ids!.push(1002903)
+    edit(doc)
+    await userEvent.click(screen.getByRole('button', { name: /Not open to aid$/ }))
+    expect(screen.getByTestId('pc-group-none')).toHaveTextContent('(1 name, 2 rows) Hebrew 1')
   })
 
   it('folds Not open to aid while editing, opening on a click', async () => {

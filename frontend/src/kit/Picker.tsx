@@ -1,8 +1,7 @@
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react'
 import { ChevronDown } from 'lucide-react'
-import { Fragment, useEffect, type ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 
-import { acquireOverlayToken, releaseOverlayToken } from './modalStack'
 import { multiPickerWords, namesOf, type PickerOption } from './pickerWords'
 import {
   KIT_PICKER,
@@ -12,6 +11,7 @@ import {
   KIT_PICKER_OPTIONS,
   KIT_PICKER_CHECK,
 } from './tokens'
+import { useHoldEscape } from './useHoldEscape'
 
 interface PickerBase<V extends string | number> {
   /** The control's name ("Program"): the button reads "Program: All" to a test or a screen reader. */
@@ -80,16 +80,9 @@ function OptionList<V extends string | number>({
   })
 }
 
-/**
- * Holds the top of the Esc stack (`modalStack.ts`) while the list is open. Headless closes the list on Esc by itself,
- * but an editor or panel under it listens on `document` first: with nothing on the stack for the list, it took the key
- * and closed with the list, unsaved typing and all (owner 2026-12-21). It only stands in the way; it closes nothing.
- */
-function HoldEscape() {
-  useEffect(() => {
-    const token = acquireOverlayToken()
-    return () => releaseOverlayToken(token)
-  }, [])
+/** `useHoldEscape`, where the button's render prop says whether the list is open. */
+function HoldEscape({ open }: { open: boolean }) {
+  useHoldEscape(open)
   return null
 }
 
@@ -106,8 +99,13 @@ function Face({
 }) {
   return (
     <ListboxButton className={className} title={title} aria-label={`${label}: ${shown}`}>
-      <span className="min-w-0 truncate">{shown}</span>
-      <ChevronDown className="text-muted-foreground h-3.5 w-3.5 flex-none" aria-hidden />
+      {({ open }) => (
+        <>
+          <HoldEscape open={open} />
+          <span className="min-w-0 truncate">{shown}</span>
+          <ChevronDown className="text-muted-foreground h-3.5 w-3.5 flex-none" aria-hidden />
+        </>
+      )}
     </ListboxButton>
   )
 }
@@ -134,54 +132,49 @@ export function Picker<V extends string | number>({
   const shown = faceText ?? picked?.label ?? placeholder ?? String(value)
   return (
     <Listbox value={value} onChange={onChange} disabled={disabled ?? false}>
-      {({ open }) => (
-        <div className={wrapOf(fill, className)}>
-          {open && <HoldEscape />}
-          <Face
-            shown={shown}
-            title={picked?.title ?? shown}
-            label={label}
-            className={look === 'analytics' ? ANALYTICS_BUTTON : faceOf(size, fill)}
+      <div className={wrapOf(fill, className)}>
+        <Face
+          shown={shown}
+          title={picked?.title ?? shown}
+          label={label}
+          className={look === 'analytics' ? ANALYTICS_BUTTON : faceOf(size, fill)}
+        />
+        <ListboxOptions
+          transition
+          className={look === 'analytics' ? ANALYTICS_LIST : KIT_PICKER_OPTIONS}
+        >
+          <OptionList
+            options={options}
+            render={(option) => (
+              <ListboxOption
+                value={option.value}
+                disabled={option.disabled ?? false}
+                className={
+                  option.level === 'heading' ? `${KIT_PICKER_OPTION} font-bold` : KIT_PICKER_OPTION
+                }
+                style={option.level === 'indent' ? { paddingLeft: 34 } : undefined}
+                {...(option.title === undefined ? {} : { title: option.title })}
+              >
+                {({ selected }) => (
+                  <>
+                    {selected && (
+                      <span className={KIT_PICKER_CHECK} aria-hidden>
+                        ✓
+                      </span>
+                    )}
+                    {option.label}
+                    {option.count !== undefined && (
+                      <span className="text-muted-foreground ml-auto pl-6 text-[11px] font-normal tabular-nums">
+                        {option.count}
+                      </span>
+                    )}
+                  </>
+                )}
+              </ListboxOption>
+            )}
           />
-          <ListboxOptions
-            transition
-            className={look === 'analytics' ? ANALYTICS_LIST : KIT_PICKER_OPTIONS}
-          >
-            <OptionList
-              options={options}
-              render={(option) => (
-                <ListboxOption
-                  value={option.value}
-                  disabled={option.disabled ?? false}
-                  className={
-                    option.level === 'heading'
-                      ? `${KIT_PICKER_OPTION} font-bold`
-                      : KIT_PICKER_OPTION
-                  }
-                  style={option.level === 'indent' ? { paddingLeft: 34 } : undefined}
-                  {...(option.title === undefined ? {} : { title: option.title })}
-                >
-                  {({ selected }) => (
-                    <>
-                      {selected && (
-                        <span className={KIT_PICKER_CHECK} aria-hidden>
-                          ✓
-                        </span>
-                      )}
-                      {option.label}
-                      {option.count !== undefined && (
-                        <span className="text-muted-foreground ml-auto pl-6 text-[11px] font-normal tabular-nums">
-                          {option.count}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </ListboxOption>
-              )}
-            />
-          </ListboxOptions>
-        </div>
-      )}
+        </ListboxOptions>
+      </div>
     </Listbox>
   )
 }
@@ -217,33 +210,30 @@ export function PickerMulti<V extends string | number>({
   const title = values.length === 0 ? none : namesOf(values, options)
   return (
     <Listbox value={[...values]} onChange={onChange} disabled={disabled ?? false} multiple>
-      {({ open }) => (
-        <div className={wrapOf(fill, className)}>
-          {open && <HoldEscape />}
-          <Face shown={shown} title={title} label={label} className={faceOf(size, fill)} />
-          <ListboxOptions transition className={KIT_PICKER_OPTIONS}>
-            <OptionList
-              options={options}
-              render={(option) => (
-                <ListboxOption
-                  value={option.value}
-                  disabled={option.disabled ?? false}
-                  className={KIT_PICKER_OPTION}
-                >
-                  {({ selected }) => (
-                    <>
-                      <span className={`${BOX} ${selected ? BOX_ON : ''}`} aria-hidden>
-                        {selected ? '✓' : ''}
-                      </span>
-                      {option.label}
-                    </>
-                  )}
-                </ListboxOption>
-              )}
-            />
-          </ListboxOptions>
-        </div>
-      )}
+      <div className={wrapOf(fill, className)}>
+        <Face shown={shown} title={title} label={label} className={faceOf(size, fill)} />
+        <ListboxOptions transition className={KIT_PICKER_OPTIONS}>
+          <OptionList
+            options={options}
+            render={(option) => (
+              <ListboxOption
+                value={option.value}
+                disabled={option.disabled ?? false}
+                className={KIT_PICKER_OPTION}
+              >
+                {({ selected }) => (
+                  <>
+                    <span className={`${BOX} ${selected ? BOX_ON : ''}`} aria-hidden>
+                      {selected ? '✓' : ''}
+                    </span>
+                    {option.label}
+                  </>
+                )}
+              </ListboxOption>
+            )}
+          />
+        </ListboxOptions>
+      </div>
     </Listbox>
   )
 }
