@@ -11,7 +11,8 @@ export function csvFilename(
   const view =
     (label ?? '')
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
+      // A point inside a number stays ("2.5-week"); any other mark is a dash
+      .replace(/(?:(?!(?<=\d)\.(?=\d))[^a-z0-9])+/g, '-')
       .replace(/^-+|-+$/g, '') || 'campers'
   const rows = mode === 'enrollments' ? '-enrollments' : ''
   return `${String(year)}-${view}${rows}-${campToday()}.csv`

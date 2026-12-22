@@ -316,7 +316,7 @@ export function splitCampAndQuest<T>(
  * Calculate session length category from start and end dates.
  * Mirrors backend's get_session_length_category() in api/utils/session_metrics.py.
  *
- * Categories: '1-week' (1-7 days), '2-week' (8-14), '3-week' (15-21), '4-week+' (22+)
+ * Categories: '1-week' (1-7 days), '2-week' (8-14), '2.5-week' (15-18), '3-week' (19-21), '4-week+' (22+)
  */
 export function getSessionLengthCategory(startDate: string, endDate: string): string {
   if (!startDate || !endDate) return 'unknown'
@@ -330,6 +330,7 @@ export function getSessionLengthCategory(startDate: string, endDate: string): st
 
   if (days <= 7) return '1-week'
   if (days <= 14) return '2-week'
+  if (days <= 18) return '2.5-week'
   if (days <= 21) return '3-week'
   return '4-week+'
 }
@@ -347,7 +348,7 @@ interface SessionWithDates {
 }
 
 /** Duration categories in display order */
-export const DURATION_CATEGORIES = ['1-week', '2-week', '3-week', '4-week+'] as const
+export const DURATION_CATEGORIES = ['1-week', '2-week', '2.5-week', '3-week', '4-week+'] as const
 export type DurationCategory = (typeof DURATION_CATEGORIES)[number]
 
 /**

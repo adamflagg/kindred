@@ -12,7 +12,11 @@ Tests for:
 These tests are written FIRST before implementation (TDD).
 """
 
+import re
+from datetime import date, timedelta
+from pathlib import Path
 from types import SimpleNamespace
+from typing import get_args
 from unittest.mock import MagicMock, Mock
 
 import pytest
@@ -718,6 +722,49 @@ class TestGetSessionLengthCategory:
         from api.utils.session_metrics import get_session_length_category
 
         assert get_session_length_category("2025-06-01 00:00:00", "2025-06-07 23:59:59") == "1-week"
+
+
+class TestOneListOfLengths:
+    """The bands are defined here and in frontend/src/utils/sessionUtils.ts, and must stay matched."""
+
+    FRONTEND = Path(__file__).resolve().parents[3] / "frontend" / "src" / "utils" / "sessionUtils.ts"
+
+    def test_the_frontend_bands_match_day_by_day(self) -> None:
+        from api.utils.session_metrics import get_session_length_category
+
+        source = self.FRONTEND.read_text()
+        body = source.split("export function getSessionLengthCategory", 1)[1].split("\n}\n", 1)[0]
+        bands = [(int(days), name) for days, name in re.findall(r"if \(days <= (\d+)\) return '([^']+)'", body)]
+        longest = re.findall(r"\n  return '([^']+)'", body)[-1]
+        assert len(bands) == 4
+        for days in range(1, 41):
+            end = (date(2025, 6, 1) + timedelta(days=days - 1)).isoformat()
+            theirs = next((name for most, name in bands if days <= most), longest)
+            assert get_session_length_category("2025-06-01", end) == theirs, f"{days} days"
+
+    def test_every_list_of_lengths_holds_the_same_ones_in_order(self) -> None:
+        from api.utils.session_metrics import SESSION_LENGTH_ORDER, SessionLength
+
+        listed = re.search(r"DURATION_CATEGORIES = \[([^\]]+)\]", self.FRONTEND.read_text())
+        assert listed is not None
+        lengths = ["1-week", "2-week", "2.5-week", "3-week", "4-week+"]
+        assert re.findall(r"'([^']+)'", listed.group(1)) == lengths
+        assert list(get_args(SessionLength)) == lengths
+        assert sorted(SESSION_LENGTH_ORDER, key=SESSION_LENGTH_ORDER.__getitem__) == [*lengths, "unknown"]
+
+    def test_every_duration_filter_takes_every_length(self) -> None:
+        """Each GET route with a ``duration`` filter accepts the new length and the ones saved links hold."""
+        from api.routers import geo, metrics, session_availability
+        from api.utils.session_metrics import SessionLength
+
+        found = 0
+        for router in (geo.router, metrics.router, session_availability.router):
+            for route in router.routes:
+                for param in route.dependant.query_params:  # type: ignore[attr-defined]
+                    if param.name == "duration" and param.field_info.annotation != str | None:
+                        found += 1
+                        assert param.field_info.annotation == SessionLength | None, route.path  # type: ignore[attr-defined]
+        assert found >= 15
 
 
 # ============================================================================

@@ -6,7 +6,11 @@
  *
  * A split (several sessions this year continue one of last year's) keeps a row per part, for its beds, but
  * compares once: one part's row carries the figure and names the others, and each other row says where it counts.
+ *
+ * With a session LENGTH picked (`length`), the total compares the whole length and no row has a last-year figure: a
+ * line under the total names the sessions last year's figure counted, or says that a season ran none.
  */
+import { Fragment } from 'react'
 import { Link, useLocation } from 'react-router'
 import { FillMeter } from '../../../kit/charts/Bars'
 import { Segmented } from '../../../kit/Segmented'
@@ -31,6 +35,7 @@ import {
   priorBasisOf,
   fillGroups,
   fillTotal,
+  foldedLine,
   openPlaces,
   scopeRows,
   type FillBasis,
@@ -92,7 +97,9 @@ export function SessionFillHead({
       ? 'beds and places not set yet'
       : 'beds not planned yet'
   const unit =
-    oneSession !== null ? `${oneSession} by cabin group` : `${String(rows.length)} sessions`
+    oneSession !== null
+      ? `${oneSession} by cabin group`
+      : `${String(rows.length)} ${rows.length === 1 ? 'session' : 'sessions'}`
   return (
     <div className="flex items-center gap-2.5">
       <h2 className={KIT_CARD_HEADING}>Session fill</h2>
@@ -143,17 +150,22 @@ export function SessionFillTable({
   basis,
   pending,
   notes,
-}: Omit<Props, 'onBasis'>) {
+  noProgram = null,
+}: Omit<Props, 'onBasis'> & {
+  /** With a length picked that a season did not run: "No 2.5-week program in 2026". */
+  noProgram?: string | null
+}) {
   const oneSession = cabinsOf(data, picked)
   const rows = scopeRows(data.rows, oneSession !== null)
-  const total = fillTotal(rows)
+  const length = data.length ?? null
+  const total = fillTotal(rows, length)
   const plan = basis === 'plan'
   const showBeds = plan && rows.some((r) => r.beds != null)
   const sessionGoal = oneSession !== null ? (data.rows[0]?.goal ?? null) : null
   const showGoal = !plan && (rows.some((r) => r.goal != null) || sessionGoal != null)
   const hasPills = showBeds && rows.some((r) => openPlaces(r, data.limited_threshold).length > 0)
   const basisCols = showBeds ? 3 : showGoal ? 3 : 0
-  const compared = priorBasisOf(data)
+  const compared = noProgram !== null ? 'none' : priorBasisOf(data)
   const same = basisWords(compared, data.prior_year)
   const colCount = 1 + 1 + basisCols + (hasPills ? 1 : 0) + 1 + 1
 
@@ -225,7 +237,7 @@ export function SessionFillTable({
         )}
         <td className={`${TD_NUMBER} text-muted-foreground`}>{formatCount(r.waitlisted)}</td>
         <td className={TD_NUMBER}>
-          {r.prior == null && r.splitWith ? (
+          {length ? null : r.prior == null && r.splitWith ? (
             <span className={SPLIT_LINE}>counted with {r.splitWith.join(', ')}</span>
           ) : (
             sameCell(
@@ -327,15 +339,34 @@ export function SessionFillTable({
             {hasPills && <td className={LOOK.td} />}
             <td className={TD_NUMBER}>{formatCount(total.waitlisted)}</td>
             <td className={TD_NUMBER}>
-              {sameCell(
-                total.matchedEnrolled,
-                total.prior,
-                false,
-                total.priorParts,
-                total.comparedNote == null ? null : `${formatCount(total.comparedNote)} compared`
-              )}
+              {noProgram === null &&
+                sameCell(
+                  total.matchedEnrolled,
+                  total.prior,
+                  false,
+                  total.priorParts,
+                  total.comparedNote == null ? null : `${formatCount(total.comparedNote)} compared`
+                )}
             </td>
           </tr>
+          {length && !pending && (
+            <tr>
+              <td colSpan={colCount} className={LOOK.tdMuted} data-testid="length-line">
+                {noProgram ?? (
+                  <>
+                    {String(data.prior_year)} counted:{' '}
+                    {foldedLine(length.counted).map(([name, n], i) => (
+                      <Fragment key={`${name}-${String(i)}`}>
+                        {i > 0 && ' · '}
+                        {name}{' '}
+                        <span className="text-foreground tabular-nums">{formatCount(n)}</span>
+                      </Fragment>
+                    ))}
+                  </>
+                )}
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
     </div>

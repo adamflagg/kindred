@@ -8,12 +8,13 @@ This router provides endpoints for:
 - Managing geo overrides (CRUD)
 """
 
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 from starlette.responses import Response
 
 from api.constants.geo import GeoCategory
+from api.utils.session_metrics import DURATION_DESCRIPTION, SessionLength
 from api.utils.validators import check_duration_session_exclusive, parse_summer_session_types
 from bunking.auth_middleware import AuthUser
 from bunking.pb_ids import PBRecordId
@@ -56,9 +57,7 @@ async def get_gaps(
     active_only: bool = Query(False, description="Filter to active enrolled attendees only"),
     session_types: str | None = Query(None, description="Comma-separated session types (e.g. main,embedded,ag)"),
     session_cm_id: int | None = Query(None, description="Specific session CampMinder ID"),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> GapsResponse:
     """Get three-tier gap classification for normalized values missing coordinates."""
@@ -83,9 +82,7 @@ async def search_canonicals(
     active_only: bool = Query(False, description="Filter to active enrolled attendees only"),
     session_types: str | None = Query(None, description="Comma-separated session types (e.g. main,embedded,ag)"),
     session_cm_id: int | None = Query(None, description="Specific session CampMinder ID"),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> CanonicalSearchResponse:
     """Search canonical entries by name, city, or state."""
@@ -118,9 +115,7 @@ async def get_sources(
     active_only: bool = Query(False, description="Filter to active enrolled attendees only"),
     session_types: str | None = Query(None, description="Comma-separated session types (e.g. main,embedded,ag)"),
     session_cm_id: int | None = Query(None, description="Specific session CampMinder ID"),
-    duration: Literal["1-week", "2-week", "3-week", "4-week+"] | None = Query(
-        None, description="Filter by session duration category (1-week, 2-week, 3-week, 4-week+)"
-    ),
+    duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     user: AuthUser = Depends(require_permission(Permission.METRICS_GEO)),
 ) -> SourcesResponse:
     """Get raw value variants that map to a canonical name."""

@@ -65,11 +65,13 @@ function PaceChart({
   fold,
   live,
   storedDate,
+  noProgram,
 }: {
   data: VelocityResponse
   year: number
   priorYear: number
   fold: PacePrior | null
+  noProgram: string | null
   live: LivePoint | null
   storedDate: string | null
 }) {
@@ -96,7 +98,9 @@ function PaceChart({
 
   // The axis still runs to last year's last day, so today sits where it falls in the season.
   const x0 = Math.min(0, current[0]?.day_offset ?? 0)
-  const x1 = Math.max(prior.at(-1)?.day_offset ?? 0, nowDay + 28)
+  // With no figures last year (`noProgram`) that day comes from Velocity's own curve for the year, all zeros.
+  const lastDay = noProgram === null ? prior : (data.prior_years[0]?.daily ?? [])
+  const x1 = Math.max(lastDay.at(-1)?.day_offset ?? 0, nowDay + 28)
   // Every drawn value: this year's line to today (the stored count with it) and the live point. Sized from
   // the live count alone, a count that fell after 3 a.m. clipped the stored point and the line at the top
   // (MR-PAR-09 finding 1).
@@ -262,6 +266,7 @@ function PaceChart({
                 },
               ]
             : []),
+          ...(noProgram !== null ? [{ key: 'no-program', label: noProgram }] : []),
           ...(priorFinal != null
             ? [
                 {
@@ -282,6 +287,7 @@ export function PaceCard({
   fold,
   live = null,
   storedDate = null,
+  noProgram = null,
 }: {
   data: VelocityResponse
   year: number
@@ -290,6 +296,8 @@ export function PaceCard({
   live?: LivePoint | null
   /** The stored count's date after a missed nightly (velocityLive.staleStoredDate), else null. */
   storedDate?: string | null
+  /** With a length picked that a season did not run: the words that stand in for last year's figures. */
+  noProgram?: string | null
 }) {
   return (
     <PaceChart
@@ -299,6 +307,7 @@ export function PaceCard({
       fold={fold}
       live={live}
       storedDate={storedDate}
+      noProgram={noProgram}
     />
   )
 }

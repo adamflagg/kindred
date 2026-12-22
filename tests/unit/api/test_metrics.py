@@ -587,14 +587,21 @@ class TestDynamicSessionLengthCalculation:
         # 14 days (exactly 2 weeks)
         assert get_session_length_category("2025-06-01", "2025-06-14") == "2-week"
 
-    def test_fifteen_to_twenty_one_days_is_three_week(self) -> None:
-        """Test 15-21 day sessions are categorized as 3-week."""
+    def test_fifteen_to_eighteen_days_is_two_and_a_half_week(self) -> None:
+        """Test 15-18 day sessions have a length of their own (owner, 2026-12-22)."""
         from api.utils.session_metrics import get_session_length_category
 
         # 15 days
-        assert get_session_length_category("2025-06-01", "2025-06-15") == "3-week"
+        assert get_session_length_category("2025-06-01", "2025-06-15") == "2.5-week"
         # 18 days
-        assert get_session_length_category("2025-06-01", "2025-06-18") == "3-week"
+        assert get_session_length_category("2025-06-01", "2025-06-18") == "2.5-week"
+
+    def test_nineteen_to_twenty_one_days_is_three_week(self) -> None:
+        """Test 19-21 day sessions are categorized as 3-week."""
+        from api.utils.session_metrics import get_session_length_category
+
+        # 19 days
+        assert get_session_length_category("2025-06-01", "2025-06-19") == "3-week"
         # 21 days (exactly 3 weeks)
         assert get_session_length_category("2025-06-01", "2025-06-21") == "3-week"
 

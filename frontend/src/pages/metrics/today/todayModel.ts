@@ -4,6 +4,7 @@
  */
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import type {
+  ApiTodayLengthComparison,
   ApiTodayPacePoint,
   ApiTodayPriorPart,
   ApiTodaySessionRow,
@@ -30,6 +31,17 @@ export function basisWords(basis: PriorBasis, priorYear: number): string {
 /** The page's basis from a compare answer: the same point, or none when there is no day to read. */
 export function priorBasisOf(prior: { prior_basis?: string | null } | undefined): PriorBasis {
   return prior?.prior_basis === 'unavailable' || prior?.prior_basis === null ? 'none' : 'same_point'
+}
+
+/**
+ * With a length picked: "No 2.5-week program in 2026" when a season ran no session that long, so there is no gain
+ * or loss to show. Null when there is a comparison, or no length is picked. The length is the answer's own: the page
+ * holds the last pick's answer while the next loads.
+ */
+export function noProgramWords(length: ApiTodayLengthComparison | null | undefined): string | null {
+  return length?.missing_year
+    ? `No ${length.duration} program in ${String(length.missing_year)}`
+    : null
 }
 
 /** "Registration day 91" (the priority date is day 1), or the days before it, or nothing without an anchor. */
@@ -167,14 +179,24 @@ export interface FillTotal {
 
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
 
-/** The total row. Its comparison adds only sessions with a match last year (ruling #15). */
-export function fillTotal(rows: readonly FillRow[]): FillTotal {
+/**
+ * The total row. Its comparison adds only sessions with a match last year (ruling #15); with a length picked no row
+ * has one, and the total compares every row with the length's own figure (`length`).
+ */
+export function fillTotal(
+  rows: readonly FillRow[],
+  length: ApiTodayLengthComparison | null = null
+): FillTotal {
   const withBeds = rows.filter((r) => r.beds != null)
   const withGoal = rows.filter((r) => r.goal != null)
   const matched = rows.filter((r) => r.prior != null)
-  const prior = matched.length ? sum(matched.map((r) => r.prior ?? 0)) : null
   const enrolled = sum(rows.map((r) => r.enrolled))
-  const matchedEnrolled = sum(matched.map((r) => r.compared))
+  const prior = length
+    ? length.prior
+    : matched.length
+      ? sum(matched.map((r) => r.prior ?? 0))
+      : null
+  const matchedEnrolled = length ? enrolled : sum(matched.map((r) => r.compared))
   const split = matched.some((r) => r.splitWith != null)
   return {
     enrolled,
@@ -245,13 +267,13 @@ export interface PacePrior {
 /**
  * Pace's comparison (PR 8b): the same sessions the fill total compares (matched plus folded), not
  * Velocity's whole scope. A split with a part out of view is left out, as the server's curve leaves it: this
- * year's line draws only the sessions in view. Null when Session fill sent no curve, so Pace keeps Velocity's
- * own prior.
+ * year's line draws only the sessions in view. With a length picked it is the length's own figure. Null when Session
+ * fill sent no curve, so Pace keeps Velocity's own prior.
  */
 export function pacePrior(data: ApiTodaySessions, oneSession: boolean): PacePrior | null {
   if (!data.pace_prior) return null
   const inView = data.rows.filter((r) => !r.part_hidden)
-  const total = fillTotal(scopeRows(inView, oneSession))
+  const total = fillTotal(scopeRows(inView, oneSession), data.length ?? null)
   return { curve: data.pace_prior, now: total.prior, parts: total.priorParts }
 }
 
@@ -299,6 +321,10 @@ interface NoteInputs {
   readonly split?: boolean
   /** One session this year continues several of last year's (explained only then, too). */
   readonly merge?: boolean
+  /** A length is picked: the page compares by length, so none of the per-session rules apply. */
+  readonly byLength?: boolean
+  /** `noProgramWords`: a season ran nothing that long, so the page makes no comparison at all. */
+  readonly noProgram?: string | null
 }
 
 /** The page's numbered notes (decision 11), in page order, only the ones that show; never on hover. */
@@ -311,14 +337,20 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
   const merge = i.merge
     ? ` When one ${String(i.priorYear + 1)} session continues several ${py} sessions, a camper in more than one of them counts once. A camper in two sessions that are not linked still counts in each.`
     : ''
-  const same =
+  const pairs = i.byLength
+    ? `With a length picked, every session of that length in ${String(i.priorYear + 1)} compares with every one in ${py}, all-gender cabins with their session. A session can change length, so no row has a ${py} figure of its own; the line under the total names the ${py} sessions counted. Quests and teen programs are left out.`
+    : `Each session compares with its own match in ${py} (the same session, a renamed one, or the same name; teen programs by program), and the total adds only those, so a ${py} session not offered this year is not counted.${split}${merge} ${fold}`
+  const comparison =
     i.basis === 'same_point'
       ? `Same day: ${String(i.priorYear)}'s registration on this day, counted from priority day${
           i.dayOffset != null && i.dayOffset >= 0
             ? ` (today is day ${String(i.dayOffset + 1)})`
             : ''
-        }. Enrolled then means registered by that day and not cancelled by it. Registration never closes: families come off waitlists until the day before a session starts, so every change on this page compares this way, all year, even after the season. Each session compares with its own match in ${String(i.priorYear)} (the same session, a renamed one, or the same name; teen programs by program), and the total adds only those, so a ${String(i.priorYear)} session not offered this year is not counted.${split}${merge} ${fold}`
+        }. Enrolled then means registered by that day and not cancelled by it. Registration never closes: families come off waitlists until the day before a session starts, so every change on this page compares this way, all year, even after the season. ${pairs}`
       : `No comparison: this season's or ${py}'s registration dates aren't set in Kindred, so there is no same registration day to read ${py} at. Today never compares with another day in its place.`
+  const same = i.noProgram
+    ? `${i.noProgram}, so there is no comparison and no gain or loss to show. A session can change length from one season to the next. Quests and teen programs are left out.`
+    : comparison
   const fill =
     i.fill === 'plan'
       ? 'Fill: Beds are the bunk plan, cabins planned times beds per cabin, as Overview\'s Capacity counts them, with all-gender cabins in their session. They answer "is there a bed?". Quests and teen programs have no cabins and use the places set in Manage. A group is "full" at its beds and shows the places left once Availability calls it limited.'

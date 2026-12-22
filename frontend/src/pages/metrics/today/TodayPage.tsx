@@ -7,6 +7,7 @@
  * - Session fill (SessionFillCard), Pace (PaceCard) and Recent sign-ups (RecentSignupsCard).
  * - Every change in the app-wide delta tokens; Cancelled is red when it rises.
  * - Each card loads and fails on its own, with "Try again" (D-UNCOVERED).
+ * - With a session LENGTH picked, every card compares by length, over camp sessions only (owner, 2026-12-22).
  *
  * The mock's "Today" column (the change since this morning's stored point) waits on PR 5's hourly sync:
  * with one sync a day it would always read 0, so it is not drawn yet.
@@ -39,6 +40,7 @@ import { SessionFillHead, SessionFillTable } from './SessionFillCard'
 import { CardState, Change } from './todayParts'
 import {
   basisWords,
+  noProgramWords,
   noteNumber,
   pacePrior,
   priorBasisOf,
@@ -47,6 +49,8 @@ import {
   type FillBasis,
   type PriorBasis,
 } from './todayModel'
+import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
+import { DURATION_LABELS } from '../scopeLine'
 import { keepSeason } from '../../../utils/programUrls'
 import { Card } from '../../../kit/CardSurface'
 
@@ -145,6 +149,7 @@ function Hero({
   applied,
   incomplete,
   basis,
+  noProgram,
   priorYear,
   pending,
   notes,
@@ -159,6 +164,8 @@ function Hero({
   applied: number
   incomplete: number
   basis: PriorBasis
+  /** With a length picked that a season did not run: said in place of every change. */
+  noProgram: string | null
   priorYear: number
   pending: boolean
   notes: { enrolled?: number | undefined; same?: number | undefined; dash?: number | undefined }
@@ -221,7 +228,7 @@ function Hero({
       href: '/analytics/registration/overview',
     })
 
-  const changes = basis === 'none' ? vs : `changes ${vs}`
+  const changes = noProgram !== null ? null : basis === 'none' ? vs : `changes ${vs}`
   const description = [dayWords, 'counted in campers', changes].filter(Boolean).join(' · ')
   return (
     <HeroCard
@@ -231,8 +238,12 @@ function Hero({
       figureLabel={
         <>
           campers enrolled{notes.enrolled !== undefined && <DefRef n={notes.enrolled} />} ·{' '}
-          <Change now={enrolled} prior={priorEnrolled} pending={pending} testId="hero-change" />{' '}
-          {vs}
+          {noProgram ?? (
+            <>
+              <Change now={enrolled} prior={priorEnrolled} pending={pending} testId="hero-change" />{' '}
+              {vs}
+            </>
+          )}
           {notes.same !== undefined && <DefRef n={notes.same} />}
         </>
       }
@@ -285,9 +296,23 @@ export default function TodayPage() {
     selectedSession,
     activeSessionTypes,
     sessionTypesParam,
-    durationParam,
-    filterOptions,
+    selectedTeenType,
+    selectedDuration,
+    filterOptions: pickedOptions,
   } = useMetricsSession()
+  // The filter's own scope for a length holds the teen programs, whose lengths change apart from camp's (27 days one
+  // season, 20 the next): here a length is camp sessions only, or they would join it for one season and not the other.
+  // A link can name a session or a teen program beside a length; the filter's label reads that one, so the page does too
+  const length = selectedSessionCmId !== null || selectedTeenType ? null : selectedDuration
+  const byLength = Boolean(length)
+  const durationParam = length ?? undefined
+  const scopeTypes: readonly string[] = byLength ? AT_CAMP_TYPES : activeSessionTypes
+  const scopeTypesParam = byLength ? AT_CAMP_TYPES.join(',') : sessionTypesParam
+  const filterOptions = length
+    ? { sessionTypes: scopeTypesParam, duration: length }
+    : selectedDuration && selectedTeenType
+      ? { sessionTypes: scopeTypesParam }
+      : pickedOptions
   const [params, setParams] = useSearchParams()
   const fill: FillBasis = params.get('fill') === 'goal' ? 'goal' : 'plan'
   const setFill = useCallback(
@@ -322,7 +347,7 @@ export default function TodayPage() {
   const velocity = useVelocity(year, {
     sessionCmId: selectedSessionCmId,
     compareYears: [priorYear],
-    sessionTypes: sessionTypesParam,
+    sessionTypes: scopeTypesParam,
     duration: durationParam,
   })
   // PR 5b: Pace's live point after the 3 a.m. count, drawn only after a fresh hourly sync
@@ -333,15 +358,20 @@ export default function TodayPage() {
   const { setFilter, DrilldownModal } = useDrilldown({
     year,
     sessionCmId: selectedSessionCmId ?? undefined,
-    sessionTypes: [...activeSessionTypes],
+    sessionTypes: [...scopeTypes],
     statusFilter: ['enrolled'],
     duration: durationParam,
     ...allParts,
     countedTogether: pickedParts,
   })
 
-  // With no anchor there is no same day: no comparison, and never another figure in its place (PM-4 A)
-  const basis: PriorBasis = priorBasisOf(comparison?.data)
+  // With no anchor there is no same day: no comparison, and never another figure in its place (PM-4 A). A length a
+  // season did not run has none either, and says so (`noProgram`)
+  const sameDay = priorBasisOf(comparison?.data)
+  // Session fill and Pace read it off the answer they draw; the summer card only while a length is picked
+  const fillNoProgram = noProgramWords(sessions.data?.length)
+  const noProgram = byLength ? fillNoProgram : null
+  const basis: PriorBasis = noProgram !== null ? 'none' : sameDay
   const prior = basis === 'same_point' ? comparison?.data : undefined
   const pending = basis === 'same_point' && prior?.day_offset === 0
   const throughNextDay = readsThroughNextDay(prior?.day_offset, prior?.prior_day_offset)
@@ -350,9 +380,10 @@ export default function TodayPage() {
   const recentData = recent.data
   const recentError = recent.error
   const recentShown = (recentData?.lines.length ?? 0) > 0 || (recentData?.waitlist_joins ?? 0) > 0
+  const dayOffset = sameDay === 'same_point' ? comparison?.data?.day_offset : undefined
   const notes = todayNotes({
-    basis,
-    dayOffset: prior?.day_offset,
+    basis: sameDay,
+    dayOffset,
     priorYear,
     throughNextDay,
     dash:
@@ -363,6 +394,8 @@ export default function TodayPage() {
     recentWaitlist: (recentData?.waitlist_joins ?? 0) > 0,
     split: sessions.data?.rows.some((r) => r.split_with != null) ?? false,
     merge: sessions.data?.rows.some((r) => r.merged) ?? false,
+    byLength,
+    noProgram,
   })
   const n = {
     enrolled: noteNumber(notes, 'enrolled'),
@@ -376,11 +409,15 @@ export default function TodayPage() {
   const oneSession = selectedSession?.name ?? null
   // #51: only a one-session scope folds the headline; whole-scope views keep Overview's own figure
   const headlinePrior = oneSession !== null ? (sessions.data?.headline_prior ?? null) : null
+  // The hero reads Session fill for #51's headline, and for a length that a season did not run
+  const heroReadsFill = oneSession !== null || byLength
   // Pace compares what the fill total compares (PR 8b); if Session fill failed, Pace shows an error (ti:P-36)
   const paceFold = sessions.data ? pacePrior(sessions.data, oneSession !== null) : null
   const title = selectedSession
     ? `${pickedParts ?? selectedSession.name}, ${String(year)}`
-    : `Summer ${String(year)}`
+    : length
+      ? `${DURATION_LABELS[length]}, ${String(year)}`
+      : `Summer ${String(year)}`
   const priorityLabel = priorityDate ? formatShortDate(priorityDate) : null
   const busyWhat = String(year)
   const retryHero = () => {
@@ -388,7 +425,7 @@ export default function TodayPage() {
     void comparison?.refetch()
     void applied.refetch()
     void incomplete.refetch()
-    if (oneSession !== null) void sessions.refetch()
+    if (heroReadsFill) void sessions.refetch()
   }
 
   return (
@@ -398,19 +435,16 @@ export default function TodayPage() {
           label="enrollment"
           query={{
             data: primary.data,
-            isLoading: primary.isLoading || (oneSession !== null && sessions.isLoading),
-            // ti:P-36: the one-session headline reads Session fill, so its failure is the hero's (never
-            // last year's unfolded count in its place); with no session picked the hero does not read it
+            isLoading: primary.isLoading || (heroReadsFill && sessions.isLoading),
+            // ti:P-36: the one-session or one-length headline reads Session fill, so its failure is the hero's
+            // (never last year's unfolded count in its place); with neither picked the hero does not read it
             error:
-              primary.error ??
-              comparison?.error ??
-              (oneSession !== null ? sessions.error : null) ??
-              null,
+              primary.error ?? comparison?.error ?? (heroReadsFill ? sessions.error : null) ?? null,
             // #51's headline reads Session fill, which may still hold the previous session's figure
             isPlaceholderData:
               primary.isPlaceholderData ||
               comparison?.isPlaceholderData === true ||
-              (oneSession !== null && sessions.isPlaceholderData),
+              (heroReadsFill && sessions.isPlaceholderData),
           }}
           onRetry={retryHero}
           busyWhat={busyWhat}
@@ -418,13 +452,14 @@ export default function TodayPage() {
           {(current) => (
             <Hero
               title={title}
-              dayWords={registrationDayWords(prior?.day_offset, priorityLabel)}
+              dayWords={registrationDayWords(dayOffset, priorityLabel)}
               current={current}
               prior={prior}
               headlinePrior={headlinePrior}
               applied={appliedCount}
               incomplete={incompleteCount}
               basis={basis}
+              noProgram={noProgram}
               priorYear={priorYear}
               pending={pending}
               notes={n}
@@ -463,6 +498,7 @@ export default function TodayPage() {
                   basis={fill}
                   pending={pending}
                   notes={n}
+                  noProgram={fillNoProgram}
                 />
               </>
             )}
@@ -495,6 +531,7 @@ export default function TodayPage() {
                     fold={paceFold}
                     live={livePoint(data, liveSync, now)}
                     storedDate={staleStoredDate(data, now)}
+                    noProgram={fillNoProgram}
                   />
                 )}
               </CardState>

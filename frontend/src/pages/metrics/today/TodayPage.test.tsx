@@ -580,6 +580,174 @@ describe('Today › Session fill', () => {
   })
 })
 
+describe('Today › a length picked (owner, 2026-12-22)', () => {
+  const LONG = SESSIONS.rows[1]!
+  const byLength = (over: Partial<ApiTodaySessions>): ApiTodaySessions => ({
+    ...SESSIONS,
+    rows: [{ ...LONG, prior: null, parts: LONG.parts.map((p) => ({ ...p, prior: null })) }],
+    pace_prior: [
+      { day_offset: 0, enrolled: 120 },
+      { day_offset: 90, enrolled: 302 },
+      { day_offset: 262, enrolled: 330 },
+    ],
+    length: {
+      duration: '2-week',
+      prior: 302,
+      counted: [
+        { name: 'Session 4', prior: 201, folded: false },
+        { name: 'Session 2a', prior: 101, folded: false },
+      ],
+      missing_year: null,
+    },
+    ...over,
+  })
+  const pick = (duration: string, data: ApiTodaySessions) => {
+    // The session filter's own scope for a length holds the teen programs too
+    const sessionTypes = 'main,embedded,ag,scit,tli'
+    vi.mocked(useMetricsSession).mockReturnValue(
+      session({
+        selectedDuration: duration,
+        durationParam: duration,
+        activeSessionTypes: sessionTypes.split(','),
+        sessionTypesParam: sessionTypes,
+        filterOptions: { sessionTypes, duration },
+      })
+    )
+    vi.mocked(useTodaySessions).mockReturnValue(
+      q(data) as unknown as ReturnType<typeof useTodaySessions>
+    )
+  }
+  const cellsOf = (name: string) =>
+    within(within(fill()).getByText(name).closest('tr')!).getAllByRole('cell')
+  const NONE = byLength({
+    pace_prior: [],
+    length: { duration: '2.5-week', prior: null, counted: [], missing_year: 2026 },
+  })
+
+  it('the total and Pace read one figure, and a row gives none of its own', () => {
+    pick('2-week', byLength({}))
+    renderPage()
+    expect(cellsOf('1 session').at(-1)).toHaveTextContent(/^▼ 25 · 302$/) // 277 against 302
+    expect(cellsOf('Session 2').at(-1)).toBeEmptyDOMElement()
+    expect(screen.queryByText(/new this year/)).toBeNull()
+    const pace = screen.getByTestId('today-pace')
+    expect(pace).toHaveTextContent('2026: 302')
+    expect(pace).toHaveTextContent('2026 same day (these sessions): 302')
+    expect(pace).toHaveTextContent('2026 final 330')
+  })
+
+  it("says in the open what last year's figure counted", () => {
+    pick('2-week', byLength({}))
+    renderPage()
+    expect(within(fill()).getByTestId('length-line')).toHaveTextContent(
+      '2026 counted: Session 4 201 · Session 2a 101'
+    )
+  })
+
+  it('names the length in the summer card', () => {
+    pick('2-week', byLength({}))
+    renderPage()
+    expect(within(hero()).getByRole('heading', { name: '2 Week, 2027' })).toBeInTheDocument()
+    expect(within(hero()).getByTestId('hero-change')).toHaveTextContent('▼ 22')
+  })
+
+  it('a length last year did not run shows no gain or loss anywhere', () => {
+    // The registration read counts nobody last year, which must not read as a gain of everyone
+    withHero({
+      prior: reg(2026, { ...PRIOR_SAME_POINT, total_enrolled: 0, total_cancelled: 0 }),
+      applied: 3,
+    })
+    pick('2.5-week', NONE)
+    renderPage()
+    expect(hero()).toHaveTextContent('No 2.5-week program in 2026')
+    expect(within(hero()).queryByTestId('hero-change')).toBeNull()
+    expect(hero()).not.toHaveTextContent(/▲|▼|same day/)
+    expect(within(fill()).getByTestId('length-line')).toHaveTextContent(
+      /^No 2.5-week program in 2026$/
+    )
+    expect(cellsOf('1 session').at(-1)).toBeEmptyDOMElement()
+    expect(fill()).not.toHaveTextContent(/▲|▼|same day/)
+    const pace = screen.getByTestId('today-pace')
+    expect(pace).toHaveTextContent('No 2.5-week program in 2026')
+    // The axis still runs the whole season, as it does beside a year that ran one
+    expect(pace).toHaveTextContent(/Dec.*Feb.*Apr.*Jun/)
+    expect(fill()).toHaveTextContent('1 session · counted')
+    expect(pace).not.toHaveTextContent(/2026:|2026 final/)
+  })
+
+  it('never says a new pick did not run while the last answer is still on screen', () => {
+    pick('2-week', NONE) // 2.5 Week's answer, held while 2 Week loads
+    renderPage()
+    expect(document.body).not.toHaveTextContent('No 2-week program')
+  })
+
+  it("a link that names a teen program and a length shows the teen program, as the filter's label does", () => {
+    vi.mocked(useMetricsSession).mockReturnValue(
+      session({
+        selectedTeenType: 'scit',
+        selectedDuration: '3-week',
+        durationParam: '3-week',
+        activeSessionTypes: ['scit'],
+        sessionTypesParam: 'scit',
+        filterOptions: { sessionTypes: 'scit', duration: '3-week' },
+      })
+    )
+    renderPage()
+    expect(within(hero()).getByRole('heading', { name: 'Summer 2027' })).toBeInTheDocument()
+    expect(useTodaySessions).toHaveBeenLastCalledWith(2027, { sessionTypes: 'scit' })
+    expect(vi.mocked(useVelocity).mock.lastCall?.[1]).toMatchObject({ duration: undefined })
+    expect(vi.mocked(useDrilldown).mock.lastCall?.[0]).toMatchObject({
+      sessionTypes: ['scit'],
+      duration: undefined,
+    })
+  })
+
+  it('never counts a teen program in a camp length, on any card', () => {
+    pick('3-week', byLength({}))
+    renderPage()
+    const camp = { sessionTypes: 'main,embedded,ag', duration: '3-week' }
+    expect(useComparisonRegistrationData).toHaveBeenCalledWith(
+      2027,
+      2026,
+      { ...camp, statuses: 'enrolled' },
+      { samePoint: 'allYear' }
+    )
+    for (const statuses of ['applied', 'incomplete'])
+      expect(useRegistrationMetrics).toHaveBeenCalledWith(2027, { ...camp, statuses })
+    expect(useTodaySessions).toHaveBeenCalledWith(2027, camp)
+    expect(useTodayRecent).toHaveBeenCalledWith(2027, camp)
+    expect(vi.mocked(useVelocity).mock.lastCall?.[1]).toMatchObject(camp)
+    expect(vi.mocked(useDrilldown).mock.lastCall?.[0]).toMatchObject({
+      sessionTypes: ['main', 'embedded', 'ag'],
+      duration: '3-week',
+    })
+  })
+
+  it('with no length picked the scope and the rows are as they were', () => {
+    vi.mocked(useMetricsSession).mockReturnValue(
+      session({
+        activeSessionTypes: ['scit', 'tli'],
+        sessionTypesParam: 'scit,tli',
+        filterOptions: { sessionTypes: 'scit,tli' },
+      })
+    )
+    renderPage()
+    expect(useTodaySessions).toHaveBeenLastCalledWith(2027, { sessionTypes: 'scit,tli' })
+    expect(cellsOf('Session 2').at(-1)).toHaveTextContent('▲ 9 · 268')
+    expect(screen.queryByTestId('length-line')).toBeNull()
+    expect(screen.getByText(/its own match in 2026/)).toBeInTheDocument()
+  })
+
+  it("the summer card waits for the length's answer, and fails with it", () => {
+    pick('2.5-week', NONE)
+    vi.mocked(useTodaySessions).mockReturnValue(
+      q(undefined, { isLoading: true }) as unknown as ReturnType<typeof useTodaySessions>
+    )
+    renderPage()
+    expect(hero()).toHaveTextContent('Loading enrollment…')
+  })
+})
+
 describe('Today › Pace', () => {
   it('draws this year to today against last year at the same registration day', () => {
     renderPage()

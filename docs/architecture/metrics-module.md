@@ -42,6 +42,8 @@ Three sections via `MetricsLayout.tsx` with sticky two-level navigation. Above e
 
 **State management**: `MetricsSessionContext` uses URL search params (`session`, `view`, `compare`, `duration`, `teen`, `teen_pipeline`) for session filtering across all tabs. View modes: `sessions` (default, camp types), `quests`, `all`.
 
+**Session lengths** (`duration`): `1-week` (1-7 days), `2-week` (8-14), `2.5-week` (15-18), `3-week` (19-21) and `4-week+` (22 and up), counted in calendar days, first and last included. Defined twice, matched by a test: `get_session_length_category` / `SessionLength` (`api/utils/session_metrics.py`) and `getSessionLengthCategory` / `DURATION_CATEGORIES` (`frontend/src/utils/sessionUtils.ts`). An all-gender cabin has its session's dates, so its length; an embedded session has its own. On every page but Today a picked length also holds the teen programs that long (`activeSessionTypes`, `MetricsSessionContext`).
+
 **Hooks**: `hooks/useMetrics.ts` — one hook per endpoint (`useRetentionMetrics`, `useRegistrationMetrics`, `useHistoricalTrends`, etc.); velocity has its own (`useVelocity.ts`, `useVelocityChartData.ts`). All use React Query with `keepPreviousData` for smooth filter transitions.
 
 **Components**: `components/metrics/` — `MetricCard`, `BreakdownChart`, `RetentionRateLineChart`, `DrillDownModal`, `ComparisonSummaryTable`, `SessionDetailsTable`, `AnalyticsFreshness`, `SeasonEmptyState`, etc.
@@ -90,6 +92,11 @@ their final. One rule, one place:
   comparison and says so (`prior_unavailable_reason`), never a substitute. Today's hero asks
   `/registration?same_point_of=<season>&same_point_all_year=true`, which answers `prior_basis:
   'unavailable'` instead of a final when there is no day to read.
+- **Today with a length picked** compares by length, not by session lineage (owner, 2026-12-22): a session can change
+  length between seasons. The headline, Session fill's total and Pace all count this year's camp sessions of that length
+  against last year's (`compare_length` in `today_service.py`; no quests or teen programs), no row has a last-year
+  figure, and a line under the total names the sessions counted. When a season ran none that long the page says so and
+  shows no change. The headline counts campers and the total camper-sessions, as with no length picked.
 - **Forecast** live mode takes its prior read day (`prior_offset`, already clamped) and
   `prior_basis` from it, and drops the Week-0 lower bound, since a negative day there is a real
   "N days before the anchor". Week mode is always same point.

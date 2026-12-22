@@ -914,7 +914,13 @@ describe('getSessionLengthCategory', () => {
     expect(getSessionLengthCategory('2026-06-15', '2026-06-28')).toBe('2-week') // 14 days
   })
 
-  it('should categorize 15-21 day sessions as 3-week', () => {
+  it('should categorize 15-18 day sessions as 2.5-week', () => {
+    expect(getSessionLengthCategory('2026-06-01', '2026-06-15')).toBe('2.5-week') // 15 days = boundary
+    expect(getSessionLengthCategory('2026-06-01', '2026-06-18')).toBe('2.5-week') // 18 days = boundary
+  })
+
+  it('should categorize 19-21 day sessions as 3-week', () => {
+    expect(getSessionLengthCategory('2026-06-01', '2026-06-19')).toBe('3-week') // 19 days = boundary
     expect(getSessionLengthCategory('2026-06-15', '2026-07-05')).toBe('3-week')
   })
 
@@ -994,6 +1000,21 @@ describe('groupSessionsByDuration', () => {
     for (const [, groupSessions] of groups) {
       expect(groupSessions.every((s) => s.session_type !== 'quest')).toBe(true)
     }
+  })
+
+  it('lists 2.5-week between 2-week and 3-week', () => {
+    const groups = groupSessionsByDuration([
+      ...sessions,
+      {
+        cm_id: 401,
+        name: 'Session 4',
+        session_type: 'main' as const,
+        start_date: '2026-07-24',
+        end_date: '2026-08-09',
+      },
+    ])
+    expect([...groups.keys()]).toEqual(['1-week', '2-week', '2.5-week', '3-week'])
+    expect(groups.get('2.5-week')?.map((s) => s.cm_id)).toEqual([401])
   })
 
   it('should omit empty duration categories', () => {
