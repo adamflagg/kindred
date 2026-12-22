@@ -62,9 +62,7 @@ export function SeasonPairStrip({
         spine: a.offsetWidth + (z.offsetLeft - a.offsetLeft - a.offsetWidth) / 2,
       }
       setSpread((was) =>
-        was !== null && was.x === next.x && was.width === next.width && was.spine === next.spine
-          ? was
-          : next
+        was?.x === next.x && was.width === next.width && was.spine === next.spine ? was : next
       )
       setSettled(true)
     }
