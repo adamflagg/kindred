@@ -538,20 +538,6 @@ def get_session_length_category(start_date: str, end_date: str) -> str:
         return "unknown"
 
 
-def scope_has_teen_destination(
-    session_types: Sequence[str] | None, duration: str | None = None, session_cm_id: int | None = None
-) -> bool:
-    """Whether Retention's camp -> teen transition (a rising 11th grader going on to a teen program) can apply.
-
-    It does when the scope holds teen programs (All Summer, Teens), and when a session length is picked: a length counts
-    camp sessions only, so its group holds no teen camper, but its tenth graders can still go on to a teen program
-    this year. A picked session, At Camp and Quests have no teen destination.
-    """
-    if session_types is None or any(t in SUMMER_TEEN_TYPES for t in session_types):
-        return True
-    return bool(duration) and session_cm_id is None
-
-
 def resolve_duration_sessions(sessions: dict[int, Any], duration: str | None) -> set[int]:
     """Resolve a duration category to a set of matching session cm_ids.
 

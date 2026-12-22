@@ -37,7 +37,6 @@ from api.utils.session_metrics import (
     match_lineage_in_year,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
-    scope_has_teen_destination,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
 from bunking.logging_config import get_logger
@@ -70,7 +69,7 @@ def _compare_types(
 ) -> list[str] | None:
     """The types of this year's sessions "Retention by <this year> Session" lists. With a length picked its group is
     camp only, but the teen programs it can go on to are listed as they were before a length stopped counting teens."""
-    if session_types is None or not scope_has_teen_destination(session_types, duration, session_cm_id):
+    if session_types is None or not duration or session_cm_id is not None:
         return session_types
     return [*session_types, *(t for t in SUMMER_TEEN_TYPES if t not in session_types)]
 
@@ -215,12 +214,10 @@ class RetentionService:
             attendees_compare, None, None, display_cohort_compare
         )
 
-        # The teen-pipeline story is only meaningful when the selected scope includes
-        # teen sessions (All Summer / Teens / a specific SCIT·TLI). In a non-teen scope
-        # (At Camp / Quests) a rising-11th-grader has no teen destination, so the flag is
-        # inert and grade-10 is simply aged out.
-        scope_has_teens = scope_has_teen_destination(session_types, duration, session_cm_id)
-        effective_pipeline = include_teen_pipeline and scope_has_teens
+        # Every pick has the camp -> teen transition: any summer program this year counts as a return (owner,
+        # 2026-12-22), so a rising 10th grader of an At Camp, Quests, length or one-session group can go on to a teen
+        # program. The flag credits it in the headline; off, grade 10 is aged out of the headline as ever.
+        effective_pipeline = include_teen_pipeline
 
         # Exclude aged-out persons from retention base pools (spec §8). The flag credits
         # the grade-10 -> teen bridge; otherwise grade 10 is aged out (legacy behavior).
@@ -238,18 +235,10 @@ class RetentionService:
             for pid, person in persons_base.items()
             if is_aged_out(getattr(person, "grade", None), effective_pipeline)
         }
-        # by_grade keeps grade-10 only when the scope includes teens (the carve-out only
-        # makes sense when a teen destination exists). In a non-teen scope (At Camp /
-        # Quests), grade-10 is simply aged out — no teen destination to credit — so the
-        # by_grade base matches the headline base (no grade-10 row). In a teen scope,
-        # force include_teen_pipeline=True so the grade-10 row always appears regardless
-        # of whether the user toggled the flag.
-        if scope_has_teens:
-            person_ids_base_grade = exclude_aged_out_persons(
-                person_ids_base_cohort, persons_base, include_teen_pipeline=True
-            )
-        else:
-            person_ids_base_grade = person_ids_base  # non-teen scope: by_grade matches the headline
+        # by_grade always keeps grade 10, whether or not the flag is on, so staff see how many are in the pipeline.
+        person_ids_base_grade = exclude_aged_out_persons(
+            person_ids_base_cohort, persons_base, include_teen_pipeline=True
+        )
         returned_ids_grade = person_ids_base_grade & person_ids_compare_unfiltered
 
         # Base year attendee sessions (cohort + specific session) for session flow

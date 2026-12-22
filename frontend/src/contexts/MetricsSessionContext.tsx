@@ -404,15 +404,10 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     setSelectedSessionCmId(null)
   }, [setSelectedSessionCmId])
 
-  // Where a camp -> teen transition can apply: teen programs are in the scope, or a length is picked. A length's group is
-  // camp sessions only, but its tenth graders can still go on to a teen program (Retention counts that as a return).
-  // A picked session has none.
-  const scopeHasTeens = useMemo(
-    () =>
-      activeSessionTypes.some((t) => t === 'scit' || t === 'tli') ||
-      (selectedDuration !== null && selectedSessionCmId === null),
-    [activeSessionTypes, selectedDuration, selectedSessionCmId]
-  )
+  // Every pick has the camp -> teen transition (owner, 2026-12-22, #3659): any summer program this year counts as a
+  // return, so a tenth grader of an At Camp, Quests, length or one-session group can go on to a teen program, and the
+  // "Include camp → teen transition" box is usable everywhere. Kept as a field for the pages and tests that read it.
+  const scopeHasTeens = true
 
   const value: MetricsSessionContextType = useMemo(
     () => ({

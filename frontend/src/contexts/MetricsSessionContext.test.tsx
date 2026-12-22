@@ -897,25 +897,25 @@ describe('MetricsSessionProvider — teen features', () => {
         duration: '3-week',
       })
       // a length's group is camp only, but its tenth graders can go on to a teen program: the transition stays usable
-      expect(picked.scopeHasTeens).toBe(true)
     })
 
-    it('At Camp, Quests and a picked session have no teen destination, as before', () => {
-      expect(types('/').scopeHasTeens).toBe(false)
-      expect(types('/?view=quests').scopeHasTeens).toBe(false)
-      expect(types('/?session=1').scopeHasTeens).toBe(false)
-      expect(types('/?session=1&duration=3-week').scopeHasTeens).toBe(false)
-    })
-
-    it('Teens and All Summer keep the teen destination', () => {
-      expect(types('/?view=teens').scopeHasTeens).toBe(true)
-      expect(types('/?view=all').scopeHasTeens).toBe(true)
-      expect(types('/?teen=tli').scopeHasTeens).toBe(true)
+    it('every pick has the camp to teen transition: any summer program counts as a return', () => {
+      for (const url of [
+        '/',
+        '/?view=quests',
+        '/?session=1',
+        '/?session=1&duration=3-week',
+        '/?duration=3-week',
+        '/?view=teens',
+        '/?view=all',
+        '/?teen=tli',
+      ]) {
+        expect(types(url).scopeHasTeens, url).toBe(true)
+      }
     })
 
     it('All Summer and Teens with no length picked are unchanged', () => {
       expect(types('/?view=all').active).toBe('main,embedded,ag,quest,scit,tli')
-      expect(types('/?view=all').scopeHasTeens).toBe(true)
       expect(types('/?view=teens').active).toBe('scit,tli')
       expect(types('/?view=quests').active).toBe('quest')
       expect(types('/').active).toBe('main,embedded,ag')

@@ -43,7 +43,6 @@ from api.utils.session_metrics import (
     resolve_cohort_session_ids,
     resolve_duration_sessions,
     resolve_scope_ids,
-    scope_has_teen_destination,
 )
 
 if TYPE_CHECKING:
@@ -319,8 +318,8 @@ class DrilldownService:
             status_filter: Optional status filter (default: enrolled).
             compare_year: Optional compare year for retention drilldowns. When set,
                 is_returning is based on whether the person returned to the compare year.
-            include_teen_pipeline: When the scope includes teen sessions, credit the
-                grade-10 -> teen bridge (mirrors RetentionService.calculate_retention).
+            include_teen_pipeline: Credit the grade-10 -> teen bridge, for every scope (mirrors
+                RetentionService.calculate_retention).
                 Only meaningful in retention context (compare_year set).
             all_parts: Today's, Overview's and Geo's lists: a picked session that runs in parts lists every part, as its card counts
                 them (RegistrationService.calculate_registration).
@@ -332,12 +331,9 @@ class DrilldownService:
         if status_filter is None:
             status_filter = ["enrolled"]
 
-        # The teen-pipeline story is only meaningful when the selected scope includes
-        # teen sessions (All Summer / Teens / a specific SCIT·TLI). In a non-teen scope
-        # (At Camp / Quests) a rising-11th-grader has no teen destination, so the flag is
-        # inert and grade-10 is simply aged out. Mirrors RetentionService.calculate_retention.
-        scope_has_teens = scope_has_teen_destination(session_types, duration, session_cm_id)
-        effective_pipeline = include_teen_pipeline and scope_has_teens
+        # Every pick has the camp -> teen transition (any summer program counts as a return), so the flag is never
+        # inert. Mirrors RetentionService.calculate_retention.
+        effective_pipeline = include_teen_pipeline
 
         # Fetch sessions first to find AG sessions with matching parent
         sessions = await self.repo.fetch_sessions(year, session_types)
@@ -468,8 +464,10 @@ class DrilldownService:
         # Exclude aged-out persons when in retention context. effective_pipeline
         # mirrors the retention card: grade-11 is always tracked in a teen scope,
         # grade-10 is gated by the flag, and graduating grades (>=12) always drop.
+        # The grade bar is the exception: Retention by Grade draws its grade 10 point with the box off too, so its
+        # list holds those campers (the by-grade carve-out).
         if compare_year is not None:
-            attendees = filter_aged_out_attendees(attendees, persons, effective_pipeline)
+            attendees = filter_aged_out_attendees(attendees, persons, effective_pipeline or breakdown_type == "grade")
 
         # Filter by session type and/or session_cm_id
         filtered_attendees = filter_attendees_by_session(
@@ -765,7 +763,7 @@ class DrilldownService:
             session_types: Session type filter.
             status_filter: Status filter for attendees.
             scope_session_ids: The list's session scope: summer-window-gated (``_cohort_session_ids``), narrowed by duration when given.
-            effective_pipeline: include_teen_pipeline AND the scope has teens; credits
+            effective_pipeline: include_teen_pipeline; credits
                 the grade-10 -> teen bridge (mirrors the retention card).
 
         Returns:
@@ -857,7 +855,7 @@ class DrilldownService:
             session_types: Session type filter.
             status_filter: Status filter for attendees.
             scope_session_ids: The list's session scope: summer-window-gated (``_cohort_session_ids``), narrowed by duration when given.
-            effective_pipeline: include_teen_pipeline AND the scope has teens; credits
+            effective_pipeline: include_teen_pipeline; credits
                 the grade-10 -> teen bridge (mirrors the retention card).
 
         Returns:

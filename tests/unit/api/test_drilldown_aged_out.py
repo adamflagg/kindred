@@ -346,7 +346,7 @@ class TestDrilldownEffectivePipeline:
         assert len(on) == 1
 
     @pytest.mark.asyncio
-    async def test_drilldown_non_teen_scope_flag_inert(self) -> None:
+    async def test_drilldown_non_teen_scope_flag_credits_the_bridge(self) -> None:
         svc = _build_drilldown_service(grade=10, session="main")
         on = await svc.get_attendees_for_breakdown(
             2025,
@@ -356,7 +356,32 @@ class TestDrilldownEffectivePipeline:
             compare_year=2026,
             include_teen_pipeline=True,
         )
-        assert len(on) == 0  # no teen destination in scope -> grade 10 still aged out
+        assert len(on) == 1  # any summer program counts as a return, so the flag credits grade 10 here too
+        off = await svc.get_attendees_for_breakdown(
+            2025,
+            "retention_all",
+            "all",
+            session_types=["main", "quest"],
+            compare_year=2026,
+            include_teen_pipeline=False,
+        )
+        assert len(off) == 0  # box off: as it was
+
+    @pytest.mark.asyncio
+    async def test_grade_ten_bar_lists_its_campers_whatever_the_box_says(self) -> None:
+        """Retention by Grade always draws a grade 10 point (every scope), so clicking it lists those campers even
+        with the box off, as the by-grade carve-out counts them."""
+        svc = _build_drilldown_service(grade=10, session="main")
+        for flag in (False, True):
+            result = await svc.get_attendees_for_breakdown(
+                2025,
+                "grade",
+                "10",
+                session_types=["main", "quest"],
+                compare_year=2026,
+                include_teen_pipeline=flag,
+            )
+            assert len(result) == 1, f"flag={flag}"
 
 
 # ============================================================================
