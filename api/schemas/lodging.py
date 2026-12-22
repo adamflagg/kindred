@@ -1314,7 +1314,9 @@ class RosterParty(BaseModel):
     # earlier year (kindred#2767, owner ruling 2026-09-23 -- one returning
     # rule). A household party counts prior FAMILY sessions only, by its
     # household cm_id; an adult-weekend guest counts prior ADULT sessions only
-    # (any adult program), by the guest's own person cm_id. The board's mark
+    # (any adult program), by the guest's own person cm_id. An Adult Reg OWN
+    # card (`adult_reg`) counts both, plus prior Adult Reg sessions by person
+    # (owner ruling 2026-12-21); a family card never does. The board's mark
     # only: `years_at_camp`-based new-vs-returning in metrics is a separate,
     # unruled number.
     is_returning: bool = False

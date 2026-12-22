@@ -1474,11 +1474,27 @@ class LodgingRepository:
         cross-season id, never a household: a guest who came to family camp
         as a parent, or to summer as a camper, is not a returning GUEST.
         """
+        return await self._prior_person_cm_ids(year, ADULT_SESSION_TYPE)
+
+    @cached_by_year(lodging_cache, tables=(ATTENDEES, CAMP_SESSIONS))
+    async def fetch_prior_adult_reg_person_cm_ids(self, year: int) -> set[int]:
+        """CampMinder person ids with an ENROLLED Adult Reg (`family_adult`)
+        attendee row in an EARLIER year.
+
+        With `fetch_prior_adult_person_cm_ids`, the person half of an Adult Reg
+        own card's Returning mark on a Family Camp board (owner ruling
+        2026-12-21). A read of its own rather than a wider filter on that one:
+        an adult-weekend guest's mark must not count Adult Reg.
+        """
+        return await self._prior_person_cm_ids(year, FAMILY_ADULT_SESSION_TYPE)
+
+    async def _prior_person_cm_ids(self, year: int, session_type: str) -> set[int]:
+        """Person ids enrolled in a `session_type` session before `year`."""
         rows = await self._page(
             ATTENDEES,
             query_params={
                 "filter": (
-                    f'year < {year} && session.session_type = "{pb_escape(ADULT_SESSION_TYPE)}" && {ACTIVE_ENROLLED_FILTER}'
+                    f'year < {year} && session.session_type = "{pb_escape(session_type)}" && {ACTIVE_ENROLLED_FILTER}'
                     f" && {LIVE_FILTER}"
                 ),
                 "fields": _PERSON_ID_FIELDS,

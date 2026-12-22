@@ -161,8 +161,10 @@ def _year_reads(repo: LodgingRepository, year: int) -> list[Awaitable[Any]]:
         repo.fetch_family_camp_registrations(year),
         repo.fetch_request_text_values(year),
         repo.fetch_cabin_assignments_by_household_cm_id(last_year),
-        # The adult board's cohort reads.
+        # The adult board's cohort reads. A family board with Adult Reg adults
+        # shares the first and the need values, and adds the second.
         repo.fetch_prior_adult_person_cm_ids(year),
+        repo.fetch_prior_adult_reg_person_cm_ids(year),
         repo.fetch_adult_need_values(year),
         repo.fetch_adult_cabin_values(last_year),
         repo.fetch_adult_weekend_attendees(last_year),
