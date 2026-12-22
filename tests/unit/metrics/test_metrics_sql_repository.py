@@ -1214,16 +1214,17 @@ def lineage_db(sql_db: sqlite3.Connection) -> sqlite3.Connection:
             role TEXT NOT NULL,
             lineage_season INTEGER,
             note TEXT,
-            reviewed_name TEXT
+            reviewed_name TEXT,
+            updated TEXT
         );
         """
     )
     sql_db.executemany(
-        "INSERT INTO session_lineages VALUES (?,?,?,?,?,?,?,?)",
+        "INSERT INTO session_lineages VALUES (?,?,?,?,?,?,?,?,?)",
         [
-            ("lin_a", 2025, 9100001, "SUM:ALPHA", "member", None, None, None),
-            ("lin_b", 2026, 9100002, "SUM:ALPHA", "member", 0, "", "Session B"),
-            ("lin_fc", 2026, 9100010, "FC:2", "part", 2025, "why", "Weekend 2"),
+            ("lin_a", 2025, 9100001, "SUM:ALPHA", "member", None, None, None, None),
+            ("lin_b", 2026, 9100002, "SUM:ALPHA", "member", 0, "", "Session B", "2026-12-20 10:00:00.123Z"),
+            ("lin_fc", 2026, 9100010, "FC:2", "part", 2025, "why", "Weekend 2", "2026-12-20 10:00:00.124Z"),
         ],
     )
     sql_db.executemany(
@@ -1282,9 +1283,37 @@ class TestFetchSessionLineageRows:
         assert {r.session_cm_id: r.reviewed_name for r in rows}[9100010] == "Weekend 2"
 
     @pytest.mark.asyncio
+    async def test_carries_each_rows_version_as_stored(self, lineage_db: sqlite3.Connection) -> None:
+        rows = await _make_repo(lineage_db).fetch_session_lineage_rows()
+        assert {r.session_cm_id: r.updated for r in rows}[9100002] == "2026-12-20 10:00:00.123Z"
+
+    @pytest.mark.asyncio
     async def test_an_empty_table_is_an_empty_list(self, lineage_db: sqlite3.Connection) -> None:
         lineage_db.execute("DELETE FROM session_lineages")
         assert await _make_repo(lineage_db).fetch_session_lineage_rows() == []
+
+
+class TestFetchExplorerSessions:
+    """Every session whatever its type or season, for the explorer and the edit planner."""
+
+    @pytest.mark.asyncio
+    async def test_returns_every_type_with_its_parent_and_retired_ones(self, lineage_db: sqlite3.Connection) -> None:
+        sessions = await _make_repo(lineage_db).fetch_explorer_sessions()
+        stored = {tuple(row) for row in lineage_db.execute("SELECT year, cm_id FROM camp_sessions")}
+        assert {(s.year, s.cm_id) for s in sessions} == stored
+        by_cm_id = {s.cm_id: s for s in sessions}
+        assert (by_cm_id[9100003].parent_id, by_cm_id[9100001].parent_id) == (9100002, None)
+        assert by_cm_id[9100005].retired_at == "2026-09-01 04:00:00.000Z"
+        assert set(vars(sessions[0])) == {
+            "year",
+            "cm_id",
+            "name",
+            "session_type",
+            "start_date",
+            "end_date",
+            "parent_id",
+            "retired_at",
+        }
 
 
 class TestFetchLineageSessions:

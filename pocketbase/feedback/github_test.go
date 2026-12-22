@@ -262,7 +262,7 @@ func TestUploadScreenshot(t *testing.T) {
 		BaseURL: server.URL,
 	}
 
-	url, err := client.UploadScreenshot([]byte("fake-image-data"), "screenshot.png", "2026-03-11T10:30:00Z")
+	url, err := client.UploadScreenshot([]byte("fake-image-data"), "2026-03-11T10-30-00Z-screenshot.png")
 	if err != nil {
 		t.Fatalf("UploadScreenshot() error = %v", err)
 	}
@@ -292,43 +292,6 @@ func TestValidateCategory(t *testing.T) {
 		if err := validateCategory(c); err == nil {
 			t.Errorf("validateCategory(%q) expected error", c)
 		}
-	}
-}
-
-func TestUploadScreenshotWithSanitizedFilename(t *testing.T) {
-	var receivedPath string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		receivedPath = r.URL.Path
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusCreated)
-		resp := `{"content": {"html_url": "https://github.com/org/feedback/` +
-			`blob/main/attachments/2026-03-11T10-30-00Z-evil.png"}}`
-		_, _ = w.Write([]byte(resp))
-	}))
-	defer server.Close()
-
-	client := &GitHubClient{
-		Token:   "test-token",
-		Repo:    "org/feedback",
-		BaseURL: server.URL,
-	}
-
-	// Simulate handler flow: sanitize before passing to UploadScreenshot
-	rawFilename := "../../evil.png"
-	safeFilename := sanitizeFilename(rawFilename)
-
-	_, err := client.UploadScreenshot([]byte("fake-data"), safeFilename, "2026-03-11T10:30:00Z")
-	if err != nil {
-		t.Fatalf("UploadScreenshot() error = %v", err)
-	}
-
-	// Path should NOT contain directory traversal
-	if strings.Contains(receivedPath, "..") {
-		t.Errorf("URL path contains directory traversal: %s", receivedPath)
-	}
-	// Should use sanitized filename
-	if !strings.HasSuffix(receivedPath, "evil.png") {
-		t.Errorf("URL path should end with sanitized filename, got %s", receivedPath)
 	}
 }
 

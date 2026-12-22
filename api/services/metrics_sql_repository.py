@@ -267,7 +267,7 @@ class MetricsSQLRepository:
         """Every `session_lineages` row, as stored. A blank `lineage_season` may read as 0 / NULL / '' here;
         `bunking.session_lineage.rows_from_records` turns every one of them into None."""
         rows = self._query(
-            """SELECT year, session_cm_id, lineage_key, role, lineage_season, note, reviewed_name
+            """SELECT year, session_cm_id, lineage_key, role, lineage_season, note, reviewed_name, updated
                FROM session_lineages ORDER BY year, session_cm_id"""
         )
         return [
@@ -279,6 +279,7 @@ class MetricsSQLRepository:
                 lineage_season=r["lineage_season"],
                 note=r["note"],
                 reviewed_name=r["reviewed_name"],
+                updated=r["updated"],
             )
             for r in rows
         ]
@@ -302,6 +303,27 @@ class MetricsSQLRepository:
                 session_type=r["session_type"],
                 start_date=r["start_date"],
                 end_date=r["end_date"],
+                retired_at=r["retired_at"] or "",
+            )
+            for r in rows
+        ]
+
+    async def fetch_explorer_sessions(self) -> list[Any]:
+        """Every `camp_sessions` row, any type and season, retired ones included (the session lineage explorer and the
+        edit planner). Only here, not in MetricsRepository: those endpoints never read through PocketBase's client."""
+        rows = self._query(
+            """SELECT year, cm_id, name, session_type, start_date, end_date, parent_id, retired_at
+               FROM camp_sessions ORDER BY year, cm_id"""
+        )
+        return [
+            SimpleNamespace(
+                year=int(r["year"]),
+                cm_id=int(r["cm_id"]),
+                name=r["name"],
+                session_type=r["session_type"],
+                start_date=r["start_date"],
+                end_date=r["end_date"],
+                parent_id=int(r["parent_id"] or 0) or None,
                 retired_at=r["retired_at"] or "",
             )
             for r in rows

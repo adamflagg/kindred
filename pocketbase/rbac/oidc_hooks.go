@@ -9,6 +9,7 @@ import (
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/auth"
 	"github.com/pocketbase/pocketbase/tools/hook"
 	"github.com/pocketbase/pocketbase/tools/types"
 
@@ -119,11 +120,36 @@ func registerSignUpIdentityGuard(app core.App) {
 	})
 }
 
+// onAcceptedOAuth2SignIn runs fn when an OAuth2 sign-in to an existing account
+// has been accepted. PocketBase can still refuse one after its
+// OnRecordAuthWithOAuth2Request hooks ran (the account is already linked to
+// another identity, or the auth rule says no), and a write made there would
+// outlive the refusal. OnRecordAuthRequest fires after both checks and before
+// the response is built, so a value fn sets on e.Record reaches the client. The
+// users collection must therefore not have an auth rule that reads what fn
+// writes (is_admin), and turning on its MFA would run fn before the second step.
+//
+// A new account is not passed on: its fields go in through CreateData.
+func onAcceptedOAuth2SignIn(app core.App, key string, fn func(e *core.RecordAuthRequestEvent, idp *auth.AuthUser)) {
+	app.OnRecordAuthWithOAuth2Request("users").BindFunc(func(e *core.RecordAuthWithOAuth2RequestEvent) error {
+		if e.OAuth2User != nil && e.Record != nil && !e.IsNewRecord {
+			e.Set(key, e.OAuth2User)
+		}
+		return e.Next()
+	})
+	app.OnRecordAuthRequest("users").BindFunc(func(e *core.RecordAuthRequestEvent) error {
+		if idp, ok := e.Get(key).(*auth.AuthUser); ok && e.AuthMethod == core.MFAMethodOAuth2 {
+			fn(e, idp)
+		}
+		return e.Next()
+	})
+}
+
 // registerLastLoginHook registers a hook that sets last_login, last_seen and
-// emailVisibility on every OAuth2 sign-in. A new account gets them through
-// CreateData; an existing one gets them as a column-only UPDATE (stampSignIn),
-// because PocketBase only updates the external-auth link on a sign-in, not the
-// user record.
+// emailVisibility on every accepted OAuth2 sign-in. A new account gets them
+// through CreateData; an existing one gets them as a column-only UPDATE
+// (stampSignIn), because PocketBase only updates the external-auth link on a
+// sign-in, not the user record.
 func registerLastLoginHook(app core.App) {
 	app.OnRecordAuthWithOAuth2Request("users").BindFunc(func(e *core.RecordAuthWithOAuth2RequestEvent) error {
 		if e.OAuth2User == nil {
@@ -140,11 +166,10 @@ func registerLastLoginHook(app core.App) {
 			e.CreateData["emailVisibility"] = true
 		}
 
-		if e.Record != nil && !e.IsNewRecord {
-			stampSignIn(e.App, e.Record, buildLastLoginTimestamp())
-		}
-
 		return e.Next()
+	})
+	onAcceptedOAuth2SignIn(app, "kindredLastLogin", func(e *core.RecordAuthRequestEvent, _ *auth.AuthUser) {
+		stampSignIn(e.App, e.Record, buildLastLoginTimestamp())
 	})
 
 	slog.Info("Last login tracking hook registered")
@@ -173,77 +198,74 @@ func stampSignIn(app core.App, rec *core.Record, stamp string) {
 
 // registerAdminSyncHook registers a hook that syncs is_admin from OIDC group claims.
 // A new account gets it through CreateData. An existing one whose admin status
-// changed is saved here, through app.Save so validation and any record hooks
-// still run -- but from a copy re-read just before the save, not the e.Record
-// PocketBase loaded at request start, whose other columns (cached_permissions
-// above all) may be stale by then (saveAdminChange).
+// changed is saved once the sign-in is accepted (onAcceptedOAuth2SignIn),
+// through app.Save so validation and any record hooks still run -- but from a
+// copy re-read just before the save, not the e.Record PocketBase loaded at
+// request start, whose other columns (cached_permissions above all) may be stale
+// by then (saveAdminChange).
 //
 // When the group grants or removes admin, it records an Access entry in the
-// admin audit log once the sign-in has succeeded (spec 2026-09-26 §4.5): a new
-// account that arrives as an admin is a grant too. The entry is written only if
-// the stored is_admin really changed, since saveAdminChange only logs its
-// own failure. Fail open, like every sign-in path.
+// admin audit log (spec 2026-09-26 §4.5): a new account that arrives as an admin
+// is a grant too. The entry is written only if the stored is_admin really
+// changed, since saveAdminChange only logs its own failure. Fail open, like
+// every sign-in path.
 func registerAdminSyncHook(app core.App, adminGroup string) {
 	app.OnRecordAuthWithOAuth2Request("users").BindFunc(func(e *core.RecordAuthWithOAuth2RequestEvent) error {
-		if e.OAuth2User == nil {
+		if e.OAuth2User == nil || !e.IsNewRecord {
 			return e.Next()
 		}
 
 		isAdmin := hasGroup(e.OAuth2User.RawUser, adminGroup)
-		changed := false
+		if e.CreateData == nil {
+			e.CreateData = map[string]any{}
+		}
+		e.CreateData["is_admin"] = isAdmin
+		slog.Info("OIDC new user admin sync",
+			"is_admin", isAdmin,
+		)
 
-		// For new users: set in CreateData so the record is created with is_admin
-		if e.IsNewRecord {
-			if e.CreateData == nil {
-				e.CreateData = map[string]any{}
-			}
-			e.CreateData["is_admin"] = isAdmin
-			changed = isAdmin
-			slog.Info("OIDC new user admin sync",
-				"is_admin", isAdmin,
-			)
+		// PocketBase stores the account before it checks the auth rule, so a
+		// refused first sign-in can still leave an admin behind: audit that too.
+		err := e.Next()
+		if isAdmin && e.Record != nil {
+			auditAdminChange(e.App, e.RequestEvent, e.Record.Id, isAdmin)
 		}
-
-		// For existing users: persist a change from a fresh copy, and mirror it
-		// on the in-memory record so the sign-in response carries it.
-		if e.Record != nil && !e.IsNewRecord {
-			currentAdmin := e.Record.GetBool("is_admin")
-			if currentAdmin != isAdmin {
-				// Only a persisted change is mirrored, audited and logged: on a
-				// failed save the response keeps the stored value.
-				if saveAdminChange(e.App, e.Record.Id, isAdmin) {
-					e.Record.Set("is_admin", isAdmin)
-					changed = true
-					slog.Info("OIDC admin sync updated",
-						"user_id", e.Record.Id,
-						"is_admin", isAdmin,
-					)
-				}
-			}
-		}
-
-		if err := e.Next(); err != nil {
-			return err
-		}
-		if changed && e.Record != nil {
-			switch stored, err := e.App.FindRecordById("users", e.Record.Id); {
-			case err != nil:
-				slog.Error("admin audit log: could not reload the user after the admin group sync",
-					"user_id", e.Record.Id, "error", err)
-			case stored.GetBool("is_admin") == isAdmin:
-				audit.WriteAdminGroupChange(e.App, e.RequestEvent, stored, isAdmin)
-			}
-		}
-		return nil
+		return err
 	})
+
+	onAcceptedOAuth2SignIn(app, "kindredAdminSync", func(e *core.RecordAuthRequestEvent, idp *auth.AuthUser) {
+		isAdmin := hasGroup(idp.RawUser, adminGroup)
+		// Only a persisted change is mirrored, audited and logged: on a failed
+		// save the response keeps the stored value.
+		if e.Record.GetBool("is_admin") == isAdmin || !saveAdminChange(e.App, e.Record.Id, isAdmin) {
+			return
+		}
+		e.Record.Set("is_admin", isAdmin)
+		slog.Info("OIDC admin sync updated",
+			"user_id", e.Record.Id,
+			"is_admin", isAdmin,
+		)
+		auditAdminChange(e.App, e.RequestEvent, e.Record.Id, isAdmin)
+	})
+}
+
+// auditAdminChange records an admin group change, once the stored value confirms it.
+func auditAdminChange(app core.App, e *core.RequestEvent, userID string, isAdmin bool) {
+	switch stored, err := app.FindRecordById("users", userID); {
+	case err != nil:
+		slog.Error("admin audit log: could not reload the user after the admin group sync",
+			"user_id", userID, "error", err)
+	case stored.GetBool("is_admin") == isAdmin:
+		audit.WriteAdminGroupChange(app, e, stored, isAdmin)
+	}
 }
 
 // saveAdminChange persists an is_admin change from the admin group. The record
 // is re-read immediately before the save, so the save carries the current
 // cached_permissions and every other column rather than the request-start
-// snapshot. The audit entry is written separately, after the sign-in succeeds,
-// once the stored value is confirmed. Fail open, like every sign-in path: a
-// failure is logged and reported as false, never returned.
+// snapshot. The audit entry is written separately (auditAdminChange), once the
+// stored value is confirmed. Fail open, like every sign-in path: a failure is
+// logged and reported as false, never returned.
 func saveAdminChange(app core.App, userID string, isAdmin bool) bool {
 	fresh, err := app.FindRecordById("users", userID)
 	if err != nil {

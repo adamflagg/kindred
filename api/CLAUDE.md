@@ -6,7 +6,7 @@ FastAPI HTTP layer over `bunking/`. Thin shell — routers parse input, call int
 
 | Dir | Purpose |
 |-----|---------|
-| `routers/` | One file per logical area (solver, scenarios, social_graph, satisfaction, requests, metrics, validation, geo, debug, internal, lodging, lodging_friend_groups, financial_aid, jotform, campers, session_availability, subject_notes, admin_audit_log) |
+| `routers/` | One file per logical area (solver, scenarios, social_graph, satisfaction, requests, metrics, validation, geo, debug, internal, lodging, lodging_friend_groups, financial_aid, jotform, campers, session_availability, session_lineages, subject_notes, admin_audit_log) |
 | `schemas/` | Pydantic request/response models |
 | `services/` | Service and repository layer the routers call (metrics, lodging, Camperships/`financial_aid_*`, solver runs, `camp_calendar.py` for season logic) |
 | `utils/` | Small router helpers |
