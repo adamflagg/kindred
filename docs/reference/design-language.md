@@ -375,7 +375,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 - **Picking one match from many is a match list** (`kit/MatchList.tsx`): `MatchSearch` (36px, full width), `MatchHead` per section, and a `MatchRow` each, with why it fits in words and how well as a meter. A row says "Best match" or "Current link" in a tag; `active` is the row the arrow keys are on. The dialog owns the keys and the order.
 - **A few answers that each need explaining are `ChoiceRow`s** (`kit/ChoiceRow.tsx`): a radio in a box, all of it clickable, with a `tag` on the one that is so now.
 - **A menu whose items need a line of explaining uses `MenuRow`** (`kit/MenuRow.tsx`) in a `PopoverCard`, with a tick (`on`) when it is already so. A menu under a button at the end of its row opens `below-end` (`useAnchoredOverlay`), right edges in line.
-- **`ConfirmPopover` lists what else changes** with `items`, one line each, in a 300px card; without them it stays 220px.
+- **`ConfirmPopover` lists what else changes** with `items`, one line each, in a 300px card; without them it stays 220px. The `message` says the change itself, and `itemsLabel` says what the list is.
 - **`SlideInPanel`** takes a `kicker`, a small line above the title for what kind of thing it is, and `wide` (460px instead of 416px) for a body with a row of buttons or a timeline.
 
 ---

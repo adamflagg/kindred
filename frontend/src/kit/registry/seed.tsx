@@ -193,7 +193,8 @@ function ListConfirmSpecimen() {
       <ConfirmPopover
         isOpen={open}
         anchorRect={{ top: 200, left: 200, width: 40, height: 20 }}
-        message="This also changes:"
+        message="Session B (2027) will continue Session A (2026)."
+        itemsLabel="This also changes:"
         items={['Session C (2027) loses its link to Session B (2026).']}
         confirmLabel="Link"
         tone="approve"

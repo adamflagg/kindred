@@ -14,6 +14,8 @@ export interface ConfirmPopoverProps {
   tone: 'approve' | 'decline'
   /** What goes with it, one line each, under the message; the card is then 300px wide. */
   items?: readonly string[]
+  /** What the items are, on a line of its own above them: "This also changes:". */
+  itemsLabel?: string
   onConfirm: () => void
   onCancel: () => void
 }
@@ -25,6 +27,7 @@ export function ConfirmPopover({
   confirmLabel,
   tone,
   items = [],
+  itemsLabel,
   onConfirm,
   onCancel,
 }: ConfirmPopoverProps): ReactElement | null {
@@ -106,12 +109,13 @@ export function ConfirmPopover({
       <p
         className={
           items.length > 0
-            ? 'text-foreground mb-1 text-sm font-medium'
+            ? 'text-foreground mb-1 text-sm font-medium [overflow-wrap:anywhere]'
             : 'text-foreground mb-3 text-sm font-medium'
         }
       >
         {message}
       </p>
+      {items.length > 0 && itemsLabel && <p className={`${KIT_POPEN_META} mb-0.5`}>{itemsLabel}</p>}
       {items.length > 0 && (
         <ul
           className={`${KIT_POPEN_META} mb-3 max-h-[50vh] list-disc space-y-1 overflow-y-auto pl-4 [overflow-wrap:anywhere]`}
