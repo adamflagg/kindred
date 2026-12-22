@@ -55,7 +55,12 @@ function waitLine(average: number | null | undefined, median: number | null | un
   if (average == null) return undefined
   const days = Math.round(average)
   const line = `Wait: average ${formatCount(days)} ${days === 1 ? 'day' : 'days'}`
-  return median == null ? line : `${line}, median ${formatCount(Math.round(median))}`
+  return (
+    // Tight, so two-digit waits keep to one line in a card five across
+    <span className="tracking-tight">
+      {median == null ? line : `${line}, median ${formatCount(Math.round(median))}`}
+    </span>
+  )
 }
 
 const SESSION_COLORS = [

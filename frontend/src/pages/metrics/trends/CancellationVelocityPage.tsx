@@ -130,10 +130,13 @@ export default function CancellationVelocityPage() {
 
   // Separate zoom state per chart to avoid cross-contamination (#510)
   // A zoom belongs to one season's weeks: it clears when either changes (while a new season loads, the page
-  // still holds the last one's rows, so both years count), and stays when the split by gender redraws them.
+  // still holds the last one's rows, so both years count).
   const zoomKey = `${currentYear}:${data?.year ?? ''}:${chartData.weeklyChartData.length}`
   const weeklyZoom = useChartZoom(chartData.weeklyChartData.length, zoomKey)
-  const dailyZoom = useChartZoom(chartData.dailyChartData.length, zoomKey)
+  // Unsplit, only the days with a cancellation have a row here; split by gender, every day has one. The same
+  // positions are then other days, so the daily zoom clears with the rows too (Velocity's rows are every day).
+  const dailyLength = chartData.dailyChartData.length
+  const dailyZoom = useChartZoom(dailyLength, `${zoomKey}:${dailyLength}`)
 
   // Summary card values (cancellation-specific: 4 cards, inverted colors)
   const summaryCards = useMemo(() => {

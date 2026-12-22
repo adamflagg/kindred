@@ -82,7 +82,7 @@ import { LoadingBlock, StateLine } from '../../../kit/States'
 import { Card } from '../../../kit/CardSurface'
 
 /** One season's charts, two to a row; an odd one out at the end fills its row. */
-const PAIRED = 'grid grid-cols-1 gap-6 lg:grid-cols-2 lg:*:last:nth-odd:col-span-2'
+const PAIRED = 'grid grid-cols-1 gap-6 lg:grid-cols-2 lg:*:last:odd:col-span-2'
 
 interface StackedChartItem {
   name: string

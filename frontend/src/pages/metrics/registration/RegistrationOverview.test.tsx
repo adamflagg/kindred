@@ -2,6 +2,7 @@
  * Registration › Overview: Total Cancelled carries the numbered note that says what it counts
  * (decision 11, #3207), never hover text, and the cards read with separators (decision 43).
  */
+import { compile } from 'tailwindcss'
 import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import RegistrationOverview from './RegistrationOverview'
@@ -261,9 +262,15 @@ describe('RegistrationOverview: one season draws its charts in pairs, with no ga
     ])
   })
 
-  it('a picked session leaves three, and the last fills its row', () => {
+  it('a picked session leaves three, and the last fills its row', async () => {
     const { grid, titles } = show(full, 9100001)
     expect(titles).toHaveLength(3)
-    expect(grid.className).toContain('last:nth-odd:col-span-2')
+    // Compiled, because Tailwind drops a class it doesn't know without a word
+    const { build } = await compile('@theme { --breakpoint-lg: 64rem; } @tailwind utilities;')
+    const css = build([...grid.classList].filter((c) => c.includes('col-span'))).replace(
+      /\s+/g,
+      ' '
+    )
+    expect(css).toContain(':last-child:nth-child(odd) { grid-column: span 2 / span 2;')
   })
 })
