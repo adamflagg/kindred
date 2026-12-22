@@ -169,7 +169,8 @@ season's last chart day. A cancellation from before registration opened counts o
 after the last chart day is not on the line, so a season's final can be lower than Velocity's Cancelled.
 A prior year is compared day with day, on the priority, early and open dates too: the next-day read
 (`PRIORITY_DAY_DAYS`) is for sign-ups, which CampMinder dated late. The week still running stops the prior
-year at that same day (`priorWeeksToDate`).
+year at that same day (`priorWeeksToDate`). Registration › Cancellations still reads the prior through the next
+day on those three dates, so the two pages can differ on them.
 
 ## Week 0 (Pre-Registration Enrollment)
 

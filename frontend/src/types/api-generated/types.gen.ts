@@ -22676,7 +22676,7 @@ export type VelocityResponse = {
   /**
    * Prior Day Offset
    *
-   * The day the prior years were read at: one more than current_day_offset on a priority, early or open date, where the prior is read through the next day (decision 45); None when current_day_offset is
+   * The day the prior years were read at: one more than current_day_offset on a priority, early or open date, where the prior is read through the next day (decision 45; enrollment metric only, the cancellation metric reads the same day); None when current_day_offset is
    */
   prior_day_offset?: number | null
   /**

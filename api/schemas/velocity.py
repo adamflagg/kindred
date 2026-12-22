@@ -228,7 +228,8 @@ class VelocityResponse(BaseModel):
         None,
         description=(
             "The day the prior years were read at: one more than current_day_offset on a priority, early or open "
-            "date, where the prior is read through the next day (decision 45); None when current_day_offset is"
+            "date, where the prior is read through the next day (decision 45; enrollment metric only, the cancellation "
+            "metric reads the same day); None when current_day_offset is"
         ),
     )
     today_day_offset: int | None = Field(

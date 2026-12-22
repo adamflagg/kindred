@@ -119,13 +119,14 @@ vi.mock('../../../hooks/useVelocityControls', () => ({
   }),
 }))
 
-const mockState = { data: mockVelocityData }
+const mockState = { data: mockVelocityData, isPlaceholderData: false }
 
 vi.mock('../../../hooks/useVelocity', () => ({
   useVelocity: () => ({
     data: mockState.data,
     isLoading: false,
     error: null,
+    isPlaceholderData: mockState.isPlaceholderData,
   }),
 }))
 
@@ -236,6 +237,18 @@ describe('CancellationVelocityPage cards when the prior year has no matching ses
 })
 
 describe('CancellationVelocityPage with nothing to draw', () => {
+  afterEach(() => {
+    mockState.isPlaceholderData = false
+  })
+
+  it("does not say it of the new season while the last one's answer is still on screen", () => {
+    mockState.data = { ...nothing, prior_unavailable_reason: 'no_registration_anchor' }
+    mockState.isPlaceholderData = true
+    render(<CancellationVelocityPage />)
+    expect(screen.queryByText(/no cancellations to show/i)).toBeNull()
+    expect(screen.getByText('Loading cancellation data...')).toBeInTheDocument()
+  })
+
   const nothing = {
     ...mockVelocityData,
     combined: { ...mockVelocityData.combined, weekly: [] },

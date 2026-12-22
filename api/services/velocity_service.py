@@ -2260,7 +2260,7 @@ class VelocityService:
                 has_cancellation_data=False,
             )
 
-        # Decision 45: the prior year's priority day spans two dates (next-day batch dating).
+        # Decision 45: the prior year's priority day spans two dates (next-day batch dating), for enrollments only.
         prior_offset = None if current_day_offset is None else same_point_offset(current_day_offset, phase_offsets)
         cancelled_at_current_week = _value_at_day_offset(combined.daily, prior_offset, attrgetter("cancelled"))
         if cancelled_at_current_week is None and current_max_wn is not None and combined.weekly:
@@ -2301,7 +2301,7 @@ class VelocityService:
             final_enrolled = curve.weekly[-1].enrolled
 
             sid = curve.session_cm_id
-            # Decision 45: the prior year's priority day spans two dates (next-day batch dating).
+            # Decision 45: the prior year's priority day spans two dates (next-day batch dating), for enrollments only.
             prior_offset = None if current_day_offset is None else same_point_offset(current_day_offset, phase_offsets)
             enrolled_at_current_week = _value_at_day_offset(
                 prior_result.by_session_daily.get(sid, []) if sid is not None else [],
