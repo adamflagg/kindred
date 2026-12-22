@@ -253,6 +253,19 @@ describe('CancellationVelocityPage zoom', () => {
       mockChart.dailyChartData = original
     }
   })
+
+  it('clears the daily zoom when as many other days are drawn, as another session can', () => {
+    const original = mockChart.dailyChartData
+    const { rerender } = render(<CancellationVelocityPage />)
+    const dailyBefore = zoomKeys.at(-1)
+    mockChart.dailyChartData = [{ day_offset: 9, date: '2026-01-10' }]
+    try {
+      rerender(<CancellationVelocityPage />)
+      expect(zoomKeys.at(-1)).not.toBe(dailyBefore)
+    } finally {
+      mockChart.dailyChartData = original
+    }
+  })
 })
 
 // ---------------------------------------------------------------------------

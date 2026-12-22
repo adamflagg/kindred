@@ -15,6 +15,7 @@ import pytest
 from api.schemas.metrics import CancellationMetricsResponse
 from api.services.cancellation_service import CANCELLED_STATUSES, CancellationService
 from api.services.drilldown_service import DrilldownService
+from api.services.registration_service import RegistrationService
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import wire_session_lineages
 
@@ -183,3 +184,24 @@ class TestPriorStatusLists:
 
         assert sorted(r.person_id for r in rows) == [1, 2]
         assert getattr(card, figure) == 2
+
+    @pytest.mark.asyncio
+    async def test_the_overview_cards_list_stays_on_the_picked_session(self) -> None:
+        """Overview's Total Cancelled counts the picked session alone, so its list does too, not the whole program."""
+        repo = _repo([(1, PART_A, "enrolled"), (2, PART_B, "enrolled")])
+
+        card = await RegistrationService(repo).calculate_registration(
+            YEAR, session_types=ALL_SUMMER, session_cm_id=PART_A.cm_id
+        )
+        # Overview's filter names "cancelled" only; the Cancellations page's covers all three statuses
+        rows = await DrilldownService(repo).get_attendees_for_breakdown(
+            YEAR,
+            "cancellation_total",
+            "all",
+            session_cm_id=PART_A.cm_id,
+            session_types=ALL_SUMMER,
+            status_filter=["cancelled"],
+        )
+
+        assert card.total_cancelled == 1
+        assert [r.person_id for r in rows] == [1]
