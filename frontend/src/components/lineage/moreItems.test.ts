@@ -32,6 +32,8 @@ describe('moreItems', () => {
     expect(starts('2027-03-01')).toBe(false)
     expect(starts('2027-12-31')).toBe(false)
     expect(starts(null)).toBe(false)
+    // Filed in the season before the January it starts in: that is its winter already, so it is not late.
+    expect(starts('2028-01-15')).toBe(false)
     expect(starts('2027-06-13', { season: 2026 })).toBe(true)
     // The page starts at that season: counting it toward the one before would take it off the page for good.
     expect(starts('2027-01-15', { state: 'first' })).toBe(false)

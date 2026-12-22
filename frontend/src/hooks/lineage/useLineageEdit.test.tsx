@@ -460,7 +460,7 @@ describe('useLineageEdit: the server cache', () => {
     await send(view)
     expect(everything()).toBe(1)
     expect(showUndoToast.mock.lastCall?.[0].message).toBe(
-      'Linked Session B (2027) to Session A (2026). Other pages may show the old numbers for a few minutes.'
+      'Linked Session B (2027) to Session A (2026). Other pages may show the old numbers for up to two hours.'
     )
   })
 })

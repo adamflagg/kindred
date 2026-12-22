@@ -30,12 +30,12 @@ describe('SessionLineageAuditLine', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('says when the matching list is not loaded', () => {
+  it('says when no links are saved', () => {
     audit.data = { ...base, loaded: false }
     render(<SessionLineageAuditLine />)
     expect(
       screen.getByText(
-        'Session matching list not loaded — renamed sessions will read as new in year-over-year reports.'
+        'No session links are saved — renamed sessions will read as new in year-over-year reports.'
       )
     ).toBeInTheDocument()
   })

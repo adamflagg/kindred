@@ -392,6 +392,46 @@ describe('editWords: what an unlink loses', () => {
     expect(w.also).toEqual(['Session B (2027) goes on the 2027 price table.'])
   })
 
+  describe('a price that moves with no question asked', () => {
+    const me = { year: 2027, cm_id: 9100002 }
+    const off = [{ id: '2027:9100002', listed: false }]
+
+    it('is said in the toast, as nothing else on the page says it', () => {
+      const w = editWords({ action: 'mark_placeholder', ...me }, plan({ price_moves: off }), all)
+      expect(w.confirm).toBe('none')
+      expect(w.toast).toBe(
+        'Marked Session B (2027) as a placeholder. It asks for nothing. Session B (2027) comes off the 2027 price table.'
+      )
+    })
+
+    it('is said when it goes back on, each session in turn', () => {
+      const w = editWords(
+        { action: 'clear_marker', ...me },
+        plan({
+          price_moves: [
+            { id: '2027:9100002', listed: true },
+            { id: '2027:9100050', listed: true },
+          ],
+        }),
+        all
+      )
+      expect(w.toast).toMatch(
+        / Session B \(2027\) goes on the 2027 price table\. Session C \(2027\) goes on the 2027 price table\.$/
+      )
+    })
+
+    it('is left to the question when one is asked', () => {
+      const w = editWords(
+        { action: 'mark_placeholder', ...me },
+        plan({ price_moves: off, pairs: [[2024, 2025]] }),
+        all
+      )
+      expect(w.confirm).toBe('strong')
+      expect(w.also).toEqual(['Session B (2027) comes off the 2027 price table.'])
+      expect(w.toast).not.toContain('price table')
+    })
+  })
+
   it('does not ask for a link or a keep because of a note', () => {
     const w = editWords(link(), plan(), [a, { ...b, note: 'A note.' }])
     expect(w.confirm).toBe('none')

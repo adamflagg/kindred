@@ -13,7 +13,7 @@ export const UNDO_UNCLEAR = `No clear answer came back, so this may or may not h
 export const UNDO_BUSY = `This wasn't undone, because another change is still open. ${BY_HAND}`
 export const STALE_PAGE =
   'This page could not be refreshed: reload it to see the links as they are.'
-export const STALE_NUMBERS = 'Other pages may show the old numbers for a few minutes.'
+export const STALE_NUMBERS = 'Other pages may show the old numbers for up to two hours.'
 
 /** `words` as a sentence of their own. */
 const ended = (words: string) => (/[.!?]$/.test(words) ? words : `${words}.`)

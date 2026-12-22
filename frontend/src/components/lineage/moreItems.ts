@@ -11,8 +11,12 @@ export interface MoreItem {
   request: EditRequest | null
 }
 
-/** A January or February start: a retreat of the winter before, which CampMinder may file a season late. */
-export const startsInWinter = (s: Session): boolean => /^\d{4}-0[12]\b/.test(s.start_date ?? '')
+/**
+ * A January or February start of the year it is filed under: a retreat of the winter before, filed a season late. One
+ * filed under the year before its January is in its winter already.
+ */
+export const startsInWinter = (s: Session): boolean =>
+  new RegExp(`^${String(s.year)}-0[12]\\b`).test(s.start_date ?? '')
 
 export function moreItems(s: Session): MoreItem[] {
   const me = refOf(s.id)

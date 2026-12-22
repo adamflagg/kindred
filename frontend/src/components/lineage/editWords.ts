@@ -258,16 +258,19 @@ export function editWords(
     isMarker(request) && plan.also_moves.length
       ? ` ${plan.also_moves.length} other session${plan.also_moves.length === 1 ? '' : 's'} moved with it.`
       : ''
+  const confirm = strong ? 'strong' : asks ? 'small' : 'none'
+  // A question lists the prices that move; without one, only the toast can say it.
+  const priced = confirm === 'none' ? prices.map((line) => ` ${line}`).join('') : ''
   return {
     ...asked,
     change: said.change,
-    toast: said.toast + moved,
+    toast: said.toast + moved + priced,
     also,
     older: strong
       ? `${list(olds)} ${olds.length === 1 ? 'is an older pair' : 'are older pairs'}, not the newest (${pairText([newest - 1, newest])}). Staff have already read numbers that compare ${olds.length === 1 ? 'those seasons' : 'them'}, and some may change.`
       : null,
     screens,
-    confirm: strong ? 'strong' : asks ? 'small' : 'none',
+    confirm,
     nothing: false,
   }
 }
