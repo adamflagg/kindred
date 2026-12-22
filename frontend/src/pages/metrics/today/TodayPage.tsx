@@ -354,6 +354,7 @@ export default function TodayPage() {
     fill,
     recent: recentShown,
     recentWaitlist: (recentData?.waitlist_joins ?? 0) > 0,
+    split: sessions.data?.rows.some((r) => r.split_with != null) ?? false,
   })
   const n = {
     enrolled: noteNumber(notes, 'enrolled'),

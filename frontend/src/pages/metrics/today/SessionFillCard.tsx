@@ -3,6 +3,9 @@
  * session last year ran that this year does not (#14). Each compares with its own match last year, and the
  * total adds only matched sessions (#15). "Fill: Bunk plan | Budget goal" (board B), Bunk plan by default,
  * kept in the URL (`?fill=`).
+ *
+ * A split (several sessions this year continue one of last year's) keeps a row per part, for its beds, but
+ * compares once: one part's row carries the figure and names the others, and each other row says where it counts.
  */
 import { Link, useLocation } from 'react-router'
 import { FillMeter } from '../../../kit/charts/Bars'
@@ -49,6 +52,10 @@ function Meter({ enrolled, of, basis }: { enrolled: number; of: number | null; b
   )
 }
 
+/** The picked session when the table is its cabin groups; null when it lists sessions (a picked split's parts). */
+const cabinsOf = (data: ApiTodaySessions, oneSession: string | null) =>
+  data.rows.length > 1 ? null : oneSession
+
 const pct = (enrolled: number, of: number | null) =>
   of ? `${String(Math.round((enrolled / of) * 100))}%` : '—'
 
@@ -63,12 +70,13 @@ interface Props {
 
 export function SessionFillHead({
   data,
-  oneSession,
+  oneSession: picked,
   basis,
   onBasis,
   notes,
 }: Omit<Props, 'pending'>) {
   const location = useLocation()
+  const oneSession = cabinsOf(data, picked)
   const rows = scopeRows(data.rows, oneSession !== null)
   const plan = basis === 'plan'
   const bedsKnown = rows.some((r) => r.beds != null)
@@ -128,11 +136,12 @@ export function SessionFillHead({
 
 export function SessionFillTable({
   data,
-  oneSession,
+  oneSession: picked,
   basis,
   pending,
   notes,
 }: Omit<Props, 'onBasis'>) {
+  const oneSession = cabinsOf(data, picked)
   const rows = scopeRows(data.rows, oneSession !== null)
   const total = fillTotal(rows)
   const plan = basis === 'plan'
@@ -157,7 +166,8 @@ export function SessionFillTable({
     now: number,
     prior: number | null,
     isNew: boolean,
-    priorParts: FillRow['priorParts']
+    priorParts: FillRow['priorParts'],
+    line: string | null
   ) => (
     <>
       <Change now={now} prior={prior} pending={pending} />
@@ -170,6 +180,7 @@ export function SessionFillTable({
         </span>
       )}
       {isNew && <span className="text-muted-foreground text-xs font-normal"> new this year</span>}
+      {line && <span className={`${KIT_SMALL} block font-normal`}>{line}</span>}
     </>
   )
 
@@ -211,11 +222,16 @@ export function SessionFillTable({
         )}
         <td className={`${TD_NUMBER} text-muted-foreground`}>{formatCount(r.waitlisted)}</td>
         <td className={TD_NUMBER}>
-          {sameCell(
-            r.enrolled,
-            r.prior,
-            compared === 'same_point' && r.prior == null,
-            r.priorParts
+          {r.prior == null && r.splitWith ? (
+            <span className={KIT_SMALL}>counted with {r.splitWith.join(', ')}</span>
+          ) : (
+            sameCell(
+              r.compared,
+              r.prior,
+              compared === 'same_point' && r.prior == null,
+              r.priorParts,
+              r.splitWith && `${formatCount(r.compared)} together with ${r.splitWith.join(' and ')}`
+            )
           )}
         </td>
       </tr>
@@ -308,7 +324,13 @@ export function SessionFillTable({
             {hasPills && <td className={LOOK.td} />}
             <td className={TD_NUMBER}>{formatCount(total.waitlisted)}</td>
             <td className={TD_NUMBER}>
-              {sameCell(total.matchedEnrolled, total.prior, false, total.priorParts)}
+              {sameCell(
+                total.matchedEnrolled,
+                total.prior,
+                false,
+                total.priorParts,
+                total.comparedNote == null ? null : `${formatCount(total.comparedNote)} compared`
+              )}
             </td>
           </tr>
         </tbody>

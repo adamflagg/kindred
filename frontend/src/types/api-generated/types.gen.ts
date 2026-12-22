@@ -21330,7 +21330,7 @@ export type TodaySessionPart = {
   /**
    * Prior
    *
-   * Last year's figure for this group; None when the session has no match
+   * Last year's figure for this group; None when the session has no match, or is part of a split
    */
   prior: number | null
   /**
@@ -21386,7 +21386,7 @@ export type TodaySessionRow = {
   /**
    * Prior
    *
-   * Last year's enrolled camper-sessions in the matched session, plus the unmatched embedded sessions it contains (#15); None when nothing matches
+   * Last year's enrolled camper-sessions in the matched session, plus the unmatched embedded sessions it contains (#15); None when nothing matches, and on a split's rows that do not carry its comparison
    */
   prior: number | null
   /**
@@ -21395,6 +21395,18 @@ export type TodaySessionRow = {
    * The breakdown when embedded sessions folded into the figure: the main session first
    */
   prior_parts?: Array<TodayPriorPart> | null
+  /**
+   * Compared Enrolled
+   *
+   * Set on the one row that carries a split's comparison (several sessions this year continue one of last year's): this year's campers in all its parts, each counted once, the figure `prior` compares with. None on every other row, whose own `enrolled` compares
+   */
+  compared_enrolled?: number | null
+  /**
+   * Split With
+   *
+   * For a part of a split: on the row that carries the comparison, the other parts' names; on the others, the name of that row's session. None for any other session
+   */
+  split_with?: Array<string> | null
   /**
    * Parts
    */

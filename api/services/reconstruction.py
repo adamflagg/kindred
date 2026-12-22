@@ -164,6 +164,67 @@ def attendees_at_cutoff(attendees: list[Any], cutoff: date) -> tuple[list[Any], 
     return enrolled, cancelled
 
 
+def row_key(record: Any, row_of: dict[int, int]) -> tuple[int, int] | None:
+    """``(person, row)`` for a record, None when it names no person or no session."""
+    pid = int(getattr(record, "person_id", 0) or 0)
+    session = get_session_from_expand(record)
+    if not pid or not session:
+        return None
+    sid = int(session.cm_id)
+    return pid, row_of.get(sid, sid)
+
+
+class _Stretch:
+    """An attendee record standing for a person's whole stretch on a row: registered on ``effective_date``."""
+
+    __slots__ = ("_record", "effective_date")
+
+    def __init__(self, record: Any, effective_date: str) -> None:
+        self._record = record
+        self.effective_date = effective_date
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._record, name)
+
+
+def people_once(attendees: list[Any], row_of: dict[int, int]) -> list[Any]:
+    """Attendee records rebuilt as one stretch per person per row (#3550).
+
+    A row is one program (``lineage_row_map``: its parts, and AG cabins on their parent's row). Moving within it is no
+    cancellation (owner ruling: "moving within TLI does not count as a cancel"), so a person's records on a row become
+    ONE: registered on their earliest registration on any of its sessions, and cancelled on their last cancellation
+    there only when they hold no enrolled record on it. Other statuses pass through; rebuilding ignores them.
+    """
+    groups: dict[tuple[int, int], list[Any]] = defaultdict(list)
+    rest: list[Any] = []
+    for att in attendees:
+        status = getattr(att, "status_id", 0) or 0
+        key = row_key(att, row_of) if status in ENROLLMENT_STATUSES else None
+        if key is None:
+            rest.append(att)
+        else:
+            groups[key].append(att)
+
+    def registered(record: Any) -> str:
+        return get_enrollment_date(record) or "9999-99-99"
+
+    def cancelled(record: Any) -> str:
+        raw = getattr(record, "enrollment_date", "") or ""
+        return parse_date_only(raw) if raw else ""
+
+    kept: list[Any] = []
+    for records in groups.values():
+        enrolled = [r for r in records if (getattr(r, "status_id", 0) or 0) not in CANCELLATION_STATUSES]
+        # Still enrolled: the earliest registered enrolled record; left: the last cancelled record
+        record = min(enrolled, key=registered) if enrolled else max(records, key=cancelled)
+        if len(records) == 1:
+            kept.append(record)
+            continue
+        first = min(registered(r) for r in records)
+        kept.append(record if first in ("9999-99-99", registered(record)) else _Stretch(record, first))
+    return rest + kept
+
+
 def _reconstruct_core(
     attendees: list[Any],
     sessions: dict[int, Any],

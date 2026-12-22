@@ -33,10 +33,10 @@ from api.services.today_service import (
     build_pace_prior,
     build_recent_lines,
     build_session_fill_rows,
+    count_campers_once,
     count_prior_by_session,
     count_waitlist_joins,
     fold_embedded_sessions,
-    headline_prior_campers,
     match_prior_sessions,
     prior_breakdown,
     prior_figure_for_program,
@@ -487,7 +487,7 @@ class TestFoldedFillRows:
         assert rows["SCIT"].prior_parts is None
 
 
-class TestHeadlinePriorCampers:
+class TestCountCampersOnce:
     def test_the_union_counts_each_camper_once(self) -> None:
         """#51: Session 2 ∪ Starter Camp 2 ∪ 2b, a camper in two of them counted once."""
 
@@ -504,7 +504,7 @@ class TestHeadlinePriorCampers:
             att(1000004, 1000201),  # Session 2's AG cabin counts with it
             att(1000005, 1000101),  # Starter Camp 1 is not folded in
         ]
-        assert headline_prior_campers(attendees, {1000200, 1000201, 1000102, 1000202}) == 4
+        assert count_campers_once(attendees, {1000200, 1000201, 1000102, 1000202}) == 4
 
 
 class TestCountPriorBySession:
@@ -1223,3 +1223,285 @@ class TestBuildPacePrior:
 
     def test_no_sessions_draw_nothing(self) -> None:
         assert all(p.enrolled == 0 for p in build_pace_prior(_folding_attendees(), date(2025, 11, 12), set()))
+
+
+# ---------------------------------------------------------------------------
+# A split: several sessions this year continue one session of last year
+# ---------------------------------------------------------------------------
+
+
+def _summer(year: int, *sessions: tuple[int, str, str, str]) -> dict[int, Any]:
+    """Main sessions of one season: (cm_id, name, first day, last day)."""
+    return {
+        cm: create_mock_session(cm, name, year=year, start_date=f"{year}-{start}", end_date=f"{year}-{end}")
+        for cm, name, start, end in sessions
+    }
+
+
+def _held(year: int, sessions: dict[int, Any], *held: tuple[int, int], gender: str = "F") -> list[Any]:
+    """One enrolled record per (camper, session), registered on the season's priority date."""
+    out = []
+    for pid, sid in held:
+        a = create_mock_attendee(
+            pid,
+            sid,
+            year=year,
+            gender=gender,
+            effective_date=REG_DATES[year]["priority_reg_date"],
+            enrollment_date=f"{REG_DATES[year]['priority_reg_date']} 18:00:00.000Z",
+        )
+        a.expand["session"] = sessions[sid]
+        out.append(a)
+    return out
+
+
+# 2026 Session 3 runs as two sessions in 2027. Session 2 is a plain link (kept id); Session 5 is new in 2027.
+SPLIT_2026 = _summer(2026, (9200002, "Session 2", "06-21", "07-11"), (9200003, "Session 3", "07-12", "08-01"))
+SPLIT_2027 = _summer(
+    2027,
+    (9200002, "Session 2", "06-20", "07-10"),
+    (9200031, "Session 3 North", "07-11", "07-17"),
+    (9200032, "Session 3 South", "07-18", "07-31"),
+    (9200005, "Session 5", "08-01", "08-14"),
+)
+SPLIT_ROWS = (
+    LineageRow(2026, 9200003, "SUM:three"),
+    LineageRow(2027, 9200031, "SUM:three", role="part"),
+    LineageRow(2027, 9200032, "SUM:three", role="part"),
+)
+# 2026: two campers in Session 2, three in Session 3. 2027: camper 1000012 holds both parts.
+SPLIT_HELD_2026 = ((1000001, 9200002), (1000002, 9200002), (1000011, 9200003), (1000012, 9200003), (1000013, 9200003))
+SPLIT_HELD_2027 = (
+    (1000001, 9200002),
+    (1000011, 9200031),
+    (1000012, 9200031),
+    (1000012, 9200032),
+    (1000014, 9200032),
+    (1000015, 9200032),
+    (1000021, 9200005),
+)
+
+
+async def _fill(
+    *,
+    prior: dict[int, Any] | None = None,
+    current: dict[int, Any] | None = None,
+    rows: tuple[LineageRow, ...] = SPLIT_ROWS,
+    held_prior: tuple[tuple[int, int], ...] = SPLIT_HELD_2026,
+    held_current: tuple[tuple[int, int], ...] = SPLIT_HELD_2027,
+    older: dict[int, dict[int, Any]] | None = None,
+    pick: int | None = None,
+    duration: str | None = None,
+    reg_dates: dict[int, dict[str, str]] = REG_DATES,
+) -> Any:
+    """Session fill at day 10 through the real Availability read, on one season pair."""
+    prior = SPLIT_2026 if prior is None else prior
+    current = SPLIT_2027 if current is None else current
+    enrolled = _held(2027, current, *held_current)
+    repo = _repo_for_fill(_held(2026, prior, *held_prior), reg_dates)
+
+    async def fetch_sessions(year: int, session_types: Any = None) -> dict[int, Any]:
+        source = current if year == 2027 else prior
+        return {k: v for k, v in source.items() if session_types is None or v.session_type in session_types}
+
+    repo.fetch_sessions = AsyncMock(side_effect=fetch_sessions)
+    repo.fetch_attendees_with_persons = AsyncMock(return_value=enrolled)
+    wire_session_lineages(repo, {**(older or {}), 2026: prior, 2027: current}, rows)
+    return await TodayService(repo).session_fill(
+        2027, ["main", "embedded", "ag", "quest"], session_cm_id=pick, duration=duration, today=date(2026, 11, 21)
+    )
+
+
+def _by_name(result: Any) -> dict[str, Any]:
+    return {r.session_name: r for r in result.rows}
+
+
+def _compared(row: Any) -> int:
+    return row.enrolled if row.compared_enrolled is None else row.compared_enrolled
+
+
+class TestSplitSession:
+    @pytest.mark.asyncio
+    async def test_the_parts_compare_together_with_the_session_they_continue(self) -> None:
+        """2026 Session 3 had 3 campers; its two 2027 parts have 4 (one holds both): up 1, on one row."""
+        rows = _by_name(await _fill())
+        north, south = rows["Session 3 North"], rows["Session 3 South"]
+        assert (north.enrolled, south.enrolled) == (2, 3)  # each row still counts its own beds' campers
+        assert north.prior == 3
+        assert north.compared_enrolled == 4
+        assert north.split_with == ["Session 3 South"]
+        # The other part is not new: it is counted on North's row, and never a second time
+        assert south.prior is None
+        assert south.compared_enrolled is None
+        assert south.split_with == ["Session 3 North"]
+
+    @pytest.mark.asyncio
+    async def test_every_session_with_a_link_is_in_the_compared_totals(self) -> None:
+        """This year's compared campers are every row's but Session 5's, which has no link."""
+        result = await _fill()
+        matched = [r for r in result.rows if r.prior is not None]
+        assert sum(_compared(r) for r in matched) == 1 + 4
+        assert sum(r.prior for r in matched) == 2 + 3
+        assert {r.session_name for r in result.rows if r.prior is None and r.split_with is None} == {"Session 5"}
+
+    @pytest.mark.asyncio
+    async def test_a_part_of_a_split_has_no_comparison_by_cabin_group(self) -> None:
+        """The comparison is the parts' together; one part's girls against all of last year's would mislead."""
+        for row in _by_name(await _fill()).values():
+            if row.split_with is not None:
+                assert [p.prior for p in row.parts] == [None] * len(row.parts)
+
+    @pytest.mark.asyncio
+    async def test_the_part_that_kept_the_id_carries_the_comparison(self) -> None:
+        prior = _summer(2026, (9200032, "Session 3", "07-12", "08-01"))
+        rows = (
+            LineageRow(2026, 9200032, "SUM:three"),
+            LineageRow(2027, 9200031, "SUM:three", role="part"),
+            LineageRow(2027, 9200032, "SUM:three", role="part"),
+        )
+        by_name = _by_name(await _fill(prior=prior, rows=rows, held_prior=((1000011, 9200032),)))
+        assert by_name["Session 3 South"].prior == 1
+        assert by_name["Session 3 South"].compared_enrolled == 4
+        assert by_name["Session 3 North"].prior is None
+        assert by_name["Session 3 North"].split_with == ["Session 3 South"]
+
+    @pytest.mark.asyncio
+    async def test_an_all_gender_cabin_counts_with_its_part(self) -> None:
+        current = {
+            **SPLIT_2027,
+            9200033: create_mock_session(
+                9200033, "Session 3 South AG", year=2027, session_type="ag", parent_id=9200032
+            ),
+        }
+        held = (*SPLIT_HELD_2027, (1000016, 9200033))
+        assert _by_name(await _fill(current=current, held_current=held))["Session 3 North"].compared_enrolled == 5
+
+    @pytest.mark.asyncio
+    async def test_picking_either_part_shows_both(self) -> None:
+        """The headline of a pick counts every part (its scope is the lineage), so the table lists them too."""
+        for pick in (9200031, 9200032):
+            result = await _fill(pick=pick)
+            assert [r.session_name for r in result.rows] == ["Session 3 North", "Session 3 South"]
+            assert [(r.prior, r.compared_enrolled) for r in result.rows] == [(3, 4), (None, None)]
+
+    @pytest.mark.asyncio
+    async def test_picking_either_part_folds_the_same_headline(self) -> None:
+        """#51 reads the split's own last-year session whichever part is picked."""
+        prior = {
+            **SPLIT_2026,
+            9200034: _embedded(9200034, "Session 3b", "2026-07-20", "2026-07-26"),
+        }
+        held = (*SPLIT_HELD_2026, (1000013, 9200034), (1000017, 9200034))
+        for pick in (9200031, 9200032):
+            assert (await _fill(prior=prior, held_prior=held, pick=pick)).headline_prior == 4
+
+    @pytest.mark.asyncio
+    async def test_a_part_alone_in_view_still_compares_with_the_others(self) -> None:
+        """A length filter that hides North: half a session is never set against the whole of last year's."""
+        result = await _fill(duration="2-week")
+        by_name = _by_name(result)
+        assert "Session 3 North" not in by_name
+        south = by_name["Session 3 South"]
+        assert (south.enrolled, south.prior, south.compared_enrolled) == (3, 3, 4)
+        assert south.split_with == ["Session 3 North"]
+
+    @pytest.mark.asyncio
+    async def test_last_years_campers_count_once_too(self) -> None:
+        """Two sessions last year run as three this year: a camper who held both last year is one camper."""
+        prior = _summer(
+            2026, (9200041, "Session 4 East", "07-12", "07-18"), (9200042, "Session 4 West", "07-19", "08-01")
+        )
+        current = _summer(
+            2027,
+            (9200043, "Session 4 A", "07-11", "07-17"),
+            (9200044, "Session 4 B", "07-18", "07-24"),
+            (9200045, "Session 4 C", "07-25", "07-31"),
+        )
+        rows = tuple(
+            LineageRow(year, cm, "SUM:four", role="part")
+            for year, cm in ((2026, 9200041), (2026, 9200042), (2027, 9200043), (2027, 9200044), (2027, 9200045))
+        )
+        result = await _fill(
+            prior=prior,
+            current=current,
+            rows=rows,
+            held_prior=((1000001, 9200041), (1000001, 9200042), (1000002, 9200042)),
+            held_current=((1000001, 9200043), (1000001, 9200044), (1000001, 9200045)),
+        )
+        lead = _by_name(result)["Session 4 A"]
+        assert (lead.prior, lead.compared_enrolled) == (2, 1)
+        assert lead.split_with == ["Session 4 B", "Session 4 C"]
+        assert _by_name(result)["Session 4 C"].split_with == ["Session 4 A"]
+        # The breakdown adds up to the figure, and Pace's curve reads the same campers
+        assert sum(p.prior for p in lead.prior_parts) == 2
+        at = {p.day_offset: p.enrolled for p in result.pace_prior}
+        assert at[result.prior_day_offset] == 2
+
+    @pytest.mark.asyncio
+    async def test_no_same_day_compares_nothing(self) -> None:
+        result = await _fill(reg_dates={})
+        assert all(r.prior is None and r.compared_enrolled is None and r.split_with is None for r in result.rows)
+
+
+class TestOtherLinksKeepTheirFigures:
+    """A split's rule touches no other link."""
+
+    @staticmethod
+    def _plain(row: Any) -> bool:
+        return row.compared_enrolled is None and row.split_with is None
+
+    @pytest.mark.asyncio
+    async def test_a_plain_link_and_a_session_with_no_link(self) -> None:
+        rows = _by_name(await _fill())
+        assert (rows["Session 2"].enrolled, rows["Session 2"].prior) == (1, 2)
+        assert (rows["Session 5"].enrolled, rows["Session 5"].prior) == (1, None)
+        assert self._plain(rows["Session 2"])
+        assert self._plain(rows["Session 5"])
+
+    @pytest.mark.asyncio
+    async def test_a_merge_adds_both_of_last_years_sessions(self) -> None:
+        prior = _summer(
+            2026, (9200051, "Session 6 East", "07-12", "07-18"), (9200052, "Session 6 West", "07-19", "08-01")
+        )
+        current = _summer(2027, (9200053, "Session 6", "07-11", "07-31"))
+        rows = (
+            LineageRow(2026, 9200051, "SUM:six", role="part"),
+            LineageRow(2026, 9200052, "SUM:six", role="part"),
+            LineageRow(2027, 9200053, "SUM:six"),
+        )
+        result = await _fill(
+            prior=prior,
+            current=current,
+            rows=rows,
+            held_prior=((1000001, 9200051), (1000002, 9200051), (1000003, 9200052)),
+            held_current=((1000001, 9200053), (1000002, 9200053)),
+        )
+        (row,) = result.rows
+        assert (row.enrolled, row.prior) == (2, 3)
+        assert self._plain(row)
+
+    @pytest.mark.asyncio
+    async def test_a_session_that_skipped_last_season_is_new(self) -> None:
+        """Linked to 2025, not run in 2026: nothing last year to compare with, split or not."""
+        older = {2025: _summer(2025, (9200003, "Session 3", "07-13", "08-02"))}
+        rows = (LineageRow(2025, 9200003, "SUM:three"), *SPLIT_ROWS[1:])
+        prior = _summer(2026, (9200002, "Session 2", "06-21", "07-11"))
+        by_name = _by_name(await _fill(prior=prior, rows=rows, older=older, held_prior=((1000001, 9200002),)))
+        for name in ("Session 3 North", "Session 3 South"):
+            assert by_name[name].prior is None
+            assert self._plain(by_name[name])
+
+    @pytest.mark.asyncio
+    async def test_parts_that_each_have_their_own_match_compare_one_by_one(self) -> None:
+        """The season after a split: both parts kept their ids, so neither reads as new and each has its own figure."""
+        prior = _summer(
+            2026, (9200031, "Session 3 North", "07-12", "07-18"), (9200032, "Session 3 South", "07-19", "08-01")
+        )
+        rows = tuple(LineageRow(2026, cm, "SUM:three", role="part") for cm in (9200031, 9200032))
+        by_name = _by_name(
+            await _fill(prior=prior, rows=rows, held_prior=((1000001, 9200031), (1000001, 9200032), (1000002, 9200032)))
+        )
+        assert (by_name["Session 3 North"].enrolled, by_name["Session 3 North"].prior) == (2, 1)
+        assert (by_name["Session 3 South"].enrolled, by_name["Session 3 South"].prior) == (3, 2)
+        assert self._plain(by_name["Session 3 North"])
+        assert self._plain(by_name["Session 3 South"])

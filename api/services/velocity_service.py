@@ -37,12 +37,13 @@ from api.services.camp_calendar import (
 )
 from api.services.extractors import counted_by_binary_field, extract_gender, extract_gender_identity
 from api.services.reconstruction import (
-    CANCELLATION_STATUSES,
     ENROLLMENT_STATUSES,
     get_enrollment_date,
     parse_date_only,
+    people_once,
     reconstruct_daily_by_group,
     reconstruct_daily_multi,
+    row_key,
 )
 from api.services.same_point import read_live_same_point, season_end
 from api.services.session_lineage_loader import load_session_lineages
@@ -330,67 +331,6 @@ def _daily_counts_to_weekly_points(
     return points
 
 
-def _row_key(record: Any, row_of: dict[int, int]) -> tuple[int, int] | None:
-    """``(person, row)`` for a record, None when it names no person or no session."""
-    pid = int(getattr(record, "person_id", 0) or 0)
-    session = get_session_from_expand(record)
-    if not pid or not session:
-        return None
-    sid = int(session.cm_id)
-    return pid, row_of.get(sid, sid)
-
-
-class _Stretch:
-    """An attendee record standing for a person's whole stretch on a row: registered on ``effective_date``."""
-
-    __slots__ = ("_record", "effective_date")
-
-    def __init__(self, record: Any, effective_date: str) -> None:
-        self._record = record
-        self.effective_date = effective_date
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self._record, name)
-
-
-def _people_once(attendees: list[Any], row_of: dict[int, int]) -> list[Any]:
-    """Attendee records rebuilt as one stretch per person per row (#3550).
-
-    A row is one program (``lineage_row_map``: its parts, and AG cabins on their parent's row). Moving within it is no
-    cancellation (owner ruling: "moving within TLI does not count as a cancel"), so a person's records on a row become
-    ONE: registered on their earliest registration on any of its sessions, and cancelled on their last cancellation
-    there only when they hold no enrolled record on it. Other statuses pass through; rebuilding ignores them.
-    """
-    groups: dict[tuple[int, int], list[Any]] = defaultdict(list)
-    rest: list[Any] = []
-    for att in attendees:
-        status = getattr(att, "status_id", 0) or 0
-        key = _row_key(att, row_of) if status in ENROLLMENT_STATUSES else None
-        if key is None:
-            rest.append(att)
-        else:
-            groups[key].append(att)
-
-    def registered(record: Any) -> str:
-        return get_enrollment_date(record) or "9999-99-99"
-
-    def cancelled(record: Any) -> str:
-        raw = getattr(record, "enrollment_date", "") or ""
-        return parse_date_only(raw) if raw else ""
-
-    kept: list[Any] = []
-    for records in groups.values():
-        enrolled = [r for r in records if (getattr(r, "status_id", 0) or 0) not in CANCELLATION_STATUSES]
-        # Still enrolled: the earliest registered enrolled record; left: the last cancelled record
-        record = min(enrolled, key=registered) if enrolled else max(records, key=cancelled)
-        if len(records) == 1:
-            kept.append(record)
-            continue
-        first = min(registered(r) for r in records)
-        kept.append(record if first in ("9999-99-99", registered(record)) else _Stretch(record, first))
-    return rest + kept
-
-
 def _cancelled_once(
     transitions: list[Any], row_of: dict[int, int], enrolled_on_row: set[tuple[int, int]] | None = None
 ) -> list[Any]:
@@ -399,7 +339,7 @@ def _cancelled_once(
     kept: dict[tuple[int, int], Any] = {}
     rest: list[Any] = []
     for record in transitions:
-        key = _row_key(record, row_of)
+        key = row_key(record, row_of)
         if key is None:
             rest.append(record)
         elif enrolled_on_row and key in enrolled_on_row:
@@ -414,7 +354,7 @@ def _enrolled_on_row(attendees: list[Any], row_of: dict[int, int]) -> set[tuple[
     return {
         key
         for att in attendees
-        if (getattr(att, "status_id", 0) or 0) == 2 and (key := _row_key(att, row_of)) is not None
+        if (getattr(att, "status_id", 0) or 0) == 2 and (key := row_key(att, row_of)) is not None
     }
 
 
@@ -1064,7 +1004,7 @@ class VelocityService:
                 for a in all_attendees
                 if getattr(a, "status", "") in ("cancelled", "withdrawn", "dismissed")
                 and self._attendee_session_in(a, duration_scoped_sids)
-                and _row_key(a, ag_parent_map) not in moved
+                and row_key(a, ag_parent_map) not in moved
             ]
             enrolled_atts = [
                 a
@@ -1994,7 +1934,7 @@ class VelocityService:
         enrollment_date (PostDate = status change date) for cancellation events.
         Only enrolled (2), cancelled (32), and withdrawn (256) statuses contribute.
         """
-        attendees = _people_once(
+        attendees = people_once(
             await self.repo.fetch_attendees_with_dates(ctx.year, session_cm_id=session_cm_id), ag_parent_map
         )
 
@@ -2075,7 +2015,7 @@ class VelocityService:
             snapshots, sessions, ag_parent_map, session_cm_id, ctx.season_start
         )
 
-        attendees = _people_once(
+        attendees = people_once(
             await self.repo.fetch_attendees_with_dates(ctx.year, session_cm_id=session_cm_id, expand_person=True),
             ag_parent_map,
         )
@@ -2133,7 +2073,7 @@ class VelocityService:
         Returns (gender_per_session, session_gender_totals) — same shape as
         _gender_data_from_snapshots for hybrid merging.
         """
-        attendees = _people_once(
+        attendees = people_once(
             await self.repo.fetch_attendees_with_dates(ctx.year, session_cm_id=session_cm_id, expand_person=True),
             ag_parent_map,
         )

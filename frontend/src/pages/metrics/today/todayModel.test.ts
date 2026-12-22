@@ -539,3 +539,79 @@ describe('Today notes: Recent sign-ups', () => {
     )
   })
 })
+
+// A split: 2026 Session 3 (100) runs as two sessions in 2027, 60 and 50 campers, 4 of them in both.
+const NORTH = row({
+  session_cm_id: 1000301,
+  session_name: 'Session 3 North',
+  enrolled: 60,
+  waitlisted: 1,
+  beds: 72,
+  goal: 70,
+  prior: 100,
+  compared_enrolled: 106,
+  split_with: ['Session 3 South'],
+  parts: [{ label: '', enrolled: 60, waitlisted: 1, beds: 72, prior: null }],
+})
+const SOUTH = row({
+  session_cm_id: 1000302,
+  session_name: 'Session 3 South',
+  enrolled: 50,
+  waitlisted: 0,
+  beds: 72,
+  goal: 70,
+  prior: null,
+  split_with: ['Session 3 North'],
+  parts: [{ label: '', enrolled: 50, waitlisted: 0, beds: 72, prior: null }],
+})
+
+describe('a split', () => {
+  it('compares its parts together, on the row that carries last year', () => {
+    const [north, south] = scopeRows([NORTH, SOUTH], false)
+    expect([north?.compared, north?.prior, north?.splitWith]).toEqual([
+      106,
+      100,
+      ['Session 3 South'],
+    ])
+    expect([south?.prior, south?.splitWith]).toEqual([null, ['Session 3 North']])
+  })
+
+  it("the total's change is this year's compared campers minus last year's, every part in it", () => {
+    const total = fillTotal(scopeRows([S2, NORTH, SOUTH, NEW_SESSION], false))
+    expect(total.matchedEnrolled).toBe(277 + 106) // only Session 5 has no link
+    expect(total.prior).toBe(268 + 100)
+    expect(total.enrolled).toBe(277 + 60 + 50 + 20) // the season's camper-sessions do not move
+  })
+
+  it('says how many campers compare only where that is not the Enrolled figure and a split is why', () => {
+    expect(fillTotal(scopeRows([S2, NORTH, SOUTH], false)).comparedNote).toBe(277 + 106)
+    // Nobody in both parts: Enrolled is the compared figure
+    const apart = { ...NORTH, compared_enrolled: 110 }
+    expect(fillTotal(scopeRows([S2, apart, SOUTH], false)).comparedNote).toBeNull()
+    // No split: a new session alone never adds a line
+    expect(fillTotal(scopeRows([S2, NEW_SESSION], false)).comparedNote).toBeNull()
+  })
+
+  it('one part alone in a one-session scope stays a session, as its cabin groups have no comparison', () => {
+    const north = { ...NORTH, parts: S2.parts }
+    expect(scopeRows([north], true).map((r) => r.name)).toEqual(['Session 3 North'])
+  })
+
+  it('the note explains a split only when one shows', () => {
+    const base = {
+      basis: 'same_point' as const,
+      dayOffset: 90,
+      priorYear: 2026,
+      throughNextDay: false,
+      dash: false,
+      fill: 'plan' as const,
+      recent: false,
+      recentWaitlist: false,
+    }
+    const same = (split: boolean) => todayNotes({ ...base, split }).find((n) => n.key === 'same')
+    expect(same(true)?.text).toContain(
+      'When several 2027 sessions continue one 2026 session, they compare with it together, each camper counted once.'
+    )
+    expect(same(false)?.text).not.toMatch(/continue one/)
+  })
+})
