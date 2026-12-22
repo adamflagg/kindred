@@ -105,7 +105,7 @@ export const LINE_WORDS: Readonly<Record<TodayWordKey, string>> = {
   grants: 'Grants needing attention',
   late_outside_grant: 'A grant that arrived after the award posted',
   lower_award: 'Over the cost: lower the award',
-  refund_grant: 'Cancelled: refund the grant by Oct 30',
+  refund_grant: 'Cancelled: refund by Oct 30',
   late_match: 'Late match needs an offer',
   ohc_both: 'An outside grant and the match on one camper',
   pending_approval: 'Pending approval',

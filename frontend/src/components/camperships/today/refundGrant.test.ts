@@ -22,7 +22,7 @@ describe("today's refund-the-grant line", () => {
   })
 
   it('is worded with its deadline, and opens Requests', () => {
-    expect(LINE_WORDS.refund_grant).toBe('Cancelled: refund the grant by Oct 30')
+    expect(LINE_WORDS.refund_grant).toBe('Cancelled: refund by Oct 30')
     expect(openHref('refund_grant', VIEW)).toBe('/aid/requests?year=2027')
   })
 
