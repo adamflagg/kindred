@@ -333,7 +333,11 @@ describe('Forecast by session', () => {
     })
     const table = await sessionTable()
     expect(table).toHaveTextContent('44 together with Session 3 South')
-    expect(within(table).getAllByText('counted with Session 3 North')).toHaveLength(2)
+    // Both years' figures are on that row, so the words are said once, across the prior columns
+    expect(within(table).getByText('counted with Session 3 North').closest('td')).toHaveAttribute(
+      'colspan',
+      '3'
+    )
     expect(table).toHaveTextContent('Second place, same camper')
     expect(screen.getByTestId('forecast-session-notes')).toHaveTextContent(
       'Second place, same camper: a camper who held two linked sessions counts once on their row and twice in At Camp.'

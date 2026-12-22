@@ -165,19 +165,18 @@ const YEAR_GRID = {
   tdNum: 'px-3 py-2 text-right text-sm tabular-nums',
 } as const
 
-/** Forecast: collapsed borders in a framed scroll box, a bold total row. */
+/** Forecast: collapsed borders in a framed scroll box, a bold total row. Its 14 columns fit a 1280 screen with dollars in. */
 const FORECAST = {
   wrap: SCROLL_FRAME,
   table: 'w-full border-collapse',
   headRow: 'bg-muted/50',
-  th: 'px-3 py-2 text-right text-xs font-semibold',
-  thSort: 'px-3 py-2 text-xs font-semibold',
+  th: 'px-2 py-2 text-right text-xs font-semibold',
+  thSort: 'px-2 py-2 text-xs font-semibold',
   row: 'border-border border-b last:border-b-0',
   totalRow: 'font-bold bg-muted/30',
-  td: 'px-3 py-2 text-sm whitespace-nowrap',
-  tdNum: 'px-3 py-2 text-right text-sm',
-  tdStrong: 'px-3 py-2 text-right text-sm font-medium',
-  tdNowrap: 'px-3 py-2 text-right text-sm whitespace-nowrap',
+  td: 'px-2 py-2 text-sm whitespace-nowrap',
+  tdNum: 'px-2 py-2 text-right text-sm whitespace-nowrap',
+  tdStrong: 'px-2 py-2 text-right text-sm font-medium whitespace-nowrap',
 } as const
 
 const HEATMAP_TABLE = 'w-full border-separate border-spacing-0 text-xs'

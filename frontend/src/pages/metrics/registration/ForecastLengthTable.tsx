@@ -43,7 +43,7 @@ import { PRIOR_FIELDS } from './forecastRows'
 const LOOK = TABLE_LOOK.forecast
 const MUTED = 'text-muted-foreground'
 /** A row is as tall as its list of sessions; its figures stay on the first line. */
-const TOP = 'align-top whitespace-nowrap'
+const TOP = 'align-top'
 
 type LengthField =
   | 'length'
@@ -180,7 +180,7 @@ function Counted({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) 
 function LengthRow({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) {
   const total = row.length === null
   const num = `${LOOK.tdNum} ${TOP}`
-  const strong = `${LOOK.tdStrong} ${TOP}`
+  const strong = `${total ? LOOK.tdNum : LOOK.tdStrong} ${TOP}`
   const ran = total || row.sessions.length > 0
   const change = row.participants_vs_prior_year
   const oneSided = !total && (row.prior_year_count == null) !== !ran
@@ -189,7 +189,7 @@ function LengthRow({ row, read }: { row: ForecastLengthRow; read: ForecastRead }
       <td className={`${LOOK.td} align-top ${total ? '' : 'font-medium'}`}>
         {lengthWords(row.length)}
       </td>
-      <td className="px-3 py-2 align-top text-xs leading-5">
+      <td className="px-2 py-2 align-top text-xs leading-5">
         {!total && <Counted row={row} read={read} />}
       </td>
       <td className={strong}>{ran ? formatCount(row.enrolled) : NO_FIGURE}</td>

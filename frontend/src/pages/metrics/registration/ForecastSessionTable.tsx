@@ -82,8 +82,8 @@ function Genders({
   )
 }
 
-/** Where a split's row says its comparison is, in Today's words: the figure cells never wrap, these do. */
-const SPLIT_WORDS = 'text-muted-foreground block text-xs font-normal whitespace-normal'
+/** What a split's row says of its comparison, in Today's words. */
+const SPLIT_WORDS = 'text-muted-foreground text-xs font-normal'
 
 function PriorCells({
   row,
@@ -122,9 +122,19 @@ function PriorCells({
     <span className={SPLIT_WORDS}>counted with {names?.join(', ')}</span>
   )
   const change = row.participants_vs_prior_year
+  const at = row.prior_year_count === null ? row.split_with?.join(', ') : undefined
+  const olderAt =
+    row.two_year_prior_count === null ? row.two_year_split_with?.join(', ') : undefined
+  if (at !== undefined && at === olderAt) {
+    return (
+      <td colSpan={3} className={LOOK.tdNum}>
+        {elsewhere(row.split_with)}
+      </td>
+    )
+  }
   return (
     <>
-      {row.prior_year_count === null && row.split_with ? (
+      {at !== undefined ? (
         <td colSpan={2} className={LOOK.tdNum}>
           {elsewhere(row.split_with)}
         </td>
@@ -133,16 +143,11 @@ function PriorCells({
           <td className={LOOK.tdNum}>{figure(row.prior_year_count, row.prior_parts, 1)}</td>
           <td className={`${LOOK.tdNum} ${ink(deltaColor(change))}`}>
             {read.deltaPending && change !== null ? <PendingChange /> : fmtSigned(change)}
-            {row.split_with && row.compared_enrolled != null && (
-              <span className={SPLIT_WORDS}>
-                {formatCount(row.compared_enrolled)} together with {row.split_with.join(' and ')}
-              </span>
-            )}
           </td>
         </>
       )}
       <td className={LOOK.tdNum}>
-        {row.two_year_prior_count === null && row.two_year_split_with
+        {olderAt !== undefined
           ? elsewhere(row.two_year_split_with)
           : figure(row.two_year_prior_count, row.two_year_parts, 2)}
       </td>
@@ -166,16 +171,22 @@ export function SessionRow({
   const muted = kind === 'cabin'
   // A cabin's figures are already in its session's row, so none of them carries a color of its own
   const ink = (color: string) => (muted ? '' : color)
-  const strong = muted ? LOOK.tdNum : LOOK.tdStrong
+  // The total row is bold throughout
+  const strong = kind === 'session' ? LOOK.tdStrong : LOOK.tdNum
   const look = kind === 'total' ? LOOK.totalRow : LOOK.row
   return (
     <tr className={muted ? `${look} ${MUTED}` : look}>
       <td className={muted ? `${LOOK.td} ${MUTED}` : LOOK.td}>
         {muted ? <span className="pl-2 text-xs">{name}</span> : name}
+        {row.split_with && row.compared_enrolled != null && read.showPrior && (
+          <span className={`${SPLIT_WORDS} block`}>
+            {formatCount(row.compared_enrolled)} together with {row.split_with.join(' and ')}
+          </span>
+        )}
       </td>
       <td className={LOOK.tdNum}>{fmt(row.participant_goal)}</td>
       <td className={strong}>{formatCount(row.enrolled)}</td>
-      <td className={LOOK.tdNowrap}>
+      <td className={LOOK.tdNum}>
         <Genders boys={row.enrolled_boys} girls={row.enrolled_girls} muted={muted} />
       </td>
       <td className={LOOK.tdNum}>{fmt(row.waitlisted)}</td>
