@@ -130,6 +130,20 @@ async def test_the_partners_line_on_a_session_the_camper_left_shows_on_the_reque
     (todo,) = _refund(row)
     assert todo.amount == 1500.0
     assert "is cancelled or withdrawn from Starter Camp 1 in CampMinder" in todo.message
+    # They may still attend with the partner paying, so the note says what to do then too.
+    assert todo.message.endswith(
+        "this clears after the next sync. If Full-cost program still pays for Session 2, move the line to that "
+        "session instead."
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_request_the_family_withdrew_is_not_a_move_to_its_session() -> None:
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA, status="withdrawn")
+    left = _partner_line("1500", cancelled=True, session_cm_id=STARTER, requests=())
+    (todo,) = _refund(await _row(store, [left]))
+    assert todo.message.endswith("this clears after the next sync.")
 
 
 @pytest.mark.asyncio
@@ -219,6 +233,22 @@ async def test_a_refund_posted_with_no_session_offsets_what_the_camper_owes_whic
     owed = _partner_line("900", cancelled=True, session_cm_id=STARTER, requests=())
     refund = _partner_line("-900", cancelled=cancelled, session_cm_id=0, transaction_cm_id=9002, requests=())
     assert await _owed(_two(), [owed, refund]) == {}
+
+
+@pytest.mark.asyncio
+async def test_a_refund_posted_on_the_session_the_camper_moved_to_offsets_it_too() -> None:
+    owed = _partner_line("1500", cancelled=True, session_cm_id=STARTER, requests=())
+    refund = _partner_line("-1500", transaction_cm_id=9002, requests=())
+    assert await _owed(_emma(), [owed, refund]) == {}
+
+
+@pytest.mark.asyncio
+async def test_a_session_paid_in_two_lines_is_named_once() -> None:
+    here = _partner_line("1500", cancelled=True)
+    no_session = _partner_line("500", cancelled=True, session_cm_id=0, transaction_cm_id=9002, requests=())
+    (todo,) = _refund(await _row(_emma(), [here, no_session]))
+    assert todo.amount == 2000.0
+    assert "withdrawn from Session 2 in CampMinder" in todo.message
 
 
 @pytest.mark.asyncio

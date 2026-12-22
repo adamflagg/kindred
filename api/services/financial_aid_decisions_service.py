@@ -1260,12 +1260,13 @@ _REFUND_STATUSES: Final = _LIVE | {STATUS_WITHDRAWN}
 
 @dataclass(frozen=True)
 class RefundDue:
-    """What the camp owes a full-cost partner back on one request: the partner's award type label, the amount and the
-    sessions it paid for."""
+    """What the camp owes a full-cost partner back on one request: the partner's award type label, the amount, the
+    sessions it paid for, and the session the request moved to when it is on none of those ("" otherwise)."""
 
     label: str
     amount: Decimal
     sessions: tuple[str, ...]
+    moved_to: str = ""
 
 
 def refund_by(year: int) -> date:
@@ -1326,8 +1327,8 @@ def refunds_due(
                 lost.add((line.person_cm_id, line.session_cm_id))
     out: dict[str, RefundDue] = {}
     for (person, fund), by_session in sorted(held.items()):
-        # Lines with no session on a camper still in one are not owed back, but what they net below zero is a refund.
-        owed = {sid: amount for sid, amount in by_session.items() if (person, sid) in lost or (sid == 0 and amount < 0)}
+        # Lines that are not cancelled are not owed back, but what they net below zero is a refund of ones that are.
+        owed = {sid: amount for sid, amount in by_session.items() if (person, sid) in lost or amount < 0}
         credit = -sum((amount for amount in owed.values() if amount < 0), ZERO)
         for sid, amount in owed.items():
             if amount <= 0:
@@ -1340,23 +1341,30 @@ def refunds_due(
             on = next((r for r in mine if r.session_cm_id == sid), mine[0])
             paid = sessions.get(sid or on.session_cm_id)
             name = paid.name if paid is not None else f"Session {sid}"
+            here = sessions[on.session_cm_id].name
+            moved = sid not in (0, on.session_cm_id) and on.status in _LIVE and on.id not in cancelled
+            moved_to = here if moved else ""
             due = out.get(on.id)
             if due is None:
-                out[on.id] = RefundDue(funds[fund], amount - taken, (name,))
+                out[on.id] = RefundDue(funds[fund], amount - taken, (name,), moved_to)
             elif due.label == funds[fund]:  # a second partner's refund on one request waits for the first to clear
-                out[on.id] = replace(due, amount=due.amount + amount - taken, sessions=(*due.sessions, name))
+                names = due.sessions if name in due.sessions else (*due.sessions, name)
+                left_all = moved_to if here not in names else ""
+                out[on.id] = RefundDue(due.label, due.amount + amount - taken, names, left_all)
     return out
 
 
 def refund_grant_todo(due: RefundDue, year: int, camper_name: str) -> TodoOut:
     """The registrar's "refund the partner by Oct 30" to-do for a refund due (refunds_due)."""
     amount, by = dollars(due.amount), refund_by(year)
+    moved = f" If {due.label} still pays for {due.moved_to}, move the line to that session instead."
     return TodoOut(
         code=TODO_REFUND_GRANT,
         message=(
             f"Refund {due.label} by {by:%b} {by.day}, {year}: {camper_name or 'the camper'} is cancelled or withdrawn "
             f"from {' and '.join(due.sessions)} in CampMinder, and {due.label} paid {amount} for it. Once it is "
             "refunded, reverse that line in CampMinder; this clears after the next sync."
+            f"{moved if due.moved_to else ''}"
         ),
         amount=money(due.amount),
     )
