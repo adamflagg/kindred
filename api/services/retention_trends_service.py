@@ -87,8 +87,8 @@ class RetentionTrendsService:
             num_years: Number of year-to-year transitions to include (default: 3).
             session_types: Optional list of session types to filter.
             session_cm_id: Optional specific session ID to filter.
-            duration: Optional duration category (e.g., "1-week", "2-week") to filter
-                sessions by length.
+            duration: Optional duration category (e.g., "1-week", "2-week"). A year is narrowed by it
+                when it is the base of a transition, not when it is the year returned to.
             include_teen_pipeline: When True, credit the grade-10 -> teen-program
                 bridge (so grade-10 campers are kept in the base pool).  Only
                 meaningful when the selected scope includes teen sessions; in a
@@ -136,6 +136,8 @@ class RetentionTrendsService:
                 if pick is not None or not duration
                 else resolve_scope_ids(sessions, session_types, None, None, year=year)
             )
+            # cohort_ids: who a year COUNTS as (base, enrollment). returned_to_ids: where a base camper may
+            # have RETURNED to (the transition's compare year and the same-point read).
             year_data["returned_to_ids"] = returned_to_ids
 
             year_data["returned_to_person_ids"] = self._person_ids(

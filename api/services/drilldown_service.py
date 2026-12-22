@@ -560,7 +560,8 @@ class DrilldownService:
         compare pool with that session too, so the returned set carries the same gate.
         ``session_cm_id`` expands to include the session's AG children. A session LENGTH
         narrows the base season only (owner, 2026-12-22): ``duration`` narrows the returned
-        set only together with a picked session, as the card still does.
+        set only together with a picked session (the generic breakdown path; the retention card and
+        by-session handlers pass no session).
         """
         compare_sessions = await self.repo.fetch_sessions(compare_year, None)
         cohort_ids = resolve_cohort_session_ids(compare_sessions, session_types)
