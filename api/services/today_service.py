@@ -51,6 +51,7 @@ from api.services.camp_calendar import CAMP_TZ, SEASON_WEEKS, get_camp_today
 from api.services.extractors import is_new_camper
 from api.services.reconstruction import (
     attendees_at_cutoff,
+    get_enrollment_date,
     parse_date_only,
     people_once,
     reconstruct_daily_multi,
@@ -352,16 +353,36 @@ def campers_once_per_row(attendees: Iterable[Any], row_of: Mapping[int, int]) ->
     return rest + people_once(linked, dict(row_of))
 
 
+def _camper_on_row(att: Any, row_of: Mapping[int, int]) -> tuple[Any, int | None]:
+    """(camper, the split's or merge's row their record sits on); None for a record on any other session."""
+    sid = _as_int(getattr(get_session_from_expand(att), "cm_id", None))
+    return getattr(att, "person_id", None), None if sid is None else row_of.get(sid)
+
+
+def placed_that_day(once: Iterable[Any], each_session: Iterable[Any], row_of: Mapping[int, int]) -> list[Any]:
+    """``once`` with each linked row's camper in a session they held that day (``each_session``), so a later move to
+    another half does not put them in another cabin group. Someone between two sessions that day stays as they are."""
+    held: dict[tuple[Any, int | None], list[Any]] = {}
+    for att in each_session:
+        held.setdefault(_camper_on_row(att, row_of), []).append(att)
+
+    def place(att: Any) -> Any:
+        key = _camper_on_row(att, row_of)
+        records = held.get(key, []) if key[1] is not None else []
+        now = get_session_from_expand(att)
+        if not records or any(get_session_from_expand(r).cm_id == now.cm_id for r in records):
+            return att
+        return min(records, key=lambda r: get_enrollment_date(r) or "")
+
+    return [place(att) for att in once]
+
+
 def counted_by_itself(each_session: Sequence[Any], once: Sequence[Any], row_of: Mapping[int, int]) -> list[Any]:
     """The records each last-year session counts by itself, for a row's breakdown: ``each_session``, plus anyone
     ``once`` counts on a row though they were in none of its sessions that day (moving from one to another)."""
-
-    def key(att: Any) -> tuple[Any, int | None]:
-        sid = _as_int(getattr(get_session_from_expand(att), "cm_id", None))
-        return getattr(att, "person_id", None), None if sid is None else row_of.get(sid)
-
-    held = {key(att) for att in each_session}
-    return [*each_session, *(att for att in once if key(att)[1] is not None and key(att) not in held)]
+    held = {_camper_on_row(att, row_of) for att in each_session}
+    new = [att for att in once if (key := _camper_on_row(att, row_of))[1] is not None and key not in held]
+    return [*each_session, *new]
 
 
 def build_pace_prior(attendees: Iterable[Any], anchor: date, session_ids: set[int]) -> list[TodayPacePoint]:
@@ -909,6 +930,7 @@ class TodayService:
         }
         dated = campers_once_per_row(dated, prior_row_of)
         prior_enrolled, _left = attendees_at_cutoff(dated, cutoff)
+        prior_enrolled = placed_that_day(prior_enrolled, each_session, prior_row_of)
 
         rows = build_session_fill_rows(
             availability=availability,

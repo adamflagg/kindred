@@ -1,5 +1,6 @@
 import type { SessionBreakdown } from '../../types/metrics'
 import { formatCount } from '../../utils/numberFormat'
+import { sameSessionIn } from '../../utils/sessionLineage'
 import { pairSessions, type PairingSeasons } from '../../utils/sessionPairing'
 import { rollUpTliSessions } from '../../utils/tliRollup'
 
@@ -32,6 +33,37 @@ export interface PickedCampers {
   prior: number
 }
 
+/** The first of `rows` by CampMinder id, as an index. */
+function lowestId(rows: readonly SessionBreakdown[], ids: readonly number[]): number {
+  const id = Math.min(...ids)
+  return rows.findIndex((r) => r.session_cm_id === id)
+}
+
+/**
+ * A picked split's parts with last year's sessions, by Today's rules (`match_prior_sessions`,
+ * `pair_split_sessions`): a last-year session goes to the part that kept its id, else to the lowest id. When every
+ * part then has one they compare one by one (`lead` null). Otherwise all of them sit on the `lead` row: the part that
+ * keeps its id from the season before or into the next, else the lowest id.
+ */
+function pairSplit(
+  parts: readonly SessionBreakdown[],
+  prior: readonly SessionBreakdown[],
+  { lineages, year }: PairingSeasons
+): { pairs: SessionBreakdown[][]; lead: number | null } {
+  const ids = parts.map((r) => r.session_cm_id)
+  const pairs: SessionBreakdown[][] = parts.map(() => [])
+  for (const p of prior) {
+    const kept = ids.indexOf(p.session_cm_id)
+    pairs[kept === -1 ? lowestId(parts, ids) : kept]?.push(p)
+  }
+  if (prior.length === 0 || pairs.every((m) => m.length > 0)) return { pairs, lead: null }
+  const carried = ids.filter((id) =>
+    [year - 1, year + 1].some((season) => sameSessionIn(lineages, year, id, season).includes(id))
+  )
+  const lead = lowestId(parts, carried.length > 0 ? carried : ids)
+  return { pairs: parts.map((_, i) => (i === lead ? [...prior] : [])), lead }
+}
+
 /**
  * Session Details rows. Current sessions keep their order, paired with the prior year by
  * `pairSessions` (the session lineage; epic #3207 D-SESSION-MATCH). In compare mode, each prior
@@ -50,7 +82,7 @@ export interface PickedCampers {
  * above whatever its routes' lineages say. With Compare off the rows stay as CampMinder has them.
  *
  * With one session picked (`picked`) that is several sessions in either year (a split or a merge), the rows are
- * all one program: they compare together, each camper once, on the first paired row, as the cards and Today do.
+ * all one program: they compare together, each camper once, on one row, as the cards and Today do (`pairSplit`).
  */
 export function buildSessionDetailRows(
   currentRows: readonly SessionBreakdown[],
@@ -62,9 +94,12 @@ export function buildSessionDetailRows(
   const comparing = isComparing && priorRows != null && seasons != null
   const current = comparing ? rollUpTliSessions(currentRows) : currentRows
   const prior = comparing ? rollUpTliSessions(priorRows) : []
-  const { pairs: matchedPrior, retired } = comparing
+  const { pairs, retired } = comparing
     ? pairSessions(current, prior, seasons)
     : { pairs: current.map((): SessionBreakdown[] => []), retired: [] }
+  const split =
+    comparing && picked && current.length > 1 ? pairSplit(current, pairs.flat(), seasons) : null
+  const matchedPrior = split?.pairs ?? pairs
 
   const rows: SessionDetailRow[] = current.map((session, i) => {
     const matches = matchedPrior[i] ?? []
@@ -86,13 +121,10 @@ export function buildSessionDetailRows(
   })
 
   if (!comparing) return rows
-  const lead = rows.find((r) => r.priorEnrolled != null)
-  // Parts that each have a match of their own (both ids kept from last season) compare one by one, as on Today
-  const together =
-    rows.length > 1
-      ? rows.some((r) => r.priorEnrolled == null)
-      : currentRows.length > 1 || priorRows.length > 1
-  if (picked && lead && together) {
+  // One row alone compares together too when it is a merge, or TLI's routes rolled into one line
+  const merged = rows.length === 1 && (currentRows.length > 1 || priorRows.length > 1)
+  const lead = split ? rows[split.lead ?? -1] : merged ? rows[0] : undefined
+  if (picked && lead?.priorEnrolled != null) {
     const others = rows.filter((r) => r !== lead)
     lead.priorEnrolled = picked.prior
     lead.delta = picked.enrolled - picked.prior

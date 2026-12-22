@@ -1565,6 +1565,35 @@ class TestMergedSession:
         assert [(p.name, p.prior) for p in row.prior_parts] == [("Session 6 East", 0), ("Session 6 West", 1)]
 
     @pytest.mark.asyncio
+    async def test_a_later_move_to_another_cabin_group_counts_where_the_camper_was_that_day(self) -> None:
+        """A girl in West on the day, in East's AG cabin since: Girls holds her on the day, AG does not."""
+        prior, current = (
+            {
+                **sessions,
+                cm_id: create_mock_session(
+                    cm_id, "AG", session_type="ag", year=year, parent_id=parent, start_date=start, end_date=end
+                ),
+            }
+            for sessions, cm_id, year, parent, start, end in (
+                (MERGE_2026, 9200056, 2026, 9200051, "2026-07-12", "2026-07-18"),
+                (MERGE_2027, 9200057, 2027, 9200053, "2027-07-11", "2027-07-31"),
+            )
+        )
+        moved = _held(2026, prior, (1000009, 9200052), (1000009, 9200056))
+        moved[0].status, moved[0].status_id, moved[0].enrollment_date = "cancelled", 32, "2026-03-01 18:00:00.000Z"
+        moved[1].effective_date, moved[1].enrollment_date = "2026-03-01", "2026-03-01 18:00:00.000Z"
+        back = ((1000001, 9200053), (1000002, 9200057))  # someone in this year's AG cabin, so its row shows
+        result = await _merge(
+            prior=prior, current=current, pick=9200053, held_prior=(), held_current=back, also_prior=moved
+        )
+        (row,) = result.rows
+        assert {p.label: p.prior for p in row.parts} == {"Girls": 1, "Boys": 0, "AG": 0}
+        assert (row.prior, _pace_now(result), result.headline_prior) == (1, 1, 1)
+        for figure in (row, *row.parts):
+            assert sum(p.prior for p in figure.prior_parts) == figure.prior
+            assert "in more than one" not in [p.name for p in figure.prior_parts]
+
+    @pytest.mark.asyncio
     async def test_the_breakdown_says_who_was_in_both(self) -> None:
         """Each half keeps its own count, and the line that takes the repeats off makes them add up."""
         held = (*MERGE_BOTH, (1000004, 9200052))

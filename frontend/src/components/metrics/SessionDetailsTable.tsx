@@ -75,7 +75,7 @@ export function SessionDetailsTable({
   const rows = sort.apply(naturalRows, (row, field) => {
     switch (field) {
       case 'name':
-        return sessionName(row.sessionName, undefined, 'chart')
+        return rowName(row.sessionName)
       case 'enrolled':
         return row.enrolled
       case 'capacity':

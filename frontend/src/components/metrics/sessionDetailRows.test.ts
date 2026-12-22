@@ -428,19 +428,30 @@ describe('a picked session that is one of several (a split or a merge)', () => {
   it('compares parts that each kept their own id one by one, as Today does', () => {
     const current = [north, south]
     const prior = current.map((r) => ({ ...r, count: r.count - 3 }))
-    const own = {
-      lineages: lineageMap(
-        [2025, 2026].flatMap((year) =>
-          current.map((r) => ({ year, cm_id: r.session_cm_id, key: `ID:${r.session_cm_id}` }))
-        )
-      ),
-      year: 2026,
-      priorYear: 2025,
-    }
-    const rows = buildSessionDetailRows(current, prior, true, own, { enrolled: 84, prior: 80 })
+    // One lineage in both seasons, so either part's lineage reaches both of last year's
+    const rows = buildSessionDetailRows(current, prior, true, linked(current, prior), {
+      enrolled: 84,
+      prior: 80,
+    })
     expect(rows.map((r) => [r.priorEnrolled, r.delta, r.together])).toEqual([
       [45, 3, null],
       [37, 3, null],
+    ])
+  })
+
+  it('puts the comparison on the part that kept its id, else the lowest id, as Today does', () => {
+    const lead = (current: SessionBreakdown[], prior: SessionBreakdown[]) =>
+      buildSessionDetailRows(current, prior, true, linked(current, prior), {
+        enrolled: 84,
+        prior: 89,
+      }).map((r) => [r.sessionName, r.priorEnrolled, r.delta, r.together])
+    expect(lead([north, south], [{ ...three, session_cm_id: south.session_cm_id }])).toEqual([
+      ['Session 3 North', null, null, 'counted with Session 3 South'],
+      ['Session 3 South', 89, -5, '84 together with Session 3 North'],
+    ])
+    expect(lead([south, north], [three])).toEqual([
+      ['Session 3 South', null, null, 'counted with Session 3 North'],
+      ['Session 3 North', 89, -5, '84 together with Session 3 South'],
     ])
   })
 
