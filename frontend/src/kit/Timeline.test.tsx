@@ -211,4 +211,38 @@ describe('SeasonTimeline', () => {
     const open = screen.getByRole('button', { name: /Session A/ })
     expect(open.className).not.toContain('opacity-75')
   })
+
+  it('wraps its small line between the parts, never inside one', () => {
+    render(<SeasonTimeline rows={rows} currentId="a" onOpen={vi.fn()} />)
+    expect(screen.getByText('Jun 1,')).toHaveClass('inline-block')
+    expect(screen.getByText('3 weeks')).toHaveClass('inline-block')
+    expect(screen.getByRole('button')).toHaveTextContent('Session A Jun 1, 3 weeks')
+  })
+
+  it('looks current only in the season the page names, and in none by default', () => {
+    const year = () => screen.getByText('2025').className
+    const { rerender } = render(<SeasonTimeline rows={rows} currentId="b" onOpen={vi.fn()} />)
+    const past = year()
+    expect(past).toContain('opacity-75')
+    rerender(<SeasonTimeline rows={rows} currentId="b" currentSeason={2026} onOpen={vi.fn()} />)
+    expect(year()).toBe(past)
+    rerender(<SeasonTimeline rows={rows} currentId="b" currentSeason={2025} onOpen={vi.fn()} />)
+    expect(year()).not.toContain('opacity-75')
+    expect(year()).toContain('text-forest-700')
+  })
+
+  it('gives plain words among its chips the small size', () => {
+    render(<SeasonTimeline rows={rows} currentId="a" onOpen={vi.fn()} />)
+    expect(screen.getByText('chip').parentElement).toHaveClass('text-xs', 'text-muted-foreground')
+  })
+
+  it('draws a season with nothing as one even dashed ring, and never lets the rail show through a dot', () => {
+    const { container } = render(
+      <SeasonTimeline rows={rows} currentId="b" currentSeason={2026} onOpen={vi.fn()} />
+    )
+    // A dashed CSS border at 12px leaves four uneven scraps.
+    const ring = screen.getByTestId('gap-dot')
+    expect(ring.querySelector('circle')).toHaveAttribute('stroke-dasharray')
+    expect(container.querySelector('.bg-forest-600.rounded-full')).not.toHaveClass('opacity-75')
+  })
 })

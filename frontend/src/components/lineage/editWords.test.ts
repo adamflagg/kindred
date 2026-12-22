@@ -395,3 +395,41 @@ describe('editWords: what an unlink loses', () => {
     expect(w.confirm).toBe('none')
   })
 })
+
+describe('editWords: the words on the confirm itself', () => {
+  const me = { year: 2027, cm_id: 9100002 }
+  const linked = session(2027, 9100002, { name: 'Session B', prev: ['2026:9100001'] })
+  const verb = (request: LineagePlanRequest, s = b) => editWords(request, plan(), [a, s]).verb
+
+  it('names what its button does, as the button that asked did', () => {
+    expect(verb(link())).toBe('Link')
+    expect(verb({ action: 'new', ...me })).toBe('New this year')
+    expect(verb({ action: 'new', ...me }, linked)).toBe('Not the same session')
+    expect(verb({ action: 'unlink', ...me }, linked)).toBe('Unlink')
+    expect(verb({ action: 'undo_new', ...me })).toBe('Undo “new this year”')
+    expect(verb({ action: 'keep', ...me }, linked)).toBe('Keep the link')
+    expect(verb({ action: 'mark_placeholder', ...me })).toBe('Mark placeholder')
+    expect(verb({ action: 'mark_duplicate', ...me })).toBe('Mark duplicate')
+    expect(verb({ action: 'clear_marker', ...me })).toBe('Clear marker')
+    expect(verb({ action: 'set_season', lineage_season: 2026, ...me })).toBe('Count it toward 2026')
+    expect(verb({ action: 'set_season', lineage_season: null, ...me })).toBe('Count it toward 2027')
+  })
+
+  it('says "Undo “not the same”" for a session that was said not to be the same', () => {
+    const apart = session(2027, 9100002, { prev: [], state: 'new', not_same: 'Session A' })
+    expect(verb({ action: 'undo_new', ...me }, apart)).toBe('Undo “not the same”')
+  })
+
+  it('asks about every pair it changes, the newest one too', () => {
+    expect(editWords(link(), plan({ pairs: [[2024, 2025]] }), all).title).toBe(
+      'Change how 2024 and 2025 link?'
+    )
+    const pairs: Array<[number, number]> = [
+      [2024, 2025],
+      [2026, 2027],
+    ]
+    expect(editWords(link(), plan({ pairs }), all).title).toBe(
+      'Change links across 2024–2025 and 2026–2027?'
+    )
+  })
+})

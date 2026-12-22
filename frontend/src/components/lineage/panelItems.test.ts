@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { first, session, unlinked, TABS } from '../../test/explorerSession'
-import { dueCount, panelItems, panelStartsOpen, railInitials } from './panelItems'
+import { dueCount, panelItems, panelLede, panelStartsOpen, railInitials } from './panelItems'
 
 const prior = session(2026, 9100001, { name: 'Lakeside Week', prev: [], order: 0 })
 const sum = unlinked(2027, 9100002, { name: 'Lakeside Week', order: 0 })
@@ -172,5 +172,45 @@ describe('railInitials', () => {
   })
   it('never fails on an odd name', () => {
     expect(railInitials('')).toBe('?')
+  })
+})
+
+describe('panelLede', () => {
+  const lede = (over: typeof all) => panelLede(panelItems(over, 2027, 'summer', TABS).due, 2027)
+
+  it('says what to do with a session that has no link', () => {
+    expect(lede([prior, sum])).toBe(
+      'No link to 2026 yet. Drag one left onto the 2026 card it continues, or use its buttons.'
+    )
+  })
+
+  it('adds the to-check ones, and says only those when there is nothing else', () => {
+    expect(lede([prior, sum, checkWas, check])).toBe(
+      'No link to 2026 yet. Drag one left onto the 2026 card it continues, or use its buttons. The others are linked but need a look: keep the link, or change it.'
+    )
+    expect(lede([checkWas, check])).toBe(
+      'Linked to an earlier season, but something changed and nobody has looked: keep the link, or change it.'
+    )
+  })
+
+  it('says to drag only when something listed can be dragged from the open tab', () => {
+    expect(panelLede(panelItems([prior, sum], 2027, 'teen', TABS).due, 2027)).toBe(
+      'No link to 2026 yet. Use the buttons on each one.'
+    )
+  })
+
+  it('is empty when nothing is due', () => {
+    expect(lede([prior])).toBe('')
+  })
+})
+
+describe('an item to check', () => {
+  const kick = (s: typeof check) => panelItems([checkWas, s], 2027, 'summer', TABS).due[0]?.kick
+  it('says above its name why it is there', () => {
+    expect(kick(check)).toBe('Renamed, still linked')
+    expect(kick({ ...check, check: 'inherited_offset' })).toBe('Linked, to check')
+  })
+  it('has nothing to say above a session with no link', () => {
+    expect(panelItems([prior, sum], 2027, 'summer', TABS).due[0]?.kick).toBe('')
   })
 })

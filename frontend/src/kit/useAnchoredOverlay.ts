@@ -17,7 +17,8 @@ export interface AnchorRect {
   height: number
 }
 
-export type AnchoredPlacement = 'below' | 'beside'
+/** `below-end` is `below` with the right edges in line: a menu under a button at the end of its row. */
+export type AnchoredPlacement = 'below' | 'below-end' | 'beside'
 
 export interface AnchoredPosition {
   top: number
@@ -32,9 +33,12 @@ export function computeAnchoredPosition(
   gap = 8,
   edge = 8
 ): AnchoredPosition {
-  if (placement === 'below') {
+  if (placement === 'below' || placement === 'below-end') {
     let top = anchor.top + anchor.height + gap
-    let left = anchor.left + anchor.width / 2 - size.width / 2
+    let left =
+      placement === 'below'
+        ? anchor.left + anchor.width / 2 - size.width / 2
+        : anchor.left + anchor.width - size.width
     if (top + size.height > viewport.height - edge)
       top = Math.max(edge, anchor.top - size.height - gap)
     if (left + size.width > viewport.width - edge)

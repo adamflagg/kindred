@@ -145,3 +145,104 @@ describe('PairTag', () => {
     expect(dim).toEqual([...(plain ?? []), 'opacity-30'])
   })
 })
+
+describe('PairCard: dragged, dropped on, and its More button', () => {
+  const look = (over: Partial<Parameters<typeof PairCard>[0]>) => {
+    const { container, unmount } = render(<PairCard title="A" {...over} />)
+    const { className } = container.firstElementChild as HTMLElement
+    unmount()
+    return className
+  }
+
+  it('looks as it did when none of it is asked for', () => {
+    expect(look({})).toBe(look({ lifted: false, drop: undefined, drag: undefined }))
+    expect(look({})).not.toMatch(/group\/pair|cursor-grab|outline/)
+  })
+
+  it('draws a card that is lifted, one a drop may land on, and the one it would land on', () => {
+    const looks = [look({}), look({ lifted: true }), look({ drop: 'open' }), look({ drop: 'over' })]
+    expect(new Set(looks).size).toBe(4)
+    expect(looks[1]).toMatch(/opacity/)
+    expect(looks[2]).toMatch(/outline-dashed/)
+    expect(looks[3]).toMatch(/outline-solid/)
+  })
+
+  it('has one shadow and one face, whatever it is', () => {
+    for (const tone of ['plain', 'attention', 'watch', 'quiet'] as const)
+      for (const drop of ['open', 'over'] as const) {
+        const classes = look({ tone, drop }).split(' ')
+        expect(classes.filter((c) => c.startsWith('shadow-'))).toHaveLength(1)
+        expect(classes.filter((c) => c.startsWith('[--glow-face:')).length).toBeLessThanOrEqual(1)
+        expect(classes.filter((c) => c.startsWith('[--glow-edge:')).length).toBeLessThanOrEqual(1)
+      }
+  })
+
+  it('is picked up from anywhere but its own buttons', () => {
+    const onPointerDown = vi.fn()
+    render(
+      <PairCard
+        title="A"
+        onOpen={vi.fn()}
+        drag={{ onPointerDown }}
+        more={{ onClick: vi.fn(), open: false, title: 'More' }}
+        foot={<button type="button">Link</button>}
+      />
+    )
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Link' }))
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'More' }))
+    expect(onPointerDown).not.toHaveBeenCalled()
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'A' }))
+    expect(onPointerDown).toHaveBeenCalledTimes(1)
+  })
+
+  it('hands its More button to the menu it opens, without opening the card', () => {
+    const onOpen = vi.fn()
+    const onClick = vi.fn()
+    render(<PairCard title="A" onOpen={onOpen} more={{ onClick, open: false, title: 'More' }} />)
+    const more = screen.getByRole('button', { name: 'More' })
+    fireEvent.click(more)
+    expect(onClick).toHaveBeenCalledWith(more)
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it("sits its More button on the card's own face, so an amber card shows no white patch", () => {
+    render(
+      <PairCard
+        title="A"
+        tone="attention"
+        more={{ onClick: vi.fn(), open: false, title: 'More' }}
+      />
+    )
+    const more = screen.getByRole('button', { name: 'More' })
+    expect(more).toHaveClass('bg-[var(--glow-face,var(--color-card))]')
+    expect(more).not.toHaveClass('bg-card')
+  })
+
+  it.each(['mouseDown', 'touchStart', 'keyDown'] as const)(
+    'keeps a %s on its own buttons from the drag, and still lets the page hear it',
+    (event) => {
+      const heard = vi.fn()
+      const name = event.toLowerCase()
+      document.addEventListener(name, heard)
+      const listener = vi.fn()
+      const drag = { onMouseDown: listener, onTouchStart: listener, onKeyDown: listener }
+      render(
+        <PairCard
+          title="A"
+          onOpen={vi.fn()}
+          drag={drag}
+          more={{ onClick: vi.fn(), open: false, title: 'More' }}
+          foot={<button type="button">Link</button>}
+        />
+      )
+      fireEvent[event](screen.getByRole('button', { name: 'Link' }))
+      fireEvent[event](screen.getByRole('button', { name: 'More' }))
+      expect(listener).not.toHaveBeenCalled()
+      // A menu open elsewhere closes on a press outside it, so the press must reach the document.
+      expect(heard).toHaveBeenCalledTimes(2)
+      fireEvent[event](screen.getByRole('button', { name: 'A' }))
+      expect(listener).toHaveBeenCalledTimes(1)
+      document.removeEventListener(name, heard)
+    }
+  )
+})

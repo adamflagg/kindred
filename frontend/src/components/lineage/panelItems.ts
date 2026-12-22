@@ -19,6 +19,8 @@ export interface PanelItem {
   /** From an earlier season than the page: greyed, never counted. */
   old: boolean
   suggestion: Match | null
+  /** Above a to-check item's name: why it is on the list. Empty for one with no link. */
+  kick: string
   /** The suggestion in words ("Likely X (2026), same name"), or why there is none. */
   sentence: string
   /** "At Camp, 2027, 3 nights" */
@@ -64,6 +66,7 @@ function itemOf(
     kind: check ? 'check' : 'to_link',
     old,
     suggestion,
+    kick: !check ? '' : s.check === 'renamed' ? 'Renamed, still linked' : 'Linked, to check',
     sentence,
     meta: `${tabLabel(tabs, s.tab)}, ${s.season}${s.nights === null ? '' : `, ${nightsText(s.nights)}`}`,
     actions: actionsFor(s, all),
@@ -94,6 +97,26 @@ export function panelItems(
       .sort((a, b) => b.season - a.season || byOrder(a, b))
       .map(make),
   }
+}
+
+/** The sentence under the panel's head: what to do with what it lists. Empty when nothing is due. */
+export function panelLede(due: readonly PanelItem[], right: number): string {
+  const link = due.some((i) => i.kind === 'to_link')
+  const check = due.some((i) => i.kind === 'check')
+  if (!link && check) {
+    return 'Linked to an earlier season, but something changed and nobody has looked: keep the link, or change it.'
+  }
+  return [
+    link &&
+      `No link to ${right - 1} yet. ${
+        due.some((i) => i.draggable)
+          ? `Drag one left onto the ${right - 1} card it continues, or use its buttons.`
+          : 'Use the buttons on each one.'
+      }`,
+    check && 'The others are linked but need a look: keep the link, or change it.',
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 /** The count in the panel head and on the strip: to link and to check, of one season, or of one tab of it. */

@@ -18,6 +18,10 @@ export interface EditWords {
   /** What will change, in one sentence, for the confirm. */
   change: string
   toast: string
+  /** The confirm's question, for the strong one. */
+  title: string
+  /** What the confirm's button does, in the words of the button that asked. */
+  verb: string
   /** What else moves: the planner's own words first, then plain moves, then prices. */
   also: string[]
   /** "2024–2025 is an older pair, ..." when an older pair is touched, else null. */
@@ -149,6 +153,37 @@ function sentences(request: EditRequest, s: Session | undefined, all: readonly S
   }
 }
 
+function verbOf(request: EditRequest, s: Session | undefined): string {
+  switch (request.action) {
+    case 'link':
+      return 'Link'
+    case 'new':
+      return s?.state === 'linked' ? 'Not the same session' : 'New this year'
+    case 'unlink':
+      return 'Unlink'
+    case 'undo_new':
+      return s?.not_same ? 'Undo “not the same”' : 'Undo “new this year”'
+    case 'keep':
+      return 'Keep the link'
+    case 'mark_placeholder':
+      return 'Mark placeholder'
+    case 'mark_duplicate':
+      return 'Mark duplicate'
+    case 'clear_marker':
+      return 'Clear marker'
+    case 'set_season':
+      return `Count it toward ${request.lineage_season ?? request.year}`
+  }
+}
+
+function titleOf(pairs: LineagePlanResponse['pairs']): string {
+  const [only] = pairs
+  if (!only) return 'Change this link?'
+  return pairs.length === 1
+    ? `Change how ${only[0]} and ${only[1]} link?`
+    : `Change links across ${list(pairs.map(pairText))}?`
+}
+
 /** What an unlink or an undo-new deletes along with the row: a season setting, and a note. */
 function lossLines(request: EditRequest, s: Session | undefined): string[] {
   if (!s || (request.action !== 'unlink' && request.action !== 'undo_new')) return []
@@ -170,8 +205,10 @@ export function editWords(
 ): EditWords {
   const s = sessionById(all, `${request.year}:${request.cm_id}`)
   const said = sentences(request, s, all)
+  const asked = { title: titleOf(plan.pairs), verb: verbOf(request, s) }
   if (!plan.rows.length) {
     return {
+      ...asked,
       change: 'Nothing to change: it already is that way.',
       toast: 'Nothing to change: it already is that way.',
       also: [],
@@ -222,6 +259,7 @@ export function editWords(
       ? ` ${plan.also_moves.length} other session${plan.also_moves.length === 1 ? '' : 's'} moved with it.`
       : ''
   return {
+    ...asked,
     change: said.change,
     toast: said.toast + moved,
     also,

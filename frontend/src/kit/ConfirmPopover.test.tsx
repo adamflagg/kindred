@@ -190,3 +190,26 @@ describe('ConfirmPopover', () => {
     )
   })
 })
+
+describe('ConfirmPopover with a list', () => {
+  it('shows every item whole, in order, in a wider card', () => {
+    const items = [
+      'Session C (2027) loses its link.',
+      'Session D (2027) goes on the 2027 price table.',
+    ]
+    render(<ConfirmPopover {...base} message="This also changes:" items={items} />)
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(items)
+    expect(screen.getByRole('dialog').style.width).toBe('300px')
+  })
+
+  it('is the same card without one', () => {
+    render(<ConfirmPopover {...base} items={[]} />)
+    expect(screen.queryByRole('list')).toBeNull()
+    expect(screen.getByRole('dialog').style.width).toBe('220px')
+  })
+
+  it('breaks a long word that has no space in it', () => {
+    render(<ConfirmPopover {...base} items={['A'.repeat(90)]} />)
+    expect(screen.getByRole('list')).toHaveClass('[overflow-wrap:anywhere]')
+  })
+})

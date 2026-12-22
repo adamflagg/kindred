@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 
 import { trapTab } from './focusTrap'
 import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from './modalStack'
+import { KIT_POPEN_META } from './tokens'
 import { useAnchoredOverlay } from './useAnchoredOverlay'
 
 export interface ConfirmPopoverProps {
@@ -11,6 +12,8 @@ export interface ConfirmPopoverProps {
   message: string // also the dialog's aria-label, as today
   confirmLabel: string // the visible confirm word
   tone: 'approve' | 'decline'
+  /** What goes with it, one line each, under the message; the card is then 300px wide. */
+  items?: readonly string[]
   onConfirm: () => void
   onCancel: () => void
 }
@@ -21,6 +24,7 @@ export function ConfirmPopover({
   message,
   confirmLabel,
   tone,
+  items = [],
   onConfirm,
   onCancel,
 }: ConfirmPopoverProps): ReactElement | null {
@@ -96,10 +100,27 @@ export function ConfirmPopover({
       style={{
         top: `${String(position?.top ?? -9999)}px`,
         left: `${String(position?.left ?? -9999)}px`,
-        width: '220px',
+        width: items.length > 0 ? '300px' : '220px',
       }}
     >
-      <p className="text-foreground mb-3 text-sm font-medium">{message}</p>
+      <p
+        className={
+          items.length > 0
+            ? 'text-foreground mb-1 text-sm font-medium'
+            : 'text-foreground mb-3 text-sm font-medium'
+        }
+      >
+        {message}
+      </p>
+      {items.length > 0 && (
+        <ul
+          className={`${KIT_POPEN_META} mb-3 max-h-[50vh] list-disc space-y-1 overflow-y-auto pl-4 [overflow-wrap:anywhere]`}
+        >
+          {items.map((item, i) => (
+            <li key={`${String(i)}:${item}`}>{item}</li>
+          ))}
+        </ul>
+      )}
       <div className="flex items-center justify-end gap-2">
         <button
           type="button"

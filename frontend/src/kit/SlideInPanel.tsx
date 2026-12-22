@@ -39,6 +39,10 @@ export interface SlideInPanelProps {
    * opt in; the weekend panels keep the serif title.
    */
   sansTitle?: boolean
+  /** A small line above the title: what kind of thing this is. */
+  kicker?: ReactNode
+  /** 460px instead of 26rem, for a body with a row of buttons or a timeline. */
+  wide?: boolean
   ariaLabel: string
   /** Parent-driven animated close, as the summer board does. */
   requestClose?: boolean
@@ -62,6 +66,8 @@ export function SlideInPanel({
   subtitle,
   leading,
   sansTitle = false,
+  kicker,
+  wide = false,
   ariaLabel,
   requestClose = false,
   onClose,
@@ -190,7 +196,7 @@ export function SlideInPanel({
         data-testid={testId}
         role="dialog"
         aria-label={ariaLabel}
-        className={`bg-card shadow-lodge-xl border-border fixed top-0 right-0 bottom-0 z-[60] flex w-[26rem] max-w-full flex-col border-l ${
+        className={`bg-card shadow-lodge-xl border-border fixed top-0 right-0 bottom-0 z-[60] flex ${wide ? 'w-[460px]' : 'w-[26rem]'} max-w-full flex-col border-l ${
           exiting ? 'animate-slide-out-right' : 'animate-slide-in-right'
         }`}
         onAnimationEnd={handleAnimationEnd}
@@ -198,6 +204,11 @@ export function SlideInPanel({
         <div className="from-forest-700 via-forest-800 to-forest-900 flex flex-shrink-0 items-start gap-3 bg-gradient-to-br p-4 text-white">
           {leading}
           <div className="min-w-0 flex-1">
+            {kicker !== undefined && (
+              <p data-testid="slide-in-kicker" className="text-forest-200 truncate text-xs">
+                {kicker}
+              </p>
+            )}
             <h2
               className={
                 sansTitle
