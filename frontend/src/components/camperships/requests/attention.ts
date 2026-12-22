@@ -339,7 +339,8 @@ export function attentionItems(
   if (refund !== undefined) {
     items.push(
       note(
-        `Refund ${formatMoney(refund.amount)}`,
+        // A camper who switched sessions still attends, so the grant moves with them: no sum is owed back yet.
+        refund.moved === true ? 'Move grant' : `Refund ${formatMoney(refund.amount)}`,
         refund.message,
         null,
         refund.moved ? MOVE_OR_REFUND : REFUND_THEN_REVERSE,

@@ -15,14 +15,20 @@ import {
 import { EditorActions, EditorForm } from '../../../kit/EditorLayout'
 import { Effects } from '../../../kit/Effects'
 import { KIT_OK_INK } from '../../../kit/kitStyles'
-import { linkEffects, preselected, registrationYear, typedLine } from './adultFormModel'
+import {
+  linkEffects,
+  preselected,
+  registrationYear,
+  typedLine,
+  weekendUnread,
+} from './adultFormModel'
 import type {
   FormResponseOut,
   LinkCandidatesOut,
   LinkCandidateOut,
   MatchSignal,
 } from './intakeTypes'
-import { tinyName, type SessionIndex } from './intakeModel'
+import { tinyName, wordsOr, type SessionIndex } from './intakeModel'
 
 const KEYS = 'Enter saves · Esc cancels'
 const MUTED = 'text-muted-foreground'
@@ -38,7 +44,12 @@ function Clue({ hit, children }: { hit: boolean; children: string }) {
 const hit = (c: LinkCandidateOut, s: MatchSignal) => (c.signals ?? []).includes(s)
 
 function heading(r: FormResponseOut, n: number): string {
-  const where = r.match_status === 'registered_elsewhere' ? 'another weekend' : 'the weekend chosen'
+  // No one suggested: everyone listed came from the search, whatever they are registered for.
+  if (n === 0) return `Found in ${String(registrationYear(r))} registrations`
+  const where =
+    r.match_status === 'registered_elsewhere' || weekendUnread(r)
+      ? 'another weekend'
+      : 'the weekend chosen'
   const who =
     r.match_status === 'ignored' ? 'Who it matches' : n === 1 ? 'The suggestion' : 'The suggestions'
   return `${who}, registered for ${where}`
@@ -68,6 +79,8 @@ export function LinkResponseEditor({
   search: (query: string) => Promise<readonly LinkCandidateOut[]>
 }) {
   const [found, setFound] = useState<readonly LinkCandidateOut[]>([])
+  /** The search that found no one, until the words change. */
+  const [nobody, setNobody] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const offered = useMemo(() => link.candidates ?? [], [link.candidates])
   // A tie between the people offered picks no one, so staff choose (owner, 12-06); one clear best is picked. Derived
@@ -105,8 +118,11 @@ export function LinkResponseEditor({
     const q = query.trim()
     if (q === '') return
     setError(null)
+    setNobody(null)
     try {
-      setFound(await search(q))
+      const people = await search(q)
+      setFound(people)
+      if (people.length === 0) setNobody(q)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Couldn't search the registrations")
     }
@@ -167,14 +183,14 @@ export function LinkResponseEditor({
         header: 'Birthdate',
         width: 118,
         value: (c) => c.birthdate ?? '',
-        render: (c) => <Clue hit={hit(c, 'birthdate')}>{c.birthdate ?? ''}</Clue>,
+        render: (c) => <Clue hit={hit(c, 'birthdate')}>{wordsOr(c.birthdate, 'birthdate')}</Clue>,
       },
       {
         key: 'email',
         header: 'Email',
         flex: true,
         value: (c) => c.email ?? '',
-        render: (c) => <Clue hit={hit(c, 'email')}>{c.email ?? ''}</Clue>,
+        render: (c) => <Clue hit={hit(c, 'email')}>{wordsOr(c.email, 'email')}</Clue>,
       },
     ],
     [pick, names, year]
@@ -206,7 +222,9 @@ export function LinkResponseEditor({
         <div
           className={`${MUTED} border-border bg-card rounded-lg border border-dashed px-2.5 py-1.5 ${KIT_BODY}`}
         >
-          {`No ${String(year)} registration matches “${link.name_typed ?? ''}” by name, birthdate or email. Checked every hour.`}
+          {weekendUnread(response)
+            ? "The form's weekend couldn't be read, so no one was suggested. Search for them under Someone else."
+            : `No ${String(year)} registration matches “${link.name_typed ?? ''}” by name, birthdate or email. Checked every hour.`}
         </div>
       ) : (
         <>
@@ -280,7 +298,10 @@ export function LinkResponseEditor({
             className={`${KIT_FIELD} min-w-0 flex-1`}
             placeholder={`Search ${String(year)} registrations: a name, birthdate or CampMinder id`}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setNobody(null)
+            }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
                 event.preventDefault()
@@ -289,6 +310,11 @@ export function LinkResponseEditor({
             }}
           />
         </div>
+        {nobody !== null && (
+          <p className={`${KIT_AMBER_NOTE} mt-1`}>
+            {`No one with a ${String(year)} registration matches “${nobody}”`}
+          </p>
+        )}
       </EditorForm>
     </form>
   )

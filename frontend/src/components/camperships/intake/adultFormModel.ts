@@ -14,6 +14,7 @@ import type {
   FormChangeOut,
   FormIntakeRowOut,
   FormResponseOut,
+  LinkCandidateOut,
   GoogleFormStatusOut,
   IgnoreKind,
   LinkCandidatesOut,
@@ -72,6 +73,13 @@ const candidatesOf = (r: FormResponseOut): readonly FormCandidateOut[] => r.cand
 const signalsOf = (c: FormCandidateOut | undefined): readonly MatchSignal[] =>
   (c?.signals ?? []).filter((s): s is MatchSignal => SIGNAL_ORDER.includes(s as MatchSignal))
 const weekendOf = (r: FormResponseOut) => r.weekend_session_cm_id ?? 0
+/** The form names no weekend of the season, so the hourly read had no registrations to look in: not "not registered". */
+export const weekendUnread = (r: FormResponseOut) =>
+  r.match_status === 'unmatched' && weekendOf(r) === 0
+const unreadWords = (r: FormResponseOut) =>
+  wordsOr(r.program_choice, '') === ''
+    ? 'The form names no weekend'
+    : `Couldn't read the weekend: “${r.program_choice ?? ''}”`
 const typedName = (r: FormResponseOut) => r.name_typed ?? ''
 
 // ── the opened row's figures (K2 a: each note beside its figure) ───────────────────────────────
@@ -251,6 +259,8 @@ export function matchEvidence(
       }
     case 'not_registered':
     case 'unmatched':
+      if (weekendUnread(r))
+        return { segs: [{ text: unreadWords(r), bold: true }], muted: '· no one was looked for' }
       return {
         segs: [{ text: `No ${String(registrationYear(r))} registration found`, bold: true }],
         muted: '· checked every hour',
@@ -386,6 +396,13 @@ export function ignoredWords(r: FormResponseOut) {
   }
 }
 
+/** Why it was ignored: the Why, then the typed reason when there is one. "Other" says nothing beside its reason. */
+function ignoredWhy(w: ReturnType<typeof ignoredWords>): string {
+  if (w.reason === '') return w.kind
+  const reason = `“${w.reason}”`
+  return w.kind === '' || w.kind === IGNORE_WORDS.other(0) ? reason : `${w.kind}, ${reason}`
+}
+
 export function responseBecame(
   r: FormResponseOut,
   names: SessionIndex
@@ -424,11 +441,18 @@ export function responseBecame(
       return {
         tone: 'stone',
         words: 'Ignored',
-        why: `${w.who}, ${w.day}: “${w.reason}”`,
-        title: `Ignored by ${w.who}, ${w.day}: “${w.reason}”. Never matched again. Link… undoes it.`,
+        why: `${w.who}, ${w.day}: ${ignoredWhy(w)}`,
+        title: `Ignored by ${w.who}, ${w.day}: ${ignoredWhy(w)}. Never matched again. Link… undoes it.`,
       }
     }
     default:
+      if (weekendUnread(r))
+        return {
+          tone: 'amber',
+          words: 'Weekend not read',
+          why: unreadWords(r),
+          title: `${unreadWords(r)}, so no one was looked for. They may well be registered: Link… finds them by name.`,
+        }
       return {
         tone: 'sky',
         words: 'Not registered',
@@ -441,7 +465,8 @@ export function responseBecame(
 export function responseNoRequestLine(r: FormResponseOut): string {
   if (r.match_status === 'ignored') {
     const w = ignoredWords(r)
-    return `Ignored by ${w.who}, ${w.day} · ${w.kind === '' ? '' : `${w.kind}: `}“${w.reason}” · never matched again`
+    const why = [w.kind, w.reason === '' ? '' : `“${w.reason}”`].filter(Boolean).join(': ')
+    return `Ignored by ${w.who}, ${w.day} · ${why} · never matched again`
   }
   return `No request until the response is linked · typed “${typedName(r)}”`
 }
@@ -527,10 +552,20 @@ function refusedCounts(g: GoogleFormStatusOut): string | null {
 const refusedStatus = (g: GoogleFormStatusOut) =>
   (g.last_pull_status ?? 'refused').replace(/^refused:\s*/, '').split(' · ')[0] ?? ''
 
+const FAILED_READ = 'failed, so nothing was changed. This list is as of an earlier read.'
+
 export function lastReadWords(
   g: GoogleFormStatusOut | null
 ): { text: string; title: string; tone: 'muted' | 'warn' } | null {
   if (!g?.last_pulled_at) return null
+  if (g.failed === true) {
+    const at = clock(g.last_pulled_at)
+    return {
+      text: `⚠ Read failed ${at}`,
+      title: `The ${at} read from Google ${FAILED_READ}`,
+      tone: 'warn',
+    }
+  }
   if (g.refused === true) {
     const at = clock(g.last_pulled_at)
     const counts = refusedCounts(g)
@@ -548,14 +583,16 @@ export function lastReadWords(
 }
 
 export function refusedBand(g: GoogleFormStatusOut | null): { lead: string; meta: string } | null {
-  if (g?.refused !== true) return null
+  if (g?.refused !== true && g?.failed !== true) return null
   const at = clock(g.last_pulled_at ?? '')
+  const meta = 'The hourly read tries again; Pull Now tries now.'
+  if (g.failed === true) return { lead: `⚠ The ${at} read from Google ${FAILED_READ}`, meta }
   const counts = refusedCounts(g)
   const lead =
     counts === null
       ? `⚠ The ${at} read was refused (${refusedStatus(g)}), so nothing was removed.`
       : `⚠ The ${at} read was refused: Google returned ${counts}, so nothing was removed.`
-  return { lead, meta: 'The hourly read tries again; Pull Now tries now.' }
+  return { lead, meta }
 }
 
 /** Pull Now only starts the read (202): the list refreshes when it lands. */
@@ -623,9 +660,13 @@ export function preselected(candidates: readonly FormCandidateOut[]): number | n
   return best.length === 1 ? (best[0]?.person_cm_id ?? null) : null
 }
 
+/**
+ * What linking does, one effect per line. The request's session is the server's own answer for this person
+ * (`request_session_cm_ids`, the rule intake's rebuild uses), so the screen never promises one the rebuild won't make.
+ */
 export function linkEffects(
   r: FormResponseOut,
-  pick: FormCandidateOut | null,
+  pick: LinkCandidateOut | null,
   names: SessionIndex,
   /** The people offered tie, so none is picked yet (`preselected`). */
   tied = false
@@ -652,13 +693,25 @@ export function linkEffects(
       {
         sym: 'hand',
         lead: '',
-        rest: 'Nothing to link yet: leave it',
-        then: `→ the hourly read links it once ${typedName(r)} registers`,
+        ...(weekendUnread(r)
+          ? { rest: 'No one to link yet', then: '→ search for them under Someone else' }
+          : {
+              rest: 'Nothing to link yet: leave it',
+              then: `→ the hourly read links it once ${typedName(r)} registers`,
+            }),
       },
       ignoreInstead,
       logged,
     ]
-  const session = firstSession(pick)
+  const sessions = pick.request_session_cm_ids ?? []
+  const [session] = sessions
+  const asking = `${r.ask == null ? '' : `, asking ${formatMoney(r.ask)}`}, priced from this form's own figures`
+  const makes =
+    session === undefined
+      ? 'no request yet: they are enrolled for no weekend of this kind. It is made once they enrol'
+      : sessions.length > 1
+        ? `makes the request with its session not settled${asking}`
+        : `makes the ${tinyName(session, names)} request${asking}`
   const out: FormEffect[] = []
   if (r.match_status === 'ignored')
     out.push({
@@ -669,9 +722,16 @@ export function linkEffects(
   out.push({
     sym: 'ok',
     lead: `Links the response to ${wordsOr(pick.camper_name, 'them')}`,
-    then: `→ makes the ${session === 0 ? 'adult aid form' : tinyName(session, names)} request${r.ask == null ? '' : `, asking ${formatMoney(r.ask)}`}, priced from this form's own figures`,
+    then: `→ ${makes}`,
   })
-  if (session !== 0 && weekendOf(r) !== 0 && !sameWeekend(session, weekendOf(r), names))
+  if (sessions.length > 1)
+    out.push({
+      sym: 'hand',
+      lead: '',
+      rest: `They are enrolled for ${andList(sessions.map((s) => weekendShort(s, names)))}, and the form names ${weekendOf(r) === 0 ? 'no one weekend' : `none of them`}`,
+      then: '→ pick one with Settle Session… on its row',
+    })
+  else if (session !== undefined && weekendOf(r) !== 0 && session !== weekendOf(r))
     out.push({
       sym: 'hand',
       lead: '',
@@ -688,14 +748,6 @@ export function linkEffects(
     logged
   )
   return out
-}
-
-/** An Adult Reg session counts as its weekend: same Family Camp number (owner 10-29, D6: by number, not date). */
-function sameWeekend(a: number, b: number, names: SessionIndex): boolean {
-  if (a === b) return true
-  const num = (id: number) => /Family Camp (\d+)/.exec(names.get(id)?.name ?? '')?.[1] ?? null
-  const na = num(a)
-  return na !== null && na === num(b)
 }
 
 // ── the grid: Form intake rows and the responses no person holds ───────────────────────────────

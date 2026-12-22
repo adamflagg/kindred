@@ -1,13 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
 import { useAidLinkCandidates } from '../../../hooks/camperships/useAidFormResponses'
 import { useApiWithAuth } from '../../../hooks/useApiWithAuth'
 import { fetchAidLinkCandidates } from '../../../services/camperships/aidApi'
 import { queryKeys } from '../../../utils/queryKeys'
 import { KIT_AMBER_NOTE, KIT_POPEN_META } from '../../../kit/tokens'
-import type { SessionIndex } from './intakeModel'
-import type { FormResponseOut, LinkCandidateOut } from './intakeTypes'
+import { sessionIndex, type SessionIndex } from './intakeModel'
+import type { FormResponseOut, IntakeSessionOut, LinkCandidateOut } from './intakeTypes'
 import { LinkResponseEditor } from './LinkResponseEditor'
 
 /**
@@ -31,12 +31,20 @@ export function LinkResponsePanel({
   const read = useAidLinkCandidates(response.id)
   const queryClient = useQueryClient()
   const { fetchWithAuth } = useApiWithAuth()
+  // A person offered or found may be registered for a weekend no Form intake row names, so each read brings its own.
+  const [foundSessions, setFoundSessions] = useState<readonly IntakeSessionOut[]>([])
+  const readSessions = read.data?.sessions
+  const known = useMemo<SessionIndex>(
+    () => new Map([...names, ...sessionIndex([...(readSessions ?? []), ...foundSessions])]),
+    [names, readSessions, foundSessions]
+  )
   const search = useCallback(
     async (q: string): Promise<readonly LinkCandidateOut[]> => {
       const found = await queryClient.fetchQuery({
         queryKey: queryKeys.aidIntakeLinkCandidates(year, response.id, q),
         queryFn: () => fetchAidLinkCandidates(fetchWithAuth, year, response.id, q),
       })
+      setFoundSessions((before) => [...before, ...(found.sessions ?? [])])
       return found.candidates ?? []
     },
     [queryClient, fetchWithAuth, year, response.id]
@@ -54,7 +62,7 @@ export function LinkResponsePanel({
     <LinkResponseEditor
       response={response}
       link={read.data}
-      names={names}
+      names={known}
       onLink={onLink}
       onCancel={onCancel}
       search={search}

@@ -23,9 +23,12 @@ The rulings it carries:
   - The key is "gform:<weekend session id>" (the weekend, not the label, so a relabelled choice is the same
     request), "gform:<normalised choice>" only while the choice maps to no one weekend. request_origin reads it as a
     form answer; form_source as google_form.
-  - The session follows registration, as every request's does: the person's ENROLLED sessions in the response's
-    weekend set (the weekend and its Adult Reg sessions; counted_enrollments counts an Adult Reg enrolment as its
-    weekend).
+  - The session follows registration, as every request's does (`response_session`): the person's ENROLLED sessions in
+    the response's weekend set (the weekend and its Adult Reg sessions; counted_enrollments counts an Adult Reg
+    enrolment as its weekend). Enrolled for none of those (staff Link…ed someone registered for another weekend, or the
+    adult switched), it is their one enrolled weekend of the program; two or more are recorded as the choices for
+    staff's Settle Session…, never guessed. A DECIDED request is never carried to another weekend: it stays where it
+    was decided while the adult is enrolled there, and after that those weekends are only offered as choices.
   - IN-FORM-ONLY / IN-BUCKETS (registrar: "only enrolled can apply or be processed"): aid is judged per bucket from
     that bucket's form plus enrolment. A linked adult enrolled in nothing of the response's bucket (applied,
     waitlisted, incomplete, or another bucket only) gets NO request, never a Session-unclear one: a request with no
@@ -70,11 +73,13 @@ from api.services.financial_aid_intake_types import (
     GOOGLE_FORM_KEY_PREFIX,
     PROGRAM_ADULT_WEEKEND,
     PROGRAM_FAMILY_CAMP,
+    RESOLUTION_UNMATCHED,
     STATUS_WITHDRAWN,
     AttendeeRow,
     FaRow,
     Flag,
     RequestRecord,
+    SessionResolution,
     SessionRow,
 )
 from api.services.financial_aid_session_resolver import (
@@ -265,6 +270,7 @@ def form_response_specs(
         if r.form_status == FORM_DELETED and r.match_status in LINKED_STATUSES and r.person_cm_id > 0
     }
     frozen: dict[tuple[int, str, str], RequestSpec] = {}
+    decided_on: dict[tuple[int, str, str], int] = {}  # a decided request's key -> the session it holds (0: none)
     held_back: set[str] = set()  # responses a decided request did not apply: they make no request of their own
     made: set[tuple[int, str, str]] = set()  # keys a request already holds (not withdrawn)
     for request in sorted(requests, key=lambda r: r.id):
@@ -272,6 +278,8 @@ def form_response_specs(
             continue
         key = (request.person_cm_id, request.program_key, request.program_option_key)
         made.add(key)
+        if request.id in decided:
+            decided_on[key] = request.session_cm_id
         if not request.form_response_id:
             continue
         current = chosen.get(key)
@@ -328,6 +336,7 @@ def form_response_specs(
             sessions,
             frozenset(enrolled.get(request.person_cm_id, set())),
             flags,
+            decided_on.get(key),
         )
     by_household: dict[int, list[RequestSpec]] = defaultdict(list)
     without_household = 0
@@ -356,6 +365,7 @@ def form_response_specs(
                 sessions,
                 person_enrolled,
                 [],
+                decided_on.get(key),
             )
         )
     for spec in frozen.values():
@@ -368,10 +378,36 @@ def _enrolled_in_bucket(
 ) -> bool:
     """The adult is enrolled (status 2) in the response's bucket: in its weekend set, or in any session of its program
     (an Adult Reg enrolment counting as its Family Camp weekend). Another weekend of the same bucket counts: the
-    request is made and staff settle its session, as Form intake's own enrolled_in reads the bucket."""
+    request is made on it (response_session), as Form intake's own enrolled_in reads the bucket."""
     if row.weekend_session_cm_id > 0 and person_enrolled & weekend_set(row.weekend_session_cm_id, sessions):
         return True
     return bool(resolve_session("", row.program_key, sessions, person_enrolled, year=year).candidates)
+
+
+def response_session(
+    year: int,
+    program_key: str,
+    option_text: str,
+    weekend: int,
+    sessions: Sequence[SessionRow],
+    person_enrolled: frozenset[int],
+    decided_on: int | None = None,
+) -> SessionResolution:
+    """Where a response's request goes (module docstring): within the weekend set when the choice names one weekend and
+    the adult is enrolled there, else among all their enrolled weekends of the program. The choice's text breaks a tie
+    only when it names no one weekend: once the adult is enrolled for none of the weekend it does name, it says nothing
+    about the others. `decided_on` is a decided request's own session (0 when it holds none), None before a decision."""
+    if weekend <= 0:
+        return resolve_session(option_text, program_key, sessions, person_enrolled, year=year)
+    if decided_on and decided_on in counted_enrollments(program_key, sessions, person_enrolled):
+        return SessionResolution(decided_on, "enrollment", (decided_on,))
+    chosen = person_enrolled & weekend_set(weekend, sessions)
+    if chosen:
+        return resolve_session(option_text, program_key, sessions, chosen, year=year)
+    other = resolve_session("", program_key, sessions, person_enrolled, year=year)
+    if decided_on is None:
+        return other
+    return SessionResolution(0, RESOLUTION_UNMATCHED, other.candidates)
 
 
 def _weekend_of(option_key: str) -> int:
@@ -392,11 +428,9 @@ def _spec(
     sessions: Sequence[SessionRow],
     person_enrolled: frozenset[int],
     extra: list[Flag],
+    decided_on: int | None,
 ) -> RequestSpec:
-    """One person-level request on the response's weekend: registration decides the session, within the weekend set
-    when the choice names one weekend, else among the person's enrolments in the program (the choice text breaking a
-    tie, as a CampMinder answer's does)."""
-    pool = person_enrolled & weekend_set(weekend, sessions) if weekend > 0 else person_enrolled
+    """One person-level request: registration decides its session (response_session)."""
     text = _option_text(option_text)
     ask = _ask(ask_value)
     return RequestSpec(
@@ -406,7 +440,7 @@ def _spec(
         text,
         option_key,
         ask,
-        resolve_session(text, program_key, sessions, pool, year=year),
+        response_session(year, program_key, text, weekend, sessions, person_enrolled, decided_on),
         counted_enrollments(program_key, sessions, person_enrolled),
         (*_ask_flags(ask), *extra),
         weekend,

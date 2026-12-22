@@ -327,10 +327,14 @@ class FormCandidateOut(BaseModel):
 
 class LinkCandidateOut(FormCandidateOut):
     """A candidate on Link…'s dialog: as the list names them, plus their CampMinder birthdate and email beside the
-    response's own (this read only; the Form intake list never carries them)."""
+    response's own (this read only; the Form intake list never carries them). Someone the "Someone else" search found
+    has neither: only their `signals` say what matched."""
 
     birthdate: str = ""
     email: str = ""
+    # Where intake would put the request once linked: one session, two or more staff must choose between (Settle
+    # Session…), or none while they are enrolled for no weekend of the response's kind (no request until they are).
+    request_session_cm_ids: list[int] = Field(default_factory=list)
 
 
 class SupersededOut(BaseModel):
@@ -387,11 +391,13 @@ class FormResponseOut(BaseModel):
 
 
 class GoogleFormStatusOut(BaseModel):
-    """The season's form as the job last read it: "Last read from Google: 14:20", and a refused pull's banner."""
+    """The season's form as the job last read it: "Last read from Google: 14:20", and a refused or failed pull's
+    banner. A failed one's `last_pulled_at` is when it was tried."""
 
     last_pulled_at: str = ""
     last_pull_status: str = ""
     refused: bool = False
+    failed: bool = False  # Google could not be read at all: nothing changed, and the list is as of an earlier read
     # Read from the status line: how many responses the last pull returned, and (a refused pull) how many live ones
     # were expected. None when the line doesn't say.
     returned: int | None = None
@@ -412,20 +418,6 @@ class FormResponseActionOut(BaseModel):
     ignored_reason: str = ""
     ignored_by: str = ""
     ignored_at: str = ""
-
-
-class LinkCandidatesOut(BaseModel):
-    """Link…'s dialog: the response's identity evidence, the respondent email included (read for this dialog only),
-    and its candidates, named."""
-
-    id: str
-    response_id: str
-    respondent_email: str = ""
-    name_typed: str = ""
-    birthdate_typed: str = ""
-    program_choice: str = ""
-    # The response's own candidates, or (with ?q=) the season's registered people the search found.
-    candidates: list[LinkCandidateOut] = Field(default_factory=list)
 
 
 class FormChangeReviewedOut(BaseModel):
@@ -473,6 +465,22 @@ class IntakeSessionOut(BaseModel):
     # The program family its session type belongs to (summer, quest, teen, bmitzvah, family_camp, adult_weekend, ...):
     # Form asked names an answer by it, in the Requests grid's words (At Camp, Quests, Teen Programs).
     program_family: str = ""
+
+
+class LinkCandidatesOut(BaseModel):
+    """Link…'s dialog: the response's identity evidence, the respondent email included (read for this dialog only),
+    and its candidates, named."""
+
+    id: str
+    response_id: str
+    respondent_email: str = ""
+    name_typed: str = ""
+    birthdate_typed: str = ""
+    program_choice: str = ""
+    # The response's own candidates, or (with ?q=) the season's registered people the search found.
+    candidates: list[LinkCandidateOut] = Field(default_factory=list)
+    # The sessions the candidates name: a found person's may be on no Form intake row, so the page can't name it.
+    sessions: list[IntakeSessionOut] = Field(default_factory=list)
 
 
 class FormIntakeResponse(BaseModel):

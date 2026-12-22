@@ -9,6 +9,7 @@ import { aidCellShortName } from '../sessions/sessionShort'
 import { programLabel } from '../requests/programLabel'
 import type { RegStatus } from '../../../kit/regStatus'
 import { regStatusOf } from '../../../kit/regStatus'
+import { weekendUnread } from './adultFormModel'
 import type { BecameOut, FormIntakeRowOut, FormResponseOut } from './intakeTypes'
 import {
   addedByWords,
@@ -545,6 +546,8 @@ export function responseTodo(r: FormResponseOut, names: SessionIndex): string {
       return `This adult aid form chose ${chose}, but ${people[0] ?? 'the person it matches'} is registered for ${is}. Link it if it's them, or Ignore it.`
     }
     default:
+      if (weekendUnread(r))
+        return `This adult aid form's weekend couldn't be read, so ${people.length === 0 ? 'no one was looked for' : `it was not matched, but it may be from ${people.join(' or ')}`}. Link it to the right person or Ignore it.`
       return 'No one registered matches this adult aid form yet. The dashboard checks every hour: Link it if you know who it is, or Ignore it.'
   }
 }

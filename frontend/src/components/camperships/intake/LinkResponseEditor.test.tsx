@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { LinkCandidatesOut } from './intakeTypes'
-import { ADULT_SESSIONS, CASEY, DANA, DANA_LINK, FC4A, LIN } from './adultFormFixtures'
+import { ADULT_SESSIONS, CASEY, DANA, DANA_LINK, FC4A, LIN, RILEY } from './adultFormFixtures'
 import { sessionIndex } from './intakeModel'
 import { LinkResponseEditor } from './LinkResponseEditor'
 
@@ -182,6 +182,59 @@ describe('Link…', () => {
     expect(onLink).not.toHaveBeenCalled()
     expect(await screen.findByText('Dana Ochoa')).toBeInTheDocument()
     expect(rowOf(1000201)).toHaveTextContent('✗ name')
+  })
+
+  it('ticks what a found person matches, and shows no birthdate or email of theirs', async () => {
+    const search = vi.fn(() =>
+      Promise.resolve([
+        {
+          person_cm_id: 1000201,
+          household_cm_id: 1000020,
+          camper_name: 'Dana Ochoa',
+          signals: ['birthdate', 'email'],
+          birthdate: '',
+          email: '',
+        },
+      ])
+    )
+    renderEditor({ search })
+    await userEvent.type(screen.getByLabelText('Someone else'), 'Ochoa{Enter}')
+    await screen.findByText('Dana Ochoa')
+    expect(rowOf(1000201)).toHaveTextContent('✗ name')
+    expect(rowOf(1000201)).toHaveTextContent('✓ birthdate')
+    expect(rowOf(1000201)).toHaveTextContent('✓ email')
+  })
+
+  it('a search that finds no one says so, until the next search', async () => {
+    const search = vi.fn(() => Promise.resolve([]))
+    renderEditor({ search })
+    await userEvent.type(screen.getByLabelText('Someone else'), 'Ochoa{Enter}')
+    expect(
+      await screen.findByText('No one with a 2027 registration matches “Ochoa”')
+    ).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Someone else'), 's')
+    expect(screen.queryByText(/No one with a 2027 registration/)).toBeNull()
+  })
+
+  it('people found with no one suggested are not called suggestions', async () => {
+    renderEditor({ response: CASEY, link: NOBODY })
+    await userEvent.type(screen.getByLabelText('Someone else'), 'Ochoa{Enter}')
+    await screen.findByText('Dana Ochoa')
+    expect(screen.getByText('Found in 2027 registrations')).toBeInTheDocument()
+    expect(screen.queryByText(/The suggestions/)).toBeNull()
+  })
+
+  it('a form whose weekend could not be read never says no registration matches', () => {
+    renderEditor({
+      response: RILEY,
+      link: { ...NOBODY, name_typed: 'Riley Sam', program_choice: 'Fall Family Weekend' },
+    })
+    expect(
+      screen.getByText(
+        "The form's weekend couldn't be read, so no one was suggested. Search for them under Someone else."
+      )
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/No 2027 registration matches/)).toBeNull()
   })
 
   it('a search that failed says so until the next search, which clears it', async () => {

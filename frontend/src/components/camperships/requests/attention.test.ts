@@ -108,6 +108,15 @@ describe('attentionFor (§4.4; D24, D31)', () => {
     })
   })
 
+  it('reads Move grant when the camper switched sessions, with no figure', () => {
+    const todo = { code: 'refund_grant', message: 'Emma moved', amount: 1500, moved: true }
+    expect(attentionFor(gridRow({ todos: [todo] }), 'all', TODAY)?.item).toEqual({
+      level: 'note',
+      pill: 'Move grant',
+      fact: 'Emma moved',
+    })
+  })
+
   // Owner ruling 2026-12-21: a full-cost partner's grant sits on a camper who cancelled. The camp refunds the
   // partner, then the line is reversed in CampMinder; nothing in Kindred is the fix, so the step is plain words.
   it('names the grant to refund to the partner, with a CampMinder step', () => {

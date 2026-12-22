@@ -769,6 +769,22 @@ describe('What to do for an adult aid form response no person holds', () => {
     ...over,
   })
 
+  it('a weekend that could not be read asks for the weekend, not for a registration', () => {
+    expect(
+      responseTodo(
+        response({
+          match_status: 'unmatched',
+          weekend_session_cm_id: 0,
+          program_choice: 'Fall Family Weekend',
+          candidates: [],
+        }),
+        names
+      )
+    ).toBe(
+      "This adult aid form's weekend couldn't be read, so no one was looked for. Link it to the right person or Ignore it."
+    )
+  })
+
   it('says to Link or Ignore, in words', () => {
     expect(responseTodo(response({ match_status: 'not_registered' }), names)).toBe(
       'No one registered matches this adult aid form yet. The dashboard checks every hour: Link it if you know who it is, or Ignore it.'

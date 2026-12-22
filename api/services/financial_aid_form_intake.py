@@ -1327,10 +1327,31 @@ _EXPECTED = re.compile(r"refused: \d+ of (\d+) responses missing")
 _RETURNED = re.compile(r"(?:^|· )(\d+) responses")
 
 
+def sessions_out(by_id: Mapping[int, SessionRow], ids: Iterable[int]) -> list[IntakeSessionOut]:
+    """The sessions a read names, in date order, as every Form intake read carries them."""
+    return [
+        IntakeSessionOut(
+            session_cm_id=sid,
+            name=by_id[sid].name,
+            session_type=by_id[sid].session_type,
+            program_key=_program_for(by_id[sid]) or "",
+            program_family=program_family_for_session_type(by_id[sid].session_type),
+        )
+        for sid in sorted(set(ids), key=_session_key(by_id))
+        if sid in by_id
+    ]
+
+
 def google_form_out(season: _Season) -> GoogleFormStatusOut | None:
     if season.google_form is None:
         return None
     status = str(season.google_form.get("last_pull_status") or "")
+    # The pull stamps its time on a failure too (recordForm), with Google's error as the status: staff need to know it
+    # failed, and the error can name the form or an account, so it stays in the log and the sync page.
+    if status.startswith("error"):
+        return GoogleFormStatusOut(
+            last_pulled_at=str(season.google_form.get("last_pulled_at") or ""), last_pull_status="error", failed=True
+        )
     expected = _EXPECTED.search(status)
     returned = _RETURNED.search(status)
     return GoogleFormStatusOut(
@@ -1555,18 +1576,7 @@ class FormIntakeService:
 
     @staticmethod
     def _sessions(season: _Season, ids: Iterable[int]) -> list[IntakeSessionOut]:
-        key = _session_key(season.by_id)
-        return [
-            IntakeSessionOut(
-                session_cm_id=sid,
-                name=season.by_id[sid].name,
-                session_type=season.by_id[sid].session_type,
-                program_key=_program_for(season.by_id[sid]) or "",
-                program_family=program_family_for_session_type(season.by_id[sid].session_type),
-            )
-            for sid in sorted(set(ids), key=key)
-            if sid in season.by_id
-        ]
+        return sessions_out(season.by_id, ids)
 
     async def _done(self, year: int) -> bool:
         return await self._season_done(year) if self._season_done is not None else False

@@ -32,11 +32,12 @@ import pytest
 from api.services.financial_aid_decisions_repository import decision_event
 from api.services.financial_aid_google_form import GOOGLE_FORM_FIRST_SEASON
 from api.services.financial_aid_intake_service import FinancialAidIntakeService
-from api.services.financial_aid_intake_types import request_origin
+from api.services.financial_aid_intake_types import SessionRow, request_origin
 from tests.unit.api.services.financial_aid_fakes import fa_row
 from tests.unit.api.services.financial_aid_gform_fakes import (
     ADULT_REG_6,
     ADULT_WEEKEND_A,
+    ADULT_WEEKEND_B,
     DANA,
     DANA_HOUSEHOLD,
     FAMILY_CAMP_6,
@@ -539,3 +540,162 @@ async def test_a_family_ask_event_alone_is_not_a_decision() -> None:
     store.form_responses = [form_response(submitted="2026-12-10T09:00:00Z", ask=900.0)]
     await service.build(2027)
     assert store.requests[request.id].ask == 900.0
+
+
+# -- a response whose adult is enrolled for another weekend than it chose --------------------------------------------
+
+ADULT_WEEKEND_C = 1000403
+
+
+def _candidates(request: object) -> list[int]:
+    for flag in request.flags:  # type: ignore[attr-defined]
+        if flag.get("code") == "unmatched_session":
+            return list(flag["detail"]["candidates"])
+    return []
+
+
+def _three_weekends(*responses: object, attendees: list) -> object:  # type: ignore[type-arg]
+    store = gform_store(*responses, attendees=attendees)  # type: ignore[arg-type]
+    store.sessions.append(SessionRow(ADULT_WEEKEND_C, "Adult Weekend C", "adult", "2027-10-08"))
+    return store
+
+
+@pytest.mark.asyncio
+async def test_a_linked_adult_enrolled_for_another_weekend_gets_the_request_on_that_weekend() -> None:
+    # Link… promises "The request follows the registration": the form chose A, the adult is enrolled for B.
+    store = gform_store(
+        form_response(match_status="staff"), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_B)
+    )
+    service = FinancialAidIntakeService(store)
+    await service.build(2027)
+    request = store.request_for(person=RACHEL, program="adult_weekend")
+    assert (request.status, request.session_cm_id, request.program_option_key) == (
+        "active",
+        ADULT_WEEKEND_B,
+        f"gform:{ADULT_WEEKEND_A}",
+    )
+    assert "session_differs_from_answer" in _flag_codes(request)
+    # The hourly re-read builds again on the same inputs: nothing is undone.
+    store.writes.clear()
+    await service.build(2027)
+    assert store.writes == []
+
+
+@pytest.mark.asyncio
+async def test_a_family_camp_response_follows_an_adult_reg_for_another_weekend() -> None:
+    response = form_response(
+        "resp-grace-1",
+        person=GRACE,
+        household=GRACE_HOUSEHOLD,
+        program="family_camp",
+        weekend=1000201,
+        choice="Family Camp 5 (Aug 13-16)",
+        match_status="staff",
+    )
+    store = gform_store(response, attendees=enrolled(GRACE, GRACE_HOUSEHOLD, ADULT_REG_6))
+    await FinancialAidIntakeService(store).build(2027)
+    request = store.request_for(person=GRACE, program="family_camp")
+    assert (request.status, request.session_cm_id) == ("active", FAMILY_CAMP_6)
+
+
+@pytest.mark.asyncio
+async def test_two_other_weekends_are_the_choices_and_none_is_guessed() -> None:
+    store = _three_weekends(
+        form_response(match_status="staff"),
+        attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_B, ADULT_WEEKEND_C),
+    )
+    await FinancialAidIntakeService(store).build(2027)  # type: ignore[arg-type]
+    request = store.request_for(person=RACHEL, program="adult_weekend")  # type: ignore[attr-defined]
+    assert (request.status, request.session_cm_id) == ("unmatched_session", 0)
+    assert _candidates(request) == [ADULT_WEEKEND_B, ADULT_WEEKEND_C]
+
+
+@pytest.mark.asyncio
+async def test_a_second_response_for_the_same_weekend_keeps_the_request_on_the_registration() -> None:
+    store = gform_store(
+        form_response(match_status="staff"), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_B)
+    )
+    service = FinancialAidIntakeService(store)
+    await service.build(2027)
+    store.form_responses.append(
+        form_response("resp-rachel-2", submitted="2026-11-09T09:00:00Z", ask=450.0, match_status="staff")
+    )
+    await service.build(2027)
+    assert len(store.requests) == 1
+    request = store.request_for(person=RACHEL, program="adult_weekend")
+    assert (request.status, request.session_cm_id, request.ask) == ("active", ADULT_WEEKEND_B, 450.0)
+
+
+@pytest.mark.asyncio
+async def test_a_second_response_choosing_the_registered_weekend_waits_as_a_possible_duplicate() -> None:
+    # Two forms, two weekends chosen, one enrolment: the money counts once and staff say which form stands.
+    store = gform_store(
+        form_response(match_status="staff"), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_B)
+    )
+    service = FinancialAidIntakeService(store)
+    await service.build(2027)
+    first = store.request_for(person=RACHEL, program="adult_weekend")
+    store.form_responses.append(
+        form_response("resp-rachel-2", weekend=ADULT_WEEKEND_B, submitted="2026-11-09T09:00:00Z")
+    )
+    await service.build(2027)
+    (second,) = [r for r in store.requests.values() if r.id != first.id]
+    assert store.requests[first.id].status == "active"
+    assert (second.status, second.duplicate_of) == ("duplicate_pending", first.id)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("changed", [False, True])
+@pytest.mark.parametrize("enrolments", [(1000402, 1000401), (1000402, 1000403)])
+async def test_a_decided_request_stays_on_the_weekend_it_was_decided_for(
+    enrolments: tuple[int, ...], changed: bool
+) -> None:
+    # Decided on B; the adult then also enrols for the weekend the form chose, or for a third, and may write again.
+    store = _three_weekends(
+        form_response(match_status="staff"), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_B)
+    )
+    service = FinancialAidIntakeService(store)  # type: ignore[arg-type]
+    await service.build(2027)
+    request = store.request_for(person=RACHEL, program="adult_weekend")  # type: ignore[attr-defined]
+    _decide(store, request.id)
+    store.attendees = enrolled(RACHEL, RACHEL_HOUSEHOLD, *enrolments)  # type: ignore[attr-defined]
+    if changed:
+        store.form_responses = [  # type: ignore[attr-defined]
+            form_response(match_status="staff", submitted="2026-12-10T09:00:00Z", ask=900.0)
+        ]
+    await service.build(2027)
+    after = store.requests[request.id]  # type: ignore[attr-defined]
+    assert (after.status, after.session_cm_id, after.ask) == ("active", ADULT_WEEKEND_B, 400.0)
+    assert ("form_changed_after_decision" in _flag_codes(after)) is changed
+
+
+@pytest.mark.asyncio
+async def test_a_decided_request_is_never_carried_to_another_weekend_by_registration() -> None:
+    # Decided on A, then the adult leaves A for B: B is offered to staff, and the decision never moves by itself.
+    store = gform_store(form_response(), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_A))
+    service = FinancialAidIntakeService(store)
+    await service.build(2027)
+    request = store.request_for(person=RACHEL, program="adult_weekend")
+    _decide(store, request.id)
+    store.attendees = enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_B)
+    await service.build(2027)
+    after = store.requests[request.id]
+    assert (after.status, after.session_cm_id) == ("unmatched_session", 0)
+    assert _candidates(after) == [ADULT_WEEKEND_B]
+
+
+@pytest.mark.asyncio
+async def test_staffs_own_session_on_a_linked_request_is_kept() -> None:
+    store = _three_weekends(
+        form_response(match_status="staff"),
+        attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_B, ADULT_WEEKEND_C),
+    )
+    service = FinancialAidIntakeService(store)  # type: ignore[arg-type]
+    await service.build(2027)
+    request = store.request_for(person=RACHEL, program="adult_weekend")  # type: ignore[attr-defined]
+    store.requests[request.id] = replace(  # type: ignore[attr-defined]
+        request, session_cm_id=ADULT_WEEKEND_C, session_resolution="staff", status="active"
+    )
+    await service.build(2027)
+    after = store.requests[request.id]  # type: ignore[attr-defined]
+    assert (after.status, after.session_cm_id) == ("active", ADULT_WEEKEND_C)

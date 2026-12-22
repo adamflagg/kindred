@@ -27,7 +27,7 @@ from api.services.financial_aid_decisions_repository import decision_event
 from api.services.financial_aid_form_intake import FormIntakeService
 from api.services.financial_aid_google_form import FormResponseRow
 from api.services.financial_aid_intake_service import FinancialAidIntakeService
-from api.services.financial_aid_intake_types import RequestRecord
+from api.services.financial_aid_intake_types import RequestRecord, SessionRow
 from api.services.financial_aid_today import _form_intake_line
 from tests.unit.api.services.financial_aid_fakes import FakeAidStore, fa_row
 from tests.unit.api.services.financial_aid_gform_fakes import (
@@ -436,3 +436,33 @@ async def test_a_second_response_after_a_decision_has_no_cause() -> None:
     assert became.form_change.decided_response_id == "resp-rachel-1"
     dumped = (await _forms(store)).model_dump(mode="json")["rows"][0]["became"][0]["form_change"]
     assert "cause" not in dumped
+
+
+@pytest.mark.asyncio
+async def test_a_failed_read_from_google_shows_as_failed_and_never_as_the_last_read() -> None:
+    # The pull stamps its time on a failure too, so the time alone read as a read that worked.
+    store = _registration_only_rachel(form_response())
+    store.google_form_status = {
+        "last_pulled_at": "2026-11-09 14:20:00.000Z",
+        "last_pull_status": "error: reading the responses: 403 from forms.example.com/v1/forms/secret-form-id",
+    }
+    out = await _forms(store)
+    assert out.google_form is not None
+    assert (out.google_form.failed, out.google_form.refused) == (True, False)
+    assert "secret-form-id" not in out.google_form.model_dump_json()
+    store.google_form_status = {"last_pulled_at": "2026-11-09 15:20:00.000Z", "last_pull_status": "ok · 1 responses"}
+    again = await _forms(store)
+    assert again.google_form is not None
+    assert again.google_form.failed is False
+
+
+@pytest.mark.asyncio
+async def test_a_linked_adult_enrolled_for_two_other_weekends_can_be_settled_from_form_intake() -> None:
+    store = gform_store(
+        form_response(match_status="staff"), attendees=enrolled(RACHEL, RACHEL_HOUSEHOLD, ADULT_WEEKEND_B, 1000403)
+    )
+    store.sessions.append(SessionRow(1000403, "Adult Weekend C", "adult", "2027-10-08"))
+    row = _row(await _forms(store), RACHEL)
+    (became,) = row.became
+    assert (became.status, became.candidate_session_cm_ids) == ("session_unclear", [ADULT_WEEKEND_B, 1000403])
+    assert "session_unclear" in row.look_reasons

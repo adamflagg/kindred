@@ -27,6 +27,7 @@ from api.constants.collections import (
     AID_REQUESTS,
 )
 from api.services.financial_aid_decisions_repository import decision_event
+from api.services.financial_aid_form_match import PersonEvidence
 from api.services.financial_aid_google_form import FormResponseRow, decided_request_ids
 from api.services.financial_aid_intake_repository import _exact_pct
 from api.services.financial_aid_intake_types import (
@@ -242,7 +243,8 @@ class FakeAidStore:
         self.respondent_emails: dict[str, str] = {}
         self.form_years_read: set[int] = set()
         self.searchable_people: list[Any] = []  # persons rows Link…'s search can find (cm_id, household_id, ...)
-        self.person_contacts: dict[int, tuple[str, str]] = {}  # person -> (birthdate, primary email)
+        self.typed_birthdates: dict[str, str] = {}  # aid_form_responses id -> the birthdate typed on the form
+        self.person_contacts: dict[int, PersonEvidence] = {}  # what CampMinder holds to match a form against
         self.gap_reviews: dict[str, GapReviewRecord] = {}  # aid_intake_gap_reviews (OD-19 Mark Reviewed on a gap)
         self.rules: AidRules | None = None
         self.equity_rules: AidRules | None = None
@@ -300,7 +302,7 @@ class FakeAidStore:
         return next((r for r in self.form_responses if r.id == record_id), None)
 
     async def fetch_form_response_identity(self, record_id: str) -> tuple[str, str]:
-        return self.respondent_emails.get(record_id, ""), ""
+        return self.respondent_emails.get(record_id, ""), self.typed_birthdates.get(record_id, "")
 
     async def search_registration_people(self, year: int, query: str) -> list[Any]:
         text = query.strip()
@@ -315,7 +317,7 @@ class FakeAidStore:
             if all(w in (p.first_name.casefold(), p.last_name.casefold()) for w in words)
         ]
 
-    async def fetch_person_contacts(self, year: int, person_cm_ids: Sequence[int]) -> dict[int, tuple[str, str]]:
+    async def fetch_person_contacts(self, year: int, person_cm_ids: Sequence[int]) -> dict[int, PersonEvidence]:
         return {p: self.person_contacts[p] for p in person_cm_ids if p in self.person_contacts}
 
     async def fetch_google_form_status(self, year: int) -> dict[str, str] | None:

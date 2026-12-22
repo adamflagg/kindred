@@ -7330,7 +7330,8 @@ export type GeoValue = {
 /**
  * GoogleFormStatusOut
  *
- * The season's form as the job last read it: "Last read from Google: 14:20", and a refused pull's banner.
+ * The season's form as the job last read it: "Last read from Google: 14:20", and a refused or failed pull's
+ * banner. A failed one's `last_pulled_at` is when it was tried.
  */
 export type GoogleFormStatusOut = {
   /**
@@ -7345,6 +7346,10 @@ export type GoogleFormStatusOut = {
    * Refused
    */
   refused?: boolean
+  /**
+   * Failed
+   */
+  failed?: boolean
   /**
    * Returned
    */
@@ -10873,7 +10878,8 @@ export type LineageSessionRef = {
  * LinkCandidateOut
  *
  * A candidate on Link…'s dialog: as the list names them, plus their CampMinder birthdate and email beside the
- * response's own (this read only; the Form intake list never carries them).
+ * response's own (this read only; the Form intake list never carries them). Someone the "Someone else" search found
+ * has neither: only their `signals` say what matched.
  */
 export type LinkCandidateOut = {
   /**
@@ -10916,6 +10922,10 @@ export type LinkCandidateOut = {
    * Email
    */
   email?: string
+  /**
+   * Request Session Cm Ids
+   */
+  request_session_cm_ids?: Array<number>
 }
 
 /**
@@ -10953,6 +10963,10 @@ export type LinkCandidatesOut = {
    * Candidates
    */
   candidates?: Array<LinkCandidateOut>
+  /**
+   * Sessions
+   */
+  sessions?: Array<IntakeSessionOut>
 }
 
 /**

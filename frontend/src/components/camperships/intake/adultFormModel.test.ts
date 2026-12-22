@@ -12,7 +12,10 @@ import {
   DANA,
   DANA_LINK,
   EMMA_GF,
+  FC3,
+  FC4,
   FC4A,
+  FC6,
   GRACE,
   HANNAH,
   JORDAN,
@@ -21,8 +24,10 @@ import {
   JORDAN_REPLACED,
   LAST_READ,
   LIN,
+  RILEY,
   NOAH,
   RACHEL_LEE,
+  FAILED,
   REFUSED,
   response,
 } from './adultFormFixtures'
@@ -328,7 +333,7 @@ describe('responseBecame (the Became cell of a response with no person)', () => 
     expect(b).toMatchObject({
       tone: 'stone',
       words: 'Ignored',
-      why: "Pat, Nov 7: “Called: says she doesn't need aid this year”",
+      why: "Pat, Nov 7: not asking for 2027 aid, “Called: says she doesn't need aid this year”",
     })
     expect(b.title).toContain('Never matched again. Link… undoes it.')
   })
@@ -446,7 +451,99 @@ describe('Ignore…', () => {
   })
 })
 
+describe('an ignore with no reason typed', () => {
+  const quiet = { ...LIN, ignored_kind: 'duplicate' as const, ignored_reason: '' }
+
+  it('shows the Why, never empty quotes', () => {
+    const became = responseBecame(quiet, names)
+    expect(became.why).toBe('Pat, Nov 7: a duplicate')
+    expect(became.title).toBe(
+      'Ignored by Pat, Nov 7: a duplicate. Never matched again. Link… undoes it.'
+    )
+    expect(responseNoRequestLine(quiet)).toBe(
+      'Ignored by Pat, Nov 7 · a duplicate · never matched again'
+    )
+  })
+
+  it('shows the reason after the Why when there is one', () => {
+    expect(responseBecame(LIN, names).why).toBe(
+      "Pat, Nov 7: not asking for 2027 aid, “Called: says she doesn't need aid this year”"
+    )
+  })
+
+  it('a kind of Other with a reason is the reason alone', () => {
+    const other = {
+      ...LIN,
+      ignored_kind: 'other' as const,
+      ignored_reason: 'Sent to the wrong camp',
+    }
+    expect(responseBecame(other, names).why).toBe('Pat, Nov 7: “Sent to the wrong camp”')
+  })
+})
+
+describe('a form whose weekend could not be read', () => {
+  it('says the weekend could not be read, never that no one is registered', () => {
+    const became = responseBecame(RILEY, names)
+    expect(became.words).toBe('Weekend not read')
+    expect(became.why).toBe("Couldn't read the weekend: “Fall Family Weekend”")
+    expect(became.title).not.toMatch(/not registered|registration found/i)
+    expect(
+      matchEvidence(RILEY, names)
+        .segs.map((s) => s.text)
+        .join('')
+    ).toBe("Couldn't read the weekend: “Fall Family Weekend”")
+  })
+
+  it('says so when the form named no weekend at all', () => {
+    expect(responseBecame({ ...RILEY, program_choice: '' }, names).why).toBe(
+      'The form names no weekend'
+    )
+  })
+
+  it('Link… never promises the hourly read will link it', () => {
+    const then = linkEffects(RILEY, null, names)
+      .map((e) => e.then ?? '')
+      .join(' ')
+    expect(then).not.toContain('the hourly read links it')
+  })
+})
+
+describe('a read from Google that failed', () => {
+  it('says the last try failed, in the refused read’s style', () => {
+    expect(lastReadWords(FAILED)).toEqual({
+      text: '⚠ Read failed 14:20',
+      title:
+        'The 14:20 read from Google failed, so nothing was changed. This list is as of an earlier read.',
+      tone: 'warn',
+    })
+    expect(refusedBand(FAILED)).toEqual({
+      lead: '⚠ The 14:20 read from Google failed, so nothing was changed. This list is as of an earlier read.',
+      meta: 'The hourly read tries again; Pull Now tries now.',
+    })
+  })
+})
+
 describe('Link…', () => {
+  const at = (ids: number[], over: object = {}) =>
+    linkEffects(DANA, { ...DANA_LINK.candidates![0]!, request_session_cm_ids: ids, ...over }, names)
+
+  it('someone not enrolled: no request until they enrol', () => {
+    const effects = at([], { registration_status: 'waitlisted' })
+    expect(effects[0]).toEqual({
+      sym: 'ok',
+      lead: 'Links the response to Dana Okafor',
+      then: '→ no request yet: they are enrolled for no weekend of this kind. It is made once they enrol',
+    })
+    expect(effects.some((e) => (e.rest ?? '').includes('follows the registration'))).toBe(false)
+  })
+
+  it('enrolled for two other weekends: the request waits for staff to settle its session', () => {
+    const effects = at([FC3, FC6])
+    expect(effects[0]?.then).toContain('makes the request with its session not settled')
+    expect(effects[1]?.sym).toBe('hand')
+    expect(effects[1]?.then).toBe('→ pick one with Settle Session… on its row')
+  })
+
   it('the typed line: what the response says, the respondent email only here', () => {
     expect(typedLine(DANA_LINK)).toEqual([
       { label: 'Typed: ', value: '“Dana Okafor”' },
@@ -486,11 +583,13 @@ describe('Link…', () => {
   })
 
   it('with a pick: links, makes the request priced from this form, never re-matched, logged', () => {
-    expect(linkEffects(DANA, DANA.candidates?.[0] ?? null, names)).toEqual([
+    expect(
+      linkEffects(DANA, { ...DANA.candidates![0]!, request_session_cm_ids: [FC4] }, names)
+    ).toEqual([
       {
         sym: 'ok',
         lead: 'Links the response to Dana Okafor',
-        then: "→ makes the FC4 Adults request, asking $600, priced from this form's own figures",
+        then: "→ makes the FC4 request, asking $600, priced from this form's own figures",
       },
       {
         sym: 'ok',
@@ -503,11 +602,15 @@ describe('Link…', () => {
   })
 
   it('registered elsewhere: the request follows the registration, noted', () => {
-    const fx = linkEffects(EMMA_GF, EMMA_GF.candidates?.[0] ?? null, names)
+    const fx = linkEffects(
+      EMMA_GF,
+      { ...EMMA_GF.candidates![0]!, request_session_cm_ids: [FC4] },
+      names
+    )
     expect(fx[1]).toEqual({
       sym: 'hand',
       lead: '',
-      rest: 'The request follows the registration, Family Camp 4 Adults, not the Family Camp 2 the form chose',
+      rest: 'The request follows the registration, Family Camp 4, not the Family Camp 2 the form chose',
       then: '→ noted "session differs from the answer"',
     })
   })

@@ -58,6 +58,7 @@ from api.constants.collections import (
 from api.services.aid_build_reads import shared_read
 from api.services.aid_sync_inputs import aid_sync_inputs
 from api.services.financial_aid_change_log_reads import fetch_entity_log, log_detail
+from api.services.financial_aid_form_match import PersonEvidence
 from api.services.financial_aid_google_form import FormResponseRow
 from api.services.financial_aid_household import HOUSEHOLD_ANSWER_FIELDS
 from api.services.financial_aid_household_search import person_name_filter
@@ -749,9 +750,9 @@ class FinancialAidIntakeRepository:
             PERSONS, {"filter": f"year = {int(year)} && {clause}", "fields": "cm_id,household_id", "sort": STABLE_SORT}
         )
 
-    async def fetch_person_contacts(self, year: int, person_cm_ids: Sequence[int]) -> dict[int, tuple[str, str]]:
-        """Each named person's CampMinder birthdate and primary email this season: Link…'s evidence beside the
-        response's own, for the candidates read only."""
+    async def fetch_person_contacts(self, year: int, person_cm_ids: Sequence[int]) -> dict[int, PersonEvidence]:
+        """What a response can be matched on, for each named person as CampMinder has them this season: Link…'s
+        evidence beside the response's own, for the candidates read only."""
         ids = sorted({int(p) for p in person_cm_ids if p > 0})
         if not ids:
             return {}
@@ -760,12 +761,19 @@ class FinancialAidIntakeRepository:
             PERSONS,
             {
                 "filter": f"year = {int(year)} && ({scope})",
-                "fields": "cm_id,birthdate,primary_email",
+                "fields": "cm_id,first_name,preferred_name,last_name,birthdate,primary_email,secondary_email",
                 "sort": STABLE_SORT,
             },
         )
         return {
-            _int(r.cm_id): (_str(getattr(r, "birthdate", ""))[:10], _str(getattr(r, "primary_email", ""))) for r in rows
+            _int(r.cm_id): PersonEvidence(
+                first=_str(getattr(r, "first_name", "")),
+                preferred=_str(getattr(r, "preferred_name", "")),
+                last=_str(getattr(r, "last_name", "")),
+                birthdate=_str(getattr(r, "birthdate", ""))[:10],
+                emails=(_str(getattr(r, "primary_email", "")), _str(getattr(r, "secondary_email", ""))),
+            )
+            for r in rows
         }
 
     async def fetch_form_response_identity(self, record_id: str) -> tuple[str, str]:
