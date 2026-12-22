@@ -28,8 +28,8 @@ from api.services.same_point import (
     registration_anchor,
     status_history_covers_registration,
 )
-from api.services.session_lineage_loader import load_session_lineages
 from api.services.season_pairing import season_ran_length
+from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
