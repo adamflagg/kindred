@@ -379,8 +379,8 @@ func TestAPlainSaveOverlappingABatchStillMovesTheRevisionOnTwice(t *testing.T) {
 	}
 }
 
-// TestAUniqueClashIsNamedByItsCode pins what bunking/pocketbase_batch.py's
-// refused_as_not_unique reads: a create refused by a unique index names each
+// TestAUniqueClashIsNamedByItsCode pins NOT_UNIQUE in bunking/pocketbase_batch.py
+// (read by refused_as_not_unique, and by the bunk request repository): a create refused by a unique index names each
 // clashing field with the code validation_not_unique, inside the batch's own
 // error. A PocketBase upgrade that renames the code fails here, not as a 500
 // in front of staff.

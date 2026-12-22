@@ -10,6 +10,7 @@ from pocketbase.errors import ClientResponseError
 
 from api.utils.pb_filters import pb_escape
 from bunking.logging_config import get_logger
+from bunking.pocketbase_batch import NOT_UNIQUE
 from pocketbase import PocketBase
 
 from ...core.models import (
@@ -21,9 +22,6 @@ from ...integration.ai_schemas import SOURCE_FRAGMENT_MAX_LEN
 from ..pocketbase_wrapper import PocketBaseWrapper
 
 logger = get_logger(__name__)
-
-# PocketBase's field error code for a value the collection's unique index refuses.
-_NOT_UNIQUE_CODE = "validation_not_unique"
 
 
 class CreateOutcome(Enum):
@@ -48,7 +46,7 @@ def _is_unique_violation(error: ClientResponseError) -> bool:
     fields = error.data.get("data")
     if not isinstance(fields, dict) or not fields:
         return False
-    return all(isinstance(detail, dict) and detail.get("code") == _NOT_UNIQUE_CODE for detail in fields.values())
+    return all(isinstance(detail, dict) and detail.get("code") == NOT_UNIQUE for detail in fields.values())
 
 
 class RequestRepository:

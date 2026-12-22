@@ -27,4 +27,4 @@ def _entrypoint_uvicorn_args() -> list[str]:
 def test_a_stray_web_concurrency_cannot_add_workers(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("WEB_CONCURRENCY", "4")
     params = uvicorn_command.make_context("uvicorn", _entrypoint_uvicorn_args()).params
-    assert Config(params["app"], workers=params["workers"]).workers == 1
+    assert Config(params["app"], workers=params["workers"], log_config=None).workers == 1
