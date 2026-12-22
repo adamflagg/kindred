@@ -520,11 +520,12 @@
           transparent 65%
         )
         padding-box,
-      linear-gradient(var(--color-card), var(--color-card)) padding-box,
+      linear-gradient(var(--glow-face, var(--color-card)), var(--glow-face, var(--color-card)))
+        padding-box,
       radial-gradient(
           var(--glow-size) circle at var(--glow-x, -9999px) var(--glow-y, -9999px),
           var(--glow),
-          var(--color-border) 70%
+          var(--glow-edge, var(--color-border)) 70%
         )
         border-box;
     transition-property: box-shadow, opacity, --glow-fill;

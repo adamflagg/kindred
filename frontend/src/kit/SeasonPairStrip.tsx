@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 
+import { prefersReducedMotion } from '../utils/prefersReducedMotion'
 import { pairAfterClick } from './seasonPair'
 import { KIT_SEG_FLAG, KIT_SEG_FLAG_OFF, KIT_SEG_FLAG_ON, KIT_SEG_WELL } from './tokens'
 
@@ -9,6 +10,11 @@ export interface SeasonPairStripSeason {
   readonly flagged?: number
   /** The words behind the year (what a click does, how many to link). */
   readonly title?: string
+}
+
+/** For a page whose own controls (arrow keys) reach the same edge. */
+export interface SeasonPairStripHandle {
+  nudge: (side: 'left' | 'right') => void
 }
 
 interface Spread {
@@ -33,12 +39,14 @@ export function SeasonPairStrip({
   left,
   onTurn,
   onEdge,
+  ref,
 }: {
   readonly label: string
   readonly seasons: readonly SeasonPairStripSeason[]
   readonly left: number
   readonly onTurn: (left: number) => void
   readonly onEdge: (side: 'left' | 'right') => void
+  readonly ref?: Ref<SeasonPairStripHandle>
 }) {
   const years = seasons.map((s) => s.year)
   const leftIndex = years.indexOf(left)
@@ -78,7 +86,7 @@ export function SeasonPairStrip({
 
   const nudge = (side: 'left' | 'right') => {
     const el = spreadRef.current
-    if (!el || typeof el.animate !== 'function' || !spread) return
+    if (!el || typeof el.animate !== 'function' || !spread || prefersReducedMotion()) return
     const rest = `translateX(${spread.x}px)`
     const away = `translateX(${spread.x + (side === 'right' ? NUDGE_PX : -NUDGE_PX)}px)`
     el.animate([{ transform: rest }, { transform: away, offset: 0.27 }, { transform: rest }], {
@@ -86,6 +94,8 @@ export function SeasonPairStrip({
       easing: 'ease-out',
     })
   }
+
+  useImperativeHandle(ref, () => ({ nudge }))
 
   const click = (year: number) => {
     const move = pairAfterClick(years, left, year)
@@ -105,7 +115,9 @@ export function SeasonPairStrip({
           aria-hidden="true"
           data-testid="season-spread"
           className={`bg-card border-border absolute top-0.5 bottom-0.5 left-0 rounded-md border shadow-[0_1px_2px_hsl(var(--shadow-color)/0.14)] ${
-            settled ? 'transition-[transform,width] duration-300 ease-in-out' : ''
+            settled
+              ? 'transition-[transform,width] duration-300 ease-in-out motion-reduce:transition-none'
+              : ''
           }`}
           style={{ transform: `translateX(${spread.x}px)`, width: spread.width }}
         >

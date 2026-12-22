@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { createRef } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { SeasonPairStrip } from './SeasonPairStrip'
+import { SeasonPairStrip, type SeasonPairStripHandle } from './SeasonPairStrip'
 
 const SEASONS = [
   { year: 2022 },
@@ -87,5 +88,45 @@ describe('SeasonPairStrip', () => {
     } finally {
       HTMLElement.prototype.animate = original
     }
+  })
+
+  describe('the nudge from outside, and none for someone who asked for no motion', () => {
+    const original = HTMLElement.prototype.animate
+    afterEach(() => {
+      HTMLElement.prototype.animate = original
+      vi.restoreAllMocks()
+    })
+
+    it('nudges through its handle, for a page whose arrow keys reach the same edge', () => {
+      const animate = vi.fn()
+      HTMLElement.prototype.animate = animate as never
+      const ref = createRef<SeasonPairStripHandle>()
+      render(
+        <SeasonPairStrip
+          ref={ref}
+          label="Seasons"
+          seasons={SEASONS}
+          left={2022}
+          onTurn={vi.fn()}
+          onEdge={vi.fn()}
+        />
+      )
+      ref.current?.nudge('left')
+      expect(animate).toHaveBeenCalledTimes(1)
+      const [frames] = animate.mock.calls[0] as [Array<{ transform: string }>]
+      expect(frames.map((f) => f.transform).join('|')).toContain('-5px')
+    })
+
+    it('still says why at an edge, but does not move', async () => {
+      const animate = vi.fn()
+      HTMLElement.prototype.animate = animate as never
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query: string) => ({ matches: query.includes('reduced-motion') }) as MediaQueryList
+      )
+      const { onEdge } = strip(2026)
+      await userEvent.click(screen.getByRole('button', { name: '2027' }))
+      expect(onEdge).toHaveBeenCalledWith('right')
+      expect(animate).not.toHaveBeenCalled()
+    })
   })
 })

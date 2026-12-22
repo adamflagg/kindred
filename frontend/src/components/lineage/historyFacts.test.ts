@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { first, session, unlinked } from '../../test/explorerSession'
-import { historyOf } from './historyFacts'
+import { historyOf, lineageIds } from './historyFacts'
 
 // One session through six seasons, renamed twice and then back, with the last link set by hand.
 function chain() {
@@ -106,5 +106,17 @@ describe('historyOf', () => {
     const o = session(2026, 9100001, { prev: [] })
     const s = session(2027, 9100001, { prev: [o.id] })
     expect(historyOf(s, [o, s]).rows[1]!.items[0]!.chips).toEqual([])
+  })
+})
+
+describe('lineageIds', () => {
+  it('is the session, everything it came from and everything that came from it, never its sibling parts', () => {
+    const a = session(2025, 9100001, { prev: [] })
+    const b = session(2026, 9100001, { prev: [a.id] })
+    const part1 = session(2027, 9100011, { prev: [b.id] })
+    const part2 = session(2027, 9100012, { prev: [b.id] })
+    const all = [a, b, part1, part2]
+    expect([...lineageIds(part1, all)].sort()).toEqual([a.id, b.id, part1.id])
+    expect(lineageIds(b, all).size).toBe(4)
   })
 })

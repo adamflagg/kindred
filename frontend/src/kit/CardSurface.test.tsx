@@ -15,7 +15,7 @@ import {
   type CardPad,
   type CardSurface,
 } from './CardSurface'
-import { KIT_CARD_HEADING, KIT_SMALL } from './tokens'
+import { KIT_CARD_HEADING, KIT_PAPER, KIT_SMALL } from './tokens'
 
 function root(container: HTMLElement): HTMLElement {
   return container.firstElementChild as HTMLElement
@@ -26,6 +26,7 @@ const SURFACES: ReadonlyArray<readonly [CardSurface, string]> = [
   ['flat', 'border-border bg-card rounded-xl border'],
   ['flat-bare', 'bg-card rounded-xl border'],
   ['kit', 'bg-card border-border shadow-lodge-sm rounded-xl border'],
+  ['paper', `${KIT_PAPER} border-border shadow-lodge-sm rounded-xl border`],
   ['panel', 'bg-card border-border rounded-2xl border shadow-sm'],
   ['panel-white', 'dark:bg-card border-border rounded-2xl border bg-white shadow-sm'],
   [
