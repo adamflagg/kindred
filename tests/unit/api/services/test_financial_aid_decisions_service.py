@@ -4,6 +4,7 @@ batch. Figures: Session 2 costs 2,000, so a tier-2 family's Round 1 is 1,500 (se
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
@@ -596,13 +597,148 @@ async def test_finance_approves_or_refuses_a_pending_round_3_amount() -> None:
     _round3_ready(store)
     service = _service(store)  # the season sets no limit, so every registrar amount waits
     await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(500)), ACTOR, can_approve=False)
-    await service.decide_round3(EMMA, Round3ApprovalIn(approve=True, note="Finance, Jun 2"), "finance@example.com")
+    await service.decide_round3(
+        EMMA, Round3ApprovalIn(approve=True, amount=Decimal(500), note="Finance, Jun 2"), "finance@example.com"
+    )
     (row,) = (await service.grid(YEAR)).rows
     assert (row.rounds[2].status, row.rounds[2].decided) == ("needs_offer", 500.0)
-    again = await service.decide_round3(EMMA, Round3ApprovalIn(approve=True, note="again"), "finance@example.com")
+    again = await service.decide_round3(
+        EMMA, Round3ApprovalIn(approve=True, amount=Decimal(500), note="again"), "finance@example.com"
+    )
     assert again.written == 0
     with pytest.raises(DecisionRefusedError, match="waiting for finance"):
-        await service.decide_round3(EMMA, Round3ApprovalIn(approve=False, note="No"), "finance@example.com")
+        await service.decide_round3(
+            EMMA, Round3ApprovalIn(approve=False, amount=Decimal(500), note="No"), "finance@example.com"
+        )
+
+
+@pytest.mark.parametrize("approve", [True, False])
+@pytest.mark.asyncio
+async def test_a_round_3_amount_rekeyed_after_finance_read_it_is_not_decided_unseen(approve: bool) -> None:
+    """Finance's decision names the pending amount it was shown. A registrar who re-keys the amount between finance's
+    read and the click (often an innocent correction) leaves the new amount waiting: the decision is a 409 naming
+    the amount now pending, in the words every other moved-under-you write uses, and nothing is written."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA, session=1000102)
+    _round3_ready(store)
+    service = _service(store)  # the season sets no limit, so every registrar amount waits
+    await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(450)), ACTOR, can_approve=False)
+    (row,) = (await service.grid(YEAR)).rows
+    shown = row.rounds[2].pending_approval
+    assert shown == 450.0
+    await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(900)), ACTOR, can_approve=False)
+    events, ops = len(store.events), len(store.operations)
+    with pytest.raises(DecisionChangedError) as raised:
+        await service.decide_round3(
+            EMMA, Round3ApprovalIn(approve=approve, amount=Decimal(450), note="Finance, Jun 2"), "finance@example.com"
+        )
+    assert str(raised.value) == "Someone else changed this; reload and try again"
+    assert [(r.request_id, r.round, r.confirmed, r.decided_now) for r in raised.value.rows] == [(EMMA, 3, 450.0, 900.0)]
+    assert (len(store.events), len(store.operations)) == (events, ops)
+    (row,) = (await service.grid(YEAR)).rows
+    assert (row.rounds[2].status, row.rounds[2].pending_approval) == ("pending_approval", 900.0)
+    # Looking again, at the amount now shown, decides it.
+    out = await service.decide_round3(
+        EMMA, Round3ApprovalIn(approve=approve, amount=Decimal(900), note="Finance, Jun 2"), "finance@example.com"
+    )
+    assert out.written == 1
+
+
+def _hold_commits_by(store: FakeDecisionsStore, actor: str) -> tuple[asyncio.Event, asyncio.Event]:
+    """Pause `actor`'s next commit after its read: returns (reached, release)."""
+    reached, release = asyncio.Event(), asyncio.Event()
+    commit = store.commit
+
+    async def held(writes: Sequence[Any], **kwargs: Any) -> Any:
+        if kwargs.get("actor") == actor and not release.is_set():
+            reached.set()
+            await release.wait()
+        return await commit(writes, **kwargs)
+
+    store.commit = held  # type: ignore[method-assign]
+    return reached, release
+
+
+@pytest.mark.parametrize("approve", [True, False])
+@pytest.mark.asyncio
+async def test_a_round_3_rekey_landing_between_finance_read_and_commit_is_not_decided_unseen(approve: bool) -> None:
+    """Finance's decision has read the pending amount and is about to commit when a registrar re-keys it. The re-key
+    waits for the decision to land, so the decision applies to the amount finance was shown and the new amount is left
+    waiting for finance; it is never approved or refused by a decision made on the old one."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA, session=1000102)
+    _round3_ready(store)
+    service = _service(store)  # the season sets no limit, so every registrar amount waits
+    await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(450)), ACTOR, can_approve=False)
+    reached, release = _hold_commits_by(store, "finance@example.com")
+    decision = asyncio.create_task(
+        service.decide_round3(
+            EMMA, Round3ApprovalIn(approve=approve, amount=Decimal(450), note="Finance, Jun 2"), "finance@example.com"
+        )
+    )
+    await asyncio.wait_for(reached.wait(), timeout=2)
+    rekey = asyncio.create_task(
+        service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(900)), ACTOR, can_approve=False)
+    )
+    done, _ = await asyncio.wait({rekey}, timeout=0.05)
+    assert not done, "the re-key committed while finance's decision was between its read and its commit"
+    release.set()
+    assert (await decision).written == 1
+    assert (await rekey).written == 1
+    (row,) = (await service.grid(YEAR)).rows
+    assert (row.rounds[2].status, row.rounds[2].pending_approval) == ("pending_approval", 900.0)
+
+
+@pytest.mark.asyncio
+async def test_a_round_3_decision_arriving_during_a_rekey_reads_the_new_amount() -> None:
+    """The other order: a registrar's re-key is between its read and its commit when finance decides. The decision
+    waits for the re-key, then reads the new amount and is refused as changed; nothing it decides is unseen."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA, session=1000102)
+    _round3_ready(store)
+    service = _service(store)
+    await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(450)), ACTOR, can_approve=False)
+    reached, release = _hold_commits_by(store, ACTOR)
+    rekey = asyncio.create_task(
+        service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(900)), ACTOR, can_approve=False)
+    )
+    await asyncio.wait_for(reached.wait(), timeout=2)
+    decision = asyncio.create_task(
+        service.decide_round3(
+            EMMA, Round3ApprovalIn(approve=True, amount=Decimal(450), note="Finance, Jun 2"), "finance@example.com"
+        )
+    )
+    done, _ = await asyncio.wait({decision}, timeout=0.05)
+    assert not done, "finance's decision committed while a re-key was between its read and its commit"
+    release.set()
+    assert (await rekey).written == 1
+    with pytest.raises(DecisionChangedError):
+        await decision
+    (row,) = (await service.grid(YEAR)).rows
+    assert (row.rounds[2].status, row.rounds[2].pending_approval) == ("pending_approval", 900.0)
+
+
+@pytest.mark.asyncio
+async def test_a_repeated_approval_naming_another_amount_than_the_approved_one_is_refused() -> None:
+    """A second finance tab still showing an older amount can't read as a no-op on the amount someone else approved."""
+    store = FakeDecisionsStore()
+    seed_request(store, EMMA, session=1000102)
+    _round3_ready(store)
+    service = _service(store)
+    await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(450)), ACTOR, can_approve=False)
+    await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(900)), ACTOR, can_approve=False)
+    await service.decide_round3(
+        EMMA, Round3ApprovalIn(approve=True, amount=Decimal(900), note="Finance, Jun 2"), "finance@example.com"
+    )
+    with pytest.raises(DecisionChangedError):
+        await service.decide_round3(
+            EMMA, Round3ApprovalIn(approve=True, amount=Decimal(450), note="again"), "finance@example.com"
+        )
+
+
+def test_a_round_3_decision_must_name_the_amount_it_was_shown() -> None:
+    with pytest.raises(ValidationError):
+        Round3ApprovalIn.model_validate({"approve": True, "note": "Finance, Jun 2"})
 
 
 @pytest.mark.asyncio
@@ -612,7 +748,9 @@ async def test_a_refused_round_3_amount_counts_nowhere() -> None:
     _round3_ready(store)
     service = _service(store)
     await service.key_round3_amount(EMMA, Round3AmountIn(amount=Decimal(500)), ACTOR, can_approve=False)
-    await service.decide_round3(EMMA, Round3ApprovalIn(approve=False, note="Finance, Jun 2"), "finance@example.com")
+    await service.decide_round3(
+        EMMA, Round3ApprovalIn(approve=False, amount=Decimal(500), note="Finance, Jun 2"), "finance@example.com"
+    )
     (row,) = (await service.grid(YEAR)).rows
     assert (row.rounds[2].status, row.rounds[2].decided, row.rounds[2].pending_approval) == ("refused", None, None)
 
@@ -790,7 +928,7 @@ async def test_a_write_on_a_malformed_request_id_is_not_found_never_a_500() -> N
     calls = [
         service.key_ask(_BAD_ID, _ask(2, "400"), ACTOR),
         service.key_round3_amount(_BAD_ID, Round3AmountIn(amount=Decimal(350)), ACTOR, can_approve=True),
-        service.decide_round3(_BAD_ID, Round3ApprovalIn(approve=True, note="x"), ACTOR),
+        service.decide_round3(_BAD_ID, Round3ApprovalIn(approve=True, amount=Decimal(500), note="x"), ACTOR),
         service.undo_posted(YEAR, UnpostIn.model_construct(request_id=_BAD_ID, round=1, reason="x"), ACTOR),
     ]
     for call in calls:
@@ -980,8 +1118,12 @@ async def test_finance_cannot_approve_a_round_3_amount_while_round_2_is_on_hold(
     service = _service(store)
     await service.set_manual_hold(EMMA, ManualHoldIn(held=True, note="Waiting on the tax return"), ACTOR)
     with pytest.raises(DecisionRefusedError, match="Round 2 is on hold"):
-        await service.decide_round3(EMMA, Round3ApprovalIn(approve=True, note="Finance, Jun 2"), "finance@example.com")
-    refused = await service.decide_round3(EMMA, Round3ApprovalIn(approve=False, note="No"), "finance@example.com")
+        await service.decide_round3(
+            EMMA, Round3ApprovalIn(approve=True, amount=Decimal(500), note="Finance, Jun 2"), "finance@example.com"
+        )
+    refused = await service.decide_round3(
+        EMMA, Round3ApprovalIn(approve=False, amount=Decimal(500), note="No"), "finance@example.com"
+    )
     assert refused.written == 1
 
 

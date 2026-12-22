@@ -176,13 +176,13 @@ describe('the household writes (§6.3)', () => {
     await act(() =>
       decide.current.mutateAsync({
         requestId: 'reqolivia000003',
-        body: { approve: true, note: 'Within the reserve' },
+        body: { approve: true, amount: 450, note: 'Within the reserve' },
       })
     )
     expect(lastCall()).toEqual({
       url: '/api/financial-aid/requests/reqolivia000003/round3-approval',
       method: 'POST',
-      body: { approve: true, note: 'Within the reserve' },
+      body: { approve: true, amount: 450, note: 'Within the reserve' },
       auth: 'Bearer test-jwt',
     })
   })

@@ -150,7 +150,8 @@ class AidSeasonCache:
             hit = self._entries.get(key)
             if hit is not None:
                 if self._now() - hit[0] <= self.ttl_seconds:
-                    return hit[1]  # type: ignore[no-any-return]
+                    cached: V = hit[1]
+                    return cached
                 del self._entries[key]
             task = self._inflight.get(key)
             # A task from another event loop (a finished pytest loop) can never complete here.
@@ -158,7 +159,8 @@ class AidSeasonCache:
                 task = loop.create_task(self._run(key, self._stamp(key[0]), build))
                 self._inflight[key] = task
         # shield: one caller's disconnect must not cancel the build everyone else is waiting on.
-        return await asyncio.shield(task)
+        result: V = await asyncio.shield(task)
+        return result
 
     async def _run(self, key: _Key, stamp: tuple[int, int], build: Callable[[], Awaitable[Any]]) -> Any:
         try:

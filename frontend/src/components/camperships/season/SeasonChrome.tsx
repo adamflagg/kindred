@@ -69,8 +69,7 @@ export function SeasonChromeProvider({
   // The unlock ends on a change of year and 60 minutes after it began, checked on every render as well as by timer.
   // eslint-disable-next-line react-hooks/purity -- the clock is the point: an expired unlock must not outlive a late timer
   const expired = unlockedRaw !== null && Date.now() - unlockedRaw.at >= UNLOCK_MS
-  const unlocked =
-    unlockedRaw !== null && unlockedRaw.year === year && !expired ? unlockedRaw : null
+  const unlocked = unlockedRaw?.year === year && !expired ? unlockedRaw : null
   // A change of year ends it for good: coming back to the year within the 60 minutes finds it locked.
   if (unlockedRaw !== null && unlockedRaw.year !== year) setUnlockedRaw(null)
   useEffect(() => {

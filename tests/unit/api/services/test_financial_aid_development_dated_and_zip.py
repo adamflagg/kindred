@@ -59,7 +59,8 @@ def _service(
 
 
 def _values(out: Any, key: str, group: str | None = "camp_pool") -> list[float | None]:
-    return next(r.values for r in out.rows if r.key == key and r.group == group)
+    values: list[float | None] = next(r.values for r in out.rows if r.key == key and r.group == group)
+    return values
 
 
 async def test_a_dated_column_reads_the_season_as_it_stood_that_day() -> None:

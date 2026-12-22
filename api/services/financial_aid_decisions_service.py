@@ -30,6 +30,7 @@ Pricing uses the season's newest rules version whose pricing sections are all ap
 from __future__ import annotations
 
 import asyncio
+import weakref
 from collections import defaultdict
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -282,7 +283,7 @@ from bunking.financial_aid.calculator.quality import (
     award_to_lower,
     cost_lowering,
 )
-from bunking.financial_aid.change_log import AidOperationResult, AidWrite, AidWriteConflictError
+from bunking.financial_aid.change_log import CONFLICT_MESSAGE, AidOperationResult, AidWrite, AidWriteConflictError
 from bunking.financial_aid.change_replay import LogRow, Replayed, replay
 from bunking.financial_aid.decisions import (
     BUDGET_GAPS,
@@ -388,6 +389,33 @@ _POSTED_OVERRIDE_WARNING: Final = (
 )
 # Intake's flag on an unmatched request (financial_aid_intake_plan): its detail lists the candidate session ids.
 _UNMATCHED_FLAG: Final = "unmatched_session"
+
+# One lock per request for Round 3's key and finance's decision on it (round3_lock).
+_ROUND3_LOCKS: weakref.WeakValueDictionary[tuple[int, str], asyncio.Lock] = weakref.WeakValueDictionary()
+
+
+def round3_lock(request_id: str) -> asyncio.Lock:
+    """The lock a request's Round 3 key and finance's approve/refuse hold from their read to their commit. Finance's
+    decision names the amount it was shown and is checked against the live read; without this a registrar's re-key
+    could commit between that read and the decision's commit, and the decision (which carries no amount) would then
+    fold onto the new amount unseen. Request ids are PocketBase record ids, unique across seasons, so the id alone
+    keys it.
+
+    Not `season_lock`: the ledger and intake jobs hold that for a whole season walk, and it isn't reentrant. Neither
+    holder of this lock takes it again or calls the other path, and nothing holding `season_lock` calls either.
+
+    It lives in this process only, as `season_lock` does: that holds because docker/Dockerfile.api runs a single
+    uvicorn worker; more worker processes would each have their own lock and void it. Weakly held, so a request's
+    lock lives only while a writer holds or waits on it and the map never grows with the season.
+    """
+    # Keyed by event loop as well: an asyncio.Lock binds to the first loop that contends for it, and a test run
+    # creates a fresh loop per test.
+    key = (id(asyncio.get_running_loop()), request_id)
+    lock = _ROUND3_LOCKS.get(key)
+    if lock is None:
+        lock = asyncio.Lock()
+        _ROUND3_LOCKS[key] = lock
+    return lock
 
 
 def decision_write(
@@ -597,9 +625,10 @@ class DecisionRefusedError(FinancialAidError, ValueError):
 class DecisionChangedError(FinancialAidError, ValueError):
     """A confirmed amount is no longer the decided amount (Decision 9). Nothing was written."""
 
-    def __init__(self, rows: Sequence[ChangedRowOut]) -> None:
+    def __init__(self, rows: Sequence[ChangedRowOut], message: str | None = None) -> None:
         super().__init__(
-            "A decided amount moved since it was shown, so nothing was posted: "
+            message
+            or "A decided amount moved since it was shown, so nothing was posted: "
             "check the amount and mark it posted again"
         )
         self.rows = list(rows)
@@ -3521,6 +3550,12 @@ class FinancialAidDecisionsService:
     ) -> DecisionWriteOut:
         """A Round 3 amount. Keyed by someone without finance's permission above the season's registrar
         limit, it waits as Pending approval (D22, D79); finance's own is approved at once."""
+        async with round3_lock(request_id):
+            return await self._key_round3_amount(request_id, body, actor, can_approve=can_approve)
+
+    async def _key_round3_amount(
+        self, request_id: str, body: Round3AmountIn, actor: str, *, can_approve: bool
+    ) -> DecisionWriteOut:
         request, rounds = await self._live(request_id)
         state = rounds.get(3, RoundState(round=3))
         _refuse(_round3_refusal(rounds))
@@ -3559,10 +3594,22 @@ class FinancialAidDecisionsService:
 
     async def decide_round3(self, request_id: str, body: Round3ApprovalIn, actor: str) -> DecisionWriteOut:
         """Finance's answer to a pending Round 3 amount (D79): approved, it joins Needs an offer;
-        refused, it leaves."""
+        refused, it leaves. Held under `round3_lock` from its read to its commit, so a re-key can't land between."""
+        async with round3_lock(request_id):
+            return await self._decide_round3(request_id, body, actor)
+
+    async def _decide_round3(self, request_id: str, body: Round3ApprovalIn, actor: str) -> DecisionWriteOut:
         request, rounds = await self._live(request_id)
         state = rounds.get(3, RoundState(round=3))
-        if state.approval == ("approved" if body.approve else "refused"):
+        decided = "approved" if body.approve else "refused"
+        if state.approval in ("pending", decided) and state.award != body.amount:
+            # As the Posted tick's Decision 9: the decision names the amount finance read, so a re-key since (often a
+            # registrar's correction) waits for finance to look again instead of being decided unseen.
+            changed = ChangedRowOut(
+                request_id=request.id, round=3, confirmed=money(body.amount), decided_now=_money(state.award)
+            )
+            raise DecisionChangedError([changed], CONFLICT_MESSAGE)
+        if state.approval == decided:
             return self._unchanged(request.year)
         if state.approval != "pending":
             raise DecisionRefusedError("No Round 3 amount is waiting for finance's approval")

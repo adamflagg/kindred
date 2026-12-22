@@ -40,7 +40,7 @@ vi.mock('../../../hooks/camperships/useAidHistoryPages', () => ({
 let detail: { id: string; data: ApiAidHistoryOperationDetail } | null = null
 vi.mock('../../../hooks/camperships/useAidHistory', () => ({
   useAidHistoryOperation: (id: string) =>
-    detail !== null && detail.id === id
+    detail?.id === id
       ? { data: detail.data, isLoading: false, error: null, refetch: vi.fn() }
       : { data: undefined, isLoading: true, error: null, refetch: vi.fn() },
 }))

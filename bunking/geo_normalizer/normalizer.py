@@ -91,8 +91,9 @@ def _load_city_location() -> dict[str, dict[str, str]]:
 
     data_file = files("bunking.geo_normalizer.data").joinpath("us_cities.json")
     data = json.loads(data_file.read_text())
-    _CITY_LOCATION = data.get("location", {})
-    return _CITY_LOCATION
+    location: dict[str, dict[str, str]] = data.get("location", {})
+    _CITY_LOCATION = location
+    return location
 
 
 def _load_school_lookup() -> tuple[dict[str, str], dict[str, list[float]]]:

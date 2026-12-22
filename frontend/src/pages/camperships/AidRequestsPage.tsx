@@ -283,9 +283,7 @@ export default function AidRequestsPage() {
   const onMatchingChange = useCallback(
     (keys: ReadonlySet<string>) =>
       setMatching((prev) =>
-        prev !== null && prev.size === keys.size && [...keys].every((k) => prev.has(k))
-          ? prev
-          : keys
+        prev?.size === keys.size && [...keys].every((k) => prev.has(k)) ? prev : keys
       ),
     []
   )

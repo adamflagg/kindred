@@ -187,12 +187,7 @@ export function useEditorWalk({
             // M8: an editor reopened on this row and still showing exactly what was saved starts
             // again from the saved figure. Anything typed since stays the person's.
             const shown = typedOn(typed.current, rowKey)
-            if (
-              sent !== undefined &&
-              shown !== null &&
-              shown.raw === sent.raw &&
-              shown.reason === sent.reason
-            ) {
+            if (sent !== undefined && shown?.raw === sent.raw && shown.reason === sent.reason) {
               typed.current = null
               setRevisions((r) => withKey(r, rowKey, (r.get(rowKey) ?? 0) + 1))
             } else if (shown?.save?.amount === entry.amount && shown.save.reason === entry.reason) {

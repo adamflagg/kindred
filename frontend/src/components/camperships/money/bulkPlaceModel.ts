@@ -23,8 +23,7 @@ export function bulkEligible(line: ApiAidToPlaceLine): boolean {
   return (
     isOpen(line) &&
     line.reason === 'several' &&
-    suggestion !== null &&
-    suggestion.parts.length === 1 &&
+    suggestion?.parts.length === 1 &&
     line.candidates.length === 1 &&
     suggestion.evidence.some((e) => e.kind === 'amount')
   )

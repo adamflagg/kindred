@@ -23,7 +23,8 @@ WORKFLOW = REPO / ".github" / "workflows" / "dependabot-auto-merge.yml"
 
 def _merge_step() -> dict[str, Any]:
     steps = yaml.safe_load(WORKFLOW.read_text())["jobs"]["auto-merge"]["steps"]
-    return next(s for s in steps if "gh pr merge" in s.get("run", ""))
+    step: dict[str, Any] = next(s for s in steps if "gh pr merge" in s.get("run", ""))
+    return step
 
 
 def _run(tmp_path: Path, mergeable: list[str], merge_results: list[int]) -> tuple[int, list[str], str]:
