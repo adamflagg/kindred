@@ -1068,10 +1068,6 @@ class DrilldownService:
             List of DrilldownAttendee records.
         """
         persons = await self.repo.fetch_persons(year)
-        # The card reads a picked session by lineage (every part of its program, each one's AG cabins); so does its list
-        session_cm_id, ag_session_ids, scope_session_ids = await self._pick_by_lineage(
-            year, session_cm_id, ag_session_ids, session_types or list(SUMMER_SESSION_TYPES), scope_session_ids
-        )
 
         if breakdown_type in ("waitlist_no_enrollment", "waitlist_has_enrollment", "waitlist_total"):
             return await self._handle_waitlist_enrollment_breakdown(

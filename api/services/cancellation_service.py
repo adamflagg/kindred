@@ -101,7 +101,9 @@ class CancellationService:
                 Cancelled by then = a cancellation dated (``enrollment_date``) on or before the cutoff;
                 still attending = enrolled elsewhere then (``attendees_at_cutoff``). The status before
                 cancelling and Re-enrolled need status history: they read the same day only when the
-                history covers ``year``'s whole registration year, and are None otherwise.
+                history covers ``year``'s whole registration year, and are None otherwise (a final
+                read too: a season whose history starts after its registration did has no figure to
+                compare). Re-enrolled counts who re-enrolled and is enrolled in the picked scope.
             today: Override for the camp today (tests). Only a same-point read uses it.
 
         Returns:

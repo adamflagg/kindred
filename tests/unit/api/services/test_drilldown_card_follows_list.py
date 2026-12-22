@@ -106,6 +106,8 @@ def _repo(
 
 
 class TestWaitlistListsReadTheCardsScope:
+    """The Waitlist page asks for every part (``all_parts``, as Today does); Overview's card counts the pick alone."""
+
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
         ("breakdown_type", "figure"),
@@ -132,7 +134,7 @@ class TestWaitlistListsReadTheCardsScope:
 
         card = await WaitlistService(repo).calculate_waitlist(YEAR, ALL_SUMMER, PART_A.cm_id)
         rows = await DrilldownService(repo).get_attendees_for_breakdown(
-            YEAR, breakdown_type, value, session_cm_id=PART_A.cm_id, session_types=ALL_SUMMER
+            YEAR, breakdown_type, value, session_cm_id=PART_A.cm_id, session_types=ALL_SUMMER, all_parts=True
         )
 
         assert getattr(card, figure) == 2
@@ -190,3 +192,14 @@ class TestReEnrolledCardFollowsThePick:
         repo = _repo(attendees=self.ENROLLED, history=self.HISTORY)
 
         assert await self._both(repo, None, ALL_SUMMER) == (7, 7)
+
+    @pytest.mark.asyncio
+    async def test_without_all_parts_the_list_stays_on_the_picked_part(self) -> None:
+        """Overview's Total Waitlisted counts the picked session alone, so its list must not widen."""
+        repo = _repo(attendees=[(1, PART_A, "waitlisted"), (2, PART_B, "waitlisted")])
+
+        rows = await DrilldownService(repo).get_attendees_for_breakdown(
+            YEAR, "waitlist_total", "all", session_cm_id=PART_A.cm_id, session_types=ALL_SUMMER
+        )
+
+        assert [r.person_id for r in rows] == [1]
