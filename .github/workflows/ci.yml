@@ -156,6 +156,15 @@ jobs:
             # of the type table, which must match cliff.toml.
             - '.github/workflows/setup-labels.yml'
             - 'docs/reference/commit-conventions.md'
+            # And what `test_lineage_switch_order.py` reads: whether the lineage
+            # edit route is on, whether boot still reloads the private file,
+            # whether the image carries that file, and the one frontend folder
+            # allowed to call the route.
+            - 'pocketbase/main.go'
+            - 'pocketbase/lineage/reconcile.go'
+            - '.github/workflows/cd.yml'
+            - 'docker/Dockerfile.pocketbase'
+            - 'frontend/src/hooks/lineage/**'
           # python-lint's inputs, which are a superset of the Python sources.
           # It used to gate on `backend`, a filter meant for another job: that
           # has no 'tests/**', so none of the 507 tracked test files could
