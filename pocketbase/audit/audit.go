@@ -85,6 +85,7 @@ const (
 	ActionAdminGranted   = "admin_granted"
 	ActionAdminRemoved   = "admin_removed"
 	ActionImpersonate    = "impersonate"
+	ActionSessionLineage = "session_lineage"
 )
 
 // Actor kinds.
