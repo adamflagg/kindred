@@ -3,6 +3,7 @@ import { Home } from 'lucide-react'
 
 import { Chip } from './Chip'
 import type { ChipTone } from './chipLooks'
+import { KIT_SMALL } from './tokens'
 import { Tooltip } from './Tooltip'
 
 /**
@@ -230,30 +231,48 @@ export interface SeasonTimelineRow {
 
 /**
  * A session's years as a rail (design-language: Season timeline): one row per item, the year on its
- * first item, the open item boxed, older seasons dimmed. A season with nothing reads "Not in <year>"
+ * first item, the open item boxed, every season but `currentSeason` dimmed. A season with nothing reads "Not in <year>"
  * on a dashed dot. Rows come in the order the page wants them (newest first).
  */
 export function SeasonTimeline({
   rows,
   currentId,
+  currentSeason,
   onOpen,
 }: {
   readonly rows: readonly SeasonTimelineRow[]
+  /** The open item. */
   readonly currentId: string
+  /** The season it is now: its row is green, the others dimmed. Without it no row says it is current. */
+  readonly currentSeason?: number
   readonly onOpen: (id: string) => void
 }) {
-  const newest = rows.reduce((max, r) => Math.max(max, r.season), 0)
   return (
     <TimelineRail line="gradient">
       <div className={`grid items-start ${VARIANTS.full.grid}`}>
         {rows.map((row) => {
-          const current = row.season === newest
+          const current = row.season === currentSeason
           const dim = current ? '' : 'opacity-75'
           const yearClass = current ? VARIANTS.full.currentYear : VARIANTS.full.pastYear
           if (row.items.length === 0) {
             return (
               <Fragment key={`gap-${row.season}`}>
-                <span className="border-muted-foreground/50 bg-card relative z-10 mt-1 box-border h-3 w-3 rounded-full border-2 border-dashed" />
+                <svg
+                  data-testid="gap-dot"
+                  viewBox="0 0 12 12"
+                  className="bg-card text-muted-foreground/70 relative z-10 mt-1 h-3 w-3 rounded-full"
+                >
+                  {/* Six dashes round r=5: a dashed border this small leaves uneven scraps. */}
+                  <circle
+                    cx="6"
+                    cy="6"
+                    r="5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeDasharray="3.1 2.136"
+                  />
+                </svg>
                 <div className={`${yearClass} ${dim}`}>{row.season}</div>
                 <div className={`text-muted-foreground text-sm italic ${dim}`}>
                   Not in {row.season}
@@ -268,7 +287,8 @@ export function SeasonTimeline({
             return (
               <Fragment key={item.id}>
                 <div className="mt-1">
-                  <TimelineDot tone={item.tone} dimmed={!current} />
+                  {/* Never dimmed: the rail would show through it. */}
+                  <TimelineDot tone={item.tone} />
                 </div>
                 <div className={`${yearClass} ${dim}`}>{i === 0 ? row.season : ''}</div>
                 <button
@@ -283,10 +303,18 @@ export function SeasonTimeline({
                 >
                   <span className={`text-foreground text-sm ${open ? 'font-bold' : 'font-medium'}`}>
                     {item.name}{' '}
-                    <span className="text-muted-foreground text-xs font-normal">{item.detail}</span>
+                    <span className={`${KIT_SMALL} font-normal`}>
+                      {item.detail.split(/(?<=,) /).map((part, n) => (
+                        // A line breaks between the parts, never inside one.
+                        <Fragment key={`${String(n)}:${part}`}>
+                          {n > 0 && ' '}
+                          <span className="inline-block">{part}</span>
+                        </Fragment>
+                      ))}
+                    </span>
                   </span>
                   {item.chips !== null && item.chips !== undefined && (
-                    <span className="flex flex-wrap gap-1">{item.chips}</span>
+                    <span className={`${KIT_SMALL} flex flex-wrap gap-1`}>{item.chips}</span>
                   )}
                 </button>
                 <div className={`mt-1.5 ${dim}`}>{item.badge}</div>

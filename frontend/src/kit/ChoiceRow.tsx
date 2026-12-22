@@ -1,5 +1,6 @@
 import { Radio } from './Checkbox'
 import { StatusPill } from './Pills'
+import { KIT_SMALL } from './tokens'
 
 /** One of a few answers that each need a line of explaining: a radio in a box, all of it clickable. */
 export function ChoiceRow({
@@ -33,7 +34,7 @@ export function ChoiceRow({
           {title}
           {tag && <StatusPill tone="line">{tag}</StatusPill>}
         </span>
-        <span className="text-muted-foreground block text-xs leading-4">{detail}</span>
+        <span className={`${KIT_SMALL} block leading-4`}>{detail}</span>
       </span>
     </label>
   )

@@ -674,6 +674,7 @@ export const entries: KitEntry[] = [
     () => (
       <SeasonTimeline
         currentId="b"
+        currentSeason={2026}
         onOpen={noop}
         rows={[
           {

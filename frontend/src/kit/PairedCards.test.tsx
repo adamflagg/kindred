@@ -217,4 +217,32 @@ describe('PairCard: dragged, dropped on, and its More button', () => {
     expect(more).toHaveClass('bg-[var(--glow-face,var(--color-card))]')
     expect(more).not.toHaveClass('bg-card')
   })
+
+  it.each(['mouseDown', 'touchStart', 'keyDown'] as const)(
+    'keeps a %s on its own buttons from the drag, and still lets the page hear it',
+    (event) => {
+      const heard = vi.fn()
+      const name = event.toLowerCase()
+      document.addEventListener(name, heard)
+      const listener = vi.fn()
+      const drag = { onMouseDown: listener, onTouchStart: listener, onKeyDown: listener }
+      render(
+        <PairCard
+          title="A"
+          onOpen={vi.fn()}
+          drag={drag}
+          more={{ onClick: vi.fn(), open: false, title: 'More' }}
+          foot={<button type="button">Link</button>}
+        />
+      )
+      fireEvent[event](screen.getByRole('button', { name: 'Link' }))
+      fireEvent[event](screen.getByRole('button', { name: 'More' }))
+      expect(listener).not.toHaveBeenCalled()
+      // A menu open elsewhere closes on a press outside it, so the press must reach the document.
+      expect(heard).toHaveBeenCalledTimes(2)
+      fireEvent[event](screen.getByRole('button', { name: 'A' }))
+      expect(listener).toHaveBeenCalledTimes(1)
+      document.removeEventListener(name, heard)
+    }
+  )
 })

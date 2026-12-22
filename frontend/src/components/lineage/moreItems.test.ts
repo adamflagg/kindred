@@ -33,6 +33,9 @@ describe('moreItems', () => {
     expect(starts('2027-12-31')).toBe(false)
     expect(starts(null)).toBe(false)
     expect(starts('2027-06-13', { season: 2026 })).toBe(true)
+    // The page starts at that season: counting it toward the one before would take it off the page for good.
+    expect(starts('2027-01-15', { state: 'first' })).toBe(false)
+    expect(starts('2027-01-15', { state: 'first', season: 2026 })).toBe(true)
     expect(starts('2027-01-15', { marker: 'placeholder', state: 'marker' })).toBe(false)
   })
 

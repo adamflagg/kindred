@@ -1,4 +1,4 @@
-/** The More menu's rows for a session (spec 4.10, 6.3): markers, and the winter retreat's season. */
+/** The More menu's rows for a session : markers, and the winter retreat's season. */
 import { refOf, type EditRequest, type Session } from './lineageIndex'
 
 export interface MoreItem {
@@ -34,7 +34,8 @@ export function moreItems(s: Session): MoreItem[] {
     add('mark_duplicate', 'Mark duplicate', 'A second, empty copy of a session.')
   }
   const late = s.season !== s.year
-  if (!s.marker && (late || startsInWinter(s))) {
+  // The first season shown has none before it on the page: moved there, the session would be gone from it.
+  if (!s.marker && (late || (s.state !== 'first' && startsInWinter(s)))) {
     items.push({
       kind: 'winter',
       label: late ? `Filed a season late: counts toward ${s.season}` : 'Filed a season late…',

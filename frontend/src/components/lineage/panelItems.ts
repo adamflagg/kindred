@@ -108,7 +108,11 @@ export function panelLede(due: readonly PanelItem[], right: number): string {
   }
   return [
     link &&
-      `No link to ${right - 1} yet. Drag one left onto the ${right - 1} card it continues, or use its buttons.`,
+      `No link to ${right - 1} yet. ${
+        due.some((i) => i.draggable)
+          ? `Drag one left onto the ${right - 1} card it continues, or use its buttons.`
+          : 'Use the buttons on each one.'
+      }`,
     check && 'The others are linked but need a look: keep the link, or change it.',
   ]
     .filter(Boolean)

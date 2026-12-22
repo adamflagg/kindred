@@ -1,14 +1,8 @@
 import { Check, ChevronRight, GripVertical, PanelRightOpen, type LucideIcon } from 'lucide-react'
-import {
-  useLayoutEffect,
-  useRef,
-  type HTMLAttributes,
-  type PointerEvent,
-  type ReactNode,
-  type Ref,
-} from 'react'
+import { useLayoutEffect, useRef, type HTMLAttributes, type ReactNode, type Ref } from 'react'
 
 import { prefersReducedMotion } from '../utils/prefersReducedMotion'
+import { dragFrom, NO_DRAG } from './dragFrom'
 import { KIT_CARD_HEADING, KIT_SMALL } from './tokens'
 
 /**
@@ -185,7 +179,7 @@ export function QueueItem({
       className={[ITEM, ITEM_TONE[tone], drag && ITEM_GRAB, lifted && 'opacity-45']
         .filter(Boolean)
         .join(' ')}
-      {...drag}
+      {...dragFrom(drag)}
       {...data}
     >
       <span className="w-[15px] flex-none pt-0.5 text-amber-600/75 dark:text-amber-400/75">
@@ -208,11 +202,7 @@ export function QueueItem({
         <div className={`${KIT_SMALL} mt-px`}>{meta}</div>
         <div className="text-foreground mt-1 text-xs leading-[1.35]">{children}</div>
         {actions !== undefined && (
-          <div
-            className="mt-1.5 flex flex-wrap items-center gap-1"
-            // A press on a button is that button's, not the start of a drag.
-            onPointerDown={(e: PointerEvent) => e.stopPropagation()}
-          >
+          <div className="mt-1.5 flex flex-wrap items-center gap-1" {...NO_DRAG}>
             {actions}
           </div>
         )}

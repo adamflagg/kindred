@@ -94,6 +94,27 @@ describe('QueueItem', () => {
     expect(onPointerDown).toHaveBeenCalledTimes(1)
   })
 
+  it('never starts a drag from its own buttons', () => {
+    const listener = vi.fn()
+    render(
+      <QueueItem
+        name="Session A"
+        meta="x"
+        onName={vi.fn()}
+        drag={{ onPointerDown: listener, onMouseDown: listener }}
+        actions={<button type="button">Link</button>}
+      >
+        y
+      </QueueItem>
+    )
+    const link = screen.getByRole('button', { name: 'Link' })
+    fireEvent.pointerDown(link)
+    fireEvent.mouseDown(link)
+    expect(listener).not.toHaveBeenCalled()
+    fireEvent.mouseDown(screen.getByText('y'))
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
   it('draws each tone apart, and dims while it is lifted', () => {
     const look = (over: Partial<Parameters<typeof QueueItem>[0]>) => {
       const { container, unmount } = render(item(over))

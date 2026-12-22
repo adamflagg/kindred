@@ -1,6 +1,8 @@
 import { Search } from 'lucide-react'
 import type { ComponentPropsWithRef, ReactNode, Ref } from 'react'
 
+import { KIT_SMALL } from './tokens'
+
 /**
  * A list to pick one match from (design-language: Match list): a search field, sections, and rows that each say how
  * well they fit and why. The dialog owns the keys, the order and the scores.
@@ -21,11 +23,7 @@ export function MatchSearch(props: Omit<ComponentPropsWithRef<'input'>, 'classNa
 }
 
 export function MatchHead({ children }: { readonly children: ReactNode }) {
-  return (
-    <div className="text-muted-foreground px-2.5 pt-2.5 pb-1 text-xs leading-4 font-bold">
-      {children}
-    </div>
-  )
+  return <div className={`${KIT_SMALL} px-2.5 pt-2.5 pb-1 leading-4 font-bold`}>{children}</div>
 }
 
 const TAG = 'flex-none rounded-full px-[7px] text-[10.5px] leading-4 font-bold'
@@ -91,7 +89,7 @@ export function MatchRow({
           style={{ width: `${Math.round(Math.min(1, Math.max(0, score)) * 100)}%` }}
         />
       </span>
-      <span className="text-muted-foreground text-xs leading-4">{detail}</span>
+      <span className={`${KIT_SMALL} leading-4`}>{detail}</span>
     </button>
   )
 }

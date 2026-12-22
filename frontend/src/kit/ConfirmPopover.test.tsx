@@ -207,4 +207,9 @@ describe('ConfirmPopover with a list', () => {
     expect(screen.queryByRole('list')).toBeNull()
     expect(screen.getByRole('dialog').style.width).toBe('220px')
   })
+
+  it('breaks a long word that has no space in it', () => {
+    render(<ConfirmPopover {...base} items={['A'.repeat(90)]} />)
+    expect(screen.getByRole('list')).toHaveClass('[overflow-wrap:anywhere]')
+  })
 })

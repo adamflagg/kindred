@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 
 import { trapTab } from './focusTrap'
 import { acquireOverlayToken, isTopOverlay, releaseOverlayToken } from './modalStack'
+import { KIT_POPEN_META } from './tokens'
 import { useAnchoredOverlay } from './useAnchoredOverlay'
 
 export interface ConfirmPopoverProps {
@@ -112,7 +113,9 @@ export function ConfirmPopover({
         {message}
       </p>
       {items.length > 0 && (
-        <ul className="text-muted-foreground mb-3 max-h-[50vh] list-disc space-y-1 overflow-y-auto pl-4 text-[12.5px] leading-[18px]">
+        <ul
+          className={`${KIT_POPEN_META} mb-3 max-h-[50vh] list-disc space-y-1 overflow-y-auto pl-4 [overflow-wrap:anywhere]`}
+        >
           {items.map((item, i) => (
             <li key={`${String(i)}:${item}`}>{item}</li>
           ))}

@@ -193,6 +193,12 @@ describe('panelLede', () => {
     )
   })
 
+  it('says to drag only when something listed can be dragged from the open tab', () => {
+    expect(panelLede(panelItems([prior, sum], 2027, 'teen', TABS).due, 2027)).toBe(
+      'No link to 2026 yet. Use the buttons on each one.'
+    )
+  })
+
   it('is empty when nothing is due', () => {
     expect(lede([prior])).toBe('')
   })

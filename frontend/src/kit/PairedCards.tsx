@@ -1,5 +1,7 @@
 import { CalendarX, CornerUpLeft, Ellipsis, Folder } from 'lucide-react'
-import type { HTMLAttributes, MouseEvent, PointerEvent, ReactNode, Ref } from 'react'
+import type { HTMLAttributes, MouseEvent, ReactNode, Ref } from 'react'
+
+import { dragFrom, NO_DRAG } from './dragFrom'
 
 /**
  * The parts of a two-column compare whose cards are joined by lines (design-language: Paired cards): the card, the
@@ -51,9 +53,6 @@ const OVER_FACE =
 /** On the card's corner, over whatever is there: seen with the pointer on the card, and always on a quiet one. */
 const MORE =
   'text-bark-500 hover:bg-muted hover:text-foreground dark:text-bark-300 absolute right-[5px] bottom-1 z-[1] grid h-[18px] w-[22px] cursor-pointer place-items-center rounded-md transition-opacity duration-150 focus-visible:opacity-100'
-
-/** A press on a card's button is that button's, not the start of a drag. */
-const ownPress = (e: PointerEvent) => e.stopPropagation()
 
 /** A card of either column: a title that wraps to two lines, one line of facts and chips, a note, and its buttons. */
 export function PairCard({
@@ -129,7 +128,7 @@ export function PairCard({
       className={classes}
       data-glow-card=""
       onClick={onOpen && openFace}
-      {...drag}
+      {...dragFrom(drag)}
       {...data}
     >
       <div className="flex min-w-0 items-baseline gap-2 pt-px">
@@ -165,7 +164,7 @@ export function PairCard({
       {foot !== undefined && (
         <div
           className="mt-1 flex flex-wrap items-center gap-1 border-t border-dashed border-amber-300 pt-[5px] dark:border-amber-800"
-          onPointerDown={ownPress}
+          {...NO_DRAG}
         >
           {foot}
         </div>
@@ -176,7 +175,7 @@ export function PairCard({
           aria-label="More"
           title={more.title}
           className={`${MORE} ${more.open ? 'bg-muted' : tone === 'quiet' ? 'opacity-60 group-hover/pair:opacity-100' : 'bg-[var(--glow-face,var(--color-card))] opacity-0 group-hover/pair:opacity-100'}`}
-          onPointerDown={ownPress}
+          {...NO_DRAG}
           onClick={(e) => more.onClick(e.currentTarget)}
         >
           <Ellipsis className="h-[15px] w-[15px]" />
