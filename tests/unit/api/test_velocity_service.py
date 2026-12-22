@@ -157,35 +157,19 @@ def create_mock_attendee_with_date(
     return att
 
 
-def create_mock_status_transition(
-    person_id: int,
-    session_cm_id: int,
-    detected_at: str,
-    old_status: str = "enrolled",
-    new_status: str = "cancelled",
-    year: int = 2026,
-    gender: str | None = None,
+def create_mock_cancelled(
+    person_id: int, session_cm_id: int, cancelled_on: str, year: int = 2026, gender: str | None = None
 ) -> Mock:
-    """Create a mock status transition record for cancellation tracking.
-
-    When gender is provided, the expand dict includes a person object with gender,
-    simulating the expand=session,person API call used for gender split.
-    """
-    record = Mock()
-    record.person_id = person_id
-    record.detected_at = detected_at
-    record.old_status = old_status
-    record.new_status = new_status
-    record.year = year
-    session = Mock()
-    session.cm_id = session_cm_id
-    expand: dict[str, Mock] = {"session": session}
-    if gender is not None:
-        person = Mock()
-        person.gender = gender
-        expand["person"] = person
-    record.expand = expand
-    return record
+    """A camper's record on a session they cancelled: ``enrollment_date`` is the day they did (CampMinder's PostDate)."""
+    return create_mock_attendee_with_date(
+        person_id,
+        session_cm_id,
+        cancelled_on,
+        year=year,
+        status="cancelled",
+        gender=gender,
+        effective_date=f"{year - 1}-11-05",
+    )
 
 
 def _sess(cm_id: int, name: str, year: int, session_type: str = "main", **kw: Any) -> Any:
@@ -201,14 +185,13 @@ def _sess(cm_id: int, name: str, year: int, session_type: str = "main", **kw: An
     )
 
 
-def _wire_years(repo, sessions, snapshots=None, attendees=None, transitions=None, lineage_rows=()):
+def _wire_years(repo, sessions, snapshots=None, attendees=None, lineage_rows=()):
     """Wire a mock repo like the SQL one: per-year data, session_types and session_cm_id
     honoured on sessions/snapshots, attendees returned for the whole year, and the session
     lineage reads from the same sessions plus any in-test lineage rows."""
     wire_session_lineages(repo, sessions, lineage_rows)
     snapshots = snapshots or {}
     attendees = attendees or {}
-    transitions = transitions or {}
 
     async def fetch_sessions(year, session_types=None):
         return {
@@ -221,13 +204,9 @@ def _wire_years(repo, sessions, snapshots=None, attendees=None, transitions=None
     async def fetch_attendees(year, session_cm_id=None, expand_person=False):
         return attendees.get(year, [])
 
-    async def fetch_transitions(year, *args, **kwargs):
-        return transitions.get(year, [])
-
     repo.fetch_sessions.side_effect = fetch_sessions
     repo.fetch_enrollment_snapshots.side_effect = fetch_snapshots
     repo.fetch_attendees_with_dates.side_effect = fetch_attendees
-    repo.fetch_status_transitions.side_effect = fetch_transitions
 
 
 # ============================================================================
@@ -242,7 +221,6 @@ def mock_repository():
     repo.fetch_enrollment_snapshots = AsyncMock(return_value=[])
     repo.fetch_sessions = AsyncMock(return_value={})
     repo.fetch_attendees_with_dates = AsyncMock(return_value=[])
-    repo.fetch_status_transitions = AsyncMock(return_value=[])
 
     # Provide a default priority_reg_date per year (mimics old Nov 1 fallback behavior).
     # Tests that need specific dates or missing dates override this.
@@ -455,8 +433,7 @@ class TestVelocityReconstructionFallback:
 
     @pytest.mark.asyncio
     async def test_velocity_reconstruction_with_cancellations(self, service, mock_repository, sample_sessions):
-        """Reconstruction should account for cancelled/withdrawn attendees
-        using status_history transitions."""
+        """Reconstruction should account for cancelled/withdrawn attendees."""
         mock_repository.fetch_sessions.return_value = {
             1001: sample_sessions[1001],
         }
@@ -467,10 +444,6 @@ class TestVelocityReconstructionFallback:
             create_mock_attendee_with_date(102, 1001, "2026-01-04"),
             create_mock_attendee_with_date(103, 1001, "2026-01-10"),
             create_mock_attendee_with_date(104, 1001, "2026-01-10", status="cancelled"),
-        ]
-        # 1 cancelled during week 2
-        mock_repository.fetch_status_transitions.return_value = [
-            create_mock_status_transition(104, 1001, "2026-01-12"),
         ]
 
         result = await service.get_velocity(year=2026)
@@ -739,7 +712,7 @@ class TestVelocitySessionFilter:
         assert result.prior_year_session_summaries[0].final_enrolled == 1 + 10 + 12
 
     @staticmethod
-    def _wire_parts_by_person(repo: Any, *, transitions: dict[int, list[Any]] | None = None) -> None:
+    def _wire_parts_by_person(repo: Any, *, extra_2025: tuple[Any, ...] = ()) -> None:
         """The teen program again, rebuilt from attendee records: last season one person cancelled from the parent
         and from a route (and enrolled in the other route), and another was enrolled in both routes."""
         TestVelocitySessionFilter._wire_teen_parts(repo)
@@ -768,13 +741,13 @@ class TestVelocitySessionFilter:
                 create_mock_attendee_with_date(102, 9100011, "2025-01-07", effective_date="2025-01-07"),
                 create_mock_attendee_with_date(102, 9100012, "2025-01-07", effective_date="2025-01-07"),
                 create_mock_attendee_with_date(103, 9100012, "2025-01-08", effective_date="2025-01-08"),
+                *extra_2025,
             ],
         }
         _wire_years(
             repo,
             sessions=sessions,
             attendees=attendees,
-            transitions=transitions,
             lineage_rows=(
                 LineageRow(2025, 9100010, "TEEN:tli", role="part"),
                 LineageRow(2025, 9100011, "TEEN:tli", role="part"),
@@ -803,14 +776,9 @@ class TestVelocitySessionFilter:
     async def test_cancellation_velocity_counts_a_person_cancelled_from_two_parts_once(self, service, mock_repository):
         """Person 101 left two parts but stayed enrolled on the third: a move, not a cancellation. Person 104 holds
         no record on the program, so their cancellation counts."""
-        transitions = {
-            2025: [
-                create_mock_status_transition(101, 9100010, "2025-01-20 10:00:00.000Z", year=2025),
-                create_mock_status_transition(101, 9100011, "2025-01-21 10:00:00.000Z", year=2025),
-                create_mock_status_transition(104, 9100012, "2025-01-22 10:00:00.000Z", year=2025),
-            ]
-        }
-        self._wire_parts_by_person(mock_repository, transitions=transitions)
+        self._wire_parts_by_person(
+            mock_repository, extra_2025=(create_mock_cancelled(104, 9100012, "2025-01-22 20:00:00.000Z", year=2025),)
+        )
 
         result = await service.get_velocity(
             year=2026, session_types=["tli"], compare_years=[2025], metric="cancellation"
@@ -875,7 +843,6 @@ class TestVelocitySessionFilter:
                 ],
             },
             attendees={2026: [create_mock_attendee_with_date(1, 1001, "2026-01-03")]},
-            transitions={2026: [create_mock_status_transition(1, 1001, "2026-01-10T00:00:00Z")]},
         )
 
         result = await service.get_velocity(year=2026, session_cm_id=1001, compare_years=[2025], metric=metric)
@@ -893,7 +860,7 @@ class TestMovingWithinAProgramIsNotACancel:
 
     PARENT, NORTH, SOUTH = 9100030, 9100031, 9100032
 
-    def _wire(self, repo: Any, attendees: list[Any], transitions: list[Any] | None = None) -> None:
+    def _wire(self, repo: Any, attendees: list[Any]) -> None:
         """This season's teen program runs as a parent and two routes (parts at one lineage position), beside two
         ordinary sessions (9100035, 9100036); next season has one teen session."""
         teen = {
@@ -914,7 +881,6 @@ class TestMovingWithinAProgramIsNotACancel:
             repo,
             sessions=sessions,
             attendees={2026: attendees},
-            transitions={2026: transitions or []},
             lineage_rows=tuple(LineageRow(2026, cm, "TEEN:tli", role="part") for cm in teen),
         )
 
@@ -1018,25 +984,19 @@ class TestMovingWithinAProgramIsNotACancel:
             mock_repository,
             [
                 create_mock_attendee_with_date(
-                    201, self.PARENT, "2026-01-20", effective_date="2026-01-05", status="cancelled"
+                    201, self.PARENT, "2026-01-20", effective_date="2026-01-05", status="cancelled", gender="F"
                 ),
                 create_mock_attendee_with_date(201, self.NORTH, "2026-01-20", effective_date="2026-01-20"),
                 create_mock_attendee_with_date(
-                    202, self.PARENT, "2026-01-20", effective_date="2026-01-05", status="cancelled"
+                    202, self.PARENT, "2026-01-20", effective_date="2026-01-05", status="cancelled", gender="F"
                 ),
                 create_mock_attendee_with_date(
-                    202, self.SOUTH, "2026-02-10", effective_date="2026-01-20", status="cancelled"
+                    202, self.SOUTH, "2026-02-10", effective_date="2026-01-20", status="cancelled", gender="F"
                 ),
                 create_mock_attendee_with_date(
-                    203, 9100035, "2026-01-20", effective_date="2026-01-05", status="cancelled"
+                    203, 9100035, "2026-01-20", effective_date="2026-01-05", status="cancelled", gender="M"
                 ),
                 create_mock_attendee_with_date(203, 9100036, "2026-01-20", effective_date="2026-01-20"),
-            ],
-            transitions=[
-                create_mock_status_transition(201, self.PARENT, "2026-01-20 10:00:00.000Z", gender="F"),
-                create_mock_status_transition(202, self.PARENT, "2026-01-20 10:00:00.000Z", gender="F"),
-                create_mock_status_transition(202, self.SOUTH, "2026-02-10 10:00:00.000Z", gender="F"),
-                create_mock_status_transition(203, 9100035, "2026-01-20 10:00:00.000Z", gender="M"),
             ],
         )
 
@@ -1061,7 +1021,6 @@ class TestMovingWithinAProgramIsNotACancel:
         self._wire(
             mock_repository,
             [create_mock_attendee_with_date(205, 9100035, "2026-01-05", effective_date="2026-01-05")],
-            transitions=[create_mock_status_transition(205, 9100035, "2026-01-20 10:00:00.000Z")],
         )
 
         result = await service.get_velocity(year=2026, metric="cancellation", today=date(2026, 3, 1))
@@ -1085,10 +1044,6 @@ class TestMovingWithinAProgramIsNotACancel:
                     202, self.PARENT, "2026-01-20", effective_date="2026-01-05", status="cancelled"
                 ),
                 create_mock_attendee_with_date(202, 9100035, "2026-01-20", effective_date="2026-01-20"),
-            ],
-            transitions=[
-                create_mock_status_transition(201, self.PARENT, "2026-01-20 10:00:00.000Z"),
-                create_mock_status_transition(202, self.PARENT, "2026-01-20 10:00:00.000Z"),
             ],
         )
 
@@ -2042,38 +1997,16 @@ class TestCancellationVelocityCurves:
     """Test cancellation velocity curves via metric='cancellation' parameter."""
 
     @pytest.mark.asyncio
-    async def test_cancellation_metric_returns_cancellation_curves(self, service, mock_repository, sample_sessions):
-        """When metric='cancellation', should return cumulative cancellation curves."""
-        mock_repository.fetch_sessions.return_value = {1001: sample_sessions[1001]}
-        mock_repository.fetch_enrollment_snapshots.return_value = [
-            create_mock_snapshot("2026-01-05", 1001, 2026, enrolled=50, cancelled=2),
-            create_mock_snapshot("2026-01-12", 1001, 2026, enrolled=55, cancelled=5),
-            create_mock_snapshot("2026-01-19", 1001, 2026, enrolled=58, cancelled=8),
-        ]
-
-        result = await service.get_velocity(year=2026, metric="cancellation")
-
-        assert result.combined is not None
-        assert len(result.combined.weekly) > 0
-        # Cancellation curves should show cumulative cancelled counts
-        points = result.combined.weekly
-        assert points[0].enrolled == 2  # "enrolled" field repurposed for cancelled count
-        assert points[1].enrolled == 5
-        assert points[2].enrolled == 8
-
-    @pytest.mark.asyncio
-    async def test_cancellation_metric_from_reconstruction(self, service, mock_repository, sample_sessions):
-        """When no snapshots, cancellation metric should use status_transitions."""
+    async def test_cancellation_metric_counts_the_campers_who_cancelled(
+        self, service, mock_repository, sample_sessions
+    ):
+        """Every camper whose record ends cancelled is on the line."""
         mock_repository.fetch_sessions.return_value = {1001: sample_sessions[1001]}
         mock_repository.fetch_enrollment_snapshots.return_value = []
         # Both cancelled and stayed cancelled (a person who ends enrolled on the session is no cancellation, #3550)
         mock_repository.fetch_attendees_with_dates.return_value = [
             create_mock_attendee_with_date(101, 1001, "2026-01-12", effective_date="2026-01-03", status="cancelled"),
             create_mock_attendee_with_date(102, 1001, "2026-01-20", effective_date="2026-01-04", status="cancelled"),
-        ]
-        mock_repository.fetch_status_transitions.return_value = [
-            create_mock_status_transition(101, 1001, "2026-01-12"),
-            create_mock_status_transition(102, 1001, "2026-01-20"),
         ]
 
         result = await service.get_velocity(year=2026, metric="cancellation")
@@ -2083,56 +2016,6 @@ class TestCancellationVelocityCurves:
         # Final point should show 2 cancellations
         last_point = result.combined.weekly[-1]
         assert last_point.enrolled == 2
-
-    @pytest.mark.asyncio
-    async def test_cancellation_metric_with_prior_year(self, service, mock_repository):
-        """Cancellation curves should support prior year overlay."""
-        sessions_2026 = {1001: create_mock_session(1001, "Session 1", year=2026)}
-        sessions_2025 = {901: create_mock_session(901, "Session 1", year=2025)}
-
-        async def mock_fetch_sessions(year, **kwargs):
-            return sessions_2026 if year == 2026 else sessions_2025
-
-        mock_repository.fetch_sessions.side_effect = mock_fetch_sessions
-
-        async def mock_fetch_snapshots(year, **kwargs):
-            if year == 2026:
-                return [
-                    create_mock_snapshot("2026-01-05", 1001, 2026, enrolled=50, cancelled=3),
-                    create_mock_snapshot("2026-01-12", 1001, 2026, enrolled=55, cancelled=6),
-                ]
-            return [
-                create_mock_snapshot("2025-01-06", 901, 2025, enrolled=48, cancelled=2),
-                create_mock_snapshot("2025-01-13", 901, 2025, enrolled=52, cancelled=5),
-            ]
-
-        mock_repository.fetch_enrollment_snapshots.side_effect = mock_fetch_snapshots
-
-        result = await service.get_velocity(year=2026, compare_years=[2025], metric="cancellation")
-
-        assert len(result.prior_years) >= 1
-        prior = result.prior_years[0]
-        assert prior.year == 2025
-        assert len(prior.weekly) > 0
-        # Prior year cancellation counts
-        assert prior.weekly[-1].enrolled == 5
-
-    @pytest.mark.asyncio
-    async def test_cancellation_metric_per_session_breakdown(self, service, mock_repository, sample_sessions):
-        """Cancellation metric should produce per-session breakdown."""
-        mock_repository.fetch_sessions.return_value = sample_sessions
-        mock_repository.fetch_enrollment_snapshots.return_value = [
-            create_mock_snapshot("2026-01-05", 1001, 2026, enrolled=50, cancelled=3),
-            create_mock_snapshot("2026-01-05", 1002, 2026, enrolled=40, cancelled=1),
-            create_mock_snapshot("2026-01-12", 1001, 2026, enrolled=55, cancelled=6),
-            create_mock_snapshot("2026-01-12", 1002, 2026, enrolled=45, cancelled=4),
-        ]
-
-        result = await service.get_velocity(year=2026, metric="cancellation")
-
-        assert len(result.by_session) == 2
-        # Combined should sum cancellations
-        assert result.combined.weekly[-1].enrolled == 10  # 6 + 4
 
     @pytest.mark.asyncio
     async def test_cancellation_velocity_includes_session_swap_count(self, service, mock_repository, sample_sessions):
@@ -2311,22 +2194,6 @@ class TestHistoricalCancellationMetrics:
         mock_repo.fetch_persons.side_effect = mock_fetch_persons
         mock_repo.fetch_sessions = AsyncMock(return_value=sessions_both)
 
-        # Mock cancellation transitions (service derives the count itself,
-        # scoped and deduplicated by person_id — see #2434)
-        def make_transition(pid: int) -> Mock:
-            t = Mock()
-            t.person_id = pid
-            t.expand = {"session": mock_session}
-            return t
-
-        transitions_2025 = [make_transition(2001 + i) for i in range(5)]
-        transitions_2026 = [make_transition(3001 + i) for i in range(8)]
-
-        async def mock_fetch_status_transitions(year, statuses, **kwargs):
-            return transitions_2025 if year == 2025 else transitions_2026
-
-        mock_repo.fetch_status_transitions = mock_fetch_status_transitions
-
         svc = HistoricalService(mock_repo)
         result = await svc.calculate_historical_trends(years=[2025, 2026])
 
@@ -2344,81 +2211,6 @@ class TestHistoricalCancellationMetrics:
 
 class TestCancelledAtCurrentWeek:
     """Test cancelled_at_current_week population in prior year cancelled summary."""
-
-    @pytest.mark.asyncio
-    async def test_cancelled_at_current_week_populated_for_cancellation_metric(self, service, mock_repository):
-        """cancelled_at_current_week should be populated when metric='cancellation'
-        and compare_years is provided, looking up the prior year's cumulative cancelled
-        at the current year's latest week_number."""
-        sessions_2026 = {1001: create_mock_session(1001, "Session 1", year=2026)}
-        sessions_2025 = {901: create_mock_session(901, "Session 1", year=2025)}
-
-        async def mock_fetch_sessions(year, **kwargs):
-            return sessions_2026 if year == 2026 else sessions_2025
-
-        mock_repository.fetch_sessions.side_effect = mock_fetch_sessions
-
-        async def mock_fetch_snapshots(year, **kwargs):
-            if year == 2026:
-                return [
-                    create_mock_snapshot("2026-01-05", 1001, 2026, enrolled=50, cancelled=3),
-                    create_mock_snapshot("2026-01-12", 1001, 2026, enrolled=55, cancelled=6),
-                ]
-            return [
-                create_mock_snapshot("2025-01-06", 901, 2025, enrolled=48, cancelled=2),
-                create_mock_snapshot("2025-01-13", 901, 2025, enrolled=52, cancelled=5),
-                create_mock_snapshot("2025-03-03", 901, 2025, enrolled=60, cancelled=12),
-            ]
-
-        mock_repository.fetch_enrollment_snapshots.side_effect = mock_fetch_snapshots
-
-        result = await service.get_velocity(year=2026, compare_years=[2025], metric="cancellation")
-
-        assert len(result.prior_year_cancelled_to_date) == 1
-        prior_summary = result.prior_year_cancelled_to_date[0]
-        assert prior_summary.year == 2025
-        # cancelled_at_current_week should NOT be None
-        assert prior_summary.cancelled_at_current_week is not None
-        # It should match the prior year's cumulative cancelled at the same week_number
-        # Current year latest week_number is ~week 10 (Jan 12 relative to Nov season start)
-        # Prior year should have data at that week
-        assert prior_summary.cancelled_at_current_week > 0
-        assert prior_summary.cancelled_final == 12
-
-    @pytest.mark.asyncio
-    async def test_cancelled_at_current_week_closest_week_fallback(self, service, mock_repository):
-        """When exact week_number doesn't exist in prior year data,
-        should fallback to closest prior week."""
-        sessions_2026 = {1001: create_mock_session(1001, "Session 1", year=2026)}
-        sessions_2025 = {901: create_mock_session(901, "Session 1", year=2025)}
-
-        async def mock_fetch_sessions(year, **kwargs):
-            return sessions_2026 if year == 2026 else sessions_2025
-
-        mock_repository.fetch_sessions.side_effect = mock_fetch_sessions
-
-        async def mock_fetch_snapshots(year, **kwargs):
-            if year == 2026:
-                # Current year ends at week ~10
-                return [
-                    create_mock_snapshot("2026-01-05", 1001, 2026, enrolled=50, cancelled=3),
-                    create_mock_snapshot("2026-01-12", 1001, 2026, enrolled=55, cancelled=6),
-                ]
-            # Prior year has data at week ~1 and week ~20, but NOT at week ~10
-            return [
-                create_mock_snapshot("2025-01-06", 901, 2025, enrolled=48, cancelled=2),
-                create_mock_snapshot("2025-05-05", 901, 2025, enrolled=60, cancelled=15),
-            ]
-
-        mock_repository.fetch_enrollment_snapshots.side_effect = mock_fetch_snapshots
-
-        result = await service.get_velocity(year=2026, compare_years=[2025], metric="cancellation")
-
-        prior_summary = result.prior_year_cancelled_to_date[0]
-        # Should fallback to closest prior week's value (week ~1 → cancelled=2)
-        assert prior_summary.cancelled_at_current_week is not None
-        assert prior_summary.cancelled_at_current_week == 2
-        assert prior_summary.cancelled_final == 15
 
     @staticmethod
     def _enrollment_metric_repo(mock_repository: AsyncMock, current_snapshot_dates: list[str]) -> None:
@@ -2496,13 +2288,12 @@ class TestCancellationGenderSplit:
         mock_repository.fetch_sessions.return_value = {1001: sample_sessions[1001]}
         mock_repository.fetch_enrollment_snapshots.return_value = []
 
-        # Status transitions with gender data
-        mock_repository.fetch_status_transitions.return_value = [
-            create_mock_status_transition(101, 1001, "2026-01-12", gender="M"),
-            create_mock_status_transition(102, 1001, "2026-01-12", gender="F"),
-            create_mock_status_transition(103, 1001, "2026-01-19", gender="M"),
-            create_mock_status_transition(104, 1001, "2026-01-19", gender="M"),
-            create_mock_status_transition(105, 1001, "2026-01-19", gender="F"),
+        mock_repository.fetch_attendees_with_dates.return_value = [
+            create_mock_cancelled(101, 1001, "2026-01-12", gender="M"),
+            create_mock_cancelled(102, 1001, "2026-01-12", gender="F"),
+            create_mock_cancelled(103, 1001, "2026-01-19", gender="M"),
+            create_mock_cancelled(104, 1001, "2026-01-19", gender="M"),
+            create_mock_cancelled(105, 1001, "2026-01-19", gender="F"),
         ]
 
         result = await service.get_velocity(year=2026, metric="cancellation", split_by_gender=True)
@@ -2523,11 +2314,11 @@ class TestCancellationGenderSplit:
         mock_repository.fetch_sessions.return_value = sample_sessions
         mock_repository.fetch_enrollment_snapshots.return_value = []
 
-        mock_repository.fetch_status_transitions.return_value = [
-            create_mock_status_transition(101, 1001, "2026-01-12", gender="M"),
-            create_mock_status_transition(102, 1001, "2026-01-12", gender="F"),
-            create_mock_status_transition(103, 1002, "2026-01-12", gender="M"),
-            create_mock_status_transition(104, 1002, "2026-01-12", gender="M"),
+        mock_repository.fetch_attendees_with_dates.return_value = [
+            create_mock_cancelled(101, 1001, "2026-01-12", gender="M"),
+            create_mock_cancelled(102, 1001, "2026-01-12", gender="F"),
+            create_mock_cancelled(103, 1002, "2026-01-12", gender="M"),
+            create_mock_cancelled(104, 1002, "2026-01-12", gender="M"),
         ]
 
         result = await service.get_velocity(year=2026, metric="cancellation", split_by_gender=True)
@@ -2551,19 +2342,19 @@ class TestCancellationGenderSplit:
         mock_repository.fetch_sessions.side_effect = mock_fetch_sessions
         mock_repository.fetch_enrollment_snapshots.return_value = []
 
-        async def mock_fetch_transitions(year, to_statuses, **kwargs):
+        async def mock_fetch_attendees(year, **kwargs):
             if year == 2026:
                 return [
-                    create_mock_status_transition(101, 1001, "2026-01-12", gender="M"),
-                    create_mock_status_transition(102, 1001, "2026-01-12", gender="F"),
+                    create_mock_cancelled(101, 1001, "2026-01-12", gender="M"),
+                    create_mock_cancelled(102, 1001, "2026-01-12", gender="F"),
                 ]
             return [
-                create_mock_status_transition(201, 901, "2025-01-13", gender="M", year=2025),
-                create_mock_status_transition(202, 901, "2025-01-13", gender="F", year=2025),
-                create_mock_status_transition(203, 901, "2025-01-20", gender="F", year=2025),
+                create_mock_cancelled(201, 901, "2025-01-13", gender="M", year=2025),
+                create_mock_cancelled(202, 901, "2025-01-13", gender="F", year=2025),
+                create_mock_cancelled(203, 901, "2025-01-20", gender="F", year=2025),
             ]
 
-        mock_repository.fetch_status_transitions.side_effect = mock_fetch_transitions
+        mock_repository.fetch_attendees_with_dates.side_effect = mock_fetch_attendees
 
         result = await service.get_velocity(
             year=2026, compare_years=[2025], metric="cancellation", split_by_gender=True
@@ -3042,7 +2833,6 @@ class TestHybridSnapshotReconstruction:
             create_mock_attendee_with_date(104, 1001, "2025-12-15"),
             create_mock_attendee_with_date(105, 1001, "2026-01-05"),
         ]
-        mock_repository.fetch_status_transitions.return_value = []
 
         result = await service.get_velocity(year=2026)
 
@@ -3075,7 +2865,6 @@ class TestHybridSnapshotReconstruction:
             create_mock_attendee_with_date(101, 1001, "2025-11-03"),
             create_mock_attendee_with_date(102, 1001, "2025-11-10"),
         ]
-        mock_repository.fetch_status_transitions.return_value = []
 
         result = await service.get_velocity(year=2026)
 
@@ -3111,7 +2900,6 @@ class TestHybridSnapshotReconstruction:
             create_mock_attendee_with_date(104, 1001, "2025-12-01"),
             create_mock_attendee_with_date(105, 1001, "2026-01-05"),
         ]
-        mock_repository.fetch_status_transitions.return_value = []
 
         result = await service.get_velocity(year=2026)
 
@@ -3141,7 +2929,6 @@ class TestHybridSnapshotReconstruction:
             create_mock_attendee_with_date(102, 1001, "2025-11-10"),
             create_mock_attendee_with_date(103, 1001, "2025-12-01"),
         ]
-        mock_repository.fetch_status_transitions.return_value = []
 
         result = await service.get_velocity(year=2026)
 
@@ -3189,7 +2976,6 @@ class TestHybridSnapshotReconstruction:
             create_mock_attendee_with_date(202, 1002, "2025-12-10"),
             create_mock_attendee_with_date(203, 1002, "2026-01-10"),
         ]
-        mock_repository.fetch_status_transitions.return_value = []
 
         result = await service.get_velocity(year=2026)
 
@@ -3214,37 +3000,6 @@ class TestHybridSnapshotReconstruction:
         assert len(s2_recon_points) > len(s1_recon_points)
 
     @pytest.mark.asyncio
-    async def test_hybrid_cancellation_metric(self, service, mock_repository, sample_sessions):
-        """Hybrid logic should also apply to cancellation velocity curves."""
-        mock_repository.fetch_registration_dates.return_value = {"priority_reg_date": "2025-11-01"}
-        mock_repository.fetch_sessions.return_value = {1001: sample_sessions[1001]}
-
-        # Snapshots with cancelled_count starting Feb 2026
-        mock_repository.fetch_enrollment_snapshots.return_value = [
-            create_mock_snapshot("2026-02-07", 1001, 2026, enrolled=50, cancelled=8),
-            create_mock_snapshot("2026-02-14", 1001, 2026, enrolled=55, cancelled=10),
-        ]
-
-        # Cancellations from status_transitions before snapshots
-        mock_repository.fetch_status_transitions.return_value = [
-            create_mock_status_transition(101, 1001, "2025-12-01"),
-            create_mock_status_transition(102, 1001, "2025-12-15"),
-            create_mock_status_transition(103, 1001, "2026-01-10"),
-        ]
-
-        result = await service.get_velocity(year=2026, metric="cancellation")
-
-        points = result.combined.weekly
-        recon_points = [p for p in points if p.data_source == "reconstructed"]
-        snap_points = [p for p in points if p.data_source == "snapshot"]
-
-        assert len(recon_points) > 0, "Should have reconstructed cancellation points"
-        assert len(snap_points) > 0, "Should have snapshot cancellation points"
-
-        # Final snapshot point should have the snapshot's cancelled count
-        assert snap_points[-1].enrolled == 10
-
-    @pytest.mark.asyncio
     async def test_hybrid_combined_curve_sums_correctly(self, service, mock_repository, sample_sessions):
         """Combined curve should correctly aggregate hybrid per-session curves."""
         mock_repository.fetch_registration_dates.return_value = {"priority_reg_date": "2025-11-01"}
@@ -3262,7 +3017,6 @@ class TestHybridSnapshotReconstruction:
             create_mock_attendee_with_date(102, 1001, "2025-12-01"),
             create_mock_attendee_with_date(201, 1002, "2025-11-05"),
         ]
-        mock_repository.fetch_status_transitions.return_value = []
 
         result = await service.get_velocity(year=2026)
 
@@ -3862,7 +3616,6 @@ class TestPartialWeekInSnapshots:
         )
         repo.fetch_enrollment_snapshots = AsyncMock(return_value=[])
         repo.fetch_attendees_with_dates = AsyncMock(return_value=[])
-        repo.fetch_status_transitions = AsyncMock(return_value=[])
         return VelocityService(repo)
 
     @pytest.mark.asyncio
@@ -3941,7 +3694,6 @@ class TestPartialWeekInReconstruction:
         )
         repo.fetch_enrollment_snapshots = AsyncMock(return_value=[])
         repo.fetch_attendees_with_dates = AsyncMock(return_value=[])
-        repo.fetch_status_transitions = AsyncMock(return_value=[])
         return VelocityService(repo)
 
     @pytest.mark.asyncio
@@ -4001,7 +3753,6 @@ class TestPartialWeekInCombinedCurves:
         )
         repo.fetch_enrollment_snapshots = AsyncMock(return_value=[])
         repo.fetch_attendees_with_dates = AsyncMock(return_value=[])
-        repo.fetch_status_transitions = AsyncMock(return_value=[])
         return VelocityService(repo)
 
     @pytest.mark.asyncio
@@ -4050,7 +3801,6 @@ class TestPartialWeekInGenderCurves:
         )
         repo.fetch_enrollment_snapshots = AsyncMock(return_value=[])
         repo.fetch_attendees_with_dates = AsyncMock(return_value=[])
-        repo.fetch_status_transitions = AsyncMock(return_value=[])
         return VelocityService(repo)
 
     @pytest.mark.asyncio
@@ -4285,7 +4035,6 @@ class TestReconstructionEffectiveDate:
             }
         )
         repo.fetch_enrollment_snapshots = AsyncMock(return_value=[])
-        repo.fetch_status_transitions = AsyncMock(return_value=[])
         return VelocityService(repo)
 
     @pytest.mark.asyncio
@@ -4628,47 +4377,6 @@ class TestSnapshotDedupOrder:
         assert boys_curve.weekly[0].enrolled == 60
         assert girls_curve.weekly[0].enrolled == 40
 
-    @pytest.mark.asyncio
-    async def test_cancellation_snapshot_dedup_uses_timestamp(self, service, mock_repository, sample_sessions):
-        """Cancellation snapshot dedup should use explicit timestamp, not cancelled >= current."""
-        mock_repository.fetch_sessions.return_value = sample_sessions
-
-        # Later timestamp has LOWER cancelled count (correction scenario)
-        # Old `cancelled >= current` heuristic would keep the higher value (earlier)
-        mock_repository.fetch_enrollment_snapshots.return_value = [
-            create_mock_snapshot("2025-11-03T08:00:00Z", 1001, 2026, enrolled=100, cancelled=10),
-            create_mock_snapshot("2025-11-03T14:00:00Z", 1001, 2026, enrolled=100, cancelled=7),
-        ]
-
-        result = await service.get_velocity(year=2026, metric="cancellation")
-
-        # The later snapshot (14:00, cancelled=7) should win
-        # Note: cancellation curves store cumulative cancelled count in the `enrolled` field
-        assert result.combined.weekly[0].enrolled == 7
-
-    @pytest.mark.asyncio
-    async def test_cancellation_ag_children_summed_after_dedup(self, service, mock_repository):
-        """AG child sessions should sum their cancelled counts into the parent after dedup."""
-        sessions = {
-            1001: create_mock_session(1001, "Session 1"),
-            1003: create_mock_session(1003, "Session 1 AG", parent_id=1001),
-        }
-        mock_repository.fetch_sessions.return_value = sessions
-
-        # Parent and AG child each have snapshots on same day, different times
-        mock_repository.fetch_enrollment_snapshots.return_value = [
-            create_mock_snapshot("2025-11-03T08:00:00Z", 1001, 2026, enrolled=90, cancelled=5),
-            create_mock_snapshot("2025-11-03T14:00:00Z", 1001, 2026, enrolled=95, cancelled=8),
-            create_mock_snapshot("2025-11-03T08:00:00Z", 1003, 2026, enrolled=10, cancelled=2),
-            create_mock_snapshot("2025-11-03T14:00:00Z", 1003, 2026, enrolled=12, cancelled=3),
-        ]
-
-        result = await service.get_velocity(year=2026, metric="cancellation")
-
-        # After dedup: parent latest (14:00) = 8, AG child latest (14:00) = 3
-        # After AG sum: effective 1001 = 8 + 3 = 11
-        assert result.combined.weekly[0].enrolled == 11
-
 
 # ============================================================================
 # Task 1: _daily_for_gender cancelled bug (#550)
@@ -4772,69 +4480,8 @@ class TestSnapshotFetchDedup:
 
 
 # ============================================================================
-# Task 3: Reuse status transitions for cancellation gender curves (#475)
-# ============================================================================
-
-
-class TestTransitionsFetchDedup:
-    """Test that status transitions are fetched once for cancellation gender curves."""
-
-    @pytest.mark.asyncio
-    async def test_cancellation_gender_split_fetches_transitions_once(self, service, mock_repository, sample_sessions):
-        """With metric=cancellation and split_by_gender=True, fetch_status_transitions should be called once."""
-        mock_repository.fetch_sessions.return_value = sample_sessions
-        mock_repository.fetch_enrollment_snapshots.return_value = []  # Force reconstruction path
-        mock_repository.fetch_status_transitions.return_value = [
-            create_mock_status_transition(1, 1001, "2025-11-03T14:00:00Z", gender="M"),
-            create_mock_status_transition(2, 1001, "2025-11-10T14:00:00Z", gender="F"),
-        ]
-
-        await service.get_velocity(year=2026, metric="cancellation", split_by_gender=True)
-
-        primary_calls = [c for c in mock_repository.fetch_status_transitions.call_args_list if c.args[0] == 2026]
-        assert len(primary_calls) == 1
-
-
-# ============================================================================
 # Task 4: Add daily data series to cancellation velocity (#459)
 # ============================================================================
-
-
-class TestCancellationDailyData:
-    """Test that cancellation curves produce daily data like enrollment does."""
-
-    @pytest.mark.asyncio
-    async def test_cancellation_snapshots_produce_daily_data(self, service, mock_repository, sample_sessions):
-        """Cancellation curves from snapshots should populate VelocityCurve.daily."""
-        mock_repository.fetch_sessions.return_value = sample_sessions
-        mock_repository.fetch_enrollment_snapshots.return_value = [
-            create_mock_snapshot("2025-11-03T14:00:00Z", 1001, 2026, enrolled=100, cancelled=5),
-            create_mock_snapshot("2025-11-04T14:00:00Z", 1001, 2026, enrolled=102, cancelled=7),
-        ]
-
-        result = await service.get_velocity(year=2026, metric="cancellation")
-
-        assert len(result.combined.daily) > 0
-        for dp in result.combined.daily:
-            assert dp.data_source == "snapshot"
-            assert dp.cancelled >= 0
-
-    @pytest.mark.asyncio
-    async def test_cancellation_reconstruction_produces_daily_data(self, service, mock_repository, sample_sessions):
-        """Cancellation curves from reconstruction should populate VelocityCurve.daily."""
-        mock_repository.fetch_sessions.return_value = sample_sessions
-        mock_repository.fetch_enrollment_snapshots.return_value = []
-        mock_repository.fetch_status_transitions.return_value = [
-            create_mock_status_transition(1, 1001, "2025-11-03T14:00:00Z"),
-            create_mock_status_transition(2, 1001, "2025-11-10T14:00:00Z"),
-        ]
-
-        result = await service.get_velocity(year=2026, metric="cancellation")
-
-        assert len(result.combined.daily) > 0
-        for dp in result.combined.daily:
-            assert dp.data_source == "reconstructed"
-            assert dp.cancelled >= 0
 
 
 class TestHybridDailyPerSession:
@@ -4874,7 +4521,6 @@ class TestHybridDailyPerSession:
             create_mock_attendee_with_date(202, 1002, "2025-12-10"),
             create_mock_attendee_with_date(203, 1002, "2026-01-10"),
         ]
-        mock_repository.fetch_status_transitions.return_value = []
 
         result = await service.get_velocity(year=2026)
 
@@ -4923,7 +4569,6 @@ class TestHybridDailyPerSession:
             create_mock_attendee_with_date(201, 1002, "2025-11-05"),
             create_mock_attendee_with_date(202, 1002, "2026-01-10"),
         ]
-        mock_repository.fetch_status_transitions.return_value = []
 
         result = await service.get_velocity(year=2026)
 
@@ -4939,45 +4584,6 @@ class TestHybridDailyPerSession:
         post_feb = [dp for dp in daily if dp.date >= "2026-02-07"]
         assert len(post_feb) > 0, "Should have snapshot points after all sessions have snapshots"
         assert all(dp.data_source == "snapshot" for dp in post_feb)
-
-    @pytest.mark.asyncio
-    async def test_cancellation_hybrid_daily_merged_per_session(self, service, mock_repository, sample_sessions):
-        """Cancellation daily merge should also be applied per-session.
-
-        Session 1002 has a cancellation on Jan 10 (from reconstruction), but session 1001's
-        snapshots start Jan 5. With global merge, the Jan 10 data would be dropped since the
-        global cutover is Jan 5. With per-session merge, session 1002 should keep its
-        reconstruction data until its own snapshot start date (Feb 7).
-        """
-        mock_repository.fetch_registration_dates.return_value = {"priority_reg_date": "2025-11-01"}
-        mock_repository.fetch_sessions.return_value = sample_sessions
-
-        # Session 1001 snapshots from Jan 5, Session 1002 from Feb 7
-        mock_repository.fetch_enrollment_snapshots.return_value = [
-            create_mock_snapshot("2026-01-05", 1001, 2026, enrolled=30, cancelled=5),
-            create_mock_snapshot("2026-02-07", 1002, 2026, enrolled=20, cancelled=3),
-        ]
-
-        # Cancellation transitions before snapshots for both sessions
-        mock_repository.fetch_status_transitions.return_value = [
-            create_mock_status_transition(101, 1001, "2025-11-15"),
-            create_mock_status_transition(201, 1002, "2025-12-01"),
-            create_mock_status_transition(202, 1002, "2026-01-10"),
-        ]
-
-        result = await service.get_velocity(year=2026, metric="cancellation")
-
-        daily = result.combined.daily
-        assert len(daily) > 0, "Should have combined cancellation daily data"
-
-        # With per-session merge, session 1002's Jan 10 cancellation (from reconstruction)
-        # should appear as a daily point. The global merge drops it because the cutover
-        # for ALL sessions is Jan 5 (session 1001's first snapshot).
-        jan10_points = [dp for dp in daily if dp.date == "2026-01-10"]
-        assert len(jan10_points) > 0, (
-            "Session 1002's Jan 10 reconstruction cancellation should be preserved "
-            "with per-session merge (session 1002 snapshots don't start until Feb 7)"
-        )
 
     @pytest.mark.asyncio
     async def test_merge_hybrid_daily_unit_applied_per_session(self, service):
@@ -5120,7 +4726,6 @@ class TestWeek0InReconstruction:
         repo.fetch_registration_dates.return_value = {
             "priority_reg_date": "2025-11-12",
         }
-        repo.fetch_status_transitions.return_value = []
 
         # Attendee enrolled Nov 5 (7 days before anchor Nov 12)
         att = MagicMock()
@@ -5320,8 +4925,8 @@ class TestPerSessionSnapshotCoverage:
             2001: create_mock_session(2001, "Quest: Ridge Trail", session_type="quest"),
         }
         mock_repository.fetch_enrollment_snapshots.return_value = self._main_snapshots()
-        mock_repository.fetch_status_transitions.return_value = [
-            create_mock_status_transition(103, 2001, "2026-01-10"),
+        mock_repository.fetch_attendees_with_dates.return_value = [
+            create_mock_cancelled(103, 2001, "2026-01-10"),
         ]
 
         result = await service.get_velocity(
@@ -5680,6 +5285,15 @@ class TestVelocitySamePointComparison:
         from datetime import date
 
         self._wire_partial_week(mock_repository)
+        cancelled = {
+            2026: [create_mock_cancelled(1, 1001, "2026-01-20")],
+            2025: [
+                create_mock_cancelled(11, 1001, "2024-12-01", year=2025),
+                create_mock_cancelled(12, 1001, "2025-01-20", year=2025),  # day 80
+                create_mock_cancelled(13, 1001, "2025-01-23", year=2025),  # the same week, three days on
+            ],
+        }
+        mock_repository.fetch_attendees_with_dates.side_effect = lambda year, **_: cancelled[year]
         result = await service.get_velocity(
             year=2026, compare_years=[2025], metric="cancellation", today=date(2026, 1, 20)
         )
@@ -5890,24 +5504,21 @@ class TestVelocityPriorSessionMatch:
 
 
 class TestVelocityCancellationCoverage:
-    """Row 22: no cancellation history for a year means null, never zero."""
+    """Row 22: a year with no records at all means null, never zero."""
 
     @staticmethod
-    def _wire(repo: Any, *, prior_transitions: list[Any]) -> None:
+    def _wire(repo: Any, *, prior: list[Any]) -> None:
         _wire_years(
             repo,
             sessions={y: {1001: _sess(1001, "Session 1", y)} for y in (2026, 2025)},
-            transitions={
-                2026: [create_mock_status_transition(1, 1001, "2026-01-10T00:00:00Z", year=2026)],
-                2025: prior_transitions,
-            },
+            attendees={2026: [create_mock_cancelled(1, 1001, "2026-01-10")], 2025: prior},
         )
 
     @pytest.mark.asyncio
-    async def test_prior_cancellation_summary_null_without_status_history(self, service, mock_repository):
+    async def test_prior_cancellation_summary_null_without_any_records(self, service, mock_repository):
         from datetime import date
 
-        self._wire(mock_repository, prior_transitions=[])
+        self._wire(mock_repository, prior=[])
         result = await service.get_velocity(
             year=2026, compare_years=[2025], metric="cancellation", today=date(2026, 1, 20)
         )
@@ -5918,12 +5529,12 @@ class TestVelocityCancellationCoverage:
         assert summary.has_cancellation_data is False
 
     @pytest.mark.asyncio
-    async def test_prior_cancellation_summary_with_history_has_data(self, service, mock_repository):
+    async def test_prior_cancellation_summary_with_records_has_data(self, service, mock_repository):
         from datetime import date
 
         self._wire(
             mock_repository,
-            prior_transitions=[create_mock_status_transition(2, 1001, "2025-01-10T00:00:00Z", year=2025)],
+            prior=[create_mock_cancelled(2, 1001, "2025-01-10", year=2025)],
         )
         result = await service.get_velocity(
             year=2026, compare_years=[2025], metric="cancellation", today=date(2026, 1, 20)
@@ -5939,35 +5550,12 @@ class TestVelocityCancellationCoverage:
         """Enrollment counts come from attendee reconstruction: no null, coverage stays True."""
         from datetime import date
 
-        self._wire(mock_repository, prior_transitions=[])
+        self._wire(mock_repository, prior=[])
         result = await service.get_velocity(year=2026, compare_years=[2025], today=date(2026, 1, 20))
 
         summary = result.prior_year_cancelled_to_date[0]
         assert summary.cancelled_final == 0
         assert summary.has_cancellation_data is True
-
-    @pytest.mark.asyncio
-    async def test_status_history_start_only_for_cancellation_metric(self, service, mock_repository):
-        from datetime import date
-
-        self._wire(mock_repository, prior_transitions=[])
-        mock_repository.fetch_status_history_start = AsyncMock(return_value="2024-11-09 10:00:00.000Z")
-
-        cancel = await service.get_velocity(year=2026, metric="cancellation", today=date(2026, 1, 20))
-        enroll = await service.get_velocity(year=2026, today=date(2026, 1, 20))
-
-        assert cancel.status_history_start == "2024-11-09"
-        assert enroll.status_history_start is None
-
-    @pytest.mark.asyncio
-    async def test_status_history_start_tolerates_failure(self, service, mock_repository):
-        from datetime import date
-
-        self._wire(mock_repository, prior_transitions=[])
-        mock_repository.fetch_status_history_start = AsyncMock(side_effect=RuntimeError("boom"))
-
-        result = await service.get_velocity(year=2026, metric="cancellation", today=date(2026, 1, 20))
-        assert result.status_history_start is None
 
 
 class TestVelocitySnapshotsStart:
@@ -5997,122 +5585,6 @@ class TestVelocitySnapshotsStart:
         assert result.snapshots_start is None
 
 
-class TestVelocityCancellationBeforeHistoryStart:
-    """Ruling 8 (2026-10-14): a prior year whose status history starts partway through its
-    season has no same-day cancellation figure before that start. It reads None ("-"), not 0.
-
-    2027 vs 2026: 2026's season starts 2025-11-01 and its history starts 2026-02-11 (offset 102).
-    """
-
-    @staticmethod
-    def _wire(repo: Any, *, current_cancel_at: str) -> None:
-        _wire_years(
-            repo,
-            sessions={y: {1001: _sess(1001, "Session 1", y)} for y in (2027, 2026)},
-            transitions={
-                2027: [create_mock_status_transition(1, 1001, current_cancel_at, year=2027)],
-                2026: [
-                    create_mock_status_transition(2, 1001, "2026-02-20T00:00:00Z", year=2026),
-                    create_mock_status_transition(3, 1001, "2026-03-01T00:00:00Z", year=2026),
-                ],
-            },
-        )
-        repo.fetch_status_history_start = AsyncMock(return_value="2026-02-11 10:00:00.000Z")
-
-    @pytest.mark.asyncio
-    async def test_day_before_prior_history_start_reads_none(self, service, mock_repository):
-        from datetime import date
-
-        self._wire(mock_repository, current_cancel_at="2026-11-05T00:00:00Z")  # 2027 offset 4
-        result = await service.get_velocity(
-            year=2027, compare_years=[2026], metric="cancellation", today=date(2026, 11, 10)
-        )
-
-        summary = result.prior_year_cancelled_to_date[0]
-        assert summary.cancelled_at_current_week is None
-        assert summary.cancelled_final == 2  # the final is real: only the same-day figure is unknown
-        assert summary.has_cancellation_data is True
-        sessions = {s.session_cm_id: s for s in result.prior_year_session_summaries}
-        assert sessions[1001].enrolled_at_current_week is None
-        assert sessions[1001].final_enrolled == 2
-
-    @pytest.mark.asyncio
-    async def test_day_on_or_after_prior_history_start_reads_the_curve(self, service, mock_repository):
-        from datetime import date
-
-        self._wire(mock_repository, current_cancel_at="2027-02-25T00:00:00Z")  # 2027 offset 116
-        result = await service.get_velocity(
-            year=2027, compare_years=[2026], metric="cancellation", today=date(2027, 2, 26)
-        )
-
-        assert result.prior_year_cancelled_to_date[0].cancelled_at_current_week == 1
-        assert result.prior_year_session_summaries[0].enrolled_at_current_week == 1
-
-    @pytest.mark.asyncio
-    async def test_history_start_before_the_prior_season_changes_nothing(self, service, mock_repository):
-        """A prior year whose whole season has history keeps reading 0 before its first cancellation."""
-        from datetime import date
-
-        self._wire(mock_repository, current_cancel_at="2026-11-05T00:00:00Z")
-        mock_repository.fetch_status_history_start = AsyncMock(return_value="2024-11-09 10:00:00.000Z")
-        result = await service.get_velocity(
-            year=2027, compare_years=[2026], metric="cancellation", today=date(2026, 11, 10)
-        )
-
-        assert result.prior_year_cancelled_to_date[0].cancelled_at_current_week == 0
-        assert result.prior_year_session_summaries[0].enrolled_at_current_week == 0
-
-
-class TestVelocityHistoryStartIsPerSeason:
-    """A season's "no history before" date is that season's own earliest status-history row, not
-    the earliest row of any year (PR 3215, item 1)."""
-
-    @staticmethod
-    def _wire(repo: Any) -> dict[int | None, str]:
-        _wire_years(
-            repo,
-            sessions={y: {1001: _sess(1001, "Session 1", y)} for y in (2027, 2026)},
-            transitions={
-                2027: [create_mock_status_transition(1, 1001, "2026-11-05T00:00:00Z", year=2027)],
-                2026: [
-                    create_mock_status_transition(2, 1001, "2026-02-20T00:00:00Z", year=2026),
-                    create_mock_status_transition(3, 1001, "2026-03-01T00:00:00Z", year=2026),
-                ],
-            },
-        )
-        starts: dict[int | None, str] = {
-            None: "2024-11-09 10:00:00.000Z",  # some older year's first row
-            2026: "2026-02-11 10:00:00.000Z",
-            2027: "2026-11-02 10:00:00.000Z",
-        }
-        repo.fetch_status_history_start = AsyncMock(side_effect=lambda year=None: starts.get(year))
-        return starts
-
-    @pytest.mark.asyncio
-    async def test_each_season_reports_its_own_start(self, service, mock_repository):
-        from datetime import date
-
-        self._wire(mock_repository)
-        result = await service.get_velocity(
-            year=2027, compare_years=[2026], metric="cancellation", today=date(2026, 11, 10)
-        )
-
-        assert result.status_history_start == "2026-11-02"
-        assert result.prior_year_history_starts == {2026: "2026-02-11"}
-
-    @pytest.mark.asyncio
-    async def test_prior_offset_uses_the_prior_seasons_own_start(self, service, mock_repository):
-        """Any-year start (2024) would read 0 here; the prior season's own start (2026-02-11) reads None."""
-        from datetime import date
-
-        self._wire(mock_repository)
-        result = await service.get_velocity(
-            year=2027, compare_years=[2026], metric="cancellation", today=date(2026, 11, 10)
-        )
-
-        assert result.prior_year_cancelled_to_date[0].cancelled_at_current_week is None
-
-
 class TestVelocityFamilyCampNeverFoldsIn:
     """Pin (#2435): Family Camp / adult data with status history changes none of the new fields."""
 
@@ -6130,10 +5602,9 @@ class TestVelocityFamilyCampNeverFoldsIn:
                     create_mock_snapshot("2025-01-20", 1001, 2025, enrolled=15, cancelled=1),
                 ],
             }
-            atts: dict[int, list[Any]] = {2026: [], 2025: []}
-            trans: dict[int, list[Any]] = {
-                2026: [create_mock_status_transition(1, 1001, "2026-01-10T00:00:00Z", year=2026)],
-                2025: [create_mock_status_transition(2, 1001, "2025-01-10T00:00:00Z", year=2025)],
+            atts: dict[int, list[Any]] = {
+                2026: [create_mock_cancelled(1, 1001, "2026-01-10")],
+                2025: [create_mock_cancelled(2, 1001, "2025-01-10", year=2025)],
             }
             if extra:
                 for y in (2026, 2025):
@@ -6143,11 +5614,8 @@ class TestVelocityFamilyCampNeverFoldsIn:
                     atts[y] += [
                         create_mock_attendee_with_date(90 + i, 5001 + i, f"{y}-01-03", year=y) for i in range(2)
                     ]
-                    trans[y] += [
-                        create_mock_status_transition(95 + i, 5001 + i, f"{y}-01-05T00:00:00Z", year=y)
-                        for i in range(2)
-                    ]
-            _wire_years(mock_repository, sessions=sessions, snapshots=snaps, attendees=atts, transitions=trans)
+                    atts[y] += [create_mock_cancelled(95 + i, 5001 + i, f"{y}-01-05", year=y) for i in range(2)]
+            _wire_years(mock_repository, sessions=sessions, snapshots=snaps, attendees=atts)
 
         build(extra=False)
         base = await service.get_velocity(year=2026, compare_years=[2025], metric=metric, today=date(2026, 1, 20))

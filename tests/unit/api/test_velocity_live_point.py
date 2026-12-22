@@ -167,8 +167,7 @@ async def test_no_live_point_once_the_season_is_over(repo):
 
 @pytest.mark.asyncio
 async def test_no_live_point_on_the_cancellation_metric(repo):
-    """Cancellations stay at the 3 a.m. count."""
-    repo.fetch_status_transitions = AsyncMock(return_value=[])
+    """The cancellation line reads the live records already, so it needs no live point beside it."""
 
     result = await velocity(repo, metric="cancellation")
 

@@ -232,7 +232,6 @@ function cancelledSummary(
 const comparedData: VelocityResponse = {
   ...mockVelocityData,
   today_day_offset: 20,
-  status_history_start: '2026-02-11',
   prior_years: [
     { year: 2025, daily: [], weekly: [wk({ enrolled: 3 }), wk({ week_number: 2, enrolled: 7 })] },
   ],
@@ -296,28 +295,9 @@ describe('chip capture 03b: CancellationVelocityPage', () => {
     )
   })
 
-  it('pages/metrics/trends/CancellationVelocityPage.tsx:502 no history before a date', () => {
-    useComparison({
-      ...comparedData,
-      prior_years: [],
-      prior_year_history_starts: { 2025: '2026-02-11' },
-      prior_year_cancelled_to_date: [
-        cancelledSummary({
-          cancelled_at_current_week: null,
-          cancelled_final: null,
-          has_cancellation_data: false,
-        }),
-      ],
-    })
-    render(<CancellationVelocityPage />)
-    const card = screen.getByText('2025 Final Cancelled').parentElement!
-    expectFixture('chip', 'cancellation-velocity-page-no-history-before', normalisedHtml(card))
-  })
-
   it('pages/metrics/trends/CancellationVelocityPage.tsx:502 plain no history', () => {
     useComparison({
       ...comparedData,
-      status_history_start: null,
       prior_year_cancelled_to_date: [
         cancelledSummary({ cancelled_final: null, has_cancellation_data: false }),
       ],

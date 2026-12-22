@@ -108,7 +108,7 @@ class PriorYearCancelledSummary(BaseModel):
         None, description="Total cancelled for that year; None when the year has no cancellation data"
     )
     has_cancellation_data: bool = Field(
-        True, description="False exactly when cancelled_final is None for lack of cancellation history"
+        True, description="False exactly when cancelled_final is None because the year has no registration records"
     )
 
 
@@ -144,16 +144,12 @@ class PriorYearSessionSummary(BaseModel):
 class GenderHistoryGap(BaseModel):
     """Cancellation Velocity, split by gender: how much of a season's total the gender lines cannot show.
 
-    Campers already cancelled when the dashboard first saw them have no status history row (no date), and on the
-    Gender field's boys and girls lines a camper with another or no answer has no line: either way they are in the
-    snapshot total but never on a line.
+    On the Gender field's boys and girls lines a camper with another or no answer has no line, so they are in the
+    total but never on a line. The identity lines hold every answer.
     """
 
     year: int
     unseen_count: int = Field(description="The season's cancellation total minus the gender lines' sum (never below 0)")
-    no_history: bool = Field(
-        description="True when the season has no day-by-day cancellation history at all (the lines draw nothing)"
-    )
 
 
 class LiveEnrollment(BaseModel):
@@ -232,22 +228,12 @@ class VelocityResponse(BaseModel):
         None,
         description=(
             "The day the prior years were read at: one more than current_day_offset on a priority, early or open "
-            "date, where the prior is read through the next day (decision 45); None when current_day_offset is"
+            "date, where the prior is read through the next day (decision 45; enrollment metric only, the cancellation "
+            "metric reads the same day); None when current_day_offset is"
         ),
     )
     today_day_offset: int | None = Field(
         None, description="(today - season_start) in days while the season is live, else None; drives the TODAY line"
-    )
-    status_history_start: str | None = Field(
-        None,
-        description="ISO date of the requested season's own earliest attendee_status_history row; cancellation metric only",
-    )
-    prior_year_history_starts: dict[int, str] = Field(
-        default_factory=dict,
-        description=(
-            "Each compared season's own earliest attendee_status_history date (ISO), keyed by year; a year with "
-            "no history is absent. Cancellation metric only"
-        ),
     )
     snapshots_start: str | None = Field(
         None,

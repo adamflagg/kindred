@@ -55,6 +55,7 @@ Three sections via `MetricsLayout.tsx` with sticky two-level navigation. Above e
 | Retention | `attendees` + `persons` + `bunk_assignments` + `camp_sessions` |
 | Registration | `attendees` + `persons` + `bunk_plans` |
 | Velocity | `enrollment_snapshots` (fast path) or reconstructed from `attendees.enrollment_date` |
+| Cancellation Velocity (Trends > Cancellations) | `attendees` for every season: a cancelled or withdrawn record's `enrollment_date`; never the snapshots or status history, which start in 2026 |
 | Waitlist/Cancellations | `attendee_status_history` + `attendees` |
 | Trends (yearly Cancelled, Cancel %) | `attendees` final status `cancelled`, the same count as Overview (decision 10, #3207); never status history, which starts in 2026 |
 | Forecast | `attendees` + `bunk_plans` + `config` (budget goals, session fees) |
@@ -165,6 +166,15 @@ it has no time, and bulk approvals overwrote it in 2023 and 2025. A tier the hou
 registration form's `last_updated` (`fetch_application_times`), from up to four days before the application date, which
 must be the opening date or the next day. With no such time, the application date must be the opening date. The
 same-point compares do not use this: they read a prior year by date, through the next day (`PRIORITY_DAY_DAYS`).
+
+**Cancellation Velocity has one basis.** Every season, the current one included, counts a camper on the
+Pacific day they cancelled, from their own record (`_read_cancellations`). The line ends today, or on the
+season's last chart day. A cancellation from before registration opened counts on the first day; one dated
+after the last chart day is not on the line, so a season's final can be lower than Velocity's Cancelled.
+A prior year is compared day with day, on the priority, early and open dates too: the next-day read
+(`PRIORITY_DAY_DAYS`) is for sign-ups, which CampMinder dated late. The week still running stops the prior
+year at that same day (`priorWeeksToDate`). Registration › Cancellations still reads the prior through the next
+day on those three dates, so the two pages can differ on them.
 
 ## Week 0 (Pre-Registration Enrollment)
 

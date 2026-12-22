@@ -7,7 +7,7 @@ export {
   pickComparisonYear,
   vsPriorSamePoint,
   priorSameWeek,
-  formatHistoryStart,
+  priorWeeksToDate,
   todayWeekNumber,
   buildLegendLabels,
 } from './velocityCompare'

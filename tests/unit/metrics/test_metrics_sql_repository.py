@@ -396,53 +396,6 @@ class TestFetchCapacityConfig:
 
 
 # ============================================================================
-# Test: fetch_status_transitions
-# ============================================================================
-
-
-class TestFetchStatusTransitions:
-    """Test fetching status transitions filtered by new_status."""
-
-    @pytest.mark.asyncio
-    async def test_filter_by_new_status(self, sql_db: sqlite3.Connection) -> None:
-        """Returns only transitions matching to_statuses."""
-        repo = _make_repo(sql_db)
-        result = await repo.fetch_status_transitions(2025, to_statuses=["enrolled"])
-        assert len(result) == 1
-        assert result[0].new_status == "enrolled"
-        assert result[0].person_id == 1001
-
-    @pytest.mark.asyncio
-    async def test_session_expand(self, sql_db: sqlite3.Connection) -> None:
-        """Expand includes session."""
-        repo = _make_repo(sql_db)
-        result = await repo.fetch_status_transitions(2025, to_statuses=["cancelled"])
-        assert len(result) == 1
-        expand = result[0].expand
-        session = expand["session"]
-        assert session.cm_id == 1000001
-
-    @pytest.mark.asyncio
-    async def test_person_expand(self, sql_db: sqlite3.Connection) -> None:
-        """When expand_person=True, person is in expand."""
-        repo = _make_repo(sql_db)
-        result = await repo.fetch_status_transitions(2025, to_statuses=["enrolled"], expand_person=True)
-        assert len(result) == 1
-        expand = result[0].expand
-        assert "person" in expand
-        person = expand["person"]
-        assert person.gender is not None
-
-    @pytest.mark.asyncio
-    async def test_no_person_expand_by_default(self, sql_db: sqlite3.Connection) -> None:
-        """When expand_person=False, person is not in expand."""
-        repo = _make_repo(sql_db)
-        result = await repo.fetch_status_transitions(2025, to_statuses=["enrolled"], expand_person=False)
-        expand = result[0].expand
-        assert "person" not in expand
-
-
-# ============================================================================
 # Test: fetch_attendees_with_persons
 # ============================================================================
 
@@ -785,11 +738,6 @@ class TestFetchAttendeesWithDates:
         for a in result:
             assert a.expand["person"].gender_identity_name == "Non-binary"
             assert a.expand["person"].gender_identity_write_in == "x"
-        transitions = await repo.fetch_status_transitions(2025, to_statuses=["enrolled"], expand_person=True)
-        assert transitions
-        for t in transitions:
-            assert t.expand["person"].gender_identity_name == "Non-binary"
-            assert t.expand["person"].gender_identity_write_in == "x"
 
 
 class TestFetchApplicationTimes:
@@ -835,7 +783,7 @@ class TestFetchApplicationTimes:
 
 
 class TestExpandedPersonKeepsRowsWithNoPersonsRecord:
-    """An attendee or status change with no persons row stays in the expanded fetch, with person None, as the
+    """An attendee with no persons row stays in the expanded fetch, with person None, as the
     PocketBase repository returns it (#3273 scan). An inner join used to drop it, so Velocity's gender identity split
     could not count it under No answer and summed to less than the total."""
 
@@ -845,10 +793,6 @@ class TestExpandedPersonKeepsRowsWithNoPersonsRecord:
             "INSERT INTO attendees (id, person_id, year, status, status_id, enrollment_date, effective_date, session, person)"
             " VALUES (?,?,?,?,?,?,?,?,?)",
             ("att_orphan", 1099, 2025, "enrolled", 2, "2025-01-22", "2025-01-22", "ses_s1", "per_missing"),
-        )
-        conn.execute(
-            "INSERT INTO attendee_status_history VALUES (?,?,?,?,?,?,?,?)",
-            ("ash_orphan", 1099, 2025, "enrolled", "cancelled", "2025-03-02", "ses_s1", "per_missing"),
         )
 
     @pytest.mark.asyncio
@@ -861,16 +805,6 @@ class TestExpandedPersonKeepsRowsWithNoPersonsRecord:
         orphan = next(a for a in expanded if a.person_id == 1099)
         assert orphan.expand["person"] is None
         assert orphan.expand["session"].cm_id == 1000001
-
-    @pytest.mark.asyncio
-    async def test_status_transitions(self, sql_db: sqlite3.Connection) -> None:
-        self._add_orphans(sql_db)
-        repo = _make_repo(sql_db)
-        plain = await repo.fetch_status_transitions(2025, to_statuses=["cancelled"])
-        expanded = await repo.fetch_status_transitions(2025, to_statuses=["cancelled"], expand_person=True)
-        assert len(expanded) == len(plain) == 2
-        assert next(t for t in expanded if t.person_id == 1099).expand["person"] is None
-        assert next(t for t in expanded if t.person_id == 1002).expand["person"].cm_id == 1002
 
 
 # ============================================================================

@@ -57,15 +57,24 @@ export function priorSameWeek(
   return isLatest ? (priorAtCurrentPoint ?? wholeWeek) : wholeWeek
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-/** "2026-02-11" (or a full ISO timestamp) → "11 Feb 2026"; null when absent or malformed. */
-export function formatHistoryStart(iso: string | null | undefined): string | null {
-  const match = iso?.match(/^(\d{4})-(\d{2})-(\d{2})/)
-  if (!match) return null
-  const month = MONTHS[Number(match[2]) - 1]
-  if (!month) return null
-  return `${Number(match[3])} ${month} ${match[1]}`
+/**
+ * The prior year's weeks with the latest row's stopped at the same registration day as the cards, its change included:
+ * the week may still be running, and a whole week beside part of one reads as a gap that is not there.
+ */
+export function priorWeeksToDate(
+  weeks: readonly WeeklyDataPoint[],
+  priorWeekMap: Map<number, WeeklyDataPoint>,
+  priorAtCurrentPoint: number | null | undefined
+): Map<number, WeeklyDataPoint> {
+  const latest = weeks.at(-1)?.week_number
+  const whole = latest == null ? undefined : priorWeekMap.get(latest)
+  if (whole == null || priorAtCurrentPoint == null) return priorWeekMap
+  const before = priorWeekMap.get(whole.week_number - 1)?.enrolled ?? 0
+  return new Map(priorWeekMap).set(whole.week_number, {
+    ...whole,
+    enrolled: priorAtCurrentPoint,
+    delta: priorAtCurrentPoint - before,
+  })
 }
 
 /** The 1-based week a day offset falls in, matching the weekly charts' x-axis. */

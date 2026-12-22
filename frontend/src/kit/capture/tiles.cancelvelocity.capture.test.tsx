@@ -227,7 +227,6 @@ const summary = (over: Partial<PriorYearCancelledSummary> = {}): PriorYearCancel
 const compared: VelocityResponse = {
   ...mockVelocityData,
   today_day_offset: 20,
-  status_history_start: '2026-02-11',
   prior_years: [
     { year: 2025, daily: [], weekly: [wk({ enrolled: 3 }), wk({ week_number: 2, enrolled: 7 })] },
   ],

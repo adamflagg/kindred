@@ -76,7 +76,7 @@ export interface PriorYearCancelledSummary {
   cancelled_at_current_week: number | null
   /** Null when the year has no cancellation data (see has_cancellation_data). */
   cancelled_final: number | null
-  /** False exactly when cancelled_final is null for lack of status history. */
+  /** False exactly when cancelled_final is null because the year has no registration records. */
   has_cancellation_data?: boolean
 }
 
@@ -104,10 +104,8 @@ export interface PriorYearVelocity {
 /** Cancellation Velocity split by gender: how much of a season's total the gender lines cannot show. */
 export interface GenderHistoryGap {
   year: number
-  /** The season's total minus the lines' sum: cancelled before the dashboard first saw them. */
+  /** The season's total minus the lines' sum: campers with no line of their own. */
   unseen_count: number
-  /** The season has no day-by-day cancellation history at all. */
-  no_history: boolean
 }
 
 export interface VelocityResponse {
@@ -141,14 +139,11 @@ export interface VelocityResponse {
   session_swap_count?: number
   /** Day offset of the current year's latest daily point; null without daily data. */
   current_day_offset?: number | null
-  /** The day the prior years were read at: one more than current_day_offset on a phase date (decision 45). */
+  /** The day the prior years were read at: one more than current_day_offset on a phase date (decision 45),
+   * the same day for cancellations. */
   prior_day_offset?: number | null
   /** Today's day offset while the season is live, else null. Drives the TODAY line. */
   today_day_offset?: number | null
-  /** ISO date of the viewed season's own earliest status-history row (cancellation metric only). */
-  status_history_start?: string | null
-  /** Each compared season's own earliest status-history date, by year; a year with none is absent. */
-  prior_year_history_starts?: Record<number, string>
   /** ISO date of the first nightly snapshot of any year (enrollment metric): every season before it is rebuilt (K13). */
   snapshots_start?: string | null
   /** PR 5b: the count after the last stored point, live season only; the page gates it on the sync (velocityLive). */

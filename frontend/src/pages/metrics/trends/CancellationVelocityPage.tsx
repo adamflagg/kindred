@@ -43,21 +43,13 @@ import {
   VelocityControls,
   SessionBreakdownTable,
   WeeklyDeltaTable,
+  priorWeeksToDate,
   vsPriorSamePoint,
-  formatHistoryStart,
   todayWeekNumber,
   buildLegendLabels,
 } from '../../../components/velocity'
 import type { WeeklyDataPoint } from '../../../types/velocity'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../../kit/DefinitionNotes'
-import {
-  PRIORITY_DAY_NOTE,
-  PRIORITY_DAY_NOTES,
-  PRIORITY_DAY_PENDING,
-  PRIORITY_DAY_PENDING_CLASS,
-  isPriorityDayOffset,
-  readsThroughNextDay,
-} from '../../../utils/priorityDay'
 import { PHASE_COLORS } from './phaseColors'
 import {
   CHART_GRID,
@@ -77,7 +69,7 @@ import {
 } from '../../../components/velocity/velocityGenderSeries'
 import { VelocityGenderNotes } from '../../../components/velocity/VelocityGenderNotes'
 import { historyGapNotes } from '../../../components/velocity/velocityHistoryGap'
-import { LINE, genderNote } from '../../../components/metrics/genderNotes'
+import { genderNote } from '../../../components/metrics/genderNotes'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { deltaInk } from '../../../utils/deltaTokens'
 import { ChartTooltipCard } from '../../../kit/charts/ChartTooltipCard'
@@ -133,11 +125,7 @@ export default function CancellationVelocityPage() {
   // still holds the last one's rows, so both years count).
   const zoomKey = `${currentYear}:${data?.year ?? ''}:${chartData.weeklyChartData.length}`
   const weeklyZoom = useChartZoom(chartData.weeklyChartData.length, zoomKey)
-  // Unsplit, only the days with a cancellation have a row here; split by gender, every day has one, and another
-  // session has other days. The same positions are then other dates, so the daily zoom is tied to the days
-  // themselves (Velocity's rows are every day).
-  const dailyDays = chartData.dailyChartData.map((row) => row['day_offset']).join()
-  const dailyZoom = useChartZoom(chartData.dailyChartData.length, `${zoomKey}:${dailyDays}`)
+  const dailyZoom = useChartZoom(chartData.dailyChartData.length, zoomKey)
 
   // Summary card values (cancellation-specific: 4 cards, inverted colors)
   const summaryCards = useMemo(() => {
@@ -151,7 +139,7 @@ export default function CancellationVelocityPage() {
     const currentCancelled = currentLatest.enrolled // repurposed as cancelled count
 
     // One comparison year for every card (#3209). The backend omits a prior year that has no
-    // matching session (or no status history); the label still names the most recent year the
+    // matching session (or no records); the label still names the most recent year the
     // user ticked, and the values stay '—'.
     const priorYear: number | null =
       comparisonYear ??
@@ -160,7 +148,7 @@ export default function CancellationVelocityPage() {
       (c) => c.year === priorYear
     )
 
-    // No fallback to the curve (#3209 row 22): a year with no status history reads '—', not 0.
+    // No fallback to the curve (#3209 row 22): a year with no records reads '—', not 0.
     const priorAtWeek = priorCancelledSummary?.cancelled_at_current_week ?? null
     const priorFinal = priorCancelledSummary?.cancelled_final ?? null
     const delta = vsPriorSamePoint(currentCancelled, priorAtWeek)
@@ -176,7 +164,7 @@ export default function CancellationVelocityPage() {
     }
   }, [data, comparisonYear, controls.selectedPriorYears])
 
-  // The default comparison year (the latest) with no cancellation history compares with nothing: it is
+  // The default comparison year (the latest) with no records compares with nothing: it is
   // dropped and the page says so once. A year staff tick themselves is honoured, with its per-cell dashes.
   const defaultPrior = controls.implicitDefaultPrior
   const dropYear =
@@ -192,7 +180,8 @@ export default function CancellationVelocityPage() {
   }, [dropYear, dropDefaultPrior])
   const droppedYear = controls.droppedDefaultPrior
 
-  if (isLoading) {
+  // While a new season loads, the last one's response is still here: an empty one says nothing about the new season
+  if (isLoading || (isPlaceholderData && data.combined.weekly.length === 0)) {
     return <LoadingBlock variant="page">Loading cancellation data...</LoadingBlock>
   }
 
@@ -203,7 +192,9 @@ export default function CancellationVelocityPage() {
   if (!data || data.combined.weekly.length === 0) {
     return (
       <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
-        No cancellation velocity data available. Status history or enrollment snapshots are needed.
+        {data?.prior_unavailable_reason === 'no_registration_anchor'
+          ? `${currentYear} has no registration dates set, so there are no cancellations to show.`
+          : `No cancellations to show for ${currentYear} yet.`}
       </StateLine>
     )
   }
@@ -219,37 +210,22 @@ export default function CancellationVelocityPage() {
   const hasPriorYear = controls.selectedPriorYears.length > 0
   // Headers name the comparison year (#3209 row 20)
   const priorLabel = summaryCards?.priorYear != null ? String(summaryCards.priorYear) : null
-  // The pill names the compared season's OWN first history row, never another year's earliest.
-  const historyStart = formatHistoryStart(
-    summaryCards?.priorYear != null
-      ? (data.prior_year_history_starts?.[summaryCards.priorYear] ?? null)
-      : null
-  )
   const todayDayOffset = data.today_day_offset ?? null
-  // On a priority, early or open date the prior year is read through the next day (decision 45): say so.
-  const priorityDayMark = readsThroughNextDay(data.current_day_offset, data.prior_day_offset) ? (
-    <DefRef n={1} title={PRIORITY_DAY_NOTE} />
-  ) : null
-  const priorityDayNotes = summaryCards && hasPriorYear && priorityDayMark ? PRIORITY_DAY_NOTES : []
   // Ruling 58: on gender identity, campers with no answer count by the Gender field; say how many (never at 0).
   const genderNoteN =
     controls.splitByGender &&
     genderBasis === 'identity' &&
     fallbackSeasons.some((season) => season.count > 0)
-      ? priorityDayNotes.length + 1
+      ? 1
       : undefined
   const pageNotes: readonly DefinitionNote[] = [
-    ...priorityDayNotes,
     ...(genderNoteN !== undefined ? [genderNote(genderNoteN, fallbackSeasons)] : []),
   ]
-  // Gender lines come from status history; campers already cancelled when the dashboard first saw them (no date),
-  // and on the Gender field a camper with no boy/girl answer, are in the total only. The server counts them per
-  // season (gender_history_gaps); numbered after the page's own notes.
+  // On the Gender field, a camper with no boy/girl answer is in the total only. The server counts them per season
+  // (gender_history_gaps); numbered after the page's own notes.
   const historyGap = controls.splitByGender
-    ? historyGapNotes(data.gender_history_gaps, pageNotes.length + 1, genderBasis)
-    : { notes: [], noHistory: [] }
-  // Ruling 9: only the priority date itself waits a day for this year's data.
-  const deltaPending = isPriorityDayOffset(data.current_day_offset)
+    ? historyGapNotes(data.gender_history_gaps, pageNotes.length + 1, currentYear)
+    : []
   const todayLine = (x: number) => (
     <ReferenceLine
       x={x}
@@ -348,17 +324,14 @@ export default function CancellationVelocityPage() {
           } satisfies SessionColumnDef,
           {
             header: priorLabel ? `vs ${priorLabel}` : 'vs Prior',
-            // A pending cell reads "updates tomorrow": blank in the CSV, and it sorts with the blanks.
             value: (session, priorSession) =>
-              deltaPending
-                ? null
-                : (vsPriorSamePoint(
-                    session.weekly.at(-1)?.enrolled,
-                    priorSession?.enrolled_at_current_week
-                  ) ?? null),
+              vsPriorSamePoint(
+                session.weekly.at(-1)?.enrolled,
+                priorSession?.enrolled_at_current_week
+              ),
             accessor: (session, priorSession) => {
               // A session the comparison year has no match for is new, not missing data. A year
-              // with no status history has no sessions to match, so its rows read '—' (ruling 6).
+              // with no records has no sessions to match, so its rows read '—' (ruling 6).
               if (!priorSession && comparisonYear != null && !summaryCards?.noHistory) {
                 return (
                   <Chip
@@ -376,9 +349,6 @@ export default function CancellationVelocityPage() {
                 session.weekly.at(-1)?.enrolled,
                 priorSession?.enrolled_at_current_week
               )
-              if (deltaPending && vsPrior != null) {
-                return <span className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</span>
-              }
               return (
                 <span className={invertedDeltaColorClass(vsPrior)}>
                   {vsPrior != null ? formatSignedCount(vsPrior) : '—'}
@@ -396,6 +366,15 @@ export default function CancellationVelocityPage() {
       className: 'text-right',
     },
   ]
+
+  // The week still running reads last year at the same registration day as the cards
+  const priorWeekMap =
+    chartData.priorWeekMap &&
+    priorWeeksToDate(
+      data.combined.weekly,
+      chartData.priorWeekMap,
+      data.prior_years.find((py) => py.year === comparisonYear)?.at_current_point
+    )
 
   // Column definitions for weekly delta table (cancellation-specific: simpler columns)
   const deltaColumns: DeltaColumnDef[] = [
@@ -415,7 +394,7 @@ export default function CancellationVelocityPage() {
       ),
       className: 'text-right',
     },
-    ...(hasPriorYear && chartData.priorWeekMap
+    ...(hasPriorYear && priorWeekMap
       ? [
           {
             header: priorLabel ?? 'Prior Year',
@@ -439,14 +418,6 @@ export default function CancellationVelocityPage() {
           } satisfies DeltaColumnDef,
         ]
       : []),
-    {
-      header: 'Source',
-      value: (week) => week.data_source,
-      accessor: (week) => (
-        <span className="text-muted-foreground text-xs capitalize">{week.data_source}</span>
-      ),
-      className: 'text-right',
-    },
   ]
 
   // Use daily chart if available, otherwise fall back to weekly
@@ -492,7 +463,6 @@ export default function CancellationVelocityPage() {
               label={
                 <>
                   {summaryCards.priorYear} at Wk {summaryCards.currentWeekNumber}
-                  {priorityDayMark}
                 </>
               }
               value={formatCount(summaryCards.priorAtWeek)}
@@ -501,15 +471,7 @@ export default function CancellationVelocityPage() {
               variant="compact"
               label={<>vs {summaryCards.priorYear}</>}
               valueInk={invertedDeltaColorClass(summaryCards.delta)}
-              value={
-                deltaPending && summaryCards.delta != null ? (
-                  <span className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</span>
-                ) : summaryCards.delta != null ? (
-                  formatSignedCount(summaryCards.delta)
-                ) : (
-                  '—'
-                )
-              }
+              value={summaryCards.delta != null ? formatSignedCount(summaryCards.delta) : '—'}
             />
             <StatTile
               variant="compact"
@@ -523,7 +485,7 @@ export default function CancellationVelocityPage() {
                       tone="muted.muted-foreground.nodark"
                       className="ml-1.5 align-middle"
                     >
-                      {historyStart ? `no history before ${historyStart}` : 'no history'}
+                      no history
                     </Chip>
                   )}
                 </>
@@ -562,7 +524,7 @@ export default function CancellationVelocityPage() {
             <>
               Cancellation Velocity - {currentYear}
               {genderNoteN !== undefined && <DefRef n={genderNoteN} />}
-              {historyGap.notes.map((note) => (
+              {historyGap.map((note) => (
                 <DefRef key={note.n} n={note.n} />
               ))}
             </>
@@ -1039,12 +1001,7 @@ export default function CancellationVelocityPage() {
               seasons={fallbackSeasons}
             />
           )}
-          {historyGap.noHistory.map((line) => (
-            <p key={line} className={LINE}>
-              {line}
-            </p>
-          ))}
-          <DefinitionNotes notes={historyGap.notes} />
+          <DefinitionNotes notes={historyGap} />
         </ChartFrame>
 
         {/* Per-Session Cancellation Breakdown */}
@@ -1071,7 +1028,7 @@ export default function CancellationVelocityPage() {
           </div>
           <WeeklyDeltaTable
             weeks={data.combined.weekly}
-            priorWeekMap={chartData.priorWeekMap}
+            priorWeekMap={priorWeekMap}
             columns={deltaColumns}
             exportFile={csvFilename(currentYear, 'Trends cancellation velocity weekly')}
           />

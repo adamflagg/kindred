@@ -473,67 +473,6 @@ class MetricsSQLRepository:
         return DEFAULT_BUNK_CAPACITY
 
     # ------------------------------------------------------------------
-    # 8. fetch_status_transitions
-    # ------------------------------------------------------------------
-
-    async def fetch_status_transitions(
-        self, year: int, to_statuses: list[str], expand_person: bool = False
-    ) -> list[Any]:
-        """Fetch status transitions filtered by new_status."""
-        if expand_person:
-            sql = """SELECT ash.person_id, ash.old_status, ash.new_status,
-                            ash.detected_at, ash.year,
-                            cs.cm_id AS _session_cm_id, cs.name AS _session_name,
-                            cs.session_type AS _session_type,
-                            cs.parent_id AS _session_parent_id,
-                            cs.start_date AS _session_start_date,
-                            cs.end_date AS _session_end_date,
-                            p.cm_id AS _person_cm_id,
-                            p.first_name AS _person_first_name,
-                            p.last_name AS _person_last_name,
-                            p.gender AS _person_gender,
-                            p.gender_identity_name AS _person_gender_identity_name,
-                            p.gender_identity_write_in AS _person_gender_identity_write_in,
-                            p.grade AS _person_grade
-                     FROM attendee_status_history ash
-                     JOIN camp_sessions cs ON ash.session = cs.id
-                     LEFT JOIN persons p ON ash.person = p.id
-                     WHERE ash.year = ?"""
-        else:
-            sql = """SELECT ash.person_id, ash.old_status, ash.new_status,
-                            ash.detected_at, ash.year,
-                            cs.cm_id AS _session_cm_id, cs.name AS _session_name,
-                            cs.session_type AS _session_type,
-                            cs.parent_id AS _session_parent_id,
-                            cs.start_date AS _session_start_date,
-                            cs.end_date AS _session_end_date
-                     FROM attendee_status_history ash
-                     JOIN camp_sessions cs ON ash.session = cs.id
-                     WHERE ash.year = ?"""
-
-        placeholders = ",".join("?" for _ in to_statuses)
-        sql += f" AND ash.new_status IN ({placeholders})"
-        params: list[Any] = [year, *to_statuses]
-
-        rows = self._query(sql, params)
-        results = []
-        for r in rows:
-            expand: dict[str, Any] = {"session": self._session_ns(r)}
-            if expand_person:
-                expand["person"] = self._person_or_none(r)
-            results.append(
-                SimpleNamespace(
-                    person_id=r["person_id"],
-                    old_status=r["old_status"],
-                    new_status=r["new_status"],
-                    detected_at=r["detected_at"],
-                    year=r["year"],
-                    expand=expand,
-                )
-            )
-        return results
-
-    # ------------------------------------------------------------------
     # 9. fetch_attendees_with_persons
     # ------------------------------------------------------------------
 
