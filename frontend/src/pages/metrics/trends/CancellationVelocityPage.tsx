@@ -181,7 +181,7 @@ export default function CancellationVelocityPage() {
   const droppedYear = controls.droppedDefaultPrior
 
   // While a new season loads, the last one's response is still here: an empty one says nothing about the new season
-  if (isLoading || (isPlaceholderData && data?.combined.weekly.length === 0)) {
+  if (isLoading || (isPlaceholderData && data.combined.weekly.length === 0)) {
     return <LoadingBlock variant="page">Loading cancellation data...</LoadingBlock>
   }
 
