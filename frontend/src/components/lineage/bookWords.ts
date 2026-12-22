@@ -61,9 +61,9 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 /** The types with no history, in the order they are said. An AG cabin or adult registration here has no parent. */
 const TYPE_WORDS: ReadonlyArray<readonly [string, (n: number) => string]> = [
+  ['other', (n) => `${n} other`],
   ['hebrew', (n) => `${n} Hebrew`],
   ['school', (n) => `${n} Family School`],
-  ['other', (n) => `${n} other`],
   ['ag', (n) => `${plural(n, 'AG cabin')} with no parent session`],
   ['family_adult', (n) => `${plural(n, 'adult registration')} with no parent session`],
 ]

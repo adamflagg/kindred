@@ -1,4 +1,4 @@
-import { Info, Merge, Split } from 'lucide-react'
+import { GitFork, GitMerge, Info } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Keycap } from '../../kit/Keycap'
 import { PairTag } from '../../kit/PairedCards'
@@ -44,7 +44,7 @@ export function BookLegend({
         <Item
           sign={
             <PairTag tone="group">
-              <Split />
+              <GitFork />
               split
             </PairTag>
           }
@@ -54,7 +54,7 @@ export function BookLegend({
         <Item
           sign={
             <PairTag tone="group">
-              <Merge />
+              <GitMerge />
               merged
             </PairTag>
           }
@@ -70,8 +70,10 @@ export function BookLegend({
         >
           needs a link or “new this year”
         </Item>
-        <Item sign={<Keycap variant="key">←</Keycap>}>older</Item>
-        <Item sign={<Keycap variant="key">→</Keycap>}>newer</Item>
+        <span className="inline-flex items-center gap-1.5">
+          <Item sign={<Keycap variant="key">←</Keycap>}>older</Item>
+          <Item sign={<Keycap variant="key">→</Keycap>}>newer</Item>
+        </span>
       </div>
       <div className="mt-2 flex items-start gap-1.5">
         <Info className="mt-px h-[13px] w-[13px] flex-none" />

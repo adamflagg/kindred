@@ -32,7 +32,7 @@ const { gsap, Flip, tweens, flips } = vi.hoisted(() => {
 vi.mock('gsap', () => ({ default: gsap }))
 vi.mock('gsap/Flip', () => ({ Flip }))
 
-import { fadeUp, slideTurn } from './slideTurn'
+import { fadeUp, openBook, slideTurn } from './slideTurn'
 
 function reduceMotion(reduce: boolean) {
   vi.spyOn(window, 'matchMedia').mockImplementation(
@@ -134,6 +134,32 @@ describe('slideTurn', () => {
     expect(flips[0]?.kill).toHaveBeenCalled()
     expect(tweens.every((t) => vi.mocked(t.kill).mock.calls.length === 1)).toBe(true)
     expect(layer.children).toHaveLength(0)
+  })
+})
+
+describe('openBook', () => {
+  it('fades the page in while its cards come up, and resolves with the last card', async () => {
+    const { root } = book('a', 'b')
+    const opened = openBook(root)
+    expect(tweens.map((t) => t.target)).toEqual([root, [...root.querySelectorAll('[data-key]')]])
+    // The box is measured while it opens, so it must not move.
+    expect(tweens[0]?.vars).not.toHaveProperty('y')
+    ;(tweens[1]?.vars['onComplete'] as () => void)()
+    await opened
+  })
+
+  it('leaves the page alone, at once, for someone who asked for no motion', () => {
+    reduceMotion(true)
+    expect(openBook(book('a').root)).toBeNull()
+    expect(tweens).toHaveLength(0)
+  })
+
+  it('stops when the page goes away', async () => {
+    const page = new AbortController()
+    const opened = openBook(book('a').root, { signal: page.signal })
+    page.abort()
+    await opened
+    expect(tweens.every((t) => vi.mocked(t.kill).mock.calls.length === 1)).toBe(true)
   })
 })
 

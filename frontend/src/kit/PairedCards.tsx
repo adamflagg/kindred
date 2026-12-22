@@ -103,7 +103,7 @@ export function PairCard({
       </div>
       {note !== undefined && (
         <div
-          className="text-muted-foreground mt-0.5 flex items-center gap-1 text-[11px] leading-[15px] [&>svg]:h-[11px] [&>svg]:w-[11px] [&>svg]:flex-none"
+          className="text-bark-400 mt-0.5 flex items-center gap-1 text-[11px] leading-[15px] [&>svg]:h-[11px] [&>svg]:w-[11px] [&>svg]:flex-none"
           title={noteTitle}
         >
           {note}
@@ -166,23 +166,35 @@ const GHOST_LIT =
 export function PairGhost({
   kind,
   words,
+  strong,
   lit = false,
   onOpen,
   data,
 }: {
   readonly kind: 'skip' | 'elsewhere'
   readonly words: string
+  /** The name inside `words`, drawn bold. */
+  readonly strong?: string
   readonly lit?: boolean
   readonly onOpen?: (() => void) | undefined
   readonly data?: Readonly<Record<`data-${string}`, string>>
 }) {
+  const at = strong ? words.indexOf(strong) : -1
   const Icon = kind === 'skip' ? CalendarX : CornerUpLeft
   const classes = `${GHOST} ${lit ? GHOST_LIT : GHOST_OFF}`
   const inner = (
     <>
       <Icon className="h-[13px] w-[13px] flex-none" />
       <span className="truncate" title={words}>
-        {words}
+        {at < 0 || !strong ? (
+          words
+        ) : (
+          <>
+            {words.slice(0, at)}
+            <b className="font-semibold">{strong}</b>
+            {words.slice(at + strong.length)}
+          </>
+        )}
       </span>
     </>
   )
@@ -203,7 +215,7 @@ const TAG =
   'inline-flex items-center gap-[3px] rounded-full border px-[7px] text-[11px] leading-[15px] font-semibold whitespace-nowrap shadow-[0_1px_3px_hsl(var(--shadow-color)/0.08)] [&>svg]:h-2.5 [&>svg]:w-2.5'
 const TAG_TONE: Readonly<Record<PairTagTone, string>> = {
   neutral: 'border-border bg-card text-muted-foreground',
-  group: 'bg-card border-purple-200 text-purple-700 dark:border-purple-800 dark:text-purple-300',
+  group: 'bg-card border-berry-600/25 text-berry-600 dark:border-berry-300/40 dark:text-berry-300',
   skip: 'bg-card border-bark-300 text-bark-600 dark:border-bark-600 dark:text-bark-300 border-dashed',
   likely:
     'border-amber-300 bg-amber-100 text-amber-700 dark:border-amber-700 dark:bg-[color-mix(in_oklab,var(--color-amber-900)_60%,var(--color-card))] dark:text-amber-200',
@@ -223,7 +235,10 @@ export function PairTag({
   readonly children: ReactNode
 }) {
   return (
-    <span className={`${TAG} ${TAG_TONE[tone]}${dim ? 'opacity-30' : ''}`} title={title}>
+    <span
+      className={[TAG, TAG_TONE[tone], dim && 'opacity-30'].filter(Boolean).join(' ')}
+      title={title}
+    >
       {children}
     </span>
   )

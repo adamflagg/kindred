@@ -7,7 +7,11 @@ import { session } from '../../test/explorerSession'
 import { bookModel } from './bookModel'
 
 const { motion } = vi.hoisted(() => ({
-  motion: { finish: null as null | (() => void), turns: [] as Array<{ from: number; to: number }> },
+  motion: {
+    finish: null as null | (() => void),
+    turns: [] as Array<{ from: number; to: number }>,
+    opens: false,
+  },
 }))
 /** Each turn applies its change at once and stays running until `finishMotion()`. */
 vi.mock('./slideTurn', () => ({
@@ -16,6 +20,7 @@ vi.mock('./slideTurn', () => ({
     change()
     return new Promise<void>((resolve) => (motion.finish = resolve))
   },
+  openBook: () => (motion.opens ? new Promise<void>((resolve) => (motion.finish = resolve)) : null),
   fadeUp: (_root: unknown, change: () => void) => {
     change()
     return new Promise<void>((resolve) => (motion.finish = resolve))
@@ -263,7 +268,7 @@ describe('LineageExplorer: the book', () => {
 
   it('counts what is not tracked for the season on the right page', async () => {
     page('/x', 2027)
-    expect(screen.getByText(/^Not tracked here in 2027: 4 Hebrew/)).toBeInTheDocument()
+    expect(screen.getByText(/^Not tracked here in 2027: 1 other/)).toBeInTheDocument()
     fireEvent.click(year(2026))
     await finishMotion()
     expect(screen.getByText(/^Not tracked here in 2026: nothing\./)).toBeInTheDocument()
@@ -304,6 +309,19 @@ describe('LineageExplorer: the lines', () => {
     expect(looks).toHaveLength(2)
     expect(looks[0]).not.toMatch(/sky|blue|amber/)
     expect(looks[1]).toMatch(/amber/)
+  })
+
+  it('wait until the page has opened, and so does a turn', async () => {
+    motion.opens = true
+    page()
+    expect(screen.queryByTestId('lineage-lines')).toBeNull()
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    shows(2026)
+    motion.opens = false
+    await finishMotion()
+    expect(screen.getByTestId('lineage-lines')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    shows(2025)
   })
 
   it('are gone during a turn and back after it', async () => {

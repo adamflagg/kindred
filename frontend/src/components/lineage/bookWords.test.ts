@@ -68,7 +68,7 @@ describe('riderWords', () => {
 describe('untrackedWords', () => {
   it('counts the types with no history in words staff use, then what rides with a parent', () => {
     expect(untrackedWords(PAYLOAD, 2027)).toBe(
-      'Not tracked here in 2027: 4 Hebrew, 2 Family School, 1 other, 2 AG cabins with no parent session, 1 adult registration with no parent session. 2 AG cabins and adult registrations ride with their parent session, not as lineages.'
+      'Not tracked here in 2027: 1 other, 4 Hebrew, 2 Family School, 2 AG cabins with no parent session, 1 adult registration with no parent session. 2 AG cabins and adult registrations ride with their parent session, not as lineages.'
     )
   })
 

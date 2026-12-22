@@ -1,4 +1,4 @@
-import { Merge, Pencil, Split } from 'lucide-react'
+import { GitFork, GitMerge, Pencil } from 'lucide-react'
 import gsap from 'gsap'
 import { useLayoutEffect, useRef } from 'react'
 import { PairTag, type PairTagTone } from '../../kit/PairedCards'
@@ -22,6 +22,8 @@ function Tag({ link, dim }: { readonly link: BookLink; readonly dim: boolean }) 
   // A skip into another tab is drawn dashed, and is still a hand link.
   const hand = link.kind !== 'likely' && link.child.link === 'hand'
   if (!link.badge && !hand) return null
+  // The gutter is narrower on a small screen, and there the row it crosses says the year.
+  const [word, year] = link.badge?.split(' ') ?? []
   const grouped = link.badge === 'split' || link.badge === 'merged'
   let tone: PairTagTone = 'neutral'
   if (link.kind === 'likely' || (link.badge === 'renamed' && needsCheck(link.child))) {
@@ -32,9 +34,15 @@ function Tag({ link, dim }: { readonly link: BookLink; readonly dim: boolean }) 
   const title = hand ? (link.child.kept ? 'The link is saved' : 'Set by hand') : undefined
   return (
     <PairTag tone={tone} title={title} dim={dim}>
-      {link.badge === 'split' && <Split />}
-      {link.badge === 'merged' && <Merge />}
-      {link.badge}
+      {link.badge === 'split' && <GitFork />}
+      {link.badge === 'merged' && <GitMerge />}
+      {word}
+      {year && (
+        <>
+          {' '}
+          <span className="max-[1380px]:hidden">{year}</span>
+        </>
+      )}
       {hand && <Pencil />}
     </PairTag>
   )
@@ -79,7 +87,14 @@ export function ConnectorLayer({
       if (dashed.length) gsap.from(dashed, { opacity: 0, duration: 0.3, stagger: 0.015 })
       if (shapes.length) gsap.from(all('circle'), { opacity: 0, duration: 0.2, delay: 0.1 })
       if (tags.length) {
-        gsap.from(tags, { opacity: 0, scale: 0.7, duration: 0.22, delay: 0.1, stagger: 0.01 })
+        gsap.from(tags, {
+          opacity: 0,
+          scale: 0.7,
+          duration: 0.22,
+          delay: 0.18,
+          stagger: 0.015,
+          ease: 'back.out(2)',
+        })
       }
     }, root)
     return () => {

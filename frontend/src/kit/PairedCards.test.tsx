@@ -101,6 +101,17 @@ describe('PairGhost', () => {
     fireEvent.click(screen.getByRole('button', { name: 'From Teen Programs: Trip (2025)' }))
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
+
+  it('makes the name in its words bold, and draws words without it plainly', () => {
+    const { container, rerender } = render(
+      <PairGhost kind="elsewhere" words="From Teen Programs: Trip (2025)" strong="Trip" />
+    )
+    expect(container).toHaveTextContent('From Teen Programs: Trip (2025)')
+    expect(container.querySelector('b')).toHaveTextContent(/^Trip$/)
+    rerender(<PairGhost kind="skip" words="Session A skips 2025" strong="Trip" />)
+    expect(container).toHaveTextContent('Session A skips 2025')
+    expect(container.querySelector('b')).toBeNull()
+  })
 })
 
 describe('PairTag', () => {
@@ -116,6 +127,19 @@ describe('PairTag', () => {
     )
     const looks = [...container.children].map((el) => el.getAttribute('class') ?? '')
     expect(new Set(looks).size).toBe(4)
-    expect(looks[0]).not.toMatch(/sky|blue|amber|purple/)
+    expect(looks[0]).not.toMatch(/sky|blue|amber|berry/)
+  })
+
+  it('keeps its own look when dimmed, and only fades', () => {
+    const { container } = render(
+      <>
+        <PairTag tone="neutral">renamed</PairTag>
+        <PairTag tone="neutral" dim>
+          renamed
+        </PairTag>
+      </>
+    )
+    const [plain, dim] = [...container.children].map((el) => [...el.classList])
+    expect(dim).toEqual([...(plain ?? []), 'opacity-30'])
   })
 })

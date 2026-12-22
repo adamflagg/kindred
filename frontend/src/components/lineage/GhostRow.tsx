@@ -19,6 +19,7 @@ export function GhostRow({
     <PairGhost
       kind={skips ? 'skip' : 'elsewhere'}
       words={node.words}
+      strong={skips ? node.child.name : node.session.name}
       lit={lit}
       onOpen={onOpen && (() => onOpen(node.session))}
       data={{ 'data-key': node.key, 'data-flip-id': node.key }}

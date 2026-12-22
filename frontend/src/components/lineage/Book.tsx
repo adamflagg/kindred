@@ -12,7 +12,8 @@ import { lineageIds } from './historyFacts'
 import { sessionById, tabLabel, type Session } from './lineageIndex'
 import { useBookLayout } from './useBookLayout'
 
-const COLUMNS = 'grid grid-cols-[minmax(0,1fr)_72px_minmax(0,1fr)]'
+const COLUMNS =
+  'grid grid-cols-[minmax(0,1fr)_72px_minmax(0,1fr)] max-[1380px]:grid-cols-[minmax(0,1fr)_60px_minmax(0,1fr)]'
 const NONE: ReadonlySet<string> = new Set()
 
 function ColumnHead({

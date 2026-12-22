@@ -30,7 +30,7 @@ export function BookColumn({ side, column, tabLabel, lit, ...card }: BookColumnP
   return (
     <div
       data-testid={`lineage-${side}`}
-      className={`relative min-w-0 pt-2.5 pb-[30px] ${side === 'older' ? 'pr-0.5 pl-3' : 'pr-3 pl-0.5'}`}
+      className={`relative min-w-0 pt-2.5 pb-[30px] ${side === 'older' ? 'bg-[linear-gradient(to_right,transparent_72%,hsl(var(--shadow-color)/0.035))] pr-0.5 pl-3' : 'bg-[linear-gradient(to_left,transparent_72%,hsl(var(--shadow-color)/0.035))] pr-3 pl-0.5'}`}
     >
       <div data-column={side} className="flex flex-col gap-[5px]">
         {column.nodes.length === 0 && (

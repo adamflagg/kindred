@@ -3,7 +3,7 @@
  * It does not know where it lives. Without `onEdit` it is read only.
  */
 import { GitBranch } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLineageExplorer } from '../../hooks/lineage/useLineageExplorer'
 import { Card } from '../../kit/CardSurface'
@@ -19,7 +19,7 @@ import { BookLegend } from './BookLegend'
 import { edgeWords } from './bookWords'
 import type { EditRequest } from './lineageIndex'
 import { LineageToolbar } from './LineageToolbar'
-import { fadeUp, slideTurn } from './slideTurn'
+import { fadeUp, openBook, slideTurn } from './slideTurn'
 import { leftForSeason, useBookPosition } from './useBookPosition'
 
 /** How long an edge's words stay in the toolbar. */
@@ -90,12 +90,21 @@ function OpenBook({
   }, [status])
 
   // One motion at a time: a click while the pages move is dropped, not queued.
-  const [moving, setMoving] = useState(false)
-  const busy = useRef(false)
+  // It starts moving: the page opens with one, and the lines wait for it.
+  const [moving, setMoving] = useState(true)
+  const busy = useRef(true)
   const life = useRef<AbortController | null>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const page = new AbortController()
     life.current = page
+    const settle = () => {
+      if (page.signal.aborted) return
+      busy.current = false
+      setMoving(false)
+    }
+    const opening = root.current && openBook(root.current, { signal: page.signal })
+    if (opening) void opening.then(settle, settle)
+    else settle()
     return () => page.abort()
   }, [])
 

@@ -113,15 +113,16 @@ export function slideTurn(
   })
 }
 
-/** Another tab: the new cards come up in turn. Resolves when the last has. */
-export function fadeUp(
-  root: HTMLElement,
-  change: () => void,
-  { signal }: { signal?: AbortSignal | undefined } = {}
+const cardsOf = (root: HTMLElement) => [
+  ...root.querySelectorAll<HTMLElement>('[data-key], [data-pair-title]'),
+]
+
+/** Brings `cards` up one after another, beside `also`. Resolves with the last card, or when `signal` stops it. */
+function rise(
+  cards: readonly HTMLElement[],
+  signal?: AbortSignal,
+  also: ReadonlyArray<{ kill: () => void }> = []
 ): Promise<void> {
-  change()
-  const cards = [...root.querySelectorAll<HTMLElement>('[data-key], [data-pair-title]')]
-  if (prefersReducedMotion() || !cards.length) return Promise.resolve()
   return new Promise((resolve) => {
     const end = () => {
       signal?.removeEventListener('abort', stop)
@@ -141,9 +142,36 @@ export function fadeUp(
       }
     )
     const stop = () => {
-      tween.kill()
+      for (const t of [...also, tween]) t.kill()
       end()
     }
     signal?.addEventListener('abort', stop)
   })
+}
+
+/** Another tab: the new cards come up in turn. Resolves when the last has. */
+export function fadeUp(
+  root: HTMLElement,
+  change: () => void,
+  { signal }: { signal?: AbortSignal | undefined } = {}
+): Promise<void> {
+  change()
+  const cards = cardsOf(root)
+  if (prefersReducedMotion() || !cards.length) return Promise.resolve()
+  return rise(cards, signal)
+}
+
+/** The page's first showing: it fades in where it is, and its cards come up. Null when there is nothing to play. */
+export function openBook(
+  root: HTMLElement,
+  { signal }: { signal?: AbortSignal | undefined } = {}
+): Promise<void> | null {
+  const cards = cardsOf(root)
+  if (prefersReducedMotion() || !cards.length) return null
+  const page = gsap.fromTo(
+    root,
+    { opacity: 0 },
+    { opacity: 1, duration: 0.3, ease: 'power2.out', clearProps: 'opacity' }
+  )
+  return rise(cards, signal, [page])
 }
