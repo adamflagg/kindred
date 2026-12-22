@@ -12,8 +12,9 @@ What the read rule cannot say, and this module adds:
     with no row is never given a link: it keeps following its own id, wherever that leads. `also_moves` reports every
     link that changes, and every two sessions that newly count as one.
   - A placeholder carries forward to seasons where its id has no row (`holder_ids`), but the read rule calls those
-    seasons members. A carried placeholder is never linked to and never counted as a part; where it would sit in the
-    way it gets a `placeholder` row of its own.
+    seasons members. A carried placeholder is not a link (`linked_to` looks past it, as past one with a row) and is
+    never counted as a part; where it would sit in the way it gets a `placeholder` row of its own. Metrics still pair
+    with it, through `prior`, so `pairs` follows `prior` as it is.
   - An `ID:` key pairs one session type. When a lineage would hold two, it gets a name instead (`_mint`).
 
 An edit that is already true (linking the current target again, clearing a marker that is not there) has no ops.
@@ -22,7 +23,7 @@ An edit that is already true (linking the current target again, clearing a marke
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from typing import Any, Final, Literal
 
@@ -109,8 +110,10 @@ class RowOp:
 
 @dataclass(frozen=True)
 class Move:
-    """Another session the edit changes: its link to an earlier season, or, with `joins` and `words` set, what it
-    counts with: numbers now add it to the sessions in `joins`. Each such pair is said once."""
+    """Another session the edit changes: its link to an earlier season, or something about it that `words` says. With
+    `joins`, numbers now add it to those sessions; each such pair is said once. With `before` equal to `after` and no
+    `joins`, it keeps its hand link, but the two stop being compared, or are compared again, because the seasons they
+    count toward moved apart or back together."""
 
     ref: Ref
     before: tuple[Ref, ...]
@@ -205,6 +208,34 @@ def _refs(sessions: Iterable[Any]) -> tuple[Ref, ...]:
     return tuple(_ref(session) for session in sessions)
 
 
+def _same_lineage_refs(lineages: SessionLineages, ref: Ref, lineage: Lineage) -> list[Ref]:
+    same = lineages._same_lineage(*ref, lineage)
+    found = ((session, lineages.lineage_of(*_ref(session))) for session in lineages.live_sessions())
+    return [_ref(session) for session, other in found if other is not None and same(session, other)]
+
+
+def linked_to(
+    lineages: SessionLineages, ref: Ref, *, has_row: bool, is_holder: Callable[[Ref], bool]
+) -> tuple[Ref, ...]:
+    """The sessions `ref` is linked to: last season's, or for a row, whose link a person made, the newest earlier
+    ones when the lineage skipped a season. An id that comes back after a gap with no row is not linked. A placeholder
+    is never one of them, also when it was carried from last season with no row, where the read rule says member."""
+
+    def real(sessions: Iterable[Any]) -> tuple[Ref, ...]:
+        return tuple(found for found in _refs(sessions) if not is_holder(found))
+
+    prior = real(lineages.prior(*ref))
+    lineage = lineages.lineage_of(*ref)
+    if prior or not has_row or lineage is None or lineage.role not in TARGET_ROLES:
+        return prior
+    others = (lineages.lineage_of(*other) for other in _same_lineage_refs(lineages, ref, lineage))
+    earlier = {other.position for other in others if other is not None and other.position < lineage.position}
+    for position in sorted(earlier, reverse=True):
+        if found := real(lineages.same_session_in(*ref, position)):
+            return found
+    return ()
+
+
 class _Table:
     """The rows as the edit leaves them so far, and what every session resolves to with them."""
 
@@ -282,25 +313,15 @@ class _Table:
 
     def lineage_refs(self, ref: Ref) -> list[Ref]:
         """Every session of `ref`'s lineage at any position, markers included, by year then id."""
-        same = self.lineages._same_lineage(*ref, self.lineage(ref))
-        return [_ref(s) for s in self.lineages.live_sessions() if same(s, self.lineage(_ref(s)))]
+        return _same_lineage_refs(self.lineages, ref, self.lineage(ref))
 
     def continues(self, ref: Ref) -> tuple[Ref, ...]:
-        """The sessions `ref` is linked to: last season's, or for a row, whose link a person made, the newest earlier
-        ones when the lineage skipped a season. An id that comes back after a gap with no row is not linked."""
-        prior = _refs(self.lineages.prior(*ref))
-        lineage = self.lineage(ref)
-        if prior or ref not in self.rows or lineage.role not in TARGET_ROLES:
-            return prior
-        earlier = [
-            position
-            for position in (self.lineage(other).position for other in self.lineage_refs(ref))
-            if position < lineage.position
-        ]
-        for position in sorted(set(earlier), reverse=True):
-            if found := _refs(self.lineages.same_session_in(*ref, position)):
-                return found
-        return ()
+        """What `ref` is linked to (`linked_to`)."""
+        return linked_to(self.lineages, ref, has_row=ref in self.rows, is_holder=self.is_holder)
+
+    def compared(self, ref: Ref) -> tuple[Ref, ...]:
+        """The season before's part of `continues`: what the numbers set `ref` beside, year over year."""
+        return linked_to(self.lineages, ref, has_row=False, is_holder=self.is_holder)
 
     def siblings(self, ref: Ref) -> list[Ref]:
         """The other parts of `ref`'s lineage in its season."""
@@ -469,7 +490,7 @@ def _linked_by_kept_id(before: _Table, after: _Table, subject: Ref) -> bool:
     last = before.live.get((year - 1, cm_id))
     return (
         before.rows[subject].lineage_season is not None
-        and bool(before.lineages.prior(*subject))
+        and bool(before.compared(subject))
         and last is not None
         and last.session_type == before.live[subject].session_type
         and before.lineage(subject).key == after.lineage(subject).key
@@ -587,12 +608,16 @@ def _difference(before: _Table, after: _Table, subject: Ref, revision: str) -> E
         if ref != subject:
             old, new = _links(before, after, ref)
             beside = tuple(joins.get(ref, ()))
-            if old == new and not beside:
-                # A hand link past a season is still a link, but the season it compared with may be gone.
-                if _refs(before.lineages.prior(*ref)) != _refs(after.lineages.prior(*ref)):
-                    positions |= {before.lineage(ref).position, after.lineage(ref).position}
+            compared, compares = bool(before.compared(ref)), bool(after.compared(ref))
+            sentences = [_joins_words(after, ref, beside)] if beside else []
+            if old == new and compared != compares:
+                words = _compared_again_words if compares else _not_compared_words
+                sentences.append(words(after, ref, new))
+            if old != new or sentences:
+                moves.append(Move(ref, old, new, beside, ". ".join(sentences)))
+            elif _refs(before.lineages.prior(*ref)) == _refs(after.lineages.prior(*ref)):
                 continue
-            moves.append(Move(ref, old, new, beside, _joins_words(after, ref, beside)))
+            # else only a carried placeholder came or went: no link moved, but the metrics did pair with it
         positions |= {before.lineage(ref).position, after.lineage(ref).position}
     ops = _ops(before.rows, after.rows)
     return EditPlan(
@@ -619,7 +644,7 @@ def _links(before: _Table, after: _Table, ref: Ref) -> tuple[tuple[Ref, ...], tu
     the season before counts."""
     if ref in before.rows:
         return before.continues(ref), after.continues(ref)
-    return _refs(before.lineages.prior(*ref)), _refs(after.lineages.prior(*ref))
+    return before.compared(ref), after.compared(ref)
 
 
 def _joins(before: _Table, after: _Table, subject: Ref) -> dict[Ref, list[Ref]]:
@@ -643,11 +668,26 @@ def _joins(before: _Table, after: _Table, subject: Ref) -> dict[Ref, list[Ref]]:
 
 
 def _joins_words(table: _Table, ref: Ref, joins: Sequence[Ref]) -> str:
-    if not joins:
-        return ""
-    others = " and ".join(str(table.live[other].name) for other in joins)
-    season = table.lineage(ref).position
-    return f"{table.live[ref].name} ({season}) will count together with {others} as parts of one session"
+    return f"{_said(table, ref)} will count together with {_names(table, joins)} as parts of one session"
+
+
+def _not_compared_words(table: _Table, ref: Ref, link: Sequence[Ref]) -> str:
+    return (
+        f"{_said(table, ref)} stays linked to {_names(table, link)}, but the two won't be compared year over year any "
+        "more, because they'd be more than one season apart."
+    )
+
+
+def _compared_again_words(table: _Table, ref: Ref, link: Sequence[Ref]) -> str:
+    return f"{_said(table, ref)} will be compared with {_names(table, link)} year over year again."
+
+
+def _said(table: _Table, ref: Ref) -> str:
+    return f"{table.live[ref].name} ({table.lineage(ref).position})"
+
+
+def _names(table: _Table, refs: Sequence[Ref]) -> str:
+    return " and ".join(str(table.live[ref].name) for ref in refs)
 
 
 def _ops(before: Mapping[Ref, StoredRow], after: Mapping[Ref, StoredRow]) -> tuple[RowOp, ...]:

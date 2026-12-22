@@ -20,6 +20,8 @@ from bunking.session_lineage_edits import (
     Move,
     PriceMove,
     StoredRow,
+    _difference,
+    _Table,
     holder_ids,
     plan_edit,
     stored_rows_from_records,
@@ -854,13 +856,159 @@ def test_a_season_the_lineage_already_has_is_refused() -> None:
     assert refusal(rows, sessions, EditRequest("set_season", 2028, 9100006)) == words
 
 
-def test_a_season_change_that_opens_a_gap_names_the_comparison_it_drops() -> None:
-    """2028 keeps its hand link, now past a season, so nothing moves; but it no longer compares with 2027."""
-    first, second = s(2027, 9100006, "Retreat", "teen", "01-14", 2), s(2028, 9100007, "Retreat B", "teen", "01-14", 2)
-    rows = [r(2027, 9100006, "TEEN:r"), r(2028, 9100007, "TEEN:r")]
-    plan = plan_edit(rows, [first, second], EditRequest("set_season", 2027, 9100006, lineage_season=2026))
+WINTER_A = s(2028, 9100006, "Winter A", "teen", "01-14", 2)
+WINTER_B = s(2029, 9100007, "Winter B", "teen", "01-14", 2)
+WINTER_LINKED = [r(2028, 9100006, "TEEN:winter"), r(2029, 9100007, "TEEN:winter")]
+NOT_COMPARED = (
+    "Winter B (2029) stays linked to Winter A, but the two won't be compared year over year any more, "
+    "because they'd be more than one season apart."
+)
+
+
+def test_a_season_change_that_drops_a_later_comparison_says_so() -> None:
+    """Winter B keeps its hand link, now past a season, so its link does not move; but the numbers stop comparing it."""
+    edit = EditRequest("set_season", 2028, 9100006, lineage_season=2027)
+    plan = plan_edit(WINTER_LINKED, [WINTER_A, WINTER_B], edit)
+    kept = ((2028, 9100006),)
+    assert plan.also_moves == (Move((2029, 9100007), before=kept, after=kept, joins=(), words=NOT_COMPARED),)
+    assert plan.pairs == ((2026, 2027), (2027, 2028), (2028, 2029))
+
+
+def test_a_plain_move_and_an_untouched_comparison_have_no_words() -> None:
+    # A move past the season before: Winter B's own link changes, which `before` and `after` already say.
+    earlier = s(2027, 9100008, "Winter Z", "teen", "01-14", 2)
+    rows = [r(2027, 9100008, "TEEN:winter"), *WINTER_LINKED]
+    plan = plan_edit(rows, [earlier, WINTER_A, WINTER_B], EditRequest("mark_duplicate", 2028, 9100006))
+    assert plan.also_moves == (Move((2029, 9100007), before=((2028, 9100006),), after=((2027, 9100008),)),)
+    # Still compared: nothing to say.
+    kept = plan_edit(WINTER_LINKED, [WINTER_A, WINTER_B], EditRequest("keep", 2029, 9100007))
+    assert kept.also_moves == ()
+    untouched = plan_edit(WINTER_LINKED, [WINTER_A, WINTER_B], EditRequest("mark_duplicate", 2029, 9100007))
+    assert untouched.also_moves == ()
+
+
+def test_losing_a_comparison_and_joining_another_session_says_both() -> None:
+    """No single edit is known to do both to one session, so this compares two tables directly: Winter A moves a season
+    earlier while Winter C lands beside Winter B."""
+    winter_c = s(2029, 9100009, "Winter C", "teen", "01-14", 2)
+    sessions = [WINTER_A, WINTER_B, winter_c]
+    old = [*WINTER_LINKED, r(2029, 9100009, "TEEN:other")]
+    new = [
+        r(2028, 9100006, "TEEN:winter", lineage_season=2027),
+        r(2029, 9100007, "TEEN:winter", "part"),
+        r(2029, 9100009, "TEEN:winter", "part"),
+    ]
+    plan = _difference(_Table(old, sessions), _Table(new, sessions), (2029, 9100009), "3:U")
+    kept = ((2028, 9100006),)
+    both = "Winter B (2029) will count together with Winter C as parts of one session. " + NOT_COMPARED
+    assert plan.also_moves == (Move((2029, 9100007), before=kept, after=kept, joins=((2029, 9100009),), words=both),)
+
+
+COMPARED_AGAIN = "Winter B (2029) will be compared with Winter A year over year again."
+
+
+def test_a_season_change_that_brings_a_comparison_back_says_so() -> None:
+    rows = [r(2028, 9100006, "TEEN:winter", lineage_season=2027), r(2029, 9100007, "TEEN:winter")]
+    plan = plan_edit(rows, [WINTER_A, WINTER_B], EditRequest("set_season", 2028, 9100006))
+    kept = ((2028, 9100006),)
+    assert plan.also_moves == (Move((2029, 9100007), before=kept, after=kept, joins=(), words=COMPARED_AGAIN),)
+    assert plan.pairs == ((2026, 2027), (2027, 2028), (2028, 2029))
+
+
+@pytest.mark.parametrize("action", ["unlink", "undo_new"])
+def test_taking_an_early_filed_link_or_new_away_brings_a_later_comparison_back(action: Any) -> None:
+    """Winter A's row held the season it counted toward, so without the row it is back in its own season."""
+    earlier = [s(2026, 9100008, "Winter Z", "teen", "01-14", 2)] if action == "unlink" else []
+    rows = [r(2028, 9100006, "TEEN:winter", lineage_season=2027), r(2029, 9100007, "TEEN:winter")]
+    rows += [r(2026, 9100008, "TEEN:winter")] if earlier else []
+    plan = plan_edit(rows, [*earlier, WINTER_A, WINTER_B], EditRequest(action, 2028, 9100006))
+    kept = ((2028, 9100006),)
+    assert plan.also_moves == (Move((2029, 9100007), before=kept, after=kept, joins=(), words=COMPARED_AGAIN),)
+
+
+def test_the_edited_session_is_not_listed_when_its_own_comparison_comes_back() -> None:
+    rows = [r(2028, 9100006, "TEEN:winter", lineage_season=2027), r(2029, 9100007, "TEEN:winter")]
+    edit = EditRequest("set_season", 2029, 9100007, lineage_season=2028)
+    plan = plan_edit(rows, [WINTER_A, WINTER_B], edit)
+    assert SessionLineages(after(rows, plan), [WINTER_A, WINTER_B]).prior(2029, 9100007) == [WINTER_A]
     assert plan.also_moves == ()
-    assert plan.pairs == ((2025, 2026), (2026, 2027), (2027, 2028))
+
+
+def test_getting_a_comparison_back_and_joining_another_session_says_both() -> None:
+    """Two tables compared directly, as for the loss above."""
+    winter_c = s(2029, 9100009, "Winter C", "teen", "01-14", 2)
+    sessions = [WINTER_A, WINTER_B, winter_c]
+    old = [
+        r(2028, 9100006, "TEEN:winter", lineage_season=2027),
+        r(2029, 9100007, "TEEN:winter"),
+        r(2029, 9100009, "TEEN:other"),
+    ]
+    new = [
+        r(2028, 9100006, "TEEN:winter"),
+        r(2029, 9100007, "TEEN:winter", "part"),
+        r(2029, 9100009, "TEEN:winter", "part"),
+    ]
+    plan = _difference(_Table(old, sessions), _Table(new, sessions), (2029, 9100009), "3:U")
+    kept = ((2028, 9100006),)
+    both = "Winter B (2029) will count together with Winter C as parts of one session. " + COMPARED_AGAIN
+    assert plan.also_moves == (Move((2029, 9100007), before=kept, after=kept, joins=((2029, 9100009),), words=both),)
+
+
+# -- a placeholder carried from last season is not a link ---------------------------------------------------------------
+
+# 2025 is marked, 2026 carries it with no row, and a person cleared the marker in 2027.
+CARRIED = [s(y, 9100001, "Session A") for y in (2025, 2026, 2027)]
+CARRIED_ROWS = [r(2025, 9100001, "ID:9100001", "placeholder"), r(2027, 9100001, "ID:9100001")]
+
+
+def test_a_carried_placeholder_is_not_a_link() -> None:
+    assert SessionLineages(CARRIED_ROWS, CARRIED).prior(2027, 9100001) == [CARRIED[1]]  # the read rule is unchanged
+    assert _Table(CARRIED_ROWS, CARRIED).continues((2027, 9100001)) == ()
+    assert refusal(CARRIED_ROWS, CARRIED, EditRequest("unlink", 2027, 9100001)) == BY_RULE
+    assert refusal(CARRIED_ROWS, CARRIED, EditRequest("keep", 2027, 9100001)) == NO_LINK
+
+
+def test_undoing_new_after_a_carried_placeholder_carries_it_on() -> None:
+    plan = plan_edit(CARRIED_ROWS, CARRIED, EditRequest("undo_new", 2027, 9100001))
+    assert keys(plan) == [("delete", 2027, 9100001, "ID:9100001", "member")]
+    assert plan.price_moves == (PriceMove((2027, 9100001), listed=False),)
+    assert 9100001 in holder_ids(after(CARRIED_ROWS, plan), CARRIED, 2027)
+
+
+@pytest.mark.parametrize("written_down", [False, True])
+def test_a_link_looks_past_a_placeholder_whether_or_not_it_has_a_row(written_down: bool) -> None:
+    earlier = s(2024, 9100001, "Session A")
+    rows = [*CARRIED_ROWS, *([r(2026, 9100001, "ID:9100001", "placeholder")] if written_down else [])]
+    assert _Table(rows, [earlier, *CARRIED]).continues((2027, 9100001)) == ((2024, 9100001),)
+    # Another session on the key, with only the carried one in the season before it, and one more season of it skipped.
+    late = [*CARRIED[:2], s(2028, 9100002, "Session B")]
+    row = r(2028, 9100002, "ID:9100001")
+    assert _Table([*rows[:1], *rows[2:], row], late).continues((2028, 9100002)) == ()
+    assert _Table([*rows[:1], *rows[2:], row], [earlier, *late]).continues((2028, 9100002)) == ((2024, 9100001),)
+
+
+def test_a_link_to_two_parts_leaves_out_the_one_that_is_a_carried_placeholder() -> None:
+    sessions = [*CARRIED[:2], s(2026, 9100003, "Session D"), B27]
+    rows = [CARRIED_ROWS[0], r(2026, 9100003, "ID:9100001"), r(2027, 9100002, "ID:9100001")]
+    assert _Table(rows, sessions).continues((2027, 9100002)) == ((2026, 9100003),)
+
+
+@pytest.mark.parametrize("earlier", [[], [s(2024, 9100001, "Session A")]])
+def test_writing_down_a_carried_placeholder_moves_no_link_and_says_nothing(earlier: list[Any]) -> None:
+    """Metrics did pair 2027 with the empty 2026, so `pairs` still names those seasons."""
+    sessions = [*earlier, *CARRIED]
+    plan = plan_edit(CARRIED_ROWS, sessions, EditRequest("mark_placeholder", 2026, 9100001))
+    assert keys(plan) == [("upsert", 2026, 9100001, "ID:9100001", "placeholder")]
+    assert (plan.also_moves, plan.price_moves) == ((), ())
+    assert plan.pairs == ((2025, 2026), (2026, 2027))
+
+
+def test_an_early_retreat_linked_past_a_carried_placeholder_can_be_unlinked() -> None:
+    """The season before holds only the carried placeholder, so the id is not what makes this link."""
+    sessions = [s(y, 9100006, "Retreat", "teen", "01-14", 2) for y in (2024, 2025, 2026, 2027, 2028)]
+    rows = [r(2025, 9100006, "ID:9100006", "placeholder"), r(2028, 9100006, "ID:9100006", lineage_season=2027)]
+    plan = plan_edit(rows, sessions, EditRequest("unlink", 2028, 9100006))
+    assert keys(plan) == [("delete", 2028, 9100006, "ID:9100006", "member")]
 
 
 def test_another_program_that_had_the_id_does_not_hold_the_season_before() -> None:

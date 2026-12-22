@@ -61,6 +61,7 @@ from .routers import (
     scenarios,
     season_facts,
     session_availability,
+    session_lineages,
     social_graph,
     solver,
     subject_notes,
@@ -231,6 +232,7 @@ def create_app() -> FastAPI:
     app.include_router(jotform.router)
     app.include_router(financial_aid.router)
     app.include_router(season_facts.router)
+    app.include_router(session_lineages.router)
     app.include_router(campers.router)
     app.include_router(geo.router)
     app.include_router(internal.router)

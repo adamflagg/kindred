@@ -848,7 +848,10 @@ def invalidate_server_caches(sync_type: str | None) -> dict[str, int]:
     METRICS_READ_TABLES (`api/services/metrics_repository.py`), every table
     either metrics repository reads. It used to clear on every job; the
     ledger, staff and custom-value jobs write none of those tables. A call
-    naming no sync, or a job SYNC_JOB_WRITES does not list, still clears it.
+    naming no sync, or a name neither SYNC_JOB_WRITES nor EDIT_WRITES lists,
+    still clears it. EDIT_WRITES names staff edits that clear through this same
+    call: a saved session lineage edit clears this cache and none of the scoped
+    ones below (Geo's, next, is cleared by every call).
 
     Geo's _PERSON_ID_CACHE piggybacks on the same signal — CampMinder sync
     changes attendee status_id, which feeds _fetch_active_person_pb_ids.
