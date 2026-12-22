@@ -7,6 +7,7 @@ import { createElement } from 'react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { KIT_LINK } from '../../kit/tokens'
 import MetricsLayout from './MetricsLayout'
 import { CurrentYearContext, type CurrentYearContextType } from '../../hooks/useCurrentYear'
 import { AuthContext } from '../../contexts/AuthContext'
@@ -462,6 +463,14 @@ describe('MetricsLayout — a saved link to a length this season did not run as 
       expect(line).toHaveTextContent('Teen programs are under Teens.')
     }
   )
+
+  it('sets the sentence at the size of the link in it', () => {
+    renderWithRouter('/analytics/registration/overview?duration=4-week%2B')
+    const line = screen.getByText(/No camp session of 4\+ weeks in 2026\./)
+    const size = KIT_LINK.split(' ').find((c) => /^text-\[\d/.test(c)) ?? 'no size'
+    expect(line).toHaveClass(size)
+    expect(screen.getByRole('link', { name: 'Teens' })).toHaveClass(size)
+  })
 
   it('links Teens to the same page, season and compare year, as teens with no length', () => {
     renderWithRouter(
