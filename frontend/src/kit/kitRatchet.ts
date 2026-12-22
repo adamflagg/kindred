@@ -579,9 +579,20 @@ const HEADLESS_CLICKABLE = new Set([
 ])
 /** Calls that join their arguments into one class string. */
 const CLASS_JOINERS = new Set(['cn', 'clsx', 'classNames', 'twMerge', 'join'])
+/** Array methods that hand back the array's own items. */
+const SAME_ITEMS = new Set([
+  'filter',
+  'find',
+  'slice',
+  'sort',
+  'toSorted',
+  'reverse',
+  'at',
+  'concat',
+])
 /** Alignment, wrapping and resets that share a prefix with paint but draw nothing. */
 const NOT_PAINT =
-  /^(?:text-(?:left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|inherit|current)|bg-(?:transparent|none|inherit)|border-(?:none|collapse|separate)|outline-hidden|outline-offset-\S+|(?:border|rounded|shadow|ring|outline|inset-ring|inset-shadow|drop-shadow)(?:-[a-z]{1,2})?-(?:0|none))$/
+  /^(?:text-(?:left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|inherit|current)|bg-(?:transparent|none|inherit|center|top|bottom|left|right|cover|contain|auto|fixed|local|scroll|repeat|no-repeat)|border-(?:none|transparent|collapse|separate)|outline-hidden|outline-offset-\S+|(?:border|rounded|shadow|ring|outline|inset-ring|inset-shadow|drop-shadow)(?:-[a-z]{1,2})?-(?:0|none))$/
 const ROUNDED = /^rounded(?:-|$)/
 const PADDED = /^p[xytrblse]?-(?!0$)/
 const EDGE = 'bg|border|shadow|ring|outline|inset-ring|inset-shadow|drop-shadow'
@@ -797,7 +808,8 @@ function readClickables(file: ts.SourceFile): { count: number; strings: Set<ts.N
       return binding.values.map((v) => visit(v.node, [...v.path, ...path])).includes(true)
     }
     if (ts.isPropertyAccessExpression(node))
-      return visit(node.expression, [node.name.text, ...path])
+      // Four steps is deeper than any class map; the cap ends `n = n.next`.
+      return visit(node.expression, [node.name.text, ...path].slice(0, 4))
     if (ts.isElementAccessExpression(node)) return visit(node.expression)
     if (ts.isConditionalExpression(node)) return any([node.whenTrue, node.whenFalse])
     if (ts.isBinaryExpression(node)) {
@@ -813,24 +825,27 @@ function readClickables(file: ts.SourceFile): { count: number; strings: Set<ts.N
       )
       return named.length > 0 ? any(named, rest) : any(node.properties)
     }
-    if (ts.isPropertyAssignment(node))
-      // A plain key is a label; a quoted one is clsx's class string.
-      return ts.isIdentifier(node.name)
-        ? visit(node.initializer)
-        : any([node.name, node.initializer])
+    if (ts.isPropertyAssignment(node)) return visit(node.initializer)
     if (ts.isCallExpression(node)) {
       const from = ts.isPropertyAccessExpression(node.expression)
         ? node.expression.expression
         : node.expression
       const joins = CLASS_JOINERS.has(calleeName(node))
-      return [visit(from, []), any(node.arguments, [], told || !joins)].includes(true)
+      // clsx's `{ 'bg-card': on }` holds its classes in the keys.
+      const parts = node.arguments.flatMap((argument): ts.Node[] =>
+        joins && ts.isObjectLiteralExpression(argument)
+          ? argument.properties.flatMap((p) => (p.name && !ts.isIdentifier(p.name) ? [p.name] : []))
+          : [argument]
+      )
+      const kept = SAME_ITEMS.has(calleeName(node)) ? path : []
+      return [visit(from, kept), any(parts, [], told || !joins)].includes(true)
     }
     if (ts.isTemplateExpression(node)) {
-      // `w-[${n}px]` completes a class the text before it began, so only that text is read.
+      // `w-[${n}px]` completes the class before it, so only that text is read.
       const parts: ts.Node[] = [node.head]
       let before = node.head.text
       for (const span of node.templateSpans) {
-        if (!/\S$/.test(before)) parts.push(span.expression)
+        if (!/[-[(:,/_]$/.test(before)) parts.push(span.expression)
         parts.push(span.literal)
         before = span.literal.text
       }

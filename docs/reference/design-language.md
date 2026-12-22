@@ -399,7 +399,7 @@ Owner rulings, 2026-12-10 (they replace the earlier "three futures" for other mo
 | `handStyledBox` | each class string outside `kit/` that rounds, pads and paints a box (a hand-made tile, chip, pill, card or panel) | `Card`, the kit tiles, `Chip` and the pills, `PopoverCard`, the `kit/States` panels |
 | `provisional` | provisional registry entries, per registry file and family | a final kit piece (C2); a family's count only falls once it is captured |
 
-`handStyledButton` and `handStyledBox` skip `kit/`: a look no kit piece covers is added to the kit, never to a module. An exported kit component needs a registry entry, but a class constant added to `kit/` does not, so review watches those. Review also covers what the two cannot see: a box split across several elements or built from a named const plus a tail (`cn(BASE, 'p-2')`), and a component that takes its paint as a prop.
+`handStyledButton` and `handStyledBox` skip `kit/`: a look no kit piece covers is added to the kit, never to a module. An exported kit component needs a registry entry, but a class constant added to `kit/` does not, so review watches those. Review also covers what the two cannot see: a box split across several elements or built from a named const plus a tail (`cn(BASE, 'p-2')`), a component that takes its paint as a prop, a tag chosen at run time (`<Tag>`, `as="button"`), classes added with `.push()`, and a box in a map that a button also reads by a dynamic key.
 
 Raw type sizes, raw colours themselves (only their missing dark partner counts today), spacing, corners and pixel-exact values join after the look-setting pass; checkboxes, radios, toggles, confirms, toasts and charts join once the kit has them.
 

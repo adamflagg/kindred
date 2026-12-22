@@ -1177,3 +1177,41 @@ describe('hand-styled measures, second review of #3638', () => {
     expect(button(`import { Link } from 'react-router-dom'\nconst a = ${link}`)).toBe(1)
   })
 })
+
+describe('hand-styled measures, third review of #3638', () => {
+  const button = (source: string) => countHits('handStyledButton', source, 'components/a.tsx')
+
+  it('ends on a variable reassigned from its own property', () => {
+    const walk = 'let n = head\nwhile (n.next) n = n.next\n'
+    expect(button(`${walk}const a = <button className={n.cls} />`)).toBe(0)
+  })
+
+  it('reads a class glued on after a finished one', () => {
+    expect(button("<button className={`${KIT_BTN} ml-2${on ? ' bg-red-500' : ''}`} />")).toBe(1)
+    expect(button("<button className={`${KIT_BTN} w-[${on ? 'text-x' : 'b'}]`} />")).toBe(0)
+  })
+
+  it('keeps the property through a filter', () => {
+    const T = "const T = [{ id: 'to-do', plain: 'ml-2', c: 'bg-card' }]\n"
+    const use = (key: string) =>
+      `${T}const a = T.filter(Boolean).map((t) => <button className={t.${key}} />)`
+    expect(button(use('plain'))).toBe(0)
+    expect(button(use('c'))).toBe(1)
+  })
+
+  it('reads an object key as a class only in a joiner', () => {
+    expect(
+      button("const M = { 'text-only': KIT_BTN }\nconst a = <button className={M[k]} />")
+    ).toBe(0)
+    expect(
+      button(
+        "import { Status } from './types'\nconst M = { [Status.A]: KIT_BTN }\nconst a = <button className={M[k]} />"
+      )
+    ).toBe(0)
+    expect(button("<button className={clsx(KIT_BTN, { 'bg-card': on })} />")).toBe(1)
+  })
+
+  it('leaves out classes that draw nothing', () => {
+    expect(button('<button className="border-transparent bg-center bg-no-repeat" />')).toBe(0)
+  })
+})
