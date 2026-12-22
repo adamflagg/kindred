@@ -47,10 +47,10 @@ export default function ForecastPage() {
   const { currentYear, availableYears } = useCurrentYear()
   const {
     selectedSessionCmId,
+    selectedTeenType,
     selectedDuration,
     sessionTypesParam,
     sessions: metricsSessions,
-    durationParam,
   } = useMetricsSession()
   const [dayOffset, setDayOffset] = useState<number | null>(null)
   const sort = useTableSort<ForecastField>('name')
@@ -76,13 +76,15 @@ export default function ForecastPage() {
     }
   }, [weekOptions, todayWeek]) // eslint-disable-line react-hooks/exhaustive-deps -- dayOffset excluded to avoid feedback loop
 
-  // A length is camp sessions only, as on Today: a teen program's length changes apart from camp's
-  const byLength = Boolean(selectedDuration)
+  // A length is camp sessions only, as on Today: a teen program's length changes apart from camp's. A link can name a
+  // session or a teen program beside a length; the filter's label reads that one, so the page does too
+  const length = selectedSessionCmId !== null || selectedTeenType ? null : selectedDuration
+  const byLength = Boolean(length)
   const { data, isLoading, error, refetch, isPlaceholderData } = useForecast(currentYear, {
     sessionCmId: selectedSessionCmId,
     sessionTypes: byLength ? AT_CAMP_TYPES.join(',') : sessionTypesParam,
     dayOffset,
-    duration: durationParam,
+    duration: length,
   })
 
   // Build lookups for camp-then-quest sorting from the session context
@@ -220,7 +222,6 @@ export default function ForecastPage() {
                   section={section}
                   read={read}
                   picked={data.picked_length ?? null}
-                  duration={durationParam}
                 />
               </div>
               {section.key === 'camp' && lengths && (

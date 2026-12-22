@@ -509,6 +509,7 @@ describe('Forecast with a length picked', () => {
     lengths: null,
     picked_length: {
       prior: {
+        duration: '2-week',
         prior: 90,
         counted: [
           { name: 'Session 4', prior: 50, folded: false },
@@ -516,7 +517,7 @@ describe('Forecast with a length picked', () => {
         ],
         missing_year: null,
       },
-      two_year: { prior: null, counted: [], missing_year: 2025 },
+      two_year: { duration: '2-week', prior: null, counted: [], missing_year: 2025 },
     },
   }
 
@@ -538,6 +539,29 @@ describe('Forecast with a length picked', () => {
     expect(decodeURIComponent(url)).toContain('session_types=main,embedded,ag&')
     expect(url).toContain('duration=2-week')
   })
+
+  it.each([
+    ['a session', { selectedSessionCmId: 9100002 }, 'main,embedded,ag,quest'],
+    ['a teen program', { selectedTeenType: 'scit' }, 'scit'],
+  ])(
+    'a link that names %s beside a length shows that, not the length',
+    async (_what, pick, types) => {
+      mockSession.mockReturnValue({
+        selectedSessionCmId: null,
+        selectedTeenType: null,
+        selectedDuration: '2-week',
+        durationParam: '2-week',
+        sessionTypesParam: types,
+        sessions: [],
+        ...pick,
+      })
+      show({ lengths: null })
+      await sessionTable()
+      const url = decodeURIComponent(String(mockFetch.mock.calls[0]![0]))
+      expect(url).toContain(`session_types=${types}`)
+      expect(url).not.toContain('duration')
+    }
+  )
 
   it('leaves the rows blank, totals even one session, and names what the total counts', async () => {
     show(PICKED)

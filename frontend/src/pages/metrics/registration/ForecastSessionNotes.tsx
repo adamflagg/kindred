@@ -144,9 +144,9 @@ const outsideNote = (row: ForecastOutsideRow, section: SectionInView, year: numb
 }
 
 /** With a length picked, the sessions each earlier season's total counts: a session can change length. */
-function lengthNotes(picked: ForecastPickedLength, year: number, duration: string | undefined) {
+function lengthNotes(picked: ForecastPickedLength, year: number) {
   const line = (c: ApiTodayLengthComparison, back: number): ReactNode => {
-    const none = noProgramWords(c, duration)
+    const none = noProgramWords(c)
     return none ? (
       `${none}.`
     ) : (
@@ -171,18 +171,16 @@ export function ForecastSessionNotes({
   section,
   read,
   picked,
-  duration,
 }: {
   section: SectionInView
   read: ForecastRead
   /** With a length picked. */
   picked: ForecastPickedLength | null
-  duration: string | undefined
 }) {
   const { year, showPrior } = read
   const rows = section.groups.map((g) => g.session)
   const notes = [
-    ...(showPrior && picked ? lengthNotes(picked, year, duration) : []),
+    ...(showPrior && picked ? lengthNotes(picked, year) : []),
     ...(showPrior && !picked ? dottedNotes(rows, year) : []),
     ...cabinNote(section, showPrior && !picked).map(({ key, gone }) => ({
       key,
