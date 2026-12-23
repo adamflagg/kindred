@@ -1209,6 +1209,41 @@ class TestShareAnythingElse:
         assert self._share_for(None).anything_else == ""
 
 
+class TestShareAdditionalAdults:
+    """The registration's "Additional Adults" answer: a panel row and nothing else."""
+
+    ANSWER = "Riley Sam and Samuel Johnson are coming too"
+
+    def _share_for(self, registration: Any) -> Any:
+        return LodgingRosterService(repository=MagicMock())._build_share(registration)
+
+    def test_the_answer_travels(self) -> None:
+        assert self._share_for(_rec(additional_adults=self.ANSWER)).additional_adults == self.ANSWER
+
+    def test_an_answer_that_says_nothing_and_no_registration_are_blank(self) -> None:
+        assert self._share_for(_rec(additional_adults="none; N/A")).additional_adults == ""
+        assert self._share_for(_rec()).additional_adults == ""
+        assert self._share_for(None).additional_adults == ""
+
+    @pytest.mark.asyncio
+    async def test_the_answer_moves_no_headcount_size_placement_match_or_flag(self) -> None:
+        async def party_for(answer: str) -> Any:
+            repo = _repo(
+                fetch_session=FAMILY_SESSION,
+                fetch_households={"hh_1": _household()},
+                fetch_attendees_for_session=[_child()],
+                fetch_family_camp_registrations={"hh_1": _rec(additional_adults=answer)},
+            )
+            return (await LodgingRosterService(repo).build_roster(2026, 1000001)).parties[0]
+
+        with_answer = await party_for(self.ANSWER)
+        without = await party_for("")
+
+        assert with_answer.share.additional_adults == self.ANSWER
+        cleared = with_answer.share.model_copy(update={"additional_adults": ""})
+        assert with_answer.model_copy(update={"share": cleared}) == without
+
+
 class TestFreshHouseholdOutrunsTheCache:
     """kindred#2143: households is cached until a sync clear or the six-hour backstop (kindred#1963)
     but attendees is always fetched fresh, in the SAME TaskGroup. A household

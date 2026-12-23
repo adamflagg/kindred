@@ -702,7 +702,7 @@ def request_text_authorship(label: str) -> RequestTextAuthorship:
     return _REQUEST_TEXT_AUTHORSHIP.get(label, "staff")
 
 
-# One member's "Anything else" answer that says nothing. WHOLE answers only, so
+# One member's free-text answer ("Anything else", "Additional Adults") that says nothing. WHOLE answers only, so
 # "none, the kids love camping" is a real one.
 _SAYS_NOTHING = re.compile(
     r"^(?:no|none|nope|nah|n[/.]?a|not applicable|nothing(?: else)?|not at this time|-+)?"
@@ -712,8 +712,9 @@ _SAYS_NOTHING = re.compile(
 
 
 def anything_else_text(notes: str) -> str:
-    """`family_camp_registrations.notes` as the family panel shows it: the
-    stored text in full, or "" when nobody said anything (kindred#2857).
+    """A free-text registration answer as the family panel shows it: the stored
+    text in full, or "" when nobody said anything (kindred#2857). Read for
+    `family_camp_registrations.notes` and `additional_adults`.
 
     The Go sync joins several members' answers with "; " (`joinAnswers`,
     pocketbase/sync/family_camp_registration_text.go), so "N/A; no" is two

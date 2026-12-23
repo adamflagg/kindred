@@ -141,6 +141,58 @@ describe('PartyRequestSections — Anything else', () => {
   })
 })
 
+/** The registration's "Additional Adults" answer, directly after "Anything else". */
+describe('PartyRequestSections — Additional adults', () => {
+  const WORDS = 'Riley Sam is coming too'
+  const family = (share: NonNullable<RosterPartyRow['share']>): RosterPartyRow => ({
+    ...household,
+    share,
+  })
+  const renderFamily = (party: RosterPartyRow) =>
+    render(<PartyRequestSections party={party} year={2026} householdCmId={1000001} />)
+
+  it('is its own row directly after Anything else, before the staff’s notes', () => {
+    renderFamily(
+      family({
+        anything_else: 'Arriving late',
+        additional_adults: WORDS,
+        request_blocks: [
+          {
+            source_field: 'Internal Bunk Notes',
+            authorship: 'staff',
+            entries: [{ text: 'Staff text' }],
+          },
+        ],
+      })
+    )
+    const labels = screen
+      .getAllByRole('listitem')
+      .map((row) => row.querySelector('.font-semibold')?.textContent ?? '')
+    const at = labels.indexOf('Anything else')
+    expect(labels.slice(at, at + 3)).toEqual([
+      'Anything else',
+      'Additional adults',
+      'Internal Bunk Notes',
+    ])
+    expect(screen.getByTestId('additional-adults-row')).toHaveTextContent(
+      /^Additional adultsRiley Sam is coming too$/
+    )
+  })
+
+  it('shows without an Anything else answer, and folds on its own', async () => {
+    renderFamily(family({ anything_else: '', additional_adults: WORDS }))
+    const toggle = screen.getByRole('button', { name: 'Additional adults' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(toggle)
+    expect(screen.queryByText(WORDS)).toBeNull()
+  })
+
+  it('draws nothing when the server sends none', () => {
+    renderFamily(family({ anything_else: 'Arriving late', additional_adults: '' }))
+    expect(screen.queryByTestId('additional-adults-row')).toBeNull()
+  })
+})
+
 const guest: RosterPartyRow = {
   grain: 'person',
   household_cm_id: 0,

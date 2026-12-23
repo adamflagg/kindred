@@ -31,6 +31,8 @@ interface CampJourneyTimelineProps {
    * Women's/Men's Weekend guest sidebar) — see `TimelineGrid`.
    */
   variant?: TimelineGridVariant
+  /** The band's heading; a card naming more than one guest passes their name. */
+  title?: string
 }
 
 export function CampJourneyTimeline({
@@ -40,12 +42,13 @@ export function CampJourneyTimeline({
   isLoading = false,
   error = null,
   variant = 'full',
+  title = 'Camp Journey',
 }: CampJourneyTimelineProps) {
   const countLabel = journeyCountLabel(counts)
   const displayState = journeyDisplayState(history.length, isLoading, error)
   return (
     <Card surface="panel" className="overflow-hidden">
-      <PanelBand tone="forest" icon={<TreePine className="h-5 w-5" />} title="Camp Journey">
+      <PanelBand tone="forest" icon={<TreePine className="h-5 w-5" />} title={title}>
         {/* The shared count line, the same on every journey surface: summers are
             CampMinder's own years_at_camp (summer + teen); family and adult
             weekends are counted from enrollments. Zero parts are hidden, and

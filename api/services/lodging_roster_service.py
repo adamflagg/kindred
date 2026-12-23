@@ -4402,6 +4402,7 @@ class LodgingRosterService:
             request_text=request_text,
             request_blocks=blocks,
             anything_else=anything_else_text(_s(registration, "notes")),
+            additional_adults=anything_else_text(_s(registration, "additional_adults")),
             eligibility=eligibility,
             eligibility_source=eligibility_source,
         )

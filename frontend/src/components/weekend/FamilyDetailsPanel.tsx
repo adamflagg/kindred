@@ -28,7 +28,7 @@ import { Link } from 'react-router'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
 import { formatGradeName } from '../../utils/gradeUtils'
-import { adultRegLabel } from './adultReg'
+import { adultRegLabel, isSharedAdultRegCard } from './adultReg'
 import { HouseholdJourneyCard } from './HouseholdJourneyCard'
 import { namedAdults, partyFamilyLabel, partyHeadcount } from './householdIdentity'
 import { Section } from './PanelSection'
@@ -155,6 +155,7 @@ export function FamilyDetailsPanel({
   // salutation, so a party whose children carry no surname still has a
   // heading.
   const isAdultRegCard = party.adult_reg === true
+  const splitsHistory = isSharedAdultRegCard(party)
   const identityLabel = partyFamilyLabel(party)
   // Any Adult Reg adult puts a session label on every Party row (OD-52).
   const showsSessions = adults.some((adult) => adult.adult_reg === true)
@@ -349,11 +350,26 @@ export function FamilyDetailsPanel({
           lives here rather than on a roster row: it shows ONE household at a
           time, which is what makes a fetch on mount proportionate. A
           person-grain party has no household, and the card renders nothing
-          and fetches nothing for it. */}
-      <HouseholdJourneyCard
-        householdCmId={householdCmId > 0 ? householdCmId : null}
-        currentYear={year}
-      />
+          and fetches nothing for it.
+
+          A card of two or more Adult Reg adults and no one else gets each
+          adult's own box instead (kindred#3648): the household history reads
+          Family Camp only, so it said "none" under a returning couple. */}
+      {splitsHistory ? (
+        adults.map((adult) => (
+          <PersonJourneyCard
+            key={adult.person_cm_id}
+            personCmId={adult.person_cm_id as number}
+            year={year}
+            title={adult.display_name}
+          />
+        ))
+      ) : (
+        <HouseholdJourneyCard
+          householdCmId={householdCmId > 0 ? householdCmId : null}
+          currentYear={year}
+        />
+      )}
 
       {/* Adult weekend guests: a person-grain guest gets their own
           per-person journey — the same feed and card as the camper record. */}

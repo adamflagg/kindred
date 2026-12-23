@@ -10,7 +10,16 @@
 import { useCamperJourneyWithCurrentYear } from '../../hooks/camper/useCamperJourneyWithCurrentYear'
 import { CampJourneyTimeline } from '../camper/CampJourneyTimeline'
 
-export function PersonJourneyCard({ personCmId, year }: { personCmId: number; year: number }) {
+export function PersonJourneyCard({
+  personCmId,
+  year,
+  title,
+}: {
+  personCmId: number
+  year: number
+  /** Replaces "Camp Journey" where several adults each have a box (kindred#3648). */
+  title?: string | undefined
+}) {
   const { history, counts, isLoading, error } = useCamperJourneyWithCurrentYear(personCmId, year)
   return (
     <div data-testid="person-journey">
@@ -21,6 +30,7 @@ export function PersonJourneyCard({ personCmId, year }: { personCmId: number; ye
         isLoading={isLoading}
         error={error}
         variant="compact"
+        {...(title === undefined ? {} : { title })}
       />
     </div>
   )

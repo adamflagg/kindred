@@ -1489,3 +1489,100 @@ describe('FamilyDetailsPanel — Adult Reg adults on a Family Camp board (OD-52)
     expect(screen.queryAllByTestId('adult-reg-mark')).toHaveLength(0)
   })
 })
+
+/**
+ * kindred#3648: a card made up only of two or more Adult Reg adults gets one
+ * history box per adult. Every other household keeps its one household box —
+ * a family must never split into one box per person.
+ */
+describe('history on a shared Adult Reg card', () => {
+  type Adult = NonNullable<RosterPartyRow['adults']>[number]
+  const adult = (number: number, name: string, overrides: Partial<Adult> = {}): Adult => ({
+    adult_number: number,
+    display_name: name,
+    adult_reg: true,
+    person_cm_id: 7000 + number,
+    ...overrides,
+  })
+  const couple = (overrides: Partial<RosterPartyRow> = {}): RosterPartyRow =>
+    party({
+      adult_reg: true,
+      display_name: 'Emma · Samuel Garcia',
+      family_name: '',
+      adults: [adult(1, 'Emma Garcia'), adult(2, 'Samuel Garcia')],
+      children: [],
+      ...overrides,
+    })
+  const open = (row: RosterPartyRow) =>
+    render(<FamilyDetailsPanel party={row} year={2026} onClose={() => {}} />, { wrapper })
+
+  const expectOneHouseholdBox = () => {
+    expect(screen.getAllByTestId('household-journey')).toHaveLength(1)
+    expect(screen.queryByTestId('person-journey')).not.toBeInTheDocument()
+    expect(personJourneyCalls).toEqual([])
+  }
+
+  it('gives each adult their own box, headed with their name, in Party order', () => {
+    open(couple())
+    const boxes = screen.getAllByTestId('person-journey')
+    expect(boxes).toHaveLength(2)
+    expect(within(boxes[0]!).getByText('Emma Garcia')).toBeInTheDocument()
+    expect(within(boxes[1]!).getByText('Samuel Garcia')).toBeInTheDocument()
+    expect(screen.queryByText('Camp Journey')).not.toBeInTheDocument()
+    expect(personJourneyCalls).toContainEqual([7001, 2026])
+    expect(personJourneyCalls).toContainEqual([7002, 2026])
+  })
+
+  it('replaces the household box, and never reads the household history', () => {
+    open(couple())
+    expect(screen.queryByTestId('household-journey')).not.toBeInTheDocument()
+    expect(journeyCalls.filter((id) => id !== null)).toEqual([])
+  })
+
+  it('keeps the one household box on a couple who came with a child', () => {
+    open(couple({ adult_reg: false, children: party().children ?? [] }))
+    expectOneHouseholdBox()
+  })
+
+  it('keeps the one household box on a family an Adult Reg adult joined', () => {
+    open(
+      party({
+        adults: [
+          { adult_number: 1, display_name: 'Emma Johnson' },
+          adult(2, 'Samuel Johnson'),
+          adult(3, 'Riley Sam'),
+        ],
+      })
+    )
+    expectOneHouseholdBox()
+  })
+
+  it('keeps the one household box on a household card that is not an Adult Reg card', () => {
+    open(couple({ adult_reg: false }))
+    expectOneHouseholdBox()
+  })
+
+  it('keeps the household box if an adult has no id to look up', () => {
+    open(
+      couple({ adults: [adult(1, 'Emma Garcia'), adult(2, 'Samuel Garcia', { person_cm_id: 0 })] })
+    )
+    expectOneHouseholdBox()
+  })
+
+  it('leaves a lone Adult Reg adult’s box headed Camp Journey', () => {
+    open(
+      party({
+        grain: 'person',
+        household_cm_id: 0,
+        person_cm_id: 7001,
+        adult_reg: true,
+        display_name: 'Emma Garcia',
+        adults: [adult(1, 'Emma Garcia')],
+        children: [],
+      })
+    )
+    expect(
+      within(screen.getByTestId('person-journey')).getByText('Camp Journey')
+    ).toBeInTheDocument()
+  })
+})
