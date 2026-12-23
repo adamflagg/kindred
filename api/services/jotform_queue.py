@@ -29,7 +29,7 @@ from api.schemas.jotform import (
     SuggestionKind,
 )
 from api.schemas.lodging import BunkingRequestVersion
-from api.services.jotform_bunking import fold, normalize_request, resolve_change
+from api.services.jotform_bunking import fold, normalize_request, request_changed, resolve_change
 from bunking.sync.bunk_request_processor.shared.nickname_groups import names_match_via_nicknames
 
 # Mirrored by Go's `jotform.Roles` (pocketbase/jotform/mapping.go), which resolves them.
@@ -393,19 +393,24 @@ def duplicate_groups(subs: Sequence[QueueSubmission], guests: Sequence[QueueGues
         if len(filings) < 2:
             continue
         filings.sort(key=lambda s: s.submitted_at)
-        change = resolve_change(
-            [
-                BunkingRequestVersion(submitted_at=s.submitted_at, text=normalize_request(s.bunking_request))
-                for s in filings
-            ]
-        )
+        versions = [
+            BunkingRequestVersion(submitted_at=s.submitted_at, text=normalize_request(s.bunking_request))
+            for s in filings
+        ]
+        change = resolve_change(versions)
+        kind = change.kind if change is not None else "none"
+        # The card's dot decides "Changed" (kindred#2828, owner ruling
+        # 2026-12-23): a request withdrawn and asked for again is `identical`
+        # by its names, but it did change.
+        if kind == "identical" and request_changed(versions):
+            kind = "list"
         name = names.get(person_cm_id, filings[-1].submitted_name)
         groups.append(
             JotformDuplicateGroup(
                 person_cm_id=person_cm_id,
                 guest_name=name,
                 session_cm_id=session_cm_id,
-                change_kind=change.kind if change is not None else "none",
+                change_kind=kind,
                 submissions=[queue_item(s, guest_name=name) for s in filings],
             )
         )

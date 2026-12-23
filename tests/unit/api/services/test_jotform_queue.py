@@ -7,6 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from api.schemas.lodging import BunkingRequestVersion
+from api.services.jotform_bunking import normalize_request, request_changed
 from api.services.jotform_queue import (
     FormReferenceError,
     QueueGuest,
@@ -306,6 +308,37 @@ class TestDuplicateGroups:
         [group] = duplicate_groups(subs, [OLIVIA, EMMA])
         assert (group.person_cm_id, group.guest_name, group.change_kind) == (1000004, "Olivia Chen", "list")
         assert [s.submission_id for s in group.submissions] == ["66d1", "66d2"]
+
+    @pytest.mark.parametrize(
+        ("requests", "kind"),
+        [
+            pytest.param(["Tariq Castellanos", "", "Tariq Castellanos"], "list", id="withdrawn-then-asked-again"),
+            pytest.param(["", "Tariq Castellanos", "Tariq Castellanos"], "list", id="blank-first-then-asked-twice"),
+            pytest.param(["Tariq Castellanos", "tariq castellanos."], "identical", id="plain-refiling"),
+            pytest.param(["", "no request"], "none", id="never-asked"),
+        ],
+    )
+    def test_the_label_agrees_with_the_cards_dot(self, requests: list[str], kind: str) -> None:
+        # Owner ruling 2026-12-23 (kindred#2828): "Changed" here is the card's
+        # own rule, so the two never disagree. "list" is drawn as "Changed".
+        subs = [
+            _s(
+                f"p{day}",
+                "Pilar",
+                "Birdsong",
+                submitted_at=f"2026-08-0{day} 09:00:00",
+                bunking_request=text,
+                match_status="auto",
+                person_cm_id=1000007,
+            )
+            for day, text in enumerate(requests, start=1)
+        ]
+        [group] = duplicate_groups(subs, [_g(1000007, "Pilar", "Birdsong")])
+        versions = [
+            BunkingRequestVersion(submitted_at=s.submitted_at, text=normalize_request(s.bunking_request)) for s in subs
+        ]
+        assert group.change_kind == kind
+        assert (group.change_kind in ("list", "prose")) is request_changed(versions)
 
     def test_one_filing_at_each_of_two_weekends_is_not_a_duplicate(self) -> None:
         # A guest enrolled in two adult weekends files once for each: two
