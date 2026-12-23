@@ -70,12 +70,7 @@ function OptionList<V extends string | number>({
     return (
       <Fragment key={String(option.value)}>
         {heading && (
-          <div
-            className={KIT_PICKER_GROUP}
-            // a label over choices that sit under a heading lines up with them
-            style={option.level === 'indent' ? { paddingLeft: 34 } : undefined}
-            role="presentation"
-          >
+          <div className={KIT_PICKER_GROUP} role="presentation">
             {option.group}
           </div>
         )}

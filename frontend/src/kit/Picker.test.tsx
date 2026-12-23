@@ -55,21 +55,6 @@ describe('Picker (single)', () => {
     expect(screen.getByRole('option', { name: /Summer/ })).not.toHaveTextContent('✓')
   })
 
-  it('indents a group label over choices that sit under a heading, and leaves the others flush', async () => {
-    const options: ReadonlyArray<PickerOption<string>> = [
-      { value: 'camp', label: 'At Camp', level: 'heading' },
-      { value: 's1', label: 'Session 1', level: 'indent', group: 'By session' },
-      { value: 'w1', label: '1 Week', level: 'indent', group: 'By length' },
-      { value: 'plain', label: 'Plain', group: 'Elsewhere' },
-    ]
-    render(<Picker label="Program" value="camp" options={options} onChange={vi.fn()} />)
-    await userEvent.click(screen.getByRole('button', { name: /Program/ }))
-    expect(screen.getByText('By session').style.paddingLeft).toBe('34px')
-    expect(screen.getByText('By length').style.paddingLeft).toBe('34px')
-    expect(screen.getByText('Elsewhere').style.paddingLeft).toBe('')
-    expect(screen.getByText('By session')).toHaveAttribute('role', 'presentation')
-  })
-
   it('picks an option and reads it on the button', async () => {
     const onChange = vi.fn()
     render(<Single onChange={onChange} />)

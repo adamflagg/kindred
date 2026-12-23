@@ -49,7 +49,7 @@ describe('scopeWords — what the session filter picked, and what it leaves out'
 
   it('a length leaves out the other lengths', () => {
     expect(scopeWords({ ...base, selectedDuration: '2-week' })).toEqual({
-      label: 'At Camp · 2 Week',
+      label: '2 Week',
       left: 'other session lengths, Quests and Teens not counted',
     })
   })
@@ -79,7 +79,7 @@ describe('scopeLine — per page', () => {
       selectedTeenType: null,
     })
     expect(scopeLine('/analytics/today', 2027, length)).toEqual({
-      head: '2027 · At Camp · 2.5 Week',
+      head: '2027 · 2.5 Week',
       left: 'other session lengths, Quests and Teens not counted',
       unit: null,
     })
@@ -116,13 +116,10 @@ describe('scopeLine — per page', () => {
     '%s says whose campers it follows and what counts as returning',
     (path) => {
       expect(
-        scopeLine(path, 2027, {
-          label: 'At Camp · 1 Week',
-          left: 'other session lengths not counted',
-        })
+        scopeLine(path, 2027, { label: '1 Week', left: 'other session lengths not counted' })
       ).toEqual({
-        head: '2026 → 2027 · At Camp · 1 Week',
-        left: "follows 2026's At Camp 1 Week campers",
+        head: '2026 → 2027 · 1 Week',
+        left: "follows 2026's 1 Week campers",
         unit: 'any summer program in 2027 counts as returning',
       })
       expect(scopeLine(path, 2027, atCamp).left).toBe("follows 2026's At Camp campers")
@@ -140,7 +137,7 @@ describe('scopeLine — per page', () => {
   })
 
   it('a page that counts no returns keeps "other lengths not counted"', () => {
-    const oneWeek = { label: 'At Camp · 1 Week', left: 'other session lengths not counted' }
+    const oneWeek = { label: '1 Week', left: 'other session lengths not counted' }
     expect(scopeLine('/analytics/registration/overview', 2026, oneWeek).left).toBe(
       'other session lengths not counted'
     )
