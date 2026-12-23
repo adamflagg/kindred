@@ -9,7 +9,13 @@ import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
 
 import { useOverlayEscape } from '../hooks/useOverlayEscape'
-import { ListPicker, ListPickerButton, ListPickerOption, ListPickerOptions } from './ListPicker'
+import {
+  FilterListPicker,
+  ListPicker,
+  ListPickerButton,
+  ListPickerOption,
+  ListPickerOptions,
+} from './ListPicker'
 import { hasOpenModal } from './modalStack'
 import { Picker, PickerMulti } from './Picker'
 import { TitleSwitcher } from './TitleSwitcher'
@@ -40,6 +46,19 @@ const LISTS: Array<[string, ReactNode]> = [
         <ListPickerOption value="a">One</ListPickerOption>
       </ListPickerOptions>
     </ListPicker>,
+  ],
+  [
+    'FilterListPicker',
+    <FilterListPicker
+      key="f"
+      face="row"
+      aria-label="L"
+      placeholder="None"
+      noMatch="No match"
+      value="a"
+      choices={OPTIONS}
+      onChange={vi.fn()}
+    />,
   ],
   [
     'TitleSwitcher',

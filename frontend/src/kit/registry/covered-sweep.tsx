@@ -626,6 +626,7 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
       LODGING('CabinConflictQueue'),
       LODGING('SeasonRollForwardPanel'),
       LODGING('JotformQueue'),
+      LODGING('NewWriteInLine'),
       LODGING('LodgingUnitForm'),
       LODGING('CabinWeekendsQueue'),
       LODGING('UnresolvedAliasQueue'),
@@ -643,7 +644,12 @@ const BUTTON_META: Record<ButtonLook, { origin: string[]; note: string }> = {
     note: 'a text button at xs, underlined on hover (was lodgingStyles ACTION_LINK)',
   },
   actionLinkPrimary: {
-    origin: [LODGING('LodgingAliasesPanel'), LODGING('LodgingUnitRow'), LODGING('JotformQueue')],
+    origin: [
+      LODGING('LodgingAliasesPanel'),
+      LODGING('LodgingUnitRow'),
+      LODGING('JotformQueue'),
+      LODGING('NewWriteInLine'),
+    ],
     note: 'the action link in primary ink',
   },
   actionLinkMuted: {

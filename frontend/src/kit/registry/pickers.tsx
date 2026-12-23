@@ -3,6 +3,7 @@ import type { KitEntry } from './types'
 import type { KitFamily } from './families'
 import { NativeSelect, type NativeSelectLook } from '../NativeSelect'
 import {
+  FilterListPicker,
   ListPicker,
   ListPickerButton,
   ListPickerGroup,
@@ -834,6 +835,29 @@ export const entries: KitEntry[] = [
         value="a"
         fill
         options={[{ value: 'a', label: 'Emma Johnson' }]}
+        onChange={() => {}}
+      />
+    ),
+  },
+  {
+    id: 'picker.filter-list',
+    family: 'picker',
+    export: 'FilterListPicker',
+    status: 'final',
+    origin: [SRC + 'kit/ListPicker.tsx'],
+    nearest: ['picker.list-button-row', 'picker.list-option-rich'],
+    note: 'a ListPicker staff type into: closed it is the same box; open, the box takes the typing and the matches are listed underneath. For a list too long to scan (guests, write-ins, rooms).',
+    specimen: () => (
+      <FilterListPicker
+        face="row"
+        aria-label="Fictional choices"
+        placeholder="Choose a guest…"
+        noMatch="No guest matches"
+        value="b"
+        choices={[
+          { value: 'a', label: 'Emma Johnson' },
+          { value: 'b', label: 'Liam Garcia', detail: 'Cabin 5' },
+        ]}
         onChange={() => {}}
       />
     ),

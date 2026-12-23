@@ -1,5 +1,10 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentPropsWithRef, type ReactNode } from 'react'
 import {
+  Combobox,
+  ComboboxButton,
+  ComboboxInput,
+  ComboboxOption,
+  ComboboxOptions,
   Listbox,
   ListboxButton,
   ListboxLabel,
@@ -236,4 +241,156 @@ export function ListPickerGroup({
 
 export function ListPickerHeading({ children }: { readonly children: ReactNode }) {
   return <div className={HEADING}>{children}</div>
+}
+
+/** One choice in a FilterListPicker. */
+export interface FilterListChoice {
+  readonly value: string
+  /** The choice's name, and what the closed picker reads once it is picked. */
+  readonly label: string
+  /** Other names typing finds it by. */
+  readonly alsoMatch?: readonly string[] | undefined
+  /** An icon after the name. */
+  readonly mark?: ReactNode
+  /** Small grey words after the name; typing doesn't search them. */
+  readonly detail?: string | undefined
+}
+
+/** Sits exactly over the button's words (left-px is its border). The chevron still shows, and still closes the list. */
+const FILTER_INPUT =
+  'placeholder:text-muted-foreground absolute inset-y-0 left-px right-7 bg-transparent px-2 text-sm focus:outline-none'
+const FILTER_OPEN = 'ring-primary/50 ring-2'
+const FILTER_EMPTY = 'text-muted-foreground px-4 py-1.5 text-sm'
+
+/** Headless takes a combobox's button out of the Tab order, for its input. Ours is hidden until the list opens. */
+function FilterButton(props: ComponentPropsWithRef<'button'>) {
+  return <button {...props} tabIndex={0} />
+}
+
+/**
+ * A ListPicker staff type into (kindred#2892), for a list too long to scan. Closed it is a ListPicker to the pixel;
+ * open, its box takes the typing and the matches are listed underneath. `''` is the empty choice, which steps aside
+ * while something is typed so that Enter picks a match.
+ */
+export function FilterListPicker({
+  face,
+  value,
+  onChange,
+  choices,
+  placeholder,
+  noMatch,
+  className,
+  disabled = false,
+  'aria-label': ariaLabel,
+}: {
+  readonly face: ListPickerFace
+  readonly value: string
+  readonly onChange: (value: string) => void
+  readonly choices: readonly FilterListChoice[]
+  /** The empty choice, and what the picker reads while it is picked. */
+  readonly placeholder: string
+  /** Shown in place of the list when nothing matches ("No guest matches"). */
+  readonly noMatch: string
+  /** Layout only (w-56). */
+  readonly className?: string | undefined
+  readonly disabled?: boolean | undefined
+  readonly 'aria-label': string
+}) {
+  const [query, setQuery] = useState('')
+  const needle = query.trim().toLowerCase()
+  const matches = choices.filter((choice) =>
+    [choice.label, ...(choice.alsoMatch ?? [])].some((name) => name.toLowerCase().includes(needle))
+  )
+  const words = choices.find((choice) => choice.value === value)?.label ?? placeholder
+  const f = FACES[face]
+  return (
+    <Combobox
+      value={value}
+      // Headless sends null when the typed text is cleared. That is not a pick.
+      onChange={(next: string | null) => {
+        if (next !== null) onChange(next)
+      }}
+      onClose={() => {
+        setQuery('')
+      }}
+      disabled={disabled}
+    >
+      {({ open }) => (
+        <div className="relative">
+          <HoldEscape open={open} />
+          <ComboboxButton
+            as={FilterButton}
+            className={join(f.button, className, open && FILTER_OPEN)}
+            aria-label={ariaLabel}
+          >
+            <span className={join(f.words, open && 'invisible') || undefined}>{words}</span>
+            <ChevronDown className={f.chevron} />
+          </ComboboxButton>
+          <FilterInput open={open} label={ariaLabel} placeholder={words} onType={setQuery} />
+          <ComboboxOptions transition className="listbox-options w-max min-w-full">
+            {needle === '' && (
+              <ComboboxOption value="" className={OPTION_LOOKS.snug}>
+                {placeholder}
+              </ComboboxOption>
+            )}
+            {matches.map((choice) => (
+              <ComboboxOption key={choice.value} value={choice.value} className={OPTION_LOOKS.rich}>
+                <span>{choice.label}</span>
+                {choice.mark}
+                {choice.detail !== undefined && (
+                  <span className="text-muted-foreground text-xs">{choice.detail}</span>
+                )}
+              </ComboboxOption>
+            ))}
+            {matches.length === 0 && <div className={FILTER_EMPTY}>{noMatch}</div>}
+          </ComboboxOptions>
+        </div>
+      )}
+    </Combobox>
+  )
+}
+
+/**
+ * Always there, as Headless expects: it shuts off the rest of the page while the list is open, and would shut off an
+ * input that turned up later. Hidden until then; opening gives it the focus, closing empties it and gives that back.
+ */
+function FilterInput({
+  open,
+  label,
+  placeholder,
+  onType,
+}: {
+  open: boolean
+  label: string
+  placeholder: string
+  onType: (typed: string) => void
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const input = ref.current
+    if (!open || input === null) return
+    const button = input.parentElement?.querySelector('button')
+    input.focus()
+    return () => {
+      input.value = ''
+      // Closed by a click elsewhere, focus is already where staff put it.
+      if (document.activeElement === document.body || document.activeElement === input) {
+        button?.focus()
+      }
+    }
+  }, [open])
+  return (
+    <ComboboxInput
+      ref={ref}
+      style={open ? undefined : { visibility: 'hidden' }}
+      aria-label={label}
+      autoComplete="off"
+      placeholder={placeholder}
+      displayValue={() => ''}
+      onChange={(event) => {
+        onType(event.target.value)
+      }}
+      className={FILTER_INPUT}
+    />
+  )
 }
