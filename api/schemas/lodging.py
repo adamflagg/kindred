@@ -1798,6 +1798,19 @@ class PartyGrainRequest(ScenarioWriteRequest):
         return self
 
 
+class SpaceSwapRequest(ScenarioWriteRequest):
+    """Everyone in two spaces trades places inside a scenario (kindred#3667). An empty space makes it a move."""
+
+    unit_id: str = Field(..., min_length=1)
+    with_unit_id: str = Field(..., min_length=1)
+
+    @model_validator(mode="after")
+    def _two_spaces(self) -> Self:
+        if self.unit_id == self.with_unit_id:
+            raise ValueError("a space cannot be swapped with itself")
+        return self
+
+
 class PlacementWriteRequest(PartyGrainRequest):
     """Place a party in a scenario, into one or more units.
 
@@ -2191,6 +2204,12 @@ class LodgingWriteResponse(BaseModel):
     # True when the write removed a row rather than creating or updating one --
     # a cleared availability override, or an unplaced party.
     deleted: bool = False
+
+
+class SpaceSwapResponse(BaseModel):
+    """How many placements and write-ins changed space."""
+
+    moved: int
 
 
 class LodgingCopyResponse(BaseModel):

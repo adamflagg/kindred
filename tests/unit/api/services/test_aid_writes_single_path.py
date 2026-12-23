@@ -18,13 +18,15 @@ import ast
 import re
 from pathlib import Path
 
+import pytest
+
 import api.constants.collections as collection_constants
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 SCAN_ROOTS = ("api", "bunking/financial_aid")
 COMMIT_PATH = "bunking/financial_aid/change_log.py"
 # Files that batch writes to other collections. The scan checks every collection they batch is not an aid one.
-NON_AID_BATCH_FILES = {"api/services/summer_assignment_service.py"}
+NON_AID_BATCH_FILES = {"api/services/lodging_swap_service.py", "api/services/summer_assignment_service.py"}
 RECORD_CHANGE_FILES = {COMMIT_PATH, "api/services/financial_aid_rules_service.py"}
 
 _WRITE_ATTRS = {"create", "update", "delete"}
@@ -224,13 +226,13 @@ def test_the_scanner_lets_legitimate_code_through() -> None:
     assert scan_source("pb.collection(AID_REQUESTS).create({})\nsend_batch(pb, r)", COMMIT_PATH) == []
 
 
-def test_a_sanctioned_batch_file_may_batch_anything_but_aid() -> None:
-    (summer,) = NON_AID_BATCH_FILES
+@pytest.mark.parametrize("path", sorted(NON_AID_BATCH_FILES))
+def test_a_sanctioned_batch_file_may_batch_anything_but_aid(path: str) -> None:
     batch = "from bunking.pocketbase_batch import BatchRequest, send_batch\nsend_batch(pb, [BatchRequest.%s])"
-    assert scan_source(batch % 'update(BUNK_ASSIGNMENTS_DRAFT, "x", {})', summer) == []
-    assert len(scan_source(batch % 'update(AID_REQUESTS, "x", {})', summer)) == 1
+    assert scan_source(batch % 'update(BUNK_ASSIGNMENTS_DRAFT, "x", {})', path) == []
+    assert len(scan_source(batch % 'update(AID_REQUESTS, "x", {})', path)) == 1
     # A collection the scan cannot read could be an aid one.
-    assert len(scan_source(batch % "create(collection, {})", summer)) == 1
+    assert len(scan_source(batch % "create(collection, {})", path)) == 1
     # The other bans still hold in it, and no other file gains anything.
-    assert len(scan_source("pb.collection(AID_REQUESTS).create({})", summer)) == 1
+    assert len(scan_source("pb.collection(AID_REQUESTS).create({})", path)) == 1
     assert len(scan_source(batch % "delete(BUNK_ASSIGNMENTS_DRAFT, x)", "api/services/x.py")) == 2
