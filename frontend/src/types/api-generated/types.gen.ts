@@ -5764,6 +5764,36 @@ export type ForecastLengthTable = {
 }
 
 /**
+ * ForecastNewAndBoys
+ *
+ * A section's new campers and boys, counted as its Enrolled is: a camper in two sessions counts in each.
+ */
+export type ForecastNewAndBoys = {
+  /**
+   * New
+   *
+   * Never enrolled in a summer session (Quests and teen programs too) before this season
+   */
+  new: number
+  /**
+   * Prior New
+   *
+   * Last year's, new to that season; None when it can't be read
+   */
+  prior_new?: number | null
+  /**
+   * Boys
+   *
+   * By the Gender field, as B / G
+   */
+  boys: number
+  /**
+   * Prior Boys
+   */
+  prior_boys?: number | null
+}
+
+/**
  * ForecastOutsideRow
  *
  * What a section's comparison counts beyond its session rows, so the rows shown add up to its totals.
@@ -5850,6 +5880,24 @@ export type ForecastResponse = {
    */
   prior_day_offset?: number | null
   /**
+   * Opening
+   *
+   * Set when Day 1 of an opening was asked for: every season is read at the end of the day after its own
+   */
+  opening?: 'priority' | 'early' | 'open' | null
+  /**
+   * As Of Date
+   *
+   * A past read: the day whose end this season is counted at
+   */
+  as_of_date?: string | null
+  /**
+   * Prior As Of Date
+   *
+   * Same-point reads: the day last year is counted at
+   */
+  prior_as_of_date?: string | null
+  /**
    * Section Totals
    *
    * Totals by section: camp (main/embedded/ag), quest, teen (scit/tli). Each session, goal and price counts once; the prior years are the section's whole scope that year
@@ -5869,6 +5917,14 @@ export type ForecastResponse = {
    * At Camp by program length. None with a session or a length picked, and in a scope with no camp sessions
    */
   lengths?: ForecastLengthTable | null
+  /**
+   * New And Boys
+   *
+   * For camp and quest in the scope. None with a session or a length picked
+   */
+  new_and_boys?: {
+    [key: string]: ForecastNewAndBoys
+  } | null
   /**
    * Set with a length picked, unless a season has no day
    */
@@ -19271,7 +19327,7 @@ export type SessionForecast = {
   /**
    * Prior Year Count
    *
-   * Last year's figure for the session, the one Today shows (`season_pairing.py`): its lineage match with its all-gender cabins, plus the embedded sessions with no match this year that it contains. None when nothing matches, with a length picked, and on a split's rows that do not carry its comparison
+   * Last year's figure for the session, paired as Today pairs it (`season_pairing.py`): its lineage match with its all-gender cabins, plus the embedded sessions with no match this year that it contains. None when nothing matches, with a length picked, and on a split's rows that do not carry its comparison
    */
   prior_year_count?: number | null
   /**
@@ -23157,6 +23213,12 @@ export type WeekOption = {
    * Whether this entry represents today's live data
    */
   is_today: boolean
+  /**
+   * Opening
+   *
+   * Set on 'Priority Day 1' and the like: the forecast's `opening` param, sent instead of `day_offset`, since each earlier season is read at its own opening
+   */
+  opening?: 'priority' | 'early' | 'open' | null
 }
 
 /**
@@ -26577,6 +26639,12 @@ export type GetForecastApiMetricsForecastGetData = {
      * Days since registration anchor (week-relative mode); -1 for Week 0
      */
     day_offset?: number | null
+    /**
+     * Opening
+     *
+     * Day 1 of an opening, instead of day_offset: each season at the end of the day after its own
+     */
+    opening?: 'priority' | 'early' | 'open' | null
     /**
      * Duration
      *

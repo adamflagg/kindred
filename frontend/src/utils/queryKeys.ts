@@ -367,9 +367,10 @@ export const queryKeys = {
     year: number,
     sessionTypes?: string,
     sessionCmId?: number,
-    dayOffset?: number,
+    /** A registration day, or the opening whose Day 1 is read. */
+    point?: number | string,
     duration?: string
-  ) => ['metrics', 'forecast', year, sessionTypes, sessionCmId, dayOffset, duration] as const,
+  ) => ['metrics', 'forecast', year, sessionTypes, sessionCmId, point, duration] as const,
   /** Root prefix for invalidating every forecast query at once. */
   forecastRoot: () => ['metrics', 'forecast'] as const,
   forecastWeekOptions: (year: number) => ['metrics', 'forecast', 'week-options', year] as const,

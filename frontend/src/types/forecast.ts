@@ -99,6 +99,20 @@ export interface ForecastPriorTotals {
   two_year_prior_count: number | null
 }
 
+/** A registration phase, for Day 1 of its opening. */
+export type Opening = 'priority' | 'early' | 'open'
+
+/** What the page is read at: a registration day, Day 1 of an opening, or now (null). */
+export type ForecastPoint = number | Opening | null
+
+/** A section's new campers and boys, counted as its Enrolled is. The priors are null when last year can't be read. */
+export interface ForecastNewAndBoys {
+  new: number
+  prior_new?: number | null
+  boys: number
+  prior_boys?: number | null
+}
+
 /** Full forecast response with per-session data and grand total. */
 export interface ForecastResponse {
   year: number
@@ -112,18 +126,27 @@ export interface ForecastResponse {
   prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
   /** Same-point reads: the day the priors were read at; one more than this year's day on a phase date. */
   prior_day_offset?: number | null
+  /** Set when Day 1 of an opening was asked for: each season is read at the end of the day after its own. */
+  opening?: Opening | null
+  /** A past read: the day whose end this season is counted at. */
+  as_of_date?: string | null
+  /** Same-point reads: the day last year is counted at. */
+  prior_as_of_date?: string | null
   /** Keys: camp, quest, teen. */
   section_totals: Record<string, SessionForecast>
   outside_rows?: Record<string, ForecastOutsideRow[]>
   /** At Camp by program length; null with a session or a length picked, and with no camp sessions in scope. */
   lengths?: { rows: ForecastLengthRow[]; total: ForecastLengthRow } | null
+  /** Keys: camp, quest. null with a session or a length picked. */
+  new_and_boys?: Record<string, ForecastNewAndBoys> | null
   picked_length?: ForecastPickedLength | null
 }
 
-/** A selectable week in the forecast dropdown. */
+/** A selectable week in the forecast dropdown, or Day 1 of an opening. */
 export interface WeekOption {
   week_number: number
   day_offset: number
   label: string
   is_today: boolean
+  opening?: Opening | null
 }

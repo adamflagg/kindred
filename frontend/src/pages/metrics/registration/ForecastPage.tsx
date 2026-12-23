@@ -1,7 +1,8 @@
 /**
  * Analytics › Registration › Forecast: enrollment against the budget goals and the two seasons before, by session as
- * Today compares them, and At Camp by program length below (owner, 2026-12-22). A picked week reads both tables on that
- * day. With a length picked the page compares that length alone, as Today does, so the second table goes.
+ * Today compares them, At Camp by program length below, and new campers and boys last (owner, 2026-12-22). A picked week
+ * reads every table on that day; Day 1 of an opening reads each season at the end of the day after its own. With a
+ * length picked the page compares that length alone, as Today does, so the other two tables go.
  */
 import { Fragment, useState, useMemo, useEffect } from 'react'
 import { formatCount, formatPercent } from '../../../utils/numberFormat'
@@ -9,6 +10,7 @@ import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useForecast } from '../../../hooks/useForecast'
 import { useWeekOptions } from '../../../hooks/useWeekOptions'
+import type { ForecastPoint } from '../../../types/forecast'
 import { SnapshotDateSelector } from '../../../components/metrics/SnapshotDateSelector'
 import {
   buildSessionDateLookup,
@@ -18,6 +20,7 @@ import {
 import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
 import { buildForecastSections } from '../../../utils/forecastUtils'
 import { resolveWeekOffset } from '../../../utils/resolveWeekOffset'
+import { formatLongDate } from '../../../kit/dates'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import {
   PRIORITY_DAY_NOTES,
@@ -41,6 +44,7 @@ import {
 } from './forecastRows'
 import { ForecastFrame, ForecastHeading, ForecastNotes, type ForecastRead } from './forecastParts'
 import { ForecastLengthTable } from './ForecastLengthTable'
+import { ForecastNewAndBoysTable } from './ForecastNewAndBoysTable'
 import { ForecastSessionNotes, GoalCountNote } from './ForecastSessionNotes'
 import { ForecastSessionTable, SessionRow } from './ForecastSessionTable'
 
@@ -53,9 +57,12 @@ export default function ForecastPage() {
     sessionTypesParam,
     sessions: metricsSessions,
   } = useMetricsSession()
-  const [dayOffset, setDayOffset] = useState<number | null>(null)
+  const [picked, setPicked] = useState<ForecastPoint>(null)
   const sort = useTableSort<ForecastField>('name')
-  const { data: weekOptions = [] } = useWeekOptions(currentYear)
+  const { data: weekOptions = [], isPending: optionsPending } = useWeekOptions(currentYear)
+  // An opening picked in another season is asked for only once this one is known to have it
+  const offered = typeof picked !== 'string' || weekOptions.some((o) => o.opening === picked)
+  const point = offered ? picked : null
 
   // Always know "today's week" from the latest (current) season — React Query
   // deduplicates when currentYear === latestYear, so no extra fetch in that case
@@ -71,11 +78,11 @@ export default function ForecastPage() {
     const isPastSeason = !weekOptions.some((o) => o.is_today)
     if (isPastSeason && todayWeek === null) return
 
-    const resolved = resolveWeekOffset(dayOffset, weekOptions, todayWeek)
+    const resolved = resolveWeekOffset(picked, weekOptions, todayWeek)
     if (resolved !== undefined) {
-      setDayOffset(resolved)
+      setPicked(resolved)
     }
-  }, [weekOptions, todayWeek]) // eslint-disable-line react-hooks/exhaustive-deps -- dayOffset excluded to avoid feedback loop
+  }, [weekOptions, todayWeek]) // eslint-disable-line react-hooks/exhaustive-deps -- picked excluded to avoid feedback loop
 
   // A length is camp sessions only, as on Today: a teen program's length changes apart from camp's. A link can name a
   // session or a teen program beside a length; the filter's label reads that one, so the page does too
@@ -84,8 +91,9 @@ export default function ForecastPage() {
   const { data, isLoading, error, refetch, isPlaceholderData } = useForecast(currentYear, {
     sessionCmId: selectedSessionCmId,
     sessionTypes: byLength ? AT_CAMP_TYPES.join(',') : sessionTypesParam,
-    dayOffset,
+    point,
     duration: length,
+    hold: !offered && optionsPending,
   })
 
   // Build lookups for camp-then-quest sorting from the session context
@@ -194,17 +202,23 @@ export default function ForecastPage() {
               />
               <div data-app-chrome>
                 <SnapshotDateSelector
-                  dayOffset={dayOffset}
-                  onOffsetChange={setDayOffset}
+                  point={point}
+                  onPointChange={setPicked}
                   weekOptions={weekOptions}
                 />
               </div>
             </div>
           </div>
           <p className="text-muted-foreground text-sm">
-            {dayOffset != null
-              ? `Enrollment at Week ${data.week_number ?? Math.floor(dayOffset / 7)} (${dayOffset} days after priority reg)`
-              : `Budget goals and revenue projections for ${currentYear}`}
+            {data.opening && data.as_of_date
+              ? `Enrollment through ${formatLongDate(data.as_of_date)}, the day after ${data.opening} registration opened.${
+                  data.prior_as_of_date
+                    ? ` Prior Yr is through ${formatLongDate(data.prior_as_of_date)}.`
+                    : ''
+                }`
+              : typeof point === 'number'
+                ? `Enrollment at Week ${data.week_number ?? Math.floor(point / 7)} (${point} days after priority reg)`
+                : `Budget goals and revenue projections for ${currentYear}`}
           </p>
         </div>
 
@@ -265,6 +279,9 @@ export default function ForecastPage() {
                 },
               ]}
             />
+          )}
+          {data.new_and_boys && (
+            <ForecastNewAndBoysTable sections={sections} counts={data.new_and_boys} read={read} />
           )}
         </div>
 
