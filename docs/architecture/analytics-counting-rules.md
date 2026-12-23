@@ -34,7 +34,7 @@ cancellations, or that compares one season with another.
 - Someone who had applied but was not yet approved on the day shown is not enrolled on that day, in either season.
 - **Units.** Forecast, Today's Session fill and Pace, and Velocity's Enrolled view count camper-sessions: a camper in two sessions counts
   twice. Today's headline, Overview, Geographic, Retention and Trends > Overview count each camper once. So pages agree session by
-  session, and their totals can differ. Pace's last point is Session fill's total.
+  session, and their totals can differ. Pace's last point is Session fill's total, and so is Forecast's By session total.
 - A camper let in from the waitlist counts from the day they got the spot, not the day they applied.
 - "This year" is the live enrolled count. Last year is who was enrolled on the matching day.
 - A day is a day in California. CampMinder's times are UTC, so a cancellation at 9pm on the 5th is stored on the 6th and counts on the 5th.
@@ -58,13 +58,13 @@ cancellations, or that compares one season with another.
 | Picked | Compares with | How |
 |---|---|---|
 | **A length** (2-week) | Every camp session of that length last year, as one total | At Camp sessions only: Quests and Teens have no length. Never session by session: a session can change length. Today's and Forecast's session rows are the exception, below |
-| **A group** (At Camp, Quests, Teens, All Summer) | That group's own sessions last year | As one total |
+| **A group** (At Camp, Quests, Teens, All Summer) | That group's own sessions last year | As one total: a session new this year counts, and so does one not offered any more, on Today's Session fill as on Forecast |
 | **One session**, and each session row | The session its lineage names, plus last year's embedded sessions that ran inside its dates and that nothing this year continues ("added in") | `api/services/season_pairing.py`: `pair_season` for rows, `pick_in_season` for a pick. Don't write a second rule |
 
 - Session rows add up places: a camper in Session 2 and in 2a, added to it, is in both. A total that counts campers counts
   them once. So does the row of a program that ran in parts in either season, the sessions added to it included.
 - Name what was added in on the page, not only on hover.
-- An added-in session is never also listed as "not offered". With a length picked, Forecast lists only the ones of that length.
+- An added-in session is never also listed as "not offered". With a length picked, Today and Forecast list only the ones of that length.
 - **On Today and Forecast a length pick is a plain filter** (owner, 2026-12-23). By session keeps each session of that length with
   its own match, as with nothing picked. By program length shows that length's row, against every session of it last year. The two
   differ on purpose, and each table says what it compares. Today's headline and Pace compare the whole length.

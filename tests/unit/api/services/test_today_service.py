@@ -1400,13 +1400,12 @@ class TestSplitSession:
         assert south.split_with == ["Session 3 North"]
 
     @pytest.mark.asyncio
-    async def test_every_session_with_a_link_is_in_the_compared_totals(self) -> None:
-        """This year's compared campers are every row's but Session 5's, which has no link."""
+    async def test_the_total_counts_every_session_with_a_link_or_without(self) -> None:
+        """Session 5 is new and has no link: its camper is in this year's side all the same."""
         result = await _fill()
-        matched = [r for r in result.rows if r.prior is not None]
-        assert sum(_compared(r) for r in matched) == 1 + 4
-        assert sum(r.prior for r in matched) == 2 + 3
         assert {r.session_name for r in result.rows if r.prior is None and r.split_with is None} == {"Session 5"}
+        assert sum(r.enrolled for r in result.rows) == 1 + 2 + 3 + 1
+        assert (result.total.prior, result.total.compared_enrolled) == (2 + 3, 1 + 2 + 3 + 1)
 
     @pytest.mark.asyncio
     async def test_a_part_of_a_split_has_no_comparison_by_cabin_group(self) -> None:
@@ -2108,12 +2107,16 @@ class TestByProgramLength:
         held = tuple(h for h in LENGTH_HELD_2027 if h[1] != 9300003)
         result = await _fill_length(None, current=current, held_current=_each(held))
         assert _lengths(result)[-1] == ("3-week", [], 10, [("Session 2", 4), ("Session 3", 6)])
-        # Session fill's total leaves Session 3 out, and the 3a that ran inside it is its own session there
-        assert [(p.name, p.prior) for p in result.lengths.not_offered] == [("Session 3", 6), ("Session 3a", 1)]
+        # Session fill's total counts Session 3, and the 3a that ran inside it, on one grey row
+        (gone,) = result.total.outside_rows["camp"]
+        assert [(p.name, p.prior) for p in gone.prior_parts] == [("Session 3", 6), ("Session 3a", 1)]
+        assert (gone.kind, gone.prior_year_count) == ("not_offered", 7)
 
     @pytest.mark.asyncio
-    async def test_every_session_that_ran_and_is_matched_or_added_is_offered(self) -> None:
-        assert (await _fill_length(None)).lengths.not_offered == []
+    async def test_every_session_that_ran_and_is_matched_or_added_needs_no_grey_row(self) -> None:
+        result = await _fill_length(None)
+        assert result.total.outside_rows == {}
+        assert result.total.prior == sum(r.prior for r in result.rows) == sum(r.prior or 0 for r in result.lengths.rows)
 
     @pytest.mark.asyncio
     async def test_it_counts_camp_sessions_only(self) -> None:
@@ -2141,7 +2144,8 @@ class TestByProgramLength:
             ("2-week", [9200032, 9200005], None, []),
             ("3-week", [9200002], 5, [("Session 2", 2), ("Session 3", 3)]),
         ]
-        assert result.lengths.not_offered == []
+        (twice,) = result.total.outside_rows["camp"]
+        assert (twice.kind, twice.enrolled, twice.prior_year_count) == ("repeats", 1, None)
 
     @pytest.mark.asyncio
     async def test_with_no_registration_dates_the_lengths_have_no_comparison(self) -> None:
@@ -2152,7 +2156,7 @@ class TestByProgramLength:
             ("2.5-week", [9300004], None, []),
             ("3-week", [9300003], None, []),
         ]
-        assert result.lengths.not_offered == []
+        assert result.total is None
 
     @pytest.mark.asyncio
     async def test_a_session_campminder_no_longer_returns_did_not_run(self) -> None:
@@ -2160,7 +2164,7 @@ class TestByProgramLength:
         gone.retired_at = "2026-01-05 00:00:00.000Z"
         result = await _fill_length(None, prior={**LENGTH_2026, 9300009: gone})
         assert _lengths(result)[2] == ("2.5-week", [9300004], None, [])
-        assert result.lengths.not_offered == []
+        assert result.total.outside_rows == {}
 
     @pytest.mark.asyncio
     async def test_a_session_this_year_campminder_no_longer_returns_did_not_run(self) -> None:

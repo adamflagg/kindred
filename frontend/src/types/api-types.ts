@@ -265,6 +265,7 @@ import type {
   TodayPriorPart,
   TodayLengthComparison,
   TodayLengths,
+  TodayTotal,
   TodaySessionRow,
   TodaySessionsResponse,
   OverviewPair,
@@ -703,5 +704,6 @@ export type ApiTodaySessionPart = TodaySessionPart
 export type ApiTodayPriorPart = TodayPriorPart
 export type ApiTodayLengthComparison = TodayLengthComparison
 export type ApiTodayLengths = TodayLengths
+export type ApiTodayTotal = TodayTotal
 export type ApiRecentSignups = RecentSignupsResponse
 export type ApiRecentSignupLine = RecentSignupLine

@@ -1,7 +1,7 @@
 /**
- * Analytics › Today › Session fill (#3207 PR 8). This year's sessions in session order (ruling 1, B), never a
- * session last year ran that this year does not (#14). Each compares with its own match last year, and the
- * total adds only matched sessions (#15). "Fill: Bunk plan | Budget goal" (board B), the budget goal by default
+ * Analytics › Today › Session fill (#3207 PR 8). This year's sessions in session order (ruling 1, B), each against its
+ * own match last year (#15). The total counts every session in both years, as Forecast's does, and a grey row says what
+ * no session's row counts (owner, 2026-12-23). "Fill: Bunk plan | Budget goal" (board B), the budget goal by default
  * (owner, 2026-12-23) unless the season has none entered; a choice is kept in the URL (`?fill=`).
  *
  * A split (several sessions this year continue one of last year's) keeps a row per part, for its beds, but
@@ -29,6 +29,8 @@ import { countedWith } from '../../../utils/countedWith'
 import { noProgramIn } from '../../../utils/noProgramIn'
 import { formatCount } from '../../../utils/numberFormat'
 import type { ApiTodaySessions } from '../../../types/api-types'
+import { sessionName } from '../../../utils/sessionName'
+import { outsideLabel } from '../registration/forecastRows'
 import { BasisCells, SameDay, SPLIT_LINE } from './fillCells'
 import {
   basisWords,
@@ -133,8 +135,9 @@ export function SessionFillTable({
 }: Omit<Props, 'onBasis'>) {
   const oneSession = cabinsOf(data, picked)
   const rows = scopeRows(data.rows, oneSession !== null)
-  const total = fillTotal(rows)
-  const withTotal = !data.duration || rows.length > 1
+  const total = fillTotal(rows, data.total)
+  const groups = fillGroups(rows, data.total?.outside_rows)
+  const withTotal = !data.duration || groups.some((g) => g.rows.length + g.outside.length > 1)
   const plan = basis === 'plan'
   const showBeds = plan && rows.some((r) => r.beds != null)
   const sessionGoal = oneSession !== null ? (data.rows[0]?.goal ?? null) : null
@@ -214,7 +217,6 @@ export function SessionFillTable({
     )
   }
 
-  const groups = fillGroups(rows)
   const totalBasis = showBeds ? total.beds : showGoal ? (sessionGoal ?? total.goal) : null
   const totalEnrolled = showBeds
     ? total.bedsEnrolled
@@ -277,6 +279,25 @@ export function SessionFillTable({
                 ]
               : []),
             ...g.rows.map(row),
+            ...(withTotal ? g.outside : []).map((r) => (
+              <tr key={`${r.kind}-${g.label ?? ''}`}>
+                <td colSpan={colCount - 1} className={LOOK.tdMuted}>
+                  {[
+                    outsideLabel(r.kind, data.year),
+                    ...(r.prior_parts ?? []).map((p) => sessionName(p.name, undefined, 'short')),
+                  ].join(' · ')}
+                </td>
+                <td className={TD_NUMBER}>
+                  <SameDay
+                    now={r.enrolled ?? 0}
+                    prior={r.prior_year_count ?? 0}
+                    parts={r.prior_parts ?? null}
+                    data={data}
+                    kind="neutral"
+                  />
+                </td>
+              </tr>
+            )),
           ])}
           {withTotal && (
             <tr className={ROW_TOTAL}>
@@ -303,11 +324,13 @@ export function SessionFillTable({
               <td className={TD_NUMBER}>{formatCount(total.waitlisted)}</td>
               <td className={TD_NUMBER}>
                 {sameCell(
-                  total.matchedEnrolled,
+                  total.compared,
                   total.prior,
                   false,
                   total.priorParts,
-                  total.comparedNote == null ? null : `${formatCount(total.comparedNote)} compared`
+                  total.prior === null || total.compared === total.enrolled
+                    ? null
+                    : `${formatCount(total.compared)} compared`
                 )}
               </td>
             </tr>

@@ -17,6 +17,38 @@ class TodayPriorPart(BaseModel):
     )
 
 
+class ForecastOutsideRow(BaseModel):
+    """What a section's comparison counts beyond its session rows, so the rows shown add up to its totals."""
+
+    kind: Literal["not_offered", "repeats"] = Field(
+        description=(
+            "not_offered: sessions that year that nothing this year continues; repeats: the places of campers who held "
+            "two sessions a split or a merge links, whom the session's row counts once"
+        )
+    )
+    enrolled: int | None = Field(
+        None,
+        description=(
+            "repeats: this year's second places in a split. Its rows' own enrolled count them already; only their "
+            "comparison leaves them out"
+        ),
+    )
+    prior_year_count: int | None = None
+    two_year_prior_count: int | None = None
+    prior_parts: list[TodayPriorPart] | None = Field(None, description="not_offered: the sessions by name")
+    two_year_parts: list[TodayPriorPart] | None = None
+
+
+class TodayTotal(BaseModel):
+    """Session fill's total, by Forecast's rule: every session this year against every session last year."""
+
+    prior: int | None = Field(description="Last year's side at the same registration day; None when it ran none")
+    compared_enrolled: int = Field(
+        description="This year's side: the rows' enrolled, unless a picked length holds only part of a split"
+    )
+    outside_rows: dict[str, list[ForecastOutsideRow]] = Field(description="Forecast's grey rows, by section")
+
+
 class TodayLengthComparison(BaseModel):
     """What the headline and Pace compare when a session length is picked: every session that long in each season."""
 
@@ -62,12 +94,6 @@ class TodayLengths(BaseModel):
     """Session fill's camp sessions again, by program length: a session counts under its own length in its own season."""
 
     rows: list[TodayLengthRow] = Field(description="Shortest first; every length either season ran")
-    not_offered: list[TodayPriorPart] = Field(
-        description=(
-            "Last year's camp sessions, with campers in them, that no Session fill row compares with. `rows` count "
-            "them and Session fill's total does not"
-        )
-    )
 
 
 class TodaySessionPart(BaseModel):
@@ -151,6 +177,7 @@ class TodaySessionsResponse(BaseModel):
     year: int
     prior_year: int
     rows: list[TodaySessionRow] = Field(description="This year's sessions in session order (ruling #14)")
+    total: TodayTotal | None = Field(None, description="None with a session picked, or no same registration day")
     limited_threshold: int = Field(description="The Availability page's 'limited' threshold, in percent")
     season_has_goals: bool = Field(
         description=(

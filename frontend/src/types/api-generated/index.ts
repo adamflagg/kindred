@@ -1816,6 +1816,7 @@ export type {
   TodaySessionRow,
   TodaySessionsResponse,
   TodayStagesOut,
+  TodayTotal,
   TodayWeekResponse,
   TodoOut,
   TogglePipelineRunPinApiDebugPipelineRunsRunIdPinPostData,

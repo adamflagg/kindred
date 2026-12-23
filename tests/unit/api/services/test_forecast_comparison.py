@@ -20,6 +20,7 @@ import pytest
 from api.schemas.forecast import ForecastResponse, SessionForecast
 from api.services.forecast_service import ForecastService
 from api.services.today_service import TodayService
+from api.services.velocity_service import VelocityService
 from api.utils.session_metrics import session_length
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import create_mock_attendee, create_mock_session, wire_session_lineages
@@ -122,6 +123,7 @@ class World:
         repo.fetch_attendees_with_dates = AsyncMock(side_effect=with_dates)
         repo.fetch_registration_dates = AsyncMock(side_effect=reg_dates)
         repo.fetch_first_charges = AsyncMock(return_value={})
+        repo.fetch_application_times = AsyncMock(return_value={})
         repo.fetch_summer_enrollment_history = AsyncMock(return_value=[])
         repo.fetch_budget_config = AsyncMock(return_value=self.goals)
         repo.fetch_session_prices = AsyncMock(return_value=self.prices)
@@ -136,8 +138,15 @@ class World:
             **{"year": 2027, "session_types": types or CAMP, "today": TODAY, **kwargs}
         )
 
-    async def today(self, **kwargs: Any) -> Any:
-        return await TodayService(self.repo()).session_fill(2027, CAMP, today=TODAY, **kwargs)
+    async def today(self, types: list[str] | None = None, **kwargs: Any) -> Any:
+        return await TodayService(self.repo()).session_fill(2027, types or CAMP, today=TODAY, **kwargs)
+
+    async def pace(self, duration: str | None = None) -> tuple[int, int | None]:
+        """Today's Pace: its last point, and last year on the same day."""
+        page = await VelocityService(self.repo()).get_velocity(
+            2027, compare_years=[2026], session_types=CAMP, today=TODAY, duration=duration
+        )
+        return page.daily[-1].enrolled, page.prior_years[0].at_current_point
 
 
 def row(result: ForecastResponse, name: str) -> SessionForecast:
@@ -1031,3 +1040,130 @@ class TestLengthPicked:
         assert result.section_totals["camp"].prior_year_count is None
         assert result.lengths is not None
         assert result.lengths.rows[0].prior_year_count == 9
+
+
+# ---------------------------------------------------------------------------
+# Session fill's total is Forecast's
+# ---------------------------------------------------------------------------
+
+SUMMER = [*CAMP, "quest", "scit", "tli"]
+
+
+def with_quests_and_teens(world: World) -> World:
+    """Quest 1 ran both years, Quest 2 is new, Quest 3 and TLI are not offered in 2027."""
+    current = season(
+        2027,
+        (9100501, "Quest 1", "quest", "06-20", "07-03", None),
+        (9100502, "Quest 2", "quest", "07-05", "07-18", None),
+        (9100601, "CIT", "scit", "06-20", "07-16", None),
+    )
+    prior = season(
+        2026,
+        (9100501, "Quest 1", "quest", "06-21", "07-04", None),
+        (9100503, "Quest 3", "quest", "07-12", "07-25", None),
+        (9100601, "CIT", "scit", "06-21", "07-17", None),
+        (9100602, "TLI", "tli", "06-21", "07-17", None),
+    )
+    held = {
+        2027: {**world.held[2027], 9100501: (1, 2), 9100502: (3, 4, 5), 9100601: (6,)},
+        2026: {**world.held[2026], 9100501: (1,), 9100503: (3, 4), 9100601: (6, 7), 9100602: (8,)},
+        2025: world.held.get(2025, {}),
+    }
+    return replace(world, current={**world.current, **current}, prior={**world.prior, **prior}, held=held)
+
+
+def beyond(outside: Mapping[str, Iterable[Any]]) -> dict[str, list[Any]]:
+    """Each section's grey rows, as last year has them."""
+    return {
+        section: [
+            (r.kind, r.enrolled, r.prior_year_count, [(p.name, p.prior) for p in r.prior_parts or []]) for r in rows
+        ]
+        for section, rows in outside.items()
+    }
+
+
+@pytest.mark.asyncio
+class TestTodaysTotalIsForecasts:
+    """Every session this year against every session last year (owner, 2026-12-23), by one rule on both pages.
+
+    Left out of the fixture on purpose: a camper who gave up a second place in the SAME session. On a past day Pace
+    then reads one low (``_further_places`` in ``velocity_service.py``), a known gap that is not this rule's.
+    """
+
+    @staticmethod
+    def _adds_up(today: Any) -> None:
+        """The rows and the grey ones make the total's change; a session with no match is all gain."""
+        grey = [r for rows in today.total.outside_rows.values() for r in rows]
+        assert sum(r.prior or 0 for r in today.rows) + sum(r.prior_year_count or 0 for r in grey) == today.total.prior
+        rows = sum(
+            (r.enrolled if r.compared_enrolled is None else r.compared_enrolled) - (r.prior or 0)
+            for r in today.rows
+            if r.prior is not None or not r.split_with
+        )
+        change = today.total.compared_enrolled - today.total.prior
+        assert rows + sum((r.enrolled or 0) - (r.prior_year_count or 0) for r in grey) == change
+
+    @pytest.mark.parametrize("length", [None, *LENGTHS])
+    async def test_camp_for_every_length_and_for_none(self, length: str | None) -> None:
+        world = every_case(goals=ALL_GOALS)
+        today, forecast = await world.today(duration=length), await world.forecast(duration=length)
+        total = forecast.section_totals["camp"]
+        assert (sum(r.enrolled for r in today.rows), today.total.prior) == (total.enrolled, total.prior_year_count)
+        assert beyond(today.total.outside_rows) == beyond(forecast.outside_rows)
+        if today.total.prior is not None:
+            forecast_compares = total.enrolled if total.compared_enrolled is None else total.compared_enrolled
+            assert today.total.compared_enrolled == forecast_compares
+            self._adds_up(today)
+
+    async def test_with_nothing_picked_pace_and_the_lengths_end_on_it_too(self) -> None:
+        world = every_case()
+        today = await world.today()
+        now = sum(r.enrolled for r in today.rows)
+        assert await world.pace() == (now, today.total.prior)
+        enrolled = {r.session_cm_id: r.enrolled for r in today.rows}
+        assert sum(enrolled[sid] for r in today.lengths.rows for sid in r.session_cm_ids) == now
+        assert sum(r.prior or 0 for r in today.lengths.rows) == today.total.prior
+        # Session 7 is new and counts; Session 6 is not offered and does too, on a grey row
+        assert beyond(today.total.outside_rows) == {
+            "camp": [("not_offered", None, 2, [("Session 6", 2)]), ("repeats", 2, 2, [])]
+        }
+
+    @pytest.mark.parametrize("length", LENGTHS)
+    async def test_with_a_length_picked_pace_reads_the_lengths_own_row(self, length: str) -> None:
+        """The whole length on both; Session fill's total is its sessions' own matches, so the two can differ."""
+        world = every_case()
+        today = await world.today(duration=length)
+        row = today.lengths.rows[0] if today.lengths else None
+        assert await world.pace(length) == (sum(r.enrolled for r in today.rows), row.prior if row else None)
+
+    async def test_all_summer_is_forecasts_grand_total(self) -> None:
+        world = with_quests_and_teens(every_case())
+        today, forecast = await world.today(SUMMER), await world.forecast(SUMMER)
+        assert today.total.prior == forecast.grand_total.prior_year_count
+        assert sum(r.enrolled for r in today.rows) == forecast.grand_total.enrolled
+        assert beyond(today.total.outside_rows) == beyond(forecast.outside_rows)
+        assert beyond(today.total.outside_rows)["quest"] == [("not_offered", None, 2, [("Quest 3", 2)])]
+        assert beyond(today.total.outside_rows)["teen"] == [("not_offered", None, 1, [("TLI", 1)])]
+        self._adds_up(today)
+
+    @pytest.mark.parametrize("link", LINKS)
+    async def test_every_kind_of_link(self, link: str) -> None:
+        today, forecast = await LINKS[link].today(), await LINKS[link].forecast()
+        assert today.total.prior == forecast.section_totals["camp"].prior_year_count
+        assert beyond(today.total.outside_rows) == beyond(forecast.outside_rows)
+        self._adds_up(today)
+
+    async def test_one_session_picked_has_its_rows_alone(self) -> None:
+        """Nothing changes there: the page adds up the session's own cabin groups, or its parts."""
+        for sid in (9100002, 9100081, 9100053):
+            assert (await every_case().today(session_cm_id=sid)).total is None
+
+    async def test_no_same_day_has_no_total_to_compare(self) -> None:
+        world = every_case()
+        with patch.dict(REG_DATES, {2026: {}}):
+            assert (await world.today()).total is None
+
+    async def test_a_season_that_ran_nothing_in_scope_compares_nothing(self) -> None:
+        world = replace(LINKS["plain link"], prior={}, held={2027: {9100002: (1, 2)}})
+        total = (await world.today()).total
+        assert (total.prior, total.outside_rows) == (None, {})

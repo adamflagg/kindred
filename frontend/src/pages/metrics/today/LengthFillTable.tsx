@@ -1,9 +1,9 @@
 /**
  * Analytics › Today › By program length (owner, 2026-12-22): Session fill's camp sessions again, grouped by how long
  * they run. A session counts under its own length in its own season, so a length compares with every session of it
- * last year, whatever each session's own match is. The total is Session fill's, and one muted line makes the changes
- * add up to it. A picked length is its row alone, with no total. Not shown with a session picked; Quests and teen
- * programs have no length.
+ * last year, whatever each session's own match is. They add up to Session fill's total; when a length only one season
+ * ran shows no change of its own, one muted line says how. A picked length is its row alone, with no total. Not shown
+ * with a session picked; Quests and teen programs have no length.
  */
 import { REPORT_NOTE } from '../../../kit/reportStyles'
 import { ReportTable } from '../../../kit/ReportTable'
@@ -123,17 +123,7 @@ export function LengthFillTable({
         ? {
             kind: 'text',
             value: '',
-            display: (
-              <SameDay
-                now={total.matchedEnrolled}
-                prior={total.prior}
-                parts={null}
-                data={data}
-                line={
-                  total.comparedNote === null ? null : `${formatCount(total.comparedNote)} compared`
-                }
-              />
-            ),
+            display: <SameDay now={total.compared} prior={total.prior} parts={null} data={data} />,
           }
         : BLANK,
     ],
@@ -187,9 +177,9 @@ export function LengthFillTable({
         csvFilename=""
         link=""
         footnote={
-          compared && note.length > 0 ? (
+          compared && note ? (
             <p data-testid="length-sum">
-              <span className="text-foreground font-medium">At Camp</span>: {note.join(' ')}
+              <span className="text-foreground font-medium">At Camp</span>: {note}
             </p>
           ) : undefined
         }

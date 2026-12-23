@@ -21591,12 +21591,6 @@ export type TodayLengths = {
    * Shortest first; every length either season ran
    */
   rows: Array<TodayLengthRow>
-  /**
-   * Not Offered
-   *
-   * Last year's camp sessions, with campers in them, that no Session fill row compares with. `rows` count them and Session fill's total does not
-   */
-  not_offered: Array<TodayPriorPart>
 }
 
 /**
@@ -22002,6 +21996,10 @@ export type TodaySessionsResponse = {
    */
   rows: Array<TodaySessionRow>
   /**
+   * None with a session picked, or no same registration day
+   */
+  total?: TodayTotal | null
+  /**
    * Limited Threshold
    *
    * The Availability page's 'limited' threshold, in percent
@@ -22118,6 +22116,34 @@ export type TodayStagesOut = {
    * Closed
    */
   closed?: number
+}
+
+/**
+ * TodayTotal
+ *
+ * Session fill's total, by Forecast's rule: every session this year against every session last year.
+ */
+export type TodayTotal = {
+  /**
+   * Prior
+   *
+   * Last year's side at the same registration day; None when it ran none
+   */
+  prior: number | null
+  /**
+   * Compared Enrolled
+   *
+   * This year's side: the rows' enrolled, unless a picked length holds only part of a split
+   */
+  compared_enrolled: number
+  /**
+   * Outside Rows
+   *
+   * Forecast's grey rows, by section
+   */
+  outside_rows: {
+    [key: string]: Array<ForecastOutsideRow>
+  }
 }
 
 /**
