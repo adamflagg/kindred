@@ -17509,7 +17509,7 @@ export type RetentionTrendsResponse = {
   /**
    * Enrollment By Year
    *
-   * Enrollment counts per year for 3-year comparison
+   * Enrollment counts per year for 3-year comparison. With a session picked, every other year adds the embedded sessions /historical names in added_in, which the retention in `years` never counts
    */
   enrollment_by_year?: Array<YearEnrollment>
 }
@@ -23698,6 +23698,12 @@ export type YearMetrics = {
    * Whether this year's cancellations were measured. total_cancelled counts campers whose final status is cancelled (decision 10), which every season has, so this is false only when the fetch failed -- consumers render 'no data', never a fabricated 0/0.0%.
    */
   has_cancellation_data?: boolean
+  /**
+   * Added In
+   *
+   * With a session picked: the embedded sessions of this year added to its match, each with its own campers, as Overview's compare year names them. Empty in the season it was picked in
+   */
+  added_in?: Array<TodayPriorPart>
 }
 
 /**
@@ -26166,7 +26172,7 @@ export type GetHistoricalTrendsApiMetricsHistoricalGetData = {
     /**
      * Session Cm Id
      *
-     * Filter to specific session by CampMinder ID, picked from the newest year's list. Matched in each year by its session lineage.
+     * Filter to specific session by CampMinder ID, picked from the newest year's list. Matched in each other year by its session lineage, plus the embedded sessions added to it (added_in names them).
      */
     session_cm_id?: number | null
     /**
@@ -26224,7 +26230,7 @@ export type GetRetentionTrendsApiMetricsRetentionTrendsGetData = {
     /**
      * Session Cm Id
      *
-     * Filter to specific session by CampMinder ID
+     * Filter to specific session by CampMinder ID, picked from the newest year's list. Each transition follows the matched session's own campers; enrollment_by_year also counts the embedded sessions added to it.
      */
     session_cm_id?: number | null
     /**

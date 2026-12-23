@@ -11,9 +11,16 @@ from typing import Any
 
 import pytest
 
-from api.schemas.metrics import CancellationMetricsResponse, RegistrationMetricsResponse
+from api.schemas.metrics import (
+    CancellationMetricsResponse,
+    RegistrationMetricsResponse,
+    RetentionTrendsResponse,
+    YearMetrics,
+)
 from api.services.cancellation_service import CancellationService
+from api.services.historical_service import HistoricalService
 from api.services.registration_service import RegistrationService
+from api.services.retention_trends_service import RetentionTrendsService
 from api.services.today_service import TodayService
 from api.services.velocity_service import VelocityService
 from tests.unit.api.test_velocity_added_in import (
@@ -30,6 +37,7 @@ from tests.unit.api.test_velocity_added_in import (
     STARTER,
     THIRD,
     THIS_YEAR,
+    _campers,
 )
 from tests.unit.api.test_velocity_enrolled import CAMP, STARTS, _app, _repo
 
@@ -37,13 +45,16 @@ DAY = STARTS[2027] + timedelta(days=20)
 CANCELLED = 32
 
 
-def _served(last_year: list[Any], this_year: list[Any] | None = None) -> Any:
+def _served(last_year: list[Any], this_year: list[Any] | None = None, *, before: list[Any] | None = None) -> Any:
+    """``before`` is the season before last (2025), which has nobody unless a test gives it campers."""
     records = {2027: THIS_YEAR if this_year is None else this_year, 2026: last_year}
+    if before is not None:
+        records[2025] = before
     for year, apps in records.items():
         for app in apps:  # these pages filter on the expanded session's type
             app.expand["session"] = SEASONS[year][app.expand["session"].cm_id]
     repo = _repo(records, seasons=SEASONS, lineages=LINEAGES)
-    repo.fetch_persons.side_effect = lambda year: {a.person_id: a.expand["person"] for a in records[year]}
+    repo.fetch_persons.side_effect = lambda year: {a.person_id: a.expand["person"] for a in records.get(year, [])}
     repo.fetch_status_history.return_value = []
     return repo
 
@@ -153,6 +164,70 @@ class TestCancellations:
         whole = await self._cancellations(None)
         assert (whole.total_cancelled, whole.added_in) == (7, [])
         assert {r.session_cm_id for r in whole.by_session} == {SECOND, INSIDE, STARTER, THIRD}
+
+
+@pytest.mark.asyncio
+class TestTrendsOverview:
+    """Every earlier season's row, and the charts beside it, count what Registration > Overview counts for the pick."""
+
+    async def _rows(self, pick: int | None, records: list[Any] | None = None, **ask: Any) -> dict[int, YearMetrics]:
+        service = HistoricalService(_served(LAST_YEAR if records is None else records))
+        read = await service.calculate_historical_trends([2025, 2026, 2027], CAMP, pick, **ask)
+        return {row.year: row for row in read.years}
+
+    async def _charts(self, pick: int | None) -> RetentionTrendsResponse:
+        service = RetentionTrendsService(_served(LAST_YEAR))
+        return await service.calculate_retention_trends(2027, 1, CAMP, pick)
+
+    @pytest.mark.parametrize("pick", [FIRST, SECOND, CLOSING, JOINED])
+    async def test_a_row_and_its_charts_read_overviews_final(self, pick: int) -> None:
+        final = await _registration(pick, same_point_of=None)
+        row = (await self._rows(pick))[2026]
+        assert (row.total_enrolled, row.added_in) == (final.total_enrolled, final.added_in)
+        [last_year, _] = (await self._charts(pick)).enrollment_by_year
+        assert last_year.total == final.total_enrolled
+        assert sum(g.count for g in last_year.by_gender) == final.total_enrolled
+
+    async def test_a_season_two_years_back_adds_its_own_sessions(self) -> None:
+        before = [
+            *_campers((FIRST, 1), (SECOND, 3), (CABIN, 1), (INSIDE, 2), (INSIDE_CABIN, 1), (STARTER, 4), year=2025),
+            # One camper in Session 2 and in 2a
+            _app(900, 1, sid=SECOND, year=2025),
+            _app(900, 1, sid=INSIDE, year=2025),
+        ]
+        repo = _served(LAST_YEAR, before=before)
+        overview = await RegistrationService(repo).calculate_registration(
+            2025, CAMP, session_cm_id=SECOND, picked_in=2027
+        )
+        rows = (await HistoricalService(repo).calculate_historical_trends([2025, 2026, 2027], CAMP, SECOND)).years
+        charts = await RetentionTrendsService(repo).calculate_retention_trends(2027, 2, CAMP, SECOND)
+        assert (rows[0].year, rows[0].total_enrolled, charts.enrollment_by_year[0].total) == (2025, 12, 12)
+        assert [(p.name, p.prior) for p in rows[0].added_in] == [("Session 2a", 4), ("Starter Camp 2", 4)]
+        assert (rows[0].total_enrolled, rows[0].added_in) == (overview.total_enrolled, overview.added_in)
+        # The rate into 2026 still follows Session 2's own five
+        assert charts.years[0].base_count == 5
+
+    async def test_it_names_what_was_added_in(self) -> None:
+        added = (await self._rows(SECOND))[2026].added_in
+        assert [(p.name, p.prior, p.folded) for p in added] == [("Session 2a", 6, True), ("Starter Camp 2", 5, True)]
+
+    async def test_the_season_it_was_picked_in_is_itself(self) -> None:
+        row = (await self._rows(SECOND))[2027]
+        assert (row.total_enrolled, row.added_in) == (7, [])
+        assert (await self._charts(SECOND)).enrollment_by_year[-1].total == 7
+
+    async def test_who_left_a_session_added_in_is_cancelled_too(self) -> None:
+        assert (await self._rows(SECOND, list(TestCancellations.LEFT)))[2026].total_cancelled == 7
+
+    async def test_with_no_session_picked_nothing_is_added_in(self) -> None:
+        assert all(row.added_in == [] for row in (await self._rows(None)).values())
+        assert all(row.added_in == [] for row in (await self._rows(None, duration="3-week")).values())
+
+    async def test_the_retention_rate_still_follows_the_sessions_own_campers(self) -> None:
+        """Session 2's own five and its two who also held 2a or came late, never the campers added in."""
+        [change] = (await self._charts(SECOND)).years
+        own = {a.person_id for a in LAST_YEAR if a.expand["session"].cm_id in (SECOND, CABIN)}
+        assert change.base_count == len(own)
 
 
 @pytest.mark.asyncio

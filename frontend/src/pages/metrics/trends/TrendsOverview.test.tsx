@@ -19,7 +19,8 @@ const mockMetricsSession = {
   setIncludeTeenPipeline: vi.fn(),
   expandedRetention: false,
   filterOptions: { sessionTypes: 'main,embedded' },
-  selectedSessionCmId: null,
+  selectedSessionCmId: null as number | null,
+  sessions: [{ cm_id: 1000060, name: 'Session 2' }],
 }
 
 vi.mock('../../../hooks/useMetricsSession', () => ({
@@ -90,18 +91,8 @@ vi.mock('../../../hooks/useMetrics', () => ({
   useRegistrationMetrics: vi.fn(() => ({ data: undefined })),
 }))
 
-// A picked session's pairing through the session lineage map; `pairingError` set = the map failed
-const compareFilterState = vi.hoisted(() => ({
-  pairingError: null as Error | null,
-  retryPairing: vi.fn(),
-}))
-vi.mock('../../../hooks/useCompareYearFilter', () => ({
-  useCompareYearFilter: (_p: number, _c: number | null, options: unknown) => ({
-    options,
-    ready: compareFilterState.pairingError === null,
-    pairingError: compareFilterState.pairingError,
-    retryPairing: compareFilterState.retryPairing,
-  }),
+vi.mock('../../../hooks/useSessionLineages', () => ({
+  useSessionLineages: () => ({ data: undefined }),
 }))
 
 // Stub out recharts to avoid ResizeObserver issues in jsdom
@@ -388,31 +379,62 @@ describe('TrendsOverview — live season compares at the same registration day (
   })
 })
 
-describe('TrendsOverview — the same-day line counts every part of a picked session', () => {
+describe('TrendsOverview — with one session picked', () => {
   const original = { ...mockMetricsSession.filterOptions }
-  const originalPick = mockMetricsSession.selectedSessionCmId as number | null
   afterEach(() => {
     mockMetricsSession.filterOptions = original
-    mockMetricsSession.selectedSessionCmId = originalPick as null
+    mockMetricsSession.selectedSessionCmId = null
+    vi.mocked(useHistoricalTrends).mockReturnValue({
+      data: { years: [mockHistoricalYear] },
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useHistoricalTrends>)
   })
+  const pick = () => {
+    mockMetricsSession.filterOptions = { sessionTypes: 'main', sessionCmId: 1000060 } as never
+    mockMetricsSession.selectedSessionCmId = 1000060
+  }
+  const show = (...added: Array<Array<{ name: string; prior: number }>>) => {
+    vi.mocked(useHistoricalTrends).mockReturnValue({
+      data: {
+        years: added.map((added_in, i) => ({ ...mockHistoricalYear, year: 2024 + i, added_in })),
+      },
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useHistoricalTrends>)
+    renderWithClient()
+  }
   const sameDayCall = () =>
     vi
       .mocked(useRegistrationMetrics)
       .mock.calls.map((c) => c[1])
       .find((o) => o?.samePointOf !== undefined)
 
-  it("asks for every part when a session is picked, so a merge reads both of last year's halves", () => {
-    mockMetricsSession.filterOptions = { sessionTypes: 'main', sessionCmId: 1000060 } as never
-    mockMetricsSession.selectedSessionCmId = 1000060 as never
+  it('sends the pick and its season for the same-day figure: the server finds last year’s sessions', () => {
+    pick()
     vi.mocked(useRegistrationMetrics).mockClear()
     renderWithClient()
-    expect(sameDayCall()).toMatchObject({ samePointOf: 2026, sessionCmId: 1000060, allParts: true })
+    expect(sameDayCall()).toMatchObject({ samePointOf: 2026, sessionCmId: 1000060, pickedIn: 2026 })
   })
 
   it('asks for nothing new with no session picked', () => {
     vi.mocked(useRegistrationMetrics).mockClear()
     renderWithClient()
-    expect(sameDayCall()).not.toHaveProperty('allParts')
+    expect(sameDayCall()).not.toHaveProperty('pickedIn')
+  })
+
+  it('names what the earlier seasons added in', () => {
+    pick()
+    show([{ name: 'Session 2a', prior: 5 }], [{ name: 'Session 2a', prior: 14 }], [])
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
+      'To compare fairly, earlier seasons of Session 2 also count sessions that ran during the same dates and aren’t offered in 2026: Session 2a (14) in 2025, and Session 2a (5) in 2024.'
+    )
+  })
+
+  it('has no such line when nothing was added', () => {
+    pick()
+    show([], [], [])
+    expect(screen.queryByText(/To compare fairly/)).not.toBeInTheDocument()
   })
 })
 
@@ -481,32 +503,6 @@ describe('TrendsOverview — a year with nobody enrolled: "No camp" only on the 
     } as typeof mockMetricsSession.filterOptions
     renderWithClient()
     expect(row2020Text()).toContain('None enrolled')
-  })
-})
-
-describe('TrendsOverview — session pairing failure', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockMetricsSession.activeSessionTypes = ['main', 'embedded']
-    vi.mocked(useRetentionTrends).mockReturnValue(
-      mockRetentionTrends as unknown as ReturnType<typeof useRetentionTrends>
-    )
-  })
-  afterEach(() => {
-    compareFilterState.pairingError = null
-  })
-
-  it('shows the session pairing error with Try again, which retries the lineage map', () => {
-    compareFilterState.pairingError = new Error('lineage request failed')
-    renderWithClient()
-    expect(screen.getByText(/Failed to load session pairing data/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(compareFilterState.retryPairing).toHaveBeenCalledTimes(1)
-  })
-
-  it('shows no pairing error when the map loaded', () => {
-    renderWithClient()
-    expect(screen.queryByText(/Failed to load session pairing data/)).not.toBeInTheDocument()
   })
 })
 

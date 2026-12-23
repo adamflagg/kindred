@@ -73,11 +73,8 @@ vi.mock('../../../hooks/useMetrics', () => ({
   useHistoricalTrends: vi.fn(() => ({ data: { years }, isLoading: false, error: null })),
   useRegistrationMetrics: vi.fn(() => ({ data: undefined })),
 }))
-vi.mock('../../../hooks/useCompareYearFilter', () => ({
-  useCompareYearFilter: (_p: number, _c: number | null, options: unknown) => ({
-    options,
-    ready: true,
-  }),
+vi.mock('../../../hooks/useSessionLineages', () => ({
+  useSessionLineages: () => ({ data: undefined }),
 }))
 vi.mock('../../../hooks/useRetentionTrends', () => ({
   useRetentionTrends: vi.fn(() => ({

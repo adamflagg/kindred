@@ -96,8 +96,8 @@ vi.mock('../../hooks/useMetrics', () => ({
   })),
   useRegistrationMetrics: vi.fn(() => ({ data: undefined })),
 }))
-vi.mock('../../hooks/useCompareYearFilter', () => ({
-  useCompareYearFilter: (_p: number, _c: number | null, options: unknown) => options,
+vi.mock('../../hooks/useSessionLineages', () => ({
+  useSessionLineages: () => ({ data: undefined }),
 }))
 vi.mock('recharts', () => ({
   LineChart: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,

@@ -529,6 +529,11 @@ class YearMetrics(BaseModel):
             "false only when the fetch failed -- consumers render 'no data', never a fabricated 0/0.0%."
         ),
     )
+    added_in: list[TodayPriorPart] = Field(
+        default_factory=list,
+        description="With a session picked: the embedded sessions of this year added to its match, each with its own "
+        "campers, as Overview's compare year names them. Empty in the season it was picked in",
+    )
 
 
 class HistoricalTrendsResponse(BaseModel):
@@ -680,7 +685,9 @@ class RetentionTrendsResponse(BaseModel):
     )
     # Enrollment counts per year for 3-year comparison charts
     enrollment_by_year: list[YearEnrollment] = Field(
-        default_factory=list, description="Enrollment counts per year for 3-year comparison"
+        default_factory=list,
+        description="Enrollment counts per year for 3-year comparison. With a session picked, every other year adds the "
+        "embedded sessions /historical names in added_in, which the retention in `years` never counts",
     )
 
 

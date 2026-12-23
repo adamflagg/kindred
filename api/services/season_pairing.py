@@ -40,6 +40,7 @@ from api.utils.session_metrics import (
     lineage_row_map,
     match_lineage_in_year,
     resolve_cohort_session_ids,
+    resolve_scope_ids,
     teen_sessions_as_long_as,
 )
 from bunking.session_lineage import SessionLineages
@@ -545,6 +546,25 @@ def picked_sessions_in(
 ) -> set[int]:
     """The ids alone of ``pick_in_season``."""
     return pick_in_season(pick, picked_season, other_season, other_year).ids
+
+
+def scope_across_seasons(
+    sessions_by_year: Mapping[int, Mapping[int, Any]],
+    year: int,
+    session_types: Sequence[str] | None,
+    pick: SessionPick | None,
+    duration: str | None = None,
+) -> tuple[set[int], PickedSessions | None]:
+    """The sessions one of several seasons counts (Trends > Overview), and what a pick compares with there.
+
+    The season the pick was made in reads the session itself. Any other reads ``pick_in_season``: what Registration >
+    Overview reads for that season. ``sessions_by_year`` holds whole seasons, the pick's own included.
+    """
+    sessions = sessions_by_year[year]
+    if pick is None or pick.year == year or pick.year not in sessions_by_year:
+        return resolve_scope_ids(sessions, session_types, pick, duration, year=year), None
+    compared = pick_in_season(pick, sessions_by_year[pick.year], sessions, year)
+    return resolve_scope_ids(sessions, session_types, None, duration, year=year) & compared.ids, compared
 
 
 @dataclass(frozen=True)
