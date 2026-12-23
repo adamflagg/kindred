@@ -153,7 +153,9 @@ export function BunkingRequestPanel({ request }: { request: BunkingRequest }) {
   const [expanded, setExpanded] = useState(true)
   const submitted = request.submitted ?? []
   const latest = submitted[submitted.length - 1]
-  const jotformTag = latest !== undefined ? `Jotform · ${shortDate(latest)}` : 'Jotform'
+  // No-break spaces keep the date whole: beside a long label, the label wraps.
+  const jotformTag =
+    latest !== undefined ? `Jotform · ${shortDate(latest)}`.replaceAll(' ', '\u00a0') : 'Jotform'
   const chip = (
     <RowChip
       Icon={Handshake}

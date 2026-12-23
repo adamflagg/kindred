@@ -53,18 +53,12 @@ export function RowText({ text, testId = 'request-entry' }: { text: string; test
 export function ProvenanceTag({
   children,
   hidden = false,
-  oneLine = false,
 }: {
   children: ReactNode
   hidden?: boolean
-  /** Beside a row's label: when both can't fit, the label wraps and the date stays whole. */
-  oneLine?: boolean
 }) {
   return (
-    <span
-      className={oneLine ? `${WHO_TAG} whitespace-nowrap` : WHO_TAG}
-      aria-hidden={hidden ? 'true' : undefined}
-    >
+    <span className={WHO_TAG} aria-hidden={hidden ? 'true' : undefined}>
       {children}
     </span>
   )
@@ -123,7 +117,7 @@ export function ChoiceRow({
       <div className="flex items-center gap-1.5 text-[13.5px]">
         {chip}
         <span className="ml-0.5 font-semibold">{label}</span>
-        {tag !== undefined && <ProvenanceTag oneLine>{tag}</ProvenanceTag>}
+        {tag !== undefined && <ProvenanceTag>{tag}</ProvenanceTag>}
       </div>
     </li>
   )
@@ -162,11 +156,7 @@ export function NoteRow({
       >
         {chip}
         <span className="ml-0.5 font-semibold">{label}</span>
-        {tag !== undefined && (
-          <ProvenanceTag hidden oneLine>
-            {tag}
-          </ProvenanceTag>
-        )}
+        {tag !== undefined && <ProvenanceTag hidden>{tag}</ProvenanceTag>}
         <ChevronRight
           className={`ml-auto h-3 w-3 flex-shrink-0 transition-transform ${expanded ? 'rotate-90' : ''}`}
         />

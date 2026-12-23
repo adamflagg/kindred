@@ -172,7 +172,8 @@ describe('BunkingRequestPanel', () => {
     })
     const { container } = render(<BunkingRequestPanel request={request} />)
     const row = container.querySelector('li') as HTMLElement
-    expect(within(row).getByText(/^Jotform · /).className).toContain('whitespace-nowrap')
+    // No-break spaces: a breaking one splits "Jotform · Jul 12" over two lines.
+    expect(within(row).getByText(/^Jotform · /).textContent).not.toContain(' ')
   })
 
   it('is one dotted row when there is no form yet', () => {
