@@ -5720,9 +5720,9 @@ export type ForecastLengthTable = {
    */
   rows: Array<ForecastLengthRow>
   /**
-   * The camp section's own totals
+   * The camp section's own totals. None with a length picked: its one row needs none
    */
-  total: ForecastLengthRow
+  total: ForecastLengthRow | null
 }
 
 /**
@@ -5826,7 +5826,7 @@ export type ForecastResponse = {
   /**
    * Section Totals
    *
-   * Totals by section: camp (main/embedded/ag), quest, teen (scit/tli). Each session, goal and price counts once; the prior years are the section's whole scope that year
+   * Totals by section: camp (main/embedded/ag), quest, teen (scit/tli). Each session, goal and price counts once; the prior years are the section's whole scope that year. With a length picked, the rows shown: each session's own match, and `outside_rows`
    */
   section_totals?: {
     [key: string]: SessionForecast
@@ -5840,13 +5840,15 @@ export type ForecastResponse = {
     [key: string]: Array<ForecastOutsideRow>
   }
   /**
-   * At Camp by program length. None with a session or a length picked, and in a scope with no camp sessions
+   * At Camp by program length; with a length picked, its row alone. None with a session picked, and in a scope with no camp sessions
    */
   lengths?: ForecastLengthTable | null
   /**
-   * Set with a length picked, unless a season has no day
+   * Duration
+   *
+   * The length picked: `sessions` and `lengths` are the ones of that length, with the figures they have with none picked
    */
-  picked_length?: PickedLength | null
+  duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
 }
 
 /**
@@ -13595,18 +13597,6 @@ export type PhaseRunResponse = {
 }
 
 /**
- * PickedLength
- *
- * With a length picked: the sessions each earlier season's total counts, as Today names them.
- *
- * One is null when that season could not be read, or has no registration date to read it at.
- */
-export type PickedLength = {
-  prior?: TodayLengthComparison | null
-  two_year?: TodayLengthComparison | null
-}
-
-/**
  * PinToggleResponse
  *
  * Response for toggling a run's pinned status.
@@ -19321,7 +19311,7 @@ export type SessionForecast = {
   /**
    * Prior Year Count
    *
-   * Last year's figure for the session, paired as Today pairs it (`season_pairing.py`): its lineage match with its all-gender cabins, plus the embedded sessions with no match this year that it contains. None when nothing matches, with a length picked, and on a split's rows that do not carry its comparison
+   * Last year's figure for the session, paired as Today pairs it (`season_pairing.py`): its lineage match with its all-gender cabins, plus the embedded sessions with no match this year that it contains. None when nothing matches, and on a split's rows that do not carry its comparison
    */
   prior_year_count?: number | null
   /**
@@ -19351,7 +19341,7 @@ export type SessionForecast = {
   /**
    * Compared Enrolled
    *
-   * On the row that carries a split's comparison: this year's campers in all its parts, each once, the figure `prior_year_count` compares with. None elsewhere, where `enrolled` compares
+   * On the row that carries a split's comparison: this year's campers in all its parts, each once, the figure `prior_year_count` compares with. On the total with a length picked, when a split runs in two lengths: this year's side of the change. None elsewhere, where `enrolled` compares
    */
   compared_enrolled?: number | null
   /**
@@ -21494,7 +21484,7 @@ export type TodayFlagsOut = {
 /**
  * TodayLengthComparison
  *
- * What the page compares when a session length is picked: every session that long in each season.
+ * What the headline and Pace compare when a session length is picked: every session that long in each season.
  */
 export type TodayLengthComparison = {
   /**
@@ -22020,13 +22010,19 @@ export type TodaySessionsResponse = {
    */
   picked_parts?: Array<string> | null
   /**
-   * With a session length picked: the comparison of the table's total, by length. No row carries a last-year figure then. None with no length picked, or no same registration day to read
+   * With a session length picked: what the headline and Pace compare, every session of the length in each season. None with no length picked, or no same registration day to read
    */
   length?: TodayLengthComparison | null
   /**
-   * The camp sessions by program length. None with a session or a length picked, and where the scope has no camp session (Quests and teen programs have no length)
+   * The camp sessions by program length; with a length picked, its row alone. None with a session picked, and where the scope has no camp session (Quests and teen programs have no length)
    */
   lengths?: TodayLengths | null
+  /**
+   * Duration
+   *
+   * The length picked: `rows` and `lengths` are the ones of that length, with the figures they have with none picked
+   */
+  duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
 }
 
 /**

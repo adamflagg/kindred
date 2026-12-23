@@ -192,24 +192,14 @@ export interface FillTotal {
 
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
 
-/**
- * The total row. Its comparison adds only sessions with a match last year (ruling #15); with a length picked no row
- * has one, and the total compares every row with the length's own figure (`length`).
- */
-export function fillTotal(
-  rows: readonly FillRow[],
-  length: ApiTodayLengthComparison | null = null
-): FillTotal {
+/** The total row. Its comparison adds only sessions with a match last year (ruling #15). */
+export function fillTotal(rows: readonly FillRow[]): FillTotal {
   const withBeds = rows.filter((r) => r.beds != null)
   const withGoal = rows.filter((r) => r.goal != null)
   const matched = rows.filter((r) => r.prior != null)
   const enrolled = sum(rows.map((r) => r.enrolled))
-  const prior = length
-    ? length.prior
-    : matched.length
-      ? sum(matched.map((r) => r.prior ?? 0))
-      : null
-  const matchedEnrolled = length ? enrolled : sum(matched.map((r) => r.compared))
+  const prior = matched.length ? sum(matched.map((r) => r.prior ?? 0)) : null
+  const matchedEnrolled = sum(matched.map((r) => r.compared))
   const split = matched.some((r) => r.splitWith != null)
   return {
     enrolled,
@@ -291,6 +281,8 @@ export interface LengthFill {
   readonly note: readonly string[]
   /** Session fill also lists a quest or a teen program, which no length counts. */
   readonly campOnly: boolean
+  /** The length picked: `rows` is its row alone, so the table has no total and nothing to add up. */
+  readonly picked: string | null
 }
 
 const short = (name: string) => sessionName(name, undefined, 'short')
@@ -320,6 +312,7 @@ function whole(values: ReadonlyArray<number | null>): number | null {
 export function lengthFill(data: {
   rows: readonly ApiTodaySessionRow[]
   lengths?: ApiTodayLengths | null | undefined
+  duration?: string | null | undefined
   year: number
   prior_year: number
 }): LengthFill | null {
@@ -356,8 +349,9 @@ export function lengthFill(data: {
   const fill = scopeRows(camp, false)
   const total = fillTotal(fill)
   const campOnly = camp.length < data.rows.length
-  const note = lengthNote(rows, fill, total, lengths, data, campOnly)
-  return { rows, total, note, campOnly }
+  const picked = data.duration ?? null
+  const note = picked ? [] : lengthNote(rows, fill, total, lengths, data, campOnly)
+  return { rows, total, note, campOnly, picked }
 }
 
 /**
@@ -456,30 +450,35 @@ interface NoteInputs {
   readonly split?: boolean
   /** One session this year continues several of last year's (explained only then, too). */
   readonly merge?: boolean
-  /** A length is picked: the page compares by length, so none of the per-session rules apply. */
+  /** A length is picked: the headline and Pace compare it whole, Session fill each session with its own match. */
   readonly byLength?: boolean
   /** The by-length table shows under Session fill. */
   readonly lengths?: boolean
-  /** `noProgramWords`: a season ran nothing that long, so the page makes no comparison at all. */
+  /** `noProgramWords`: a season ran nothing that long, so the length has no comparison. */
   readonly noProgram?: string | null
 }
 
 /** The page's numbered notes (decision 11), in page order, only the ones that show; never on hover. */
 export function todayNotes(i: NoteInputs): TodayNote[] {
   const py = String(i.priorYear)
-  const fold = `A ${py} embedded session with no ${String(i.priorYear + 1)} match is added to the ${py} figure of the session whose dates contain it (dotted figures show the breakdown); with one session picked, the headline counts each camper in them once.`
+  const fold = `A ${py} embedded session with no ${String(i.priorYear + 1)} match is added to the ${py} figure of the session whose dates contain it (dotted figures show the breakdown)${i.byLength ? '' : '; with one session picked, the headline counts each camper in them once'}.`
   const split = i.split
     ? ` When several ${String(i.priorYear + 1)} sessions continue one ${py} session, they compare with it together, each camper counted once.`
     : ''
   const merge = i.merge
     ? ` When one ${String(i.priorYear + 1)} session continues several ${py} sessions, a camper in more than one of them counts once. A camper in two sessions that are not linked still counts in each.`
     : ''
-  const lengths = i.lengths
-    ? ` By program length sets every session of a length in ${String(i.priorYear + 1)} beside every one in ${py}, all-gender cabins with their session.`
-    : ''
+  const lengths =
+    i.lengths && !i.byLength
+      ? ` By program length sets every session of a length in ${String(i.priorYear + 1)} beside every one in ${py}, all-gender cabins with their session.`
+      : ''
+  const own = `compares with its own match in ${py} (the same session, a renamed one, or the same name${i.byLength ? '' : '; teen programs by program'}), and the total adds only those, so a ${py} session not offered this year is not counted.${split}${merge} ${fold}${lengths}`
+  const whole = i.noProgram
+    ? ''
+    : `With a length picked, the headline, Pace and By program length compare every session of that length in ${String(i.priorYear + 1)} with every one in ${py}, all-gender cabins with their session. `
   const pairs = i.byLength
-    ? `With a length picked, every session of that length in ${String(i.priorYear + 1)} compares with every one in ${py}, all-gender cabins with their session. A session can change length, so no row has a ${py} figure of its own; the line under the total names the ${py} sessions counted. Quests and teen programs are left out.`
-    : `Each session compares with its own match in ${py} (the same session, a renamed one, or the same name; teen programs by program), and the total adds only those, so a ${py} session not offered this year is not counted.${split}${merge} ${fold}${lengths}`
+    ? `${whole}In Session fill, each session ${own} A session can change length from one season to the next, so the two can differ. Quests and teen programs are left out.`
+    : `Each session ${own}`
   const comparison =
     i.basis === 'same_point'
       ? `Same day: ${String(i.priorYear)}'s registration on this day, counted from priority day${
@@ -489,7 +488,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
         }. Enrolled then means approved by that day and not cancelled by it. Registration never closes: families come off waitlists until the day before a session starts, so every change on this page compares this way, all year, even after the season. ${pairs}`
       : `No comparison: this season's or ${py}'s registration dates aren't set in Kindred, so there is no same registration day to read ${py} at. Today never compares with another day in its place.`
   const same = i.noProgram
-    ? `${i.noProgram}, so there is no comparison and no gain or loss to show. A session can change length from one season to the next. Quests and teen programs are left out.`
+    ? `${i.noProgram}, so the headline, Pace and By program length show no gain or loss. ${comparison}`
     : comparison
   const fill =
     i.fill === 'plan'
@@ -515,7 +514,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
     ['fill', fill, true],
     [
       'pace',
-      `Pace: camper-sessions enrolled on each day, from the day the office enrolled them until the day they cancelled. Today's point is Session fill's total. ${py} is who was enrolled on the same registration day, in every session that season ran.${i.byLength ? '' : ` Session fill's ${py} figure adds only matched sessions, so the two can differ.`}`,
+      `Pace: camper-sessions enrolled on each day, from the day the office enrolled them until the day they cancelled. Today's point is Session fill's total. ${py} is who was enrolled on the same registration day, in every session ${i.byLength ? 'of that length' : 'that season ran'}. Session fill's ${py} figure adds only matched sessions, so the two can differ.`,
       true,
     ],
     [

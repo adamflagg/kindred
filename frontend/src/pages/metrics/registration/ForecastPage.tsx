@@ -1,8 +1,8 @@
 /**
  * Analytics › Registration › Forecast: enrollment against the budget goals and the two seasons before, by session as
  * Today compares them, At Camp by program length below, and new campers and boys last (owner, 2026-12-22). A picked week
- * reads every table on that day; Day 1 of an opening reads each season at the end of the day after its own. With a
- * length picked the page compares that length alone, as Today does, so the other two tables go.
+ * reads every table on that day; Day 1 of an opening reads each season at the end of the day after its own. A length
+ * picked is a plain filter, as on Today (owner, 2026-12-23): both tables stay, cut to its rows, and no row's figure moves.
  */
 import { Fragment, useState, useMemo, useEffect } from 'react'
 import { formatCount, formatPercent } from '../../../utils/numberFormat'
@@ -21,6 +21,7 @@ import {
 } from '../../../utils/sessionUtils'
 import { LENGTH_SESSION_TYPES } from '../../../utils/sessionTypePredicates'
 import { buildForecastSections } from '../../../utils/forecastUtils'
+import { noProgramIn } from '../../../utils/noProgramIn'
 import { resolveWeekOffset } from '../../../utils/resolveWeekOffset'
 import { formatLongDate } from '../../../kit/dates'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
@@ -124,7 +125,13 @@ export default function ForecastPage() {
 
   if (!data) return null
 
-  if (data.sessions.length === 0) {
+  const lengths = data.lengths ?? null
+  const { duration } = data
+  // A picked length this year does not run can still have last year's figure, in its row by length
+  const lengthAlone =
+    data.sessions.length === 0 && duration != null && (lengths?.rows.length ?? 0) > 0
+
+  if (data.sessions.length === 0 && !lengthAlone) {
     return (
       <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
         No forecast data available for the selected filters
@@ -147,9 +154,11 @@ export default function ForecastPage() {
     const outside = showPrior ? section.outside : []
     // One session picked needs no total, so nothing to add up to
     const lines = section.groups.length + (selectedSessionCmId === null ? outside.length : 0)
-    const withTotal = lines >= 2 || byLength
+    const withTotal = lines >= 2
     return {
       ...section,
+      // One length's sessions are only part of At Camp
+      label: duration ? 'Total' : section.label,
       outside: withTotal ? outside : [],
       withTotal,
       // A cabin stays under its session. MG-8: a sort left on a prior column that is no longer shown leaves the rows in
@@ -161,7 +170,27 @@ export default function ForecastPage() {
   })
   const showSectionHeadings = sections.length >= 2
   const showGrandTotal = sections.length >= 2 && selectedSessionCmId === null
-  const lengths = data.lengths ?? null
+  // The two tables compare the picked length two ways, so each heading says its own
+  const earlier = `${String(currentYear - 1)} and ${String(currentYear - 2)}`
+  const compares =
+    duration && showPrior
+      ? {
+          session: `each session beside its own match in ${earlier}`,
+          length: `every ${duration} session beside every one in ${earlier}`,
+        }
+      : null
+  const lengthTable = lengths && (
+    <ForecastLengthTable
+      lengths={lengths}
+      read={read}
+      heading={showSectionHeadings ? 'At Camp by program length' : 'By program length'}
+      compares={compares?.length ?? null}
+      hasCabins={sections.some(
+        (s) => s.key === 'camp' && s.groups.some((g) => g.cabins.length > 0)
+      )}
+      pastWeek={data.day_offset !== null}
+    />
+  )
   // The goal's total compares only the sessions that have one, as Today's does; Enrolled stays everyone
   const headlineEnrolled = grand_total.goal_enrolled ?? grand_total.enrolled
   const grandGoalNote = showGrandTotal && countsLessThanEnrolled(grand_total)
@@ -225,35 +254,33 @@ export default function ForecastPage() {
 
         {/* Section tables */}
         <div className="space-y-6" data-tour="reg-forecast-table">
+          {lengthAlone && (
+            <>
+              <div>
+                <ForecastHeading>By session</ForecastHeading>
+                <StateLine tone="muted" as="div">
+                  {noProgramIn(duration, currentYear)}
+                </StateLine>
+              </div>
+              {lengthTable}
+            </>
+          )}
           {sections.map((section) => (
             <Fragment key={section.key}>
               <div>
                 {showSectionHeadings ? (
                   <ForecastHeading>{section.label}</ForecastHeading>
                 ) : (
-                  lengths && <ForecastHeading>By session</ForecastHeading>
+                  lengths && (
+                    <ForecastHeading compares={compares?.session ?? null}>
+                      By session
+                    </ForecastHeading>
+                  )
                 )}
-                <ForecastSessionTable
-                  section={section}
-                  read={read}
-                  sort={sort}
-                  byLength={byLength}
-                />
-                <ForecastSessionNotes
-                  section={section}
-                  read={read}
-                  picked={data.picked_length ?? null}
-                />
+                <ForecastSessionTable section={section} read={read} sort={sort} />
+                <ForecastSessionNotes section={section} read={read} />
               </div>
-              {section.key === 'camp' && lengths && (
-                <ForecastLengthTable
-                  lengths={lengths}
-                  read={read}
-                  heading={showSectionHeadings ? 'At Camp by program length' : 'By program length'}
-                  hasCabins={section.groups.some((g) => g.cabins.length > 0)}
-                  pastWeek={data.day_offset !== null}
-                />
-              )}
+              {section.key === 'camp' && lengthTable}
             </Fragment>
           ))}
 

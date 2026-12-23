@@ -108,17 +108,22 @@ the season, prior seasons are compared at their final. Two questions, one place 
   comparison and says so (`prior_unavailable_reason`), never a substitute. Today's hero asks
   `/registration?same_point_of=<season>&same_point_all_year=true`, which answers `prior_basis:
   'unavailable'` instead of a final when there is no day to read.
-- **Today with a length picked** compares by length, not by session lineage (owner, 2026-12-22): a session can change
-  length between seasons. The headline, Session fill's total and Pace all count this year's camp sessions of that length
-  against last year's (`compare_length` in `season_pairing.py`; no quests or teen programs), no row has a last-year
-  figure, and a line under the total names the sessions counted. When a season ran none that long the page says so and
-  shows no change. The headline counts campers and the total camper-sessions, as with no length picked.
+- **A length picked on Today or Forecast** is a plain filter (owner, 2026-12-23): both tables stay, cut to that length, and
+  no row's figure moves. The answer is worked out for the whole season, then cut (`cut` in `today_service.py`, `of_length`
+  in `forecast_comparison.py`), and a test holds every row to the one with nothing picked, on both pages. Each session
+  keeps its own match; By program length shows the length's one row, against every session of it. So the two can end on
+  different changes, and each heading says what its table compares. The session rows have a total of their own once there
+  are two lines, and Forecast's counts the length's own "Not offered" and "Second place" rows. A split into two lengths
+  keeps its comparison on the row it is on with nothing picked: the total then says how many campers it compares
+  (`compared_enrolled`), never half a program against the whole.
+  Today's headline and Pace compare the whole length (`compare_length` in `season_pairing.py`; no quests or teen
+  programs), and say so when a season ran none that long.
 - **Today by program length** (`build_lengths` in `today_service.py`, `lengthFill` in `todayModel.ts`, owner, 2026-12-22), the
   table under Session fill: its camp sessions grouped by their own length, each length beside every session of it last
   year. The total is Session fill's own (`fillTotal`), and one muted line makes the changes add up to it: a length only
   one season ran, a session new this year or not offered any more (`not_offered`), a camper in two linked sessions
   counted once. Follows the Fill switch; a length with a goal or beds missing says which session waits. Not shown with
-  a session or a length picked, nor for Quests or Teens; with All Summer it counts the camp sessions only.
+  a session picked, nor for Quests or Teens; with All Summer it counts the camp sessions only.
 - **Forecast** live mode takes its prior read day and `prior_basis` from it, and drops the Week-0 lower bound, since a negative day there is a real
   "N days before the anchor". Week mode is always same point.
 - **The waiting line** (owner, 2026-12-22): after an opening, this year waits for approvals last year already had. While
@@ -145,8 +150,7 @@ the season, prior seasons are compared at their final. Two questions, one place 
 - **Forecast by program length** (`forecast_comparison.py` `length_table`), the table below it: every camp session
   counts under its own length, whatever its lineage, in all three seasons; an embedded session is never added to the
   one it ran inside. Beds are Availability's (`planned_beds`). A length last year ran none of says "no match" and shows
-  its sessions' own comparisons. Not shown with a session or a length picked. With a length picked, Forecast compares
-  that length alone, as Today does. A past week reads every table on that day; goals and beds stay today's plan.
+  its sessions' own comparisons. Not shown with a session picked. A past week reads every table on that day; goals and beds stay today's plan.
 - **A session's goal** adds its all-gender cabins' goals on both pages (`session_goals.py`, owner, 2026-12-22). When one
   of them has none, the session has none and says which is missing, never a partial total.
 - **Overview** (`/registration?same_point_of=<season>`): the compare year is read at that day record by

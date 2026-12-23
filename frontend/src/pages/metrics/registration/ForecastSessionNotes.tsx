@@ -3,15 +3,10 @@
  * all-gender cabins count in their session, whose goal is missing, and what the total counts that no session does.
  */
 import { Fragment, type ReactNode } from 'react'
-import type {
-  ForecastOutsideRow,
-  ForecastPickedLength,
-  SessionForecast,
-} from '../../../types/forecast'
-import type { ApiTodayLengthComparison, ApiTodayPriorPart } from '../../../types/api-types'
+import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecast'
+import type { ApiTodayPriorPart } from '../../../types/api-types'
 import { formatCount } from '../../../utils/numberFormat'
 import { sessionName } from '../../../utils/sessionName'
-import { noProgramWords } from '../today/todayModel'
 import { fmtSigned } from './forecastFormat'
 import { Figure, ForecastNotes, Joined, Term, type ForecastRead } from './forecastParts'
 import { countsLessThanEnrolled, outsideLabel, type SectionInView } from './forecastRows'
@@ -190,46 +185,18 @@ function unmatchedNote(section: SectionInView, read: ForecastRead) {
   return [{ key: 'unmatched', text }]
 }
 
-/** With a length picked, the sessions each earlier season's total counts: a session can change length. */
-function lengthNotes(picked: ForecastPickedLength, year: number) {
-  const line = (c: ApiTodayLengthComparison, back: number): ReactNode => {
-    const none = noProgramWords(c)
-    return none ? (
-      `${none}.`
-    ) : (
-      <>
-        {String(year - back)} counted: {counted(c.counted)}
-      </>
-    )
-  }
-  return [
-    {
-      key: 'why',
-      text: 'A session can change length from one year to the next, so only the total compares.',
-    },
-    ...(picked.prior ? [{ key: 'prior', text: line(picked.prior, 1) }] : []),
-    ...(picked.two_year && picked.prior?.missing_year !== year
-      ? [{ key: 'two-year', text: line(picked.two_year, 2) }]
-      : []),
-  ]
-}
-
 export function ForecastSessionNotes({
   section,
   read,
-  picked,
 }: {
   section: SectionInView
   read: ForecastRead
-  /** With a length picked. */
-  picked: ForecastPickedLength | null
 }) {
   const { year, showPrior } = read
   const rows = section.groups.map((g) => g.session)
   const notes = [
-    ...(showPrior && picked ? lengthNotes(picked, year) : []),
-    ...(showPrior && !picked ? dottedNotes(rows, year) : []),
-    ...cabinNote(section, showPrior && !picked).map(({ key, gone }) => ({
+    ...(showPrior ? dottedNotes(rows, year) : []),
+    ...cabinNote(section, showPrior).map(({ key, gone }) => ({
       key,
       text: (
         <>
@@ -259,7 +226,7 @@ export function ForecastSessionNotes({
       ? [{ key: 'goal-total', text: <GoalCountNote total={section.total} rows={rows} /> }]
       : []),
     ...section.outside.map((row) => ({ key: row.kind, text: outsideNote(row, section, year) })),
-    ...(showPrior && !picked ? unmatchedNote(section, read) : []),
+    ...(showPrior ? unmatchedNote(section, read) : []),
   ]
   return <ForecastNotes testId="forecast-session-notes" notes={notes} />
 }

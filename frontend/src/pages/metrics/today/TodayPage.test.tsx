@@ -2,7 +2,7 @@
  * Analytics › Today (#3207 PR 8): the page to the approved mock (round 4) and the owner's rulings.
  * Each card loads on its own and fails on its own, with "Try again" (D-UNCOVERED).
  */
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
@@ -639,11 +639,12 @@ describe('Today › Session fill', () => {
   })
 })
 
-describe('Today › a length picked (owner, 2026-12-22)', () => {
+describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => {
   const LONG = SESSIONS.rows[1]!
   const byLength = (over: Partial<ApiTodaySessions>): ApiTodaySessions => ({
     ...SESSIONS,
-    rows: [{ ...LONG, prior: null, parts: LONG.parts.map((p) => ({ ...p, prior: null })) }],
+    duration: '2-week',
+    rows: [LONG],
     length: {
       duration: '2-week',
       prior: 302,
@@ -652,6 +653,20 @@ describe('Today › a length picked (owner, 2026-12-22)', () => {
         { name: 'Session 2a', prior: 101, folded: false },
       ],
       missing_year: null,
+    },
+    lengths: {
+      rows: [
+        {
+          length: '2-week',
+          session_cm_ids: [LONG.session_cm_id],
+          prior: 302,
+          prior_sessions: [
+            { name: 'Session 2a', prior: 101, folded: false },
+            { name: 'Session 4', prior: 201, folded: false },
+          ],
+        },
+      ],
+      not_offered: [],
     },
     ...over,
   })
@@ -671,28 +686,75 @@ describe('Today › a length picked (owner, 2026-12-22)', () => {
       q(data) as unknown as ReturnType<typeof useTodaySessions>
     )
   }
-  const cellsOf = (name: string) =>
-    within(within(fill()).getByText(name).closest('tr')!).getAllByRole('cell')
+  const tables = () => within(fill()).getAllByRole('table')
+  const lengths = () => screen.getByTestId('today-lengths')
+  const rowTexts = (table: HTMLElement) =>
+    within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) =>
+        within(r)
+          .getAllByRole('cell')
+          .map((c) => c.textContent)
+      )
   const NONE = byLength({
+    duration: '2.5-week',
     length: { duration: '2.5-week', prior: null, counted: [], missing_year: 2026 },
+    lengths: {
+      rows: [
+        {
+          length: '2.5-week',
+          session_cm_ids: [LONG.session_cm_id],
+          prior: null,
+          prior_sessions: [],
+        },
+      ],
+      not_offered: [],
+    },
   })
 
-  it('the total reads one figure, and a row gives none of its own', () => {
+  it('a session keeps its own match and the length its own figure, one row each and no total', () => {
     pick('2-week', byLength({}))
     renderPage()
-    expect(cellsOf('1 session').at(-1)).toHaveTextContent(/^▼ 25 · 302$/) // 277 against 302
-    expect(cellsOf('Session 2').at(-1)).toBeEmptyDOMElement()
-    expect(screen.queryByText(/new this year/)).toBeNull()
+    const [sessions] = tables()
+    expect(rowTexts(sessions!)).toHaveLength(1)
+    expect(rowTexts(sessions!)[0]!.at(-1)).toBe('▲ 9 · 268')
+    const [weeks, ...rest] = rowTexts(within(lengths()).getByRole('table'))
+    expect(weeks!.slice(0, 2)).toEqual(['2 weeksSession 2', '277'])
+    expect(weeks!.at(-1)).toBe('▼ 25 · 3022026: Session 2a · Session 4')
+    expect(rest).toEqual([])
+    expect(within(lengths()).queryByTestId('length-sum')).toBeNull()
     // Pace reads Velocity's own season before, counted from the day enrolled
     expect(screen.getByTestId('today-pace')).toHaveTextContent('2026 same day: 1,109')
   })
 
-  it("says in the open what last year's figure counted", () => {
+  it('the row is the one with nothing picked', () => {
+    renderPage()
+    const whole = rowTexts(tables()[0]!).find((r) => r[0] === 'Session 2')
+    cleanup()
     pick('2-week', byLength({}))
     renderPage()
-    expect(within(fill()).getByTestId('length-line')).toHaveTextContent(
-      '2026 counted: Session 4 201 · Session 2a 101'
+    expect(rowTexts(tables()[0]!)[0]).toEqual(whole)
+  })
+
+  it('two sessions add up to a total of their own matches', () => {
+    pick('2-week', byLength({ rows: SESSIONS.rows }))
+    renderPage()
+    const total = rowTexts(tables()[0]!).at(-1)!
+    expect(total[0]).toBe('2 sessions')
+    expect(total.at(-1)).toBe('▲ 14 · 372')
+  })
+
+  it('each table says what it compares, only while a length is picked', () => {
+    renderPage()
+    expect(fill()).not.toHaveTextContent('beside')
+    cleanup()
+    pick('2-week', byLength({}))
+    renderPage()
+    expect(fill()).toHaveTextContent(
+      /1 session · counted in camper-sessions\d · each beside its own match in 2026/
     )
+    expect(lengths()).toHaveTextContent('every 2-week session in 2027 beside every one in 2026')
   })
 
   it('names the length in the summer card', () => {
@@ -702,7 +764,7 @@ describe('Today › a length picked (owner, 2026-12-22)', () => {
     expect(within(hero()).getByTestId('hero-change')).toHaveTextContent('▼ 22')
   })
 
-  it('a length last year did not run shows no gain or loss anywhere', () => {
+  it('a length last year did not run shows no gain or loss for the length', () => {
     // The registration read counts nobody last year, which must not read as a gain of everyone
     withHero({
       prior: reg(2026, { ...PRIOR_SAME_POINT, total_enrolled: 0, total_cancelled: 0 }),
@@ -713,17 +775,63 @@ describe('Today › a length picked (owner, 2026-12-22)', () => {
     expect(hero()).toHaveTextContent('No 2.5-week program in 2026')
     expect(within(hero()).queryByTestId('hero-change')).toBeNull()
     expect(hero()).not.toHaveTextContent(/▲|▼|same day/)
-    expect(within(fill()).getByTestId('length-line')).toHaveTextContent(
-      /^No 2.5-week program in 2026$/
+    expect(rowTexts(within(lengths()).getByRole('table'))[0]!.at(-1)).toBe(
+      'no match2026: no 2.5-week program'
     )
-    expect(cellsOf('1 session').at(-1)).toBeEmptyDOMElement()
-    expect(fill()).not.toHaveTextContent(/▲|▼|same day/)
+    expect(lengths()).not.toHaveTextContent(/▲|▼/)
+    // The session still compares with the one it continues
+    expect(rowTexts(tables()[0]!)[0]!.at(-1)).toBe('▲ 9 · 268')
     const pace = screen.getByTestId('today-pace')
     expect(pace).toHaveTextContent('No 2.5-week program in 2026')
     // The axis still runs the whole season, as it does beside a year that ran one
     expect(pace).toHaveTextContent(/Dec.*Feb.*Apr.*Jun/)
     expect(fill()).toHaveTextContent('1 session · counted')
     expect(pace).not.toHaveTextContent(/2026:|2026 final/)
+  })
+
+  it('a length this year does not run says so, and keeps its length row', () => {
+    pick(
+      '3-week',
+      byLength({
+        duration: '3-week',
+        rows: [],
+        length: { duration: '3-week', prior: null, counted: [], missing_year: 2027 },
+        lengths: {
+          rows: [
+            {
+              length: '3-week',
+              session_cm_ids: [],
+              prior: 200,
+              prior_sessions: [{ name: 'Session 2', prior: 200, folded: false }],
+            },
+          ],
+          not_offered: [],
+        },
+      })
+    )
+    renderPage()
+    expect(rowTexts(tables()[0]!)).toEqual([['No 3-week program in 2027']])
+    expect(rowTexts(within(lengths()).getByRole('table'))[0]!.at(-1)).toBe(
+      'not run · 2002026: Session 2'
+    )
+  })
+
+  it('with no registration dates it still filters, and claims no comparison', () => {
+    const none = byLength({})
+    pick('2-week', {
+      ...none,
+      prior_basis: null,
+      prior_unavailable_reason: 'no_registration_anchor',
+      length: null,
+      rows: [{ ...LONG, prior: null }],
+      lengths: {
+        rows: [{ ...none.lengths!.rows[0]!, prior: null, prior_sessions: [] }],
+        not_offered: [],
+      },
+    })
+    renderPage()
+    expect(rowTexts(tables()[0]!)).toHaveLength(1)
+    expect(fill()).not.toHaveTextContent(/2026|beside/)
   })
 
   it('never says a new pick did not run while the last answer is still on screen', () => {
@@ -784,8 +892,11 @@ describe('Today › a length picked (owner, 2026-12-22)', () => {
     )
     renderPage()
     expect(useTodaySessions).toHaveBeenLastCalledWith(2027, { sessionTypes: 'scit,tli' })
-    expect(cellsOf('Session 2').at(-1)).toHaveTextContent('▲ 9 · 268')
-    expect(screen.queryByTestId('length-line')).toBeNull()
+    expect(
+      rowTexts(tables()[0]!)
+        .find((r) => r[0] === 'Session 2')!
+        .at(-1)
+    ).toBe('▲ 9 · 268')
     expect(screen.getByText(/its own match in 2026/)).toBeInTheDocument()
   })
 
@@ -919,7 +1030,7 @@ describe('Today › by program length (owner, 2026-12-22)', () => {
     expect(within(table()).queryByTestId('length-sum')).toBeNull()
   })
 
-  it('is not there when the answer has no lengths: a session, a length, Quests or Teens picked', () => {
+  it('is not there when the answer has no lengths: a session, Quests or Teens picked', () => {
     renderPage()
     expect(screen.queryByTestId('today-lengths')).toBeNull()
   })

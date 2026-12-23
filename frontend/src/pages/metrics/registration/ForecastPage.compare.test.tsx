@@ -194,7 +194,6 @@ function response(over: Partial<ForecastResponse> = {}): ForecastResponse {
       ],
     },
     lengths: LENGTHS,
-    picked_length: null,
     ...over,
   }
 }
@@ -468,7 +467,7 @@ describe('Forecast by program length', () => {
             by_session: [{ ...half!.by_session![0]!, prior_year_count: null, prior_sessions: [] }],
           },
         ],
-        total: { ...LENGTHS.total, ...none, two_year_prior_count: null },
+        total: { ...LENGTHS.total!, ...none, two_year_prior_count: null },
       },
     })
     const c = cells(within(await lengthTable()).getAllByRole('row')[1]!)
@@ -613,59 +612,39 @@ describe('Forecast while the office catches up with an opening', () => {
   })
 })
 
-describe('Forecast with a length picked', () => {
+describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', () => {
+  const [weeks, half, only2026] = LENGTHS.rows
   const PICKED: Partial<ForecastResponse> = {
-    sessions: [
-      {
-        ...TWO,
-        prior_year_count: null,
-        participants_vs_prior_year: null,
-        two_year_prior_count: null,
-        prior_parts: null,
-        two_year_parts: null,
-      },
-    ],
+    duration: '2-week',
+    sessions: [TWO, CABIN],
     section_totals: {
       camp: {
         ...TOTAL,
         enrolled: 90,
-        prior_year_count: 90,
-        participants_vs_prior_year: 0,
-        two_year_prior_count: null,
+        prior_year_count: 130,
+        participants_vs_prior_year: -40,
+        two_year_prior_count: 105,
       },
     },
     outside_rows: {},
-    lengths: null,
-    picked_length: {
-      prior: {
-        duration: '2-week',
-        prior: 90,
-        counted: [
-          { name: 'Session 4', prior: 50, folded: false },
-          { name: 'Session 2a', prior: 40, folded: false },
-        ],
-        missing_year: null,
-      },
-      two_year: { duration: '2-week', prior: null, counted: [], missing_year: 2025 },
-    },
+    lengths: { rows: [weeks!], total: null },
   }
-
-  beforeEach(() => {
+  const pickLength = (selectedDuration: string) =>
     mockSession.mockReturnValue({
       selectedSessionCmId: null,
-      selectedDuration: '2-week',
+      selectedDuration,
       sessionTypesParam: 'main,embedded,ag,scit,tli',
-      durationParam: '2-week',
+      durationParam: selectedDuration,
       sessions: [],
     })
-  })
+  const texts = async (table: Promise<HTMLElement>) =>
+    within(await table)
+      .getAllByRole('row')
+      .slice(1)
+      .map(cells)
 
-  it("names what last year's total counts when the year before can't be read", async () => {
-    show({ ...PICKED, picked_length: { prior: PICKED.picked_length!.prior, two_year: null } })
-    await sessionTable()
-    const notes = screen.getByTestId('forecast-session-notes')
-    expect(notes).toHaveTextContent('2026 counted: Session 4 50 · Session 2a 40')
-    expect(notes).not.toHaveTextContent('2025')
+  beforeEach(() => {
+    pickLength('2-week')
   })
 
   it('asks for camp sessions only, as Today does', async () => {
@@ -700,14 +679,131 @@ describe('Forecast with a length picked', () => {
     }
   )
 
-  it('leaves the rows blank, totals even one session, and names what the total counts', async () => {
+  it('draws both tables, each row as it is with nothing picked, and one row needs no total', async () => {
+    const whole = show()
+    const [two, cabin] = await texts(sessionTable())
+    const [row2] = await texts(lengthTable())
+    whole.unmount()
+
     show(PICKED)
-    const rows = within(await sessionTable()).getAllByRole('row')
-    expect(cells(rows[1]!).slice(7, 10)).toEqual(['', '', ''])
-    expect(cells(rows.at(-1)!).slice(7, 10)).toEqual(['90', '0', '---'])
-    const line = screen.getByTestId('forecast-session-notes')
-    expect(line).toHaveTextContent('2026 counted: Session 4 50 · Session 2a 40')
-    expect(line).toHaveTextContent('No 2-week program in 2025')
+    expect(await texts(sessionTable())).toEqual([two, cabin])
+    expect(two!.slice(7, 10)).toEqual(['130', '−40', '105'])
+    expect(await texts(lengthTable())).toEqual([row2])
+  })
+
+  it('keeps the notes its figures need, and none about blank columns', async () => {
+    show(PICKED)
+    await sessionTable()
+    const notes = screen.getByTestId('forecast-session-notes')
+    expect(notes).toHaveTextContent('Session 2 130 = Session 2 70 + Session 2a 40')
+    expect(notes).toHaveTextContent('All-gender cabins count in their session, this year and last')
+    expect(notes).not.toHaveTextContent(/only the total compares|counted:/)
+  })
+
+  it('each heading says what its table compares, only while a length is picked', async () => {
+    const whole = show()
+    await sessionTable()
+    expect(document.body).not.toHaveTextContent('its own match')
+    whole.unmount()
+
+    show(PICKED)
+    await sessionTable()
+    const heading = (name: string) => screen.getByRole('heading', { name }).parentElement
+    expect(heading('By session')).toHaveTextContent(
+      'each session beside its own match in 2026 and 2025'
+    )
+    expect(heading('By program length')).toHaveTextContent(
+      'every 2-week session beside every one in 2026 and 2025'
+    )
+  })
+
+  it("claims no comparison when the season's dates can't be used (MG-8)", async () => {
+    show({ ...PICKED, prior_basis: 'unavailable' })
+    await sessionTable()
+    expect(screen.getByRole('heading', { name: 'By program length' })).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/beside|2026/)
+  })
+
+  it('two sessions add up to a total of their own', async () => {
+    show({
+      ...PICKED,
+      sessions: [TWO, CABIN, FOUR],
+      section_totals: {
+        camp: { ...TOTAL, prior_year_count: 180, participants_vs_prior_year: -60 },
+      },
+    })
+    const rows = await texts(sessionTable())
+    expect(rows.at(-1)![0]).toBe('Total')
+    expect(rows.at(-1)!.slice(7, 9)).toEqual(['180', '−60'])
+    expect(await texts(lengthTable())).toHaveLength(1)
+  })
+
+  it('a session not offered this year is a second line, so it has a total too', async () => {
+    show({ ...PICKED, outside_rows: response().outside_rows! })
+    const rows = await texts(sessionTable())
+    expect(rows.map((r) => r[0])).toEqual([
+      'Session 2',
+      'incl. AG 2 (7-8)',
+      'Not offered in 2027',
+      'Total',
+    ])
+    expect(screen.getByTestId('forecast-session-notes')).toHaveTextContent(
+      'Not offered in 2027 counts in Total but in no session: Session 6 2 (2026).'
+    )
+  })
+
+  it('says how many the total compares when a split runs in two lengths', async () => {
+    const south = {
+      ...FOUR,
+      session_name: 'Session 3 South',
+      prior_year_count: null,
+      participants_vs_prior_year: null,
+      split_with: ['Session 3 North'],
+      two_year_split_with: ['Session 3 North'],
+    }
+    show({
+      ...PICKED,
+      sessions: [TWO, south],
+      section_totals: {
+        camp: { ...PICKED.section_totals!['camp']!, enrolled: 120, compared_enrolled: 90 },
+      },
+    })
+    const rows = await texts(sessionTable())
+    expect(rows[1]).toContain('counted with Session 3 North')
+    expect(rows.at(-1)![0]).toBe('Total90 compared')
+    expect(rows.at(-1)!.slice(7, 9)).toEqual(['130', '−40'])
+  })
+
+  it('a length last year did not run keeps "no match", and its session its own', async () => {
+    pickLength('2.5-week')
+    show({
+      ...PICKED,
+      duration: '2.5-week',
+      sessions: [FOUR],
+      section_totals: { camp: { ...TOTAL, enrolled: 30 } },
+      lengths: { rows: [half!], total: null },
+    })
+    expect((await texts(sessionTable()))[0]!.slice(7, 9)).toEqual(['50', '−20'])
+    expect((await texts(lengthTable()))[0]!.slice(2, 5)).toEqual(['30', '---', 'no match'])
+  })
+
+  it('a length this year does not run says so over its length row', async () => {
+    pickLength('3-week')
+    show({
+      ...PICKED,
+      duration: '3-week',
+      sessions: [],
+      section_totals: { camp: { ...TOTAL, enrolled: 0 } },
+      lengths: { rows: [only2026!], total: null },
+    })
+    expect(await screen.findByText('No 3-week program in 2027')).toBeInTheDocument()
+    expect((await texts(sessionTable()))[0]!.slice(2, 5)).toEqual(['---', '92', 'no match'])
     expect(screen.getAllByRole('table')).toHaveLength(1)
+  })
+
+  it('a length no season ran has nothing to show', async () => {
+    pickLength('4-week+')
+    show({ ...PICKED, duration: '4-week+', sessions: [], lengths: { rows: [], total: null } })
+    expect(await screen.findByText(/No forecast data available/)).toBeInTheDocument()
   })
 })

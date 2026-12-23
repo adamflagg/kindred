@@ -82,25 +82,13 @@ const SPLIT_WORDS = 'text-muted-foreground text-xs font-normal'
 function PriorCells({
   row,
   read,
-  blank,
   ink,
 }: {
   row: SessionForecast
   read: ForecastRead
-  /** A length is picked: only the total compares. */
-  blank: boolean
   ink: (color: string) => string
 }) {
   const waiting = useWaiting()
-  if (blank) {
-    return (
-      <>
-        <td className={LOOK.tdNum} />
-        <td className={LOOK.tdNum} />
-        <td className={LOOK.tdNum} />
-      </>
-    )
-  }
   const figure = (
     value: number | null,
     parts: ApiTodayPriorPart[] | null | undefined,
@@ -155,13 +143,11 @@ export function SessionRow({
   name,
   read,
   kind = 'session',
-  blankPriors = false,
 }: {
   row: SessionForecast
   name: string
   read: ForecastRead
   kind?: 'session' | 'cabin' | 'total'
-  blankPriors?: boolean
 }) {
   const muted = kind === 'cabin'
   // A cabin's figures are already in its session's row, so none of them carries a color of its own
@@ -173,9 +159,10 @@ export function SessionRow({
     <tr className={muted ? `${look} ${MUTED}` : look}>
       <td className={muted ? `${LOOK.td} ${MUTED}` : LOOK.td}>
         {muted ? <span className="pl-2 text-xs">{name}</span> : name}
-        {row.split_with && row.compared_enrolled != null && read.showPrior && (
+        {row.compared_enrolled != null && read.showPrior && (
           <span className={`${SPLIT_WORDS} block`}>
-            {formatCount(row.compared_enrolled)} together with {row.split_with.join(' and ')}
+            {formatCount(row.compared_enrolled)}{' '}
+            {row.split_with ? `together with ${row.split_with.join(' and ')}` : 'compared'}
           </span>
         )}
       </td>
@@ -189,7 +176,7 @@ export function SessionRow({
       <td className={`${LOOK.tdNum} ${ink(deltaColor(row.participants_vs_budget))}`}>
         {fmtSigned(row.participants_vs_budget)}
       </td>
-      {read.showPrior && <PriorCells row={row} read={read} blank={blankPriors} ink={ink} />}
+      {read.showPrior && <PriorCells row={row} read={read} ink={ink} />}
       <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
         {formatDollarsLocale(row.budget_revenue)}
       </td>
@@ -235,12 +222,10 @@ export function ForecastSessionTable({
   section,
   read,
   sort,
-  byLength,
 }: {
   section: SectionInView
   read: ForecastRead
   sort: ForecastSort
-  byLength: boolean
 }) {
   return (
     <ForecastFrame>
@@ -252,7 +237,6 @@ export function ForecastSessionTable({
             row={session}
             name={sessionName(session.session_name, undefined, 'short')}
             read={read}
-            blankPriors={byLength}
           />,
           ...cabins.map((cabin) => (
             <SessionRow
@@ -261,7 +245,6 @@ export function ForecastSessionTable({
               name={cabinLabel(cabin)}
               kind="cabin"
               read={read}
-              blankPriors={byLength}
             />
           )),
         ])}

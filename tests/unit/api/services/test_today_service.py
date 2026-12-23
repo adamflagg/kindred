@@ -1843,13 +1843,27 @@ class TestLengthPicked:
         assert result.length.missing_year is None
 
     @pytest.mark.asyncio
-    async def test_no_row_has_a_figure_of_its_own(self) -> None:
+    @pytest.mark.parametrize("dates", [REG_DATES, {2027: REG_DATES[2027]}], ids=["compared", "no comparison"])
+    async def test_every_row_is_the_row_with_nothing_picked(self, dates: dict[int, dict[str, str]]) -> None:
+        """A length pick is a plain filter (owner, 2026-12-23): sessions, their cabin groups and the length's own row."""
+        whole = await _fill_length(None, reg_dates=dates)
+        length_of = {sid: r.length for r in whole.lengths.rows for sid in r.session_cm_ids}
+        seen = 0
         for length in ("1-week", "2-week", "2.5-week", "3-week"):
-            result = await _fill_length(length)
-            assert result.rows
-            for row in result.rows:
-                assert (row.prior, row.prior_parts, row.compared_enrolled, row.split_with) == (None,) * 4
-                assert [p.prior for p in row.parts] == [None] * len(row.parts)
+            result = await _fill_length(length, reg_dates=dates)
+            assert result.rows == [r for r in whole.rows if length_of[r.session_cm_id] == length]
+            assert result.lengths.rows == [r for r in whole.lengths.rows if r.length == length]
+            assert result.duration == length
+            seen += len(result.rows)
+        assert seen == len(whole.rows)
+        assert whole.duration is None
+
+    @pytest.mark.asyncio
+    async def test_a_session_keeps_its_own_match_beside_the_lengths_figure(self) -> None:
+        """2026's Session 2 ran three weeks with 2a inside it: the row still compares with both."""
+        result = await _fill_length("2-week")
+        assert [(r.session_name, r.enrolled, r.prior) for r in result.rows] == [("Session 2", 6, 4 + 2)]
+        assert _lengths(result) == [("2-week", [9300002], 9, [("Session 2a", 2), ("Session 3a", 1), ("Session 4", 6)])]
 
     @pytest.mark.asyncio
     async def test_the_total_reads_every_session_of_the_length(self) -> None:
@@ -1885,6 +1899,8 @@ class TestLengthPicked:
         current = {k: v for k, v in LENGTH_2027.items() if k != 9300003}
         result = await _fill_length("3-week", current=current, held_current=())
         assert (result.length.prior, result.length.missing_year) == (None, 2027)
+        assert result.rows == []
+        assert _lengths(result) == [("3-week", [], 10, [("Session 2", 4), ("Session 3", 6)])]
 
     @pytest.mark.asyncio
     async def test_this_year_ran_a_length_when_campers_are_in_it(self) -> None:
@@ -1952,13 +1968,16 @@ class TestLengthPicked:
         assert result.length.prior == 9
 
     @pytest.mark.asyncio
-    async def test_a_split_or_a_merge_is_not_read_as_one_program(self) -> None:
-        """Two 2027 parts of last year's Session 3, one of 1 week and one of 2: each is only its own length, and a
-        camper who holds two sessions of a length counts in each, as goals and beds do."""
+    async def test_a_split_into_two_lengths_keeps_its_rows_and_the_length_reads_each_part_alone(self) -> None:
+        """Two 2027 parts of last year's Session 3, one of 1 week and one of 2. The row with the comparison is the one
+        it is on with nothing picked; the length counts each part under its own, and a camper in both in each."""
         held = (*SPLIT_HELD_2027, (1000012, 9200005))
         result = await _fill(duration="2-week", held_current=held)
         assert [(r.session_name, r.enrolled) for r in result.rows] == [("Session 3 South", 3), ("Session 5", 2)]
-        assert all(r.split_with is None and r.compared_enrolled is None for r in result.rows)
+        assert result.rows == [
+            r for r in (await _fill(held_current=held)).rows if r.session_cm_id in (9200032, 9200005)
+        ]
+        assert result.rows[0].split_with == ["Session 3 North"]
         assert result.length.missing_year == 2026  # both of 2026's sessions ran three weeks
 
     @pytest.mark.asyncio
@@ -2043,8 +2062,7 @@ class TestByProgramLength:
         assert (await _fill_length(None, types=types)).lengths is None
 
     @pytest.mark.asyncio
-    async def test_a_picked_length_or_session_has_no_table(self) -> None:
-        assert (await _fill_length("2-week")).lengths is None
+    async def test_a_picked_session_has_no_table(self) -> None:
         assert (await _fill_length(None, pick=9300004)).lengths is None
 
     @pytest.mark.asyncio

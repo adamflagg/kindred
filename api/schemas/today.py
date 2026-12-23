@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from api.utils.session_metrics import SessionLength
+
 
 class TodayPriorPart(BaseModel):
     """One prior-year session in a folded figure's breakdown (#15 embedded add, #50 tooltip)."""
@@ -16,7 +18,7 @@ class TodayPriorPart(BaseModel):
 
 
 class TodayLengthComparison(BaseModel):
-    """What the page compares when a session length is picked: every session that long in each season."""
+    """What the headline and Pace compare when a session length is picked: every session that long in each season."""
 
     duration: str = Field(description="The length this compares, as the ``duration`` filter names it")
     prior: int | None = Field(
@@ -173,15 +175,22 @@ class TodaySessionsResponse(BaseModel):
     length: TodayLengthComparison | None = Field(
         None,
         description=(
-            "With a session length picked: the comparison of the table's total, by length. No row carries a "
-            "last-year figure then. None with no length picked, or no same registration day to read"
+            "With a session length picked: what the headline and Pace compare, every session of the length in each "
+            "season. None with no length picked, or no same registration day to read"
         ),
     )
     lengths: TodayLengths | None = Field(
         None,
         description=(
-            "The camp sessions by program length. None with a session or a length picked, and where the scope has no "
-            "camp session (Quests and teen programs have no length)"
+            "The camp sessions by program length; with a length picked, its row alone. None with a session picked, and "
+            "where the scope has no camp session (Quests and teen programs have no length)"
+        ),
+    )
+    duration: SessionLength | None = Field(
+        None,
+        description=(
+            "The length picked: `rows` and `lengths` are the ones of that length, with the figures they have with none "
+            "picked"
         ),
     )
 

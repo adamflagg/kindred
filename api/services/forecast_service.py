@@ -19,7 +19,6 @@ from api.schemas.forecast import (
     ForecastLengthTable,
     ForecastResponse,
     Opening,
-    PickedLength,
     SessionForecast,
     WeekOption,
 )
@@ -33,8 +32,11 @@ from api.services.day_enrolled import enrolled_on, fetch_by_day_enrolled
 from api.services.forecast_comparison import (
     SECTION_BY_TYPE,
     PriorSeason,
+    compared_with_partners,
     counted_by_rows,
     length_table,
+    not_offered,
+    of_length,
     outside_rows,
     session_rows,
 )
@@ -43,7 +45,6 @@ from api.services.same_point import SamePointUnavailableReason, read_live_same_p
 from api.services.season_pairing import (
     SeasonPairing,
     as_int,
-    compare_length,
     count_campers_once,
     pair_season,
     read_season,
@@ -56,6 +57,7 @@ from api.utils.session_metrics import (
     DISPLAY_SESSION_TYPES,
     LENGTH_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
+    SessionLength,
     SessionPick,
     get_person_from_expand,
     get_session_from_expand,
@@ -145,6 +147,15 @@ def _read_day(
 def _sum_known(values: Iterable[int | None]) -> int | None:
     known = [v for v in values if v is not None]
     return sum(known) if known else None
+
+
+def _comparing(total: SessionForecast, compared: int) -> SessionForecast:
+    """``total`` with this year's side of its comparison, said only where it is not Enrolled."""
+    if compared == total.enrolled or total.prior_year_count is None:
+        return total
+    return total.model_copy(
+        update={"compared_enrolled": compared, "participants_vs_prior_year": compared - total.prior_year_count}
+    )
 
 
 class ForecastService:
@@ -286,7 +297,7 @@ class ForecastService:
         session_types: list[str] | None = None,
         session_cm_id: int | None = None,
         day_offset: int | None = None,
-        duration: str | None = None,
+        duration: SessionLength | None = None,
         today: date | None = None,
         opening: Opening | None = None,
     ) -> ForecastResponse:
@@ -299,6 +310,7 @@ class ForecastService:
             day_offset: Days since registration anchor. When set, count who was enrolled at the end of that day
                 (``day_enrolled.py``), and the prior years at the same day of theirs.
                 When None, uses live attendee data; prior years are still counted by the day enrolled.
+            duration: A session length. A plain filter: the rows of that length, with the figures they have without it.
             today: Override for the current date (for testing). Defaults to get_camp_today().
                 Only live mode reads it: while the season is live, prior years are
                 compared at the same registration day, not at their final.
@@ -320,7 +332,8 @@ class ForecastService:
             picked = {session_cm_id}
             if lineages is not None:
                 picked |= match_lineage_in_year(season, SessionPick(year, session_cm_id, lineages), year)
-        scope = resolve_scope_ids(season, session_types, duration=duration)
+        # The whole scope even with a length picked: that only chooses among the rows below, so none of them moves
+        scope = resolve_scope_ids(season, session_types)
         if picked is not None:
             # A pick lists sessions, never a teen program's row
             scope &= {
@@ -454,15 +467,14 @@ class ForecastService:
 
         # The two earlier seasons, read on the same day and paired with these rows as Today pairs last year
         camp_types = [t for t in session_types if t in LENGTH_SESSION_TYPES]
-        by_length = picked is None and duration is None and bool(camp_types)
-        pair = None if lineages is None or duration is not None else (season, set(own_rows), lineages)
+        by_length = picked is None and bool(camp_types)
+        pair = None if lineages is None else (season, set(own_rows), lineages)
         prior, two_year = await asyncio.gather(
             *(
                 self._read_prior_season(
                     year,
                     year - back,
                     session_types,
-                    duration,
                     day,
                     pair,
                     with_beds=by_length and back == 1,
@@ -496,20 +508,28 @@ class ForecastService:
                 prior_by_type=prior.by_type() if prior else None,
                 two_year_by_type=two_year.by_type() if two_year else None,
             )
-        rows = [*rows, *teen_rows]
+        every_row = [*rows, *teen_rows]
+        every_counted = [*own_rows.values(), *teen_rows]
 
-        # A total's prior is that season's whole scope, or the sessions a pick compares with
+        # A length picked cuts the page to its rows (owner, 2026-12-23); every figure in them stays as it is without one
+        rows, counted_rows = every_row, every_counted
+        if duration is not None:
+            rows, counted_rows = (of_length(found, season, duration) for found in (every_row, every_counted))
+
+        # A total's prior is that season's whole scope, or what the rows of a pick compare with
         def by_section(earlier: PriorSeason | None) -> dict[str, int]:
-            if earlier is None:
+            if earlier is None or (duration is not None and earlier.pairing is None):
                 return {}
-            if picked is None:
+            if picked is None and duration is None:
                 return earlier.by_section(earlier.scope)
-            return earlier.by_section(counted_by_rows(rows, sessions, earlier))
+            ids = counted_by_rows(rows, season, earlier)
+            if picked is None:
+                ids |= not_offered(every_row, season, earlier, "camp", duration)
+            return earlier.by_section(ids)
 
         prior_sections, two_year_sections = by_section(prior), by_section(two_year)
         sections = list(dict.fromkeys(SECTION_BY_TYPE[t] for t in session_types if t in SECTION_BY_TYPE))
         section_priors = {s: (prior_sections.get(s), two_year_sections.get(s)) for s in sections}
-        counted_rows = [*own_rows.values(), *teen_rows]
         with_goal = self._rows_with_goal(rows, counted_rows)
         section_totals = {
             section: self._compute_total(
@@ -521,44 +541,35 @@ class ForecastService:
             for section, priors in section_priors.items()
         }
 
+        grand_total = self._compute_total(
+            counted_rows,
+            _sum_known(p for p, _ in section_priors.values()),
+            _sum_known(p for _, p in section_priors.values()),
+            name="Grand Total",
+            with_goal=with_goal,
+        )
+
         lengths: ForecastLengthTable | None = None
         if by_length:
             camp_sessions = {sid: s for sid, s in sessions.items() if s.session_type in LENGTH_SESSION_TYPES}
             beds = await self._planned_beds(year, camp_sessions)
-            lengths = length_table(rows, own_rows, sessions, beds, prior, two_year, section_totals["camp"])
-
-        picked_length: PickedLength | None = None
-        if duration is not None and (prior is not None or two_year is not None):
-            picked_length = PickedLength(
-                **{
-                    field: earlier
-                    and compare_length(
-                        year=year,
-                        duration=duration,
-                        current_sessions=season,
-                        current_scope=scope,
-                        current_enrolled=sum(r.enrolled for r in counted_rows),
-                        prior_sessions=earlier.sessions,
-                        prior_scope=earlier.scope,
-                        prior_enrolled=earlier.campers.each_session,
-                        prior_year=year - back,
-                    )
-                    for field, earlier, back in (("prior", prior, 1), ("two_year", two_year, 2))
-                }
+            lengths = length_table(
+                every_row, own_rows, sessions, beds, prior, two_year, section_totals["camp"], duration
             )
+
+        if duration is not None:
+            compared = compared_with_partners(rows, prior)
+            section_totals = {
+                k: _comparing(total, compared) if k == "camp" else total for k, total in section_totals.items()
+            }
+            grand_total = _comparing(grand_total, compared)
 
         same_point = prior_basis == "same_point"
         prior_day = prior_days[0]
         return ForecastResponse(
             year=year,
             sessions=rows,
-            grand_total=self._compute_total(
-                counted_rows,
-                _sum_known(p for p, _ in section_priors.values()),
-                _sum_known(p for _, p in section_priors.values()),
-                name="Grand Total",
-                with_goal=with_goal,
-            ),
+            grand_total=grand_total,
             week_number=(day_offset // 7) + 1 if day_offset is not None else None,
             day_offset=day_offset,
             prior_basis=prior_basis,
@@ -568,10 +579,17 @@ class ForecastService:
             prior_as_of_date=prior_day.cutoff.isoformat() if same_point and prior_day and prior_day.cutoff else None,
             section_totals=section_totals,
             outside_rows=outside_rows(
-                rows, sessions, prior, two_year, section_priors, teen_display_name, picked=picked is not None
+                every_row,
+                sessions,
+                prior,
+                two_year,
+                section_priors,
+                teen_display_name,
+                picked=picked is not None,
+                length=duration,
             ),
             lengths=lengths,
-            picked_length=picked_length,
+            duration=duration,
         )
 
     async def _read_prior_season(
@@ -579,7 +597,6 @@ class ForecastService:
         year: int,
         prior_year: int,
         session_types: list[str],
-        duration: str | None,
         day: ReadDay | None,
         pair: tuple[dict[int, Any], set[int], SessionLineages] | None,
         *,
@@ -595,7 +612,7 @@ class ForecastService:
             return None
         try:
             sessions = await self.repository.fetch_sessions(prior_year, list(DISPLAY_SESSION_TYPES))
-            scope = resolve_scope_ids(sessions, session_types, duration=duration)
+            scope = resolve_scope_ids(sessions, session_types)
             if not sessions:
                 return None
             on_the_day: Callable[[list[Any]], list[Any]]

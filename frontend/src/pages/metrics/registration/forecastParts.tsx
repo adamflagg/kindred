@@ -2,7 +2,7 @@
 import { Fragment, type ReactNode } from 'react'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
-import { KIT_NOTES } from '../../../kit/tokens'
+import { KIT_NOTES, KIT_SMALL } from '../../../kit/tokens'
 
 const LOOK = TABLE_LOOK.forecast
 
@@ -24,10 +24,22 @@ export function ForecastFrame({ children }: { children: ReactNode }) {
   )
 }
 
-export function ForecastHeading({ children, right }: { children: ReactNode; right?: ReactNode }) {
+export function ForecastHeading({
+  children,
+  compares,
+  right,
+}: {
+  children: ReactNode
+  /** What the table compares, in words beside its name. */
+  compares?: string | null
+  right?: ReactNode
+}) {
   return (
     <div className="mb-2 flex items-center justify-between gap-3">
-      <h3 className="text-muted-foreground text-sm font-semibold uppercase">{children}</h3>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <h3 className="text-muted-foreground text-sm font-semibold uppercase">{children}</h3>
+        {compares && <span className={KIT_SMALL}>{compares}</span>}
+      </div>
       {right}
     </div>
   )
