@@ -683,11 +683,12 @@ export function consentFlag(
 
   // Adult weekends have NO share question at all -- the fields are partition
   // ["Camper"] and no Adult-Share field exists -- so a person-grain party
-  // carries no answer to judge. Returning null here is not "no problem found";
-  // it is "not checked", and the board says so rather than rendering a clean
-  // slot that was never examined. Read off `sharing` for the same reason the
-  // counts are: a person-grain party in its own room is not part of the
-  // question being asked about the ones that overlap.
+  // carries no answer to judge. Returning null here is not "no problem found",
+  // it is "not checked" -- and nothing on the board says which: the slot draws
+  // no flag, exactly as one that was checked and is fine does. Read off
+  // `sharing` for the same reason the counts are: a person-grain party in its
+  // own room is not part of the question being asked about the ones that
+  // overlap.
   //
   // An Adult Reg card on a Family Camp board (OD-52) is person grain too, but
   // the family beside it WAS asked, so it must not silence that family's

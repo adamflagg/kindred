@@ -1220,3 +1220,43 @@ describe('LodgingBoard — the weekend type reaches the panel (kindred#2759)', (
     expect(screen.getByRole('heading', { name: 'Bunking request (Jotform)' })).toBeInTheDocument()
   })
 })
+
+/** kindred#2768 (wording only): the session's type picks the noun, never a card's grain. */
+describe('LodgingBoard — an adult weekend counts guests', () => {
+  const person = (id: number, overrides: Partial<RosterPartyRow> = {}) =>
+    party({
+      grain: 'person',
+      household_cm_id: 0,
+      person_cm_id: id,
+      display_name: 'Liam Garcia',
+      children: [],
+      party_size: 1,
+      unit_code: 'cedar-1',
+      unit_name: 'Cedar 1',
+      ...overrides,
+    })
+
+  it.each([
+    [[], '1 room · 0 guests · 1 building'],
+    [[person(1000011)], '1 room · 1 guest · 1 building'],
+    [[person(1000011), person(1000012)], '1 room · 2 guests · 1 building'],
+  ])('in the area header (%#)', (parties, header) => {
+    render(<LodgingBoard parties={parties} units={[unit()]} year={2026} sessionType="adult" />, {
+      wrapper,
+    })
+    expect(screen.getByText(header)).toBeInTheDocument()
+  })
+
+  it('and Family Camp still counts families, an Adult Reg card included', () => {
+    render(
+      <LodgingBoard
+        parties={[person(1000011, { adult_reg: true })]}
+        units={[unit()]}
+        year={2026}
+        sessionType="family"
+      />,
+      { wrapper }
+    )
+    expect(screen.getByText('1 room · 1 family · 1 building')).toBeInTheDocument()
+  })
+})

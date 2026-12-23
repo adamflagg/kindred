@@ -10,7 +10,7 @@
  * `add` has draft rows and no live ones, `remove` has live rows and no draft
  * ones, `match` has both and they agree, `conflict` has both and they do not.
  */
-import type { PushBuildingReport } from '../../services/lodgingApi'
+import type { PushBuildingReport, PushRowPayload } from '../../services/lodgingApi'
 
 /**
  * What a push with no decisions to make would actually write.
@@ -35,6 +35,17 @@ export function pushableRows(buildings: readonly PushBuildingReport[]): number {
  */
 export function decisionsNeeded(buildings: readonly PushBuildingReport[]): number {
   return buildings.filter((b) => b.cls === 'conflict' || b.cls === 'remove').length
+}
+
+/**
+ * The write-ins an `add` or `remove` building is about: the draft rows a push
+ * creates, or the live rows it deletes. The other two classes are audited or
+ * decided a whole cabin at a time, so they have no row list of their own.
+ */
+export function writtenRows(building: PushBuildingReport): readonly PushRowPayload[] {
+  if (building.cls === 'add') return building.draft
+  if (building.cls === 'remove') return building.live
+  return []
 }
 
 /**

@@ -141,6 +141,9 @@ export const queryKeys = {
   // prefix, so every invalidation of the payload reaches it too.
   syncStatusForYear: (year: number) => ['sync-status', year] as const,
   syncStatusForService: (service: string) => ['sync-status', service] as const,
+  /** The Jotform pull the weekend header is watching. Client state, never fetched: it
+   * outlives the button, which unmounts when staff leave the weekend (kindred#3666). */
+  jotformPullWatch: () => ['jotform-pull-watch'] as const,
   // Sync Phases (Tier 1 - changes only when someone edits syncJobMeta in code, i.e. on
   // deploy) -- inherits the app default staleTime rather than sync-status's polling cadence.
   syncPhases: () => ['sync-phases'] as const,

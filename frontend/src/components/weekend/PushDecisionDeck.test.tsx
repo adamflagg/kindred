@@ -220,6 +220,17 @@ describe('PushDecisionDeck', () => {
     expect(screen.getByText('T. Abubakar')).toBeInTheDocument()
   })
 
+  // kindred#2806: informational only -- the push button does not look at it.
+  it('marks an unsized row on a remove card "no size", and leaves a sized one alone', () => {
+    const { unmount } = render(deck({ buildings: [ASPEN], decisions: { 'aspen-5': 'remove' } }))
+    expect(screen.getByText('no size')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /push/i })).toBeEnabled()
+    unmount()
+
+    render(deckAt('birch-2'))
+    expect(screen.queryByText('no size')).toBeNull()
+  })
+
   // Owner ruling 2026-08-24 (visual round 2, item 4): AfterRow previously
   // showed only occupant + unit name. The whole-building composed view must
   // show note and People per row exactly like the pairwise card does.

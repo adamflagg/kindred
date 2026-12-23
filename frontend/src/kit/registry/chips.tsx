@@ -147,10 +147,11 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
       'frontend/src/components/RequestReviewPanel.tsx',
       'frontend/src/components/RequestRowDesktop.tsx',
       'frontend/src/components/weekend/MapUnitPopover.tsx',
+      'frontend/src/components/weekend/NoSizeMark.tsx',
       'frontend/src/components/weekend/unitBadges.ts',
     ],
     nearest: ['chip.full-1p5x0p5-10-b', 'chip.full-1p5x0p5-xs-m'],
-    note: '8 call-site files',
+    note: '9 call-site files',
   },
   {
     shape: 'full-1.5x0.5-10-sb+sm-px-2+sm-text-xs',

@@ -17,7 +17,7 @@
  * Fictional data throughout.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -254,6 +254,106 @@ describe('PushWriteInsModal — report screen', () => {
 
     expect(await screen.findByRole('button', { name: /push 2 write-ins/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /push 3 write-ins/i })).not.toBeInTheDocument()
+  })
+
+  // kindred#2806: the tiles counted cabins while the button counted write-ins.
+  const tile = (label: string) => screen.getByText(label).parentElement?.parentElement
+
+  it('the add and remove tiles count write-ins in cabins, agreeing with the button', async () => {
+    renderModal({
+      ...PREVIEW,
+      buildings: [
+        {
+          key: 'yurt-5',
+          label: 'Yurt 5',
+          cls: 'add',
+          live: [],
+          draft: [row('yurt-5', 'Kitchen crew'), row('yurt-5', 'Second write-in')],
+        },
+      ],
+    })
+    expect(await screen.findByRole('button', { name: 'Push 2 write-ins' })).toBeInTheDocument()
+    expect(tile('Will add')).toHaveTextContent('2 write-ins in 1 cabin')
+    expect(tile('Will add')).not.toHaveTextContent('1 cabins')
+    // The phrase is its own line: in the heading it wraps, and squeezes the label.
+    expect(screen.getByText('Will add').nextElementSibling).toHaveTextContent(/^2$/)
+    expect(screen.getByText('2 write-ins in 1 cabin')).toBeInTheDocument()
+    // Nothing of a class is just 0, not "0 write-ins in 0 cabins".
+    expect(tile('Not in scenario')).toHaveTextContent(/^Not in scenario0$/)
+  })
+
+  it('the remove tile counts live rows; match and conflict tiles still count cabins', async () => {
+    renderModal({
+      ...PREVIEW,
+      buildings: [
+        ...['fern-1', 'fern-2'].map((key) => ({
+          key,
+          label: key,
+          cls: 'match' as const,
+          live: [row(key, 'E. Sandoval'), row(key, 'Olivia Chen')],
+          draft: [row(key, 'E. Sandoval'), row(key, 'Olivia Chen')],
+        })),
+        {
+          key: 'cedar-9',
+          label: 'Cedar 9',
+          cls: 'conflict',
+          live: [row('cedar-9', 'G. Whitfield'), row('cedar-9', 'Liam Garcia')],
+          draft: [row('cedar-9', 'H. Osei')],
+        },
+        ...['aspen-5', 'aspen-6'].map((key) => ({
+          key,
+          label: key,
+          cls: 'remove' as const,
+          live: [row(key, 'F. Moreau'), row(key, 'Riley Sam')],
+          draft: [],
+        })),
+      ],
+    })
+    expect(await screen.findByText('Not in scenario')).toBeInTheDocument()
+    expect(tile('Not in scenario')).toHaveTextContent('4 write-ins in 2 cabins')
+    expect(tile('Already matches')).toHaveTextContent(/^Already matches2fern-1, fern-2$/)
+    expect(tile('Conflicts')).toHaveTextContent(/^Conflicts1Cedar 9$/)
+  })
+
+  it('marks an unsized add or remove row "no size", and only those', async () => {
+    renderModal({
+      ...PREVIEW,
+      buildings: [
+        {
+          key: 'yurt-5',
+          label: 'Yurt 5',
+          cls: 'add',
+          live: [],
+          draft: [
+            row('yurt-5', 'Kitchen crew', { party_size: 3 }),
+            row('yurt-5', 'Ask about the ramp'),
+          ],
+        },
+        {
+          key: 'fern-1',
+          label: 'Fern 1',
+          cls: 'match',
+          live: [row('fern-1', 'E. Sandoval')],
+          draft: [row('fern-1', 'E. Sandoval')],
+        },
+        {
+          key: 'aspen-5',
+          label: 'Aspen 5',
+          cls: 'remove',
+          live: [row('aspen-5', 'F. Moreau'), row('aspen-5', 'Riley Sam', { party_size: 0 })],
+          draft: [],
+        },
+      ],
+    })
+    const add = within(await screen.findByTestId('push-summary-add'))
+    expect(add.getAllByText('no size')).toHaveLength(1)
+    expect(add.getByText(/Ask about the ramp/)).toHaveTextContent(/no size/)
+    expect(add.getByText(/Kitchen crew/)).not.toHaveTextContent(/no size/)
+    const remove = within(screen.getByTestId('push-summary-remove'))
+    expect(remove.getAllByText('no size')).toHaveLength(1)
+    expect(remove.getByText(/F\. Moreau/)).toHaveTextContent(/no size/)
+    // The match row above is unsized too, and is audit only.
+    expect(screen.getAllByText('no size')).toHaveLength(2)
   })
 
   // kindred#2477 final review, Important #3: the modal STAYS MOUNTED across

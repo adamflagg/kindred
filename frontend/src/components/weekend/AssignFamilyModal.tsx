@@ -97,6 +97,7 @@ import { childrenRunLabel, partyIdentityLabel, partySearchText } from './househo
 import { NeedGlyphMark } from './NeedGlyph'
 import { resolveNeedGlyphs } from './needGlyphs'
 import { partyKey } from './partyKey'
+import { partyNoun } from './partyNoun'
 import {
   UNPLACED_FILTER_GROUPS,
   unplacedFilterGroup,
@@ -580,6 +581,8 @@ export function AssignFamilyModal({
   jotformFilings,
 }: AssignFamilyModalProps) {
   const isAdult = isAdultSessionType(sessionType)
+  const noun = partyNoun(sessionType)
+  const nouns = partyNoun(sessionType, 2)
   /*
    * ⚠️ THE SEARCH BOX IS FOCUSED THROUGH `ui/Modal`, NOT THROUGH `autoFocus`,
    * and that is a fix rather than a style choice. Measured 2026-08-20 in a
@@ -901,7 +904,7 @@ export function AssignFamilyModal({
           ? '↵ in a field saves · backspace to a match to go back'
           : parties.length === 0
             ? ''
-            : `${String(candidates.length)} of ${String(parties.length)} · click a family, or keep typing`}
+            : `${String(candidates.length)} of ${String(parties.length)} · click a ${noun}, or keep typing`}
       </span>
     </div>
   )
@@ -1035,10 +1038,10 @@ export function AssignFamilyModal({
           disabled={isSaving}
           aria-label={
             placementLive
-              ? `Place a family in ${unit.name}, or write in a name`
+              ? `Place a ${noun} in ${unit.name}, or write in a name`
               : `Write in an occupant for ${unit.name}`
           }
-          placeholder={placementLive ? 'Place a family, or write in…' : 'Write in a name…'}
+          placeholder={placementLive ? `Place a ${noun}, or write in…` : 'Write in a name…'}
           onChange={(event) => {
             setQuery(event.target.value)
           }}
@@ -1207,7 +1210,7 @@ export function AssignFamilyModal({
               <p className="text-sm font-medium text-amber-700 dark:text-amber-400">
                 {chosenFiling !== ''
                   ? `“${trimmed}” from Jotform will be written in.`
-                  : `No family matches “${trimmed}” — this will be written in.`}
+                  : `No ${noun} matches “${trimmed}” — this will be written in.`}
               </p>
               {/* ONE ROW, People then Note (owner ruling 2026-08-23). They
                   were stacked; a select needs ~5.5rem and the note wants the
@@ -1351,7 +1354,7 @@ export function AssignFamilyModal({
           ) : (
             <div
               role="listbox"
-              aria-label={`Families to place in ${unit.name}`}
+              aria-label={`${nouns.charAt(0).toUpperCase()}${nouns.slice(1)} to place in ${unit.name}`}
               className="flex flex-col gap-[6px]"
             >
               {listEntries.map((entry) => {

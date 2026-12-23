@@ -74,6 +74,7 @@ from api.services.lodging_rules import (
     UnitAlias,
     WriteInLoad,
     amenity_coverage,
+    anything_else_text,
     container_bathroom,
     effective_bathroom,
     free_family_spots,
@@ -4400,6 +4401,7 @@ class LodgingRosterService:
             wants_with_named=wants_with_named,
             request_text=request_text,
             request_blocks=blocks,
+            anything_else=anything_else_text(_s(registration, "notes")),
             eligibility=eligibility,
             eligibility_source=eligibility_source,
         )

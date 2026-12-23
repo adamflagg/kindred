@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, NamedTuple
@@ -699,6 +700,29 @@ def request_text_authorship(label: str) -> RequestTextAuthorship:
     once a staff member has read it as a parent's ask.
     """
     return _REQUEST_TEXT_AUTHORSHIP.get(label, "staff")
+
+
+# One member's "Anything else" answer that says nothing. WHOLE answers only, so
+# "none, the kids love camping" is a real one.
+_SAYS_NOTHING = re.compile(
+    r"^(?:no|none|nope|nah|n[/.]?a|not applicable|nothing(?: else)?|not at this time|-+)?"
+    r"(?:,? (?:thanks|thank you|at this time))?[.!\s]*$",
+    re.IGNORECASE,
+)
+
+
+def anything_else_text(notes: str) -> str:
+    """`family_camp_registrations.notes` as the family panel shows it: the
+    stored text in full, or "" when nobody said anything (kindred#2857).
+
+    The Go sync joins several members' answers with "; " (`joinAnswers`,
+    pocketbase/sync/family_camp_registration_text.go), so "N/A; no" is two
+    people with nothing to say. An answer may hold a "; " of its own, which is
+    harmless here: the text is hidden only when EVERY part says nothing, and
+    is never shown in pieces.
+    """
+    text = notes.strip()
+    return "" if all(_SAYS_NOTHING.match(part.strip()) for part in text.split(";")) else text
 
 
 # ------------------------------------------------------------ housing names

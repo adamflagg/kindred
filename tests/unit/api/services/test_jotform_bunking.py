@@ -424,6 +424,15 @@ class TestBuildBunkingRequest:
     def test_a_blank_refile_is_changed(self) -> None:
         assert build_bunking_request([self._f("08-03", "Emma Johnson"), self._f("08-31", "")]).changed is True
 
+    @pytest.mark.parametrize("typed", ["N/A", "No preference."])
+    def test_words_read_as_no_request_are_not_sent_to_the_panel(self, typed: str) -> None:
+        # Owner ruling 2026-12-22: a no-request answer reads plain "No bunking
+        # request", so the guest's words never leave the server.
+        for filings in ([self._f("08-03", typed)], [self._f("08-03", "Emma Johnson"), self._f("08-31", typed)]):
+            summary = build_bunking_request(filings)
+            assert (summary.state, summary.current_text) == ("none", "")
+            assert typed not in summary.model_dump_json()
+
 
 class TestJotformAccommodation:
     """The Q25 comment reaches the board whatever Q24 says (Jotform has no

@@ -67,8 +67,9 @@ import { QueryGuard } from '../../kit/QueryGuard'
 import { Modal } from '../../kit/Modal'
 import { StateLine } from '../../kit/States'
 import { StatTile } from '../../kit/Tiles'
+import { NoSizeMark } from './NoSizeMark'
 import { PushDecisionDeck } from './PushDecisionDeck'
-import { decisionsNeeded, pushableRows } from './pushCounts'
+import { decisionsNeeded, pushableRows, writtenRows } from './pushCounts'
 import { VERDICT_TONE } from './verdictTone'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
@@ -168,21 +169,36 @@ const TILE_META: Record<PushBuildingReport['cls'], { label: string; className: s
  * not just the building — owner ruling 2026-08-24 (visual round 2, item 5):
  * staff approving an add or a removal need to see WHO, not just WHERE. A
  * building can carry more than one row (kindred#2477's fixture: two
- * write-ins added to one building), so this is per-ROW, not per-building.
- * `match`/`conflict` tiles are audit-only here and keep the building-label
- * list — the deck is where a conflict's occupants get named.
+ * write-ins added to one building), so this is per-ROW, not per-building,
+ * and so is the tile's count (kindred#2806) — it agrees with the Push button.
+ * One line each, wrapping instead of taking the tile's one-line cut: a "no
+ * size" mark past the cut would warn nobody.
  */
-function tileSummaryLines(
-  cls: PushBuildingReport['cls'],
+function WriteInSummary({
+  cls,
+  buildings,
+}: {
+  cls: 'add' | 'remove'
   buildings: readonly PushBuildingReport[]
-): string[] {
-  if (cls === 'add') {
-    return buildings.flatMap((b) => b.draft.map((row) => `${row.occupant_name} — ${b.label}`))
-  }
-  if (cls === 'remove') {
-    return buildings.flatMap((b) => b.live.map((row) => `${row.occupant_name} — ${b.label}`))
-  }
-  return buildings.map((b) => b.label)
+}) {
+  const entries = buildings.flatMap((building) =>
+    writtenRows(building).map((row) => ({ row, label: building.label }))
+  )
+  const cabins = buildings.length
+  return (
+    <span data-testid={`push-summary-${cls}`} className="flex flex-col gap-0.5 whitespace-normal">
+      <span className="font-semibold">
+        {`${String(entries.length)} write-in${entries.length === 1 ? '' : 's'} in ${String(cabins)} cabin${cabins === 1 ? '' : 's'}`}
+      </span>
+      {entries.map(({ row, label }, index) => (
+        <span key={`${row.unit_id}-${String(index)}`}>
+          {`${row.occupant_name} — ${label}`}
+          {row.party_size === null && ' '}
+          <NoSizeMark row={row} />
+        </span>
+      ))}
+    </span>
+  )
 }
 
 function ReportTile({
@@ -193,13 +209,26 @@ function ReportTile({
   buildings: readonly PushBuildingReport[]
 }) {
   const meta = TILE_META[cls]
+  const empty = buildings.length === 0
+  // `match`/`conflict` are audit-only here and stay per cabin, count and list
+  // both: a deck card settles a whole building, and names its occupants.
+  const byWriteIn = cls === 'add' || cls === 'remove'
+  const count = byWriteIn
+    ? buildings.reduce((total, building) => total + writtenRows(building).length, 0)
+    : buildings.length
   return (
     <StatTile
       variant="caps-row"
       toneClass={meta.className}
       label={meta.label}
-      value={buildings.length}
-      summary={buildings.length > 0 ? tileSummaryLines(cls, buildings).join(', ') : undefined}
+      value={count}
+      summary={
+        empty ? undefined : byWriteIn ? (
+          <WriteInSummary cls={cls} buildings={buildings} />
+        ) : (
+          buildings.map((b) => b.label).join(', ')
+        )
+      }
     />
   )
 }

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { RosterPartyRow } from '../../types/lodging'
@@ -60,6 +61,83 @@ describe('PartyRequestSections', () => {
     )
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
     expect(headings).toEqual(['Share request'])
+  })
+})
+
+/** kindred#2857: the Family Camp registration's "Anything else" answer. */
+describe('PartyRequestSections — Anything else', () => {
+  const block = (source_field: string, authorship: 'family' | 'staff') => ({
+    source_field,
+    authorship,
+    entries: [{ text: `Text of ${source_field}`, contributors: ['Emma Johnson'] }],
+  })
+  const WORDS = 'The kids may roll off a bunk bed'
+  const family = (share: NonNullable<RosterPartyRow['share']>): RosterPartyRow => ({
+    ...household,
+    share,
+  })
+  const renderFamily = (party: RosterPartyRow) =>
+    render(<PartyRequestSections party={party} year={2026} householdCmId={1000001} />)
+  const rowLabels = () =>
+    screen
+      .getAllByRole('listitem')
+      .map((row) => row.querySelector('.font-semibold')?.textContent ?? '')
+
+  it('is one row after the family’s bunk notes and before the staff’s', () => {
+    renderFamily(
+      family({
+        preference: 'yes_share',
+        anything_else: WORDS,
+        request_blocks: [
+          block('Shared-request', 'family'),
+          block('COVID-19 Bunking Requests', 'family'),
+          block('BunkingNotes Notes', 'staff'),
+          block('Internal Bunk Notes', 'staff'),
+          block('Share Bunk With', 'family'),
+        ],
+      })
+    )
+    expect(rowLabels().slice(1, 7)).toEqual([
+      'Reg Form Bunk Notes',
+      'Fam Info Form Bunk Notes',
+      'Anything else',
+      'Bunking Notes',
+      'Internal Bunk Notes',
+      'Share Bunk With',
+    ])
+    const row = screen.getByTestId('anything-else-row')
+    expect(row).toHaveTextContent(/^Anything elseThe kids may roll off a bunk bed$/)
+  })
+
+  it('folds like the rows beside it, and opens again for the next family', async () => {
+    const { rerender } = renderFamily(family({ anything_else: WORDS }))
+    const toggle = () => screen.getByRole('button', { name: 'Anything else' })
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(toggle())
+    expect(screen.queryByText(WORDS)).toBeNull()
+
+    rerender(
+      <PartyRequestSections
+        party={family({ anything_else: 'Arriving after dinner' })}
+        year={2026}
+        householdCmId={1000001}
+      />
+    )
+    expect(screen.getByText('Arriving after dinner')).toBeInTheDocument()
+  })
+
+  it('does not hide a joined request that came without its split', () => {
+    renderFamily(family({ anything_else: WORDS, request_text: 'Near the Garcias' }))
+    expect(screen.getByText('Near the Garcias')).toBeInTheDocument()
+    expect(screen.getByText(WORDS)).toBeInTheDocument()
+  })
+
+  it('draws nothing when the server sends none, and nothing on an Adult Reg card', () => {
+    const { unmount } = renderFamily(family({ anything_else: '' }))
+    expect(screen.queryByTestId('anything-else-row')).toBeNull()
+    unmount()
+    renderFamily({ ...family({ anything_else: WORDS }), adult_reg: true })
+    expect(screen.queryByTestId('anything-else-row')).toBeNull()
   })
 })
 

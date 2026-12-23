@@ -221,7 +221,7 @@ function jobStatus(
  * `GetCurrentRunProgress` knows about, which is every one except
  * `RunSyncSequence`.
  */
-function orchestratorRunInFlight(status: SyncStatusResponse | null | undefined): boolean {
+export function orchestratorRunInFlight(status: SyncStatusResponse | null | undefined): boolean {
   if (!status) return false
   return (
     status._current_run !== undefined ||
