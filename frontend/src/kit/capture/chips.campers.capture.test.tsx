@@ -83,6 +83,7 @@ const CAMPERS: Camper[] = SESSIONS.map((s, i) => {
     last_name: `Johnson${i}`,
     age: 12,
     grade: 6,
+    grade_name: '6th',
     gender: i % 2 === 0 ? 'M' : 'F',
     person_cm_id: 100 + i,
     session_cm_id: s.cm_id,

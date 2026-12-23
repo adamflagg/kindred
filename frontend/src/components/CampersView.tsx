@@ -19,6 +19,7 @@ import { useVirtualTable } from '../hooks/useVirtualTable'
 import { useYear } from '../hooks/useCurrentYear'
 import { getDisplayAgeForYear } from '../utils/displayAge'
 import { displayCampMinderAge } from '../utils/age'
+import { formatGradeName } from '../utils/gradeUtils'
 import type { Camper, Bunk, Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildCamperRows, CAMPER_CSV_HEADERS } from '../utils/csvExportHelpers'
@@ -356,6 +357,7 @@ export default function CampersView({
                 if (!camper) return null
 
                 const genderIdentity = getGenderIdentityDisplay(camper)
+                const gradeLabel = formatGradeName(camper.grade_name, 'long')
 
                 return (
                   <div
@@ -381,7 +383,7 @@ export default function CampersView({
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           <span className="dark:text-muted-foreground text-sm text-stone-500">
-                            Grade {camper.grade} ·{' '}
+                            {gradeLabel && `${gradeLabel} · `}
                             {displayCampMinderAge(
                               getDisplayAgeForYear(
                                 camper,

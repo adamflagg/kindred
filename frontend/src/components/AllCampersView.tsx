@@ -17,6 +17,7 @@ import { useYear } from '../hooks/useCurrentYear'
 import { useSessionFilter } from '../hooks/useSessionFilter'
 import { earliestSessionStart, getDisplayAgeForYear } from '../utils/displayAge'
 import { displayCampMinderAge } from '../utils/age'
+import { formatGradeName } from '../utils/gradeUtils'
 import { getSessionDisplayName, getParentSessionId } from '../utils/sessionDisplay'
 import { getGenderIdentityDisplay, getGenderCategory, genderChipTone } from '../utils/genderUtils'
 import { sessionNameToUrl } from '../utils/sessionUtils'
@@ -634,6 +635,7 @@ export default function AllCampersView() {
                 const bunkName = bunk && 'name' in bunk ? bunk.name : null
                 const preferredName = getPreferredName(camper)
                 const genderIdentity = getGenderIdentityDisplay(camper)
+                const gradeLabel = formatGradeName(camper.grade_name, 'long')
 
                 // Get session URL for bunk link
                 const parentSessionId = session ? getParentSessionId(session, allSessions) : null
@@ -677,7 +679,7 @@ export default function AllCampersView() {
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           <span className="text-sm text-stone-500 dark:text-stone-400">
-                            Grade {camper.grade} ·{' '}
+                            {gradeLabel && `${gradeLabel} · `}
                             {displayCampMinderAge(
                               getDisplayAgeForYear(camper, currentYear, ageSessionStart(camper)) ??
                                 0

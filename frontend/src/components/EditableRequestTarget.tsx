@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } fr
 import { ChevronDown, ChevronUp, Search, User, ExternalLink, Quote } from 'lucide-react'
 import type { PersonsResponse } from '../types/pocketbase-types'
 import { getDisplayAgeForYear } from '../utils/displayAge'
+import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { displayCampMinderAge } from '../utils/age'
 import clsx from 'clsx'
 import { useClickOutside } from '../hooks/useClickOutside'
@@ -382,7 +383,7 @@ export default function EditableRequestTarget({
                       {displayCampMinderAge(
                         getDisplayAgeForYear(camper, year, camper.session_start_date) ?? 0
                       )}
-                      {camper.grade > 0 && ` • Grade ${camper.grade}`}
+                      {camper.grade > 0 && ` • ${formatGradeOrdinal(camper.grade)}`}
                     </div>
                   </button>
                 ))}
