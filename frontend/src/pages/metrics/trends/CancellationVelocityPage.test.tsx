@@ -633,9 +633,9 @@ describe('CancellationVelocityPage number format', () => {
 
   it('says how many cancellations were swaps, and how many campers the rest were', () => {
     expect(
-      swapNote({ cancelled_to_date: 2179, session_swap_count: 1078, departed_camper_count: 1096 })
+      swapNote({ cancelled_to_date: 2345, session_swap_count: 1234, departed_camper_count: 1100 })
     ).toBe(
-      'Of 2,179 cancellations, 1,078 were swaps: the camper moved to another session and is still coming. The other 1,101 cancellations were 1,096 campers who are no longer in any session shown here.'
+      'Of 2,345 cancellations, 1,234 were swaps: the camper moved to another session and is still coming. The other 1,111 cancellations were 1,100 campers who are no longer in any session shown here.'
     )
   })
 
