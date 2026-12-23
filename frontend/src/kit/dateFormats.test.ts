@@ -86,6 +86,8 @@ const LOOKS: Record<DateLook, Oracle> = {
 }
 
 const LOCAL_DAY_LOOKS: DateLook[] = ['usMonthDay', 'usWeekdayLongMonthDay']
+// Velocity's "as of 2:05 pm sync" only. Its code is on another open branch, which removes it.
+const STILL_LOCAL: DateLook[] = [...LOCAL_DAY_LOOKS, 'usClock']
 
 const INSTANTS = [
   new Date('2026-01-05T03:20:00Z'),
@@ -96,7 +98,7 @@ const INSTANTS = [
 describe.each(ZONES)('formatDateLook in %s', (zone) => {
   useZone(zone)
 
-  it.each((Object.keys(LOOKS) as DateLook[]).filter((look) => !LOCAL_DAY_LOOKS.includes(look)))(
+  it.each((Object.keys(LOOKS) as DateLook[]).filter((look) => !STILL_LOCAL.includes(look)))(
     '%s prints West Coast time, whatever zone the browser is in',
     (look) => {
       for (const at of INSTANTS) {
@@ -109,6 +111,10 @@ describe.each(ZONES)('formatDateLook in %s', (zone) => {
     const day = new Date(2026, 6, 4)
     expect(formatDateLook(day, look)).toBe(LOOKS[look](day))
     expect(formatDateLook(day, look)).toContain('Jul 4')
+  })
+
+  it('usClock still prints the browser’s clock, until the Velocity sync label is gone', () => {
+    for (const at of INSTANTS) expect(formatDateLook(at, 'usClock')).toBe(LOOKS.usClock(at))
   })
 })
 

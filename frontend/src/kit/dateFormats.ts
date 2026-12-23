@@ -75,16 +75,22 @@ const DATE_LOOK: Record<DateLook, Spec> = {
 }
 
 /**
- * The two looks that print a plain calendar day, not a moment: their callers build it at the browser's local
- * midnight (chart weeks, the priority date), so camp time would move it a day in a browser east of camp.
+ * The looks that still print in the browser's zone. Two print a plain calendar day, not a moment: their callers
+ * build it at the browser's local midnight (chart weeks, the priority date), so camp time would move it a day in a
+ * browser east of camp. `usClock` is Velocity's sync label alone, left as it was while another branch replaces
+ * that code; drop it from here with it.
  */
-const LOCAL_DAY_LOOKS: ReadonlySet<DateLook> = new Set(['usMonthDay', 'usWeekdayLongMonthDay'])
+const LOCAL_LOOKS: ReadonlySet<DateLook> = new Set([
+  'usMonthDay',
+  'usWeekdayLongMonthDay',
+  'usClock',
+])
 
-/** One captured date format, on West Coast time unless it is a LOCAL_DAY_LOOKS day. */
+/** One captured date format, on West Coast time unless it is one of LOCAL_LOOKS. */
 export function formatDateLook(at: Date, look: DateLook): string {
   const spec = DATE_LOOK[look]
   if (spec.kind === 'fnsAgo') return formatDistanceToNow(at, { addSuffix: true })
-  const options = LOCAL_DAY_LOOKS.has(look)
+  const options = LOCAL_LOOKS.has(look)
     ? spec.options
     : { ...spec.options, timeZone: CAMP_TIME_ZONE }
   if (spec.method === 'date') return at.toLocaleDateString(spec.locale, options)

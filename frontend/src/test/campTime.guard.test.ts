@@ -68,5 +68,5 @@ describe('staff-facing time is West Coast time', () => {
     )
     expect(found.filter((hit) => !ALLOWED.has(hit))).toEqual([])
     expect([...ALLOWED].filter((hit) => !found.includes(hit))).toEqual([]) // no stale exemption
-  })
+  }, 30_000) // reads every source file: past the 5s default under a full run
 })

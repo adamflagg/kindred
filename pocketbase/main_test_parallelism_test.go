@@ -305,8 +305,7 @@ var serialGroups = []struct {
 		reason: "t.Setenv: TZ drives the camp-local timezone fallback itself",
 		tests: []string{
 			"TestCampLocationDefaultsToPacific",
-			"TestCampLocationFallsBackOnAnUnknownZone",
-			"TestCampLocationHonoursTZ",
+			"TestCampLocationIsPacificWhateverTZSays",
 			"TestRosterExportStampsAgesInCampLocalTime",
 		},
 	},

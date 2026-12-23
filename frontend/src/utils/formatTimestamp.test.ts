@@ -37,7 +37,7 @@ describe('formatTimestamp', () => {
   })
 
   it('returns absolute "Apr 25 at 2:32 PM" form for >=24h deltas', () => {
-    const t = new Date('2026-04-25T14:32:00').toISOString()
+    const t = new Date('2026-04-25T14:32:00-07:00').toISOString()
     const result = formatTimestamp(t, NOW)
     expect(result).toMatch(/Apr 25 at 2:32 PM/)
   })
