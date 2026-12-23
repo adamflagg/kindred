@@ -1,8 +1,8 @@
 /**
  * Analytics › Today › Session fill (#3207 PR 8). This year's sessions in session order (ruling 1, B), never a
  * session last year ran that this year does not (#14). Each compares with its own match last year, and the
- * total adds only matched sessions (#15). "Fill: Bunk plan | Budget goal" (board B), Bunk plan by default,
- * kept in the URL (`?fill=`).
+ * total adds only matched sessions (#15). "Fill: Bunk plan | Budget goal" (board B), the budget goal by default
+ * (owner, 2026-12-23) unless the season has none entered; a choice is kept in the URL (`?fill=`).
  *
  * A split (several sessions this year continue one of last year's) keeps a row per part, for its beds, but
  * compares once: one part's row carries the figure and names the others, and each other row says where it counts.

@@ -23,6 +23,17 @@ export type PriorBasis = 'same_point' | 'none'
 export type FillBasis = 'plan' | 'goal'
 
 /**
+ * What Session fill measures against (owner, 2026-12-23): what the address asks for, else the budget goal, else,
+ * in a season with no goal entered at all, the bunk plan. The season's goals decide, never the pick's.
+ */
+export function fillBasisOf(
+  asked: FillBasis | null,
+  season: { season_has_goals: boolean }
+): FillBasis {
+  return asked ?? (season.season_has_goals ? 'goal' : 'plan')
+}
+
+/**
  * Every change on the page says what it compares with: always the same day, all year. With no
  * same day ('none') it says "no comparison" and the "vs" headers are hidden (owner call 2026-10-26):
  * never another year's date in its place.
@@ -446,7 +457,10 @@ interface NoteInputs {
   readonly priorYear: number
   /** Something on the page reads "—" for a figure last year can't be rebuilt for. */
   readonly dash: boolean
-  readonly fill: FillBasis
+  /** Null while Session fill loads: its note is left out, and keeps its number. */
+  readonly fill: FillBasis | null
+  /** Session fill failed to load: with no basis, its note goes and takes no number. */
+  readonly fillFailed?: boolean
   /** Newly enrolled is showing (it folds away when empty). */
   readonly recent: boolean
   /** Newly enrolled's "+N joined waitlists" line is showing (the note explains it only then). */
@@ -516,7 +530,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
       'Camper-sessions: Session fill and Pace count enrollments, so a camper in two sessions counts twice. That is why their totals run higher than Enrolled.',
       true,
     ],
-    ['fill', fill, true],
+    ['fill', fill, i.fill !== null || !i.fillFailed],
     [
       'pace',
       `Pace: camper-sessions enrolled on each day, from the day the office enrolled them until the day they cancelled. Today's point is Session fill's total. ${py} is who was enrolled on the same registration day, in every session ${i.byLength ? 'of that length' : 'that season ran'}. Session fill's ${py} figure adds only matched sessions, so the two can differ.`,
@@ -532,7 +546,13 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
       i.recent,
     ],
   ]
-  return all.filter(([, , shown]) => shown).map(([key, text], idx) => ({ key, n: idx + 1, text }))
+  return (
+    all
+      .filter(([, , shown]) => shown)
+      .map(([key, text], idx) => ({ key, n: idx + 1, text }))
+      // Numbered first, then left out: the notes after it never renumber when the basis arrives
+      .filter((note) => note.key !== 'fill' || i.fill !== null)
+  )
 }
 
 /** A note's number by key (the cards mark their figures with it). */

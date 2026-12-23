@@ -155,6 +155,7 @@ const FILL: ApiTodaySessions = {
   prior_year: 2025,
   limited_threshold: 90,
   prior_basis: 'same_point',
+  season_has_goals: true,
   rows: [
     {
       session_cm_id: 1,
