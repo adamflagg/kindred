@@ -10,6 +10,7 @@ import (
 
 	"github.com/pocketbase/pocketbase/core"
 
+	"github.com/camp/kindred/pocketbase/google"
 	"github.com/camp/kindred/pocketbase/sync"
 )
 
@@ -130,6 +131,7 @@ func TestRosterExportStatusForRefusals(t *testing.T) {
 		{"no enrolled campers", sync.ErrRosterNoEnrolledCampers, http.StatusBadRequest},
 		// A misconfigured server, not a bad request.
 		{"roster folder unset", sync.ErrRosterFolderNotConfigured, http.StatusInternalServerError},
+		{"dev checkout may not write", google.ErrWritesRefused, http.StatusBadRequest},
 		{"anything else", errors.New("drive exploded"), http.StatusInternalServerError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

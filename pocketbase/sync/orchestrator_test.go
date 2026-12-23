@@ -466,7 +466,7 @@ func TestIsWeeklySyncRunning(t *testing.T) {
 
 // TestWeeklySyncServices tests that weekly sync includes expected global services.
 //
-// multi_workbook_export also joins GetWeeklySyncJobs() when google.IsEnabled() (see
+// multi_workbook_export also joins GetWeeklySyncJobs() when google.WritesAllowed() (see
 // TestWeeklySyncJobsGatesExportOnGoogleEnabled/Disabled, which pin that conditional
 // membership directly), so this test -- about the five tables that are unconditionally
 // there -- pins GOOGLE_SHEETS_ENABLED off rather than leaving it to whatever the ambient
@@ -3109,7 +3109,7 @@ func TestRunSyncWithOptionsPhaseOrdering(t *testing.T) {
 		// for all shared jobs: source → transform
 		jobs := GetDefaultUnifiedSyncJobs(false, false)
 
-		// multi_workbook_export's presence depends on google.IsEnabled(), which this test
+		// multi_workbook_export's presence depends on google.WritesAllowed(), which this test
 		// cannot pin via t.Setenv (its top-level parent calls t.Parallel()) -- filtered out
 		// rather than asserted, the same way TestDailyQueueDerivation ignores it from the
 		// daily queue it is being compared against here.

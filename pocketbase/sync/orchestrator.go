@@ -111,7 +111,7 @@ type JobMeta struct {
 	// PrimaryOnly: covers its own N-1..N+1 window from the primary pass; the N-1 pass skips it.
 	PrimaryOnly bool
 	// Gate is an environment check a job must pass before a derived queue includes it --
-	// IS_DOCKER for process_requests, google.IsEnabled for multi_workbook_export. nil means
+	// IS_DOCKER for process_requests, google.WritesAllowed for multi_workbook_export. nil means
 	// unconditionally available. This is a RUNTIME check, distinct from Cadences/Triggers,
 	// which are static declarations of what a job is eligible for.
 	Gate func() bool
@@ -376,7 +376,7 @@ var syncJobMeta = []JobMeta{
 		Description: "Export to Google Sheets",
 		Cadences:    CadenceDaily | CadenceWeeklyGlobal,
 		Triggers:    TriggerIndividualRoute | TriggerPhaseRun | TriggerFullRun,
-		Gate:        google.IsEnabled},
+		Gate:        google.WritesAllowed},
 }
 
 // GetJobMeta returns the sync job metadata array
@@ -1629,8 +1629,8 @@ func (o *Orchestrator) anyJobRunningLocked() bool {
 //
 // cadenceQueue, not jobsWithCadence directly, so this shares available()'s Gate filtering with
 // every other derived queue. That was a no-op for the five PhaseGlobal rows (none carries a
-// Gate) but is load-bearing now: multi_workbook_export's Gate is google.IsEnabled, and without
-// it a google-disabled environment would have this list name a service that was never
+// Gate) but is load-bearing now: multi_workbook_export's Gate is google.WritesAllowed, and without
+// it an environment that may not export would have this list name a service that was never
 // registered, and RunWeeklySync would log "sync service not found" every week.
 func GetWeeklySyncJobs() []string {
 	return cadenceQueue(CadenceWeeklyGlobal)
@@ -2669,7 +2669,7 @@ func (o *Orchestrator) ensurePrimaryClient() {
 //
 // After the weekly queue, the prior season gets its own run of the season-scoped weekly jobs
 // (secondarySeasonQueue drops the globals, so that is multi_workbook_export alone, and only when
-// Google Sheets is configured): the prior season's workbook stays current through the winter
+// google.WritesAllowed): the prior season's workbook stays current through the winter
 // programs (spec §5).
 //
 //nolint:dupl // Similar pattern to RunCustomValuesSync, intentional for sync orchestration
@@ -4009,8 +4009,12 @@ func (o *Orchestrator) InitializeSyncServices() error {
 	processor.Trigger = "scheduled"
 	o.RegisterService("process_requests", processor)
 
-	// Register Google Sheets multi-workbook export (optional, requires configuration)
-	if google.IsEnabled() {
+	// Register Google Sheets multi-workbook export (optional, requires configuration). Its
+	// queues drop it by the same rule (the job's Gate), so this is the one line that says why.
+	if google.WritesRefused() {
+		slog.Info("Google Sheets export not registered", "reason", google.ErrWritesRefused)
+	}
+	if google.WritesAllowed() {
 		ctx := context.Background()
 		sheetsClient, err := google.NewSheetsClient(ctx)
 		if err != nil {

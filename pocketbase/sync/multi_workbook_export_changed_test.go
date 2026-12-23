@@ -222,6 +222,7 @@ func TestHandleMultiWorkbookExportDefaultBranchResetsYear(t *testing.T) {
 
 	t.Setenv("CAMPMINDER_SEASON_ID", strconv.Itoa(now))
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("IS_DOCKER", "true")
 
 	writer := NewMockSheetsWriter()
 	manager := newSignalingWorkbookManager()
@@ -285,6 +286,7 @@ func TestHandleMultiWorkbookExportDefaultBranchClearsFilter(t *testing.T) {
 
 	t.Setenv("CAMPMINDER_SEASON_ID", strconv.Itoa(now))
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("IS_DOCKER", "true")
 
 	writer := NewMockSheetsWriter()
 	manager := newSignalingWorkbookManager()
@@ -344,6 +346,7 @@ func TestHandleMultiWorkbookExportDefaultBranchResetsDryRun(t *testing.T) {
 
 	t.Setenv("CAMPMINDER_SEASON_ID", strconv.Itoa(now))
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("IS_DOCKER", "true")
 
 	writer := NewMockSheetsWriter()
 	manager := newSignalingWorkbookManager()
@@ -403,6 +406,7 @@ func TestHandleMultiWorkbookExportDefaultBranchUsesTheSeasonNotTheWallClock(t *t
 
 	t.Setenv("CAMPMINDER_SEASON_ID", strconv.Itoa(season))
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("IS_DOCKER", "true")
 
 	writer := NewMockSheetsWriter()
 	manager := newSignalingWorkbookManager()
@@ -464,6 +468,7 @@ func TestHandleMultiWorkbookExportYearsValidationBoundsBySeasonNotWallClock(t *t
 
 	t.Setenv("CAMPMINDER_SEASON_ID", strconv.Itoa(season))
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("IS_DOCKER", "true")
 
 	writer := NewMockSheetsWriter()
 	manager := newSignalingWorkbookManager()
@@ -509,6 +514,7 @@ func TestHandleMultiWorkbookExportExportsTheViewedPriorSeason(t *testing.T) {
 	const primary, prior = 2027, 2026
 	t.Setenv("CAMPMINDER_SEASON_ID", strconv.Itoa(primary))
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("IS_DOCKER", "true")
 
 	writer := NewMockSheetsWriter()
 	manager := newSignalingWorkbookManager()

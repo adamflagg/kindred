@@ -1669,6 +1669,9 @@ func handleUnifiedSync(e *core.RequestEvent, scheduler *Scheduler) error {
 			"error": fmt.Sprintf("Unknown sync service: %s", service),
 		})
 	}
+	if service == "multi_workbook_export" && google.WritesRefused() {
+		return answerGoogleWritesRefused(e)
+	}
 
 	// skip=<job,job> leaves jobs out of a historical replay, on both paths below. It is refused
 	// for a synced season (N or N-1): that run is the live data's refresh, every job its nightly
@@ -2259,6 +2262,13 @@ func handleTestConnection(e *core.RequestEvent, scheduler *Scheduler) error {
 	})
 }
 
+// answerGoogleWritesRefused is every staff route's answer when it names the export and this
+// process may not write to Google (google.WritesRefused). The job is not registered then, so
+// accepting the request would only fail it in the background.
+func answerGoogleWritesRefused(e *core.RequestEvent) error {
+	return e.JSON(http.StatusBadRequest, map[string]any{"error": google.ErrWritesRefused.Error()})
+}
+
 // handleMultiWorkbookExport handles the multi-workbook export
 // Exports globals to a dedicated workbook and year data to per-year workbooks.
 // Query parameters:
@@ -2271,6 +2281,9 @@ func handleMultiWorkbookExport(e *core.RequestEvent, scheduler *Scheduler) error
 			"error": "Google Sheets export is not enabled",
 			"hint":  "Set GOOGLE_SHEETS_ENABLED=true and configure credentials",
 		})
+	}
+	if google.WritesRefused() {
+		return answerGoogleWritesRefused(e)
 	}
 
 	// Parse optional years parameter
@@ -3131,6 +3144,10 @@ func handleRunPhase(e *core.RequestEvent, scheduler *Scheduler) error {
 		return e.JSON(http.StatusBadRequest, map[string]any{
 			"error": "No jobs found for phase: " + string(phase),
 		})
+	}
+	// The export is the export phase's only job.
+	if phase == PhaseExport && google.WritesRefused() {
+		return answerGoogleWritesRefused(e)
 	}
 
 	// Refused before the busy check below, so a refused phase is never queued either.

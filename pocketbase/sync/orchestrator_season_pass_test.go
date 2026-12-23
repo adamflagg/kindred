@@ -611,6 +611,7 @@ func TestScopedCustomValuesAreANoOpForASeasonWithNoWeekends(t *testing.T) {
 func TestWeeklyExportCoversBothSeasonsButCustomValuesStayPrimary(t *testing.T) {
 	t.Setenv("CAMPMINDER_SEASON_ID", "")
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("IS_DOCKER", "true")
 	withNow(t, time.Date(2026, time.October, 20, 10, 0, 0, 0, time.UTC))
 	client := newTestCampMinderClient(t, 2027)
 

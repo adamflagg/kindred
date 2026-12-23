@@ -22,12 +22,18 @@ const (
 	// the data-workbook Exports folder. kindred#2433.
 	envRosterFolderID = "GOOGLE_DRIVE_ROSTER_FOLDER_ID"
 	defaultKeyFile    = "/config/google_sheets.json" // Docker: /config volume, Dev: set via env
+	envValueTrue      = "true"
 )
 
 // IsEnabled returns true if Google Sheets sync is enabled via environment variable
 func IsEnabled() bool {
-	val := strings.ToLower(strings.TrimSpace(os.Getenv(envEnabled)))
-	return val == "true" || val == "1"
+	return envSwitchOn(envEnabled)
+}
+
+// envSwitchOn reports whether an on/off environment variable is set to on.
+func envSwitchOn(name string) bool {
+	val := strings.ToLower(strings.TrimSpace(os.Getenv(name)))
+	return val == envValueTrue || val == "1"
 }
 
 // GetFolderID returns the configured Google Drive folder ID for creating spreadsheets

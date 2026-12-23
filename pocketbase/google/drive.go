@@ -38,11 +38,14 @@ func NewDriveClient(ctx context.Context) (*drive.Service, error) {
 }
 
 // CreateSpreadsheet creates a new Google Sheets spreadsheet in the configured folder.
-// Requires Google Sheets to be enabled and GOOGLE_DRIVE_FOLDER_ID to be set.
+// Requires WritesAllowed and GOOGLE_DRIVE_FOLDER_ID to be set.
 // The folder must be shared with the service account (Editor access).
 func CreateSpreadsheet(ctx context.Context, title string) (string, error) {
 	if !IsEnabled() {
 		return "", fmt.Errorf("google sheets is not enabled")
+	}
+	if !WritesAllowed() {
+		return "", ErrWritesRefused
 	}
 
 	folderID := GetFolderID()
@@ -60,6 +63,9 @@ func CreateSpreadsheet(ctx context.Context, title string) (string, error) {
 func CreateSpreadsheetInFolder(ctx context.Context, folderID, title string) (string, error) {
 	if !IsEnabled() {
 		return "", fmt.Errorf("google sheets is not enabled")
+	}
+	if !WritesAllowed() {
+		return "", ErrWritesRefused
 	}
 	if strings.TrimSpace(folderID) == "" {
 		return "", fmt.Errorf("folder ID is required for creating spreadsheets")
@@ -125,6 +131,9 @@ func FindSpreadsheetInFolder(ctx context.Context, folderID, name string) (string
 func FindOrCreateFolder(ctx context.Context, parentID, name string) (string, error) {
 	if !IsEnabled() {
 		return "", fmt.Errorf("google sheets is not enabled")
+	}
+	if !WritesAllowed() {
+		return "", ErrWritesRefused
 	}
 	if strings.TrimSpace(parentID) == "" {
 		// An empty parent would put the folder in the service account's own Drive,
