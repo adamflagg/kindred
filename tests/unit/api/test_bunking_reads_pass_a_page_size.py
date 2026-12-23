@@ -17,6 +17,7 @@ HOT_PATH_FILES = [
     "api/routers/validation.py",
     "api/routers/scenarios.py",
     "api/routers/solver.py",
+    "api/services/summer_assignment_service.py",
     "api/services/summer_scenario_write_service.py",
     "bunking/graph/social_graph_builder.py",
     "bunking/graph/optimized_graph_builder.py",

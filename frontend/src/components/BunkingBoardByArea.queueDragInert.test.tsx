@@ -124,6 +124,7 @@ const makeProps = () => ({
   selectedArea: 'all' as const,
   onAreaChange: vi.fn(),
   onCamperMove: vi.fn(async () => {}),
+  onCampersMove: vi.fn(async () => {}),
 })
 
 function renderBoard() {

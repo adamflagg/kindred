@@ -114,6 +114,7 @@ describe('BunkingBoardByArea — cabin lock wiring', () => {
     selectedArea: 'all' as const,
     onAreaChange: () => {},
     onCamperMove: vi.fn(),
+    onCampersMove: vi.fn(),
   }
 
   beforeEach(() => {

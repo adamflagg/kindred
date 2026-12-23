@@ -17,7 +17,7 @@ import BunkCard from './BunkCard'
 import BunkSwapModal from './BunkSwapModal'
 import FloatingUnassignedBadge from './FloatingUnassignedBadge'
 import CamperDetailsPanel from './CamperDetailsPanel'
-import { swapBunks } from '../utils/bunkSwap'
+import { swapMoves } from '../utils/bunkSwap'
 import { camperSubject } from './notes/subjectNoteModel'
 import { SubjectNotesSection } from './notes/SubjectNotesSection'
 import { useNoteSlots } from './notes/useNoteSlots'
@@ -32,7 +32,7 @@ const LockGroupsHub = lazy(() => import('./LockGroupsHub'))
 import { useLockGroupContext } from '../contexts/LockGroupContext'
 import { formatGradeOrdinal } from '../utils/gradeUtils'
 import { useYear } from '../hooks/useCurrentYear'
-import type { MoveCamperOptions } from '../hooks/session/useCamperMovement'
+import { moveFailureMessage, type CamperMove } from '../hooks/session/useCamperMovement'
 import { DEFAULT_BUNK_CAPACITY, MAX_BUNK_CAPACITY } from '../utils/capacityConstants'
 import { usePermissions } from '../hooks/usePermissions'
 import { Permission } from '../constants/permissions'
@@ -50,11 +50,9 @@ interface BunkingBoardByAreaProps {
   campers: Camper[]
   selectedArea: 'all' | 'boys' | 'girls' | 'all-gender'
   onAreaChange: (area: 'all' | 'boys' | 'girls' | 'all-gender') => void
-  onCamperMove: (
-    camperId: string,
-    toBunkId: string | null,
-    options?: MoveCamperOptions
-  ) => Promise<void>
+  onCamperMove: (camperId: string, toBunkId: string | null) => Promise<void>
+  /** Move several campers in one save: everyone moves or nobody does (cabin swap, lock-group drag). */
+  onCampersMove: (moves: CamperMove[]) => Promise<void>
   onCamperLockToggle?: (camperId: string, locked: boolean, reason?: string) => Promise<void>
   isProductionMode?: boolean
   defaultCapacity?: number
@@ -77,6 +75,7 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
     campers,
     selectedArea,
     onCamperMove,
+    onCampersMove,
     isProductionMode = false,
     defaultCapacity = DEFAULT_BUNK_CAPACITY,
     lockedBunkCmIds,
@@ -502,16 +501,23 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
       }
     }
 
-    const isMultiMove = campersToMove.length > 1
-    try {
-      // For multi-camper moves (lock group), suppress per-move toasts (#1632)
-      // and emit a single count toast after the whole group resolves.
-      // Single-camper moves keep their normal individual toast.
-      for (const camper of campersToMove) {
-        await onCamperMove(camper.id, targetBunkId, isMultiMove ? { silent: true } : undefined)
-      }
-      if (isMultiMove) {
+    if (campersToMove.length > 1) {
+      // One save for the whole group, so a failure can't split it across cabins.
+      try {
+        await onCampersMove(
+          campersToMove.map((camper) => ({ camperId: camper.id, bunkId: targetBunkId }))
+        )
         toast.success(`${campersToMove.length} campers moved`)
+      } catch (error) {
+        toast.error(moveFailureMessage('Group move', error))
+        console.error('Error moving lock group:', error)
+      }
+      return
+    }
+
+    try {
+      for (const camper of campersToMove) {
+        await onCamperMove(camper.id, targetBunkId)
       }
     } catch (error) {
       toast.error('Failed to move camper(s)')
@@ -784,21 +790,16 @@ export default function BunkingBoardByArea(props: BunkingBoardByAreaProps) {
           onCancel={() => setSelectedBunkForSwap(null)}
           onConfirm={async (target) => {
             const source = selectedBunkForSwap
-            // Close immediately so the user sees the board update as the
-            // per-camper moves stream in.
+            // Close immediately: the board redraws when the save lands.
             setSelectedBunkForSwap(null)
             const totalCampers = source.campers.length + target.campers.length
             try {
-              // Suppress per-move toasts (#1632): the orchestrator emits one
-              // count toast below after the whole batch resolves.
-              await swapBunks(source, target, async (camperId, bunkId) => {
-                await onCamperMove(camperId, bunkId, { silent: true })
-              })
+              await onCampersMove(swapMoves(source, target))
               // One summary toast for the whole swap action.
               toast.success(`${totalCampers} camper${totalCampers === 1 ? '' : 's'} moved`)
             } catch (error) {
               console.error('Bunk swap failed:', error)
-              toast.error('Bunk swap failed — some campers may not have moved')
+              toast.error(moveFailureMessage('Bunk swap', error))
             }
           }}
         />

@@ -22,6 +22,7 @@ from api.services.lodging_repository import WEEKEND_SESSION_TYPES, LodgingReposi
 from api.services.lodging_roster_service import SessionNotFoundError as LodgingSessionNotFoundError
 from api.services.lodging_write_service import LodgingWriteService, ScenarioNotEmptyError
 from api.services.subject_note_service import SubjectNoteService
+from api.services.summer_assignment_service import SummerAssignmentService
 from api.services.summer_scenario_write_service import SummerScenarioWriteService
 from bunking.auth_middleware import AuthUser
 from bunking.logging_config import get_logger
@@ -29,10 +30,13 @@ from bunking.models import (
     ClearScenarioRequest,
     CreateScenarioRequest,
     SavedScenario,
+    ScenarioAssignmentMove,
+    ScenarioAssignmentMoves,
     ScenarioAssignmentUpdate,
     UpdateScenarioRequest,
 )
 from bunking.pb_ids import PBRecordId
+from bunking.pocketbase_batch import BatchError, BatchTransportError
 from bunking.rbac.dependencies import require_permission
 from bunking.rbac.permissions import Permission
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
@@ -41,18 +45,16 @@ from bunking.solver.objective_evaluator import evaluate_objective
 from ..constants.collections import (
     BUNK_ASSIGNMENTS,
     BUNK_ASSIGNMENTS_DRAFT,
-    BUNK_PLANS,
     BUNK_REQUESTS,
     BUNKS,
     LODGING_ASSIGNMENTS_DRAFT,
-    PERSONS,
     SAVED_SCENARIOS,
 )
 from ..dependencies import graph_cache, pb, solver_runs
 from ..services.bunking_reads import fetch_score_persons
 from ..services.session_context import SessionContext, build_session_context
 from ..services.solver_runner import run_solver_task_v2
-from ..utils.pb_error import pb_error_to_http
+from ..utils.pb_error import batch_error_to_http, pb_error_to_http
 from ..utils.pb_filters import pb_escape
 from ..utils.session_metrics import get_person_from_expand, get_session_from_expand
 
@@ -591,138 +593,32 @@ async def update_scenario_assignment(
     Frontend sends CampMinder IDs which are looked up to get PocketBase IDs.
     """
     logger.info(f"update_scenario_assignment called: scenario_id={scenario_id}, update={update}")
-    existing: list[Any] = []
     try:
         # Build session context from the update request (validates session/year)
         ctx = await build_session_context(update.session_cm_id, update.year, pb)
 
-        scenario = await asyncio.to_thread(pb.collection(SAVED_SCENARIOS).get_one, scenario_id, {"expand": "session"})
-        logger.debug(f"Found scenario: id={scenario.id}, session={getattr(scenario, 'session', None)}")
-
-        session_pb_id = ctx.session_pb_id
-        session_cm_id = ctx.session_cm_id
-        logger.debug(f"Session: pb_id={session_pb_id}, cm_id={session_cm_id}, year={ctx.year}")
-
-        # Look up person PocketBase ID from CampMinder ID (with year filter)
-        persons = await asyncio.to_thread(
-            pb.collection(PERSONS).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={"filter": f"cm_id = {int(update.person_id)} && year = {ctx.year}"},
+        service = SummerAssignmentService(pb)
+        move = ScenarioAssignmentMove(
+            person_id=update.person_id, bunk_id=update.bunk_id, session_cm_id=ctx.session_cm_id
         )
-        if not persons:
-            raise HTTPException(
-                status_code=404, detail=f"Person with cm_id {update.person_id} not found for year {ctx.year}"
-            )
-        person_pb_id = persons[0].id
+        writes = await service.plan(ctx, scenario_id, [move], locked=update.locked)
+        if not writes:
+            return {"message": "No change needed", "person_id": update.person_id, "changed": False}
 
-        # Check if assignment exists
-        existing = await asyncio.to_thread(
-            pb.collection(BUNK_ASSIGNMENTS_DRAFT).get_full_list,
-            batch=PB_PAGE_SIZE,
-            query_params={
-                "filter": f'scenario = "{pb_escape(scenario_id)}" && person = "{pb_escape(person_pb_id)}" && year = {ctx.year}'
-            },
-        )
+        (write,) = writes
+        await service.write_one(write)
+        # One camper's cabin alters parent-compound grouping in the rendered graph, so the
+        # cache must rebuild against current DB on the next request.
+        graph_cache.invalidate_scenario(int(ctx.session_cm_id), int(ctx.year), scenario_id)
 
-        # Helper: drop the cache slot whenever this call mutates the draft.
-        # Single-record edits change bunk membership for one camper, which
-        # alters parent-compound grouping in the rendered graph; the cache
-        # must rebuild against current DB on the next request.
-        def _invalidate() -> None:
-            graph_cache.invalidate_scenario(int(session_cm_id), int(ctx.year), scenario_id)
-
-        if update.bunk_id is None:
-            # Remove assignment
-            if existing:
-                await asyncio.to_thread(pb.collection(BUNK_ASSIGNMENTS_DRAFT).delete, existing[0].id)
-                _invalidate()
-                return {"message": "Assignment removed", "person_id": update.person_id, "changed": True}
-            else:
-                return {"message": "No change needed", "person_id": update.person_id, "changed": False}
-
-        else:
-            # Look up bunk PocketBase ID from CampMinder ID (with year filter)
-            bunks = await asyncio.to_thread(
-                pb.collection(BUNKS).get_full_list,
-                batch=PB_PAGE_SIZE,
-                query_params={"filter": f"cm_id = {int(update.bunk_id)} && year = {ctx.year}"},
-            )
-            if not bunks:
-                raise HTTPException(
-                    status_code=404, detail=f"Bunk with cm_id {update.bunk_id} not found for year {ctx.year}"
-                )
-            bunk_pb_id = bunks[0].id
-
-            if existing:
-                # Update existing assignment
-                existing_record = existing[0]
-                record_id_val = existing_record.get("id") if isinstance(existing_record, dict) else existing_record.id
-                record_id = str(record_id_val) if record_id_val else ""
-
-                update_assignment_data: dict[str, str | bool] = {"bunk": bunk_pb_id}
-                if update.locked is not None:
-                    update_assignment_data["assignment_locked"] = update.locked
-
-                await asyncio.to_thread(pb.collection(BUNK_ASSIGNMENTS_DRAFT).update, record_id, update_assignment_data)
-                _invalidate()
-
-                return {
-                    "message": "Assignment updated successfully",
-                    "person_id": update.person_id,
-                    "bunk_id": update.bunk_id,
-                    "changed": True,
-                }
-
-            else:
-                # Create new assignment - use session context
-                bunk_plan_filter = (
-                    f"bunk.cm_id = {int(update.bunk_id)} && session.cm_id = {session_cm_id} && year = {ctx.year}"
-                )
-                logger.debug(f"Looking up bunk_plan with filter: {bunk_plan_filter}")
-                bunk_plans = await asyncio.to_thread(
-                    pb.collection(BUNK_PLANS).get_full_list,
-                    batch=PB_PAGE_SIZE,
-                    query_params={"filter": bunk_plan_filter},
-                )
-
-                if not bunk_plans:
-                    logger.warning(
-                        f"No bunk_plan found: bunk_cm_id={update.bunk_id}, session_cm_id={session_cm_id}, year={ctx.year}"
-                    )
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"No bunk plan found for bunk cm_id {update.bunk_id} in session cm_id {session_cm_id} (year={ctx.year})",
-                    )
-
-                bunk_plan_pb_id = bunk_plans[0].id
-
-                new_assignment = {
-                    "scenario": scenario_id,
-                    "person": person_pb_id,
-                    "bunk": bunk_pb_id,
-                    "session": session_pb_id,
-                    "bunk_plan": bunk_plan_pb_id,
-                    "year": ctx.year,
-                    "assignment_locked": update.locked if update.locked is not None else False,
-                }
-
-                logger.info(f"Creating draft assignment: {new_assignment}")
-                try:
-                    await asyncio.to_thread(pb.collection(BUNK_ASSIGNMENTS_DRAFT).create, new_assignment)
-                except ClientResponseError as create_error:
-                    logger.error(
-                        f"Failed to create draft assignment: status={create_error.status}, data={getattr(create_error, 'data', None)}"
-                    )
-                    logger.error(f"Assignment data was: {new_assignment}")
-                    raise
-                _invalidate()
-
-                return {
-                    "message": "Assignment created successfully",
-                    "person_id": update.person_id,
-                    "bunk_id": update.bunk_id,
-                    "changed": True,
-                }
+        if write.action == "delete":
+            return {"message": "Assignment removed", "person_id": update.person_id, "changed": True}
+        return {
+            "message": f"Assignment {write.action}d successfully",
+            "person_id": update.person_id,
+            "bunk_id": update.bunk_id,
+            "changed": True,
+        }
 
     except ClientResponseError as e:
         if 400 <= e.status < 500:
@@ -747,10 +643,47 @@ async def update_scenario_assignment(
         # so any `extra={}` payload is dropped. Inline diagnostic context into the message
         # so it actually reaches log output.
         logger.error(
-            f"Error updating assignment: {e} scenario_id={scenario_id} update={update} existing_count={len(existing)}",
+            f"Error updating assignment: {e} scenario_id={scenario_id} update={update}",
             exc_info=True,
         )
         raise
+
+
+@router.put("/{scenario_id}/assignments/batch")
+async def move_scenario_assignments(
+    scenario_id: PBRecordId,
+    update: ScenarioAssignmentMoves,
+    user: AuthUser = Depends(require_permission(Permission.BUNKING_MANAGE)),
+) -> dict[str, Any]:
+    """Move several campers in one save: everyone moves or nobody does (kindred#2865).
+
+    The cabin swap and the lock-group drag. Each row ends as `PUT /assignments` would leave it.
+    """
+
+    def drop_graphs() -> None:
+        # Graphs are cached per session, and a board can hold campers of more than one.
+        for session_cm_id in {update.session_cm_id, *(move.session_cm_id for move in update.moves)}:
+            graph_cache.invalidate_scenario(session_cm_id, update.year, scenario_id)
+
+    try:
+        ctx = await build_session_context(update.session_cm_id, update.year, pb)
+        service = SummerAssignmentService(pb)
+        writes = await service.plan(ctx, scenario_id, update.moves)
+        if writes:
+            await service.write_all(writes)
+            drop_graphs()
+    except ClientResponseError as e:
+        logger.warning(f"PocketBase error reading for a batch move: scenario_id={scenario_id}, status={e.status}")
+        raise pb_error_to_http(e)
+    except BatchError as e:
+        logger.warning(f"Batch move failed: scenario_id={scenario_id}, moves={len(update.moves)}: {e}")
+        if isinstance(e, BatchTransportError):
+            # It may have committed, and a graph kept by mistake would be stale for the cache's 15 minutes.
+            drop_graphs()
+        raise batch_error_to_http(e)
+
+    logger.info(f"Moved {len(update.moves)} campers in scenario {scenario_id} ({len(writes)} rows changed)")
+    return {"message": "Assignments saved", "moved": len(update.moves), "changed": bool(writes)}
 
 
 # ========================================

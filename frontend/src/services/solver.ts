@@ -1,9 +1,25 @@
 import type { Constraint, SolverRun } from '../types/app-types'
-import type { SweepRequest, SweepResponse } from '../types/api-generated'
+import type { ScenarioAssignmentMove, SweepRequest, SweepResponse } from '../types/api-generated'
+import { ApiError, readErrorDetail } from './apiError'
 
 export type { SweepRequest, SweepResponse }
 
 type FetchWithAuth = (url: string, options?: RequestInit) => Promise<Response>
+
+/**
+ * Several campers' moves were sent and did not come back saved. `status` 0 means no answer arrived.
+ *
+ * The save is all or nothing, so nobody moved, unless `outcomeUnknown`: the server lost PocketBase mid-save (504),
+ * or the browser or the proxy lost the server, and everyone may have moved.
+ */
+export class CampersMoveError extends ApiError {
+  readonly outcomeUnknown: boolean
+
+  constructor(message: string, status: number, outcomeUnknown = status === 0 || status === 504) {
+    super(message, status)
+    this.outcomeUnknown = outcomeUnknown
+  }
+}
 
 // FastAPI HTTPException(detail=...) lands in the response body as { detail: <whatever> }.
 // For our solver routes that's typically either a plain string or { detail: string, ... }.
@@ -637,5 +653,42 @@ export const solverService = {
     }
 
     return response.json()
+  },
+
+  /** Move several campers in one request: everyone moves or nobody does (kindred#2865). */
+  async moveScenarioCampers(
+    scenarioId: string,
+    sessionCmId: number,
+    year: number,
+    moves: ScenarioAssignmentMove[],
+    fetchWithAuth: FetchWithAuth
+  ): Promise<void> {
+    let response: Response
+    try {
+      response = await fetchWithAuth(
+        `${SOLVER_API_URL}/scenarios/${scenarioId}/assignments/batch`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_cm_id: sessionCmId, year, moves }),
+        }
+      )
+    } catch (error) {
+      throw new CampersMoveError(`No answer to the move: ${String(error)}`, 0)
+    }
+    if (response.ok) return
+    const detail = await readErrorDetail(response)
+    if (response.status >= 500 && detail === undefined) {
+      // Not our server's answer but the proxy's, which can lose the server after the save committed.
+      throw new CampersMoveError(
+        `The server gave no answer: ${response.status}`,
+        response.status,
+        true
+      )
+    }
+    throw new CampersMoveError(
+      typeof detail === 'string' ? detail : `Failed to move campers: ${response.status}`,
+      response.status
+    )
   },
 }

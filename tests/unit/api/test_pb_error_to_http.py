@@ -133,6 +133,64 @@ class TestPbErrorToHttp:
 
 
 # ---------------------------------------------------------------------------
+# Unit tests: batch_error_to_http() helper
+# ---------------------------------------------------------------------------
+
+
+class TestBatchErrorToHttp:
+    """api.utils.pb_error.batch_error_to_http(): what a failed all-or-nothing save answers."""
+
+    @staticmethod
+    def _failed(status: int | None, codes: dict[str, str] | None = None) -> Any:
+        from bunking.pocketbase_batch import BatchRequestFailedError
+
+        return BatchRequestFailedError(
+            index=0,
+            total=2,
+            request=None,
+            status=status,
+            message="sensitive PocketBase info",
+            field_errors={},
+            field_codes=codes,
+            response=None,
+        )
+
+    def _status(self, error: Any) -> int:
+        from api.utils.pb_error import batch_error_to_http
+
+        exc = batch_error_to_http(error)
+        assert "sensitive" not in str(exc.detail)
+        return exc.status_code
+
+    def test_a_lost_race_maps_to_409(self) -> None:
+        assert self._status(self._failed(400, {"person": "validation_not_unique"})) == 409
+        assert self._status(self._failed(404)) == 409
+
+    def test_any_other_refused_write_keeps_the_single_write_mapping(self) -> None:
+        assert self._status(self._failed(400, {"bunk": "validation_missing_rel_records"})) == 400
+        assert self._status(self._failed(500)) == 502
+        assert self._status(self._failed(None)) == 502
+
+    def test_a_refusal_of_the_whole_batch(self) -> None:
+        from bunking.pocketbase_batch import BatchError
+
+        assert self._status(BatchError("sensitive", status=403)) == 403
+        assert self._status(BatchError("sensitive", status=500)) == 502
+        # Not a lost race: a 404 for the batch itself means the route is missing.
+        assert self._status(BatchError("sensitive", status=404)) == 404
+
+    def test_an_unknown_outcome_maps_to_504_and_says_so(self) -> None:
+        from api.utils.pb_error import batch_error_to_http
+        from bunking.pocketbase_batch import BatchTransportError
+
+        exc = batch_error_to_http(BatchTransportError("sensitive"))
+        assert exc.status_code == 504
+        assert "may or may not" in str(exc.detail)
+        # The success answer arrived but could not be read: still unknown, whatever its status.
+        assert self._status(BatchTransportError("sensitive", status=200)) == 504
+
+
+# ---------------------------------------------------------------------------
 # Integration smoke: pre_validate_solver maps 404 → 404
 # ---------------------------------------------------------------------------
 

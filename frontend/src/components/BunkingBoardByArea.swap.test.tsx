@@ -5,8 +5,8 @@
  *   1. Passes onSwapClick down to each BunkCard.
  *   2. Opens BunkSwapModal with the source bunk when a card's Swap button
  *      is clicked.
- *   3. Calls onCamperMove once per camper in both rosters when the user
- *      confirms a swap, then closes the modal.
+ *   3. Saves both rosters with ONE onCampersMove call when the user confirms
+ *      a swap (kindred#2865), then closes the modal.
  *   4. Does not move any campers when the modal is dismissed via Cancel.
  *
  * Toast-aggregation tests (#1632):
@@ -77,6 +77,7 @@ vi.mock('../hooks/usePermissions', () => ({
 }))
 
 import BunkingBoardByArea from './BunkingBoardByArea'
+import { CampersMoveError } from '../services/solver'
 
 function makeBunk(overrides: Partial<Bunk> = {}): Bunk {
   return {
@@ -118,6 +119,13 @@ const c2 = makeCamper({ id: 'c2', assigned_bunk: 'g9' })
 const c3 = makeCamper({ id: 'c3', assigned_bunk: 'g10b' })
 const campers = [c1, c2, c3]
 
+/** Swap G-9 (c1, c2) with G-10b (c3). */
+function confirmSwap() {
+  fireEvent.click(screen.getByRole('button', { name: 'Swap bunk G-9' }))
+  fireEvent.click(screen.getByRole('radio', { name: /G-10b/ }))
+  fireEvent.click(screen.getByRole('button', { name: /confirm swap/i }))
+}
+
 describe('BunkingBoardByArea — bunk swap', () => {
   const baseProps = {
     sessionId: 's1',
@@ -126,6 +134,8 @@ describe('BunkingBoardByArea — bunk swap', () => {
     campers,
     selectedArea: 'all' as const,
     onAreaChange: () => {},
+    onCamperMove: vi.fn(),
+    onCampersMove: vi.fn(),
   }
 
   beforeEach(() => {
@@ -134,30 +144,37 @@ describe('BunkingBoardByArea — bunk swap', () => {
   })
 
   it('opens the swap modal when a bunk Swap button is clicked', () => {
-    render(<BunkingBoardByArea {...baseProps} onCamperMove={vi.fn()} />)
+    render(<BunkingBoardByArea {...baseProps} />)
     fireEvent.click(screen.getByRole('button', { name: 'Swap bunk G-9' }))
     expect(screen.getByText(/Swap G-9 with/i)).toBeInTheDocument()
   })
 
-  it('calls onCamperMove for each camper in both bunks when Confirm is clicked', async () => {
-    // Swap passes { silent: true } so the orchestrator can emit one count toast (#1632).
-    const onCamperMove = vi.fn().mockResolvedValue(undefined)
-    render(<BunkingBoardByArea {...baseProps} onCamperMove={onCamperMove} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Swap bunk G-9' }))
-    fireEvent.click(screen.getByRole('radio', { name: /G-10b/ }))
-    fireEvent.click(screen.getByRole('button', { name: /confirm swap/i }))
+  it('saves both rosters with one call when Confirm is clicked', async () => {
+    const onCampersMove = vi.fn().mockResolvedValue(undefined)
+    const onCamperMove = vi.fn()
+    render(
+      <BunkingBoardByArea
+        {...baseProps}
+        onCamperMove={onCamperMove}
+        onCampersMove={onCampersMove}
+      />
+    )
+    confirmSwap()
 
     await waitFor(() => {
-      expect(onCamperMove).toHaveBeenCalledWith('c1', 'g10b', { silent: true })
+      expect(onCampersMove).toHaveBeenCalledTimes(1)
     })
-    expect(onCamperMove).toHaveBeenCalledWith('c2', 'g10b', { silent: true })
-    expect(onCamperMove).toHaveBeenCalledWith('c3', 'g9', { silent: true })
-    expect(onCamperMove).toHaveBeenCalledTimes(3)
+    expect(onCampersMove).toHaveBeenCalledWith([
+      { camperId: 'c1', bunkId: 'g10b' },
+      { camperId: 'c2', bunkId: 'g10b' },
+      { camperId: 'c3', bunkId: 'g9' },
+    ])
+    expect(onCamperMove).not.toHaveBeenCalled()
   })
 
   it('closes the modal after a successful swap', async () => {
-    const onCamperMove = vi.fn().mockResolvedValue(undefined)
-    render(<BunkingBoardByArea {...baseProps} onCamperMove={onCamperMove} />)
+    const onCampersMove = vi.fn().mockResolvedValue(undefined)
+    render(<BunkingBoardByArea {...baseProps} onCampersMove={onCampersMove} />)
     fireEvent.click(screen.getByRole('button', { name: 'Swap bunk G-9' }))
     fireEvent.click(screen.getByRole('radio', { name: /G-10b/ }))
     fireEvent.click(screen.getByRole('button', { name: /confirm swap/i }))
@@ -166,37 +183,54 @@ describe('BunkingBoardByArea — bunk swap', () => {
     })
   })
 
-  it('does not call onCamperMove when the modal is cancelled', () => {
-    const onCamperMove = vi.fn()
-    render(<BunkingBoardByArea {...baseProps} onCamperMove={onCamperMove} />)
+  it('does not move anyone when the modal is cancelled', () => {
+    const onCampersMove = vi.fn()
+    render(<BunkingBoardByArea {...baseProps} onCampersMove={onCampersMove} />)
     fireEvent.click(screen.getByRole('button', { name: 'Swap bunk G-9' }))
     fireEvent.click(screen.getByRole('button', { name: /cancel/i }))
-    expect(onCamperMove).not.toHaveBeenCalled()
+    expect(onCampersMove).not.toHaveBeenCalled()
     expect(screen.queryByText(/Swap G-9 with/i)).not.toBeInTheDocument()
   })
 
   it('hides the Swap button on every bunk when isProductionMode is true', () => {
-    render(<BunkingBoardByArea {...baseProps} onCamperMove={vi.fn()} isProductionMode={true} />)
+    render(<BunkingBoardByArea {...baseProps} isProductionMode={true} />)
     expect(screen.queryByRole('button', { name: /Swap bunk/ })).not.toBeInTheDocument()
   })
 
   it('hides the Swap button when the user lacks BUNKING_MANAGE permission', () => {
     mockHasPermission.mockReturnValue(false)
-    render(<BunkingBoardByArea {...baseProps} onCamperMove={vi.fn()} />)
+    render(<BunkingBoardByArea {...baseProps} />)
     expect(screen.queryByRole('button', { name: /Swap bunk/ })).not.toBeInTheDocument()
   })
 
-  it('shows an error toast when a camper move rejects during swap', async () => {
+  it('says nobody was moved, in one toast, when the swap fails', async () => {
     const toastErrorSpy = vi.spyOn(toast, 'error').mockReturnValue('mock-id')
-    const onCamperMove = vi.fn().mockRejectedValue(new Error('move failed'))
-    render(<BunkingBoardByArea {...baseProps} onCamperMove={onCamperMove} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Swap bunk G-9' }))
-    fireEvent.click(screen.getByRole('radio', { name: /G-10b/ }))
-    fireEvent.click(screen.getByRole('button', { name: /confirm swap/i }))
+    const toastSuccessSpy = vi.spyOn(toast, 'success').mockReturnValue('mock-id')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const onCampersMove = vi.fn().mockRejectedValue(new Error('move failed'))
+    render(<BunkingBoardByArea {...baseProps} onCampersMove={onCampersMove} />)
+    confirmSwap()
 
     await waitFor(() => {
-      expect(toastErrorSpy).toHaveBeenCalled()
+      expect(toastErrorSpy).toHaveBeenCalledTimes(1)
     })
+    expect(toastErrorSpy).toHaveBeenCalledWith('Bunk swap failed — nobody was moved')
+    expect(toastSuccessSpy).not.toHaveBeenCalled()
+  })
+
+  it('does not claim nobody moved when the outcome is unknown', async () => {
+    const toastErrorSpy = vi.spyOn(toast, 'error').mockReturnValue('mock-id')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const onCampersMove = vi.fn().mockRejectedValue(new CampersMoveError('timed out', 504))
+    render(<BunkingBoardByArea {...baseProps} onCampersMove={onCampersMove} />)
+    confirmSwap()
+
+    await waitFor(() => {
+      expect(toastErrorSpy).toHaveBeenCalledTimes(1)
+    })
+    expect(toastErrorSpy).toHaveBeenCalledWith(
+      'Bunk swap: the save could not be confirmed. Check the board before trying again.'
+    )
   })
 
   // Toast-aggregation tests (#1632) — multi-camper swap must show ONE
@@ -204,15 +238,15 @@ describe('BunkingBoardByArea — bunk swap', () => {
   it('shows exactly one success toast with the total count when a swap moves multiple campers (#1632)', async () => {
     // G-9 has c1 + c2 (2 campers), G-10b has c3 (1 camper) → 3 total moves
     const toastSuccessSpy = vi.spyOn(toast, 'success').mockReturnValue('mock-id')
-    const onCamperMove = vi.fn().mockResolvedValue(undefined)
-    render(<BunkingBoardByArea {...baseProps} onCamperMove={onCamperMove} />)
+    const onCampersMove = vi.fn().mockResolvedValue(undefined)
+    render(<BunkingBoardByArea {...baseProps} onCampersMove={onCampersMove} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Swap bunk G-9' }))
     fireEvent.click(screen.getByRole('radio', { name: /G-10b/ }))
     fireEvent.click(screen.getByRole('button', { name: /confirm swap/i }))
 
     await waitFor(() => {
-      expect(onCamperMove).toHaveBeenCalledTimes(3)
+      expect(toastSuccessSpy).toHaveBeenCalled()
     })
 
     // Must be exactly ONE toast call (not 3)
@@ -234,15 +268,15 @@ describe('BunkingBoardByArea — bunk swap', () => {
     }
 
     const toastSuccessSpy = vi.spyOn(toast, 'success').mockReturnValue('mock-id')
-    const onCamperMove = vi.fn().mockResolvedValue(undefined)
-    render(<BunkingBoardByArea {...singleProps} onCamperMove={onCamperMove} />)
+    const onCampersMove = vi.fn().mockResolvedValue(undefined)
+    render(<BunkingBoardByArea {...singleProps} onCampersMove={onCampersMove} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Swap bunk G-11' }))
     fireEvent.click(screen.getByRole('radio', { name: /G-12/ }))
     fireEvent.click(screen.getByRole('button', { name: /confirm swap/i }))
 
     await waitFor(() => {
-      expect(onCamperMove).toHaveBeenCalledTimes(1)
+      expect(toastSuccessSpy).toHaveBeenCalled()
     })
 
     expect(toastSuccessSpy).toHaveBeenCalledTimes(1)

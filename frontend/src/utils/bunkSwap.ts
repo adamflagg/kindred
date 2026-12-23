@@ -2,10 +2,9 @@
  * Pure helpers for the bunk-swap action (#1546).
  *
  * `isEligibleSwapTarget` gates which bunks can appear in the swap picker;
- * `swapBunks` orchestrates the moves through an injected `moveCamper`
- * callback so the React component layer stays thin and the logic is
- * unit-testable without booting the query client.
+ * `swapMoves` lists who goes where, which the board saves in one request.
  */
+import type { CamperMove } from '../hooks/session/useCamperMovement'
 import type { BunkWithCampers } from '../types/app-types'
 import { getBunkType } from './bunkNaming'
 
@@ -27,14 +26,8 @@ export function isEligibleSwapTarget(source: BunkWithCampers, candidate: BunkWit
 }
 
 /**
- * Swap the entire camper rosters between two bunks. Calls `moveCamper`
- * once per camper in both bunks — N + M total moves for bunks with N and M
- * occupants. Promises are awaited in parallel via Promise.all; rejection
- * of any single move bubbles out as the rejection of swapBunks.
- *
- * Not atomic: a mid-loop failure leaves the bunks in a partial-swap state.
- * Acceptable for v1 — moveCamper already toasts per-call errors and staff
- * can re-swap to recover.
+ * The moves that swap two bunks' entire rosters: everyone in A to B, and
+ * everyone in B to A.
  *
  * Lock-group invariant: lock groups are guaranteed to live entirely within
  * a single bunk (the solver and DnD path both enforce this). Swapping
@@ -44,12 +37,9 @@ export function isEligibleSwapTarget(source: BunkWithCampers, candidate: BunkWit
  * group ever ends up split across two unrelated bunks, that's a separate
  * bug to fix at the source, not here.
  */
-export async function swapBunks(
-  bunkA: BunkWithCampers,
-  bunkB: BunkWithCampers,
-  moveCamper: (camperId: string, bunkId: string) => Promise<void>
-): Promise<void> {
-  const aToB = bunkA.campers.map((c) => moveCamper(c.id, bunkB.id))
-  const bToA = bunkB.campers.map((c) => moveCamper(c.id, bunkA.id))
-  await Promise.all([...aToB, ...bToA])
+export function swapMoves(bunkA: BunkWithCampers, bunkB: BunkWithCampers): CamperMove[] {
+  return [
+    ...bunkA.campers.map((c) => ({ camperId: c.id, bunkId: bunkB.id })),
+    ...bunkB.campers.map((c) => ({ camperId: c.id, bunkId: bunkA.id })),
+  ]
 }

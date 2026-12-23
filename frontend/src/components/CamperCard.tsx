@@ -123,6 +123,16 @@ function CamperCard({
   // which is why the badge needs no token of its own.
   useOverlayEscape(showContextMenu, () => setShowContextMenu(false))
 
+  // Deliberately not the weekend card's shape (kindred#2867). This card is one `<button>`, both drag handle and
+  // click target. `weekend/FamilyCard` is a draggable `<div>` frame with an inner button, because its chips need
+  // real tooltip triggers and a button can't hold a button (kindred#2222, kindred#2250).
+  //
+  // `useSortable` only supplies the slide animation: no order is ever saved (`BunkCard` sorts by age), so the
+  // weekend's `useDraggable` is not missing anything.
+  //
+  // Adding a clickable child? Both boards use dnd-kit's Mouse and Touch sensors, so a drag starts on `mousedown` /
+  // `touchstart`, not `pointerdown`. Here the child goes beside the button, in the wrapper, as `SubjectNoteCorner`
+  // does. Inside the weekend's frame it must stop those two events itself.
   const {
     attributes,
     listeners,

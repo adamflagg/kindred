@@ -15,6 +15,7 @@ Writers covered:
   * POST   /api/scenarios/{id}/clear
   * DELETE /api/scenarios/{id}
   * PUT    /api/scenarios/{id}/assignments
+  * PUT    /api/scenarios/{id}/assignments/batch      (covered in test_scenario_assignment_moves.py)
   * POST   /api/scenarios                             (copy from prod / from another scenario)
 
 Each test patches ``graph_cache`` and verifies the appropriate invalidation

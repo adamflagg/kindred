@@ -6,8 +6,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
-import { solverService } from '../../services/solver'
+import { CampersMoveError, solverService } from '../../services/solver'
 import { graphCacheService } from '../../services/GraphCacheService'
+import type { ScenarioAssignmentMove } from '../../types/api-generated'
 import type { AttendeesResponse, PersonsResponse } from '../../types/pocketbase-types'
 import { queryKeys } from '../../utils/queryKeys'
 import { invalidateAssignmentDerivedQueries } from '../../utils/queryInvalidation'
@@ -70,33 +71,41 @@ export interface UseCamperMovementOptions {
   onPendingMoveCleared?: () => void
 }
 
-/** Options for a single camper move */
-export interface MoveCamperOptions {
-  /**
-   * When true, suppress the per-move success toast. Use this when the caller
-   * (e.g. swapBunks orchestrator) will emit its own summary toast after the
-   * whole batch resolves. Error toasts are always shown regardless.
-   */
-  silent?: boolean
+/** One camper's destination; `bunkId` null unassigns them. */
+export interface CamperMove {
+  camperId: string
+  bunkId: string | null
 }
 
 export interface UseCamperMovementReturn {
   /** Move a camper to a bunk (or unassigned if bunkId is null) */
-  moveCamper: (
-    camperId: string,
-    bunkId: string | null,
-    options?: MoveCamperOptions
-  ) => Promise<void>
+  moveCamper: (camperId: string, bunkId: string | null) => Promise<void>
+  /**
+   * Move several campers in one request: everyone moves or nobody does. Shows no toast; the caller
+   * knows what the action was (`moveFailureMessage` words a failure).
+   */
+  moveCampers: (moves: CamperMove[]) => Promise<void>
   /** Whether a move is in progress */
   isMoving: boolean
+}
+
+/** What to tell staff when `moveCampers` rejects. "Nobody was moved" is said only when that is certain. */
+export function moveFailureMessage(action: string, error: unknown): string {
+  if (error instanceof CampersMoveError && error.outcomeUnknown) {
+    return `${action}: the save could not be confirmed. Check the board before trying again.`
+  }
+  return `${action} failed — nobody was moved`
+}
+
+interface ResolvedCamper {
+  personCmId: number
+  sessionCmId: number
 }
 
 /**
  * Resolve a camper ID to person and session CampMinder IDs
  */
-async function resolveCamperIds(
-  camperId: string
-): Promise<{ personCmId: number; sessionCmId: number }> {
+async function resolveCamperIds(camperId: string): Promise<ResolvedCamper> {
   const parsed = parseCompositeCamperId(camperId)
 
   if (parsed.isComposite && parsed.personCmId && parsed.sessionCmId) {
@@ -128,8 +137,26 @@ async function resolveCamperIds(
  * Get bunk CampMinder ID from PocketBase bunk ID
  */
 async function getBunkCmId(bunkId: string): Promise<number> {
-  const bunk = await pb.collection('bunks').getOne(bunkId)
-  return bunk.cm_id
+  try {
+    const bunk = await pb.collection('bunks').getOne(bunkId)
+    return bunk.cm_id
+  } catch (error) {
+    console.error('Failed to get bunk:', error)
+    throw new Error(`Failed to get bunk with ID ${bunkId}`, { cause: error })
+  }
+}
+
+/**
+ * CampMinder owns production bunk assignments, so a move only ever lands in a
+ * scenario's drafts. The board never moves anyone without one open.
+ */
+function requireScenario(scenario: { id: string } | null): string {
+  if (!scenario?.id) {
+    throw new Error(
+      'Open a scenario to move campers. Production bunk assignments come from CampMinder.'
+    )
+  }
+  return scenario.id
 }
 
 /**
@@ -163,38 +190,29 @@ export function useCamperMovement({
 }: UseCamperMovementOptions): UseCamperMovementReturn {
   const queryClient = useQueryClient()
 
+  // Everything the board and its graphs read out of the drafts a move changes.
+  const refreshAfterMove = () => {
+    void queryClient.invalidateQueries({ queryKey: ['campers', selectedSession] })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.bunkRequestStatus() })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.allBunkRequestsPrefix() })
+    // Issue #1040 / #1041 — graph borders + satisfaction must refresh after move.
+    invalidateAssignmentDerivedQueries(queryClient)
+
+    // Invalidate graph cache for the session
+    const sessionCmId = parseInt(selectedSession, 10)
+    if (!isNaN(sessionCmId)) {
+      graphCacheService.invalidate(sessionCmId)
+    }
+  }
+
   const mutation = useMutation({
-    mutationFn: async ({
-      camperId,
-      bunkId,
-    }: {
-      camperId: string
-      bunkId: string | null
-      silent?: boolean
-    }) => {
-      // CampMinder owns production bunk assignments, so a move only ever lands
-      // in a scenario's drafts. The board never calls this without one open.
-      if (!currentScenario?.id) {
-        throw new Error(
-          'Open a scenario to move campers. Production bunk assignments come from CampMinder.'
-        )
-      }
-
-      // Resolve camper IDs
+    mutationFn: async ({ camperId, bunkId }: CamperMove) => {
+      const scenarioId = requireScenario(currentScenario)
       const { personCmId, sessionCmId } = await resolveCamperIds(camperId)
-
-      let bunkCmId = null
-      if (bunkId) {
-        try {
-          bunkCmId = await getBunkCmId(bunkId)
-        } catch (error) {
-          console.error('Failed to get bunk:', error)
-          throw new Error(`Failed to get bunk with ID ${bunkId}`, { cause: error })
-        }
-      }
+      const bunkCmId = bunkId ? await getBunkCmId(bunkId) : null
 
       return await updateScenarioAssignment(
-        currentScenario.id,
+        scenarioId,
         personCmId,
         bunkCmId,
         sessionCmId,
@@ -202,47 +220,14 @@ export function useCamperMovement({
         fetchWithAuth
       )
     },
-    onSuccess: (response, variables) => {
-      const { silent } = variables
-
-      // Defensive: the scenario endpoint always returns a body, including for a
-      // move to unassigned ({ changed: true }), so this branch should not run.
-      if (!response) {
-        void queryClient.invalidateQueries({
-          queryKey: ['campers', selectedSession],
-        })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.bunkRequestStatus() })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.allBunkRequestsPrefix() })
-        // Issue #1040 / #1041 — graph borders + satisfaction must refresh after move.
-        invalidateAssignmentDerivedQueries(queryClient)
-        onPendingMoveCleared?.()
-        if (!silent) {
-          toast.success('Camper moved successfully')
-        }
-        return
-      }
-
-      // Check if an actual change occurred (backend returns changed: true/false)
-      const wasChanged = (response as { changed?: boolean }).changed !== false
-
+    onSuccess: (response) => {
       // Always invalidate queries to keep UI in sync
-      void queryClient.invalidateQueries({ queryKey: ['campers', selectedSession] })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.bunkRequestStatus() })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.allBunkRequestsPrefix() })
-      // Issue #1040 / #1041 — graph borders + satisfaction must refresh after move.
-      invalidateAssignmentDerivedQueries(queryClient)
+      refreshAfterMove()
       onPendingMoveCleared?.()
 
-      // Invalidate graph cache for the session
-      const sessionCmId = parseInt(selectedSession, 10)
-      if (!isNaN(sessionCmId)) {
-        graphCacheService.invalidate(sessionCmId)
-      }
-
-      // Only show success message if something actually changed and not silenced.
-      // Callers that orchestrate multi-camper batches (swap, lock-group move)
-      // pass silent:true and emit their own single count toast.
-      if (wasChanged && !silent) {
+      // Only show success message if something actually changed (backend returns changed: true/false)
+      const wasChanged = (response as { changed?: boolean } | null)?.changed !== false
+      if (wasChanged) {
         toast.success('Camper moved successfully')
       }
     },
@@ -252,20 +237,57 @@ export function useCamperMovement({
     },
   })
 
-  const moveCamper = async (
-    camperId: string,
-    bunkId: string | null,
-    options?: MoveCamperOptions
-  ) => {
-    await mutation.mutateAsync({
-      camperId,
-      bunkId,
-      ...(options?.silent ? { silent: true } : {}),
-    })
+  const batchMutation = useMutation({
+    mutationFn: async (moves: CamperMove[]) => {
+      const scenarioId = requireScenario(currentScenario)
+      const bunkIds = [...new Set(moves.flatMap(({ bunkId }) => (bunkId ? [bunkId] : [])))]
+      const [people, bunkCmIds] = await Promise.all([
+        Promise.all(moves.map((move) => resolveCamperIds(move.camperId))),
+        Promise.all(bunkIds.map(getBunkCmId)),
+      ])
+      const cmIdByBunk = new Map(bunkIds.map((id, i) => [id, bunkCmIds[i] as number]))
+
+      // A camper enrolled in a main session and its all-gender one has a card for each, but one row per
+      // scenario, so they are sent once.
+      const byPerson = new Map<number, ScenarioAssignmentMove>()
+      moves.forEach(({ bunkId }, i) => {
+        const { personCmId, sessionCmId } = people[i] as ResolvedCamper
+        if (byPerson.has(personCmId)) return
+        byPerson.set(personCmId, {
+          person_id: personCmId,
+          bunk_id: bunkId ? (cmIdByBunk.get(bunkId) as number) : null,
+          session_cm_id: sessionCmId,
+        })
+      })
+
+      await solverService.moveScenarioCampers(
+        scenarioId,
+        parseInt(selectedSession, 10),
+        currentYear,
+        [...byPerson.values()],
+        fetchWithAuth
+      )
+    },
+    // After a failure too: a refusal can mean the board was out of date, and an
+    // unconfirmed save may have landed.
+    onSettled: () => {
+      refreshAfterMove()
+      onPendingMoveCleared?.()
+    },
+  })
+
+  const moveCamper = async (camperId: string, bunkId: string | null) => {
+    await mutation.mutateAsync({ camperId, bunkId })
+  }
+
+  const moveCampers = async (moves: CamperMove[]) => {
+    if (moves.length === 0) return
+    await batchMutation.mutateAsync(moves)
   }
 
   return {
     moveCamper,
-    isMoving: mutation.isPending,
+    moveCampers,
+    isMoving: mutation.isPending || batchMutation.isPending,
   }
 }

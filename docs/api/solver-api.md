@@ -317,6 +317,41 @@ Update or create a scenario assignment.
 
 ---
 
+#### PUT /api/scenarios/{scenario_id}/assignments/batch
+Move several campers in one save: everyone moves or nobody does. The board's cabin swap and lock-group drag use it. Each row ends exactly as the single endpoint above would leave it.
+
+**Request Body:**
+```json
+{
+  "session_cm_id": 1000001,
+  "year": 2025,
+  "moves": [
+    { "person_id": 12345, "bunk_id": 67890, "session_cm_id": 1000001 },
+    { "person_id": 12346, "bunk_id": null, "session_cm_id": 1000002 }
+  ]
+}
+```
+
+**Parameters:**
+- `session_cm_id` (required): CampMinder ID of the session whose board this is
+- `year` (required): Camp year
+- `moves` (required): At least one move, and each person at most once
+  - `person_id` (required): CampMinder person ID
+  - `bunk_id` (required): CampMinder bunk ID, or null to unassign
+  - `session_cm_id` (required): The camper's own session, which for an all-gender camper on a main session's board is the AG session
+
+**Response:** `{"message": ..., "moved": 2, "changed": true}`. `changed` is false when there was nothing to write.
+
+**Status Codes:** every one below except 504 means nobody was moved.
+- 400: No bunk plan for that bunk in that session
+- 404: Unknown scenario, session, person or bunk
+- 409: Someone else changed one of these campers during the save
+- 422: Missing field, no moves, or a person listed twice
+- 502: PocketBase failed
+- 504: The outcome is unknown, so the save may have gone through. Reload before trying again
+
+---
+
 #### POST /api/scenarios/{scenario_id}/solve
 Run the solver on a scenario. No request body. Reads the scenario's draft assignments (not production) and produces optimized assignments for it.
 

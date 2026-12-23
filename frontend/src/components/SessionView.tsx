@@ -321,7 +321,7 @@ export default function SessionView() {
   })
 
   // Camper movement hook
-  const { moveCamper } = useCamperMovement({
+  const { moveCamper, moveCampers } = useCamperMovement({
     selectedSession: selectedSession || '',
     currentYear,
     currentScenario,
@@ -478,9 +478,8 @@ export default function SessionView() {
                   campers={campers}
                   selectedArea={selectedBunkArea}
                   onAreaChange={setSelectedBunkArea}
-                  onCamperMove={async (camperId, bunkId, options) => {
-                    await moveCamper(camperId, bunkId, options)
-                  }}
+                  onCamperMove={moveCamper}
+                  onCampersMove={moveCampers}
                   isProductionMode={isProductionMode}
                   defaultCapacity={defaultBunkCapacity}
                   lockedBunkCmIds={lockedBunkCmIds}

@@ -850,13 +850,14 @@ const FamilyCardInner = memo(function FamilyCardInner({
   return (
     // NOT a `<button>` (kindred#2222) — a `<div>` frame, so the chip row
     // below can host a real interactive trigger (kindred#2250) as a SIBLING
-    // instead of a forbidden nested descendant.
+    // instead of a forbidden nested descendant. Why summer's card differs, and
+    // the rule for a new clickable child: `CamperCard`, by `useSortable`.
     //
     // `ref`/`listeners` stay HERE, not on the inner control below: dnd-kit's
-    // `listeners` is pointer/keyboard event handlers, not ARIA, so keeping
+    // `listeners` is mouse/touch event handlers, not ARIA, so keeping
     // them on the full frame is what lets a drag still start from ANYWHERE
-    // on the card, matching today's behaviour exactly — `onPointerDown`
-    // fired on the inner button still bubbles up here regardless. What must
+    // on the card, matching today's behaviour exactly — `mousedown` /
+    // `touchstart` on the inner button still bubbles up here regardless. What must
     // NOT land here is `attributes`: it carries `role: 'button'` +
     // `tabIndex: 0` UNCONDITIONALLY (`useDraggable`'s own doc), and spreading
     // it onto this `<div>` would silently recreate

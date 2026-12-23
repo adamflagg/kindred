@@ -133,6 +133,7 @@ describe('state capture: graph modal and board', () => {
         selectedArea="boys"
         onAreaChange={() => {}}
         onCamperMove={() => Promise.resolve()}
+        onCampersMove={() => Promise.resolve()}
       />
     )
     expectFixture(
