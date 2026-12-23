@@ -1,7 +1,8 @@
 """Analytics Today (#3207 PR 8): Session fill and Recent sign-ups.
 
-Session fill lists this year's sessions in session order (ruling 1, B) and nothing else (ruling #14: a
-session last year ran that this year does not is not drawn). Each row's beds, cabin groups and waitlist
+Session fill lists this year's sessions in session order (ruling 1, B). Its total is Forecast's: every session
+this year against every one last year (owner, 2026-12-23; ``build_total``), with Forecast's grey rows for what no
+session's row counts. Each row's beds, cabin groups and waitlist
 come from the Availability page's own read (``SessionAvailabilityService``), its goal from the budget
 config with its all-gender cabins' added, as Forecast adds them (``session_goals.py``), and its
 comparison from its own match last year (ruling #15), read at the same registration day all year
@@ -38,6 +39,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
 
+from api.schemas.forecast import SessionForecast
 from api.schemas.session_availability import SessionAvailability, SessionAvailabilityResponse
 from api.schemas.today import (
     RecentSignupLine,
@@ -48,14 +50,21 @@ from api.schemas.today import (
     TodaySessionPart,
     TodaySessionRow,
     TodaySessionsResponse,
+    TodayTotal,
 )
 from api.services.camp_calendar import get_camp_today, pacific_day
 from api.services.day_enrolled import enrolled_on, fetch_by_day_enrolled
 from api.services.extractors import is_new_camper
+from api.services.forecast_comparison import (
+    PriorSeason,
+    compared_with_partners,
+    of_length,
+    outside_rows,
+    total_priors,
+)
 from api.services.reconstruction import parse_date_only
 from api.services.same_point import registration_anchor, same_day_point
 from api.services.season_pairing import (
-    SeasonPairing,
     Split,
     ag_children,
     as_int,
@@ -92,6 +101,7 @@ from api.utils.session_metrics import (
     resolve_scope_ids,
     session_length,
     teen_config_key,
+    teen_display_name,
 )
 from bunking.logging_config import get_logger
 from bunking.session_order import session_rank
@@ -332,7 +342,6 @@ def build_lengths(
     prior_sessions: Mapping[int, Any],
     prior_scope: set[int],
     prior_enrolled: Iterable[Any],
-    pairing: SeasonPairing | None,
 ) -> TodayLengths | None:
     """Session fill's camp ``rows`` by program length, each beside every session of that length last year.
 
@@ -360,15 +369,6 @@ def build_lengths(
     for sid in ran:
         if length := session_length(prior_sessions[sid], prior_sessions):
             then.setdefault(length, []).append(sid)
-    compared = (
-        {
-            sid
-            for row in rows
-            for sid in (*pairing.matched.get(row.session_cm_id, ()), *pairing.folded(row.session_cm_id))
-        }
-        if pairing
-        else set()
-    )
     return TodayLengths(
         rows=[
             TodayLengthRow(
@@ -379,7 +379,46 @@ def build_lengths(
             )
             for length in sorted({*now, *then}, key=lambda name: SESSION_LENGTH_ORDER[name])
         ],
-        not_offered=named(sid for sid, held in ran.items() if held and sid not in compared),
+    )
+
+
+def build_total(
+    rows: Sequence[TodaySessionRow], sessions: Mapping[int, Any], prior: PriorSeason, length: SessionLength | None
+) -> TodayTotal:
+    """What Session fill's total compares: Forecast's rule and its grey rows. ``rows`` are the whole scope's."""
+    every = [
+        SessionForecast(
+            session_cm_id=r.session_cm_id,
+            session_name=r.session_name,
+            session_type=r.session_type,
+            enrolled=r.enrolled,
+            waitlisted=r.waitlisted,
+            prior_year_count=r.prior,
+            compared_enrolled=r.compared_enrolled,
+            split_with=r.split_with,
+        )
+        for r in rows
+    ]
+    priors = total_priors(every, sessions, prior, picked=False, length=length)
+    compared: int | None = None
+    if length is not None and priors:
+        shown = of_length(every, sessions, length)
+        compared = compared_with_partners(shown, prior)
+        if compared == sum(r.enrolled for r in shown):
+            compared = None
+    return TodayTotal(
+        prior=sum(priors.values()) if priors else None,
+        compared_enrolled=compared,
+        outside_rows=outside_rows(
+            every,
+            sessions,
+            prior,
+            None,
+            {section: (count, None) for section, count in priors.items()},
+            teen_display_name,
+            picked=False,
+            length=length,
+        ),
     )
 
 
@@ -615,7 +654,7 @@ class TodayService:
             its_own = [r for r in lengths.rows if r.length == duration] if lengths else []
             return (
                 [r for r in rows if _length_of(r, current_sessions) == duration],
-                TodayLengths(rows=its_own, not_offered=[]) if its_own else None,
+                TodayLengths(rows=its_own) if its_own else None,
             )
 
         # PM-8 A: Today reads last year at the same registration day all year, never at its final. With
@@ -639,7 +678,6 @@ class TodayService:
                     prior_sessions={},
                     prior_scope=set(),
                     prior_enrolled=[],
-                    pairing=None,
                 ),
             )
             return TodaySessionsResponse(
@@ -702,13 +740,17 @@ class TodayService:
                 prior_sessions=prior_sessions,
                 prior_scope=resolve_scope_ids(prior_sessions, [t for t in types if t in LENGTH_SESSION_TYPES]),
                 prior_enrolled=campers.each_session,
-                pairing=pairing,
             ),
         )
+        total = None
+        if session_cm_id is None:
+            last_year = PriorSeason(prior_sessions, resolve_scope_ids(prior_sessions, types), campers, pairing, {})
+            total = build_total(every_row, current_sessions, last_year, duration)
         return TodaySessionsResponse(
             year=year,
             prior_year=prior_year,
             rows=rows,
+            total=total,
             limited_threshold=availability.limited_threshold,
             season_has_goals=season_has_goals,
             prior_basis="same_point",

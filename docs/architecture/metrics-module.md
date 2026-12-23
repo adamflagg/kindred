@@ -113,17 +113,21 @@ the season, prior seasons are compared at their final. Two questions, one place 
   in `forecast_comparison.py`), and a test holds every row to the one with nothing picked, on both pages. Each session
   keeps its own match; By program length shows the length's one row, against every session of it. So the two can end on
   different changes, and each heading says what its table compares. The session rows have a total of their own once there
-  are two lines, and Forecast's counts the length's own "Not offered" and "Second place" rows. A split into two lengths
+  are two lines, and it counts the length's own "Not offered" and "Second place" rows. A split into two lengths
   keeps its comparison on the row it is on with nothing picked: the total then says how many campers it compares
   (`compared_enrolled`), never half a program against the whole.
   Today's headline and Pace compare the whole length (`compare_length` in `season_pairing.py`; no quests or teen
   programs), and say so when a season ran none that long.
 - **Today by program length** (`build_lengths` in `today_service.py`, `lengthFill` in `todayModel.ts`, owner, 2026-12-22), the
   table under Session fill: its camp sessions grouped by their own length, each length beside every session of it last
-  year. The total is Session fill's own (`fillTotal`), and one muted line makes the changes add up to it: a length only
-  one season ran, a session new this year or not offered any more (`not_offered`), a camper in two linked sessions
-  counted once. Follows the Fill switch; a length with a goal or beds missing says which session waits. Not shown with
+  year. The lengths add up to Session fill's total; when a length only one season ran, one muted line says how, as on
+  Forecast. Follows the Fill switch; a length with a goal or beds missing says which session waits. Not shown with
   a session picked, nor for Quests or Teens; with All Summer it counts the camp sessions only.
+- **Session fill's total** is Forecast's (owner, 2026-12-23; `build_total` in `today_service.py`): every session this year
+  against every one last year, new and not-offered ones included, by the same functions (`total_priors`, `outside_rows`
+  and `compared_with_partners` in `forecast_comparison.py`) and with the same grey rows, only when needed. So it equals Pace's
+  point and the lengths' sum, and a test holds them together (`TestTodaysTotalIsForecasts`). With a session picked, the
+  session's own rows make the total. % of goal still counts only sessions with a goal.
 - **Forecast** live mode takes its prior read day and `prior_basis` from it, and drops the Week-0 lower bound, since a negative day there is a real
   "N days before the anchor". Week mode is always same point.
 - **The waiting line** (owner, 2026-12-22): after an opening, this year waits for approvals last year already had. While

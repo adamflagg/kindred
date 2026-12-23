@@ -27,12 +27,11 @@ from typing import Any
 from api.schemas.forecast import (
     ForecastLengthRow,
     ForecastLengthTable,
-    ForecastOutsideRow,
     LengthOwnComparison,
     LengthSession,
     SessionForecast,
 )
-from api.schemas.today import TodayPriorPart
+from api.schemas.today import ForecastOutsideRow, TodayPriorPart
 from api.services.season_pairing import (
     SeasonCampers,
     SeasonPairing,
@@ -361,6 +360,27 @@ def not_offered(
         if SECTION_BY_TYPE.get(_type(season.sessions[sid])) == section
         and (length is None or session_length(season.sessions[sid], season.sessions) == length)
     }
+
+
+def total_priors(
+    rows: Sequence[SessionForecast],
+    sessions: Mapping[int, Any],
+    season: PriorSeason | None,
+    *,
+    picked: bool,
+    length: str | None = None,
+) -> dict[str, int]:
+    """By section, what a total compares with, on Forecast and on Today's Session fill: that season's whole scope. With
+    a session ``picked``, what its rows compare with; with a ``length``, that and the length's sessions not offered any
+    more. ``rows`` are the whole scope's."""
+    if season is None or (length is not None and season.pairing is None):
+        return {}
+    if not picked and length is None:
+        return season.by_section(season.scope)
+    ids = counted_by_rows(rows if length is None else of_length(rows, sessions, length), sessions, season)
+    if not picked:
+        ids |= not_offered(rows, sessions, season, "camp", length)
+    return season.by_section(ids)
 
 
 def compared_with_partners(rows: Sequence[SessionForecast], prior: PriorSeason | None) -> int:

@@ -33,12 +33,11 @@ from api.services.forecast_comparison import (
     SECTION_BY_TYPE,
     PriorSeason,
     compared_with_partners,
-    counted_by_rows,
     length_table,
-    not_offered,
     of_length,
     outside_rows,
     session_rows,
+    total_priors,
 )
 from api.services.reconstruction import parse_date_only
 from api.services.same_point import SamePointUnavailableReason, read_live_same_point
@@ -517,18 +516,10 @@ class ForecastService:
         if duration is not None:
             rows, counted_rows = (of_length(found, season, duration) for found in (every_row, every_counted))
 
-        # A total's prior is that season's whole scope, or what the rows of a pick compare with
-        def by_section(earlier: PriorSeason | None) -> dict[str, int]:
-            if earlier is None or (duration is not None and earlier.pairing is None):
-                return {}
-            if picked is None and duration is None:
-                return earlier.by_section(earlier.scope)
-            ids = counted_by_rows(rows, season, earlier)
-            if picked is None:
-                ids |= not_offered(every_row, season, earlier, "camp", duration)
-            return earlier.by_section(ids)
-
-        prior_sections, two_year_sections = by_section(prior), by_section(two_year)
+        prior_sections, two_year_sections = (
+            total_priors(every_row, season, earlier, picked=picked is not None, length=duration)
+            for earlier in (prior, two_year)
+        )
         sections = list(dict.fromkeys(SECTION_BY_TYPE[t] for t in session_types if t in SECTION_BY_TYPE))
         section_priors = {s: (prior_sections.get(s), two_year_sections.get(s)) for s in sections}
         with_goal = self._rows_with_goal(rows, counted_rows)

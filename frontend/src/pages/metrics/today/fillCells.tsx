@@ -8,6 +8,7 @@ import { TD_NUMBER } from '../../../kit/reportStyles'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { KIT_SMALL } from '../../../kit/tokens'
 import type { ApiTodayPriorPart } from '../../../types/api-types'
+import type { DeltaKind } from '../../../utils/deltaTokens'
 import { formatCount } from '../../../utils/numberFormat'
 import { Change } from './todayParts'
 import { fillPct, type FillBasis } from './todayModel'
@@ -74,6 +75,7 @@ export function SameDay({
   parts,
   data,
   line,
+  kind,
   children,
 }: {
   now: number
@@ -82,11 +84,13 @@ export function SameDay({
   data: { year: number; prior_year: number }
   /** Small words on a line of their own. */
   line?: string | null
+  /** `neutral`: no colour, on a grey row. */
+  kind?: DeltaKind
   children?: ReactNode
 }) {
   return (
     <>
-      <Change now={now} prior={prior} />
+      <Change now={now} prior={prior} {...(kind && { kind })} />
       {prior != null && (
         <span className="text-muted-foreground font-normal">
           {' · '}

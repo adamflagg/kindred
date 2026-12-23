@@ -396,6 +396,7 @@ export default function TodayPage() {
     split: sessions.data?.rows.some((r) => r.split_with != null) ?? false,
     merge: sessions.data?.rows.some((r) => r.merged) ?? false,
     byLength,
+    total: sessions.data?.total != null,
     lengths: sessions.data?.lengths != null,
     noProgram,
   })

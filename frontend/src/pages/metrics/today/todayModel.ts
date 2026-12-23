@@ -8,12 +8,12 @@ import type {
   ApiTodayLengths,
   ApiTodayPriorPart,
   ApiTodaySessionRow,
+  ApiTodayTotal,
 } from '../../../types/api-types'
 import { sessionName } from '../../../utils/sessionName'
 import { hasLength } from '../../../utils/sessionTypePredicates'
 import { lengthPhrase, noProgramIn } from '../../../utils/noProgramIn'
 import { lengthSum } from '../../../utils/lengthComparisonData'
-import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 
 /**
  * PM-8 A: Today compares with last year at the same registration day all year and never with its
@@ -157,27 +157,30 @@ export function scopeRows(rows: readonly ApiTodaySessionRow[], oneSession: boole
   }))
 }
 
-const GROUP_OF: Record<string, 'At Camp' | 'Quests' | 'Teens'> = {
-  main: 'At Camp',
-  embedded: 'At Camp',
-  ag: 'At Camp',
-  quest: 'Quests',
-  scit: 'Teens',
-  tli: 'Teens',
-}
+const GROUPS = [
+  { key: 'camp', label: 'At Camp', types: ['main', 'embedded', 'ag'] },
+  { key: 'quest', label: 'Quests', types: ['quest'] },
+  { key: 'teen', label: 'Teens', types: ['scit', 'tli'] },
+]
 
-/** The table's groups in session order; a group is named only when the scope spans more than one. */
-export function fillGroups<T extends { session_type?: string; sessionType?: string }>(
-  rows: readonly T[]
-): Array<{ label: string | null; rows: T[] }> {
-  const groups: Array<{ label: string; rows: T[] }> = []
-  for (const r of rows) {
-    const label = GROUP_OF[r.session_type ?? r.sessionType ?? ''] ?? 'At Camp'
-    const last = groups.at(-1)
-    if (last?.label === label) last.rows.push(r)
-    else groups.push({ label, rows: [r] })
-  }
-  return groups.length > 1 ? groups : [{ label: null, rows: [...rows] }]
+/**
+ * The table's groups in session order, each with the grey rows its last year needs; named only when there is more
+ * than one.
+ */
+export function fillGroups(
+  rows: readonly FillRow[],
+  outside: ApiTodayTotal['outside_rows'] = {}
+): Array<{
+  label: string | null
+  rows: FillRow[]
+  outside: ApiTodayTotal['outside_rows'][string]
+}> {
+  const groups = GROUPS.map(({ key, label, types }) => ({
+    label,
+    rows: rows.filter((r) => types.includes(r.sessionType)),
+    outside: outside[key] ?? [],
+  })).filter((g) => g.rows.length + g.outside.length > 0)
+  return groups.length > 1 ? groups : groups.map((g) => ({ ...g, label: null }))
 }
 
 export interface FillTotal {
@@ -188,35 +191,29 @@ export interface FillTotal {
   readonly bedsEnrolled: number
   readonly goal: number | null
   readonly goalEnrolled: number
-  /** Last year in the matched rows only (ruling #15); null when no row matched. */
+  /** Last year in every session; null when it ran none. */
   readonly prior: number | null
-  /** This year in the same matched rows (a split's parts together), so the change compares like with like. */
-  readonly matchedEnrolled: number
+  /** This year's side of the change: Enrolled, unless a split is compared once (one picked, or in two lengths). */
+  readonly compared: number
   /**
-   * `matchedEnrolled` where the row must say it, or null: a split shows and Enrolled is not the figure compared,
-   * as campers in two of its parts count once (or another session is new).
-   */
-  readonly comparedNote: number | null
-  /**
-   * PR 8b: when anything folded in, the breakdown: the matched sessions ("N matched sessions", or last year's
-   * session by name, each part named, when the rows are one session's cabin groups), then each folded session,
-   * added up by name.
+   * PR 8b, with one session picked: when anything folded in, last year's session by name (each part named), then
+   * each folded session, added up by name.
    */
   readonly priorParts: readonly ApiTodayPriorPart[] | null
 }
 
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
 
-/** The total row. Its comparison adds only sessions with a match last year (ruling #15). */
-export function fillTotal(rows: readonly FillRow[]): FillTotal {
+/** The total row. `whole` is what it compares; one session picked has none, and its own rows add up to it. */
+export function fillTotal(
+  rows: readonly FillRow[],
+  whole?: Pick<ApiTodayTotal, 'prior' | 'compared_enrolled'> | null
+): FillTotal {
   const withBeds = rows.filter((r) => r.beds != null)
   const withGoal = rows.filter((r) => r.goal != null)
-  const matched = rows.filter((r) => r.prior != null)
   const enrolled = sum(rows.map((r) => r.enrolled))
-  const prior = matched.length ? sum(matched.map((r) => r.prior ?? 0)) : null
-  const matchedEnrolled = sum(matched.map((r) => r.compared))
-  // In any row: with a length picked, the row that carries a split's comparison can be out of view
-  const split = rows.some((r) => r.splitWith != null)
+  const matched = rows.filter((r) => r.prior != null)
+  const own = matched.length ? sum(matched.map((r) => r.prior ?? 0)) : null
   return {
     enrolled,
     waitlisted: sum(rows.map((r) => r.waitlisted)),
@@ -224,10 +221,13 @@ export function fillTotal(rows: readonly FillRow[]): FillTotal {
     bedsEnrolled: sum(withBeds.map((r) => r.enrolled)),
     goal: withGoal.length ? sum(withGoal.map((r) => r.goal ?? 0)) : null,
     goalEnrolled: sum(withGoal.map((r) => r.enrolled)),
-    prior,
-    matchedEnrolled,
-    comparedNote: split && matchedEnrolled !== enrolled ? matchedEnrolled : null,
-    priorParts: totalBreakdown(matched, prior),
+    ...(whole
+      ? { prior: whole.prior, compared: whole.compared_enrolled ?? enrolled, priorParts: null }
+      : {
+          prior: own,
+          compared: own === null ? enrolled : sum(matched.map((r) => r.compared)),
+          priorParts: totalBreakdown(matched, own),
+        }),
   }
 }
 
@@ -293,8 +293,8 @@ export interface LengthFill {
   readonly rows: readonly LengthFillRow[]
   /** Session fill's own total, over its camp sessions. */
   readonly total: FillTotal
-  /** The sentences that make the total's change add up; none when the rows already do. */
-  readonly note: readonly string[]
+  /** How the changes make the total's, when a length only one season ran shows none of its own. */
+  readonly note: string | null
   /** Session fill also lists a quest or a teen program, which no length counts. */
   readonly campOnly: boolean
   /** The length picked: `rows` is its row alone, so the table has no total and nothing to add up. */
@@ -312,9 +312,6 @@ function sessionNames(names: readonly string[]): string[] {
   })
 }
 
-const joined = (names: readonly string[]) =>
-  names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}` : names.join('')
-
 /** The sum of a length's figures, or null while any session has none. */
 function whole(values: ReadonlyArray<number | null>): number | null {
   const known = values.filter((v) => v !== null)
@@ -323,14 +320,13 @@ function whole(values: ReadonlyArray<number | null>): number | null {
 
 /**
  * Session fill's camp sessions by program length (owner, 2026-12-22). A session counts under its own length in its own
- * season, so a length compares with every session of it last year. The total is Session fill's.
+ * season, so a length compares with every session of it last year, and they add up to Session fill's total.
  */
 export function lengthFill(data: {
   rows: readonly ApiTodaySessionRow[]
   lengths?: ApiTodayLengths | null | undefined
   duration?: string | null | undefined
   year: number
-  prior_year: number
 }): LengthFill | null {
   const lengths = data.lengths
   if (!lengths) return null
@@ -362,65 +358,33 @@ export function lengthFill(data: {
       priorSessions: sessionNames(l.prior_sessions.map((p) => p.name)).join(' · '),
     }
   })
-  const fill = scopeRows(camp, false)
-  const total = fillTotal(fill)
-  const campOnly = camp.length < data.rows.length
+  const ran = rows.flatMap((r) => (r.prior === null ? [] : [r.prior]))
+  const total = fillTotal(scopeRows(camp, false), { prior: ran.length ? sum(ran) : null })
   const picked = data.duration ?? null
-  const note = picked ? [] : lengthNote(rows, fill, total, lengths, data, campOnly)
-  return { rows, total, note, campOnly, picked }
+  return {
+    rows,
+    total,
+    note: picked ? null : lengthNote(rows, total, data.year),
+    campOnly: camp.length < data.rows.length,
+    picked,
+  }
 }
 
-/**
- * Every length counts all its sessions, and Session fill's total only the ones both years ran, a camper in two linked
- * ones once. So the lengths' change is said first, then what the total leaves out of it.
- */
 function lengthNote(
   rows: readonly LengthFillRow[],
-  fill: readonly FillRow[],
-  total: FillTotal,
-  lengths: ApiTodayLengths,
-  { year, prior_year }: { year: number; prior_year: number },
-  /** Session fill's own total holds quests or teens too, so the words say which part of it this is. */
-  campOnly: boolean
-): string[] {
-  if (total.prior === null) return []
-  const made = total.enrolled - sum(rows.map((r) => r.prior ?? 0))
-  const shown = total.matchedEnrolled - total.prior
+  { enrolled, prior }: FillTotal,
+  year: number
+): string | null {
   const gains = rows.filter((r) => r.prior === null && r.enrolled > 0)
   const losses = rows.filter((r) => !r.ran && (r.prior ?? 0) > 0)
-  if (!gains.length && !losses.length && made === shown) return []
-  const changes = rows.flatMap((r) => (r.ran && r.prior !== null ? [r.enrolled - r.prior] : []))
-  const first = lengthSum({
-    changes,
+  if (prior === null || gains.length + losses.length === 0) return null
+  return `${lengthSum({
+    changes: rows.flatMap((r) => (r.ran && r.prior !== null ? [r.enrolled - r.prior] : [])),
     gains: gains.map((r) => [r.length, r.enrolled]),
     losses: losses.map((r) => [r.length, r.prior ?? 0]),
     year,
-    total: made,
-  })
-  if (made === shown) return [`${first}.`]
-  const added = fill.filter((r) => r.prior === null && r.splitWith === null && r.enrolled > 0)
-  const gone = lengths.not_offered
-  const left = [
-    ...(added.length
-      ? [
-          `${joined(added.map((r) => `${short(r.name)} (${formatCount(r.enrolled)})`))}, new this year`,
-        ]
-      : []),
-    ...(gone.length
-      ? [
-          `${String(prior_year)}'s ${joined(gone.map((p) => `${short(p.name)} (${formatCount(p.prior)})`))}, not offered this year`,
-        ]
-      : []),
-  ]
-  const once = shown !== made - sum(added.map((r) => r.enrolled)) + sum(gone.map((p) => p.prior))
-  const why = [
-    ...(left.length ? [`leaves out ${left.join(', and ')}`] : []),
-    ...(once ? ['counts a camper in two linked sessions once'] : []),
-  ]
-  return [
-    `${first}.`,
-    `The total, ${formatSignedCount(shown)}, is Session fill's${campOnly ? ' for its camp sessions' : ''}: it ${why.join(', and ')}.`,
-  ]
+    total: enrolled - prior,
+  })}.`
 }
 
 export interface OpenPlace {
@@ -471,6 +435,8 @@ interface NoteInputs {
   readonly merge?: boolean
   /** A length is picked: the headline and Pace compare it whole, Session fill each session with its own match. */
   readonly byLength?: boolean
+  /** Session fill's total compares every session: not one picked, and there is a same day. */
+  readonly total?: boolean
   /** The by-length table shows under Session fill. */
   readonly lengths?: boolean
   /** `noProgramWords`: a season ran nothing that long, so the length has no comparison. */
@@ -485,13 +451,18 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
     ? ` When several ${String(i.priorYear + 1)} sessions continue one ${py} session, they compare with it together, each camper counted once.`
     : ''
   const merge = i.merge
-    ? ` When one ${String(i.priorYear + 1)} session continues several ${py} sessions, a camper in more than one of them counts once. A camper in two sessions that are not linked still counts in each.`
+    ? ` When one ${String(i.priorYear + 1)} session continues several ${py} sessions, a camper in more than one of them counts once.`
     : ''
+  const total = !i.total
+    ? ''
+    : i.byLength
+      ? ` The total adds them up, with any ${py} session of that length not offered this year.`
+      : ` The total counts every session in both years${i.split || i.merge ? ', and a camper in each of theirs' : ''}.`
   const lengths =
     i.lengths && !i.byLength
       ? ` By program length sets every session of a length in ${String(i.priorYear + 1)} beside every one in ${py}, all-gender cabins with their session.`
       : ''
-  const own = `compares with its own match in ${py} (the same session, a renamed one, or the same name${i.byLength ? '' : '; teen programs by program'}), and the total adds only those, so a ${py} session not offered this year is not counted.${split}${merge} ${fold}${lengths}`
+  const own = `compares with its own match in ${py} (the same session, a renamed one, or the same name${i.byLength ? '' : '; teen programs by program'}).${split}${merge}${total} ${fold}${lengths}`
   const whole = i.noProgram
     ? ''
     : `With a length picked, the headline, Pace and By program length compare every session of that length in ${String(i.priorYear + 1)} with every one in ${py}, all-gender cabins with their session. `
@@ -533,7 +504,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
     ['fill', fill, i.fill !== null || !i.fillFailed],
     [
       'pace',
-      `Pace: camper-sessions enrolled on each day, from the day the office enrolled them until the day they cancelled. Today's point is Session fill's total. ${py} is who was enrolled on the same registration day, in every session ${i.byLength ? 'of that length' : 'that season ran'}. Session fill's ${py} figure adds only matched sessions, so the two can differ.`,
+      `Pace: camper-sessions enrolled on each day, from the day the office enrolled them until the day they cancelled. Today's point is Session fill's total. ${py} is who was enrolled on the same registration day, in every session ${i.byLength ? 'of that length' : 'that season ran'}.`,
       true,
     ],
     [

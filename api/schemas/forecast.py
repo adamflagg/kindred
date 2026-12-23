@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from api.schemas.today import TodayPriorPart
+from api.schemas.today import ForecastOutsideRow, TodayPriorPart
 from api.utils.session_metrics import SessionLength
 
 Opening = Literal["priority", "early", "open"]
@@ -121,28 +121,6 @@ class SessionForecast(BaseModel):
     revenue_pct: float | None = Field(None, description="actual / budget * 100")
     enrolled_boys: int | None = Field(None, description="Enrolled male count (from reconstruction or live)")
     enrolled_girls: int | None = Field(None, description="Enrolled female count (from reconstruction or live)")
-
-
-class ForecastOutsideRow(BaseModel):
-    """What a section's comparison counts beyond its session rows, so the rows shown add up to its totals."""
-
-    kind: Literal["not_offered", "repeats"] = Field(
-        description=(
-            "not_offered: sessions that year that nothing this year continues; repeats: the places of campers who held "
-            "two sessions a split or a merge links, whom the session's row counts once"
-        )
-    )
-    enrolled: int | None = Field(
-        None,
-        description=(
-            "repeats: this year's second places in a split. Its rows' own enrolled count them already; only their "
-            "comparison leaves them out"
-        ),
-    )
-    prior_year_count: int | None = None
-    two_year_prior_count: int | None = None
-    prior_parts: list[TodayPriorPart] | None = Field(None, description="not_offered: the sessions by name")
-    two_year_parts: list[TodayPriorPart] | None = None
 
 
 class LengthSession(BaseModel):

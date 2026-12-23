@@ -125,6 +125,7 @@ const SESSIONS: ApiTodaySessions = {
   prior_basis: 'same_point',
   day_offset: 90,
   as_of_date: '2026-02-09',
+  total: { prior: 104 + 268, outside_rows: {} },
   rows: [
     {
       session_cm_id: 1000901,
@@ -393,11 +394,43 @@ describe('Today › Session fill', () => {
     expect(within(rows[1]!).getAllByRole('cell').at(-1)).toHaveTextContent('▲ 5 · 104')
   })
 
-  it('totals only matched sessions and compares the same way (ruling #15)', () => {
+  it('totals every session in both years, with no grey row when each has a match', () => {
     renderPage()
     const total = within(fill()).getAllByRole('row').at(-1)!
     expect(total).toHaveTextContent('386') // 109 + 277
     expect(total).toHaveTextContent('▲ 14 · 372') // vs 104 + 268
+    expect(fill()).not.toHaveTextContent(/Not offered|Second place|compared/)
+  })
+
+  it("a grey row says what the total counts and no session shows, in Forecast's words", () => {
+    vi.mocked(useTodaySessions).mockReturnValue(
+      q({
+        ...SESSIONS,
+        total: {
+          prior: 104 + 268 + 22 + 1,
+          outside_rows: {
+            camp: [
+              {
+                kind: 'not_offered',
+                prior_year_count: 22,
+                prior_parts: [{ name: 'Session 7', prior: 22, folded: false }],
+              },
+              { kind: 'repeats', prior_year_count: 1 },
+            ],
+          },
+        },
+      }) as unknown as ReturnType<typeof useTodaySessions>
+    )
+    renderPage()
+    const [gone, twice, total] = within(fill()).getAllByRole('row').slice(-3)
+    const texts = (r: HTMLElement) =>
+      within(r)
+        .getAllByRole('cell')
+        .map((c) => c.textContent)
+    expect(texts(gone!)).toEqual(['Not offered in 2027 · Session 7', '▼ 22 · 22'])
+    expect(texts(twice!)).toEqual(['Second place, same camper', '▼ 1 · 1'])
+    expect(texts(total!).at(-1)).toBe('▼ 9 · 395') // the rows' +14, less 22 and 1
+    expect(within(gone!).getByText('▼ 22').className).not.toContain('red')
   })
 
   describe('a session split in two this year', () => {
@@ -432,9 +465,14 @@ describe('Today › Session fill', () => {
 
     it('compares both parts together, and neither reads as new', () => {
       vi.mocked(useTodaySessions).mockReturnValue(
-        q({ ...SESSIONS, rows: [...SESSIONS.rows, ...SPLIT] }) as unknown as ReturnType<
-          typeof useTodaySessions
-        >
+        q({
+          ...SESSIONS,
+          rows: [...SESSIONS.rows, ...SPLIT],
+          total: {
+            prior: 104 + 268 + 100,
+            outside_rows: { camp: [{ kind: 'repeats', enrolled: 4 }] },
+          },
+        }) as unknown as ReturnType<typeof useTodaySessions>
       )
       renderPage()
       expect(lastCell('Session 3 North')).toHaveTextContent(
@@ -442,8 +480,9 @@ describe('Today › Session fill', () => {
       )
       expect(lastCell('Session 3 South')).toHaveTextContent(/^counted with Session 3 North$/)
       expect(screen.queryByText(/new this year/)).toBeNull()
-      // 109 + 277 + 106 against 104 + 268 + 100
-      expect(lastCell('4 sessions')).toHaveTextContent('▲ 20 · 472492 compared')
+      // The four in both parts count twice in the total: 109 + 277 + 60 + 50 against 104 + 268 + 100
+      expect(lastCell('Second place, same camper')).toHaveTextContent('▲ 4 · 0')
+      expect(lastCell('4 sessions')).toHaveTextContent(/^▲ 24 · 472$/)
       expect(screen.getByText(/they compare with it together/)).toBeInTheDocument()
     })
 
@@ -457,6 +496,7 @@ describe('Today › Session fill', () => {
       vi.mocked(useTodaySessions).mockReturnValue(
         q({
           ...SESSIONS,
+          total: null,
           rows: SPLIT,
           picked_parts: ['Session 3 North', 'Session 3 South'],
         }) as unknown as ReturnType<typeof useTodaySessions>
@@ -499,6 +539,7 @@ describe('Today › Session fill', () => {
       vi.mocked(useTodaySessions).mockReturnValue(
         q({
           ...SESSIONS,
+          total: null,
           rows: SPLIT,
           picked_parts: ['Session 3 North', 'Session 3 South'],
         }) as unknown as ReturnType<typeof useTodaySessions>
@@ -550,7 +591,7 @@ describe('Today › Session fill', () => {
     expect(screen.getByText(/a camper in more than one of them counts once/)).toBeInTheDocument()
   })
 
-  it('a session new this year reads "new this year" and stays out of the total\'s comparison (ruling #15)', () => {
+  it('a session new this year reads "new this year" and counts in the total\'s change', () => {
     vi.mocked(useTodaySessions).mockReturnValue(
       q({
         ...SESSIONS,
@@ -580,7 +621,7 @@ describe('Today › Session fill', () => {
     const cells = within(rows.at(-1)!).getAllByRole('cell')
     expect(cells[0]).toHaveTextContent('3 sessions')
     expect(cells[1]).toHaveTextContent('406') // every session's enrolled: 109 + 277 + 20
-    expect(cells.at(-1)).toHaveTextContent('▲ 14 · 372') // only the matched two: 386 vs 104 + 268
+    expect(cells.at(-1)).toHaveTextContent('▲ 34 · 372') // 406 vs 104 + 268
   })
 
   describe('the Fill switch (owner, 2026-12-23: the budget goal by default)', () => {
@@ -756,7 +797,6 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
           ],
         },
       ],
-      not_offered: [],
     },
     ...over,
   })
@@ -799,7 +839,6 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
           prior_sessions: [],
         },
       ],
-      not_offered: [],
     },
   })
 
@@ -833,6 +872,20 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
     const total = rowTexts(tables()[0]!).at(-1)!
     expect(total[0]).toBe('2 sessions')
     expect(total.at(-1)).toBe('▲ 14 · 372')
+  })
+
+  it('so do one session and a grey row, and a split in two lengths says how many it compares', () => {
+    const gone = { kind: 'not_offered' as const, prior_year_count: 30 }
+    pick(
+      '2-week',
+      byLength({
+        total: { prior: 268 + 30, compared_enrolled: 290, outside_rows: { camp: [gone] } },
+      })
+    )
+    renderPage()
+    const texts = rowTexts(tables()[0]!)
+    expect(texts.map((r) => r[0])).toEqual(['Session 2', 'Not offered in 2027', '1 session'])
+    expect(texts.at(-1)!.at(-1)).toBe('▼ 8 · 298290 compared')
   })
 
   it('each table says what it compares, only while a length is picked', () => {
@@ -895,7 +948,6 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
               prior_sessions: [{ name: 'Session 2', prior: 200, folded: false }],
             },
           ],
-          not_offered: [],
         },
       })
     )
@@ -916,7 +968,6 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
       rows: [{ ...LONG, prior: null }],
       lengths: {
         rows: [{ ...none.lengths!.rows[0]!, prior: null, prior_sessions: [] }],
-        not_offered: [],
       },
     })
     renderPage()
@@ -1037,6 +1088,7 @@ describe('Today › by program length (owner, 2026-12-22)', () => {
   const [STARTER, TWO] = SESSIONS.rows
   const WITH_LENGTHS: ApiTodaySessions = {
     ...SESSIONS,
+    total: { prior: 172 + 200, outside_rows: {} },
     rows: [STARTER!, { ...TWO!, goal: 300 }],
     lengths: {
       rows: [
@@ -1057,7 +1109,6 @@ describe('Today › by program length (owner, 2026-12-22)', () => {
           prior_sessions: [{ name: 'Session 2', prior: 200, folded: false }],
         },
       ],
-      not_offered: [],
     },
   }
   const show = (data: ApiTodaySessions, path?: string) => {
@@ -1138,6 +1189,7 @@ describe('Today › by program length (owner, 2026-12-22)', () => {
     show({
       ...WITH_LENGTHS,
       prior_basis: null,
+      total: null,
       rows: WITH_LENGTHS.rows.map((r) => ({ ...r, prior: null })),
       lengths: {
         rows: WITH_LENGTHS.lengths!.rows.slice(0, 2).map((r) => ({
@@ -1145,7 +1197,6 @@ describe('Today › by program length (owner, 2026-12-22)', () => {
           prior: null,
           prior_sessions: [],
         })),
-        not_offered: [],
       },
     })
     expect(cells('1 week')[1]).toBe('109')
@@ -1287,7 +1338,7 @@ describe('Today › notes', () => {
   it('lists the numbered notes at the foot, never on hover', () => {
     const { container } = renderPage()
     expect(screen.getByText(/campers with a summer enrollment in this scope/)).toBeInTheDocument()
-    expect(screen.getByText(/not offered this year is not counted/)).toBeInTheDocument()
+    expect(screen.getByText(/The total counts every session in both years\./)).toBeInTheDocument()
     expect(container.querySelector('sup[title]')).toBeNull()
   })
 })
@@ -1401,6 +1452,7 @@ const S2_FOLDED = {
 }
 const FOLDED: ApiTodaySessions = {
   ...SESSIONS,
+  total: { prior: 104 + 392, outside_rows: {} },
   rows: [SESSIONS.rows[0]!, S2_FOLDED],
 }
 const FOOT = 'Sessions with no 2027 match are added to the session that contains them.'
@@ -1451,15 +1503,12 @@ describe('Today › the embedded add (PR 8b)', () => {
     expect(within(toc).queryByRole('button')).toBeNull()
   })
 
-  it('the total row breaks down into the matched sessions, then each folded one', () => {
+  it('the total of every session is a plain figure', () => {
     withSessions(FOLDED)
     renderPage()
     const total = within(fill()).getAllByRole('row').at(-1)!
     expect(total).toHaveTextContent('▼ 110 · 496') // 386 vs 104 + 392
-    fireEvent.focus(within(total).getByRole('button', { name: '496' }))
-    expect(screen.getByRole('tooltip')).toHaveTextContent(
-      '2026: 2 matched sessions 372 · Starter Camp 2 58 · 2b 66'
-    )
+    expect(within(total).queryByRole('button')).toBeNull()
   })
 
   it("one session's cabin groups and total carry their own breakdowns", () => {
@@ -1469,7 +1518,7 @@ describe('Today › the embedded add (PR 8b)', () => {
         selectedSession: { cm_id: 1000200, name: 'Session 2' },
       })
     )
-    withSessions({ ...FOLDED, rows: [S2_FOLDED], headline_prior: 380 })
+    withSessions({ ...FOLDED, total: null, rows: [S2_FOLDED], headline_prior: 380 })
     renderPage()
     const rows = within(fill()).getAllByRole('row')
     fireEvent.focus(within(rows[1]!).getByRole('button', { name: '193' }))
@@ -1539,7 +1588,7 @@ describe('Today › the embedded add (PR 8b)', () => {
         selectedSession: { cm_id: 1000200, name: 'Session 2' },
       })
     )
-    withSessions({ ...FOLDED, rows: [S2_FOLDED], headline_prior: 380 })
+    withSessions({ ...FOLDED, total: null, rows: [S2_FOLDED], headline_prior: 380 })
     renderPage()
     expect(hero()).toHaveTextContent('2026 same day: 380')
     expect(within(hero()).getByTestId('hero-change')).toHaveTextContent('▲ 500') // 880 vs 380
@@ -1552,7 +1601,10 @@ describe('Today › the embedded add (PR 8b)', () => {
         selectedSession: { cm_id: 1000200, name: 'Session 2' },
       })
     )
-    withSessions({ ...FOLDED, rows: [S2_FOLDED], headline_prior: 380 }, { isPlaceholderData: true })
+    withSessions(
+      { ...FOLDED, total: null, rows: [S2_FOLDED], headline_prior: 380 },
+      { isPlaceholderData: true }
+    )
     renderPage()
     expect(hero()).toHaveTextContent('Loading 2027')
   })

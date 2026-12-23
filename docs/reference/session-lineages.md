@@ -234,8 +234,8 @@ card (Pace counts places, so there they count twice). The figure's tooltip lists
 one"). Between rows Session fill still counts camper-sessions: a camper in two sessions no link joins counts in each,
 and so twice in the all-sessions total.
 
-Forecast's 2yr Prior pairs the season before last with this year the same way. Its totals count places, so a camper
-in both halves of a merge is on one row once and in the total twice; a muted row says so.
+Forecast's 2yr Prior pairs the season before last with this year the same way. The totals on both pages count places, so
+a camper in both halves of a merge is on one row once and in the total twice; a muted row says so.
 
 With one part picked, Today's summer card, Overview and Geo count every part too, each camper once, and so do the
 lists behind them: they send `all_parts=true` to `/api/metrics/registration` and `/api/metrics/drilldown`. Without it those
