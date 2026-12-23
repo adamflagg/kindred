@@ -10,7 +10,7 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { RosterPartyRow } from '../../types/lodging'
+import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { NEED_FILTER_OPTIONS } from './AccessibilityFlagList'
 import { HouseholdRosterTable } from './HouseholdRosterTable'
 import { NEED_GLYPHS } from './needGlyphs'
@@ -1400,6 +1400,58 @@ describe('HouseholdRosterTable — the weekend type reaches the panel (kindred#2
       wrapper,
     })
     await userEvent.click(screen.getByRole('button', { name: /Olivia Chen/ }))
-    expect(screen.getByRole('heading', { name: 'Bunking request (Jotform)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Bunking request (Jotform)' })).toBeInTheDocument()
+  })
+})
+
+/** Two guests of an adult weekend in one cabin (kindred#2754). */
+const [PILAR, KATYA] = (
+  [
+    [1000001, 'Pilar Birdsong'],
+    [1000002, 'Katya Popescu'],
+  ] as const
+).map(([person_cm_id, display_name]) =>
+  party({
+    grain: 'person',
+    household_cm_id: 0,
+    person_cm_id,
+    display_name,
+    sort_name: display_name,
+    adults: [{ adult_number: 1, display_name, relationship: '' }],
+    children: [],
+    party_size: 1,
+    unit_code: 'cedar-1',
+    unit_name: 'Cedar 1',
+    unit_codes: ['cedar-1'],
+  })
+) as [RosterPartyRow, RosterPartyRow]
+
+describe('HouseholdRosterTable — an adult weekend guest’s panel', () => {
+  it('switches to a cabin-mate, one a filter has hidden from the table included', async () => {
+    const parties = [{ ...PILAR, flags: { needs_power: true } }, KATYA]
+    render(
+      <HouseholdRosterTable
+        year={2026}
+        parties={parties}
+        units={[{ unit_id: 'u1', code: 'cedar-1', name: 'Cedar 1' } as LodgingUnitRow]}
+        sessionType="adult"
+      />,
+      { wrapper }
+    )
+    await userEvent.click(screen.getByRole('button', { name: /^Power/ }))
+    expect(screen.queryByText('Katya Popescu')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Pilar Birdsong' }))
+    expect(screen.getByTestId('guest-details-panel')).toHaveTextContent('Close')
+    await userEvent.click(
+      within(screen.getByTestId('cabin-mates')).getByRole('button', { name: 'Katya Popescu' })
+    )
+    expect(
+      within(screen.getByTestId('guest-details-panel')).getByRole('heading', {
+        name: 'Katya Popescu',
+      })
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('cabin-mates')).getByRole('button', { name: 'Pilar Birdsong' })
+    ).toBeInTheDocument()
   })
 })

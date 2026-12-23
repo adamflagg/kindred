@@ -2107,6 +2107,53 @@ describe('LodgingMap — the weekend type reaches the panel (kindred#2759)', () 
       wrapper,
     })
     await userEvent.click(screen.getByRole('button', { name: /Olivia Chen/ }))
-    expect(screen.getByRole('heading', { name: 'Bunking request (Jotform)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Bunking request (Jotform)' })).toBeInTheDocument()
+  })
+})
+
+/** Two guests of an adult weekend in one cabin (kindred#2754). */
+const [PILAR, KATYA] = (
+  [
+    [1000001, 'Pilar Birdsong'],
+    [1000002, 'Katya Popescu'],
+  ] as const
+).map(([person_cm_id, display_name]) =>
+  party({
+    grain: 'person',
+    household_cm_id: 0,
+    person_cm_id,
+    display_name,
+    sort_name: display_name,
+    adults: [{ adult_number: 1, display_name, relationship: '' }],
+    children: [],
+    party_size: 1,
+    unit_code: 'cedar-1',
+    unit_name: 'Cedar 1',
+    unit_codes: ['cedar-1'],
+  })
+) as [RosterPartyRow, RosterPartyRow]
+
+describe('LodgingMap — an adult weekend guest’s panel', () => {
+  it('switches to a cabin-mate', async () => {
+    render(
+      <LodgingMap parties={[PILAR, KATYA]} units={[unit()]} year={2026} sessionType="adult" />,
+      {
+        wrapper,
+      }
+    )
+    await userEvent.click(screen.getAllByTestId('map-mark')[0] as HTMLElement)
+    await userEvent.click(screen.getByRole('button', { name: /Pilar Birdsong/ }))
+    expect(screen.getByTestId('guest-details-panel')).toHaveTextContent('Close')
+    await userEvent.click(
+      within(screen.getByTestId('cabin-mates')).getByRole('button', { name: 'Katya Popescu' })
+    )
+    expect(
+      within(screen.getByTestId('guest-details-panel')).getByRole('heading', {
+        name: 'Katya Popescu',
+      })
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('cabin-mates')).getByRole('button', { name: 'Pilar Birdsong' })
+    ).toBeInTheDocument()
   })
 })

@@ -202,13 +202,16 @@ const guest: RosterPartyRow = {
   bunking_request: { state: 'request', current_text: 'Emma Johnson' },
 }
 
+/** The guest's sections fold (kindred#2754), so each title is its fold's button. */
+const folds = () =>
+  [...document.querySelectorAll('section > button')].map((button) => button.textContent)
+
 describe('PartyRequestSections — adult guest (kindred#2759)', () => {
   it('draws Bunking request (Jotform) BEFORE Housing needs', () => {
     // Owner ruling 2026-10-07: "Housing needs", as on the family panel. Every
     // row carries its own Registration / Jotform tag now that both sit here.
     render(<PartyRequestSections party={guest} year={2026} householdCmId={0} sessionType="adult" />)
-    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Bunking request (Jotform)', 'Housing needs'])
+    expect(folds()).toEqual(['Bunking request (Jotform)', 'Housing needs'])
   })
 
   it('draws no empty Housing needs heading for a guest with nothing to show', () => {
@@ -220,8 +223,7 @@ describe('PartyRequestSections — adult guest (kindred#2759)', () => {
         sessionType="adult"
       />
     )
-    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Bunking request (Jotform)'])
+    expect(folds()).toEqual(['Bunking request (Jotform)'])
   })
 
   it('shows a guest’s Jotform accommodation comment with no registration need', () => {
@@ -245,8 +247,7 @@ describe('PartyRequestSections — adult guest (kindred#2759)', () => {
         sessionType="adult"
       />
     )
-    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Bunking request (Jotform)', 'Housing needs'])
+    expect(folds()).toEqual(['Bunking request (Jotform)', 'Housing needs'])
     expect(screen.getByTestId('jotform-details-accommodation')).toHaveTextContent(
       'Light sleeper, a quiet cabin please'
     )
@@ -261,8 +262,7 @@ describe('PartyRequestSections — adult guest (kindred#2759)', () => {
         sessionType="adult"
       />
     )
-    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(headings).toEqual(['Housing needs'])
+    expect(folds()).toEqual(['Housing needs'])
   })
 
   it('keeps the family sections unless the WEEKEND is adult, whatever the grain', () => {

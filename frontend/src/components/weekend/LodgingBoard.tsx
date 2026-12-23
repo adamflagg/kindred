@@ -1058,6 +1058,9 @@ export function LodgingBoard({
           <FamilyDetailsPanel
             party={panelParty}
             unit={resolvePartyUnit(panelParty, unitsByCode)}
+            parties={parties}
+            units={units}
+            onOpenParty={openParty}
             year={year}
             requestClose={requestClose}
             onClose={closePanel}
@@ -1068,7 +1071,7 @@ export function LodgingBoard({
                 <SubjectNotesSection
                   subject={panelSubject}
                   label={partyIdentityLabel(panelParty)}
-                  look="family"
+                  look={isAdult ? 'camper' : 'family'}
                 />
               )
             }

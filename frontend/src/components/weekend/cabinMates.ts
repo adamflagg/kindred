@@ -13,7 +13,7 @@ import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { boardPlacementNamer, cardCodeResolver, occupiedCodes } from './boardLayout'
 import { partyKey } from './partyKey'
 import { indexUnitsByCode } from './unitLevel'
-import { writeInEntries, writeInOccupantLabel } from './writeIn'
+import { adultWriteInGuests, writeInEntries, writeInOccupantLabel } from './writeIn'
 
 export interface CabinMates {
   /** The cabin, named as the board names it. */
@@ -21,10 +21,17 @@ export interface CabinMates {
   /** Everyone else in it, by name. */
   guests: RosterPartyRow[]
   /**
-   * The names of the people staff wrote in. They sleep there too, but have no panel to open. Names
-   * only: a write-in's note stays on the board.
+   * The people staff wrote in. They sleep there too, but have no panel to open. Never the write-in's
+   * note, which stays on the board.
    */
-  writeIns: string[]
+  writeIns: CabinWriteIn[]
+  /** How many people that is, a write-in for three being three, as the board counts them. */
+  people: number
+}
+
+export interface CabinWriteIn {
+  name: string
+  people: number
 }
 
 /** `null` for a guest with no cabin: there is nobody to share with. */
@@ -52,12 +59,15 @@ export function cabinMates(
 
   // Keyed, because one write-in over a whole house covers each of its rooms.
   const unitsByCode = indexUnitsByCode(units)
-  const writeIns = new Map<string, string>()
+  const writeIns = new Map<string, CabinWriteIn>()
   for (const code of cards) {
     const unit = unitsByCode.get(code)
     if (unit === undefined) continue
     for (const entry of writeInEntries(unit)) {
-      writeIns.set(entry.key, writeInOccupantLabel(entry.occupant))
+      writeIns.set(entry.key, {
+        name: writeInOccupantLabel(entry.occupant),
+        people: adultWriteInGuests(entry.occupant.partySize),
+      })
     }
   }
 
@@ -66,5 +76,6 @@ export function cabinMates(
     cabin: boardName === '' ? unitName : boardName,
     guests,
     writeIns: [...writeIns.values()],
+    people: [...writeIns.values()].reduce((sum, entry) => sum + entry.people, guests.length),
   }
 }

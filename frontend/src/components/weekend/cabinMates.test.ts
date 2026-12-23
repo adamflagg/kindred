@@ -20,7 +20,7 @@ function unit(code: string, overrides: Partial<LodgingUnitRow> = {}): LodgingUni
     inventory_class: 'family_pool',
     is_family_available: true,
     ...overrides,
-  } as LodgingUnitRow
+  }
 }
 
 function guest(name: string, codes: string[], overrides: Partial<RosterPartyRow> = {}) {
@@ -77,6 +77,7 @@ describe('cabinMates', () => {
       cabin: 'Cabin 1',
       guests: [],
       writeIns: [],
+      people: 0,
     })
   })
 
@@ -94,9 +95,24 @@ describe('cabinMates', () => {
       ],
     })
     expect(cabinMates(pilar, [pilar], [cabin])?.writeIns).toEqual([
-      'Rosalind Zabriskie',
-      'Occupant not named',
+      { name: 'Rosalind Zabriskie', people: 1 },
+      { name: 'Occupant not named', people: 1 },
     ])
+  })
+
+  it('counts people, not names: a write-in by its size, and one nobody sized as one', () => {
+    const cabin = unit('Cabin 1', {
+      write_ins: [
+        cover('Kitchen crew', 'Cabin 1', { party_size: 3 }),
+        cover('Rosalind Zabriskie', 'Cabin 1', { party_size: null }),
+      ],
+    })
+    const mates = cabinMates(pilar, [pilar, guest('Quiana Voss', ['Cabin 1'])], [cabin])
+    expect(mates?.writeIns).toEqual([
+      { name: 'Kitchen crew', people: 3 },
+      { name: 'Rosalind Zabriskie', people: 1 },
+    ])
+    expect(mates?.people).toBe(5)
   })
 
   describe('a house with rooms', () => {
@@ -117,7 +133,7 @@ describe('cabinMates', () => {
       const mates = cabinMates(front, [front, back, whole], [house, ...rooms])
       expect(mates?.cabin).toBe('House')
       expect(names(mates)).toEqual(['Odette Ivanchuk', 'Ursula Bellweather'])
-      expect(mates?.writeIns).toEqual(['Vera Penhallow'])
+      expect(mates?.writeIns).toEqual([{ name: 'Vera Penhallow', people: 1 }])
     })
 
     it('split: the other room is not shared, and a guest on the whole house is', () => {
@@ -146,7 +162,7 @@ describe('cabinMates', () => {
     )
     expect(mates?.cabin).toBe('A + B')
     expect(names(mates)).toEqual(['Ursula Bellweather'])
-    expect(mates?.writeIns).toEqual(['Vera Penhallow'])
+    expect(mates?.writeIns).toEqual([{ name: 'Vera Penhallow', people: 1 }])
   })
 
   it('a cabin the registry does not hold still groups by its code and keeps its own name', () => {

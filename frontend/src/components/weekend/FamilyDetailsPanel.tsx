@@ -28,8 +28,10 @@ import { Link } from 'react-router'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
 import { formatGradeName } from '../../utils/gradeUtils'
+import { isAdultSessionType } from '../../utils/sessionTypePredicates'
 import { AdultHistoryCards } from './AdultHistoryCards'
 import { adultRegLabel, isSharedAdultRegCard } from './adultReg'
+import { GuestDetailsPanel } from './GuestDetailsPanel'
 import { HouseholdJourneyCard } from './HouseholdJourneyCard'
 import { namedAdults, partyFamilyLabel, partyHeadcount } from './householdIdentity'
 import { Section } from './PanelSection'
@@ -86,6 +88,13 @@ export interface FamilyDetailsPanelProps {
   notesSlot?: ReactNode
   /** The weekend's name as its page title prints it, for the Adult Reg labels (OD-52). */
   weekendName?: string | undefined
+  /**
+   * An adult weekend guest's panel lists who else is in the cabin and opens any of them (kindred#2754).
+   * The WHOLE roster, never a filtered list, and the caller's own way of opening a party.
+   */
+  parties?: RosterPartyRow[]
+  units?: LodgingUnitRow[]
+  onOpenParty?: ((party: RosterPartyRow) => void) | undefined
 }
 
 const ROW_BASE = 'flex flex-wrap items-baseline gap-2 text-sm'
@@ -127,7 +136,30 @@ export function FamilyDetailsPanel({
   sessionType,
   notesSlot,
   weekendName = '',
+  parties = [],
+  units = [],
+  onOpenParty = () => undefined,
 }: FamilyDetailsPanelProps) {
+  // On the weekend's TYPE as well: a lone Adult Reg adult is one person on a Family Camp board, and
+  // keeps this panel.
+  if (party.grain === 'person' && isAdultSessionType(sessionType)) {
+    return (
+      <GuestDetailsPanel
+        party={party}
+        parties={parties}
+        unit={unit}
+        units={units}
+        year={year}
+        sessionType={sessionType}
+        requestClose={requestClose}
+        onClose={onClose}
+        backdropInteractive={backdropInteractive}
+        notesSlot={notesSlot}
+        onOpenParty={onOpenParty}
+      />
+    )
+  }
+
   // A blank `family_camp_adults` slot is not an attending adult -- rendering
   // it left an empty <li> in the Party list (kindred#2084 scan finding).
   const adults = namedAdults(party)
@@ -137,6 +169,7 @@ export function FamilyDetailsPanel({
   // omitting the field. `null` says "nothing to look up", so the medical
   // narrative is not fetched where it could only ever 404.
   const householdCmId = isHousehold ? (party.household_cm_id ?? 0) : 0
+  const personCmId = party.person_cm_id ?? 0
   // "The X Family", from the children's deduplicated surnames (kindred#2180,
   // owner ruling 2026-08-09) -- since kindred#3007 derived on the server, from
   // the household's children at this weekend, else its adults there. It REPLACES the attending-adult
@@ -371,11 +404,9 @@ export function FamilyDetailsPanel({
         />
       )}
 
-      {/* Adult weekend guests: a person-grain guest gets their own
-          per-person journey — the same feed and card as the camper record. */}
-      {!isHousehold && (party.person_cm_id ?? 0) > 0 && (
-        <PersonJourneyCard personCmId={party.person_cm_id as number} year={year} />
-      )}
+      {/* One person on a Family Camp board (a lone Adult Reg adult): their own
+          journey — the same feed and card as the camper record. */}
+      {!isHousehold && personCmId > 0 && <PersonJourneyCard personCmId={personCmId} year={year} />}
     </div>
   )
 
@@ -383,11 +414,11 @@ export function FamilyDetailsPanel({
     <SlideInPanel
       identity={partyKey(party)}
       title={
-        !isHousehold && (party.person_cm_id ?? 0) > 0 ? (
+        !isHousehold && personCmId > 0 ? (
           // kindred#2329's pattern: a NEW TAB with this board's year, and no
           // onClose — the reader keeps their place on the board.
           <Link
-            to={`/camper/${String(party.person_cm_id)}?year=${String(year)}`}
+            to={`/camper/${String(personCmId)}?year=${String(year)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="hover:underline"

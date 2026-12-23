@@ -7,11 +7,13 @@
  *
  * `FamilyDetailsPanel` picks between this and the Family Camp panel, on the WEEKEND's type.
  */
+import clsx from 'clsx'
 import { Home, MapPin, Repeat, Star, TreePine, Users, type LucideIcon } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { useCamperJourneyWithCurrentYear } from '../../hooks/camper/useCamperJourneyWithCurrentYear'
 import { SlideOverFrame } from '../../kit/SlideOverFrame'
+import { KIT_LINK_NAME } from '../../kit/tokens'
 import { useSlideInClose } from '../../kit/useSlideInClose'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
@@ -66,9 +68,13 @@ function StripItem({
 }) {
   return (
     <div
-      className={`${amber ? 'text-amber-300' : 'text-forest-100'} flex items-center gap-1.5${hidden ? 'invisible' : ''}`}
+      className={clsx(
+        'flex items-center gap-1.5',
+        amber ? 'text-amber-300' : 'text-forest-100',
+        hidden && 'invisible'
+      )}
     >
-      <Icon className={`${amber ? 'text-amber-300' : 'text-forest-300'} h-3 w-3`} />
+      <Icon className={clsx('h-3 w-3', !amber && 'text-forest-300')} />
       <span>{children}</span>
     </div>
   )
@@ -81,9 +87,8 @@ function CabinMatesSection({
   mates: CabinMates
   onOpenParty: (party: RosterPartyRow) => void
 }) {
-  const { cabin, guests, writeIns } = mates
-  const count = guests.length + writeIns.length
-  if (count === 0) {
+  const { cabin, guests, writeIns, people } = mates
+  if (people === 0) {
     return (
       <PanelFold title={`In ${cabin}`} icon={Users} tone="pink">
         <p className="text-muted-foreground text-sm">{`No one else is in ${cabin}.`}</p>
@@ -91,7 +96,7 @@ function CabinMatesSection({
     )
   }
   return (
-    <PanelFold title={`Sharing ${cabin}`} icon={Users} tone="pink" note={count}>
+    <PanelFold title={`Sharing ${cabin}`} icon={Users} tone="pink" note={people}>
       <div data-testid="cabin-mates" className="grid grid-cols-2 gap-x-4 gap-y-1.5">
         {guests.map((mate) => {
           const age = guestAge(mate)
@@ -102,7 +107,7 @@ function CabinMatesSection({
                 onClick={() => {
                   onOpenParty(mate)
                 }}
-                className="text-foreground hover:text-forest-700 dark:hover:text-forest-300 min-w-0 truncate text-left text-sm font-medium hover:underline"
+                className={`${KIT_LINK_NAME} min-w-0 truncate text-left`}
               >
                 {mate.display_name}
               </button>
@@ -112,12 +117,16 @@ function CabinMatesSection({
             </div>
           )
         })}
-        {writeIns.map((name, index) => (
-          <div
-            key={`write-in-${String(index)}`}
-            className="text-foreground min-w-0 truncate text-sm font-medium"
-          >
-            {name}
+        {writeIns.map((writeIn, index) => (
+          <div key={`write-in-${String(index)}`} className="flex min-w-0 items-baseline gap-1">
+            <span className="text-foreground min-w-0 truncate text-sm font-medium">
+              {writeIn.name}
+            </span>
+            {writeIn.people > 1 && (
+              <span className="text-muted-foreground flex-shrink-0 text-xs">
+                {`· ${String(writeIn.people)} people`}
+              </span>
+            )}
           </div>
         ))}
       </div>
@@ -158,6 +167,7 @@ export function GuestDetailsPanel({
   const mates = useMemo(() => cabinMates(party, parties, units), [party, parties, units])
 
   const person = party.guest
+  const firstName = person?.first_name ?? ''
   const gender = person?.gender ?? ''
   const homeCity = person?.home_city ?? ''
   const facts = [
@@ -201,7 +211,7 @@ export function GuestDetailsPanel({
     >
       <div className="flex h-full flex-col">
         <PersonPanelHead
-          first={person?.first_name || party.display_name}
+          first={firstName === '' ? party.display_name : firstName}
           preferred={person?.preferred_name}
           last={person?.last_name}
           gender={gender}

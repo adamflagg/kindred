@@ -306,6 +306,24 @@ describe('GuestDetailsPanel — who is in the cabin', () => {
     expect(panel()).not.toHaveTextContent('Leaves on Sunday')
   })
 
+  it('counts a write-in for several people as the board does, with its size where an age would be', () => {
+    const cabin = {
+      ...CABIN,
+      write_ins: [
+        { unit_id: 'u1', occupant_name: 'Kitchen crew', note: 'Leaves on Sunday', party_size: 3 },
+        { unit_id: 'u2', occupant_name: 'Vera Penhallow', party_size: 1 },
+      ],
+    } as LodgingUnitRow
+    show({ parties: [guest(), quiana], units: [cabin] })
+    expect(folds()[0]).toBe('Sharing Cabin 15')
+    expect([...screen.getByTestId('cabin-mates').children].map((c) => c.textContent)).toEqual([
+      'Quiana Voss· 58',
+      'Kitchen crew· 3 people',
+      'Vera Penhallow',
+    ])
+    expect(panel()).not.toHaveTextContent('Leaves on Sunday')
+  })
+
   it('says so when the guest has the room to themselves', () => {
     show({ parties: [guest(), elsewhere] })
     expect(folds()[0]).toBe('In Cabin 1')
@@ -375,14 +393,14 @@ describe('GuestDetailsPanel — footer', () => {
 
   it('links to CampMinder, or says the person is gone from it', () => {
     const { rerender } = show()
-    expect(screen.getByRole('link', { name: 'CampMinder' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /CampMinder/ })).toHaveAttribute(
       'href',
       'https://system.campminder.com/ui/person/Record#1000001:2027'
     )
     rerender(
       element({ party: guest({ guest: identity({ retired_at: '2026-11-03 08:00:00.000Z' }) }) })
     )
-    expect(screen.queryByRole('link', { name: 'CampMinder' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /CampMinder/ })).toBeNull()
     expect(screen.getByText('Not in CampMinder')).toBeInTheDocument()
   })
 })

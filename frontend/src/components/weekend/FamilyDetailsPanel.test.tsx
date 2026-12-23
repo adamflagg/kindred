@@ -1234,17 +1234,26 @@ describe('FamilyDetailsPanel — an adult guest’s sections (kindred#2759)', ()
       bunking_request: { state: 'request', current_text: 'Emma Johnson' },
     })
 
-  it('draws the Jotform section before registration needs on an adult weekend', () => {
+  it('is the guest panel on an adult weekend, Jotform before housing needs (kindred#2754)', () => {
+    const party = { ...guest(), flags: { needs_power: true } }
+    render(<FamilyDetailsPanel party={party} year={2026} sessionType="adult" onClose={vi.fn()} />, {
+      wrapper,
+    })
+    const text = screen.getByTestId('guest-details-panel').textContent
+    expect(text.indexOf('Bunking request (Jotform)')).toBeGreaterThanOrEqual(0)
+    expect(text.indexOf('Bunking request (Jotform)')).toBeLessThan(text.indexOf('Housing needs'))
+    expect(text).not.toContain('Share request')
+    expect(screen.queryByTestId('family-details-panel')).toBeNull()
+  })
+
+  // A lone Adult Reg adult is person-grain too, on a Family Camp board: the weekend's type decides.
+  it('stays the Family Camp panel for one person on a Family Camp weekend', () => {
     render(
-      <FamilyDetailsPanel party={guest()} year={2026} sessionType="adult" onClose={vi.fn()} />,
+      <FamilyDetailsPanel party={guest()} year={2026} sessionType="family" onClose={vi.fn()} />,
       { wrapper }
     )
-    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(headings.indexOf('Bunking request (Jotform)')).toBeGreaterThanOrEqual(0)
-    expect(headings.indexOf('Bunking request (Jotform)')).toBeLessThan(
-      headings.indexOf('Housing needs')
-    )
-    expect(headings).not.toContain('Share request')
+    expect(screen.getByTestId('family-details-panel')).toBeInTheDocument()
+    expect(screen.queryByTestId('guest-details-panel')).toBeNull()
   })
 
   it('keeps the family sections without the weekend type', () => {
