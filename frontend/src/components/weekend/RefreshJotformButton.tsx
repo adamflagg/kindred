@@ -24,12 +24,12 @@ export function RefreshJotformButton() {
   // the prior one, and the pull must read that season's forms.
   const year = useYear()
   const { pull, isPulling } = useJotformPull(year, {
-    onFinish: (outcome) => {
+    onFinish: (outcome, season) => {
       if (outcome === 'failed') {
         toast.error('Jotform refresh failed. Some submissions may be missing.')
         return
       }
-      toast.success('Jotform refreshed for every adult weekend')
+      toast.success(`Jotform refreshed for every adult weekend in ${String(season ?? year)}`)
     },
   })
 

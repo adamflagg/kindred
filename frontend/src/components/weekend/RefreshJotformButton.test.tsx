@@ -36,7 +36,7 @@ vi.mock('react-hot-toast', () => ({
 let viewedYear = 2026
 vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => viewedYear }))
 
-let job: { status: string; end_time?: string; error?: string }
+let job: { status: string; end_time?: string; error?: string; year?: number }
 const POST = '/api/custom/sync/jotform-submissions'
 const posts = () => send.mock.calls.filter((call) => String(call[0]).startsWith(POST))
 
@@ -113,10 +113,12 @@ describe('RefreshJotformButton', () => {
     expect(screen.queryByRole('button', { name: /Refresh Jotform/ })).toBeNull()
     expect(toastSuccess).not.toHaveBeenCalled()
 
-    job = { status: 'success', end_time: '2026-09-24T09:00:00Z' }
+    job = { status: 'success', end_time: '2026-09-24T09:00:00Z', year: 2026 }
     await poll()
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledTimes(1))
-    expect(toastSuccess.mock.calls[0]?.[0]).toBe('Jotform refreshed for every adult weekend')
+    expect(toastSuccess.mock.calls[0]?.[0]).toBe(
+      'Jotform refreshed for every adult weekend in 2026'
+    )
     expect(toastError).not.toHaveBeenCalled()
     expect(button()).toBeInTheDocument()
   })
@@ -124,7 +126,12 @@ describe('RefreshJotformButton', () => {
   it('says so when the run failed', async () => {
     renderButton()
     await pressAndConfirm()
-    job = { status: 'failed', end_time: '2026-09-24T09:00:00Z', error: 'jotform form 1: timeout' }
+    job = {
+      status: 'failed',
+      end_time: '2026-09-24T09:00:00Z',
+      error: 'jotform form 1: timeout',
+      year: 2026,
+    }
     await poll()
     await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1))
     expect(toastError.mock.calls[0]?.[0]).toBe(

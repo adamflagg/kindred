@@ -4,7 +4,7 @@
  * the admin queue AND the weekend roster, whose bunking_request a staff link
  * moves (the server clears its own year cache on the same write).
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from '../kit/toast'
 
@@ -27,8 +27,8 @@ import type {
 import { invalidateJotformQueries, queryKeys } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
 import { useRunIndividualSync } from './useRunIndividualSync'
-import type { SyncSequenceOutcome } from './useSyncSequenceRun'
-import { useSyncStatusAPI, type SyncStatusResponse } from './useSyncStatusAPI'
+import { orchestratorRunInFlight, type SyncSequenceOutcome } from './useSyncSequenceRun'
+import { useSyncStatusAPI, type SyncStatus, type SyncStatusResponse } from './useSyncStatusAPI'
 
 /** The Go sync job that pulls every enabled Jotform form. */
 export const JOTFORM_SYNC_ID = 'jotform_submissions'
@@ -268,6 +268,43 @@ export function useJotformSubmissionAction(onDone?: (outcome: JotformActionOutco
   })
 }
 
+/** A pull being watched: its season, and the job's end_time when it started. */
+interface JotformPullWatch {
+  year: number | undefined
+  since: string
+}
+const PULL_WATCH_KEY = queryKeys.jotformPullWatch()
+
+/** Is `job` a run of `year`? The primary season's runs carry no year, and neither does its caller. */
+function isRunOfSeason(
+  status: SyncStatusResponse | null | undefined,
+  job: SyncStatus,
+  year: number | undefined
+): boolean {
+  const primary = status?._configured_year
+  if (primary === undefined) return true
+  // 0 is the primary's too.
+  const runYear = job.year === undefined || job.year === 0 ? primary : job.year
+  return runYear === (year ?? primary)
+}
+
+/**
+ * The job's end_time as of NOW, '' when it has never ended, null when it can't
+ * be read. Not the cached one: nothing polls at rest, so the cache can predate
+ * the nightly pull, whose moved end_time would then pass for this run's.
+ */
+async function readPullBaseline(queryClient: QueryClient): Promise<string | null> {
+  const queryKey = queryKeys.syncStatus()
+  // A read already under way was asked for before the press.
+  await queryClient.cancelQueries({ queryKey })
+  const before = queryClient.getQueryState(queryKey)?.dataUpdateCount ?? 0
+  // Resolves on a failed read too, hence the count (as useSyncSequenceRun does).
+  await queryClient.invalidateQueries({ queryKey })
+  const read = queryClient.getQueryState<SyncStatusResponse | null>(queryKey)
+  if (!read?.data || read.dataUpdateCount === before) return null
+  return read.data.jotform_submissions.end_time ?? ''
+}
+
 /**
  * Start the Jotform pull the way the Sync tab starts a job (the individual-sync
  * route), then watch the job's status and refresh the Jotform tab when THAT
@@ -284,33 +321,59 @@ export function useJotformSubmissionAction(onDone?: (outcome: JotformActionOutco
  * `onFinish` is for a caller that announces the end (the weekend header's
  * Refresh Jotform, kindred#3666). It hears `failed` when any form failed;
  * every other form's submissions were still stored, so both ends refresh the
- * screen. Such a caller also picks up a pull already running, as Refresh
- * Housing does: the button unmounts when staff leave the weekend, and the run
- * they started must still end in a refreshed board when they come back.
+ * screen. Such a caller's watch outlives it: the button unmounts when staff
+ * leave the weekend, the pull takes seconds, and the run they started must
+ * still end in a refreshed board when they come back. It also picks up a pull
+ * someone else has running, of its own season and not the nightly's.
  */
 export function useJotformPull(
   year?: number,
-  { onFinish }: { onFinish?: (outcome: SyncSequenceOutcome) => void } = {}
+  { onFinish }: { onFinish?: (outcome: SyncSequenceOutcome, year?: number) => void } = {}
 ) {
   const runSync = useRunIndividualSync()
   const queryClient = useQueryClient()
-  // The job's end_time when this pull started; null when no pull is being
-  // watched (before any, once one finished, or once a watch timed out).
-  const [since, setSince] = useState<string | null>(null)
+  const announces = onFinish !== undefined
+  // The run being watched; null when none is (before any, once one finished,
+  // or once a watch timed out).
+  const [watch, setWatch] = useState<JotformPullWatch | null>(() =>
+    announces ? (queryClient.getQueryData<JotformPullWatch>(PULL_WATCH_KEY) ?? null) : null
+  )
+  const keepWatch = useCallback(
+    (next: JotformPullWatch | null) => {
+      // The cache as well as state: a press can resolve after the button is gone.
+      if (announces && next !== null) queryClient.setQueryData(PULL_WATCH_KEY, next)
+      if (announces && next === null) queryClient.removeQueries({ queryKey: PULL_WATCH_KEY })
+      setWatch(next)
+    },
+    [announces, queryClient]
+  )
   // From the press until the POST answers, the status read below included.
   const [starting, setStarting] = useState(false)
-  const { data: status } = useSyncStatusAPI({ forcePolling: since !== null })
+  const { data: status } = useSyncStatusAPI({ forcePolling: watch !== null })
   const job = status?.jotform_submissions
+  const endTime = job?.end_time ?? ''
   const active = job?.status === 'running' || job?.status === 'pending'
-  const finished = since !== null && job !== undefined && !active && (job.end_time ?? '') !== since
-  const watching = since !== null && !finished
-  // How it ended; null when the server lost the run (a restart leaves the job
-  // idle with no end), which is nothing to announce.
+  // No end at all is a server that lost the run (a restart leaves the job
+  // idle): over, whatever season it was, and nothing to announce.
+  const finished =
+    watch !== null &&
+    job !== undefined &&
+    !active &&
+    endTime !== watch.since &&
+    (endTime === '' || isRunOfSeason(status, job, watch.year))
+  const watching = watch !== null && !finished
   const outcome: SyncSequenceOutcome | null =
-    (job?.end_time ?? '') === '' ? null : job?.status === 'failed' ? 'failed' : 'success'
+    endTime === '' ? null : job?.status === 'failed' ? 'failed' : 'success'
 
-  if (onFinish !== undefined && since === null && !starting && active) {
-    setSince(job.end_time ?? '')
+  if (
+    announces &&
+    watch === null &&
+    !starting &&
+    job?.status === 'running' &&
+    !orchestratorRunInFlight(status) &&
+    isRunOfSeason(status, job, year)
+  ) {
+    setWatch({ year, since: endTime })
   }
 
   const onFinishRef = useRef(onFinish)
@@ -318,45 +381,45 @@ export function useJotformPull(
     onFinishRef.current = onFinish
   }, [onFinish])
 
+  // The watch already ended here, so a replayed effect can't announce it twice.
+  const endedRef = useRef<JotformPullWatch | null>(null)
   useEffect(() => {
-    if (!finished) return
+    if (!finished || endedRef.current === watch) return
+    endedRef.current = watch
     invalidateJotformQueries(queryClient)
-    if (outcome !== null) onFinishRef.current?.(outcome)
+    if (outcome !== null) onFinishRef.current?.(outcome, watch.year)
     // Drop the watch, and with it forcePolling: useSyncStatusAPI leaves turning
     // it off to the caller, and left on it polls every 3 s while the tab is open.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- ending the watch the fetched status just reported finished; forcePolling reads it on the next render.
-    setSince(null)
-  }, [finished, outcome, queryClient])
+    keepWatch(null)
+  }, [finished, outcome, watch, queryClient, keepWatch])
 
   useEffect(() => {
     if (!watching) return
     const timer = setTimeout(() => {
-      setSince(null)
+      keepWatch(null)
     }, PULL_WATCH_LIMIT_MS)
     return () => {
       clearTimeout(timer)
     }
-  }, [watching])
+  }, [watching, keepWatch])
 
   const { mutateAsync } = runSync
   const pull = useCallback(async () => {
     setStarting(true)
     try {
-      // The baseline is read NOW, not off the cache: nothing polls at rest, so
-      // the cached status can predate the nightly pull, whose moved end_time
-      // would then read as this one finishing.
-      await queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus() })
-      const latest = queryClient.getQueryData<SyncStatusResponse | null>(
-        queryKeys.syncStatus()
-      )?.jotform_submissions
+      const since = await readPullBaseline(queryClient)
+      if (since === null) {
+        toast.error("The Jotform pull didn't start. Try again in a moment.")
+        return
+      }
       await mutateAsync({ syncType: JOTFORM_SYNC_ID, year })
-      setSince(latest?.end_time ?? '')
+      keepWatch({ year, since })
     } catch {
       // Refused (already running, say): useRunIndividualSync has toasted why.
     } finally {
       setStarting(false)
     }
-  }, [mutateAsync, queryClient, year])
+  }, [mutateAsync, queryClient, year, keepWatch])
 
   return { pull, isPulling: starting || watching }
 }
