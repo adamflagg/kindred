@@ -44,7 +44,7 @@ Subdir `CLAUDE.md` files load automatically when you work in that area — they 
 ### Full Documentation
 
 See `/docs`:
-- `architecture/` — sync-layer, bunk-request-pipeline, session-types, metrics-module, data-model, solver-internals, request-classification, lodging-occupancy, campminder-date-fields
+- `architecture/` — sync-layer, bunk-request-pipeline, session-types, metrics-module, analytics-counting-rules, data-model, solver-internals, request-classification, lodging-occupancy, campminder-date-fields
 - `guides/` — solver-configuration, csv-preparation, dev-database-seeding, troubleshooting, docker-deployment
 - `api/` — solver-api
 - `reference/` — cli-commands, configuration, tables, commit-conventions, git-workflow, oauth2-setup, pocketbase-migrations, go-sync-patterns, sync-id-conventions, family-camp-field-provenance, family-camp-grain-collapse, issue-triage, lodging-registry, lodging-board-vs-summer, lodging-inventory-sheet, session-lineages, weekend-card-vocabulary, objective-sensitivity, weekend-go-live-sequence, ui-uplift, design-language, issue-triage-prompt, modernization-prompts
@@ -130,6 +130,7 @@ Read the relevant doc before working in these areas:
 - **`docs/architecture/sync-layer.md`** — before adding/modifying sync jobs
 - **`docs/architecture/bunk-request-pipeline.md`** — CSV upload, `original_bunk_requests`, request processing, name resolution, AI parse/disambiguation
 - **`docs/architecture/metrics-module.md`** — before adding/modifying metrics
+- **`docs/architecture/analytics-counting-rules.md`** — before touching any Analytics number that counts sign-ups, enrolled campers or cancellations, or compares seasons. In short: timing pages count who **applied**, by day applied; Forecast, Today and Overview count who was **enrolled**, by day enrolled; cancellations count by day cancelled; both sides of a comparison use the same rule, in every season
 - **`docs/architecture/session-types.md`** — sessions, bunking, AG logic
 
 **Attendee filtering:** the solver treats `status_id = 2` as active enrolled. Easy to miss and silently wrong if you filter differently.
