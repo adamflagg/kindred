@@ -219,9 +219,9 @@ class TestDayOneOptions:
 
     async def test_one_for_each_opening_newest_first(self) -> None:
         assert await self.options(date(2026, 12, 22)) == [
-            ("open", "Open Day 1 · through Nov 18", 15),
-            ("early", "Early Day 1 · through Nov 11", 8),
-            ("priority", "Priority Day 1 · through Nov 4", 1),
+            ("open", "Open Day 1 · Nov 17 (approved Nov 18)", 15),
+            ("early", "Early Day 1 · Nov 10 (approved Nov 11)", 8),
+            ("priority", "Priority Day 1 · Nov 3 (approved Nov 4)", 1),
         ]
 
     async def test_an_opening_is_offered_from_the_day_after_it(self) -> None:
@@ -235,9 +235,9 @@ class TestDayOneOptions:
     async def test_a_past_season_has_them_too(self) -> None:
         found = await self.options(date(2026, 12, 22), year=2026)
         assert [o[1] for o in found] == [
-            "Open Day 1 · through Dec 5",
-            "Early Day 1 · through Nov 19",
-            "Priority Day 1 · through Nov 13",
+            "Open Day 1 · Dec 4 (approved Dec 5)",
+            "Early Day 1 · Nov 18 (approved Nov 19)",
+            "Priority Day 1 · Nov 12 (approved Nov 13)",
         ]
 
 

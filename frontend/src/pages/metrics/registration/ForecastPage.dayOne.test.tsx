@@ -56,7 +56,7 @@ const week = (n: number): WeekOption => ({
 const early: WeekOption = {
   week_number: 2,
   day_offset: 8,
-  label: 'Early Day 1 · through Mar 10',
+  label: 'Early Day 1 · Mar 9 (approved Mar 10)',
   is_today: false,
   opening: 'early',
 }

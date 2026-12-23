@@ -96,7 +96,7 @@ describe('SnapshotDateSelector', () => {
     const options = [
       weekOption({ label: 'Week 3 (Today)', day_offset: 15, week_number: 3, is_today: true }),
       weekOption({
-        label: 'Early Day 1 · through Mar 9',
+        label: 'Early Day 1 · Mar 8 (approved Mar 9)',
         day_offset: 6,
         week_number: 1,
         opening: 'early',
@@ -107,7 +107,7 @@ describe('SnapshotDateSelector', () => {
       <SnapshotDateSelector point={null} onPointChange={onPointChange} weekOptions={options} />
     )
     const select = screen.getByRole<HTMLSelectElement>('combobox')
-    await userEvent.selectOptions(select, 'Early Day 1 · through Mar 9')
+    await userEvent.selectOptions(select, 'Early Day 1 · Mar 8 (approved Mar 9)')
     expect(onPointChange).toHaveBeenLastCalledWith('early')
     await userEvent.selectOptions(select, 'Week 1 · Mar 3–9')
     expect(onPointChange).toHaveBeenLastCalledWith(6)
@@ -126,7 +126,11 @@ describe('SnapshotDateSelector', () => {
         point={null}
         onPointChange={vi.fn()}
         weekOptions={[
-          weekOption({ label: 'Open Day 1 · through Mar 17', day_offset: 15, opening: 'open' }),
+          weekOption({
+            label: 'Open Day 1 · Mar 16 (approved Mar 17)',
+            day_offset: 15,
+            opening: 'open',
+          }),
           weekOption({ label: 'Week 41 · Aug 13–19', day_offset: 286, week_number: 41 }),
         ]}
       />

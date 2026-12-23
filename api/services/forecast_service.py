@@ -240,7 +240,8 @@ class ForecastService:
                     WeekOption(
                         week_number=offset // 7 + 1,
                         day_offset=offset,
-                        label=f"{opening.capitalize()} Day 1 · through {read_at:%b %-d}",
+                        # The opening's own date first, as staff know it: the first day of its week as a rule
+                        label=f"{opening.capitalize()} Day 1 · {read_at - timedelta(days=1):%b %-d} (approved {read_at:%b %-d})",
                         is_today=False,
                         opening=opening,
                     )
