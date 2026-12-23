@@ -763,6 +763,74 @@ describe('addressing a weekend from another season', () => {
   })
 })
 
+describe('the Roster tab’s filters in the address (kindred#2532)', () => {
+  const address = () =>
+    `${screen.getByTestId('location').textContent}${screen.getByTestId('search').textContent}`
+
+  it('keeps them across a tab click and back', async () => {
+    renderPage('fc1', 'roster', '?year=2026&filter=power')
+    await userEvent.click(screen.getByRole('tab', { name: /^Map/ }))
+    expect(address()).toBe('/weekend/fc1/map?year=2026&filter=power')
+    await userEvent.click(screen.getByRole('tab', { name: /^Roster/ }))
+    expect(address()).toBe('/weekend/fc1/roster?year=2026&filter=power')
+  })
+
+  it('drops them when the switcher opens another weekend, and Back restores the weekend’s own', async () => {
+    renderPage('fc1', 'roster', '?year=2026&filter=power')
+    await userEvent.click(screen.getByRole('button', { name: /Family Camp 1/ }))
+    await userEvent.click(await screen.findByRole('option', { name: "Women's Weekend" }))
+    expect(address()).toBe('/weekend/ww/roster?year=2026')
+    await userEvent.click(screen.getByRole('button', { name: 'probe-back' }))
+    expect(address()).toBe('/weekend/fc1/roster?year=2026&filter=power')
+  })
+
+  /** What the page sees while another season's weekends and roster load. */
+  function loadSeason(
+    year: number,
+    sessions: Array<typeof WOMENS>,
+    page: ReturnType<typeof render>
+  ) {
+    currentYear = year
+    const roster = rosterQuery.data
+    sessionsQuery.data = undefined
+    rosterQuery.data = undefined
+    page.rerender(pageAt())
+    sessionsQuery.data = { year, sessions }
+    rosterQuery.data = roster
+    page.rerender(pageAt())
+  }
+
+  it('drops them on a season change, when the address and even the session id stay the same (kindred#2138)', () => {
+    // CampMinder reuses session ids across years, so the id alone cannot tell
+    // the two weekends apart. The season picker rewrites `?year=` in place and
+    // keeps the rest of the query, and the table unmounts while the other
+    // season loads: only the page can see this change.
+    const page = renderPage('fc1', 'roster', '?filter=power')
+    expect(address()).toBe('/weekend/fc1/roster?filter=power')
+    loadSeason(2025, [FAMILY_CAMP_1, WOMENS], page)
+    expect(address()).toBe('/weekend/fc1/roster')
+  })
+
+  it('drops them on a season change that moves the address too', () => {
+    seasons = TWO_SEASONS
+    currentYear = 2025
+    sessionsQuery.data = {
+      year: 2025,
+      sessions: [{ ...WOMENS, session_cm_id: 1000009, name: 'Autumn Gathering' }],
+    }
+    const page = renderPage('ag', 'roster', '?filter=power')
+    expect(address()).toBe('/weekend/ag/roster?filter=power')
+    loadSeason(2026, [FAMILY_CAMP_1, WOMENS], page)
+    expect(address()).toBe('/weekend/ww/roster')
+  })
+
+  it('opens a shared link filtered, even one whose address belongs to another season', () => {
+    seasons = TWO_SEASONS
+    renderPage('ag', 'roster', '?year=2026&filter=power')
+    expect(address()).toBe('/weekend/ww/roster?year=2026&filter=power')
+  })
+})
+
 describe('the view in the URL', () => {
   it('opens the view the URL names, so a tab can be linked and reloaded', async () => {
     rosterQuery.data = ONE_UNIT

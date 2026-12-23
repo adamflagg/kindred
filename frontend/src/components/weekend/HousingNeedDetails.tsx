@@ -1,10 +1,11 @@
 /**
  * The household's housing needs, each row carrying the family's own words.
  *
- * ## Why this is not `AccessibilityFlagList`
+ * ## Why the roster row does not draw this
  *
- * `AccessibilityFlagList` renders once per roster row, 62 to a page, so it
- * must never acquire the medical hook — 62 rows would fire 62 gated requests.
+ * `HouseholdRosterRow` renders once per roster row, 62 to a page, so drawing it
+ * must never read the medical endpoint — 62 rows would fire 62 gated requests.
+ * Its need icons read one household's words once their bubble is opened.
  * This component exists only inside `FamilyDetailsPanel`, which shows ONE
  * household, and the roster never imports it. A component that cannot be
  * mounted on 62 rows cannot make 62 requests: the guarantee is a fact about

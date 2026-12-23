@@ -110,9 +110,9 @@ export function PartyRequestSections({
         />
       </Section>
 
-      {/* ONE component now, not two. `AccessibilityFlagList` still serves
-          `HouseholdRosterRow`, where 62 rows must not fetch medical; this
-          panel shows one household, so its rows carry their own words.
+      {/* ONE component now, not two. `HouseholdRosterRow` draws icons, because
+          62 rows must not fetch medical; this panel shows one household, so
+          its rows carry their own words.
           kindred#2255's section 2 is superseded -- the duplication it
           proposed collapsing behind a click is removed instead. */}
       {/* A joined Adult Reg adult's needs OR into this card, so their own

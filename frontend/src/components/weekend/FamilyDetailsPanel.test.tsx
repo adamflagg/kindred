@@ -422,7 +422,7 @@ describe('FamilyDetailsPanel — household identity', () => {
       { wrapper }
     )
     // Scoped to the adults <ul> specifically -- the panel has other
-    // `role="list"` blocks (AccessibilityFlagList) whose item count isn't
+    // `role="list"` blocks (HousingNeedDetails) whose item count isn't
     // this test's concern, and the header now also reads "Emma Johnson"
     // (kindred#2084), so a plain `getByText` would be ambiguous.
     expect(screen.getByTestId('family-panel-adults').querySelectorAll('li')).toHaveLength(1)

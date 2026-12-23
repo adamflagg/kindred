@@ -1,4 +1,3 @@
-export { AccessibilityFlagList } from './AccessibilityFlagList'
 export { AREA_HUES, buildBoard, consentFlag, countBoardSlots } from './boardLayout'
 export type { BoardArea, BoardModel, BoardSlot, ConsentFlag } from './boardLayout'
 export { FamilyCard } from './FamilyCard'

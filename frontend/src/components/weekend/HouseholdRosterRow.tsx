@@ -13,44 +13,40 @@
  * (kindred#2072-rail). Deleted rather than kept for consistency's sake: a
  * constant is not a signal.
  */
-import { Clock, Repeat, Star } from 'lucide-react'
+import { Accessibility, Baby, Clock, ShieldAlert } from 'lucide-react'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { Fragment } from 'react'
 
-import type { AccessibilityFlags, LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
+import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
-import { AccessibilityFlagList } from './AccessibilityFlagList'
-import { namedAdults, partyIdentityLabel } from './householdIdentity'
+import { guestAge, namedAdults, partyIdentityLabel } from './householdIdentity'
+import { GLYPH_BASE } from './NeedGlyph'
+import { HistoryMark, NeedMarks, OneAdultMark } from './PartyMarks'
 import type { AttentionLevel } from './rosterAttention'
 import { ATTENTION_LABEL, partyAttention } from './rosterAttention'
-import { ShareRequestPanel } from './ShareRequestPanel'
-import { Chip, ChipTip } from '../../kit/Chip'
+import { RosterRequestCell } from './RosterRequestCell'
+import { ChipTip } from '../../kit/Chip'
+import { Tooltip } from '../../kit/Tooltip'
 
 const LOOK = TABLE_LOOK.roster
 
 export interface HouseholdRosterRowProps {
   party: RosterPartyRow
-  // No `year`: this row renders chips only. `year` was here to fetch the
-  // medical narrative, which moved to FamilyDetailsPanel in kindred#1889.
-  /** Adult weekends carry no share requests; the column is dropped entirely. */
+  /** Whether this weekend has a Requests column at all. */
   showRequests: boolean
   /** The assigned cabin, when it resolves. Undefined for a merged slot. */
   unit?: LodgingUnitRow | undefined
+  /** Whether another party is in the same room (`overlappingPartyKeys`). */
+  sharesCabin?: boolean
+  /** The weekend's `session_type`, read only through `isAdultSessionType`. */
+  sessionType?: string | undefined
   /**
    * Opens `FamilyDetailsPanel` for this row's party (kindred#1996). The row
-   * itself stays chips-only per kindred#1889 — this only routes to where the
+   * itself stays icons-only per kindred#1889 — this only routes to where the
    * narrative and request text already live, the same way `FamilyCard`
    * routes to the identical panel on Housing and Map.
    */
   onOpen: (party: RosterPartyRow) => void
-}
-
-const NO_FLAGS: AccessibilityFlags = {
-  needs_private_bathroom: false,
-  needs_power: false,
-  needs_accommodation: false,
-  accommodation_is_mandatory: false,
-  has_infant: false,
 }
 
 const REASON_TONE: Record<AttentionLevel, string> = {
@@ -89,7 +85,55 @@ function composition(party: RosterPartyRow): string {
   return parts.join(' · ')
 }
 
-export function HouseholdRosterRow({ party, showRequests, unit, onOpen }: HouseholdRosterRowProps) {
+/**
+ * Accommodation, which no cabin field answers, so it is never graded and never
+ * takes the unmet red FILL. Required and requested are different asks: the
+ * icon and the hover words both say which.
+ */
+function AccommodationMark({ party }: { party: RosterPartyRow }) {
+  if (party.flags?.needs_accommodation !== true) return null
+  const required = party.flags.accommodation_is_mandatory === true
+  const Icon = required ? ShieldAlert : Accessibility
+  const label = required ? 'Accommodation required' : 'Accommodation requested'
+  return (
+    <Tooltip
+      content={label}
+      aria-label={label}
+      className={`${GLYPH_BASE} border-border bg-transparent`}
+    >
+      <Icon
+        className={`h-3 w-3 ${required ? 'text-red-500 dark:text-red-400' : 'text-muted-foreground'}`}
+      />
+    </Tooltip>
+  )
+}
+
+/**
+ * The Adult-Infant form answer. The board draws no mark for it, but an adult
+ * weekend's roster filters by it, so the row has to show why it matched. Muted
+ * where the computed Child under 2 mark is pink.
+ */
+function InfantMark({ party }: { party: RosterPartyRow }) {
+  if (party.flags?.has_infant !== true) return null
+  return (
+    <Tooltip
+      content="Infant in party"
+      aria-label="Infant in party"
+      className={`${GLYPH_BASE} border-border bg-transparent`}
+    >
+      <Baby className="text-muted-foreground h-3.5 w-3.5" />
+    </Tooltip>
+  )
+}
+
+export function HouseholdRosterRow({
+  party,
+  showRequests,
+  unit,
+  sharesCabin = false,
+  sessionType,
+  onOpen,
+}: HouseholdRosterRowProps) {
   const isAssigned = (party.unit_name ?? '').length > 0
   const attention = partyAttention(party, unit)
   // A blank `family_camp_adults` slot is not an attending adult -- rendering
@@ -98,6 +142,8 @@ export function HouseholdRosterRow({ party, showRequests, unit, onOpen }: Househ
   const adults = namedAdults(party)
   const children = party.children ?? []
   const showAdults = party.grain === 'household'
+  const age = guestAge(party)
+  const lastYearCabin = (party.last_year_cabin ?? '').trim()
 
   return (
     // `role="button"` used to live here, overriding the native `row` role —
@@ -122,11 +168,10 @@ export function HouseholdRosterRow({ party, showRequests, unit, onOpen }: Househ
             click/keyboard activation and the focus ring, and the visible
             content below is a plain, non-positioned sibling — which a
             positioned `absolute` box always paints ABOVE regardless of DOM
-            order. Nothing in the content is interactive today; a future
-            interactive addition inside a badge would need its own
-            `relative z-10` (or similar) to sit above this layer and receive
-            its own clicks — the standard caveat of this pattern, not a
-            defect on its own. */}
+            order. The one interactive thing in the content is the Returning/
+            First-time mark: a `kit/Tooltip` trigger is `relative` and comes
+            later in the DOM, so it sits above this layer and gets its own
+            hover. */}
         <div className="hover:bg-muted/30 relative transition-colors">
           <button
             type="button"
@@ -150,7 +195,8 @@ export function HouseholdRosterRow({ party, showRequests, unit, onOpen }: Househ
               longer literally inside the button: the grammar is shared with the
               card on purpose. */}
           <div className="py-3 pr-4 pl-3 text-left">
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {/* No wrap: a long name wraps inside itself and the mark stays beside it. */}
+            <span className="flex items-center gap-x-2">
               {/* kindred#2084: this used to be `party.display_name` -- CampMinder's
                   mailing_title salutation, which disagreed with the real
                   attending-adult list on 26.7% of 2026's rostered households.
@@ -164,29 +210,17 @@ export function HouseholdRosterRow({ party, showRequests, unit, onOpen }: Househ
               >
                 {partyIdentityLabel(party)}
               </span>
-              {party.is_returning === true && (
-                <Chip
-                  shape="full-2x0.5-xs-sb+f+gap-1"
-                  tone="forest-100.forest-700.d-forest-900_50.forest-300"
+              {age !== null && (
+                <span
+                  data-testid="household-row-age"
+                  className="text-muted-foreground -ml-1 flex-shrink-0 text-xs"
                 >
-                  <Repeat className="h-3 w-3 flex-shrink-0" />
-                  Returning
-                </Chip>
+                  · {displayCampMinderAge(age)}
+                </span>
               )}
               {/* Both grains since kindred#2767 (owner ruling 2026-09-23, one
-                  returning rule): the server computes `is_returning` for an
-                  adult weekend guest too, from any prior enrolled adult
-                  session by the guest's own id, so `false` is a real "no" at
-                  either grain and First-time is a claim the API made. */}
-              {party.is_returning !== true && (
-                <Chip
-                  shape="full-2x0.5-xs-sb+f+gap-1"
-                  tone="amber-100.amber-700.d-amber-900_50.amber-300"
-                >
-                  <Star className="h-3 w-3 flex-shrink-0" />
-                  First-time
-                </Chip>
-              )}
+                  returning rule). */}
+              <HistoryMark party={party} size="row" />
             </span>
             {/* Only the two states that name a real failure get words. "No cabin
                 yet" would repeat the Cabin column's "Unassigned", and an
@@ -203,9 +237,13 @@ export function HouseholdRosterRow({ party, showRequests, unit, onOpen }: Househ
                 {attention.level === 'required' ? ATTENTION_LABEL.required : attention.reason}
               </span>
             )}
-            <span className="text-muted-foreground mt-1 block text-xs tabular-nums">
-              {composition(party)}
-            </span>
+            {/* A guest is one adult by definition, so the count says nothing. */}
+            {(showAdults || children.length > 0) && (
+              <span className="text-muted-foreground mt-1 block text-xs tabular-nums">
+                <OneAdultMark party={party} size="row" />
+                {composition(party)}
+              </span>
+            )}
             {/* Members are reference detail, not scanning material — one wrapped
                 line rather than two stacked ones, so 62 rows stay a page. An
                 adult weekend enrols the individual directly, so the party IS the
@@ -265,18 +303,29 @@ export function HouseholdRosterRow({ party, showRequests, unit, onOpen }: Househ
             {party.arrival_eta}
           </p>
         )}
+        {/* The board's own field and caveat: a YEAR'S housing, not a weekend's
+            (`FamilyCard`, kindred#2336). */}
+        {lastYearCabin !== '' && (
+          <p className="text-muted-foreground mt-1 text-xs">Last year: {lastYearCabin}</p>
+        )}
       </td>
 
       {showRequests && (
         <td className={LOOK.td}>
-          <ShareRequestPanel party={party} />
+          <RosterRequestCell party={party} sessionType={sessionType} sharesCabin={sharesCabin} />
         </td>
       )}
 
       <td className={LOOK.tdEnd}>
-        {/* Chips only. The medical narrative is `FamilyDetailsPanel`'s, one
-            household at a time — see HousingNeedDetails (kindred#1889). */}
-        <AccessibilityFlagList flags={party.flags ?? NO_FLAGS} />
+        {/* The board's need icons, graded against this cabin by the board's own
+            calculation. Drawing them reads no medical text; opening one reads
+            that one household's, for `bunking.manage`, as on the board. The
+            whole narrative is `FamilyDetailsPanel`'s (kindred#1889). */}
+        <div className="flex flex-wrap items-center gap-1">
+          <AccommodationMark party={party} />
+          <NeedMarks party={party} unit={unit} />
+          <InfantMark party={party} />
+        </div>
       </td>
     </tr>
   )

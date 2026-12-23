@@ -8,15 +8,16 @@
  *
  * Read-only in this slice.
  */
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { EmptyPanel } from '../../kit/States'
 
 import { useDismissOnDeadSpace } from '../../hooks/useDismissOnDeadSpace'
 import { usePanelParty } from '../../hooks/usePanelParty'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
-import type { NeedFilterKey } from './AccessibilityFlagList'
-import { NEED_FILTER_OPTIONS } from './AccessibilityFlagList'
+import { isAdultSessionType } from '../../utils/sessionTypePredicates'
+import { overlappingPartyKeys } from './boardLayout'
 import { FamilyDetailsPanel } from './FamilyDetailsPanel'
 import { SwitchButton, SWITCH_WELL } from '../../kit/SwitchButton'
 import { ToolbarRow, ToolbarText } from '../../kit/ToolbarParts'
@@ -24,45 +25,26 @@ import { HouseholdRosterRow } from './HouseholdRosterRow'
 import { partyKey } from './partyKey'
 import { attentionSections, indexUnitsByCode, resolvePartyUnit } from './rosterAttention'
 import { RosterExportButton } from './RosterExportButton'
+import {
+  pickedRosterFilters,
+  rosterFiltersFor,
+  rosterGapNotes,
+  toggleRosterFilter,
+  type RosterFilterKey,
+} from './rosterFilters'
+import { hasAnyRequest } from './rosterRequests'
 
 const LOOK = TABLE_LOOK.roster
 
 /**
- * First season `needs_private_bathroom`/`needs_power` carry real signal.
- * family-camp-grain-campaign.md Trap 1 / decision D2: these are 2 of eight
- * columns the sync only started populating in 2026 — every earlier row reads
- * `false`, not "unknown". `needs_accommodation` is excluded on purpose: it is
- * sourced from a field that existed in earlier seasons too (an older "FAM
- * Camp-Accommodation" generation), so it carries real, if sparser, historical
- * signal.
- *
- * `infant`, by contrast, is IN this set (kindred#2251 ruling D18). In the
- * production snapshot `has_infant` is `0` on all 3,923
- * `family_camp_registrations` rows across all ten years 2017-2026, so
- * `flags.has_infant` is false on every party the API can emit there and the
- * chip lands on the zero-match empty state. The cause is not a 2026-only
- * column the way bathroom/power are — the underlying raw field
- * (`Adult-Infant`, cm_id 257248) is answered exclusively by
- * `session_type='adult'` attendees, so on family weekends it is dead by
- * construction, and every 2026 adult-weekend answer so far reads "No" or an
- * unrelated write-in.
- *
- * Deliberately NOT stated as "no true row exists at any year": a local 2025
- * replay derives exactly 3 true rows (all adult-session), and some dev
- * databases carry one, so the banner copy below is scoped to the pre-2026
- * seasons this set already gates on rather than claiming the filter can
- * never match anything.
- *
- * ⚠️ `fridge` and `step_free` are OUT for `needs_accommodation`'s reason, not
- * as an oversight. Both are derived in the Go sync from the accommodation
- * NARRATIVE (`accommodationExplainFieldNames`, `family_camp_derived.go`),
- * whose source fields existed in earlier seasons too — so they carry real, if
- * sparse, historical signal and the caveat below would be false about them.
- * They joined this toolbar when the chips started deriving from `NEED_GLYPHS`;
- * the gap set did not grow with them.
+ * The columns' shares of the width once there is a Requests column, from the
+ * owner's mock. Fixed, because the one line of request text can only be cut
+ * short in a column whose width its own text does not decide.
  */
-const NEEDS_DATA_FIRST_YEAR = 2026
-const HISTORICAL_GAP_KEYS: ReadonlySet<NeedFilterKey> = new Set(['bathroom', 'power', 'infant'])
+const COLUMN_WIDTHS = {
+  family: ['w-[38%]', 'w-[17%]', 'w-[30%]', 'w-[15%]'],
+  adult: ['w-[33%]', 'w-[20%]', 'w-[30%]', 'w-[17%]'],
+} as const
 
 export interface HouseholdRosterTableProps {
   parties: RosterPartyRow[]
@@ -85,9 +67,9 @@ export interface HouseholdRosterTableProps {
   /**
    * The weekend's `camp_sessions.session_type`. Only `family` weekends have a
    * roster to export (kindred#2433) — adult weekends enrol individuals rather
-   * than households. Optional and defaulting to "" for the same reason
-   * `sessionCmId` defaults to 0: most tests in this file render one weekend's
-   * roster and never exercise the export.
+   * than households. It also decides which filters are offered and which
+   * request marks are drawn. Optional and defaulting to "", which reads as a
+   * family weekend, as `LodgingBoard`'s does.
    */
   sessionType?: string
   /**
@@ -99,22 +81,6 @@ export interface HouseholdRosterTableProps {
   canManage?: boolean
   /** The weekend's name as its title prints it, for the panel's Adult Reg labels (OD-52). */
   weekendName?: string
-}
-
-function hasAnyRequest(parties: RosterPartyRow[]): boolean {
-  return parties.some((p) => {
-    const share = p.share
-    if (!share) return false
-    return (
-      (share.preference !== undefined && share.preference !== 'unknown') ||
-      (share.proximity ?? []).length > 0 ||
-      (share.request_text ?? '').length > 0 ||
-      // kindred#2330: 32 rostered 2026 households carry their ask ONLY in the
-      // bunking-CSV lane, which `family_camp_registrations.request_text` is
-      // not fed from — so the joined column alone under-counts requests.
-      (share.request_blocks ?? []).length > 0
-    )
-  })
 }
 
 export function HouseholdRosterTable({
@@ -137,18 +103,23 @@ export function HouseholdRosterTable({
   const { panelParty, requestClose, openParty, closePanel, requestPanelClose } =
     usePanelParty(parties)
 
-  // Filter by housing need (kindred#2251) -- OR across whatever is selected,
-  // matching the standard "broaden as you add a chip" reading of a
-  // multi-select filter group. An AND reading would frequently show zero
-  // rows, since the four flags name unrelated needs rather than degrees of
-  // one need. Local state, not the URL: this narrows an in-page scan rather
-  // than picking a view, so it does not need to survive a reload or be
-  // linked, unlike the weekend TAB itself (CLAUDE.md §4 "URL style").
+  // OR across whatever is picked (kindred#2251), matching the standard
+  // "broaden as you add a chip" reading of a multi-select filter group. An AND
+  // reading would frequently show zero rows, since the chips name unrelated
+  // things rather than degrees of one.
   //
-  // Declared ABOVE the session-reset block below so its setter is in scope
-  // there. Both `useState` calls stay above the `parties.length === 0` early
-  // return -- rules of hooks.
-  const [selectedNeeds, setSelectedNeeds] = useState<Set<NeedFilterKey>>(() => new Set())
+  // In the URL, as the board's `?closed=` is, so a filtered roster can be
+  // linked. A filter picked on one weekend must still not narrow another
+  // (kindred#2138): `WeekendRosterPage` drops it, because this table unmounts
+  // while another season's roster loads and could not see the change.
+  const isAdultWeekend = isAdultSessionType(sessionType)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const offeredFilters = rosterFiltersFor(isAdultWeekend)
+  const pickedFilters = pickedRosterFilters(searchParams, offeredFilters)
+
+  // Who shares a room, by the board's one definition. Over the FULL roster: a
+  // family a filter has hidden is still in the cabin.
+  const sharingKeys = useMemo(() => overlappingPartyKeys(parties, units), [parties, units])
 
   // RESET, not filtered (kindred#2138) — the owner's ruling was explicit: a
   // session change closes the panel outright, it does not merely stop
@@ -157,10 +128,7 @@ export function HouseholdRosterTable({
   // `parties`; a household enrolled in two weekends never does that, since
   // `partyKey` (deliberately — see partyKey.ts) carries no session
   // dimension, so the same key still matches after the switch and the panel
-  // would keep rendering the PREVIOUS weekend's placement data. The needs
-  // filter above gets the same treatment for the same reason: a filter
-  // chosen on one weekend must not quietly keep narrowing a different
-  // weekend's roster after staff switch sessions.
+  // would keep rendering the PREVIOUS weekend's placement data.
   //
   // This is React's own "storing information from previous renders"
   // pattern: compare this render's prop against the last one seen, and if
@@ -173,7 +141,6 @@ export function HouseholdRosterTable({
   if (sessionCmId !== lastSessionCmId) {
     setLastSessionCmId(sessionCmId)
     closePanel()
-    setSelectedNeeds(new Set())
   }
 
   useDismissOnDeadSpace(panelParty !== null, requestPanelClose)
@@ -188,77 +155,54 @@ export function HouseholdRosterTable({
     )
   }
 
-  const activeNeeds = NEED_FILTER_OPTIONS.filter((option) => selectedNeeds.has(option.key))
   const filteredParties =
-    activeNeeds.length === 0
+    pickedFilters.length === 0
       ? parties
-      : parties.filter((p) => activeNeeds.some((option) => option.matches(p.flags ?? {})))
+      : parties.filter((p) => pickedFilters.some((filter) => filter.matches(p)))
 
   const unitsByCode = indexUnitsByCode(units)
   const sections = attentionSections(filteredParties, unitsByCode)
   // An untouched adult weekend is 123 parties all in one state; heading that
   // with "Needs a cabin (123)" repeats what the banner already said.
   const showSectionHeads = sections.length > 1
-  // Adult weekends carry no share requests — don't render a dead column.
-  // Keyed off the FULL roster, not the filtered one: the column set is a
-  // property of the weekend, not of whatever is currently toggled, and
-  // letting it flicker in and out as a filter narrows the rows would be a
-  // second, unrelated thing changing on every click.
-  const showRequests = hasAnyRequest(parties)
+  // No dead column on a weekend where nobody asked for anything. Keyed off the
+  // FULL roster, not the filtered one: the column set is a property of the
+  // weekend, not of whatever is currently toggled, and letting it flicker in
+  // and out as a filter narrows the rows would be a second, unrelated thing
+  // changing on every click.
+  const showRequests = hasAnyRequest(parties, sessionType)
+  const gapNotes = rosterGapNotes(year, pickedFilters)
 
-  // needs_private_bathroom/needs_power are 0 for every pre-2026 row (Trap 1 /
-  // D2 — see the constant above), and has_infant is 0 for every pre-2026 row
-  // as well (kindred#2251 D18), so an empty or thin result here can read as
-  // "nobody needed it" when the true answer is "we never asked". Shown
-  // whenever any gap flag is part of the ACTIVE filter on a season before the
-  // data exists, even if the OR combination still finds matches through a
-  // different flag — the gapped signal itself stays silently incomplete in
-  // that result too.
-  const activeGapNeeds = activeNeeds.filter((option) => HISTORICAL_GAP_KEYS.has(option.key))
-  const showHistoricalGapWarning = year < NEEDS_DATA_FIRST_YEAR && activeGapNeeds.length > 0
-  // The two gaps are not the same gap, so they do not get the same sentence.
-  // Bathroom and power are 2026-onward columns and start carrying signal that
-  // season; has_infant is 0 in 2026 too, so "only recorded starting the 2026
-  // season" is not a true statement about it and must not be shown to someone
-  // who filtered on infants alone. When a 2026-column flag is also active its
-  // as-shipped wording wins — that sentence is still the accurate one for the
-  // flag the roster is mostly being narrowed by.
-  const gapIsInfantOnly = activeGapNeeds.every((option) => option.key === 'infant')
-
-  const toggleNeed = (key: NeedFilterKey) => {
-    setSelectedNeeds((previous) => {
-      const next = new Set(previous)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
+  const toggleFilter = (key: RosterFilterKey) => {
+    // REPLACE, as the tab strip and the board's folded areas do.
+    setSearchParams((previous) => toggleRosterFilter(previous, key), { replace: true })
   }
 
   return (
     <>
       <ToolbarRow variant="roster">
         <div className={SWITCH_WELL['well-wrap']}>
-          {NEED_FILTER_OPTIONS.map((option) => {
-            const isSelected = selectedNeeds.has(option.key)
+          {offeredFilters.map((filter) => {
+            const isSelected = pickedFilters.includes(filter)
             return (
               <SwitchButton
-                key={option.key}
+                key={filter.key}
                 look="well-icon"
                 type="button"
                 aria-pressed={isSelected}
                 on={isSelected}
-                icon={option.icon}
+                icon={filter.icon}
                 onClick={() => {
-                  toggleNeed(option.key)
+                  toggleFilter(filter.key)
                 }}
               >
-                {option.label}
+                {filter.label}
               </SwitchButton>
             )
           })}
         </div>
         <div className="ml-auto flex items-center gap-3">
-          {activeNeeds.length > 0 && (
+          {pickedFilters.length > 0 && (
             <ToolbarText variant="countSm">
               {filteredParties.length} of {parties.length}
             </ToolbarText>
@@ -269,27 +213,33 @@ export function HouseholdRosterTable({
         </div>
       </ToolbarRow>
 
-      {showHistoricalGapWarning && (
-        <p className="mb-3 rounded border border-amber-200 bg-amber-100 p-2 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/50 dark:text-amber-300">
-          {gapIsInfantOnly ? (
-            <>
-              Infant in party is not recorded before the 2026 season. A result for {year} reflects
-              missing data, not that nobody had an infant.
-            </>
-          ) : (
-            <>
-              Bathroom and power needs are only recorded starting the 2026 season. A result for{' '}
-              {year} reflects missing data, not that nobody needed one.
-            </>
-          )}
-        </p>
+      {gapNotes.length > 0 && (
+        <div className="mb-3 space-y-1 rounded border border-amber-200 bg-amber-100 p-2 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-900/50 dark:text-amber-300">
+          {gapNotes.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
+        </div>
       )}
 
       {filteredParties.length === 0 ? (
-        <EmptyPanel variant="roster" title="No one matches the selected housing needs." />
+        <EmptyPanel
+          variant="roster"
+          title={
+            pickedFilters.some((filter) => filter.key === 'open_to_share')
+              ? 'No one matches the selected filters.'
+              : 'No one matches the selected housing needs.'
+          }
+        />
       ) : (
         <div className="dark:bg-card overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm dark:border-stone-700">
-          <table className={LOOK.table}>
+          <table className={showRequests ? `${LOOK.table} table-fixed` : LOOK.table}>
+            {showRequests && (
+              <colgroup>
+                {COLUMN_WIDTHS[isAdultWeekend ? 'adult' : 'family'].map((width, index) => (
+                  <col key={index} className={width} />
+                ))}
+              </colgroup>
+            )}
             <thead>
               <tr className={LOOK.headRow}>
                 <th className={`${LOOK.th} pt-4 pl-3`}>Party</th>
@@ -345,6 +295,8 @@ export function HouseholdRosterTable({
                     party={party}
                     showRequests={showRequests}
                     unit={resolvePartyUnit(party, unitsByCode)}
+                    sharesCabin={sharingKeys.has(partyKey(party))}
+                    sessionType={sessionType}
                     onOpen={openParty}
                   />
                 ))}

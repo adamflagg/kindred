@@ -132,6 +132,37 @@ export function namedAdults(party: RosterPartyRow): PartyAdultRow[] {
 }
 
 /**
+ * One adult came with these children: the amber mark's rule (kindred#2072).
+ *
+ * Derived from the ATTENDING adult list, never `party.adults.length` or
+ * `party_size` — both count listed-but-not-attending adults
+ * (kindred#1925/#2046) and would false-positive a two-parent household where
+ * one adult never RSVP'd for this session. `attendingAdults` already
+ * grain-gates, so no separate household check is needed.
+ *
+ * OD-52 owner ruling: the mark means the parent is the ONLY adult, so it goes
+ * once an Adult Reg adult joins the card, and it never lands on a joined Adult
+ * Reg adult — exactly one form adult and no Adult Reg one.
+ */
+export function isSingleParent(party: RosterPartyRow): boolean {
+  const adults = attendingAdults(party)
+  return adults.length === 1 && adults[0]?.adult_reg !== true
+}
+
+/**
+ * A guest's own CampMinder age, or null for a household and for a guest with
+ * none on file (kindred#2767). It is carried on the one adult row the server
+ * builds for a person-grain party. `> 0` rather than `!= null`: the server
+ * sends None for CampMinder's stored 0, and a 0 that slipped through must
+ * still draw nothing rather than "Age 0".
+ */
+export function guestAge(party: RosterPartyRow): number | null {
+  if (party.grain === 'household') return null
+  const age = party.adults?.[0]?.age ?? null
+  return age !== null && age > 0 ? age : null
+}
+
+/**
  * The headcount to print beside a party's own name/adult list -- the number
  * of adults and children actually NAMED, never `party.party_size`
  * (kindred#2152).

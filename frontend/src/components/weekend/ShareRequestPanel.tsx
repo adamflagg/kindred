@@ -41,7 +41,8 @@
  * no share question), which is why this component takes `party` rather than
  * `share` — computing the anchor/cluster in each caller and passing the
  * results down would move that gate into two places and let them drift. Both
- * callers (`FamilyDetailsPanel`, `HouseholdRosterRow`) already hold `party`.
+ * callers (`FamilyDetailsPanel`, and the Roster tab's row until kindred#2532)
+ * already held `party`.
  * A household whose payload omits the `share` block entirely still falls
  * back to `NO_SHARE_REQUEST` for the rest of this component's own logic
  * (fold state, the free-text blocks below) — only the anchor/cluster read
@@ -58,7 +59,7 @@
  *
  * The server now sends `request_blocks` alongside: one block per source
  * field, one entry per distinct answer, every contributing child named.
- * `request_text` stays on the wire for `HouseholdRosterTable`, and is the
+ * `request_text` stays on the wire for the Roster tab, and is the
  * fallback below if blocks ever come back empty against a non-empty join —
  * losing a family's ask is worse than losing its provenance.
  *
@@ -202,11 +203,12 @@
  * gate is the whole reason `authorship` still travels on the wire now that it
  * paints nothing.
  */
-import { BedDouble, Handshake, Lock, MessageSquare, Tent, type LucideIcon } from 'lucide-react'
+import { BedDouble, Handshake, Lock, MessageSquare, type LucideIcon } from 'lucide-react'
 import { useCallback, useState } from 'react'
 
 import type { RequestTextBlockRow, RosterPartyRow, ShareRequest } from '../../types/lodging'
 import { ChipCapsule, ChoiceRow, NoteRow, NOTE_CHIP_CLASS, RowChip, RowText } from './panelRows'
+import { BUNKING_NOTES } from './rosterRequests'
 import { CAP_CLASSES, resolveShareAnchor, resolveShareCluster } from './shareMarks'
 
 /** An unanswered request, used when the payload omits the block entirely. */
@@ -252,14 +254,14 @@ const NO_SHARE_REQUEST: ShareRequest = {
  * file header). Nothing here is special-cased for them any more.
  */
 const DISPLAY_LABELS: Readonly<Record<string, string>> = {
-  'BunkingNotes Notes': 'Bunking Notes',
+  [BUNKING_NOTES.sourceField]: BUNKING_NOTES.label,
   'COVID-19 Bunking Requests': 'Fam Info Form Bunk Notes',
   'Shared-request': 'Reg Form Bunk Notes',
 }
 
 /** The row icon for each of the three CSV-lane notes (spec §6). Anything else — `FAM CAMP-Share Comments`, `Shared-request`, `COVID-19 Bunking Requests` — gets `DEFAULT_ROW_ICON`, the same muted note chip. */
 const ROW_ICON: Readonly<Record<string, LucideIcon>> = {
-  'BunkingNotes Notes': Tent,
+  [BUNKING_NOTES.sourceField]: BUNKING_NOTES.Icon,
   'Internal Bunk Notes': Lock,
   'Share Bunk With': BedDouble,
 }

@@ -1053,12 +1053,8 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
     shape: 'full-1.5x0.5-xs-sb+f+nowrap',
     export: 'Chip',
     tones: ['red-100.red-800.d-red-950_50.red-300'],
-    origin: ['frontend/src/components/weekend/FamilyCard.tsx'],
-    nearest: [
-      'chip.full-1p5x0p5-10-sb-f-gap-0p5-nowrap',
-      'chip.full-1p5x0p5-xs-sb',
-      'chip.tip-full-1p5x0p5-xs-sb-f-nowrap',
-    ],
+    origin: ['frontend/src/components/weekend/PartyMarks.tsx'],
+    nearest: ['chip.full-1p5x0p5-10-sb-f-gap-0p5-nowrap', 'chip.full-1p5x0p5-xs-sb'],
     note: '1 call-site file',
   },
   {
@@ -1143,7 +1139,7 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
       'red-100.red-800.d-red-950_40.red-300',
     ],
     origin: ['frontend/src/components/weekend/HousingNeedDetails.tsx'],
-    nearest: ['chip.full-2x0p5-xs-sb-f-gap-1', 'chip.full-2x0p5-xs-m-f'],
+    nearest: ['chip.full-2x0p5-xs-m-f'],
     note: '1 call-site file',
   },
   {
@@ -1151,17 +1147,6 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
     export: 'ChipButton',
     tones: ['amber-100.amber-800.d-amber-950_40.amber-300'],
     origin: ['frontend/src/components/weekend/CabinWeekendChip.tsx'],
-    nearest: ['chip.full-2x0p5-xs-sb-f-gap-1', 'chip.full-2x0p5-xs-sb-f'],
-    note: '1 call-site file',
-  },
-  {
-    shape: 'full-2x0.5-xs-sb+f+gap-1',
-    export: 'Chip',
-    tones: [
-      'forest-100.forest-700.d-forest-900_50.forest-300',
-      'amber-100.amber-700.d-amber-900_50.amber-300',
-    ],
-    origin: ['frontend/src/components/weekend/HouseholdRosterRow.tsx'],
     nearest: ['chip.full-2x0p5-xs-sb-f'],
     note: '1 call-site file',
   },
@@ -1212,18 +1197,6 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
     origin: ['frontend/src/components/admin/lodging/SessionAttributionRow.tsx'],
     nearest: ['chip.full-2x0p5-xs-m', 'chip.full-2x0p5-xs', 'chip.full-2x0p5-xs-m-inline-block'],
     note: '1 call-site file: the chip you click',
-  },
-  {
-    shape: 'full-1.5x0.5-xs-sb+f+nowrap',
-    export: 'ChipTip',
-    tones: ['red-100.red-800.d-red-950_50.red-300'],
-    origin: ['frontend/src/components/weekend/FamilyCard.tsx'],
-    nearest: [
-      'chip.full-1p5x0p5-xs-sb-f-nowrap',
-      'chip.full-1p5x0p5-10-sb-f-gap-0p5-nowrap',
-      'chip.full-1p5x0p5-xs-sb',
-    ],
-    note: '1 call-site file: the chip as the trigger of the kit Tooltip',
   },
   {
     shape: 'full-2x0.5-xs-sb',

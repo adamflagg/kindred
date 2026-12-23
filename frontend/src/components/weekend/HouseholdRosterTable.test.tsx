@@ -7,14 +7,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
-import { NEED_FILTER_OPTIONS } from './AccessibilityFlagList'
 import { HouseholdRosterTable } from './HouseholdRosterTable'
 import { NEED_GLYPHS } from './needGlyphs'
 import { partyAttention } from './rosterAttention'
+import { rosterFiltersFor } from './rosterFilters'
 
 vi.mock('../../hooks/usePermissions', () => ({
   usePermissions: () => ({
@@ -132,6 +132,16 @@ function party(overrides: Partial<RosterPartyRow> = {}): RosterPartyRow {
     },
     ...overrides,
   }
+}
+
+/** The toolbar's filter chips. Told apart by `aria-pressed`: a row's need icon can carry the same name. */
+function filterChips(): HTMLElement[] {
+  return screen.getAllByRole('button').filter((button) => button.hasAttribute('aria-pressed'))
+}
+function filterChip(label: string): HTMLElement {
+  const chip = filterChips().find((button) => button.textContent === label)
+  if (chip === undefined) throw new Error(`no filter chip ${label}`)
+  return chip
 }
 
 describe('HouseholdRosterTable', () => {
@@ -580,43 +590,22 @@ describe('HouseholdRosterTable', () => {
     }
   })
 
-  it('spells out the returning and first-time badges as visible words, with no title and no sr-only detail', () => {
-    // kindred#2177 replaced `title` with visible text for these two badges,
-    // since a `<button>`'s content model forbids the interactive tooltip
-    // trigger used everywhere else on the board (kindred#2222: the badges
-    // are a SIBLING of the row's own open control, not its child). A
-    // closed-state `sr-only` detail sentence used to sit beside each badge
-    // as well — kindred#2348 deleted it: no assistive tech reads this app
-    // (`frontend/CLAUDE.md`), and the invisible-but-rendered text was what
-    // let browser find-in-page match a sentence nothing on screen showed.
-    // The visible word already IS the fact; nothing further belongs in the
-    // DOM.
-    const { rerender } = render(
-      <HouseholdRosterTable year={2026} parties={[party({ is_returning: true })]} />,
-      { wrapper }
-    )
-    expect(screen.getByText('Returning')).not.toHaveAttribute('title')
-    expect(screen.getByText('Returning').tagName).toBe('SPAN')
-    expect(screen.queryByText('(stayed with us before)')).not.toBeInTheDocument()
-
-    rerender(<HouseholdRosterTable year={2026} parties={[party({ is_returning: false })]} />)
-    expect(screen.getByText('First-time')).not.toHaveAttribute('title')
-    expect(screen.queryByText('(first time at camp)')).not.toBeInTheDocument()
-  })
-
+  // RECORDED SPEC CHANGE (kindred#2532, owner ruling 2026-12-23). These pinned
+  // the words "Returning" and "First-time". The row now wears the board card's
+  // icon, whose words are its hover.
   it('flags a returning family', () => {
     render(<HouseholdRosterTable year={2026} parties={[party({ is_returning: true })]} />, {
       wrapper,
     })
-    expect(screen.getByText('Returning')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Returning family' })).toBeInTheDocument()
   })
 
   it('marks a first-time family when is_returning is false', () => {
     render(<HouseholdRosterTable year={2026} parties={[party({ is_returning: false })]} />, {
       wrapper,
     })
-    expect(screen.getByText('First-time')).toBeInTheDocument()
-    expect(screen.queryByText('Returning')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'First-time family' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Returning/ })).not.toBeInTheDocument()
   })
 
   it('marks a first-time family when is_returning is undefined', () => {
@@ -625,8 +614,8 @@ describe('HouseholdRosterTable', () => {
     render(<HouseholdRosterTable year={2026} parties={[p]} />, {
       wrapper,
     })
-    expect(screen.getByText('First-time')).toBeInTheDocument()
-    expect(screen.queryByText('Returning')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'First-time family' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Returning/ })).not.toBeInTheDocument()
   })
 
   // RECORDED SPEC CHANGE (kindred#2767, owner ruling 2026-09-23). This test
@@ -634,8 +623,8 @@ describe('HouseholdRosterTable', () => {
   // `is_returning` at person grain. It does now -- any prior enrolled adult
   // session, by the guest's own id -- so the row states it.
   it.each([
-    [true, 'Returning', 'First-time'],
-    [false, 'First-time', 'Returning'],
+    [true, 'Returning guest', 'First-time guest'],
+    [false, 'First-time guest', 'Returning guest'],
   ])(
     'states returning status for an adult weekend guest (person grain, is_returning=%s)',
     (isReturning, shown, hidden) => {
@@ -648,8 +637,8 @@ describe('HouseholdRosterTable', () => {
         />,
         { wrapper }
       )
-      expect(screen.getByText(shown)).toBeInTheDocument()
-      expect(screen.queryByText(hidden)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: shown })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: hidden })).not.toBeInTheDocument()
     }
   )
 
@@ -682,7 +671,8 @@ describe('HouseholdRosterTable', () => {
       { wrapper }
     )
     expect(screen.getByText('Olivia Chen')).toBeInTheDocument()
-    expect(screen.getByText('1 adult')).toBeInTheDocument()
+    // kindred#2532: a guest is one adult by definition, so the count went.
+    expect(screen.queryByText('1 adult')).not.toBeInTheDocument()
   })
 
   it('offers no medical reveal for a party that has no household', () => {
@@ -1125,34 +1115,43 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
     adults: [{ adult_number: 1, display_name: 'No Needs Parent', relationship: 'Parent' }],
   })
 
-  it('offers one toggle per flag AccessibilityFlagList already renders', () => {
-    render(<HouseholdRosterTable year={2026} parties={[bathroomFamily, powerFamily]} />, {
-      wrapper,
-    })
-    expect(screen.getByRole('button', { name: 'Accommodation' })).toBeInTheDocument()
+  it('offers an adult weekend the toggles it has always had', () => {
+    render(
+      <HouseholdRosterTable
+        year={2026}
+        parties={[bathroomFamily, powerFamily]}
+        sessionType="adult"
+      />,
+      { wrapper }
+    )
+    expect(filterChip('Accommodation')).toBeInTheDocument()
     // "Bathroom in unit", not "Private bathroom" -- the chip's word now comes
     // from `NEED_GLYPHS`, and kindred#2501 moved the rule to presence.
-    expect(screen.getByRole('button', { name: 'Bathroom in unit' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Power' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Fridge' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Step-free' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Infant in party' })).toBeInTheDocument()
+    expect(filterChip('Bathroom in unit')).toBeInTheDocument()
+    expect(filterChip('Power')).toBeInTheDocument()
+    expect(filterChip('Fridge')).toBeInTheDocument()
+    expect(filterChip('Step-free')).toBeInTheDocument()
+    expect(filterChip('Infant in party')).toBeInTheDocument()
   })
 
-  it('renders a chip for every NEED_FILTER_OPTIONS entry, so a fifth need needs no edit here', () => {
-    // The list is DERIVED from `NEED_GLYPHS` (see AccessibilityFlagList).
-    // Asserting against the constant rather than six literals is what makes a
-    // future fifth graded need surface on this toolbar automatically.
-    render(<HouseholdRosterTable year={2026} parties={[bathroomFamily, powerFamily]} />, {
-      wrapper,
-    })
-    for (const option of NEED_FILTER_OPTIONS) {
-      expect(screen.getByRole('button', { name: option.label })).toBeInTheDocument()
+  it.each(['family', 'adult'])(
+    'draws a chip for every filter a %s weekend offers',
+    (sessionType) => {
+      // Asserting against the list rather than its literals is what makes a
+      // future fifth graded need surface on this toolbar automatically.
+      render(
+        <HouseholdRosterTable
+          year={2026}
+          parties={[bathroomFamily, powerFamily]}
+          sessionType={sessionType}
+        />,
+        { wrapper }
+      )
+      const offered = rosterFiltersFor(sessionType === 'adult').map((filter) => filter.label)
+      expect(filterChips().map((chip) => chip.textContent)).toEqual(offered)
+      for (const glyph of NEED_GLYPHS) expect(offered).toContain(glyph.label)
     }
-    for (const glyph of NEED_GLYPHS) {
-      expect(screen.getByRole('button', { name: glyph.label })).toBeInTheDocument()
-    }
-  })
+  )
 
   it('narrows the roster to the fridge need (kindred#2224)', async () => {
     // Six 2026 households ask for a fridge; before this the roster had no way
@@ -1161,7 +1160,7 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
       <HouseholdRosterTable year={2026} parties={[fridgeFamily, powerFamily, noNeedsFamily]} />,
       { wrapper }
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Fridge' }))
+    await userEvent.click(filterChip('Fridge'))
     expect(visibleRowNames()).toEqual(['Fridge Parent'])
   })
 
@@ -1170,7 +1169,7 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
       <HouseholdRosterTable year={2026} parties={[stepFreeFamily, powerFamily, noNeedsFamily]} />,
       { wrapper }
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Step-free' }))
+    await userEvent.click(filterChip('Step-free'))
     expect(visibleRowNames()).toEqual(['Step Free Parent'])
   })
 
@@ -1179,7 +1178,7 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
       <HouseholdRosterTable year={2026} parties={[bathroomFamily, powerFamily, noNeedsFamily]} />,
       { wrapper }
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Power' }))
+    await userEvent.click(filterChip('Power'))
     expect(visibleRowNames()).toEqual(['Power Parent'])
   })
 
@@ -1187,7 +1186,7 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
     render(<HouseholdRosterTable year={2026} parties={[powerFamily, noNeedsFamily]} />, {
       wrapper,
     })
-    const powerToggle = screen.getByRole('button', { name: 'Power' })
+    const powerToggle = filterChip('Power')
     expect(powerToggle).toHaveAttribute('aria-pressed', 'false')
 
     await userEvent.click(powerToggle)
@@ -1201,11 +1200,15 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
 
   it('is an OR across two selected needs, not an AND', async () => {
     render(
-      <HouseholdRosterTable year={2026} parties={[powerFamily, infantFamily, noNeedsFamily]} />,
+      <HouseholdRosterTable
+        sessionType="adult"
+        year={2026}
+        parties={[powerFamily, infantFamily, noNeedsFamily]}
+      />,
       { wrapper }
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Power' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Infant in party' }))
+    await userEvent.click(filterChip('Power'))
+    await userEvent.click(filterChip('Infant in party'))
 
     // Neither family has BOTH flags -- an AND filter would show zero rows.
     expect(visibleRowNames().sort()).toEqual(['Infant Parent', 'Power Parent'])
@@ -1213,20 +1216,20 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
 
   it('reports a filtered-empty roster distinctly from an actually-empty one', async () => {
     render(<HouseholdRosterTable year={2026} parties={[noNeedsFamily]} />, { wrapper })
-    await userEvent.click(screen.getByRole('button', { name: 'Power' }))
+    await userEvent.click(filterChip('Power'))
     expect(screen.queryByText('No one is enrolled for this weekend.')).not.toBeInTheDocument()
     expect(screen.getByText(/No one matches the selected housing needs/)).toBeInTheDocument()
   })
 
   it('does not warn about historical data on the current season', async () => {
     render(<HouseholdRosterTable year={2026} parties={[powerFamily]} />, { wrapper })
-    await userEvent.click(screen.getByRole('button', { name: 'Power' }))
+    await userEvent.click(filterChip('Power'))
     expect(screen.queryByText(/2026 season/)).not.toBeInTheDocument()
   })
 
   it('does not warn on a historical season when the selected need has real history (accommodation)', async () => {
     render(<HouseholdRosterTable year={2024} parties={[noNeedsFamily]} />, { wrapper })
-    await userEvent.click(screen.getByRole('button', { name: 'Accommodation' }))
+    await userEvent.click(filterChip('Accommodation'))
     expect(screen.queryByText(/2026 season/)).not.toBeInTheDocument()
   })
 
@@ -1238,8 +1241,8 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
     // excluded from `HISTORICAL_GAP_KEYS`. Adding the two new chips to the gap
     // set would show a caveat that is false about them.
     render(<HouseholdRosterTable year={2024} parties={[noNeedsFamily]} />, { wrapper })
-    await userEvent.click(screen.getByRole('button', { name: 'Fridge' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Step-free' }))
+    await userEvent.click(filterChip('Fridge'))
+    await userEvent.click(filterChip('Step-free'))
     expect(screen.queryByText(/2026 season/)).not.toBeInTheDocument()
     expect(screen.queryByText(/missing data/i)).not.toBeInTheDocument()
   })
@@ -1249,7 +1252,7 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
     // needs_power are 0 for every pre-2026 row. An empty result here must not
     // read as "nobody needed it" -- it is "we never asked the question yet."
     render(<HouseholdRosterTable year={2024} parties={[noNeedsFamily]} />, { wrapper })
-    await userEvent.click(screen.getByRole('button', { name: 'Power' }))
+    await userEvent.click(filterChip('Power'))
     expect(screen.getByText(/2026 season/)).toBeInTheDocument()
     expect(screen.getByText(/missing data/i)).toBeInTheDocument()
   })
@@ -1260,8 +1263,10 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
     // style 2026-only gap. Folding it into the same caveat set means a pre-
     // 2026 click explains itself instead of silently landing on the generic
     // zero-match empty state with no context.
-    render(<HouseholdRosterTable year={2024} parties={[noNeedsFamily]} />, { wrapper })
-    await userEvent.click(screen.getByRole('button', { name: 'Infant in party' }))
+    render(<HouseholdRosterTable sessionType="adult" year={2024} parties={[noNeedsFamily]} />, {
+      wrapper,
+    })
+    await userEvent.click(filterChip('Infant in party'))
     expect(screen.getByText(/missing data/i)).toBeInTheDocument()
   })
 
@@ -1271,8 +1276,10 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
     // irrelevant to a click on this chip and wrong about it -- has_infant is
     // 0 in 2026 as well, so "only recorded starting the 2026 season" does not
     // describe this flag at any year.
-    render(<HouseholdRosterTable year={2024} parties={[noNeedsFamily]} />, { wrapper })
-    await userEvent.click(screen.getByRole('button', { name: 'Infant in party' }))
+    render(<HouseholdRosterTable sessionType="adult" year={2024} parties={[noNeedsFamily]} />, {
+      wrapper,
+    })
+    await userEvent.click(filterChip('Infant in party'))
     const caveat = screen.getByText(/missing data/i)
     expect(caveat.textContent).toMatch(/infant/i)
     expect(caveat.textContent).not.toMatch(/private bathroom/i)
@@ -1282,47 +1289,24 @@ describe('HouseholdRosterTable — filters by housing need (kindred#2251)', () =
     // The 2026-column sentence is the approved copy for the flags it was
     // written for, and stays exactly as it shipped whenever one of them is
     // active -- the infant branch must not swallow it.
-    render(<HouseholdRosterTable year={2024} parties={[noNeedsFamily]} />, { wrapper })
-    await userEvent.click(screen.getByRole('button', { name: 'Power' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Infant in party' }))
+    render(<HouseholdRosterTable sessionType="adult" year={2024} parties={[noNeedsFamily]} />, {
+      wrapper,
+    })
+    await userEvent.click(filterChip('Power'))
+    await userEvent.click(filterChip('Infant in party'))
     expect(screen.getByText(/2026 season/)).toBeInTheDocument()
   })
 
   it('warns on a historical season even when the OR filter still finds matches', async () => {
     // The caveat is about the BATHROOM/POWER signal specifically, which is
     // silently incomplete even when the combined OR result is non-empty.
-    render(<HouseholdRosterTable year={2025} parties={[infantFamily]} />, { wrapper })
-    await userEvent.click(screen.getByRole('button', { name: 'Power' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Infant in party' }))
+    render(<HouseholdRosterTable sessionType="adult" year={2025} parties={[infantFamily]} />, {
+      wrapper,
+    })
+    await userEvent.click(filterChip('Power'))
+    await userEvent.click(filterChip('Infant in party'))
     expect(visibleRowNames()).toEqual(['Infant Parent'])
     expect(screen.getByText(/2026 season/)).toBeInTheDocument()
-  })
-
-  // The companion trap to the kindred#2138 panel-reset tests above
-  // (:850-919): a filter chosen on one weekend must not silently keep
-  // narrowing the roster after staff switch to a different weekend.
-  // `sessionCmId` is the only thing that changes across the rerender --
-  // same component instance, same `parties` shape -- mirroring how those
-  // tests isolate the session-change path from a household dropping out of
-  // `parties` entirely.
-  it('clears the selected-needs filter on a session change (kindred#2138 companion)', async () => {
-    const rosterForEitherWeekend = () => [powerFamily, noNeedsFamily]
-    const { rerender } = render(
-      <HouseholdRosterTable year={2026} sessionCmId={101} parties={rosterForEitherWeekend()} />,
-      { wrapper }
-    )
-    const powerToggle = screen.getByRole('button', { name: 'Power' })
-    await userEvent.click(powerToggle)
-    expect(powerToggle).toHaveAttribute('aria-pressed', 'true')
-    expect(visibleRowNames()).toEqual(['Power Parent'])
-
-    // A weekend switch -- staff picks a different session from the switcher.
-    rerender(
-      <HouseholdRosterTable year={2026} sessionCmId={202} parties={rosterForEitherWeekend()} />
-    )
-
-    expect(screen.getByRole('button', { name: 'Power' })).toHaveAttribute('aria-pressed', 'false')
-    expect(visibleRowNames().sort()).toEqual(['No Needs Parent', 'Power Parent'])
   })
 })
 
@@ -1438,7 +1422,7 @@ describe('HouseholdRosterTable — an adult weekend guest’s panel', () => {
       />,
       { wrapper }
     )
-    await userEvent.click(screen.getByRole('button', { name: /^Power/ }))
+    await userEvent.click(filterChip('Power'))
     expect(screen.queryByText('Katya Popescu')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Pilar Birdsong' }))
     expect(screen.getByTestId('guest-details-panel')).toHaveTextContent('Close')
@@ -1453,5 +1437,188 @@ describe('HouseholdRosterTable — an adult weekend guest’s panel', () => {
     expect(
       within(screen.getByTestId('cabin-mates')).getByRole('button', { name: 'Pilar Birdsong' })
     ).toBeInTheDocument()
+  })
+})
+
+/** The address, so a test can read what a click wrote to it. */
+function Address() {
+  return <span data-testid="search">{useLocation().search}</span>
+}
+function at(search: string) {
+  return function AtAddress({ children }: { children: ReactNode }) {
+    return (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/weekend/fc2/roster${search}`]}>
+          {children}
+          <Address />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+  }
+}
+
+describe('HouseholdRosterTable — the filters live in the URL (kindred#2532)', () => {
+  const sharing = party({
+    display_name: 'Katya Lomax',
+    household_cm_id: 1000002,
+    share: { preference: 'yes_share' },
+    flags: { needs_power: true },
+  })
+  const mutual = party({
+    display_name: 'Priya Thornquist',
+    household_cm_id: 1000003,
+    share: { preference: 'maybe_mutual' },
+  })
+  const toddler = party({
+    display_name: 'Xiomara Escamilla',
+    household_cm_id: 1000004,
+    flags: { has_child_under_two: true },
+  })
+  const parties = [sharing, mutual, toddler]
+
+  it('opens a shared link already filtered', () => {
+    render(<HouseholdRosterTable year={2027} parties={parties} sessionType="family" />, {
+      wrapper: at('?year=2027&filter=open_to_share'),
+    })
+    expect(filterChip('Open to share')).toHaveAttribute('aria-pressed', 'true')
+    expect(visibleRowNames()).toEqual(['Katya Lomax'])
+  })
+
+  it('writes a pick to the URL and takes it off again, leaving the rest of the query', async () => {
+    render(<HouseholdRosterTable year={2027} parties={parties} sessionType="family" />, {
+      wrapper: at('?year=2027'),
+    })
+    await userEvent.click(filterChip('Child under 2'))
+    expect(screen.getByTestId('search')).toHaveTextContent('?year=2027&filter=under_two')
+    expect(visibleRowNames()).toEqual(['Xiomara Escamilla'])
+    await userEvent.click(filterChip('Child under 2'))
+    expect(screen.getByTestId('search')).toHaveTextContent(/^\?year=2027$/)
+    expect(visibleRowNames()).toHaveLength(3)
+  })
+
+  it('ignores a filter this weekend does not offer rather than emptying the table', () => {
+    render(<HouseholdRosterTable year={2027} parties={parties} sessionType="adult" />, {
+      wrapper: at('?filter=open_to_share'),
+    })
+    expect(visibleRowNames()).toHaveLength(3)
+  })
+
+  it('does not call sharing a housing need when nobody matches', () => {
+    render(<HouseholdRosterTable year={2027} parties={[mutual]} sessionType="family" />, {
+      wrapper: at('?filter=open_to_share'),
+    })
+    expect(screen.getByText('No one matches the selected filters.')).toBeInTheDocument()
+  })
+
+  it('warns that seasons before 2024 never recorded the sharing question', () => {
+    render(<HouseholdRosterTable year={2023} parties={parties} sessionType="family" />, {
+      wrapper: at('?filter=open_to_share'),
+    })
+    expect(screen.getByText(/only recorded starting the 2024 season/)).toBeInTheDocument()
+  })
+
+  it('does not warn about Child under 2 in an old season: birthdates are always there', () => {
+    render(<HouseholdRosterTable year={2019} parties={parties} sessionType="family" />, {
+      wrapper: at('?filter=under_two'),
+    })
+    expect(screen.queryByText(/missing data/)).not.toBeInTheDocument()
+  })
+})
+
+describe('HouseholdRosterTable — the Requests column on an adult weekend (kindred#2532)', () => {
+  const asked: RosterPartyRow = {
+    ...PILAR,
+    bunking_request: { state: 'request', current_text: 'Katya Popescu' },
+  }
+  const heading = () => screen.queryByRole('columnheader', { name: 'Requests' })
+
+  it('is there when any guest has a Jotform request, and stays while a filter hides them', async () => {
+    render(
+      <HouseholdRosterTable
+        year={2027}
+        parties={[asked, { ...KATYA, flags: { needs_power: true } }]}
+        sessionType="adult"
+      />,
+      { wrapper }
+    )
+    expect(heading()).toBeInTheDocument()
+    await userEvent.click(filterChip('Power'))
+    expect(visibleRowNames()).toEqual(['Katya Popescu'])
+    expect(heading()).toBeInTheDocument()
+  })
+
+  it('is not there when the server withheld every request', () => {
+    render(
+      <HouseholdRosterTable
+        year={2027}
+        parties={[{ ...PILAR, bunking_request: null }, KATYA]}
+        sessionType="adult"
+      />,
+      { wrapper }
+    )
+    expect(heading()).not.toBeInTheDocument()
+  })
+})
+
+describe('HouseholdRosterTable — "Did not request sharing" (kindred#2532)', () => {
+  const units = ['cabin-3', 'cabin-4'].map(
+    (code) => ({ unit_id: code, code, name: code }) as LodgingUnitRow
+  )
+  const inCabin = (name: string, id: number, code: string, share: RosterPartyRow['share']) =>
+    party({
+      display_name: name,
+      household_cm_id: id,
+      unit_code: code,
+      unit_codes: [code],
+      unit_name: code,
+      ...(share === undefined ? {} : { share }),
+    })
+  const declined = { preference: 'no_share', eligibility: 'declined' } as const
+  const rowOf = (name: string): HTMLElement => {
+    const cell = screen
+      .getAllByTestId('household-row-name')
+      .find((each) => each.textContent === name)
+      ?.closest('tr')
+    if (!cell) throw new Error(`no row for ${name}`)
+    return cell
+  }
+
+  it('marks the family that declined, only where the cabin is shared', () => {
+    render(
+      <HouseholdRosterTable
+        year={2027}
+        sessionType="family"
+        units={units}
+        parties={[
+          inCabin('Desmond Fukunaga', 1000001, 'cabin-3', declined),
+          inCabin('Walter Marchetti', 1000002, 'cabin-3', { preference: 'yes_share' }),
+          inCabin('Neville Galbraith', 1000003, 'cabin-4', declined),
+        ]}
+      />,
+      { wrapper }
+    )
+    expect(rowOf('Desmond Fukunaga')).toHaveTextContent('Did not request sharing')
+    expect(rowOf('Walter Marchetti')).not.toHaveTextContent('Did not request sharing')
+    expect(rowOf('Neville Galbraith')).not.toHaveTextContent('Did not request sharing')
+  })
+
+  it('still says so when a filter hides the family it shares with', () => {
+    render(
+      <HouseholdRosterTable
+        year={2027}
+        sessionType="family"
+        units={units}
+        parties={[
+          {
+            ...inCabin('Desmond Fukunaga', 1000001, 'cabin-3', declined),
+            flags: { needs_power: true },
+          },
+          inCabin('Walter Marchetti', 1000002, 'cabin-3', { preference: 'yes_share' }),
+        ]}
+      />,
+      { wrapper: at('?filter=power') }
+    )
+    expect(visibleRowNames()).toEqual(['Desmond Fukunaga'])
+    expect(rowOf('Desmond Fukunaga')).toHaveTextContent('Did not request sharing')
   })
 })

@@ -196,10 +196,10 @@ export const ANCHOR_CLASS: Record<ShareAnchorState, string> = {
 }
 
 /** The free-text source field the anchor's own append reads — gated to yes/maybe (274133). */
-const SHARED_REQUEST_SOURCE = 'Shared-request'
+export const SHARED_REQUEST_SOURCE = 'Shared-request'
 
 /** The free-text source field every cluster mark's tooltip reads (206286, the names box). */
-const NAMES_SOURCE = 'COVID-19 Bunking Requests'
+export const NAMES_SOURCE = 'COVID-19 Bunking Requests'
 
 /** The locked icon, per cluster key (spec §3). The anchor's own `Handshake` is fixed by its drawers (`shareMarkRuns.ts` for the card, `ShareRequestPanel.tsx`'s anchor row for the panel) — `ShareAnchorSpec` carries no `Icon` field because every state draws the same one. */
 const CLUSTER_ICON: Record<ShareClusterMark['key'], LucideIcon> = {
@@ -228,20 +228,24 @@ const CLUSTER_SHORTHAND: Record<ShareClusterMark['key'], string> = {
 const CLUSTER_ORDER: ReadonlyArray<ShareClusterMark['key']> = ['with', 'similar_ages', 'near']
 
 /**
- * Every distinct family answer in one CampMinder source field, joined for
- * display (rule 6).
+ * Every distinct answer in one CampMinder source field, joined for display
+ * (rule 6).
  *
  * Reads only the block whose `source_field` matches AND whose `authorship`
- * is `'family'` — a staff-authored block (`BunkingNotes`, `Internal Bunk
- * Notes`) never feeds a share mark's tooltip, the same authorship gate
- * `ShareRequestPanel` reads for its own rendering decision. `''` when no such
- * block exists, so a caller never needs to guard against `undefined`.
+ * does — `'family'` unless the caller asks for the staff's, so a staff-authored
+ * block (`BunkingNotes`, `Internal Bunk Notes`) never feeds a share mark's
+ * tooltip. `''` when no such block exists, so a caller never needs to guard
+ * against `undefined`.
  */
-export function requestBlockText(share: ShareRequest | undefined, sourceField: string): string {
+export function requestBlockText(
+  share: ShareRequest | undefined,
+  sourceField: string,
+  authorship: 'family' | 'staff' = 'family'
+): string {
   const blocks = share?.request_blocks ?? []
   const block = blocks.find(
     (candidate: RequestTextBlockRow) =>
-      candidate.source_field === sourceField && candidate.authorship === 'family'
+      candidate.source_field === sourceField && candidate.authorship === authorship
   )
   const entries = block?.entries ?? []
   return entries

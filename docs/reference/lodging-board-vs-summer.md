@@ -524,7 +524,7 @@ pipeline cannot take that filename.
 | Legend | `BunkingLegend.tsx` | `WeekendLegendButton`, the same file (`BunkingLegend.tsx`) | ✅ SHIPPED, shared component |
 | Unplaced badge | `FloatingUnassignedBadge.tsx` | `FloatingUnplacedBadge.tsx` | ✅ SHIPPED |
 | Utilisation / session stats | `BunkUtilizationBar.tsx`, `SessionStats.tsx` | `WeekendStatsBar.tsx` | ✅ SHIPPED |
-| Detail panel + alerts | `CamperDetailsPanel.tsx`, `CamperAlertSection.tsx` | `FamilyDetailsPanel.tsx`, `AccessibilityFlagList.tsx` | ✅ SHIPPED |
+| Detail panel + alerts | `CamperDetailsPanel.tsx`, `CamperAlertSection.tsx` | `FamilyDetailsPanel.tsx`, `HousingNeedDetails.tsx` | ✅ SHIPPED |
 | Tooltip | `ui/Tooltip.tsx` — `CamperTooltip.tsx` deleted 2026-09-22, it was never rendered anywhere | `ui/Tooltip.tsx`, the same file | ✅ SHIPPED, shared component |
 | Year-over-year journey | `CamperDetail.tsx` camp journey | `HouseholdJourneyCard.tsx` | ✅ SHIPPED |
 | **Findability during drag** | `BunkCard` applies `pointer-events-none opacity-40` (DIM = refusal) to every invalid bunk | `needsFit.ts` grades fit with a HATCH (`background-image`), never a dim — kindred#1912, shipped by kindred#2211, refined into a three-state model by kindred#2528 (2026-08-21) | ✅ SHIPPED, **deliberately not the same mark** — see below |
