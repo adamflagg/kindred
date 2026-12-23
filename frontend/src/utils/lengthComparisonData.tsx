@@ -7,6 +7,7 @@
  * `lengthTotalNotes` makes the total's change add up in Forecast's words (ForecastLengthTable).
  */
 import type { ReactNode } from 'react'
+import { lengthPhrase } from './noProgramIn'
 import { sessionName } from './sessionName'
 import { formatCount, formatSignedCount } from './numberFormat'
 import { compareByDateCampThenQuest } from './sessionUtils'
@@ -62,15 +63,6 @@ export function buildLengthComparisonData(
   }
 }
 
-/** A length in words, as Forecast says it: "2.5 weeks", "1 week". */
-export function lengthWords(category: string): string {
-  const m = /^(\d+(?:\.\d+)?)-week(\+?)$/.exec(category)
-  if (!m) return category
-  const n = m[1] ?? ''
-  if (m[2]) return `${n}+ weeks`
-  return n === '1' ? '1 week' : `${n} weeks`
-}
-
 /** "2.5 weeks" to "2.5 weeks'", "1 week" to "1 week's". */
 const possessive = (words: string) => (words.endsWith('s') ? `${words}'` : `${words}'s`)
 
@@ -123,11 +115,11 @@ export function lengthTotalNotes({
       listed(matched.map((r) => signed(r.change))),
       ...gains.map(
         (r) =>
-          `plus ${possessive(lengthWords(r.name))} ${formatCount(r.primaryValue)} with no match`
+          `plus ${possessive(lengthPhrase(r.name))} ${formatCount(r.primaryValue)} with no match`
       ),
       ...losses.map(
         (r) =>
-          `less ${possessive(lengthWords(r.name))} ${formatCount(r.compareValue)} that ${String(year)} doesn't run`
+          `less ${possessive(lengthPhrase(r.name))} ${formatCount(r.compareValue)} that ${String(year)} doesn't run`
       ),
     ].filter(Boolean)
     notes.push({
