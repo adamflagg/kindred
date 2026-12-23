@@ -28,6 +28,7 @@ import { Link } from 'react-router'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { displayCampMinderAge } from '../../utils/age'
 import { formatGradeName } from '../../utils/gradeUtils'
+import { AdultHistoryCards } from './AdultHistoryCards'
 import { adultRegLabel, isSharedAdultRegCard } from './adultReg'
 import { HouseholdJourneyCard } from './HouseholdJourneyCard'
 import { namedAdults, partyFamilyLabel, partyHeadcount } from './householdIdentity'
@@ -354,16 +355,15 @@ export function FamilyDetailsPanel({
 
           A card of two or more Adult Reg adults and no one else gets each
           adult's own box instead (kindred#3648): the household history reads
-          Family Camp only, so it said "none" under a returning couple. */}
+          Family Camp only, so it said "none" under a returning couple. Those
+          boxes keep its "See members" (`AdultHistoryCards`). */}
       {splitsHistory ? (
-        adults.map((adult) => (
-          <PersonJourneyCard
-            key={adult.person_cm_id}
-            personCmId={adult.person_cm_id as number}
-            year={year}
-            title={adult.display_name}
-          />
-        ))
+        <AdultHistoryCards
+          key={householdCmId}
+          adults={adults}
+          householdCmId={householdCmId > 0 ? householdCmId : null}
+          year={year}
+        />
       ) : (
         <HouseholdJourneyCard
           householdCmId={householdCmId > 0 ? householdCmId : null}

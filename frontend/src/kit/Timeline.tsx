@@ -29,6 +29,12 @@ export interface TimelineRow {
   readonly cabinRecorded: string | undefined
   readonly status: TimelineRowStatus | undefined
   readonly showNow: boolean
+  /**
+   * A control for the row, drawn beside the cabin. Its cell takes the badge
+   * column too and lets a long cabin name wrap, so give it only to a row with
+   * no badge.
+   */
+  readonly action?: ReactNode
 }
 
 export type TimelineGridVariant = 'full' | 'compact'
@@ -136,6 +142,8 @@ export function TimelineGrid({
         {rows.map((row) => {
           // A past row is dimmed as a whole; with no row wrapper, every cell carries it.
           const dim = row.isCurrentYear ? '' : 'opacity-75'
+          // Beside an action the cabin wraps: an ellipsis would lose its suffix.
+          const wrap = row.action === undefined ? 'truncate' : 'break-words'
           return (
             <Fragment key={row.key}>
               <TimelineDot
@@ -165,7 +173,13 @@ export function TimelineGrid({
               </div>
 
               {/* An empty cell when there is no label: every later cell would slide left. */}
-              <div data-col="cabin" data-testid="journey-cabin-cell" className={`min-w-0 ${dim}`}>
+              <div
+                data-col="cabin"
+                data-testid="journey-cabin-cell"
+                className={
+                  row.action === undefined ? `min-w-0 ${dim}` : `col-span-2 min-w-0 ${dim}`
+                }
+              >
                 {row.cabin !== undefined && (
                   <span
                     className={`flex min-w-0 items-center gap-1 ${sz.cabin} ${
@@ -182,28 +196,34 @@ export function TimelineGrid({
                         pinOnClick={false}
                         className="decoration-muted-foreground/60 min-w-0 text-left underline decoration-dotted underline-offset-2"
                       >
-                        <span className="block truncate">{row.cabin}</span>
+                        <span className={`block ${wrap}`}>{row.cabin}</span>
                       </Tooltip>
                     ) : (
-                      <span className="min-w-0 truncate">{row.cabin}</span>
+                      <span className={`min-w-0 ${wrap}`}>{row.cabin}</span>
                     )}
                   </span>
                 )}
               </div>
 
-              <div data-col="badge" className={dim}>
-                {row.status ? (
-                  <Chip shape={sz.statusShape} tone={row.status.tone} title={row.status.title}>
-                    {row.status.letter}
-                  </Chip>
-                ) : (
-                  row.showNow && (
-                    <Chip shape={sz.nowShape} tone="forest-600.white.nodark">
-                      Now
+              {row.action === undefined ? (
+                <div data-col="badge" className={dim}>
+                  {row.status ? (
+                    <Chip shape={sz.statusShape} tone={row.status.tone} title={row.status.title}>
+                      {row.status.letter}
                     </Chip>
-                  )
-                )}
-              </div>
+                  ) : (
+                    row.showNow && (
+                      <Chip shape={sz.nowShape} tone="forest-600.white.nodark">
+                        Now
+                      </Chip>
+                    )
+                  )}
+                </div>
+              ) : (
+                <div className={`col-span-3 col-start-3 -mt-1 flex justify-end ${dim}`}>
+                  {row.action}
+                </div>
+              )}
             </Fragment>
           )
         })}
