@@ -142,7 +142,7 @@ export function TimelineGrid({
         {rows.map((row) => {
           // A past row is dimmed as a whole; with no row wrapper, every cell carries it.
           const dim = row.isCurrentYear ? '' : 'opacity-75'
-          // Beside an action the cabin wraps: an ellipsis would lose its suffix.
+          // A row with an action wraps its cabin: an ellipsis would lose its suffix.
           const wrap = row.action === undefined ? 'truncate' : 'break-words'
           return (
             <Fragment key={row.key}>

@@ -34,7 +34,10 @@ interface CampJourneyTimelineProps {
   variant?: TimelineGridVariant
   /** The band's heading; a card naming more than one guest passes their name. */
   title?: string
-  /** A control for one row, drawn beside its cabin; `undefined` adds nothing. */
+  /**
+   * A control for one row, drawn under its cabin; `undefined` adds nothing.
+   * Only for a row with no badge (`TimelineRow.action`).
+   */
   rowAction?: (record: HistoricalRecord) => ReactNode
 }
 

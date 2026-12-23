@@ -334,6 +334,7 @@ A season older than the prior season N−1 of the configured season N is closed 
 ## Timelines
 
 - Captured, provisional (C1): `TimelineGrid`, `TimelineRail`, `TimelineDot` (`kit/Timeline.tsx`); new code uses them until C2 settles a final piece.
+- **A `TimelineGrid` row may carry a control** (`TimelineRow.action`): it draws on its own line under the cabin, on the right, and the cabin wraps instead of truncating. Give it only to a row with no status or "Now" badge.
 - **A session across seasons is a `SeasonTimeline`** (`kit/Timeline.tsx`): the same rail, one row per session with its year on the first, the open one boxed, and a dashed-ring row "Not in <year>" where a season has none. The page names the season it is now (`currentSeason`): that row is green and the others are dimmed, and without it no row looks current. The small line breaks between its parts, never inside a date. The rows' flags and badge are kit chips passed in; no blue "was ..." chip marks an older session.
 
 ## Session landers
