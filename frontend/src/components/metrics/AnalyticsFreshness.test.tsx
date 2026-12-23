@@ -24,7 +24,7 @@ vi.mock('../../hooks/useCurrentYear', () => ({
   useCurrentYear: () => ({ currentYear: 2027 }),
 }))
 
-import { forgetStaleRefetches } from '../../hooks/useLiveSync'
+import { forgetStaleRefetches } from '../../hooks/useStaleSync'
 import { AnalyticsFreshness } from './AnalyticsFreshness'
 
 beforeEach(() => {
@@ -108,8 +108,8 @@ describe('AnalyticsFreshness', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  // PR 5b ruling #111: an hourly sync more than 2 hours behind turns the chip amber (the live point is
-  // hidden then too). The wording does not change.
+  // PR 5b ruling #111: an hourly sync more than 2 hours behind turns the chip amber. The wording
+  // does not change.
   it('turns amber when the last sync is more than 2 hours old', () => {
     mockFreshness.mockReturnValue({
       kind: 'synced',

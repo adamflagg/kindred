@@ -1,9 +1,9 @@
 /**
  * Day1Page - First-24-hour registration analysis per tier opening.
  *
- * Each phase counts the sign-ups from its opening date until 9am the next morning
- * (owner, 2026-12-22), by when the family signed up. A numbered note under the
- * table says so.
+ * Each phase counts the campers who applied from its opening date until 9am the next
+ * morning (owner, 2026-12-22), by when the family signed up: everyone who applied, each
+ * once, whatever happened to the application since. A numbered note under the table says so.
  *
  * Honors the shared metrics session picker (like every other registration
  * page): the picker's session_types, single session and duration flow into the
@@ -18,11 +18,6 @@
  *   sign-ups"), and one in scope with none shows 0
  * - Delta indicators vs prior year
  * - Approximate count indicators when data is reconstructed
- *
- * On a phase's opening date and the day after, this year's sign-ups are still coming
- * in or waiting for the office's approval, against prior years' full 24 hours (ruling
- * 4). The server flags that tier (`pending`); its hero delta reads "updates tomorrow"
- * and so does this year's column header for it in the table. The counts so far stay.
  */
 
 import { formatShortDate } from '../../../kit/dates'
@@ -37,13 +32,12 @@ import { useDay1 } from '../../../hooks/useDay1'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../../kit/DefinitionNotes'
-import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../../utils/priorityDay'
 import type { Day1Response, Day1TierData, Day1YearData } from '../../../types/day1'
 
 const LOOK = TABLE_LOOK.yearGrid
 
 const DAY1_NOTE =
-  'Counts sign-ups from the opening day until 9am the next morning, by when the family signed up. A sign-up shows here once the office approves it.'
+  'Counts each camper who applied from the opening day until 9am the next morning, by when the family signed up. Waitlisted and not yet approved campers are included; an unfinished registration is not. A camper in two programs counts in both rows and once in Total.'
 const DAY1_NOTES: readonly DefinitionNote[] = [{ n: 1, text: DAY1_NOTE }]
 
 /**
@@ -149,20 +143,17 @@ function tierHeroProps(
   if (quest !== null) breakdown.push({ label: 'Quest', value: fmtCount(quest) })
   if (teen !== null) breakdown.push({ label: 'Teens', value: fmtCount(teen) })
 
-  // Delta vs prior year; while sign-ups are still coming in it would read behind (ruling 4)
+  // Delta vs prior year
   let change: ComponentProps<typeof TierHeroCard>['change']
   if (delta.text && priorYear) {
-    change = tier.pending
-      ? { kind: 'pending', text: PRIORITY_DAY_PENDING }
-      : {
-          kind: 'delta',
-          ink: delta.color,
-          text: (
-            <>
-              {delta.text} vs {priorYear.year}
-            </>
-          ),
-        }
+    change = {
+      ink: delta.color,
+      text: (
+        <>
+          {delta.text} vs {priorYear.year}
+        </>
+      ),
+    }
   }
 
   return {
@@ -303,11 +294,6 @@ function ComparisonTable({ data, currentYear }: ComparisonTableProps) {
                     } ${yi === 0 ? 'border-l' : ''}`}
                   >
                     {year}
-                    {year === currentYear && tierByYear[tl.tier]?.[year]?.pending && (
-                      <span className={`block ${PRIORITY_DAY_PENDING_CLASS}`}>
-                        {PRIORITY_DAY_PENDING}
-                      </span>
-                    )}
                   </th>
                 ))
               )}
@@ -358,7 +344,7 @@ export default function Day1Page() {
       <div>
         <h2 className="text-lg font-semibold">Day 1 Registration</h2>
         <p className="text-muted-foreground text-sm">
-          Sign-ups in the first 24 hours of each registration phase
+          Campers who applied in the first 24 hours of each registration phase
           <DefRef n={1} title={DAY1_NOTE} />
         </p>
       </div>

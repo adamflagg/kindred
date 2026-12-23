@@ -629,7 +629,7 @@ export const entries: KitEntry[] = [
           { label: 'At Camp', value: '90' },
           { label: 'Quest', value: '38' },
         ]}
-        change={{ kind: 'delta', text: '\u25B2 +8 vs 2025', ink: 'text-forest-300' }}
+        change={{ text: '\u25B2 +8 vs 2025', ink: 'text-forest-300' }}
         footnote={'2025: 120'}
       />
     ),

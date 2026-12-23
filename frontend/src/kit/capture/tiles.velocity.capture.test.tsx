@@ -21,20 +21,12 @@ const mockWeeklyPoint = {
   week_number: 1,
   enrolled: 100,
   delta: 10,
-  data_source: 'snapshot' as const,
   gross_enrolled: 110,
   weekly_new: 15,
+  weekly_enrolled: 15,
   weekly_cancelled: 5,
   is_partial: false,
   days_in_week: 7,
-  enrolled_boys: null,
-  enrolled_girls: null,
-  gross_enrolled_boys: null,
-  gross_enrolled_girls: null,
-  weekly_new_boys: null,
-  weekly_new_girls: null,
-  weekly_cancelled_boys: null,
-  weekly_cancelled_girls: null,
 }
 
 const mockVelocityData: VelocityResponse = {
@@ -97,16 +89,12 @@ vi.mock('../../hooks/useMetricsSession', () => ({
 const mockControls = {
   splitByGender: false,
   selectedPriorYears: [] as number[],
-  paceFold: false,
-  setPaceFold: vi.fn(),
 }
 
 vi.mock('../../hooks/useVelocityControls', () => ({
   useVelocityControls: () => ({
     splitByGender: mockControls.splitByGender,
     selectedPriorYears: mockControls.selectedPriorYears,
-    paceFold: mockControls.paceFold,
-    setPaceFold: mockControls.setPaceFold,
     toggleGender: vi.fn(),
     togglePriorYear: vi.fn(),
     availablePriorYears: [],
@@ -114,15 +102,6 @@ vi.mock('../../hooks/useVelocityControls', () => ({
 }))
 
 const mockState = { data: mockVelocityData }
-
-// PR 5b: the sync the live point is dated by. No sync known by default: no live point.
-const mockLiveSync = {
-  sync: { at: null as string | null, failed: false, nightly: false },
-  now: Date.parse('2026-12-14T22:40:00Z'),
-}
-vi.mock('../../hooks/useLiveSync', () => ({
-  useLiveSync: () => mockLiveSync,
-}))
 
 vi.mock('../../hooks/useVelocity', () => ({
   useVelocity: () => ({
@@ -238,6 +217,7 @@ const compared: VelocityResponse = {
         wk({ week_number: 2, enrolled: 130, gross_enrolled: 150 }),
       ],
       at_current_point: 95,
+      applications_at_current_point: 100,
     },
   ],
 }
@@ -247,7 +227,6 @@ afterEach(() => {
   mockChart.comparisonYear = null
   mockChart.sortedBySession = []
   mockState.data = mockVelocityData
-  mockLiveSync.sync = { at: null, failed: false, nightly: false }
 })
 
 function useComparison(over: Partial<VelocityResponse> = {}) {
@@ -263,15 +242,6 @@ describe('velocity capture', () => {
     const grid = screen.getByText('Cancelled to Date').parentElement?.parentElement
     if (!grid) throw new Error('summary grid not found')
     expectFixture('tile', 'velocity-summary', normalisedOuterHtml(grid))
-  })
-
-  it('velocity-summary-live', () => {
-    useComparison({ live: { enrolled: 160, stored_at: '2026-12-14 11:40:00.000Z' } })
-    mockLiveSync.sync = { at: '2026-12-14T22:05:00Z', failed: false, nightly: false }
-    render(<VelocityPage />)
-    const grid = screen.getByText('Cancelled to Date').parentElement?.parentElement
-    if (!grid) throw new Error('summary grid not found')
-    expectFixture('tile', 'velocity-summary-live', normalisedOuterHtml(grid))
   })
 
   it('velocity-chart', () => {
@@ -299,7 +269,7 @@ describe('velocity capture', () => {
           session_name: 'Session 1',
           gender: null,
           daily: [],
-          weekly: [wk({ enrolled: 30 })],
+          weekly: [wk({ enrolled: 30, gross_enrolled: 32 })],
         },
         {
           year: 2026,
@@ -307,7 +277,7 @@ describe('velocity capture', () => {
           session_name: 'Session 2',
           gender: null,
           daily: [],
-          weekly: [wk({ enrolled: 12 })],
+          weekly: [wk({ enrolled: 12, gross_enrolled: 13 })],
         },
       ]
       render(<VelocityPage />)
@@ -320,7 +290,7 @@ describe('velocity capture', () => {
       expectFixture(
         'card',
         'velocity-page-1290',
-        normalisedOuterHtml(card('Week-over-Week Enrollment Changes'))
+        normalisedOuterHtml(card('Week-over-Week Changes'))
       )
     })
   })

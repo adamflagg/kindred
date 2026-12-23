@@ -571,10 +571,7 @@ export function TierHeroCard({
   readonly upcoming?: { readonly title: string; readonly note: string } | undefined
   readonly figure: ReactNode
   readonly breakdown: ReadonlyArray<{ readonly label: string; readonly value: ReactNode }>
-  readonly change?:
-    | { readonly kind: 'pending'; readonly text: ReactNode }
-    | { readonly kind: 'delta'; readonly text: ReactNode; readonly ink: string }
-    | undefined
+  readonly change?: { readonly text: ReactNode; readonly ink: string } | undefined
   readonly footnote?: string | undefined
 }) {
   const { gradient, accent } = TIER_HERO_TONE[tone]
@@ -612,12 +609,7 @@ export function TierHeroCard({
             ))}
           </div>
 
-          {change &&
-            (change.kind === 'pending' ? (
-              <p className={`text-xs font-normal whitespace-nowrap ${accent}`}>{change.text}</p>
-            ) : (
-              <p className={`text-sm font-medium ${change.ink}`}>{change.text}</p>
-            ))}
+          {change && <p className={`text-sm font-medium ${change.ink}`}>{change.text}</p>}
 
           {footnote !== undefined && <p className={`mt-1 text-xs ${accent}`}>{footnote}</p>}
         </>

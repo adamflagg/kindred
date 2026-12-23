@@ -8,7 +8,6 @@ import { describeCancellationsCompareBasis } from './cancellationsCompareBasis'
 const samePoint = {
   prior_basis: 'same_point' as const,
   day_offset: 110,
-  prior_day_offset: 110,
   as_of_date: '2025-03-02',
   was_enrolled: null,
 }
@@ -40,28 +39,23 @@ describe('describeCancellationsCompareBasis', () => {
     expect(basis?.notes).toHaveLength(1)
   })
 
-  it('waits a day on the priority date itself, and adds the two-day note on an opening day', () => {
+  // Owner, 2026-12-22: a cancellation is dated the day it happened, so an opening day compares with last
+  // year's opening day alone: nothing to wait for and no next-day note.
+  it('compares day with day on an opening date', () => {
     const basis = describeCancellationsCompareBasis(
       2025,
-      {
-        ...samePoint,
-        day_offset: 0,
-        prior_day_offset: 1,
-        as_of_date: '2024-11-13',
-        was_enrolled: 0,
-      },
+      { ...samePoint, day_offset: 0, as_of_date: '2024-11-12', was_enrolled: 0 },
       1
     )
-    expect(basis?.pending).toBe(true)
-    expect(basis?.notes.map((n) => n.n)).toEqual([1, 2])
-    expect(basis?.notes[1]?.text).toMatch(/opening day and the next day/)
+    expect(basis?.text).toContain('Nov 12, 2024')
+    expect(basis?.notes.map((n) => n.n)).toEqual([1])
+    expect(basis?.pending).toBe(false)
   })
 
   it('reads "vs final" once the season is over, every figure compared', () => {
     const basis = describeCancellationsCompareBasis(2025, {
       prior_basis: 'final',
       day_offset: null,
-      prior_day_offset: null,
       as_of_date: null,
       was_enrolled: 3,
     })

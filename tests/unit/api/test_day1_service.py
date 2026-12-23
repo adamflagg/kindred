@@ -1,6 +1,5 @@
 """Tests for Day 1 registration counting service."""
 
-from datetime import date
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -378,6 +377,11 @@ def _att(cm_id: int, stype: str = "main") -> MagicMock:
     return _make_attendee(session_cm_id=cm_id, session_type=stype, effective_date=_DAY1)
 
 
+def _atts(count: int, cm_id: int, stype: str = "main") -> list[MagicMock]:
+    """``count`` different campers: a camper counts once however many applications they have."""
+    return [_att(cm_id, stype) for _ in range(count)]
+
+
 def _total(result: Any, which: str = "current") -> int:
     tiers = result.tiers if which == "current" else result.prior_years[0 if which == "prior1" else 1].tiers
     count: int = next(t for t in tiers if t.tier == "priority").total.count
@@ -391,8 +395,8 @@ async def test_single_session_pick_counts_only_that_session_and_its_ag():
         1101: _make_session(1101, "ag", name="AG 2", parent_id=1001),
         1002: _make_session(1002, "main", name="Session 3"),
     }
-    atts = [_att(1001)] * 2 + [_att(1101, "ag")] + [_att(1002)] * 3
-    repo = _repo_by_year({2026: sessions, 2025: sessions}, {2026: atts, 2025: [_att(1001)] + [_att(1002)] * 4})
+    atts = _atts(2, 1001) + [_att(1101, "ag")] + _atts(3, 1002)
+    repo = _repo_by_year({2026: sessions, 2025: sessions}, {2026: atts, 2025: [_att(1001)] + _atts(4, 1002)})
     result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=1001)
 
     assert _total(result) == 3  # 2 in Session 2 + 1 in its AG cabin
@@ -408,9 +412,9 @@ async def test_renamed_session_matches_prior_years_through_its_lineage_row():
     repo = _repo_by_year(
         {2026: cur, 2025: prior, 2024: prior},
         {
-            2026: [_att(1000802, "embedded")] * 2 + [_att(1002)],
-            2025: [_att(1000103, "embedded")] * 3 + [_att(1002)] * 5,
-            2024: [_att(1000103, "embedded")] * 4,
+            2026: _atts(2, 1000802, "embedded") + [_att(1002)],
+            2025: _atts(3, 1000103, "embedded") + _atts(5, 1002),
+            2024: _atts(4, 1000103, "embedded"),
         },
         (LineageRow(2024, 1000103, "SUM:taste"), LineageRow(2026, 1000802, "SUM:taste")),
     )
@@ -426,7 +430,7 @@ async def test_a_new_id_with_last_years_name_and_no_lineage_row_is_a_new_session
     """The exact-name fallback is gone (session lineages PR2): an unreviewed new id reads as new, 0 last year."""
     cur = {9100031: _make_session(9100031, "main", name="Session B")}
     prior = {9100030: _make_session(9100030, "main", name="Session B")}
-    repo = _repo_by_year({2026: cur, 2025: prior}, {2026: [_att(9100031)], 2025: [_att(9100030)] * 4})
+    repo = _repo_by_year({2026: cur, 2025: prior}, {2026: [_att(9100031)], 2025: _atts(4, 9100030)})
     result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=9100031)
 
     assert _total(result) == 1
@@ -437,7 +441,7 @@ async def test_a_new_id_with_last_years_name_and_no_lineage_row_is_a_new_session
 async def test_pick_with_no_match_in_prior_year_counts_zero_not_whole_summer():
     cur = {1000802: _make_session(1000802, "embedded", name="Taste of Camp 1"), 1002: _make_session(1002, "main")}
     prior = {1002: _make_session(1002, "main")}
-    repo = _repo_by_year({2026: cur, 2025: prior}, {2026: [_att(1000802, "embedded")], 2025: [_att(1002)] * 5})
+    repo = _repo_by_year({2026: cur, 2025: prior}, {2026: [_att(1000802, "embedded")], 2025: _atts(5, 1002)})
     result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, session_cm_id=1000802)
 
     assert _total(result) == 1
@@ -451,7 +455,7 @@ async def test_offseason_teen_sessions_excluded_by_summer_window():
         1301: _make_session(1301, "scit", name="CIT Summer", start_date="2026-06-25", end_date="2026-07-20"),
         1302: _make_session(1302, "scit", name="Family Camp 5 CIT", start_date="2026-09-04", end_date="2026-09-07"),
     }
-    atts = [_att(1301, "scit")] * 2 + [_att(1302, "scit")] * 7
+    atts = _atts(2, 1301, "scit") + _atts(7, 1302, "scit")
     repo = _repo_by_year({2026: sessions}, {2026: atts})
     result = await Day1Service(repo).get_day1(2026, session_types=["scit", "tli"])
 
@@ -466,7 +470,7 @@ async def test_duration_pick_scopes_day1():
         1001: _make_session(1001, "main", start_date="2026-06-21", end_date="2026-06-27"),  # 1-week
         1002: _make_session(1002, "main", start_date="2026-06-28", end_date="2026-07-18"),  # 3-week
     }
-    atts = [_att(1001)] * 2 + [_att(1002)] * 5
+    atts = _atts(2, 1001) + _atts(5, 1002)
     repo = _repo_by_year({2026: sessions}, {2026: atts})
     result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, duration="1-week")
 
@@ -481,7 +485,7 @@ async def test_duration_only_request_counts_the_teens_its_scope_includes():
         1001: _make_session(1001, "main", start_date="2026-06-21", end_date="2026-06-27"),  # 1-week
         1301: _make_session(1301, "scit", name="CIT Week", start_date="2026-06-21", end_date="2026-06-27"),
     }
-    atts = [_att(1001)] * 2 + [_att(1301, "scit")] * 3
+    atts = _atts(2, 1001) + _atts(3, 1301, "scit")
     repo = _repo_by_year({2026: sessions}, {2026: atts})
     result = await Day1Service(repo).get_day1(2026, duration="1-week")
 
@@ -501,8 +505,8 @@ async def test_day1_summer_numbers_unchanged_by_family_adult_and_bmitzvah_sessio
         1403: _make_session(1403, "bmitzvah"),
         1404: _make_session(1404, "hebrew"),
     }
-    summer_atts = [_att(1001)] * 2 + [_att(1002, "quest")]
-    other_atts = [_att(1401, "family")] * 4 + [_att(1402, "adult")] * 3 + [_att(1403, "bmitzvah"), _att(1404, "hebrew")]
+    summer_atts = _atts(2, 1001) + [_att(1002, "quest")]
+    other_atts = _atts(4, 1401, "family") + _atts(3, 1402, "adult") + [_att(1403, "bmitzvah"), _att(1404, "hebrew")]
 
     async def run(with_extra: bool, **kw: Any) -> Any:
         sessions = {**base, **(extra if with_extra else {})}
@@ -599,35 +603,8 @@ async def test_a_program_only_a_prior_year_ran_at_that_length_is_listed_in_every
         1001: _make_session(1001, "main", start_date="2025-06-22", end_date="2025-06-28"),
         1002: _make_session(1002, "quest", start_date="2025-06-22", end_date="2025-06-28"),
     }
-    repo = _repo_by_year({2026: this_year, 2025: last_year}, {2026: [_att(1001)], 2025: [_att(1002, "quest")] * 3})
+    repo = _repo_by_year({2026: this_year, 2025: last_year}, {2026: [_att(1001)], 2025: _atts(3, 1002, "quest")})
     result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, duration="1-week")
 
     assert _categories(result) == {"at_camp": 1, "quest": 0}
     assert _categories(result, "prior1") == {"at_camp": 0, "quest": 3}
-
-
-def _three_phase_repo() -> AsyncMock:
-    repo = _repo()
-    repo.fetch_registration_dates.return_value = {
-        "priority_reg_date": "2025-11-12",
-        "early_reg_date": "2025-11-19",
-        "open_reg_date": "2025-12-03",
-    }
-    repo.fetch_sessions.return_value = {1001: _make_session(1001, "main")}
-    repo.fetch_attendees_with_dates.return_value = [
-        _make_attendee(session_cm_id=1001, effective_date="2025-11-19"),
-    ]
-    return repo
-
-
-@pytest.mark.asyncio
-async def test_only_this_years_phase_opening_now_is_pending():
-    """Ruling 4 (owner, 2026-10-14): while a phase's Day 1 is still coming in, the page reads "updates
-    tomorrow". The server flags that tier; prior years are complete and never flagged, even on the same date.
-    Which days: test_day1_first_24_hours.py.
-    """
-    result = await Day1Service(_three_phase_repo()).get_day1(2026, today=date(2025, 11, 19))
-
-    assert {t.tier: t.pending for t in result.tiers} == {"priority": False, "early": True, "open": False}
-    for prior in result.prior_years:
-        assert not any(t.pending for t in prior.tiers), prior.year

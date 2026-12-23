@@ -3,9 +3,6 @@
 - ``prior_basis``: the viewed season decides the comparison (ruling #98). While the season is live
   (``read_live_same_point``, the one rule PR 11 uses) prior seasons are read at the same registration day;
   once it is over they are read at their final. No other date flips it.
-- ``folds_into_session_cm_id`` on a prior session summary: ruling #97's fold. A prior embedded session
-  with no match this year folds into the prior main session whose dates contain it
-  (``fold_embedded_sessions``, Today's rule), named here by the current session that main matches.
 """
 
 from datetime import date
@@ -15,7 +12,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from api.services.velocity_service import VelocityService
-from tests.unit.api.test_velocity_service import _sess, _wire_years, create_mock_snapshot
+from tests.unit.api.test_velocity_service import Standing, _sess, _wire_years
 
 
 @pytest.fixture
@@ -26,6 +23,7 @@ def mock_repository() -> AsyncMock:
         return {"priority_reg_date": f"{year - 1}-11-01"}
 
     repo.fetch_registration_dates = AsyncMock(side_effect=_reg_dates)
+    repo.fetch_first_charges = AsyncMock(return_value={})
     return repo
 
 
@@ -55,24 +53,11 @@ def _wire_fold_years(repo: Any) -> None:
                 1031: _sess(1031, "Session 3a", 2025, "embedded", start_date="2025-08-02", end_date="2025-08-08"),
             },
         },
-        snapshots={
-            2026: [create_mock_snapshot("2025-11-02", sid, 2026, enrolled=10) for sid in (1001, 1002, 1011)],
-            2025: [
-                create_mock_snapshot("2024-11-02", sid, 2025, enrolled=8)
-                for sid in (1001, 1002, 1003, 1011, 1021, 1031)
-            ],
+        standings={
+            2026: [Standing("2025-11-02", sid, 2026, enrolled=10) for sid in (1001, 1002, 1011)],
+            2025: [Standing("2024-11-02", sid, 2025, enrolled=8) for sid in (1001, 1002, 1003, 1011, 1021, 1031)],
         },
     )
-
-
-class TestPaceFold:
-    @pytest.mark.asyncio
-    async def test_retired_embedded_names_the_current_session_it_folds_into(self, service, mock_repository):
-        _wire_fold_years(mock_repository)
-        result = await service.get_velocity(year=2026, compare_years=[2025], today=date(2026, 1, 20))
-
-        folds = {s.session_cm_id: s.folds_into_session_cm_id for s in result.prior_year_session_summaries}
-        assert folds == {1001: None, 1002: None, 1003: None, 1011: None, 1021: 1002, 1031: None}
 
 
 class TestPacePriorBasis:
@@ -94,7 +79,7 @@ class TestPacePriorBasis:
 
 
 class TestTodayLineEndsWithTheSeason:
-    """Owner call 2026-10-26 (item 8): the TODAY line and live point end where the comparison does.
+    """Owner call 2026-10-26 (item 8): the TODAY line ends where the comparison does.
 
     The season is over the day its last summer session starts (``season_end``, PM-8), not
     SEASON_WEEKS weeks after the anchor: one end date for the whole chart.
@@ -110,13 +95,11 @@ class TestTodayLineEndsWithTheSeason:
             (date(2026, 8, 1), False),  # still inside anchor + SEASON_WEEKS, but past season_end
         ],
     )
-    async def test_today_day_offset_and_live_point_stop_at_season_end(self, service, mock_repository, today, drawn):
+    async def test_today_day_offset_stops_at_season_end(self, service, mock_repository, today, drawn):
         _wire_fold_years(mock_repository)
         result = await service.get_velocity(year=2026, compare_years=[2025], today=today)
         assert (result.today_day_offset is not None) is drawn
         assert (result.prior_basis == "same_point") is drawn
-        if not drawn:
-            assert result.live is None
 
 
 class TestPacePriorBasisUnavailable:

@@ -32,7 +32,7 @@ vi.mock('../../hooks/useDay1', () => ({
 
 const { default: Day1Page } = await import('../../pages/metrics/registration/Day1Page')
 
-function tier(count: number, flag: boolean) {
+function tier(count: number) {
   return {
     tier: 'priority' as const,
     tier_label: 'Priority Registration',
@@ -46,7 +46,6 @@ function tier(count: number, flag: boolean) {
     ],
     total: { count: count + 7 },
     approximate: false,
-    pending: flag,
   }
 }
 
@@ -62,10 +61,10 @@ describe('Day1Page', () => {
   it('day1-page', () => {
     const data: Day1Response = {
       year: 2026,
-      tiers: [tier(12, true)],
+      tiers: [tier(12)],
       prior_years: [
-        { year: 2025, tiers: [tier(40, false)] },
-        { year: 2024, tiers: [tier(31, false)] },
+        { year: 2025, tiers: [tier(40)] },
+        { year: 2024, tiers: [tier(31)] },
       ],
     }
     mockUseDay1.mockReturnValue({ data, isLoading: false, error: null })

@@ -2756,12 +2756,6 @@ export type CancellationMetricsResponse = {
    */
   day_offset?: number | null
   /**
-   * Prior Day Offset
-   *
-   * Same-point reads: the registration day this year was read at (decision 45: one more on a phase date)
-   */
-  prior_day_offset?: number | null
-  /**
    * As Of Date
    *
    * Same-point reads: the last day (YYYY-MM-DD) this year was read through
@@ -3882,79 +3876,39 @@ export type DailyDataPoint = {
   /**
    * Gross Enrolled
    *
-   * Cumulative gross enrollments through this day
+   * Campers who had applied by this day, each once
    */
   gross_enrolled: number
   /**
    * Enrolled
    *
-   * Cumulative net enrolled (gross - cancelled) through this day
+   * Camper-sessions enrolled on this day: no waitlisted or not yet approved campers. Cancellation metric: the cumulative cancelled count
    */
   enrolled: number
   /**
    * Cancelled
    *
-   * Cumulative cancellations through this day
+   * Camper-sessions enrolled earlier that had left by this day
    */
   cancelled: number
   /**
    * Daily New
    *
-   * New enrollments on this day
+   * Campers who first applied on this day
    */
   daily_new?: number
   /**
+   * Daily Enrolled
+   *
+   * Camper-sessions enrolled on this day
+   */
+  daily_enrolled?: number
+  /**
    * Daily Cancelled
    *
-   * Cancellations on this day
+   * Camper-sessions that left on this day
    */
   daily_cancelled?: number
-  /**
-   * Daily New Boys
-   *
-   * New boy enrollments on this day
-   */
-  daily_new_boys?: number | null
-  /**
-   * Daily New Girls
-   *
-   * New girl enrollments on this day
-   */
-  daily_new_girls?: number | null
-  /**
-   * Daily Cancelled Boys
-   *
-   * Boy cancellations on this day
-   */
-  daily_cancelled_boys?: number | null
-  /**
-   * Daily Cancelled Girls
-   *
-   * Girl cancellations on this day
-   */
-  daily_cancelled_girls?: number | null
-  /**
-   * Gross Enrolled Boys
-   */
-  gross_enrolled_boys?: number | null
-  /**
-   * Gross Enrolled Girls
-   */
-  gross_enrolled_girls?: number | null
-  /**
-   * Enrolled Boys
-   */
-  enrolled_boys?: number | null
-  /**
-   * Enrolled Girls
-   */
-  enrolled_girls?: number | null
-  /**
-   * Data Source
-   *
-   * 'snapshot', 'reconstructed', or 'mixed'
-   */
-  data_source: string
 }
 
 /**
@@ -4052,7 +4006,7 @@ export type Day1Category = {
   /**
    * Count
    *
-   * Enrollments signed up for in the first 24 hours, for this category
+   * Campers who applied in the first 24 hours, each once in this category
    */
   count: number
 }
@@ -4064,7 +4018,7 @@ export type Day1CategoryCounts = {
   /**
    * Count
    *
-   * Enrollments signed up for in the first 24 hours (to 9am the day after the phase date)
+   * Campers who applied in the first 24 hours (to 9am the day after the phase date), each once. A camper in two categories is one here, so it can be less than the categories added up
    */
   count: number
 }
@@ -4136,12 +4090,6 @@ export type Day1TierData = {
    * True when some of the count is campers with no registration form time on file
    */
   approximate?: boolean
-  /**
-   * Pending
-   *
-   * True on this tier's opening date and the day after (camp today, current year only): the 24 hours are still running, or the office is still approving them, and a sign-up counts once it is approved. The page reads 'updates tomorrow' in place of the comparison
-   */
-  pending?: boolean
 }
 
 /**
@@ -11189,29 +11137,6 @@ export type LinkCandidatesOut = {
 }
 
 /**
- * LiveEnrollment
- *
- * PR 5b (#3207): the enrolled count since the line's last stored point, in the line's own scope.
- *
- * The line ends at the nightly (3 a.m.) snapshot; the hourly sync keeps the attendees table current
- * after it. This is that table's count, so the page can draw one more point after the stored one.
- */
-export type LiveEnrollment = {
-  /**
-   * Enrolled
-   *
-   * Net enrolled camper-sessions now: the stored point with each session counted that night re-counted from the attendees table (status_id 2). Equal to the stored point when nothing changed
-   */
-  enrolled: number
-  /**
-   * Stored At
-   *
-   * When the stored point it continues from was counted: the latest snapshot_datetime on its day
-   */
-  stored_at: string
-}
-
-/**
  * LoadIn
  */
 export type LoadIn = {
@@ -14564,6 +14489,43 @@ export type PreviewShareOut = {
 }
 
 /**
+ * PriorSessionPart
+ *
+ * One session's share of a prior summary that has sessions added in. The figures are the summary's own four.
+ *
+ * On a row that counts a camper once (a split or a merge), a last part named "in more than one" takes the repeats off:
+ * its figures are below zero.
+ */
+export type PriorSessionPart = {
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Folded
+   *
+   * An embedded session added to this one, as Today does; False for the match itself
+   */
+  folded: boolean
+  /**
+   * Enrolled At Current Week
+   */
+  enrolled_at_current_week?: number | null
+  /**
+   * Final Enrolled
+   */
+  final_enrolled: number
+  /**
+   * Applications At Current Week
+   */
+  applications_at_current_week?: number | null
+  /**
+   * Final Applications
+   */
+  final_applications?: number | null
+}
+
+/**
  * PriorYearCancelledSummary
  */
 export type PriorYearCancelledSummary = {
@@ -14593,6 +14555,8 @@ export type PriorYearCancelledSummary = {
 
 /**
  * PriorYearSessionSummary
+ *
+ * What one session compares with in a prior year. Every figure includes the sessions added in (``parts``).
  */
 export type PriorYearSessionSummary = {
   /**
@@ -14610,7 +14574,7 @@ export type PriorYearSessionSummary = {
   /**
    * Current Session Cm Id
    *
-   * The current-year session this prior session is 'the same session' as (through the session lineage table); None when no current session matches
+   * The current-year session this prior session is 'the same session' as (through the session lineage table); None when no current session matches, and always None with a session length picked, which compares as one total
    */
   current_session_cm_id?: number | null
   /**
@@ -14622,21 +14586,45 @@ export type PriorYearSessionSummary = {
   /**
    * Final Enrolled
    *
-   * Last enrollment value for this session in prior year
+   * The session's value at the end of the prior year
    */
   final_enrolled: number
   /**
-   * Folds Into Session Cm Id
+   * Applications At Current Week
    *
-   * #3207 PR 12, ruling #97: a prior embedded session with no current match that sits inside a prior main session's dates (Today's fold_embedded_sessions) names the current session that main matches; None otherwise. The pace card folds it there only when asked
+   * Campers who had applied to it by that same day; None on the cancellation metric
    */
-  folds_into_session_cm_id?: number | null
+  applications_at_current_week?: number | null
+  /**
+   * Final Applications
+   *
+   * Campers who applied to it by the end of the prior year; None on the cancellation metric
+   */
+  final_applications?: number | null
+  /**
+   * Parts
+   *
+   * Set when embedded sessions of that year were added in: they ran inside this session's dates and nothing in the viewed year continues them (Today's rule, `season_pairing.py`). The session itself comes first; an added session has no summary of its own
+   */
+  parts?: Array<PriorSessionPart>
 }
 
 /**
  * PriorYearVelocity
  */
 export type PriorYearVelocity = {
+  /**
+   * Length Not Run
+   *
+   * A session length was asked for (duration) and this season ran no camp session of it, so it has no figure: a page says so and shows no gain or loss against it
+   */
+  length_not_run?: boolean
+  /**
+   * Length Teens Only
+   *
+   * Set with `length_not_run`: only a teen program ran that length, which no length counts
+   */
+  length_teens_only?: boolean
   /**
    * Year
    */
@@ -14652,9 +14640,15 @@ export type PriorYearVelocity = {
   /**
    * At Current Point
    *
-   * This year's value on the same registration day as the current year's latest point (greatest day_offset <= current_day_offset). Enrollment metric: net enrolled; cancellation metric: cumulative cancelled. Falls back to the week lookup when daily data is missing.
+   * This year's value on the same registration day as the current year's latest point (greatest day_offset <= current_day_offset). Enrollment metric: enrolled; cancellation metric: cumulative cancelled. None when this year has no records
    */
   at_current_point?: number | null
+  /**
+   * Applications At Current Point
+   *
+   * Campers who had applied by that same day; None on the cancellation metric
+   */
+  applications_at_current_point?: number | null
 }
 
 /**
@@ -19412,6 +19406,14 @@ export type SessionGenderBreakdown = {
   by_identity?: {
     [key: string]: number
   }
+  /**
+   * Applications
+   *
+   * Campers who applied to this session, by 'M'/'F' or identity group (those with any); empty on the cancellation metric
+   */
+  applications?: {
+    [key: string]: number
+  }
 }
 
 /**
@@ -21595,24 +21597,6 @@ export type TodayNextUpOut = {
 }
 
 /**
- * TodayPacePoint
- *
- * Last year's Pace curve: enrolled camper-sessions at the end of one registration day.
- */
-export type TodayPacePoint = {
-  /**
-   * Day Offset
-   *
-   * Days from last year's priority date (negative: before it)
-   */
-  day_offset: number
-  /**
-   * Enrolled
-   */
-  enrolled: number
-}
-
-/**
  * TodayPriorPart
  *
  * One prior-year session in a folded figure's breakdown (#15 embedded add, #50 tooltip).
@@ -21834,12 +21818,6 @@ export type TodaySessionRow = {
    */
   split_with?: Array<string> | null
   /**
-   * Part Hidden
-   *
-   * On the row that carries a split's comparison: a filter hides another part. `pace_prior` leaves this split out, since Pace draws only the sessions in view this year
-   */
-  part_hidden?: boolean
-  /**
    * Parts
    */
   parts: Array<TodaySessionPart>
@@ -21912,13 +21890,7 @@ export type TodaySessionsResponse = {
    */
   picked_parts?: Array<string> | null
   /**
-   * Pace Prior
-   *
-   * Last year's Pace curve over the sessions the fill total compares (matched plus folded, or every session of the picked length); None when last year has no registration date
-   */
-  pace_prior?: Array<TodayPacePoint> | null
-  /**
-   * With a session length picked: the comparison of the table's total and Pace, by length. No row carries a last-year figure then. None with no length picked, or no same registration day to read
+   * With a session length picked: the comparison of the table's total, by length. No row carries a last-year figure then. None with no length picked, or no same registration day to read
    */
   length?: TodayLengthComparison | null
 }
@@ -22644,6 +22616,18 @@ export type VelocityCurve = {
  */
 export type VelocityResponse = {
   /**
+   * Length Not Run
+   *
+   * A session length was asked for (duration) and this season ran no camp session of it, so it has no figure: a page says so and shows no gain or loss against it
+   */
+  length_not_run?: boolean
+  /**
+   * Length Teens Only
+   *
+   * Set with `length_not_run`: only a teen program ran that length, which no length counts
+   */
+  length_teens_only?: boolean
+  /**
    * Year
    */
   year: number
@@ -22753,33 +22737,17 @@ export type VelocityResponse = {
    */
   current_day_offset?: number | null
   /**
-   * Prior Day Offset
-   *
-   * The day the prior years were read at: one more than current_day_offset on a priority, early or open date, where the prior is read through the next day (decision 45; enrollment metric only, the cancellation metric reads the same day); None when current_day_offset is
-   */
-  prior_day_offset?: number | null
-  /**
    * Today Day Offset
    *
    * (today - season_start) in days while the season is live, else None; drives the TODAY line
    */
   today_day_offset?: number | null
   /**
-   * Snapshots Start
-   *
-   * ISO date of the first nightly enrollment snapshot of any year (enrollment metric). Every point before it is rebuilt from registration dates, so every season before it is rebuilt (K13)
-   */
-  snapshots_start?: string | null
-  /**
    * Session Swap Count
    *
    * Cancellations that are session changes, not true departures
    */
   session_swap_count?: number
-  /**
-   * PR 5b: the count after the last stored point. Enrollment metric on the live season only; None on a closed season, the cancellation metric, a line with no nightly snapshot, or a failed read. The page decides from the sync status whether it is fresh enough to draw
-   */
-  live?: LiveEnrollment | null
   /**
    * Daily
    *
@@ -23376,71 +23344,39 @@ export type WeeklyDataPoint = {
   /**
    * Enrolled
    *
-   * Cumulative net enrolled at end of this week
+   * Camper-sessions enrolled at the end of this week
    */
   enrolled: number
   /**
    * Gross Enrolled
    *
-   * Cumulative gross enrolled at end of this week
+   * Campers who had applied by the end of this week, each once
    */
   gross_enrolled?: number
   /**
    * Weekly New
    *
-   * Sum of daily new enrollments across this week
+   * Campers who first applied in this week
    */
   weekly_new?: number
   /**
+   * Weekly Enrolled
+   *
+   * Camper-sessions enrolled in this week
+   */
+  weekly_enrolled?: number
+  /**
    * Weekly Cancelled
    *
-   * Sum of daily cancellations across this week
+   * Camper-sessions that left in this week
    */
   weekly_cancelled?: number
   /**
    * Delta
    *
-   * weekly_new - weekly_cancelled
+   * weekly_enrolled - weekly_cancelled: the week's change in enrolled
    */
   delta: number
-  /**
-   * Enrolled Boys
-   */
-  enrolled_boys?: number | null
-  /**
-   * Enrolled Girls
-   */
-  enrolled_girls?: number | null
-  /**
-   * Gross Enrolled Boys
-   */
-  gross_enrolled_boys?: number | null
-  /**
-   * Gross Enrolled Girls
-   */
-  gross_enrolled_girls?: number | null
-  /**
-   * Weekly New Boys
-   */
-  weekly_new_boys?: number | null
-  /**
-   * Weekly New Girls
-   */
-  weekly_new_girls?: number | null
-  /**
-   * Weekly Cancelled Boys
-   */
-  weekly_cancelled_boys?: number | null
-  /**
-   * Weekly Cancelled Girls
-   */
-  weekly_cancelled_girls?: number | null
-  /**
-   * Data Source
-   *
-   * 'snapshot', 'reconstructed', or 'mixed'
-   */
-  data_source: string
 }
 
 /**
@@ -26498,7 +26434,7 @@ export type GetVelocityApiMetricsVelocityGetData = {
     /**
      * Gender Basis
      *
-     * What the split reads (#2898 answer #78): 'field' is the binary Gender field cabins fill by (default); 'identity' is gender identity in five groups, rebuilt from attendee records
+     * What the split reads (#2898 answer #78): 'field' is the binary Gender field cabins fill by (default); 'identity' is gender identity in five groups
      */
     gender_basis?: 'field' | 'identity'
     /**

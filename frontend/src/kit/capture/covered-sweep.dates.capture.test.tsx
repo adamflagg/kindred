@@ -14,14 +14,6 @@ import {
   formatDay as compareFormatDay,
   describeCompareBasis,
 } from '../../pages/metrics/registration/overviewCompareBasis'
-import { describeVelocityBases } from '../../components/velocity/velocityBases'
-import {
-  liveLabelLines,
-  sinceStoredLabel,
-  storedCountAsOf,
-  storedCountWhen,
-  syncTimeLabel,
-} from '../../components/velocity/velocityLive'
 import { shortDate } from '../../components/weekend/bunkingRequest'
 import { clockTime, whenLabel, whenTitle } from '../../components/admin/audit/auditSentences'
 import { editedLine } from '../../components/notes/subjectNoteModel'
@@ -87,52 +79,6 @@ describe.each(ZONES)('date helpers in %s', (zone, tag) => {
         as_of_date: '2025-03-02',
         total_waitlisted: 3,
       } as never),
-    })
-  })
-
-  it('velocityBases', () => {
-    const line = (year: number, dates: Array<[string, 'snapshot' | 'reconstructed']>) => ({
-      year,
-      points: dates.map(([date, data_source]) => ({ date, data_source })),
-    })
-    golden(
-      'velocity-bases',
-      tag,
-      describeVelocityBases({
-        lines: [
-          line(2026, [['2026-01-05', 'snapshot']]),
-          line(2025, [
-            ['2025-12-31', 'reconstructed'],
-            ['2026-07-04', 'snapshot'],
-          ]),
-          line(2024, [['2024-07-04', 'reconstructed']]),
-        ],
-        snapshotsStart: '2025-07-04',
-        includesRebuiltPrograms: false,
-      })
-    )
-  })
-
-  it('velocityLive', () => {
-    const point = {
-      enrolled: 1038,
-      stored: 412,
-      added: 626,
-      storedDay: 12,
-      x: 12.5,
-      at: '2026-07-04 21:05:12.000Z',
-      storedDate: '2026-07-02',
-    }
-    golden('velocity-live', tag, {
-      syncTimeLabel: STAMPS.map((s) => syncTimeLabel(s)),
-      storedCountWhen: [null, ...DAYS].map((d) => storedCountWhen(d)),
-      storedCountAsOf: DAYS.map((d) => storedCountAsOf(d)),
-      sinceStoredLabel: [
-        sinceStoredLabel(0),
-        sinceStoredLabel(626),
-        sinceStoredLabel(626, '2026-12-31'),
-      ],
-      liveLabelLines: liveLabelLines(point, { year: 2025, value: 900 }),
     })
   })
 

@@ -117,22 +117,6 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             person TEXT
         );
 
-        CREATE TABLE enrollment_snapshots (
-            id TEXT PRIMARY KEY,
-            year INTEGER NOT NULL,
-            session_cm_id INTEGER,
-            snapshot_datetime TEXT,
-            enrolled_count INTEGER DEFAULT 0,
-            waitlisted_count INTEGER DEFAULT 0,
-            cancelled_count INTEGER DEFAULT 0,
-            enrolled_male_count INTEGER DEFAULT 0,
-            enrolled_female_count INTEGER DEFAULT 0,
-            waitlisted_male_count INTEGER DEFAULT 0,
-            waitlisted_female_count INTEGER DEFAULT 0,
-            cancelled_male_count INTEGER DEFAULT 0,
-            cancelled_female_count INTEGER DEFAULT 0
-        );
-
         CREATE TABLE financial_transactions (
             id TEXT PRIMARY KEY,
             year INTEGER NOT NULL,
@@ -403,17 +387,6 @@ def _seed_data(conn: sqlite3.Connection) -> None:
         [
             ("ash_1", 1001, 2025, "waitlisted", "enrolled", "2025-02-20", "ses_s2", "per_emma"),
             ("ash_2", 1002, 2025, "enrolled", "cancelled", "2025-03-01", "ses_s1", "per_liam"),
-        ],
-    )
-
-    # -- Enrollment Snapshots --
-    conn.executemany(
-        """INSERT INTO enrollment_snapshots VALUES
-           (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-        [
-            ("snap_1", 2025, 1000001, "2025-01-15", 50, 5, 2, 25, 25, 3, 2, 1, 1),
-            ("snap_2", 2025, 1000001, "2025-02-15", 100, 10, 5, 52, 48, 6, 4, 3, 2),
-            ("snap_3", 2025, 1000002, "2025-01-15", 30, 3, 1, 15, 15, 2, 1, 0, 1),
         ],
     )
 

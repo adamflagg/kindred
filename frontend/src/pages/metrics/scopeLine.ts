@@ -90,7 +90,6 @@ export function scopeWords(s: ScopeInputs): ScopeWords {
 }
 
 const CAMPERS = 'counted in campers'
-const CAMPER_SESSIONS = 'counted in camper-sessions'
 const LAST_YEARS = "counted in last year's campers"
 
 /** Board 8, column "proposed" (the plan's wording where it has one). */
@@ -103,13 +102,14 @@ const UNITS: Record<string, string | null> = {
   '/analytics/registration/availability': null,
   '/analytics/registration/forecast': null,
   '/analytics/registration/cancellations': CAMPERS,
-  '/analytics/registration/day1': CAMPER_SESSIONS,
+  '/analytics/registration/day1': CAMPERS,
   '/analytics/retention': null,
   '/analytics/retention/flow': null,
   '/analytics/retention/bunks': LAST_YEARS,
   '/analytics/retention/staff': LAST_YEARS,
   '/analytics/trends': CAMPERS,
-  '/analytics/trends/velocity': CAMPER_SESSIONS,
+  // Applications counts campers and Enrolled camper-sessions, so each view names its own (2026-12-22)
+  '/analytics/trends/velocity': null,
   '/analytics/trends/cancellations': 'counted in cancelled camper-sessions',
 }
 

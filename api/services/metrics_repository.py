@@ -20,7 +20,6 @@ from api.constants.collections import (
     CAMP_SESSIONS,
     CONFIG,
     CUSTOM_FIELD_DEFS,
-    ENROLLMENT_SNAPSHOTS,
     FINANCIAL_TRANSACTIONS,
     HOUSEHOLDS,
     PERSON_CUSTOM_VALUES,
@@ -29,7 +28,6 @@ from api.constants.collections import (
 )
 from api.constants.filters import ACTIVE_ENROLLED_FILTER
 from api.services.camp_calendar import REGISTRATION_PHASE_KEYS
-from api.services.reconstruction import parse_date_only
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER, live_filter
 from api.utils.session_metrics import parse_teen_config_key
@@ -62,7 +60,6 @@ METRICS_READ_TABLES: frozenset[str] = frozenset(
         CAMP_SESSIONS,
         CONFIG,
         CUSTOM_FIELD_DEFS,
-        ENROLLMENT_SNAPSHOTS,
         FINANCIAL_TRANSACTIONS,
         HOUSEHOLDS,
         PERSON_CUSTOM_VALUES,
@@ -433,32 +430,6 @@ class MetricsRepository:
         value = getattr(items[0], "detected_at", None) if items else None
         return str(value) if value else None
 
-    async def fetch_snapshots_start(self) -> str | None:
-        """``snapshot_datetime`` of the first nightly enrollment snapshot of any year, or None (K13)."""
-        try:
-            page = await asyncio.to_thread(
-                self.pb.collection(ENROLLMENT_SNAPSHOTS).get_list,
-                1,
-                1,
-                {"sort": "snapshot_datetime", "filter": "snapshot_datetime != ''", "fields": "snapshot_datetime"},
-            )
-        except Exception as e:
-            logger.warning(f"Could not fetch snapshots start: {e}")
-            return None
-        items = getattr(page, "items", None) or []
-        value = getattr(items[0], "snapshot_datetime", None) if items else None
-        return str(value) if value else None
-
-    async def fetch_enrollment_snapshots(self, year: int, session_cm_id: int | None = None) -> list[Any]:
-        """Fetch enrollment snapshots for a year, optionally filtered by session."""
-        filter_str = f"year = {year}"
-        if session_cm_id is not None:
-            filter_str += f" && session_cm_id = {session_cm_id}"
-        return await asyncio.to_thread(
-            self.pb.collection(ENROLLMENT_SNAPSHOTS).get_full_list,
-            query_params={"filter": filter_str, "sort": "snapshot_datetime"},
-        )
-
     async def fetch_attendees_with_dates(
         self, year: int, session_cm_id: int | None = None, expand_person: bool = False
     ) -> list[Any]:
@@ -516,21 +487,6 @@ class MetricsRepository:
             posted = str(getattr(row, "post_date", ""))
             first[key] = min(first.get(key, posted), posted)
         return first
-
-    async def fetch_available_snapshot_dates(self, year: int) -> list[str]:
-        """Return distinct snapshot dates for a year, sorted descending (newest first)."""
-        snapshots = await asyncio.to_thread(
-            self.pb.collection(ENROLLMENT_SNAPSHOTS).get_full_list,
-            query_params={"filter": f"year = {year}", "sort": "-snapshot_datetime", "fields": "snapshot_datetime"},
-        )
-        seen: set[str] = set()
-        dates: list[str] = []
-        for s in snapshots:
-            date_str = parse_date_only(getattr(s, "snapshot_datetime", ""))
-            if date_str and date_str not in seen:
-                seen.add(date_str)
-                dates.append(date_str)
-        return dates
 
     async def fetch_budget_config(self, year: int) -> dict[int | str, dict[str, Any]]:
         """Fetch budget config for all sessions and session-types.

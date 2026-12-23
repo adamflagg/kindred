@@ -15,13 +15,6 @@ class TodayPriorPart(BaseModel):
     )
 
 
-class TodayPacePoint(BaseModel):
-    """Last year's Pace curve: enrolled camper-sessions at the end of one registration day."""
-
-    day_offset: int = Field(description="Days from last year's priority date (negative: before it)")
-    enrolled: int
-
-
 class TodayLengthComparison(BaseModel):
     """What the page compares when a session length is picked: every session that long in each season."""
 
@@ -114,13 +107,6 @@ class TodaySessionRow(BaseModel):
             "the name of that row's session. None for any other session"
         ),
     )
-    part_hidden: bool = Field(
-        False,
-        description=(
-            "On the row that carries a split's comparison: a filter hides another part. `pace_prior` leaves this split "
-            "out, since Pace draws only the sessions in view this year"
-        ),
-    )
     parts: list[TodaySessionPart]
 
 
@@ -157,18 +143,10 @@ class TodaySessionsResponse(BaseModel):
             "which the page counts together. None for any other scope"
         ),
     )
-    pace_prior: list[TodayPacePoint] | None = Field(
-        None,
-        description=(
-            "Last year's Pace curve over the sessions the fill total compares (matched plus folded, or every session "
-            "of the picked length); "
-            "None when last year has no registration date"
-        ),
-    )
     length: TodayLengthComparison | None = Field(
         None,
         description=(
-            "With a session length picked: the comparison of the table's total and Pace, by length. No row carries a "
+            "With a session length picked: the comparison of the table's total, by length. No row carries a "
             "last-year figure then. None with no length picked, or no same registration day to read"
         ),
     )

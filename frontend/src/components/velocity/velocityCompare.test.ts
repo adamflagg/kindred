@@ -131,7 +131,7 @@ describe('sessionPriorOf', () => {
 
 describe('priorSameWeek', () => {
   const wk = (week_number: number, enrolled: number) =>
-    ({ week_number, enrolled }) as unknown as WeeklyDataPoint
+    ({ week_number, enrolled, gross_enrolled: enrolled + 5 }) as unknown as WeeklyDataPoint
   const prior = new Map([
     [1, wk(1, 90)],
     [2, wk(2, 130)],
@@ -139,20 +139,25 @@ describe('priorSameWeek', () => {
   const weeks = [wk(1, 100), wk(2, 120)]
 
   it('reads a finished week against the whole prior week', () => {
-    expect(priorSameWeek(weeks[0]!, weeks, prior, 110)).toBe(90)
+    expect(priorSameWeek(weeks[0]!, weeks, prior, 110, 'enrolled')).toBe(90)
   })
 
   it("reads the latest week at the same day, the cards' own figure", () => {
-    expect(priorSameWeek(weeks[1]!, weeks, prior, 110)).toBe(110)
+    expect(priorSameWeek(weeks[1]!, weeks, prior, 110, 'enrolled')).toBe(110)
   })
 
   it('falls back to the prior week when the response has no same-day figure', () => {
-    expect(priorSameWeek(weeks[1]!, weeks, prior, null)).toBe(130)
-    expect(priorSameWeek(weeks[1]!, weeks, prior, undefined)).toBe(130)
+    expect(priorSameWeek(weeks[1]!, weeks, prior, null, 'enrolled')).toBe(130)
+    expect(priorSameWeek(weeks[1]!, weeks, prior, undefined, 'enrolled')).toBe(130)
+  })
+
+  it('reads everyone who applied when asked for applications', () => {
+    expect(priorSameWeek(weeks[0]!, weeks, prior, 115, 'applications')).toBe(95)
+    expect(priorSameWeek(weeks[1]!, weeks, prior, 115, 'applications')).toBe(115)
   })
 
   it('is null for a week the prior year does not have', () => {
-    expect(priorSameWeek(wk(3, 5), weeks, prior, 110)).toBeNull()
+    expect(priorSameWeek(wk(3, 5), weeks, prior, 110, 'enrolled')).toBeNull()
   })
 })
 

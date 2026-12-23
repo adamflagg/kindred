@@ -45,7 +45,8 @@ const COUNTS_EVERY_PART = new Set([
 
 /**
  * Pages that read one season against a length: with a length only teen programs run (they are not in a length), the
- * season has no program of it. Today says so itself, and the pages that span seasons keep the others' figures.
+ * season has no program of it. Today says so itself, and the pages that span seasons keep the others' figures; Velocity
+ * and Trends > Cancellations are here because their cards and tables hold this season against last year.
  */
 const NEEDS_THE_LENGTH_THIS_SEASON = new Set([
   '/analytics/registration/overview',
@@ -53,6 +54,8 @@ const NEEDS_THE_LENGTH_THIS_SEASON = new Set([
   '/analytics/registration/waitlist',
   '/analytics/registration/availability',
   '/analytics/registration/cancellations',
+  '/analytics/trends/velocity',
+  '/analytics/trends/cancellations',
 ])
 
 /**

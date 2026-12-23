@@ -65,7 +65,7 @@ export interface SyncStatus {
   /**
    * A real run since the last success failed (`Status.LastRunFailed`): the job's newest finished real
    * run, dry runs skipped, failed. On every entry whatever its own outcome, so it holds through the dry
-   * run or the live run that follows. Absent means no. The live point stays hidden while it is set.
+   * run or the live run that follows. Absent means no.
    */
   last_run_failed?: boolean
   /**

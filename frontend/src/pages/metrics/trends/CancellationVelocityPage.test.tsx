@@ -21,20 +21,12 @@ const mockWeeklyPoint = {
   week_number: 1,
   enrolled: 100,
   delta: 10,
-  data_source: 'snapshot' as const,
   gross_enrolled: 110,
   weekly_new: 15,
+  weekly_enrolled: 15,
   weekly_cancelled: 5,
   is_partial: false,
   days_in_week: 7,
-  enrolled_boys: null,
-  enrolled_girls: null,
-  gross_enrolled_boys: null,
-  gross_enrolled_girls: null,
-  weekly_new_boys: null,
-  weekly_new_girls: null,
-  weekly_cancelled_boys: null,
-  weekly_cancelled_girls: null,
 }
 
 const mockVelocityData: VelocityResponse = {
@@ -76,6 +68,8 @@ vi.mock('../../../hooks/useCurrentYear', () => ({
   useCurrentYear: () => mockCurrentYear,
 }))
 
+const mockSession = { durationParam: undefined as string | undefined }
+
 vi.mock('../../../hooks/useMetricsSession', () => ({
   useMetricsSession: () => ({
     selectedSessionCmId: null,
@@ -87,7 +81,7 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
     viewMode: 'sessions' as const,
     setViewMode: vi.fn(),
     sessionTypesParam: 'camp',
-    durationParam: null,
+    durationParam: mockSession.durationParam,
     selectedDuration: null,
     setSelectedDuration: vi.fn(),
     filterOptions: { sessionTypes: ['camp'], durations: [] },
@@ -218,7 +212,7 @@ vi.mock('../../../utils/chartFormatters', () => ({
   priorYearDailyDateLabel: () => null,
 }))
 
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import CancellationVelocityPage from './CancellationVelocityPage'
 
 describe('CancellationVelocityPage cards when the prior year has no matching session', () => {
@@ -316,7 +310,7 @@ const comparedData: VelocityResponse = {
   prior_year_cancelled_to_date: [cancelledSummary({})],
 }
 
-function useComparison(data: VelocityResponse = comparedData) {
+function serveComparison(data: VelocityResponse = comparedData) {
   mockControls.selectedPriorYears = [2025]
   mockChart.comparisonYear = data.prior_years.some((py) => py.year === 2025) ? 2025 : null
   mockState.data = data
@@ -337,7 +331,7 @@ describe('CancellationVelocityPage compares with one year at the same point (#32
   })
 
   it('cards read the cancelled summary for the comparison year', () => {
-    useComparison()
+    serveComparison()
     render(<CancellationVelocityPage />)
     expect(cardValue('2025 at Wk 1')).toBe('60')
     expect(cardValue('vs 2025')).toBe('+40')
@@ -345,7 +339,7 @@ describe('CancellationVelocityPage compares with one year at the same point (#32
   })
 
   it('shows "—" rather than falling back to the curve when the summary has no value', () => {
-    useComparison({
+    serveComparison({
       ...comparedData,
       prior_year_cancelled_to_date: [
         cancelledSummary({ cancelled_at_current_week: null, cancelled_final: null }),
@@ -359,7 +353,7 @@ describe('CancellationVelocityPage compares with one year at the same point (#32
 
   it('marks a year with no records at all on the Final card, with no date', () => {
     // Its curve is empty, so the response may omit it from prior_years.
-    useComparison({
+    serveComparison({
       ...comparedData,
       prior_years: [],
       prior_year_cancelled_to_date: [
@@ -377,13 +371,13 @@ describe('CancellationVelocityPage compares with one year at the same point (#32
   })
 
   it('does not name a source for each week: every week is counted the same way', () => {
-    useComparison()
+    serveComparison()
     render(<CancellationVelocityPage />)
     expect(screen.queryByRole('columnheader', { name: 'Source' })).toBeNull()
   })
 
   it('By Session names the year and compares with the prior same point', () => {
-    useComparison()
+    serveComparison()
     mockChart.sortedBySession = [
       {
         year: 2026,
@@ -428,20 +422,20 @@ describe('CancellationVelocityPage compares with one year at the same point (#32
   })
 
   it('draws a TODAY line at the day offset on the daily chart', () => {
-    useComparison()
+    serveComparison()
     render(<CancellationVelocityPage />)
     expect(screen.getByText('TODAY')).toHaveAttribute('data-x', '20')
   })
 
   it('draws the TODAY line at the week number on the weekly fallback chart', () => {
-    useComparison()
+    serveComparison()
     mockChart.dailyChartData = []
     render(<CancellationVelocityPage />)
     expect(screen.getByText('TODAY')).toHaveAttribute('data-x', '3')
   })
 
   it('legend totals show cumulative cancelled', () => {
-    useComparison()
+    serveComparison()
     render(<CancellationVelocityPage />)
     const legend = screen.getByTestId('legend')
     expect(legend).toHaveTextContent('2026 (100 at Wk 1)')
@@ -464,11 +458,10 @@ describe('CancellationVelocityPage on an opening date', () => {
   it.each([0, 7, 21])(
     'compares day with day on an opening date (day %i): no note, no wait',
     (day) => {
-      useComparison({
+      serveComparison({
         ...comparedData,
         today_day_offset: day,
         current_day_offset: day,
-        prior_day_offset: day,
       })
       render(<CancellationVelocityPage />)
       expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
@@ -478,17 +471,16 @@ describe('CancellationVelocityPage on an opening date', () => {
   )
 
   it('shows no note on any later day', () => {
-    useComparison({ ...comparedData, current_day_offset: 20 })
+    serveComparison({ ...comparedData, current_day_offset: 20 })
     render(<CancellationVelocityPage />)
     expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
   })
 
   it('shows the By Session change on the priority date itself', () => {
-    useComparison({
+    serveComparison({
       ...comparedData,
       today_day_offset: 0,
       current_day_offset: 0,
-      prior_day_offset: 0,
     })
     mockChart.sortedBySession = [byCurve(1, 'Session 1', 9), byCurve(3, 'Session 3', 2)]
     mockChart.priorSessionMap = new Map([[1, priorSession({ enrolled_at_current_week: 6 })]])
@@ -511,7 +503,7 @@ describe('CancellationVelocityPage week-over-week table', () => {
       wk({ week_number: 1, week_label: 'Wk 1', enrolled: 30, delta: 30 }),
       wk({ week_number: 2, week_label: 'Wk 2', enrolled: 42, delta: 12, is_partial: true }),
     ]
-    useComparison({
+    serveComparison({
       ...comparedData,
       combined: { ...comparedData.combined, weekly: weeks },
       weekly: weeks,
@@ -564,7 +556,7 @@ describe('CancellationVelocityPage By Session with a comparison year that has no
   })
 
   it('reads "—" rather than "new" when the comparison year has no records (ruling 6)', () => {
-    useComparison({
+    serveComparison({
       ...comparedData,
       prior_years: [{ year: 2025, daily: [], weekly: [] }],
       prior_year_cancelled_to_date: [
@@ -584,7 +576,7 @@ describe('CancellationVelocityPage By Session with a comparison year that has no
   })
 
   it('reads "—" for a matched session before the comparison year\'s history starts (ruling 8)', () => {
-    useComparison({
+    serveComparison({
       ...comparedData,
       prior_year_cancelled_to_date: [cancelledSummary({ cancelled_at_current_week: null })],
     })
@@ -626,7 +618,7 @@ describe('CancellationVelocityPage number format', () => {
   })
 
   it('separates the card counts and writes the delta with a true minus', () => {
-    useComparison(bigData)
+    serveComparison(bigData)
     render(<CancellationVelocityPage />)
     expect(cardValue('2025 at Wk 1')).toBe('1,543')
     expect(cardValue('2025 Final Cancelled')).toBe('2,600')
@@ -634,7 +626,7 @@ describe('CancellationVelocityPage number format', () => {
   })
 
   it('writes the session-swap note with separated counts and a one-decimal share', () => {
-    useComparison(bigData)
+    serveComparison(bigData)
     render(<CancellationVelocityPage />)
     expect(
       screen.getByText(/1,234 of 2,345 cancellations \(52\.6%\) are session swaps/)
@@ -642,7 +634,7 @@ describe('CancellationVelocityPage number format', () => {
   })
 
   it('describes a swap with no time window (decision 46)', () => {
-    useComparison(bigData)
+    serveComparison(bigData)
     render(<CancellationVelocityPage />)
     expect(
       screen.getByText(/cancelled one session but are still enrolled in another this summer/)
@@ -651,7 +643,7 @@ describe('CancellationVelocityPage number format', () => {
   })
 
   it('writes the weekly change with separators and a true minus', () => {
-    useComparison(bigData)
+    serveComparison(bigData)
     render(<CancellationVelocityPage />)
     expect(screen.getByText('−1,200')).toBeInTheDocument()
     expect(screen.getAllByText('1,293').length).toBeGreaterThan(0)
@@ -681,7 +673,7 @@ describe('CancellationVelocityPage default comparison year with no history (MR-V
   })
 
   it('drops a default comparison year that has no history and says so once, with the year', () => {
-    useComparison(noHistory)
+    serveComparison(noHistory)
     mockControls.implicitDefaultPrior = 2025
     const { rerender } = render(<CancellationVelocityPage />)
     // the real hook re-renders the page when it drops the year
@@ -694,7 +686,7 @@ describe('CancellationVelocityPage default comparison year with no history (MR-V
   })
 
   it('honours a comparison year staff picked themselves', () => {
-    useComparison(noHistory)
+    serveComparison(noHistory)
     mockControls.implicitDefaultPrior = null
     render(<CancellationVelocityPage />)
     expect(mockControls.dropDefaultPrior).not.toHaveBeenCalled()
@@ -703,10 +695,128 @@ describe('CancellationVelocityPage default comparison year with no history (MR-V
   })
 
   it('keeps a default comparison year that has history', () => {
-    useComparison()
+    serveComparison()
     mockControls.implicitDefaultPrior = 2025
     render(<CancellationVelocityPage />)
     expect(mockControls.dropDefaultPrior).not.toHaveBeenCalled()
     expect(screen.queryByText(/has no cancellation history/)).not.toBeInTheDocument()
+  })
+})
+
+describe('CancellationVelocityPage: what a session compares with (owner, 2026-12-22)', () => {
+  const row = (id: number, name: string, cancelled: number) => ({
+    year: 2026,
+    session_cm_id: id,
+    session_name: name,
+    gender: null,
+    daily: [],
+    weekly: [wk({ enrolled: cancelled })],
+  })
+  const two = {
+    year: 2025,
+    session_name: 'Session 2',
+    session_cm_id: 502,
+    current_session_cm_id: 2,
+    enrolled_at_current_week: 9,
+    final_enrolled: 21,
+    parts: [
+      { name: 'Session 2', folded: false, enrolled_at_current_week: 4, final_enrolled: 12 },
+      { name: 'Session 2a', folded: true, enrolled_at_current_week: 5, final_enrolled: 9 },
+    ],
+  }
+
+  afterEach(() => {
+    mockControls.selectedPriorYears = []
+    mockControls.implicitDefaultPrior = null
+    mockControls.dropDefaultPrior.mockClear()
+    mockSession.durationParam = undefined
+    mockChart.comparisonYear = null
+    mockChart.sortedBySession = []
+    mockChart.priorSessionMap = new Map()
+    mockState.data = mockVelocityData
+  })
+
+  function show(over: Partial<VelocityResponse> = {}, rows = 2) {
+    serveComparison({ ...comparedData, prior_basis: 'same_point', ...over })
+    mockChart.sortedBySession = [row(2, 'Session 2', 6), row(1, 'Session 1', 3)].slice(0, rows)
+    mockChart.priorSessionMap = new Map([[2, two]])
+    render(<CancellationVelocityPage />)
+  }
+  const cells = (name: string) =>
+    within(screen.getAllByText(name)[0]!.closest('tr')!)
+      .getAllByRole('cell')
+      .map((td) => td.textContent)
+
+  it('adds in the sessions that ran inside it, as a dotted figure, and names them', () => {
+    show()
+    expect(cells('Session 2')).toEqual(['Session 2', '6', '9', '21', '−3', '1'])
+    expect(screen.getByRole('button', { name: '21' })).toBeInTheDocument()
+    expect(screen.getByText(/^Added in, as Today does:/)).toHaveTextContent(
+      'Added in, as Today does: Session 2 includes 2025’s 2a (5).'
+    )
+  })
+
+  it('one session picked: the line stands with the cards', () => {
+    show({}, 1)
+    expect(screen.queryByRole('heading', { name: 'Cancellations by Session' })).toBeNull()
+    expect(screen.getByText(/^Added in, as Today does:/)).toBeInTheDocument()
+  })
+
+  it('a length compares as one total', () => {
+    mockSession.durationParam = '2-week'
+    show(
+      {
+        prior_year_session_summaries: [
+          { ...two, current_session_cm_id: null, parts: [], enrolled_at_current_week: 4 },
+        ],
+      },
+      1
+    )
+    expect(cells('Session 2')).toEqual(['Session 2', '6', '1'])
+    expect(cells('All 2-week sessions')).toEqual([
+      'All 2-week sessions100 vs 60 in 2025 at Wk 1 · +40 · 2025 Final 140',
+      '100',
+      '',
+    ])
+    expect(screen.getByText(/only the total compares/)).toHaveTextContent(
+      '2025’s 2-week sessions: 2 (4).'
+    )
+  })
+
+  it('the copy has the comparison of a length too', async () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+    mockSession.durationParam = '2-week'
+    show({}, 1)
+    const table = screen.getByText('All 2-week sessions').closest('.card-lodge') as HTMLElement
+    fireEvent.click(within(table).getByRole('button', { name: /^copy/i }))
+    await vi.waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled())
+    const tsv = vi.mocked(navigator.clipboard.writeText).mock.calls[0]![0]
+    expect(tsv.split(/\r?\n/)).toEqual([
+      'Session\tTotal Cancelled\t2025 (Wk 1)\t2025 Final\tvs 2025\tWeeks Tracked',
+      'Session 2\t6\t\t\t\t1',
+      'All 2-week sessions\t100\t60\t140\t40\t',
+    ])
+  })
+
+  it('a length last year did not run is said, and does not untick the year as having no history', () => {
+    mockSession.durationParam = '2-week'
+    mockControls.implicitDefaultPrior = 2025
+    show(
+      {
+        prior_years: [{ year: 2025, daily: [], weekly: [], length_not_run: true }],
+        prior_year_cancelled_to_date: [
+          cancelledSummary({
+            cancelled_at_current_week: null,
+            cancelled_final: null,
+            has_cancellation_data: false,
+          }),
+        ],
+        prior_year_session_summaries: [],
+      },
+      1
+    )
+    expect(screen.getByText('No 2-week program in 2025.')).toBeInTheDocument()
+    expect(mockControls.dropDefaultPrior).not.toHaveBeenCalled()
+    expect(screen.queryByText('no history')).toBeNull()
   })
 })

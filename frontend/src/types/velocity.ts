@@ -3,20 +3,13 @@
 export interface DailyDataPoint {
   date: string
   day_offset: number
+  /** Campers who had applied by this day, each once. */
   gross_enrolled: number
+  /** Camper-sessions enrolled on this day; on the cancellation metric, the cancelled count. */
   enrolled: number
   cancelled: number
   daily_new: number
   daily_cancelled: number
-  daily_new_boys: number | null
-  daily_new_girls: number | null
-  daily_cancelled_boys: number | null
-  daily_cancelled_girls: number | null
-  gross_enrolled_boys: number | null
-  gross_enrolled_girls: number | null
-  enrolled_boys: number | null
-  enrolled_girls: number | null
-  data_source: 'snapshot' | 'reconstructed' | 'mixed'
 }
 
 export interface WeeklyDataPoint {
@@ -25,21 +18,16 @@ export interface WeeklyDataPoint {
   week_label: string
   week_number: number
   enrolled: number
+  /** The week's change in enrolled: `weekly_enrolled` less `weekly_cancelled`. */
   delta: number
-  data_source: 'snapshot' | 'reconstructed' | 'mixed'
   gross_enrolled: number
+  /** Campers who first applied in the week. */
   weekly_new: number
+  /** Camper-sessions enrolled in the week. */
+  weekly_enrolled: number
   weekly_cancelled: number
   is_partial: boolean
   days_in_week: number
-  enrolled_boys: number | null
-  enrolled_girls: number | null
-  gross_enrolled_boys: number | null
-  gross_enrolled_girls: number | null
-  weekly_new_boys: number | null
-  weekly_new_girls: number | null
-  weekly_cancelled_boys: number | null
-  weekly_cancelled_girls: number | null
 }
 
 export interface VelocityCurve {
@@ -65,6 +53,8 @@ export interface SessionGenderBreakdown {
   girls_enrolled: number
   /** Gender identity split only (#2898 answer #78): each identity group with any campers. */
   by_identity?: Record<string, number>
+  /** Everyone who applied to it, by 'M'/'F' or identity group; absent or empty on the cancellation metric. */
+  applications?: Record<string, number>
 }
 
 /** Which gender Velocity's split reads: the Gender field cabins fill by (default) or gender identity. */
@@ -80,25 +70,49 @@ export interface PriorYearCancelledSummary {
   has_cancellation_data?: boolean
 }
 
-export interface PriorYearSessionSummary {
+/** A prior session's figures: enrolled (or cancelled) and applied, on the same registration day and at the end. */
+export interface PriorSessionFigures {
+  /** Enrolled in it on the same registration day as the current year's latest point. */
+  enrolled_at_current_week: number | null
+  final_enrolled: number
+  /** Campers who had applied to it by that day, and in all; null on the cancellation metric. */
+  applications_at_current_week?: number | null
+  final_applications?: number | null
+}
+
+/** One session's share of a summary that has sessions added in, or what is taken off for campers in more than one. */
+export interface PriorSessionPart extends PriorSessionFigures {
+  name: string
+  /** An embedded session added to the match; false for the match itself. */
+  folded: boolean
+}
+
+/** What one session compares with in a prior year, the sessions added in included. */
+export interface PriorYearSessionSummary extends PriorSessionFigures {
   year: number
   session_name: string | null
   session_cm_id: number | null
-  /** The current-year session this prior session is "the same session" as; null = no match. */
+  /** The current-year session this prior session is "the same session" as; null = no match, or a length picked. */
   current_session_cm_id?: number | null
-  /** Enrolled on the same registration day as the current year's latest point. */
-  enrolled_at_current_week: number | null
-  final_enrolled: number
-  /** PR 12 (#97): a retired embedded session's fold target, the current session; null = none. */
-  folds_into_session_cm_id?: number | null
+  /** Set when embedded sessions of that year were added in: the match first, then each of them, then any repeats. */
+  parts?: PriorSessionPart[]
 }
 
-export interface PriorYearVelocity {
+/** With a session length picked: whether a season ran a camp session of it. */
+interface LengthRan {
+  length_not_run?: boolean
+  /** With `length_not_run`: only a teen program ran that length. */
+  length_teens_only?: boolean
+}
+
+export interface PriorYearVelocity extends LengthRan {
   year: number
   daily: DailyDataPoint[]
   weekly: WeeklyDataPoint[]
-  /** Value on the same registration day as current_day_offset (net enrolled, or cumulative cancelled). */
+  /** Value on the same registration day as current_day_offset (enrolled, or cumulative cancelled). */
   at_current_point?: number | null
+  /** Campers who had applied by that day; null on the cancellation metric. */
+  applications_at_current_point?: number | null
 }
 
 /** Cancellation Velocity split by gender: how much of a season's total the gender lines cannot show. */
@@ -108,7 +122,7 @@ export interface GenderHistoryGap {
   unseen_count: number
 }
 
-export interface VelocityResponse {
+export interface VelocityResponse extends LengthRan {
   year: number
   /** PR 12 (#98): the viewed season's comparison, same registration day while live, else final. */
   prior_basis?: 'same_point' | 'final' | 'unavailable'
@@ -139,14 +153,7 @@ export interface VelocityResponse {
   session_swap_count?: number
   /** Day offset of the current year's latest daily point; null without daily data. */
   current_day_offset?: number | null
-  /** The day the prior years were read at: one more than current_day_offset on a phase date (decision 45),
-   * the same day for cancellations. */
-  prior_day_offset?: number | null
   /** Today's day offset while the season is live, else null. Drives the TODAY line. */
   today_day_offset?: number | null
-  /** ISO date of the first nightly snapshot of any year (enrollment metric): every season before it is rebuilt (K13). */
-  snapshots_start?: string | null
-  /** PR 5b: the count after the last stored point, live season only; the page gates it on the sync (velocityLive). */
-  live?: { enrolled: number; stored_at: string } | null
   warnings: string[]
 }

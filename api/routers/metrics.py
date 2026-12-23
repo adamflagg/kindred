@@ -598,7 +598,7 @@ async def get_velocity(
         "field",
         description=(
             "What the split reads (#2898 answer #78): 'field' is the binary Gender field cabins fill by (default); "
-            "'identity' is gender identity in five groups, rebuilt from attendee records"
+            "'identity' is gender identity in five groups"
         ),
     ),
     metric: str = Query("enrollment", description="'enrollment' or 'cancellation'"),
@@ -819,11 +819,8 @@ async def get_day1(
 ) -> Day1Response:
     """Get Day 1 (first 24 hours) registration counts by tier."""
     check_duration_session_exclusive(duration, session_cm_id)
-    # The camp day is in the key: a tier's `pending` flag moves with it (see get_velocity).
-    camp_today = get_camp_today()
     cache_params = {
         "year": year,
-        "camp_today": camp_today,
         "session_types": session_types,
         "session_cm_id": session_cm_id,
         "duration": duration,
@@ -835,9 +832,7 @@ async def get_day1(
     type_filter = parse_summer_session_types(session_types)
     repository = _create_repository()
     service = Day1Service(repository)
-    result = await service.get_day1(
-        year, session_types=type_filter, session_cm_id=session_cm_id, duration=duration, today=camp_today
-    )
+    result = await service.get_day1(year, session_types=type_filter, session_cm_id=session_cm_id, duration=duration)
 
     metrics_cache.set("day1", result, **cache_params)
     return result

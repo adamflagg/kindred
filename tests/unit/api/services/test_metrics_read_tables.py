@@ -49,6 +49,14 @@ def test_every_table_the_sql_repository_reads_is_declared() -> None:
     assert read <= METRICS_READ_TABLES, read - METRICS_READ_TABLES
 
 
+def test_every_declared_table_is_read() -> None:
+    """A table neither repository reads any more would clear the cache after a sync that changes no figure."""
+    pocketbase = (SERVICES / "metrics_repository.py").read_text()
+    read = {getattr(collections, name) for name in re.findall(r"\.collection\(([A-Z_]+)\)", pocketbase)}
+    read |= set(re.findall(r"\b(?:FROM|JOIN)\s+([a-z_]+)\b", (SERVICES / "metrics_sql_repository.py").read_text()))
+    assert read >= METRICS_READ_TABLES, METRICS_READ_TABLES - read
+
+
 def test_session_lineages_is_a_declared_read_table_and_both_repositories_read_it() -> None:
     """The lineage rows feed every consumer that pairs a session across seasons, so a sync that rewrites the table (or
     `camp_sessions`, which the resolver also reads) must clear the metrics cache like any other table."""

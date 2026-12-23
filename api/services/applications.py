@@ -1,0 +1,83 @@
+"""Who counts as an applicant, and the day they applied. Day 1 and Velocity both read it, so they can't drift.
+
+Owner, 2026-12-22: "applicants, period". Everyone who sent an application in counts, whatever happened next. The
+day is the day the family signed up, not the day the office got to it: CampMinder's ``effective_date`` has no time,
+and in some seasons a bulk approval overwrote it with a later day.
+"""
+
+from collections.abc import Iterable, Sequence
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
+
+from api.services.camp_calendar import CAMP_TZ
+from api.services.reconstruction import parse_date_only, registered_day
+
+# Started and never sent in: the only status that is not an application.
+_INCOMPLETE = 512
+
+# A form answer belongs to an application dated up to this many days later. One saved further away (a month ahead,
+# or corrected in the spring) says nothing about the day the family signed up.
+_FORM_LOOKBACK = timedelta(days=4)
+# The sync runs every hour, so what it first sees at 9:00 was signed up for before 9, and at midnight before midnight.
+_SYNC_EVERY = timedelta(hours=1)
+
+
+def is_applicant(record: Any) -> bool:
+    return bool(record.status_id != _INCOMPLETE)
+
+
+def midnight(day: date) -> datetime:
+    return datetime.combine(day, time(), CAMP_TZ)
+
+
+def _moment(value: object) -> datetime | None:
+    """A stored timestamp as a Pacific time; None when it is blank or not one. A bare time is UTC."""
+    if isinstance(value, str) and value:
+        try:
+            value = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    if not isinstance(value, datetime):
+        return None
+    try:
+        return (value if value.tzinfo else value.replace(tzinfo=UTC)).astimezone(CAMP_TZ)
+    except OverflowError:  # .NET's empty date, 0001-01-01
+        return None
+
+
+def synced_live(records: Iterable[Any], opens: date) -> bool:
+    """Whether the sync was already running when registration opened, so its first sight of a record is the clock.
+
+    ``records`` is the whole season, before any narrowing: when syncing began is a fact about the season. A first
+    import later than this sees everyone already in at once, so it can't say when they signed up.
+    """
+    first = min((seen for r in records if (seen := _moment(getattr(r, "created", None)))), default=None)
+    return first is not None and first < midnight(opens)
+
+
+def signed_up_at(record: Any, *, live: bool, form_times: Sequence[str]) -> datetime | None:
+    """When the family sent this application in, or None when nothing on file has a time.
+
+    A season synced live reads the hourly sync's first sight of the record. An older one reads the family's
+    earliest registration-form answer near the application date.
+    """
+    if live:
+        seen = _moment(getattr(record, "created", None))
+        return seen - _SYNC_EVERY if seen else None
+    dated = parse_date_only(getattr(record, "effective_date", "") or "")
+    if not dated:
+        return None
+    applied = date.fromisoformat(dated)
+    opens, closes = midnight(applied - _FORM_LOOKBACK), midnight(applied + timedelta(days=1))
+    return min((m for raw in form_times if (m := _moment(raw)) is not None and opens <= m < closes), default=None)
+
+
+def applied_on(record: Any, *, live: bool, form_times: Sequence[str], first_charge: str | None = None) -> date | None:
+    """The day this application was sent in: the time on file, else the date CampMinder has for it.
+
+    Never later than ``first_charge``, when the session's fee posted: a camper is charged once they have a spot. The
+    2020-21 bulk cancellations wrote their own day over the application date, months after the charge.
+    """
+    moments = (signed_up_at(record, live=live, form_times=form_times), _moment(first_charge))
+    days = [registered_day(record), *(m.date() for m in moments if m is not None)]
+    return min((day for day in days if day is not None), default=None)

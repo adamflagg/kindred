@@ -16,20 +16,12 @@ const mockWeeklyPoint = {
   week_number: 1,
   enrolled: 100,
   delta: 10,
-  data_source: 'snapshot' as const,
   gross_enrolled: 110,
   weekly_new: 15,
+  weekly_enrolled: 15,
   weekly_cancelled: 5,
   is_partial: false,
   days_in_week: 7,
-  enrolled_boys: null,
-  enrolled_girls: null,
-  gross_enrolled_boys: null,
-  gross_enrolled_girls: null,
-  weekly_new_boys: null,
-  weekly_new_girls: null,
-  weekly_cancelled_boys: null,
-  weekly_cancelled_girls: null,
 }
 
 const mockVelocityData: VelocityResponse = {
@@ -92,16 +84,12 @@ vi.mock('../../hooks/useMetricsSession', () => ({
 const mockControls = {
   splitByGender: false,
   selectedPriorYears: [] as number[],
-  paceFold: false,
-  setPaceFold: vi.fn(),
 }
 
 vi.mock('../../hooks/useVelocityControls', () => ({
   useVelocityControls: () => ({
     splitByGender: mockControls.splitByGender,
     selectedPriorYears: mockControls.selectedPriorYears,
-    paceFold: mockControls.paceFold,
-    setPaceFold: mockControls.setPaceFold,
     toggleGender: vi.fn(),
     togglePriorYear: vi.fn(),
     availablePriorYears: [],
@@ -109,15 +97,6 @@ vi.mock('../../hooks/useVelocityControls', () => ({
 }))
 
 const mockState = { data: mockVelocityData }
-
-// PR 5b: the sync the live point is dated by. No sync known by default: no live point.
-const mockLiveSync = {
-  sync: { at: null as string | null, failed: false, nightly: false },
-  now: Date.parse('2026-12-14T22:40:00Z'),
-}
-vi.mock('../../hooks/useLiveSync', () => ({
-  useLiveSync: () => mockLiveSync,
-}))
 
 vi.mock('../../hooks/useVelocity', () => ({
   useVelocity: () => ({
@@ -227,7 +206,7 @@ function sessionCurve(cmId: number, name: string, enrolled: number): VelocityCur
     session_name: name,
     gender: null,
     daily: [],
-    weekly: [wk({ enrolled })],
+    weekly: [wk({ enrolled, gross_enrolled: enrolled + 2 })],
   }
 }
 
@@ -238,12 +217,14 @@ function priorSummary(overrides: Partial<PriorYearSessionSummary>): PriorYearSes
     session_cm_id: 500,
     current_session_cm_id: 1,
     enrolled_at_current_week: 25,
+    applications_at_current_week: 28,
+    final_applications: 44,
     final_enrolled: 40,
     ...overrides,
   }
 }
 
-/** Current 2026 at Wk 1: net 100, gross 110. 2025 ends at net 130 / gross 150. */
+/** Current 2026 at Wk 1: enrolled 100, applied 110. 2025 ends at enrolled 130, applied 150. */
 const comparedData: VelocityResponse = {
   ...mockVelocityData,
   today_day_offset: 80,
@@ -254,6 +235,7 @@ const comparedData: VelocityResponse = {
       daily: [],
       weekly: [wk({ enrolled: 60 }), wk({ week_number: 2, enrolled: 70 })],
       at_current_point: 55,
+      applications_at_current_point: 60,
     },
     {
       year: 2025,
@@ -263,6 +245,7 @@ const comparedData: VelocityResponse = {
         wk({ week_number: 2, enrolled: 130, gross_enrolled: 150 }),
       ],
       at_current_point: 95,
+      applications_at_current_point: 100,
     },
   ],
 }

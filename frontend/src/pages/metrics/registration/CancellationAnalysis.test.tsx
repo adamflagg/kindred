@@ -435,7 +435,6 @@ describe('CancellationAnalysis — same point last year (PM-8 A)', () => {
   const samePoint = {
     prior_basis: 'same_point',
     day_offset: 110,
-    prior_day_offset: 110,
     as_of_date: '2025-03-02',
     total_cancelled: 1000,
     has_other_sessions: 70,
@@ -462,6 +461,15 @@ describe('CancellationAnalysis — same point last year (PM-8 A)', () => {
     render(<CancellationAnalysis />)
     expect(within(card('Total Cancelled')).getByText(/vs 2025/)).toBeInTheDocument()
     expect(within(card('Has Other Sessions')).getByText(/vs 2025/)).toBeInTheDocument()
+  })
+
+  it('compares on an opening day too, with nothing to wait for', () => {
+    comparing()
+    withComparison({ ...samePoint, day_offset: 0, as_of_date: '2024-11-12', was_enrolled: 50 })
+    render(<CancellationAnalysis />)
+    expect(within(card('Total Cancelled')).getByText(/vs 2025/)).toBeInTheDocument()
+    expect(screen.queryByText('updates tomorrow')).toBeNull()
+    expect(screen.queryByText(/opening day and the next day/)).toBeNull()
   })
 
   it('shows no comparison on the status figures the history cannot rebuild, and says why', () => {

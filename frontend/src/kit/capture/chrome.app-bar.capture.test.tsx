@@ -74,7 +74,7 @@ vi.mock('../../hooks/useAnalyticsFreshness', () => ({
   useAnalyticsFreshness: () => analyticsFreshness,
 }))
 vi.mock('../../hooks/useAnalyticsSyncRefetch', () => ({ useAnalyticsSyncRefetch: () => undefined }))
-vi.mock('../../hooks/useLiveSync', () => ({
+vi.mock('../../hooks/useStaleSync', () => ({
   useMinuteClock: () => new Date('2026-10-15T23:12:00Z').getTime(),
   useStaleSyncRefetch: () => undefined,
 }))

@@ -1825,10 +1825,6 @@ const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
     origin: [AUDIT_SENTENCES],
     note: 'en-US 24-hour clock with seconds',
   },
-  usClock: {
-    origin: [c('velocity/velocityLive.ts')],
-    note: 'en-US 12-hour clock, 2-digit minute (the caller lowercases it)',
-  },
   usWeekdayLongMonthDay: {
     origin: [s('hooks/useRegistrationDates.ts')],
     note: 'en-US long weekday, short month, day',

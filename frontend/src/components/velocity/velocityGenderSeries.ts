@@ -5,6 +5,7 @@
  */
 
 import type { GenderBasis, SessionGenderBreakdown, VelocityResponse } from '../../types/velocity'
+import type { VelocityCount } from './velocityCompare'
 import type { SeasonFallback } from '../metrics/genderNotes'
 import {
   GENDER_FIELD_LABEL,
@@ -66,12 +67,14 @@ export function cancelledShade(color: string): string {
   return `color-mix(in srgb, ${color} 55%, hsl(var(--foreground)))`
 }
 
-/** A By Session cell: boys / girls on the Gender field, the group's count on gender identity. */
+/** A By Session cell in the count the page is on: boys / girls on the Gender field, or the identity group's. */
 export function sessionGenderCount(
   row: SessionGenderBreakdown | undefined,
-  series: VelocityGenderSeries
+  series: VelocityGenderSeries,
+  count: VelocityCount
 ): number | undefined {
   if (!row) return undefined
+  if (count === 'applications') return row.applications?.[series.gender] ?? 0
   if (series.gender === 'M') return row.boys_enrolled
   if (series.gender === 'F') return row.girls_enrolled
   return row.by_identity?.[series.gender] ?? 0

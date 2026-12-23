@@ -400,7 +400,7 @@
     "utils/highlightSourceText.tsx": 1
   },
   "provisional": {
-    "kit/registry/charts.tsx#chart": 24,
+    "kit/registry/charts.tsx#chart": 22,
     "kit/registry/charts.tsx#legend": 20,
     "kit/registry/chips.tsx#chip": 119,
     "kit/registry/chrome.tsx#nav": 17,
@@ -408,7 +408,7 @@
     "kit/registry/covered-sweep.tsx#button": 260,
     "kit/registry/covered-sweep.tsx#csv": 1,
     "kit/registry/covered-sweep.tsx#cut": 2,
-    "kit/registry/covered-sweep.tsx#date": 15,
+    "kit/registry/covered-sweep.tsx#date": 14,
     "kit/registry/covered-sweep.tsx#note": 3,
     "kit/registry/covered-sweep.tsx#type": 14,
     "kit/registry/forms.tsx#checkbox": 24,

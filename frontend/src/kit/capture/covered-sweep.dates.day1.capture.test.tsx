@@ -65,7 +65,6 @@ function tier(
     ],
     total: { count: counts.at_camp + counts.quest + counts.teen },
     approximate: false,
-    pending: false,
     ...more,
   }
 }

@@ -22,20 +22,12 @@ const mockWeeklyPoint = {
   week_number: 1,
   enrolled: 100,
   delta: 10,
-  data_source: 'snapshot' as const,
   gross_enrolled: 110,
   weekly_new: 15,
+  weekly_enrolled: 15,
   weekly_cancelled: 5,
   is_partial: false,
   days_in_week: 7,
-  enrolled_boys: null,
-  enrolled_girls: null,
-  gross_enrolled_boys: null,
-  gross_enrolled_girls: null,
-  weekly_new_boys: null,
-  weekly_new_girls: null,
-  weekly_cancelled_boys: null,
-  weekly_cancelled_girls: null,
 }
 
 const mockVelocityData: VelocityResponse = {

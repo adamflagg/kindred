@@ -906,10 +906,6 @@ class CancellationMetricsResponse(BaseModel):
         default=None,
         description="Same-point reads: the registration day (days from its anchor) the same_point_of season is on",
     )
-    prior_day_offset: int | None = Field(
-        default=None,
-        description="Same-point reads: the registration day this year was read at (decision 45: one more on a phase date)",
-    )
     as_of_date: str | None = Field(
         default=None, description="Same-point reads: the last day (YYYY-MM-DD) this year was read through"
     )

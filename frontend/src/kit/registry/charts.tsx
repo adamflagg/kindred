@@ -11,7 +11,6 @@ import {
 } from '../charts/chartUtils'
 import { DivergingBar, FillMeter, RatioBar, SpendMeter, TrackBar } from '../charts/Bars'
 import { HorizontalBarChart } from '../charts/HorizontalBarChart'
-import { LiveDots, LiveLabelText } from '../charts/LiveMark'
 import { ChartTooltipCard } from '../charts/ChartTooltipCard'
 import { StackedHorizontalBarChart } from '../charts/StackedHorizontalBarChart'
 import { VerticalBarChart } from '../charts/VerticalBarChart'
@@ -613,49 +612,6 @@ export const entries: KitEntry[] = [
         <h4>B-1</h4>
         <p>8 of 10 returned (80.0%)</p>
       </ChartTooltipCard>
-    ),
-  },
-  {
-    id: 'chart.live-dots',
-    family: 'chart',
-    export: 'LiveDots',
-    status: 'provisional',
-    origin: ['frontend/src/components/velocity/LiveMark.tsx'],
-    nearest: [],
-    note: 'solid stored + hollow live point',
-    specimen: () => (
-      <svg width={120} height={40}>
-        <LiveDots
-          stored={{ x: 20, y: 20 }}
-          live={{ x: 80, y: 12 }}
-          r={4}
-          fillClass="fill-primary"
-          strokeClass="stroke-primary"
-        />
-      </svg>
-    ),
-  },
-  {
-    id: 'chart.live-label',
-    family: 'chart',
-    export: 'LiveLabelText',
-    status: 'provisional',
-    origin: ['frontend/src/components/velocity/LiveMark.tsx'],
-    nearest: ['chart.live-dots'],
-    note: 'SVG label lines in delta inks',
-    specimen: () => (
-      <svg width={200} height={50}>
-        <LiveLabelText
-          x={4}
-          y={14}
-          anchor="start"
-          fontSize={11}
-          lines={[
-            { text: 'as of 2:05 pm sync · 90', tone: 'strong', weight: 700 },
-            { text: '+6 since 3 a.m.', tone: 'good', weight: 600 },
-          ]}
-        />
-      </svg>
     ),
   },
   {

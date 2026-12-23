@@ -16,6 +16,10 @@ export interface SessionColumnDef {
   className?: string
   /** The figure behind the cell, for sorting and the CSV; a column without one is not sorted and exports empty. */
   value?: (session: VelocityCurve, priorData?: PriorYearSessionSummary) => SortValue
+  /** The column's cell in a total row, and its figure for the CSV. Any column with one gives the table that row. */
+  total?: { cell: ReactNode; value: SortValue }
+  /** In the copy and the CSV only: the page shows the figure somewhere else. */
+  exportOnly?: boolean
 }
 
 interface SessionBreakdownTableProps {
@@ -33,19 +37,25 @@ export function SessionBreakdownTable({
   columns,
   exportFile,
 }: SessionBreakdownTableProps) {
-  const sort = useTableSort<string>('col:0', ['col:0'])
-  if (sortedBySession.length === 0) {
+  // By header, not place: the columns change with the view, the comparison and the split
+  const lead = columns[0]?.header ?? ''
+  const sort = useTableSort<string>(lead, [lead])
+  const hasTotal = columns.some((col) => col.total)
+  if (sortedBySession.length === 0 && !hasTotal) {
     return <EmptyPanel variant="velocity" title="No session data available" />
   }
 
   const priorOf = (session: VelocityCurve) => sessionPriorOf(session, priorSessionMap)
   const sortable = exportFile !== undefined
-  const shown = sortable
-    ? sort.apply(sortedBySession, (session, field) => {
-        const col = columns[Number(field.slice(4))]
-        return col?.value?.(session, priorOf(session))
-      })
-    : sortedBySession
+  const onPage = columns.filter((col) => !col.exportOnly)
+  // A sort on a column that is gone goes with it, back to the table's own order
+  const sorted = sort.active && onPage.find((col) => col.header === sort.active?.field)
+  const directionOf = (header: string) =>
+    sorted || !sort.active ? sort.direction(header) : header === lead ? 'ascending' : null
+  const shown =
+    sortable && sorted
+      ? sort.apply(sortedBySession, (session) => sorted.value?.(session, priorOf(session)))
+      : sortedBySession
 
   return (
     <div className="overflow-x-auto">
@@ -54,23 +64,26 @@ export function SessionBreakdownTable({
           <TableExportButtons
             filename={exportFile}
             headers={columns.map((col) => col.header)}
-            rows={shown.map((session) =>
-              columns.map((col) => col.value?.(session, priorOf(session)) ?? null)
-            )}
+            rows={[
+              ...shown.map((session) =>
+                columns.map((col) => col.value?.(session, priorOf(session)) ?? null)
+              ),
+              ...(hasTotal ? [columns.map((col) => col.total?.value ?? null)] : []),
+            ]}
           />
         </div>
       )}
       <table className={LOOK.table}>
         <thead>
           <tr className={LOOK.headRow}>
-            {columns.map((col, i) =>
+            {onPage.map((col) =>
               sortable && col.value ? (
                 <TableSortHeader
                   key={col.header}
                   label={col.header}
                   align={col.className?.includes('text-right') ? 'right' : 'left'}
-                  direction={sort.direction(`col:${String(i)}`)}
-                  onSort={() => sort.toggle(`col:${String(i)}`)}
+                  direction={directionOf(col.header)}
+                  onSort={() => sort.toggle(col.header)}
                 />
               ) : (
                 <th key={col.header} className={`${LOOK.th} ${col.className ?? 'text-left'}`}>
@@ -86,7 +99,7 @@ export function SessionBreakdownTable({
 
             return (
               <tr key={session.session_cm_id} className={LOOK.row}>
-                {columns.map((col) => (
+                {onPage.map((col) => (
                   <td key={col.header} className={`${LOOK.td} ${col.className ?? ''}`}>
                     {col.accessor(session, priorSession)}
                   </td>
@@ -94,6 +107,15 @@ export function SessionBreakdownTable({
               </tr>
             )
           })}
+          {hasTotal && (
+            <tr className={LOOK.totalRow}>
+              {onPage.map((col) => (
+                <td key={col.header} className={`${LOOK.totalCell} ${col.className ?? ''}`}>
+                  {col.total?.cell}
+                </td>
+              ))}
+            </tr>
+          )}
         </tbody>
       </table>
     </div>

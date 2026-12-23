@@ -10,8 +10,7 @@ comparison from its own match last year (ruling #15), read at the same registrat
 - the figure is ``prior_figure_for_session``, the one rule Today and Forecast share (``season_pairing.py``: the
   session's lineage match, plus last year's embedded sessions with no match that it contains). With one session
   picked, the headline's prior counts that session's and the folded sessions' campers once each (#51,
-  ``count_campers_once``), and Pace's prior curve covers the same sessions the fill total compares
-  (``build_pace_prior``);
+  ``count_campers_once``);
 - a split (several sessions this year continue one of last year's) compares as one program, as Velocity,
   Cancellations and Waitlist count it (``lineage_row_map``): every part against that session, each camper once on
   both sides, on one part's row (``pair_split_sessions``). Each part keeps its own row, beds and waitlist;
@@ -37,18 +36,15 @@ from api.schemas.session_availability import SessionAvailability, SessionAvailab
 from api.schemas.today import (
     RecentSignupLine,
     RecentSignupsResponse,
-    TodayPacePoint,
     TodaySessionPart,
     TodaySessionRow,
     TodaySessionsResponse,
 )
-from api.services.camp_calendar import CAMP_TZ, SEASON_WEEKS, get_camp_today
+from api.services.camp_calendar import CAMP_TZ, get_camp_today
 from api.services.extractors import is_new_camper
 from api.services.reconstruction import (
     attendees_at_cutoff,
     parse_date_only,
-    reconstruct_daily_multi,
-    registered_day,
 )
 from api.services.same_point import registration_anchor, same_day_point
 from api.services.season_pairing import (
@@ -79,7 +75,6 @@ from api.utils.session_metrics import (
     SessionPick,
     get_person_from_expand,
     get_session_from_expand,
-    resolve_cohort_session_ids,
     resolve_scope_ids,
     teen_config_key,
 )
@@ -107,25 +102,6 @@ NOT_ENROLLED_STATUSES = [
     "unknown",
 ]
 RECENT_LINES = 6
-
-
-def build_pace_prior(attendees: Iterable[Any], anchor: date, session_ids: set[int]) -> list[TodayPacePoint]:
-    """Last year's Pace curve over ``session_ids`` (the sessions the fill total compares).
-
-    Velocity's rebuild (registered by the day and not cancelled by it), from a week before the anchor
-    when anyone registered earlier, through the season's last day.
-    """
-    dated = [a for a in attendees if as_int(getattr(get_session_from_expand(a), "cm_id", None)) in session_ids]
-    week0 = any((day := registered_day(a)) is not None and day < anchor for a in dated)
-    sessions = {sid: sid for sid in session_ids}
-    daily, _per_session = reconstruct_daily_multi(
-        attendees=dated,
-        season_start=anchor,
-        sessions=sessions,
-        end_date=anchor + timedelta(days=SEASON_WEEKS * 7 - 1),
-        week0=week0,
-    )
-    return [TodayPacePoint(day_offset=p.day_offset, enrolled=p.enrolled) for p in daily]
 
 
 # ---------------------------------------------------------------------------
@@ -191,7 +167,6 @@ def build_session_fill_rows(
             return {}
         return {
             "compared_enrolled": splits[lead].enrolled if sid == lead else None,
-            "part_hidden": sid == lead and splits[lead].part_hidden,
             "split_with": split_partners({k: s.parts for k, s in splits.items()}, sid, current_sessions),
         }
 
@@ -325,24 +300,6 @@ def build_session_fill_rows(
 
     rank = session_rank(order for order, _row in rows)
     return [row for order, row in sorted(rows, key=lambda pair: rank.get(pair[0].cm_id, len(rank)))]
-
-
-def compared_prior_ids(
-    availability: SessionAvailabilityResponse,
-    prior_sessions: Mapping[int, Any],
-    matched: Mapping[int, Sequence[int]],
-    folds: Mapping[int, list[int]],
-) -> set[int]:
-    """The prior-year sessions the fill total compares: each row's match with its AG cabins and the
-    embedded sessions folded into it, and each teen program's sessions. Pace's prior reads the same, but for a
-    split with a part out of view, which the caller leaves out of ``matched``."""
-    ids: set[int] = set()
-    for s in availability.sessions:
-        prior_ids = matched.get(s.session_cm_id, ())
-        ids |= with_ag(prior_sessions, [*prior_ids, *folded_into(prior_ids, folds)])
-    for teen in availability.teen_sessions:
-        ids |= resolve_cohort_session_ids(dict(prior_sessions), [teen.session_type])
-    return ids
 
 
 # ---------------------------------------------------------------------------
@@ -623,7 +580,6 @@ class TodayService:
                 day_offset=point.day_offset,
                 prior_day_offset=point.prior_offset,
                 as_of_date=cutoff.isoformat(),
-                pace_prior=build_pace_prior(dated, anchor, prior_scope) if length.missing_year is None else [],
                 length=length,
             )
         shown = {s.session_cm_id for s in availability.sessions}
@@ -636,11 +592,10 @@ class TodayService:
                 lead: Split(
                     parts,
                     count_campers_once(enrolled, with_ag(current_sessions, parts)),
-                    part_hidden=not shown.issuperset(parts),
                 )
                 for lead, parts in pairing.splits.items()
             }
-        # The row, the headline and Pace's curve all count last year's side of a split or a merge the same way
+        # The row and the headline both count last year's side of a split or a merge the same way
         campers = read_season(dated, pairing, prior_sessions, lambda records: attendees_at_cutoff(records, cutoff)[0])
 
         rows = build_session_fill_rows(
@@ -664,11 +619,6 @@ class TodayService:
             # #51: the campers in the pick's sessions last year and those folded into them, once each
             headline_prior = count_campers_once(campers.enrolled, with_ag(prior_sessions, [*hosts, *folded]))
 
-        # This year's Pace line draws only the sessions in view, so a split with a part out of view stays out
-        pace_matched = {sid: ids for sid, ids in matched.items() if sid not in splits or not splits[sid].part_hidden}
-        pace_prior = build_pace_prior(
-            campers.linked_once, anchor, compared_prior_ids(availability, prior_sessions, pace_matched, folds)
-        )
         return TodaySessionsResponse(
             year=year,
             prior_year=prior_year,
@@ -680,7 +630,6 @@ class TodayService:
             as_of_date=cutoff.isoformat(),
             headline_prior=headline_prior,
             picked_parts=picked_parts,
-            pace_prior=pace_prior,
         )
 
     async def _anchor(self, year: int) -> date | None:

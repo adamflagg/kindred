@@ -5,8 +5,8 @@ import { formatCampDateTime } from '../../kit/dates'
 import { useAnalyticsFreshness } from '../../hooks/useAnalyticsFreshness'
 import { useAnalyticsSyncRefetch } from '../../hooks/useAnalyticsSyncRefetch'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
-import { useMinuteClock, useStaleSyncRefetch } from '../../hooks/useLiveSync'
-import { syncBehind } from '../velocity/velocityLive'
+import { useMinuteClock, useStaleSyncRefetch } from '../../hooks/useStaleSync'
+import { syncBehind } from '../../utils/syncFreshness'
 
 /**
  * "Enrollments synced 40m ago" on Analytics' season bar (PR 4, pick 3A), beside Season. It reads
@@ -19,8 +19,7 @@ import { syncBehind } from '../velocity/velocityLive'
  * nothing, worded "Synced weekly" by owner call 2026-10-26. No run time beside it: the status endpoint
  * answers only the two synced seasons and sync_runs is admin-only, so it would need a new endpoint. Nothing for one never synced: the empty state says "hasn't synced from CampMinder yet" instead.
  * Summer's grammar: grey, relative inline, the absolute time in the tooltip (#1706). Amber once the
- * last SUCCESSFUL sync is more than 2 hours old (PR 5b ruling #111: the hourly sync is behind, and Velocity's and
- * Pace's live point is hidden for the same reason).
+ * last SUCCESSFUL sync is more than 2 hours old (ruling #111: the hourly sync is behind).
  */
 export function AnalyticsFreshness() {
   const { currentYear } = useCurrentYear()

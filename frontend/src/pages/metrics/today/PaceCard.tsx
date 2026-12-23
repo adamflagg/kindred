@@ -1,15 +1,9 @@
 /**
- * Analytics › Today › Pace (#3207 PR 8): this season's enrolled camper-sessions by registration day against
- * last year's, from Velocity's own read (its numbers and their meaning are Velocity's). The kit's burn-up
- * grammar (BurnUp) for counts: forest line over a light forest area, with the dark-mode ink the shared
- * chart now carries. PM-9 = A (owner, 2026-12-08): numbers only, no second mark, so last year is not drawn;
- * it reads as "{year}: N" beside today's count and "{year} final N" under the chart. PM-10 = B: only the
- * live "still moving" bit is dashed; the today marker is a thin solid rule.
- *
- * PR 8b: last year's figures ("{year}: N" and the legend) compare what Session fill's total compares (matched sessions plus the embedded
- * sessions folded into them, #15), not Velocity's whole scope, so "{year}: N" reads the total's own figure
- * and, when anything folded in, opens the same breakdown. If Session fill failed to load, Pace shows an error
- * (TodayPage, ti:P-36) rather than a comparison Session fill does not make.
+ * Analytics › Today › Pace (#3207 PR 8): Velocity's Enrolled line, this season to today, from Velocity's own read: the
+ * camper-sessions enrolled on each day, so its last point is Session fill's total. The kit's burn-up grammar (BurnUp)
+ * for counts: forest line over a light forest area, with the dark-mode ink the shared chart now carries. PM-9 = A (owner, 2026-12-08): numbers only, no second mark, so last year is not
+ * drawn; it reads as "{year}: N" beside today's count and "{year} final N" under the chart, both from Velocity's
+ * season before, the same rule on the same registration day (2026-12-22). The today marker is a thin solid rule.
  */
 import { Link, useLocation } from 'react-router'
 import { DefRef } from '../../../kit/DefinitionNotes'
@@ -33,18 +27,11 @@ import { KeyRow, KeySwatch } from '../../../kit/Legend'
 import { KIT_EMPTY, KIT_LINK_SM } from '../../../kit/tokens'
 import { formatCount } from '../../../utils/numberFormat'
 import type { VelocityResponse } from '../../../types/velocity'
-import { LiveDots, LiveLabelText } from '../../../kit/charts/LiveMark'
-import {
-  liveLabelLines,
-  storedCountAsOf,
-  type LivePoint,
-} from '../../../components/velocity/velocityLive'
-import type { PacePrior } from './todayModel'
 import { keepSeason } from '../../../utils/programUrls'
-import { FoldedFigure } from '../../../components/metrics/FoldedFigure'
 import { CardHead } from '../../../kit/CardSurface'
 
-const LABEL_W = 110
+/** A finished season's last chart day (the server's SEASON_WEEKS, 41), for a length last year has no line for. */
+const SEASON_LAST_DAY = 41 * 7 - 1
 
 interface Point {
   day_offset: number
@@ -62,50 +49,33 @@ function PaceChart({
   data,
   year,
   priorYear,
-  fold,
-  live,
-  storedDate,
   noProgram,
 }: {
   data: VelocityResponse
   year: number
   priorYear: number
-  fold: PacePrior | null
   noProgram: string | null
-  live: LivePoint | null
-  storedDate: string | null
 }) {
   const current = [...data.combined.daily].sort((a, b) => a.day_offset - b.day_offset)
-  const priorSource = fold
-    ? fold.now == null
-      ? []
-      : fold.curve
-    : (data.prior_years.find((p) => p.year === priorYear)?.daily ?? [])
-  const prior = [...priorSource].sort((a, b) => a.day_offset - b.day_offset)
+  const priorSeason = data.prior_years.find((p) => p.year === priorYear)
+  const prior = [...(priorSeason?.daily ?? [])].sort((a, b) => a.day_offset - b.day_offset)
   const last = current.at(-1)
   if (!last) return <div className={KIT_EMPTY}>No sign-ups to draw yet.</div>
 
   const nowDay = data.current_day_offset ?? last.day_offset
-  const stored = atDay(current, nowDay)?.enrolled ?? 0
-  // PR 5b (#107): "N today" reads the live count when it is drawn, the 3 a.m. count otherwise (#111)
-  const now = live?.enrolled ?? stored
-  const liveLines = live
-    ? liveLabelLines(live).map((line, i) => (i === 0 ? { ...line, weight: 400 as const } : line))
-    : []
-  const priorDay = data.prior_day_offset ?? nowDay
-  const priorNow = fold ? fold.now : (atDay(prior, priorDay)?.enrolled ?? null)
-  const priorFinal = prior.at(-1)?.enrolled ?? null
+  const now = atDay(current, nowDay)?.enrolled ?? 0
+  // A length last year did not run has no figure there: the words say why
+  const priorNow = noProgram === null ? (priorSeason?.at_current_point ?? null) : null
+  const priorFinal = noProgram === null ? (prior.at(-1)?.enrolled ?? null) : null
 
   // The axis still runs to last year's last day, so today sits where it falls in the season.
   const x0 = Math.min(0, current[0]?.day_offset ?? 0)
-  // With no figures last year (`noProgram`) that day comes from Velocity's own curve for the year, all zeros.
-  const lastDay = noProgram === null ? prior : (data.prior_years[0]?.daily ?? [])
-  const x1 = Math.max(lastDay.at(-1)?.day_offset ?? 0, nowDay + 28)
-  // Every drawn value: this year's line to today (the stored count with it) and the live point. Sized from
-  // the live count alone, a count that fell after 3 a.m. clipped the stored point and the line at the top
-  // (MR-PAR-09 finding 1).
+  const x1 = Math.max(
+    prior.at(-1)?.day_offset ?? (noProgram === null ? 0 : SEASON_LAST_DAY),
+    nowDay + 28
+  )
   const top = niceTop(
-    Math.max(...current.filter((p) => p.day_offset <= nowDay).map((p) => p.enrolled), stored, now)
+    Math.max(...current.filter((p) => p.day_offset <= nowDay).map((p) => p.enrolled), now)
   )
   const plotW = W - PAD.left - PAD.right
   const plotH = H - PAD.top - PAD.bottom
@@ -137,16 +107,12 @@ function PaceChart({
 
   const ticks = [0, top / 3, (2 * top) / 3, top]
   const dx = x(nowDay)
-  const dy = y(stored)
-  // The "N today" label sits by the point it reads: the live dot when drawn, else the stored one (finding 2)
-  const labelX = live ? x(live.x) : dx
-  const labelY = live ? y(live.enrolled) : dy
-  const left = labelX < W / 2
-  const lx = left ? labelX + 8 : labelX - 8
+  const dy = y(now)
+  const left = dx < W / 2
+  const lx = left ? dx + 8 : dx - 8
   const anchor = left ? 'start' : 'end'
-  const lineH = FONT + 3
-  const ly = Math.min(labelY + 16, y(0) - 18 - liveLines.length * lineH)
-  const priorY = ly + 12 + liveLines.length * lineH
+  const ly = Math.min(dy + 16, y(0) - 18)
+  const priorY = ly + 12
 
   return (
     <>
@@ -189,65 +155,15 @@ function PaceChart({
           strokeOpacity={0.35}
           strokeWidth={1}
         />
-        {live ? (
-          <>
-            {/* PR 5b (#105, #108): dashed from the 3 a.m. point (solid) to the live point (hollow) */}
-            <line
-              data-line="live"
-              x1={dx}
-              y1={dy}
-              x2={x(live.x)}
-              y2={y(live.enrolled)}
-              className={POSTED_STROKE}
-              strokeWidth={2.5}
-              strokeDasharray="4 3"
-            />
-            <LiveDots
-              stored={{ x: dx, y: dy }}
-              live={{ x: x(live.x), y: y(live.enrolled) }}
-              r={3.5}
-              fillClass={POSTED_FILL}
-              strokeClass={POSTED_STROKE}
-            />
-          </>
-        ) : (
-          <circle cx={dx} cy={dy} r={3.5} className={POSTED_FILL} />
-        )}
+        <circle cx={dx} cy={dy} r={3.5} className={POSTED_FILL} />
         <text x={lx} y={ly} textAnchor={anchor} fontSize={FONT} fontWeight={700} fill={STRONG}>
-          {/* After a missed nightly the stored count is not today's: name its date (OD-48) */}
-          {!live && storedDate
-            ? `${formatCount(now)} · ${storedCountAsOf(storedDate)}`
-            : `${formatCount(now)} today`}
+          {formatCount(now)} today
         </text>
-        <LiveLabelText x={lx} y={ly + lineH} anchor={anchor} fontSize={FONT} lines={liveLines} />
-        {priorNow != null &&
-          (fold?.parts ? (
-            // The tooltip trigger is a button, which SVG cannot hold: a foreignObject on the label's line
-            <foreignObject
-              x={anchor === 'start' ? lx : lx - LABEL_W}
-              y={priorY - FONT}
-              width={LABEL_W}
-              height={FONT + 4}
-              overflow="visible"
-            >
-              <div
-                style={{
-                  fontSize: FONT,
-                  lineHeight: `${String(FONT + 2)}px`,
-                  color: INK,
-                  textAlign: anchor === 'start' ? 'left' : 'right',
-                }}
-              >
-                <FoldedFigure parts={fold.parts} year={year} priorYear={priorYear}>
-                  {String(priorYear)}: {formatCount(priorNow)}
-                </FoldedFigure>
-              </div>
-            </foreignObject>
-          ) : (
-            <text x={lx} y={priorY} textAnchor={anchor} fontSize={FONT} fill={INK}>
-              {String(priorYear)}: {formatCount(priorNow)}
-            </text>
-          ))}
+        {priorNow != null && (
+          <text x={lx} y={priorY} textAnchor={anchor} fontSize={FONT} fill={INK}>
+            {String(priorYear)}: {formatCount(priorNow)}
+          </text>
+        )}
       </svg>
       {/* owner, 2026-12-08 (#3455 call 6): the legend names what the "{year}: N" by today's count is */}
       <KeyRow
@@ -262,7 +178,7 @@ function PaceChart({
             ? [
                 {
                   key: 'prior-now',
-                  label: `${String(priorYear)} same day (these sessions): ${formatCount(priorNow)}`,
+                  label: `${String(priorYear)} same day: ${formatCount(priorNow)}`,
                 },
               ]
             : []),
@@ -284,43 +200,25 @@ function PaceChart({
 export function PaceCard({
   data,
   year,
-  fold,
-  live = null,
-  storedDate = null,
   noProgram = null,
 }: {
   data: VelocityResponse
   year: number
-  fold: PacePrior | null
-  /** PR 5b: the live point (velocityLive.livePoint), or null to end at the 3 a.m. count. */
-  live?: LivePoint | null
-  /** The stored count's date after a missed nightly (velocityLive.staleStoredDate), else null. */
-  storedDate?: string | null
   /** With a length picked that a season did not run: the words that stand in for last year's figures. */
   noProgram?: string | null
 }) {
-  return (
-    <PaceChart
-      data={data}
-      year={year}
-      priorYear={year - 1}
-      fold={fold}
-      live={live}
-      storedDate={storedDate}
-      noProgram={noProgram}
-    />
-  )
+  return <PaceChart data={data} year={year} priorYear={year - 1} noProgram={noProgram} />
 }
 
-export function PaceHead({ sessionsNote }: { sessionsNote: number | undefined }) {
+export function PaceHead({ note }: { note: number | undefined }) {
   const location = useLocation()
   return (
     <CardHead
       title="Pace"
       meta={
         <>
-          camper-sessions
-          {sessionsNote !== undefined && <DefRef n={sessionsNote} />} · by registration day
+          enrolled, counted in camper-sessions
+          {note !== undefined && <DefRef n={note} />} · by registration day
         </>
       }
       right={

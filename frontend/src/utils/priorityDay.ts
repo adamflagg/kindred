@@ -10,7 +10,7 @@ export const PRIORITY_DAY_NOTE =
 
 /**
  * The note as the kit's DefinitionNotes list takes it. Number 1: on every page that lists it, it
- * comes first (Velocity's bases note follows it as 2).
+ * comes first.
  */
 export const PRIORITY_DAY_NOTES: readonly DefinitionNote[] = [{ n: 1, text: PRIORITY_DAY_NOTE }]
 

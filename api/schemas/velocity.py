@@ -11,20 +11,17 @@ GenderBasis = Literal["field", "identity"]
 class DailyDataPoint(BaseModel):
     date: str = Field(description="ISO date YYYY-MM-DD")
     day_offset: int = Field(description="Days since season start. 0 = Day 1 (priority reg day)")
-    gross_enrolled: int = Field(description="Cumulative gross enrollments through this day")
-    enrolled: int = Field(description="Cumulative net enrolled (gross - cancelled) through this day")
-    cancelled: int = Field(description="Cumulative cancellations through this day")
-    daily_new: int = Field(0, description="New enrollments on this day")
-    daily_cancelled: int = Field(0, description="Cancellations on this day")
-    daily_new_boys: int | None = Field(None, description="New boy enrollments on this day")
-    daily_new_girls: int | None = Field(None, description="New girl enrollments on this day")
-    daily_cancelled_boys: int | None = Field(None, description="Boy cancellations on this day")
-    daily_cancelled_girls: int | None = Field(None, description="Girl cancellations on this day")
-    gross_enrolled_boys: int | None = Field(None)
-    gross_enrolled_girls: int | None = Field(None)
-    enrolled_boys: int | None = Field(None)
-    enrolled_girls: int | None = Field(None)
-    data_source: str = Field(description="'snapshot', 'reconstructed', or 'mixed'")
+    gross_enrolled: int = Field(description="Campers who had applied by this day, each once")
+    enrolled: int = Field(
+        description=(
+            "Camper-sessions enrolled on this day: no waitlisted or not yet approved campers. "
+            "Cancellation metric: the cumulative cancelled count"
+        )
+    )
+    cancelled: int = Field(description="Camper-sessions enrolled earlier that had left by this day")
+    daily_new: int = Field(0, description="Campers who first applied on this day")
+    daily_enrolled: int = Field(0, description="Camper-sessions enrolled on this day")
+    daily_cancelled: int = Field(0, description="Camper-sessions that left on this day")
 
 
 class WeeklyDataPoint(BaseModel):
@@ -34,20 +31,12 @@ class WeeklyDataPoint(BaseModel):
     week_end: str = Field(description="ISO date of the last day of this week bucket")
     is_partial: bool = Field(False, description="True if current week is incomplete")
     days_in_week: int = Field(7, description="Days elapsed in this week bucket (1-7)")
-    enrolled: int = Field(description="Cumulative net enrolled at end of this week")
-    gross_enrolled: int = Field(0, description="Cumulative gross enrolled at end of this week")
-    weekly_new: int = Field(0, description="Sum of daily new enrollments across this week")
-    weekly_cancelled: int = Field(0, description="Sum of daily cancellations across this week")
-    delta: int = Field(description="weekly_new - weekly_cancelled")
-    enrolled_boys: int | None = Field(None)
-    enrolled_girls: int | None = Field(None)
-    gross_enrolled_boys: int | None = Field(None)
-    gross_enrolled_girls: int | None = Field(None)
-    weekly_new_boys: int | None = Field(None)
-    weekly_new_girls: int | None = Field(None)
-    weekly_cancelled_boys: int | None = Field(None)
-    weekly_cancelled_girls: int | None = Field(None)
-    data_source: str = Field(description="'snapshot', 'reconstructed', or 'mixed'")
+    enrolled: int = Field(description="Camper-sessions enrolled at the end of this week")
+    gross_enrolled: int = Field(0, description="Campers who had applied by the end of this week, each once")
+    weekly_new: int = Field(0, description="Campers who first applied in this week")
+    weekly_enrolled: int = Field(0, description="Camper-sessions enrolled in this week")
+    weekly_cancelled: int = Field(0, description="Camper-sessions that left in this week")
+    delta: int = Field(description="weekly_enrolled - weekly_cancelled: the week's change in enrolled")
 
 
 class VelocityCurve(BaseModel):
@@ -67,7 +56,22 @@ class VelocityCurve(BaseModel):
     )
 
 
-class PriorYearVelocity(BaseModel):
+class LengthRan(BaseModel):
+    """Whether a season ran the picked session length, in the words Registration's responses use."""
+
+    length_not_run: bool = Field(
+        False,
+        description=(
+            "A session length was asked for (duration) and this season ran no camp session of it, so it has no figure: "
+            "a page says so and shows no gain or loss against it"
+        ),
+    )
+    length_teens_only: bool = Field(
+        False, description="Set with `length_not_run`: only a teen program ran that length, which no length counts"
+    )
+
+
+class PriorYearVelocity(LengthRan):
     year: int
     daily: list[DailyDataPoint] = Field(default_factory=list)
     weekly: list[WeeklyDataPoint] = Field(default_factory=list)
@@ -75,9 +79,12 @@ class PriorYearVelocity(BaseModel):
         None,
         description=(
             "This year's value on the same registration day as the current year's latest point "
-            "(greatest day_offset <= current_day_offset). Enrollment metric: net enrolled; "
-            "cancellation metric: cumulative cancelled. Falls back to the week lookup when daily data is missing."
+            "(greatest day_offset <= current_day_offset). Enrollment metric: enrolled; "
+            "cancellation metric: cumulative cancelled. None when this year has no records"
         ),
+    )
+    applications_at_current_point: int | None = Field(
+        None, description="Campers who had applied by that same day; None on the cancellation metric"
     )
 
 
@@ -97,6 +104,13 @@ class SessionGenderBreakdown(BaseModel):
         default_factory=dict,
         description="Gender identity split only: count per identity group with any campers; empty on the Gender field",
     )
+    applications: dict[str, int] = Field(
+        default_factory=dict,
+        description=(
+            "Campers who applied to this session, by 'M'/'F' or identity group (those with any); empty on the "
+            "cancellation metric"
+        ),
+    )
 
 
 class PriorYearCancelledSummary(BaseModel):
@@ -112,7 +126,23 @@ class PriorYearCancelledSummary(BaseModel):
     )
 
 
+class PriorSessionPart(BaseModel):
+    """One session's share of a prior summary that has sessions added in. The figures are the summary's own four.
+
+    On a row that counts a camper once (a split or a merge), a last part named "in more than one" takes the repeats off:
+    its figures are below zero."""
+
+    name: str
+    folded: bool = Field(description="An embedded session added to this one, as Today does; False for the match itself")
+    enrolled_at_current_week: int | None = None
+    final_enrolled: int
+    applications_at_current_week: int | None = None
+    final_applications: int | None = None
+
+
 class PriorYearSessionSummary(BaseModel):
+    """What one session compares with in a prior year. Every figure includes the sessions added in (``parts``)."""
+
     year: int
     session_name: str | None = None
     session_cm_id: int | None = None
@@ -120,7 +150,8 @@ class PriorYearSessionSummary(BaseModel):
         None,
         description=(
             "The current-year session this prior session is 'the same session' as "
-            "(through the session lineage table); None when no current session matches"
+            "(through the session lineage table); None when no current session matches, and always None with a "
+            "session length picked, which compares as one total"
         ),
     )
     enrolled_at_current_week: int | None = Field(
@@ -130,13 +161,19 @@ class PriorYearSessionSummary(BaseModel):
             "(cancellation metric: cumulative cancelled); field name kept for API stability"
         ),
     )
-    final_enrolled: int = Field(description="Last enrollment value for this session in prior year")
-    folds_into_session_cm_id: int | None = Field(
-        None,
+    final_enrolled: int = Field(description="The session's value at the end of the prior year")
+    applications_at_current_week: int | None = Field(
+        None, description="Campers who had applied to it by that same day; None on the cancellation metric"
+    )
+    final_applications: int | None = Field(
+        None, description="Campers who applied to it by the end of the prior year; None on the cancellation metric"
+    )
+    parts: list[PriorSessionPart] = Field(
+        default_factory=list,
         description=(
-            "#3207 PR 12, ruling #97: a prior embedded session with no current match that sits inside a prior main "
-            "session's dates (Today's fold_embedded_sessions) names the current session that main matches; "
-            "None otherwise. The pace card folds it there only when asked"
+            "Set when embedded sessions of that year were added in: they ran inside this session's dates and nothing in "
+            "the viewed year continues them (Today's rule, `season_pairing.py`). The session itself comes first; an "
+            "added session has no summary of its own"
         ),
     )
 
@@ -152,25 +189,7 @@ class GenderHistoryGap(BaseModel):
     unseen_count: int = Field(description="The season's cancellation total minus the gender lines' sum (never below 0)")
 
 
-class LiveEnrollment(BaseModel):
-    """PR 5b (#3207): the enrolled count since the line's last stored point, in the line's own scope.
-
-    The line ends at the nightly (3 a.m.) snapshot; the hourly sync keeps the attendees table current
-    after it. This is that table's count, so the page can draw one more point after the stored one.
-    """
-
-    enrolled: int = Field(
-        description=(
-            "Net enrolled camper-sessions now: the stored point with each session counted that night "
-            "re-counted from the attendees table (status_id 2). Equal to the stored point when nothing changed"
-        )
-    )
-    stored_at: str = Field(
-        description="When the stored point it continues from was counted: the latest snapshot_datetime on its day"
-    )
-
-
-class VelocityResponse(BaseModel):
+class VelocityResponse(LengthRan):
     year: int
     prior_basis: Literal["same_point", "final", "unavailable"] = Field(
         "same_point",
@@ -224,33 +243,10 @@ class VelocityResponse(BaseModel):
     current_day_offset: int | None = Field(
         None, description="Day offset of the current year's latest daily point; None when there is no daily data"
     )
-    prior_day_offset: int | None = Field(
-        None,
-        description=(
-            "The day the prior years were read at: one more than current_day_offset on a priority, early or open "
-            "date, where the prior is read through the next day (decision 45; enrollment metric only, the cancellation "
-            "metric reads the same day); None when current_day_offset is"
-        ),
-    )
     today_day_offset: int | None = Field(
         None, description="(today - season_start) in days while the season is live, else None; drives the TODAY line"
     )
-    snapshots_start: str | None = Field(
-        None,
-        description=(
-            "ISO date of the first nightly enrollment snapshot of any year (enrollment metric). Every point "
-            "before it is rebuilt from registration dates, so every season before it is rebuilt (K13)"
-        ),
-    )
     session_swap_count: int = Field(0, description="Cancellations that are session changes, not true departures")
-    live: LiveEnrollment | None = Field(
-        None,
-        description=(
-            "PR 5b: the count after the last stored point. Enrollment metric on the live season only; None "
-            "on a closed season, the cancellation metric, a line with no nightly snapshot, or a failed read. "
-            "The page decides from the sync status whether it is fresh enough to draw"
-        ),
-    )
     daily: list[DailyDataPoint] = Field(default_factory=list, description="Combined daily data for cumulative charts")
     weekly: list[WeeklyDataPoint] = Field(
         default_factory=list, description="Combined weekly data for delta chart + WoW table"

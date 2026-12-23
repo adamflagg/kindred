@@ -558,19 +558,6 @@ class MetricsSQLRepository:
         value = rows[0]["first_seen"] if rows else None
         return str(value) if value else None
 
-    async def fetch_snapshots_start(self) -> str | None:
-        """Date of the first nightly enrollment snapshot of any year, or None (K13)."""
-        try:
-            rows = self._query(
-                "SELECT MIN(snapshot_datetime) AS first_seen FROM enrollment_snapshots"
-                " WHERE snapshot_datetime IS NOT NULL AND snapshot_datetime != ''"
-            )
-        except Exception as e:
-            logger.warning(f"Could not fetch snapshots start: {e}")
-            return None
-        value = rows[0]["first_seen"] if rows else None
-        return str(value)[:10] if value else None
-
     # ------------------------------------------------------------------
     # 10. fetch_status_history
     # ------------------------------------------------------------------
@@ -621,46 +608,6 @@ class MetricsSQLRepository:
                     "session": self._session_ns(r),
                     "person": self._person_ns(r),
                 },
-            )
-            for r in rows
-        ]
-
-    # ------------------------------------------------------------------
-    # 12. fetch_enrollment_snapshots
-    # ------------------------------------------------------------------
-
-    async def fetch_enrollment_snapshots(self, year: int, session_cm_id: int | None = None) -> list[Any]:
-        """Fetch enrollment snapshots, sorted by datetime."""
-        sql = """SELECT snapshot_datetime, year, session_cm_id,
-                        enrolled_count, waitlisted_count, cancelled_count,
-                        enrolled_male_count, enrolled_female_count,
-                        waitlisted_male_count, waitlisted_female_count,
-                        cancelled_male_count, cancelled_female_count
-                 FROM enrollment_snapshots
-                 WHERE year = ?"""
-        params: list[Any] = [year]
-
-        if session_cm_id is not None:
-            sql += " AND session_cm_id = ?"
-            params.append(session_cm_id)
-
-        sql += " ORDER BY snapshot_datetime"
-
-        rows = self._query(sql, params)
-        return [
-            SimpleNamespace(
-                snapshot_datetime=r["snapshot_datetime"],
-                year=r["year"],
-                session_cm_id=r["session_cm_id"],
-                enrolled_count=r["enrolled_count"],
-                waitlisted_count=r["waitlisted_count"],
-                cancelled_count=r["cancelled_count"],
-                enrolled_male_count=r["enrolled_male_count"],
-                enrolled_female_count=r["enrolled_female_count"],
-                waitlisted_male_count=r["waitlisted_male_count"],
-                waitlisted_female_count=r["waitlisted_female_count"],
-                cancelled_male_count=r["cancelled_male_count"],
-                cancelled_female_count=r["cancelled_female_count"],
             )
             for r in rows
         ]
@@ -793,19 +740,6 @@ class MetricsSQLRepository:
         prices = {int(r["cm_id"]): Decimal(str(r["price"])) for r in rows if (r["price"] or 0) > 0}
         parents = ag_fee_parents((int(r["cm_id"]), r["session_type"], int(r["parent_id"] or 0)) for r in rows)
         return inherit_ag_fees(prices, parents)
-
-    # ------------------------------------------------------------------
-    # 15. fetch_available_snapshot_dates
-    # ------------------------------------------------------------------
-
-    async def fetch_available_snapshot_dates(self, year: int) -> list[str]:
-        """Return distinct snapshot dates for a year, sorted descending (newest first)."""
-        rows = self._query(
-            "SELECT DISTINCT substr(snapshot_datetime, 1, 10) AS snapshot_date"
-            " FROM enrollment_snapshots WHERE year = ? ORDER BY snapshot_date DESC",
-            (year,),
-        )
-        return [r["snapshot_date"] for r in rows]
 
     # ------------------------------------------------------------------
     # 16. fetch_registration_dates

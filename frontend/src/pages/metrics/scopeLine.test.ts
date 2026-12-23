@@ -82,6 +82,10 @@ describe('scopeWords — what the session filter picked, and what it leaves out'
 })
 
 describe('scopeLine — per page', () => {
+  it('Velocity names no unit: Applications counts campers and Enrolled camper-sessions, and the page says which', () => {
+    expect(scopeLine('/analytics/trends/velocity', 2026, atCamp)).toMatchObject({ unit: null })
+  })
+
   it('Today names no unit: it mixes campers and camper-sessions, and each card names its own', () => {
     expect(scopeLine('/analytics/today', 2027, atCamp)).toEqual({
       head: '2027 · At Camp',
@@ -185,10 +189,10 @@ describe('scopeLine — per page', () => {
     expect(scopeLine('/analytics/trends', 2026, atCamp).head).toBe('2022–2026 · At Camp')
   })
 
-  it('Day 1 reads three seasons, in camper-sessions', () => {
+  it('Day 1 reads three seasons, in campers', () => {
     const l = scopeLine('/analytics/registration/day1', 2026, atCamp)
     expect(l.head).toBe('2024–2026 · At Camp')
-    expect(l.unit).toBe('counted in camper-sessions')
+    expect(l.unit).toBe('counted in campers')
   })
 
   it.each([
@@ -197,7 +201,6 @@ describe('scopeLine — per page', () => {
     ['/analytics/registration/cancellations', 'counted in campers'],
     ['/analytics/registration/availability', null],
     ['/analytics/registration/forecast', null],
-    ['/analytics/trends/velocity', 'counted in camper-sessions'],
     ['/analytics/trends/cancellations', 'counted in cancelled camper-sessions'],
   ])('%s is %s', (path, unit) => {
     expect(scopeLine(path, 2026, atCamp).unit).toBe(unit)

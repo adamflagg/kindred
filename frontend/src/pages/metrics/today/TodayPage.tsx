@@ -32,8 +32,6 @@ import { DELTA_INK, type DeltaKind } from '../../../utils/deltaTokens'
 import { readsThroughNextDay } from '../../../utils/priorityDay'
 import { formatShortDate } from '../../../kit/dates'
 import type { RegistrationMetrics } from '../../../types/metrics'
-import { useLiveSync } from '../../../hooks/useLiveSync'
-import { livePoint, staleStoredDate } from '../../../components/velocity/velocityLive'
 import { PaceCard, PaceHead } from './PaceCard'
 import { RecentSignupsCard } from './RecentSignupsCard'
 import { SessionFillHead, SessionFillTable } from './SessionFillCard'
@@ -42,7 +40,6 @@ import {
   basisWords,
   noProgramWords,
   noteNumber,
-  pacePrior,
   priorBasisOf,
   registrationDayWords,
   todayNotes,
@@ -350,8 +347,6 @@ export default function TodayPage() {
     sessionTypes: scopeTypesParam,
     duration: durationParam,
   })
-  // PR 5b: Pace's live point after the 3 a.m. count, drawn only after a fresh hourly sync
-  const { sync: liveSync, now } = useLiveSync(year)
   const priorityDate = usePriorityRegDate(year)
 
   const pickedParts = selectedSession ? sessions.data?.picked_parts?.join(' and ') : undefined
@@ -404,6 +399,7 @@ export default function TodayPage() {
     sessions: noteNumber(notes, 'sessions'),
     fill: noteNumber(notes, 'fill'),
     recent: noteNumber(notes, 'recent'),
+    pace: noteNumber(notes, 'pace'),
   }
 
   const oneSession = selectedSession?.name ?? null
@@ -411,8 +407,6 @@ export default function TodayPage() {
   const headlinePrior = oneSession !== null ? (sessions.data?.headline_prior ?? null) : null
   // The hero reads Session fill for #51's headline, and for a length that a season did not run
   const heroReadsFill = oneSession !== null || byLength
-  // Pace compares what the fill total compares (PR 8b); if Session fill failed, Pace shows an error (ti:P-36)
-  const paceFold = sessions.data ? pacePrior(sessions.data, oneSession !== null) : null
   const title = selectedSession
     ? `${pickedParts ?? selectedSession.name}, ${String(year)}`
     : length
@@ -507,33 +501,25 @@ export default function TodayPage() {
 
         <div className="flex min-w-0 flex-col gap-2.5">
           <Card as="section" surface="flat" className="overflow-hidden" testId="today-pace">
-            <PaceHead sessionsNote={n.sessions} />
+            <PaceHead note={n.pace} />
             <div className="pt-1.5 pr-2.5 pb-2 pl-3.5">
               <CardState
                 label="pace"
                 query={{
                   data: velocity.data,
-                  isLoading: velocity.isLoading || sessions.isLoading,
-                  // ti:P-36: Pace's prior is Session fill's comparison, so its failure is Pace's
-                  error: velocity.error ?? sessions.error ?? null,
-                  isPlaceholderData: velocity.isPlaceholderData || sessions.isPlaceholderData,
+                  // With a length picked, only Session fill knows whether each season ran it
+                  isLoading: velocity.isLoading || (byLength && sessions.isLoading),
+                  error: velocity.error ?? (byLength ? sessions.error : null),
+                  isPlaceholderData:
+                    velocity.isPlaceholderData || (byLength && sessions.isPlaceholderData),
                 }}
                 onRetry={() => {
                   if (velocity.error) void velocity.refetch()
-                  if (sessions.error) void sessions.refetch()
+                  if (byLength && sessions.error) void sessions.refetch()
                 }}
                 busyWhat={busyWhat}
               >
-                {(data) => (
-                  <PaceCard
-                    data={data}
-                    year={year}
-                    fold={paceFold}
-                    live={livePoint(data, liveSync, now)}
-                    storedDate={staleStoredDate(data, now)}
-                    noProgram={fillNoProgram}
-                  />
-                )}
+                {(data) => <PaceCard data={data} year={year} noProgram={fillNoProgram} />}
               </CardState>
             </div>
           </Card>
