@@ -282,6 +282,7 @@ export default function CancellationAnalysis() {
               basis={compareBasis}
               unavailableLine={unavailableLine}
               addedIn={addedIn}
+              year={currentYear}
               compareYear={compareYear}
             />
 

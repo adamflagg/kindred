@@ -464,8 +464,8 @@ describe('CancellationAnalysis — same point last year (PM-8 A)', () => {
     })
     withComparison({ ...samePoint, added_in: [{ name: 'Session 2a', prior: 4, folded: true }] })
     render(<CancellationAnalysis />)
-    expect(screen.getByText(/^Added in, as Today does:/)).toHaveTextContent(
-      'Added in, as Today does: Session 2 includes 2025’s 2a (4).'
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
+      'To compare fairly, 2025’s Session 2 also counts Session 2a (4), which ran during the same dates and isn’t offered in 2026.'
     )
   })
 

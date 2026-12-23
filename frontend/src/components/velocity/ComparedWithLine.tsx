@@ -52,7 +52,7 @@ export function ComparedWithLine({
   at: PriorAt
 }) {
   if (comparisonYear == null) return null
-  if (!duration) return <AddedInLine rows={addedIn} priorYear={comparisonYear} />
+  if (!duration) return <AddedInLine rows={addedIn} year={data.year} priorYear={comparisonYear} />
   return (
     <LengthLine
       duration={duration}

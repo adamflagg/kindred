@@ -15,6 +15,7 @@ import os
 from datetime import UTC, date, datetime, timedelta
 
 from bunking.camp_time import CAMP_TZ as CAMP_TZ
+from bunking.camp_time import pacific_day as pacific_day
 
 CAMP_DAY_START_HOUR = 9
 
@@ -52,27 +53,6 @@ def get_camp_date(utc_dt: datetime) -> date:
     if pacific.hour < CAMP_DAY_START_HOUR:
         return (pacific - timedelta(days=1)).date()
     return pacific.date()
-
-
-def pacific_day(moment: datetime | str | None) -> date | None:
-    """The West Coast calendar day of a stored moment (naive is UTC); None when blank or unreadable.
-
-    Every "which day did this happen" behind a number staff see reads it (owner, 2026-12-22). A string with no time
-    ("2026-07-10") is already a day and comes back as that day. A plain day stored as midnight UTC
-    (``attendees.effective_date``) is already right: read its first ten characters, never this. Not the camp day,
-    which rolls over at 9am: ``get_camp_date``.
-    """
-    if not isinstance(moment, datetime):
-        text = str(moment or "").strip()
-        try:
-            if len(text) == 10:
-                return date.fromisoformat(text)
-            moment = datetime.fromisoformat(text)
-        except ValueError:
-            return None
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=UTC)
-    return moment.astimezone(CAMP_TZ).date()
 
 
 def camp_day(value: object) -> date | None:

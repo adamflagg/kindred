@@ -536,7 +536,7 @@ export default function CancellationVelocityPage() {
         )}
 
         {comparisonYear != null && !showBySession && (
-          <AddedInLine rows={addedIn} priorYear={comparisonYear} className="" />
+          <AddedInLine rows={addedIn} year={currentYear} priorYear={comparisonYear} className="" />
         )}
 
         {pageNotes.length > 0 && <DefinitionNotes notes={pageNotes} />}

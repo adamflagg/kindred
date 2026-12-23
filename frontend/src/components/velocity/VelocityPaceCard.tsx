@@ -209,7 +209,7 @@ export function VelocityPaceCard({
           .
         </p>
       )}
-      <AddedInLine rows={model.addedIn} priorYear={priorYear} />
+      <AddedInLine rows={model.addedIn} year={year} priorYear={priorYear} />
       {length && (
         <LengthLine
           duration={length.duration}

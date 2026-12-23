@@ -682,7 +682,7 @@ export default function VelocityPage() {
         )}
 
         {comparisonYear != null && !showBySession && (
-          <AddedInLine rows={addedIn} priorYear={comparisonYear} className="" />
+          <AddedInLine rows={addedIn} year={currentYear} priorYear={comparisonYear} className="" />
         )}
 
         <DefinitionNotes notes={pageNotes} />

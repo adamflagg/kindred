@@ -93,14 +93,14 @@ describe('AddedInLine', () => {
   )
 
   it("names every session added in, under this year's session name, with no hover needed", () => {
-    render(<AddedInLine rows={rows} priorYear={2025} />)
-    expect(screen.getByText(/^Added in, as Today does:/).textContent).toBe(
-      'Added in, as Today does: Session 2 includes 2025’s 2a (14) and Starter Camp 2 (10) · Closing Session includes 2025’s 3a (20).'
+    render(<AddedInLine rows={rows} year={2026} priorYear={2025} />)
+    expect(screen.getByText(/^To compare fairly,/).textContent).toBe(
+      'To compare fairly, 2025’s Session 2 also counts Session 2a (14) and Starter Camp 2 (10), and Closing Session also counts Session 3a (20). They ran during the same dates and aren’t offered in 2026.'
     )
   })
 
   it('is nothing when nothing was added in', () => {
-    const { container } = render(<AddedInLine rows={[]} priorYear={2025} />)
+    const { container } = render(<AddedInLine rows={[]} year={2026} priorYear={2025} />)
     expect(container).toBeEmptyDOMElement()
   })
 })

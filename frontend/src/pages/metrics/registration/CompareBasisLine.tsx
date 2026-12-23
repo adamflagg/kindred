@@ -14,6 +14,7 @@ export function CompareBasisLine({
   unavailableLine,
   waiting = null,
   addedIn = [],
+  year,
   compareYear = null,
 }: {
   basis: CompareBasis | null
@@ -22,6 +23,8 @@ export function CompareBasisLine({
   waiting?: number | null
   /** With a session picked: the compare year's sessions added to it (`useAddedIn`), named on a line of their own. */
   addedIn?: readonly AddedInRow[]
+  /** The season on screen. */
+  year: number
   compareYear?: number | null
 }) {
   if (!basis && !unavailableLine) return null
@@ -47,7 +50,7 @@ export function CompareBasisLine({
   return (
     <div>
       {line}
-      <AddedInLine rows={addedIn} priorYear={compareYear} className="mt-1" />
+      <AddedInLine rows={addedIn} year={year} priorYear={compareYear} className="mt-1" />
     </div>
   )
 }

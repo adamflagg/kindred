@@ -269,8 +269,8 @@ describe('RegistrationOverview with a session picked that last year ran others i
 
   it('names what was added in, and Session Details compares one row with the figure the card shows', () => {
     show(1000002, metrics(2026, 70, [session(1000002, 'Session 2', 70)]), two)
-    expect(screen.getByText(/^Added in, as Today does:/)).toHaveTextContent(
-      'Added in, as Today does: Session 2 includes 2025’s 2a (14) and Starter Camp 2 (10).'
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
+      'To compare fairly, 2025’s Session 2 also counts Session 2a (14) and Starter Camp 2 (10). They ran during the same dates and aren’t offered in 2026.'
     )
     expect(enrolledCard()).toHaveTextContent('+9 vs 2025')
     expect(cells('Session 2').slice(-2)).toEqual(['61', '+9'])

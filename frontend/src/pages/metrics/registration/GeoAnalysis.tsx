@@ -288,6 +288,7 @@ export default function GeoAnalysis() {
                 basis={compareBasis}
                 unavailableLine={unavailableLine}
                 addedIn={addedIn}
+                year={currentYear}
                 compareYear={compareYear}
               />
 

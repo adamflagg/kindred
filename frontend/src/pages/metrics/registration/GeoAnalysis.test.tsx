@@ -120,8 +120,8 @@ describe('GeoAnalysis with a session picked', () => {
       },
     } as unknown as ReturnType<typeof useComparisonRegistrationData>)
     render(<GeoAnalysis />)
-    expect(screen.getByText(/^Added in, as Today does:/)).toHaveTextContent(
-      'Added in, as Today does: Session 2 includes 2024’s 2a (14).'
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
+      'To compare fairly, 2024’s Session 2 also counts Session 2a (14), which ran during the same dates and isn’t offered in 2026.'
     )
   })
 

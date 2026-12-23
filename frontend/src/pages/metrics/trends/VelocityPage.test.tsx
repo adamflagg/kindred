@@ -1116,13 +1116,13 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
 
   it('names the sessions added in under the table and on the pace card, in the view’s count', () => {
     show()
-    const lines = () => screen.getAllByText(/^Added in, as Today does:/).map((p) => p.textContent)
+    const lines = () => screen.getAllByText(/^To compare fairly,/).map((p) => p.textContent)
     const applied =
-      'Added in, as Today does: Session 2 includes 2025’s 2a (14) and Starter Camp 2 (10).'
+      'To compare fairly, 2025’s Session 2 also counts Session 2a (14) and Starter Camp 2 (10). They ran during the same dates and aren’t offered in 2026.'
     expect(lines()).toEqual([applied, applied])
     openView(ENROLLED)
     expect(lines()[0]).toBe(
-      'Added in, as Today does: Session 2 includes 2025’s 2a (10) and Starter Camp 2 (5).'
+      'To compare fairly, 2025’s Session 2 also counts Session 2a (10) and Starter Camp 2 (5). They ran during the same dates and aren’t offered in 2026.'
     )
     const subs = [...document.querySelectorAll('[data-pace-row] small')].map((e) => e.textContent)
     expect(subs).toEqual(['20 vs 25', '30 vs 33 · incl. added'])
@@ -1145,15 +1145,15 @@ describe('VelocityPage: what By Session compares with (owner, 2026-12-22)', () =
     expect(screen.getByText(/^Applications: everyone who applied/).textContent).not.toMatch(
       /Enrolled there/
     )
-    expect(screen.getByText(/^Added in, as Today does:/)).toHaveTextContent('2a (14)')
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent('Session 2a (14)')
   })
 
   it('a picked session nobody has applied to yet still says what last year adds in', () => {
     mockSession.selectedSessionCmId = 2
     mockSession.sessions = [{ cm_id: 2, name: 'Session 2' }]
     show({ prior_year_session_summaries: [two] }, 0)
-    expect(screen.getByText(/^Added in, as Today does:/)).toHaveTextContent(
-      'Added in, as Today does: Session 2 includes 2025’s 2a (14) and Starter Camp 2 (10).'
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
+      'To compare fairly, 2025’s Session 2 also counts Session 2a (14) and Starter Camp 2 (10). They ran during the same dates and aren’t offered in 2026.'
     )
   })
 

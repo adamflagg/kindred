@@ -569,10 +569,13 @@ describe('Forecast while the office catches up with an opening', () => {
       .getAllByText('−40')[0]!
       .closest('td')!
 
-  it('says how many wait under the subtitle, and turns every change against last year grey', async () => {
+  it('says how many wait beside the subtitle, on its line, and turns every change against last year grey', async () => {
     waiting(140)
     const line = await screen.findByTestId('waiting-line')
     expect(line).toHaveTextContent('140 waiting for approval, so this will rise')
+    expect(line.previousElementSibling).toHaveTextContent(
+      /^Budget goals and revenue projections for/
+    )
     expect((await change()).className).toContain(DELTA_INK.neutral)
     const total = within(await lengthTable())
       .getByText('−62')

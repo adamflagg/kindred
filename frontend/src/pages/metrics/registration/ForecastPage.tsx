@@ -207,22 +207,20 @@ export default function ForecastPage() {
               </div>
             </div>
           </div>
-          <p className="text-muted-foreground text-sm">
-            {data.opening && data.as_of_date
-              ? `Enrollment through ${formatLongDate(data.as_of_date)}, the day after ${data.opening} registration opened.${
-                  data.prior_as_of_date
-                    ? ` Prior Yr is through ${formatLongDate(data.prior_as_of_date)}.`
-                    : ''
-                }`
-              : typeof point === 'number'
-                ? `Enrollment at Week ${data.week_number ?? Math.floor(point / 7)} (${point} days after priority reg)`
-                : `Budget goals and revenue projections for ${currentYear}`}
-          </p>
-          {waiting !== null && (
-            <div className="mt-1.5">
-              <WaitingLine count={waiting} />
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-muted-foreground text-sm">
+              {data.opening && data.as_of_date
+                ? `Enrollment through ${formatLongDate(data.as_of_date)}, the day after ${data.opening} registration opened.${
+                    data.prior_as_of_date
+                      ? ` Prior Yr is through ${formatLongDate(data.prior_as_of_date)}.`
+                      : ''
+                  }`
+                : typeof point === 'number'
+                  ? `Enrollment at Week ${data.week_number ?? Math.floor(point / 7)} (${point} days after priority reg)`
+                  : `Budget goals and revenue projections for ${currentYear}`}
+            </p>
+            <WaitingLine count={waiting} />
+          </div>
         </div>
 
         {/* Section tables */}

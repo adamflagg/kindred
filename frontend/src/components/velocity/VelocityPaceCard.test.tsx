@@ -145,8 +145,8 @@ describe('VelocityPaceCard', () => {
     render(<VelocityPaceCard {...props} model={added} />)
     expect(within(rowOf('Session 1')).getByText('200 vs 250 · incl. added')).toBeInTheDocument()
     expect(within(rowOf('Session 3')).getByText('90 vs 92')).toBeInTheDocument()
-    expect(screen.getByText(/^Added in, as Today does:/)).toHaveTextContent(
-      'Added in, as Today does: Session 1 includes 2025’s 1b (20).'
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
+      'To compare fairly, 2025’s Session 1 also counts Session 1b (20), which ran during the same dates and isn’t offered in 2026.'
     )
     expect(screen.queryByRole('group')).toBeNull()
   })

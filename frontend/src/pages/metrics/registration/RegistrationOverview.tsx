@@ -441,6 +441,7 @@ export default function RegistrationOverview() {
           unavailableLine={unavailableLine}
           waiting={waiting}
           addedIn={addedIn}
+          year={currentYear}
           compareYear={compareYear}
         />
 
