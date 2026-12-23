@@ -1592,6 +1592,10 @@ describe('history on a shared Adult Reg card', () => {
       open(couple())
       for (const box of boxes()) {
         expect(links(box)).toEqual(['See members for 2024', 'See members for 2022'])
+        // Under the cabin's name, not pushed to the box's right edge (owner, 2026-12-23).
+        const link = within(box).getByRole('button', { name: 'See members for 2024' })
+        expect(link.className.split(/\s+/)).not.toContain('ml-auto')
+        expect(link.className.split(/\s+/)).toContain('-ml-1.5')
       }
       await userEvent.click(
         within(boxes()[1]!).getByRole('button', { name: 'See members for 2022' })

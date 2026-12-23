@@ -48,7 +48,9 @@ describe('Timeline', () => {
     // Year, session and cabin stay on one line; the action is not in the cabin's cell.
     const action = screen.getByRole('button', { name: 'Open' })
     expect(withAction).not.toContainElement(action)
-    expectSuperset(action.parentElement!, 'col-start-3 col-span-3 flex justify-end')
+    // Left-aligned with the cabin's name: the cabin's own column, past its icon (owner, 2026-12-23).
+    expectSuperset(action.parentElement!, 'col-start-4 col-span-2 flex')
+    expect(classSet(action.parentElement!).has('justify-end')).toBe(false)
     expect(withAction!.nextElementSibling).toBe(action.parentElement)
     // The past row's dim survives beside the placement classes.
     expectSuperset(withAction!, 'col-span-2 opacity-75')

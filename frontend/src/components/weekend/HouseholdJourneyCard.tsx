@@ -72,13 +72,22 @@ export interface HouseholdJourneyCardProps {
 const NO_NAME_HEADING = 'Family Camp history'
 
 /** The link to one year's members; also drawn in the per-adult boxes. */
-export function SeeMembersButton({ year, onClick }: { year: number; onClick: () => void }) {
+export function SeeMembersButton({
+  year,
+  onClick,
+  className,
+}: {
+  year: number
+  onClick: () => void
+  /** Placement only: the right edge of a row here, under the cabin's name there. */
+  className: string
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={`See members for ${String(year)}`}
-      className={`${BUTTON_LOOK.forestLinkXsHouseholdJourney} ml-auto flex-shrink-0`}
+      className={`${BUTTON_LOOK.forestLinkXsHouseholdJourney} ${className} flex-shrink-0`}
     >
       See members
     </button>
@@ -386,6 +395,7 @@ function JourneyRows({
                   is worse than no button: it reads as a load failure. */}
               {count > 0 && (
                 <SeeMembersButton
+                  className="ml-auto"
                   year={year}
                   onClick={() => {
                     onSeeMembers(row)

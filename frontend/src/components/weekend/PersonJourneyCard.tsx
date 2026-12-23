@@ -47,6 +47,8 @@ export function PersonJourneyCard({
           const row = links.get(record)
           return row === undefined ? undefined : (
             <SeeMembersButton
+              // Its own padding taken back, so the words start under the cabin's name.
+              className="-ml-1.5"
               year={record.year}
               onClick={() => {
                 onSeeMembers?.(row)

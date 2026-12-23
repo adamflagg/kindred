@@ -30,9 +30,9 @@ export interface TimelineRow {
   readonly status: TimelineRowStatus | undefined
   readonly showNow: boolean
   /**
-   * A control for the row, drawn beside the cabin. Its cell takes the badge
-   * column too and lets a long cabin name wrap, so give it only to a row with
-   * no badge.
+   * A control for the row, drawn on its own line under the cabin and in line
+   * with the cabin's name. The cabin takes the badge column too and wraps, so
+   * give it only to a row with no badge.
    */
   readonly action?: ReactNode
 }
@@ -51,6 +51,8 @@ const VARIANTS = {
     subtitle: 'text-xs',
     cabin: 'text-sm',
     icon: 'h-3.5 w-3.5',
+    // Past the cabin's icon and its gap, to where the name starts.
+    action: 'pl-[1.125rem]',
     statusShape: 'r-1x0.5-10-b+leading-none',
     nowShape: 'r-1.5x0.5-10-b',
   },
@@ -65,6 +67,7 @@ const VARIANTS = {
     subtitle: 'text-[10px]',
     cabin: 'text-xs',
     icon: 'h-3 w-3',
+    action: 'pl-4',
     statusShape: 'r-1x0.5-9-b+leading-none',
     nowShape: 'r-1.5x0.5-9-b',
   },
@@ -220,7 +223,7 @@ export function TimelineGrid({
                   )}
                 </div>
               ) : (
-                <div className={`col-span-3 col-start-3 -mt-1 flex justify-end ${dim}`}>
+                <div className={`col-span-2 col-start-4 -mt-1 flex ${sz.action} ${dim}`}>
                   {row.action}
                 </div>
               )}
