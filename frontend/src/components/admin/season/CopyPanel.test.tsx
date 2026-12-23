@@ -69,10 +69,14 @@ const bothYears = (cm_id: number, name: string, type: string, extra = {}) => [
   session(2026, cm_id, name, type, extra),
 ]
 const SESSIONS = [...bothYears(1001, 'Session 1', 'main'), ...bothYears(1002, 'Session 2', 'main')]
-const range = (min_grade: number | null, max_grade: number | null) => ({
+const range = (
+  min_grade: number | null,
+  max_grade: number | null,
+  capacity_override: number | null = null
+) => ({
   min_grade,
   max_grade,
-  capacity_override: null,
+  capacity_override,
 })
 const DATES = [
   configRow('registration', 2025, 'priority_reg_date', '2024-11-10'),
@@ -390,6 +394,80 @@ describe('the Copy panel', () => {
       value: range(11, 12),
     })
     expect(written()).toEqual(['4005', 'type_scit', 'session_4005'])
+  })
+})
+
+// Adam, 2026-12-23: "set all the costs and grades, but aren't sure yet on capacity or the aid deadline".
+describe('caps', () => {
+  const CAPS = /^Caps/
+  const lastYear = (cap: number | null) =>
+    configRow('session_availability', 2025, '1001', range(3, 6, cap))
+  beforeEach(() => {
+    backend.config = [lastYear(90), GRADES[1] as (typeof GRADES)[number]]
+  })
+
+  it('start unticked, on their own line, and grades alone leave the cap blank', async () => {
+    const { user } = await open()
+    expect(await copyButton()).toHaveTextContent('Copy 2 Values')
+    expect(tick(CAPS)).not.toBeChecked()
+    expect(tick(CAPS).closest('label')).toHaveTextContent('Caps1 session')
+    await user.click(await copyButton())
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Copied 2 values from 2025'))
+    expect(configWrites().map((w) => w['value'])).toEqual([range(3, 6), range(4, 8)])
+    expect(box('Session 1 Cap')).toHaveValue('')
+  })
+
+  it('ticked with the grades, go in the same row and count as a value each', async () => {
+    const { user } = await open()
+    await copyButton()
+    await user.click(tick(CAPS))
+    expect(await copyButton()).toHaveTextContent('Copy 3 Values')
+    await user.click(await copyButton())
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Copied 3 values from 2025'))
+    expect(configWrites().map((w) => w['value'])).toEqual([range(3, 6, 90), range(4, 8)])
+    await waitFor(() => expect(box('Session 1 Cap')).toHaveValue('90'))
+  })
+
+  it('can come later, into a row that already has its grades', async () => {
+    backend.config.push(
+      configRow('session_availability', 2026, '1001', range(2, 5), 'cur'),
+      configRow('session_availability', 2026, '1002', range(4, 8), 'cur2')
+    )
+    const { user } = await open()
+    await waitFor(() => expect(tick(CAPS)).toBeEnabled())
+    expect(tick(/^Grades/)).toBeDisabled()
+    await user.click(tick(CAPS))
+    await user.click(await copyButton())
+    await waitFor(() => expect(update).toHaveBeenCalledWith('cur', { value: range(2, 5, 90) }))
+    expect(create).not.toHaveBeenCalled()
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
+  it('have no line when last year has none', async () => {
+    backend.config = [lastYear(null)]
+    await open()
+    await copyButton()
+    expect(screen.queryByRole('checkbox', { name: CAPS })).toBeNull()
+  })
+
+  it('have their own part of See each value', async () => {
+    await openDetails()
+    expect(screen.getByRole('heading', { name: 'Caps' })).toBeInTheDocument()
+    expect(screen.getByText('Cap: 90')).toBeInTheDocument()
+    expect(screen.getByText('Grades 3–6')).toBeInTheDocument()
+  })
+})
+
+describe('the aid deadline', () => {
+  it('is said not to be copied, when last year has one', async () => {
+    facts()
+    const last = backend.facts[2025]
+    if (last !== undefined) last.application_deadline = '2025-02-01'
+    const { user } = await open()
+    expect(screen.getByText('3, moved on one year · aid deadline not copied')).toBeInTheDocument()
+    await user.click(await copyButton())
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    expect(backend.facts[2026]?.application_deadline).toBeNull()
   })
 })
 

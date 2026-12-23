@@ -28,16 +28,27 @@ const LOOK = TABLE_LOOK.populate
 const GROUP_WORDS: Record<CopyGroup, string> = {
   dates: 'Registration dates',
   grades: 'Grades',
+  caps: 'Caps',
   goals: 'Goals',
   fees: "Last year's fees",
 }
-/** Owner, 2026-12-21: the fees start unticked. They change most years, and an old one passes for a new one. */
+/**
+ * Owner: the fees (2026-12-21) and the caps (2026-12-23) start unticked. Both are often decided later than the rest,
+ * and an old one passes for a new one.
+ */
 const TICKED: ReadonlySet<CopyGroup> = new Set(['dates', 'grades', 'goals'])
 
 const sessionsWord = (n: number) => `${String(n)} ${n === 1 ? 'session' : 'sessions'}`
 
 /** What a group's tick would bring: "16 sessions, and Limited at · 2 already set". */
-function caption(group: CopyGroup, preview: PopulatePreview, lastYear: number): string {
+function caption(
+  group: CopyGroup,
+  preview: PopulatePreview,
+  lastYear: number,
+  leavesDeadline: boolean
+): string {
+  if (group === 'dates' && leavesDeadline)
+    return `${caption(group, preview, lastYear, false)} · aid deadline not copied`
   if (group === 'fees' && preview.pricesLocked) return 'locked: Round 1 has posted'
   const blank = copyCounts(preview)[group]
   const threshold = group === 'grades' && preview.threshold !== undefined ? 1 : 0
@@ -45,6 +56,7 @@ function caption(group: CopyGroup, preview: PopulatePreview, lastYear: number): 
     {
       dates: preview.registrationDates,
       grades: preview.gradeItems,
+      caps: preview.capItems,
       goals: preview.budgetItems,
       fees: preview.priceItems,
     }[group].length + threshold
@@ -60,6 +72,7 @@ function caption(group: CopyGroup, preview: PopulatePreview, lastYear: number): 
       ...(blank > (limited ? 1 : 0) ? [sessionsWord(blank - (limited ? 1 : 0))] : []),
       ...(limited ? ['Limited at'] : []),
     ].join(', and '),
+    caps: sessionsWord(blank),
     goals: sessionsWord(blank),
     fees: `${sessionsWord(blank)}, at ${String(lastYear)} amounts`,
   }[group]
@@ -117,6 +130,8 @@ export function CopyPanel({
   const groups = new Set(COPY_GROUPS.filter((g) => ticked.has(g) && counts[g] > 0))
   const count = [...groups].reduce((n, g) => n + counts[g], 0)
   const { unmatchedSessionNames } = preview.summary
+  // Most seasons type no cap, so a line for them would say nothing.
+  const offered = COPY_GROUPS.filter((g) => g !== 'caps' || preview.capItems.length > 0)
 
   return (
     <EditorForm
@@ -151,7 +166,7 @@ export function CopyPanel({
       }
     >
       <div className="space-y-1">
-        {COPY_GROUPS.map((group) => (
+        {offered.map((group) => (
           <label key={group} className="flex w-fit items-center gap-2 text-[13px] leading-5">
             <Checkbox
               look="accentSm"
@@ -164,7 +179,9 @@ export function CopyPanel({
               }}
             />
             {GROUP_WORDS[group]}
-            <span className={KIT_SMALL}>{caption(group, preview, lastYear)}</span>
+            <span className={KIT_SMALL}>
+              {caption(group, preview, lastYear, source.leavesDeadline)}
+            </span>
           </label>
         ))}
       </div>
@@ -191,7 +208,7 @@ export function CopyPanel({
   )
 }
 
-/** Today's four tables: every value last year holds, whatever is ticked. */
+/** A table per group: every value last year holds, whatever is ticked. */
 function EachValue({
   preview,
   year,
@@ -221,6 +238,7 @@ function EachValue({
           {preview.threshold.existingValue !== null && ' (already set)'}
         </p>
       )}
+      <SessionValues title={GROUP_WORDS.caps} items={preview.capItems} words={capWords} />
       <SessionValues title={GROUP_WORDS.goals} items={preview.budgetItems} words={goalWords} />
       {preview.priceItems.length > 0 && (
         <Section title={GROUP_WORDS.fees} columns={['Session', 'Match', 'Value']}>
@@ -352,6 +370,7 @@ const held = (value: unknown, key: string) =>
   String((value as Record<string, number | null> | null)?.[key] ?? '?')
 const gradeWords = (value: unknown) =>
   `Grades ${held(value, 'min_grade')}–${held(value, 'max_grade')}`
+const capWords = (value: unknown) => `Cap: ${held(value, 'capacity_override')}`
 const goalWords = (value: unknown) => `Goal: ${held(value, 'participant_goal')}`
 function feeWords({ previous: p }: PreviewPriceItem): string {
   const dollars = (n: number | null) => `$${n?.toLocaleString('en-US') ?? '?'}`

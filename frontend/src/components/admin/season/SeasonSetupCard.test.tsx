@@ -253,7 +253,11 @@ describe('Adult Reg', () => {
     const user = userEvent.setup()
     renderSeasonSetup(2027)
     await findBox('Family Camp 1 Fee')
-    expect(screen.getByText(/Adult Reg pays its own weekend.s fee, so it has no box/)).toBeVisible()
+    expect(
+      screen.getByText(
+        "Adult Reg always pays its weekend's fee, so it has no box. If a saved one differs, Save corrects it."
+      )
+    ).toBeVisible()
     expect(screen.queryByRole('textbox', { name: /Adult Reg/ })).toBeNull()
     await retype(user, 'Family Camp 1 Fee', '500')
     await user.click(saveButton())
@@ -271,13 +275,24 @@ describe('Adult Reg', () => {
     const user = userEvent.setup()
     renderSeasonSetup(2027)
     await findBox('Family Camp 1 Fee')
-    expect(rowOf('session_4001').getByText('Adult Reg $300')).toBeInTheDocument()
+    expect(rowOf('session_4001').getByText('Adult Reg saved as $300')).toBeInTheDocument()
     // Nothing was typed, so there is nothing to cancel and no count of changes.
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
     expect(screen.queryByText(/not saved/)).toBeNull()
     await user.click(saveButton())
     await waitFor(() => expect(sent()).toEqual([[[4101, 450]]]))
     await waitFor(() => expect(noSaveButton()).toBe(true))
-    expect(screen.queryByText('Adult Reg $300')).toBeNull()
+    expect(screen.queryByText('Adult Reg saved as $300')).toBeNull()
+  })
+
+  it('does not promise a correction once Round 1 has posted, when a saved fee stays', async () => {
+    facts([factsPrice(4001, null, rates(450, 70)), factsPrice(4101, 300)], true)
+    renderSeasonSetup(2027)
+    await findBox('Family Camp 1 Fee')
+    expect(rowOf('session_4001').getByText('Adult Reg saved as $300')).toBeInTheDocument()
+    expect(
+      screen.getByText("Adult Reg always pays its weekend's fee, so it has no box.")
+    ).toBeVisible()
+    expect(screen.queryByText(/Save corrects it/)).toBeNull()
   })
 })

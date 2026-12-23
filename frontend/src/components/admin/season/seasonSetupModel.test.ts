@@ -368,11 +368,17 @@ describe('priceWrites', () => {
 
   it('a stored Adult Reg mismatch is written with no edit, and counted apart from the changes', () => {
     const rows = rowsOf([price(4001, rates(450, 70)), price(4101, { price: 300 })])
-    expect(row(shownRows(rows, {}), 'session_4001').adultRegDiffers).toBe('Adult Reg $300')
+    expect(row(shownRows(rows, {}), 'session_4001').adultRegDiffers).toEqual({
+      mark: 'Adult Reg saved as $300',
+      why: "Adult Reg pays this weekend's fee, but a different one is saved for it. Save corrects it.",
+    })
     expect(writes(rows, {})).toEqual([[4101, 450, null, null]])
     expect(changeCount(rows, {}, STORED)).toBe(0)
     const none = rowsOf([price(4001, rates(450, 70))])
-    expect(row(shownRows(none, {}), 'session_4001').adultRegDiffers).toBe('Adult Reg has no fee')
+    expect(row(shownRows(none, {}), 'session_4001').adultRegDiffers).toEqual({
+      mark: 'Adult Reg has no fee saved',
+      why: "Adult Reg pays this weekend's fee, but none is saved for it. Save corrects it.",
+    })
     expect(writes(none, {})).toEqual([[4101, 450, null, null]])
   })
 
@@ -386,7 +392,10 @@ describe('priceWrites', () => {
 
   it('never wipes an Adult Reg fee because its weekend has none, and says it differs', () => {
     const rows = rowsOf([price(4101, { price: 300 })])
-    expect(row(shownRows(rows, {}), 'session_4001').adultRegDiffers).toBe('Adult Reg $300')
+    expect(row(shownRows(rows, {}), 'session_4001').adultRegDiffers).toEqual({
+      mark: 'Adult Reg saved as $300',
+      why: "Adult Reg pays this weekend's fee, but a different one is saved for it. Save corrects it once the weekend has a fee.",
+    })
     expect(writes(rows, {})).toEqual([])
   })
 
@@ -405,6 +414,9 @@ describe('priceWrites', () => {
     expect(writes(first, {})).toEqual([[4101, 450, null, null]])
     const set = rowsOf([price(4001, rates(450, 70)), price(4101, { price: 300 })], true)
     expect(writes(set, {})).toEqual([])
+    expect(row(shownRows(set, {}), 'session_4001').adultRegDiffers?.why).toBe(
+      "Adult Reg pays this weekend's fee, but a different one is saved for it. Round 1 has posted, so it stays."
+    )
     // The weekend has no fee yet, its Adult Reg does: the weekend's first fee must not carry a refused row.
     const blank = rowsOf([price(4101, { price: 300 })], true)
     let edits = type(blank, {}, 'session_4001', 'family_rate_standard', 450)

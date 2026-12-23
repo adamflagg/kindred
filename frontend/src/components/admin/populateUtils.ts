@@ -45,15 +45,17 @@ export interface PreviewSessionItem {
   sessionName: string
   matchType: 'cm_id' | 'alias' | 'unmatched'
   previousSessionName: string | null
-  previousValue: unknown
+  /** What last year holds of this value, and so what is carried: the grades alone, the cap alone, or the goal alone. */
+  previousValue: Record<string, unknown>
   newConfigKey: string
   existingValue: unknown | null
   existingRecordId: string | null
   /**
    * The whole value Apply writes, created or updated in place: last year's carried value, merged over the keys the
-   * existing row already holds (a budget row keeps its old `session_fee` until the season carry drops it).
+   * existing row already holds (a budget row keeps its old `session_fee` until the season carry drops it). Grades and
+   * a cap share a row, so those are written through `figureWrites`.
    */
-  writeValue: unknown
+  writeValue: Record<string, unknown>
 }
 
 /** One session's prices as the season-facts read sends them (dollars; null is blank). */
@@ -112,6 +114,8 @@ export interface PreviewSummary {
 export interface PopulatePreview {
   registrationDates: PreviewRegDateItem[]
   gradeItems: PreviewSessionItem[]
+  /** Last year's typed caps. They sit in the grades' rows and are copied apart from them. */
+  capItems: PreviewSessionItem[]
   budgetItems: PreviewSessionItem[]
   /** Last year's session prices to carry; empty when this year's prices are locked. */
   priceItems: PreviewPriceItem[]
@@ -173,17 +177,61 @@ function budgetTarget(
   }
 }
 
-/** How a carried grade row meets this year's: set when it holds any value; an empty row is filled in place. */
-function gradeTarget(
+/** What one `session_availability` row holds: a new row leaves blank what is not copied into it. */
+const NO_FIGURES = { min_grade: null, max_grade: null, capacity_override: null }
+/** The two values in that row. A grade range is one value: half of one is never filled in from last year's. */
+const GRADE_KEYS = ['min_grade', 'max_grade'] as const
+const CAP_KEYS = ['capacity_override'] as const
+
+/** Those keys of a stored row, or null when it holds none of them. */
+function heldOf(value: unknown, keys: readonly string[]): Record<string, unknown> | null {
+  const row = keysOf(value)
+  const held = Object.fromEntries(keys.map((k) => [k, row[k] ?? null]))
+  return isEmptyValue(held) ? null : held
+}
+
+/** How carried grades, or a carried cap, meet this year's row: set when it holds that value, whatever else it holds. */
+function figureTarget(
   existing: ConfigRecordLike | undefined,
-  carried: unknown
+  carried: Record<string, unknown>
 ): Pick<PreviewSessionItem, 'existingValue' | 'existingRecordId' | 'writeValue'> {
-  const isEmpty = existing !== undefined && isEmptyValue(existing.value)
+  const held = heldOf(existing?.value, Object.keys(carried))
   return {
-    existingValue: existing && !isEmpty ? existing.value : null,
-    existingRecordId: isEmpty ? existing.id : null,
-    writeValue: carried,
+    existingValue: held,
+    existingRecordId: held === null ? (existing?.id ?? null) : null,
+    writeValue: { ...NO_FIGURES, ...keysOf(existing?.value), ...carried },
   }
+}
+
+export interface FigureWrite {
+  configKey: string
+  /** This year's row to update in place, or null to create one. */
+  recordId: string | null
+  value: Record<string, unknown>
+  /** How many values the write carries: grades and a cap are one each. */
+  values: number
+}
+
+/** The `session_availability` rows a copy of these groups writes: one write per row, whichever of its values it takes. */
+export function figureWrites(
+  preview: Pick<PopulatePreview, 'gradeItems' | 'capItems'>,
+  groups: ReadonlySet<string>
+): FigureWrite[] {
+  const writes = new Map<string, FigureWrite>()
+  for (const item of [
+    ...(groups.has('grades') ? preview.gradeItems : []),
+    ...(groups.has('caps') ? preview.capItems : []),
+  ]) {
+    if (item.existingValue !== null) continue
+    const row = writes.get(item.newConfigKey)
+    writes.set(item.newConfigKey, {
+      configKey: item.newConfigKey,
+      recordId: item.existingRecordId,
+      value: row === undefined ? item.writeValue : { ...row.value, ...item.previousValue },
+      values: (row?.values ?? 0) + 1,
+    })
+  }
+  return [...writes.values()]
 }
 
 const TEEN_KEY_PREFIX = 'type_'
@@ -412,6 +460,25 @@ export function buildPreview(
 
   // Grade config (per-session, matched)
   const gradeItems: PreviewSessionItem[] = []
+  const capItems: PreviewSessionItem[] = []
+  /** List what last year's row holds: its grades, its cap, both or neither. */
+  const addFigures = (
+    prevValue: unknown,
+    target: Pick<
+      PreviewSessionItem,
+      'sessionName' | 'matchType' | 'previousSessionName' | 'newConfigKey'
+    >
+  ) => {
+    const existing = curGradeConfig.find((c) => c.config_key === target.newConfigKey)
+    for (const [items, keys] of [
+      [gradeItems, GRADE_KEYS],
+      [capItems, CAP_KEYS],
+    ] as const) {
+      const carried = heldOf(prevValue, keys)
+      if (carried !== null)
+        items.push({ ...target, previousValue: carried, ...figureTarget(existing, carried) })
+    }
+  }
   let threshold: PreviewThreshold | undefined
 
   for (const prev of prevGradeConfig) {
@@ -434,36 +501,22 @@ export function buildPreview(
 
     if (!match?.previousSession) continue
 
-    // Skip previous config with all-null values — nothing meaningful to copy
-    if (isEmptyValue(prev.value)) continue
-
-    const newKey = String(match.currentSession.cm_id)
-    gradeItems.push({
+    addFigures(prev.value, {
       sessionName: match.currentSession.name,
       matchType: match.matchType,
       previousSessionName: match.matchType === 'alias' ? match.previousSession.name : null,
-      previousValue: prev.value,
-      newConfigKey: newKey,
-      ...gradeTarget(
-        curGradeConfig.find((c) => c.config_key === newKey),
-        prev.value
-      ),
+      newConfigKey: String(match.currentSession.cm_id),
     })
   }
 
-  // Teen grade ranges (per session_type, keyed `type_<name>` like the teen goals below: no cm_id remap).
+  // Teen grade ranges and caps (per session_type, keyed `type_<name>` like the teen goals below: no cm_id remap).
   for (const prev of prevGradeConfig) {
-    if (!prev.config_key.startsWith(TEEN_KEY_PREFIX) || isEmptyValue(prev.value)) continue
-    gradeItems.push({
+    if (!prev.config_key.startsWith(TEEN_KEY_PREFIX)) continue
+    addFigures(prev.value, {
       sessionName: prev.config_key.slice(TEEN_KEY_PREFIX.length).toUpperCase(),
       matchType: 'cm_id',
       previousSessionName: null,
-      previousValue: prev.value,
       newConfigKey: prev.config_key, // same key; the target year lives in subcategory
-      ...gradeTarget(
-        curGradeConfig.find((c) => c.config_key === prev.config_key),
-        prev.value
-      ),
     })
   }
 
@@ -555,6 +608,7 @@ export function buildPreview(
   const allItems = [
     ...registrationDates.map((d) => ({ existing: d.existingValue })),
     ...gradeItems.map((g) => ({ existing: g.existingValue })),
+    ...capItems.map((c) => ({ existing: c.existingValue })),
     ...budgetItems.map((b) => ({ existing: b.existingValue })),
     ...priceItems.map((p) => ({ existing: p.existing ? true : null })),
     ...(threshold ? [{ existing: threshold.existingValue }] : []),
@@ -572,6 +626,7 @@ export function buildPreview(
   return {
     registrationDates,
     gradeItems,
+    capItems,
     budgetItems,
     priceItems,
     priceSkipped,

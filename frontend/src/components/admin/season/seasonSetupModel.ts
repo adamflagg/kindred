@@ -134,8 +134,8 @@ export interface ShownRow extends SetupRow {
   values: Record<RowField, number | null>
   /** Fee boxes the length fill put a value in, and the name of the row it came from. */
   filledFrom: Partial<Record<FeeField, string>>
-  /** The stored fee of an Adult Reg that is not its weekend's, in words. */
-  adultRegDiffers: string | null
+  /** The weekend's Adult Reg does not hold its fee: the mark, and what a Save does about it. */
+  adultRegDiffers: { mark: string; why: string } | null
   /** What stops a Save, in staff's words (the server refuses the same cases). */
   problem: string | null
 }
@@ -495,11 +495,23 @@ function feeProblem(row: Pick<ShownRow, 'values' | 'stored'>): string | null {
   return null
 }
 
-function adultRegDiffers(row: SetupRow): string | null {
+function adultRegDiffers(row: SetupRow): ShownRow['adultRegDiffers'] {
   if (row.readOnly !== null) return null
   const other = row.adultRegs.find((a) => !a.off && a.price !== row.stored.family_rate_standard)
   if (other === undefined) return null
-  return other.price === null ? 'Adult Reg has no fee' : `Adult Reg ${dollars(other.price)}`
+  // The same cases as `priceWrites`: a set fee stays after Round 1, and a blank weekend never wipes one.
+  const save = !other.writable
+    ? 'Round 1 has posted, so it stays.'
+    : row.stored.family_rate_standard === null
+      ? 'Save corrects it once the weekend has a fee.'
+      : 'Save corrects it.'
+  return {
+    mark:
+      other.price === null
+        ? 'Adult Reg has no fee saved'
+        : `Adult Reg saved as ${dollars(other.price)}`,
+    why: `Adult Reg pays this weekend's fee, but ${other.price === null ? 'none' : 'a different one'} is saved for it. ${save}`,
+  }
 }
 
 /** The rows with the edits laid over them. An edit on a row since cancelled, or a fee since locked, is ignored. */

@@ -1,5 +1,5 @@
 /** The card's two columns of sessions: camp, quests and teens with their grades; weekends and the rest with a fee. */
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 
 import { FoldToggle } from '../../../kit/FoldRow'
 import { NumberBox } from '../../../kit/NumberBox'
@@ -17,10 +17,22 @@ import {
   type ShownRow,
 } from './seasonSetupModel'
 
-const CAMP_GRID = 'grid grid-cols-[minmax(0,1fr)_156px_48px_52px_92px] items-center gap-x-3'
+const CAMP_GRID = 'grid grid-cols-[minmax(0,1fr)_148px_48px_52px_92px] items-center gap-x-3'
 const FEE_GRID = 'grid grid-cols-[minmax(0,1fr)_84px_76px] items-center gap-x-3'
 const HEAD = `${KIT_SMALL} border-border border-b leading-[22px] font-semibold`
 const ROW = `${KIT_ROW_RULE} min-h-[30px]`
+/** A box's width, shared with its heading, which sits centered over it (Adam, 2026-12-23). The "$" is outside both. */
+const WIDTH = {
+  cap: 'w-12',
+  goal: 'w-[52px]',
+  campFee: 'w-[74px]',
+  fee: 'w-[66px]',
+  infant: 'w-[58px]',
+} as const
+/** `flex` centers a word wider than its box too ("Infant fee"); `text-center` would push it right. */
+const boxHead = (word: string, width: string) => (
+  <span className={`flex justify-center justify-self-end whitespace-nowrap ${width}`}>{word}</span>
+)
 
 const READ_ONLY_WORDS: Record<ReadOnlyReason, [string, string]> = {
   cancelled: ['Cancelled', 'Cancelled on the lodging board: shown read-only, and never saved.'],
@@ -75,11 +87,8 @@ function NameCell({ row }: { readonly row: ShownRow }) {
         </StatusPill>
       )}
       {row.adultRegDiffers !== null && (
-        <StatusPill
-          tone="amber"
-          title="This weekend's Adult Reg session holds another fee. A save gives it the weekend's."
-        >
-          {row.adultRegDiffers}
+        <StatusPill tone="amber" title={row.adultRegDiffers.why}>
+          {row.adultRegDiffers.mark}
         </StatusPill>
       )}
       {/* A half-filled row's problem is its source's: say it once, where staff are typing. */}
@@ -144,12 +153,14 @@ function CampRow({ row, onChange }: RowProps) {
     <div data-row={row.key} className={`${CAMP_GRID} ${ROW}`}>
       <NameCell row={row} />
       <span className="flex items-center gap-1">
-        {grade('min_grade', 'Min Grade')}–{grade('max_grade', 'Max Grade')}
+        {grade('min_grade', 'Min Grade')}
+        <span className="w-2 text-center">–</span>
+        {grade('max_grade', 'Max Grade')}
       </span>
-      {count('capacity_override', 'Cap', 'w-12')}
-      {count('participant_goal', 'Goal', 'w-[52px]')}
+      {count('capacity_override', 'Cap', WIDTH.cap)}
+      {count('participant_goal', 'Goal', WIDTH.goal)}
       {row.feeFrom === null ? (
-        <FeeBox row={row} field="price" word="Fee" width="w-[74px]" onChange={onChange} />
+        <FeeBox row={row} field="price" word="Fee" width={WIDTH.campFee} onChange={onChange} />
       ) : (
         <span
           className={`${KIT_SMALL} text-right`}
@@ -172,19 +183,19 @@ function FeeRow({ row, onChange }: RowProps) {
             row={row}
             field="family_rate_standard"
             word="Fee"
-            width="w-[66px]"
+            width={WIDTH.fee}
             onChange={onChange}
           />
           <FeeBox
             row={row}
             field="family_rate_infant"
             word="Infant fee"
-            width="w-[58px]"
+            width={WIDTH.infant}
             onChange={onChange}
           />
         </>
       ) : (
-        <FeeBox row={row} field="price" word="Fee" width="w-[66px]" onChange={onChange} />
+        <FeeBox row={row} field="price" word="Fee" width={WIDTH.fee} onChange={onChange} />
       )}
     </div>
   )
@@ -217,7 +228,8 @@ export function SessionColumns({
   const other = [...inSection('adult'), ...bmitzvah, ...downTheMountain.filter(holdsStoredFee)]
   const noFee = downTheMountain.filter((r) => !holdsStoredFee(r))
   const feeRow = (row: ShownRow) => <FeeRow key={row.key} row={row} onChange={onChange} />
-  const num = (word: ReactNode) => <span className="text-right">{word}</span>
+  // After Round 1 a saved fee stays, so the line promises no correction.
+  const adultRegs = family.flatMap((r) => r.adultRegs).filter((a) => !a.off)
 
   return (
     <div className="grid gap-x-8 gap-y-4 min-[1180px]:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)]">
@@ -225,10 +237,10 @@ export function SessionColumns({
         <div>
           <div className={`${CAMP_GRID} ${HEAD}`}>
             <span>Session</span>
-            <span>Grades</span>
-            {num('Cap')}
-            {num('Goal')}
-            {num('Fee')}
+            <span className="text-center">Grades</span>
+            {boxHead('Cap', WIDTH.cap)}
+            {boxHead('Goal', WIDTH.goal)}
+            {boxHead('Fee', WIDTH.campFee)}
           </div>
           {camp.map((section) => (
             <div key={section.label}>
@@ -245,13 +257,14 @@ export function SessionColumns({
           <div className="mb-2">
             <div className={`${FEE_GRID} ${HEAD}`}>
               <span>Family Camp</span>
-              {num('Fee')}
-              {num('Infant fee')}
+              {boxHead('Fee', WIDTH.fee)}
+              {boxHead('Infant fee', WIDTH.infant)}
             </div>
             {family.map(feeRow)}
             {family.some((r) => r.adultRegs.length > 0) && (
               <p className={`${KIT_SMALL} py-1`}>
-                Adult Reg pays its own weekend&apos;s fee, so it has no box.
+                Adult Reg always pays its weekend&apos;s fee, so it has no box.
+                {adultRegs.every((a) => a.writable) && ' If a saved one differs, Save corrects it.'}
               </p>
             )}
           </div>
@@ -260,7 +273,7 @@ export function SessionColumns({
           <div className="mb-2">
             <div className={`${FEE_GRID} ${HEAD}`}>
               <span>Adult weekends and B*Mitzvah</span>
-              {num('Fee')}
+              {boxHead('Fee', WIDTH.fee)}
             </div>
             {other.map(feeRow)}
           </div>

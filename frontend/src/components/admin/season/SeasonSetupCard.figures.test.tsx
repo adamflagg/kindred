@@ -104,6 +104,25 @@ describe('SeasonSetupCard: grades, caps and goals', () => {
       expect(screen.getByText(head)).toBeInTheDocument()
   })
 
+  // Adam, 2026-12-23: a heading sits centered over its boxes, so it is as wide as they are and hugs the same edge.
+  it('centers each heading over its boxes', async () => {
+    renderSeasonSetup()
+    await screen.findByText('Starter Camp')
+    const width = (el: Element) => /(?:^| )(w-\S+)/.exec(el.className)?.[1]
+    for (const [head, name] of [
+      ['Cap', 'Starter Camp Cap'],
+      ['Goal', 'Starter Camp Goal'],
+      ['Fee', 'Starter Camp Fee'],
+      ['Infant fee', 'Family Weekend Infant fee'],
+    ] as const) {
+      const heading = screen.getAllByText(head)[0] as HTMLElement
+      expect(heading).toHaveClass('justify-center', 'justify-self-end')
+      expect(width(heading)).toBe(width(box(name)))
+    }
+    expect(screen.getByText('Grades')).toHaveClass('text-center')
+    expect(screen.getByText('Session')).not.toHaveClass('text-center')
+  })
+
   it('lists the sessions, AG among the summer ones and quests under their own heading', async () => {
     renderSeasonSetup()
     for (const name of ['Starter Camp', 'Session 2', 'Session 2a', 'AG Session 2', 'Quests'])

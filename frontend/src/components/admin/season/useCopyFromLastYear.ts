@@ -10,6 +10,7 @@ import { liveOnly } from '../../../utils/retired'
 import { SUMMER_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
 import {
   buildPreview,
+  figureWrites,
   matchSessions,
   type ConfigRecordLike,
   type PopulatePreview,
@@ -18,7 +19,7 @@ import {
 import { FEE_FIELDS, pairAdultRegs, setupName } from './seasonSetupModel'
 import { refreshConfigReads } from './useSeasonSetup'
 
-export const COPY_GROUPS = ['dates', 'grades', 'goals', 'fees'] as const
+export const COPY_GROUPS = ['dates', 'grades', 'caps', 'goals', 'fees'] as const
 export type CopyGroup = (typeof COPY_GROUPS)[number]
 
 interface CopySession extends SessionData {
@@ -69,6 +70,7 @@ export function copyCounts(preview: PopulatePreview): Record<CopyGroup, number> 
     grades:
       preview.gradeItems.filter(isBlank).length +
       (preview.threshold?.existingValue === null ? 1 : 0),
+    caps: preview.capItems.filter(isBlank).length,
     goals: preview.budgetItems.filter(isBlank).length,
     fees: preview.priceItems.filter((p) => !p.existing).length,
   }
@@ -173,11 +175,16 @@ export function useCopyFromLastYear(year: number, open: boolean) {
     const subcategory = String(year)
     let copied = 0
     const written = { any: false }
-    const write = async (request: Promise<unknown>) => {
+    const write = async (request: Promise<unknown>, values = 1) => {
       written.any = true
       await request
-      copied += 1
+      copied += values
     }
+    /** Create the row, or fill in place one that is there and lacks the value. */
+    const writeRow = (category: string, config_key: string, id: string | null, value: unknown) =>
+      id === null
+        ? config.create({ category, subcategory, config_key, value })
+        : config.update(id, { value })
     try {
       for (const item of groups.has('dates') ? from.registrationDates.filter(isBlank) : [])
         await write(
@@ -195,33 +202,18 @@ export function useCopyFromLastYear(year: number, open: boolean) {
             description: `Registration date for ${item.key}`,
           })
         )
-      for (const [group, category, items] of [
-        ['grades', 'session_availability', from.gradeItems],
-        ['goals', 'budget', from.budgetItems],
-      ] as const) {
-        if (!groups.has(group)) continue
-        for (const item of items.filter(isBlank))
-          // A record that holds nothing this screen reads (a goal row with only the old fee) is filled in place.
-          await write(
-            item.existingRecordId === null
-              ? config.create({
-                  category,
-                  subcategory,
-                  config_key: item.newConfigKey,
-                  value: item.writeValue,
-                })
-              : config.update(item.existingRecordId, { value: item.writeValue })
-          )
-        if (group === 'grades' && from.threshold?.existingValue === null)
-          await write(
-            config.create({
-              category,
-              subcategory,
-              config_key: 'limited_threshold',
-              value: from.threshold.newValue,
-            })
-          )
-      }
+      // Grades and a cap share a row, so ticking both makes one write.
+      for (const row of figureWrites(from, groups))
+        await write(
+          writeRow('session_availability', row.configKey, row.recordId, row.value),
+          row.values
+        )
+      if (groups.has('grades') && from.threshold?.existingValue === null)
+        await write(
+          writeRow('session_availability', 'limited_threshold', null, from.threshold.newValue)
+        )
+      for (const item of groups.has('goals') ? from.budgetItems.filter(isBlank) : [])
+        await write(writeRow('budget', item.newConfigKey, item.existingRecordId, item.writeValue))
     } finally {
       if (written.any) await refreshConfigReads(queryClient, year, groups.has('dates'))
     }
@@ -267,6 +259,8 @@ export function useCopyFromLastYear(year: number, open: boolean) {
 
   return {
     available,
+    /** Last year has an aid deadline. It is never copied, and the panel says so. */
+    leavesDeadline: (prevFacts?.application_deadline ?? null) !== null,
     noSessions: curSessions?.length === 0,
     preview,
     /** Why there is no preview, for the panel's Try again. */

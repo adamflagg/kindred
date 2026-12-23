@@ -15,6 +15,7 @@ import {
   shiftDateByOneYear,
   buildPreview,
   isEmptyValue,
+  figureWrites,
   type SessionMatch,
   type SessionData,
   type ConfigRecordLike,
@@ -1140,7 +1141,7 @@ describe('buildPreview carries SCIT and TLI grade ranges (d)', () => {
       }),
     ]
     const item = buildPreview([], [], prev, [], [], cur, [], 2026).gradeItems[0]!
-    expect(item.existingValue).toEqual({ min_grade: 12, max_grade: 12, capacity_override: null })
+    expect(item.existingValue).toEqual({ min_grade: 12, max_grade: 12 })
   })
 
   it('fills an empty teen grade row in place', () => {
@@ -1168,6 +1169,76 @@ describe('buildPreview carries SCIT and TLI grade ranges (d)', () => {
       }),
     ]
     expect(buildPreview([], [], prev, [], [], [], [], 2026).gradeItems).toEqual([])
+  })
+})
+
+describe('buildPreview: grades and the cap share a row, and each is copied on its own', () => {
+  const matches: SessionMatch[] = [
+    {
+      currentSession: makeSession(1001, 'Session 1', 'main', 2026),
+      previousSession: makeSession(1001, 'Session 1', 'main', 2025),
+      matchType: 'cm_id',
+    },
+  ]
+  const row = (min_grade: number | null, max_grade: number | null, cap: number | null) => ({
+    min_grade,
+    max_grade,
+    capacity_override: cap,
+  })
+  const preview = (last: unknown, now?: unknown, key = '1001') =>
+    buildPreview(
+      matches,
+      [],
+      [makeConfig('session_availability', '2025', key, last)],
+      [],
+      [],
+      now === undefined ? [] : [makeConfig('session_availability', '2026', key, now, 'rec')],
+      [],
+      2026
+    )
+  const writes = (p: ReturnType<typeof preview>, ...groups: Array<'grades' | 'caps'>) =>
+    figureWrites(p, new Set(groups)).map((w) => [w.recordId, w.value, w.values])
+
+  it('lists the cap apart from the grades', () => {
+    const p = preview(row(3, 6, 90))
+    expect(p.gradeItems.map((i) => i.previousValue)).toEqual([{ min_grade: 3, max_grade: 6 }])
+    expect(p.capItems.map((i) => i.previousValue)).toEqual([{ capacity_override: 90 }])
+    expect(p.summary.toCreate).toBe(2)
+  })
+
+  it('lists no cap when last year has none, and no grades when it has only a cap', () => {
+    expect(preview(row(3, 6, null)).capItems).toEqual([])
+    const capOnly = preview(row(null, null, 90))
+    expect(capOnly.gradeItems).toEqual([])
+    expect(capOnly.capItems).toHaveLength(1)
+  })
+
+  it('writes grades with no cap, a cap with no grades, or both in ONE row', () => {
+    const p = preview(row(3, 6, 90))
+    expect(writes(p, 'grades')).toEqual([[null, row(3, 6, null), 1]])
+    expect(writes(p, 'caps')).toEqual([[null, row(null, null, 90), 1]])
+    expect(writes(p, 'grades', 'caps')).toEqual([[null, row(3, 6, 90), 2]])
+    expect(writes(p)).toEqual([])
+  })
+
+  it('gives a cap to a row that has grades, and grades to a row that has a cap', () => {
+    const needsCap = preview(row(3, 6, 90), row(4, 8, null))
+    expect(needsCap.gradeItems[0]!.existingValue).not.toBeNull()
+    expect(writes(needsCap, 'grades', 'caps')).toEqual([['rec', row(4, 8, 90), 1]])
+    const needsGrades = preview(row(3, 6, 90), row(null, null, 75))
+    expect(needsGrades.capItems[0]!.existingValue).not.toBeNull()
+    expect(writes(needsGrades, 'grades', 'caps')).toEqual([['rec', row(3, 6, 75), 1]])
+  })
+
+  it('leaves half a grade range alone: the two grades are one value', () => {
+    const p = preview(row(3, 6, null), row(5, null, null))
+    expect(writes(p, 'grades', 'caps')).toEqual([])
+  })
+
+  it("treats a teen program's row the same way", () => {
+    const p = preview(row(11, 12, 40), row(11, 12, null), 'type_scit')
+    expect(p.capItems.map((i) => i.sessionName)).toEqual(['SCIT'])
+    expect(writes(p, 'grades', 'caps')).toEqual([['rec', row(11, 12, 40), 1]])
   })
 })
 
