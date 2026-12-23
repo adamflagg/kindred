@@ -117,7 +117,7 @@ Update this table in the PR that changes a page. Two tests hold it:
 - `tests/unit/api/test_counting_rule_guard.py` fails if a page reads a season's raw dates for itself, or an old way to read a past day
   comes back.
 - `tests/unit/api/test_enrolled_agreement.py` serves one season to Today, Overview (its session rows and its length table), Forecast and
-  Velocity's Enrolled view and expects one count per session.
+  Velocity's Enrolled view and expects one count per session, and one per length on Today's, Forecast's and Overview's length tables.
 
 `tests/unit/api/test_picked_session_last_year.py` does the same for one session picked.
 

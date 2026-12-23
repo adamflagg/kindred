@@ -845,7 +845,7 @@ describe('Today › by program length (owner, 2026-12-22)', () => {
     expect(
       within(table())
         .getAllByRole('columnheader')
-        .map((h) => h.textContent.replace(/2026\d$/, '2026'))
+        .map((h) => h.textContent.replace(/(Goal|2026)\d$/, '$1'))
     ).toEqual(['Length', 'Enrolled', 'Goal', 'Fill', '%', 'vs same day 2026'])
   })
 
