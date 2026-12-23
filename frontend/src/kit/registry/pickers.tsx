@@ -796,7 +796,7 @@ export const entries: KitEntry[] = [
     status: 'provisional',
     origin: [SRC + 'components/metrics/MetricsSessionSelector.tsx'],
     nearest: ['picker.picker', 'picker.list-button-compare'],
-    note: "analytics: summer's .listbox-button face at min-w-[180px] and a max-h-[270px] list (about ten rows).",
+    note: "analytics: summer's .listbox-button face at the Season picker's compact size (px-2.5, 14px) and a max-h-[270px] list (about ten rows). Two sit in Analytics' row (Who, Length): `align=\"end\"` opens a list from its right edge, `footnote` and `PickerOption.note` are muted lines in the list that are not choices.",
     specimen: () => (
       <Picker
         label="Sessions"

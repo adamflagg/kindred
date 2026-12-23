@@ -17,7 +17,7 @@ import { useCurrentYear } from '../../hooks/useCurrentYear'
 import { useSeasonHasRows } from '../../hooks/useSeasonHasRows'
 import { KIT_TABBAR } from '../../kit/tokens'
 import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
-import { metricsControls, type ControlState } from './metricsControls'
+import { lengthScopeOf, metricsControls, type ControlState } from './metricsControls'
 import { Checkbox } from '@/kit/Checkbox'
 
 interface MetricTypeTab {
@@ -90,6 +90,11 @@ export default function MetricsTypeTabs() {
     includeTeenPipeline,
     setIncludeTeenPipeline,
     scopeHasTeens,
+    selectedSessionCmId,
+    selectedSession,
+    selectedTeenType,
+    selectedDuration,
+    viewMode,
   } = useMetricsSession()
   const { currentYear, availableYears } = useCurrentYear()
 
@@ -109,7 +114,19 @@ export default function MetricsTypeTabs() {
   const controls = metricsControls(location.pathname, {
     scopeHasTeens,
     emptyYear: hasRows === false ? currentYear : null,
+    lengthScope: lengthScopeOf({
+      selectedSessionCmId,
+      selectedSession,
+      selectedTeenType,
+      selectedDuration,
+      viewMode,
+    }),
   })
+  // The Length list says which season it compares with: the one Compare names while it works, else last year.
+  const comparesWith =
+    controls.compare.shown && controls.compare.reason === null && compareYear !== null
+      ? compareYear
+      : currentYear - 1
 
   return (
     <nav className={KIT_TABBAR}>
@@ -161,7 +178,11 @@ export default function MetricsTypeTabs() {
             onChange={setIncludeTeenPipeline}
             tour="metrics-teen-pipeline"
           />
-          <MetricsSessionSelector notUsedHere={!controls.pickerUsed} />
+          <MetricsSessionSelector
+            notUsedHere={!controls.pickerUsed}
+            length={controls.length}
+            comparesWith={comparesWith}
+          />
         </div>
       </div>
     </nav>

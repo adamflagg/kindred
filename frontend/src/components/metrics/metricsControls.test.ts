@@ -8,7 +8,7 @@
  * the session picker stays live.
  */
 import { describe, it, expect } from 'vitest'
-import { metricsControls } from './metricsControls'
+import { lengthScopeOf, metricsControls } from './metricsControls'
 
 const full = { scopeHasTeens: true, emptyYear: null }
 
@@ -110,5 +110,123 @@ describe('metricsControls — empty season (board 9 A)', () => {
 
   it('the picker stays live', () => {
     expect(metricsControls('/analytics/registration/overview', empty).pickerUsed).toBe(true)
+  })
+})
+
+describe('metricsControls — the Length picker (two pickers, owner 2026-12-22)', () => {
+  const on = (lengthScope: Parameters<typeof metricsControls>[1]['lengthScope']) =>
+    metricsControls('/analytics/registration/overview', { ...full, lengthScope })
+
+  it('works with At Camp only', () => {
+    expect(on({ kind: 'camp' }).length).toEqual({ shown: true, reason: null })
+  })
+
+  it('reads "At Camp only" with All Summer, Quests, Teens or a teen program picked', () => {
+    expect(on({ kind: 'other' }).length).toEqual({ shown: true, reason: 'At Camp only' })
+  })
+
+  it("reads the session's own length with one camp session picked", () => {
+    expect(on({ kind: 'session', length: '2 weeks' }).length).toEqual({
+      shown: true,
+      reason: '2 weeks',
+    })
+  })
+
+  it('a session whose dates give no length falls back to "At Camp only"', () => {
+    expect(on({ kind: 'session', length: null }).length.reason).toBe('At Camp only')
+  })
+
+  it('defaults to At Camp', () => {
+    expect(metricsControls('/analytics/today', full).length.reason).toBeNull()
+  })
+
+  it('is not shown where the session filter is not used (one greyed face reads both)', () => {
+    for (const p of ['/analytics/retention/bunks', '/analytics/retention/staff']) {
+      expect(metricsControls(p, full).length.shown).toBe(false)
+    }
+  })
+
+  it('stays live on an empty season, as the Who picker does', () => {
+    const c = metricsControls('/analytics/today', { ...full, emptyYear: 2027 })
+    expect(c.length.reason).toBeNull()
+  })
+})
+
+describe('lengthScopeOf — what the first picker holds, read the way the pages count it', () => {
+  const none = {
+    selectedSessionCmId: null,
+    selectedSession: undefined,
+    selectedTeenType: null,
+    selectedDuration: null,
+    viewMode: 'sessions' as const,
+  }
+  const camp = (start: string, end: string, session_type = 'main') => ({
+    session_type,
+    start_date: start,
+    end_date: end,
+  })
+
+  it.each([
+    ['At Camp', {}, { kind: 'camp' }],
+    ['At Camp with a length', { selectedDuration: '3-week' as const }, { kind: 'camp' }],
+    ['All Summer', { viewMode: 'all' as const }, { kind: 'other' }],
+    ['Quests', { viewMode: 'quests' as const }, { kind: 'other' }],
+    ['Teens', { viewMode: 'teens' as const }, { kind: 'other' }],
+    ['a teen program', { selectedTeenType: 'tli' as const }, { kind: 'other' }],
+    // the pages count a length as At Camp whatever view the saved link names
+    [
+      'a length beside a Quests view',
+      { selectedDuration: '2-week' as const, viewMode: 'quests' as const },
+      { kind: 'camp' },
+    ],
+    // a teen program beside a length is the teen program, as the pages read it
+    [
+      'a teen program beside a length',
+      { selectedTeenType: 'scit' as const, selectedDuration: '2-week' as const },
+      { kind: 'other' },
+    ],
+  ])('%s', (_n, over, want) => {
+    expect(lengthScopeOf({ ...none, ...over })).toEqual(want)
+  })
+
+  it('one camp session gives its own length, from its own dates', () => {
+    const pick = (start: string, end: string, type = 'main') =>
+      lengthScopeOf({
+        ...none,
+        selectedSessionCmId: 1,
+        selectedSession: camp(start, end, type),
+      })
+    expect(pick('2026-06-15', '2026-06-28')).toEqual({ kind: 'session', length: '2 weeks' })
+    expect(pick('2026-06-15', '2026-06-21')).toEqual({ kind: 'session', length: '1 week' })
+    // an embedded session: its own length, not its parent's
+    expect(pick('2026-06-15', '2026-06-30', 'embedded')).toEqual({
+      kind: 'session',
+      length: '2.5 weeks',
+    })
+  })
+
+  it('a session beside a length is the session', () => {
+    expect(
+      lengthScopeOf({
+        ...none,
+        selectedSessionCmId: 1,
+        selectedSession: camp('2026-06-15', '2026-06-28'),
+        selectedDuration: '3-week',
+      })
+    ).toEqual({ kind: 'session', length: '2 weeks' })
+  })
+
+  it('a quest session, or one not loaded yet, has no length to read', () => {
+    expect(
+      lengthScopeOf({
+        ...none,
+        selectedSessionCmId: 1,
+        selectedSession: camp('2026-06-15', '2026-06-28', 'quest'),
+      })
+    ).toEqual({ kind: 'session', length: null })
+    expect(lengthScopeOf({ ...none, selectedSessionCmId: 1 })).toEqual({
+      kind: 'session',
+      length: null,
+    })
   })
 })

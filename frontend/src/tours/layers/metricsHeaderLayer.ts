@@ -19,7 +19,7 @@ const metricsHeaderLayer: LayerDefinition = {
       popover: {
         title: 'Session Filter',
         description:
-          'Filter by session type, duration, a specific session, or view all. Applies across most tabs.',
+          'Two pickers. The first picks who is counted: All Summer, At Camp, Quests, Teens or one session. The second narrows At Camp to one session length, and is greyed for anything else. Applies across most tabs.',
         side: 'bottom',
         align: 'end',
       },

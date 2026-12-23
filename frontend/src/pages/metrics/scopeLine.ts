@@ -41,13 +41,15 @@ const VIEW_MODE_LEFT: Record<MetricsViewMode, string | null> = {
 }
 
 export interface ScopeWords {
-  /** What the picker reads: "At Camp", "Session 2", "2 Week". */
+  /** What the picks read together: "At Camp", "Session 2", "At Camp · 2 Week". */
   label: string
   /** What that scope leaves out, or null when it leaves nothing out. */
   left: string | null
+  /** The same scope as a noun phrase ("At Camp 3 Week"), where `label` joins its parts with a dot. Only a length has one. */
+  follows?: string
 }
 
-interface ScopeInputs {
+export interface ScopeInputs {
   viewMode: MetricsViewMode
   selectedSession: { name: string } | undefined
   selectedDuration: DurationCategory | null
@@ -60,13 +62,30 @@ const RETURN_PAGES = ['/analytics/retention', '/analytics/retention/flow']
 /** A length counts camp sessions only, on every page: a teen program can change length in one season (2026-12-22). */
 const LENGTH_LEFT = 'other session lengths, Quests and Teens not counted'
 
-/** The session filter's pick in words. The picker's button reads the same label. */
+/** Who the picks count, without a length: "At Camp", "Session 2", "SCIT". A length counts At Camp. */
+export function scopeWho(s: ScopeInputs): string {
+  if (s.selectedSession) return s.selectedSession.name
+  if (s.selectedTeenType) return TEEN_TYPE_LABELS[s.selectedTeenType]
+  if (s.selectedDuration) return VIEW_MODE_LABELS.sessions
+  return VIEW_MODE_LABELS[s.viewMode]
+}
+
+/** The picks in words. The title line, the print header and Retention's "follows" read these, the one source. */
 export function scopeWords(s: ScopeInputs): ScopeWords {
   if (s.selectedSession)
     return { label: s.selectedSession.name, left: 'other sessions not counted' }
   if (s.selectedTeenType)
     return { label: TEEN_TYPE_LABELS[s.selectedTeenType], left: 'other sessions not counted' }
-  if (s.selectedDuration) return { label: DURATION_LABELS[s.selectedDuration], left: LENGTH_LEFT }
+  if (s.selectedDuration) {
+    // The Length picker works with At Camp, and a length is camp sessions only, so a length beside a Quests, Teens or
+    // All Summer view in a saved link reads At Camp: the pages count it that way (activeSessionTypes).
+    const length = DURATION_LABELS[s.selectedDuration]
+    return {
+      label: `${VIEW_MODE_LABELS.sessions} · ${length}`,
+      follows: `${VIEW_MODE_LABELS.sessions} ${length}`,
+      left: LENGTH_LEFT,
+    }
+  }
   return { label: VIEW_MODE_LABELS[s.viewMode], left: VIEW_MODE_LEFT[s.viewMode] }
 }
 
@@ -125,7 +144,7 @@ export function scopeLine(pathname: string, year: number, scope: ScopeWords): Sc
       left:
         scope.label === 'All Summer'
           ? `follows all of ${last}'s summer campers`
-          : `follows ${last}'s ${scope.label} campers`,
+          : `follows ${last}'s ${scope.follows ?? scope.label} campers`,
       unit: `any summer program in ${String(year)} counts as returning`,
     }
   }

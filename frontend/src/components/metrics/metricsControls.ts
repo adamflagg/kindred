@@ -11,6 +11,9 @@
  * empty season is harmless, and it is where staff go first once sign-ups arrive.
  */
 
+import { isMainOrEmbedded, type MetricsViewMode } from '../../utils/sessionTypePredicates'
+import { getSessionLengthCategory, type DurationCategory } from '../../utils/sessionUtils'
+import { lengthPhrase } from '../../utils/noProgramIn'
 import {
   REGISTRATION_SUB_NAV,
   RETENTION_SUB_NAV,
@@ -26,14 +29,29 @@ export interface MetricsControls {
   compare: ControlState
   expanded: ControlState
   teen: ControlState
+  /**
+   * The Length picker (the second of Analytics' two session pickers). It works with At Camp only; picked
+   * anything else it is greyed with the reason written inside. Not shown on Bunk and Staff Analysis, where
+   * one greyed face reads both pickers (`pickerUsed`).
+   */
+  length: ControlState
   /** False on Bunk and Staff Analysis, which read every cabin unfiltered. */
   pickerUsed: boolean
 }
+
+/**
+ * What the first picker holds, as far as Length is concerned: At Camp (or At Camp with a length), one camp session
+ * (with its own length in words, "2 weeks", null when its dates give none), or anything else.
+ */
+export type LengthScope =
+  { kind: 'camp' } | { kind: 'session'; length: string | null } | { kind: 'other' }
 
 interface Inputs {
   scopeHasTeens: boolean
   /** The viewed season when it has no countable rows, else null. */
   emptyYear: number | null
+  /** Defaults to At Camp. */
+  lengthScope?: LengthScope | undefined
 }
 
 const HIDDEN: ControlState = { shown: false, reason: null }
@@ -54,9 +72,40 @@ function pageLabel(pathname: string): string {
   return item?.label ?? 'this page'
 }
 
+interface LengthScopeInputs {
+  selectedSessionCmId: number | null
+  selectedSession: { session_type: string; start_date: string; end_date: string } | undefined
+  selectedTeenType: 'scit' | 'tli' | null
+  selectedDuration: DurationCategory | null
+  viewMode: MetricsViewMode
+}
+
+/**
+ * What the first picker holds, read the way the pages count it: a session (or teen program) in a saved link beside a
+ * length wins, then a length (counted as At Camp whatever view the link names), then the view.
+ */
+export function lengthScopeOf(s: LengthScopeInputs): LengthScope {
+  if (s.selectedSessionCmId !== null) {
+    const session = s.selectedSession
+    if (session === undefined || !isMainOrEmbedded(session))
+      return { kind: 'session', length: null }
+    const category = getSessionLengthCategory(session.start_date, session.end_date)
+    return { kind: 'session', length: category === 'unknown' ? null : lengthPhrase(category) }
+  }
+  if (s.selectedTeenType) return { kind: 'other' }
+  if (s.selectedDuration) return { kind: 'camp' }
+  return s.viewMode === 'sessions' ? { kind: 'camp' } : { kind: 'other' }
+}
+
+function lengthOffReason(scope: LengthScope): string | null {
+  if (scope.kind === 'camp') return null
+  if (scope.kind === 'session' && scope.length !== null) return scope.length
+  return 'At Camp only'
+}
+
 export function metricsControls(
   pathname: string,
-  { scopeHasTeens, emptyYear }: Inputs
+  { scopeHasTeens, emptyYear, lengthScope = { kind: 'camp' } }: Inputs
 ): MetricsControls {
   const label = pageLabel(pathname)
   const unfiltered = UNFILTERED.includes(pathname)
@@ -80,6 +129,7 @@ export function metricsControls(
       pathname.startsWith('/analytics/retention'),
       unfiltered ? `not on ${label}` : scopeHasTeens ? null : 'needs Teens or All Summer'
     ),
+    length: unfiltered ? HIDDEN : { shown: true, reason: lengthOffReason(lengthScope) },
     pickerUsed: !unfiltered,
   }
 }

@@ -99,7 +99,7 @@ function renderAt(path: string) {
         <CurrentYearContext value={year}>
           <MetricsSessionProvider>
             <Probe />
-            <MetricsSessionSelector />
+            <MetricsSessionSelector comparesWith={2025} />
           </MetricsSessionProvider>
         </CurrentYearContext>
       </MemoryRouter>
@@ -118,7 +118,7 @@ describe('MetricsSessionContext retired sessions (OD-08)', () => {
 
   it('offers no retired session in the picker', async () => {
     renderAt('/analytics/registration')
-    await userEvent.click(screen.getByRole('button'))
+    await userEvent.click(screen.getByRole('button', { name: /^Sessions/ }))
     const options = (await screen.findAllByRole('option')).map((o) => o.textContent)
     expect(options.some((o) => o.includes('Session 2'))).toBe(true)
     expect(options.some((o) => o.includes('Quest 1'))).toBe(true)

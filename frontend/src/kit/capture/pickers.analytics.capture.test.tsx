@@ -422,15 +422,15 @@ describe('plan 05 capture: metrics selectors', () => {
 
   it('captures metrics-session-selector', async () => {
     vi.mocked(useMetricsSession).mockReturnValue(context)
-    const view = rtlRender(<MetricsSessionSelector />)
+    const view = rtlRender(<MetricsSessionSelector comparesWith={2025} />)
     await capture('metrics-session-selector', view.container.firstElementChild)
   })
 
   it('captures metrics-session-selector-open', async () => {
     vi.mocked(useMetricsSession).mockReturnValue(context)
     vi.useRealTimers()
-    const view = rtlRender(<MetricsSessionSelector />)
-    await userEvent.click(screen.getByRole('button'))
+    const view = rtlRender(<MetricsSessionSelector comparesWith={2025} />)
+    await userEvent.click(screen.getByRole('button', { name: /^Sessions/ }))
     await capture('metrics-session-selector-open', view.container.firstElementChild)
   })
 })

@@ -8,6 +8,8 @@ export interface PickerOption<V extends string | number> {
   /** On a heading: how many choices sit under it (Analytics' session picker, "At Camp 7"). */
   readonly count?: number
   readonly disabled?: boolean
+  /** A muted line under this option, not a choice ("Each session compares with its own match in 2026"). */
+  readonly note?: string
   /** The full words behind a short label: the button's title when picked, and the option's hover title. */
   readonly title?: string
 }
