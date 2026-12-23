@@ -10,11 +10,18 @@ import { Link } from 'react-router'
 
 import type { CatalogSession } from '../../../../hooks/camperships/useAidSessionCatalog'
 import type { ApiAidGroup, ApiAidValidationIssue } from '../../../../types/api-types'
-import { KIT_CARD, KIT_LINK_SM, KIT_META, KIT_PILL, KIT_SMALL } from '../../../../kit/tokens'
+import {
+  KIT_CARD,
+  KIT_LINK_SM,
+  KIT_META,
+  KIT_PILL,
+  KIT_ROW_RULE,
+  KIT_SMALL,
+} from '../../../../kit/tokens'
 import { ChangedSince } from './ChangedSince'
 import { SectionCardHead } from './SectionCard'
 import { MIN_COLUMN } from './programsCostsFlow'
-import { RULE, flowItems, useBoxWidth } from './programsCostsLayout'
+import { flowItems, useBoxWidth } from './programsCostsLayout'
 import {
   AG_WORDS,
   NOT_OPEN,
@@ -112,7 +119,7 @@ function ReadRow({ row, amber, pending }: { row: CardRow; amber: boolean; pendin
   return (
     <div
       data-testid={`pc-row-${String(row.session.cmId)}`}
-      className={`grid min-h-6 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 ${RULE}`}
+      className={`grid min-h-6 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 ${KIT_ROW_RULE}`}
     >
       <RowName row={row} />
       {row.kind !== 'typed' && <Fig value={row.tuition} amber={amber} pending={pending} />}
