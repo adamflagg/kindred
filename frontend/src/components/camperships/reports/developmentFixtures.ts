@@ -365,7 +365,7 @@ const funderPart = (
  * The server's split by group, in the server's order: this season's by group then key, past-only ones largest first.
  * Columns: 2025 rebuilt, 2026 as reported, 2027 live, 2027 as of Mar 9. Grantor A is in both groups and none; B has
  * need-based money (its Weekend part past only) and incentive money; C has a group and a part that needs one; D is in
- * no group; E (two groups) outranks F only once its parts are added up; Match M is a camp fund in two groups.
+ * no group; E (two groups) and F are past only; Match M is a camp fund in two groups.
  */
 export const DEVELOPMENT_SPLIT_FUNDERS: ApiAidDevelopment = {
   ...DEVELOPMENT,

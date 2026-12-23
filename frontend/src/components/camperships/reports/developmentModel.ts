@@ -554,11 +554,22 @@ interface FunderLine {
   readonly values: ReadonlyArray<number | null>
 }
 
+/** Funder lines by name ignoring case, then need-based before incentive, then key: no amount or season decides it. */
+function byFunder(a: FunderLine, b: FunderLine): number {
+  const [x] = a.parts
+  const [y] = b.parts
+  return (
+    x.name.localeCompare(y.name, 'en', { sensitivity: 'base' }) ||
+    Number(x.incentive) - Number(y.incentive) ||
+    x.source_key.localeCompare(y.source_key, 'en')
+  )
+}
+
 /**
  * The read's sources as one line per funder (owner 2026-12-22): it sends a funder's money split by group, and the
- * parts of one funder, one side and one label (incentive or need-based) are one line. In the server's order: this
- * season's funders where their first part stands, then those with money only in another column, largest first over the
- * columns shown and then by name, as `_past_sources` sorts them, on the merged sums.
+ * parts of one funder, one side and one label (incentive or need-based) are one line. This season's funders and those
+ * with money only in another column are one list, alphabetical (`byFunder`): amounts change year to year, so the
+ * order must not.
  */
 function funderLines(dev: ApiAidDevelopment, keep: (source: Source) => boolean): FunderLine[] {
   const live = liveColumnIndex(dev)
@@ -570,20 +581,15 @@ function funderLines(dev: ApiAidDevelopment, keep: (source: Source) => boolean):
     else parts.push(source)
   }
   dev.sources.filter(keep).forEach(add)
-  const current = merged.size
   ;(dev.past_sources ?? []).filter(keep).forEach(add)
-  const lines = [...merged.values()].map((parts): FunderLine => ({
-    parts,
-    values: dev.columns.map((_, at) =>
-      sumOrNull(parts.map((part) => (at === live ? part.amount : (part.past?.[at] ?? null))))
-    ),
-  }))
-  const total = (line: FunderLine) => sumOrNull(line.values) ?? 0
-  const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
-  const pastOnly = lines
-    .slice(current)
-    .sort((a, b) => total(b) - total(a) || byName(a.parts[0].name, b.parts[0].name))
-  return [...lines.slice(0, current), ...pastOnly]
+  return [...merged.values()]
+    .map((parts): FunderLine => ({
+      parts,
+      values: dev.columns.map((_, at) =>
+        sumOrNull(parts.map((part) => (at === live ? part.amount : (part.past?.[at] ?? null))))
+      ),
+    }))
+    .sort(byFunder)
 }
 
 /**

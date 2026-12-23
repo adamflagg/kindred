@@ -372,7 +372,7 @@ describe('the funder lines in past seasons (owner 2026-12-22)', () => {
   const at = rows.findIndex((r) => texts(r)[0] === 'Outside grants')
   const lines = rows.slice(at + 1, at + 5)
 
-  it('fill each rebuilt season, zero where it has none, and stay blank as reported; past-only funders come last', () => {
+  it('fill each rebuilt season, zero where it has none, and stay blank as reported', () => {
     expect(lines.map(texts)).toEqual([
       ['Grantor A', '$12,000.50', '—', '$500'],
       ['Grantor B', '$0', '—', '$250'],
@@ -641,14 +641,14 @@ describe('one line per funder (owner 2026-12-22)', () => {
     expect(outside.map(texts)).toEqual([
       // two groups and no group
       ['Grantor A', '$500', '—', '$1,350.30', '$810'],
-      // a group plus no group
-      ['Grantor C', '$100', '—', '$250', '$0'],
-      ['Grantor D', '$0', '—', '$80', '$0'],
-      // this season in one group, only past money in the other: with this season's funders
+      // this season in one group, only past money in the other
       ['Grantor B', '$500', '—', '$600', '$0'],
       // the same funder's incentive money stays apart
       ['Grantor B', '$50', '—', '$300', '$0'],
-      // past-only: E's two parts outrank F together
+      // a group plus no group
+      ['Grantor C', '$100', '—', '$250', '$0'],
+      ['Grantor D', '$0', '—', '$80', '$0'],
+      // past-only, in two groups and in one
       ['Grantor E', '$900', '—', '$0', '$0'],
       ['Grantor F', '$700', '—', '$0', '$0'],
     ])
@@ -668,6 +668,68 @@ describe('one line per funder (owner 2026-12-22)', () => {
     })
     expect(under(mixed, 'Outside grants').map(texts)).toEqual([
       ['Grantor A', '$5', '—', '$1,100.10', '—'],
+    ])
+  })
+
+  // Owner 2026-12-22: amounts change year to year, so no amount may decide where a funder stands.
+  const named = (
+    name: string,
+    over: Partial<(typeof dev.sources)[number]> = {}
+  ): (typeof dev.sources)[number] => ({
+    ...dev.sources[0]!,
+    name,
+    source_key: `funder:${name.toLowerCase()}`,
+    ...over,
+  })
+  const namesUnder = (table: typeof rows, label: string) =>
+    under(table, label).map((r) => texts(r)[0])
+
+  it('lists this season’s and past-only funders in one alphabetical list, ignoring case', () => {
+    const mixed = developmentRows({
+      ...dev,
+      sources: [named('delta'), named('Bravo')],
+      past_sources: [named('charlie', { amount: 0 }), named('Alpha', { amount: 0 })],
+    })
+    expect(namesUnder(mixed, 'Outside grants')).toEqual(['Alpha', 'Bravo', 'charlie', 'delta'])
+  })
+
+  it('orders camp match funds by name too', () => {
+    const fund = (name: string) => named(name, { who_paid: 'the camp', incentive: true })
+    const mixed = developmentRows({
+      ...dev,
+      sources: [fund('Match Z')],
+      past_sources: [fund('match a')],
+    })
+    expect(namesUnder(mixed, 'Camp awards')).toEqual(['match a', 'Match Z'])
+  })
+
+  it('keeps that order whatever the amounts, and whichever funders this season has', () => {
+    const resized = (s: (typeof dev.sources)[number], at: number) => ({
+      ...s,
+      amount: at * 1000,
+      past: s.past?.map((v) => (v === null ? null : at * 1000)) ?? [],
+    })
+    const other = developmentRows({
+      ...dev,
+      sources: [...(dev.past_sources ?? []), ...dev.sources.slice(0, 3)].reverse().map(resized),
+      past_sources: dev.sources.slice(3).reverse().map(resized),
+    })
+    for (const label of ['Camp awards', 'Outside grants']) {
+      expect(under(other, label).map((r) => r.key)).toEqual(under(rows, label).map((r) => r.key))
+    }
+  })
+
+  it('breaks a tie on the name by need-based before incentive, then by the funder’s key', () => {
+    const twins = [
+      named('Twin', { source_key: 'funder:a', incentive: true }),
+      named('Twin', { source_key: 'funder:c' }),
+      named('twin', { source_key: 'funder:b' }),
+    ]
+    const tied = developmentRows({ ...dev, sources: twins, past_sources: [] })
+    expect(under(tied, 'Outside grants').map((r) => r.key)).toEqual([
+      'grantor-another funder-need-based-funder:b',
+      'grantor-another funder-need-based-funder:c',
+      'grantor-another funder-incentive-funder:a',
     ])
   })
 
@@ -774,14 +836,6 @@ describe('one line per funder (owner 2026-12-22)', () => {
         '810',
       ],
       [
-        'Grantor C (another funder · need-based · Camp & Quest · part in no group · needs a group)',
-        '100',
-        '',
-        '250',
-        '0',
-      ],
-      ['Grantor D (another funder · need-based · several groups)', '0', '', '80', '0'],
-      [
         'Grantor B (another funder · need-based · Camp & Quest, Weekend Programs)',
         '500',
         '',
@@ -789,6 +843,14 @@ describe('one line per funder (owner 2026-12-22)', () => {
         '0',
       ],
       ['Grantor B (another funder · incentive · Camp & Quest)', '50', '', '300', '0'],
+      [
+        'Grantor C (another funder · need-based · Camp & Quest · part in no group · needs a group)',
+        '100',
+        '',
+        '250',
+        '0',
+      ],
+      ['Grantor D (another funder · need-based · several groups)', '0', '', '80', '0'],
       [
         'Grantor E (another funder · need-based · Camp & Quest, Weekend Programs)',
         '900',
