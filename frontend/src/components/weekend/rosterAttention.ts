@@ -39,7 +39,7 @@
 import { normaliseBeds, type BedInventory } from '../../types/beds'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { partyHeadcount } from './householdIdentity'
-import { needCoverage, needGlyph, needVerdict } from './needGlyphs'
+import { askedNeedGlyphs, resolveNeedGlyphs, type NeedKey } from './needGlyphs'
 import { coveredCodes, drawnUnits, indexUnitsByCode, representingCodes } from './unitLevel'
 
 /** Ordered most urgent first. The order of this array IS the section order. */
@@ -65,61 +65,24 @@ export const ATTENTION_LABEL: Record<AttentionLevel, string> = {
 }
 
 /**
- * WHICH needs the roster's own sections grade — and the grading itself is NOT
- * here any more.
+ * The roster's wording for each need, as asked and as unmet. WHICH needs the
+ * sections grade is not listed here: it is every glyph in `NEED_GLYPHS`
+ * (owner ruling, kindred#2562), and keying this by `NeedKey` makes a new need
+ * without words a type error.
  *
- * Every verdict now comes from `needGlyphs.ts`, the one place a need is
- * graded (kindred#2072). This module used to hold a `VERIFIABLE_NEEDS` table
- * with its own `satisfiedBy` implementations, and the copy had drifted: power
- * was read off the RAW `unit.has_power`, so the twelve 2026 family-pool
- * containers that record `has_power = 0` while every leaf beneath them has
- * power reported "No power" on the roster while the board's own hatch, reading
- * the server-resolved `power_coverage`, called the same building fine.
+ * These strings report the verdict on the roster row, the details panels and
+ * the map peek, so they name what was actually checked: bathroom grades
+ * presence, not exclusivity (kindred#2501), hence no "private" here.
  *
- * ⚠️ `needs_fridge` (kindred#2224) and `needs_step_free` (kindred#2438) are
- * still OUT, and the reason has changed — read this before adding them.
- *
- * It used to be mechanical: they read a raw unit field this module had no
- * resolved value for. That objection is gone, since `needGlyphs` grades all
- * four off the server's resolved coverage. What remains is that these sections
- * are a staff-facing CLASSIFICATION with counts on them, and folding two more
- * needs in moves parties out of `settled` and into `unmet` — a change to what
- * a number staff read means, which needs its own ruling rather than arriving
- * as a side effect of a refactor. The two needs are not unreported meanwhile:
- * both draw a per-family glyph on the card (kindred#2072).
- *
- * `needs_accommodation` is a different kind of absence and is settled: it
- * names no specific amenity, so no cabin field answers it. `has_infant` is
- * absent too — derived from the household's ages rather than asked for, so it
- * informs which cabin suits them without being an unfulfilled request.
+ * `needs_accommodation` names no specific amenity, so no cabin field answers
+ * it. `has_infant` is derived from ages rather than asked for.
  */
-const ROSTER_NEEDS = ['bathroom', 'power'] as const
-
-/**
- * The roster's own wording for those two, and it now MATCHES the glyph's
- * label — kindred#2501.
- *
- * These strings are read on the roster row, the details panel and the map peek
- * — surfaces that report the verdict, not the ask — so they have to say what
- * was actually checked. Until #2501 that was exclusivity, and "No private
- * bathroom" was the honest word for it: saying "No bathroom in unit" about a
- * cabin with a shared bathroom inside it would have been false.
- *
- * The rule moved (owner ruling 2026-08-20 — the glyph grades presence, not
- * exclusivity), so the wording moves with it, and now saying "private" would
- * be the false half: a household reported here has NO bathroom in the unit at
- * all, shared or otherwise. Both halves move together, because the ask and the
- * verdict have to name the same axis or the roster reads as two products.
- *
- * The underlying `needs_private_bathroom` field keeps its name; renaming it is
- * a deliberate follow-up. `needGlyphs.bathroomCoverage` carries the ruling and
- * what it costs.
- */
-const ROSTER_NEED_WORDING: Record<(typeof ROSTER_NEEDS)[number], { asked: string; unmet: string }> =
-  {
-    bathroom: { asked: 'Bathroom in unit', unmet: 'No bathroom in unit' },
-    power: { asked: 'Power', unmet: 'No power' },
-  }
+const NEED_WORDING: Record<NeedKey, { asked: string; unmet: string }> = {
+  bathroom: { asked: 'Bathroom in unit', unmet: 'No bathroom in unit' },
+  power: { asked: 'Power', unmet: 'No power' },
+  fridge: { asked: 'Fridge', unmet: 'No fridge' },
+  step_free: { asked: 'Step-free', unmet: 'No step-free access' },
+}
 
 /**
  * How many spots the party consumes. Adult weekends enrol one person.
@@ -340,8 +303,8 @@ function worstCard(cards: readonly LodgingUnitRow[]): LodgingUnitRow | undefined
  *
  * The bathroom need never looks at the unit in the placed reading — it reads
  * `party.effective_bathroom` — so which card is picked never changes THAT
- * verdict. The other three do read the unit, and now read the same one the
- * board does.
+ * verdict. The other three do read the unit, and read the same one the board
+ * does.
  */
 export function resolvePartyUnit(
   party: RosterPartyRow,
@@ -398,7 +361,7 @@ export function partyAttention(
     return { level: 'unplaced', reason: 'No cabin yet' }
   }
 
-  const asked = ROSTER_NEEDS.filter((key) => flags[needGlyph(key).flag] === true)
+  const asked = askedNeedGlyphs(party)
   const genericAccommodation = flags.needs_accommodation === true
 
   if (asked.length === 0 && !genericAccommodation) {
@@ -408,51 +371,15 @@ export function partyAttention(
   // A resolved cabin is evidence, whether or not staff have reconfirmed it
   // (kindred#2526). No cabin at all is not.
   if (unit !== undefined) {
-    /*
-     * ANYTHING SHORT OF `fits` COUNTS AS UNMET HERE, and the roster is binary
-     * on purpose: it has no third band to put a qualification in.
-     *
-     * ⚠️ ONE VERDICT MOVED WITH kindred#2072 AND STAYED MOVED; a second moved
-     * and was then MOVED BACK. Both are recorded because each was argued for
-     * on the record and a reader meeting only the outcome would re-argue them.
-     *
-     *   POWER, and this is the fix that stands: a container whose leaves all
-     *   have power reported "No power" off its own `has_power = 0` row —
-     *   twelve of the fourteen 2026 family-pool containers. That case stops
-     *   flagging, and should. It is about reading the SERVER-RESOLVED
-     *   coverage instead of the raw row, and nothing since has touched it.
-     *
-     *   UNKNOWN, and this one went out and came back. #2072 made `unknown`
-     *   and an absent `effective_bathroom` grade `fits` and settle, where the
-     *   old `=== 'private'` rule failed them. The owner reversed it on
-     *   2026-08-20: *"unknown values should not equal fits, across all
-     *   surfaces on the glyphs, its unconfirmed information."* The argument
-     *   that lost — the absence of evidence is not evidence of absence — is
-     *   true and insufficient, because `settled` is a claim about an
-     *   unmeasured cabin exactly as `unmet` is, and this band has no third
-     *   option to retreat to.
-     *
-     * ⚠️ THAT REVERSAL SURVIVES kindred#2526 and its target is what is left
-     * of `unknown`: a cabin whose coverage cannot be RESOLVED — an empty
-     * aggregation, a container with no active room left — as opposed to a
-     * cabin nobody has reconfirmed, which is no longer a way to get here.
-     * (The blank-`has_ramp` source went with kindred#2327, which moved
-     * step-free onto `is_accessible`; a bool cannot be unanswered.)
-     * The `is_confirmed` gate this paragraph used to credit with "most of
-     * the work" is gone; every placed cabin reaches this branch now.
-     * Measured across 2026's twelve weekends and 575 parties: no placed
-     * party's bathroom or power coverage is anything but `all` or `none`, so
-     * no section count moves today. kindred#2502 narrows the ways `unknown`
-     * can arise further still, on the unit side.
-     *
-     * Both directions are pinned in `rosterAttention.test.ts`, so a future
-     * reader meets the decisions rather than inferring them from behaviour.
-     */
-    const unmet = asked.filter((key) => needVerdict(key, needCoverage(key, party, unit)) !== 'fits')
+    // Unmet is whatever the icon draws red, so the two cannot drift: a house
+    // where only SOME rooms have power or a fridge is not unmet, step-free in
+    // only some rooms is, and so is `unknown` (owner rulings, kindred#2562
+    // and 2026-08-20).
+    const unmet = resolveNeedGlyphs(party, unit).filter((glyph) => glyph.isUnmet)
     if (unmet.length > 0) {
       return {
         level: 'unmet',
-        reason: unmet.map((key) => ROSTER_NEED_WORDING[key].unmet).join(' · '),
+        reason: unmet.map((glyph) => NEED_WORDING[glyph.key].unmet).join(' · '),
       }
     }
     // Every specific need is answered. A generic accommodation can still be
@@ -464,7 +391,7 @@ export function partyAttention(
       : { level: 'settled', reason: '' }
   }
 
-  const outstanding: string[] = asked.map((key) => ROSTER_NEED_WORDING[key].asked)
+  const outstanding = asked.map((glyph) => NEED_WORDING[glyph.key].asked)
   if (genericAccommodation) outstanding.push('Accommodation')
   return { level: 'unverified', reason: outstanding.join(' · ') }
 }

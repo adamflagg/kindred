@@ -211,7 +211,7 @@ now the only place the word _private_ survives.
   _Bathroom in unit_ because that is the axis the form asks about, but while
   `rosterAttention` still graded exclusivity, "No bathroom in unit" would have
   been a false sentence about a cabin with a shared bathroom in it. #2501 moved
-  the rule, so both halves of `ROSTER_NEED_WORDING` moved with it — `asked` to
+  the rule, so both halves of the roster's wording (now `NEED_WORDING`) moved with it — `asked` to
   `Bathroom in unit` and `unmet` to `No bathroom in unit`. Changing only
   `unmet` would have left the exclusivity claim standing on the asked side.
 
@@ -374,9 +374,9 @@ the board's own hatch called them fine. All three call the resolver now.
 
 WHICH needs a surface reports is still per-surface, and each scope is written
 down where it lives rather than implied: **the drag-time mark grades all four**
-(kindred#2528 — it graded three until 2026-08-21), the roster grades two (adding
-fridge and step-free moves parties between staff-facing section counts and needs
-its own ruling), and the card draws all four.
+(kindred#2528 — it graded three until 2026-08-21), the roster's sections grade
+all four by the glyph's own reading (owner ruling 2026-12-23, kindred#2562), and
+the card draws all four.
 
 ⚠️ **"ALL FOUR" NARROWED BACK TO THREE ON 2026-08-31 (kindred#2639), AND ONLY
 FOR THE VERDICT.** `resolveDragFit` and `candidateFit` both exclude step-free

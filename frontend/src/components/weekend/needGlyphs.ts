@@ -412,9 +412,7 @@ export function needExplainTexts(
  *
  * Measured before the change, across all twelve of 2026's weekends and 575
  * parties: exactly THREE glyphs move, all of them `step_free` against a cabin
- * whose `ramp_coverage` the server could not resolve. The roster's section
- * counts do not move at all — `ROSTER_NEEDS` grades bathroom and power, and
- * every placed party's coverage for those two is already `all` or `none`.
+ * whose `ramp_coverage` the server could not resolve.
  * ⚠️ Those three glyphs no longer arise this way (kindred#2327 above); the
  * measurement is kept because it is what the ruling was made against.
  *
@@ -506,7 +504,9 @@ export function resolveNeedGlyphs(
 ): ResolvedNeedGlyph[] {
   return askedNeedGlyphs(party).map((glyph) => {
     const verdict: NeedsFit =
-      unit === undefined ? 'fits' : needVerdict(glyph.key, glyph.coverage(party, unit, reading))
+      unit === undefined
+        ? 'fits'
+        : needVerdict(glyph.key, needCoverage(glyph.key, party, unit, reading))
     return { ...glyph, verdict, isUnmet: verdict === 'unmet' }
   })
 }
