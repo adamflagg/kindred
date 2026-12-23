@@ -70,7 +70,7 @@ from api.dependencies import pb as default_pb
 from api.services.aid_build_reads import shared_read
 from api.services.lodging_cache import cached_by_year
 from api.services.pb_precise_datetime import aid_collection
-from api.services.pb_read import pb_read
+from api.services.pb_read import background_reads, pb_read
 from api.services.warm_settle import SettleDeadline
 from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER
@@ -403,7 +403,8 @@ async def _warm_past_seasons(years: Sequence[int]) -> None:
     if warm is None or not years:
         return
     try:
-        await warm(years[0])
+        with background_reads():  # whole seasons nobody is waiting on: leave read slots free for staff requests
+            await warm(years[0])
     except Exception as exc:
         logger.warning(f"Camperships past-seasons warm for {years[0]} failed: {exc}")
 

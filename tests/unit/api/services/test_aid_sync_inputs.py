@@ -24,6 +24,7 @@ from api.services import aid_sync_inputs as layer1
 from api.services.aid_build_reads import build_scoped_reads
 from api.services.aid_sync_inputs import AID_SYNC_INPUT_TABLES, AidSyncInputs, aid_sync_inputs, schedule_aid_warm
 from api.services.financial_aid_intake_repository import ADULT_POC_FIELD_CM_ID, CAMPER_POC_FIELD_CM_ID
+from api.services.pb_read import in_background_reads
 from tests.unit.api.services.aid_parity_fixture import (
     FA_ID,
     H1,
@@ -478,6 +479,26 @@ async def test_a_failed_past_seasons_warm_is_logged_never_raised(
     monkeypatch.setattr(layer1, "_past_seasons_warmer", AsyncMock(side_effect=RuntimeError("PocketBase down")))
     await layer1._warm_live_seasons()
     assert "past-seasons warm" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_only_the_past_seasons_warm_reads_in_the_background_lane(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It reads whole seasons nobody is waiting on, so it must not fill the read slots staff requests use. The live
+    warm is what staff are about to read, and keeps all of them."""
+    lanes: list[tuple[str, bool]] = []
+
+    async def live(year: int) -> None:
+        lanes.append(("live", in_background_reads()))
+
+    async def past(year: int) -> None:
+        lanes.append(("past", in_background_reads()))
+
+    monkeypatch.setattr(layer1, "_synced_years", AsyncMock(return_value=[YEAR]))
+    monkeypatch.setattr(layer1, "warm_aid_year", live)
+    monkeypatch.setattr(layer1, "_past_seasons_warmer", past)
+    await layer1._warm_live_seasons()
+    assert lanes == [("live", False), ("past", True)]
+    assert not in_background_reads()
 
 
 @pytest.mark.asyncio
