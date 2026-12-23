@@ -10,7 +10,7 @@ import type {
 } from '../../../types/api-types'
 import type { HouseholdLabel } from '../household/householdModel'
 import { familyLabel } from '../money/familyLabel'
-import { formatShortDate } from '../../../kit/dates'
+import { campDay, formatShortDate } from '../../../kit/dates'
 import { formatMoney, toCents } from '../../../kit/money'
 import { aidSessionName } from '../sessions/sessionShort'
 
@@ -91,7 +91,7 @@ export function standingWords(row: ApiAidGrantRow): string {
   const posted =
     row.recorded_on === '' ? 'in CampMinder' : `in CampMinder · ${formatShortDate(row.recorded_on)}`
   if (row.is_reversed) {
-    const when = row.reversal_date === '' ? '' : ` ${formatShortDate(row.reversal_date)}`
+    const when = row.reversal_date === '' ? '' : ` ${formatShortDate(campDay(row.reversal_date))}`
     return `${posted} · reversed${when}`
   }
   return row.fulfils_commitment_id === '' ? posted : `${posted} · fulfils a commitment`
@@ -303,7 +303,7 @@ export function committedTitle(row: ApiAidGrantRow): string {
 export function cmWords(row: ApiAidGrantRow): string {
   const posted = row.recorded_on === '' ? 'in CM' : `in CM · ${formatShortDate(row.recorded_on)}`
   if (!row.is_reversed) return posted
-  return `${posted} · reversed${row.reversal_date === '' ? '' : ` ${formatShortDate(row.reversal_date)}`}`
+  return `${posted} · reversed${row.reversal_date === '' ? '' : ` ${formatShortDate(campDay(row.reversal_date))}`}`
 }
 
 /** A posted line's title: the long words, with what the cell leaves out (fulfils, after the offer). */
@@ -313,7 +313,7 @@ export function postedTitle(row: ApiAidGrantRow): string {
       ? 'Posted in CampMinder'
       : `Posted in CampMinder ${formatShortDate(row.recorded_on)}`
   if (row.is_reversed) {
-    return `${posted} · reversed${row.reversal_date === '' ? '' : ` ${formatShortDate(row.reversal_date)}`}`
+    return `${posted} · reversed${row.reversal_date === '' ? '' : ` ${formatShortDate(campDay(row.reversal_date))}`}`
   }
   return [
     posted,

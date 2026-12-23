@@ -185,6 +185,25 @@ describe('HoldActions (Decision 25)', () => {
   })
 })
 
+it('dates a release made in the evening by its West Coast day', () => {
+  render(
+    <ReleasedHolds
+      request={householdRequest({
+        ...ROW_EMMA,
+        released_holds: [
+          {
+            code: 'py_confirm_tier_change',
+            note: 'ok',
+            released_by: 'Emma Johnson',
+            released_at: '2027-03-02T01:30:00Z',
+          },
+        ],
+      })}
+    />
+  )
+  expect(screen.getByText(/released Mar 1 by/)).toBeInTheDocument()
+})
+
 // Owner, sitting B: a released hold's line names the person as the History tab does, never an email.
 describe('a released hold names who released it', () => {
   const released = (by: string) =>

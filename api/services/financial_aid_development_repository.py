@@ -43,7 +43,6 @@ from api.services.financial_aid_ledger_service import (
     aid_lines,
     effective_source_key,
     last_changes,
-    parse_pb_datetime,
     source_lines,
 )
 from api.services.financial_aid_reported_recipients_repository import ReportedRecipientsRepository, StoredRecipient
@@ -51,6 +50,7 @@ from api.services.financial_aid_repository import FinancialAidRepository
 from api.services.lodging_cache import cached_by_year
 from api.services.pb_read import pb_read
 from api.utils.retired import LIVE_FILTER
+from bunking.camp_time import pacific_day
 from bunking.financial_aid.change_log import AidOperationResult, AidWrite, commit_aid_writes, race_conflict
 from bunking.financial_aid.payer import PayerIndex
 from bunking.financial_aid.reports.zips import HouseholdAddress
@@ -130,7 +130,6 @@ def attendance_record(record: Any) -> AttendanceRecord:
     person = expand.get("person")
     session = expand.get("session")
     status = int(getattr(record, "status_id", 0) or 0)
-    changed = parse_pb_datetime(getattr(record, "enrollment_date", None)) if status in CANCELLED_STATUS_IDS else None
     return AttendanceRecord(
         person_cm_id=int(getattr(record, "person_id", 0) or 0),
         household_cm_id=int(getattr(person, "household_id", 0) or 0),
@@ -138,7 +137,7 @@ def attendance_record(record: Any) -> AttendanceRecord:
         session_type=str(getattr(session, "session_type", "") or ""),
         start=_day(getattr(session, "start_date", "")),
         status_id=status,
-        changed_on=changed.date() if changed is not None else None,
+        changed_on=pacific_day(getattr(record, "enrollment_date", None)) if status in CANCELLED_STATUS_IDS else None,
         year=int(getattr(record, "year", 0) or 0),
         registered_on=_day(getattr(record, "effective_date", "")),
     )

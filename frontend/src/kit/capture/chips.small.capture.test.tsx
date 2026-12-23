@@ -175,7 +175,7 @@ describe('chip capture 03a: small sites', () => {
             trace_count: 9,
             status_breakdown: { resolved: 5, pending: 2, declined: 1, skipped: 1 },
             pinned: false,
-            created: '2026-03-15T03:30:00',
+            created: '2026-03-15T03:30:00-07:00',
           },
         ]}
         selectedRunId="run-abc-123"

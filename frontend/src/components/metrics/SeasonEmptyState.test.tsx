@@ -3,11 +3,15 @@
  * summer rows (PR 4, board 9 option A, owner 2026-10-14). One line, a link to the prior season,
  * and an optional second line naming the priority date. No icon, no banner, no big number.
  */
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { SeasonEmptyState } from './SeasonEmptyState'
 
 describe('SeasonEmptyState', () => {
+  // A browser east of camp, so a day read off the browser's own clock fails here too.
+  beforeEach(() => void vi.stubEnv('TZ', 'America/New_York'))
+  afterEach(() => void vi.unstubAllEnvs())
+
   it('says the season has no enrollments yet and links to the prior season', () => {
     render(<SeasonEmptyState year={2027} prior={2026} neverSynced={false} onViewPrior={vi.fn()} />)
     expect(screen.getByText(/No enrollments yet for 2027/)).toBeInTheDocument()
@@ -37,7 +41,7 @@ describe('SeasonEmptyState', () => {
         prior={2026}
         neverSynced={false}
         priorityDate="2026-11-11"
-        today={new Date(2026, 9, 26)}
+        today={new Date('2026-10-26T19:00:00Z')}
         onViewPrior={vi.fn()}
       />
     )
@@ -51,7 +55,7 @@ describe('SeasonEmptyState', () => {
         prior={2026}
         neverSynced={false}
         priorityDate="2026-11-11"
-        today={new Date(2026, 10, 11, 15, 0)}
+        today={new Date('2026-11-12T07:59:00Z')} // 11:59pm Pacific on the day
         onViewPrior={vi.fn()}
       />
     )
@@ -65,7 +69,7 @@ describe('SeasonEmptyState', () => {
         prior={2026}
         neverSynced={false}
         priorityDate="2026-11-11"
-        today={new Date(2026, 10, 12)}
+        today={new Date('2026-11-12T08:00:00Z')} // midnight Pacific
         onViewPrior={vi.fn()}
       />
     )

@@ -61,3 +61,31 @@ func TestRetiredColumnRendersTheCampLocalDayOrNothing(t *testing.T) {
 		t.Errorf("resolver renders %v, want the camp-local day %q", got, want)
 	}
 }
+
+// PostDate is a UTC instant, so the attendees tab writes its West Coast day: an enrollment at
+// 5:30pm on Nov 11 is not "2026-11-12 01:30:00.000Z".
+func TestAttendeesEnrollmentDateExportsAsTheCampDay(t *testing.T) {
+	t.Parallel()
+	for _, cfg := range GetReadableYearExports() {
+		if cfg.Collection != "attendees" {
+			continue
+		}
+		for i := range cfg.Columns {
+			if cfg.Columns[i].Field != "enrollment_date" {
+				continue
+			}
+			for stamp, want := range map[string]string{
+				"2026-11-12 01:30:00.000Z": "2026-11-11", // PST
+				"2026-07-11 00:30:00.000Z": "2026-07-10", // PDT
+				"2026-07-10 19:00:00.000Z": "2026-07-10",
+				"":                         "",
+			} {
+				if got := NewFieldResolver().ResolveValue(stamp, &cfg.Columns[i]); got != want {
+					t.Errorf("enrollment_date %q exports %v, want %q", stamp, got, want)
+				}
+			}
+			return
+		}
+	}
+	t.Fatal("attendees export has no enrollment_date column")
+}

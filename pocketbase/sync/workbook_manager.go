@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"time"
 
 	"github.com/camp/kindred/pocketbase/google"
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/types"
 )
 
 const (
@@ -503,10 +503,10 @@ func BuildIndexSheetData(workbooks []WorkbookRecord) [][]any {
 			yearDisplay = wb.Year
 		}
 
-		// Format last sync for display
+		// Last sync in camp time. ParseDateTime reads PocketBase's own stamp (a space, no T).
 		lastSync := wb.LastSync
-		if t, err := time.Parse(time.RFC3339, wb.LastSync); err == nil {
-			lastSync = t.Format("2006-01-02 15:04")
+		if at, err := types.ParseDateTime(wb.LastSync); err == nil && !at.IsZero() {
+			lastSync = at.Time().In(campLocation()).Format("2006-01-02 15:04")
 		}
 
 		// Create hyperlink formula for the link column

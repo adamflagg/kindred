@@ -296,17 +296,15 @@ var serialGroups = []struct {
 	},
 	{
 		// The Family Camp roster stamps its tab name -- and computes ages -- in
-		// camp-local time, defaulting to Pacific when TZ is unset (kindred#2433).
-		// TZ is process-global and read through time.LoadLocation, so these four
-		// have to set it for real; there is no injection seam that would still be
-		// testing the fallback. The export path takes an injected clock precisely
-		// so that only the timezone tests need this, not the other twelve.
+		// Pacific time whatever TZ says (kindred#2433; owner, 2026-12-22). TZ is
+		// process-global, so these three have to set it for real to prove it is
+		// ignored. The export path takes an injected clock precisely so that only
+		// the timezone tests need this, not the other twelve.
 		pkg:    "sync",
-		reason: "t.Setenv: TZ drives the camp-local timezone fallback itself",
+		reason: "t.Setenv: sets TZ to prove camp time ignores it",
 		tests: []string{
 			"TestCampLocationDefaultsToPacific",
-			"TestCampLocationFallsBackOnAnUnknownZone",
-			"TestCampLocationHonoursTZ",
+			"TestCampLocationIsPacificWhateverTZSays",
 			"TestRosterExportStampsAgesInCampLocalTime",
 		},
 	},

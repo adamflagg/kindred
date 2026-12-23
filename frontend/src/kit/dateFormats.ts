@@ -1,7 +1,7 @@
 /**
  * Every date and time the app prints outside `kit/dates.ts`, in one voice (C2, 2026-12-22): "Jun 3, 2026",
  * "2:05 PM" with no leading zero, "Jun 3, 2:05 PM", always en-US. Parsing (`new Date(x)`) stays at the call site,
- * and a look prints in the browser's zone. The looks left are PROVISIONAL (kit capture 12c).
+ * and a look prints West Coast time whatever zone the browser is in (owner, 2026-12-22). The looks left are PROVISIONAL (kit capture 12c).
  */
 import { formatDistanceToNow } from 'date-fns'
 
@@ -18,6 +18,8 @@ export type DateLook =
   | 'usMonthDayYear'
   | 'usLongMonthDayYear'
   | 'fnsAgo'
+
+const CAMP_TIME_ZONE = 'America/Los_Angeles'
 
 type Method = 'date' | 'time' | 'string'
 type Spec =
@@ -72,17 +74,30 @@ const DATE_LOOK: Record<DateLook, Spec> = {
   fnsAgo: { kind: 'fnsAgo' },
 }
 
-/** One captured date format. `timeZone` joins the Intl options only when passed (subjectNoteModel's usMonthDay). */
-export function formatDateLook(at: Date, look: DateLook, timeZone?: string): string {
+/**
+ * The looks that still print in the browser's zone. Two print a plain calendar day, not a moment: their callers
+ * build it at the browser's local midnight (chart weeks, the priority date), so camp time would move it a day in a
+ * browser east of camp. `usClock` is Velocity's sync label alone, left as it was while another branch replaces
+ * that code; drop it from here with it.
+ */
+const LOCAL_LOOKS: ReadonlySet<DateLook> = new Set([
+  'usMonthDay',
+  'usWeekdayLongMonthDay',
+  'usClock',
+])
+
+/** One captured date format, on West Coast time unless it is one of LOCAL_LOOKS. */
+export function formatDateLook(at: Date, look: DateLook): string {
   const spec = DATE_LOOK[look]
   if (spec.kind === 'fnsAgo') return formatDistanceToNow(at, { addSuffix: true })
-  const options = timeZone === undefined ? spec.options : { ...(spec.options ?? {}), timeZone }
+  const options = LOCAL_LOOKS.has(look)
+    ? spec.options
+    : { ...spec.options, timeZone: CAMP_TIME_ZONE }
   if (spec.method === 'date') return at.toLocaleDateString(spec.locale, options)
   if (spec.method === 'time') return at.toLocaleTimeString(spec.locale, options)
   return at.toLocaleString(spec.locale, options)
 }
 
-const CAMP_TIME_ZONE = 'America/Los_Angeles'
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const DATE_PART = /^(\d{4})-(\d{2})-(\d{2})/
 

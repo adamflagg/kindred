@@ -22,39 +22,72 @@ const MONTH_DAY_TIME = {
   minute: '2-digit',
 } as const
 
-// Each oracle is the raw call exactly as the call site wrote it.
+// Each oracle is the raw call exactly as the call site wrote it, plus the zone.
 const LOOKS: Record<DateLook, Oracle> = {
-  usMonthDayYearTime: (at) => at.toLocaleString('en-US', { year: 'numeric', ...MONTH_DAY_TIME }),
-  usMonthDayTime: (at) => at.toLocaleString('en-US', MONTH_DAY_TIME),
+  usMonthDayYearTime: (at, timeZone) =>
+    at.toLocaleString('en-US', withZone({ year: 'numeric', ...MONTH_DAY_TIME }, timeZone)),
+  usMonthDayTime: (at, timeZone) => at.toLocaleString('en-US', withZone(MONTH_DAY_TIME, timeZone)),
   usMonthDay: (at, timeZone) =>
     at.toLocaleDateString('en-US', withZone({ month: 'short', day: 'numeric' }, timeZone)),
-  usWeekdayMonthDay: (at) =>
-    at.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
-  usWeekdayYearMonthDay: (at) =>
-    at.toLocaleDateString('en-US', {
-      weekday: 'short',
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    }),
-  usClock24: (at) =>
-    at.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }),
-  usClock24Seconds: (at) =>
-    at.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    }),
-  usClock: (at) => at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
-  usWeekdayLongMonthDay: (at) =>
-    at.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }),
-  usMonthDayYear: (at) =>
-    at.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-  usLongMonthDayYear: (at) =>
-    at.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+  usWeekdayMonthDay: (at, timeZone) =>
+    at.toLocaleDateString(
+      'en-US',
+      withZone({ weekday: 'short', month: 'short', day: 'numeric' }, timeZone)
+    ),
+  usWeekdayYearMonthDay: (at, timeZone) =>
+    at.toLocaleDateString(
+      'en-US',
+      withZone(
+        {
+          weekday: 'short',
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+        },
+        timeZone
+      )
+    ),
+  usClock24: (at, timeZone) =>
+    at.toLocaleTimeString(
+      'en-US',
+      withZone({ hour: '2-digit', minute: '2-digit', hour12: false }, timeZone)
+    ),
+  usClock24Seconds: (at, timeZone) =>
+    at.toLocaleTimeString(
+      'en-US',
+      withZone(
+        {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false,
+        },
+        timeZone
+      )
+    ),
+  usClock: (at, timeZone) =>
+    at.toLocaleTimeString('en-US', withZone({ hour: 'numeric', minute: '2-digit' }, timeZone)),
+  usWeekdayLongMonthDay: (at, timeZone) =>
+    at.toLocaleDateString(
+      'en-US',
+      withZone({ weekday: 'long', month: 'short', day: 'numeric' }, timeZone)
+    ),
+  usMonthDayYear: (at, timeZone) =>
+    at.toLocaleDateString(
+      'en-US',
+      withZone({ month: 'short', day: 'numeric', year: 'numeric' }, timeZone)
+    ),
+  usLongMonthDayYear: (at, timeZone) =>
+    at.toLocaleDateString(
+      'en-US',
+      withZone({ year: 'numeric', month: 'long', day: 'numeric' }, timeZone)
+    ),
   fnsAgo: (at) => formatDistanceToNow(at, { addSuffix: true }),
 }
+
+const LOCAL_DAY_LOOKS: DateLook[] = ['usMonthDay', 'usWeekdayLongMonthDay']
+// Velocity's "as of 2:05 pm sync" only. Its code is on another open branch, which removes it.
+const STILL_LOCAL: DateLook[] = [...LOCAL_DAY_LOOKS, 'usClock']
 
 const INSTANTS = [
   new Date('2026-01-05T03:20:00Z'),
@@ -65,23 +98,23 @@ const INSTANTS = [
 describe.each(ZONES)('formatDateLook in %s', (zone) => {
   useZone(zone)
 
-  it.each(Object.keys(LOOKS) as DateLook[])('%s formats exactly as the raw call', (look) => {
-    for (const at of INSTANTS) {
-      expect(formatDateLook(at, look)).toBe(LOOKS[look](at))
+  it.each((Object.keys(LOOKS) as DateLook[]).filter((look) => !STILL_LOCAL.includes(look)))(
+    '%s prints West Coast time, whatever zone the browser is in',
+    (look) => {
+      for (const at of INSTANTS) {
+        expect(formatDateLook(at, look)).toBe(LOOKS[look](at, 'America/Los_Angeles'))
+      }
     }
+  )
+
+  it.each(LOCAL_DAY_LOOKS)('%s prints the plain day its caller built at local midnight', (look) => {
+    const day = new Date(2026, 6, 4)
+    expect(formatDateLook(day, look)).toBe(LOOKS[look](day))
+    expect(formatDateLook(day, look)).toContain('Jul 4')
   })
 
-  it('usMonthDay honours a passed timeZone', () => {
-    const at = new Date('2026-07-05T02:00:00Z')
-    expect(formatDateLook(at, 'usMonthDay', 'America/Los_Angeles')).toBe(
-      at.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        timeZone: 'America/Los_Angeles',
-      })
-    )
-    expect(formatDateLook(at, 'usMonthDay', 'America/Los_Angeles')).toBe('Jul 4')
-    expect(formatDateLook(at, 'usMonthDay', 'Pacific/Auckland')).toBe('Jul 5')
+  it('usClock still prints the browser’s clock, until the Velocity sync label is gone', () => {
+    for (const at of INSTANTS) expect(formatDateLook(at, 'usClock')).toBe(LOOKS.usClock(at))
   })
 })
 
@@ -93,6 +126,30 @@ describe('one way to write a date and a time (C2)', () => {
     expect(formatDateLook(at, 'usMonthDayTime')).toBe('Jun 3, 2:05 PM')
     expect(formatDateLook(at, 'usMonthDayYearTime')).toBe('Jun 3, 2026, 2:05 PM')
     expect(formatDateLook(at, 'usMonthDayYear')).toBe('Jun 3, 2026')
+  })
+})
+
+describe('a browser outside Pacific (owner, 2026-12-22)', () => {
+  useZone('Pacific/Auckland')
+
+  it('shows an evening moment on its West Coast day, in winter and in summer', () => {
+    // 5:30pm PST on Jan 10; 5:30pm PDT on Jul 10. Both are the next day in UTC and in Auckland.
+    expect(formatDateLook(new Date('2026-01-11T01:30:00Z'), 'usMonthDayTime')).toBe(
+      'Jan 10, 5:30 PM'
+    )
+    expect(formatDateLook(new Date('2026-07-11T00:30:00Z'), 'usMonthDayTime')).toBe(
+      'Jul 10, 5:30 PM'
+    )
+  })
+
+  it('follows the clock change', () => {
+    // 2026-03-08: 1:59 PST is followed by 3:00 PDT.
+    expect(formatDateLook(new Date('2026-03-08T09:59:00Z'), 'usMonthDayTime')).toBe(
+      'Mar 8, 1:59 AM'
+    )
+    expect(formatDateLook(new Date('2026-03-08T10:00:00Z'), 'usMonthDayTime')).toBe(
+      'Mar 8, 3:00 AM'
+    )
   })
 })
 

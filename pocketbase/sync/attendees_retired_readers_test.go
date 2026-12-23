@@ -497,7 +497,7 @@ func TestAttendeesExportCarriesTheRetiredColumn(t *testing.T) {
 			if col.Field != retiredAtField {
 				continue
 			}
-			if col.Header != "No longer in CampMinder since" || col.Type != FieldTypeDate {
+			if col.Header != "No longer in CampMinder since" || col.Type != FieldTypeCampDay {
 				t.Errorf("retired_at column = %+v", col)
 			}
 			return

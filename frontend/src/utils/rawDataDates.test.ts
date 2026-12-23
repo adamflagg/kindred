@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { formatSyncDates } from './rawDataDates'
 
 describe('formatSyncDates', () => {
@@ -34,5 +34,24 @@ describe('formatSyncDates', () => {
     expect(result.syncedDisplay).toBeTruthy()
     expect(result.processedDisplay).toBeTruthy()
     expect(result.syncedDisplay).not.toBe(result.processedDisplay)
+  })
+})
+
+describe('formatSyncDates in a browser outside Pacific', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('decides "same day" by the West Coast day', () => {
+    vi.stubEnv('TZ', 'Pacific/Auckland')
+    // 9am and 5:30pm PDT on Apr 7: one day at camp, two in Auckland and in UTC.
+    const same = formatSyncDates('2026-04-07T16:00:00Z', '2026-04-08T00:30:00Z')
+    expect(same).toEqual({
+      mode: 'same-day',
+      syncedDisplay: 'Apr 7, 2026',
+      processedDisplay: 'Apr 7, 2026',
+    })
+    // 11pm PDT on Apr 7 and 1am on Apr 8: two days at camp, one in Auckland and in UTC.
+    expect(formatSyncDates('2026-04-08T06:00:00Z', '2026-04-08T08:00:00Z').mode).toBe(
+      'different-days'
+    )
   })
 })

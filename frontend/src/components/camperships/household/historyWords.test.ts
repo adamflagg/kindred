@@ -44,7 +44,7 @@ describe('historyLines: the family log in words (O4; history.html B)', () => {
     const csv = historyCsv(HISTORY_PAGE)
     expect(csv.headers).toEqual(['When', 'Who', 'Action', 'Record', 'Reason', 'Operation'])
     expect(csv.rows[3]).toEqual([
-      '2027-03-09T18:00:00Z',
+      '2027-03-09 10:00',
       'test@example.com',
       'post',
       'aid_decisions reqsamuel000005:1',
@@ -205,6 +205,14 @@ describe('historyLines: the family log in words (O4; history.html B)', () => {
       "Intake set Samuel's payer shares to The Johnson Family 60% · The Garcia Family 40%",
     ])
     expect(lines[0]!.reason).toBe('Parents in two households split the cost')
+  })
+
+  it('dates an evening edit by its West Coast day', () => {
+    const lines = historyLines({
+      ...TWO_HOUSEHOLD_PAGE,
+      history: [{ ...HISTORY[0]!, at: '2027-03-10T01:30:00Z' }],
+    })
+    expect(lines[0]!.date).toBe('Mar 9')
   })
 
   describe("Use X's Form: one operation's corrections read as one line (round 3, section 3)", () => {

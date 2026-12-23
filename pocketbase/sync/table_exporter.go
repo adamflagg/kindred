@@ -421,11 +421,7 @@ func mountainWallClock(value any) string {
 
 // campDay renders a stored UTC instant as its date in camp's timezone, so a stamp made at
 // 05:00 UTC reads as the evening before in Pacific rather than the next day.
-// A live row (empty) returns before the zone is loaded: campLocation reads tzdata on every call.
 func campDay(value any) string {
-	if safeString(value) == "" {
-		return ""
-	}
 	return campDayIn(value, campLocation())
 }
 
@@ -589,11 +585,11 @@ func GetReadableYearExports() []ExportConfig {
 					Field: "session", Header: "Session", Type: FieldTypeRelation,
 					RelatedCol: "camp_sessions", RelatedField: "name",
 				},
-				{Field: "enrollment_date", Header: "Enrollment Date", Type: FieldTypeDate},
+				{Field: "enrollment_date", Header: "Enrollment Date", Type: FieldTypeCampDay},
 				{Field: "status", Header: "Status", Type: FieldTypeText},
 				// NG-02 = D: a closed season's enrollment CampMinder stopped returning is kept and
 				// stamped; empty when live. The tab keeps it, as history, and says so.
-				{Field: "retired_at", Header: "No longer in CampMinder since", Type: FieldTypeDate},
+				{Field: "retired_at", Header: "No longer in CampMinder since", Type: FieldTypeCampDay},
 			},
 		},
 		// Persons - demographic info, contact details, tags

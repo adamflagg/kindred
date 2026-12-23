@@ -21,6 +21,36 @@ export function campToday(now: Date = new Date()): string {
   return `${part('year')}-${part('month').padStart(2, '0')}-${part('day').padStart(2, '0')}`
 }
 
+/**
+ * A stored moment's day at camp, YYYY-MM-DD: "2027-03-10 01:30:00.000Z" is 2027-03-09. A bare day and anything
+ * unreadable come back unchanged. Not for a plain day stored as midnight UTC (`effective_date`, a birthdate): that
+ * is already right by its first ten characters (docs/architecture/campminder-date-fields.md).
+ */
+export function campDay(moment: string): string {
+  if (ISO_DAY.test(moment)) return moment
+  const at = new Date(moment)
+  return Number.isNaN(at.getTime()) ? moment : campToday(at)
+}
+
+const HOUR_MS = 3_600_000
+
+/**
+ * The day at camp of an Eastern wall-clock stamp that names no zone ("2026-09-01 00:15:00" is 2026-08-31).
+ * A bare day comes back unchanged.
+ */
+export function campDayOfEastern(stamp: string): string {
+  const wall = Date.parse(`${stamp.slice(0, 10)}T${stamp.slice(11, 19)}Z`)
+  if (Number.isNaN(wall)) return stamp
+  // Eastern is UTC-4 in summer, UTC-5 in winter: it is summer when its clock at UTC-4 reads the stamp's own hour.
+  const summer = new Date(wall + 4 * HOUR_MS)
+  const hour = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).format(summer)
+  return campToday(hour === stamp.slice(11, 13) ? summer : new Date(wall + 5 * HOUR_MS))
+}
+
 /** A real calendar day in YYYY-MM-DD, or null (2026-02-30 is not one). */
 export function parseIsoDay(raw: string): { year: number; month: number; day: number } | null {
   const match = ISO_DAY.exec(raw)
@@ -39,7 +69,7 @@ export function parseIsoDay(raw: string): { year: number; month: number; day: nu
   return { year, month, day }
 }
 
-/** "Apr 1". A timestamp is read by its day part; anything unreadable comes back unchanged. */
+/** "Apr 1". A timestamp is read by its day part (a moment goes through campDay first); anything unreadable comes back unchanged. */
 export function formatShortDate(iso: string): string {
   const day = parseIsoDay(iso.slice(0, 10))
   if (day === null) return iso

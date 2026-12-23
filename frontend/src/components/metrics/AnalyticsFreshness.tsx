@@ -1,6 +1,7 @@
 import { RefreshCw } from 'lucide-react'
 import { SubBarGroup } from '../../kit/AppNav'
 import { FreshnessChip } from '../../kit/FreshnessChip'
+import { formatCampDateTime } from '../../kit/dates'
 import { useAnalyticsFreshness } from '../../hooks/useAnalyticsFreshness'
 import { useAnalyticsSyncRefetch } from '../../hooks/useAnalyticsSyncRefetch'
 import { useCurrentYear } from '../../hooks/useCurrentYear'
@@ -55,7 +56,7 @@ export function AnalyticsFreshness() {
         noun="Enrollments"
         verb="synced"
         at={freshness.at}
-        title={`Last enrollment sync • ${new Date(freshness.at).toISOString()}`}
+        title={`Last enrollment sync • ${formatCampDateTime(freshness.at)}`}
         warn={syncBehind(freshness.at, now)}
         {...(freshness.running ? { suffix: ' · syncing now' } : {})}
       />

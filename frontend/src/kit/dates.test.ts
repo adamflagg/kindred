@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  campDay,
   campToday,
   formatCampDateTime,
   formatLongDate,
@@ -78,5 +79,19 @@ describe('formatCampDateTime', () => {
 
   it('gives back anything unreadable unchanged', () => {
     expect(formatCampDateTime('not a time')).toBe('not a time')
+  })
+})
+
+describe('campDay', () => {
+  it('reads a stored moment on its West Coast day', () => {
+    expect(campDay('2027-01-11 01:30:00.000Z')).toBe('2027-01-10') // 5:30pm PST
+    expect(campDay('2027-07-11T00:30:00Z')).toBe('2027-07-10') // 5:30pm PDT
+    expect(campDay('2027-07-10 19:00:00.000Z')).toBe('2027-07-10')
+  })
+
+  it('leaves a bare day, a blank and anything unreadable as they are', () => {
+    expect(campDay('2027-07-10')).toBe('2027-07-10')
+    expect(campDay('')).toBe('')
+    expect(campDay('soon')).toBe('soon')
   })
 })

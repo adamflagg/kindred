@@ -4,11 +4,27 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { calculateAge, parseCalendarDay } from './ageCalculator'
 
+describe('calculateAge today, in a browser outside Pacific', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.useRealTimers()
+  })
+
+  it('turns over at midnight on the West Coast', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-05-03T05:00:00Z')) // 10pm May 2 Pacific, 1am May 3 Eastern
+    expect(calculateAge('2014-05-03')).toBe(11.11)
+    vi.setSystemTime(new Date('2026-05-03T07:00:00Z'))
+    expect(calculateAge('2014-05-03')).toBe(12)
+  })
+})
+
 describe('calculateAge', () => {
   beforeEach(() => {
     // Mock Date to a fixed point: January 15, 2025
     vi.useFakeTimers()
-    vi.setSystemTime(new Date(2025, 0, 15)) // Month is 0-indexed
+    vi.setSystemTime(new Date('2025-01-15T12:00:00-08:00')) // midday on the West Coast
   })
 
   afterEach(() => {

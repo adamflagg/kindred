@@ -3,10 +3,12 @@ Direct models for solver V2 - works directly with PocketBase schema.
 No transformation needed.
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, Field
+
+from bunking.camp_time import pacific_today
 
 
 class DirectBunkRequest(BaseModel):
@@ -48,7 +50,7 @@ class DirectPerson(BaseModel):
         if not self.birthdate:
             return 0.0
 
-        today = datetime.now(tz=UTC)
+        today = pacific_today()
         birth = datetime.fromisoformat(self.birthdate)
 
         years = today.year - birth.year

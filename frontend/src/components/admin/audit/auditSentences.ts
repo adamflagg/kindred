@@ -368,7 +368,7 @@ export function sentenceText(parts: SentencePart[]): string {
 
 // ── Time ──────────────────────────────────────────────────────────────────────
 
-/** "16:20" in the viewer's time zone. */
+/** "16:20", West Coast time. */
 export function clockTime(iso: string): string {
   return formatDateLook(new Date(iso), 'usClock24')
 }

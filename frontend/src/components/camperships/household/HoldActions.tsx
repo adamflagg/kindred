@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import { useAidHoldRelease, useAidManualHold } from '../../../hooks/camperships/useAidWrites'
 import type { ApiAidHouseholdRequest } from '../../../types/api-types'
-import { formatShortDate } from '../../../kit/dates'
+import { campDay, formatShortDate } from '../../../kit/dates'
 import { codeWords } from '../requests/attention'
 import { isLiveRequest } from '../requests/gridEditor'
 import { cardEdits } from './cardEdits'
@@ -216,7 +216,7 @@ export function ReleasedHolds({
       {request.row.released_holds.map((held) => (
         <div key={held.code} className="flex flex-wrap items-center gap-2">
           <span className="text-muted-foreground">
-            {`${codeWords(held.code)} released ${formatShortDate(held.released_at)} by ${whoWords(held.released_by, names)}: ${held.note}`}
+            {`${codeWords(held.code)} released ${formatShortDate(campDay(held.released_at))} by ${whoWords(held.released_by, names)}: ${held.note}`}
           </span>
           {putting === held.code ? (
             // The row is a flex-wrap line: basis-full gives the form a line of its own, not a strip.

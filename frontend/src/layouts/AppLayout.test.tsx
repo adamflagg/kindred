@@ -575,7 +575,7 @@ describe('AppLayout requests upload label', () => {
       renderAppLayout()
       const line = screen.getByText(/^Assignments synced 6h ago$/)
       const hover = line.closest('[title]')?.getAttribute('title') ?? ''
-      expect(hover).toContain('2026-04-22T12:00:00.000Z')
+      expect(hover).toContain('Apr 22 05:00')
       expect(hover).toContain('created 1')
     } finally {
       vi.useRealTimers()
@@ -809,7 +809,7 @@ describe('AppLayout weekend freshness stack', () => {
         .getByText(/Housing synced/)
         .closest('[title]')
         ?.getAttribute('title') ?? ''
-    expect(title).toBe(`Last housing sync • ${housingIso}`)
+    expect(title).toBe('Last housing sync • Apr 22 05:00')
   })
 
   /**

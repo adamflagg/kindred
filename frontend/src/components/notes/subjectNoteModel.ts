@@ -2,7 +2,7 @@
  * Board notes -- the rules, as pure functions: one session's note, layered
  * plans.
  */
-import { formatDateLook } from '../../kit/dateFormats'
+import { campDay, formatShortDate, parseIsoDay } from '../../kit/dates'
 import type { NoteSubject, SubjectNoteRow } from '../../types/subjectNotes'
 import type { PartyIdentity } from '../weekend/partyKey'
 
@@ -123,18 +123,16 @@ export function changedDrafts(
  * evening Pacific edit would then read back a day ahead: parsed as local
  * 19:31 PDT is 02:31 UTC the NEXT day, and formatting that instant anywhere
  * east of it shows the wrong date. Appending `Z` when there's no offset
- * already fixes the instant; `timeZone` (the viewer's own, when omitted --
- * an explicit value is for tests only) then formats it correctly instead of
- * hardcoding UTC.
+ * already fixes the instant, and `campDay` reads its West Coast day.
  */
 function asUtcIso(timestamp: string): string {
   const iso = timestamp.replace(' ', 'T')
   return /(Z|[+-]\d{2}:?\d{2})$/.test(iso) ? iso : `${iso}Z`
 }
 
-export function editedLine(row: SubjectNoteRow | undefined, timeZone?: string): string {
+export function editedLine(row: SubjectNoteRow | undefined): string {
   if (!row) return 'Nothing saved yet'
-  const when = new Date(asUtcIso(row.updated))
-  const date = Number.isNaN(when.getTime()) ? '' : formatDateLook(when, 'usMonthDay', timeZone)
+  const day = campDay(asUtcIso(row.updated))
+  const date = parseIsoDay(day) === null ? '' : formatShortDate(day)
   return [date ? `edited ${date}` : '', row.updated_by].filter(Boolean).join(' · ')
 }

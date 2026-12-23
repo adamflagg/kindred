@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+from bunking.camp_time import pacific_today
 from bunking.logging_config import get_logger
 
 from ..core.models import Person
@@ -249,7 +250,7 @@ class ContextBuilder:
             else:
                 birth = birth_date
 
-            today = datetime.now(tz=UTC)
+            today = pacific_today()
             age = today.year - birth.year
             if today.month < birth.month or (today.month == birth.month and today.day < birth.day):
                 age -= 1

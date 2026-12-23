@@ -159,7 +159,6 @@ describe.each(ZONES)('date helpers in %s', (zone, tag) => {
     const row = (updated: string) => ({ updated, updated_by: 'Ann Lee' }) as never
     golden('subject-note-model', tag, {
       local: STAMPS.map((s) => editedLine(row(s))),
-      pinned: STAMPS.map((s) => editedLine(row(s), 'America/Los_Angeles')),
       none: editedLine(undefined),
       bad: editedLine(row('nope')),
     })
