@@ -186,15 +186,13 @@ export default function RegistrationOverview() {
   // against the whole of last year's session, and a picked merge reads each of last year's
   const allParts = selectedSessionCmId === null ? {} : { allParts: true }
   const pickedParts = usePickedParts()
-  // With none picked, the sessions a split or a merge links are counted as Today counts them (each camper once)
-  const sessionPairs = useOverviewPairs(
-    currentYear,
-    compareYear,
-    isComparing && selectedSessionCmId === null
-  )
+  // With none picked, the sessions a split or a merge links are counted as Today counts them (each camper once). Not
+  // with a length picked: a linked or added session can be another length, whose campers the page leaves out
+  const linksSessions = selectedSessionCmId === null && !durationParam
+  const sessionPairs = useOverviewPairs(currentYear, compareYear, isComparing && linksSessions)
   // The query keeps its previous answer while another loads: use it only for the seasons on screen
   const samePairs =
-    selectedSessionCmId === null &&
+    linksSessions &&
     sessionPairs.data?.year === currentYear &&
     sessionPairs.data.prior_year === compareYear
       ? sessionPairs.data

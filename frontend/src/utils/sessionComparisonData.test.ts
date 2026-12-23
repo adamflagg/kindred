@@ -228,6 +228,30 @@ describe("with last year's embedded sessions added to a row (the same figures as
     expect(rows[0]?.compareParts).toHaveLength(2)
   })
 
+  it('keeps the campers when last year had nobody yet in the session itself, only in the one added', () => {
+    const pair = {
+      ...pairs[0]!,
+      prior: 30,
+      prior_parts: [{ name: 'Session 2a', prior: 30, folded: true }],
+    }
+    const { primaryData, compareData } = buildSessionComparisonData(
+      [two],
+      [twoA],
+      seasons,
+      {},
+      {},
+      [pair]
+    )
+    const rows = mergeDataForComparison(primaryData, compareData, 'name', 'pairKey')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      name: 'Session 2',
+      primaryValue: 60,
+      compareValue: 30,
+      change: 30,
+    })
+  })
+
   it('keeps the "gone" row when the row it was added to did not take the server figure', () => {
     const { primaryData, compareData } = buildSessionComparisonData(
       [two],
