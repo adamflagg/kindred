@@ -848,6 +848,18 @@ describe('Session fill by program length (owner, 2026-12-22)', () => {
     expect(total.enrolled).toBe(299)
   })
 
+  it('says it counts camp only when the page lists a quest or a teen program, even with nobody in it', () => {
+    expect(fillOf().campOnly).toBe(false)
+    expect(fillOf([...ROWS, { ...QUEST, session_cm_id: 9, enrolled: 0 }]).campOnly).toBe(true)
+  })
+
+  it("counts a camp session of no length row in the total, as Session fill's does", () => {
+    // CampMinder stopped returning it and nobody is in it, so no length ran it; its goal is still in Session fill's
+    const closed = { ...camp(6, 'Session 6', 0, 40, 0), prior: null }
+    const { total } = fillOf([...ROWS, closed])
+    expect([total.enrolled, total.goal]).toEqual([299, 396])
+  })
+
   it('keeps full names for two sessions that share a short one', () => {
     const rows = [
       { ...TWO, session_name: 'All-Gender Cabin-Session 2 (7th - 8th grades)' },

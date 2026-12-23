@@ -37,12 +37,11 @@ export function LengthFillTable({
 }) {
   const fill = lengthFill(data)
   if (!fill) return null
-  const { rows, total, note } = fill
+  const { rows, total, note, campOnly } = fill
   const showBeds = basis === 'plan' && total.beds != null
   const showGoal = basis === 'goal' && total.goal != null
   const hasBasis = showBeds || showGoal
   const compared = priorBasisOf(data) === 'same_point'
-  const campOnly = total.enrolled !== data.rows.reduce((n, r) => n + r.enrolled, 0)
 
   /** Beds or Goal, the bar and the percent; the bar's column says why when there is none. */
   const basisCells = (enrolled: number, of: number | null, gap: string): ReportValue[] =>

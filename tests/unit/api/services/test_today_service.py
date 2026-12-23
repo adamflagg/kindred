@@ -2076,3 +2076,16 @@ class TestByProgramLength:
         result = await _fill_length(None, prior={**LENGTH_2026, 9300009: gone})
         assert _lengths(result)[2] == ("2.5-week", [9300004], None, [])
         assert result.lengths.not_offered == []
+
+    @pytest.mark.asyncio
+    async def test_a_session_this_year_campminder_no_longer_returns_did_not_run(self) -> None:
+        """As Forecast's table and the page with that length picked read it: not run, never a fall to nobody."""
+        gone = _dated(2027, 9300003, "Session 3", "07-04", "07-23")
+        gone.retired_at = "2026-11-05 00:00:00.000Z"
+        current = {**LENGTH_2027, 9300003: gone}
+        nobody = _each(tuple(h for h in LENGTH_HELD_2027 if h[1] != 9300003))
+        result = await _fill_length(None, current=current, held_current=nobody)
+        assert _lengths(result)[-1] == ("3-week", [], 10, [("Session 2", 4), ("Session 3", 6)])
+        # With campers in it, it ran
+        held = await _fill_length(None, current=current)
+        assert _lengths(held)[-1][:2] == ("3-week", [9300003])

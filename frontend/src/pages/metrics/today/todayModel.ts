@@ -10,6 +10,7 @@ import type {
   ApiTodaySessionRow,
 } from '../../../types/api-types'
 import { sessionName } from '../../../utils/sessionName'
+import { hasLength } from '../../../utils/sessionTypePredicates'
 import { lengthPhrase, noProgramIn } from '../../../utils/noProgramIn'
 import { lengthSum } from '../../../utils/lengthComparisonData'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
@@ -288,6 +289,8 @@ export interface LengthFill {
   readonly total: FillTotal
   /** The sentences that make the total's change add up; none when the rows already do. */
   readonly note: readonly string[]
+  /** Session fill also lists a quest or a teen program, which no length counts. */
+  readonly campOnly: boolean
 }
 
 const short = (name: string) => sessionName(name, undefined, 'short')
@@ -322,8 +325,7 @@ export function lengthFill(data: {
 }): LengthFill | null {
   const lengths = data.lengths
   if (!lengths) return null
-  const ids = new Set(lengths.rows.flatMap((l) => l.session_cm_ids))
-  const camp = data.rows.filter((r) => ids.has(r.session_cm_id))
+  const camp = data.rows.filter((r) => hasLength(r.session_type))
   const rows = lengths.rows.map((l): LengthFillRow => {
     const here = camp.filter((r) => l.session_cm_ids.includes(r.session_cm_id))
     const names = sessionNames(here.map((r) => r.session_name))
@@ -353,7 +355,8 @@ export function lengthFill(data: {
   })
   const fill = scopeRows(camp, false)
   const total = fillTotal(fill)
-  return { rows, total, note: lengthNote(rows, fill, total, lengths, data) }
+  const note = lengthNote(rows, fill, total, lengths, data)
+  return { rows, total, note, campOnly: camp.length < data.rows.length }
 }
 
 /**

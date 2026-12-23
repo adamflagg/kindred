@@ -323,12 +323,14 @@ def build_lengths(
     """Session fill's camp ``rows`` by program length, each beside every session of that length last year.
 
     ``prior_scope`` are last year's camp sessions and ``prior_enrolled`` its records at the same registration day, each
-    counted in every session held (as ``compare_length``); both empty when there is no day to read.
+    counted in every session held (as ``compare_length``); both empty when there is no day to read. In either season, a
+    session CampMinder no longer returns, with nobody in it, did not run (as ``sessions_that_ran``).
     """
     now: dict[str, list[int]] = {}
     for row in rows:
         session = current_sessions.get(row.session_cm_id)  # a teen program's row is not one session
-        if session is not None and (length := session_length(session)):
+        length = session_length(session) if session is not None else None
+        if length and (row.enrolled or not is_retired(session)):
             now.setdefault(length, []).append(row.session_cm_id)
     if not now:
         return None
