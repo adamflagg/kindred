@@ -302,3 +302,11 @@ export const REQUEST_STRIP = {
   folded:
     'bg-popover border-border fixed z-[200] flex flex-col items-stretch gap-1 rounded-lg border p-1.5 whitespace-nowrap shadow-lg',
 } as const
+
+/** `DisclosureButton`'s `accent` tones: a side panel's section bands, one colour per kind of section. */
+export const DISCLOSURE_TONE = {
+  forest: 'bg-forest-50 dark:bg-forest-900/60 text-forest-700 dark:text-forest-100',
+  amber: 'bg-amber-50 dark:bg-amber-900/60 text-amber-700 dark:text-amber-100',
+  pink: 'bg-pink-50 dark:bg-pink-900/60 text-pink-700 dark:text-pink-100',
+  stone: 'bg-stone-100 dark:bg-stone-700/60 text-stone-700 dark:text-stone-100',
+} as const

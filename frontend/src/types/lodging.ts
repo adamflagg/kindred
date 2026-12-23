@@ -27,6 +27,7 @@ import type {
   BunkingRequestSummary,
   BunkingRequestVersion,
   ComparePartyReport,
+  GuestIdentity,
   HouseholdJourneyResponse,
   HouseholdJourneySession,
   HouseholdJourneyWeekendCabin,
@@ -69,6 +70,8 @@ export type WeekendSessionList = WeekendSessionListResponse
 export type WeekendSession = WeekendSessionSummary
 /** One placeable party — a household (family camp) or a person (adult weekend). */
 export type RosterPartyRow = RosterParty
+/** An adult weekend guest's own details, for the guest panel; `null` on every Family Camp party (kindred#2754). */
+export type GuestIdentityRow = GuestIdentity
 /** The honest-counts block. */
 export type RosterCountSummary = RosterCounts
 /**

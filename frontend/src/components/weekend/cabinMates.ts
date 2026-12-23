@@ -1,0 +1,70 @@
+/**
+ * Who a guest is sharing with this weekend (kindred#2754), for the guest panel.
+ *
+ * "The cabin" is the CARD the board draws, found with the board's own resolver, so the list is the
+ * people staff see on that card and carries its name:
+ * - a combined house is one card, so everyone in the house shares it, whichever room they were put in;
+ * - in a split house each room is its own card, and a guest put on the whole house is on all of them;
+ * - a merged slot is several cards, so anyone on any of them shares it.
+ *
+ * Whatever plan the caller's roster is for (a scenario or the live one) is the plan this answers for.
+ */
+import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
+import { boardPlacementNamer, cardCodeResolver, occupiedCodes } from './boardLayout'
+import { partyKey } from './partyKey'
+import { indexUnitsByCode } from './unitLevel'
+import { writeInEntries, writeInOccupantLabel } from './writeIn'
+
+export interface CabinMates {
+  /** The cabin, named as the board names it. */
+  cabin: string
+  /** Everyone else in it, by name. */
+  guests: RosterPartyRow[]
+  /**
+   * The names of the people staff wrote in. They sleep there too, but have no panel to open. Names
+   * only: a write-in's note stays on the board.
+   */
+  writeIns: string[]
+}
+
+/** `null` for a guest with no cabin: there is nobody to share with. */
+export function cabinMates(
+  party: RosterPartyRow,
+  parties: RosterPartyRow[],
+  units: LodgingUnitRow[]
+): CabinMates | null {
+  const unitName = party.unit_name ?? ''
+  if (unitName === '') return null
+
+  const { cardCodesFor } = cardCodeResolver(units)
+  // A code the board draws no card for stands for itself, so two guests on it still share it.
+  const cardsOf = (row: RosterPartyRow): string[] =>
+    occupiedCodes(row).flatMap((code) => {
+      const cards = cardCodesFor(code)
+      return cards.length > 0 ? cards : [code]
+    })
+  const cards = new Set(cardsOf(party))
+
+  const self = partyKey(party)
+  const guests = parties
+    .filter((row) => partyKey(row) !== self && cardsOf(row).some((code) => cards.has(code)))
+    .sort((a, b) => (a.display_name ?? '').localeCompare(b.display_name ?? ''))
+
+  // Keyed, because one write-in over a whole house covers each of its rooms.
+  const unitsByCode = indexUnitsByCode(units)
+  const writeIns = new Map<string, string>()
+  for (const code of cards) {
+    const unit = unitsByCode.get(code)
+    if (unit === undefined) continue
+    for (const entry of writeInEntries(unit)) {
+      writeIns.set(entry.key, writeInOccupantLabel(entry.occupant))
+    }
+  }
+
+  const boardName = boardPlacementNamer(units)(occupiedCodes(party))
+  return {
+    cabin: boardName === '' ? unitName : boardName,
+    guests,
+    writeIns: [...writeIns.values()],
+  }
+}
