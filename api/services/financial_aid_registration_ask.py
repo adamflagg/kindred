@@ -25,8 +25,12 @@ session and the main session it sits under (`parent_cm_id`) count as one registr
     open: the guess always falls toward ambiguous, never toward a request.
   - otherwise each history row H with an ask above $0 and a time that parses is matched by date over ALL their
     enrolled registrations in those buckets, held or not, filed or not (an ask typed the day of an unfiled registration
-    may have been for it, so which one it was for is still a guess): S(H) is those whose registration day (`effective_date`) is
-    within one day of H's UTC date, or whose status date (`enrollment_date`) is within 24 hours of H. One registration:
+    may have been for it, so which one it was for is still a guess): S(H) is those H was typed at. An ask counts from
+    the day its registration was SUBMITTED, in West Coast days (owner 2026-12-22, "keep the [time] it was
+    submitted/applied", "pacific"), so that is a registration whose day (`effective_date`) is within one day of H's
+    Pacific day, or that sat half-finished when H was typed (`_submitted_later`: the sync saw it `incomplete`, first no
+    later than an hour after H, and saw it sent in after H) with H still the amount when it was submitted, or whose
+    status date (`enrollment_date`) is within 24 hours of H. One registration:
     H is ATTRIBUTED to it (of several rows, the latest wins). Two or more: H is AMBIGUOUS for every one. None: H belongs
     to no registration of those kinds.
 The rule still never attributes one bucket's money to another (IN-BUCKETS, owner 2026-10-28).
@@ -110,6 +114,8 @@ ASK_HISTORY_COLLECTION: Final = "aid_registration_ask_history"
 ENROLLED: Final = 2
 _DAY_WINDOW: Final = timedelta(days=1)
 _STATUS_WINDOW: Final = timedelta(hours=24)
+# The enrollment sync is hourly, so a registration is first seen up to an hour after the family saved it.
+_SEEN_WINDOW: Final = timedelta(hours=1, minutes=5)
 _UNMATCHED_FLAG: Final = "unmatched_session"
 # The buckets the rule can make a request in (target_program), each only for a household that filed that bucket
 # (IN-BUCKETS). Family Camp's request is the FAMILY's (person 0, household x session; OD-19, owner 2026-12-08).
@@ -133,7 +139,9 @@ class AskHistoryRow:
 class AttendeeDates:
     """One attendees row of the season, ANY status, with its two dates (PocketBase strings, "" when unknown):
     `effective_date` the registration day (CampMinder's EffectiveDate: a status change keeps it, a CampMinder bulk
-    action can re-date it), `enrollment_date` the date the status last changed (PostDate)."""
+    action can re-date it), `enrollment_date` the date the status last changed (PostDate). `first_seen` is when the
+    sync first saw the row, half-finished (`incomplete`) registrations included; `finished` when it first saw a
+    half-finished one sent in, "" for a registration it never saw half-finished."""
 
     person_cm_id: int
     household_cm_id: int
@@ -141,6 +149,8 @@ class AttendeeDates:
     status_id: int
     effective_date: str
     enrollment_date: str
+    first_seen: str = ""
+    finished: str = ""
 
 
 @dataclass(frozen=True)
@@ -166,7 +176,8 @@ class RegistrationAskResult:
 
 def parse_instant(text: Any) -> datetime | None:
     """A time as CampMinder or PocketBase writes it ("2027-10-01T17:02:11.000+00:00", "2027-10-01 17:02:11.000Z",
-    "2027-10-01"), in UTC; a naive one is UTC. None when blank or unparseable: such a row is never matched."""
+    "2027-10-01"), in UTC; a naive one is UTC. None when blank, unparseable or CampMinder's empty date (year 1, which
+    has no Pacific day): such a row is never matched."""
     if isinstance(text, datetime):
         at = text
     else:
@@ -177,12 +188,21 @@ def parse_instant(text: Any) -> datetime | None:
             at = datetime.fromisoformat(value)
         except ValueError:
             return None
-    return at.replace(tzinfo=UTC) if at.tzinfo is None else at.astimezone(UTC)
+    try:
+        at = at.replace(tzinfo=UTC) if at.tzinfo is None else at.astimezone(UTC)
+        at.astimezone(CAMP_TZ)
+    except OverflowError:
+        return None
+    return at
 
 
 def _day(text: str) -> date | None:
     at = parse_instant(text)
     return at.date() if at is not None else None
+
+
+def _pacific_day(at: datetime) -> date:
+    return at.astimezone(CAMP_TZ).date()
 
 
 def ask_program(session: SessionRow | None) -> str | None:
@@ -320,9 +340,23 @@ def _clear_holds(
     return camper, family
 
 
-def _matches(ask_at: datetime, row: AttendeeDates) -> bool:
+def _submitted_later(ask_at: datetime, row: AttendeeDates) -> date | None:
+    """The day this registration was submitted, when the ask was typed on an earlier day while it sat half-finished.
+    `finished` is the proof that it did: a CampMinder bulk approval re-dates a registration sent in long before."""
+    submitted, seen, finished = _day(row.effective_date), parse_instant(row.first_seen), parse_instant(row.finished)
+    if submitted is None or seen is None or finished is None or not seen - _SEEN_WINDOW <= ask_at <= finished:
+        return None
+    return submitted if _pacific_day(ask_at) < submitted else None
+
+
+def _matches(ask_at: datetime, row: AttendeeDates, entered: Iterable[datetime] = ()) -> bool:
+    """Whether the ask was typed at this registration. `entered`: when each of the camper's amounts, $0 included, was
+    entered. One replaced by the day a half-finished registration was submitted was not submitted with it."""
     registered = _day(row.effective_date)
-    if registered is not None and abs(ask_at.date() - registered) <= _DAY_WINDOW:
+    if registered is not None and abs(_pacific_day(ask_at) - registered) <= _DAY_WINDOW:
+        return True
+    submitted = _submitted_later(ask_at, row)
+    if submitted is not None and not any(ask_at < at and _pacific_day(at) <= submitted for at in entered):
         return True
     status_at = parse_instant(row.enrollment_date)
     return status_at is not None and abs(ask_at - status_at) <= _STATUS_WINDOW
@@ -342,10 +376,12 @@ def _money(amount: float) -> str:
     return f"${amount:,.0f}" if float(amount).is_integer() else f"${amount:,.2f}"
 
 
-def ask_reason(amount: float, typed_at: datetime) -> str:
-    """The evidence in words, the day in camp time (a Pacific evening ask is the next UTC day)."""
-    day = typed_at.astimezone(CAMP_TZ).date().isoformat()
-    return f"CampMinder registration ask {_money(amount)}, typed {day} at this session's registration"
+def ask_reason(amount: float, typed_at: datetime, submitted: date | None = None) -> str:
+    """The evidence in words, in West Coast days. `submitted`: the later day its registration was sent in."""
+    typed = f"CampMinder registration ask {_money(amount)}, typed {_pacific_day(typed_at).isoformat()}"
+    if submitted is not None:
+        return f"{typed} and submitted {submitted.isoformat()} with this session's registration"
+    return f"{typed} at this session's registration"
 
 
 @dataclass(frozen=True)
@@ -354,6 +390,7 @@ class _Ask:
     order: tuple[str, str]
     amount: float
     captured: str = ""
+    submitted: date | None = None
 
     @property
     def rank(self) -> tuple[datetime, tuple[str, str]]:
@@ -396,9 +433,13 @@ def registration_ask_additions(
     taken_family = {(a.household_cm_id, a.session_cm_id) for a in additions if a.person_cm_id == 0}
 
     asks: dict[int, list[_Ask]] = defaultdict(list)
+    entered: dict[int, list[datetime]] = defaultdict(list)
     for row in history:
         at = parse_instant(row.source_changed_at)
-        if row.person_cm_id > 0 and row.amount > 0 and at is not None:
+        if row.person_cm_id <= 0 or at is None:
+            continue
+        entered[row.person_cm_id].append(at)
+        if row.amount > 0:
             asks[row.person_cm_id].append(_Ask(at, (row.created, row.observed_at), float(row.amount)))
     # Ruling 2 (OD-19): only an ENROLLED registration counts. "If they aren't enrolled, they can't fill out the actual
     # aid form, only the indicator they may ask for aid."
@@ -456,7 +497,9 @@ def registration_ask_additions(
             for found in asks[person]:
                 # Matched over EVERY enrolled registration, held or not (conservative: a held one the same day still
                 # leaves which registration the ask was for a guess).
-                matched = _registrations({r.session_cm_id for r in rows if _matches(found.at, r)}, by_id)
+                matched = _registrations(
+                    {r.session_cm_id for r in rows if _matches(found.at, r, entered[person])}, by_id
+                )
                 if len(matched) > 1:
                     unclear.update(sid for unit in matched.values() for sid in unit)
                     continue
@@ -465,7 +508,10 @@ def registration_ask_additions(
                     target = 0 if any(closed[sid] for sid in unit) else _unit_target(unit, targets, by_id)
                     best = attributed.get(target) if target else None
                     if target and (best is None or found.rank > best.rank):
-                        attributed[target] = found
+                        later = [
+                            day for r in rows if r.session_cm_id in unit and (day := _submitted_later(found.at, r))
+                        ]
+                        attributed[target] = replace(found, submitted=max(later, default=None))
         newest = max(asks[person], key=lambda a: a.rank)
         for sid, (household, program) in sorted(targets.items()):
             chosen = attributed.get(sid)
@@ -473,11 +519,14 @@ def registration_ask_additions(
                 continue
             predates = False
             if chosen is None and sid not in unclear:
-                registered = min(
-                    (d for d in (_day(r.effective_date) for r in rows if r.session_cm_id == sid) if d is not None),
-                    default=None,
+                here = [r for r in rows if r.session_cm_id == sid]
+                registered = min((d for r in here if (d := _day(r.effective_date)) is not None), default=None)
+                # One typed on this registration while it sat half-finished, then replaced, was not for another session.
+                predates = registered is not None and all(
+                    _pacific_day(a.at) < registered - _DAY_WINDOW
+                    and not any(_submitted_later(a.at, r) is not None for r in here)
+                    for a in asks[person]
                 )
-                predates = registered is not None and all(a.at.date() < registered - _DAY_WINDOW for a in asks[person])
             if program == PROGRAM_FAMILY_CAMP:
                 outcome = families[(household, sid)]
                 if chosen is not None:
@@ -507,7 +556,7 @@ def _addition(year: int, household: int, person: int, program: str, sid: int, ch
         session_cm_id=sid,
         ask=round(chosen.amount, 2),
         source=ADDITION_SOURCE_REGISTRATION_ASK,
-        reason=ask_reason(chosen.amount, chosen.at),
+        reason=ask_reason(chosen.amount, chosen.at, chosen.submitted),
         actor=REGISTRATION_ASK_ACTOR,
     )
 
@@ -565,7 +614,7 @@ class AskChange:
     @property
     def changed_on(self) -> str:
         """The day the family changed it, in camp time."""
-        return self.changed_at.astimezone(CAMP_TZ).date().isoformat()
+        return _pacific_day(self.changed_at).isoformat()
 
 
 def ask_changes(
@@ -643,7 +692,11 @@ def _camper_change(
         return _matches(found.at, r) if r.status_id == ENROLLED else _matches(found.at, replace(r, enrollment_date=""))
 
     def elsewhere(found: _Ask) -> bool:
-        return any(typed_at(found, r) for r in others) and not any(typed_at(found, r) for r in own)
+        # Another registration's day alone: an amount typed while it sat half-finished may still be a change to this
+        # request. A change is only shown, so a doubt shows it.
+        return any(typed_at(found, replace(r, first_seen="")) for r in others) and not any(
+            typed_at(found, r) for r in own
+        )
 
     mine = sorted((a for a in asks if not elsewhere(a)), key=lambda a: a.rank)
     if not mine or round(mine[-1].amount, 2) == frozen or (not held and mine[-1].amount <= 0):

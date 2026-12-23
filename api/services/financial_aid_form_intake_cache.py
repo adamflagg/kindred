@@ -43,6 +43,7 @@ from api.constants.collections import (
     AID_HOUSEHOLD_LINKS,
     AID_POSTINGS,
     AID_SOURCES,
+    ATTENDEE_STATUS_HISTORY,
     ATTENDEES,
     CAMP_SESSIONS,
     CUSTOM_FIELD_DEFS,
@@ -82,6 +83,8 @@ FORM_INTAKE_SYNC_TABLES: frozenset[str] = frozenset(
         AID_SOURCES,
         AID_HOUSEHOLD_LINKS,
         ASK_HISTORY_COLLECTION,
+        # When a half-finished registration was sent in (2027 on): the attendees job writes it beside the registrations.
+        ATTENDEE_STATUS_HISTORY,
         # The adult aid Google Form mirror and its season row (PR 2), which the hourly form job writes.
         AID_FORM_RESPONSES,
         AID_GOOGLE_FORMS,
