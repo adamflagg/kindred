@@ -834,6 +834,25 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
     expect(fill()).not.toHaveTextContent(/2026|beside/)
   })
 
+  it('with no registration dates a length this year does not run still says so', () => {
+    const none = {
+      ...byLength({}),
+      duration: '3-week' as const,
+      prior_basis: null,
+      prior_unavailable_reason: 'no_registration_anchor' as const,
+      length: null,
+      rows: [],
+      lengths: null,
+    }
+    pick('3-week', none)
+    const { unmount } = renderPage()
+    expect(rowTexts(tables()[0]!)).toEqual([['No 3-week program in 2027']])
+    unmount()
+    pick('3-week', { ...none, length_teens_only: true })
+    renderPage()
+    expect(rowTexts(tables()[0]!)).toEqual([['No camp session of 3 weeks in 2027']])
+  })
+
   it('never says a new pick did not run while the last answer is still on screen', () => {
     pick('2-week', NONE) // 2.5 Week's answer, held while 2 Week loads
     renderPage()

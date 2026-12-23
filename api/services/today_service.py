@@ -71,6 +71,7 @@ from api.services.season_pairing import (
     prior_figure_for_program,
     prior_figure_for_session,
     read_season,
+    season_ran_teens_of_length,
     sessions_that_ran,
     split_partners,
     with_ag,
@@ -606,8 +607,10 @@ class TodayService:
                 lengths = None
             if duration is None:
                 return rows, lengths
-            return [r for r in rows if _length_of(r, current_sessions) == duration], lengths and TodayLengths(
-                rows=[r for r in lengths.rows if r.length == duration], not_offered=[]
+            its_own = [r for r in lengths.rows if r.length == duration] if lengths else []
+            return (
+                [r for r in rows if _length_of(r, current_sessions) == duration],
+                TodayLengths(rows=its_own, not_offered=[]) if its_own else None,
             )
 
         # PM-8 A: Today reads last year at the same registration day all year, never at its final. With
@@ -643,6 +646,7 @@ class TodayService:
                 picked_parts=picked_parts,
                 lengths=lengths,
                 duration=duration,
+                length_teens_only=not rows and season_ran_teens_of_length(current_sessions, duration),
             )
 
         dated = await fetch_by_day_enrolled(self.repo, prior_year, expand_person=True)
@@ -719,6 +723,7 @@ class TodayService:
             ),
             lengths=lengths,
             duration=duration,
+            length_teens_only=not rows and season_ran_teens_of_length(current_sessions, duration),
         )
 
     async def _anchor(self, year: int) -> date | None:

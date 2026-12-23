@@ -235,3 +235,10 @@ class ForecastResponse(BaseModel):
             "none picked"
         ),
     )
+    length_teens_only: bool = Field(
+        default=False,
+        description=(
+            "Set where this year ran no camp session of the length picked but a teen program as long as it (which no "
+            "length counts), so the empty table says so rather than a plain no program"
+        ),
+    )

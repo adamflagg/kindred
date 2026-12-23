@@ -25,6 +25,7 @@ import {
   TH_LABEL,
   TH_NUMBER,
 } from '../../../kit/reportStyles'
+import { noProgramIn } from '../../../utils/noProgramIn'
 import { formatCount } from '../../../utils/numberFormat'
 import type { ApiTodaySessions } from '../../../types/api-types'
 import { BasisCells, SameDay, SPLIT_LINE } from './fillCells'
@@ -128,11 +129,7 @@ export function SessionFillTable({
   oneSession: picked,
   basis,
   notes,
-  noProgram = null,
-}: Omit<Props, 'onBasis'> & {
-  /** With a length picked that this year does not run, said in place of its rows: "No 2.5-week program in 2027". */
-  noProgram?: string | null
-}) {
+}: Omit<Props, 'onBasis'>) {
   const oneSession = cabinsOf(data, picked)
   const rows = scopeRows(data.rows, oneSession !== null)
   const total = fillTotal(rows)
@@ -312,10 +309,10 @@ export function SessionFillTable({
               </td>
             </tr>
           )}
-          {rows.length === 0 && noProgram && (
+          {rows.length === 0 && data.duration && (
             <tr>
               <td colSpan={colCount} className={LOOK.tdMuted}>
-                {noProgram}
+                {noProgramIn(data.duration, data.year, data.length_teens_only)}
               </td>
             </tr>
           )}

@@ -129,6 +129,8 @@ export interface ForecastResponse {
   lengths?: { rows: ForecastLengthRow[]; total: ForecastLengthRow | null } | null
   /** The length picked: `sessions` and `lengths` hold only its rows, each as it is with none picked. */
   duration?: DurationCategory | null
+  /** This year runs no camp session of the length picked, but a teen program that long: no length counts it. */
+  length_teens_only?: boolean
 }
 
 /** A selectable week in the forecast dropdown, or Day 1 of an opening. */

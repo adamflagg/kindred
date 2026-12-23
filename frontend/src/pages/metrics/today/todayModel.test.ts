@@ -606,6 +606,8 @@ describe('a split', () => {
     // Nobody in both parts: Enrolled is the compared figure
     const apart = { ...NORTH, compared_enrolled: 110 }
     expect(fillTotal(scopeRows([S2, apart, SOUTH], false)).comparedNote).toBeNull()
+    // A length picked can leave the row that carries the comparison out of view: its part compares nowhere here
+    expect(fillTotal(scopeRows([S2, SOUTH], false)).comparedNote).toBe(277)
     // No split: a new session alone never adds a line
     expect(fillTotal(scopeRows([S2, NEW_SESSION], false)).comparedNote).toBeNull()
   })

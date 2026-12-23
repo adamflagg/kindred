@@ -259,7 +259,7 @@ export default function ForecastPage() {
               <div>
                 <ForecastHeading>By session</ForecastHeading>
                 <StateLine tone="muted" as="div">
-                  {noProgramIn(duration, currentYear)}
+                  {noProgramIn(duration, currentYear, data.length_teens_only)}
                 </StateLine>
               </div>
               {lengthTable}

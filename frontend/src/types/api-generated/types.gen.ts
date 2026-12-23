@@ -5849,6 +5849,12 @@ export type ForecastResponse = {
    * The length picked: `sessions` and `lengths` are the ones of that length, with the figures they have with none picked
    */
   duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+  /**
+   * Length Teens Only
+   *
+   * Set where this year ran no camp session of the length picked but a teen program as long as it (which no length counts), so the empty table says so rather than a plain no program
+   */
+  length_teens_only?: boolean
 }
 
 /**
@@ -22023,6 +22029,12 @@ export type TodaySessionsResponse = {
    * The length picked: `rows` and `lengths` are the ones of that length, with the figures they have with none picked
    */
   duration?: '1-week' | '2-week' | '2.5-week' | '3-week' | '4-week+' | null
+  /**
+   * Length Teens Only
+   *
+   * Set where this year ran no camp session of the length picked but a teen program as long as it (which no length counts), so the empty table says so rather than a plain no program
+   */
+  length_teens_only?: boolean
 }
 
 /**

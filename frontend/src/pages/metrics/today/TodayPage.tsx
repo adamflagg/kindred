@@ -486,13 +486,7 @@ export default function TodayPage() {
                   onBasis={setFill}
                   notes={n}
                 />
-                <SessionFillTable
-                  data={data}
-                  oneSession={oneSession}
-                  basis={fill}
-                  notes={n}
-                  noProgram={fillNoProgram}
-                />
+                <SessionFillTable data={data} oneSession={oneSession} basis={fill} notes={n} />
                 <LengthFillTable data={data} basis={fill} notes={n} />
               </>
             )}

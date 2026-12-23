@@ -48,6 +48,7 @@ from api.services.season_pairing import (
     count_campers_once,
     pair_season,
     read_season,
+    season_ran_teens_of_length,
     with_ag,
 )
 from api.services.session_availability_service import SessionAvailabilityService
@@ -590,6 +591,7 @@ class ForecastService:
             ),
             lengths=lengths,
             duration=duration,
+            length_teens_only=not rows and season_ran_teens_of_length(season, duration),
         )
 
     async def _read_prior_season(

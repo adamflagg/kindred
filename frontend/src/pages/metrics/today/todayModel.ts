@@ -200,7 +200,8 @@ export function fillTotal(rows: readonly FillRow[]): FillTotal {
   const enrolled = sum(rows.map((r) => r.enrolled))
   const prior = matched.length ? sum(matched.map((r) => r.prior ?? 0)) : null
   const matchedEnrolled = sum(matched.map((r) => r.compared))
-  const split = matched.some((r) => r.splitWith != null)
+  // In any row: with a length picked, the row that carries a split's comparison can be out of view
+  const split = rows.some((r) => r.splitWith != null)
   return {
     enrolled,
     waitlisted: sum(rows.map((r) => r.waitlisted)),

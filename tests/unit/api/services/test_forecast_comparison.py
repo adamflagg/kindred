@@ -880,7 +880,7 @@ class TestLengthPicked:
                 for r in top_rows(forecast)
             ], length
             assert forecast.lengths is not None
-            assert [(r.length, r.prior) for r in today.lengths.rows] == [
+            assert [(r.length, r.prior) for r in (today.lengths.rows if today.lengths else [])] == [
                 (r.length, r.prior_year_count) for r in forecast.lengths.rows
             ]
 
@@ -961,6 +961,18 @@ class TestLengthPicked:
         assert result.sessions == []
         assert result.lengths is not None
         assert [(r.length, r.sessions, r.prior_year_count) for r in result.lengths.rows] == [("4-week+", [], 2)]
+        assert result.length_teens_only is False
+
+    @pytest.mark.asyncio
+    async def test_a_length_only_a_teen_program_runs_says_so(self) -> None:
+        """As Today's does: no camp session of the length, never a flat no program."""
+        world = whole_summer()
+        world.prior[9100006].end_date = "2026-09-10"
+        world.current |= season(2027, (9100601, "Counselor In-Training", "scit", "06-14", "07-12", None))
+        result = await world.forecast(duration="4-week+")
+        assert (result.sessions, result.length_teens_only) == ([], True)
+        assert (await world.forecast(duration="2-week")).length_teens_only is False
+        assert (await world.forecast()).length_teens_only is False
 
     @pytest.mark.asyncio
     async def test_a_length_no_season_ran_has_no_row(self) -> None:

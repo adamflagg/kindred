@@ -1938,6 +1938,21 @@ class TestLengthPicked:
         assert (none.length.missing_year, none.length.teens_only) == (2027, False)
 
     @pytest.mark.asyncio
+    async def test_a_length_not_run_is_known_with_no_registration_dates_too(self) -> None:
+        """Nothing compares then, so ``length`` is null, and the empty table still has to say why it is empty."""
+        current = {k: v for k, v in LENGTH_2027.items() if k != 9300003}
+        for dates in (REG_DATES, {2027: REG_DATES[2027]}):
+            result = await _fill_length("3-week", current=current, held_current=(), reg_dates=dates)
+            assert (result.rows, result.length_teens_only) == ([], True)  # CIT ran 20 days
+            ran = await _fill_length("2-week", reg_dates=dates)
+            assert ran.length_teens_only is False
+
+    @pytest.mark.asyncio
+    async def test_a_length_no_season_ran_has_no_table(self) -> None:
+        result = await _fill_length("4-week+")
+        assert (result.rows, result.lengths, result.length_teens_only) == ([], None, False)
+
+    @pytest.mark.asyncio
     async def test_a_length_both_ran_is_never_teens_only(self) -> None:
         assert (await _fill_length("3-week")).length.teens_only is False
 

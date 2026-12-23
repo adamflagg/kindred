@@ -801,6 +801,19 @@ describe('Forecast with a length picked: a plain filter (owner, 2026-12-23)', ()
     expect(screen.getAllByRole('table')).toHaveLength(1)
   })
 
+  it('a length only a teen program runs this year is no camp session, as on Today', async () => {
+    pickLength('3-week')
+    show({
+      ...PICKED,
+      duration: '3-week',
+      length_teens_only: true,
+      sessions: [],
+      section_totals: { camp: { ...TOTAL, enrolled: 0 } },
+      lengths: { rows: [only2026!], total: null },
+    })
+    expect(await screen.findByText('No camp session of 3 weeks in 2027')).toBeInTheDocument()
+  })
+
   it('a length no season ran has nothing to show', async () => {
     pickLength('4-week+')
     show({ ...PICKED, duration: '4-week+', sessions: [], lengths: { rows: [], total: null } })
