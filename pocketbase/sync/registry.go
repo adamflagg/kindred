@@ -86,7 +86,7 @@ func allJobIDs() []string {
 	return ids
 }
 
-// available drops jobs whose environment gate is closed (IS_DOCKER, google.IsEnabled), logging
+// available drops jobs whose environment gate is closed (IS_DOCKER, google.WritesAllowed), logging
 // at Debug level which job and that its gate was the reason. This is what RunDailySync used to
 // give one job by name ("Skipping process_requests in development mode..."); dropping the
 // hand-spelled special case in favor of the Gate field lost it. Restored here instead, uniform

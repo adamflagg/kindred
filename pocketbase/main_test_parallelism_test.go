@@ -324,6 +324,21 @@ var serialGroups = []struct {
 		},
 	},
 	{
+		// The Google write guard reads GOOGLE_SHEETS_ENABLED, IS_DOCKER and the dev
+		// opt-in from the process environment, and two of these capture slog.
+		pkg:    "sync",
+		reason: "t.Setenv: exercises the Google write guard's environment read itself",
+		tests: []string{
+			"TestTheLiveContainerRegistersAndQueuesTheExport",
+			"TestADevCheckoutWithSheetsOnNeitherRegistersNorQueuesTheExport",
+			"TestADevCheckoutThatOptsInRegistersTheExport",
+			"TestStaffExportRoutesRefuseOnADevCheckout",
+			"TestTheExportButtonRunsOnTheLiveContainer",
+			"TestRosterExporterRefusesOnADevCheckout",
+			"TestRosterExporterBuildsOnTheLiveContainer",
+		},
+	},
+	{
 		pkg:    "sync",
 		reason: "t.Setenv: IS_DOCKER drives the process_requests Gate in cadenceQueue",
 		tests:  []string{"TestDailyQueueDerivation", "TestDailyQueueGate"},
@@ -340,7 +355,7 @@ var serialGroups = []struct {
 	},
 	{
 		pkg:    "sync",
-		reason: "t.Setenv: GOOGLE_SHEETS_ENABLED drives Gate filtering in the derived daily queue",
+		reason: "t.Setenv: GOOGLE_SHEETS_ENABLED and IS_DOCKER drive Gate filtering in the derived daily queue",
 		tests:  []string{"TestExportRunsExactlyOnceInADailyRun"},
 	},
 	{

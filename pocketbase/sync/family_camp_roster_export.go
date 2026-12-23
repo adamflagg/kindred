@@ -299,6 +299,9 @@ func NewRosterExporterForApp(ctx context.Context, app core.App) (*RosterExporter
 	if !google.IsEnabled() {
 		return nil, ErrRosterSheetsDisabled
 	}
+	if !google.WritesAllowed() {
+		return nil, google.ErrWritesRefused
+	}
 
 	client, err := google.NewSheetsClient(ctx)
 	if err != nil {

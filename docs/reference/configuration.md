@@ -91,6 +91,10 @@ GOOGLE_DRIVE_ROSTER_FOLDER_ID=     # SEPARATE folder for family-facing Family Ca
 GOOGLE_SERVICE_ACCOUNT_KEY_FILE=/config/google_sheets.json
 ```
 
+**Only the live site writes to Google.** Writing needs `GOOGLE_SHEETS_ENABLED=true` and the live PocketBase container (`IS_DOCKER=true`, which `docker-compose.yml` sets). A dev database is often a copy of the live one, so the workbook ids stored in it are the live workbooks'. Keep `GOOGLE_SHEETS_ENABLED=false` on a dev checkout. With it on anyway, the export is not registered or queued (one log line at boot says why), and the staff-triggered export routes, the Family Camp roster export and Drive file creation refuse. Reads, such as the adult aid Google Form pull, need only `GOOGLE_SHEETS_ENABLED=true`.
+
+`GOOGLE_SHEETS_ALLOW_DEV_EXPORT=true` (default off) lets a dev checkout write on purpose. Use it only with a database and folder ids that are not the live ones.
+
 The roster export refuses to run when `GOOGLE_DRIVE_ROSTER_FOLDER_ID` is blank, and never falls back to `GOOGLE_DRIVE_FOLDER_ID`. Roster workbooks carry family contact details, and Drive folder sharing is their privacy control. The setup steps are in `.env.example`.
 
 ### Feedback Intake (Optional)
