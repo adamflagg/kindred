@@ -43,6 +43,7 @@ from api.services.today_service import (
     build_session_fill_rows,
     count_waitlist_joins,
 )
+from api.utils.session_metrics import SessionLength
 from bunking.session_lineage import LineageRow, SessionLineages
 from tests.unit.api.conftest import (
     create_mock_attendee,
@@ -739,7 +740,9 @@ class TestSessionFillSamePoint:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("duration", [None, "3-week"])
-    async def test_last_year_counts_who_had_a_spot_by_the_day_not_who_had_applied(self, duration: str | None) -> None:
+    async def test_last_year_counts_who_had_a_spot_by_the_day_not_who_had_applied(
+        self, duration: SessionLength | None
+    ) -> None:
         """Day 10 of 2026 is Nov 22, 2025. The row, and the one comparison a picked length has, both read it."""
 
         def camper(pid: int, posted: str, status: str = "enrolled") -> Any:
@@ -1312,7 +1315,7 @@ async def _fill(
     held_current: tuple[tuple[int, int], ...] = SPLIT_HELD_2027,
     older: dict[int, dict[int, Any]] | None = None,
     pick: int | None = None,
-    duration: str | None = None,
+    duration: SessionLength | None = None,
     reg_dates: dict[int, dict[str, str]] = REG_DATES,
     also_prior: Sequence[Any] = (),
     types: Sequence[str] = ("main", "embedded", "ag", "quest"),
@@ -1815,7 +1818,7 @@ def _each(held: Sequence[tuple[int, int, int]]) -> tuple[tuple[int, int], ...]:
     return tuple((first + i, sid) for first, sid, n in held for i in range(n))
 
 
-async def _fill_length(duration: str | None, **over: Any) -> Any:
+async def _fill_length(duration: SessionLength | None, **over: Any) -> Any:
     given: dict[str, Any] = {
         "prior": LENGTH_2026,
         "current": LENGTH_2027,
@@ -1867,7 +1870,8 @@ class TestLengthPicked:
 
     @pytest.mark.asyncio
     async def test_the_total_reads_every_session_of_the_length(self) -> None:
-        for length, figure in (("1-week", 2), ("2-week", 9), ("3-week", 10)):
+        figures: dict[SessionLength, int] = {"1-week": 2, "2-week": 9, "3-week": 10}
+        for length, figure in figures.items():
             result = await _fill_length(length)
             assert result.length.prior == figure
 

@@ -675,6 +675,7 @@ class TestByProgramLength:
             result = await world.forecast()
             assert result.lengths is not None
             total, camp = result.lengths.total, result.section_totals["camp"]
+            assert total is not None
             for f in ("enrolled", "prior_year_count", "two_year_prior_count", "participant_goal", "pct_of_goal"):
                 assert getattr(total, f) == getattr(camp, f), f
             assert total.participants_vs_prior_year == camp.participants_vs_prior_year
@@ -704,6 +705,7 @@ class TestByProgramLength:
         assert (rows["1-week"].beds, rows["2-week"].beds, rows["3-week"].beds) == (None, None, 16)
         assert rows["3-week"].prior_beds == 48
         assert rows["2-week"].prior_beds is None
+        assert lengths.total is not None
         assert (lengths.total.beds, lengths.total.prior_beds) == (None, None)
 
     @pytest.mark.asyncio
@@ -731,6 +733,7 @@ class TestByProgramLength:
         lengths = (await whole_summer(bunks={2027: plan}).forecast()).lengths
         assert lengths is not None
         assert {r.length: r.beds for r in lengths.rows} == {"1-week": 32, "2-week": 32, "2.5-week": 16, "3-week": 16}
+        assert lengths.total is not None
         assert lengths.total.beds == 96
 
     @pytest.mark.asyncio
