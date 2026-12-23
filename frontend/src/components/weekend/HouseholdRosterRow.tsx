@@ -34,7 +34,7 @@ export interface HouseholdRosterRowProps {
   party: RosterPartyRow
   /** Whether this weekend has a Requests column at all. */
   showRequests: boolean
-  /** The assigned cabin, when it resolves. Undefined for a merged slot. */
+  /** The assigned cabin from `resolvePartyUnit`, a merged slot's included. */
   unit?: LodgingUnitRow | undefined
   /** Whether another party is in the same room (`overlappingPartyKeys`). */
   sharesCabin?: boolean

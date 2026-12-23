@@ -303,6 +303,57 @@ describe('the Requests cell', () => {
     expect(within(requests).getByTestId('request-words')).toHaveTextContent('Near the Garcias')
   })
 
+  // Today's column shows these older sources, so a family with only one of
+  // them keeps a line. They never join the two form notes.
+  it.each([
+    [
+      'the older form’s comments',
+      [
+        block('FAM CAMP-Share Comments', 'family', 'Near the bathhouse please'),
+        block('Share Bunk With', 'family', 'Vikram Lomax'),
+      ],
+      'Near the bathhouse please',
+    ],
+    [
+      'Share Bunk With',
+      [
+        block('BunkingNotes Notes', 'staff', 'Called the family'),
+        block('Share Bunk With', 'family', 'Vikram Lomax'),
+      ],
+      'Vikram Lomax',
+    ],
+    [
+      'the joined text, when only staff blocks arrived',
+      [block('Internal Bunk Notes', 'staff', 'Seen by the office')],
+      'Near the Lomaxes',
+    ],
+  ])('falls back to %s when neither form note has text', (_, request_blocks, words) => {
+    const { requests } = draw(
+      party({
+        share: { preference: 'unknown', request_text: 'Near the Lomaxes', request_blocks },
+      })
+    )
+    const line = within(requests).getByTestId('request-words')
+    expect(line.textContent).toBe(words)
+    expect(hoverWords(line)).toBe(words)
+  })
+
+  it('never prints a staff block as the family’s words', () => {
+    const { requests } = draw(
+      party({
+        share: {
+          preference: 'unknown',
+          request_text: '',
+          request_blocks: [
+            block('BunkingNotes Notes', 'staff', 'Called the family'),
+            block('Internal Bunk Notes', 'staff', 'Seen by the office'),
+          ],
+        },
+      })
+    )
+    expect(within(requests).queryByTestId('request-words')).toBeNull()
+  })
+
   it('prints no line when the family wrote nothing', () => {
     const { requests } = draw(party({ share: { preference: 'no_share' } }))
     expect(within(requests).getByRole('button', { name: 'Share: Will not share' })).toBeVisible()

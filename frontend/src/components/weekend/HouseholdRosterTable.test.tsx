@@ -10,7 +10,7 @@ import type { ReactNode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
+import type { BunkingRequest, LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { HouseholdRosterTable } from './HouseholdRosterTable'
 import { NEED_GLYPHS } from './needGlyphs'
 import { partyAttention } from './rosterAttention'
@@ -516,6 +516,26 @@ describe('HouseholdRosterTable', () => {
     expect(merged).not.toHaveAttribute('title')
     fireEvent.focus(merged)
     expect(screen.getByRole('tooltip')).toHaveTextContent('Two rooms combined into one slot')
+  })
+
+  it('grades a merged slot’s needs against the rooms it covers, as the board does', () => {
+    // A merged slot has no `unit_code`. Reading only that would grade every
+    // need as met here and red on the board.
+    const rooms = (['none', 'all'] as const).map((power_coverage, index): LodgingUnitRow => ({
+      unit_id: `wawona-${String(index)}`,
+      code: `wawona-${String(index)}`,
+      name: `Wawona ${String(index)}`,
+      power_coverage,
+    }))
+    const merged = party({
+      unit_name: 'Wawona',
+      unit_code: '',
+      unit_codes: rooms.map((room) => room.code),
+      is_merged_slot: true,
+      flags: { needs_power: true },
+    })
+    render(<HouseholdRosterTable year={2026} parties={[merged]} units={rooms} />, { wrapper })
+    expect(screen.getByTestId('need-glyph-power')).toHaveClass('border-red-800')
   })
 
   it('never nests an interactive control inside another one — checked by ROLE, not TAG (kindred#2222)', () => {
@@ -1545,6 +1565,28 @@ describe('HouseholdRosterTable — the Requests column on an adult weekend (kind
     await userEvent.click(filterChip('Power'))
     expect(visibleRowNames()).toEqual(['Katya Popescu'])
     expect(heading()).toBeInTheDocument()
+  })
+
+  it('is not there when nobody has filed a Jotform, and is once one guest has', () => {
+    const unfiled = { state: 'no_form' } as const
+    const draw = (first: BunkingRequest) => (
+      <HouseholdRosterTable
+        year={2027}
+        parties={[
+          { ...PILAR, bunking_request: first },
+          { ...KATYA, bunking_request: unfiled },
+        ]}
+        sessionType="adult"
+      />
+    )
+    const { rerender } = render(draw(unfiled), { wrapper })
+    expect(heading()).not.toBeInTheDocument()
+
+    // Filed and asked for nothing still counts, and the guest who has not
+    // filed keeps the board's own icon for that.
+    rerender(draw({ state: 'none' }))
+    expect(heading()).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Jotform: No Jotform yet' })).toBeInTheDocument()
   })
 
   it('is not there when the server withheld every request', () => {

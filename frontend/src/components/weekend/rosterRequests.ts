@@ -20,10 +20,11 @@ export const BUNKING_NOTES = {
 /**
  * The party's own words, or '' for none.
  *
- * An adult guest's is their Jotform request. A family's is its two form notes,
- * then the joined column where the blocks came back empty against it, as
- * `ShareRequestPanel` falls back: losing a family's ask is worse than losing
- * which form it came from. Every other source stays in the side panel.
+ * An adult guest's is their Jotform request. A family's is its two form notes.
+ * Only when both are blank does an older source stand in, never beside them:
+ * without it, a family that used just that one would lose its line. The joined
+ * column is last, as in `ShareRequestPanel`. Family-written text only:
+ * `requestBlockText` reads no staff block unless asked for one.
  */
 export function requestWords(party: RosterPartyRow, sessionType: string | undefined): string {
   if (isAdultSessionType(sessionType)) {
@@ -31,14 +32,16 @@ export function requestWords(party: RosterPartyRow, sessionType: string | undefi
     return request?.state === 'request' ? (request.current_text ?? '').trim() : ''
   }
   const share = party.share
-  const hasBlocks = (share?.request_blocks ?? []).some((block) =>
-    (block.entries ?? []).some((entry) => (entry.text ?? '').trim() !== '')
-  )
-  if (!hasBlocks) return (share?.request_text ?? '').trim()
-  return [SHARED_REQUEST_SOURCE, NAMES_SOURCE]
+  const formNotes = [SHARED_REQUEST_SOURCE, NAMES_SOURCE]
     .map((source) => requestBlockText(share, source))
     .filter((text) => text !== '')
     .join(' · ')
+  return (
+    formNotes ||
+    requestBlockText(share, 'FAM CAMP-Share Comments') ||
+    requestBlockText(share, 'Share Bunk With') ||
+    (share?.request_text ?? '').trim()
+  )
 }
 
 /**
@@ -69,13 +72,17 @@ export function staffNoteRuns(party: RosterPartyRow): MarkRunSpec[] {
 
 /**
  * Whether the weekend has anything to put in the column. An adult weekend's
- * share fields are never asked, so only its Jotform requests count there.
+ * share fields are never asked, so only a filed Jotform counts there: the
+ * server sends `no_form` for every guest who has not filed, and a weekend of
+ * those has nothing to show.
  */
 export function hasAnyRequest(
   parties: readonly RosterPartyRow[],
   sessionType: string | undefined
 ): boolean {
-  if (isAdultSessionType(sessionType)) return parties.some((p) => p.bunking_request != null)
+  if (isAdultSessionType(sessionType)) {
+    return parties.some((p) => p.bunking_request != null && p.bunking_request.state !== 'no_form')
+  }
   return parties.some((p) => {
     const share = p.share
     if (!share) return false
