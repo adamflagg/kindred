@@ -1,6 +1,7 @@
-"""Reports › Development's funder lines in the rebuilt past seasons (owner 2026-12-22): each funder's own dollars, from
-the lines and by the rule its season's "outside grants, every funder" is summed from. Today reads the same response, so
-what a past season adds never sits in `sources`. The clock is April 1 2027. Fictional only."""
+"""Reports › Development's funder lines in every column the dashboard works out (owner 2026-12-22): the rebuilt past
+seasons, the dashboard's own last season, and an as-of day. Each funder's own dollars, from the lines and by the rule its
+column's "outside grants, every funder" is summed from; only a typed "as reported" column stays blank. Today reads the
+same response, so what another column adds never sits in `sources`. The clock is April 1 2027. Fictional only."""
 
 from __future__ import annotations
 
@@ -34,6 +35,8 @@ from tests.unit.api.services.test_financial_aid_development_service import (
     LIAM,
     NOW,
     _development,
+    _match_development,
+    _match_season,
     _no_group_line,
     _row,
     _terms,
@@ -115,18 +118,21 @@ def _past(out: Any) -> list[tuple[str, str, list[float | None]]]:
 
 def _adds_up(out: Any) -> dict[int, Decimal]:
     """Each rebuilt season's funder lines, summed, after checking they equal its outside totals to the cent: every
-    funder's, and each group's."""
+    funder's, and each group's. A dashboard column that isn't the live one adds up the same way."""
     sums: dict[int, Decimal] = {}
     for index, column in enumerate(out.columns):
         lines = [(group, amounts[index]) for _, group, amounts in _past(out)]
-        if not column.rebuilt:
+        live = column.season == out.year and column.basis == "P" and column.as_of == out.figures_on
+        if live or (column.basis == "r" and not column.rebuilt):
             assert all(amount is None for _, amount in lines), column.label
             continue
         by_group: dict[str, Decimal] = defaultdict(Decimal)
         for group, amount in lines:
             by_group[group] += Decimal(str(amount))
-        sums[column.season] = sum(by_group.values(), Decimal(0))
-        assert sums[column.season] == Decimal(str(_row(out, "outside_awards", None).values[index]))
+        total = sum(by_group.values(), Decimal(0))
+        if column.rebuilt:
+            sums[column.season] = total
+        assert total == Decimal(str(_row(out, "outside_awards", None).values[index]))
         for g in out.groups:
             assert by_group[g.key] == Decimal(str(_row(out, "outside_awards", g.key).values[index])), g.key
     return sums
@@ -237,11 +243,67 @@ async def test_a_past_reports_every_column_is_rebuilt_so_every_funder_line_is_a_
     ]
 
 
-async def test_an_as_of_column_has_no_past_figure() -> None:
-    out = await _reports().development(YEAR, column=DatedColumn(season=YEAR, as_of=date(2027, 3, 5)))
+async def test_an_as_of_column_shows_each_funders_dollars_as_of_that_day() -> None:
+    """A funder whose money came in after the day reads $0, and one that had money then and none now gets a line."""
+    live = [
+        _line("500", recorded_on="2027-02-01"),
+        _line("90", "valley grant", recorded_on="2027-03-20", **LIAMS),
+        _line("60", "harbor grant", recorded_on="2027-02-10", is_reversed=True, reversal_date="2027-03-25"),
+    ]
+    out = await _reports(live=live).development(YEAR, column=DatedColumn(season=YEAR, as_of=date(2027, 3, 5)))
     assert [c.label for c in out.columns] == ["2024", "2025", "2026 (as reported)", "2027", "2027 as of Mar 5"]
-    assert all(amounts[2:] == [None, None, None] for _, _, amounts in _past(out))
+    assert {(name, group): amounts[2:] for name, group, amounts in _past(out)} == {
+        ("Regional Camp Fund", "camp_pool"): [None, None, 500.0],
+        ("Valley Fund", "camp_pool"): [None, None, 0.0],
+        ("Harbor Fund", "camp_pool"): [None, None, 60.0],
+        ("Weekend Fund", "weekend_pool"): [None, None, 0.0],
+        ("Valley Fund", ""): [None, None, 0.0],
+        ("Regional Camp Fund", "weekend_pool"): [None, None, 0.0],
+    }
     assert _adds_up(out)[2025] == 2340
+
+
+NEXT = YEAR + 1  # a report whose last season is one the dashboard prices itself
+
+
+async def test_the_dashboards_own_last_season_shows_what_its_own_report_does() -> None:
+    """The 2028 report's 2027 column: each funder's line reads 2027's own figure, and a funder with nothing in 2028 gets
+    a line after this season's."""
+    lines = {**PAST, NEXT: [_line("70", "valley grant")]}
+    own = await _reports(lines).development(YEAR)
+    out = await _reports(lines, store=_store(2024, 2025, NEXT)).development(NEXT)
+    at = next(i for i, c in enumerate(out.columns) if (c.season, c.basis) == (YEAR, "P"))
+    theirs = {(s.name, s.group): s.amount for s in own.sources if s.who_paid == "another funder"}
+    assert theirs == {("Regional Camp Fund", "camp_pool"): 500.0, ("Valley Fund", "camp_pool"): 90.0}
+    assert {(name, group): amounts[at] for name, group, amounts in _past(out) if amounts[at]} == theirs
+    assert [(s.name, s.amount) for s in out.sources if s.who_paid == "another funder"] == [("Valley Fund", 70.0)]
+    assert "Regional Camp Fund" in {s.name for s in out.past_sources}
+    assert _adds_up(out) == {2024: Decimal("1925.40"), 2025: Decimal(2340)}
+
+
+async def test_a_camp_match_funds_line_reads_its_own_dollars_in_a_dashboard_column_and_stays_blank_in_a_past_one() -> (
+    None
+):
+    """The camp's own money under its fund's name (N5). A rebuilt season's camp awards are one stored figure, never
+    split, so there the line has nothing to read."""
+    out = await FinancialAidDevelopmentService(
+        _match_season(),
+        FakeRules(approved(intake_rules())),
+        _no_rows,
+        _match_development(incentive=True),
+        _history(2025, 2026),
+        clock=lambda: NOW,
+    ).development(NEXT)
+    own = [(c.season, c.basis) for c in out.columns]
+    assert own == [(2025, "r"), (2026, "r"), (YEAR, "P"), (NEXT, "P")]
+    [match] = out.past_sources  # nothing was matched in 2028
+    assert (match.name, match.who_paid, match.incentive) == ("Riverbend Match", "the camp", True)
+    assert (match.group, match.amount, match.awards) == ("camp_pool", 0.0, 0)
+    assert match.past == [None, None, 500.0, None]
+
+
+async def _no_rows(_year: int) -> Sequence[RegisterRow]:
+    return []
 
 
 async def test_with_no_approved_rules_anywhere_the_funder_lines_are_blank_as_their_total_is() -> None:

@@ -510,9 +510,9 @@ function factsWords(source: ApiAidDevelopment['sources'][number]): string {
 /**
  * The source lines under Outside grants (D88) and a camp fund's under this camp's awards: one per source, ONE line each: the
  * name (a link to Money › Funders, cut with an ellipsis) and its facts at the right of the cell. Its
- * amount sits in the read's own season, the dashboard's column as of the figures day, and a funder's past
- * dollars in each rebuilt season (owner 2026-12-22), $0 where it paid nothing; the other columns have
- * nothing there (D74), so they read "—". Funders with money only in a past season follow this season's.
+ * amount sits in the read's own season, the dashboard's column as of the figures day, and its dollars in every
+ * other column the dashboard works out (owner 2026-12-22), $0 where it paid nothing; a typed column has
+ * nothing there (D74), so it reads "—". Funders with money only in another column follow this season's.
  * The camp's own by-request aid is no line.
  */
 function sourceRows(
