@@ -26,7 +26,8 @@ export function IntentTabs<T extends { target_name: string; tab_label?: string }
       <div className={PAGE_TAB_BAR['rule-row']}>
         {items.map((item, idx) => {
           // A trace can record no name; the panels say "unnamed", and the number tells two such tabs apart.
-          const label = (item.tab_label ?? item.target_name) || `unnamed ${String(idx + 1)}`
+          const name = item.tab_label ?? item.target_name
+          const label = name === '' ? `unnamed ${String(idx + 1)}` : name
           return (
             <PageTab
               key={idx}

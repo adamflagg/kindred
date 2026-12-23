@@ -90,7 +90,7 @@ describe('the request tabs of a trace', () => {
     show('phase2_resolve', {
       ...trace,
       phase2_resolution: [phase2(''), phase2('')],
-    } as unknown as TraceData)
+    })
     expect(tabNames()).toEqual(['unnamed 1', 'unnamed 2'])
   })
 
@@ -98,7 +98,7 @@ describe('the request tabs of a trace', () => {
     show('phase2_resolve', {
       ...trace,
       phase2_resolution: [phase2('Liam Garcia'), phase2(''), phase2('')],
-    } as unknown as TraceData)
+    })
     expect(tabNames()).toEqual(['Liam Garcia', 'unnamed 2', 'unnamed 3'])
   })
 
