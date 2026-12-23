@@ -132,7 +132,7 @@ AWARDS_DEFINITION: Final = (
 )
 AVERAGE_AWARD_DEFINITION: Final = (
     "Total Awards Granted (the camp's aid plus outside grants) ÷ Grants/Awards, each a distinct attendee and "
-    "session with any aid"
+    f"session with any aid. {LAST_REBUILT_SEASON} and earlier: this camp's aid alone ÷ its awards"
 )
 # D158: development sees every cancel reason. "aid not enough" keeps its own line (declined_insufficient).
 _CANCEL_ROWS: Final[tuple[tuple[str, str], ...]] = (
@@ -148,12 +148,12 @@ GRANTS_AWARDS_LABEL: Final = "Grants/Awards"
 BUDGET_LABEL: Final = "Budget (this camp's, the first board-passed)"
 BUDGET_DEFINITION: Final = (
     "This camp's own aid budget as first passed by the board, one total, never the all-money total. A season the "
-    "dashboard reads uses the season's first approved budget, which doesn't move with later revisions; an "
-    "as-reported season uses the budget finance typed. A column as of a day before that first approval shows none"
+    "dashboard reads uses the season's first approved budget, which doesn't move with later revisions; a "
+    "past or as-reported season uses the budget finance typed. A column as of a day before that first approval shows none"
 )
 GROUPS_FROM: Final = "groups_from"  # #53: the report year follows an earlier season's groups (the notice's key)
 NOT_BUILT: Final[Mapping[str, str]] = {
-    "need_met_history": "% of need met before 2026 is as reported only: no per-round asks exist to rebuild it",
+    "need_met_history": "% of need met before 2026 shows only where it was reported: no per-round asks exist to compute it",
 }
 
 

@@ -135,7 +135,7 @@ async def test_a_person_who_was_not_a_camper_that_season_refuses_the_whole_load_
 @pytest.mark.parametrize(
     "bad",
     [
-        _recipient(year=2021),
+        _recipient(year=2018),
         _recipient(source="outside", funder=""),
         _recipient(amount=Decimal(0)),
     ],

@@ -135,7 +135,7 @@ async def test_the_season_column_is_all_money_on_campers_who_attended() -> None:
     out = await _service(
         _development(), register=[grant_row("reqemma00000001", "500")], store=_asks_within_cost()
     ).development(YEAR)
-    assert [(c.season, c.basis, c.basis_unconfirmed) for c in out.columns] == [(2027, "P", False)]
+    assert [(c.season, c.basis, c.rebuilt) for c in out.columns] == [(2027, "P", False)]
     assert [(g.key, g.kind) for g in out.groups] == [
         ("camp_pool", "summer"),
         ("weekend_pool", "families"),
@@ -385,25 +385,38 @@ async def test_the_families_cell_of_an_as_reported_column_stays_the_typed_figure
     assert _row(out, "families", "camp_pool").values[0] == 450.0
 
 
-async def test_the_age_lines_never_build_a_past_seasons_grants_register() -> None:
-    """A register is a full-season load; the age lines read only the sheet's rows and the season's stays now."""
+async def test_an_as_reported_seasons_age_lines_never_build_its_grants_register() -> None:
+    """A register is a full-season load, and a typed 2026 column has no use for one: its age lines read only the
+    sheet's rows and the season's stays. A rebuilt season's register is read for its outside grants (HX-2 C)."""
     reads: list[int] = []
 
     async def rows(year: int) -> Sequence[RegisterRow]:
         reads.append(year)
         return []
 
+    development = _development(registrations=[went(EMMA, 1000001, year=2026, start=date(2026, 6, 20))])
+    development.recipient_rows = [_on_sheet(EMMA, 1000001, year=2026)]
+    history = FakeReportsStore()
+    history.seed(_typed(2026))
     service = FinancialAidDevelopmentService(
         report_season(),
         FakeRules(approved(intake_rules())),
         rows,
-        _sisters_2025(_on_sheet(EMMA, 1000001)),
-        _backfilled_2025(),
+        development,
+        history,
         clock=lambda: NOW,
     )
-    out = await service.development(YEAR)
-    assert _row(out, "youth", "camp_pool").values[0] == 1.0
-    assert 2025 not in reads
+
+    async def not_priced(year: int) -> Any:
+        return replace(season, year=year, priced={})
+
+    season = await service._decisions.season(YEAR)
+    reads.clear()
+    service._decisions.season = not_priced  # type: ignore[method-assign]
+    out = await service.development(2026)
+    assert [(c.season, c.basis, c.rebuilt) for c in out.columns] == [(2026, "r", False)]
+    assert _row(out, "youth", "camp_pool").values == [1.0]
+    assert reads == []
 
 
 async def test_first_time_states_its_definition_and_reads_earlier_seasons_for_recipients() -> None:
@@ -415,8 +428,9 @@ async def test_first_time_states_its_definition_and_reads_earlier_seasons_for_re
     assert EMMA in development.earlier_reads[0][0]
 
 
-async def test_typed_history_fills_earlier_columns_and_flags_the_contested_basis() -> None:
-    """§9.4: 2022–2025 as reported (r); O-930-1: a 2025 column carries basis_unconfirmed; D102: 2026 as reported."""
+async def test_stored_history_fills_earlier_columns_a_2025_one_rebuilt_and_a_2026_one_as_reported() -> None:
+    """HX-2 C (owner 2026-10-29): 2025 and earlier are rebuilt, the stored total being this camp's awards; D102: 2026
+    stays as reported, its total never split."""
     history = FakeReportsStore()
     for year, metric, pool, value in (
         (2025, "total_awards", "camp_pool", "800000"),
@@ -427,14 +441,14 @@ async def test_typed_history_fills_earlier_columns_and_flags_the_contested_basis
             ReportedFigure(year, "development", metric, pool, 0, 0, "season_end", date(year, 9, 29), Decimal(value))
         )
     out = await _service(_development(), history).development(YEAR)
-    assert [(c.season, c.basis, c.basis_unconfirmed) for c in out.columns] == [
+    assert [(c.season, c.basis, c.rebuilt) for c in out.columns] == [
         (2025, "r", True),
         (2026, "r", False),
         (2027, "P", False),
     ]
     assert _row(out, "total_awards", "camp_pool").values == [800000.0, 900000.0, 1500.0]
     assert _row(out, "average_award", "camp_pool").values[0] == 2000.0  # Kindred computes it from the typed pair
-    assert _row(out, "camp_awards", "camp_pool").values[:2] == [None, None]  # never typed
+    assert _row(out, "camp_awards", "camp_pool").values[:2] == [800000.0, None]
 
 
 async def test_finance_typed_history_never_reaches_development() -> None:
@@ -1152,7 +1166,7 @@ def _strings(value: Any) -> list[str]:
 async def test_no_string_in_the_report_shows_an_internal_id() -> None:
     """Owner 10-08 (visual true-up): the named gaps (not_built), labels and notes carry no internal ids either."""
     out = await _service(_development()).development(YEAR)
-    assert {n.figure for n in out.not_built} >= {"rebuild"}
+    assert {n.figure for n in out.not_built} >= {"need_met_history"}
     shown = [s for s in _strings(out.model_dump()) if re.search(r"\b(D\d{2,3}|RPT-\d+|O-\d+-\d+|item \d+)\b", s)]
     assert shown == []
 
@@ -1307,19 +1321,6 @@ async def test_a_dated_column_for_a_season_the_dashboard_no_longer_shows_is_refu
 
     with pytest.raises(ReportsRefusedError, match="not shown"):
         await _service(_development()).development(2029, column=DatedColumn(season=2027, as_of=date(2027, 3, 5)))
-
-
-async def test_the_rebuild_note_names_only_the_seasons_still_shown() -> None:
-    out = await _service(_development()).development(YEAR)
-    rebuild = next(n.reason for n in out.not_built if n.figure == "rebuild")
-    assert "2022–2025" in rebuild
-    # the 2029 report shows 2024–2028 as reported: the rebuild window is 2024–2025
-    out = await _service(_development()).development(2029)
-    rebuild = next(n.reason for n in out.not_built if n.figure == "rebuild")
-    assert "2024–2025" in rebuild
-    # by 2031 every unconfirmed season has rolled off, so there is no rebuild to wait on
-    out = await _service(_development()).development(2031)
-    assert not any(n.figure == "rebuild" for n in out.not_built)
 
 
 # --- #53 (owner 2026-10-16, "go with a"): a report year with no approved rules keeps the newest approved groups ---

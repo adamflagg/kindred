@@ -137,7 +137,8 @@ from bunking.financial_aid.scenarios.request_set import RequestSet, RequestSetNo
 from bunking.pocketbase_batch import MAX_BATCH_REQUESTS
 from bunking.session_order import session_rank
 
-# Finance ruled out reporting before 2022 (COVID): trends start there (§9.5).
+# The owner ruled out reporting before 2022 (COVID): finance's and the committee's trends start there (§9.5).
+# Development reaches back further (FIRST_DEVELOPMENT_SEASON).
 FIRST_REPORT_SEASON: Final = 2022
 # D138: received dates mean something from 2027 (every 2026 request row was created on 2026-09-27).
 FIRST_RECEIVED_SEASON: Final = 2027
