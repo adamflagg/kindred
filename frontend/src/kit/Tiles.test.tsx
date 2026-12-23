@@ -152,17 +152,18 @@ describe('StatTile', () => {
     expect(screen.getByText('camper-sessions').className).toBe('text-muted-foreground text-xs')
   })
 
-  it('labelled adds tabular-nums only when tabular', () => {
-    const { container, rerender } = render(
-      <StatTile variant="labelled" icon={Clock} label="Swaps" value="4" sub="why" tabular />
+  it('metric with an icon puts it small and muted before the label, the note mark after', () => {
+    const { container } = render(
+      <StatTile variant="metric" icon={Clock} label="Swaps" note={2} value="4" subtitle="why" />
     )
-    expect(root(container).className).toBe('border-border bg-card rounded-lg border p-4')
+    const label = root(container).children[0] as HTMLElement
+    expect(label.className).toBe(
+      'text-muted-foreground flex items-center gap-1.5 text-sm font-medium'
+    )
+    expect(label.children[0]?.tagName.toLowerCase()).toBe('svg')
+    expect(label.children[0]?.getAttribute('class')).toContain('h-4 w-4 shrink-0')
+    expect(label.children[1]?.textContent).toBe('Swaps2')
     expect(screen.getByText('4').className).toBe('text-foreground text-2xl font-bold tabular-nums')
-    expect(screen.getByText('why').className).toBe('text-muted-foreground mt-1 text-xs')
-    expect(container.querySelector('svg')?.getAttribute('class')).toContain('h-3.5 w-3.5')
-    rerender(<StatTile variant="labelled" icon={Clock} label="Swaps" value="4" />)
-    expect(screen.getByText('4').className).toBe('text-foreground text-2xl font-bold')
-    expect(container.querySelector('p')).toBeNull()
   })
 
   it('caps puts the tone class on the root and the testId on it', () => {
@@ -232,31 +233,6 @@ describe('IconTile', () => {
     expect(name.getAttribute('title')).toBe('Riverside Elementary')
     expect((name.parentElement as HTMLElement).className).toBe('min-w-0')
     expect(container.querySelector('.bg-primary\\/10')).not.toBeNull()
-  })
-
-  it('top maps green to the forest chip and neutral trend to amber', () => {
-    const { container } = render(
-      <IconTile
-        variant="top"
-        icon={MapPin}
-        chip="green"
-        value="128"
-        label="Total Campers"
-        sub="all sessions"
-        trend="neutral"
-      />
-    )
-    const chip = container.querySelector('.rounded-xl') as HTMLElement
-    expect(chip.className).toBe(
-      'flex h-10 w-10 items-center justify-center rounded-xl bg-forest-100 dark:bg-forest-900/30 text-forest-600 dark:text-forest-400'
-    )
-    const trend = container.querySelector('.text-amber-600') as HTMLElement
-    expect(trend.className).toBe('flex items-center gap-1 text-xs font-medium text-amber-600')
-    expect(screen.getByText('128').className).toBe('stat-card-value text-2xl')
-    expect(screen.getByText('Total Campers').className).toBe('text-muted-foreground mt-1 text-xs')
-    expect(screen.getByText('all sessions').className).toBe(
-      'text-muted-foreground/70 mt-0.5 text-xs'
-    )
   })
 
   it('toggle with alert red tints box, chip, icon and value; without alert uses bg-muted/50 and no value ink', () => {
@@ -362,7 +338,7 @@ describe('ScoreFigure', () => {
     render(<ScoreFigure label="Staff" value="90%" ink="good" aside="(9/10)" />)
     const value = screen.getByText('90%')
     expect(value.tagName).toBe('SPAN')
-    expect(value.className).toBe('text-xl font-bold text-forest-600')
+    expect(value.className).toBe('text-xl font-bold text-forest-600 dark:text-forest-400')
     expect(value.parentElement?.className).toBe('flex items-baseline gap-1')
     expect(screen.getByText('(9/10)').className).toBe('text-muted-foreground text-xs')
     expect(screen.getByText('Staff').className).toBe(
@@ -374,16 +350,16 @@ describe('ScoreFigure', () => {
     render(<ScoreFigure label="Isolated" value={2} ink="warn" />)
     const value = screen.getByText('2')
     expect(value.tagName).toBe('DIV')
-    expect(value.className).toBe('text-xl font-bold text-amber-600')
+    expect(value.className).toBe('text-xl font-bold text-amber-600 dark:text-amber-400')
   })
 
-  it('ink good/warn/bad map to forest/amber/red 600', () => {
-    const { rerender } = render(<ScoreFigure label="L" value="v" ink="good" />)
-    expect(screen.getByText('v').className).toContain('text-forest-600')
-    rerender(<ScoreFigure label="L" value="v" ink="warn" />)
-    expect(screen.getByText('v').className).toContain('text-amber-600')
-    rerender(<ScoreFigure label="L" value="v" ink="bad" />)
-    expect(screen.getByText('v').className).toContain('text-red-600')
+  it.each([
+    ['good', 'text-forest-600 dark:text-forest-400'],
+    ['warn', 'text-amber-600 dark:text-amber-400'],
+    ['bad', 'text-red-600 dark:text-red-400'],
+  ] as const)('ink %s reads in light and dark', (ink, classes) => {
+    render(<ScoreFigure label="L" value="9" ink={ink} />)
+    expect(screen.getByText('9').className).toBe(`text-xl font-bold ${classes}`)
   })
 })
 

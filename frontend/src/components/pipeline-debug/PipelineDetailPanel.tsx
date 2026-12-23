@@ -6,6 +6,7 @@
  */
 
 import type { TraceData, PipelineStage, PipelinePhase } from './types'
+import { linesUpWithParsed } from './parsedIntents'
 import { STAGE_TO_PHASE } from './types'
 import { PrePhase1Detail } from './panels/PrePhase1Detail'
 import { Phase1Detail } from './panels/Phase1Detail'
@@ -30,10 +31,7 @@ function withNames<T extends { target_name: string }>(
   traceData: TraceData
 ): Array<T & { tab_label?: string }> {
   const parsed = traceData.phase1_parse.parsed_intents
-  const linedUp =
-    parsed.length === items.length &&
-    items.every((item, idx) => !item.target_name || item.target_name === parsed[idx]?.target_name)
-  if (!linedUp) return items
+  if (!linesUpWithParsed(items, parsed)) return items
   return items.map((item, idx) => {
     const intent = parsed[idx]
     if (item.target_name || !intent) return item

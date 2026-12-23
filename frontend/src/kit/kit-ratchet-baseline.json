@@ -182,7 +182,7 @@
     "kit/SwitchButton.tsx": 7,
     "kit/tableLooks.ts": 25,
     "kit/Tick.tsx": 2,
-    "kit/Tiles.tsx": 20,
+    "kit/Tiles.tsx": 16,
     "kit/Toggle.tsx": 1,
     "kit/ToolbarSearch.tsx": 4,
     "layouts/AppLayout.tsx": 1,
@@ -405,7 +405,6 @@
     "kit/registry/chrome.tsx#nav": 17,
     "kit/registry/chrome.tsx#page-head": 24,
     "kit/registry/covered-sweep.tsx#button": 260,
-    "kit/registry/covered-sweep.tsx#csv": 1,
     "kit/registry/covered-sweep.tsx#cut": 2,
     "kit/registry/covered-sweep.tsx#date": 14,
     "kit/registry/covered-sweep.tsx#note": 3,
@@ -432,7 +431,7 @@
     "kit/registry/tabs.tsx#switch": 31,
     "kit/registry/tiles.tsx#card": 23,
     "kit/registry/tiles.tsx#chart-frame": 7,
-    "kit/registry/tiles.tsx#tile": 18,
+    "kit/registry/tiles.tsx#tile": 15,
     "kit/registry/toolbars.tsx#toolbar": 76
   },
   "capturedFamilies": [

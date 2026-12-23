@@ -185,13 +185,16 @@ describe('covered-sweep registry (kit capture 12a, 12b, 12c)', () => {
     expect(variantsOf('DefRef')).toEqual(new Set(Object.keys(DEF_REF_LOOKS)))
   })
 
-  it('marks every captured entry provisional', () => {
+  // Settled in C2.
+  const SETTLED = ['csv.ghost-icon']
+
+  it('marks every captured entry provisional until C2 settles it', () => {
     for (const e of entries.filter((x) => x.variant !== undefined))
-      expect(e.status, e.id).toBe('provisional')
+      expect(e.status, e.id).toBe(SETTLED.includes(e.id) ? 'final' : 'provisional')
   })
 
   it('adds the final entries for the kit tokens and helpers it names as nearest', () => {
-    const finals = entries.filter((e) => e.status === 'final')
+    const finals = entries.filter((e) => e.status === 'final' && !SETTLED.includes(e.id))
     expect(finals.map((e) => [e.id, e.export])).toEqual([
       ['button.kit-btn', 'KIT_BTN'],
       ['button.kit-btn2', 'KIT_BTN2'],

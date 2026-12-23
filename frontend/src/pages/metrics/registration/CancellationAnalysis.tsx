@@ -54,7 +54,7 @@ import {
 import type { CancellationSessionBreakdown } from '../../../types/metrics'
 import { sessionName } from '../../../utils/sessionName'
 import { LoadError, QueryGuard } from '../../../kit/QueryGuard'
-import { DefinitionNotes, DefRef } from '../../../kit/DefinitionNotes'
+import { DefinitionNotes } from '../../../kit/DefinitionNotes'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
 import { CANCELLATIONS_NOTES } from '../cancelledNotes'
@@ -437,50 +437,40 @@ export default function CancellationAnalysis() {
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4" data-tour="reg-cancel-timing">
                 {data.session_swap_count != null && data.session_swap_count > 0 && (
                   <StatTile
-                    variant="labelled"
+                    variant="metric"
                     icon={ArrowLeftRight}
-                    label={
-                      <>
-                        Session Swaps
-                        <DefRef n={2} />
-                      </>
-                    }
-                    tabular
+                    label="Session Swaps"
+                    note={2}
                     value={formatCount(data.session_swap_count)}
-                    sub="Cancelled one session, enrolled in another"
+                    subtitle="Enrolled in another session"
                   />
                 )}
                 {data.true_departure_count != null && data.true_departure_count > 0 && (
                   <StatTile
-                    variant="labelled"
+                    variant="metric"
                     icon={UserMinus}
-                    label={
-                      <>
-                        True Departures
-                        <DefRef n={2} />
-                      </>
-                    }
-                    tabular
+                    label="True Departures"
+                    note={2}
                     value={formatCount(data.true_departure_count)}
-                    sub="Left camp entirely"
+                    subtitle="Left camp entirely"
                   />
                 )}
                 {data.avg_days_to_cancellation != null && (
                   <StatTile
-                    variant="labelled"
+                    variant="metric"
                     icon={Clock}
-                    label={'Avg Time to Cancel'}
-                    value={<>{formatCount(Math.round(data.avg_days_to_cancellation))} days</>}
-                    sub="From registration to cancellation"
+                    label="Avg Time to Cancel"
+                    value={`${formatCount(Math.round(data.avg_days_to_cancellation))} days`}
+                    subtitle="From registration to cancellation"
                   />
                 )}
                 {data.median_days_to_cancellation != null && (
                   <StatTile
-                    variant="labelled"
+                    variant="metric"
                     icon={CalendarDays}
-                    label={'Median Time to Cancel'}
-                    value={<>{formatCount(Math.round(data.median_days_to_cancellation))} days</>}
-                    sub="Middle value, less affected by outliers"
+                    label="Median Time to Cancel"
+                    value={`${formatCount(Math.round(data.median_days_to_cancellation))} days`}
+                    subtitle="Middle value, less affected by outliers"
                   />
                 )}
               </div>

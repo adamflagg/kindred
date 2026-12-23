@@ -6,7 +6,7 @@ import { DefRef } from './DefinitionNotes'
 import { Money } from './MoneyText'
 
 /**
- * Figure tiles (C1 capture, provisional but for `LoudCard`): each look is a named variant of `StatTile`, copied
+ * Figure tiles (C1 capture, provisional but for `metric`, the standard tile, and `LoudCard`): each look is a named variant of `StatTile`, copied
  * class for class from the call site that drew it. Logic (trend maths, number formatting,
  * words, thresholds) stays in the caller and arrives as props.
  */
@@ -17,6 +17,8 @@ export type TrendDirection = 'up' | 'down' | 'neutral'
 export type StatTileProps =
   | {
       readonly variant: 'metric'
+      /** Small and muted, before the label. */
+      readonly icon?: TileIcon
       readonly label: string
       readonly note?: number | undefined
       readonly value: ReactNode
@@ -37,14 +39,6 @@ export type StatTileProps =
       readonly sub?: ReactNode
     }
   | {
-      readonly variant: 'labelled'
-      readonly icon: TileIcon
-      readonly label: ReactNode
-      readonly value: ReactNode
-      readonly tabular?: boolean
-      readonly sub?: ReactNode
-    }
-  | {
       readonly variant: 'caps'
       readonly toneClass: string
       readonly label: ReactNode
@@ -60,7 +54,6 @@ export type StatTileProps =
     }
 
 export type IconTint = 'blue' | 'emerald' | 'amber' | 'primary'
-export type IconChipTone = 'forest' | 'amber' | 'green' | 'red' | 'bark'
 export type IconTileProps =
   | {
       readonly variant: 'side'
@@ -77,15 +70,6 @@ export type IconTileProps =
       readonly label: ReactNode
     }
   | {
-      readonly variant: 'top'
-      readonly icon: TileIcon
-      readonly chip: IconChipTone
-      readonly value: ReactNode
-      readonly label: ReactNode
-      readonly sub?: ReactNode
-      readonly trend?: TrendDirection | undefined
-    }
-  | {
       readonly variant: 'toggle'
       readonly icon: TileIcon
       readonly label: ReactNode
@@ -100,21 +84,6 @@ const ICON_TINT = {
   emerald: { chip: 'rounded-lg bg-emerald-500/10 p-2', icon: 'h-5 w-5 text-emerald-500' },
   amber: { chip: 'rounded-lg bg-amber-500/10 p-2', icon: 'h-5 w-5 text-amber-500' },
   primary: { chip: 'bg-primary/10 rounded-lg p-2', icon: 'text-primary h-5 w-5' },
-} as const
-
-const FOREST_CHIP = 'bg-forest-100 dark:bg-forest-900/30 text-forest-600 dark:text-forest-400'
-const ICON_CHIP = {
-  forest: FOREST_CHIP,
-  amber: 'bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400',
-  green: FOREST_CHIP,
-  red: 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400',
-  bark: 'bg-bark-100 dark:bg-bark-800/30 text-bark-600 dark:text-bark-400',
-} as const
-
-const TOP_TREND_INK = {
-  up: 'text-forest-600',
-  down: 'text-red-600',
-  neutral: 'text-amber-600',
 } as const
 
 const TOGGLE_ALERT = {
@@ -144,7 +113,18 @@ const CAPS_LABEL = 'text-xs font-bold tracking-wider uppercase opacity-80'
 const CAPS_VALUE = 'text-xl font-bold tabular-nums'
 
 function MetricTile(props: Extract<StatTileProps, { variant: 'metric' }>) {
-  const { label, note, value, trend, badge, subtitle, detail, onOpen, className = '' } = props
+  const {
+    icon: Icon,
+    label,
+    note,
+    value,
+    trend,
+    badge,
+    subtitle,
+    detail,
+    onOpen,
+    className = '',
+  } = props
   const handleKeyDown = (e: KeyboardEvent) => {
     if (onOpen && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault()
@@ -166,10 +146,20 @@ function MetricTile(props: Extract<StatTileProps, { variant: 'metric' }>) {
       role={onOpen ? 'button' : undefined}
       tabIndex={onOpen ? 0 : undefined}
     >
-      <p className="text-muted-foreground text-sm font-medium">
-        {label}
-        {note !== undefined && <DefRef n={note} />}
-      </p>
+      {Icon ? (
+        <p className="text-muted-foreground flex items-center gap-1.5 text-sm font-medium">
+          <Icon className="h-4 w-4 shrink-0" />
+          <span>
+            {label}
+            {note !== undefined && <DefRef n={note} />}
+          </span>
+        </p>
+      ) : (
+        <p className="text-muted-foreground text-sm font-medium">
+          {label}
+          {note !== undefined && <DefRef n={note} />}
+        </p>
+      )}
       <div className="mt-2 flex items-baseline gap-2">
         <p className="text-foreground text-2xl font-bold tabular-nums">{value}</p>
         {badge ? (
@@ -178,8 +168,8 @@ function MetricTile(props: Extract<StatTileProps, { variant: 'metric' }>) {
           trend && (
             <span className={`flex items-center gap-0.5 text-sm font-medium ${trend.ink}`}>
               {(() => {
-                const Icon = TREND_ICON[trend.direction]
-                return <Icon className="h-4 w-4" />
+                const TrendIcon = TREND_ICON[trend.direction]
+                return <TrendIcon className="h-4 w-4" />
               })()}
               {trend.text}
             </span>
@@ -206,27 +196,6 @@ export function StatTile(props: StatTileProps) {
           <p className="text-muted-foreground text-xs font-medium">{label}</p>
           <p className={`text-xl font-bold ${valueInk}`}>{value}</p>
           {sub !== undefined && <p className="text-muted-foreground text-xs">{sub}</p>}
-        </div>
-      )
-    }
-    case 'labelled': {
-      const { icon: Icon, label, value, tabular, sub } = props
-      return (
-        <div className="border-border bg-card rounded-lg border p-4">
-          <div className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs font-medium">
-            <Icon className="h-3.5 w-3.5" />
-            {label}
-          </div>
-          <div
-            className={
-              tabular
-                ? 'text-foreground text-2xl font-bold tabular-nums'
-                : 'text-foreground text-2xl font-bold'
-            }
-          >
-            {value}
-          </div>
-          {sub !== undefined && <p className="text-muted-foreground mt-1 text-xs">{sub}</p>}
         </div>
       )
     }
@@ -293,31 +262,6 @@ export function IconTile(props: IconTileProps) {
         </div>
       )
     }
-    case 'top': {
-      const { icon: Icon, chip, value, label, sub, trend } = props
-      const TrendIcon = trend ? TREND_ICON[trend] : null
-      return (
-        <div className="card-lodge p-4">
-          <div className="mb-2 flex items-start justify-between">
-            <div
-              className={`flex h-10 w-10 items-center justify-center rounded-xl ${ICON_CHIP[chip]}`}
-            >
-              <Icon className="h-5 w-5" />
-            </div>
-            {trend && TrendIcon && (
-              <div
-                className={`flex items-center gap-1 text-xs font-medium ${TOP_TREND_INK[trend]}`}
-              >
-                <TrendIcon className="h-3 w-3" />
-              </div>
-            )}
-          </div>
-          <div className="stat-card-value text-2xl">{value}</div>
-          <div className="text-muted-foreground mt-1 text-xs">{label}</div>
-          {sub && <div className="text-muted-foreground/70 mt-0.5 text-xs">{sub}</div>}
-        </div>
-      )
-    }
     case 'toggle': {
       const { icon: Icon, label, value, alert, onClick, testId } = props
       const tone = alert ? TOGGLE_ALERT[alert] : TOGGLE_CALM
@@ -355,9 +299,9 @@ const SCORE_PANEL_TONE = {
 } as const
 
 const SCORE_INK = {
-  good: 'text-forest-600',
-  warn: 'text-amber-600',
-  bad: 'text-red-600',
+  good: 'text-forest-600 dark:text-forest-400',
+  warn: 'text-amber-600 dark:text-amber-400',
+  bad: 'text-red-600 dark:text-red-400',
 } as const
 
 /**

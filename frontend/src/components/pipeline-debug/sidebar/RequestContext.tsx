@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { History, AlertTriangle } from 'lucide-react'
 import type { TraceData } from '../types'
+import { parsedIntentForTab } from '../parsedIntents'
 import { Chip } from '../../../kit/Chip'
 import type { ChipTone } from '../../../kit/chipLooks'
 import { Spinner } from '../../../kit/States'
@@ -53,9 +54,10 @@ export function RequestContext({
 }: RequestContextProps) {
   const [showReprocessConfirm, setShowReprocessConfirm] = useState(false)
   const { requester_info, original_text, field_path } = traceData.pre_phase1
-  const intents = traceData.phase1_parse.parsed_intents
-  const totalIntents = intents.length
-  const activeIntent = intents[activeIntentIndex] ?? intents[0]
+  // The tabs list what phase 2 looked at, which can be fewer than phase 1 parsed.
+  const totalIntents =
+    traceData.phase2_resolution.length || traceData.phase1_parse.parsed_intents.length
+  const activeIntent = parsedIntentForTab(traceData, activeIntentIndex)
   const finalBRs = traceData.disposition.final_bunk_requests
   const activeBR = finalBRs[activeIntentIndex] ?? finalBRs[0]
 

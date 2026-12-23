@@ -1,4 +1,4 @@
-import { AlertCircle, Clock, MapPin, User } from 'lucide-react'
+import { AlertCircle, MapPin, User } from 'lucide-react'
 import type { ComponentProps } from 'react'
 
 import {
@@ -26,7 +26,7 @@ import {
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
 
-// Captured, provisional (C1): the figure tiles. Specimens pass no className and use fictional data.
+// The figure tiles: provisional (C1) but for the standard tile and the loud card, settled in C2. Specimens pass no className and use fictional data.
 
 const METRICS = 'frontend/src/components/metrics/MetricCard.tsx'
 const VELOCITY = 'frontend/src/pages/metrics/trends/VelocityPage.tsx'
@@ -384,22 +384,25 @@ const HEAD_ENTRIES: KitEntry[] = [
 export const entries: KitEntry[] = [
   ...CARD_ENTRIES,
   ...HEAD_ENTRIES,
-  make(
-    'tile.metric',
-    'metric',
-    [METRICS],
-    ['tile.compact', 'tile.labelled', 'card.fold-card'],
-    'card-lodge p-4, 14px label, 24px figure, trend chip, › cue when it opens a list',
-    () => (
-      <StatTile
-        variant="metric"
-        label="Enrolled"
-        value="128"
-        subtitle="camper-sessions"
-        trend={{ direction: 'up', text: '+8', ink: '' }}
-      />
-    )
-  ),
+  {
+    ...make(
+      'tile.metric',
+      'metric',
+      [METRICS, CANCEL, SCENARIO],
+      ['tile.compact', 'card.fold-card'],
+      'the standard tile: 14px label (a small grey icon before it is optional), 24px figure, trend chip, › cue when it opens a list; C2 merged the boxed and icon-on-top tiles into it',
+      () => (
+        <StatTile
+          variant="metric"
+          label="Enrolled"
+          value="128"
+          subtitle="camper-sessions"
+          trend={{ direction: 'up', text: '+8', ink: '' }}
+        />
+      )
+    ),
+    status: 'final',
+  },
   make(
     'tile.compact',
     'compact',
@@ -407,23 +410,6 @@ export const entries: KitEntry[] = [
     ['tile.metric'],
     'p-3, 12px label, 20px figure, ink from the page',
     () => <StatTile variant="compact" label="Cancelled to Date" value="14" sub="camper-sessions" />
-  ),
-  make(
-    'tile.labelled',
-    'labelled',
-    [CANCEL],
-    ['tile.metric'],
-    '1px rounded-lg fill (not card-lodge), icon in the label row; tabular on two of four (accidental)',
-    () => (
-      <StatTile
-        variant="labelled"
-        icon={Clock}
-        label="Avg Time to Cancel"
-        value="21 days"
-        sub="From registration to cancellation"
-        tabular
-      />
-    )
   ),
   make(
     'tile.caps',
@@ -445,7 +431,7 @@ export const entries: KitEntry[] = [
     'tile.icon-side',
     'side',
     [GEO_CARDS],
-    ['tile.metric', 'tile.icon-top'],
+    ['tile.metric'],
     'owner: the coloured icon chip is its unique value',
     () => <IconTile variant="side" icon={MapPin} tint="blue" value="12" label="Cities" />,
     'IconTile'
@@ -463,25 +449,6 @@ export const entries: KitEntry[] = [
         tint="primary"
         name="Riverside Elementary"
         label="9% of campers"
-      />
-    ),
-    'IconTile'
-  ),
-  make(
-    'tile.icon-top',
-    'top',
-    [SCENARIO],
-    ['tile.icon-side', 'tile.metric'],
-    '40px chip above a stat-card-value figure',
-    () => (
-      <IconTile
-        variant="top"
-        icon={MapPin}
-        chip="forest"
-        value="128"
-        label="Total Campers"
-        sub="all sessions"
-        trend="up"
       />
     ),
     'IconTile'
@@ -508,7 +475,7 @@ export const entries: KitEntry[] = [
     'tile.score-panel',
     'tone',
     [SCENARIO],
-    ['tile.labelled', 'card.fold-card'],
+    ['tile.metric', 'card.fold-card'],
     'border-2 tinted panel; dashed amber = live snapshot',
     () => (
       <ScorePanel title="Baseline" tone="production">
@@ -716,7 +683,7 @@ export const entries: KitEntry[] = [
     variant: 'small',
     status: 'provisional',
     origin: [CANCEL],
-    nearest: ['chart-frame.stack', 'tile.labelled'],
+    nearest: ['chart-frame.stack', 'tile.metric'],
     note: 'flat rounded-lg frame, 14px heading',
     specimen: () => (
       <ChartFrame body="flat" head="small" title="Time to cancellation">
