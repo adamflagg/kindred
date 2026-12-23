@@ -2669,7 +2669,7 @@ func (o *Orchestrator) ensurePrimaryClient() {
 //
 // After the weekly queue, the prior season gets its own run of the season-scoped weekly jobs
 // (secondarySeasonQueue drops the globals, so that is multi_workbook_export alone, and only when
-// Google Sheets is configured): the prior season's workbook stays current through the winter
+// google.WritesAllowed): the prior season's workbook stays current through the winter
 // programs (spec §5).
 //
 //nolint:dupl // Similar pattern to RunCustomValuesSync, intentional for sync orchestration

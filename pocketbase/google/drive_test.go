@@ -2,6 +2,7 @@ package google
 
 import (
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -233,10 +234,11 @@ func TestCreateSpreadsheetInFolder_Disabled(t *testing.T) {
 
 func TestCreateSpreadsheetInFolder_EmptyFolderID(t *testing.T) {
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("IS_DOCKER", "true") // past the write guard, to the check under test
 	t.Setenv("GOOGLE_SERVICE_ACCOUNT_KEY_FILE", "/nonexistent/path/to/credentials.json")
 
 	_, err := CreateSpreadsheetInFolder(context.Background(), "", "Test Workbook")
-	if err == nil {
+	if err == nil || !strings.Contains(err.Error(), "folder ID is required") {
 		t.Error("Expected error when folder ID is empty")
 	}
 }
@@ -278,20 +280,22 @@ func TestFindOrCreateFolder_EmptyParentID(t *testing.T) {
 	// An empty parent would create the folder in the service account's own Drive,
 	// which is invisible to staff. Refuse instead.
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("IS_DOCKER", "true") // past the write guard, to the check under test
 	t.Setenv("GOOGLE_SERVICE_ACCOUNT_KEY_FILE", "/nonexistent/path/to/credentials.json")
 
 	_, err := FindOrCreateFolder(context.Background(), "", "2026")
-	if err == nil {
+	if err == nil || !strings.Contains(err.Error(), "parent folder ID is required") {
 		t.Error("Expected error when parent folder ID is empty")
 	}
 }
 
 func TestFindOrCreateFolder_EmptyName(t *testing.T) {
 	t.Setenv("GOOGLE_SHEETS_ENABLED", "true")
+	t.Setenv("IS_DOCKER", "true") // past the write guard, to the check under test
 	t.Setenv("GOOGLE_SERVICE_ACCOUNT_KEY_FILE", "/nonexistent/path/to/credentials.json")
 
 	_, err := FindOrCreateFolder(context.Background(), "parent123", "")
-	if err == nil {
+	if err == nil || !strings.Contains(err.Error(), "folder name is required") {
 		t.Error("Expected error when folder name is empty")
 	}
 }

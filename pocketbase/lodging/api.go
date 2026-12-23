@@ -9,6 +9,7 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 
 	"github.com/camp/kindred/pocketbase/audit"
+	"github.com/camp/kindred/pocketbase/google"
 	"github.com/camp/kindred/pocketbase/sync"
 )
 
@@ -136,7 +137,8 @@ func rosterExportStatus(err error) int {
 	case errors.Is(err, sync.ErrRosterSessionNotFound):
 		return http.StatusNotFound
 	case errors.Is(err, sync.ErrRosterSessionNotFamily),
-		errors.Is(err, sync.ErrRosterNoEnrolledCampers):
+		errors.Is(err, sync.ErrRosterNoEnrolledCampers),
+		errors.Is(err, google.ErrWritesRefused):
 		return http.StatusBadRequest
 	default:
 		return http.StatusInternalServerError
