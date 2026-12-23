@@ -1,7 +1,8 @@
-"""Season facts (#3236): the aid deadline is a config row, and a season's Round 1 posting locks it."""
+"""Season facts (#3236): the aid deadline is a config row, and the camp's own Round 1 posting locks it."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -119,6 +120,43 @@ async def test_a_standing_round_one_post_locks() -> None:
     assert await _posted([_event("post", 1, 1)]) is True
 
 
+def _post(
+    minutes: int, amount: int, match: int = 0, *, priced: bool = True, request: str = "reqemma00000001"
+) -> DecisionEvent:
+    """A Round 1 post of `amount`, `match` of it the camp's match on an outside grant. `priced`: staff offered it, so
+    its lock keeps the pricing result; one recorded from CampMinder's line has none."""
+    snapshot: dict[str, Any] = {"round": 1, "result": {"award": str(amount)} if priced else None}
+    return replace(
+        _event("post", 1, minutes, request),
+        amount=Decimal(amount),
+        snapshot=snapshot | ({"match": str(match)} if match else {}),
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_round_one_that_is_only_a_grant_match_does_not_lock() -> None:
+    """A grant's match reaches CampMinder months before the camp's own Round 1, and is recorded as that request's
+    Round 1. The season's fees and aid deadline stay open until the camp's own aid posts (owner, 2026-12-23)."""
+    emma = _post(1, 700, 700, priced=False)
+    liam = _post(2, 1000, 1000, priced=False, request="reqliam00000001")
+    assert await _posted([emma]) is False
+    assert await _posted([emma, liam]) is False
+
+
+@pytest.mark.asyncio
+async def test_the_camps_own_round_one_locks_with_or_without_a_match() -> None:
+    assert await _posted([_post(1, 1500)]) is True
+    assert await _posted([_post(1, 1500, 700)]) is True
+    assert await _posted([_post(1, 1500, priced=False)]) is True  # the camp's own aid, recorded from CampMinder
+    assert await _posted([_post(1, 700, 700, priced=False), _post(2, 1500, request="reqliam00000001")]) is True
+
+
+@pytest.mark.asyncio
+async def test_a_priced_round_one_the_match_covers_whole_still_locks() -> None:
+    """Staff offered it at the season's fees: it is the camp's Round 1, though the match pays all of it."""
+    assert await _posted([_post(1, 700, 700)]) is True
+
+
 @pytest.mark.asyncio
 async def test_an_unposted_round_one_does_not_lock() -> None:
     assert await _posted([_event("accept", 1, 1)]) is False
@@ -147,6 +185,7 @@ async def test_the_lock_read_asks_only_for_round_one_posting_ticks() -> None:
     assert 'event = "post"' in query["filter"]
     assert 'event = "unpost"' in query["filter"]
     assert "snapshot" in query["fields"].split(",")  # a converted lock (regular_open) does not post Round 1
+    assert "amount" in query["fields"].split(",")  # a post that is all match does not lock
     assert {"id", "request", "round", "event", "created"} <= set(query["fields"].split(","))
 
 

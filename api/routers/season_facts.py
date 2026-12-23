@@ -1,7 +1,7 @@
 """Season facts routes (#3236): the aid application deadline, edited on Manage > Registration.
 
 Readable by whoever may edit it or see the Camperships rules; writable with registration.manage only, and refused
-(409) once the season's Round 1 has posted.
+(409) once the camp's own Round 1 has posted (a grant's match alone does not count).
 """
 
 from __future__ import annotations
