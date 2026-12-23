@@ -78,8 +78,15 @@ export function shortDate(stamp: string): string {
 export function changeCaption(request: BunkingRequest): string {
   const change = request.change
   if (!change) return ''
-  if (change.kind === 'identical') return `Filed ${String(change.count ?? 0)} times · identical`
-  return `Changed · ${shortDate(change.from_date ?? '')} → ${shortDate(change.to_date ?? '')}`
+  const span = `${shortDate(change.from_date ?? '')} → ${shortDate(change.to_date ?? '')}`
+  if (change.kind === 'identical') {
+    // The server puts the blank filing and the one that asked again in
+    // `versions` when the request was withdrawn in between (kindred#2828).
+    return (change.versions ?? []).length > 0
+      ? `Withdrawn, then asked again · ${span}`
+      : `Filed ${String(change.count ?? 0)} times · identical`
+  }
+  return `Changed · ${span}`
 }
 
 export function resolveBunkingRequestRuns(request: BunkingRequest): MarkRunSpec[] {

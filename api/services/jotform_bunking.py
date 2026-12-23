@@ -7,6 +7,8 @@ the panel's inline markup and the tests all read one computation.
 Rules, verbatim from the issue body's 2026-09-24 rulings:
   * "no request", "no preference", "none", "n/a" and the like are NO request.
   * A request splits on , ; / & "and" and newlines.
+  * "Emma and Olivia Johnson" is Emma Johnson and Olivia Johnson, where the
+    surname is clearly shared (kindred#2828, owner ruling 2026-12-23).
   * Two items at Jaro-Winkler >= 0.88 are one name re-spelled, not a removal
     plus an addition.
   * A version with an item that is not name-shaped -- more than 4 words, or
@@ -20,7 +22,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 from typing import Any, NamedTuple
@@ -57,8 +59,36 @@ _NO_REQUEST = re.compile(
     r"|anyone|no one in particular|doesn['\u2019]t matter|does not matter)[.!]*$",
     re.IGNORECASE,
 )
-_SPLIT = re.compile(r"[,;/&\n]|\band\b", re.IGNORECASE)
+_SEPARATOR = re.compile(r"([,;/\n])")
+_JOINER = re.compile(r"&|\band\b", re.IGNORECASE)
 _PROSE_WORDS = frozenset({"i", "we", "my", "if", "please", "list", "whoever", "whomever"})
+# "Emma and Olivia Johnson": one word, one joiner, then exactly two words, with
+# an optional note in brackets after them.
+_NAME_WORD = r"[^\W\d_]+(?:['\u2019-][^\W\d_]+)*"
+_SHARED_SURNAME = re.compile(
+    rf"({_NAME_WORD})(?:\s+and\s+|\s*&\s*)({_NAME_WORD})\s+({_NAME_WORD})(?:\s*\([^()]*\))?\.?",
+    re.IGNORECASE,
+)
+# Words in that shape that are not names ("Emma and her sister", "Mom and Olivia Johnson").
+_PLAIN_WORDS = """
+me myself us you he him his she her they them their our your
+a an the any anyone anybody someone somebody everyone everybody nobody no none not one
+other others another both either near next same with without
+mr mrs ms dr rabbi cantor
+mom mum mama mother dad papa father parent parents sister sisters brother brothers sibling siblings
+son sons daughter daughters kid kids child children baby wife husband spouse partner fiance fiancee
+girlfriend boyfriend friend friends bestie buddy buddies aunt auntie uncle niece nephew cousin cousins
+grandma grandmother grandpa grandfather family group crew gang roommate roommates bunkmate bunkmates
+camp cabin room tent
+too also only again together thanks thank maybe possibly possible etc
+"""
+_NOT_A_NAME = _PROSE_WORDS | frozenset(_PLAIN_WORDS.split())
+# Second halves of a double first name: "Emma and Olivia Grace" may name no
+# surname at all. A real surname among these is left alone too.
+_SECOND_FIRST_NAMES = frozenset(
+    {"ann", "anne", "belle", "beth", "claire", "ellen", "faith", "grace", "hope", "jane", "jean", "jo", "kate"}
+    | {"leigh", "lou", "louise", "lynn", "lynne", "mae", "marie", "may", "paul", "rose", "sue"}
+)
 _NOT_SURE = re.compile(r"not sure", re.IGNORECASE)
 
 _COMING_PATTERNS: tuple[tuple[ComingWithToken, re.Pattern[str]], ...] = (
@@ -82,14 +112,53 @@ def fold(name: str) -> str:
     return " ".join(bare.lower().split())
 
 
-def request_items(text: str) -> list[str]:
-    """Split a request into its name items, keeping each item's own spelling."""
-    items: list[str] = []
-    for raw in _SPLIT.split(text or ""):
-        item = raw.strip().rstrip(".").strip()
-        if item:
-            items.append(item)
+class _Item(NamedTuple):
+    typed: str
+    # `typed`, plus the surname a lone first name shares with the name after it.
+    full: str
+
+
+def _shared_surname(chunk: str) -> str:
+    """The surname of "Emma and Olivia Johnson", or "" when it is not clearly
+    shared. A wrong guess invents a person, so anything else is left alone: an
+    initial, a double first name, a word that is not a name, or capitals that
+    do not match."""
+    match = _SHARED_SURNAME.fullmatch(chunk.strip())
+    if match is None:
+        return ""
+    words = match.groups()
+    surname = words[2]
+    if len(surname) < 2 or fold(surname) in _SECOND_FIRST_NAMES:
+        return ""
+    if len({word[0].isupper() for word in words}) > 1:
+        return ""
+    return "" if any(fold(word) in _NOT_A_NAME for word in words) else surname
+
+
+def _split_request(text: str) -> list[_Item]:
+    items: list[_Item] = []
+    separators = ""  # those between this chunk and the one before it
+    for index, chunk in enumerate(_SEPARATOR.split(text or "")):
+        if index % 2:
+            separators += chunk
+            continue
+        if not chunk.strip():
+            continue
+        # A pair that ends a list ("Emma, Olivia and Riley Garcia") may share
+        # nothing; one that starts the request or its own line is a couple.
+        surname = "" if separators.strip() else _shared_surname(chunk)
+        separators = ""
+        for position, raw in enumerate(_JOINER.split(chunk)):
+            typed = raw.strip().rstrip(".").strip()
+            if typed:
+                items.append(_Item(typed, f"{typed} {surname}" if surname and position == 0 else typed))
     return items
+
+
+def request_items(text: str) -> list[str]:
+    """Split a request into its name items, keeping each item's own spelling;
+    a lone first name takes the surname it clearly shares."""
+    return [item.full for item in _split_request(text)]
 
 
 def is_name_shaped(text: str) -> bool:
@@ -112,6 +181,16 @@ def _similarity(a: str, b: str) -> float:
     return float(JaroWinkler.similarity(fold(a), fold(b)))
 
 
+def _respelling_score(old: str, new: str, shared: Collection[str]) -> float:
+    """How alike two items are. Where either took its surname from its
+    neighbour (`shared`), the first names must be alike on their own: a surname
+    the guest typed once must not make Emma and Emily one person."""
+    score = _similarity(old, new)
+    if old in shared or new in shared:
+        score = min(score, _similarity(old.rsplit(maxsplit=1)[0], new.rsplit(maxsplit=1)[0]))
+    return score
+
+
 def _moved_words(old: str, new: str) -> str:
     """Only the words that changed ("Johnston"), when the word counts match and
     some words did not move; the whole old name otherwise."""
@@ -123,9 +202,12 @@ def _moved_words(old: str, new: str) -> str:
     return old
 
 
-def diff_items(before: Sequence[str], after: Sequence[str]) -> list[BunkingRequestChangeItem]:
+def diff_items(
+    before: Sequence[str], after: Sequence[str], shared: Collection[str] = ()
+) -> list[BunkingRequestChangeItem]:
     """`after` in its own order, each item keep/add/respell, with every dropped
-    `before` item re-inserted after its nearest surviving predecessor."""
+    `before` item re-inserted after its nearest surviving predecessor. `shared`
+    names the items given a neighbour's surname (`_respelling_score`)."""
     before_keys = {fold(n) for n in before}
     after_keys = {fold(n) for n in after}
     removed = [n for n in before if fold(n) not in after_keys]
@@ -135,9 +217,9 @@ def diff_items(before: Sequence[str], after: Sequence[str]) -> list[BunkingReque
     for gone in list(removed):
         if not added:
             break
-        best, best_score = added[0], _similarity(gone, added[0])
+        best, best_score = added[0], _respelling_score(gone, added[0], shared)
         for candidate in added[1:]:
-            score = _similarity(gone, candidate)
+            score = _respelling_score(gone, candidate, shared)
             if score > best_score:
                 best, best_score = candidate, score
         if best_score >= RESPELL_THRESHOLD:
@@ -180,10 +262,26 @@ def diff_items(before: Sequence[str], after: Sequence[str]) -> list[BunkingReque
     return out
 
 
-def _key(text: str) -> str:
-    """Who was asked for, order-insensitive (controller ruling D4: a reorder is
-    not a change -- order carries no ruled meaning)."""
-    return "|".join(sorted(fold(item) for item in request_items(text)))
+def _comparable_items(before: str, after: str) -> tuple[list[str], list[str]]:
+    """Both filings' items, with a shared surname dropped again where the other
+    filing has the first name bare: "Emma, Olivia Johnson" re-filed as "Emma
+    and Olivia Johnson" asks for the same two people."""
+    old, new = _split_request(before), _split_request(after)
+
+    def read(items: list[_Item], other: list[_Item]) -> list[str]:
+        there = {fold(item.full) for item in other}
+        return [
+            item.typed if fold(item.full) not in there and fold(item.typed) in there else item.full for item in items
+        ]
+
+    return read(old, new), read(new, old)
+
+
+def _same_request(before: str, after: str) -> bool:
+    """The same people asked for, order-insensitive (controller ruling D4: a
+    reorder is not a change -- order carries no ruled meaning)."""
+    old, new = _comparable_items(before, after)
+    return sorted(map(fold, old)) == sorted(map(fold, new))
 
 
 def request_changed(versions: Sequence[BunkingRequestVersion]) -> bool:
@@ -196,15 +294,33 @@ def request_changed(versions: Sequence[BunkingRequestVersion]) -> bool:
     filing counts, blank ones included -- a blank re-file withdraws the
     request, so it is a change.
     """
-    keys = [_key(v.text) for v in versions]
-    return any(a != b for a, b in pairwise(keys))
+    return any(not _same_request(a.text, b.text) for a, b in pairwise(versions))
+
+
+def _withdrawn_then_refiled(versions: Sequence[BunkingRequestVersion]) -> list[BunkingRequestVersion]:
+    """The latest withdrawal a request came back from: the blank filing that
+    withdrew it and the filing that asked again. Empty when there is none; a
+    blank before the first request withdrew nothing."""
+    found: list[BunkingRequestVersion] = []
+    asked = False
+    blank: BunkingRequestVersion | None = None
+    for version in versions:
+        if version.text:
+            if blank is not None:
+                found = [blank, version]
+            asked, blank = True, None
+        elif asked and blank is None:
+            blank = version
+    return found
 
 
 def resolve_change(versions: Sequence[BunkingRequestVersion]) -> BunkingRequestChange | None:
     """How the request moved. A blank LATEST filing withdraws the request
     (owner ruling 2026-09-24): every name of the last named filing reads as
     removed. Its mirror (D5): a first request filed after blank ones reads as
-    every name added. Blank filings between named ones are skipped."""
+    every name added. Blank filings between named ones are skipped, except that
+    an `identical` request withdrawn and asked for again (kindred#2828, owner
+    ruling 2026-12-23) carries those two filings in `versions`, and their dates."""
     named = [v for v in versions if v.text]
     latest = versions[-1] if versions else None
     if latest is not None and not latest.text and named:
@@ -242,9 +358,15 @@ def resolve_change(versions: Sequence[BunkingRequestVersion]) -> BunkingRequestC
     if len(named) < 2:
         return None
     first, current = named[0], named[-1]
-    if all(_key(v.text) == _key(first.text) for v in named):
+    if not request_changed(named):
+        refiled = _withdrawn_then_refiled(versions)
+        start, end = refiled or (first, current)
         return BunkingRequestChange(
-            kind="identical", count=len(named), from_date=first.submitted_at, to_date=current.submitted_at
+            kind="identical",
+            count=len(named),
+            versions=refiled,
+            from_date=start.submitted_at,
+            to_date=end.submitted_at,
         )
     if not all(is_name_shaped(v.text) for v in named):
         return BunkingRequestChange(
@@ -252,7 +374,10 @@ def resolve_change(versions: Sequence[BunkingRequestVersion]) -> BunkingRequestC
         )
     return BunkingRequestChange(
         kind="list",
-        items=diff_items(request_items(first.text), request_items(current.text)),
+        items=diff_items(
+            *_comparable_items(first.text, current.text),
+            shared={i.full for i in (*_split_request(first.text), *_split_request(current.text)) if i.full != i.typed},
+        ),
         from_date=first.submitted_at,
         to_date=current.submitted_at,
     )

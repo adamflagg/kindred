@@ -135,6 +135,26 @@ describe('labels and dates', () => {
     )
     expect(changeCaption(request())).toBe('')
   })
+
+  it('changeCaption says a request was withdrawn and then asked again', () => {
+    // kindred#2828: the server names the blank filing and the one after it.
+    const change = {
+      kind: 'identical' as const,
+      count: 2,
+      versions: [
+        { submitted_at: '2026-06-02 09:00:00', text: '' },
+        { submitted_at: '2026-07-02 09:00:00', text: 'Emma Johnson' },
+      ],
+      from_date: '2026-06-02 09:00:00',
+      to_date: '2026-07-02 09:00:00',
+    }
+    expect(changeCaption(request({ changed: true, change }))).toBe(
+      'Withdrawn, then asked again · Jun 2 → Jul 2'
+    )
+    expect(changeCaption(request({ change: { ...change, versions: [] } }))).toBe(
+      'Filed 2 times · identical'
+    )
+  })
 })
 
 describe('wordDiff', () => {
