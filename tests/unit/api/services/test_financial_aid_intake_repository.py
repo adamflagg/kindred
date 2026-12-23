@@ -556,6 +556,7 @@ async def test_the_dated_attendee_read_takes_every_status_with_both_dates() -> N
         SimpleNamespace(
             id="att000000000001",
             person_id=1000011,
+            session="ses000000000001",
             status_id=32,
             effective_date=datetime(2027, 7, 27),
             enrollment_date="2027-07-28 05:40:00.000Z",
@@ -563,8 +564,23 @@ async def test_the_dated_attendee_read_takes_every_status_with_both_dates() -> N
             expand={"person": SimpleNamespace(household_id=1000001), "session": SimpleNamespace(cm_id=1000301)},
         )
     ]
+    left_incomplete = MagicMock()
+    left_incomplete.get_full_list.return_value = [
+        SimpleNamespace(
+            id=f"ash00000000000{n}",
+            person_id=person,
+            session=session,
+            detected_at=at,
+        )
+        for n, person, session, at in (
+            (1, 1000011, "ses000000000001", "2027-07-29 17:00:00.000Z"),
+            (2, 1000011, "ses000000000001", "2027-07-27 17:00:00.000Z"),
+            (3, 1000012, "ses000000000001", "2027-07-26 17:00:00.000Z"),
+            (4, 1000011, "ses000000000002", "2027-07-26 17:00:00.000Z"),
+        )
+    ]
     pb = MagicMock()
-    pb.collection.return_value = handle
+    pb.collection.side_effect = {"attendees": handle, "attendee_status_history": left_incomplete}.__getitem__
     (row,) = await FinancialAidIntakeRepository(pb).fetch_attendee_dates(2027)
     assert (row.person_cm_id, row.household_cm_id, row.session_cm_id, row.status_id) == (
         1000011,
@@ -573,12 +589,16 @@ async def test_the_dated_attendee_read_takes_every_status_with_both_dates() -> N
         32,
     )
     assert (row.effective_date, row.enrollment_date) == ("2027-07-27 00:00:00.000Z", "2027-07-28 05:40:00.000Z")
-    assert row.first_seen == "2027-07-25 17:00:00.000Z"
+    # `finished`: the first time the sync saw this camper's registration leave `incomplete`.
+    assert (row.first_seen, row.finished) == ("2027-07-25 17:00:00.000Z", "2027-07-27 17:00:00.000Z")
+    assert left_incomplete.get_full_list.call_args.kwargs["query_params"]["filter"] == (
+        "year = 2027 && old_status = 'incomplete'"
+    )
     params = handle.get_full_list.call_args.kwargs["query_params"]
     # Any status: a cancelled same-day registration still makes an ask unclear. Live rows only: a retired registration
     # (owner ruling NG-02 = D) is the deleted row it used to be.
     assert params["filter"] == "year = 2027 && retired_at = ''"
-    assert {"effective_date", "enrollment_date", "status_id", "created"} <= set(params["fields"].split(","))
+    assert {"effective_date", "enrollment_date", "status_id", "created", "session"} <= set(params["fields"].split(","))
 
 
 @pytest.mark.asyncio

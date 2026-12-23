@@ -48,6 +48,7 @@ _FORM_INTAKE_TABLES: Final = (
     "aid_form_responses",
     "aid_google_forms",
     "aid_registration_ask_history",
+    "attendee_status_history",
     "aid_intake_gap_reviews",
 )
 
@@ -61,7 +62,9 @@ def widened(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     monkeypatch.setitem(fixture.AID_FILTER_FIELDS, "aid_flag_dispositions", frozenset({"year"}))
     for name in _FORM_INTAKE_TABLES:
-        monkeypatch.setitem(fixture.AID_FILTER_FIELDS, name, frozenset({"year", "discarded", "field_cm_id"}))
+        monkeypatch.setitem(
+            fixture.AID_FILTER_FIELDS, name, frozenset({"year", "discarded", "field_cm_id", "old_status"})
+        )
     monkeypatch.setitem(fixture._AID_SORTS, "aid_rules", frozenset({"version"}))
     aid_inputs_cache.invalidate_all()
 

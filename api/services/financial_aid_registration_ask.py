@@ -28,9 +28,9 @@ session and the main session it sits under (`parent_cm_id`) count as one registr
     may have been for it, so which one it was for is still a guess): S(H) is those H was typed at. An ask counts from
     the day its registration was SUBMITTED, in West Coast days (owner 2026-12-22, "keep the [time] it was
     submitted/applied", "pacific"), so that is a registration whose day (`effective_date`) is within one day of H's
-    Pacific day, or that sat half-finished when H was typed (first seen no later than an hour after H, submitted on a
-    later day) with H still the amount when it was submitted, or whose status date (`enrollment_date`) is within 24
-    hours of H. One registration:
+    Pacific day, or that sat half-finished when H was typed (`_submitted_later`: the sync saw it `incomplete`, first no
+    later than an hour after H, and saw it sent in after H) with H still the amount when it was submitted, or whose
+    status date (`enrollment_date`) is within 24 hours of H. One registration:
     H is ATTRIBUTED to it (of several rows, the latest wins). Two or more: H is AMBIGUOUS for every one. None: H belongs
     to no registration of those kinds.
 The rule still never attributes one bucket's money to another (IN-BUCKETS, owner 2026-10-28).
@@ -140,7 +140,8 @@ class AttendeeDates:
     """One attendees row of the season, ANY status, with its two dates (PocketBase strings, "" when unknown):
     `effective_date` the registration day (CampMinder's EffectiveDate: a status change keeps it, a CampMinder bulk
     action can re-date it), `enrollment_date` the date the status last changed (PostDate). `first_seen` is when the
-    sync first saw the row, half-finished (`incomplete`) registrations included."""
+    sync first saw the row, half-finished (`incomplete`) registrations included; `finished` when it first saw a
+    half-finished one sent in, "" for a registration it never saw half-finished."""
 
     person_cm_id: int
     household_cm_id: int
@@ -149,6 +150,7 @@ class AttendeeDates:
     effective_date: str
     enrollment_date: str
     first_seen: str = ""
+    finished: str = ""
 
 
 @dataclass(frozen=True)
@@ -339,9 +341,10 @@ def _clear_holds(
 
 
 def _submitted_later(ask_at: datetime, row: AttendeeDates) -> date | None:
-    """The day this registration was submitted, when the ask was typed on an earlier day while it sat half-finished."""
-    submitted, seen = _day(row.effective_date), parse_instant(row.first_seen)
-    if submitted is None or seen is None or ask_at < seen - _SEEN_WINDOW:
+    """The day this registration was submitted, when the ask was typed on an earlier day while it sat half-finished.
+    `finished` is the proof that it did: a CampMinder bulk approval re-dates a registration sent in long before."""
+    submitted, seen, finished = _day(row.effective_date), parse_instant(row.first_seen), parse_instant(row.finished)
+    if submitted is None or seen is None or finished is None or not seen - _SEEN_WINDOW <= ask_at <= finished:
         return None
     return submitted if _pacific_day(ask_at) < submitted else None
 

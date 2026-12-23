@@ -50,6 +50,7 @@ from api.constants.collections import (
     AID_PAYER_SHARES,
     AID_REQUEST_ADDITIONS,
     AID_REQUESTS,
+    ATTENDEE_STATUS_HISTORY,
     ATTENDEES,
     CAMP_SESSIONS,
     FINANCIAL_TRANSACTIONS,
@@ -614,19 +615,34 @@ class FinancialAidIntakeRepository:
 
     async def fetch_attendee_dates(self, year: int) -> list[AttendeeDates]:
         """Every registration of the season, ANY status, with its registration day (effective_date), status date
-        (enrollment_date) and the time the sync first saw it (created): the registration-ask rule's match (which
-        counts only the enrolled ones, OD-19) and a Family Camp request's changed ask. Wider than
-        fetch_registered_attendees, which reads registered statuses and no dates."""
-        rows = await self._page(
-            ATTENDEES,
-            {
-                "filter": f"year = {int(year)} && {LIVE_FILTER}",
-                "expand": "person,session",
-                "fields": "id,person_id,status_id,effective_date,enrollment_date,created,"
-                "expand.person.household_id,expand.session.cm_id",
-                "sort": STABLE_SORT,
-            },
+        (enrollment_date), the time the sync first saw it (created) and, for one it saw half-finished, the time it
+        first saw it sent in (attendee_status_history): the registration-ask rule's match (which counts only the
+        enrolled ones, OD-19) and a Family Camp request's changed ask. Wider than fetch_registered_attendees, which
+        reads registered statuses and no dates."""
+        rows, left_incomplete = await asyncio.gather(
+            self._page(
+                ATTENDEES,
+                {
+                    "filter": f"year = {int(year)} && {LIVE_FILTER}",
+                    "expand": "person,session",
+                    "fields": "id,person_id,session,status_id,effective_date,enrollment_date,created,"
+                    "expand.person.household_id,expand.session.cm_id",
+                    "sort": STABLE_SORT,
+                },
+            ),
+            self._page(
+                ATTENDEE_STATUS_HISTORY,
+                {
+                    "filter": f"year = {int(year)} && old_status = 'incomplete'",
+                    "fields": "id,person_id,session,detected_at",
+                    "sort": STABLE_SORT,
+                },
+            ),
         )
+        finished: dict[tuple[int, str], str] = {}  # by person and session record, the attendees row's own key
+        for h in left_incomplete:
+            key, at = (_int(h.person_id), _str(h.session)), _stamp(h.detected_at)
+            finished[key] = min(finished.get(key, at), at)
         return [
             AttendeeDates(
                 person_cm_id=_int(r.person_id),
@@ -636,6 +652,7 @@ class FinancialAidIntakeRepository:
                 effective_date=_stamp(getattr(r, "effective_date", "")),
                 enrollment_date=_stamp(getattr(r, "enrollment_date", "")),
                 first_seen=_stamp(getattr(r, "created", "")),
+                finished=finished.get((_int(r.person_id), _str(getattr(r, "session", ""))), ""),
             )
             for r in rows
         ]

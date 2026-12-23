@@ -30,11 +30,18 @@ from tests.unit.api.services.test_financial_aid_registration_ask import (
 )
 
 
-def _registered(session: int, day: str, *, seen: str = "", status: int = 2) -> AttendeeDates:
+def _registered(
+    session: int, day: str, *, seen: str = "", finished: str | None = None, status: int = 2
+) -> AttendeeDates:
     """Submitted on `day` and approved ten days later, so only the registration day can match; `seen` is when the
-    hourly sync first saw the registration, half-finished or not."""
+    hourly sync first saw the registration. One first seen before `day` sat half-finished until then, unless `finished`
+    says otherwise ("" for a registration that never did)."""
     approved = f"{day[:8]}{int(day[8:]) + 10:02d} 19:00:00.000Z"
-    return AttendeeDates(EMMA, JOHNSON, session, status, f"{day} 00:00:00.000Z", approved, first_seen=seen)
+    if finished is None:
+        finished = f"{day} 21:00:00.000Z" if seen and seen[:10] < day else ""
+    return AttendeeDates(
+        EMMA, JOHNSON, session, status, f"{day} 00:00:00.000Z", approved, first_seen=seen, finished=finished
+    )
 
 
 def _run(
@@ -79,6 +86,22 @@ def test_a_registration_first_seen_after_it_was_submitted_reads_its_day_alone() 
     assert not _run(late, typed="2026-11-11T18:20:00.000+00:00").additions
     unknown = _registered(SESSION_2, "2026-11-15")
     assert not _run(unknown, typed="2026-11-11T18:20:00.000+00:00").additions
+
+
+def test_a_registration_re_dated_by_a_bulk_approval_never_sat_half_finished() -> None:
+    """Sent in on the 11th and approved in bulk on the 15th, which wrote over its day: an amount typed on the 13th was
+    not typed on a half-finished form."""
+    re_dated = _registered(SESSION_2, "2026-11-15", seen=SEEN, finished="")
+    found = _run(re_dated, typed="2026-11-13T18:20:00.000+00:00")
+    assert not found.additions
+    assert [f.session_cm_id for f in found.unattributed] == [SESSION_2]
+
+
+def test_an_amount_typed_after_a_half_finished_registration_was_sent_in_reads_its_day_alone() -> None:
+    """Half-finished on the 11th, sent in on the 12th, then re-dated to the 20th: an amount typed on the 16th is late."""
+    row = _registered(SESSION_2, "2026-11-20", seen=SEEN, finished="2026-11-12 21:00:00.000Z")
+    assert _run(row, typed="2026-11-11T18:20:00.000+00:00").additions
+    assert not _run(row, typed="2026-11-16T18:20:00.000+00:00").additions
 
 
 def test_an_amount_dated_with_an_empty_date_matches_nothing() -> None:
