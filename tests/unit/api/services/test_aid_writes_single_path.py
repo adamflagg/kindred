@@ -26,7 +26,12 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 SCAN_ROOTS = ("api", "bunking/financial_aid")
 COMMIT_PATH = "bunking/financial_aid/change_log.py"
 # Files that batch writes to other collections. The scan checks every collection they batch is not an aid one.
-NON_AID_BATCH_FILES = {"api/services/lodging_swap_service.py", "api/services/summer_assignment_service.py"}
+NON_AID_BATCH_FILES = {
+    "api/services/lodging_friend_group_service.py",
+    "api/services/lodging_swap_service.py",
+    "api/services/lodging_write_service.py",
+    "api/services/summer_assignment_service.py",
+}
 RECORD_CHANGE_FILES = {COMMIT_PATH, "api/services/financial_aid_rules_service.py"}
 
 _WRITE_ATTRS = {"create", "update", "delete"}
