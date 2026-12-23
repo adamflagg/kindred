@@ -1,0 +1,208 @@
+/**
+ * Manage › Registration: a season's dates, grades, goals and fees on one card with one Save (MTG-1030-09).
+ *
+ * What staff type is held per year, over the stored values (`seasonSetupModel`), so a refetch, a Copy from last year,
+ * or a look at another season never wipes it.
+ */
+import { useMemo, useState } from 'react'
+
+import { useCurrentYear } from '../../../hooks/useCurrentYear'
+import { NumberBox } from '../../../kit/NumberBox'
+import { ErrorPanel, LoadingBlock } from '../../../kit/States'
+import toast from '../../../kit/toast'
+import {
+  KIT_AMBER_NOTE,
+  KIT_BTN,
+  KIT_BTN2,
+  KIT_CARD,
+  KIT_CARD_HEADING,
+  KIT_DATE,
+  KIT_FLABEL,
+  KIT_SMALL,
+} from '../../../kit/tokens'
+import { SessionColumns } from './SessionColumns'
+import {
+  PHASE_DATES,
+  applyEdit,
+  changeCount,
+  dropCells,
+  priceWrites,
+  seasonValue,
+  setSeasonValue,
+  shownRows,
+  type SeasonEdits,
+  type SeasonField,
+} from './seasonSetupModel'
+import { useSeasonSetup, type SaveOutcome } from './useSeasonSetup'
+
+const NO_EDITS: SeasonEdits = {}
+const AID_DEADLINE_TITLE =
+  'Applications received through this day are Round 1. Also the default "received through" date for aid reports and what-ifs.'
+
+const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1)
+
+/** "Goals not saved: <the server's words>. Saved: fees, registration dates." */
+function failureWords({ saved, failed }: SaveOutcome): string {
+  if (failed === null) return ''
+  const refused = `${sentence(failed.part)} not saved: ${failed.message}`
+  if (saved.length === 0) return refused
+  return `${refused.replace(/\.$/, '')}. Saved: ${saved.join(', ')}.`
+}
+
+export function SeasonSetupCard() {
+  const { currentYear: year } = useCurrentYear()
+  const { loaded, error, retry, save } = useSeasonSetup(year)
+  const [editsByYear, setEditsByYear] = useState<Readonly<Record<number, SeasonEdits>>>({})
+  const [saving, setSaving] = useState(false)
+  const edits = editsByYear[year] ?? NO_EDITS
+  const setEdits = (next: (held: SeasonEdits) => SeasonEdits) => {
+    setEditsByYear((all) => ({ ...all, [year]: next(all[year] ?? NO_EDITS) }))
+  }
+  const shown = useMemo(() => shownRows(loaded?.rows ?? [], edits), [loaded, edits])
+
+  if (loaded === null)
+    return error === null ? (
+      <LoadingBlock variant="admin">Loading the season...</LoadingBlock>
+    ) : (
+      <ErrorPanel
+        variant="centerIcon"
+        title={<>Failed to load the season: {error.message}</>}
+        action={
+          <button type="button" className={KIT_BTN2} onClick={retry}>
+            Try again
+          </button>
+        }
+      />
+    )
+
+  const { rows, stored, locked } = loaded
+  const changes = changeCount(rows, edits, stored)
+  const canSave = changes > 0 || priceWrites(shown).length > 0
+  const limitedAt = seasonValue('limited_threshold', edits, stored)
+  const problemRow = shown.find((r) => r.problem !== null)
+  const problem =
+    typeof limitedAt === 'number' && limitedAt > 100
+      ? 'Limited at is a percent, up to 100'
+      : problemRow === undefined
+        ? null
+        : `${problemRow.name}: ${problemRow.problem ?? ''}`
+
+  const handleSave = async () => {
+    setSaving(true)
+    try {
+      const outcome = await save(edits)
+      setEdits((held) => dropCells(held, edits, outcome.cells))
+      if (outcome.failed === null) toast.success(`Season ${String(year)} saved`)
+      else toast.error(failureWords(outcome))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const dateBox = (field: SeasonField, label: string, title: string, disabled = false) => (
+    <label key={field} className="inline-flex items-center gap-2" title={title}>
+      <span className={KIT_FLABEL}>{label}</span>
+      <input
+        type="date"
+        className={KIT_DATE}
+        disabled={disabled}
+        value={String(seasonValue(field, edits, stored) ?? '')}
+        onChange={(e) => {
+          const { value } = e.target
+          setEdits((held) => setSeasonValue(held, field, value))
+        }}
+        // A date box reads '' when emptied or half typed, and there is no Clear: leaving it brings the stored date back.
+        onBlur={(e) => {
+          if (e.target.value === '') setEdits((held) => dropCells(held, held, [field]))
+        }}
+      />
+    </label>
+  )
+
+  return (
+    <section className={KIT_CARD}>
+      <div className="border-border mb-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-b pb-2">
+        <h2 className={KIT_CARD_HEADING}>Season {year}</h2>
+        {PHASE_DATES.map((d) => dateBox(d.field, d.label, d.description))}
+        {dateBox(
+          'aid_deadline',
+          'Aid deadline',
+          locked ? 'Locked: Round 1 has posted' : AID_DEADLINE_TITLE,
+          locked
+        )}
+        <span
+          className="inline-flex items-center gap-2"
+          title="A session this full reads as limited on Analytics › Availability."
+        >
+          <span className={KIT_FLABEL}>Limited at</span>
+          <NumberBox
+            label="Limited at"
+            value={typeof limitedAt === 'number' ? limitedAt : null}
+            onChange={(value) => {
+              setEdits((held) => setSeasonValue(held, 'limited_threshold', value))
+            }}
+            onBlur={() => {
+              if (limitedAt === null)
+                setEdits((held) => dropCells(held, held, ['limited_threshold']))
+            }}
+            className="w-[42px]"
+          />
+          <span className={KIT_FLABEL}>% full</span>
+        </span>
+      </div>
+
+      {locked && (
+        <p className={`${KIT_SMALL} mb-1.5`}>
+          Round 1 has posted: the aid deadline and fees already set are read-only, and a session
+          with no fee yet can take its first. Dates, grades and goals still edit.
+        </p>
+      )}
+
+      <SessionColumns
+        rows={shown}
+        onChange={(rowKey, field, value) => {
+          setEdits((held) => applyEdit(rows, held, rowKey, field, value))
+        }}
+      />
+
+      {canSave && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={KIT_BTN}
+            disabled={saving || problem !== null}
+            onClick={() => void handleSave()}
+          >
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+          {changes > 0 && (
+            <button
+              type="button"
+              className={KIT_BTN2}
+              disabled={saving}
+              onClick={() => {
+                setEdits(() => NO_EDITS)
+              }}
+            >
+              Cancel
+            </button>
+          )}
+          {changes > 0 && (
+            <span className={KIT_AMBER_NOTE}>
+              {changes} {changes === 1 ? 'change' : 'changes'} not saved
+            </span>
+          )}
+          {problem === null ? (
+            <span className={KIT_SMALL}>
+              {changes > 0
+                ? 'One Save for the dates, grades, goals and fees.'
+                : 'Some fees above do not match. Save gives the sessions that share a fee the one shown.'}
+            </span>
+          ) : (
+            <span className="text-xs text-red-600 dark:text-red-400">{problem}</span>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
