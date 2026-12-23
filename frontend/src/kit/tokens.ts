@@ -168,6 +168,9 @@ export const KIT_PICKER_OPTION =
 /** A group heading inside the popover (programs under their pool). */
 export const KIT_PICKER_GROUP =
   'text-muted-foreground px-2.5 pt-1.5 pb-0.5 text-[11px] font-bold tracking-[.05em] uppercase'
+/** A muted line inside the popover that is not a choice: under an option (`PickerOption.note`) or last (`footnote`). */
+export const KIT_PICKER_NOTE =
+  'text-muted-foreground max-w-[300px] pt-px pr-2.5 pb-[3px] pl-[22px] text-[11px] leading-[15px]'
 /** A date is the product's <input type="date"> in the kit's dress (rev1: no preset date lists). */
 export const KIT_DATE = `${KIT_CTL_H} ${CTL_FACE} ${CTL_FOCUS} pr-1.5 pl-2 tabular-nums [color-scheme:light] dark:[color-scheme:dark] disabled:cursor-not-allowed disabled:opacity-45`
 export const KIT_DATE_FIELD = `${FIELD_FACE} ${CTL_FOCUS} pr-1.5 pl-2 tabular-nums [color-scheme:light] dark:[color-scheme:dark] disabled:cursor-not-allowed disabled:opacity-45`

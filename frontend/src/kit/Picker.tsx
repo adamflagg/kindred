@@ -7,6 +7,7 @@ import {
   KIT_PICKER,
   KIT_PICKER_FIELD,
   KIT_PICKER_GROUP,
+  KIT_PICKER_NOTE,
   KIT_PICKER_OPTION,
   KIT_PICKER_OPTIONS,
   KIT_PICKER_CHECK,
@@ -37,12 +38,19 @@ interface SinglePicker<V extends string | number> extends PickerBase<V> {
   readonly faceText?: string
   /** Analytics' session picker: summer's .listbox-button face and a ~10-row list (kit capture; C2 decides). */
   readonly look?: 'analytics'
+  /** Open the list from the button's right edge, for a picker at the end of a row. */
+  readonly align?: 'end'
+  /** A muted line under a rule at the foot of the list, not a choice. */
+  readonly footnote?: string
 }
 
+// Compact like the Season picker (owner 2026-12-22): two pickers share the row with the tabs at 1280.
 const ANALYTICS_BUTTON =
-  'listbox-button min-w-[180px] disabled:cursor-not-allowed disabled:opacity-50'
-const ANALYTICS_LIST =
-  'bg-card text-foreground border-border absolute top-[calc(100%+4px)] left-0 z-[70] max-h-[270px] w-max max-w-[320px] min-w-full overflow-auto rounded-[10px] border p-1 shadow-lg transition duration-200 ease-out focus:outline-none data-[closed]:-translate-y-1 data-[closed]:opacity-0'
+  'listbox-button px-2.5 py-2 text-sm leading-5 font-medium disabled:cursor-not-allowed disabled:opacity-50'
+const ANALYTICS_LIST_BASE =
+  'bg-card text-foreground border-border absolute top-[calc(100%+4px)] z-[70] max-h-[270px] w-max max-w-[320px] min-w-full overflow-auto rounded-[10px] border p-1 shadow-lg transition duration-200 ease-out focus:outline-none data-[closed]:-translate-y-1 data-[closed]:opacity-0'
+const ANALYTICS_LIST = `${ANALYTICS_LIST_BASE} left-0`
+const ANALYTICS_LIST_END = `${ANALYTICS_LIST_BASE} right-0`
 
 const BOX =
   'border-border bg-card text-primary-foreground absolute left-1.5 inline-flex h-3 w-3 items-center justify-center rounded-[3px] border text-[9px] leading-none'
@@ -55,6 +63,12 @@ function faceOf(size: PickerBase<string>['size'], fill: boolean | undefined): st
 
 function wrapOf(fill: boolean | undefined, className: string | undefined): string {
   return `relative ${fill === true ? 'flex w-full min-w-0' : 'inline-flex'} ${className ?? ''}`
+}
+
+/** The list's class; at the end of a row it opens from the button's right edge. */
+function listOf(look: 'analytics' | undefined, align: 'end' | undefined): string {
+  if (look === 'analytics') return align === 'end' ? ANALYTICS_LIST_END : ANALYTICS_LIST
+  return align === 'end' ? KIT_PICKER_OPTIONS.replace('left-0', 'right-0') : KIT_PICKER_OPTIONS
 }
 
 /** The options, with a heading wherever the group changes. */
@@ -75,6 +89,11 @@ function OptionList<V extends string | number>({
           </div>
         )}
         {render(option)}
+        {option.note !== undefined && (
+          <div className={KIT_PICKER_NOTE} role="presentation">
+            {option.note}
+          </div>
+        )}
       </Fragment>
     )
   })
@@ -127,6 +146,8 @@ export function Picker<V extends string | number>({
   placeholder,
   look,
   faceText,
+  align,
+  footnote,
 }: SinglePicker<V>) {
   const picked = options.find((o) => o.value === value)
   const shown = faceText ?? picked?.label ?? placeholder ?? String(value)
@@ -139,10 +160,7 @@ export function Picker<V extends string | number>({
           label={label}
           className={look === 'analytics' ? ANALYTICS_BUTTON : faceOf(size, fill)}
         />
-        <ListboxOptions
-          transition
-          className={look === 'analytics' ? ANALYTICS_LIST : KIT_PICKER_OPTIONS}
-        >
+        <ListboxOptions transition className={listOf(look, align)}>
           <OptionList
             options={options}
             render={(option) => (
@@ -173,6 +191,14 @@ export function Picker<V extends string | number>({
               </ListboxOption>
             )}
           />
+          {footnote !== undefined && (
+            <>
+              <div className="border-border mx-1 my-[3px] border-t" role="presentation" />
+              <div className={KIT_PICKER_NOTE} role="presentation">
+                {footnote}
+              </div>
+            </>
+          )}
         </ListboxOptions>
       </div>
     </Listbox>

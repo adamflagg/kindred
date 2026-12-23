@@ -1,11 +1,14 @@
 /**
- * MetricsSessionSelector - Unified session picker for the metrics module.
+ * MetricsSessionSelector - the two session pickers of the metrics module: Who and Length.
  *
- * Consumes MetricsSessionContext. PR 4 shape (owner, 2026-10-14):
+ * Consumes MetricsSessionContext. Two pickers (owner, 2026-12-22, "picker A"): Who is the list below, with no lengths
+ * in it; Length (All lengths, 1 Week, 2 Week ...) works with At Camp only and is greyed, with its reason written inside,
+ * for anything else. The URL is unchanged: ?duration=3-week with no view still means At Camp and 3 Week.
+ *
+ * Who, PR 4 shape (owner, 2026-10-14):
  * - All Summer, then each preset as a pickable heading with its sessions under it, one option per
  *   row (pick 2B): At Camp › camp sessions, Quests › quest sessions, Teens › SCIT / TLI.
  * - The headings are the kit Picker's heading level with a session count (board 5, option i).
- * - By Duration stays a plain, unpickable label: the contrast that shows the headings are choices.
  * - About ten rows tall (board 7), in Analytics' own button.
  * - On a page that reads unfiltered data it shows disabled and says so (pick 4B).
  * - A length counts camp sessions only (every page), so a length only teen programs run is not listed.
@@ -13,17 +16,24 @@
 
 import { CalendarDays } from 'lucide-react'
 import { Picker } from '../../kit/Picker'
+import type { ControlState } from './metricsControls'
 import type { PickerOption } from '../../kit/pickerWords'
 import { useMetricsSession } from '../../hooks/useMetricsSession'
 import { isTeenProgram, type MetricsViewMode } from '../../utils/sessionTypePredicates'
-import type { DurationCategory } from '../../utils/sessionUtils'
-import { DURATION_LABELS, TEEN_TYPE_LABELS, scopeWords } from '../../pages/metrics/scopeLine'
+import { DURATION_CATEGORIES, type DurationCategory } from '../../utils/sessionUtils'
+import {
+  DURATION_LABELS,
+  TEEN_TYPE_LABELS,
+  scopeWho,
+  scopeWords,
+} from '../../pages/metrics/scopeLine'
 import { liveOnly } from '../../utils/retired'
 
 const ALL_SESSIONS_VALUE = 'all-sessions'
 const ALL_QUESTS_VALUE = 'all-quests'
 const ALL_SUMMER_VALUE = 'all-summer'
 const ALL_TEENS_VALUE = 'all-teens'
+const ALL_LENGTHS_VALUE = 'all-lengths'
 const DURATION_PREFIX = 'duration:'
 const TEEN_PREFIX = 'teen:'
 
@@ -39,7 +49,18 @@ const VIEW_MODE_VALUES: Record<MetricsViewMode, string> = {
  * The kit popover, about ten rows tall (board 7): ten 26px rows (py-1 + an 18px line) plus the
  * list's p-1. The ruling is the row count; max-h-96 was only the proposed way there, and showed ~14.
  */
-export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: boolean } = {}) {
+export function MetricsSessionSelector({
+  notUsedHere = false,
+  length = { shown: true, reason: null },
+  comparesWith,
+}: {
+  /** Bunk and Staff Analysis read every cabin: one greyed face reads both pickers. */
+  notUsedHere?: boolean
+  /** The Length picker's state (metricsControls): greyed, with its reason written inside, for anything but At Camp. */
+  length?: ControlState
+  /** The one season the page sets this one against, for the words under the Length list; null on a page that spans seasons. */
+  comparesWith: number | null
+}) {
   const session = useMetricsSession()
   const {
     selectedSessionCmId,
@@ -60,25 +81,25 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
   } = session
 
   // The scope line under the page title reads the same words (scopeLine.ts).
-  const label = scopeWords(session).label
-  const faceText = notUsedHere ? `${label} · not used here` : label
+  const faceText = notUsedHere ? `${scopeWords(session).label} · not used here` : scopeWho(session)
 
   function currentValue(): string {
     if (selectedSessionCmId) return selectedSessionCmId.toString()
     if (selectedTeenType) return `${TEEN_PREFIX}${selectedTeenType}`
-    if (selectedDuration) return `${DURATION_PREFIX}${selectedDuration}`
+    // A length is At Camp's: the pages count it as At Camp whatever view the link names.
+    if (selectedDuration) return ALL_SESSIONS_VALUE
     return VIEW_MODE_VALUES[viewMode]
   }
 
   const handleChange = (value: string) => {
+    // The same pick again changes nothing: At Camp beside a length stays At Camp with that length.
+    if (value === currentValue()) return
     if (value === ALL_SESSIONS_VALUE) setViewMode('sessions')
     else if (value === ALL_QUESTS_VALUE) setViewMode('quests')
     else if (value === ALL_SUMMER_VALUE) setViewMode('all')
     else if (value === ALL_TEENS_VALUE) setViewMode('teens')
     else if (value.startsWith(TEEN_PREFIX))
       setSelectedTeenType(value.slice(TEEN_PREFIX.length) as 'scit' | 'tli')
-    else if (value.startsWith(DURATION_PREFIX))
-      setSelectedDuration(value.slice(DURATION_PREFIX.length) as DurationCategory)
     else setSelectedSessionCmId(Number(value))
   }
 
@@ -126,32 +147,71 @@ export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: 
           })),
         ]
       : []),
-    // A duration is listed only while a live session is in it; the selected duration is the one exception.
-    // (A selected retired session does not keep its duration: the session row itself stays listed.)
-    ...[...durationGroups.entries()]
-      .filter(
-        ([category, group]) =>
-          category === selectedDuration || liveOnly(group).some((s) => !isTeenProgram(s))
-      )
-      .map(([category]) => ({
-        value: `${DURATION_PREFIX}${category}`,
-        label: DURATION_LABELS[category],
-        group: 'By Duration',
-      })),
   ]
 
+  // A length is listed only while a live camp session runs it; the picked length is the one exception, so a saved
+  // link to a length no session runs still shows it. (A retired session does not keep its length.)
+  const lengthOptions: Array<PickerOption<string>> = [
+    {
+      value: ALL_LENGTHS_VALUE,
+      label: 'All lengths',
+      ...(comparesWith === null
+        ? {}
+        : { note: `Each session compares with its own match in ${String(comparesWith)}` }),
+    },
+    ...DURATION_CATEGORIES.filter(
+      (category) =>
+        category === selectedDuration ||
+        liveOnly(durationGroups.get(category) ?? []).some((s) => !isTeenProgram(s))
+    ).map((category) => ({
+      value: `${DURATION_PREFIX}${category}`,
+      label: DURATION_LABELS[category],
+    })),
+  ]
+  const handleLengthChange = (value: string) => {
+    if (value === ALL_LENGTHS_VALUE) setViewMode('sessions')
+    else setSelectedDuration(value.slice(DURATION_PREFIX.length) as DurationCategory)
+  }
+  const lengthFace =
+    length.reason !== null
+      ? `Length: ${length.reason}`
+      : selectedDuration
+        ? DURATION_LABELS[selectedDuration]
+        : 'All lengths'
+
   return (
-    <div className="flex items-center gap-2" data-tour="retention-session-selector">
-      <CalendarDays className="text-muted-foreground h-4 w-4" />
-      <Picker
-        label="Sessions"
-        value={currentValue()}
-        options={options}
-        onChange={handleChange}
-        disabled={isLoading || notUsedHere}
-        faceText={faceText}
-        look="analytics"
-      />
-    </div>
+    <>
+      <div className="flex flex-none items-center gap-2" data-tour="retention-session-selector">
+        <CalendarDays className="text-muted-foreground h-4 w-4" />
+        <Picker
+          label="Sessions"
+          value={currentValue()}
+          options={options}
+          onChange={handleChange}
+          disabled={isLoading || notUsedHere}
+          faceText={faceText}
+          look="analytics"
+        />
+      </div>
+      {!notUsedHere && length.shown && (
+        <div className="flex-none" data-tour="metrics-length-selector">
+          <Picker
+            label="Length"
+            value={selectedDuration ? `${DURATION_PREFIX}${selectedDuration}` : ALL_LENGTHS_VALUE}
+            options={lengthOptions}
+            onChange={handleLengthChange}
+            disabled={isLoading || length.reason !== null}
+            faceText={lengthFace}
+            {...(comparesWith === null
+              ? {}
+              : {
+                  footnote: `Compares with every ${String(comparesWith)} session of the same length`,
+                })}
+            look="analytics"
+            align="end"
+          />
+        </div>
+      )}
+    </>
   )
 }

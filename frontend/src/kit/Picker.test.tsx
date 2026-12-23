@@ -215,7 +215,7 @@ describe('Picker heading count', () => {
   })
 })
 
-describe('Picker analytics look (Analytics keeps summer’s button and a ~10-row list)', () => {
+describe('Picker analytics look (summer’s button at the Season picker’s compact size, a ~10-row list)', () => {
   function Analytics() {
     return (
       <Picker
@@ -229,15 +229,19 @@ describe('Picker analytics look (Analytics keeps summer’s button and a ~10-row
     )
   }
 
-  it('draws the .listbox-button face at min-w-[180px], not the kit face', () => {
+  it('draws the .listbox-button face compact (14px, 10px side padding), not the kit face', () => {
     render(<Analytics />)
     const button = screen.getByRole('button', { name: /Sessions/ })
     expect(button).toHaveClass(
       'listbox-button',
-      'min-w-[180px]',
+      'px-2.5',
+      'py-2',
+      'text-sm',
+      'font-medium',
       'disabled:cursor-not-allowed',
       'disabled:opacity-50'
     )
+    expect(button).not.toHaveClass('min-w-[180px]')
     expect(button).not.toHaveClass('h-[26px]')
     expect(button).toHaveTextContent('All Summer · not used here')
   })
@@ -248,6 +252,56 @@ describe('Picker analytics look (Analytics keeps summer’s button and a ~10-row
     const list = screen.getByRole('listbox')
     expect(list).toHaveClass('max-h-[270px]', 'bg-card')
     expect(list).not.toHaveClass('max-h-[260px]')
+  })
+})
+
+describe('Picker: notes and a footnote in the list (not choices)', () => {
+  function WithNotes({ align }: { align?: 'end' }) {
+    return (
+      <Picker
+        label="Length"
+        value="all"
+        onChange={() => undefined}
+        look="analytics"
+        {...(align ? { align } : {})}
+        footnote="Compares with every 2026 session of the same length"
+        options={[
+          { value: 'all', label: 'All lengths', note: 'Each session compares with its own match' },
+          { value: 'w1', label: '1 Week' },
+        ]}
+      />
+    )
+  }
+
+  it('draws a muted note under its option and a muted footnote under a rule, neither a choice', async () => {
+    render(<WithNotes />)
+    await userEvent.click(screen.getByRole('button', { name: /Length/ }))
+    expect(screen.getAllByRole('option')).toHaveLength(2)
+    const note = screen.getByText('Each session compares with its own match')
+    expect(note).toHaveClass('text-muted-foreground')
+    expect(note).toHaveAttribute('role', 'presentation')
+    expect(screen.getByRole('option', { name: /All lengths/ }).compareDocumentPosition(note)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    )
+    const foot = screen.getByText('Compares with every 2026 session of the same length')
+    expect(foot).toHaveClass('text-muted-foreground')
+    expect(foot.previousElementSibling).toHaveClass('border-t')
+  })
+
+  it('keyboard still walks the two options only', async () => {
+    const user = userEvent.setup()
+    render(<WithNotes />)
+    await user.click(screen.getByRole('button', { name: /Length/ }))
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('option', { name: /1 Week/ })).toHaveAttribute('data-focus')
+  })
+
+  it('opens from its right edge with align="end", so a list at the row end stays on the page', async () => {
+    render(<WithNotes align="end" />)
+    await userEvent.click(screen.getByRole('button', { name: /Length/ }))
+    const list = screen.getByRole('listbox')
+    expect(list).toHaveClass('right-0')
+    expect(list).not.toHaveClass('left-0')
   })
 })
 

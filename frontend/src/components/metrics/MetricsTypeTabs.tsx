@@ -17,7 +17,7 @@ import { useCurrentYear } from '../../hooks/useCurrentYear'
 import { useSeasonHasRows } from '../../hooks/useSeasonHasRows'
 import { KIT_TABBAR } from '../../kit/tokens'
 import { PageTab, PAGE_TAB_BAR } from '../../kit/PageTab'
-import { metricsControls, type ControlState } from './metricsControls'
+import { lengthScopeOf, metricsControls, type ControlState } from './metricsControls'
 import { Checkbox } from '@/kit/Checkbox'
 
 interface MetricTypeTab {
@@ -80,6 +80,14 @@ const METRIC_TYPES: MetricTypeTab[] = [
   { id: 'trends', label: 'Trends', icon: TrendingUp, path: '/analytics/trends' },
 ]
 
+/** Pages that set several seasons side by side, so no one season is "the" comparison. */
+const SPANS_SEASONS = [
+  '/analytics/trends',
+  '/analytics/trends/velocity',
+  '/analytics/trends/cancellations',
+  '/analytics/registration/day1',
+]
+
 export default function MetricsTypeTabs() {
   const location = useLocation()
   const {
@@ -90,6 +98,11 @@ export default function MetricsTypeTabs() {
     includeTeenPipeline,
     setIncludeTeenPipeline,
     scopeHasTeens,
+    selectedSessionCmId,
+    selectedSession,
+    selectedTeenType,
+    selectedDuration,
+    viewMode,
   } = useMetricsSession()
   const { currentYear, availableYears } = useCurrentYear()
 
@@ -109,7 +122,20 @@ export default function MetricsTypeTabs() {
   const controls = metricsControls(location.pathname, {
     scopeHasTeens,
     emptyYear: hasRows === false ? currentYear : null,
+    lengthScope: lengthScopeOf({
+      selectedSessionCmId,
+      selectedSession,
+      selectedTeenType,
+      selectedDuration,
+      viewMode,
+    }),
   })
+  // The Length list says which season it compares with: the one Compare names while it works, else last year.
+  const comparesWith = SPANS_SEASONS.includes(location.pathname)
+    ? null
+    : controls.compare.shown && controls.compare.reason === null && compareYear !== null
+      ? compareYear
+      : currentYear - 1
 
   return (
     <nav className={KIT_TABBAR}>
@@ -161,7 +187,11 @@ export default function MetricsTypeTabs() {
             onChange={setIncludeTeenPipeline}
             tour="metrics-teen-pipeline"
           />
-          <MetricsSessionSelector notUsedHere={!controls.pickerUsed} />
+          <MetricsSessionSelector
+            notUsedHere={!controls.pickerUsed}
+            length={controls.length}
+            comparesWith={comparesWith}
+          />
         </div>
       </div>
     </nav>

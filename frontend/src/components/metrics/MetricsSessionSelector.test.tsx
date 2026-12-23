@@ -1,5 +1,5 @@
 /**
- * Tests for MetricsSessionSelector component.
+ * Tests for MetricsSessionSelector component: the Who picker and the Length picker (two pickers, owner 2026-12-22).
  *
  * PR 4: presets are headings with their sessions under them, one option per row (pick 2B), drawn
  * with the kit Picker's heading level plus a session count (board 5, option i). The list is
@@ -98,15 +98,18 @@ beforeEach(() => {
   mockUseMetricsSession.mockReturnValue(baseMockContext)
 })
 
-describe('MetricsSessionSelector — presets as headings (2B, 5i)', () => {
+const whoButton = () => screen.getByRole('button', { name: /^Sessions/ })
+const lengthButton = () => screen.getByRole('button', { name: /^Length/ })
+
+describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i)', () => {
   const open = async () => {
     const user = userEvent.setup()
-    render(<MetricsSessionSelector />)
-    await user.click(screen.getByRole('button'))
+    render(<MetricsSessionSelector comparesWith={2025} />)
+    await user.click(whoButton())
     return user
   }
 
-  it('lists All Summer, then each preset as a heading with its sessions under it', async () => {
+  it('lists All Summer, then each preset as a heading with its sessions under it, and no lengths', async () => {
     await open()
     const names = screen.getAllByRole('option').map((o) => o.textContent)
     expect(names).toEqual([
@@ -117,8 +120,8 @@ describe('MetricsSessionSelector — presets as headings (2B, 5i)', () => {
       'Teens2',
       'SCIT',
       'TLI',
-      '1 Week',
     ])
+    expect(screen.queryByText('By Duration')).not.toBeInTheDocument()
   })
 
   it('draws the presets as bold headings and their sessions indented', async () => {
@@ -130,19 +133,9 @@ describe('MetricsSessionSelector — presets as headings (2B, 5i)', () => {
     expect(screen.getByRole('option', { name: 'SCIT' }).style.paddingLeft).toBe('34px')
   })
 
-  it('keeps By Duration as a plain, unpickable label', async () => {
-    await open()
-    expect(screen.getByText('By Duration')).toHaveAttribute('role', 'presentation')
-    expect(screen.queryByRole('option', { name: /By Duration/ })).not.toBeInTheDocument()
-  })
-
   it('opens about ten rows tall', async () => {
     await open()
-    const list = screen.getByRole('listbox')
-    // Ten 26px kit rows (py-1 + 18px line) plus p-1, not max-h-96's ~14 rows nor the kit's 260px.
-    expect(list).toHaveClass('max-h-[270px]')
-    expect(list.className).not.toContain('max-h-96')
-    expect(list.className).not.toContain('max-h-[260px]')
+    expect(screen.getByRole('listbox')).toHaveClass('max-h-[270px]')
   })
 
   it('clicking a heading picks the preset', async () => {
@@ -163,15 +156,18 @@ describe('MetricsSessionSelector — presets as headings (2B, 5i)', () => {
     expect(mockSetSelectedSessionCmId).toHaveBeenCalledWith(1001)
   })
 
-  it('clicking a length picks it', async () => {
-    const user = await open()
-    await user.click(screen.getByRole('option', { name: '1 Week' }))
-    expect(mockSetSelectedDuration).toHaveBeenCalledWith('1-week')
+  it('keeps the calendar icon and the retention tour hook on the Who picker', () => {
+    const { container } = render(<MetricsSessionSelector comparesWith={2025} />)
+    expect(container.querySelector('[data-tour="retention-session-selector"] svg')).not.toBeNull()
+    expect(container.querySelector('[data-tour="metrics-length-selector"]')).not.toBeNull()
   })
 
-  it('keeps the Analytics button', () => {
-    render(<MetricsSessionSelector />)
-    expect(screen.getByRole('button')).toHaveClass('listbox-button', 'min-w-[180px]')
+  it('draws both pickers compact, in the Analytics face', () => {
+    render(<MetricsSessionSelector comparesWith={2025} />)
+    for (const b of [whoButton(), lengthButton()]) {
+      expect(b).toHaveClass('listbox-button', 'text-sm')
+      expect(b).not.toHaveClass('min-w-[180px]')
+    }
   })
 
   describe('with no teen programs this season', () => {
@@ -192,30 +188,135 @@ describe('MetricsSessionSelector — presets as headings (2B, 5i)', () => {
     })
   })
 
-  describe('not used on this page (4B)', () => {
-    it('is disabled and says so', () => {
-      render(<MetricsSessionSelector notUsedHere />)
-      const button = screen.getByRole('button')
-      expect(button).toBeDisabled()
-      expect(button).toHaveTextContent('At Camp · not used here')
-    })
-  })
-
   describe('display label', () => {
     it.each([
       [{ selectedTeenType: 'scit' as const }, 'SCIT'],
       [{ selectedTeenType: 'tli' as const }, 'TLI'],
       [{ viewMode: 'teens' as const, selectedTeenType: null }, 'Teens'],
-      [{ selectedDuration: '2-week' as const }, '2 Week'],
+      [{ viewMode: 'all' as const }, 'All Summer'],
+      [{ viewMode: 'quests' as const }, 'Quests'],
+      // a length is At Camp's: the Who picker reads At Camp, the Length picker the length
+      [{ selectedDuration: '2-week' as const }, 'At Camp'],
+      // a saved link that names a view beside a length counts At Camp, and the face says so
+      [{ selectedDuration: '2-week' as const, viewMode: 'quests' as const }, 'At Camp'],
     ])('reads %o as "%s"', (over, label) => {
       mockUseMetricsSession.mockReturnValue({ ...baseMockContext, ...over })
-      render(<MetricsSessionSelector />)
-      expect(screen.getByRole('button')).toHaveTextContent(label)
+      render(<MetricsSessionSelector comparesWith={2025} />)
+      expect(whoButton()).toHaveTextContent(new RegExp(`^${label}$`))
     })
   })
 })
 
-describe('MetricsSessionSelector — duration entries skip retired sessions', () => {
+describe('MetricsSessionSelector — the Length picker', () => {
+  const openLength = async (over: Partial<MetricsSessionContextType> = {}, year = 2025) => {
+    mockUseMetricsSession.mockReturnValue({ ...baseMockContext, ...over })
+    const user = userEvent.setup()
+    render(<MetricsSessionSelector comparesWith={year} />)
+    await user.click(lengthButton())
+    return user
+  }
+
+  it('reads All lengths with At Camp, and lists the lengths a live camp session runs', async () => {
+    await openLength()
+    expect(lengthButton()).toHaveTextContent('All lengths')
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      '✓All lengths',
+      '1 Week',
+    ])
+  })
+
+  it('says how each pick compares, in muted lines inside the open list', async () => {
+    await openLength({}, 2026)
+    expect(screen.getByText('Each session compares with its own match in 2026')).toBeInTheDocument()
+    expect(
+      screen.getByText('Compares with every 2026 session of the same length')
+    ).toBeInTheDocument()
+  })
+
+  it('names the year the page compares with, whatever it is', async () => {
+    await openLength({}, 2023)
+    expect(screen.getByText('Each session compares with its own match in 2023')).toBeInTheDocument()
+    expect(
+      screen.getByText('Compares with every 2023 session of the same length')
+    ).toBeInTheDocument()
+  })
+
+  it('opens from its right edge', async () => {
+    await openLength()
+    expect(screen.getByRole('listbox')).toHaveClass('right-0')
+  })
+
+  it('picking a length calls setSelectedDuration', async () => {
+    const user = await openLength()
+    await user.click(screen.getByRole('option', { name: '1 Week' }))
+    expect(mockSetSelectedDuration).toHaveBeenCalledWith('1-week')
+  })
+
+  it('picking All lengths while a length is picked goes back to At Camp (view=sessions, no duration)', async () => {
+    const user = await openLength({ selectedDuration: '1-week' })
+    expect(lengthButton()).toHaveTextContent('1 Week')
+    await user.click(screen.getByRole('option', { name: 'All lengths' }))
+    expect(mockSetViewMode).toHaveBeenCalledWith('sessions')
+    expect(mockSetSelectedDuration).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['All Summer', { viewMode: 'all' as const }],
+    ['Quests', { viewMode: 'quests' as const }],
+    ['Teens', { viewMode: 'teens' as const }],
+    ['a teen program', { selectedTeenType: 'scit' as const }],
+  ])('is greyed and reads "Length: At Camp only" with %s picked', (_n, over) => {
+    mockUseMetricsSession.mockReturnValue({ ...baseMockContext, ...over })
+    render(
+      <MetricsSessionSelector
+        comparesWith={2025}
+        length={{ shown: true, reason: 'At Camp only' }}
+      />
+    )
+    expect(lengthButton()).toBeDisabled()
+    expect(lengthButton()).toHaveTextContent('Length: At Camp only')
+  })
+
+  it("is greyed and reads the session's own length with one session picked", () => {
+    render(
+      <MetricsSessionSelector comparesWith={2025} length={{ shown: true, reason: '2 weeks' }} />
+    )
+    expect(lengthButton()).toBeDisabled()
+    expect(lengthButton()).toHaveTextContent('Length: 2 weeks')
+  })
+
+  it('is greyed while sessions load', () => {
+    mockUseMetricsSession.mockReturnValue({ ...baseMockContext, isLoading: true })
+    render(<MetricsSessionSelector comparesWith={2025} />)
+    expect(lengthButton()).toBeDisabled()
+  })
+
+  it('a saved link to a length no camp session runs keeps it, listed and picked, in both pickers', async () => {
+    await openLength({ selectedDuration: '2.5-week' })
+    expect(screen.getByRole('button', { name: /^Sessions/, hidden: true })).toHaveTextContent(
+      /^At Camp$/
+    )
+    expect(lengthButton()).toHaveTextContent('2.5 Week')
+    expect(screen.getByRole('option', { name: /2\.5 Week/ })).toHaveTextContent('✓')
+  })
+})
+
+describe('MetricsSessionSelector — not used on this page (4B)', () => {
+  it('is one disabled face that reads both pickers, and says so', () => {
+    render(<MetricsSessionSelector notUsedHere comparesWith={2025} />)
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(whoButton()).toBeDisabled()
+    expect(whoButton()).toHaveTextContent('At Camp · not used here')
+  })
+
+  it('reads the length too when one is picked', () => {
+    mockUseMetricsSession.mockReturnValue({ ...baseMockContext, selectedDuration: '3-week' })
+    render(<MetricsSessionSelector notUsedHere comparesWith={2025} />)
+    expect(whoButton()).toHaveTextContent('At Camp · 3 Week · not used here')
+  })
+})
+
+describe('MetricsSessionSelector — lengths skip retired sessions', () => {
   const session = (cm_id: number, retired_at: string) => ({
     cm_id,
     name: `S${String(cm_id)}`,
@@ -224,34 +325,64 @@ describe('MetricsSessionSelector — duration entries skip retired sessions', ()
     end_date: '2026-06-29',
     retired_at,
   })
+  const lengths = async (over: Partial<MetricsSessionContextType>) => {
+    mockUseMetricsSession.mockReturnValue({ ...baseMockContext, ...over })
+    const user = userEvent.setup()
+    render(<MetricsSessionSelector comparesWith={2025} />)
+    await user.click(lengthButton())
+    return screen.getAllByRole('option').map((o) => o.textContent)
+  }
 
-  it('drops a duration whose sessions are all retired and keeps one with a live session', async () => {
-    mockUseMetricsSession.mockReturnValue({
-      ...baseMockContext,
+  it('drops a length whose sessions are all retired and keeps one with a live session', async () => {
+    const listed = await lengths({
       durationGroups: new Map([
         ['1-week', [session(1, '2026-11-03 00:00:00.000Z')]],
         ['2-week', [session(2, ''), session(3, '2026-11-03 00:00:00.000Z')]],
       ]) as unknown as MetricsSessionContextType['durationGroups'],
     })
-    const user = userEvent.setup()
-    render(<MetricsSessionSelector />)
-    await user.click(screen.getByRole('button'))
-    expect(screen.queryByRole('option', { name: '1 Week' })).not.toBeInTheDocument()
-    expect(screen.getByRole('option', { name: '2 Week' })).toBeInTheDocument()
+    expect(listed).not.toContain('1 Week')
+    expect(listed).toContain('2 Week')
   })
 
-  it('keeps the selected duration listed even when all its sessions are retired', async () => {
-    mockUseMetricsSession.mockReturnValue({
-      ...baseMockContext,
+  it('keeps the picked length listed even when all its sessions are retired', async () => {
+    const listed = await lengths({
       selectedDuration: '1-week',
       durationGroups: new Map([
         ['1-week', [session(1, '2026-11-03 00:00:00.000Z')]],
       ]) as unknown as MetricsSessionContextType['durationGroups'],
     })
+    expect(listed.join()).toContain('1 Week')
+  })
+})
+
+describe('MetricsSessionSelector — a retired session does not keep its length listed', () => {
+  it('drops a length of retired sessions even while one of its sessions is selected', async () => {
+    const retired = {
+      cm_id: 1,
+      name: 'S1',
+      session_type: 'main' as const,
+      start_date: '2026-06-15',
+      end_date: '2026-06-29',
+      retired_at: '2026-11-03 00:00:00.000Z',
+    }
+    mockUseMetricsSession.mockReturnValue({
+      ...baseMockContext,
+      selectedSessionCmId: 1,
+      durationGroups: new Map([
+        ['2-week', [retired]],
+      ]) as unknown as MetricsSessionContextType['durationGroups'],
+    })
     const user = userEvent.setup()
-    render(<MetricsSessionSelector />)
-    await user.click(screen.getByRole('button'))
-    expect(screen.getByRole('option', { name: /1 Week/ })).toBeInTheDocument()
+    render(<MetricsSessionSelector comparesWith={2025} length={{ shown: true, reason: null }} />)
+    await user.click(lengthButton())
+    expect(screen.queryByRole('option', { name: '2 Week' })).not.toBeInTheDocument()
+  })
+
+  it('says nothing about a season to compare with on a page that spans seasons', async () => {
+    const user = userEvent.setup()
+    render(<MetricsSessionSelector comparesWith={null} />)
+    await user.click(lengthButton())
+    expect(screen.queryByText(/compares with/i)).not.toBeInTheDocument()
   })
 })
 
@@ -274,8 +405,8 @@ describe('MetricsSessionSelector — a length counts camp sessions only', () => 
   const names = async (over: Partial<MetricsSessionContextType>) => {
     mockUseMetricsSession.mockReturnValue({ ...context, ...over })
     const user = userEvent.setup()
-    render(<MetricsSessionSelector />)
-    await user.click(screen.getByRole('button'))
+    render(<MetricsSessionSelector comparesWith={2025} />)
+    await user.click(lengthButton())
     return screen.getAllByRole('option').map((o) => o.textContent)
   }
 
@@ -290,7 +421,7 @@ describe('MetricsSessionSelector — a length counts camp sessions only', () => 
   })
 })
 
-describe('MetricsSessionSelector — selection stays listed (teens, durations)', () => {
+describe('MetricsSessionSelector — selection stays listed (teens)', () => {
   const RETIRED = '2026-11-03 00:00:00.000Z'
   const allTeensRetired = baseMockContext.teenSessions.map((t) => ({ ...t, retired_at: RETIRED }))
 
@@ -301,8 +432,8 @@ describe('MetricsSessionSelector — selection stays listed (teens, durations)',
       ...overrides,
     })
     const user = userEvent.setup()
-    render(<MetricsSessionSelector />)
-    await user.click(screen.getByRole('button'))
+    render(<MetricsSessionSelector comparesWith={2025} />)
+    await user.click(whoButton())
   }
 
   it('hides Teens when every teen session is retired and nothing teen is selected', async () => {
@@ -321,23 +452,5 @@ describe('MetricsSessionSelector — selection stays listed (teens, durations)',
   it('keeps the Teens heading while the Teens view is open and all teen sessions are retired', async () => {
     await openWith({ viewMode: 'teens' })
     expect(screen.getByRole('option', { name: /^Teens/ })).toBeInTheDocument()
-  })
-
-  it('drops a duration of retired sessions even while one of its sessions is selected', async () => {
-    const retired = {
-      cm_id: 1,
-      name: 'S1',
-      session_type: 'main' as const,
-      start_date: '2026-06-15',
-      end_date: '2026-06-29',
-      retired_at: RETIRED,
-    }
-    await openWith({
-      selectedSessionCmId: 1,
-      durationGroups: new Map([
-        ['1-week', [retired]],
-      ]) as unknown as MetricsSessionContextType['durationGroups'],
-    })
-    expect(screen.queryByRole('option', { name: '1 Week' })).not.toBeInTheDocument()
   })
 })
