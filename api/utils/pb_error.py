@@ -37,6 +37,13 @@ import logging
 from fastapi import HTTPException
 from pocketbase.client import ClientResponseError  # type: ignore[attr-defined]
 
+from bunking.pocketbase_batch import (
+    BatchError,
+    BatchRequestFailedError,
+    BatchTransportError,
+    refused_as_not_unique,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -53,8 +60,27 @@ def pb_error_to_http(error: ClientResponseError) -> HTTPException:
     Returns:
         HTTPException with an appropriate status code and generic detail.
     """
-    status = error.status
+    return _status_to_http(error.status)
 
+
+def batch_error_to_http(error: BatchError) -> HTTPException:
+    """Convert a failed all-or-nothing save (``send_batch``) into a FastAPI HTTPException.
+
+    - 504: the outcome is unknown, so the save may have landed. The only case where it can have.
+    - 409: a lost race. A row was created, or removed, after this save read it.
+    - anything else: the same mapping as a single write.
+    """
+    if isinstance(error, BatchTransportError):
+        return HTTPException(
+            status_code=504, detail="The save may or may not have gone through. Reload before trying again."
+        )
+    if isinstance(error, BatchRequestFailedError) and (error.status == 404 or refused_as_not_unique(error)):
+        return HTTPException(status_code=409, detail="Someone else changed this at the same time. Nothing was saved.")
+    # No status: PocketBase refused in a way it did not explain.
+    return _status_to_http(error.status or 500)
+
+
+def _status_to_http(status: int) -> HTTPException:
     if status == 404:
         return HTTPException(status_code=404, detail="Resource not found")
     if status == 400:
@@ -65,5 +91,5 @@ def pb_error_to_http(error: ClientResponseError) -> HTTPException:
     if status >= 500:
         return HTTPException(status_code=502, detail="Upstream service error")
     # Fallback for unexpected statuses (e.g. 429 rate-limited, other non-standard codes)
-    logger.warning("pb_error_to_http: unexpected upstream status %d", status)
+    logger.warning("PocketBase answered an unexpected status %d", status)
     return HTTPException(status_code=502, detail="Upstream service error")

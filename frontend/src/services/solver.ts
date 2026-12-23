@@ -1,9 +1,22 @@
 import type { Constraint, SolverRun } from '../types/app-types'
-import type { SweepRequest, SweepResponse } from '../types/api-generated'
+import type { ScenarioAssignmentMove, SweepRequest, SweepResponse } from '../types/api-generated'
+import { ApiError, toApiError } from './apiError'
 
 export type { SweepRequest, SweepResponse }
 
 type FetchWithAuth = (url: string, options?: RequestInit) => Promise<Response>
+
+/**
+ * Several campers' moves were sent and did not come back saved. `status` 0 means no answer arrived.
+ *
+ * The save is all or nothing, so nobody moved, unless `outcomeUnknown`: the server lost PocketBase mid-save (504)
+ * or the browser lost the server, and everyone may have moved.
+ */
+export class CampersMoveError extends ApiError {
+  get outcomeUnknown(): boolean {
+    return this.status === 0 || this.status === 504
+  }
+}
 
 // FastAPI HTTPException(detail=...) lands in the response body as { detail: <whatever> }.
 // For our solver routes that's typically either a plain string or { detail: string, ... }.
@@ -637,5 +650,31 @@ export const solverService = {
     }
 
     return response.json()
+  },
+
+  /** Move several campers in one request: everyone moves or nobody does (kindred#2865). */
+  async moveScenarioCampers(
+    scenarioId: string,
+    sessionCmId: number,
+    year: number,
+    moves: ScenarioAssignmentMove[],
+    fetchWithAuth: FetchWithAuth
+  ): Promise<void> {
+    let response: Response
+    try {
+      response = await fetchWithAuth(
+        `${SOLVER_API_URL}/scenarios/${scenarioId}/assignments/batch`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_cm_id: sessionCmId, year, moves }),
+        }
+      )
+    } catch (error) {
+      throw new CampersMoveError(`No answer to the move: ${String(error)}`, 0)
+    }
+    if (!response.ok) {
+      throw await toApiError(response, 'Failed to move campers', CampersMoveError)
+    }
   },
 }

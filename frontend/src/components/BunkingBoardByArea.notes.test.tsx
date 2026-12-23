@@ -154,6 +154,7 @@ const makeBaseProps = () => ({
   selectedArea: 'all' as const,
   onAreaChange: vi.fn(),
   onCamperMove: vi.fn(async () => {}),
+  onCampersMove: vi.fn(async () => {}),
 })
 
 function renderSummer(canManage = true) {

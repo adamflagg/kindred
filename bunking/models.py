@@ -5,6 +5,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_serializer, field_validator
 
 from bunking.pb_ids import PBRecordId
+from bunking.pocketbase_batch import MAX_BATCH_REQUESTS
 
 
 class RequestType(Enum):
@@ -239,6 +240,29 @@ class ScenarioAssignmentUpdate(BaseModel):
     bunk_id: int | None = None  # CampMinder bunk ID, None means remove assignment
     locked: bool | None = None
     updated_by: str | None = None
+
+
+class ScenarioAssignmentMove(BaseModel):
+    """One camper's new cabin. ``bunk_id`` None unassigns them; leaving it out is refused, not read as None."""
+
+    person_id: int  # CampMinder person ID
+    bunk_id: int | None  # CampMinder bunk ID
+    session_cm_id: int  # The camper's OWN session: an AG camper on a main session's board keeps the AG id
+
+
+class ScenarioAssignmentMoves(BaseModel):
+    """Request to move several campers in one all-or-nothing save."""
+
+    session_cm_id: int  # CampMinder ID of the session whose board this is
+    year: int
+    moves: list[ScenarioAssignmentMove] = Field(min_length=1, max_length=MAX_BATCH_REQUESTS)
+
+    @field_validator("moves")
+    @classmethod
+    def _one_move_per_person(cls, moves: list[ScenarioAssignmentMove]) -> list[ScenarioAssignmentMove]:
+        if len({move.person_id for move in moves}) != len(moves):
+            raise ValueError("a person may appear only once in one request")
+        return moves
 
 
 # V2 Schema Models for PocketBase integration

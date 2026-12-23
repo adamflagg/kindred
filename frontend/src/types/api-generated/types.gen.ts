@@ -18630,6 +18630,46 @@ export type SavedScenario = {
 }
 
 /**
+ * ScenarioAssignmentMove
+ *
+ * One camper's new cabin. ``bunk_id`` None unassigns them; leaving it out is refused, not read as None.
+ */
+export type ScenarioAssignmentMove = {
+  /**
+   * Person Id
+   */
+  person_id: number
+  /**
+   * Bunk Id
+   */
+  bunk_id: number | null
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+}
+
+/**
+ * ScenarioAssignmentMoves
+ *
+ * Request to move several campers in one all-or-nothing save.
+ */
+export type ScenarioAssignmentMoves = {
+  /**
+   * Session Cm Id
+   */
+  session_cm_id: number
+  /**
+   * Year
+   */
+  year: number
+  /**
+   * Moves
+   */
+  moves: Array<ScenarioAssignmentMove>
+}
+
+/**
  * ScenarioAssignmentUpdate
  *
  * Request to update assignments in a scenario.
@@ -24600,6 +24640,42 @@ export type UpdateScenarioAssignmentApiScenariosScenarioIdAssignmentsPutResponse
 
 export type UpdateScenarioAssignmentApiScenariosScenarioIdAssignmentsPutResponse =
   UpdateScenarioAssignmentApiScenariosScenarioIdAssignmentsPutResponses[keyof UpdateScenarioAssignmentApiScenariosScenarioIdAssignmentsPutResponses]
+
+export type MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutData = {
+  body: ScenarioAssignmentMoves
+  path: {
+    /**
+     * Scenario Id
+     */
+    scenario_id: string
+  }
+  query?: never
+  url: '/api/scenarios/{scenario_id}/assignments/batch'
+}
+
+export type MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError
+}
+
+export type MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutError =
+  MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutErrors[keyof MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutErrors]
+
+export type MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutResponses = {
+  /**
+   * Response Move Scenario Assignments Api Scenarios  Scenario Id  Assignments Batch Put
+   *
+   * Successful Response
+   */
+  200: {
+    [key: string]: unknown
+  }
+}
+
+export type MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutResponse =
+  MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutResponses[keyof MoveScenarioAssignmentsApiScenariosScenarioIdAssignmentsBatchPutResponses]
 
 export type AnalyzeScenarioApiScenariosScenarioIdAnalyzePostData = {
   body?: never
