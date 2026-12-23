@@ -94,6 +94,11 @@ export interface HousingNeedDetailsProps {
   /** Draw a titled section around the rows -- and nothing, heading included,
    *  when there are none (owner ruling 2026-10-07: no empty headings). */
   title?: string | undefined
+  /**
+   * Draws the section around the rows instead of the `title` heading, under the
+   * same rule: nothing to say, nothing drawn (the adult guest panel's fold).
+   */
+  frame?: ((rows: ReactNode) => ReactNode) | undefined
 }
 
 /** One Adult Reg adult whose own needs text to read (OD-52). */
@@ -211,6 +216,7 @@ export function HousingNeedDetails({
   sourceTag,
   adultRegWords,
   title,
+  frame,
 }: HousingNeedDetailsProps) {
   const { hasPermission } = usePermissions()
   const mayRead = hasPermission(Permission.BUNKING_MANAGE)
@@ -420,8 +426,10 @@ export function HousingNeedDetails({
   ].flatMap(({ line, ...entry }) =>
     line !== undefined && !entry.covered ? [{ ...entry, line }] : []
   )
-  const titled = (node: ReactNode) =>
-    title === undefined ? node : <Section title={title}>{node}</Section>
+  const titled = (node: ReactNode) => {
+    if (frame !== undefined) return frame(node)
+    return title === undefined ? node : <Section title={title}>{node}</Section>
+  }
 
   if (rows.length === 0 && orphans.length === 0 && error === null && canRead && isLoading) {
     return titled(
