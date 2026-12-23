@@ -11252,6 +11252,10 @@ export type LodgingUnitSummary = {
    */
   sleeps?: number | null
   /**
+   * Beds
+   */
+  beds?: Array<UnitBeds>
+  /**
    * Bathroom
    */
   bathroom?: 'unknown' | 'none' | 'private' | 'shared'
@@ -22447,6 +22451,26 @@ export type UnconfirmedOut = {
    * Amount
    */
   amount: number
+}
+
+/**
+ * UnitBeds
+ *
+ * One kind of bed in a unit and how many: ``{"type": "twin_bunk", "count": 6}``.
+ *
+ * ``type`` is a plain string on purpose. The vocabulary is
+ * ``frontend/src/types/beds.ts``, which skips a type it does not know; a
+ * Literal here would turn a new bed type into a failed roster.
+ */
+export type UnitBeds = {
+  /**
+   * Type
+   */
+  type: string
+  /**
+   * Count
+   */
+  count: number
 }
 
 /**

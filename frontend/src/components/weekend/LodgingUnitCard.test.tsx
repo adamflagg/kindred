@@ -4479,3 +4479,79 @@ describe('LodgingUnitCard — board note slots pass through to each family card'
     expect(screen.getByTestId('corner-102').closest('[data-family-card]')).not.toBeNull()
   })
 })
+
+describe('LodgingUnitCard — the beds line on an adult weekend (kindred#2858)', () => {
+  const cabin = (over: Partial<LodgingUnitRow> = {}) =>
+    unit({
+      beds: [
+        { type: 'twin_bunk', count: 6 },
+        { type: 'twin', count: 3 },
+      ],
+      ...over,
+    })
+
+  it('says the bed types directly under the cabin’s name', () => {
+    render(
+      <LodgingUnitCard slot={slot({ unit: cabin() })} sessionType="adult" onOpenParty={vi.fn()} />
+    )
+    const line = screen.getByTestId('unit-beds')
+    expect(line.textContent).toBe('6 bunks · 3 twins')
+    expect(screen.getByTestId('unit-title-row').nextElementSibling).toBe(line)
+  })
+
+  it('draws no line for a room with no beds recorded', () => {
+    render(
+      <LodgingUnitCard
+        slot={slot({ unit: cabin({ beds: [] }) })}
+        sessionType="adult"
+        onOpenParty={vi.fn()}
+      />
+    )
+    expect(screen.queryByTestId('unit-beds')).not.toBeInTheDocument()
+  })
+
+  it('says a combined house’s rooms’ beds', () => {
+    const house = unit({
+      code: 'oak',
+      name: 'Oak House',
+      is_container: true,
+      is_combined: true,
+      sleeps: null,
+    })
+    const rooms = [
+      unit({
+        unit_id: 'r1',
+        code: 'oak-1',
+        parent_code: 'oak',
+        beds: [{ type: 'queen', count: 1 }],
+      }),
+      unit({
+        unit_id: 'r2',
+        code: 'oak-2',
+        parent_code: 'oak',
+        beds: [{ type: 'queen', count: 1 }],
+      }),
+    ]
+    render(
+      <LodgingUnitCard
+        slot={slot({ unit: house })}
+        units={[house, ...rooms]}
+        sessionType="adult"
+        onOpenParty={vi.fn()}
+      />
+    )
+    expect(screen.getByTestId('unit-beds').textContent).toBe('2 queens')
+  })
+
+  it.each(['family', undefined])('draws nothing on a %s board', (sessionType) => {
+    render(
+      <LodgingUnitCard
+        slot={slot({ unit: cabin() })}
+        {...(sessionType === undefined ? {} : { sessionType })}
+        onOpenParty={vi.fn()}
+      />
+    )
+    expect(screen.queryByTestId('unit-beds')).not.toBeInTheDocument()
+    expect(screen.queryByText(/bunks/)).not.toBeInTheDocument()
+  })
+})

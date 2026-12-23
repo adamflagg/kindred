@@ -36,6 +36,7 @@ import {
 } from 'lucide-react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 
+import { bedWords } from '../../types/beds'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import type { CardNoteSlots } from '../../types/noteSlots'
 import { isAdultSessionType } from '../../utils/sessionTypePredicates'
@@ -57,7 +58,7 @@ import {
   type DragFit,
 } from './needsFit'
 import { resolveRingPrecedence } from './ringPrecedence'
-import { effectiveSleeps } from './rosterAttention'
+import { effectiveBeds, effectiveSleeps } from './rosterAttention'
 import { partyKey } from './partyKey'
 import { hasSomebodyToSwap } from './spaceSwap'
 import {
@@ -554,6 +555,14 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
    * table. `capacity` stays the BEDS, which the adult figure still prints.
    */
   const claim = occupancyClaim(unit, capacity, isAdult)
+  /*
+   * The bed types under the name, ADULT WEEKENDS ONLY (kindred#2858, owner
+   * ruling 2026-12-23 from a full-page mock). Guests there ask for a kind of
+   * bed, and no capacity figure answers that. Always visible, no hover, and
+   * absent when no beds are recorded. A house's rooms can hold more kinds than
+   * one line fits; it wraps rather than cutting one off.
+   */
+  const bedLine = isAdult ? bedWords(effectiveBeds(unit, units)) : ''
   /*
    * How full the room is. The corner figure used to be CAPACITY alone, so the
    * card read identically whether the room was empty or full.
@@ -1607,6 +1616,12 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
           {cornerFigure}
         </Tooltip>
       </div>
+      {bedLine !== '' && (
+        // `-mt-2` cancels the card's `gap-2`: the line belongs to the name.
+        <p data-testid="unit-beds" className="text-muted-foreground -mt-2 text-xs leading-snug">
+          {bedLine}
+        </p>
+      )}
 
       {/* THE META ROW, AND IT RENDERS ONLY WHEN IT HAS SOMETHING TO SAY (0a).
           Ruling 12 deleted this row on the premise that T2 and the footer move

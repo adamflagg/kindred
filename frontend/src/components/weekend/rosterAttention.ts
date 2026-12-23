@@ -36,6 +36,7 @@
  * field can settle, and a placement whose unit cannot be resolved. Only the
  * "this cabin is unconfirmed" fallthrough went.
  */
+import { normaliseBeds, type BedInventory } from '../../types/beds'
 import type { LodgingUnitRow, RosterPartyRow } from '../../types/lodging'
 import { partyHeadcount } from './householdIdentity'
 import { needCoverage, needGlyph, needVerdict } from './needGlyphs'
@@ -586,10 +587,7 @@ export function effectiveSleeps(unit: LodgingUnitRow, units: LodgingUnitRow[]): 
   const own = unit.sleeps ?? null
   if (unit.is_container !== true) return own
 
-  const byCode = indexUnitsByCode(units)
-  const leaves = coveredCodes(unit, units)
-    .map((code) => byCode.get(code))
-    .filter((leaf): leaf is LodgingUnitRow => leaf !== undefined && leaf.is_active !== false)
+  const leaves = activeRoomsUnder(unit, units)
 
   if (leaves.some((leaf) => (leaf.sleeps ?? null) === null)) return null
   // The degenerate case, and the one an obvious implementation gets wrong:
@@ -598,4 +596,32 @@ export function effectiveSleeps(unit: LodgingUnitRow, units: LodgingUnitRow[]): 
   // delta of zero" holds only because its rooms supply the rest of the answer.
   if (own === null && leaves.length === 0) return null
   return (own ?? 0) + leaves.reduce((total, leaf) => total + (leaf.sleeps ?? 0), 0)
+}
+
+/** A container's rooms that are still in use, past any floor between. */
+function activeRoomsUnder(unit: LodgingUnitRow, units: LodgingUnitRow[]): LodgingUnitRow[] {
+  const byCode = indexUnitsByCode(units)
+  return coveredCodes(unit, units)
+    .map((code) => byCode.get(code))
+    .filter((leaf): leaf is LodgingUnitRow => leaf !== undefined && leaf.is_active !== false)
+}
+
+/**
+ * The beds behind `effectiveSleeps`, by the same rule (kindred#2858): a room's
+ * own, or a combined house's own PLUS every room's in use. A house row holds
+ * only the furniture no room records, so on its own it would say nothing.
+ *
+ * One room with no beds recorded empties the whole answer, as one unmeasured
+ * room does for sleeps, and so does a house that counts sleeping space of its
+ * own with no bed behind it: part of a house's beds, printed as all of them,
+ * would tell staff the rest are not there.
+ */
+export function effectiveBeds(unit: LodgingUnitRow, units: LodgingUnitRow[]): BedInventory {
+  const own = normaliseBeds(unit.beds)
+  if (unit.is_container !== true) return own
+  if (own.length === 0 && (unit.sleeps ?? 0) > 0) return []
+
+  const rooms = activeRoomsUnder(unit, units).map((room) => normaliseBeds(room.beds))
+  if (rooms.some((beds) => beds.length === 0)) return []
+  return [...own, ...rooms.flat()]
 }

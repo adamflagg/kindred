@@ -444,6 +444,9 @@ const _exhaustiveLodgingUnit: Required<LodgingUnitRow> = {
   // the area name.
   area_sort_order: 3,
   sleeps: 5,
+  // The registry's bed list for the row (kindred#2858). Display only: `sleeps`
+  // stays the capacity.
+  beds: [{ type: 'twin_bunk', count: 2 }],
   bathroom: 'shared',
   bathroom_group: '',
   near_bathhouse: false,

@@ -16,6 +16,7 @@ retargeted the gate from the now-removed Permission.LODGING_PHI).
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -51,6 +52,7 @@ from api.schemas.lodging import (
     ShareEligibilitySource,
     SharePreference,
     ShareRequestSummary,
+    UnitBeds,
     WeekendRosterResponse,
     WeekendSessionListResponse,
     WeekendSessionStatus,
@@ -274,6 +276,34 @@ def _ramp_assessment(value: str) -> RampAssessment:
     if value in ("yes", "no", "partial"):
         return cast(RampAssessment, value)
     return ""
+
+
+def _beds(record: Any) -> list[UnitBeds]:
+    """The unit's `beds` JSON column, or an empty list for anything unusable.
+
+    The column was added after rows existed, so it can be null, and some
+    PocketBase clients hand a JSON column back as its raw string. Mirrors
+    `normaliseBeds` in `frontend/src/types/beds.ts`: a malformed entry is
+    dropped, never raised, because one bad row must not fail the roster.
+    """
+    value = getattr(record, "beds", None)
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return []
+    if not isinstance(value, list):
+        return []
+    beds: list[UnitBeds] = []
+    for entry in value:
+        if not isinstance(entry, dict):
+            continue
+        kind, count = entry.get("type"), entry.get("count")
+        if not isinstance(kind, str) or isinstance(count, bool) or not isinstance(count, int | float):
+            continue
+        if count >= 1:
+            beds.append(UnitBeds(type=kind, count=int(count)))
+    return beds
 
 
 def _b(record: Any, field: str) -> bool:
@@ -3662,6 +3692,7 @@ class LodgingRosterService:
                     area_name=_s(area, "name") if area is not None else "",
                     area_sort_order=_i(area, "sort_order") if area is not None else 0,
                     sleeps=unit_capacity(_i(unit, "sleeps")),
+                    beds=_beds(unit),
                     # The units INVENTORY evaluates each unit as its own
                     # one-element slot, so a room that only clears the
                     # bathroom bar as half of a two-room placement is scored

@@ -76,7 +76,8 @@
  * is what decides whether to repeat it. Summer already ships exactly this
  * treatment (`CamperCard.tsx` right-anchors `historyDisplay` on its line 2
  * beside Age/Grade), so under CLAUDE.md §4 that is the template and a third
- * content line is the divergence. DIRECTLY PRIOR YEAR ONLY: no multi-year
+ * content line is the divergence. (An adult weekend's guest card is the one
+ * exception: its cabin sits on line 1, kindred#2868, below.) DIRECTLY PRIOR YEAR ONLY: no multi-year
  * count, no "+2" affordance. A family placed two years ago but not last year
  * shows nothing here, and so does a first-timer — `FamilyCard.test.tsx` pins
  * both, because a helpful placeholder or an em dash would read as "nobody
@@ -325,7 +326,13 @@ function ChildList({
  * one level deeper — nothing would actually be unblocked. Keeping the chip
  * row OUT of the button is what does.
  */
-function FamilyCardIdentity({ party }: { party: RosterPartyRow }) {
+function FamilyCardIdentity({
+  party,
+  sessionType,
+}: {
+  party: RosterPartyRow
+  sessionType?: string | undefined
+}) {
   const children = party.children ?? []
   const isHousehold = party.grain === 'household'
   // The filter itself -- family_camp_adults stores adult slots 1-5 as
@@ -381,6 +388,60 @@ function FamilyCardIdentity({ party }: { party: RosterPartyRow }) {
   // only repeat those adults.
   const isAdultRegHousehold = isHousehold && party.adult_reg === true
   const showAdultLine = attendingAdults.length > 0 && !isAdultRegHousehold
+
+  /*
+   * AN ADULT WEEKEND'S GUEST CARD IS TWO LINES (kindred#2868, owner ruling
+   * 2026-12-23, from a full-page mock): name, age and last year's cabin here,
+   * then the marks row. DELIBERATELY its own layout, between the two cards it
+   * could have copied: summer's `CamperCard` puts the age on line 2 with last
+   * year's bunk opposite, and the family card needs three lines for a
+   * household. One guest needs neither, and a cabin holds eight of them.
+   *
+   * `isAdultSessionType`, not the grain: a lone Adult Reg adult on a Family
+   * Camp board is a one-person card too, and that board does not change.
+   */
+  if (isAdultSessionType(sessionType) && !isHousehold) {
+    return (
+      <>
+        <span className="flex items-baseline gap-1">
+          <span
+            data-testid="family-card-name"
+            className="text-foreground min-w-0 truncate text-sm leading-tight font-semibold"
+          >
+            {party.display_name}
+          </span>
+          {hasGuestAge && (
+            <span
+              data-testid="family-card-age"
+              className="text-muted-foreground flex-shrink-0 text-xs leading-snug whitespace-nowrap"
+            >
+              · {displayCampMinderAge(guestAge)}
+            </span>
+          )}
+          {lastYearCabin.length > 0 && (
+            <span
+              data-testid="family-card-last-year-cabin"
+              // THE CABIN GIVES WAY FIRST. Its shrink factor is so far above
+              // the name's 1 that it takes the whole squeeze until it reaches
+              // `min-w-14`; only then does a very long name lose anything.
+              //
+              // A native `title`, not `kit/Tooltip`: this sits inside the
+              // card's `<button>`, which may not hold a second control.
+              title={lastYearCabin}
+              className="text-muted-foreground ml-auto min-w-14 shrink-[999999] truncate pl-1 text-right text-xs leading-snug"
+            >
+              {lastYearCabin}
+            </span>
+          )}
+        </span>
+        {children.length > 0 && (
+          <span className="text-muted-foreground text-xs leading-snug">
+            <ChildList children={children} formatAge={displayCampMinderAge} />
+          </span>
+        )}
+      </>
+    )
+  }
 
   return (
     <>
@@ -441,9 +502,8 @@ function FamilyCardIdentity({ party }: { party: RosterPartyRow }) {
           `overflow-hidden` — clipping would eat the room number off the END
           of the string, and there is nothing to clip.
 
-          This is the HOUSEHOLD branch. A person-grain adult weekend guest
-          gets summer's own line 2 in the other branch below (kindred#2767):
-          age on the left, the same last-year cabin span on the right. */}
+          This is the HOUSEHOLD branch. The other one below is a one-person card
+          on a Family Camp board; an adult weekend's guest returned above. */}
       {isHousehold
         ? (showAdultLine || lastYearCabin.length > 0) && (
             <span className="flex items-baseline gap-2">
@@ -560,14 +620,13 @@ function FamilyCardIdentity({ party }: { party: RosterPartyRow }) {
               )}
             </span>
           )
-        : // Person-grain (adult weekend) parties are a single guest identified
-          // by the bold line above, not a household -- so there is no separate
-          // adult list. LINE 2 IS SUMMER'S (kindred#2767, owner ruling
-          // 2026-09-23): `CamperCard.tsx` puts "Age …" on the left and last
-          // year's placement right-anchored opposite it, so this does too,
-          // through the SAME age helper (`displayCampMinderAge`, which drops
-          // the months at 21+). The cabin is the guest's year - 1 adult cabin,
-          // registry-named server-side exactly like the household one above.
+        : // A one-person card on a Family Camp board: a lone Adult Reg adult
+          // (OD-52), identified by the bold line above, so there is no separate
+          // adult list. Its line 2 is laid out as `CamperCard.tsx` lays out
+          // summer's (kindred#2767): "Age …" on the left, last year's placement
+          // right-anchored opposite it, through the SAME age helper
+          // (`displayCampMinderAge`, which drops the months at 21+). An adult
+          // weekend's guest card is NOT this one — see the early return above.
           //
           // The children-with-CampMinder-age line stays below it for the rare
           // person-grain party that carries children of its own.
@@ -605,8 +664,10 @@ function FamilyCardIdentity({ party }: { party: RosterPartyRow }) {
 }
 
 /**
- * Line 3: the chip row — housing flags, the fit verdict, share-request
- * chips, and the Returning/First-time badges.
+ * Line 3 (line 2 on an adult weekend's guest card, kindred#2868): the chip
+ * row — housing flags, the fit verdict, share-request chips, and the
+ * Returning/First-time badges. Marks that do not fit one line wrap onto
+ * another, so none is ever hidden and the card never overflows sideways.
  *
  * A SIBLING of `FamilyCardIdentity`'s `<button>` (kindred#2222), never its
  * child — see that component's doc for why. A chip carrying `Chip`'s `title`
@@ -893,7 +954,7 @@ const FamilyCardInner = memo(function FamilyCardInner({
         }}
         className="focus-visible:ring-ring flex w-full flex-col gap-1 rounded-lg text-left focus-visible:ring-2 focus-visible:outline-none"
       >
-        <FamilyCardIdentity party={party} />
+        <FamilyCardIdentity party={party} sessionType={sessionType} />
       </button>
       <FamilyCardChips
         party={party}
@@ -968,7 +1029,7 @@ export function FamilyCardPreview({
 }) {
   return (
     <div className={`${CARD_FRAME} bg-card shadow-lodge-lg border-primary/50 rotate-2`}>
-      <FamilyCardIdentity party={party} />
+      <FamilyCardIdentity party={party} sessionType={sessionType} />
       <FamilyCardChips
         party={party}
         unit={unit}

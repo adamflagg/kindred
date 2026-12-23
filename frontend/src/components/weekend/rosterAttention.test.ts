@@ -32,6 +32,7 @@ import {
   partyAttention,
   partySpots,
   resolvePartyUnit,
+  effectiveBeds,
 } from './rosterAttention'
 
 function party(overrides: Partial<RosterPartyRow> = {}): RosterPartyRow {
@@ -1113,5 +1114,69 @@ describe('attentionSections', () => {
 
   it('returns nothing for an empty roster', () => {
     expect(attentionSections([], new Map())).toEqual([])
+  })
+})
+
+describe('effectiveBeds (kindred#2858) — the beds behind `effectiveSleeps`', () => {
+  const house = (over: Partial<LodgingUnitRow> = {}) =>
+    unit({
+      unit_id: 'h',
+      code: 'oak',
+      name: 'Oak House',
+      is_container: true,
+      sleeps: null,
+      ...over,
+    })
+  const room = (n: number, over: Partial<LodgingUnitRow> = {}) =>
+    unit({ unit_id: `r${String(n)}`, code: `oak-${String(n)}`, parent_code: 'oak', ...over })
+
+  it('is a single room’s own beds', () => {
+    const cabin = unit({ beds: [{ type: 'twin_bunk', count: 6 }] })
+    expect(effectiveBeds(cabin, [cabin])).toEqual([{ type: 'twin_bunk', count: 6 }])
+  })
+
+  it('is empty for a room with no beds recorded', () => {
+    expect(effectiveBeds(unit(), [])).toEqual([])
+  })
+
+  it('is a combined house’s own beds plus every room’s', () => {
+    const units = [
+      house({ beds: [{ type: 'futon', count: 1 }] }),
+      room(1, { beds: [{ type: 'queen', count: 1 }] }),
+      room(2, { beds: [{ type: 'twin', count: 2 }] }),
+    ]
+    expect(effectiveBeds(units[0]!, units)).toEqual([
+      { type: 'futon', count: 1 },
+      { type: 'queen', count: 1 },
+      { type: 'twin', count: 2 },
+    ])
+  })
+
+  it('reaches rooms under a floor of the house', () => {
+    const units = [
+      house(),
+      unit({ unit_id: 'f', code: 'oak-up', parent_code: 'oak', is_container: true, sleeps: null }),
+      room(1, { parent_code: 'oak-up', beds: [{ type: 'queen', count: 1 }] }),
+    ]
+    expect(effectiveBeds(units[0]!, units)).toEqual([{ type: 'queen', count: 1 }])
+  })
+
+  it('leaves a retired room out, as the sleeps figure does', () => {
+    const units = [
+      house(),
+      room(1, { beds: [{ type: 'queen', count: 1 }] }),
+      room(2, { is_active: false, beds: [{ type: 'twin', count: 2 }] }),
+    ]
+    expect(effectiveBeds(units[0]!, units)).toEqual([{ type: 'queen', count: 1 }])
+  })
+
+  it('says nothing when the house counts sleeping space of its own with no beds behind it', () => {
+    const units = [house({ sleeps: 2 }), room(1, { beds: [{ type: 'queen', count: 1 }] })]
+    expect(effectiveBeds(units[0]!, units)).toEqual([])
+  })
+
+  it('says nothing when one room has no beds recorded, rather than half the house', () => {
+    const units = [house(), room(1, { beds: [{ type: 'queen', count: 1 }] }), room(2)]
+    expect(effectiveBeds(units[0]!, units)).toEqual([])
   })
 })
