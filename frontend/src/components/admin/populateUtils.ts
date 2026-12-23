@@ -564,9 +564,14 @@ export function buildPreview(
 
   const toCreate = allItems.filter((i) => i.existing === null).length
   const alreadySet = allItems.filter((i) => i.existing !== null).length
-  const unmatchedMatches = matches.filter((m) => m.matchType === 'unmatched')
-  const unmatchedSessions = unmatchedMatches.length
-  const unmatchedSessionNames = unmatchedMatches.map((m) => m.currentSession.name)
+  // The fees match over every type, so a Family Camp weekend with no last year is named beside a summer session.
+  const unmatched = new Map(
+    [...matches, ...(prices?.matches ?? [])]
+      .filter((m) => m.matchType === 'unmatched')
+      .map((m) => [m.currentSession.cm_id, m.currentSession.name])
+  )
+  const unmatchedSessions = unmatched.size
+  const unmatchedSessionNames = [...unmatched.values()]
 
   return {
     registrationDates,

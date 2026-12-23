@@ -1,6 +1,6 @@
 /** What Manage › Registration reads for a year, and its one Save. */
 import { useMemo } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { useAdminSessions, type AdminSessionWithSection } from '../../../hooks/useAdminSessions'
 import { useRegistrationDates } from '../../../hooks/useRegistrationDates'
@@ -47,6 +47,26 @@ export const toSetupSession = (s: AdminSessionWithSection): SetupSession => ({
   end_date: s.end_date,
   parent_id: typeof s['parent_id'] === 'number' && s['parent_id'] > 0 ? s['parent_id'] : null,
 })
+
+/** Refresh every reader of the season's config rows, after a Save or a Copy wrote some (a failed one too). */
+export async function refreshConfigReads(
+  queryClient: QueryClient,
+  year: number,
+  datesWritten: boolean
+): Promise<void> {
+  // Forecast also sits in the API's 2 h server-side metrics_cache, so clear it BEFORE the invalidations below trigger a
+  // refetch, or the refetch reads the stale cached body. Best-effort: a failed clear never fails a save.
+  await invalidateServerCaches()
+  // The metrics views read these rows server-side. The phase dates also draw the Velocity chart's marks, and more
+  // besides, so a date refreshes every metrics read.
+  const metrics = datesWritten ? [['metrics']] : [queryKeys.forecastRoot(), queryKeys.todayRoot()]
+  await Promise.all([
+    invalidateRegistrationConfigQueries(queryClient, year),
+    ...[queryKeys.sessionAvailabilityRoot(), ...metrics].map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey })
+    ),
+  ])
+}
 
 /** The parts of a save in the order they run, in the words a failed one is reported with. */
 type Part = 'fees' | 'aid deadline' | 'registration dates' | 'grades' | 'limited at' | 'goals'
@@ -122,10 +142,10 @@ export function useSeasonSetup(year: number) {
       budgetRecords: loaded.goals,
       thresholdId: loaded.threshold[0]?.id,
     })
-    let configWritten = false
+    const config = { written: false }
     const writeRows = (rows: ConfigWrite[]) => async () => {
       for (const { id, payload, cells } of rows) {
-        configWritten = true
+        config.written = true
         if (id === undefined) await pb.collection('config').create(payload)
         else await pb.collection('config').update(id, payload)
         outcome.cells.push(...cells)
@@ -165,23 +185,7 @@ export function useSeasonSetup(year: number) {
       }
     }
 
-    if (configWritten) {
-      // Forecast also sits in the API's 2 h server-side metrics_cache, so clear it BEFORE the invalidations below
-      // trigger a refetch, or the refetch reads the stale cached body. Best-effort: a failed clear never fails a save.
-      await invalidateServerCaches()
-      await Promise.all([
-        invalidateRegistrationConfigQueries(queryClient, year),
-        queryClient.invalidateQueries({ queryKey: queryKeys.sessionAvailabilityRoot() }),
-        // The metrics views read these rows server-side. The phase dates also draw the Velocity chart's marks, and
-        // more besides, so a date refreshes every metrics read.
-        ...(writes.dates.length > 0
-          ? [queryClient.invalidateQueries({ queryKey: ['metrics'] })]
-          : [
-              queryClient.invalidateQueries({ queryKey: queryKeys.forecastRoot() }),
-              queryClient.invalidateQueries({ queryKey: queryKeys.todayRoot() }),
-            ]),
-      ])
-    }
+    if (config.written) await refreshConfigReads(queryClient, year, writes.dates.length > 0)
     return outcome
   }
 

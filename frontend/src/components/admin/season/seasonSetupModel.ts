@@ -175,11 +175,13 @@ const isWholeFee = (value: number | string | null): value is number =>
 // ---------------------------------------------------------------------------
 
 /** Each Family Camp weekend's Adult Reg sessions, by CampMinder's own link and only for a weekend in the list. */
-export function pairAdultRegs(sessions: readonly SetupSession[]): Map<number, SetupSession[]> {
+export function pairAdultRegs<
+  T extends { cm_id: number; session_type: string; parent_id?: number | null },
+>(sessions: readonly T[]): Map<number, T[]> {
   const weekends = new Set(sessions.filter((s) => s.session_type === 'family').map((s) => s.cm_id))
-  const pairs = new Map<number, SetupSession[]>()
+  const pairs = new Map<number, T[]>()
   for (const s of sessions) {
-    if (s.session_type !== 'family_adult' || s.parent_id === null) continue
+    if (s.session_type !== 'family_adult' || s.parent_id == null) continue
     if (!weekends.has(s.parent_id)) continue
     pairs.set(s.parent_id, [...(pairs.get(s.parent_id) ?? []), s])
   }
@@ -191,7 +193,11 @@ const TYPE_ROW_NAMES: Record<string, string> = { scit: 'SCIT', tli: 'TLI', bmitz
 const isCollapsed = (s: SetupSession) =>
   s.session_type === 'bmitzvah' || (s.section === 'teen' && isTeenProgramType(s.session_type))
 
-function rowName(s: SetupSession): { name: string; yearName: string } {
+/** The name staff know a session by here, and this year's half of a weekend's name (""). */
+export function setupName(s: { name: string; session_type: string }): {
+  name: string
+  yearName: string
+} {
   switch (s.session_type) {
     case 'ag':
       return { name: sessionName(s.name, 'ag', 'matrix'), yearName: '' }
@@ -313,7 +319,7 @@ export function buildRows(
     const key = `session_${String(s.cm_id)}`
     return {
       key,
-      ...rowName(s),
+      ...setupName(s),
       fullName: s.name,
       section: s.section,
       stored: { ...figures(key), ...fees },
@@ -327,7 +333,7 @@ export function buildRows(
         s.session_type === 'ag'
           ? {
               rowKey: parentId === null ? null : `session_${String(parentId)}`,
-              name: parent === undefined ? null : rowName(parent).name,
+              name: parent === undefined ? null : setupName(parent).name,
             }
           : null,
       length: lengthOf(s),

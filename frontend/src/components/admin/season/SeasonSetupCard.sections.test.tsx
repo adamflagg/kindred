@@ -324,11 +324,14 @@ describe('SeasonSetupCard lists every running session, by section', () => {
   })
 
   it('waits for the season facts, then lists only running sessions', async () => {
-    let release: (r: Response) => void = () => undefined
+    const pending: Array<() => void> = []
+    const answer = jsonResponse(200, { year: 2026, ...backend.facts[2026] })
     fetchWithAuth.mockImplementation(
       () =>
         new Promise<Response>((resolve) => {
-          release = resolve
+          pending.push(() => {
+            resolve(answer)
+          })
         })
     )
     renderSeasonSetup()
@@ -337,10 +340,7 @@ describe('SeasonSetupCard lists every running session, by section', () => {
     expect(screen.getByText(/loading/i)).toBeInTheDocument()
     expect(screen.queryByText('Visitor Holder')).toBeNull()
     expect(screen.queryByText('Family Weekend 1')).toBeNull()
-    fetchWithAuth.mockImplementation(() =>
-      Promise.resolve(jsonResponse(200, { year: 2026, ...backend.facts[2026] }))
-    )
-    release(jsonResponse(200, { year: 2026, ...backend.facts[2026] }))
+    for (const release of pending) release()
     await screen.findByText('Family Weekend 1')
     expect(screen.queryByText('Visitor Holder')).toBeNull()
   })

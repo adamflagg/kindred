@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react'
 
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { NumberBox } from '../../../kit/NumberBox'
-import { ErrorPanel, LoadingBlock } from '../../../kit/States'
+import { ErrorPanel, LoadingBlock, StateLine } from '../../../kit/States'
 import toast from '../../../kit/toast'
 import {
   KIT_AMBER_NOTE,
@@ -20,6 +20,7 @@ import {
   KIT_FLABEL,
   KIT_SMALL,
 } from '../../../kit/tokens'
+import { CopyPanel } from './CopyPanel'
 import { SessionColumns } from './SessionColumns'
 import {
   PHASE_DATES,
@@ -33,7 +34,9 @@ import {
   type SeasonEdits,
   type SeasonField,
 } from './seasonSetupModel'
+import { useCopyFromLastYear, type CopyGroup } from './useCopyFromLastYear'
 import { useSeasonSetup, type SaveOutcome } from './useSeasonSetup'
+import type { PopulatePreview } from '../populateUtils'
 
 const NO_EDITS: SeasonEdits = {}
 const AID_DEADLINE_TITLE =
@@ -53,7 +56,10 @@ export function SeasonSetupCard() {
   const { currentYear: year } = useCurrentYear()
   const { loaded, error, retry, save } = useSeasonSetup(year)
   const [editsByYear, setEditsByYear] = useState<Readonly<Record<number, SeasonEdits>>>({})
-  const [saving, setSaving] = useState(false)
+  const [busy, setBusy] = useState<'saving' | 'copying' | null>(null)
+  const [copyYear, setCopyYear] = useState<number | null>(null)
+  const copyOpen = copyYear === year
+  const lastYear = useCopyFromLastYear(year, copyOpen)
   const edits = editsByYear[year] ?? NO_EDITS
   const setEdits = (next: (held: SeasonEdits) => SeasonEdits) => {
     setEditsByYear((all) => ({ ...all, [year]: next(all[year] ?? NO_EDITS) }))
@@ -88,14 +94,29 @@ export function SeasonSetupCard() {
         : `${problemRow.name}: ${problemRow.problem ?? ''}`
 
   const handleSave = async () => {
-    setSaving(true)
+    setBusy('saving')
     try {
       const outcome = await save(edits)
       setEdits((held) => dropCells(held, edits, outcome.cells))
       if (outcome.failed === null) toast.success(`Season ${String(year)} saved`)
       else toast.error(failureWords(outcome))
     } finally {
-      setSaving(false)
+      setBusy(null)
+    }
+  }
+
+  const handleCopy = async (preview: PopulatePreview, groups: ReadonlySet<CopyGroup>) => {
+    setBusy('copying')
+    try {
+      const copied = await lastYear.copy(preview, groups)
+      toast.success(
+        `Copied ${String(copied)} ${copied === 1 ? 'value' : 'values'} from ${String(year - 1)}`
+      )
+      setCopyYear(null)
+    } catch (e) {
+      toast.error(`Failed to copy: ${e instanceof Error ? e.message : 'Unknown error'}`)
+    } finally {
+      setBusy(null)
     }
   }
 
@@ -149,7 +170,39 @@ export function SeasonSetupCard() {
           />
           <span className={KIT_FLABEL}>% full</span>
         </span>
+        {lastYear.available && (
+          <button
+            type="button"
+            className={`${KIT_BTN2} ml-auto`}
+            disabled={lastYear.noSessions || busy !== null}
+            aria-expanded={copyOpen}
+            onClick={() => {
+              setCopyYear(copyOpen ? null : year)
+            }}
+          >
+            Copy from {year - 1}…
+          </button>
+        )}
       </div>
+
+      {lastYear.available && lastYear.noSessions && (
+        <StateLine tone="mutedSm" className="mb-1.5">
+          No sessions found for {year}. Run a sync to import session data first.
+        </StateLine>
+      )}
+      {copyOpen && lastYear.available && (
+        <div className="mb-3">
+          <CopyPanel
+            year={year}
+            source={lastYear}
+            busy={busy !== null}
+            onCopy={(preview, groups) => void handleCopy(preview, groups)}
+            onCancel={() => {
+              setCopyYear(null)
+            }}
+          />
+        </div>
+      )}
 
       {locked && (
         <p className={`${KIT_SMALL} mb-1.5`}>
@@ -170,16 +223,16 @@ export function SeasonSetupCard() {
           <button
             type="button"
             className={KIT_BTN}
-            disabled={saving || problem !== null}
+            disabled={busy !== null || problem !== null}
             onClick={() => void handleSave()}
           >
-            {saving ? 'Saving…' : 'Save'}
+            {busy === 'saving' ? 'Saving…' : 'Save'}
           </button>
           {changes > 0 && (
             <button
               type="button"
               className={KIT_BTN2}
-              disabled={saving}
+              disabled={busy !== null}
               onClick={() => {
                 setEdits(() => NO_EDITS)
               }}

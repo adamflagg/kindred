@@ -30,7 +30,7 @@ export function NumberBox({
   readonly kind?: 'dollars' | 'count'
   readonly filled?: boolean
   readonly disabled?: boolean
-  readonly title?: string
+  readonly title?: string | undefined
   /** Placement and width only. */
   readonly className?: string
 }) {
