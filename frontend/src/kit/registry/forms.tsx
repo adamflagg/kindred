@@ -168,7 +168,7 @@ const BOXES: ReadonlyArray<readonly [CheckboxLook, readonly string[], readonly s
 const RADIOS: ReadonlyArray<readonly [RadioLook, readonly string[], readonly string[], string]> = [
   [
     'native',
-    [`${C}BunkSwapModal.tsx`, `${CAMP}money/PlaceEditor.tsx`],
+    ['frontend/src/kit/SwapDialog.tsx', `${CAMP}money/PlaceEditor.tsx`],
     ['checkbox.native'],
     'browser default radio',
   ],

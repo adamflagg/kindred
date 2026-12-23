@@ -6,7 +6,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
-import { CampersMoveError, solverService } from '../../services/solver'
+import { solverService } from '../../services/solver'
 import { graphCacheService } from '../../services/GraphCacheService'
 import type { ScenarioAssignmentMove } from '../../types/api-generated'
 import type { AttendeesResponse, PersonsResponse } from '../../types/pocketbase-types'
@@ -82,19 +82,11 @@ export interface UseCamperMovementReturn {
   moveCamper: (camperId: string, bunkId: string | null) => Promise<void>
   /**
    * Move several campers in one request: everyone moves or nobody does. Shows no toast; the caller
-   * knows what the action was (`moveFailureMessage` words a failure).
+   * knows what the action was (`moveFailureMessage` in `services/batchMove.ts` words a failure).
    */
   moveCampers: (moves: CamperMove[]) => Promise<void>
   /** Whether a move is in progress */
   isMoving: boolean
-}
-
-/** What to tell staff when `moveCampers` rejects. "Nobody was moved" is said only when that is certain. */
-export function moveFailureMessage(action: string, error: unknown): string {
-  if (error instanceof CampersMoveError && error.outcomeUnknown) {
-    return `${action}: the save could not be confirmed. Check the board before trying again.`
-  }
-  return `${action} failed — nobody was moved`
 }
 
 interface ResolvedCamper {
