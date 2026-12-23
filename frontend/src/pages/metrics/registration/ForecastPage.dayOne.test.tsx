@@ -88,7 +88,6 @@ function serve(over: Partial<ForecastResponse> = {}) {
     week_number: null,
     day_offset: null,
     prior_basis: 'same_point',
-    prior_day_offset: 30,
     section_totals: sectionTotals(SESSIONS),
     ...over,
   }
@@ -98,7 +97,6 @@ const AT_EARLY: Partial<ForecastResponse> = {
   opening: 'early',
   week_number: 2,
   day_offset: 8,
-  prior_day_offset: null,
   as_of_date: '2027-03-10',
   prior_as_of_date: '2026-03-16',
 }
@@ -144,9 +142,6 @@ describe('Forecast at Day 1 of an opening', () => {
     )
     expect(asked().at(-1)?.get('opening')).toBe('early')
     expect(asked().at(-1)?.has('day_offset')).toBe(false)
-    // Every season is read through its own next day, so nothing is marked and nothing waits
-    expect(screen.queryByText(/Counts the opening day and the next day/)).toBeNull()
-    expect(screen.queryByText('updates tomorrow')).toBeNull()
   })
 
   it("says only this season's day when last year had no such opening", async () => {

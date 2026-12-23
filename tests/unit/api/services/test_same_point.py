@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from api.services.same_point import read_live_same_point, same_day_point, season_end
+from api.services.same_point import SamePoint, read_live_same_point, same_day_point, season_end
 
 
 async def _live_point(repo: Any, year: int, today: date | None = None) -> Any:
@@ -49,27 +49,16 @@ class TestLiveSamePoint:
 
         assert point is not None
         assert point.day_offset == 110
-        assert point.prior_offset == 110
 
     @pytest.mark.asyncio
-    async def test_priority_date_reads_the_prior_through_the_next_day(self) -> None:
-        """Decision 45: on the priority date the prior is read through the following day."""
-        point = await _live_point(_repo(DATES_2026), 2026, today=date(2025, 11, 12))
+    @pytest.mark.parametrize(
+        ("today", "day"), [(date(2025, 11, 12), 0), (date(2025, 11, 19), 7), (date(2025, 12, 3), 21)]
+    )
+    async def test_an_opening_date_is_a_day_like_any_other(self, today: date, day: int) -> None:
+        """Owner, 2026-12-22: same day with same day. Until then a prior season was read through the day after."""
+        point = await _live_point(_repo(DATES_2026), 2026, today=today)
 
-        assert point is not None
-        assert point.day_offset == 0
-        assert point.prior_offset == 1
-
-    @pytest.mark.asyncio
-    async def test_early_and_open_dates_read_through_the_next_day_too(self) -> None:
-        """Ruling 11: the early and open dates get the same two-day window."""
-        early = await _live_point(_repo(DATES_2026), 2026, today=date(2025, 11, 19))
-        open_ = await _live_point(_repo(DATES_2026), 2026, today=date(2025, 12, 3))
-
-        assert early is not None
-        assert (early.day_offset, early.prior_offset) == (7, 8)
-        assert open_ is not None
-        assert (open_.day_offset, open_.prior_offset) == (21, 22)
+        assert point == SamePoint(day)
 
     @pytest.mark.asyncio
     async def test_before_the_anchor_is_a_negative_day(self) -> None:
@@ -77,7 +66,6 @@ class TestLiveSamePoint:
 
         assert point is not None
         assert point.day_offset == -10
-        assert point.prior_offset == -10
 
     @pytest.mark.asyncio
     async def test_after_the_season_compares_with_finals(self) -> None:
@@ -200,14 +188,6 @@ class TestSameDayPoint:
 
         assert point is not None
         assert point.day_offset == (date(2026, 10, 25) - date(2025, 11, 12)).days
-        assert point.prior_offset == point.day_offset
-
-    @pytest.mark.asyncio
-    async def test_clamps_a_phase_date_as_live_does(self) -> None:
-        point = await same_day_point(_repo(DATES_2026), 2026, today=date(2025, 11, 12))
-
-        assert point is not None
-        assert (point.day_offset, point.prior_offset) == (0, 1)
 
     @pytest.mark.asyncio
     async def test_no_anchor_has_no_same_day(self) -> None:

@@ -49,7 +49,6 @@ describe('describeCancellationsCompareBasis', () => {
     )
     expect(basis?.text).toContain('Nov 12, 2024')
     expect(basis?.notes.map((n) => n.n)).toEqual([1])
-    expect(basis?.pending).toBe(false)
   })
 
   it('reads "vs final" once the season is over, every figure compared', () => {

@@ -47,3 +47,12 @@ describe('DELTA_CHIP_TONE', () => {
     )
   })
 })
+
+describe('while sign-ups wait for approval', () => {
+  it('draws a gain or a shortfall grey, and leaves a rise that is bad news alone', () => {
+    expect(deltaInk(-600, 'up-good', true)).toBe(DELTA_INK.neutral)
+    expect(deltaInk(5, 'up-good', true)).toBe(DELTA_INK.neutral)
+    expect(deltaInk(5, 'up-bad', true)).toBe(DELTA_INK.bad)
+    expect(deltaInk(-5, 'up-good', false)).toBe(DELTA_INK.bad)
+  })
+})

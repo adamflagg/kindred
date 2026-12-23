@@ -1,48 +1,13 @@
-/** The lines that name what a prior figure is made of, under By Session, the pace card and the cards: never on hover. */
-import { Fragment } from 'react'
-import { foldName } from '../metrics/foldedLine'
-import { formatCount } from '../../utils/numberFormat'
+/** The lines that name what a prior figure is made of, under By Session and the pace card: never on hover. */
+import { AddedInLine, type AddedInRow } from '../metrics/AddedInLine'
+import { namedCount, type NamedCount } from '../metrics/namedCount'
 import { lengthNotRunLine } from '../../utils/samePointUnavailable'
 import type { VelocityResponse } from '../../types/velocity'
 import { sessionsOfLength } from './addedIn'
-import type { AddedInRow, NamedCount, PriorAt } from './addedIn'
+import type { PriorAt } from './addedIn'
 import type { VelocityCount } from './velocityCompare'
 
 const LINE = 'text-muted-foreground text-xs'
-
-const named = (session: NamedCount) => `${foldName(session.name)} (${formatCount(session.prior)})`
-
-function listed(items: readonly string[]): string {
-  return items.length < 2
-    ? items.join('')
-    : `${items.slice(0, -1).join(', ')} and ${String(items.at(-1))}`
-}
-
-/** "Added in, as Today does: **Session 2** includes 2025’s 2a (14) and Starter Camp 2 (10)." */
-export function AddedInLine({
-  rows,
-  priorYear,
-  className = 'mt-2',
-}: {
-  rows: readonly AddedInRow[]
-  priorYear: number
-  className?: string
-}) {
-  if (rows.length === 0) return null
-  return (
-    <p className={`${LINE} ${className}`}>
-      Added in, as Today does:{' '}
-      {rows.map((row, i) => (
-        <Fragment key={row.cmId}>
-          {i > 0 && ' · '}
-          <b className="text-foreground font-medium">{row.name}</b>
-          {` includes ${String(priorYear)}’s ${listed(row.added.map(named))}`}
-        </Fragment>
-      ))}
-      .
-    </p>
-  )
-}
 
 /** With a length picked: which of the prior year's sessions its total counts, or that it ran none (`notRun`). */
 export function LengthLine({
@@ -64,7 +29,7 @@ export function LengthLine({
     <p className={`${LINE} mt-2`}>
       A session can change length from one year to the next, so only the total compares.
       {sessions.length > 0 &&
-        ` ${String(priorYear)}’s ${duration} sessions: ${sessions.map(named).join(', ')}.`}
+        ` ${String(priorYear)}’s ${duration} sessions: ${sessions.map(namedCount).join(', ')}.`}
       {othersNotRun.map((line) => ` ${line}.`)}
     </p>
   )

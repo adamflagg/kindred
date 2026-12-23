@@ -32,6 +32,7 @@ import {
 } from '../utils/sessionUtils'
 import {
   AT_CAMP_TYPES,
+  LENGTH_SESSION_TYPES,
   QUEST_SESSION_TYPES,
   SUMMER_CAMP_TYPES,
   TEEN_PROGRAM_TYPES,
@@ -220,7 +221,7 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     if (selectedTeenType) return [selectedTeenType] as const
     // A length counts camp sessions only: a teen program changes length apart from camp's (27 days one season, 20 the
     // next), so it would join a length in one season and not the next. Quests have their own view.
-    if (selectedDuration) return AT_CAMP_TYPES
+    if (selectedDuration) return LENGTH_SESSION_TYPES
     if (viewMode === 'all') return [...SUMMER_CAMP_TYPES, ...TEEN_PROGRAM_TYPES] as const
     if (viewMode === 'teens') return TEEN_PROGRAM_TYPES
     if (viewMode === 'quests') return QUEST_SESSION_TYPES

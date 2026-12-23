@@ -75,7 +75,6 @@ describe.each(ZONES)('date helpers in %s', (zone, tag) => {
       basis: describeCompareBasis(2025, {
         prior_basis: 'same_point',
         day_offset: 12,
-        prior_day_offset: 12,
         as_of_date: '2025-03-02',
         total_waitlisted: 3,
       } as never),

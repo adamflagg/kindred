@@ -121,7 +121,6 @@ describe('describeRetentionBasis (#86)', () => {
         prior_basis: 'same_point',
         as_of_date: '2025-10-16',
         day_offset: -27,
-        prior_day_offset: -27,
       }),
       { year: 2026, base: 1862, returned: 1220 }
     )!
@@ -136,24 +135,8 @@ describe('describeRetentionBasis (#86)', () => {
       'of the 1,862 campers enrolled in 2025, 1,220 are already enrolled for 2026'
     )
     expect(basis.notes[0]!.text).toContain(
-      'campers from 2024 who were registered by Oct 16, 2025 and not cancelled by then'
+      'campers from 2024 who were enrolled by Oct 16, 2025 and not cancelled by then'
     )
-    expect(basis.pending).toBe(false)
-  })
-
-  it('adds the priority-day note only when the prior was read through the next day', () => {
-    const basis = describeRetentionBasis(
-      prior({
-        prior_basis: 'same_point',
-        as_of_date: '2024-11-13',
-        day_offset: 0,
-        prior_day_offset: 1,
-      }),
-      { year: 2026, base: 1862, returned: 40 }
-    )!
-    expect(basis.notes.map((n) => n.n)).toEqual([1, 2])
-    expect(basis.notes[1]!.text).toMatch(/opening day and the next day/)
-    expect(basis.pending).toBe(true)
   })
 
   it('numbers its notes from the first free number', () => {

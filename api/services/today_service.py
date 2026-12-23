@@ -40,12 +40,10 @@ from api.schemas.today import (
     TodaySessionRow,
     TodaySessionsResponse,
 )
-from api.services.camp_calendar import CAMP_TZ, get_camp_today
+from api.services.camp_calendar import get_camp_today, pacific_day
+from api.services.day_enrolled import enrolled_on, fetch_by_day_enrolled
 from api.services.extractors import is_new_camper
-from api.services.reconstruction import (
-    attendees_at_cutoff,
-    parse_date_only,
-)
+from api.services.reconstruction import parse_date_only
 from api.services.same_point import registration_anchor, same_day_point
 from api.services.season_pairing import (
     Split,
@@ -318,11 +316,6 @@ def _parse_instant(raw: str) -> datetime | None:
     return at if at.tzinfo is not None else at.replace(tzinfo=UTC)
 
 
-def _camp_day(at: datetime) -> date:
-    """The camp-time calendar day of an instant (the drill-down's Enrolled on reads the same)."""
-    return at.astimezone(CAMP_TZ).date()
-
-
 def build_recent_lines(
     attendees: Iterable[Any],
     sessions: Mapping[int, Any],
@@ -342,12 +335,12 @@ def build_recent_lines(
     enrollments = 0
     for att in attendees:
         at = _parse_instant(str(getattr(att, "enrollment_date", "") or ""))
+        day = pacific_day(at)
         session = get_session_from_expand(att)
         sid = as_int(getattr(session, "cm_id", None)) if session is not None else None
         pid = as_int(getattr(att, "person_id", None))
-        if at is None or sid is None or pid is None:
+        if at is None or day is None or sid is None or pid is None:
             continue
-        day = _camp_day(at)
         if pid not in earliest_day or day < earliest_day[pid]:
             earliest_day[pid] = day
         if day < since or day > today or (in_scope is not None and sid not in in_scope):
@@ -414,9 +407,9 @@ def count_waitlist_joins(
 
     def in_window(at: datetime | None, sid: int | None) -> bool:
         return (
-            at is not None
+            (day := pacific_day(at)) is not None
             and sid is not None
-            and since <= _camp_day(at) <= today
+            and since <= day <= today
             and (in_scope is None or sid in in_scope)
         )
 
@@ -531,7 +524,7 @@ class TodayService:
         # PM-8 A: Today reads last year at the same registration day all year, never at its final. With
         # no anchor on either side there is no same day, so there is no comparison (PM-4 A: no substitute).
         anchor = await self._anchor(prior_year)
-        cutoff = anchor + timedelta(days=point.prior_offset) if point is not None and anchor is not None else None
+        cutoff = anchor + timedelta(days=point.day_offset) if point is not None and anchor is not None else None
         if cutoff is None or anchor is None or point is None:
             return TodaySessionsResponse(
                 year=year,
@@ -549,7 +542,7 @@ class TodayService:
                 picked_parts=picked_parts,
             )
 
-        dated = list(await self.repo.fetch_attendees_with_dates(prior_year, expand_person=True))
+        dated = await fetch_by_day_enrolled(self.repo, prior_year, expand_person=True)
         if duration is not None:
             types = session_types if session_types is not None else list(DEFAULT_SUMMER_SESSION_TYPES)
             prior_scope = resolve_scope_ids(prior_sessions, types, duration=duration)
@@ -569,7 +562,7 @@ class TodayService:
                 current_enrolled=sum(row.enrolled for row in rows),
                 prior_sessions=prior_sessions,
                 prior_scope=prior_scope,
-                prior_enrolled=attendees_at_cutoff(dated, cutoff)[0],
+                prior_enrolled=enrolled_on(dated, cutoff)[0],
             )
             return TodaySessionsResponse(
                 year=year,
@@ -578,7 +571,6 @@ class TodayService:
                 limited_threshold=availability.limited_threshold,
                 prior_basis="same_point",
                 day_offset=point.day_offset,
-                prior_day_offset=point.prior_offset,
                 as_of_date=cutoff.isoformat(),
                 length=length,
             )
@@ -596,7 +588,7 @@ class TodayService:
                 for lead, parts in pairing.splits.items()
             }
         # The row and the headline both count last year's side of a split or a merge the same way
-        campers = read_season(dated, pairing, prior_sessions, lambda records: attendees_at_cutoff(records, cutoff)[0])
+        campers = read_season(dated, pairing, prior_sessions, lambda records: enrolled_on(records, cutoff)[0])
 
         rows = build_session_fill_rows(
             availability=availability,
@@ -626,7 +618,6 @@ class TodayService:
             limited_threshold=availability.limited_threshold,
             prior_basis="same_point",
             day_offset=point.day_offset,
-            prior_day_offset=point.prior_offset,
             as_of_date=cutoff.isoformat(),
             headline_prior=headline_prior,
             picked_parts=picked_parts,

@@ -47,7 +47,7 @@ from api.utils.retired import is_retired
 from api.utils.session_metrics import (
     SESSION_LENGTH_ORDER,
     SUMMER_TEEN_TYPES,
-    get_session_length_category,
+    session_length,
 )
 
 # Session type -> the forecast section it belongs to.
@@ -391,12 +391,6 @@ def _largest_first(counts: Mapping[str, int]) -> list[tuple[str, int]]:
 # ---------------------------------------------------------------------------
 
 
-def _length(session: Any) -> str:
-    return get_session_length_category(
-        str(getattr(session, "start_date", "") or ""), str(getattr(session, "end_date", "") or "")
-    )
-
-
 def _beds(
     sid: int, sessions: Mapping[int, Any], beds: Mapping[int, int | None], held: Callable[[int], int]
 ) -> int | None:
@@ -411,10 +405,11 @@ def _earlier_by_length(season: PriorSeason | None) -> dict[str, list[int]]:
     """length → the season's camp sessions that ran at it."""
     if season is None:
         return {}
-    camp = {sid for sid in season.scope if SECTION_BY_TYPE.get(_type(season.sessions[sid])) == "camp"}
+    camp = {sid for sid in season.scope if session_length(season.sessions[sid])}
     out: dict[str, list[int]] = {}
     for sid in sessions_that_ran(season.sessions, camp, season.places):
-        out.setdefault(_length(season.sessions[sid]), []).append(sid)
+        if length := session_length(season.sessions[sid]):
+            out.setdefault(length, []).append(sid)
     return out
 
 
@@ -437,10 +432,10 @@ def length_table(
     """At Camp by program length. ``rows`` are the session table's and ``camp`` its total, which this table repeats."""
     now: dict[str, list[SessionForecast]] = {}
     for row in rows:
-        if row.parent_cm_id is None and SECTION_BY_TYPE.get(row.session_type) == "camp":
-            session = sessions[row.session_cm_id]
-            if row.enrolled or not is_retired(session):
-                now.setdefault(_length(session), []).append(row)
+        session = sessions.get(row.session_cm_id)  # a teen program's row is not one session
+        length = session_length(session) if session is not None and row.parent_cm_id is None else None
+        if length and (row.enrolled or not is_retired(session)):
+            now.setdefault(length, []).append(row)
     then, older = _earlier_by_length(prior), _earlier_by_length(two_year)
 
     def beds_now(sids: Iterable[int]) -> int | None:

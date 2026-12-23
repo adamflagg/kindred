@@ -19,7 +19,6 @@ import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { Chip } from '../../../kit/Chip'
 import { TableExportButtons } from '../TableExportButtons'
 import { csvFilename } from '../exportFilename'
-import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../../utils/priorityDay'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { Card } from '../../../kit/CardSurface'
 import { EmptyPanel } from '../../../kit/States'
@@ -43,11 +42,6 @@ interface GeoComparisonDetailListProps {
   isOpen?: boolean | undefined
   /** Callback when header is clicked (for controlled mode) */
   onToggle?: (() => void) | undefined
-  /**
-   * On the priority date itself the change waits a day (ruling 9): it reads "updates tomorrow", is
-   * blank in the CSV and sorts with the blanks. NEW and GONE still show; they are not changes.
-   */
-  pending?: boolean | undefined
 }
 
 const CATEGORY_PLURALS: Record<GeoCategoryExtended, string> = {
@@ -66,7 +60,6 @@ export function GeoComparisonDetailList({
   className = '',
   isOpen,
   onToggle,
-  pending = false,
 }: GeoComparisonDetailListProps) {
   const [internalExpanded, setInternalExpanded] = useState(false)
   const isExpanded = isOpen ?? internalExpanded
@@ -102,9 +95,7 @@ export function GeoComparisonDetailList({
         ? row.primaryValue
         : field === 'compare'
           ? row.compareValue
-          : pending
-            ? null
-            : row.change
+          : row.change
   )
   const singular = CATEGORY_PLURALS[category].slice(0, -1)
 
@@ -129,12 +120,7 @@ export function GeoComparisonDetailList({
             <TableExportButtons
               filename={csvFilename(primaryYear, CATEGORY_PLURALS[category])}
               headers={[singular, String(primaryYear), String(compareYear), 'Change']}
-              rows={sorted.map((row) => [
-                row.name,
-                row.primaryValue,
-                row.compareValue,
-                pending ? null : row.change,
-              ])}
+              rows={sorted.map((row) => [row.name, row.primaryValue, row.compareValue, row.change])}
             />
           </div>
           <div className="max-h-80 overflow-y-auto">
@@ -177,8 +163,7 @@ export function GeoComparisonDetailList({
                   const isNew = row.compareValue === 0 && row.primaryValue > 0
                   const isGone = row.primaryValue === 0 && row.compareValue > 0
 
-                  const changeClass =
-                    pending && !isNew && !isGone ? '' : deltaInk(row.change, 'up-good')
+                  const changeClass = deltaInk(row.change, 'up-good')
                   const Icon = row.change > 0 ? TrendingUp : row.change < 0 ? TrendingDown : Minus
 
                   return (
@@ -202,10 +187,6 @@ export function GeoComparisonDetailList({
                             >
                               GONE
                             </Chip>
-                          ) : pending ? (
-                            <span className={PRIORITY_DAY_PENDING_CLASS}>
-                              {PRIORITY_DAY_PENDING}
-                            </span>
                           ) : (
                             <>
                               <Icon className="h-3.5 w-3.5" />

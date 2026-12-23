@@ -1,6 +1,7 @@
 /**
  * Types for metrics API responses.
  */
+import type { ApiTodayPriorPart } from './api-types'
 
 export interface GenderBreakdown {
   gender: string
@@ -242,11 +243,12 @@ export interface RetentionMetrics {
   prior_unavailable_reason?:
     'registration_dates_unreadable' | 'season_dates_unreadable' | 'no_registration_anchor' | null
   day_offset?: number | null
-  prior_day_offset?: number | null
   as_of_date?: string | null
 }
 
 export interface RegistrationMetrics {
+  /** A picked session's compare year (`picked_in`): the embedded sessions added to its match, each with its own figure. */
+  added_in?: ApiTodayPriorPart[]
   /** Campers in the gender split with no identity answer, counted by the Gender field (ruling 58). */
   gender_fallback_count?: number
   year: number
@@ -284,8 +286,6 @@ export interface RegistrationMetrics {
   length_teens_only?: boolean
   /** The primary season's registration day (days from its anchor). */
   day_offset?: number | null
-  /** The day this year was read at: day_offset + 1 on an opening day (decision 45). */
-  prior_day_offset?: number | null
   /** The last day (YYYY-MM-DD) this year was read through. */
   as_of_date?: string | null
   /** Every age band in order ("5-7" … "17+", then "none"), zeros included. */
@@ -396,7 +396,6 @@ export interface RetentionTrendsResponse {
   /** Set with prior_basis 'unavailable' (MG-8): the season's dates could not be read, or none are set. */
   prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
   day_offset?: number | null
-  prior_day_offset?: number | null
   as_of_date?: string | null
   enrollment_by_year?: YearEnrollment[]
 }
@@ -586,6 +585,8 @@ export interface CancellationSessionBreakdown {
 }
 
 export interface CancellationMetrics {
+  /** A picked session's compare year (`picked_in`): the embedded sessions added to its match, each with its own figure. */
+  added_in?: ApiTodayPriorPart[]
   /** Campers in the gender split with no identity answer, counted by the Gender field (ruling 58). */
   gender_fallback_count?: number
   year: number

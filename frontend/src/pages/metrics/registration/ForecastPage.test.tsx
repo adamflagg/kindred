@@ -774,119 +774,28 @@ describe('ForecastPage like-with-like (#3209 rows 23, 24, 26)', () => {
   })
 })
 
-describe('ForecastPage priority-day note (decision 45)', () => {
-  const NOTE =
-    'Counts the opening day and the next day: in 2023 and 2025 CampMinder dated most opening-day sign-ups the following day.'
-
+describe('ForecastPage on an opening date', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockWeekOptions.data = []
     mockUseMetricsSession.mockReturnValue(defaultMetricsSession())
   })
 
-  it('notes the two-day priority day when the snapshot is the priority date', async () => {
+  // Same day with same day (owner, 2026-12-22): until then the change waited a day and a note explained why
+  it.each([0, 7])('compares on day %i as on any other day, with nothing marked', async (day) => {
     setupMockFetch(
       mockResponse(
-        [session()],
+        [session({ session_name: 'Session 2', participants_vs_prior_year: 5 })],
         {},
-        { prior_basis: 'same_point', day_offset: 0, prior_day_offset: 1 }
+        { prior_basis: 'same_point', day_offset: day }
       )
     )
     renderWithProviders(<ForecastPage />)
-    await waitFor(() => expect(screen.getByText(NOTE)).toBeInTheDocument())
-    expect(screen.getByText('Prior Yr').querySelector('sup')).toHaveTextContent('1')
-  })
-
-  it('notes it live on the priority date (Today is day 0)', async () => {
-    mockWeekOptions.data = [
-      { week_number: 1, day_offset: 0, label: 'Week 1 (Priority · Today)', is_today: true },
-    ]
-    setupMockFetch(
-      mockResponse(
-        [session()],
-        {},
-        { prior_basis: 'same_point', day_offset: null, prior_day_offset: 1 }
-      )
-    )
-    renderWithProviders(<ForecastPage />)
-    await waitFor(() => expect(screen.getByText(NOTE)).toBeInTheDocument())
-  })
-
-  it('notes it on an early or open date too, without the "updates tomorrow" wait', async () => {
-    setupMockFetch(
-      mockResponse(
-        [session({ participants_vs_prior_year: 5 })],
-        {},
-        { prior_basis: 'same_point', day_offset: 7, prior_day_offset: 8 }
-      )
-    )
-    renderWithProviders(<ForecastPage />)
-    await waitFor(() => expect(screen.getByText(NOTE)).toBeInTheDocument())
-    expect(screen.getByText('Prior Yr').querySelector('sup')).toHaveTextContent('1')
-    expect(screen.queryByText('updates tomorrow')).not.toBeInTheDocument()
-  })
-
-  it('shows no note on a later day', async () => {
-    setupMockFetch(mockResponse([session()], {}, { prior_basis: 'same_point', day_offset: 3 }))
-    renderWithProviders(<ForecastPage />)
-    await waitFor(() => expect(screen.getByText('vs same point')).toBeInTheDocument())
-    expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
-  })
-
-  it('shows no note against prior finals', async () => {
-    setupMockFetch(mockResponse([session()], {}, { prior_basis: 'final', day_offset: 0 }))
-    renderWithProviders(<ForecastPage />)
-    await waitFor(() => expect(screen.getByText('vs final')).toBeInTheDocument())
-    expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
-  })
-
-  describe('on the priority date the vs-same-point cells read "updates tomorrow" (ruling 9)', () => {
-    const twoSessions = [
-      session({ session_cm_id: 1, session_name: 'Session 2', participants_vs_prior_year: 5 }),
-      session({
-        session_cm_id: 2,
-        session_name: 'Session 3',
-        prior_year_count: null,
-        participants_vs_prior_year: null,
-      }),
-    ]
-
-    it('replaces each row delta and the section total, keeping the prior counts', async () => {
-      setupMockFetch(
-        mockResponse(
-          twoSessions,
-          {},
-          { prior_basis: 'same_point', day_offset: 0, prior_day_offset: 1 }
-        )
-      )
-      renderWithProviders(<ForecastPage />)
-      await waitFor(() => expect(screen.getByText('Session 2')).toBeInTheDocument())
-
-      const matched = screen.getByText('Session 2').closest('tr')!
-      expect(within(matched).getByText('updates tomorrow')).toBeInTheDocument()
-      expect(within(matched).queryByText('+5')).not.toBeInTheDocument()
-      expect(within(matched).getByText('75')).toBeInTheDocument()
-      // A row with no prior match has no delta to replace.
-      const unmatched = screen.getByText('Session 3').closest('tr')!
-      expect(within(unmatched).queryByText('updates tomorrow')).not.toBeInTheDocument()
-      const total = screen.getByText('At Camp').closest('tr')!
-      expect(within(total).getByText('updates tomorrow')).toBeInTheDocument()
-      expect(screen.getByText(NOTE)).toBeInTheDocument()
-    })
-
-    it('shows the delta on a later day', async () => {
-      setupMockFetch(mockResponse(twoSessions, {}, { prior_basis: 'same_point', day_offset: 1 }))
-      renderWithProviders(<ForecastPage />)
-      await waitFor(() => expect(screen.getByText('Session 2')).toBeInTheDocument())
-      expect(screen.queryByText('updates tomorrow')).not.toBeInTheDocument()
-    })
-
-    it('shows the delta against prior finals', async () => {
-      setupMockFetch(mockResponse(twoSessions, {}, { prior_basis: 'final', day_offset: 0 }))
-      renderWithProviders(<ForecastPage />)
-      await waitFor(() => expect(screen.getByText('Session 2')).toBeInTheDocument())
-      expect(screen.queryByText('updates tomorrow')).not.toBeInTheDocument()
-    })
+    await waitFor(() => expect(screen.getByText('Session 2')).toBeInTheDocument())
+    const row = screen.getByText('Session 2').closest('tr')!
+    expect(within(row).getByText('+5')).toBeInTheDocument()
+    expect(screen.getByText('Prior Yr').querySelector('sup')).toBeNull()
+    expect(document.body).not.toHaveTextContent(/updates tomorrow|next day/)
   })
 })
 
@@ -964,10 +873,10 @@ describe('ForecastPage sort headers (#3207 PR 10 scan)', () => {
     expect(order()).toEqual(['Session 3', 'Session 2', 'Session 4'])
   })
 
-  it('on the priority date a vs-prior sort leaves the "updates tomorrow" rows in order', async () => {
+  it('sorts the vs-prior column on the priority date too', async () => {
     setupMockFetch(mockResponse(three, {}, { prior_basis: 'same_point', day_offset: 0 }))
     renderWithProviders(<ForecastPage />)
     fireEvent.click(await screen.findByRole('button', { name: /^vs same point/ }))
-    expect(order()).toEqual(['Session 2', 'Session 3', 'Session 4'])
+    expect(order()).toEqual(['Session 3', 'Session 2', 'Session 4'])
   })
 })

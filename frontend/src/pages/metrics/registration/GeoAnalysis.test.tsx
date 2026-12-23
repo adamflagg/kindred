@@ -84,6 +84,7 @@ describe('GeoAnalysis with a session picked', () => {
       sessions: [
         { cm_id: 1000031, name: 'Session 3 North' },
         { cm_id: 1000032, name: 'Session 3 South' },
+        { cm_id: 1000002, name: 'Session 2' },
       ],
       activeSessionTypes: ['main', 'embedded', 'ag'],
       compareYear: 2024,
@@ -102,6 +103,26 @@ describe('GeoAnalysis with a session picked', () => {
       allParts: true,
       countedTogether: 'Session 3 North and Session 3 South',
     })
+  })
+
+  it('names the sessions of last year that were added in', () => {
+    pick(1000002)
+    const geo = { ...emptyGeo, by_city: [{ city: 'Riverside, CA', count: 12, percentage: 10 }] }
+    vi.mocked(useComparisonRegistrationData).mockReturnValueOnce({
+      primary: { data: geo, isLoading: false, error: null, refetch: vi.fn() },
+      comparison: {
+        data: {
+          ...geo,
+          year: 2024,
+          prior_basis: 'final',
+          added_in: [{ name: 'Session 2a', prior: 14, folded: true }],
+        },
+      },
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+    render(<GeoAnalysis />)
+    expect(screen.getByText(/^Added in, as Today does:/)).toHaveTextContent(
+      'Added in, as Today does: Session 2 includes 2024’s 2a (14).'
+    )
   })
 
   it('asks for nothing new with no session picked', () => {
@@ -138,7 +159,6 @@ describe('GeoAnalysis — same point last year (PM-8 A)', () => {
           year: 2024,
           prior_basis: 'same_point',
           day_offset: 110,
-          prior_day_offset: 110,
           as_of_date: '2024-03-02',
         },
         isPlaceholderData: false,
@@ -152,7 +172,7 @@ describe('GeoAnalysis — same point last year (PM-8 A)', () => {
       )
     ).toBeInTheDocument()
     expect(
-      screen.getByText(/registered by Mar 2, 2024 and not cancelled by then/)
+      screen.getByText(/enrolled by Mar 2, 2024 and not cancelled by then/)
     ).toBeInTheDocument()
   })
 })
@@ -186,51 +206,6 @@ describe('GeoAnalysis — no comparison when the season dates cannot be used (MG
     expect(screen.queryByText('vs same point')).toBeNull()
     // With no comparison tables to show, the map stays: no "showing comparison tables below"
     expect(screen.queryByText(/Map view is available in single-year mode/)).toBeNull()
-  })
-})
-
-// Owner call 2026-10-26 (item 7): on the priority date itself Geo's changes wait a day, exactly as
-// Overview's and Cancellations' do (ruling 9, compareBasis.pending).
-describe('GeoAnalysis — priority date (ruling 9)', () => {
-  const geo = { ...emptyGeo, by_city: [{ city: 'Riverside, CA', count: 12, percentage: 10 }] }
-  const withDayOffset = (dayOffset: number) =>
-    vi.mocked(useComparisonRegistrationData).mockReturnValue({
-      primary: {
-        data: geo,
-        isLoading: false,
-        error: null,
-        isPlaceholderData: false,
-        refetch: vi.fn(),
-      },
-      comparison: {
-        data: {
-          ...geo,
-          year: 2024,
-          prior_basis: 'same_point',
-          day_offset: dayOffset,
-          prior_day_offset: dayOffset,
-          as_of_date: '2024-03-02',
-        },
-        isPlaceholderData: false,
-      },
-    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
-
-  it('marks the comparison tables pending on the priority date', () => {
-    comparisonListProps.length = 0
-    withDayOffset(0)
-    render(<GeoAnalysis />)
-    const city = comparisonListProps.filter((p) => p.category === 'city')
-    expect(city.length).toBeGreaterThan(0)
-    expect(city.every((p) => p.pending === true)).toBe(true)
-  })
-
-  it('leaves them live on any other day', () => {
-    comparisonListProps.length = 0
-    withDayOffset(110)
-    render(<GeoAnalysis />)
-    const city = comparisonListProps.filter((p) => p.category === 'city')
-    expect(city.length).toBeGreaterThan(0)
-    expect(city.every((p) => p.pending !== true)).toBe(true)
   })
 })
 

@@ -82,7 +82,6 @@ export function RetentionGenderTable({
                       rate={g.retention_rate}
                       priorRate={priorRate.get(g.gender) ?? null}
                       baseCount={g.base_count}
-                      compare={compare}
                     />
                   </td>
                 )}
@@ -99,7 +98,6 @@ export function RetentionGenderTable({
                     rate={data.overall_retention_rate}
                     priorRate={prior.overall_retention_rate}
                     baseCount={data.base_year_total}
-                    compare={compare}
                   />
                 </td>
               )}

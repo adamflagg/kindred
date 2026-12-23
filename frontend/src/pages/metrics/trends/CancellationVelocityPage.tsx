@@ -68,7 +68,8 @@ import {
   velocityFallbackSeasons,
   velocityGenderSeries,
 } from '../../../components/velocity/velocityGenderSeries'
-import { AddedInLine, ComparedWithLine } from '../../../components/velocity/AddedInLine'
+import { AddedInLine } from '../../../components/metrics/AddedInLine'
+import { ComparedWithLine } from '../../../components/velocity/ComparedWithLine'
 import { addedInRows, breakdownOf } from '../../../components/velocity/addedIn'
 import type { PriorAt } from '../../../components/velocity/addedIn'
 import { lengthExport, lengthTotal } from '../../../components/velocity/lengthTotal'

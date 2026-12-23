@@ -192,7 +192,6 @@ describe('todayNotes', () => {
       basis: 'same_point',
       dayOffset: 90,
       priorYear: 2026,
-      throughNextDay: false,
       dash: true,
       fill: 'plan',
       recent: true,
@@ -214,7 +213,6 @@ describe('todayNotes', () => {
       basis: 'same_point',
       dayOffset: null,
       priorYear: 2026,
-      throughNextDay: false,
       dash: false,
       fill: 'goal',
       recent: false,
@@ -229,7 +227,6 @@ describe('todayNotes', () => {
         basis: 'same_point',
         dayOffset: 90,
         priorYear: 2026,
-        throughNextDay: false,
         dash: false,
         fill: 'plan',
         recent: false,
@@ -246,7 +243,6 @@ describe('todayNotes', () => {
       basis: 'same_point',
       dayOffset: null,
       priorYear: 2026,
-      throughNextDay: false,
       dash: false,
       fill: 'goal',
       recent: false,
@@ -261,7 +257,6 @@ describe('todayNotes', () => {
       basis: 'same_point' as const,
       dayOffset: 90,
       priorYear: 2026,
-      throughNextDay: false,
       dash: false,
       fill: 'plan' as const,
       recent: true,
@@ -275,26 +270,11 @@ describe('todayNotes', () => {
     expect(hidden?.text).toContain('View all opens every one.')
   })
 
-  it('adds the opening-day note when last year is read through the next day', () => {
-    const notes = todayNotes({
-      basis: 'same_point',
-      dayOffset: 0,
-      priorYear: 2026,
-      throughNextDay: true,
-      dash: true,
-      fill: 'plan',
-      recent: true,
-      recentWaitlist: true,
-    })
-    expect(notes.at(-1)?.key).toBe('nextDay')
-  })
-
   it('says the same day holds all year, never a final (PM-8 A)', () => {
     const same = todayNotes({
       basis: 'same_point',
       dayOffset: 347,
       priorYear: 2026,
-      throughNextDay: false,
       dash: false,
       fill: 'plan',
       recent: false,
@@ -309,7 +289,6 @@ describe('todayNotes', () => {
       basis: 'none',
       dayOffset: null,
       priorYear: 2026,
-      throughNextDay: false,
       dash: false,
       fill: 'plan',
       recent: false,
@@ -325,7 +304,6 @@ describe('todayNotes', () => {
       basis: 'same_point',
       dayOffset: 90,
       priorYear: 2026,
-      throughNextDay: false,
       dash: false,
       fill: 'plan',
       recent: false,
@@ -513,7 +491,6 @@ describe('todayNotes (PR 8b)', () => {
       basis: 'same_point',
       dayOffset: 90,
       priorYear: 2026,
-      throughNextDay: false,
       dash: false,
       fill: 'plan',
       recent: false,
@@ -525,13 +502,48 @@ describe('todayNotes (PR 8b)', () => {
   })
 })
 
-describe('Today notes: Recent sign-ups', () => {
+describe('Today notes: the words of the counting rule', () => {
+  const texts = (over: Partial<Parameters<typeof todayNotes>[0]> = {}) => {
+    const notes = todayNotes({
+      basis: 'same_point',
+      dayOffset: 90,
+      priorYear: 2026,
+      dash: true,
+      fill: 'plan',
+      recent: true,
+      recentWaitlist: false,
+      ...over,
+    })
+    return Object.fromEntries(notes.map((n) => [n.key, n.text]))
+  }
+
+  it('counts last year from the day a camper was approved', () => {
+    expect(texts()['same']).toContain(
+      'Enrolled then means approved by that day and not cancelled by it.'
+    )
+  })
+
+  it('names the waiting row as the page does, and the newly enrolled card too', () => {
+    expect(texts()['enrolled']).toContain('Waiting for approval and Incomplete are separate rows')
+    expect(texts()['dash']).toContain("Waiting for approval and Incomplete can't be rebuilt")
+    expect(texts()['recent']).toMatch(/^Newly enrolled: /)
+    expect(Object.values(texts()).join(' ')).not.toMatch(/Applied|sign-ups/)
+  })
+
+  it("says the one reason Pace and Session fill's last year can still differ, and none with a length", () => {
+    expect(texts()['pace']).toMatch(
+      /Session fill's 2026 figure adds only matched sessions, so the two can differ\.$/
+    )
+    expect(texts({ byLength: true })['pace']).toMatch(/in every session that season ran\.$/)
+  })
+})
+
+describe('Today notes: Newly enrolled', () => {
   it('says waitlist joins are counted on the last line, not listed (OQ-122)', () => {
     const notes = todayNotes({
       basis: 'same_point',
       dayOffset: 90,
       priorYear: 2026,
-      throughNextDay: false,
       dash: false,
       fill: 'plan',
       recent: true,
@@ -605,7 +617,6 @@ describe('a split', () => {
       basis: 'same_point' as const,
       dayOffset: 90,
       priorYear: 2026,
-      throughNextDay: false,
       dash: false,
       fill: 'plan' as const,
       recent: false,
@@ -623,7 +634,6 @@ describe('a split', () => {
       basis: 'same_point' as const,
       dayOffset: 90,
       priorYear: 2026,
-      throughNextDay: false,
       dash: false,
       fill: 'plan' as const,
       recent: false,
@@ -686,7 +696,6 @@ describe('a length picked (2026-12-22): the page compares by length, never by ro
       basis: 'same_point',
       dayOffset: 90,
       priorYear: 2026,
-      throughNextDay: false,
       dash: false,
       fill: 'plan',
       recent: false,

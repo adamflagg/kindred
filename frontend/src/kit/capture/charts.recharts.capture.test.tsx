@@ -251,7 +251,7 @@ describe('chart capture: Recharts compositions', () => {
       <RetentionRateLine
         title="Retention trend"
         data={[trend(2023, 0.7, 0.6), trend(2024, 0.65, 0.62), trend(2025, 0.6, 0.58)]}
-        samePoint={{ asOf: '2026-06-15', noteN: 2, throughNextDay: false, pending: false }}
+        samePoint={{ asOf: '2026-06-15', noteN: 2 }}
       />
     )
     expectFixture('chart', 'retention-rate-line-live', snap(container))
@@ -270,7 +270,6 @@ describe('chart capture: Recharts compositions', () => {
           live: false,
           noteN: 1,
           label: "vs last year's final",
-          pending: false,
           priorLegend: '2025 final',
           priorYear: 2025,
         }}

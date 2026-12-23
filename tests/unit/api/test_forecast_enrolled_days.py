@@ -265,7 +265,6 @@ class TestDayOneRead:
         assert (result.sessions[0].prior_year_count, result.sessions[0].two_year_prior_count) == (2, 3)
         assert (result.opening, result.prior_as_of_date) == ("open", "2025-12-05")
         assert (result.prior_basis, result.day_offset) == ("same_point", 15)
-        assert result.prior_day_offset is None  # no one registration day: each season has its own
 
     async def test_it_never_reads_through_the_next_day(self) -> None:
         """Priority Day 1 is day 1, and in this season day 1 is also the day early opened."""

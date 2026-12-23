@@ -179,7 +179,7 @@ function unmatchedNote(section: SectionInView, read: ForecastRead) {
   const alone = section.groups
     .map((g) => g.session)
     .filter((s) => s.enrolled > 0 && s.prior_year_count === null && !s.split_with?.length)
-  if (change == null || read.deltaPending || !alone.length) return []
+  if (change == null || !alone.length) return []
   const text = (
     <>
       {section.label}&apos;s {fmtSigned(change)} also counts sessions with no match in{' '}

@@ -1,5 +1,5 @@
 /**
- * Analytics › Today › Recent sign-ups (#3207 PR 8; decisions 37, 40): the last 7 days by Enrolled on, one
+ * Analytics › Today › Newly enrolled (#3207 PR 8; decisions 37, 40): the last 7 days by Enrolled on, one
  * line per camper per day ("+N more" opens the rest on click), at most 6 lines, newest first. The footer's
  * "+N joined waitlists" counts campers who joined a waitlist in the same window: the day the sync first saw them waitlisted, or their registration day when they were waitlisted before the first sync saw them (OQ-122). With no enrollment lines, a one-line empty state stands in for the list and the Enrolled on header. "View all"
  * opens the drill-down at Rows: Enrollments for the same window. The card folds away when it is empty.
@@ -49,7 +49,7 @@ export function RecentSignupsCard({
       <CardHead
         title={
           <>
-            Recent sign-ups
+            Newly enrolled
             {note !== undefined && <DefRef n={note} />}
           </>
         }

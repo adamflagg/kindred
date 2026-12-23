@@ -13,6 +13,7 @@ import type {
   WeekOption,
 } from '../../../types/forecast'
 import { downloadCsv } from '../../../utils/csvExport'
+import { DELTA_INK } from '../../../utils/deltaTokens'
 
 const mockFetch = vi.fn()
 vi.mock('../../../hooks/useCurrentYear', () => ({
@@ -180,7 +181,6 @@ function response(over: Partial<ForecastResponse> = {}): ForecastResponse {
     week_number: null,
     day_offset: null,
     prior_basis: 'same_point',
-    prior_day_offset: 35,
     section_totals: { camp: TOTAL },
     outside_rows: {
       camp: [
@@ -453,6 +453,30 @@ describe('Forecast by program length', () => {
     expect(c.slice(2, 5)).toEqual(['---', '92', 'no match'])
   })
 
+  it('shows no figure, not "no program", when last year had no such opening to read', async () => {
+    const [, half] = LENGTHS.rows
+    const none = { prior_year_count: null, participants_vs_prior_year: null }
+    show({
+      opening: 'priority',
+      day_offset: 1,
+      as_of_date: '2026-11-04',
+      prior_as_of_date: null,
+      lengths: {
+        rows: [
+          {
+            ...half!,
+            by_session: [{ ...half!.by_session![0]!, prior_year_count: null, prior_sessions: [] }],
+          },
+        ],
+        total: { ...LENGTHS.total, ...none, two_year_prior_count: null },
+      },
+    })
+    const c = cells(within(await lengthTable()).getAllByRole('row')[1]!)
+    expect(c[1]).toMatch(/2027\s*Session 4 30\s*2026\s*---$/)
+    expect(c.slice(2, 6)).toEqual(['30', '---', '---', '---'])
+    expect(await lengthTable()).not.toHaveTextContent(/no match|program/)
+  })
+
   it('ends on the same total as the session table, and says how the lines make it', async () => {
     show()
     const total = cells(
@@ -512,9 +536,9 @@ describe('Forecast by program length', () => {
     expect(screen.queryByTestId('forecast-session-notes')).not.toHaveTextContent('2026')
   })
 
-  it('waits a day on the priority date, as the session table does', async () => {
-    show({ day_offset: 0, prior_day_offset: 1 })
-    expect(cells(within(await lengthTable()).getAllByRole('row')[1]!)[4]).toBe('updates tomorrow')
+  it('compares on the priority date as on any other day', async () => {
+    show({ day_offset: 0 })
+    expect(cells(within(await lengthTable()).getAllByRole('row')[1]!)[4]).toBe('0')
   })
 
   it("a past week says the beds are today's plan", async () => {
@@ -523,6 +547,66 @@ describe('Forecast by program length', () => {
     expect(screen.getByTestId('forecast-length-notes')).toHaveTextContent(
       'the plan as it stands now'
     )
+  })
+})
+
+describe('Forecast while the office catches up with an opening', () => {
+  const waiting = (count: number, over: Partial<ForecastResponse> = {}) => {
+    const view = show(over)
+    mockFetch.mockImplementation((url: string) =>
+      Promise.resolve({
+        ok: true,
+        json: () =>
+          Promise.resolve(
+            String(url).includes('/registration?') ? { total_enrolled: count } : response(over)
+          ),
+      })
+    )
+    return view
+  }
+  const change = async () =>
+    within(await sessionTable())
+      .getAllByText('−40')[0]!
+      .closest('td')!
+
+  it('says how many wait under the subtitle, and turns every change against last year grey', async () => {
+    waiting(140)
+    const line = await screen.findByTestId('waiting-line')
+    expect(line).toHaveTextContent('140 waiting for approval, so this will rise')
+    expect((await change()).className).toContain(DELTA_INK.neutral)
+    const total = within(await lengthTable())
+      .getByText('−62')
+      .closest('td')!
+    expect(total.className).toContain(DELTA_INK.neutral)
+    const own = within(await lengthTable()).getByText('−20')
+    expect(own.className).toContain(DELTA_INK.neutral)
+  })
+
+  it('counts the campers in the scope on the page', async () => {
+    waiting(140)
+    await screen.findByTestId('waiting-line')
+    const url = mockFetch.mock.calls
+      .map(([u]) => String(u))
+      .find((u) => u.includes('/registration?'))
+    const asked = new URL(url!, 'http://localhost').searchParams
+    expect(Object.fromEntries(asked)).toEqual({
+      year: '2027',
+      session_types: 'main,embedded,ag',
+      statuses: 'applied',
+    })
+  })
+
+  it('says nothing about a past week, a season that is over, or 25 or fewer', async () => {
+    for (const [count, over] of [
+      [140, { day_offset: 7, week_number: 1 }],
+      [140, { prior_basis: 'final' }],
+      [25, {}],
+    ] as const) {
+      const { unmount } = waiting(count, over)
+      expect((await change()).className).not.toContain(DELTA_INK.neutral)
+      expect(screen.queryByTestId('waiting-line')).toBeNull()
+      unmount()
+    }
   })
 })
 

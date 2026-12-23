@@ -74,17 +74,10 @@ interface Props {
   oneSession: string | null
   basis: FillBasis
   onBasis: (basis: FillBasis) => void
-  pending: boolean
   notes: { same?: number | undefined; sessions?: number | undefined; fill?: number | undefined }
 }
 
-export function SessionFillHead({
-  data,
-  oneSession: picked,
-  basis,
-  onBasis,
-  notes,
-}: Omit<Props, 'pending'>) {
+export function SessionFillHead({ data, oneSession: picked, basis, onBasis, notes }: Props) {
   const location = useLocation()
   const oneSession = cabinsOf(data, picked)
   const rows = scopeRows(data.rows, oneSession !== null)
@@ -152,7 +145,6 @@ export function SessionFillTable({
   data,
   oneSession: picked,
   basis,
-  pending,
   notes,
   noProgram = null,
 }: Omit<Props, 'onBasis'> & {
@@ -188,8 +180,8 @@ export function SessionFillTable({
     line: string | null
   ) => (
     <>
-      <Change now={now} prior={prior} pending={pending} />
-      {prior != null && !pending && (
+      <Change now={now} prior={prior} />
+      {prior != null && (
         <span className="text-muted-foreground font-normal">
           {' · '}
           <FoldedFigure parts={priorParts} year={data.year} priorYear={data.prior_year}>
@@ -352,7 +344,7 @@ export function SessionFillTable({
                 )}
             </td>
           </tr>
-          {length && !pending && (
+          {length && (
             <tr>
               <td colSpan={colCount} className={LOOK.tdMuted} data-testid="length-line">
                 {noProgram ?? (

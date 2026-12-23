@@ -1,11 +1,10 @@
 """The "same point last year" rule (decision 7), shared by every page that compares with a prior season.
 
 While a season is live, a prior season is compared at the same registration day: the camp
-today's offset from this season's anchor (priority date, else early date). On a phase date the
-prior is read through the next day (decision 45, ruling 11; ``same_point_offset``). Once the
-season is over, prior seasons are compared at their final. When the season's registration dates cannot be
-read, or none are set, there is no way to say where it stands or whether it is over: the comparison is
-unavailable (MG-8), never a quiet fall-back to finals.
+today's offset from this season's anchor (priority date, else early date), on an opening date
+too (owner, 2026-12-22). Once the season is over, prior seasons are compared at their final. When the
+season's registration dates cannot be read, or none are set, there is no way to say where it stands or
+whether it is over: the comparison is unavailable (MG-8), never a quiet fall-back to finals.
 
 PM-8 (owner, 2026-10-25, option A): the season is over the day its last summer session starts,
 read from CampMinder's session dates (``season_end``). Today is the one page that never switches
@@ -18,7 +17,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import TYPE_CHECKING, Literal
 
-from api.services.camp_calendar import SEASON_WEEKS, camp_day, get_camp_today, phase_clamp_offsets, same_point_offset
+from api.services.camp_calendar import SEASON_WEEKS, camp_day, get_camp_today
 from api.utils.session_metrics import resolve_cohort_session_ids
 from bunking.logging_config import get_logger
 
@@ -34,10 +33,9 @@ SamePointUnavailableReason = Literal["season_dates_unreadable", "no_registration
 
 @dataclass(frozen=True)
 class SamePoint:
-    """Where a live season stands: its registration day, and the day a prior season is read at."""
+    """Where a live season stands: its registration day, which is the day a prior season is read at."""
 
     day_offset: int
-    prior_offset: int
 
 
 def registration_anchor(reg_dates: dict[str, str]) -> date | None:
@@ -113,9 +111,7 @@ async def _point_and_anchor(
         logger.warning("No %d registration anchor is set: its comparison is unavailable", year)
         return "no_registration_anchor"
     camp_today = today if today is not None else get_camp_today()
-    day_offset = (camp_today - anchor).days
-    point = SamePoint(day_offset, same_point_offset(day_offset, phase_clamp_offsets(reg_dates)))
-    return point, anchor, camp_today
+    return SamePoint((camp_today - anchor).days), anchor, camp_today
 
 
 async def read_same_day_point(

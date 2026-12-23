@@ -70,7 +70,6 @@ const PRIOR = reg(2026, {
   total_cancelled: 122,
   prior_basis: 'same_point',
   day_offset: 90,
-  prior_day_offset: 90,
   as_of_date: '2026-02-09',
 })
 
@@ -80,7 +79,6 @@ const SESSIONS: ApiTodaySessions = {
   limited_threshold: 95,
   prior_basis: 'same_point',
   day_offset: 90,
-  prior_day_offset: 90,
   as_of_date: '2026-02-09',
   rows: [
     {
@@ -269,9 +267,9 @@ describe('card surfaces: Analytics Today', () => {
     } as unknown as ReturnType<typeof useTodayRecent>)
     const { container } = renderPage()
     const card = Array.from(container.querySelectorAll('section')).find(
-      (s) => !s.hasAttribute('data-testid') && /recent sign-ups/i.test(s.textContent)
+      (s) => !s.hasAttribute('data-testid') && /newly enrolled/i.test(s.textContent)
     )
-    if (!card) throw new Error('recent sign-ups error card not found')
+    if (!card) throw new Error('newly enrolled error card not found')
     expectFixture('card', 'today-page-511', normalisedOuterHtml(card))
   })
 

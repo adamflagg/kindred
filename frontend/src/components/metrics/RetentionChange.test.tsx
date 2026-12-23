@@ -14,14 +14,12 @@ const liveBasis: RetentionBasis = {
   label: 'vs same point last year',
   text: '',
   notes: [{ n: 1, text: '' }],
-  pending: false,
 }
 const finalBasis: RetentionBasis = {
   live: false,
   label: "vs last year's final",
   text: '',
   notes: [{ n: 1, text: '' }],
-  pending: false,
 }
 const live = retentionCompareView(liveBasis, 2026)
 const final = retentionCompareView(finalBasis, 2026)
@@ -42,70 +40,47 @@ describe('retentionCompareView', () => {
 
 describe('RetentionChange', () => {
   it('reads a change in points with its arrow, in the delta ink', () => {
-    render(<RetentionChange rate={0.672} priorRate={0.65} baseCount={612} compare={live} />)
+    render(<RetentionChange rate={0.672} priorRate={0.65} baseCount={612} />)
     const cell = screen.getByText('▲ +2.2 pts')
     expect(cell.className).toMatch(/text-forest-700/)
   })
 
   it('a change that rounds to 0.0 reads grey, with no arrow', () => {
-    render(<RetentionChange rate={0.6663} priorRate={0.666} baseCount={1110} compare={live} />)
+    render(<RetentionChange rate={0.6663} priorRate={0.666} baseCount={1200} />)
     const cell = screen.getByText('0.0 pts')
     expect(cell.className).toMatch(/text-muted-foreground/)
     expect(cell.className).not.toMatch(/text-forest-700|text-red-700/)
   })
 
   it('a fall reads red with the true minus', () => {
-    render(<RetentionChange rate={0.584} priorRate={0.602} baseCount={166} compare={live} />)
+    render(<RetentionChange rate={0.584} priorRate={0.602} baseCount={166} />)
     expect(screen.getByText('▼ −1.8 pts').className).toMatch(/text-red-700/)
   })
 
   it('shows a small row muted, never hidden (#91)', () => {
-    render(<RetentionChange rate={0.556} priorRate={0.495} baseCount={18} compare={live} />)
+    render(<RetentionChange rate={0.556} priorRate={0.495} baseCount={18} />)
     const cell = screen.getByText('+6.1 pts')
     expect(cell.className).toMatch(/text-muted-foreground/)
     expect(screen.queryByText(/too few/)).not.toBeInTheDocument()
   })
 
   it('adds the count only where the row shows its base nowhere', () => {
-    render(
-      <RetentionChange rate={0.556} priorRate={0.495} baseCount={18} compare={live} showCount />
-    )
+    render(<RetentionChange rate={0.556} priorRate={0.495} baseCount={18} showCount />)
     expect(screen.getByText('+6.1 pts · 18 campers')).toBeInTheDocument()
   })
 
   it('drops the unit on a narrow chart face', () => {
     const { rerender } = render(
-      <RetentionChange rate={0.672} priorRate={0.65} baseCount={612} compare={live} compact />
+      <RetentionChange rate={0.672} priorRate={0.65} baseCount={612} compact />
     )
     expect(screen.getByText('▲ +2.2')).toBeInTheDocument()
-    rerender(
-      <RetentionChange
-        rate={0.556}
-        priorRate={0.495}
-        baseCount={18}
-        compare={live}
-        compact
-        showCount
-      />
-    )
+    rerender(<RetentionChange rate={0.556} priorRate={0.495} baseCount={18} compact showCount />)
     expect(screen.getByText('+6.1 · 18')).toBeInTheDocument()
   })
 
   it('reads a dash for a row last year did not have', () => {
-    render(<RetentionChange rate={0.6} priorRate={null} baseCount={40} compare={live} />)
+    render(<RetentionChange rate={0.6} priorRate={null} baseCount={40} />)
     expect(screen.getByText('—')).toBeInTheDocument()
-  })
-
-  it('waits a day on the priority date (ruling 9)', () => {
-    render(
-      <RetentionChange
-        rate={0.6}
-        priorRate={0.5}
-        baseCount={40}
-        compare={{ ...live, pending: true }}
-      />
-    )
-    expect(screen.getByText('updates tomorrow')).toBeInTheDocument()
   })
 })
 

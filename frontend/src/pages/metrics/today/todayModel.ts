@@ -8,7 +8,6 @@ import type {
   ApiTodayPriorPart,
   ApiTodaySessionRow,
 } from '../../../types/api-types'
-import { PRIORITY_DAY_NOTE } from '../../../utils/priorityDay'
 import { sessionName } from '../../../utils/sessionName'
 import { noProgramIn } from '../../../utils/noProgramIn'
 
@@ -278,8 +277,7 @@ export function openPlaces(row: FillRow, limitedThreshold: number): OpenPlace[] 
   return out
 }
 
-export type TodayNoteKey =
-  'enrolled' | 'same' | 'dash' | 'sessions' | 'fill' | 'pace' | 'recent' | 'nextDay'
+export type TodayNoteKey = 'enrolled' | 'same' | 'dash' | 'sessions' | 'fill' | 'pace' | 'recent'
 
 export interface TodayNote extends DefinitionNote {
   readonly key: TodayNoteKey
@@ -289,13 +287,12 @@ interface NoteInputs {
   readonly basis: PriorBasis
   readonly dayOffset: number | null | undefined
   readonly priorYear: number
-  readonly throughNextDay: boolean
   /** Something on the page reads "—" for a figure last year can't be rebuilt for. */
   readonly dash: boolean
   readonly fill: FillBasis
-  /** Recent sign-ups is showing (it folds away when empty). */
+  /** Newly enrolled is showing (it folds away when empty). */
   readonly recent: boolean
-  /** Recent sign-ups' "+N joined waitlists" line is showing (the note explains it only then). */
+  /** Newly enrolled's "+N joined waitlists" line is showing (the note explains it only then). */
   readonly recentWaitlist: boolean
   /** Several sessions this year continue one of last year's (the same-day note explains it only then). */
   readonly split?: boolean
@@ -326,7 +323,7 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
           i.dayOffset != null && i.dayOffset >= 0
             ? ` (today is day ${String(i.dayOffset + 1)})`
             : ''
-        }. Enrolled then means registered by that day and not cancelled by it. Registration never closes: families come off waitlists until the day before a session starts, so every change on this page compares this way, all year, even after the season. ${pairs}`
+        }. Enrolled then means approved by that day and not cancelled by it. Registration never closes: families come off waitlists until the day before a session starts, so every change on this page compares this way, all year, even after the season. ${pairs}`
       : `No comparison: this season's or ${py}'s registration dates aren't set in Kindred, so there is no same registration day to read ${py} at. Today never compares with another day in its place.`
   const same = i.noProgram
     ? `${i.noProgram}, so there is no comparison and no gain or loss to show. A session can change length from one season to the next. Quests and teen programs are left out.`
@@ -338,13 +335,13 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
   const all: Array<[TodayNoteKey, string, boolean]> = [
     [
       'enrolled',
-      'Enrolled: campers with a summer enrollment in this scope, each counted once however many sessions they hold. Applied and Incomplete are separate rows and are never added in.',
+      'Enrolled: campers with a summer enrollment in this scope, each counted once however many sessions they hold. Waiting for approval and Incomplete are separate rows and are never added in.',
       true,
     ],
     ['same', same, true],
     [
       'dash',
-      `A dash (—): a waitlist, Applied and Incomplete can't be rebuilt for a day in ${String(i.priorYear)}, so they have no comparison.`,
+      `A dash (—): a waitlist, Waiting for approval and Incomplete can't be rebuilt for a day in ${String(i.priorYear)}, so they have no comparison.`,
       i.dash,
     ],
     [
@@ -355,19 +352,18 @@ export function todayNotes(i: NoteInputs): TodayNote[] {
     ['fill', fill, true],
     [
       'pace',
-      `Pace: camper-sessions enrolled on each day, from the day the office enrolled them until the day they cancelled. Today's point is Session fill's total. ${py} is who was enrolled on the same registration day, in every session that season ran. Session fill's ${py} figure ${i.byLength ? '' : 'adds only matched sessions and '}dates campers by the day they applied, so the two can differ.`,
+      `Pace: camper-sessions enrolled on each day, from the day the office enrolled them until the day they cancelled. Today's point is Session fill's total. ${py} is who was enrolled on the same registration day, in every session that season ran.${i.byLength ? '' : ` Session fill's ${py} figure adds only matched sessions, so the two can differ.`}`,
       true,
     ],
     [
       'recent',
-      `Recent sign-ups: enrollments whose Enrolled on day (the camp-time day the camper became enrolled) falls in the last 7 days, newest first. One line per camper per day: a camper who joined several sessions that day shows the first and "+N more". The six newest lines are listed; View all opens every one.${
+      `Newly enrolled: enrollments whose Enrolled on day (the camp-time day the camper became enrolled) falls in the last 7 days, newest first. One line per camper per day: a camper who joined several sessions that day shows the first and "+N more". The six newest lines are listed; View all opens every one.${
         i.recentWaitlist
           ? ' Waitlist joins are counted on the last line, not listed: a join is the day the sync first saw them waitlisted, or their registration day when they were waitlisted before the first sync saw them.'
           : ''
       }`,
       i.recent,
     ],
-    ['nextDay', PRIORITY_DAY_NOTE, i.throughNextDay],
   ]
   return all.filter(([, , shown]) => shown).map(([key, text], idx) => ({ key, n: idx + 1, text }))
 }

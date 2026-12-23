@@ -7,6 +7,7 @@ import RegistrationOverview from '../../pages/metrics/registration/RegistrationO
 import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 
+vi.mock('../../hooks/useWaitingForApproval', () => ({ useWaitingForApproval: () => null }))
 vi.mock('../../hooks/useOverviewPairs', () => ({ useOverviewPairs: () => ({ data: undefined }) }))
 
 const mockData = {

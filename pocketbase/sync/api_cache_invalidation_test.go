@@ -433,3 +433,41 @@ func TestInvalidateAPICachesNamesTheJobAndReportsFailure(t *testing.T) {
 		t.Fatal("a 500 from FastAPI must come back as an error")
 	}
 }
+
+// The one-season transactions backfill (?year=) runs outside the orchestrator, so it sends the
+// notice itself: Forecast, Today and Overview date a camper's spot by the camp fee, and their
+// cached figures would otherwise stand for up to two hours after the charges were read again.
+type stubBackfill struct {
+	err  error
+	rec  *recordedNotifications
+	t    *testing.T
+	year int
+}
+
+func (s *stubBackfill) SyncForYear(_ context.Context, year int) error {
+	s.year = year
+	assertNotified(s.t, s.rec) // nothing is told before the rows are written
+	return s.err
+}
+
+func (s *stubBackfill) GetStats() Stats { return Stats{Created: 1} }
+
+func TestATransactionsBackfillTellsTheAPIAsAnyRunDoes(t *testing.T) {
+	t.Parallel()
+	for name, err := range map[string]error{"done": nil, "failed part way": errors.New("page 3 timed out")} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o := NewOrchestrator(nil)
+			rec := &recordedNotifications{}
+			o.runCompletedNotifier = rec.notify
+			service := &stubBackfill{err: err, rec: rec, t: t}
+
+			o.backfillTransactions(context.Background(), service, 2022)
+
+			if service.year != 2022 {
+				t.Errorf("read season %d, want 2022", service.year)
+			}
+			assertNotified(t, rec, serviceNameFinancialTransactions)
+		})
+	}
+}

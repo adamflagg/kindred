@@ -10,6 +10,7 @@ import RegistrationOverview from './RegistrationOverview'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 
+vi.mock('../../../hooks/useWaitingForApproval', () => ({ useWaitingForApproval: () => null }))
 vi.mock('../../../hooks/useOverviewPairs', () => ({
   useOverviewPairs: () => ({ data: undefined }),
 }))

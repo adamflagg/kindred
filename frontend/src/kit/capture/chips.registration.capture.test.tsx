@@ -265,7 +265,6 @@ describe('chip capture 03b: registration and Today', () => {
           data={FILL}
           oneSession={null}
           basis="plan"
-          pending={false}
           notes={{ same: 1, sessions: 2, fill: 3 }}
         />
       </MemoryRouter>

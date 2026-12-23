@@ -10,8 +10,6 @@ export interface LiveCompare {
   priorTotal: number
   /** That registration day, YYYY-MM-DD. */
   asOf: string
-  /** The priority date itself: the figure waits a day (ruling 9). */
-  pending: boolean
 }
 
 export interface YearRow {
@@ -21,7 +19,6 @@ export interface YearRow {
   change: number | null
   changePct: number | null
   basis: 'final' | 'same point' | null
-  pending: boolean
   newCount: number
   returning: number
   newPct: number
@@ -81,7 +78,6 @@ export function buildYearRows(
       change,
       changePct: change === null || !base ? null : (change / base) * 100,
       basis: change === null ? null : isLive ? 'same point' : 'final',
-      pending: isLive && live.pending,
       newCount: year.new_vs_returning.new_count,
       returning: year.new_vs_returning.returning_count,
       newPct: year.new_vs_returning.new_percentage,

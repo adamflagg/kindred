@@ -116,8 +116,6 @@ export interface ForecastResponse {
   prior_basis: 'same_point' | 'final' | 'unavailable'
   /** Set with prior_basis 'unavailable' (MG-8): the season's dates could not be read, or none are set. */
   prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
-  /** Same-point reads: the day the priors were read at; one more than this year's day on a phase date. */
-  prior_day_offset?: number | null
   /** Set when Day 1 of an opening was asked for: each season is read at the end of the day after its own. */
   opening?: Opening | null
   /** A past read: the day whose end this season is counted at. */

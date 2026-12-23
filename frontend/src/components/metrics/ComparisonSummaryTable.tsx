@@ -18,6 +18,7 @@ import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { Card } from '../../kit/CardSurface'
+import { useWaiting } from '../../kit/waiting'
 import { FoldedFigure } from './FoldedFigure'
 
 const LOOK = TABLE_LOOK.report
@@ -80,6 +81,7 @@ export function ComparisonSummaryTable({
   unmatchedWords,
   totalLabel,
 }: ComparisonSummaryTableProps) {
+  const waiting = useWaiting()
   const unmatchedOf = (row: ComparisonMergedItem): string | null => {
     if (!unmatchedWords || row.skipChange) return null
     if (row.compareValue === 0 && row.primaryValue > 0) return unmatchedWords.primaryOnly
@@ -231,7 +233,12 @@ export function ComparisonSummaryTable({
               // The app-wide delta tokens (#3207 PR 8): 'neutral' is grey either way (ruling #17).
               const changeClass = deltaInk(
                 row.change,
-                sentiment === 'neutral' ? 'neutral' : sentiment === 'inverse' ? 'up-bad' : 'up-good'
+                sentiment === 'neutral'
+                  ? 'neutral'
+                  : sentiment === 'inverse'
+                    ? 'up-bad'
+                    : 'up-good',
+                waiting
               )
               const Icon = row.change > 0 ? TrendingUp : row.change < 0 ? TrendingDown : Minus
 
@@ -319,7 +326,7 @@ export function ComparisonSummaryTable({
                 <td className={`${LOOK.tdNum} font-semibold`}>{formatCount(totals.primary)}</td>
                 <td className={`${LOOK.tdNum} font-semibold`}>{formatCount(totals.compare)}</td>
                 <td
-                  className={`${LOOK.tdDelta} ${deltaInk(totalChange, sentiment === 'neutral' ? 'neutral' : sentiment === 'inverse' ? 'up-bad' : 'up-good')}`}
+                  className={`${LOOK.tdDelta} ${deltaInk(totalChange, sentiment === 'neutral' ? 'neutral' : sentiment === 'inverse' ? 'up-bad' : 'up-good', waiting)}`}
                 >
                   <span className="flex items-center justify-end gap-1">
                     {totalChange > 0 ? (

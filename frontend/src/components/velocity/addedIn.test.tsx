@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
 import { addedInRows, breakdownOf, sessionsOfLength } from './addedIn'
-import { AddedInLine, LengthLine } from './AddedInLine'
+import { AddedInLine } from '../metrics/AddedInLine'
+import { LengthLine } from './ComparedWithLine'
 
 const part = (name: string, applied: number, enrolled: number, folded = true) => ({
   name,

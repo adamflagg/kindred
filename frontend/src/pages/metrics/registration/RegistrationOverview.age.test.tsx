@@ -10,6 +10,7 @@ import RegistrationOverview from './RegistrationOverview'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 
+vi.mock('../../../hooks/useWaitingForApproval', () => ({ useWaitingForApproval: () => null }))
 vi.mock('../../../hooks/useOverviewPairs', () => ({
   useOverviewPairs: () => ({ data: undefined }),
 }))
@@ -162,7 +163,7 @@ describe('RegistrationOverview — note numbers follow the page (decisions 7, 11
     expect(notes[1]).toMatch(/^2\.\s*From CampMinder's Years at Camp/)
   })
 
-  it('runs Cancelled 1, age 2, Summers at Camp 3, then the compare notes 4 and 5', () => {
+  it('runs Cancelled 1, age 2, Summers at Camp 3, then the compare note 4', () => {
     vi.mocked(useMetricsSession).mockReturnValue(
       session(2025) as unknown as ReturnType<typeof useMetricsSession>
     )
@@ -174,20 +175,18 @@ describe('RegistrationOverview — note numbers follow the page (decisions 7, 11
           total_waitlisted: null,
           prior_basis: 'same_point',
           day_offset: 0,
-          prior_day_offset: 1,
           as_of_date: '2024-11-13',
         },
       },
     } as unknown as ReturnType<typeof useComparisonRegistrationData>)
     const { container } = render(<RegistrationOverview />)
     const notes = items(container)
-    expect(notes).toHaveLength(5)
+    expect(notes).toHaveLength(4)
     expect(notes[0]).toMatch(/^1\.\s*Cancelled/)
     expect(notes[1]).toMatch(/^2\.\s*Age is the season year minus the birth year/)
     expect(notes[2]).toMatch(/^3\.\s*From CampMinder's Years at Camp/)
-    expect(notes[3]).toMatch(/^4\..*rebuilt from each camper's registration date/)
-    expect(notes[4]).toMatch(/^5\..*opening day and the next day/)
+    expect(notes[3]).toMatch(/^4\..*2025 counts campers enrolled by/)
     const line = screen.getByText('vs same point').closest('p') as HTMLElement
-    expect(Array.from(line.querySelectorAll('sup')).map((x) => x.textContent)).toEqual(['4', '5'])
+    expect(Array.from(line.querySelectorAll('sup')).map((x) => x.textContent)).toEqual(['4'])
   })
 })

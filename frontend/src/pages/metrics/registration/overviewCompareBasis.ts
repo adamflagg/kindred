@@ -1,7 +1,6 @@
 import { formatLongDate } from '../../../kit/dates'
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'
 import type { RegistrationMetrics } from '../../../types/metrics'
-import { PRIORITY_DAY_NOTE } from '../../../utils/priorityDay'
 import { lengthNotRunLine, samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 
 /** What Overview says about the year it compares with (decision 7, PR 7). */
@@ -11,22 +10,17 @@ export interface CompareBasis {
   text: string
   /** The page's numbered notes for this comparison, numbered from `firstNote`. */
   notes: DefinitionNote[]
-  /** On the priority date itself the compare waits a day (ruling 9): deltas read "updates tomorrow". */
-  pending: boolean
   /** A same-point read has no waitlist: a past waitlist cannot be rebuilt. */
   waitlistComparable: boolean
 }
 
 type BasisFields = Pick<
   RegistrationMetrics,
-  'prior_basis' | 'day_offset' | 'prior_day_offset' | 'as_of_date' | 'total_waitlisted'
+  'prior_basis' | 'day_offset' | 'as_of_date' | 'total_waitlisted'
 >
 
 /** The fields every same-point read carries (Overview, Geo, Cancellations: PM-8 A). */
-export type SamePointFields = Pick<
-  RegistrationMetrics,
-  'prior_basis' | 'day_offset' | 'prior_day_offset' | 'as_of_date'
->
+export type SamePointFields = Pick<RegistrationMetrics, 'prior_basis' | 'day_offset' | 'as_of_date'>
 
 /**
  * MG-8: when the viewed season's registration dates can't be used the server sends no comparison. A page
@@ -72,11 +66,14 @@ type SamePointUnavailableFields = Pick<
 /** The first note: how the compare year was rebuilt for the day (`day` is "Mar 2, 2025"). */
 type RebuiltNote = (compareYear: number, day: string) => string
 
+const enrolledBy = (year: number, day: string) =>
+  `${String(year)} counts campers enrolled by ${day} and not cancelled by then. A camper is enrolled from the day the office approved them, not the day they applied.`
+
 const OVERVIEW_REBUILT: RebuiltNote = (compareYear, day) =>
-  `${String(compareYear)} is rebuilt from each camper's registration date: campers registered by ${day} and not cancelled by then. This season's numbers are today's. A waitlist can't be rebuilt, so Total Waitlisted has no comparison.`
+  `${enrolledBy(compareYear, day)} This season's numbers are today's. A waitlist can't be rebuilt, so Total Waitlisted has no comparison.`
 
 const GEO_REBUILT: RebuiltNote = (compareYear, day) =>
-  `${String(compareYear)} is rebuilt from each camper's registration date: campers registered by ${day} and not cancelled by then. This season's numbers are today's.`
+  `${enrolledBy(compareYear, day)} This season's numbers are today's.`
 
 /** "2025-03-02" → "Mar 2, 2025". A calendar date, so it is formatted in UTC and never shifts a day. */
 export function formatDay(isoDate: string): string {
@@ -85,7 +82,7 @@ export function formatDay(isoDate: string): string {
 
 /**
  * Decision 7: while registration is live, Overview compares with the same registration day last
- * year (registered by then and not cancelled by then), and with last year's final after. The
+ * year (enrolled by then and not cancelled by then), and with last year's final after. The
  * server picks the basis (`same_point_of`); this says which in words, with numbered notes.
  */
 export function describeCompareBasis(
@@ -126,24 +123,17 @@ export function describeSamePointBasis(
       label: 'vs final',
       text: `Compared with ${compareYear}'s final numbers.`,
       notes: [],
-      pending: false,
       waitlistComparable: comparison.total_waitlisted != null,
     }
   }
 
   const day = formatDay(comparison.as_of_date)
   const notes: DefinitionNote[] = [{ n: firstNote, text: rebuilt(compareYear, day) }]
-  const throughNextDay =
-    comparison.prior_day_offset != null &&
-    comparison.day_offset != null &&
-    comparison.prior_day_offset !== comparison.day_offset
-  if (throughNextDay) notes.push({ n: firstNote + 1, text: PRIORITY_DAY_NOTE })
 
   return {
     label: 'vs same point',
     text: `Compared with ${compareYear} as it stood on ${day}, the same registration day as today.`,
     notes,
-    pending: comparison.day_offset === 0,
     waitlistComparable: false,
   }
 }

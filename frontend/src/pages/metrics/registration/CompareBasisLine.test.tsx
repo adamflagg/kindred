@@ -6,7 +6,6 @@ const basis = {
   label: 'vs final' as const,
   text: "Compared with 2026's final numbers.",
   notes: [],
-  pending: false,
   waitlistComparable: true,
 }
 const NONE = 'No comparison: 2027 has no registration dates set.'
@@ -29,8 +28,47 @@ describe('CompareBasisLine', () => {
     expect(screen.getByText(NONE)).toBeInTheDocument()
   })
 
+  it('carries how many wait for approval in the same line', () => {
+    const { container } = render(
+      <CompareBasisLine basis={basis} unavailableLine={null} waiting={140} />
+    )
+    expect(container.querySelector('p')).toHaveTextContent(
+      "Compared with 2026's final numbers. 140 waiting for approval, so this will rise"
+    )
+  })
+
   it('never pulls itself up over the cards below with a negative margin', () => {
     const { container } = render(<CompareBasisLine basis={basis} unavailableLine={null} />)
     expect(container.querySelector('p')?.className).not.toMatch(/-m[bt]-/)
+  })
+
+  it('names what was added in on its own line, with no hover needed', () => {
+    render(
+      <CompareBasisLine
+        basis={basis}
+        unavailableLine={null}
+        compareYear={2026}
+        addedIn={[
+          {
+            cmId: 2,
+            name: 'Session 2',
+            added: [
+              { name: 'Session 2a', prior: 14 },
+              { name: 'Starter Camp 2', prior: 1010 },
+            ],
+          },
+        ]}
+      />
+    )
+    expect(screen.getByText(/^Added in, as Today does:/).textContent).toBe(
+      'Added in, as Today does: Session 2 includes 2026’s 2a (14) and Starter Camp 2 (1,010).'
+    )
+  })
+
+  it('says nothing of it when nothing was added in', () => {
+    const { container } = render(
+      <CompareBasisLine basis={basis} unavailableLine={null} addedIn={[]} compareYear={2026} />
+    )
+    expect(container.querySelectorAll('p')).toHaveLength(1)
   })
 })

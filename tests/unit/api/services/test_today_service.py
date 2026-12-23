@@ -651,7 +651,9 @@ class TestBuildSessionFillRows:
 # ---------------------------------------------------------------------------
 
 
-def _repo_for_fill(prior_dated: list[Any], reg_dates: dict[int, dict[str, str]]) -> MagicMock:
+def _repo_for_fill(
+    prior_dated: list[Any], reg_dates: dict[int, dict[str, str]], charges: dict[tuple[int, int], str] | None = None
+) -> MagicMock:
     repo = MagicMock()
     current = _current_2027()
     prior = _prior_2026()
@@ -668,6 +670,7 @@ def _repo_for_fill(prior_dated: list[Any], reg_dates: dict[int, dict[str, str]])
     repo.fetch_sessions = AsyncMock(side_effect=fetch_sessions)
     repo.fetch_registration_dates = AsyncMock(side_effect=fetch_registration_dates)
     repo.fetch_attendees_with_dates = AsyncMock(return_value=prior_dated)
+    repo.fetch_first_charges = AsyncMock(return_value=charges or {})
     repo.fetch_attendees = AsyncMock(return_value=[])
     repo.fetch_budget_config = AsyncMock(return_value={})
     repo.fetch_bunk_plans = AsyncMock(return_value=[])
@@ -733,6 +736,34 @@ class TestSessionFillSamePoint:
         result = await service.session_fill(2027, ["main", "embedded", "ag", "quest"], today=date(2026, 11, 21))
         s2 = next(r for r in result.rows if r.session_name == "Session 2")
         assert s2.prior == 2
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("duration", [None, "3-week"])
+    async def test_last_year_counts_who_had_a_spot_by_the_day_not_who_had_applied(self, duration: str | None) -> None:
+        """Day 10 of 2026 is Nov 22, 2025. The row, and the one comparison a picked length has, both read it."""
+
+        def camper(pid: int, posted: str, status: str = "enrolled") -> Any:
+            record = _prior_attendee(pid, 1000200, "2025-11-12", status=status)
+            record.enrollment_date = posted
+            return record
+
+        prior_dated = [
+            camper(1000001, "2025-11-14 18:00:00.000Z"),
+            camper(1000002, "2025-11-25 18:00:00.000Z"),  # applied by the day, approved after it
+            camper(1000003, "2026-02-01 18:00:00.000Z", status="cancelled"),  # let in after the day, left later
+        ]
+        reg_dates = {2027: {"priority_reg_date": "2026-11-11"}, 2026: {"priority_reg_date": "2025-11-12"}}
+        charges = {(1000003, 1000200): "2025-11-30 18:00:00.000Z"}
+        service = TodayService(_repo_for_fill(prior_dated, reg_dates, charges))
+        service._availability = AsyncMock(return_value=_availability_2027())  # type: ignore[method-assign]
+        result = await service.session_fill(
+            2027, ["main", "embedded", "ag"], duration=duration, today=date(2026, 11, 21)
+        )
+        if duration is None:
+            assert next(r for r in result.rows if r.session_name == "Session 2").prior == 1
+        else:
+            assert result.length is not None
+            assert result.length.prior == 1
 
     @pytest.mark.asyncio
     async def test_after_the_season_still_reads_the_same_day(self) -> None:

@@ -1890,10 +1890,10 @@ class TestDurationFilteringRespectsSessionTypes:
         assert "1002" not in call_filters[0]
 
     @pytest.mark.asyncio
-    async def test_duration_helper_without_session_types_includes_all(
+    async def test_duration_helper_without_session_types_still_reads_camp_sessions_only(
         self, service: GeoService, mock_pb: MagicMock
     ) -> None:
-        """_fetch_duration_person_pb_ids without session_types should include all matching sessions."""
+        """A length is At Camp sessions only (owner, 2026-12-22), whatever types are asked for."""
         sessions = [
             _make_session_record(cm_id=1001, start_date="2025-06-15", end_date="2025-06-21", session_type="main"),
             _make_session_record(cm_id=1002, start_date="2025-06-15", end_date="2025-06-21", session_type="quest"),
@@ -1921,10 +1921,9 @@ class TestDurationFilteringRespectsSessionTypes:
 
         await service._fetch_duration_person_pb_ids(2025, "1-week")
 
-        # Both sessions should be in the filter
         assert len(call_filters) == 1
         assert "1001" in call_filters[0]
-        assert "1002" in call_filters[0]
+        assert "1002" not in call_filters[0]
 
     @pytest.mark.asyncio
     async def test_duration_helper_filters_by_session_cm_id(self, service: GeoService, mock_pb: MagicMock) -> None:

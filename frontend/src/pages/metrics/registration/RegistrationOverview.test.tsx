@@ -12,6 +12,7 @@ import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { loadedLineages } from '../../../test/lineageFixtures'
 
+vi.mock('../../../hooks/useWaitingForApproval', () => ({ useWaitingForApproval: () => null }))
 vi.mock('../../../hooks/useOverviewPairs', () => ({
   useOverviewPairs: () => ({ data: undefined }),
 }))
@@ -278,6 +279,76 @@ describe('RegistrationOverview: one season draws its charts in pairs, with no ga
       ' '
     )
     expect(css).toContain(':last-child:nth-child(odd) { grid-column: span 2 / span 2;')
+  })
+})
+
+describe('RegistrationOverview: a length counts At Camp sessions only', () => {
+  const LINE = 'At Camp sessions only: Quests and Teens have no length here.'
+  const lengths = {
+    ...mockData,
+    by_session_length_by_session: [
+      {
+        length_category: '1-week',
+        total: 10,
+        sessions: [
+          { session_cm_id: 9100001, session_name: 'Session 1', count: 10, session_type: 'main' },
+        ],
+      },
+    ],
+    by_gender_by_session_length: [
+      { length_category: '1-week', by_gender: { 'Girl/woman': 10 }, total: 10 },
+    ],
+  }
+  const show = (types: string[], data: object, comparison: object | null = null) => {
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId: null,
+      sessions: [],
+      activeSessionTypes: types,
+      compareYear: comparison && 2025,
+      isComparing: comparison !== null,
+      durationParam: undefined,
+      filterOptions: {},
+      viewMode: 'all',
+      selectedTeenType: null,
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useComparisonRegistrationData).mockReturnValue({
+      primary: { data, isLoading: false, error: null },
+      comparison: comparison && { data: comparison },
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+    vi.mocked(useSessionLineages).mockReturnValue(
+      loadedLineages() as unknown as ReturnType<typeof useSessionLineages>
+    )
+    render(<RegistrationOverview />)
+  }
+  const lineUnder = (title: string) =>
+    within(screen.getByText(title).closest('.card-lodge') as HTMLElement).queryByText(LINE)
+  const SUMMER = ['main', 'embedded', 'ag', 'quest', 'scit', 'tli']
+
+  it('All Summer says so under both length charts', () => {
+    show(SUMMER, lengths)
+    expect(lineUnder('Enrollment by Session Length')).toBeInTheDocument()
+    expect(lineUnder('Gender by Session Length')).toBeInTheDocument()
+  })
+
+  it("and under each season's when comparing", () => {
+    show(SUMMER, { ...lengths, year: 2026 }, { ...lengths, year: 2025 })
+    expect(screen.getAllByText(LINE)).toHaveLength(4)
+  })
+
+  it('At Camp needs no such line', () => {
+    show(['main', 'embedded', 'ag'], lengths)
+    expect(screen.getByText('Enrollment by Session Length')).toBeInTheDocument()
+    expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+  })
+
+  it('Quests has no length to chart, so there are no length charts', () => {
+    show(['quest'], {
+      ...lengths,
+      by_session_length_by_session: [],
+      by_gender_by_session_length: [],
+    })
+    expect(screen.queryByText(/Session Length/)).not.toBeInTheDocument()
+    expect(screen.queryByText(LINE)).not.toBeInTheDocument()
   })
 })
 

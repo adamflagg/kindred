@@ -1,8 +1,8 @@
 """Overview compares with the same point last year while registration is live (decision 7, PR 7).
 
 ``calculate_registration(year, ..., same_point_of=S)`` reads ``year`` at the registration day
-season S has reached today: enrolled at day N = registered by N and not cancelled by N, the rule
-Velocity and Forecast use. After season S, or when ``year`` has no anchor, it reads ``year`` as it
+season S has reached today: enrolled at day N = given a spot by N and not gone by N (``day_enrolled.py``), the rule
+every enrolled page uses. After season S, or when ``year`` has no anchor, it reads ``year`` as it
 stands now ("final"). A past waitlist cannot be rebuilt, so a same-point read has no waitlist.
 """
 
@@ -86,7 +86,9 @@ PRIOR_ATTENDEES = [
 ]
 
 
-def _repo(attendees: list[_Att], dates: dict[int, str] | None = None) -> AsyncMock:
+def _repo(
+    attendees: list[_Att], dates: dict[int, str] | None = None, charges: dict[tuple[int, int], str] | None = None
+) -> AsyncMock:
     dates = ANCHORS if dates is None else dates
     repo = AsyncMock()
 
@@ -103,6 +105,7 @@ def _repo(attendees: list[_Att], dates: dict[int, str] | None = None) -> AsyncMo
     repo.fetch_attendees.side_effect = fetch_attendees
     repo.fetch_registration_dates.side_effect = fetch_dates
     repo.fetch_attendees_with_dates.side_effect = with_dates
+    repo.fetch_first_charges.return_value = charges or {}
     repo.fetch_sessions.return_value = {1000: SESSION}
     repo.fetch_persons.return_value = {i: _Person(i) for i in range(1, 8)}
     repo.fetch_summer_enrollment_history.return_value = []
@@ -120,7 +123,6 @@ class TestRegistrationSamePoint:
 
         assert result.prior_basis == "same_point"
         assert result.day_offset == 110
-        assert result.prior_day_offset == 110
         assert result.as_of_date == "2025-03-02"
         # 1, 2 and 4 were registered by the day and not cancelled by it
         assert result.total_enrolled == 3
@@ -131,8 +133,8 @@ class TestRegistrationSamePoint:
         assert result.total_waitlisted is None
 
     @pytest.mark.asyncio
-    async def test_priority_date_reads_the_prior_year_through_the_next_day(self) -> None:
-        """Decision 45: day 0 reads the prior through day 1, where its batch-dated sign-ups sit."""
+    async def test_the_priority_date_reads_the_priority_date(self) -> None:
+        """Owner, 2026-12-22: same day with same day. Until then day 0 read the prior through day 1."""
         attendees = [_att(1, "enrolled", "2024-11-12"), _att(2, "enrolled", "2024-11-13")]
         service = RegistrationService(_repo(attendees))
 
@@ -140,9 +142,33 @@ class TestRegistrationSamePoint:
 
         assert result.prior_basis == "same_point"
         assert result.day_offset == 0
-        assert result.prior_day_offset == 1
-        assert result.as_of_date == "2024-11-13"
+        assert result.as_of_date == "2024-11-12"
+        assert result.total_enrolled == 1
+
+    @pytest.mark.asyncio
+    async def test_a_camper_counts_from_the_day_they_were_enrolled_not_the_day_they_applied(self) -> None:
+        """All four applied before the day read (2025-03-02); two had a spot by then."""
+        attendees = [
+            _att(1, "enrolled", "2025-02-20", "2025-02-24"),  # approved four days later
+            _att(2, "enrolled", "2025-02-20", "2025-03-10"),  # still waiting for approval on the day
+            _att(3, "cancelled", "2025-02-20", "2025-04-20"),  # given a spot after the day, left later
+            _att(4, "enrolled", "2025-02-20", "2025-04-01"),  # charged by the day; the status date moved since
+        ]
+        charges = {(3, 1000): "2025-03-10 20:00:00.000Z", (4, 1000): "2025-02-25 20:00:00.000Z"}
+        service = RegistrationService(_repo(attendees, charges=charges))
+
+        result = await service.calculate_registration(PRIOR, same_point_of=CURRENT, today=date(2026, 3, 2))
+
         assert result.total_enrolled == 2
+        assert sum(s.count for s in result.by_session) == 2
+
+    @pytest.mark.asyncio
+    async def test_unreadable_charges_fail_the_read(self) -> None:
+        """Never a quiet fall-back to the day they applied."""
+        repo = _repo(PRIOR_ATTENDEES)
+        repo.fetch_first_charges.side_effect = RuntimeError("charges unavailable")
+        with pytest.raises(RuntimeError, match="charges unavailable"):
+            await RegistrationService(repo).calculate_registration(PRIOR, same_point_of=CURRENT, today=date(2026, 3, 2))
 
     @pytest.mark.asyncio
     async def test_before_the_anchor_counts_every_earlier_registration(self) -> None:
@@ -163,7 +189,6 @@ class TestRegistrationSamePoint:
 
         assert result.prior_basis == "final"
         assert result.day_offset is None
-        assert result.prior_day_offset is None
         assert result.as_of_date is None
         assert result.total_enrolled == 3  # today's enrolled records: 1, 2 and 3
         assert result.total_waitlisted == 1

@@ -132,13 +132,7 @@ describe('Analytics pages (hooks)', () => {
   it('session-fill-table', () => {
     const { container } = render(
       <MemoryRouter>
-        <SessionFillTable
-          data={FILL}
-          oneSession={null}
-          basis="plan"
-          pending={false}
-          notes={NOTES}
-        />
+        <SessionFillTable data={FILL} oneSession={null} basis="plan" notes={NOTES} />
       </MemoryRouter>
     )
     expectFixture('table', 'session-fill-table', tablesOf(container, 'table', 1))
@@ -147,7 +141,7 @@ describe('Analytics pages (hooks)', () => {
   it('session-fill-table-goal', () => {
     const { container } = render(
       <MemoryRouter>
-        <SessionFillTable data={FILL} oneSession={null} basis="goal" pending notes={NOTES} />
+        <SessionFillTable data={FILL} oneSession={null} basis="goal" notes={NOTES} />
       </MemoryRouter>
     )
     expectFixture('table', 'session-fill-table-goal', tablesOf(container, 'table', 1))

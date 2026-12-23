@@ -109,11 +109,10 @@ export function forecastCsvRows(
     year: number
     withSection: boolean
     grandTotal: SessionForecast | null
-    deltaPending: boolean
     showPrior: boolean
   }
 ): Array<Array<string | number | null>> {
-  const { year, withSection, grandTotal, deltaPending, showPrior } = options
+  const { year, withSection, grandTotal, showPrior } = options
   const line = (section: string, name: string, s: SessionForecast) => [
     ...(withSection ? [section] : []),
     name,
@@ -125,11 +124,7 @@ export function forecastCsvRows(
     s.pct_of_goal,
     s.participants_vs_budget,
     ...(showPrior
-      ? [
-          s.prior_year_count,
-          deltaPending ? null : s.participants_vs_prior_year,
-          s.two_year_prior_count,
-        ]
+      ? [s.prior_year_count, s.participants_vs_prior_year, s.two_year_prior_count]
       : []),
     s.budget_revenue,
     s.actual_revenue,
@@ -148,7 +143,7 @@ export function forecastCsvRows(
         outsideLabel(row.kind, year),
         ...Array.from({ length: 7 }, () => null),
         row.prior_year_count ?? null,
-        deltaPending ? null : outsideChange(row),
+        outsideChange(row),
         row.two_year_prior_count ?? null,
         ...Array.from({ length: 4 }, () => null),
       ])

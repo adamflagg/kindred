@@ -35,7 +35,6 @@ from api.utils.session_metrics import (
     find_ag_sessions_for_parent,
     get_person_from_expand,
     get_session_from_expand,
-    get_session_length_category,
     get_summer_window,
     is_summer_teen_session,
     lineage_row_map,
@@ -43,6 +42,7 @@ from api.utils.session_metrics import (
     resolve_cohort_session_ids,
     resolve_duration_sessions,
     resolve_scope_ids,
+    session_length,
 )
 
 if TYPE_CHECKING:
@@ -718,19 +718,8 @@ class DrilldownService:
 
             elif breakdown_type == "session_length":
                 if session:
-                    # Resolve AG sessions to parent for length classification
-                    resolved_session = session
-                    session_cm_id_val = getattr(session, "cm_id", None)
-                    if getattr(session, "session_type", None) == "ag":
-                        parent_id = getattr(session, "parent_id", None)
-                        if parent_id and int(parent_id) in sessions:
-                            resolved_session = sessions[int(parent_id)]
-                    elif session_cm_id_val and int(session_cm_id_val) in sessions:
-                        resolved_session = sessions[int(session_cm_id_val)]
-                    start_date = getattr(resolved_session, "start_date", "") or ""
-                    end_date = getattr(resolved_session, "end_date", "") or ""
-                    length_category = get_session_length_category(start_date, end_date)
-                    if length_category == breakdown_value:
+                    own = sessions.get(int(getattr(session, "cm_id", None) or 0), session)
+                    if session_length(own, sessions) == breakdown_value:
                         filtered.append(a)
 
             elif breakdown_type == "first_summer_year":

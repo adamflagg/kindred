@@ -13,6 +13,7 @@ import { formatCount, formatPercent, formatSignedCount } from '../../utils/numbe
 import { deltaInk } from '../../utils/deltaTokens'
 import { useTableSort } from '../../hooks/useTableSort'
 import { TableSortHeader } from '../../kit/TableSortHeader'
+import { useWaiting } from '../../kit/waiting'
 import { TableExportButtons } from './TableExportButtons'
 import { csvFilename } from './exportFilename'
 import { TABLE_LOOK } from '../../kit/tableLooks'
@@ -25,8 +26,8 @@ const TOGETHER_LINE = `${KIT_SMALL} block font-normal`
 
 type Field = 'name' | 'enrolled' | 'capacity' | 'utilization' | 'prior' | 'delta'
 
-function deltaClass(delta: number | null): string {
-  return deltaInk(delta ?? 0, 'up-good')
+function deltaClass(delta: number | null, waiting: boolean): string {
+  return deltaInk(delta ?? 0, 'up-good', waiting)
 }
 
 function utilizationClass(utilization: number): string {
@@ -82,6 +83,7 @@ export function SessionDetailsTable({
     lineages && compareYear != null ? { lineages, year: currentYear, priorYear: compareYear } : null
   const comparing = isComparing && prior != null && seasons != null
   const naturalRows = buildSessionDetailRows(current, prior, isComparing, seasons, picked, pairs)
+  const waiting = useWaiting()
   const sort = useTableSort<Field>('name')
   const rows = sort.apply(naturalRows, (row, field) => {
     switch (field) {
@@ -221,7 +223,7 @@ export function SessionDetailsTable({
                         {formatCount(row.priorEnrolled)}
                       </FoldedFigure>
                     </td>
-                    <td className={`${LOOK.tdDelta} ${deltaClass(row.delta)}`}>
+                    <td className={`${LOOK.tdDelta} ${deltaClass(row.delta, waiting)}`}>
                       {row.delta !== null
                         ? formatSignedCount(row.delta)
                         : row.together === null && '—'}
@@ -247,7 +249,7 @@ export function SessionDetailsTable({
               {comparing && (
                 <>
                   <td className={LOOK.tdNum}>{formatCount(totals.priorEnrolled)}</td>
-                  <td className={`${LOOK.tdDelta} ${deltaClass(totals.delta)}`}>
+                  <td className={`${LOOK.tdDelta} ${deltaClass(totals.delta, waiting)}`}>
                     {formatSignedCount(totals.delta)}
                     {totalCompared && <span className={TOGETHER_LINE}>{totalCompared}</span>}
                   </td>

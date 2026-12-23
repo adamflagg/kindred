@@ -32,13 +32,16 @@ export const DELTA_CHIP_TONE = {
 /** How a figure's rise reads: more is better, more is worse, or neither. */
 export type DeltaKind = 'up-good' | 'up-bad' | 'neutral'
 
-/** The tone of a change of `delta` in a figure of `kind`. */
-export function deltaTone(delta: number, kind: DeltaKind): DeltaTone {
-  if (kind === 'neutral' || delta === 0) return 'neutral'
+/**
+ * The tone of a change of `delta` in a figure of `kind`. `waiting` (the kit's `useWaiting`): sign-ups wait for approval,
+ * so a gain or a shortfall in enrolment is not news yet. A rise that is bad news, cancellations, keeps its colour.
+ */
+export function deltaTone(delta: number, kind: DeltaKind, waiting = false): DeltaTone {
+  if (kind === 'neutral' || delta === 0 || (waiting && kind === 'up-good')) return 'neutral'
   return delta > 0 === (kind === 'up-good') ? 'good' : 'bad'
 }
 
 /** The text classes for a change of `delta` in a figure of `kind`. */
-export function deltaInk(delta: number, kind: DeltaKind): string {
-  return DELTA_INK[deltaTone(delta, kind)]
+export function deltaInk(delta: number, kind: DeltaKind, waiting = false): string {
+  return DELTA_INK[deltaTone(delta, kind, waiting)]
 }

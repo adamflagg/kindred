@@ -12,7 +12,6 @@ import {
 const samePoint = {
   prior_basis: 'same_point' as const,
   day_offset: 110,
-  prior_day_offset: 110,
   as_of_date: '2025-03-02',
   total_waitlisted: null,
 }
@@ -22,44 +21,30 @@ describe('describeCompareBasis', () => {
     const basis = describeCompareBasis(2025, samePoint)
     expect(basis?.label).toBe('vs same point')
     expect(basis?.text).toContain('2025 as it stood on Mar 2, 2025')
-    expect(basis?.pending).toBe(false)
     expect(basis?.waitlistComparable).toBe(false)
   })
 
   it('notes that the compare year is rebuilt from registration dates and has no waitlist', () => {
     const basis = describeCompareBasis(2025, samePoint)
     expect(basis?.notes).toHaveLength(1)
-    expect(basis?.notes[0]?.text).toMatch(/registered by Mar 2, 2025 and not cancelled by then/)
+    expect(basis?.notes[0]?.text).toMatch(/enrolled by Mar 2, 2025 and not cancelled by then/)
     expect(basis?.notes[0]?.text).toMatch(/waitlist/i)
   })
 
-  it('adds the two-day note on an opening day, where the prior is read through the next day', () => {
-    const basis = describeCompareBasis(2025, {
-      ...samePoint,
-      day_offset: 7,
-      prior_day_offset: 8,
-      as_of_date: '2024-11-27',
-    })
-    expect(basis?.notes).toHaveLength(2)
-    expect(basis?.notes[1]?.text).toMatch(/opening day and the next day/)
-    expect(basis?.pending).toBe(false)
-  })
-
-  it('waits a day on the priority date itself (ruling 9)', () => {
+  it('reads an opening day as any other day', () => {
     const basis = describeCompareBasis(2025, {
       ...samePoint,
       day_offset: 0,
-      prior_day_offset: 1,
-      as_of_date: '2024-11-13',
+      as_of_date: '2024-11-12',
     })
-    expect(basis?.pending).toBe(true)
+    expect(basis?.text).toContain('2025 as it stood on Nov 12, 2024')
+    expect(basis?.notes).toHaveLength(1)
   })
 
   it('reads "vs final" once the season is over', () => {
     const basis = describeCompareBasis(2025, {
       prior_basis: 'final',
       day_offset: null,
-      prior_day_offset: null,
       as_of_date: null,
       total_waitlisted: 40,
     })
@@ -82,13 +67,12 @@ describe('describeCompareBasis note numbers', () => {
       {
         prior_basis: 'same_point',
         day_offset: 0,
-        prior_day_offset: 1,
         as_of_date: '2024-11-13',
         total_waitlisted: null,
       },
       3
     )
-    expect(basis?.notes.map((n) => n.n)).toEqual([3, 4])
+    expect(basis?.notes.map((n) => n.n)).toEqual([3])
   })
 })
 
@@ -100,7 +84,7 @@ describe('describeGeoCompareBasis (PM-8 A: Geo moves to the same day)', () => {
       'Compared with 2025 as it stood on Mar 2, 2025, the same registration day as today.'
     )
     expect(basis?.notes).toHaveLength(1)
-    expect(basis?.notes[0]?.text).toMatch(/registered by Mar 2, 2025 and not cancelled by then/)
+    expect(basis?.notes[0]?.text).toMatch(/enrolled by Mar 2, 2025 and not cancelled by then/)
     // Geo has no waitlist figure: its note never mentions one
     expect(basis?.notes[0]?.text).not.toMatch(/waitlist/i)
   })
@@ -109,7 +93,6 @@ describe('describeGeoCompareBasis (PM-8 A: Geo moves to the same day)', () => {
     const basis = describeGeoCompareBasis(2025, {
       prior_basis: 'final',
       day_offset: null,
-      prior_day_offset: null,
       as_of_date: null,
     })
     expect(basis?.label).toBe('vs final')

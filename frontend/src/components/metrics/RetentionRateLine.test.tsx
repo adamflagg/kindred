@@ -76,10 +76,7 @@ describe('retentionLineData', () => {
 describe('RetentionRateLine legend and note', () => {
   it('while live, draws the finals and the live point only, with its change named in the legend', () => {
     const { container } = render(
-      <RetentionRateLine
-        data={LIVE}
-        samePoint={{ asOf: '2025-10-16', noteN: 6, throughNextDay: false, pending: false }}
-      />
+      <RetentionRateLine data={LIVE} samePoint={{ asOf: '2025-10-16', noteN: 6 }} />
     )
     expect(lines(container)).toEqual(['retentionRate', 'live'])
     expect(screen.getByText('Final, end of each season')).toBeInTheDocument()
@@ -109,15 +106,7 @@ describe('RetentionRateLine legend and note', () => {
 
 // Code review on PM-9 A: the live point's change follows the rules every other retention change follows.
 describe('RetentionRateLine live change', () => {
-  const SP = { asOf: '2025-10-16', noteN: 6, throughNextDay: false, pending: false }
-
-  it('reads "updates tomorrow" on the priority day, as the Year-by-Year table does', () => {
-    const { container } = render(
-      <RetentionRateLine data={LIVE} samePoint={{ ...SP, pending: true }} />
-    )
-    expect(container).toHaveTextContent('2026 so far: updates tomorrow')
-    expect(container).not.toHaveTextContent('+2.8')
-  })
+  const SP = { asOf: '2025-10-16', noteN: 6 }
 
   it("keeps the base count on a small row's change (#91), as the other retention charts do", () => {
     const small = LIVE.map((y, i) => (i === 2 ? { ...y, base_count: 18 } : y))

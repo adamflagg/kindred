@@ -53,6 +53,11 @@ DEFAULT_SUMMER_SESSION_TYPES = ("main", "embedded", "ag", "quest")
 # - tli: Teen Leadership Initiative
 BUNK_SESSION_TYPES = ("main", "embedded", "ag")
 
+# The session types a session length counts, on every page and in every season (owner, 2026-12-22): At Camp's. Quests and
+# teen programs have no length. The rule may change later: change it here and in LENGTH_SESSION_TYPES in
+# frontend/src/utils/sessionTypePredicates.ts, which a test holds equal, and every length follows.
+LENGTH_SESSION_TYPES = ("main", "embedded", "ag")
+
 # The session lengths, shortest first (get_session_length_category has the days). The `duration` filter of every summer
 # metrics endpoint takes one (Day 1's is still a plain string). Kept matched with DURATION_CATEGORIES in frontend/src/utils/sessionUtils.ts by a test.
 SessionLength = Literal["1-week", "2-week", "2.5-week", "3-week", "4-week+"]
@@ -538,8 +543,33 @@ def get_session_length_category(start_date: str, end_date: str) -> str:
         return "unknown"
 
 
-def resolve_duration_sessions(sessions: dict[int, Any], duration: str | None) -> set[int]:
-    """Resolve a duration category to a set of matching session cm_ids.
+def session_length(session: Any, sessions: Mapping[int, Any] | None = None) -> str | None:
+    """The length a session counts under; None for a type that has no length (``LENGTH_SESSION_TYPES``).
+
+    With ``sessions``, an all-gender cabin has its session's length, whatever its own dates.
+    """
+    if sessions is not None and getattr(session, "session_type", None) == "ag":
+        parent_id = getattr(session, "parent_id", None)
+        session = sessions.get(int(parent_id), session) if parent_id else session
+    if getattr(session, "session_type", None) not in LENGTH_SESSION_TYPES:
+        return None
+    return _length_by_dates(session)
+
+
+def _length_by_dates(session: Any) -> str:
+    return get_session_length_category(
+        str(getattr(session, "start_date", "") or ""), str(getattr(session, "end_date", "") or "")
+    )
+
+
+def teen_sessions_as_long_as(sessions: Mapping[int, Any], duration: str) -> set[int]:
+    """The summer teen sessions that run as long as ``duration``, which no length counts, so a page can say so."""
+    teens = resolve_cohort_session_ids(dict(sessions), list(SUMMER_TEEN_TYPES))
+    return {sid for sid in teens if _length_by_dates(sessions[sid]) == duration}
+
+
+def resolve_duration_sessions(sessions: Mapping[int, Any], duration: str | None) -> set[int]:
+    """Resolve a duration category to a set of matching session cm_ids: camp sessions only (``session_length``).
 
     Args:
         sessions: Dictionary mapping session cm_id to session record.
@@ -551,16 +581,7 @@ def resolve_duration_sessions(sessions: dict[int, Any], duration: str | None) ->
     """
     if not duration:
         return set()
-
-    matching: set[int] = set()
-    for sid, session in sessions.items():
-        start = getattr(session, "start_date", None)
-        end = getattr(session, "end_date", None)
-        if start and end:
-            category = get_session_length_category(str(start), str(end))
-            if category == duration:
-                matching.add(int(sid))
-    return matching
+    return {int(sid) for sid, session in sessions.items() if session_length(session) == duration}
 
 
 def _summer_record_year(record: Any, session: Any | None) -> int | None:

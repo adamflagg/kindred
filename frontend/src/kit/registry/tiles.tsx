@@ -247,7 +247,7 @@ const HEAD_ENTRIES: KitEntry[] = [
     nearest: ['page-head.section-head', 'card.fold-card'],
     note: 'Today/Camperships Today card head',
     specimen: () => (
-      <CardHead title="Recent sign-ups" meta="last 7 days" right={<span>Enrolled on</span>} />
+      <CardHead title="Newly enrolled" meta="last 7 days" right={<span>Enrolled on</span>} />
     ),
   },
   {

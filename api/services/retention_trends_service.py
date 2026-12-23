@@ -37,6 +37,7 @@ from bunking.logging_config import get_logger
 
 from .breakdown_calculator import compute_breakdown, compute_registration_breakdown, safe_rate
 from .camp_calendar import get_camp_today
+from .day_enrolled import enrolled_on, fetch_by_day_enrolled
 from .extractors import (
     count_binary_fallbacks,
     exclude_aged_out_persons,
@@ -47,7 +48,6 @@ from .extractors import (
     extract_synagogue,
     summers_at_camp_by_person,
 )
-from .reconstruction import attendees_at_cutoff
 from .same_point import read_live_same_point, registration_anchor
 from .session_lineage_loader import load_session_pick
 
@@ -185,8 +185,8 @@ class RetentionTrendsService:
         """Set each transition's same_point_rate while the newest season is live (ruling #89).
 
         Every earlier transition is read at the same registration day of its own season: the base
-        year's campers registered for to_year by then and not cancelled by then (decision 7, the rule
-        Overview and Retention use). The live transition's own point is today's count. Returns the
+        year's campers enrolled for to_year then (decision 7, by the day enrolled, as Overview and
+        Retention count it). The live transition's own point is today's count. Returns the
         response's basis fields.
         """
         if not same_point:
@@ -206,7 +206,7 @@ class RetentionTrendsService:
         dated_by_year = dict(
             zip(
                 read_years,
-                await asyncio.gather(*(self.repo.fetch_attendees_with_dates(y) for y in read_years)),
+                await asyncio.gather(*(fetch_by_day_enrolled(self.repo, y) for y in read_years)),
                 strict=True,
             )
         )
@@ -220,8 +220,8 @@ class RetentionTrendsService:
                 continue
             if anchor is None or transition.retention_rate is None:
                 continue
-            cutoff = anchor + timedelta(days=point.prior_offset)
-            enrolled, _left = attendees_at_cutoff(list(dated_by_year[transition.to_year]), cutoff)
+            cutoff = anchor + timedelta(days=point.day_offset)
+            enrolled, _left = enrolled_on(dated_by_year[transition.to_year], cutoff)
             scoped = filter_attendees_by_session(
                 enrolled, None, session_cm_ids=data_by_year[transition.to_year]["returned_to_ids"]
             )
@@ -235,7 +235,6 @@ class RetentionTrendsService:
         return {
             "prior_basis": "same_point",
             "day_offset": point.day_offset,
-            "prior_day_offset": point.prior_offset,
             "as_of_date": as_of_date,
         }
 

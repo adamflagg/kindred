@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from api.schemas.today import TodayPriorPart
+
 # Every Analytics gender split reads CampMinder's Gender Identity first (#2898; epic #3207 decision 38), and a blank
 # answer counts by the binary field (owner ruling 58, api.services.extractors.IDENTITY_FALLS_BACK_TO_BINARY).
 # bunking.gender_identity holds the rule, shared with Camperships' development report, which never falls back.
@@ -366,7 +368,7 @@ class RetentionMetricsResponse(BaseModel):
         default=None,
         description=(
             "Set when same_point_of was asked: 'same_point' when the compare year was read at the registration "
-            "day that season has reached (registered by then and not cancelled by then), 'final' when it was "
+            "day that season has reached (who was enrolled then), 'final' when it was "
             "read as it stands now (that season is over), 'unavailable' when either season's registration dates "
             "could not be read or are not set (see prior_unavailable_reason); the "
             "figures are then the final read and must not be shown as a comparison"
@@ -386,13 +388,6 @@ class RetentionMetricsResponse(BaseModel):
     day_offset: int | None = Field(
         default=None,
         description="Same-point reads: the registration day (days from its anchor) the same_point_of season is on",
-    )
-    prior_day_offset: int | None = Field(
-        default=None,
-        description=(
-            "Same-point reads: the registration day the compare year was read at. One more than day_offset on a "
-            "priority, early or open date, where the prior year is read through the next day (decision 45)"
-        ),
     )
     as_of_date: str | None = Field(
         default=None,
@@ -449,12 +444,19 @@ class RegistrationMetricsResponse(BaseModel):
     by_first_summer_year: list[FirstSummerYearBreakdown] = Field(
         default_factory=list, description="Enrollment by first summer year (cohort analysis)"
     )
+    added_in: list[TodayPriorPart] = Field(
+        default_factory=list,
+        description=(
+            "With picked_in: the embedded sessions of this year added to the picked session's match, each with its own "
+            "campers. The page's figures count each camper once across them"
+        ),
+    )
     # Decision 7: a comparison year asked for with same_point_of
     prior_basis: Literal["same_point", "final", "unavailable"] | None = Field(
         default=None,
         description=(
             "Set when same_point_of was asked: 'same_point' when this year was read at the registration day "
-            "that season has reached (registered by then and not cancelled by then), 'final' when it was read "
+            "that season has reached (who was enrolled then), 'final' when it was read "
             "as it stands now (that season is over, or the compare year has no registration anchor), 'unavailable' "
             "when the season's dates could not be read or are not set, or on an all_year read with no anchor to "
             "read a day from (see prior_unavailable_reason): no comparison"
@@ -482,19 +484,9 @@ class RegistrationMetricsResponse(BaseModel):
         default=None,
         description="Same-point reads: the registration day (days from its anchor) the same_point_of season is on",
     )
-    prior_day_offset: int | None = Field(
-        default=None,
-        description=(
-            "Same-point reads: the registration day this year was read at. One more than day_offset on a "
-            "priority, early or open date, where the prior year is read through the next day (decision 45)"
-        ),
-    )
     as_of_date: str | None = Field(
         default=None,
-        description=(
-            "Same-point reads: the last day (YYYY-MM-DD) this year was read through. On a phase date it is the "
-            "day after the matching day (decision 45)"
-        ),
+        description="Same-point reads: the last day (YYYY-MM-DD) this year was read through",
     )
     by_age: list[AgeBandBreakdown] = Field(
         default_factory=list,
@@ -653,8 +645,8 @@ class RetentionTrendYear(BaseModel):
         default=None,
         description=(
             "While the newest season is live (#3207 PR 11, ruling #89): this transition's retention (0-1) at the "
-            "registration day the newest season has reached, counted in to_year's own registration (registered "
-            "by then and not cancelled by then). The live transition's is today's rate. None when not live or "
+            "registration day the newest season has reached, counted in to_year's own registration (who was "
+            "enrolled then). The live transition's is today's rate. None when not live or "
             "to_year has no registration anchor"
         ),
     )
@@ -681,10 +673,6 @@ class RetentionTrendsResponse(BaseModel):
     day_offset: int | None = Field(
         default=None,
         description="Same-point reads: the registration day (days from its anchor) the newest season is on",
-    )
-    prior_day_offset: int | None = Field(
-        default=None,
-        description="Same-point reads: the registration day earlier seasons were read at (decision 45)",
     )
     as_of_date: str | None = Field(
         default=None,
@@ -873,6 +861,13 @@ class CancellationMetricsResponse(BaseModel):
         default=0,
         description="Campers in the gender split with no Gender Identity answer, counted by the binary Gender field "
         "(owner ruling 58): the number the split's note states",
+    )
+    added_in: list[TodayPriorPart] = Field(
+        default_factory=list,
+        description=(
+            "With picked_in: the embedded sessions of this year added to the picked session's match, each with its own "
+            "cancelled campers. The page's figures count each camper once across them"
+        ),
     )
     prior_basis: Literal["same_point", "final", "unavailable"] | None = Field(
         default=None,

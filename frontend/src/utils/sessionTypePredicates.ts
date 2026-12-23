@@ -23,6 +23,18 @@ import type { Session } from '../types/app-types'
 /** At-camp session types: shown on Day1/Forecast/Metrics "At Camp" views */
 export const AT_CAMP_TYPES = ['main', 'embedded', 'ag'] as const
 
+/**
+ * The session types a session length counts, on every page (owner, 2026-12-22): Quests and teen programs have no length.
+ * The rule may change later: change it here and in LENGTH_SESSION_TYPES in api/utils/session_metrics.py, which a test
+ * holds equal, and every length follows.
+ */
+export const LENGTH_SESSION_TYPES = ['main', 'embedded', 'ag'] as const
+
+/** True if a session of this type has a length. */
+export function hasLength(sessionType: string | null | undefined): boolean {
+  return (LENGTH_SESSION_TYPES as readonly string[]).includes(sessionType ?? '')
+}
+
 /** Session types shown in the /campers picker dropdown (AG is grouped with parent, never standalone) */
 export const DROPDOWN_TYPES = ['main', 'embedded', 'quest'] as const
 

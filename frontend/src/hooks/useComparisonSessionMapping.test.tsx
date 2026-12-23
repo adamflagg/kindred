@@ -75,11 +75,46 @@ vi.mock('./useSessionLineages', async () => {
 // Registration reads its compare year at the same point only when the page opts in (Overview, Geo,
 // Today); Cancellations and Waitlist always ask against the primary season (PM-8 A), so the server
 // says whether the compare is the same day, the final, or none
-const cases = [
+const cases = [['waitlist', useComparisonWaitlistData, wait, { samePointOf: 2026 }]] as const
+
+// Registration and Cancellations send the pick with the season it was picked in: the server reads the sessions of the
+// compare year it compares with (its match by lineage plus what was added in), so the page maps nothing and waits for nothing
+const bySeason = [
   ['registration', useComparisonRegistrationData, reg, {}],
-  ['waitlist', useComparisonWaitlistData, wait, { samePointOf: 2026 }],
   ['cancellation', useComparisonCancellationData, canc, { samePointOf: 2026 }],
 ] as const
+
+describe.each(bySeason)(
+  'useComparison %s data with a session picked',
+  (_n, useHook, spy, extra) => {
+    beforeEach(() => {
+      spy.mockReset().mockReturnValue({})
+      lineageState.loaded = false
+      sessionsState.compare = 'loading'
+    })
+
+    it("sends the compare year the pick's own id and season, without waiting for the lineage map", () => {
+      renderHook(() => useHook(2026, 2025, { sessionTypes: 'main', sessionCmId: 9100011 }))
+      expect(spy).toHaveBeenCalledWith(2026, { sessionTypes: 'main', sessionCmId: 9100011 })
+      expect(spy).toHaveBeenCalledWith(2025, {
+        sessionTypes: 'main',
+        sessionCmId: 9100011,
+        pickedIn: 2026,
+        ...extra,
+      })
+    })
+
+    it('names no season when no session is picked', () => {
+      renderHook(() => useHook(2026, 2025, { sessionTypes: 'main' }))
+      expect(spy).toHaveBeenCalledWith(2025, { sessionTypes: 'main', ...extra })
+    })
+
+    it('asks for no compare year when none is chosen', () => {
+      renderHook(() => useHook(2026, null, { sessionCmId: 9100011 }))
+      expect(new Set(spy.mock.calls.map((c) => c[0] as number))).toEqual(new Set([2026, 0]))
+    })
+  }
+)
 
 describe.each(cases)('useComparison %s data session mapping', (_n, useHook, spy, extra) => {
   beforeEach(() => {

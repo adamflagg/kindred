@@ -133,7 +133,6 @@ export function CssVerticalRetentionBarChart({
           rate={item['retentionRate'] as number}
           priorRate={item['priorRate'] as number | null | undefined}
           baseCount={item['baseCount'] as number}
-          compare={compare}
           compact
           // The chart face shows no base, so a small row's count goes beside its change (#91)
           showCount={isSmallBase(item['baseCount'] as number)}

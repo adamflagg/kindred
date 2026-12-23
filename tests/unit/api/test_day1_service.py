@@ -478,9 +478,8 @@ async def test_duration_pick_scopes_day1():
 
 
 @pytest.mark.asyncio
-async def test_duration_only_request_counts_the_teens_its_scope_includes():
-    """A duration with no session_types scopes to every summer type, teens included,
-    so the teens in that scope are counted rather than silently dropped."""
+async def test_a_length_counts_no_teens_even_with_no_types_asked_for():
+    """A length is At Camp sessions only (owner, 2026-12-22): a teen week as long as it is not in it."""
     sessions = {
         1001: _make_session(1001, "main", start_date="2026-06-21", end_date="2026-06-27"),  # 1-week
         1301: _make_session(1301, "scit", name="CIT Week", start_date="2026-06-21", end_date="2026-06-27"),
@@ -489,10 +488,8 @@ async def test_duration_only_request_counts_the_teens_its_scope_includes():
     repo = _repo_by_year({2026: sessions}, {2026: atts})
     result = await Day1Service(repo).get_day1(2026, duration="1-week")
 
-    priority = next(t for t in result.tiers if t.tier == "priority")
-    teen = next(c for c in priority.categories if c.category == "teen")
-    assert teen.count == 3
-    assert _total(result) == 5
+    assert _categories(result) == {"at_camp": 2}
+    assert _total(result) == 2
 
 
 @pytest.mark.asyncio
@@ -579,7 +576,8 @@ async def test_a_picked_session_lists_only_its_own_program():
 
 
 @pytest.mark.asyncio
-async def test_a_duration_lists_only_programs_with_a_session_that_long():
+async def test_a_duration_lists_at_camp_alone():
+    """Quests and teen programs have no length, so neither is a row."""
     sessions = {
         1001: _make_session(1001, "main", start_date="2026-06-21", end_date="2026-06-27"),  # 1-week
         1002: _make_session(1002, "quest", start_date="2026-06-28", end_date="2026-07-18"),  # 3-week
@@ -591,20 +589,17 @@ async def test_a_duration_lists_only_programs_with_a_session_that_long():
     one_week = await Day1Service(repo).get_day1(2026, session_types=types, duration="1-week")
     three_week = await Day1Service(repo).get_day1(2026, session_types=types, duration="3-week")
 
-    assert _categories(one_week) == {"at_camp": 1, "teen": 0}
-    assert _categories(three_week) == {"quest": 1}
+    assert _categories(one_week) == {"at_camp": 1}
+    assert _categories(three_week) == {}
 
 
 @pytest.mark.asyncio
 async def test_a_program_only_a_prior_year_ran_at_that_length_is_listed_in_every_year():
     """The table has one set of rows for all its years, so a program any of them ran is a row in each."""
-    this_year = {1001: _make_session(1001, "main", start_date="2026-06-21", end_date="2026-06-27")}
-    last_year = {
-        1001: _make_session(1001, "main", start_date="2025-06-22", end_date="2025-06-28"),
-        1002: _make_session(1002, "quest", start_date="2025-06-22", end_date="2025-06-28"),
-    }
-    repo = _repo_by_year({2026: this_year, 2025: last_year}, {2026: [_att(1001)], 2025: _atts(3, 1002, "quest")})
+    this_year = {1001: _make_session(1001, "main", start_date="2026-06-21", end_date="2026-07-11")}
+    last_year = {1001: _make_session(1001, "main", start_date="2025-06-22", end_date="2025-06-28")}
+    repo = _repo_by_year({2026: this_year, 2025: last_year}, {2026: [_att(1001)], 2025: _atts(3, 1001)})
     result = await Day1Service(repo).get_day1(2026, session_types=_SUMMER_TYPES, duration="1-week")
 
-    assert _categories(result) == {"at_camp": 1, "quest": 0}
-    assert _categories(result, "prior1") == {"at_camp": 0, "quest": 3}
+    assert _categories(result) == {"at_camp": 0}
+    assert _categories(result, "prior1") == {"at_camp": 3}
