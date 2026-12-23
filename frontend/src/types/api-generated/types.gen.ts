@@ -22008,6 +22008,12 @@ export type TodaySessionsResponse = {
    */
   limited_threshold: number
   /**
+   * Season Has Goals
+   *
+   * Whether any participant goal is entered for the season, whatever this answer's pick shows. Today opens on the budget goal, and on the bunk plan only in a season with none
+   */
+  season_has_goals: boolean
+  /**
    * Prior Basis
    *
    * same_point: last year at the same registration day, all year (PM-8 A: Today never compares with last year's final). None: no comparison, see prior_unavailable_reason

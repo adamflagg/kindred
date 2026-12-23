@@ -589,6 +589,8 @@ class TodayService:
             self.repo.fetch_budget_config(year),
             same_day_point(self.repo, year, today),
         )
+        # The season's own goals, never the pick's: Today opens on the bunk plan only when there is none at all
+        season_has_goals = any(_set_goal(goals, key) for key in goals)
         picked_parts: list[str] | None = None
         picked: set[int] = set()
         if session_cm_id is not None:
@@ -645,6 +647,7 @@ class TodayService:
                 prior_year=prior_year,
                 rows=rows,
                 limited_threshold=availability.limited_threshold,
+                season_has_goals=season_has_goals,
                 prior_unavailable_reason="no_registration_anchor",
                 picked_parts=picked_parts,
                 lengths=lengths,
@@ -707,6 +710,7 @@ class TodayService:
             prior_year=prior_year,
             rows=rows,
             limited_threshold=availability.limited_threshold,
+            season_has_goals=season_has_goals,
             prior_basis="same_point",
             day_offset=point.day_offset,
             as_of_date=cutoff.isoformat(),

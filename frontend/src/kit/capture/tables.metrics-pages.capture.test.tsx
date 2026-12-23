@@ -68,6 +68,7 @@ const FILL: ApiTodaySessions = {
   prior_year: 2025,
   limited_threshold: 95,
   prior_basis: 'same_point',
+  season_has_goals: true,
   rows: [
     fillRow(1, 'Session 1', 'main'),
     fillRow(2, 'Session 2', 'main', { enrolled: 52, beds: 48, prior: null, waitlisted: 0 }),

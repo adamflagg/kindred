@@ -16,7 +16,7 @@ Owner rulings this pins (2026-10-14 and 2026-10-15 ~22:00 PT):
 
 from collections.abc import Sequence
 from datetime import date
-from typing import Any
+from typing import Any, ClassVar
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -821,6 +821,44 @@ class TestSessionFillSamePoint:
         service._availability = AsyncMock(return_value=_availability_2027())  # type: ignore[method-assign]
         result = await service.session_fill(2027, ["main", "embedded", "ag", "quest"], today=date(2026, 11, 21))
         assert result.prior_unavailable_reason is None
+
+
+class TestSeasonHasGoals:
+    """Today opens on the budget goal unless the season has none entered (owner, 2026-12-23). The season's own goals
+    decide it, never the pick's, so narrowing the page does not flip the toggle."""
+
+    REG: ClassVar = {2027: {"priority_reg_date": "2026-11-11"}, 2026: {"priority_reg_date": "2025-11-12"}}
+
+    async def _fill(
+        self, goals: dict[int | str, dict[str, Any]], reg_dates: dict[int, dict[str, str]], **pick: Any
+    ) -> Any:
+        repo = _repo_for_fill([], reg_dates)
+        repo.fetch_budget_config = AsyncMock(return_value=goals)
+        service = TodayService(repo)
+        service._availability = AsyncMock(return_value=_availability_2027())  # type: ignore[method-assign]
+        return await service.session_fill(2027, ["main", "embedded", "ag"], today=date(2026, 11, 21), **pick)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("goals", [{}, {1000200: {"participant_goal": None}}, {1000200: {"participant_goal": 0}}])
+    async def test_no_goal_entered(self, goals: dict[int | str, dict[str, Any]]) -> None:
+        assert (await self._fill(goals, self.REG)).season_has_goals is False
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("key", [1000200, "type:scit"])
+    async def test_one_goal_anywhere_in_the_season(self, key: int | str) -> None:
+        """A teen program's goal counts too, though these camp rows show none."""
+        assert (await self._fill({key: {"participant_goal": 40}}, self.REG)).season_has_goals is True
+
+    @pytest.mark.asyncio
+    async def test_a_pick_that_shows_no_goal_does_not_hide_the_season_s(self) -> None:
+        result = await self._fill({1000200: {"participant_goal": 40}}, self.REG, session_cm_id=1000901)
+        assert result.season_has_goals is True
+
+    @pytest.mark.asyncio
+    async def test_said_with_no_same_day_too(self) -> None:
+        result = await self._fill({1000200: {"participant_goal": 40}}, {})
+        assert result.prior_basis is None
+        assert result.season_has_goals is True
 
 
 # ---------------------------------------------------------------------------

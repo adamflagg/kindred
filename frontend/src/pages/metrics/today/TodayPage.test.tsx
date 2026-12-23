@@ -121,6 +121,7 @@ const SESSIONS: ApiTodaySessions = {
   year: 2027,
   prior_year: 2026,
   limited_threshold: 95,
+  season_has_goals: true,
   prior_basis: 'same_point',
   day_offset: 90,
   as_of_date: '2026-02-09',
@@ -582,26 +583,103 @@ describe('Today › Session fill', () => {
     expect(cells.at(-1)).toHaveTextContent('▲ 14 · 372') // only the matched two: 386 vs 104 + 268
   })
 
-  it('defaults to Fill: Bunk plan, with beds and open places', () => {
-    renderPage()
-    expect(within(fill()).getByRole('button', { name: 'Bunk plan' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
-    expect(within(fill()).getByRole('columnheader', { name: /Beds/ })).toBeInTheDocument()
-    expect(fill()).toHaveTextContent('AG full')
-    expect(within(fill()).getByRole('link', { name: /Availability/ })).toHaveAttribute(
-      'href',
-      '/analytics/registration/availability'
-    )
-  })
+  describe('the Fill switch (owner, 2026-12-23: the budget goal first, and by default)', () => {
+    const pressed = (name: string) =>
+      expect(within(fill()).getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true')
+    const answer = (data: ApiTodaySessions | undefined, over: Record<string, unknown> = {}) =>
+      vi
+        .mocked(useTodaySessions)
+        .mockReturnValue(q(data, over) as unknown as ReturnType<typeof useTodaySessions>)
+    const NO_GOALS: ApiTodaySessions = {
+      ...SESSIONS,
+      season_has_goals: false,
+      rows: SESSIONS.rows.map((r) => ({ ...r, goal: null })),
+    }
+    // A note's words span its bolded term and the rest, so read the whole line after its number
+    const note = (words: RegExp) =>
+      screen
+        .queryAllByRole('listitem')
+        .find((line) => words.test(line.textContent.replace(/^\d+\.\s*/, ''))) ?? null
 
-  it('switches to Budget goal and keeps the switch in the URL', () => {
-    renderPage()
-    fireEvent.click(within(fill()).getByRole('button', { name: 'Budget goal' }))
-    expect(screen.getByTestId('where')).toHaveTextContent('fill=goal')
-    expect(within(fill()).getByRole('columnheader', { name: /Goal/ })).toBeInTheDocument()
-    expect(within(fill()).getByRole('link', { name: /Forecast/ })).toBeInTheDocument()
+    it('lists Budget goal first, then Bunk plan', () => {
+      renderPage()
+      const names = within(fill())
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+        .filter((name) => name === 'Budget goal' || name === 'Bunk plan')
+      expect(names).toEqual(['Budget goal', 'Bunk plan'])
+    })
+
+    it('defaults to Budget goal, with goals and no open places', () => {
+      renderPage()
+      pressed('Budget goal')
+      expect(within(fill()).getByRole('columnheader', { name: /Goal/ })).toBeInTheDocument()
+      expect(within(fill()).queryByRole('columnheader', { name: /Open places/ })).toBeNull()
+      expect(fill()).not.toHaveTextContent('AG full')
+      expect(within(fill()).getByRole('link', { name: /Forecast/ })).toHaveAttribute(
+        'href',
+        '/analytics/registration/forecast'
+      )
+      expect(note(/^Fill: Goal is the participant goal/)).toBeInTheDocument()
+    })
+
+    it('a season with no goal entered opens on Bunk plan, with beds and open places', () => {
+      answer(NO_GOALS)
+      renderPage()
+      pressed('Bunk plan')
+      expect(within(fill()).getByRole('columnheader', { name: /Beds/ })).toBeInTheDocument()
+      expect(fill()).toHaveTextContent('AG full')
+      expect(within(fill()).getByRole('link', { name: /Availability/ })).toHaveAttribute(
+        'href',
+        '/analytics/registration/availability'
+      )
+      expect(note(/^Fill: Beds are the bunk plan/)).toBeInTheDocument()
+    })
+
+    it("a pick that shows no goal stays on Budget goal: the season's goals decide", () => {
+      answer({ ...NO_GOALS, season_has_goals: true })
+      renderPage()
+      pressed('Budget goal')
+      expect(fill()).toHaveTextContent('goal not set yet')
+    })
+
+    it('an explicit fill in the address wins, either way', () => {
+      renderPage('/analytics/today?fill=plan')
+      pressed('Bunk plan')
+      cleanup()
+      answer(NO_GOALS)
+      renderPage('/analytics/today?fill=goal')
+      pressed('Budget goal')
+    })
+
+    it('a choice is written to the address, Bunk plan and Budget goal both', () => {
+      renderPage()
+      expect(screen.getByTestId('where')).not.toHaveTextContent('fill=')
+      fireEvent.click(within(fill()).getByRole('button', { name: 'Bunk plan' }))
+      expect(screen.getByTestId('where')).toHaveTextContent('fill=plan')
+      pressed('Bunk plan')
+      fireEvent.click(within(fill()).getByRole('button', { name: 'Budget goal' }))
+      expect(screen.getByTestId('where')).toHaveTextContent('fill=goal')
+      pressed('Budget goal')
+    })
+
+    it('while Session fill loads, neither basis is described; later notes keep their numbers', () => {
+      answer(undefined, { isLoading: true })
+      renderPage()
+      expect(note(/^Fill: /)).toBeNull()
+      const pace = note(/^Pace: /)!.textContent
+      cleanup()
+      answer(SESSIONS)
+      renderPage()
+      expect(note(/^Fill: Goal/)).toBeInTheDocument()
+      expect(note(/^Pace: /)!.textContent).toBe(pace)
+    })
+
+    it('while Session fill loads, an explicit fill is described at once', () => {
+      answer(undefined, { isLoading: true })
+      renderPage('/analytics/today?fill=plan')
+      expect(note(/^Fill: Beds are the bunk plan/)).toBeInTheDocument()
+    })
   })
 
   it('a session with no goal reads "goal not set yet"', () => {
@@ -715,7 +793,7 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
 
   it('a session keeps its own match and the length its own figure, one row each and no total', () => {
     pick('2-week', byLength({}))
-    renderPage()
+    renderPage('/analytics/today?fill=plan')
     const [sessions] = tables()
     expect(rowTexts(sessions!)).toHaveLength(1)
     expect(rowTexts(sessions!)[0]!.at(-1)).toBe('▲ 9 · 268')
@@ -729,11 +807,11 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
   })
 
   it('the row is the one with nothing picked', () => {
-    renderPage()
+    renderPage('/analytics/today?fill=plan')
     const whole = rowTexts(tables()[0]!).find((r) => r[0] === 'Session 2')
     cleanup()
     pick('2-week', byLength({}))
-    renderPage()
+    renderPage('/analytics/today?fill=plan')
     expect(rowTexts(tables()[0]!)[0]).toEqual(whole)
   })
 
@@ -746,11 +824,11 @@ describe('Today › a length picked: a plain filter (owner, 2026-12-23)', () => 
   })
 
   it('each table says what it compares, only while a length is picked', () => {
-    renderPage()
+    renderPage('/analytics/today?fill=plan')
     expect(fill()).not.toHaveTextContent('beside')
     cleanup()
     pick('2-week', byLength({}))
-    renderPage()
+    renderPage('/analytics/today?fill=plan')
     expect(fill()).toHaveTextContent(
       /1 session · counted in camper-sessions\d · each beside its own match in 2026/
     )
@@ -1013,7 +1091,7 @@ describe('Today › by program length (owner, 2026-12-22)', () => {
   })
 
   it("follows the Fill switch, and its total is Session fill's", async () => {
-    show(WITH_LENGTHS)
+    show(WITH_LENGTHS, '/analytics/today?fill=plan')
     expect(within(table()).getByRole('columnheader', { name: /Beds/ })).toBeInTheDocument()
     const total = () => cells('At Camp')
     expect(total().slice(0, 3)).toEqual(['At Camp', '386', '408'])

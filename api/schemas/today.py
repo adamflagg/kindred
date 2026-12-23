@@ -152,6 +152,12 @@ class TodaySessionsResponse(BaseModel):
     prior_year: int
     rows: list[TodaySessionRow] = Field(description="This year's sessions in session order (ruling #14)")
     limited_threshold: int = Field(description="The Availability page's 'limited' threshold, in percent")
+    season_has_goals: bool = Field(
+        description=(
+            "Whether any participant goal is entered for the season, whatever this answer's pick shows. Today opens "
+            "on the budget goal, and on the bunk plan only in a season with none"
+        )
+    )
     prior_basis: Literal["same_point"] | None = Field(
         None,
         description=(

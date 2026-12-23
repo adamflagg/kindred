@@ -42,6 +42,7 @@ import { SessionFillHead, SessionFillTable } from './SessionFillCard'
 import { CardState, Change } from './todayParts'
 import {
   basisWords,
+  fillBasisOf,
   noProgramWords,
   noteNumber,
   priorBasisOf,
@@ -307,14 +308,16 @@ export default function TodayPage() {
       ? { sessionTypes: scopeTypesParam }
       : pickedOptions
   const [params, setParams] = useSearchParams()
-  const fill: FillBasis = params.get('fill') === 'goal' ? 'goal' : 'plan'
+  // What the address asks for; with nothing asked, the season's answer decides (`fillBasisOf`)
+  const asked = params.get('fill')
+  const askedFill: FillBasis | null = asked === 'goal' || asked === 'plan' ? asked : null
   const setFill = useCallback(
     (next: FillBasis) =>
       setParams(
         (prev) => {
           const out = new URLSearchParams(prev)
-          if (next === 'plan') out.delete('fill')
-          else out.set('fill', next)
+          // Always written: the bare address means the season's own default, which another season may not share
+          out.set('fill', next)
           return out
         },
         { replace: true }
@@ -344,6 +347,9 @@ export default function TodayPage() {
     duration: durationParam,
   })
   const priorityDate = usePriorityRegDate(year)
+
+  // Null until Session fill answers: neither basis is drawn or described, so the page never jumps between them
+  const fill = sessions.data ? fillBasisOf(askedFill, sessions.data) : askedFill
 
   const pickedParts = selectedSession ? sessions.data?.picked_parts?.join(' and ') : undefined
   const { setFilter, DrilldownModal } = useDrilldown({
@@ -477,19 +483,27 @@ export default function TodayPage() {
             onRetry={() => void sessions.refetch()}
             busyWhat={busyWhat}
           >
-            {(data) => (
-              <>
-                <SessionFillHead
-                  data={data}
-                  oneSession={oneSession}
-                  basis={fill}
-                  onBasis={setFill}
-                  notes={n}
-                />
-                <SessionFillTable data={data} oneSession={oneSession} basis={fill} notes={n} />
-                <LengthFillTable data={data} basis={fill} notes={n} />
-              </>
-            )}
+            {(data) => {
+              const basisOfFill = fillBasisOf(askedFill, data)
+              return (
+                <>
+                  <SessionFillHead
+                    data={data}
+                    oneSession={oneSession}
+                    basis={basisOfFill}
+                    onBasis={setFill}
+                    notes={n}
+                  />
+                  <SessionFillTable
+                    data={data}
+                    oneSession={oneSession}
+                    basis={basisOfFill}
+                    notes={n}
+                  />
+                  <LengthFillTable data={data} basis={basisOfFill} notes={n} />
+                </>
+              )
+            }}
           </CardState>
         </section>
 
