@@ -334,7 +334,8 @@ async def get_retention_trends(
     ),
     session_cm_id: int | None = Query(
         None,
-        description="Filter to specific session by CampMinder ID",
+        description="Filter to specific session by CampMinder ID, picked from the newest year's list. Each transition "
+        "follows the matched session's own campers; enrollment_by_year also counts the embedded sessions added to it.",
     ),
     duration: SessionLength | None = Query(None, description=DURATION_DESCRIPTION),
     include_teen_pipeline: bool = Query(

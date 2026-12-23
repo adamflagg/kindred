@@ -37,6 +37,7 @@ from tests.unit.api.test_velocity_added_in import (
     STARTER,
     THIRD,
     THIS_YEAR,
+    _campers,
 )
 from tests.unit.api.test_velocity_enrolled import CAMP, STARTS, _app, _repo
 
@@ -44,8 +45,11 @@ DAY = STARTS[2027] + timedelta(days=20)
 CANCELLED = 32
 
 
-def _served(last_year: list[Any], this_year: list[Any] | None = None) -> Any:
+def _served(last_year: list[Any], this_year: list[Any] | None = None, *, before: list[Any] | None = None) -> Any:
+    """``before`` is the season before last (2025), which has nobody unless a test gives it campers."""
     records = {2027: THIS_YEAR if this_year is None else this_year, 2026: last_year}
+    if before is not None:
+        records[2025] = before
     for year, apps in records.items():
         for app in apps:  # these pages filter on the expanded session's type
             app.expand["session"] = SEASONS[year][app.expand["session"].cm_id]
@@ -183,6 +187,25 @@ class TestTrendsOverview:
         [last_year, _] = (await self._charts(pick)).enrollment_by_year
         assert last_year.total == final.total_enrolled
         assert sum(g.count for g in last_year.by_gender) == final.total_enrolled
+
+    async def test_a_season_two_years_back_adds_its_own_sessions(self) -> None:
+        before = [
+            *_campers((FIRST, 1), (SECOND, 3), (CABIN, 1), (INSIDE, 2), (INSIDE_CABIN, 1), (STARTER, 4), year=2025),
+            # One camper in Session 2 and in 2a
+            _app(900, 1, sid=SECOND, year=2025),
+            _app(900, 1, sid=INSIDE, year=2025),
+        ]
+        repo = _served(LAST_YEAR, before=before)
+        overview = await RegistrationService(repo).calculate_registration(
+            2025, CAMP, session_cm_id=SECOND, picked_in=2027
+        )
+        rows = (await HistoricalService(repo).calculate_historical_trends([2025, 2026, 2027], CAMP, SECOND)).years
+        charts = await RetentionTrendsService(repo).calculate_retention_trends(2027, 2, CAMP, SECOND)
+        assert (rows[0].year, rows[0].total_enrolled, charts.enrollment_by_year[0].total) == (2025, 12, 12)
+        assert [(p.name, p.prior) for p in rows[0].added_in] == [("Session 2a", 4), ("Starter Camp 2", 4)]
+        assert (rows[0].total_enrolled, rows[0].added_in) == (overview.total_enrolled, overview.added_in)
+        # The rate into 2026 still follows Session 2's own five
+        assert charts.years[0].base_count == 5
 
     async def test_it_names_what_was_added_in(self) -> None:
         added = (await self._rows(SECOND))[2026].added_in

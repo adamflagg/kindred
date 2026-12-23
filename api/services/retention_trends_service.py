@@ -131,7 +131,8 @@ class RetentionTrendsService:
             # The view, length and picked session choose a year's group when it is the BASE of a transition.
             # Never when it is the year returned to: any summer program there counts as a return (owner, 2026-12-22).
             returned_to_ids = resolve_scope_ids(sessions, None, None, None, year=year)
-            # cohort_ids: who a year COUNTS as (base, enrollment). returned_to_ids: where a base camper may
+            # cohort_ids: whom a rate follows (the base). enrolled_person_ids, below: who the year enrolled (the charts by
+            # year), the same people unless a session is picked. returned_to_ids: where a base camper may
             # have RETURNED to (the transition's compare year and the same-point read).
             year_data["returned_to_ids"] = returned_to_ids
 

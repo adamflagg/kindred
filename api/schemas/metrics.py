@@ -685,7 +685,9 @@ class RetentionTrendsResponse(BaseModel):
     )
     # Enrollment counts per year for 3-year comparison charts
     enrollment_by_year: list[YearEnrollment] = Field(
-        default_factory=list, description="Enrollment counts per year for 3-year comparison"
+        default_factory=list,
+        description="Enrollment counts per year for 3-year comparison. With a session picked, every other year adds the "
+        "embedded sessions /historical names in added_in, which the retention in `years` never counts",
     )
 
 

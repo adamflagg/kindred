@@ -365,7 +365,8 @@ export default function TrendsOverview() {
           )}
         </div>
 
-        {/* Every card, chart and row here reads the same sessions, so the line comes before the charts */}
+        {/* Every enrolled and cancelled figure here reads these sessions, so the line comes before the charts. The
+            retention rate does not: it follows the session's own campers */}
         {pickedName !== null && (
           <AddedInSeasonsLine
             name={pickedName}
