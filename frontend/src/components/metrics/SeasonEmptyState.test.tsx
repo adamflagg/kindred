@@ -37,7 +37,7 @@ describe('SeasonEmptyState', () => {
         prior={2026}
         neverSynced={false}
         priorityDate="2026-11-11"
-        today={new Date(2026, 9, 26)}
+        today={new Date('2026-10-26T19:00:00Z')}
         onViewPrior={vi.fn()}
       />
     )
@@ -51,7 +51,7 @@ describe('SeasonEmptyState', () => {
         prior={2026}
         neverSynced={false}
         priorityDate="2026-11-11"
-        today={new Date(2026, 10, 11, 15, 0)}
+        today={new Date('2026-11-12T07:59:00Z')} // 11:59pm Pacific on the day
         onViewPrior={vi.fn()}
       />
     )
@@ -65,7 +65,7 @@ describe('SeasonEmptyState', () => {
         prior={2026}
         neverSynced={false}
         priorityDate="2026-11-11"
-        today={new Date(2026, 10, 12)}
+        today={new Date('2026-11-12T08:00:00Z')} // midnight Pacific
         onViewPrior={vi.fn()}
       />
     )

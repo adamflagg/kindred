@@ -62,7 +62,7 @@ describe('AnalyticsFreshness', () => {
     expect(screen.getByText(/^Enrollments synced 7h ago$/)).toBeInTheDocument()
   })
 
-  it('puts the absolute time in the tooltip', () => {
+  it('puts the absolute time in the tooltip, on West Coast time', () => {
     mockFreshness.mockReturnValue({
       kind: 'synced',
       at: '2026-10-27T10:04:00Z',
@@ -70,7 +70,7 @@ describe('AnalyticsFreshness', () => {
       failed: false,
     })
     render(<AnalyticsFreshness />)
-    expect(screen.getByTitle(/2026-10-27T10:04:00/)).toBeInTheDocument()
+    expect(screen.getByTitle('Last enrollment sync • Oct 27 03:04')).toBeInTheDocument()
   })
 
   it('adds " · syncing now" while the enrollment run is going', () => {

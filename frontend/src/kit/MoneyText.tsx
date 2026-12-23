@@ -1,5 +1,5 @@
 import { NEGATIVE_INK, POOL_NEGATIVE_INK } from './moneyInk'
-import { formatShortDate } from './dates'
+import { campDay, formatShortDate } from './dates'
 import { formatMoney, formatMoneyCompact, formatWholeMoney, isNegativeMoney } from './money'
 
 interface MoneyProps {
@@ -43,7 +43,9 @@ export function ReversedAmount({ value, reversedOn }: { value: number; reversedO
   return (
     <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
       <s className="tabular-nums">{formatMoney(value)}</s>
-      <span className="text-muted-foreground text-xs">reversed {formatShortDate(reversedOn)}</span>
+      <span className="text-muted-foreground text-xs">
+        reversed {formatShortDate(campDay(reversedOn))}
+      </span>
     </span>
   )
 }

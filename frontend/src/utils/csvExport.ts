@@ -4,6 +4,7 @@
  * Follows RFC 4180: fields containing commas, double-quotes, or newlines are
  * wrapped in double-quotes; internal double-quotes are escaped by doubling.
  */
+import { campToday } from '../kit/dates'
 
 /**
  * Escape a single CSV field value per RFC 4180.
@@ -80,8 +81,8 @@ export function slugify(name: string): string {
 }
 
 /**
- * Return today's date as YYYY-MM-DD.
+ * Return today's date at camp as YYYY-MM-DD.
  */
 export function todayIso(): string {
-  return new Date().toISOString().slice(0, 10)
+  return campToday()
 }

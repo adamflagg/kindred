@@ -39,7 +39,10 @@ import SessionList from './SessionList'
 // A session's stored start and end are calendar days. Read through `new Date(...)` they are midnight UTC,
 // which a US browser shows as the evening before, so every card's date range read one day early.
 describe('SessionList rows', () => {
-  afterEach(() => vi.unstubAllEnvs())
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.useRealTimers()
+  })
 
   const renderList = (path = '/summer/sessions') =>
     render(
@@ -60,6 +63,17 @@ describe('SessionList rows', () => {
       expect(await screen.findByText('Jun 14 - Jun 28')).toBeInTheDocument()
     }
   )
+
+  it.each([
+    ['2099-06-29T06:59:00Z', 'In Progress'], // 11:59pm Pacific on the last day; 2:59am in New York
+    ['2099-06-29T07:00:00Z', 'Completed'], // midnight Pacific
+  ])('at %s a session ending Jun 28 is %s, in a New York browser', async (now, heading) => {
+    vi.stubEnv('TZ', 'America/New_York')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(now))
+    renderList()
+    expect(await screen.findByText(heading)).toBeInTheDocument()
+  })
 
   it('keeps the linked season when a session is opened', async () => {
     renderList('/summer/sessions?year=2026')

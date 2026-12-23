@@ -102,8 +102,15 @@ describe('resolveBunkingRequestRuns', () => {
 })
 
 describe('labels and dates', () => {
-  it('shortDate reads Jotform stamps without a timezone slip', () => {
-    expect(shortDate('2026-08-31 23:59:59')).toBe('Aug 31')
+  it('shortDate reads a Jotform stamp, Eastern time, on its West Coast day', () => {
+    expect(shortDate('2026-08-31 23:59:59')).toBe('Aug 31') // 8:59pm Pacific
+    expect(shortDate('2026-09-01 02:59:59')).toBe('Aug 31') // 11:59pm Pacific
+    expect(shortDate('2026-09-01 03:00:00')).toBe('Sep 1') // midnight Pacific
+    expect(shortDate('2026-01-06 00:15:00')).toBe('Jan 5')
+    // The hours when only the East has changed its clocks: 4 h apart in March, 2 h in November.
+    expect(shortDate('2026-03-08 03:30:00')).toBe('Mar 7') // 11:30pm PST
+    expect(shortDate('2026-11-01 02:30:00')).toBe('Nov 1') // 12:30am PDT
+    expect(shortDate('2026-08-31')).toBe('Aug 31')
     expect(shortDate('')).toBe('')
   })
 

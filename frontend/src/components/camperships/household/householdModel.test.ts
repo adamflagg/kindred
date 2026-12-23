@@ -27,6 +27,7 @@ import {
   householdChipName,
   householdName,
   joinNames,
+  historyCsv,
   latestReceipt,
   noteWords,
   opensByItself,
@@ -375,6 +376,26 @@ describe('words', () => {
 })
 
 describe('downloads (§11; D127; Decision 32)', () => {
+  it('writes an evening moment on its West Coast day and clock', () => {
+    // 5:30pm PST on Mar 9 and 5:30pm PDT on Mar 20 are both the next day in UTC.
+    const [posting] = PAGE.postings
+    const [entry] = PAGE.history
+    const page = {
+      ...PAGE,
+      postings: [
+        {
+          ...posting!,
+          post_date: '2027-03-10 01:30:00.000Z',
+          reversal_date: '2027-03-21 00:30:00.000Z',
+        },
+      ],
+      history: [{ ...entry!, at: '2027-03-10T01:30:00Z' }],
+    }
+    expect(postingsCsv(page).rows[0]![0]).toBe('2027-03-09')
+    expect(postingsCsv(page).rows[0]![3]).toBe('2027-03-20')
+    expect(historyCsv(page).rows[0]![0]).toBe('2027-03-09 17:30')
+  })
+
   it('writes the postings with signed plain numbers, reversals dated', () => {
     const table = postingsCsv(PAGE)
     expect(table.headers).toEqual([

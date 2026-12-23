@@ -12,7 +12,7 @@
  * changed) is server-side (`api/services/jotform_bunking.py`); this module
  * only draws the payload.
  */
-import { formatShortDate } from '../../kit/dates'
+import { campDayOfEastern, formatShortDate } from '../../kit/dates'
 import { Handshake, Heart, House, UserRound, UsersRound, type LucideIcon } from 'lucide-react'
 
 import type { BunkingRequest, ComingWith } from '../../types/lodging'
@@ -66,13 +66,13 @@ export function requestChanged(request: BunkingRequest): boolean {
 }
 
 /**
- * "Aug 31" from Jotform's "YYYY-MM-DD HH:MM:SS". Only the date part is read,
- * as UTC, so a stamp can never slip a day in the viewer's timezone.
+ * "Aug 31" from Jotform's "YYYY-MM-DD HH:MM:SS", on its day at camp. Jotform writes the time on an
+ * Eastern clock and names no zone (measured on our filings, 2026-12-22), so one after 9pm at camp
+ * carries the next day's date.
  */
 export function shortDate(stamp: string): string {
-  const day = stamp.slice(0, 10)
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return stamp
-  return formatShortDate(day)
+  if (!/^\d{4}-\d{2}-\d{2}/.test(stamp)) return stamp
+  return formatShortDate(campDayOfEastern(stamp))
 }
 
 export function changeCaption(request: BunkingRequest): string {

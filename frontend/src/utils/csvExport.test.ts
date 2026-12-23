@@ -2,8 +2,26 @@
  * Tests for csvExport utility.
  * TDD: Tests written before implementation.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { buildCsvContent, downloadCsv, slugify } from './csvExport'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { buildCsvContent, downloadCsv, slugify, todayIso } from './csvExport'
+
+// ---------------------------------------------------------------------------
+// todayIso
+// ---------------------------------------------------------------------------
+describe('todayIso', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each([
+    ['2026-01-11T01:30:00Z', '2026-01-10'], // 5:30pm PST
+    ['2026-07-11T00:30:00Z', '2026-07-10'], // 5:30pm PDT
+  ])('names an evening export for the West Coast day (%s)', (now, day) => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(now))
+    expect(todayIso()).toBe(day)
+  })
+})
 
 // ---------------------------------------------------------------------------
 // slugify

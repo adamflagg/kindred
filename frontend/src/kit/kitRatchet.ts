@@ -141,8 +141,8 @@ export const KIT_EXEMPT_REPLACEMENT: ExemptMap = {
   'kit/EditorLayout.tsx': { nativeCheck: 1 },
   // DefRef's own kit mark only: its captured looks' <sup> is a separate tag and stays counted.
   'kit/DefinitionNotes.tsx': { rawSup: 1 },
-  // The designed date formats' own two Intl.DateTimeFormat calls; the captured looks (kit/dateFormats.ts) stay counted.
-  'kit/dates.ts': { rawDateFormat: 2 },
+  // The designed date formats' own two Intl.DateTimeFormat calls, and campDayOfEastern's; the captured looks (kit/dateFormats.ts) stay counted.
+  'kit/dates.ts': { rawDateFormat: 3 },
 }
 
 /** INDEX 2026-12-17: final pieces' plan-00 debt; C2 pays it down. Total capped, shrink-only. */

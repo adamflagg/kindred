@@ -14,7 +14,7 @@
  */
 import type { ApiAidHistoryEntry, ApiAidHouseholdPage } from '../../../types/api-types'
 import { costReasonLower } from './costReasons'
-import { formatShortDate } from '../../../kit/dates'
+import { campDay, formatShortDate } from '../../../kit/dates'
 import { formatMoney } from '../../../kit/money'
 import { retiredSinceDate } from '../../../utils/retired'
 import { codeWords } from '../requests/attention'
@@ -489,7 +489,7 @@ export function historyLines(page: ApiAidHouseholdPage): HistoryLine[] {
     }
     lines.push({
       key: `${entry.operation_id}:${entry.entity}:${entry.entity_id}:${String(i)}`,
-      date: formatShortDate(entry.at),
+      date: formatShortDate(campDay(entry.at)),
       parts: [plain(lead), ...parts],
       reason: entry.reason.trim() === '' ? null : entry.reason,
     })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { buildSyncTooltip } from './syncTooltip'
 
-describe('buildSyncTooltip (moved from AppLayout, unchanged)', () => {
+describe('buildSyncTooltip', () => {
   it('names the job, its end time, its status and its counts', () => {
     expect(
       buildSyncTooltip('aid ledger', {
@@ -11,7 +11,7 @@ describe('buildSyncTooltip (moved from AppLayout, unchanged)', () => {
         summary: { created: 1, updated: 2, skipped: 3, errors: 0 },
       })
     ).toBe(
-      'Last aid ledger sync • 2026-10-01T14:00:00.000Z • status: success • created 1, updated 2, skipped 3, errors 0'
+      'Last aid ledger sync • Oct 1 07:00 • status: success • created 1, updated 2, skipped 3, errors 0'
     )
   })
 

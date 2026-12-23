@@ -7,7 +7,7 @@ import type {
   ApiAidHouseholdPage,
   ApiAidIncome,
 } from '../../../types/api-types'
-import { formatShortDate } from '../../../kit/dates'
+import { campDay, formatShortDate } from '../../../kit/dates'
 import { Money } from '../../../kit/MoneyText'
 import { ReversedAmount } from '../../../kit/MoneyText'
 import { HouseholdChip } from '../../../kit/Pills'
@@ -773,7 +773,7 @@ export function GrantsPostingsPanel({
           <tbody>
             {page.postings.map((posting) => (
               <tr key={posting.transaction_cm_id}>
-                <td className={H.td}>{formatShortDate(posting.post_date)}</td>
+                <td className={H.td}>{formatShortDate(campDay(posting.post_date))}</td>
                 <td className={H.td}>{camperName(posting.attributed_person_cm_id)}</td>
                 <td className={H.td}>
                   {posting.program_family === ''

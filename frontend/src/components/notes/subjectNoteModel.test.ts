@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { SubjectNoteRow } from '../../types/subjectNotes'
 import {
@@ -136,31 +136,34 @@ describe('changedDrafts', () => {
 })
 
 describe('editedLine', () => {
-  it('says nothing is saved yet, or when and who', () => {
-    expect(editedLine(undefined)).toBe('Nothing saved yet')
-    expect(editedLine(row(), 'UTC')).toBe('edited Sep 25 · Test Staff')
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('is the West Coast day in a browser that is somewhere else', () => {
+    vi.stubEnv('TZ', 'Pacific/Auckland')
+    expect(editedLine(row({ updated: '2026-09-27T01:30:00' }))).toBe('edited Sep 26 · Test Staff')
   })
 
-  it('treats a naive server timestamp (no offset) as UTC, formatted in the viewer’s time zone -- an evening Pacific edit is not off by a day', () => {
-    expect(editedLine(row({ updated: '2026-09-26T19:31:20' }), 'America/Los_Angeles')).toBe(
-      'edited Sep 26 · Test Staff'
-    )
+  it('says nothing is saved yet, or when and who', () => {
+    expect(editedLine(undefined)).toBe('Nothing saved yet')
+    expect(editedLine(row())).toBe('edited Sep 25 · Test Staff')
+  })
+
+  it('treats a naive server timestamp (no offset) as UTC, formatted in West Coast time -- an evening Pacific edit is not off by a day', () => {
+    expect(editedLine(row({ updated: '2026-09-26T19:31:20' }))).toBe('edited Sep 26 · Test Staff')
   })
 
   it('leaves a timestamp that already carries an offset alone', () => {
-    expect(editedLine(row({ updated: '2026-09-26T19:31:20Z' }), 'America/Los_Angeles')).toBe(
-      'edited Sep 26 · Test Staff'
-    )
+    expect(editedLine(row({ updated: '2026-09-26T19:31:20Z' }))).toBe('edited Sep 26 · Test Staff')
   })
 
-  it('reads a real ±hh:mm offset (not just Z), formatted in the viewer’s time zone', () => {
-    expect(editedLine(row({ updated: '2026-09-26T19:31:20-07:00' }), 'America/Los_Angeles')).toBe(
+  it('reads a real ±hh:mm offset (not just Z), formatted in West Coast time', () => {
+    expect(editedLine(row({ updated: '2026-09-26T19:31:20-07:00' }))).toBe(
       'edited Sep 26 · Test Staff'
     )
   })
 
   it('accepts a `+00:00` offset the same way, without double-treating it as naive UTC', () => {
-    expect(editedLine(row({ updated: '2026-09-26T19:31:20+00:00' }), 'America/Los_Angeles')).toBe(
+    expect(editedLine(row({ updated: '2026-09-26T19:31:20+00:00' }))).toBe(
       'edited Sep 26 · Test Staff'
     )
   })
@@ -172,10 +175,10 @@ describe('editedLine', () => {
     // early; the real answer is Sep 27), the second would read Sep 27 (a day
     // late; the real answer is Sep 26) -- so a real offset must actually be
     // applied for either assertion below to pass.
-    expect(editedLine(row({ updated: '2026-09-27T01:00:00-07:00' }), 'America/Los_Angeles')).toBe(
+    expect(editedLine(row({ updated: '2026-09-27T01:00:00-07:00' }))).toBe(
       'edited Sep 27 · Test Staff'
     )
-    expect(editedLine(row({ updated: '2026-09-27T08:00:00+14:00' }), 'America/Los_Angeles')).toBe(
+    expect(editedLine(row({ updated: '2026-09-27T08:00:00+14:00' }))).toBe(
       'edited Sep 26 · Test Staff'
     )
   })

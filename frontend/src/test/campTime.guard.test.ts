@@ -1,0 +1,72 @@
+// Guard: staff-facing dates and times are West Coast time (owner, 2026-12-22; root CLAUDE.md). A browser outside
+// Pacific must still show Pacific, so nothing may take "today", or a moment's day or clock, from the browser's
+// zone or from UTC. Use kit/dates.ts: campToday, campDay, formatCampDateTime.
+//
+// Raw toLocaleDateString / toLocaleTimeString / Intl.DateTimeFormat calls are already held by kit/kitRatchet.ts,
+// and formatDateLook prints West Coast time itself; this catches the forms that ratchet cannot see.
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+import { stripComments } from '../kit/kitRatchet'
+
+const SRC = join(import.meta.dirname, '..')
+
+const UNZONED: ReadonlyArray<readonly [name: string, pattern: RegExp]> = [
+  ['a UTC day', /\.toISOString\(\)\s*\.(?:slice|substring|split)\(/g],
+  [
+    'the browser’s today',
+    /\bnew Date\(\)\s*\.(?:get(?:Date|Day|Month|FullYear|Hours)|toDateString)\(/g,
+  ],
+  [
+    'the browser’s day',
+    /\b(?:startOfDay|endOfDay|isToday|isYesterday|isSameDay)\b[^;]*from 'date-fns'/g,
+  ],
+  ['the browser’s clock', /\.toLocaleString\([^)]*\b(?:month|weekday|hour|dateStyle|timeStyle)\b/g],
+]
+
+/** Each is right as it stands, for the reason given. A new one needs a reason too. */
+const ALLOWED: ReadonlySet<string> = new Set([
+  // Day arithmetic on a plain YYYY-MM-DD, in UTC from end to end.
+  'components/camperships/reports/developmentModel.ts: a UTC day',
+  // A season-year fallback for a modal opened with no year.
+  'components/PostValidationResultsModal.tsx: the browser’s today',
+])
+
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      return ['__fixtures__', 'capture', 'registry', 'test', 'api-generated'].includes(entry.name)
+        ? []
+        : sources(path)
+    }
+    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [path] : []
+  })
+}
+
+function hits(source: string, path: string): string[] {
+  const code = stripComments(source, path)
+  return UNZONED.filter(([, pattern]) => new RegExp(pattern.source).test(code)).map(
+    ([name]) => `${path}: ${name}`
+  )
+}
+
+describe('staff-facing time is West Coast time', () => {
+  it('finds each unzoned form', () => {
+    expect(hits('const d = new Date().toISOString().slice(0, 10)', 'a.ts')).toHaveLength(1)
+    expect(hits('const y = new Date().getFullYear()', 'a.ts')).toHaveLength(1)
+    expect(hits("import { startOfDay } from 'date-fns'", 'a.ts')).toHaveLength(1)
+    expect(hits("at.toLocaleString('en-US', { month: 'short' })", 'a.ts')).toHaveLength(1)
+    expect(hits('n.toLocaleString(undefined, { maximumFractionDigits: 1 })', 'a.ts')).toEqual([])
+    expect(hits('const today = campToday()', 'a.ts')).toEqual([])
+  })
+
+  it('has no new unzoned "today", day or clock', () => {
+    const found = sources(SRC).flatMap((path) =>
+      hits(readFileSync(path, 'utf8'), relative(SRC, path))
+    )
+    expect(found.filter((hit) => !ALLOWED.has(hit))).toEqual([])
+    expect([...ALLOWED].filter((hit) => !found.includes(hit))).toEqual([]) // no stale exemption
+  })
+})

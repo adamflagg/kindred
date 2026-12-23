@@ -1,3 +1,5 @@
+import { campToday } from '../kit/dates'
+
 /** A calendar day, with no time and no time zone. */
 export interface CalendarDay {
   readonly year: number
@@ -32,9 +34,10 @@ function daysInMonth(year: number, month: number): number {
   return [4, 6, 9, 11].includes(month) ? 30 : 31
 }
 
-/** Today's calendar day, in local time. */
+/** Today's calendar day at camp, whatever zone the browser is in. */
 export function todayCalendarDay(now: Date = new Date()): CalendarDay {
-  return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() }
+  const [year = 0, month = 0, day = 0] = campToday(now).split('-').map(Number)
+  return { year, month, day }
 }
 
 /**
@@ -58,7 +61,7 @@ export function monthsToCampMinderAge(totalMonths: number): number {
 /**
  * Calculate age in years with fractional months (e.g., 12.07 for 12 years 7 months)
  * @param birthdate - Date string in format YYYY-MM-DD (a PocketBase datetime works too)
- * @param asOf - The day to measure at: a date string or a local `Date`; defaults to today
+ * @param asOf - The day to measure at: a date string, or a moment read on its day at camp; defaults to today
  * @returns Age in CampMinder's yy.mm form (e.g., 12.07); NaN when either date is
  *   unreadable or `asOf` predates the birth (the server's `_age_at` reports None)
  */

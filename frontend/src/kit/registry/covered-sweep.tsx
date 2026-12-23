@@ -1798,7 +1798,7 @@ const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
       USERS('UsersTable'),
       USERS('UserDrawer'),
     ],
-    note: 'en-US "Jul 4, 2026" in the browser zone',
+    note: 'en-US "Jul 4, 2026"',
   },
   usMonthDay: {
     origin: [
@@ -1806,9 +1806,8 @@ const DATE_META: Record<DateLook, { origin: string[]; note: string }> = {
       s('pages/metrics/trends/CancellationVelocityPage.tsx'),
       s('utils/chartFormatters.ts'),
       s('hooks/useVelocityChartData.ts'),
-      c('notes/subjectNoteModel.ts'),
     ],
-    note: 'en-US "Jul 4" in the browser zone, or a passed time zone',
+    note: 'en-US "Jul 4", a plain day built at local midnight, so never shifted to camp time',
   },
   usWeekdayMonthDay: {
     origin: [AUDIT_SENTENCES],

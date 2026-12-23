@@ -6,6 +6,7 @@
  * date rather than the instant — otherwise a weekend flips status a few hours
  * early or late depending on the viewer's offset.
  */
+import { campToday } from '../../kit/dates'
 import type { WeekendSession } from '../../types/lodging'
 
 /**
@@ -25,12 +26,9 @@ export function calendarKey(value: string | undefined): number | null {
   return Number(`${match[1]}${match[2]}${match[3]}`)
 }
 
-/** Today as the same comparable key, in the viewer's local calendar. */
+/** Today at camp as the same comparable key, whatever zone the browser is in. */
 export function todayKey(now: Date): number {
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return Number(`${String(year)}${month}${day}`)
+  return Number(campToday(now).replaceAll('-', ''))
 }
 
 export function weekendStatus(session: WeekendSession, today: number): WeekendStatus {

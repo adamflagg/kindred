@@ -722,6 +722,28 @@ describe('GrantsPostingsPanel (§6.3 item 6; D30, D31, D56, D74, D127)', () => {
     ).toBeInTheDocument()
   })
 
+  it('dates an evening posting and its reversal by their West Coast days', () => {
+    const [posting] = householdPage().postings
+    render(
+      <GrantsPostingsPanel
+        page={householdPage({
+          postings: [
+            {
+              ...posting!,
+              is_reversed: true,
+              post_date: '2027-03-10 01:30:00.000Z',
+              reversal_date: '2027-03-21 00:30:00.000Z',
+            },
+          ],
+        })}
+        programNames={{}}
+      />
+    )
+    const postings = within(screen.getByRole('table', { name: 'Postings' }))
+    expect(postings.getByText('Mar 9')).toBeInTheDocument()
+    expect(postings.getByText('reversed Mar 20')).toBeInTheDocument()
+  })
+
   it('says when there are no grants and no postings', () => {
     render(
       <GrantsPostingsPanel page={householdPage({ grants: [], postings: [] })} programNames={{}} />

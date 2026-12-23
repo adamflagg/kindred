@@ -73,6 +73,13 @@ describe('a Register row in words', () => {
     expect(basisWords(EMMA_GRANT, NEEDS)).toBe('')
   })
 
+  it('dates an evening reversal by its West Coast day', () => {
+    const row = { ...OLIVIA_REVERSED, reversal_date: '2027-04-02 00:30:00.000Z' }
+    expect(standingWords(row)).toBe('in CampMinder · Mar 12 · reversed Apr 1')
+    expect(cmWords(row)).toBe('in CM · Mar 12 · reversed Apr 1')
+    expect(postedTitle(row)).toBe('Posted in CampMinder Mar 12 · reversed Apr 1')
+  })
+
   it('says where it stands: in CampMinder, reversed, or committed by hand (D55, D74)', () => {
     expect(standingWords(EMMA_GRANT)).toBe('in CampMinder · Mar 12')
     expect(standingWords(OLIVIA_REVERSED)).toBe('in CampMinder · Mar 12 · reversed Apr 1')

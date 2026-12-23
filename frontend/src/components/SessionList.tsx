@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { useQuery, useQueries } from '@tanstack/react-query'
 import { useLocation } from 'react-router'
-import { isBefore, isAfter, isWithinInterval, startOfDay } from 'date-fns'
 import {
   Calendar,
   Users,
@@ -21,7 +20,7 @@ import { useYear } from '../hooks/useCurrentYear'
 import { DEFAULT_BUNK_CAPACITY } from '../utils/capacityConstants'
 import { filterToEnrolled } from '../utils/enrollment'
 import { getFormattedSessionName } from '../utils/sessionDisplay'
-import { formatShortDate } from '../kit/dates'
+import { campToday, formatShortDate } from '../kit/dates'
 import { PageBand } from '../kit/PageBand'
 import {
   LanderFigure,
@@ -80,14 +79,11 @@ type SessionStatus = 'upcoming' | 'in-progress' | 'completed'
  * Determine session status based on dates
  */
 function getSessionStatus(session: CampSessionsResponse): SessionStatus {
-  const today = startOfDay(new Date())
-  const start = startOfDay(new Date(session.start_date))
-  const end = startOfDay(new Date(session.end_date))
-
-  if (isBefore(today, start)) return 'upcoming'
-  if (isAfter(today, end)) return 'completed'
-  if (isWithinInterval(today, { start, end })) return 'in-progress'
-  return 'upcoming'
+  // Days, not instants: today at camp against the session's stored first and last day.
+  const today = campToday()
+  if (today < session.start_date.slice(0, 10)) return 'upcoming'
+  if (today > session.end_date.slice(0, 10)) return 'completed'
+  return 'in-progress'
 }
 
 /**

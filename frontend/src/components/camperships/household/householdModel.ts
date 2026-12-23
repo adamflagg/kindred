@@ -17,7 +17,7 @@ import type {
   ApiAidUnticked,
 } from '../../../types/api-types'
 import { aidCsvFilename } from '../export/csvName'
-import { formatShortDate } from '../../../kit/dates'
+import { campDay, formatCampDateTime, formatShortDate } from '../../../kit/dates'
 import { camperLabel } from '../requests/cells'
 import { CANCEL_REASON_OPTIONS } from '../editor/editor'
 import type { PillTone } from '../../../kit/kitStyles'
@@ -742,10 +742,10 @@ export function postingsCsv(page: ApiAidHouseholdPage): CsvTable {
       'Note',
     ],
     rows: page.postings.map((p) => [
-      p.post_date,
+      campDay(p.post_date),
       String(p.household_cm_id),
       moneyCsv(p.amount),
-      p.reversal_date,
+      campDay(p.reversal_date),
       p.effective_source_key,
       p.attributed_person_cm_id > 0 ? String(p.attributed_person_cm_id) : '',
       p.attributed_session_cm_id > 0 ? String(p.attributed_session_cm_id) : '',
@@ -760,7 +760,7 @@ export function historyCsv(page: ApiAidHouseholdPage): CsvTable {
   return {
     headers: ['When', 'Who', 'Action', 'Record', 'Reason', 'Operation'],
     rows: page.history.map((h) => [
-      h.at,
+      `${campDay(h.at)} ${formatCampDateTime(h.at).slice(-5)}`,
       h.actor,
       h.action,
       `${h.entity} ${h.entity_id}`,

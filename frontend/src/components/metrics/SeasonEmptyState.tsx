@@ -9,6 +9,7 @@
  */
 
 import { formatPriorityDate } from '../../hooks/useRegistrationDates'
+import { campToday } from '../../kit/dates'
 import { EmptyPanel } from '../../kit/States'
 import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
@@ -29,9 +30,7 @@ function priorityLine(stored: string | undefined, today: Date): string | null {
   if (!stored) return null
   const label = formatPriorityDate(stored)
   if (!label) return null
-  const [y, m, d] = stored.slice(0, 10).split('-').map(Number)
-  const endOfDay = new Date(y ?? 0, (m ?? 1) - 1, (d ?? 1) + 1)
-  return today < endOfDay ? `Priority registration opens ${label}.` : null
+  return campToday(today) <= stored.slice(0, 10) ? `Priority registration opens ${label}.` : null
 }
 
 export function SeasonEmptyState({

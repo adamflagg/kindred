@@ -1,4 +1,5 @@
 import { formatDateLook } from '../kit/dateFormats'
+import { campDay } from '../kit/dates'
 /**
  * Utility for formatting sync/processed date display in RawDataPanel.
  *
@@ -20,13 +21,7 @@ function toLocaleDateString(iso: string): string {
 }
 
 function isSameDay(a: string, b: string): boolean {
-  const dateA = new Date(a)
-  const dateB = new Date(b)
-  return (
-    dateA.getFullYear() === dateB.getFullYear() &&
-    dateA.getMonth() === dateB.getMonth() &&
-    dateA.getDate() === dateB.getDate()
-  )
+  return campDay(a) === campDay(b)
 }
 
 /**

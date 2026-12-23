@@ -4,7 +4,7 @@
  * The dates are PocketBase datetimes whose 07:00Z is local midnight at camp,
  * so status compares calendar dates rather than instants.
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { WeekendSession } from '../../types/lodging'
 import { calendarKey, groupWeekends, todayKey, weekendStatus } from './weekendStatus'
@@ -38,9 +38,12 @@ describe('calendarKey', () => {
 })
 
 describe('todayKey', () => {
-  it('uses the local calendar date, not UTC', () => {
-    // 2026-05-22 at 23:00 local is still the 22nd wherever the viewer is.
-    expect(todayKey(new Date(2026, 4, 22, 23, 0, 0))).toBe(20260522)
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('is the West Coast day, not the UTC day or the browser’s', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    // 11pm Pacific on May 22; 2am on the 23rd in New York.
+    expect(todayKey(new Date('2026-05-23T06:00:00Z'))).toBe(20260522)
   })
 })
 
