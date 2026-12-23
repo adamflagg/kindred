@@ -34,6 +34,10 @@ type PersonCustomFieldValuesSync struct {
 	// Session or the year-wide fallback; ScopeAll leaves the existing behavior untouched.
 	// Set only on the dedicated scoped instance registered for the daily cron (kindred#2482).
 	Scope Scope
+
+	// uncollectedDefs are the definitions this run skips and its orphan sweep must not judge
+	// (uncollected_custom_fields.go). Sync sets it on every run.
+	uncollectedDefs map[string]bool
 }
 
 // NewPersonCustomFieldValuesSync creates a new person custom field values sync service
@@ -138,6 +142,7 @@ func (s *PersonCustomFieldValuesSync) Sync(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("preloading field definition mapping: %w", err)
 	}
+	s.uncollectedDefs = uncollectedDefIDs(fieldDefMapping)
 
 	// Pre-load existing records for this year. customValuesPreloadKey
 	// (custom_values_preload_key.go) is the shared builder: KeyBuilder
@@ -466,6 +471,10 @@ func (s *PersonCustomFieldValuesSync) processPersonCustomFieldValue(
 	}
 	fieldCMID := int(fieldCMIDFloat)
 
+	if uncollectedFieldCMIDs[fieldCMID] {
+		return nil
+	}
+
 	// Look up field definition PB ID
 	fieldDefPBId, found := fieldDefMapping[fieldCMID]
 	if !found {
@@ -677,6 +686,10 @@ func (s *PersonCustomFieldValuesSync) deleteOrphans(year int, sweptOwners map[st
 		func(record *core.Record) (string, bool) {
 			personPBId := record.GetString("person")
 			if !sweptOwners[personPBId] {
+				return "", false
+			}
+			// Skipped, so never seen: its absence says nothing about CampMinder (kindred#2624).
+			if s.uncollectedDefs[record.GetString("field_definition")] {
 				return "", false
 			}
 

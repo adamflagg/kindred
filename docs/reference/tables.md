@@ -704,6 +704,7 @@ Family camp registration details per household.
 | `special_occasions` | text | Special occasions |
 | `goals` | text | Goals for camp |
 | `notes` | text | Additional notes |
+| `additional_adults` | text | "Family Camp-Additional Adults" as typed: adults who may still register themselves. Never parsed, matched or counted |
 | `needs_accommodation` | bool | Requires accommodation |
 
 Request layer (household grain, spec 4) — normalised and deduplicated from the raw columns above:

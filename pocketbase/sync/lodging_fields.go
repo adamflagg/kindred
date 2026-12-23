@@ -55,6 +55,7 @@ const (
 	targetShareEligibilitySource = "share_eligibility_source"
 	targetRequestSourceField     = "request_source_field"
 	targetRequestLastUpdated     = "request_last_updated"
+	targetAdditionalAdults       = "additional_adults"
 
 	// TABLE-QUALIFIED because it is on a different table: the CPAP fields
 	// reach family_camp_medical as well as family_camp_registrations, and an
@@ -112,6 +113,9 @@ const (
 	cmIDAdultInfant      = 257248 // "Adult-Infant"             (Adult)
 	cmIDFamCampOptOutVIP = 256927 // "FAM CAMP-Opt Out VIP"     (Camper)
 	cmIDAdultOptOut      = 256935 // "Adult-Opt Out"            (Adult)
+
+	// Free text about who else may come (kindred#2624).
+	cmIDAdditionalAdults = 36525 // "Family Camp-Additional Adults" (Camper)
 )
 
 // Display names of the source fields. These are documentation, not the matching
@@ -337,6 +341,10 @@ var lodgingRequestFields = []lodgingSourceField{
 		Targets: []string{targetAccommodationIsMandatory}, Grain: grainPerson},
 	{CMID: cmIDAdultOptOut, Name: fieldAdultOptOut,
 		Targets: []string{targetAccommodationIsMandatory}, Grain: grainPerson},
+
+	// Kept as typed and nothing else: no adult, count or need comes from it.
+	{CMID: cmIDAdditionalAdults, Name: fieldAdditionalAdults,
+		Targets: []string{targetAdditionalAdults}, Grain: grainPerson},
 }
 
 // LodgingRequestFieldNames maps custom_field_defs PB record id -> the canonical

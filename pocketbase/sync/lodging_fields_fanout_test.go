@@ -111,6 +111,8 @@ var requestFieldProbes = map[string][]string{
 		"No",
 	},
 
+	fieldAdditionalAdults: {"Ava Martinez, she uses a wheelchair and needs a fridge"},
+
 	fieldAdultInfant: {"Yes", "No", "I'm attending Men's Weekend"},
 
 	fieldFamCampOptOutVIP: {

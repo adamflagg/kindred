@@ -363,7 +363,11 @@ type registrationData struct {
 	specialOccasions    string
 	goals               string
 	notes               string
-	needsAccommodation  bool
+	// additionalAdults is the family's own words about adults who have not
+	// registered yet, kept so staff can plan housing (kindred#2624). Never
+	// parsed, never matched to a person, and no adult count reads it.
+	additionalAdults   string
+	needsAccommodation bool
 
 	// Household-grain request layer (spec 4). shareCabinPreference and
 	// sharedCabinModesRaw above stay as the RAW profile values; these are the
@@ -494,6 +498,12 @@ func (s *FamilyCampDerivedSync) Sync(ctx context.Context) error {
 		return fmt.Errorf("loading field definitions: %w", err)
 	}
 	slog.Info("Loaded field definitions", "count", len(fieldNameMap))
+	for _, name := range unexplainedFamilyCampFields(fieldNameMap) {
+		// The name only: an answer never goes to the log.
+		slog.Warn("Family Camp question is neither stored nor listed as not used",
+			"field", name,
+			"hint", "route it, or add it to notUsedFamilyCampFieldReasons with a reason")
+	}
 
 	// Step 2: Load person to household mapping (person PB ID -> household PB ID)
 	personToHousehold, err := s.loadPersonHouseholdMapping(ctx, year)
@@ -1710,14 +1720,14 @@ func (s *FamilyCampDerivedSync) processRegistrations(
 		// warning lives in lodging_field_mappings (migration 1500000122), which
 		// UpsertFieldMappingStatus in lodging_fields.go populates.
 		//
-		// Its sibling Family Camp-Goals Other is NOT routed and must not be:
-		// it died after 2018 (58 lifetime values), as did
-		// Family Camp-Share Cabin With after 2024 (867). kindred#2276 lists all
-		// three and only the occasion detail above is live.
+		// Its sibling Family Camp-Goals Other is NOT routed and must not be, nor
+		// is Family Camp-Share Cabin With: notUsedFamilyCampFieldReasons says why.
 		case "Family Camp-Goals Attending":
 			textFor(v.householdPBID).goals.add(v.value)
 		case "Family Camp-Anything else":
 			textFor(v.householdPBID).notes.add(v.value)
+		case fieldAdditionalAdults:
+			textFor(v.householdPBID).additionalAdults.add(v.value)
 		// Three generations of the same question. FAM Camp-Accommodation retired
 		// after 2024 (5 values in 2025, 0 in 2026); Housing Accommodation is the
 		// Camper successor and Housing Accomodation (one m) the Adult twin. Any
@@ -1819,7 +1829,7 @@ func (s *FamilyCampDerivedSync) processRegistrations(
 		if reg.cabinAssignment != "" || reg.shareCabinPreference != "" ||
 			reg.sharedCabinModesRaw != "" || reg.arrivalETA != "" ||
 			reg.specialOccasions != "" || reg.goals != "" ||
-			reg.notes != "" || reg.needsAccommodation ||
+			reg.notes != "" || reg.additionalAdults != "" || reg.needsAccommodation ||
 			reg.shareCabinGate != "" || reg.requestText != "" ||
 			reg.wantsNear || reg.wantsWithNamed || reg.wantsSimilarAges ||
 			reg.needsPrivateBathroom || reg.needsPower || reg.hasInfant ||
@@ -2874,7 +2884,7 @@ type registrationColumnValue struct {
 // registrationColumnValues lists every family_camp_registrations column
 // setRegistrationRequestFields writes, next to reg's current value for it.
 // Both setRegistrationRequestFields and registrationNeedsUpdate walk this ONE
-// list rather than each naming the same 24 columns by hand (kindred#2552
+// list rather than each naming the same columns by hand (kindred#2552
 // piece 2, on the model of medicalColumnValues) -- so a column added here
 // reaches the write path and the change-detection path in one edit, instead
 // of risking the silent split #2552 was filed over: a column written in only
@@ -2905,6 +2915,7 @@ func registrationColumnValues(reg *registrationData) []registrationColumnValue {
 		{"special_occasions", reg.specialOccasions},
 		{"goals", reg.goals},
 		{"notes", reg.notes},
+		{"additional_adults", reg.additionalAdults},
 		{"needs_accommodation", reg.needsAccommodation},
 		{enrollmentStatusColumn, reg.enrollmentStatus},
 		{"share_cabin_gate", reg.shareCabinGate},

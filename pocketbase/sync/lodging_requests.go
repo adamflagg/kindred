@@ -59,6 +59,7 @@ const (
 	fieldAdultInfant      = "Adult-Infant"
 	fieldFamCampOptOutVIP = "FAM CAMP-Opt Out VIP"
 	fieldAdultOptOut      = "Adult-Opt Out"
+	fieldAdditionalAdults = "Family Camp-Additional Adults"
 )
 
 // NormalizeShareGate maps a raw gate answer onto the 3-state vocabulary.

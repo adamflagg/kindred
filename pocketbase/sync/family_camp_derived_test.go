@@ -1058,6 +1058,7 @@ func TestSetRegistrationRequestFieldsReachesBothCreateAndUpdate(t *testing.T) {
 	col.Fields.Add(&core.TextField{Name: "special_occasions"})
 	col.Fields.Add(&core.TextField{Name: "goals"})
 	col.Fields.Add(&core.TextField{Name: "notes"})
+	col.Fields.Add(&core.TextField{Name: "additional_adults"})
 	col.Fields.Add(&core.BoolField{Name: "needs_accommodation"})
 	col.Fields.Add(&core.TextField{Name: enrollmentStatusColumn})
 	col.Fields.Add(&core.TextField{Name: "share_cabin_gate"})
@@ -1086,6 +1087,7 @@ func TestSetRegistrationRequestFieldsReachesBothCreateAndUpdate(t *testing.T) {
 		specialOccasions:         "Anniversary",
 		goals:                    "Family bonding",
 		notes:                    "Prefers ground floor",
+		additionalAdults:         "Ava Martinez",
 		needsAccommodation:       true,
 		enrollmentStatus:         enrollmentStatusEnrolled,
 		shareCabinGate:           gateYes,
@@ -1134,6 +1136,7 @@ func TestSetRegistrationRequestFieldsReachesBothCreateAndUpdate(t *testing.T) {
 	updated.Set("special_occasions", "stale")
 	updated.Set("goals", "stale")
 	updated.Set("notes", "stale")
+	updated.Set("additional_adults", "stale")
 	updated.Set("needs_accommodation", false)
 	updated.Set(enrollmentStatusColumn, "waitlisted")
 	updated.Set("share_cabin_gate", gateNo)
@@ -1164,6 +1167,7 @@ func TestSetRegistrationRequestFieldsReachesBothCreateAndUpdate(t *testing.T) {
 		{"special_occasions", reg.specialOccasions},
 		{"goals", reg.goals},
 		{"notes", reg.notes},
+		{"additional_adults", reg.additionalAdults},
 		{enrollmentStatusColumn, reg.enrollmentStatus},
 		{"share_cabin_gate", reg.shareCabinGate},
 		{"request_text", reg.requestText},
@@ -1240,6 +1244,7 @@ func TestRegistrationColumnValuesFuseWriteAndCompare(t *testing.T) {
 	col.Fields.Add(&core.TextField{Name: "special_occasions"})
 	col.Fields.Add(&core.TextField{Name: "goals"})
 	col.Fields.Add(&core.TextField{Name: "notes"})
+	col.Fields.Add(&core.TextField{Name: "additional_adults"})
 	col.Fields.Add(&core.BoolField{Name: "needs_accommodation"})
 	col.Fields.Add(&core.TextField{Name: enrollmentStatusColumn})
 	col.Fields.Add(&core.TextField{Name: "share_cabin_gate"})
@@ -1268,6 +1273,7 @@ func TestRegistrationColumnValuesFuseWriteAndCompare(t *testing.T) {
 		specialOccasions:         "Anniversary",
 		goals:                    "Family bonding",
 		notes:                    "Prefers ground floor",
+		additionalAdults:         "Ava Martinez",
 		needsAccommodation:       true,
 		enrollmentStatus:         enrollmentStatusEnrolled,
 		shareCabinGate:           gateYes,
@@ -1288,8 +1294,8 @@ func TestRegistrationColumnValuesFuseWriteAndCompare(t *testing.T) {
 	}
 
 	values := registrationColumnValues(reg)
-	if len(values) != 24 {
-		t.Fatalf("registrationColumnValues returned %d columns, want 24 -- "+
+	if len(values) != 25 {
+		t.Fatalf("registrationColumnValues returned %d columns, want 25 -- "+
 			"a shorter list would make every check below vacuous for the "+
 			"missing columns", len(values))
 	}
