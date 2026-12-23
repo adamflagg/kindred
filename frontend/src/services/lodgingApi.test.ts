@@ -246,7 +246,7 @@ describe('swapSpaces', () => {
       ok: false,
       status: 409,
       json: async () => ({ detail: refusal }),
-    } as Response)
+    })
 
     await expect(swapSpaces(mockFetch, SWAP)).rejects.toMatchObject({
       status: 409,

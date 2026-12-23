@@ -26,8 +26,18 @@ WRITE_INS = "lodging_write_ins_draft"
 type Row = dict[str, Any]
 
 
-def _unit(uid: str, *, parent: str = "", container: bool = False) -> SimpleNamespace:
-    return SimpleNamespace(id=uid, code=uid, name=uid.title(), parent_unit=parent, is_container=container)
+def _unit(
+    uid: str, *, parent: str = "", container: bool = False, active: bool = True, inventory: str = "family_pool"
+) -> SimpleNamespace:
+    return SimpleNamespace(
+        id=uid,
+        code=uid,
+        name=uid.title(),
+        parent_unit=parent,
+        is_container=container,
+        is_active=active,
+        inventory_class=inventory,
+    )
 
 
 # Two cabins, and a house of two rooms inside a block that also holds a third room.
@@ -39,6 +49,8 @@ UNITS = [
     _unit("room1", parent="house"),
     _unit("room2", parent="house"),
     _unit("room3", parent="block"),
+    _unit("retired", active=False),
+    _unit("staff", inventory="staff_default"),
 ]
 
 
@@ -305,3 +317,33 @@ class TestWhenTheSaveFails:
         repo.fetch_session = AsyncMock(return_value=None)
         with pytest.raises(SessionNotFoundError):
             await LodgingSwapService(repo).swap(_request())
+
+
+class TestASpaceTheBoardMayNotDraw:
+    """The board leaves these out of its list. One loaded before the space changed can still ask."""
+
+    @pytest.mark.asyncio
+    async def test_nobody_is_sent_into_a_deactivated_space(self, swap: Any) -> None:
+        with pytest.raises(SwapRefusedError, match="Retired is deactivated"):
+            await swap("cabin1", "retired", {"johnson": ["cabin1"]})
+        assert swap.drafts.batches == []
+        with pytest.raises(SwapRefusedError, match="Retired is deactivated"):
+            await swap("retired", "cabin1", {}, [_write_in("cabin1", "Riley Sam")])
+
+    @pytest.mark.asyncio
+    async def test_the_people_still_in_one_can_leave_it(self, swap: Any) -> None:
+        drafts, _ = await swap("retired", "cabin1", {"johnson": ["retired"]}, [_write_in("retired", "Riley Sam")])
+        assert drafts.placed() == {"johnson": ["cabin1"]}
+        assert drafts.written_in() == [("cabin1", "Riley Sam")]
+
+    @pytest.mark.asyncio
+    async def test_no_write_in_is_sent_into_a_staff_cabin(self, swap: Any) -> None:
+        with pytest.raises(SwapRefusedError, match="Staff is staff housing"):
+            await swap("cabin1", "staff", {"johnson": ["cabin1"]}, [_write_in("cabin1", "Riley Sam")])
+        assert swap.drafts.batches == []
+
+    @pytest.mark.asyncio
+    async def test_a_family_can_go_into_a_staff_cabin(self, swap: Any) -> None:
+        drafts, _ = await swap("cabin1", "staff", {"johnson": ["cabin1"]}, [_write_in("staff", "Riley Sam")])
+        assert drafts.placed() == {"johnson": ["staff"]}
+        assert drafts.written_in() == [("cabin1", "Riley Sam")]

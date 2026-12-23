@@ -356,8 +356,8 @@ async def swap_spaces(
     """Everyone in two spaces trades places inside a scenario: all of them, or nobody.
 
     Placements and write-ins move together in one save. An empty space makes it a plain move. 409 with a sentence
-    for staff when the swap cannot be made (`SwapRefusedError`) or lost a race; 504 when PocketBase never said
-    whether the save landed. See `api/services/lodging_swap_service.py`.
+    for staff when the swap cannot be made (`SwapRefusedError`), or when a row it moves was deleted or a name taken
+    meanwhile; 504 when PocketBase never said whether the save landed. See `api/services/lodging_swap_service.py`.
     """
     try:
         return await LodgingSwapService(LodgingRepository(pb)).swap(request)

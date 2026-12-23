@@ -10,10 +10,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BatchMoveError } from '../services/batchMove'
 import type { LodgingUnitRow, RosterPartyRow, WeekendRoster } from '../types/lodging'
 import { queryKeys } from '../utils/queryKeys'
+import { useLodgingPlacement } from './useLodgingPlacement'
 import { useSpaceSwap } from './useSpaceSwap'
 
 const swapSpaces = vi.fn()
+const placeParty = vi.fn()
 vi.mock('../services/lodgingApi', () => ({
+  placeParty: (...args: unknown[]) => placeParty(...args),
+  unplaceParty: vi.fn(),
   swapSpaces: (...args: unknown[]) => swapSpaces(...args),
 }))
 
@@ -199,6 +203,61 @@ describe('useSpaceSwap', () => {
       expect(count(queryKeys.pushPreviewPrefix())).toBe(1)
       expect(count(queryKeys.scenarioComparePrefix())).toBe(1)
       expect(count(queryKeys.jotformPrefix())).toBe(1)
+    }
+  )
+
+  // The server moves whoever its rows say is in the space, and the board already shows the move before this one.
+  it.each(['swap', 'drag'])(
+    'waits for a %s still being saved, and draws at once',
+    async (first) => {
+      let saved: () => void = () => undefined
+      const slow = new Promise<void>((resolve) => {
+        saved = resolve
+      })
+      const maple: LodgingUnitRow = { unit_id: 'u3', code: 'maple', name: 'Maple' }
+      client.setQueryData(KEY, { ...START, units: [cedar, birch, maple] })
+      swapSpaces.mockResolvedValue(undefined)
+      ;(first === 'swap' ? swapSpaces : placeParty).mockReturnValueOnce(slow)
+      const options = { year: YEAR, sessionCmId: SESSION, scenario: SCENARIO }
+      const { result } = renderHook(
+        () => ({ ...useSpaceSwap(options), ...useLodgingPlacement(options) }),
+        { wrapper }
+      )
+      const calls = () => swapSpaces.mock.calls.length + placeParty.mock.calls.length
+
+      let pending: Array<Promise<void>> = []
+      act(() => {
+        pending = [
+          first === 'swap'
+            ? result.current.swap(INTENT)
+            : result.current.move({
+                kind: 'place',
+                party: placed(1000001, 'Johnson', cedar),
+                unitId: 'u2',
+                unitCode: 'birch',
+                unitName: 'Birch',
+              }),
+        ]
+      })
+      await waitFor(() => {
+        expect(calls()).toBe(1)
+      })
+      act(() => {
+        pending.push(
+          result.current.swap({ source: birch, target: maple, movedText: '1 family moved' })
+        )
+      })
+      await waitFor(() => {
+        expect(where()['Johnson']).toBe('maple')
+      })
+      expect(calls()).toBe(1)
+
+      await act(async () => {
+        saved()
+        await Promise.all(pending)
+      })
+      expect(calls()).toBe(2)
+      expect(swapSpaces.mock.calls.at(-1)?.[1]).toMatchObject({ unitId: 'u2', withUnitId: 'u3' })
     }
   )
 

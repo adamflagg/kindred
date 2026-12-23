@@ -390,3 +390,11 @@ export function applyPlacement(roster: WeekendRoster, intent: PlacementIntent): 
     },
   }
 }
+
+/**
+ * Drags and swaps in one scenario are saved one after another, in the order they were made. Each is drawn at once,
+ * so the next is often made before the last is saved, and a swap moves whoever the server's rows say is there.
+ */
+export function weekendMoveScope(scenario: string): { id: string } {
+  return { id: `weekend-moves:${scenario}` }
+}

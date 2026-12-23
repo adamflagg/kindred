@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 
+import { weekendMoveScope } from '../components/weekend/dragPlacement'
 import { applySwap } from '../components/weekend/spaceSwap'
 import toast from '../kit/toast'
 import { BatchMoveError, moveFailureMessage } from '../services/batchMove'
@@ -39,6 +40,7 @@ export function useSpaceSwap({
   const rosterKey = queryKeys.weekendRoster(year, sessionCmId, scenario)
 
   const { mutateAsync } = useMutation({
+    scope: weekendMoveScope(scenario),
     mutationFn: ({ source, target }: SpaceSwapIntent) =>
       swapSpaces(fetchWithAuth, {
         year,

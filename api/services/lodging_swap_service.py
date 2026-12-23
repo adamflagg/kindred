@@ -13,6 +13,9 @@ both spaces stays in both. A write-in on the building ABOVE a space covers its o
 one unit, so it can neither follow one room nor stay behind unseen: that swap is refused.
 
 Nothing here judges fit. A drag onto a space that is too small is allowed and the board flags it; so is this.
+
+The last write wins, as with a drag: a change somebody else saves between the read here and the write is not
+detected, unless it deleted a row or took a name. One person works a weekend at a time.
 """
 
 from __future__ import annotations
@@ -60,6 +63,12 @@ class _TwoSpaces:
 
     def name(self, uid: str) -> str:
         return _text(self._units[uid], "name")
+
+    def is_closed(self, uid: str) -> bool:
+        return not getattr(self._units[uid], "is_active", False)
+
+    def is_staff_housing(self, uid: str) -> bool:
+        return _text(self._units[uid], "inventory_class") == "staff_default"
 
     def is_above(self, uid: str) -> bool:
         """The unit is a building that holds one of the two spaces and other rooms besides."""
@@ -141,6 +150,18 @@ def _write_in_moves(spaces: _TwoSpaces, write_ins: list[Any]) -> list[tuple[Any,
     return moves
 
 
+def _refuse_hidden_spaces(spaces: _TwoSpaces, placed: list[BatchRequest], moves: list[tuple[Any, str]]) -> None:
+    """Nobody goes where the board would not draw them. `spaceSwap.ts` leaves these spaces out of the list; this is
+    for a board loaded before the space changed."""
+    write_ins_into = {target for _, target in moves}
+    anybody_into = write_ins_into | {uid for write in placed for uid in (write.body or {})["units"]}
+    for uid in (spaces.a, spaces.b):
+        if uid in anybody_into and spaces.is_closed(uid):
+            raise SwapRefusedError(f"{spaces.name(uid)} is deactivated, so nobody can be moved into it.")
+        if uid in write_ins_into and spaces.is_staff_housing(uid):
+            raise SwapRefusedError(f"{spaces.name(uid)} is staff housing, so a write-in can't be moved into it.")
+
+
 def _write_in_writes(spaces: _TwoSpaces, moves: list[tuple[Any, str]]) -> list[BatchRequest]:
     """The write-in updates, in an order the (unit, occupant_name) unique index accepts at every step.
 
@@ -185,6 +206,7 @@ class LodgingSwapService:
         moved = len(placed) + len(moves)
         if moved == 0:
             raise SwapRefusedError("Nobody would move: these two spaces hold the same people, or no one.")
+        _refuse_hidden_spaces(spaces, placed, moves)
 
         try:
             await asyncio.to_thread(send_batch, self.repository.pb, [*placed, *_write_in_writes(spaces, moves)])
