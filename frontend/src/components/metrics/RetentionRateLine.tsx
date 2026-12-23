@@ -30,7 +30,6 @@ import {
   type ChartDataItem,
 } from './retentionLineData'
 import { DefinitionNotes, DefRef } from '../../kit/DefinitionNotes'
-import { PRIORITY_DAY_NOTE, PRIORITY_DAY_PENDING } from '../../utils/priorityDay'
 import { DELTA_INK } from '../../utils/deltaTokens'
 import {
   changeArrow,
@@ -57,27 +56,22 @@ interface RetentionRateLineProps {
    * While the newest season is live (#3207 PR 11): the live year is one hollow point with its rate and
    * its change against last year at the same registration day, with its numbered note. PM-9 = A (owner,
    * 2026-12-08) replaced ruling #89's dashed same-day line with that one point. Absent once registration
-   * is over. `pending` on the priority day: the change reads "updates tomorrow", as the Year-by-Year
-   * table's does.
+   * is over.
    */
-  samePoint?: { asOf: string; noteN: number; throughNextDay: boolean; pending: boolean } | undefined
+  samePoint?: { asOf: string; noteN: number } | undefined
 }
 
 const FINAL_STROKE = CHART_HUE.green
 
 /**
  * The live point's change against the year before it at the same registration day: "▲ +2.8", a small row
- * muted "+2.8 · 18" (#91), "updates tomorrow" on the priority day. `year` is the row it compared with.
+ * muted "+2.8 · 18" (#91). `year` is the row it compared with.
  */
-function liveChange(
-  rows: ChartDataItem[],
-  pending: boolean
-): { text: string; ink: string; year: string } | null {
+function liveChange(rows: ChartDataItem[]): { text: string; ink: string; year: string } | null {
   const liveRow = rows.at(-1)
   const before = rows.at(-2)
   if (liveRow?.live == null || before?.samePoint == null) return null
   const year = before.name
-  if (pending) return { text: PRIORITY_DAY_PENDING, ink: DELTA_INK.neutral, year }
   const points = liveRow.live - before.samePoint
   const value = formatSignedPointsBare(points)
   if (isSmallBase(liveRow.baseCount)) {
@@ -136,7 +130,7 @@ export function RetentionRateLine({
   const chartData = retentionLineData(data, samePoint !== undefined)
   const day = samePoint ? formatShortDate(samePoint.asOf) : ''
   const liveYear = Math.max(0, ...data.map((y) => y.to_year))
-  const change = samePoint ? liveChange(chartData, samePoint.pending) : null
+  const change = samePoint ? liveChange(chartData) : null
   // no live point to draw (no same-day rate yet): no legend entry or note for it
   const hasLive = chartData.at(-1)?.live != null
 
@@ -223,7 +217,7 @@ export function RetentionRateLine({
               notes={[
                 {
                   n: samePoint.noteN,
-                  text: `${String(liveYear)} so far is today's count, and registration is open, so it is still rising. Its change compares with ${change?.year ?? String(liveYear - 1)} as it stood at ${day} of its own registration: registered by then and not cancelled by then. Hover any year to see it as it stood at ${day} of its own registration.${samePoint.throughNextDay ? ` ${PRIORITY_DAY_NOTE}` : ''}`,
+                  text: `${String(liveYear)} so far is today's count, and registration is open, so it is still rising. Its change compares with ${change?.year ?? String(liveYear - 1)} as it stood at ${day} of its own registration: enrolled by then and not cancelled by then. Hover any year to see it as it stood at ${day} of its own registration.`,
                 },
               ]}
             />

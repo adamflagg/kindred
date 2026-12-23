@@ -2,9 +2,10 @@
  * Analytics › Today (#3207 PR 8): summer at a glance. The approved mock (round 4) with the owner's rulings:
  *
  * - Hero: enrolled campers split Returning / New to camp, against the same day last year (decision 7),
- *   with Waitlisted and Cancelled under it, and Applied and Incomplete only when non-zero (decision 14).
+ *   with Waitlisted and Cancelled under it, and Waiting for approval and Incomplete only when non-zero (decision 14).
+ *   Around an opening, when many wait for approval, a line says so and the changes turn grey (owner, 2026-12-22).
  *   Registration never closes, so every change compares on the same day, all season; no "started" pill.
- * - Session fill (SessionFillCard), Pace (PaceCard) and Recent sign-ups (RecentSignupsCard).
+ * - Session fill (SessionFillCard), Pace (PaceCard) and Newly enrolled (RecentSignupsCard).
  * - Every change in the app-wide delta tokens; Cancelled is red when it rises.
  * - Each card loads and fails on its own, with "Try again" (D-UNCOVERED).
  * - With a session LENGTH picked, every card compares by length, over camp sessions only (owner, 2026-12-22).
@@ -23,13 +24,13 @@ import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegis
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { useRegistrationMetrics } from '../../../hooks/useMetrics'
+import { useWaitingForApproval } from '../../../hooks/useWaitingForApproval'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { usePriorityRegDate } from '../../../hooks/useRegistrationDates'
 import { useTodayRecent, useTodaySessions } from '../../../hooks/useToday'
 import { useVelocity } from '../../../hooks/useVelocity'
 import { formatCount } from '../../../utils/numberFormat'
 import { DELTA_INK, type DeltaKind } from '../../../utils/deltaTokens'
-import { readsThroughNextDay } from '../../../utils/priorityDay'
 import { formatShortDate } from '../../../kit/dates'
 import type { RegistrationMetrics } from '../../../types/metrics'
 import { PaceCard, PaceHead } from './PaceCard'
@@ -46,13 +47,14 @@ import {
   type FillBasis,
   type PriorBasis,
 } from './todayModel'
-import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
+import { LENGTH_SESSION_TYPES } from '../../../utils/sessionTypePredicates'
 import { DURATION_LABELS } from '../scopeLine'
 import { keepSeason } from '../../../utils/programUrls'
 import { Card } from '../../../kit/CardSurface'
+import { WaitingLine, WaitingScope } from '../../../kit/WaitingLine'
 
 interface StatusRow {
-  label: 'Waitlisted' | 'Cancelled' | 'Applied' | 'Incomplete'
+  label: 'Waitlisted' | 'Cancelled' | 'Waiting for approval' | 'Incomplete'
   now: number
   prior: number | null
   kind: DeltaKind
@@ -62,14 +64,12 @@ interface StatusRow {
 function StatusRows({
   rows,
   basis,
-  pending,
   sameNote,
   dashNote,
 }: {
   rows: StatusRow[]
   /** The "vs" header, or null with no comparison (hidden). */
   basis: string | null
-  pending: boolean
   sameNote: number | undefined
   dashNote: number | undefined
 }) {
@@ -78,7 +78,7 @@ function StatusRows({
   // Owner, 2026-12-08: the bars scale to this year's larger row (the longer fills the track), as no tick explains
   // an empty stretch sized to last year's count.
   const scale = Math.max(1, ...rows.map((r) => r.now))
-  const grid = { gridTemplateColumns: '150px minmax(0,1fr) 90px 190px' }
+  const grid = { gridTemplateColumns: '165px minmax(0,1fr) 90px 190px' }
   return (
     <div className="border-border mt-3 border-t pt-2.5">
       <div className={`grid items-center gap-x-3.5 pb-1 ${KIT_SMALL}`} style={grid}>
@@ -115,15 +115,9 @@ function StatusRows({
             </div>
             <span className="text-right font-semibold tabular-nums">{formatCount(r.now)}</span>
             <span className="text-right">
-              <Change
-                now={r.now}
-                prior={r.prior}
-                kind={r.kind}
-                pending={pending && r.prior != null}
-                testId="status-change"
-              />
+              <Change now={r.now} prior={r.prior} kind={r.kind} testId="status-change" />
               {r.prior == null && dashNote !== undefined && <DefRef n={dashNote} />}
-              {r.prior != null && !pending && (
+              {r.prior != null && (
                 <span className="text-muted-foreground tabular-nums">
                   {' '}
                   · {formatCount(r.prior)}
@@ -145,10 +139,10 @@ function Hero({
   headlinePrior,
   applied,
   incomplete,
+  waiting,
   basis,
   noProgram,
   priorYear,
-  pending,
   notes,
   onSplit,
 }: {
@@ -160,11 +154,12 @@ function Hero({
   headlinePrior: number | null
   applied: number
   incomplete: number
+  /** Enough wait for approval to say so beside the comparison (`useWaitingForApproval`), else null. */
+  waiting: number | null
   basis: PriorBasis
   /** With a length picked that a season did not run: said in place of every change. */
   noProgram: string | null
   priorYear: number
-  pending: boolean
   notes: { enrolled?: number | undefined; same?: number | undefined; dash?: number | undefined }
   onSplit: (value: 'new' | 'returning') => void
 }) {
@@ -210,7 +205,7 @@ function Hero({
   // Decision 14: two rows, each only when non-zero, never added into Enrolled. Last year's can't be rebuilt.
   if (applied > 0)
     statusRows.push({
-      label: 'Applied',
+      label: 'Waiting for approval',
       now: applied,
       prior: null,
       kind: 'neutral',
@@ -237,8 +232,7 @@ function Hero({
           campers enrolled{notes.enrolled !== undefined && <DefRef n={notes.enrolled} />} ·{' '}
           {noProgram ?? (
             <>
-              <Change now={enrolled} prior={priorEnrolled} pending={pending} testId="hero-change" />{' '}
-              {vs}
+              <Change now={enrolled} prior={priorEnrolled} testId="hero-change" /> {vs}
             </>
           )}
           {notes.same !== undefined && <DefRef n={notes.same} />}
@@ -260,24 +254,23 @@ function Hero({
             />
           )
         })}
-        {/* Ruling 9: on the priority date the change waits, so its words do too (as Other statuses' do) */}
-        {behind > 0 && !pending && (
+        {behind > 0 && waiting === null && (
           <span className="text-foreground whitespace-nowrap">
             Short of {point}{' '}
             <b className={`tabular-nums ${DELTA_INK.bad}`}>▼ {formatCount(behind)}</b>
           </span>
         )}
-        {priorEnrolled != null && !pending && (
-          <span className="text-muted-foreground whitespace-nowrap">
+        {priorEnrolled != null && (
+          <span className="text-muted-foreground self-center whitespace-nowrap">
             {String(priorYear)} same day:{' '}
             <b className="text-foreground tabular-nums">{formatCount(priorEnrolled)}</b>
           </span>
         )}
+        <WaitingLine count={waiting} />
       </HeroKeyRow>
       <StatusRows
         rows={statusRows}
         basis={basis === 'none' ? null : vs}
-        pending={pending}
         sameNote={notes.same}
         dashNote={notes.dash}
       />
@@ -303,8 +296,8 @@ export default function TodayPage() {
   const length = selectedSessionCmId !== null || selectedTeenType ? null : selectedDuration
   const byLength = Boolean(length)
   const durationParam = length ?? undefined
-  const scopeTypes: readonly string[] = byLength ? AT_CAMP_TYPES : activeSessionTypes
-  const scopeTypesParam = byLength ? AT_CAMP_TYPES.join(',') : sessionTypesParam
+  const scopeTypes: readonly string[] = byLength ? LENGTH_SESSION_TYPES : activeSessionTypes
+  const scopeTypesParam = byLength ? LENGTH_SESSION_TYPES.join(',') : sessionTypesParam
   const filterOptions = length
     ? { sessionTypes: scopeTypesParam, duration: length }
     : selectedDuration && selectedTeenType
@@ -368,10 +361,14 @@ export default function TodayPage() {
   const noProgram = byLength ? fillNoProgram : null
   const basis: PriorBasis = noProgram !== null ? 'none' : sameDay
   const prior = basis === 'same_point' ? comparison?.data : undefined
-  const pending = basis === 'same_point' && prior?.day_offset === 0
-  const throughNextDay = readsThroughNextDay(prior?.day_offset, prior?.prior_day_offset)
   const appliedCount = applied.data?.total_enrolled ?? 0
   const incompleteCount = incomplete.data?.total_enrolled ?? 0
+  // Velocity's answer knows whether the season is live; this page compares the same day even after it is over
+  const waiting = useWaitingForApproval(
+    year,
+    cardOptions,
+    basis === 'same_point' && velocity.data?.prior_basis === 'same_point'
+  )
   const recentData = recent.data
   const recentError = recent.error
   const recentShown = (recentData?.lines.length ?? 0) > 0 || (recentData?.waitlist_joins ?? 0) > 0
@@ -380,7 +377,6 @@ export default function TodayPage() {
     basis: sameDay,
     dayOffset,
     priorYear,
-    throughNextDay,
     dash:
       basis === 'same_point' &&
       (prior?.total_waitlisted == null || appliedCount > 0 || incompleteCount > 0),
@@ -423,7 +419,7 @@ export default function TodayPage() {
   }
 
   return (
-    <div className="space-y-2.5">
+    <WaitingScope on={waiting !== null} className="space-y-2.5">
       <section data-testid="today-hero">
         <CardState
           label="enrollment"
@@ -452,10 +448,10 @@ export default function TodayPage() {
               headlinePrior={headlinePrior}
               applied={appliedCount}
               incomplete={incompleteCount}
+              waiting={waiting}
               basis={basis}
               noProgram={noProgram}
               priorYear={priorYear}
-              pending={pending}
               notes={n}
               onSplit={(value) =>
                 setFilter({
@@ -490,7 +486,6 @@ export default function TodayPage() {
                   data={data}
                   oneSession={oneSession}
                   basis={fill}
-                  pending={pending}
                   notes={n}
                   noProgram={fillNoProgram}
                 />
@@ -527,7 +522,7 @@ export default function TodayPage() {
           {recentError ? (
             <Card as="section" surface="flat">
               <CardState
-                label="recent sign-ups"
+                label="newly enrolled"
                 query={recent}
                 onRetry={() => void recent.refetch()}
                 busyWhat={busyWhat}
@@ -558,6 +553,6 @@ export default function TodayPage() {
 
       <DefinitionNotes notes={notes} boldTerm />
       <DrilldownModal />
-    </div>
+    </WaitingScope>
   )
 }

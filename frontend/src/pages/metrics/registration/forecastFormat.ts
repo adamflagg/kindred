@@ -17,7 +17,9 @@ export const fmtSigned = (value: number | null | undefined) =>
 export const fmtPct = (value: number | null | undefined) =>
   value == null ? NO_FIGURE : formatPercent(value)
 
-export const deltaColor = (value: number | null | undefined) => deltaInk(value ?? 0, 'up-good')
+/** `waiting` (the kit's `useWaiting`): only for a change against last year, never one against a goal. */
+export const deltaColor = (value: number | null | undefined, waiting = false) =>
+  deltaInk(value ?? 0, 'up-good', waiting)
 
 export function pctColor(pct: number | null | undefined): string {
   if (pct == null) return ''

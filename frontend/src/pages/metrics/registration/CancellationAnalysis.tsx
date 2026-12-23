@@ -26,6 +26,7 @@ import {
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useDrilldown } from '../../../hooks/useDrilldown'
+import { useAddedIn } from '../../../hooks/useAddedIn'
 import { useComparisonCancellationData } from '../../../hooks/useComparisonCancellationData'
 import { MetricCard } from '../../../components/metrics/MetricCard'
 import { CancellationGenderChart } from '../../../components/metrics/CancellationGenderChart'
@@ -167,6 +168,7 @@ export default function CancellationAnalysis() {
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
   const busy = isPlaceholderData || comparison?.isPlaceholderData === true
+  const addedIn = useAddedIn(compData)
   // With no comparison to show (MG-8) the charts read as one year, full width
   const comparing = isComparing && unavailableLine === null
   const busyYear = isPlaceholderData || compareYear === null ? currentYear : compareYear
@@ -276,7 +278,13 @@ export default function CancellationAnalysis() {
       {(data) => {
         return (
           <div className="space-y-6">
-            <CompareBasisLine basis={compareBasis} unavailableLine={unavailableLine} />
+            <CompareBasisLine
+              basis={compareBasis}
+              unavailableLine={unavailableLine}
+              addedIn={addedIn}
+              year={currentYear}
+              compareYear={compareYear}
+            />
 
             {/* Summary Cards */}
             <div

@@ -163,7 +163,6 @@ function trends(live: boolean) {
           prior_basis: 'same_point',
           as_of_date: '2025-10-16',
           day_offset: -27,
-          prior_day_offset: -27,
           enrollment_by_year: [],
         }
       : {

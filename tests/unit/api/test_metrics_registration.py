@@ -1072,9 +1072,8 @@ class TestSessionLengthBySessionBreakdown:
         assert categories["3-week"].total == 4
         assert len(categories["3-week"].sessions) == 2
 
-    def test_session_length_by_session_names_each_sessions_type(self) -> None:
-        """Each session in a length carries its own type, so a page can keep camp sessions apart from quests and
-        teen programs without guessing from a name (a retired session, two sessions of one name)."""
+    def test_session_length_by_session_holds_camp_sessions_only(self) -> None:
+        """Quests and teen programs have no length (owner, 2026-12-22): the session's own type decides, never its name."""
         from api.services.registration_service import RegistrationService
 
         camp = create_mock_session(2001, "Session 2", 2026, "main", "2026-06-15", "2026-07-05")
@@ -1091,7 +1090,7 @@ class TestSessionLengthBySessionBreakdown:
         result = service._compute_session_length_by_session(attendees, sessions_dict)
 
         types = {s.session_cm_id: s.session_type for r in result for s in r.sessions}
-        assert types == {2001: "main", 3001: "quest", 3002: "tli"}
+        assert types == {2001: "main"}
 
     def test_session_length_by_session_empty_attendees(self) -> None:
         """by_session_length_by_session should return empty list for no attendees."""

@@ -2,8 +2,8 @@
 
 ``calculate_cancellations(year, ..., same_point_of=S)`` reads ``year`` at the registration day season S
 has reached today. Cancelled by day N = a cancelled, withdrawn or dismissed record whose cancellation
-(its ``enrollment_date``, the date ``attendees_at_cutoff`` reads "left by N" from) is on or before the
-cutoff; "still enrolled elsewhere" is the enrolled-at-N set (registered by N, not cancelled by N).
+(its ``enrollment_date``, the date ``day_enrolled.enrolled_on`` reads "left by N" from) is on or before the
+cutoff; "still enrolled elsewhere" is the enrolled-at-N set (enrolled by N, not cancelled by N).
 Every figure built from those two sets reads the same day. The figures that need status history (the
 status before cancelling, Re-enrolled) read the same day only when that history covers the compare
 year's whole registration year; otherwise they are None: no comparison, never a final figure.
@@ -130,6 +130,7 @@ def _repo(history_start: str | None = None) -> AsyncMock:
     repo.fetch_sessions.side_effect = fetch_sessions
     repo.fetch_attendees.side_effect = fetch_attendees
     repo.fetch_attendees_with_dates.side_effect = with_dates
+    repo.fetch_first_charges.return_value = {}
     repo.fetch_registration_dates.side_effect = fetch_dates
     repo.fetch_status_history.side_effect = fetch_history
     repo.fetch_status_history_start.return_value = history_start
@@ -159,6 +160,19 @@ class TestCancellationsSamePoint:
         assert result.total_cancelled == 4  # Emma, Olivia, Riley, Samuel
 
     @pytest.mark.asyncio
+    async def test_an_evening_cancellation_counts_on_its_own_day(self) -> None:
+        """9pm at camp on the cutoff day (2025-03-02) is already the 3rd in UTC, how the time is stored."""
+        repo = _repo()
+        repo.fetch_attendees.side_effect = None
+        repo.fetch_attendees.return_value = [
+            _att(1000003, 1000, "cancelled", "2025-02-20", "2025-03-03 05:00:00.000Z"),
+            _att(1000004, 1000, "cancelled", "2025-02-20", "2025-03-04 05:00:00.000Z"),
+        ]
+        result = await _same_day(repo)
+        assert result.total_cancelled == 1
+        assert result.avg_days_to_cancellation == 10.0  # Feb 20 to Mar 2
+
+    @pytest.mark.asyncio
     async def test_an_opening_date_reads_the_same_day_and_not_the_day_after(self) -> None:
         """Owner, 2026-12-22: "align cancellations compare with day-to-day too". A cancellation has its own day."""
         repo = _repo()
@@ -178,6 +192,23 @@ class TestCancellationsSamePoint:
 
         assert (result.has_other_sessions, result.no_other_sessions) == (1, 3)
         assert (result.session_swap_count, result.true_departure_count) == (1, 3)
+
+    @pytest.mark.asyncio
+    async def test_still_attending_needs_a_spot_by_the_day_not_an_application(self) -> None:
+        """She applied for Session 3 before the day read (2025-03-02) and was approved after it."""
+        repo = _repo()
+        records = [
+            _att(1000001, 1000, "cancelled", "2024-11-12", "2025-01-10"),
+            _att(1000001, 1001, "enrolled", "2025-02-20", "2025-03-10"),
+        ]
+        repo.fetch_attendees.side_effect = None
+        repo.fetch_attendees.return_value = records[:1]
+        repo.fetch_attendees_with_dates.side_effect = None
+        repo.fetch_attendees_with_dates.return_value = records
+
+        result = await _same_day(repo)
+
+        assert (result.has_other_sessions, result.no_other_sessions) == (0, 1)
 
     @pytest.mark.asyncio
     async def test_by_session_reads_the_same_day(self) -> None:
@@ -351,6 +382,7 @@ def _program_repo(attendees: list[_Att]) -> AsyncMock:
     repo.fetch_sessions.side_effect = fetch_sessions
     repo.fetch_attendees.side_effect = fetch_attendees
     repo.fetch_attendees_with_dates.side_effect = with_dates
+    repo.fetch_first_charges.return_value = {}
     repo.fetch_status_history.side_effect = fetch_history
     wire_session_lineages(
         repo,

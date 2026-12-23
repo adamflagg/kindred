@@ -18,7 +18,7 @@ from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
 from api.schemas.overview_pairs import OverviewPair, OverviewPairsResponse
-from api.services.reconstruction import attendees_at_cutoff
+from api.services.day_enrolled import enrolled_on, fetch_by_day_enrolled
 from api.services.same_point import read_live_same_point, registration_anchor
 from api.services.season_pairing import (
     count_campers_once,
@@ -50,7 +50,7 @@ async def overview_pairs(
         anchor = registration_anchor(await repo.fetch_registration_dates(prior_year))
         if anchor is None:
             return none
-        cutoff = anchor + timedelta(days=live.point.prior_offset)
+        cutoff = anchor + timedelta(days=live.point.day_offset)
 
     lineages = await load_session_lineages(repo)
     current_sessions = await repo.fetch_sessions(year, None)
@@ -63,10 +63,10 @@ async def overview_pairs(
         return OverviewPairsResponse(year=year, prior_year=prior_year, pairs=[], prior_basis=basis)
 
     if cutoff is not None:
-        records = list(await repo.fetch_attendees_with_dates(prior_year, expand_person=True))
+        records = await fetch_by_day_enrolled(repo, prior_year, expand_person=True)
 
         def on_the_day(rows: list[Any]) -> list[Any]:
-            return attendees_at_cutoff(rows, cutoff)[0]
+            return enrolled_on(rows, cutoff)[0]
     else:
         records = list(await repo.fetch_attendees_with_persons(prior_year, status_filter="enrolled"))
 

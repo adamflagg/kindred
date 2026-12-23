@@ -12,6 +12,7 @@
 
 import type { ReactNode } from 'react'
 import { StatTile } from '../../kit/Tiles'
+import { useWaiting } from '../../kit/waiting'
 import { formatSignedCount, formatValue } from '../../utils/numberFormat'
 import { DELTA_INK } from '../../utils/deltaTokens'
 
@@ -60,9 +61,11 @@ export function MetricCard({
   badge,
   detail,
 }: MetricCardProps) {
-  // The app-wide delta tokens (#3207 PR 8, rulings #16, #17): 'neutral' and 'muted' are both grey now.
+  // The app-wide delta tokens (#3207 PR 8, rulings #16, #17): 'neutral' and 'muted' are both grey now. So is an
+  // enrolled count while sign-ups wait for approval; Cancelled ('inverse') keeps its colour.
+  const waiting = useWaiting()
   const trendColors =
-    sentiment === 'muted' || sentiment === 'neutral'
+    sentiment === 'muted' || sentiment === 'neutral' || (waiting && sentiment !== 'inverse')
       ? { up: DELTA_INK.neutral, down: DELTA_INK.neutral, neutral: DELTA_INK.neutral }
       : { up: DELTA_INK.good, down: DELTA_INK.bad, neutral: DELTA_INK.neutral }
 

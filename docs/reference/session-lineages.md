@@ -238,9 +238,10 @@ Forecast's 2yr Prior pairs the season before last with this year the same way. I
 in both halves of a merge is on one row once and in the total twice; a muted row says so.
 
 With one part picked, Today's summer card, Overview and Geo count every part too, each camper once, and so do the
-lists behind them: they send `all_parts=true` to `/api/metrics/registration` and `/api/metrics/drilldown` (on both
-seasons, so a picked merge reads both of last year's sessions), and so does Trends' same-day line. Without it those
-two count the picked session alone. Overview's Session Details puts a picked split's one comparison on one part's
+lists behind them: they send `all_parts=true` to `/api/metrics/registration` and `/api/metrics/drilldown`, and so does
+Trends' same-day line. Without it those two count the picked session alone. For the compare year, Today, Overview, Geo and
+Cancellations send the pick's own id with `picked_in`, its season, and the server finds the sessions there: every part, plus
+the embedded sessions added to it (`pick_in_season`). Overview's Session Details puts a picked split's one comparison on one part's
 row, in Today's words. With no session picked it asks `GET /api/metrics/session-pairs` for the sessions a split or
 a merge links, and shows them as Today does: a split on one row ("84 together with Session 3 South", "counted with
 Session 3 North"), a merge with each of last year's campers once and its breakdown on hover. Last year's embedded

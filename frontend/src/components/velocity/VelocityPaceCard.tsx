@@ -16,7 +16,8 @@ import { DELTA_INK } from '../../utils/deltaTokens'
 import { DivergingBar } from '../../kit/charts/Bars'
 import { DIVERGING_TONE } from '../../kit/charts/chartLook'
 import { formatCount, formatSignedCount } from '../../utils/numberFormat'
-import { AddedInLine, LengthLine } from './AddedInLine'
+import { AddedInLine } from '../metrics/AddedInLine'
+import { LengthLine } from './ComparedWithLine'
 import { PACE_LEVEL_CAMPERS, PACE_MIN_SCALE, paceColumns } from './velocityPace'
 import type { VelocityCount } from './velocityCompare'
 import type { PaceBasis, PaceModel, PaceRow } from './velocityPace'
@@ -208,7 +209,7 @@ export function VelocityPaceCard({
           .
         </p>
       )}
-      <AddedInLine rows={model.addedIn} priorYear={priorYear} />
+      <AddedInLine rows={model.addedIn} year={year} priorYear={priorYear} />
       {length && (
         <LengthLine
           duration={length.duration}

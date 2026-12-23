@@ -22,7 +22,7 @@ function y(year: number, total: number): YearMetrics {
 }
 
 const YEARS = [y(2023, 2000), y(2024, 2040), y(2025, 2080), y(2026, 1927)]
-const LIVE = { year: 2026, priorYear: 2025, priorTotal: 1965, asOf: '2025-10-16', pending: false }
+const LIVE = { year: 2026, priorYear: 2025, priorTotal: 1965, asOf: '2025-10-16' }
 
 const t = (from: number, rate: number, samePoint: number | null = null) => ({
   from_year: from,
@@ -45,7 +45,6 @@ const RETENTION_LIVE: RetentionTrendsResponse = {
   prior_basis: 'same_point',
   as_of_date: '2025-10-16',
   day_offset: -27,
-  prior_day_offset: -27,
 }
 const RETENTION_FINAL: RetentionTrendsResponse = {
   years: [t(2022, 0.689), t(2023, 0.697), t(2024, 0.706), t(2025, 0.712)],
@@ -110,11 +109,9 @@ describe('YearByYearTable retention columns', () => {
     )
   })
 
-  it('sorts by Retention and writes both columns into the CSV, blank while pending', async () => {
+  it('sorts by Retention and writes both columns into the CSV', async () => {
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
-    render(
-      <YearByYearTable years={YEARS} live={{ ...LIVE, pending: true }} retention={RETENTION_LIVE} />
-    )
+    render(<YearByYearTable years={YEARS} live={LIVE} retention={RETENTION_LIVE} />)
     const order = () =>
       screen
         .getAllByRole('row')
@@ -122,9 +119,6 @@ describe('YearByYearTable retention columns', () => {
         .map((r) => r.querySelector('td')?.firstChild?.textContent)
     fireEvent.click(screen.getByRole('button', { name: /^%4/ }))
     expect(order()).toEqual(['2025', '2024', '2023', '2026'])
-    // both the count change and the retention change wait a day on the live row
-    const liveRow = screen.getByText('2026').closest('tr')!
-    expect(within(liveRow).getAllByText('updates tomorrow')).toHaveLength(2)
 
     fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled())
@@ -132,7 +126,7 @@ describe('YearByYearTable retention columns', () => {
     const [head, ...lines] = tsv.split('\n')
     expect(head!.split('\t').slice(-2)).toEqual(['Retention %', 'Retention change pts'])
     const live = lines.find((l) => l.startsWith('2026'))!.split('\t')
-    expect(live.slice(-2)).toEqual(['65.5', ''])
+    expect(live.slice(-2)).toEqual(['65.5', '2.8'])
     const y2024 = lines.find((l) => l.startsWith('2024'))!.split('\t')
     expect(y2024.slice(-2)).toEqual(['69.7', '0.8'])
   })

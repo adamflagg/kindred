@@ -22,16 +22,16 @@ from api.schemas.metrics import (
     TimeBucket,
 )
 from api.services.breakdown_calculator import calculate_percentage, compute_registration_breakdown
-from api.services.camp_calendar import camp_day
+from api.services.camp_calendar import camp_day, pacific_day
+from api.services.day_enrolled import enrolled_on, fetch_by_day_enrolled
 from api.services.extractors import count_binary_fallbacks, extract_gender_identity, extract_grade
-from api.services.reconstruction import attendees_at_cutoff, parse_date_only
 from api.services.same_point import (
     SamePointUnavailableReason,
     read_live_same_point,
     registration_anchor,
     status_history_covers_registration,
 )
-from api.services.season_pairing import season_ran_length, season_ran_teens_of_length
+from api.services.season_pairing import pick_in_season, season_ran_length, season_ran_teens_of_length
 from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
@@ -90,6 +90,7 @@ class CancellationService:
         duration: str | None = None,
         same_point_of: int | None = None,
         today: date | None = None,
+        picked_in: int | None = None,
     ) -> CancellationMetricsResponse:
         """Calculate cancellation metrics.
 
@@ -100,12 +101,15 @@ class CancellationService:
             same_point_of: Read ``year`` as a comparison for this season (PM-8 A, decision 7): while that
                 season is live, at the registration day it has reached; after it, as ``year`` stands now.
                 Cancelled by then = a cancellation dated (``enrollment_date``) on or before the cutoff;
-                still attending = enrolled elsewhere then (``attendees_at_cutoff``). The status before
+                still attending = enrolled elsewhere then (``day_enrolled.py``). The status before
                 cancelling and Re-enrolled need status history: they read the same day only when the
                 history covers ``year``'s whole registration year, and are None otherwise (a final
                 read too: a season whose history starts after its registration did has no figure to
                 compare). Re-enrolled counts who re-enrolled and is enrolled in the picked scope.
             today: Override for the camp today (tests). Only a same-point read uses it.
+            picked_in: The season ``session_cm_id`` was picked in (default ``year``). Another season than ``year`` reads
+                the sessions the pick compares with here: its match, plus the embedded sessions added to it
+                (``pick_in_season``), on one ``by_session`` row. ``added_in`` names them.
 
         Returns:
             CancellationMetricsResponse with summary counts and breakdowns.
@@ -145,17 +149,31 @@ class CancellationService:
         # sessions (main defines the teen window), so scope over summer + teen.
         effective_types = session_types or list(SUMMER_SESSION_TYPES)
         year_sessions = {**all_sessions, **teen_sessions}
-        # The picker lists `year`'s sessions, so the pick is (year, session_cm_id): "the same session" by its
+        # The pick is (the season whose sessions the picker listed, session_cm_id): "the same session" by its
         # lineage, so a pick of one TLI part reaches every part of the season (2026-10-14 ruling).
         # The lineage also puts the parts of one program on one by-session row (#3550).
         lineages = await load_session_lineages(self.repository)
         pick = (
-            SessionPick(year=year, cm_id=int(session_cm_id), lineages=lineages) if session_cm_id is not None else None
+            SessionPick(year=picked_in or year, cm_id=int(session_cm_id), lineages=lineages)
+            if session_cm_id is not None
+            else None
         )
-        valid_session_ids = resolve_scope_ids(year_sessions, effective_types, pick, duration, year=year)
+        # A pick from another season also reads the embedded sessions added to its match, as Today does
+        compared = (
+            pick_in_season(pick, await self.repository.fetch_sessions(pick.year, None), year_sessions, year)
+            if pick is not None and pick.year != year
+            else None
+        )
+        valid_session_ids = resolve_scope_ids(
+            year_sessions, effective_types, None if compared else pick, duration, year=year
+        )
+        if compared is not None:
+            valid_session_ids &= compared.ids
         filtered_sessions = {sid: s for sid, s in year_sessions.items() if sid in valid_session_ids}
         # One row per program: an AG cabin on its parent's row, the parts of a program on one row.
         row_of = lineage_row_map(filtered_sessions, lineages, year)
+        # A session added to the pick's match is read on that row, though leaving it is still leaving a session
+        added_to = {sid: row_of.get(host, host) for sid, host in compared.row_of.items()} if compared else {}
 
         # --- Fetch cancelled and enrolled attendees ---
         cancelled_attendees = await self.repository.fetch_attendees(year, status_filter=CANCELLED_STATUSES)
@@ -164,8 +182,7 @@ class CancellationService:
         else:
             # Same point: the cancellations dated by the cutoff, and who was enrolled then
             cancelled_attendees = [a for a in cancelled_attendees if self._cancelled_by(a, cutoff)]
-            dated = await self.repository.fetch_attendees_with_dates(year)
-            enrolled_attendees, _left = attendees_at_cutoff(list(dated), cutoff)
+            enrolled_attendees, _left = enrolled_on(await fetch_by_day_enrolled(self.repository, year), cutoff)
 
         # Filter cancelled to selected sessions, enrolled to ALL session types
         # (summer + teen) so cross-session retention spans teen programs too.
@@ -267,9 +284,10 @@ class CancellationService:
 
             if session_cmid:
                 row = row_of.get(session_cmid, session_cmid)
-                if pid not in seen_per_row[row] and (pid, row) not in enrolled_on_row:
-                    seen_per_row[row].add(pid)
-                    counts = cancelled_by_session[row]
+                shown = added_to.get(session_cmid, row)
+                if pid not in seen_per_row[shown] and (pid, row) not in enrolled_on_row:
+                    seen_per_row[shown].add(pid)
+                    counts = cancelled_by_session[shown]
                     counts["total_cancelled"] += 1
 
                     # The person's status before cancelling, on any of the row's sessions
@@ -376,6 +394,7 @@ class CancellationService:
             length_teens_only=length_not_run and season_ran_teens_of_length(year_sessions, duration),
             day_offset=day_offset,
             as_of_date=cutoff.isoformat() if cutoff is not None else None,
+            added_in=compared.named(year_sessions, cancelled_attendees) if compared else [],
         )
 
     async def _fetch_anchor(self, year: int) -> date | None:
@@ -395,13 +414,10 @@ class CancellationService:
     def _cancelled_by(att: Any, cutoff: date) -> bool:
         """A cancelled, withdrawn or dismissed record dated (enrollment_date, its PostDate) by ``cutoff``.
 
-        The date ``attendees_at_cutoff`` reads "left by N" from; a record with none can't be placed on a day.
+        The date ``enrolled_on`` reads "left by N" from; a record with none can't be placed on a day.
         """
-        raw = getattr(att, "enrollment_date", "") or ""
-        try:
-            return bool(raw) and date.fromisoformat(parse_date_only(raw)) <= cutoff
-        except ValueError:
-            return False
+        day = pacific_day(getattr(att, "enrollment_date", None))
+        return day is not None and day <= cutoff
 
     def _filter_to_sessions(
         self,
@@ -482,13 +498,11 @@ class CancellationService:
         return by_grade, by_gender
 
     @staticmethod
-    def _parse_date(value: Any) -> datetime | None:
-        """Parse a date string to datetime, returning None on failure."""
-        if not value:
-            return None
+    def _applied_day(att: Any) -> date | None:
+        """The record's effective_date: a day already, so its first ten characters. None when blank or unreadable."""
         try:
-            return datetime.strptime(str(value)[:10], "%Y-%m-%d")
-        except ValueError, IndexError:
+            return date.fromisoformat(str(getattr(att, "effective_date", "") or "")[:10])
+        except ValueError:
             return None
 
     @staticmethod
@@ -519,12 +533,11 @@ class CancellationService:
                 continue
             seen.add(pid)
 
-            eff_date = cls._parse_date(getattr(att, "effective_date", None))
-            enr_date = cls._parse_date(getattr(att, "enrollment_date", None))
-            if not eff_date or not enr_date:
+            applied, cancelled = cls._applied_day(att), pacific_day(getattr(att, "enrollment_date", None))
+            if not applied or not cancelled:
                 continue
 
-            days = (enr_date - eff_date).days
+            days = (cancelled - applied).days
             if days >= 0:
                 days_list.append(days)
 
@@ -572,11 +585,11 @@ class CancellationService:
                 continue
             seen.add(pid)
 
-            eff_date = cls._parse_date(getattr(att, "effective_date", None))
-            if not eff_date:
+            applied = cls._applied_day(att)
+            if not applied:
                 continue
 
-            month_key = eff_date.strftime("%b %Y")
+            month_key = applied.strftime("%b %Y")
             month_counts[month_key] = month_counts.get(month_key, 0) + 1
 
         total = sum(month_counts.values())

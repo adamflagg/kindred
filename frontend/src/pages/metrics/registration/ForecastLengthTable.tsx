@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { useTableSort } from '../../../hooks/useTableSort'
+import { useWaiting } from '../../../kit/waiting'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import type {
   ForecastLengthRow,
@@ -33,8 +34,6 @@ import {
   ForecastHeading,
   ForecastNotes,
   ForecastSortHead,
-  PendingChange,
-  PriorityMark,
   Joined,
   Term,
   type ForecastRead,
@@ -112,6 +111,7 @@ function OwnComparison({
   named: boolean
   read: ForecastRead
 }) {
+  const waiting = useWaiting()
   const name = short(own.session_name)
   const priorYear = String(read.year - 1)
   if (own.prior_year_count == null) {
@@ -134,11 +134,7 @@ function OwnComparison({
       {own.split_with && ` with ${own.split_with.map(short).join(' and ')}`} vs{' '}
       {formatCount(own.prior_year_count)} in {priorYear}&apos;s{' '}
       {own.prior_sessions.map(short).join(' and ')},{' '}
-      {read.deltaPending ? (
-        <PendingChange />
-      ) : (
-        <span className={`font-medium ${deltaColor(change)}`}>{fmtSigned(change)}</span>
-      )}
+      <span className={`font-medium ${deltaColor(change, waiting)}`}>{fmtSigned(change)}</span>
       {filled !== null && <span className={MUTED}> · it was {String(filled)}% full</span>}
     </>
   )
@@ -159,12 +155,14 @@ function Counted({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) 
             ))}
             mark=" ·"
           />
+        ) : back && !read.hasPriorDay ? (
+          NO_FIGURE
         ) : (
           `no ${row.length ?? ''} program`
         )}
       </div>
     ) : null
-  const own = read.showPrior ? (row.by_session ?? []) : []
+  const own = read.showPrior && read.hasPriorDay ? (row.by_session ?? []) : []
   return (
     <>
       {line(0, row.sessions, true)}
@@ -181,12 +179,13 @@ function Counted({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) 
 }
 
 function LengthRow({ row, read }: { row: ForecastLengthRow; read: ForecastRead }) {
+  const waiting = useWaiting()
   const total = row.length === null
   const num = `${LOOK.tdNum} ${TOP}`
   const strong = `${total ? LOOK.tdNum : LOOK.tdStrong} ${TOP}`
   const ran = total || row.sessions.length > 0
   const change = row.participants_vs_prior_year
-  const oneSided = !total && (row.prior_year_count == null) !== !ran
+  const oneSided = read.hasPriorDay && !total && (row.prior_year_count == null) !== !ran
   return (
     <tr className={total ? LOOK.totalRow : LOOK.row}>
       <td className={`${LOOK.td} align-top ${total ? '' : 'font-medium'}`}>
@@ -199,14 +198,8 @@ function LengthRow({ row, read }: { row: ForecastLengthRow; read: ForecastRead }
       {read.showPrior && (
         <>
           <td className={num}>{fmt(row.prior_year_count)}</td>
-          <td className={`${num} ${change == null ? MUTED : deltaColor(change)}`}>
-            {oneSided ? (
-              'no match'
-            ) : read.deltaPending && change != null ? (
-              <PendingChange />
-            ) : (
-              fmtSigned(change)
-            )}
+          <td className={`${num} ${change == null ? MUTED : deltaColor(change, waiting)}`}>
+            {oneSided ? 'no match' : fmtSigned(change)}
           </td>
           <td className={num}>{fmt(row.two_year_prior_count)}</td>
         </>
@@ -279,21 +272,18 @@ export function ForecastLengthTable({
   /** A week of this season is picked: goals and beds are today's all the same. */
   pastWeek: boolean
 }) {
-  const { year, showPrior, deltaPending } = read
+  const { year, showPrior } = read
   const sort = useTableSort<LengthField>('length')
   const at = new Map(lengths.rows.map((row, i) => [row, i]))
   const rows = sort.apply(lengths.rows, (row, field) =>
-    (deltaPending && field === 'vsPrior') || (!showPrior && PRIOR_FIELDS.has(field))
-      ? null
-      : sortValue(row, field, at.get(row) ?? 0)
+    !showPrior && PRIOR_FIELDS.has(field) ? null : sortValue(row, field, at.get(row) ?? 0)
   )
   const { total } = lengths
-  const mark = read.priorityDay ? <PriorityMark /> : undefined
   const head = (label: string, field: LengthField, suffix?: ReactNode) => (
     <ForecastSortHead label={label} field={field} sort={sort} suffix={suffix} />
   )
 
-  const made = showPrior && !deltaPending ? totalNote(lengths.rows, total, year) : null
+  const made = showPrior ? totalNote(lengths.rows, total, year) : null
   const bedsShown = [...rows, total].some(
     (r) => r.beds != null || (showPrior && r.prior_beds != null)
   )
@@ -366,11 +356,7 @@ export function ForecastLengthTable({
     ...(showPrior ? [CSV_LIST(r.prior_sessions), CSV_LIST(r.two_year_sessions)] : []),
     r.length === null || r.sessions.length ? r.enrolled : null,
     ...(showPrior
-      ? [
-          r.prior_year_count,
-          deltaPending ? null : r.participants_vs_prior_year,
-          r.two_year_prior_count,
-        ]
+      ? [r.prior_year_count, r.participants_vs_prior_year, r.two_year_prior_count]
       : []),
     r.participant_goal,
     r.pct_of_goal,
@@ -402,9 +388,9 @@ export function ForecastLengthTable({
             {head('Enrolled', 'enrolled')}
             {showPrior && (
               <>
-                {head('Prior Yr', 'prior', mark)}
+                {head('Prior Yr', 'prior')}
                 {head(vsPriorLabel(read.priorBasis), 'vsPrior')}
-                {head('2yr Prior', 'twoYear', mark)}
+                {head('2yr Prior', 'twoYear')}
               </>
             )}
             {head('Goal', 'goal')}

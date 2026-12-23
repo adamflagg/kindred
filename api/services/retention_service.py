@@ -42,6 +42,7 @@ from bunking.gender_identity import NOT_GIVEN, identity_sort_key
 from bunking.logging_config import get_logger
 
 from .breakdown_calculator import compute_breakdown, safe_rate
+from .day_enrolled import enrolled_on, fetch_by_day_enrolled
 from .extractors import (
     count_binary_fallbacks,
     exclude_aged_out_persons,
@@ -54,7 +55,6 @@ from .extractors import (
     is_aged_out,
     summers_at_camp_by_person,
 )
-from .reconstruction import attendees_at_cutoff
 from .same_point import read_live_same_point, registration_anchor
 from .session_lineage_loader import load_session_pick
 
@@ -110,8 +110,8 @@ class RetentionService:
                 teen program (the main->teen bridge).
             same_point_of: Read ``compare_year`` as a comparison for this season (decision 7,
                 #3207 PR 11): while that season is live, as it stood at the registration day that
-                season has reached (registered by then and not cancelled by then, as Overview counts
-                it); after it, as ``compare_year`` stands now. Every figure follows the one read.
+                season has reached (who was enrolled then, as Overview counts it); after it, as
+                ``compare_year`` stands now. Every figure follows the one read.
             today: Override for the camp today (tests). Only a same-point read uses it.
 
         Returns:
@@ -122,7 +122,6 @@ class RetentionService:
             Literal["registration_dates_unreadable", "season_dates_unreadable", "no_registration_anchor"] | None
         ) = None
         day_offset: int | None = None
-        prior_day_offset: int | None = None
         cutoff: date | None = None
         if same_point_of is not None:
             prior_basis = "final"
@@ -144,10 +143,9 @@ class RetentionService:
             if point is not None and anchor is not None:
                 prior_basis = "same_point"
                 day_offset = point.day_offset
-                prior_day_offset = point.prior_offset
-                cutoff = anchor + timedelta(days=point.prior_offset)
+                cutoff = anchor + timedelta(days=point.day_offset)
 
-        # The compare year as it stood at the cutoff (registered by then, not cancelled by then),
+        # The compare year as it stood at the cutoff (who was enrolled then),
         # or as it stands now
         compare_fetch = (
             self._fetch_compare_at_cutoff(compare_year, cutoff)
@@ -389,14 +387,12 @@ class RetentionService:
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
             day_offset=day_offset,
-            prior_day_offset=prior_day_offset,
             as_of_date=cutoff.isoformat() if cutoff is not None else None,
         )
 
     async def _fetch_compare_at_cutoff(self, compare_year: int, cutoff: date) -> list[Any]:
-        """The compare year's records enrolled at the end of ``cutoff`` (decision 7's rule)."""
-        enrolled, _left = attendees_at_cutoff(list(await self.repo.fetch_attendees_with_dates(compare_year)), cutoff)
-        return enrolled
+        """The compare year's records enrolled at the end of ``cutoff`` (decision 7), by the day enrolled."""
+        return enrolled_on(await fetch_by_day_enrolled(self.repo, compare_year), cutoff)[0]
 
     async def _fetch_anchor(self, year: int) -> date | None:
         """A season's registration anchor; None (read it as it stands) when none is configured.

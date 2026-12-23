@@ -1,0 +1,173 @@
+"""A session picked on Overview, Geographic, Cancellations and Today reads the same sessions of last year (owner, 2026-12-22).
+
+The page sends the pick with the season it was picked in (``picked_in``). In any other season the server reads the match
+by session lineage plus the embedded sessions added to it, each camper once (``season_pairing.pick_in_season``), so the
+pages can't disagree about what "Session 2 last year" is, and each names what was added in.
+"""
+
+from collections import Counter
+from datetime import timedelta
+from typing import Any
+
+import pytest
+
+from api.schemas.metrics import CancellationMetricsResponse, RegistrationMetricsResponse
+from api.services.cancellation_service import CancellationService
+from api.services.registration_service import RegistrationService
+from api.services.today_service import TodayService
+from api.services.velocity_service import VelocityService
+from tests.unit.api.test_velocity_added_in import (
+    CABIN,
+    CLOSING,
+    FIRST,
+    INSIDE,
+    INSIDE_CABIN,
+    JOINED,
+    LAST_YEAR,
+    LINEAGES,
+    SEASONS,
+    SECOND,
+    STARTER,
+    THIRD,
+    THIS_YEAR,
+)
+from tests.unit.api.test_velocity_enrolled import CAMP, STARTS, _app, _repo
+
+DAY = STARTS[2027] + timedelta(days=20)
+CANCELLED = 32
+
+
+def _served(last_year: list[Any], this_year: list[Any] | None = None) -> Any:
+    records = {2027: THIS_YEAR if this_year is None else this_year, 2026: last_year}
+    for year, apps in records.items():
+        for app in apps:  # these pages filter on the expanded session's type
+            app.expand["session"] = SEASONS[year][app.expand["session"].cm_id]
+    repo = _repo(records, seasons=SEASONS, lineages=LINEAGES)
+    repo.fetch_persons.side_effect = lambda year: {a.person_id: a.expand["person"] for a in records[year]}
+    repo.fetch_status_history.return_value = []
+    return repo
+
+
+async def _registration(pick: int, last_year: list[Any] | None = None, **ask: Any) -> RegistrationMetricsResponse:
+    service = RegistrationService(_served(LAST_YEAR if last_year is None else last_year))
+    read: dict[str, Any] = {"same_point_of": 2027, "today": DAY, "picked_in": 2027, **ask}
+    return await service.calculate_registration(2026, CAMP, session_cm_id=pick, **read)
+
+
+def _added(result: RegistrationMetricsResponse | CancellationMetricsResponse) -> list[tuple[str, int, bool]]:
+    return [(p.name, p.prior, p.folded) for p in result.added_in]
+
+
+@pytest.mark.asyncio
+class TestOverviewAndGeographic:
+    async def test_the_embedded_sessions_are_added_in_and_each_camper_counts_once(self) -> None:
+        two = await _registration(SECOND)
+        # 4 + a cabin of 1, 2a's 3 + a cabin of 1, Starter Camp's 2, and two campers who held two of them
+        assert two.total_enrolled == 13
+        assert two.new_vs_returning.new_count + two.new_vs_returning.returning_count == 13
+        assert sum(g.count for g in two.by_gender) == 13
+
+    async def test_it_names_what_was_added_in_with_each_ones_own_campers(self) -> None:
+        assert _added(await _registration(SECOND)) == [("Session 2a", 6, True), ("Starter Camp 2", 3, True)]
+
+    async def test_a_session_added_in_that_nobody_had_joined_is_not_named(self) -> None:
+        last_year = [_app(1, 0, sid=SECOND, year=2026), _app(2, 0, sid=STARTER, year=2026)]
+        assert _added(await _registration(SECOND, last_year)) == [("Starter Camp 2", 1, True)]
+
+    async def test_the_session_is_one_row_with_what_was_added_to_it(self) -> None:
+        """Never a "not offered" row beside it, and never missing because the session itself had nobody yet."""
+        [row] = (await _registration(SECOND)).by_session
+        assert (row.session_cm_id, row.session_name, row.count) == (SECOND, "Session 2", 13)
+        [row] = (await _registration(SECOND, [_app(1, 0, sid=INSIDE_CABIN, year=2026)])).by_session
+        assert (row.session_cm_id, row.session_name, row.count) == (SECOND, "Session 2", 1)
+
+    async def test_last_years_final_adds_the_same_sessions(self) -> None:
+        final = await _registration(SECOND, same_point_of=None)
+        assert final.total_enrolled == 16
+        assert _added(final) == [("Session 2a", 6, True), ("Starter Camp 2", 5, True)]
+
+    async def test_the_pick_finds_its_session_under_an_old_name_and_in_parts(self) -> None:
+        assert (await _registration(CLOSING)).total_enrolled == 5
+        five = await _registration(JOINED)
+        assert (five.total_enrolled, _added(five)) == (4, [("Session 5a", 1, True)])
+
+    async def test_a_session_with_nothing_inside_it_is_as_it_was(self) -> None:
+        one = await _registration(FIRST)
+        assert (one.total_enrolled, one.added_in) == (2, [])
+
+    async def test_a_session_last_year_did_not_run_counts_nobody(self) -> None:
+        """An id the other season used for something else is not a match."""
+        assert (await _registration(999)).total_enrolled == 0
+
+    async def test_the_picks_own_season_is_read_as_before(self) -> None:
+        service = RegistrationService(_served(LAST_YEAR))
+        plain = await service.calculate_registration(2027, CAMP, session_cm_id=SECOND)
+        assert await service.calculate_registration(2027, CAMP, session_cm_id=SECOND, picked_in=2027) == plain
+        assert (plain.total_enrolled, plain.added_in) == (7, [])
+
+    async def test_with_no_session_picked_nothing_is_added_in(self) -> None:
+        service = RegistrationService(_served(LAST_YEAR))
+        whole = await service.calculate_registration(2026, CAMP, same_point_of=2027, today=DAY, picked_in=2027)
+        assert whole.added_in == []
+        assert {r.session_cm_id for r in whole.by_session} >= {SECOND, INSIDE, STARTER}
+
+
+def _left(pid: int, sid: int, on: int = 5) -> Any:
+    return _app(pid, 0, on, sid=sid, year=2026, status_id=CANCELLED)
+
+
+@pytest.mark.asyncio
+class TestCancellations:
+    LEFT = (
+        _left(1, SECOND),
+        _left(2, CABIN),
+        _left(3, INSIDE),
+        _left(4, STARTER),
+        _left(5, INSIDE),
+        _left(5, STARTER),  # left both: one camper
+        _left(6, INSIDE),  # left 2a and kept Session 2: a cancellation, and still attending
+        _app(6, 0, sid=SECOND, year=2026),
+        _left(7, STARTER, on=40),  # after the day compared
+        _left(8, THIRD),
+    )
+
+    async def _cancellations(self, pick: int | None, **ask: Any) -> CancellationMetricsResponse:
+        read: dict[str, Any] = {"same_point_of": 2027, "today": DAY, "picked_in": 2027, **ask}
+        return await CancellationService(_served(list(self.LEFT))).calculate_cancellations(
+            2026, CAMP, session_cm_id=pick, **read
+        )
+
+    async def test_who_left_a_session_added_in_counts_once(self) -> None:
+        two = await self._cancellations(SECOND)
+        assert (two.total_cancelled, two.has_other_sessions, two.no_other_sessions) == (6, 1, 5)
+        assert _added(two) == [("Session 2a", 3, True), ("Starter Camp 2", 2, True)]
+
+    async def test_the_session_is_one_row(self) -> None:
+        [row] = (await self._cancellations(SECOND)).by_session
+        assert (row.session_cm_id, row.session_name) == (SECOND, "Session 2")
+        assert (row.total_cancelled, row.has_other_sessions, row.no_other_sessions) == (6, 1, 5)
+
+    async def test_its_own_season_and_a_whole_group_are_read_as_before(self) -> None:
+        own = await self._cancellations(SECOND, picked_in=2026)
+        assert (own.total_cancelled, own.added_in) == (2, [])
+        whole = await self._cancellations(None)
+        assert (whole.total_cancelled, whole.added_in) == (7, [])
+        assert {r.session_cm_id for r in whole.by_session} == {SECOND, INSIDE, STARTER, THIRD}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("pick", [FIRST, SECOND, CLOSING, JOINED])
+async def test_the_pages_read_one_figure_for_the_pick(pick: int) -> None:
+    """Overview and Geographic (one endpoint), Today's headline and Session fill, and Velocity, for one session picked."""
+    repo = _served(LAST_YEAR)
+    overview = await _registration(pick)
+    fill = await TodayService(repo).session_fill(2027, CAMP, pick, today=DAY)
+    [row] = fill.rows
+    assert overview.total_enrolled == (row.prior if fill.headline_prior is None else fill.headline_prior)
+    velocity = await VelocityService(repo).get_velocity(2027, pick, compare_years=[2026], session_types=CAMP, today=DAY)
+    # Velocity and Session fill count places: a camper in two of the pick's sessions is in both
+    places = Counter(p.name for p in row.prior_parts or [] for _ in range(p.prior))
+    assert velocity.prior_years[0].at_current_point == (sum(places.values()) or row.prior)
+    assert [(p.name, p.prior) for p in row.prior_parts or [] if p.folded] == [
+        (p.name, p.prior) for p in overview.added_in
+    ]

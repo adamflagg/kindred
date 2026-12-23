@@ -27,6 +27,12 @@ export type MetricsFilterOptions =
   | { sessionTypes?: string | undefined; sessionCmId?: undefined; duration: string }
   | { sessionTypes?: string | undefined; sessionCmId?: undefined; duration?: undefined }
 
+/**
+ * The season `sessionCmId` was picked in, for a compare year: the server reads the sessions of that year the pick
+ * compares with (its match by lineage, plus the embedded sessions added to it) and names those in `added_in`.
+ */
+type PickedIn = number
+
 export type RegistrationFilterOptions = MetricsFilterOptions & {
   statuses?: string
   /**
@@ -38,13 +44,18 @@ export type RegistrationFilterOptions = MetricsFilterOptions & {
   samePointAllYear?: boolean
   /** Today's rule: a picked session that runs in parts counts every part, each camper once. */
   allParts?: boolean
+  pickedIn?: PickedIn
 }
 
 /**
  * A compare year read against a season (PM-8 A): Cancellations at the same day while it is live,
  * Waitlist with no comparison then. The response's `prior_basis` says which.
  */
-export type CompareFilterOptions = MetricsFilterOptions & { samePointOf?: number }
+export type CompareFilterOptions = MetricsFilterOptions & {
+  samePointOf?: number
+  /** Cancellations only. */
+  pickedIn?: PickedIn
+}
 
 export type HistoricalFilterOptions = MetricsFilterOptions & { years?: string }
 
@@ -147,7 +158,8 @@ export function useRegistrationMetrics(year: number, options?: RegistrationFilte
       options?.duration,
       options?.samePointOf,
       options?.samePointAllYear,
-      options?.allParts
+      options?.allParts,
+      options?.pickedIn
     ),
     queryFn: async (): Promise<RegistrationMetrics> => {
       const params = new URLSearchParams({
@@ -173,6 +185,9 @@ export function useRegistrationMetrics(year: number, options?: RegistrationFilte
       }
       if (options?.allParts) {
         params.set('all_parts', 'true')
+      }
+      if (options?.pickedIn !== undefined) {
+        params.set('picked_in', options.pickedIn.toString())
       }
 
       const response = await fetchWithAuth(`/api/metrics/registration?${params}`)
@@ -298,7 +313,8 @@ export function useCancellationMetrics(year: number, options?: CompareFilterOpti
       options?.sessionTypes,
       options?.sessionCmId,
       options?.duration,
-      options?.samePointOf
+      options?.samePointOf,
+      options?.pickedIn
     ),
     queryFn: async (): Promise<CancellationMetrics> => {
       const params = new URLSearchParams({
@@ -316,6 +332,9 @@ export function useCancellationMetrics(year: number, options?: CompareFilterOpti
 
       if (options?.samePointOf !== undefined) {
         params.set('same_point_of', options.samePointOf.toString())
+      }
+      if (options?.pickedIn !== undefined) {
+        params.set('picked_in', options.pickedIn.toString())
       }
 
       const response = await fetchWithAuth(`/api/metrics/cancellations?${params}`)

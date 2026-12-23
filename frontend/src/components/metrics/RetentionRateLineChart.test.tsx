@@ -40,7 +40,6 @@ const compare: RetentionCompareView = {
   live: false,
   noteN: 1,
   label: "vs last year's final",
-  pending: false,
   priorLegend: '2025 final',
   priorYear: 2025,
 }

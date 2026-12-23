@@ -63,7 +63,6 @@ vi.mock('../../hooks/useRetentionTrends', () => ({
       prior_basis: 'same_point',
       as_of_date: asOf.value,
       day_offset: 5,
-      prior_day_offset: 5,
       enrollment_by_year: [enrollment(2024, 1), enrollment(2025, 2), enrollment(2026, 3)],
     },
     isLoading: false,

@@ -2133,7 +2133,6 @@ class TestForecastSamePointPrior:
 
         assert result.prior_basis == "unavailable"
         assert result.prior_unavailable_reason == "no_registration_anchor"
-        assert result.prior_day_offset is None
 
     @pytest.mark.asyncio
     async def test_anchor_read_failure_is_unavailable_and_does_not_sink_the_page(self, service, mock_repository):
@@ -2303,12 +2302,12 @@ async def _attendees_or_boom(year, status_filter=None, **kwargs):
 
 
 # ============================================================================
-# Decision 45a: same-point reads on the priority day include the next-day batch
+# An opening date is compared day with day, like any other (owner, 2026-12-22)
 # ============================================================================
 
 
 class TestForecastPriorityDayPrior:
-    """Prior-year registrations are dated the NEXT day, so the priority day spans two dates."""
+    """Until 2026-12-22 the priority day read the prior years through their second day (decision 45)."""
 
     @staticmethod
     def _wire(mock_repository):
@@ -2328,23 +2327,23 @@ class TestForecastPriorityDayPrior:
         )
 
     @pytest.mark.asyncio
-    async def test_live_on_the_priority_date_includes_the_next_day(self, service, mock_repository):
+    async def test_live_on_the_priority_date_reads_that_day(self, service, mock_repository):
         self._wire(mock_repository)
 
         result = await service.calculate_forecast(year=2026, today=date(2025, 10, 15))  # offset 0
 
         assert result.prior_basis == "same_point"
-        assert result.sessions[0].prior_year_count == 7
-        assert result.section_totals["camp"].prior_year_count == 7
+        assert result.sessions[0].prior_year_count == 2
+        assert result.section_totals["camp"].prior_year_count == 2
 
     @pytest.mark.asyncio
-    async def test_week_mode_offset_zero_includes_the_next_day(self, service, mock_repository):
+    async def test_week_mode_offset_zero_reads_that_day(self, service, mock_repository):
         self._wire(mock_repository)
 
         result = await service.calculate_forecast(year=2026, day_offset=0)
 
-        assert result.sessions[0].prior_year_count == 7
-        assert result.section_totals["camp"].prior_year_count == 7
+        assert result.sessions[0].prior_year_count == 2
+        assert result.section_totals["camp"].prior_year_count == 2
 
     @pytest.mark.asyncio
     async def test_offset_three_is_unchanged_in_live_and_week_mode(self, service, mock_repository):
@@ -2359,7 +2358,7 @@ class TestForecastPriorityDayPrior:
 
 
 class TestForecastEarlyRegDatePrior:
-    """Ruling 11: the early phase date reads the prior year through its next day, as the priority date does."""
+    """The early date reads the prior year's same day too."""
 
     @staticmethod
     def _wire(mock_repository):
@@ -2386,43 +2385,20 @@ class TestForecastEarlyRegDatePrior:
         mock_repository.fetch_registration_dates.side_effect = fetch_dates
 
     @pytest.mark.asyncio
-    async def test_live_on_the_early_date_includes_the_next_day(self, service, mock_repository):
+    async def test_live_on_the_early_date_reads_that_day(self, service, mock_repository):
         self._wire(mock_repository)
 
         result = await service.calculate_forecast(year=2026, today=date(2025, 10, 22))  # offset 7
 
-        assert result.sessions[0].prior_year_count == 10  # 2 + 5 + 3
+        assert result.sessions[0].prior_year_count == 7  # 2 + 5
 
     @pytest.mark.asyncio
-    async def test_week_mode_on_the_early_offset_includes_the_next_day(self, service, mock_repository):
+    async def test_week_mode_on_the_early_offset_reads_that_day(self, service, mock_repository):
         self._wire(mock_repository)
 
         result = await service.calculate_forecast(year=2026, day_offset=7)
 
-        assert result.sessions[0].prior_year_count == 10
-
-    @pytest.mark.asyncio
-    async def test_prior_day_offset_says_the_read_ran_through_the_next_day(self, service, mock_repository):
-        """The page marks its note from this, not from re-deriving phase dates."""
-        self._wire(mock_repository)
-
-        live = await service.calculate_forecast(year=2026, today=date(2025, 10, 22))  # early date, offset 7
-        week = await service.calculate_forecast(year=2026, day_offset=7)
-        plain = await service.calculate_forecast(year=2026, today=date(2025, 10, 23))  # offset 8
-
-        assert live.prior_day_offset == 8
-        assert week.day_offset == 7
-        assert week.prior_day_offset == 8
-        assert plain.prior_day_offset == 8  # its own day: offset 8 reads offset 8
-
-    @pytest.mark.asyncio
-    async def test_final_basis_has_no_prior_day_offset(self, service, mock_repository):
-        self._wire(mock_repository)
-
-        result = await service.calculate_forecast(year=2026, today=date(2026, 9, 1))
-
-        assert result.prior_basis == "final"
-        assert result.prior_day_offset is None
+        assert result.sessions[0].prior_year_count == 7
 
     @pytest.mark.asyncio
     async def test_the_day_after_the_early_date_is_unchanged(self, service, mock_repository):

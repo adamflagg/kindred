@@ -44,7 +44,7 @@ Three sections via `MetricsLayout.tsx` with sticky two-level navigation. Above e
 
 **State management**: `MetricsSessionContext` uses URL search params (`session`, `view`, `compare`, `duration`, `teen`, `teen_pipeline`) for session filtering across all tabs. View modes: `sessions` (default, camp types), `quests`, `all`.
 
-**Session lengths** (`duration`): `1-week` (1-7 days), `2-week` (8-14), `2.5-week` (15-18), `3-week` (19-21) and `4-week+` (22 and up), counted in calendar days, first and last included. Defined twice, matched by a test: `get_session_length_category` / `SessionLength` (`api/utils/session_metrics.py`) and `getSessionLengthCategory` / `DURATION_CATEGORIES` (`frontend/src/utils/sessionUtils.ts`). An all-gender cabin has its session's dates, so its length; an embedded session has its own. A picked length counts camp sessions only on every page (`activeSessionTypes`, `MetricsSessionContext`): no Quests, and no teen programs, which change length apart from camp's (27 days one season, 20 the next). The session filter lists no length that only teen programs run. A saved link to a length the season has no camp session of reads "No 4-week+ program in 2027" on Registration's Overview, Geographic, Waitlist, Availability and Cancellations and on Trends' Velocity and Cancellations (`MetricsLayout`); Today says so itself. Where a teen program of that length does run, the words say it was camp sessions that did not: "No camp session of 4+ weeks in 2027. Teen programs are under Teens." with Teens a link to the same page and seasons with `view=teens` and no length. One helper writes the words for every page and Today (`utils/noProgramIn.ts`); the server says which case it is in `length_teens_only` (on the three responses) and `TodayLengthComparison.teens_only` (`season_ran_teens_of_length`, `season_pairing.py`; a teen program CampMinder no longer returns does not count). All Summer and Teens with no length picked still count the teen programs.
+**Session lengths** (`duration`): `1-week` (1-7 days), `2-week` (8-14), `2.5-week` (15-18), `3-week` (19-21) and `4-week+` (22 and up), counted in calendar days, first and last included. Defined twice, matched by a test: `get_session_length_category` / `SessionLength` (`api/utils/session_metrics.py`) and `getSessionLengthCategory` / `DURATION_CATEGORIES` (`frontend/src/utils/sessionUtils.ts`). An all-gender cabin has its session's dates, so its length; an embedded session has its own. A length counts camp sessions only, everywhere (owner, 2026-12-22): no Quests, and no teen programs, which change length apart from camp's (27 days one season, 20 the next). `LENGTH_SESSION_TYPES` says so once on each side (`session_metrics.py`, `sessionTypePredicates.ts`; a test holds them equal), and the filter, the length tables, Overview's two length charts and their lists all read it (`session_length`, `hasLength`). With All Summer picked the charts say under them that Quests and Teens are not in them; with Quests or Teens picked there is no length chart. The session filter lists no length that only teen programs run. A saved link to a length the season has no camp session of reads "No 4-week+ program in 2027" on Registration's Overview, Geographic, Waitlist, Availability and Cancellations and on Trends' Velocity and Cancellations (`MetricsLayout`); Today says so itself. Where a teen program of that length does run, the words say it was camp sessions that did not: "No camp session of 4+ weeks in 2027. Teen programs are under Teens." with Teens a link to the same page and seasons with `view=teens` and no length. One helper writes the words for every page and Today (`utils/noProgramIn.ts`); the server says which case it is in `length_teens_only` (on the three responses) and `TodayLengthComparison.teens_only` (`season_ran_teens_of_length`, `season_pairing.py`; a teen program CampMinder no longer returns does not count). All Summer and Teens with no length picked still count the teen programs.
 
 **A length one season did not run** is no program there, never all gain against 0: the registration, cancellation and waitlist responses carry `length_not_run` (a `duration` was asked for and the season has no camp session of it with campers or still listed in CampMinder, `season_ran_length` in `season_pairing.py`, the rule `compare_length` uses). Overview, Geographic, Cancellations and Waitlist then read "No 2.5-week program in 2026" in place of the comparison (`lengthNotRunLine`, "No camp session of 4+ weeks in 2025" where only a teen program ran it), the same way round when this year ran none; Trends does so when last year ran none (its other seasons are series, and a link to a length this year lacks is not gated there). Trends' multi-year series keep drawing a season with none as zeros. Velocity and Trends › Cancellations carry the same two fields on each prior year: one that ran none of the length has no line and no figure, and By Session says so.
 
@@ -81,16 +81,22 @@ Three sections via `MetricsLayout.tsx` with sticky two-level navigation. Above e
 
 ## Same Point Last Year (decision 7)
 
-While a season is live, a prior season is compared at **the same registration day**: enrolled at
-day N = registered by N (`effective_date`, else `enrollment_date`) and not cancelled by N (a
-cancelled or withdrawn record's `enrollment_date`). After the season, prior seasons are compared at
-their final. Forecast alone counts who had been *enrolled* by N, not who had applied (its bullets below).
-One rule, one place:
+While a season is live, a prior season is compared at **the same registration day**, on an opening date too. After
+the season, prior seasons are compared at their final. Two questions, one place each:
 
-- `api/services/same_point.py` `live_same_point(repo, year, today)` — the season's registration day
-  while it is live, with the prior-side read day clamped by `same_point_offset` (decision 45: on a
-  priority, early or open date the prior is read through the next day). None means "compare with
-  finals". **Live ends the day the season's last summer session starts** (PM-8 A, owner 2026-10-25;
+- `api/services/day_enrolled.py` — **who was enrolled on a past day**, for every page that counts enrolled campers
+  (owner, 2026-12-22): Forecast, Today, Overview, Geographic, Retention, Trends › Overview, Velocity's Enrolled view and
+  Cancellations' "still attending". The office approves an application a day or more after the family applies, so
+  counting by `effective_date` runs ahead. `fetch_by_day_enrolled` redates each record: enrolled now = the Pacific day of
+  `enrollment_date`, or of the first charge for that camper and session if earlier; cancelled or withdrawn = the first
+  charge, else `effective_date`, leaving on `enrollment_date`. The charge is the first positive `financial_transactions`
+  row for the person and session (`fetch_first_charges`), whatever its category. `enrolled_on(records, day)` then splits
+  them into enrolled and left, and refuses a record that was not redated. Redate BEFORE `people_once` or `read_season`:
+  both read the dates. `tests/unit/api/test_counting_rule_guard.py` keeps pages from reading the raw dates.
+
+- `api/services/same_point.py` `read_live_same_point(repo, year, today)` — the season's registration day
+  while it is live (`point`), which is the day a prior season is read at. No `point` means "compare with
+  finals", or no comparison when the season's dates can't be used (`unavailable`). **Live ends the day the season's last summer session starts** (PM-8 A, owner 2026-10-25;
   `season_end`): the latest `start_date` among the sessions summer metrics count
   (`DISPLAY_SESSION_TYPES`, SCIT/TLI only inside the summer window, never Family Camp). A season with
   no readable session start dates falls back to `SEASON_WEEKS` weeks from the anchor, and logs it.
@@ -106,21 +112,15 @@ One rule, one place:
   against last year's (`compare_length` in `season_pairing.py`; no quests or teen programs), no row has a last-year
   figure, and a line under the total names the sessions counted. When a season ran none that long the page says so and
   shows no change. The headline counts campers and the total camper-sessions, as with no length picked.
-- **Forecast** live mode takes its prior read day (`prior_offset`, already clamped) and
-  `prior_basis` from it, and drops the Week-0 lower bound, since a negative day there is a real
+- **Forecast** live mode takes its prior read day and `prior_basis` from it, and drops the Week-0 lower bound, since a negative day there is a real
   "N days before the anchor". Week mode is always same point.
-- **Forecast counts who was enrolled on a past day**, this season and the ones before (owner, 2026-12-22: it feeds the
-  budget). The office approves an application a day or more after the family applies, so counting by `effective_date`
-  runs ahead. `api/services/day_enrolled.py` redates each record before the usual rebuild: enrolled now = the Pacific
-  day of `enrollment_date`, or of the first charge for that camper and session if earlier; cancelled or withdrawn = the
-  first charge, else `effective_date`, leaving on `enrollment_date`. The charge is the first positive
-  `financial_transactions` row for the person and session (`fetch_first_charges`), whatever its category. Velocity's Enrolled
-  view and Today's Pace read the same rule. The rest of Today and Overview still date last year by the day applied, so while
-  a season is live their last-year figure can be higher than Forecast's.
+- **The waiting line** (owner, 2026-12-22): after an opening, this year waits for approvals last year already had. While
+  more than 25 campers in scope have status `applied`, Today, Overview and Forecast (today's count, live season) show
+  "N waiting for approval, so this will rise" and draw changes against last year grey (`useWaitingForApproval`, the kit's
+  `WaitingLine` and `WaitingScope`). It goes by itself at the next sync; Cancelled keeps its colour.
 - **Forecast at Day 1 of an opening** (`opening=priority|early|open`, in place of `day_offset`; owner, 2026-12-22): a
   running total of everyone enrolled by the end of the day after that opening, when the first day's sign-ups are
-  approved. Each season is read at the day after its own opening, never at a count of days since the anchor, so the
-  next-day read and the "updates tomorrow" wait don't apply. The dropdown offers it once that day comes, among
+  approved. Each season is read at the day after its own opening, never at a count of days since the anchor. The dropdown offers it once that day comes, among
   the weeks by date: just before its own week, after the full week before it. A season with no such opening has no
   figure to compare.
 - **Forecast by session** pairs each session as Today does (owner, 2026-12-22): both pages read
@@ -142,18 +142,22 @@ One rule, one place:
   that length alone, as Today does. A past week reads every table on that day; goals and beds stay today's plan.
 - **A session's goal** adds its all-gender cabins' goals on both pages (`session_goals.py`, owner, 2026-12-22). When one
   of them has none, the session has none and says which is missing, never a partial total.
-- **Overview** (`/registration?same_point_of=<season>`): the compare year is read at that day with
-  `reconstruction.attendees_at_cutoff`, the record-level form of the rule `_reconstruct_core` counts per
-  session, so every breakdown can use it. The response says `prior_basis`, `day_offset`,
-  `prior_day_offset` and `as_of_date`. A past waitlist cannot be rebuilt, so `total_waitlisted` is
+- **Overview** (`/registration?same_point_of=<season>`): the compare year is read at that day record by
+  record (`enrolled_on`), so every breakdown can use it. The response says `prior_basis`, `day_offset`
+  and `as_of_date`. A past waitlist cannot be rebuilt, so `total_waitlisted` is
   None on a same-point read. Cancelled counts the Cancelled status only, as Overview's final does.
 - **Geo** reads the same `/registration?same_point_of=` compare as Overview, and says which basis in
-  Overview's grammar (`describeGeoCompareBasis`); on the priority date its Change cells read "updates
-  tomorrow", as Overview's deltas do.
+  Overview's grammar (`describeGeoCompareBasis`).
+- **A picked session on Overview, Geo, Cancellations and Today's cards** (owner, 2026-12-22): the compare year is asked with
+  the pick's own id and its season (`picked_in`), and the server reads the sessions it compares with (`pick_in_season` in
+  `season_pairing.py`: the lineage match, every part, plus the embedded sessions added to it), each camper once and on one
+  `by_session` row. `added_in` names the sessions added, each with its own figure, and one line under the comparison shows
+  them (`useAddedIn`, `AddedInLine`). Leaving an added session is still leaving a session, so Cancellations counts a camper
+  who left 2a and kept Session 2.
 - **Cancellations** (`/cancellations?same_point_of=<season>`): cancelled by day N = a cancelled,
-  withdrawn or dismissed record whose `enrollment_date` (the date `attendees_at_cutoff` reads "left by
+  withdrawn or dismissed record whose `enrollment_date` (its Pacific day, the one `enrolled_on` reads "left by
   N" from) is on or before the cutoff; "has other sessions", swaps and departures read who was enrolled
-  then (`attendees_at_cutoff`). The cutoff is the same registration day on opening dates too; by session, grade, gender, time to cancel and registration month are
+  then (`enrolled_on`); by session, grade, gender, time to cancel and registration month are
   computed over that set. The status before cancelling and Re-enrolled need status history: they read
   the changes detected by the cutoff only when the year's history starts by its anchor, and are None
   (no comparison, never a final) otherwise. A final read applies the same rule
@@ -188,8 +192,8 @@ One rule, one place:
   `effective_date`, months after the camper had been charged.
 - **Day 1** counts the moments from midnight of a phase's opening date to 9am the next morning. For an older season the
   application date must also be the opening date or the next day; with no form time it must be the opening date. Each
-  camper counts once per category and once in the total, in every phase they applied in. Nothing waits for approval, so
-  no figure reads "updates tomorrow".
+  camper counts once per category and once in the total, in every phase they applied in. Nothing here waits for
+  approval.
 
 **Velocity has two counts, never one taken from the other** (owner, 2026-12-22). Both come from one read of the camper
 records, for every season, the current one included; neither reads `enrollment_snapshots` (the nightly job keeps writing
@@ -226,14 +230,13 @@ them, as the record). The page's cards, legend, tables, Weekly Delta and pace ca
   the total counts. By Session shows this year's sessions alone and one total row that compares by the cards' own
   figures; the pace card is that one row.
 - **On the page**, a figure with sessions added in is the shared dotted `FoldedFigure`, and one line under By Session,
-  the pace card and (with one session picked) the cards names them (`components/velocity/AddedInLine.tsx`), so nothing
+  the pace card and (with one session picked) the cards names them (`components/metrics/AddedInLine.tsx`), so nothing
   is only on hover. The pace card always adds them in; its old switch and `retired=fold` link parameter are gone.
 - **By Session shows Enrolled beside Applications**, after "vs", because the comparison is of applications. The Enrolled
   view has the one column.
 
-**Same day, no next-day read.** Velocity, Trends › Cancellations and Registration › Cancellations read a prior year at
-the same registration day on the priority, early and open dates too (owner, 2026-12-22). The next-day read
-(`PRIORITY_DAY_DAYS`) stays, for now, on Overview, Geo, Forecast, Retention and Today's other figures.
+**Same day, no next-day read.** Every page reads a prior year at the same registration day on the priority, early and
+open dates too (owner, 2026-12-22).
 
 **Overview's same-point compare mixes two bases (K13):** this season's live count against a rebuilt prior, and its note
 says so.
@@ -255,7 +258,7 @@ Week 0 captures enrollments that occur before the registration anchor date (prio
 - **`day_offset=-1`**: Sentinel value in the forecast API that maps to `week_number=0` via Python floor division: `(-1 // 7) + 1 = 0`.
 - **Conditional display**: Week 0 appears in the forecast dropdown when `has_pre_anchor_enrollments()` returns true for that year, and on Velocity when anyone in scope applied (by `applied_on`) or was enrolled before the anchor.
 - **Repository method**: `has_pre_anchor_enrollments(year, anchor_date)` checks attendees using the same date priority as `get_enrollment_date()` (`reconstruction.py`) — `effective_date` first, `enrollment_date` only when `effective_date` is empty.
-- **Reconstruction**: `_reconstruct_core` uses a lower bound of `anchor - 7 days` for negative offsets. Velocity's `_week0` squeezes a longer run-up into the 7 days, one scale for both counts, the rows and the gender lines. Each season's scale is its own, so a prior season is compared on the real day, before the squeeze.
+- **Run-up**: Velocity's `_week0` squeezes a longer run-up into the 7 days, one scale for both counts, the rows and the gender lines. Each season's scale is its own, so a prior season is compared on the real day, before the squeeze.
 
 **Key functions:**
 - `_week_number()` in `velocity_service.py` — returns 0 for pre-anchor dates

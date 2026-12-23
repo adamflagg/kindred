@@ -5,33 +5,25 @@ import type { ReactNode } from 'react'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { formatCount } from '../../../utils/numberFormat'
 import { DELTA_INK, deltaInk, type DeltaKind } from '../../../utils/deltaTokens'
-import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../../utils/priorityDay'
 import { LoadingBlock, StateLine } from '../../../kit/States'
+import { useWaiting } from '../../../kit/waiting'
 
 /**
  * A change against last year in the app-wide delta tokens: "▲ 5", "▼ 22", "level", or "—" when last
- * year's figure can't be had. On the priority date itself a same-point change waits a day (ruling 9).
+ * year's figure can't be had. In a `WaitingScope` a gain or a shortfall is grey.
  */
 export function Change({
   now,
   prior,
   kind = 'up-good',
-  pending = false,
   testId,
 }: {
   now: number
   prior: number | null | undefined
   kind?: DeltaKind
-  pending?: boolean
   testId?: string
 }) {
-  if (pending) {
-    return (
-      <span data-testid={testId} className={PRIORITY_DAY_PENDING_CLASS}>
-        {PRIORITY_DAY_PENDING}
-      </span>
-    )
-  }
+  const waiting = useWaiting()
   if (prior == null) {
     return (
       <span data-testid={testId} className={DELTA_INK.neutral}>
@@ -48,7 +40,10 @@ export function Change({
     )
   }
   return (
-    <span data-testid={testId} className={`font-semibold tabular-nums ${deltaInk(delta, kind)}`}>
+    <span
+      data-testid={testId}
+      className={`font-semibold tabular-nums ${deltaInk(delta, kind, waiting)}`}
+    >
       {delta > 0 ? '▲' : '▼'} {formatCount(Math.abs(delta))}
     </span>
   )

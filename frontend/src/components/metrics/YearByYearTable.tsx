@@ -9,7 +9,6 @@ import {
   formatSignedCount,
   formatSignedPercent,
 } from '../../utils/numberFormat'
-import { PRIORITY_DAY_PENDING, PRIORITY_DAY_PENDING_CLASS } from '../../utils/priorityDay'
 import { DefinitionNotes, DefRef, type DefinitionNote } from '../../kit/DefinitionNotes'
 import { CANCELLED_FINAL_NOTE, CANCEL_RATE_NOTE } from '../../pages/metrics/cancelledNotes'
 import { AnotherIdentityLine, GenderFallbackSeasonsLine } from './genderIdentityNotes'
@@ -109,8 +108,6 @@ const liveNoteN = (hasRetention: boolean) => (hasRetention ? 5 : 4)
 
 function RetentionChangeCell({ row, liveN }: { row: YearRow; liveN: number }) {
   if (row.retentionChange === null) return <span className="text-muted-foreground">—</span>
-  if (row.pending && row.retentionBasis === 'same point')
-    return <span className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</span>
   const ink = deltaInk(Math.round(row.retentionChange * 10) / 10, 'up-good')
   return (
     <span className={`tabular-nums ${ink}`}>
@@ -123,7 +120,6 @@ function RetentionChangeCell({ row, liveN }: { row: YearRow; liveN: number }) {
 
 function ChangeCell({ row, liveN }: { row: YearRow; liveN: number }) {
   if (row.change === null) return <span className="text-muted-foreground">—</span>
-  if (row.pending) return <span className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</span>
   const ink = row.change === 0 ? DELTA_INK.neutral : deltaInk(row.change, 'up-good')
   return (
     <span className={`tabular-nums ${ink}`}>
@@ -142,8 +138,7 @@ function sortValue(row: YearRow, field: Field) {
     case 'total':
       return row.total
     case 'change':
-      // On the priority date the cell reads "updates tomorrow", so it sorts with the blanks.
-      return row.pending ? null : row.change
+      return row.change
     case 'new':
       return row.newCount
     case 'returning':
@@ -157,8 +152,7 @@ function sortValue(row: YearRow, field: Field) {
     case 'retention':
       return row.retention
     case 'retentionChange':
-      // As the count change: on the priority date the live cell waits, so it sorts with the blanks.
-      return row.pending && row.retentionBasis === 'same point' ? null : row.retentionChange
+      return row.retentionChange
     default:
       return row.groups[field.slice(2)] ?? 0
   }
@@ -256,9 +250,9 @@ export function YearByYearTable({
             rows={rows.map((r) => [
               r.year,
               r.total,
-              r.pending ? null : r.change,
-              r.pending ? null : oneDecimal(r.changePct),
-              r.pending ? null : r.basis,
+              r.change,
+              oneDecimal(r.changePct),
+              r.basis,
               r.newCount,
               r.returning,
               oneDecimal(r.newPct),

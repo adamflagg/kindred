@@ -248,7 +248,7 @@ describe('ForecastPage: a total counts only the sessions whose goal is set', () 
           withTotal: true,
         },
       ],
-      { year: 2026, withSection: false, grandTotal: null, deltaPending: false, showPrior: false }
+      { year: 2026, withSection: false, grandTotal: null, showPrior: false }
     )
     expect(rows.at(-1)).toEqual([
       'Total',

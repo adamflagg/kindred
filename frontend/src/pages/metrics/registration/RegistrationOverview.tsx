@@ -16,6 +16,8 @@
  */
 
 import { CompareBasisLine } from './CompareBasisLine'
+import { WaitingScope } from '../../../kit/WaitingLine'
+import { useWaitingForApproval } from '../../../hooks/useWaitingForApproval'
 import { formatPercent } from '../../../utils/numberFormat'
 import { useCallback, useMemo } from 'react'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
@@ -23,6 +25,7 @@ import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegis
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { usePickedParts } from '../../../hooks/usePickedParts'
+import { useAddedIn } from '../../../hooks/useAddedIn'
 import { useOverviewPairs } from '../../../hooks/useOverviewPairs'
 import { useDrilldown } from '../../../hooks/useDrilldown'
 import { mergeDataForComparison } from '../../../utils/comparisonUtils'
@@ -61,18 +64,19 @@ import {
   GenderFallbackPairLine,
 } from '../../../components/metrics/genderIdentityNotes'
 import {
+  LINE as CHART_LINE,
   anotherIdentityList,
   genderNote,
   groupedGenderNote,
 } from '../../../components/metrics/genderNotes'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
-import { PRIORITY_DAY_PENDING } from '../../../utils/priorityDay'
 import { describeCompareBasis, samePointUnavailable } from './overviewCompareBasis'
 import { AverageSummersLine } from '../../../components/metrics/AverageSummersLine'
 import { tenureNote } from '../../../components/metrics/tenureNotes'
 import { OVERVIEW_NOTES } from '../cancelledNotes'
 import { AgeChart } from '../../../components/metrics/AgeChart'
 import { ageNote } from '../../../components/metrics/ageNotes'
+import { hasLength } from '../../../utils/sessionTypePredicates'
 import type {
   DrilldownFilter,
   GenderByGradeBreakdown,
@@ -243,11 +247,18 @@ export default function RegistrationOverview() {
   )
   const { data, isLoading, error, refetch, isPlaceholderData } = primary
   // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
-  // A length a season did not run is no program there (Today's words), never 186 against 0
+  // A length a season did not run is no program there (Today's words), never 120 against 0
   const { line: unavailableLine, comparison: compData } = samePointUnavailable(
     currentYear,
     comparison?.data,
     { duration: durationParam, primary: data, compareYear }
+  )
+  const addedIn = useAddedIn(compData)
+  // The comparison is at the same point only while this season is live
+  const waiting = useWaitingForApproval(
+    currentYear,
+    { ...filterOptions, ...allParts },
+    compData?.prior_basis === 'same_point'
   )
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).
@@ -360,7 +371,7 @@ export default function RegistrationOverview() {
         }))
 
   // Decision 7: the compare year is read at the same point while this season is live, at its final
-  // after. On the priority date itself the card deltas wait a day (ruling 9).
+  // after.
   // One note list in page order (decision 11), numbered by position: Total Cancelled, the age
   // chart when it has bars, the Summers at Camp average when it exists, then the compare notes
   // while Compare is on.
@@ -399,6 +410,10 @@ export default function RegistrationOverview() {
   const groupLine = (rows: ReadonlyArray<{ by_gender: Record<string, number> }> | undefined) => (
     <AnotherIdentityLine counts={(rows ?? []).map((r) => r.by_gender)} />
   )
+  // Under each length chart while the page also counts programs that have no length
+  const lengthScopeLine = activeSessionTypes.some((t) => !hasLength(t)) && (
+    <p className={CHART_LINE}>At Camp sessions only: Quests and Teens have no length here.</p>
+  )
   const pageNotes = [
     ...OVERVIEW_NOTES,
     ...(genderNoteN !== undefined
@@ -408,12 +423,7 @@ export default function RegistrationOverview() {
     ...(tenureNoteN !== undefined ? [tenureNote(tenureNoteN)] : []),
   ]
   const compareBasis = describeCompareBasis(compareYear, compData, pageNotes.length + 1)
-  const pending = compareBasis?.pending ?? false
-  const vsCompare = (value: number | null | undefined) =>
-    pending || value == null ? undefined : value
-  const pendingTrend = pending
-    ? { trend: 'neutral' as const, trendValue: PRIORITY_DAY_PENDING }
-    : {}
+  const vsCompare = (value: number | null | undefined) => value ?? undefined
   const waitlistComparable = compareBasis?.waitlistComparable ?? true
 
   // Sort sessions for table (chart uses sorted version from transformSessionData)
@@ -425,8 +435,15 @@ export default function RegistrationOverview() {
 
   return (
     <Busy busy={busy} what={String(busyYear)}>
-      <div className="space-y-6">
-        <CompareBasisLine basis={compareBasis} unavailableLine={unavailableLine} />
+      <WaitingScope on={waiting !== null} className="space-y-6">
+        <CompareBasisLine
+          basis={compareBasis}
+          unavailableLine={unavailableLine}
+          waiting={waiting}
+          addedIn={addedIn}
+          year={currentYear}
+          compareYear={compareYear}
+        />
 
         {/* Summary Cards */}
         <div
@@ -437,7 +454,6 @@ export default function RegistrationOverview() {
             title="Total Enrolled"
             value={data.total_enrolled}
             compareValue={vsCompare(compData?.total_enrolled)}
-            {...pendingTrend}
             compareYear={compareYear ?? undefined}
             subtitle={
               selectedSessionCmId
@@ -456,7 +472,6 @@ export default function RegistrationOverview() {
             title="Total Waitlisted"
             value={data.total_waitlisted ?? '—'}
             compareValue={waitlistComparable ? vsCompare(compData?.total_waitlisted) : undefined}
-            {...(waitlistComparable ? pendingTrend : {})}
             compareYear={compareYear ?? undefined}
             sentiment="muted"
             subtitle="On waitlist"
@@ -474,7 +489,6 @@ export default function RegistrationOverview() {
             note={1}
             value={data.total_cancelled}
             compareValue={vsCompare(compData?.total_cancelled)}
-            {...pendingTrend}
             compareYear={compareYear ?? undefined}
             sentiment="inverse"
             subtitle="Cancellations"
@@ -493,7 +507,6 @@ export default function RegistrationOverview() {
             title="New Campers"
             value={data.new_vs_returning.new_count}
             compareValue={vsCompare(compData?.new_vs_returning.new_count)}
-            {...pendingTrend}
             compareYear={compareYear ?? undefined}
             sentiment="neutral"
             subtitle={`${formatPercent(data.new_vs_returning.new_percentage)} of enrolled`}
@@ -509,7 +522,6 @@ export default function RegistrationOverview() {
             title="Returning Campers"
             value={data.new_vs_returning.returning_count}
             compareValue={vsCompare(compData?.new_vs_returning.returning_count)}
-            {...pendingTrend}
             compareYear={compareYear ?? undefined}
             subtitle={`${formatPercent(data.new_vs_returning.returning_percentage)} of enrolled`}
             onClick={() =>
@@ -729,6 +741,7 @@ export default function RegistrationOverview() {
                       title="Enrollment by Session Length"
                       showTotalLabel
                       rotateLabels={result.chartData.length > 3}
+                      footer={lengthScopeLine}
                       height={300}
                       onBarClick={(item) =>
                         setFilter({
@@ -748,6 +761,7 @@ export default function RegistrationOverview() {
                     segments={genderGroupSegments(genderByLengthData)}
                     footer={
                       <>
+                        {lengthScopeLine}
                         {groupLine(data.by_gender_by_session_length)}
                         {fallbackLine(data.gender_fallback_count)}
                       </>
@@ -840,6 +854,7 @@ export default function RegistrationOverview() {
                     title={`${currentYear} Session Length`}
                     showTotalLabel
                     rotateLabels={result.chartData.length > 3}
+                    footer={lengthScopeLine}
                     height={300}
                     onBarClick={(item) =>
                       setFilter({
@@ -865,12 +880,13 @@ export default function RegistrationOverview() {
                     title={`${compareYear} Session Length`}
                     showTotalLabel
                     rotateLabels={result.chartData.length > 3}
+                    footer={lengthScopeLine}
                     height={300}
                   />
                 )
               })()}
             </div>
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 empty:hidden lg:grid-cols-2">
               {genderByLengthData.length > 0 && (
                 <VerticalStackedBarChart
                   title={`${currentYear} Gender by Session Length`}
@@ -878,6 +894,7 @@ export default function RegistrationOverview() {
                   segments={genderGroupSegments(genderByLengthData)}
                   footer={
                     <>
+                      {lengthScopeLine}
                       {groupLine(data.by_gender_by_session_length)}
                       {fallbackLine(data.gender_fallback_count)}
                     </>
@@ -900,6 +917,7 @@ export default function RegistrationOverview() {
                   segments={genderGroupSegments(compGenderByLengthData)}
                   footer={
                     <>
+                      {lengthScopeLine}
                       {groupLine(compData.by_gender_by_session_length)}
                       {fallbackLine(compData.gender_fallback_count)}
                     </>
@@ -915,7 +933,7 @@ export default function RegistrationOverview() {
         {/* Charts Row 4: Years at Camp + First Summer Year */}
         {compareYear !== null && compData ? (
           <>
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 empty:hidden lg:grid-cols-2">
               <HorizontalBarChart
                 title={`${currentYear} ${summerYearsData.length > 0 ? 'Summers at Camp' : 'Years at Camp'}`}
                 data={yearsChartData}
@@ -1040,7 +1058,7 @@ export default function RegistrationOverview() {
 
         {/* Drill-down Modal */}
         <DrilldownModal />
-      </div>
+      </WaitingScope>
     </Busy>
   )
 }

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import Counter
+from collections.abc import Mapping
 from datetime import date, timedelta
 from statistics import mean
 from typing import TYPE_CHECKING, Any, Literal, cast
@@ -41,15 +42,16 @@ from api.utils.session_metrics import (
     filter_attendees_by_session,
     find_ag_sessions_for_parent,
     get_session_from_expand,
-    get_session_length_category,
     resolve_cohort_session_ids,
     resolve_duration_sessions,
     resolve_scope_ids,
+    session_length,
 )
 from bunking.gender_identity import NOT_GIVEN, identity_sort_key
 from bunking.logging_config import get_logger
 
 from .breakdown_calculator import calculate_percentage, compute_registration_breakdown
+from .day_enrolled import enrolled_on, fetch_by_day_enrolled
 from .extractors import (
     AGE_BAND_KEYS,
     count_binary_fallbacks,
@@ -63,9 +65,15 @@ from .extractors import (
     is_new_camper,
     summers_at_camp_by_person,
 )
-from .reconstruction import attendees_at_cutoff
 from .same_point import SamePointUnavailableReason, read_live_same_point, read_same_day_point, registration_anchor
-from .season_pairing import season_ran_length, season_ran_teens_of_length
+from .season_pairing import (
+    PickedSessions,
+    count_campers_once,
+    pick_in_season,
+    season_ran_length,
+    season_ran_teens_of_length,
+    with_ag,
+)
 
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
@@ -100,6 +108,7 @@ class RegistrationService:
         today: date | None = None,
         all_year: bool = False,
         all_parts: bool = False,
+        picked_in: int | None = None,
     ) -> RegistrationMetricsResponse:
         """Calculate registration metrics for a year.
 
@@ -111,8 +120,8 @@ class RegistrationService:
             duration: Optional duration category (e.g., "1-week", "2-week") to filter
                 sessions by length.
             same_point_of: Read ``year`` as a comparison for this season (decision 7): while that
-                season is live, at the registration day it has reached (registered by then and not
-                cancelled by then, as Velocity and Forecast count it); after it, as ``year`` stands now.
+                season is live, at the registration day it has reached (who was enrolled then,
+                ``day_enrolled.py``); after it, as ``year`` stands now.
                 Needs the enrolled status filter.
             today: Override for the camp today (tests). Only a same-point read uses it.
             all_year: Today's rule (PM-8 A): read ``year`` at the same registration day even after
@@ -120,6 +129,9 @@ class RegistrationService:
                 from, ``prior_basis`` is 'unavailable' (no comparison, never a substitute).
             all_parts: Today's, Overview's and Geo's rule for a picked session that runs in parts (a split): count every part, each
                 camper once, as Velocity, Cancellations and Waitlist count the same pick. Else the session alone.
+            picked_in: The season ``session_cm_id`` was picked in. Another season than ``year`` reads the sessions the
+                pick compares with here: its match, every part, plus the embedded sessions added to it
+                (``pick_in_season``), each camper once and on one ``by_session`` row. ``added_in`` names them.
 
         Returns:
             RegistrationMetricsResponse with all breakdown metrics.
@@ -135,7 +147,6 @@ class RegistrationService:
         prior_basis: Literal["same_point", "final", "unavailable"] | None = None
         prior_unavailable_reason: SamePointUnavailableReason | None = None
         day_offset: int | None = None
-        prior_day_offset: int | None = None
         cutoff: date | None = None
         if same_point_of is not None:
             if all_year:
@@ -157,8 +168,7 @@ class RegistrationService:
             if point is not None and anchor is not None:
                 prior_basis, prior_unavailable_reason = "same_point", None
                 day_offset = point.day_offset
-                prior_day_offset = point.prior_offset
-                cutoff = anchor + timedelta(days=point.prior_offset)
+                cutoff = anchor + timedelta(days=point.day_offset)
 
         # Fetch sessions first to find AG sessions with matching parent.
         # The type-filtered dict is used for breakdown display; the full dict is
@@ -169,7 +179,13 @@ class RegistrationService:
         sessions_all = sessions if session_types is None else await self.repo.fetch_sessions(year, None)
         # The sessions counted with the picked one: its AG cabins, and with all_parts every other part's too
         with_picked_ids = find_ag_sessions_for_parent(sessions, session_cm_id)
-        if all_parts and session_cm_id is not None:
+        compared: PickedSessions | None = None
+        if session_cm_id is not None and picked_in is not None and picked_in != year:
+            pick = SessionPick(year=picked_in, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
+            compared = pick_in_season(pick, await self.repo.fetch_sessions(picked_in, None), sessions_all, year)
+            # The pick's id means nothing in this season: the sessions it compares with say what counts
+            session_cm_id, with_picked_ids = None, set()
+        elif all_parts and session_cm_id is not None:
             pick = SessionPick(year=year, cm_id=session_cm_id, lineages=await load_session_lineages(self.repo))
             with_picked_ids |= resolve_scope_ids(sessions_all, session_types, pick, duration, year=year)
         duration_session_ids = resolve_duration_sessions(sessions, duration) if duration else None
@@ -184,17 +200,19 @@ class RegistrationService:
             restrict_ids = cohort_ids if duration_session_ids is None else cohort_ids & duration_session_ids
         else:
             restrict_ids = duration_session_ids
+        if compared is not None:
+            restrict_ids = compared.ids if restrict_ids is None else restrict_ids & compared.ids
 
         if cutoff is not None:
             # Same point: the records as they stood at the cutoff. Overview's Cancelled counts the
             # Cancelled status only (withdrawn never), so it does here too.
             dated, persons, bunk_plans, default_capacity = await asyncio.gather(
-                self.repo.fetch_attendees_with_dates(year),
+                fetch_by_day_enrolled(self.repo, year),
                 self.repo.fetch_persons(year),
                 self.repo.fetch_bunk_plans(year),
                 self.repo.fetch_capacity_config(),
             )
-            enrolled_attendees, left = attendees_at_cutoff(list(dated), cutoff)
+            enrolled_attendees, left = enrolled_on(dated, cutoff)
             requested_attendees = enrolled_attendees
             waitlisted_attendees = []
             cancelled_attendees = [a for a in left if getattr(a, "status", "") == "cancelled"]
@@ -262,7 +280,9 @@ class RegistrationService:
         by_gender = self._compute_gender_breakdown(enrolled_person_ids, persons, total_enrolled)
         by_grade = self._compute_grade_breakdown(enrolled_person_ids, persons, total_enrolled)
         by_age = self._compute_age_breakdown(enrolled_person_ids, persons, total_enrolled, year)
-        by_session = self._compute_session_breakdown(combined_attendees, sessions, bunk_plans, default_capacity)
+        by_session = self._compute_session_breakdown(
+            combined_attendees, sessions, bunk_plans, default_capacity, added_to=compared.row_of if compared else {}
+        )
         by_years_at_camp = self._compute_years_at_camp_breakdown(enrolled_person_ids, persons, total_enrolled)
         new_vs_returning = self._compute_new_vs_returning(enrolled_person_ids, persons, total_enrolled)
 
@@ -323,9 +343,9 @@ class RegistrationService:
             length_not_run=length_not_run,
             length_teens_only=length_not_run and season_ran_teens_of_length(sessions_all, duration),
             day_offset=day_offset,
-            prior_day_offset=prior_day_offset,
             as_of_date=cutoff.isoformat() if cutoff is not None else None,
             by_age=by_age,
+            added_in=compared.named(sessions_all, combined_attendees) if compared else [],
         )
 
     async def _fetch_anchor(self, year: int) -> date | None:
@@ -391,6 +411,7 @@ class RegistrationService:
         sessions: dict[int, Any],
         bunk_plans: list[Any] | None = None,
         default_capacity: int = 12,
+        added_to: Mapping[int, int] | None = None,
     ) -> list[SessionBreakdown]:
         """Compute session breakdown with AG merging and capacity/utilization.
 
@@ -399,6 +420,8 @@ class RegistrationService:
             sessions: Dictionary mapping cm_id to session record.
             bunk_plans: Optional list of bunk_plan records with bunk expand.
             default_capacity: Default capacity per bunk (default: 12).
+            added_to: Sessions counted on another one's row, each camper once (``PickedSessions.row_of``). That row has
+                no capacity: the sessions share cabins.
 
         Returns:
             List of SessionBreakdown with count, capacity, and utilization.
@@ -418,6 +441,12 @@ class RegistrationService:
         capacity_by_session = (
             self._calculate_session_capacity(sessions, bunk_plans, default_capacity) if bunk_plans is not None else {}
         )
+        for host in set((added_to or {}).values()):
+            on_row = {sid for sid, row in (added_to or {}).items() if row == host}
+            merged_counts = {sid: n for sid, n in merged_counts.items() if sid not in on_row}
+            capacity_by_session[host] = None
+            if n := count_campers_once(attendees, with_ag(sessions, [host]) | on_row):
+                merged_counts[host] = n
 
         return [
             SessionBreakdown(
@@ -663,7 +692,7 @@ class RegistrationService:
     def _compute_session_length_by_session(
         self, attendees: list[Any], sessions: dict[int, Any]
     ) -> list[SessionLengthBySessionBreakdown]:
-        """Compute session breakdown grouped by length category.
+        """Compute session breakdown grouped by length category: camp sessions only (``session_length``).
 
         AG sessions are merged into their parent main sessions.
         """
@@ -685,12 +714,9 @@ class RegistrationService:
         length_session_counts: dict[str, dict[int, int]] = {}
         for sid, count in merged_counts.items():
             session_obj = sessions.get(sid)
-            if not session_obj:
+            length = session_length(session_obj) if session_obj else None
+            if length is None:
                 continue
-            start_date = getattr(session_obj, "start_date", "") or ""
-            end_date = getattr(session_obj, "end_date", "") or ""
-            length = get_session_length_category(start_date, end_date)
-
             if length not in length_session_counts:
                 length_session_counts[length] = {}
             length_session_counts[length][sid] = count
@@ -766,7 +792,7 @@ class RegistrationService:
         sessions: dict[int, Any],
         persons: dict[int, Any],
     ) -> list[GenderBySessionLengthBreakdown]:
-        """Compute gender breakdown per session length category.
+        """Compute gender breakdown per session length category: camp sessions only (``session_length``).
 
         AG sessions are merged into their parent main sessions.
         Persons are deduplicated within each length category.
@@ -792,13 +818,9 @@ class RegistrationService:
             if not session_obj:
                 continue
 
-            # Skip non-display session types (family, etc.)
-            if getattr(session_obj, "session_type", None) not in DISPLAY_SESSION_TYPES:
+            length = session_length(session_obj)
+            if length is None:
                 continue
-
-            start_date = getattr(session_obj, "start_date", "") or ""
-            end_date = getattr(session_obj, "end_date", "") or ""
-            length = get_session_length_category(start_date, end_date)
 
             person_id = getattr(a, "person_id", None)
             if person_id is None:

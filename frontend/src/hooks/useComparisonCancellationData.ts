@@ -10,7 +10,6 @@
  */
 
 import { useCancellationMetrics } from './useMetrics'
-import { useCompareYearFilter } from './useCompareYearFilter'
 import type { MetricsFilterOptions } from './useMetrics'
 
 export function useComparisonCancellationData(
@@ -21,11 +20,10 @@ export function useComparisonCancellationData(
   const primary = useCancellationMetrics(primaryYear, options)
 
   // Pass 0 to disable the query when not comparing (enabled: year > 0)
-  // The picked session's id belongs to the primary year; map it onto the compare year
-  // Held (year 0) while a picked session waits for the session lineage map
-  const { options: compareOptions, ready } = useCompareYearFilter(primaryYear, compareYear, options)
-  const comparison = useCancellationMetrics(ready ? (compareYear ?? 0) : 0, {
-    ...compareOptions,
+  // The picked session's id belongs to the primary year: the server finds the compare year's sessions for it
+  const comparison = useCancellationMetrics(compareYear ?? 0, {
+    ...options,
+    ...(options?.sessionCmId === undefined ? {} : { pickedIn: primaryYear }),
     samePointOf: primaryYear,
   })
 

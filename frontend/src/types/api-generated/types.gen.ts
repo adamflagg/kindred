@@ -2726,6 +2726,12 @@ export type CancellationMetricsResponse = {
    */
   gender_fallback_count?: number
   /**
+   * Added In
+   *
+   * With picked_in: the embedded sessions of this year added to the picked session's match, each with its own cancelled campers. The page's figures count each camper once across them
+   */
+  added_in?: Array<TodayPriorPart>
+  /**
    * Prior Basis
    *
    * Set when same_point_of was asked (PM-8 A): 'same_point' when this year was read at the registration day that season has reached (cancelled by then, and enrolled elsewhere then), 'final' when it was read as it stands now (that season is over, or this year has no registration anchor), 'unavailable' when the season's registration dates could not be read or are not set (see prior_unavailable_reason): the figures are then the final read and must not be shown as a comparison
@@ -5791,12 +5797,6 @@ export type ForecastResponse = {
    * Set with prior_basis 'unavailable': why the comparison cannot be worked out
    */
   prior_unavailable_reason?: 'season_dates_unreadable' | 'no_registration_anchor' | null
-  /**
-   * Prior Day Offset
-   *
-   * Same-point reads: the registration day the prior years were read at. One more than this year's day on a priority, early or open date, where the prior is read through the next day (decision 45)
-   */
-  prior_day_offset?: number | null
   /**
    * Opening
    *
@@ -15827,9 +15827,15 @@ export type RegistrationMetricsResponse = {
    */
   by_first_summer_year?: Array<FirstSummerYearBreakdown>
   /**
+   * Added In
+   *
+   * With picked_in: the embedded sessions of this year added to the picked session's match, each with its own campers. The page's figures count each camper once across them
+   */
+  added_in?: Array<TodayPriorPart>
+  /**
    * Prior Basis
    *
-   * Set when same_point_of was asked: 'same_point' when this year was read at the registration day that season has reached (registered by then and not cancelled by then), 'final' when it was read as it stands now (that season is over, or the compare year has no registration anchor), 'unavailable' when the season's dates could not be read or are not set, or on an all_year read with no anchor to read a day from (see prior_unavailable_reason): no comparison
+   * Set when same_point_of was asked: 'same_point' when this year was read at the registration day that season has reached (who was enrolled then), 'final' when it was read as it stands now (that season is over, or the compare year has no registration anchor), 'unavailable' when the season's dates could not be read or are not set, or on an all_year read with no anchor to read a day from (see prior_unavailable_reason): no comparison
    */
   prior_basis?: 'same_point' | 'final' | 'unavailable' | null
   /**
@@ -15857,15 +15863,9 @@ export type RegistrationMetricsResponse = {
    */
   day_offset?: number | null
   /**
-   * Prior Day Offset
-   *
-   * Same-point reads: the registration day this year was read at. One more than day_offset on a priority, early or open date, where the prior year is read through the next day (decision 45)
-   */
-  prior_day_offset?: number | null
-  /**
    * As Of Date
    *
-   * Same-point reads: the last day (YYYY-MM-DD) this year was read through. On a phase date it is the day after the matching day (decision 45)
+   * Same-point reads: the last day (YYYY-MM-DD) this year was read through
    */
   as_of_date?: string | null
   /**
@@ -17364,7 +17364,7 @@ export type RetentionMetricsResponse = {
   /**
    * Prior Basis
    *
-   * Set when same_point_of was asked: 'same_point' when the compare year was read at the registration day that season has reached (registered by then and not cancelled by then), 'final' when it was read as it stands now (that season is over), 'unavailable' when either season's registration dates could not be read or are not set (see prior_unavailable_reason); the figures are then the final read and must not be shown as a comparison
+   * Set when same_point_of was asked: 'same_point' when the compare year was read at the registration day that season has reached (who was enrolled then), 'final' when it was read as it stands now (that season is over), 'unavailable' when either season's registration dates could not be read or are not set (see prior_unavailable_reason); the figures are then the final read and must not be shown as a comparison
    */
   prior_basis?: 'same_point' | 'final' | 'unavailable' | null
   /**
@@ -17380,12 +17380,6 @@ export type RetentionMetricsResponse = {
    * Same-point reads: the registration day (days from its anchor) the same_point_of season is on
    */
   day_offset?: number | null
-  /**
-   * Prior Day Offset
-   *
-   * Same-point reads: the registration day the compare year was read at. One more than day_offset on a priority, early or open date, where the prior year is read through the next day (decision 45)
-   */
-  prior_day_offset?: number | null
   /**
    * As Of Date
    *
@@ -17457,7 +17451,7 @@ export type RetentionTrendYear = {
   /**
    * Same Point Rate
    *
-   * While the newest season is live (#3207 PR 11, ruling #89): this transition's retention (0-1) at the registration day the newest season has reached, counted in to_year's own registration (registered by then and not cancelled by then). The live transition's is today's rate. None when not live or to_year has no registration anchor
+   * While the newest season is live (#3207 PR 11, ruling #89): this transition's retention (0-1) at the registration day the newest season has reached, counted in to_year's own registration (who was enrolled then). The live transition's is today's rate. None when not live or to_year has no registration anchor
    */
   same_point_rate?: number | null
   /**
@@ -17498,12 +17492,6 @@ export type RetentionTrendsResponse = {
    * Same-point reads: the registration day (days from its anchor) the newest season is on
    */
   day_offset?: number | null
-  /**
-   * Prior Day Offset
-   *
-   * Same-point reads: the registration day earlier seasons were read at (decision 45)
-   */
-  prior_day_offset?: number | null
   /**
    * As Of Date
    *
@@ -21866,12 +21854,6 @@ export type TodaySessionsResponse = {
    */
   day_offset?: number | null
   /**
-   * Prior Day Offset
-   *
-   * The registration day last year was read at
-   */
-  prior_day_offset?: number | null
-  /**
    * As Of Date
    *
    * The day last year was read at (YYYY-MM-DD)
@@ -25972,7 +25954,7 @@ export type GetRetentionMetricsApiMetricsRetentionGetData = {
     /**
      * Same Point Of
      *
-     * Read compare_year as a comparison for this season (decision 7): while that season is live, as it stood at the registration day it has reached (registered by then and not cancelled by then); after it, as it stands now. The response's prior_basis says which
+     * Read compare_year as a comparison for this season (decision 7): while that season is live, as it stood at the registration day it has reached (who was enrolled then); after it, as it stands now. The response's prior_basis says which
      */
     same_point_of?: number | null
   }
@@ -26036,7 +26018,7 @@ export type GetRegistrationMetricsApiMetricsRegistrationGetData = {
     /**
      * Same Point Of
      *
-     * Read this year as a comparison for that season (decision 7): while it is live, at the same registration day (registered by then, not cancelled by then); after it, as this year stands now. The response's prior_basis says which; 'unavailable' when that season's registration dates can't be read or are not set (MG-8). Enrolled status only
+     * Read this year as a comparison for that season (decision 7): while it is live, at the same registration day (who was enrolled then); after it, as this year stands now. The response's prior_basis says which; 'unavailable' when that season's registration dates can't be read or are not set (MG-8). Enrolled status only
      */
     same_point_of?: number | null
     /**
@@ -26051,6 +26033,12 @@ export type GetRegistrationMetricsApiMetricsRegistrationGetData = {
      * Today, Overview and Geo: a picked session that runs in parts (by its session lineage) counts every part, each camper once. False: the picked session alone. Needs session_cm_id
      */
     all_parts?: boolean
+    /**
+     * Picked In
+     *
+     * The season session_cm_id was picked in, when it is not this year. This year is then read for the sessions the pick compares with: its match by session lineage, every part, plus the embedded sessions added to it (added_in names them). all_parts then has nothing to add
+     */
+    picked_in?: number | null
   }
   url: '/api/metrics/registration'
 }
@@ -26283,6 +26271,12 @@ export type GetCancellationMetricsApiMetricsCancellationsGetData = {
      * Read this year as a comparison for that season (PM-8 A, decision 7): while it is live, at the same registration day (cancelled by then; enrolled elsewhere then); after it, as this year stands now. The response's prior_basis says which
      */
     same_point_of?: number | null
+    /**
+     * Picked In
+     *
+     * The season session_cm_id was picked in, when it is not this year. This year is then read for the sessions the pick compares with: its match by session lineage, every part, plus the embedded sessions added to it (added_in names them)
+     */
+    picked_in?: number | null
   }
   url: '/api/metrics/cancellations'
 }

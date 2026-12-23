@@ -417,7 +417,7 @@ describe('CancellationAnalysis — busy cue and Try again (D-UNCOVERED)', () => 
 })
 
 describe('CancellationAnalysis — same point last year (PM-8 A)', () => {
-  const comparing = () =>
+  const comparing = (over: object = {}) =>
     vi.mocked(useMetricsSession).mockReturnValue({
       selectedSessionCmId: null,
       sessions: [],
@@ -426,6 +426,7 @@ describe('CancellationAnalysis — same point last year (PM-8 A)', () => {
       isComparing: true,
       durationParam: undefined,
       filterOptions: {},
+      ...over,
     } as unknown as ReturnType<typeof useMetricsSession>)
   const withComparison = (comp: Record<string, unknown>) =>
     vi.mocked(useComparisonCancellationData).mockReturnValue({
@@ -453,6 +454,19 @@ describe('CancellationAnalysis — same point last year (PM-8 A)', () => {
       )
     ).toBeInTheDocument()
     expect(screen.getByText(/cancellations dated by Mar 2, 2025/)).toBeInTheDocument()
+  })
+
+  it('names what was added in to a picked session', () => {
+    comparing({
+      selectedSessionCmId: 1000002,
+      sessions: [{ cm_id: 1000002, name: 'Session 2' }],
+      filterOptions: { sessionCmId: 1000002 },
+    })
+    withComparison({ ...samePoint, added_in: [{ name: 'Session 2a', prior: 4, folded: true }] })
+    render(<CancellationAnalysis />)
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
+      'To compare fairly, 2025’s Session 2 also counts Session 2a (4), which ran during the same dates and isn’t offered in 2026.'
+    )
   })
 
   it('compares the figures rebuilt for the day', () => {

@@ -96,7 +96,6 @@ describe('CssVerticalRetentionBarChart compare (#3207 PR 11)', () => {
     live: true,
     noteN: 1,
     label: 'vs same point last year',
-    pending: false,
     priorLegend: '2025 at this registration day',
     priorYear: 2025,
   } as const

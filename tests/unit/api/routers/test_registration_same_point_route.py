@@ -100,3 +100,16 @@ async def test_all_year_needs_same_point_of() -> None:
         await _call([], date(2026, 3, 2), same_point_all_year=True)
 
     assert exc.value.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_route_forwards_the_picks_season_and_keys_the_cache_by_it() -> None:
+    """One id is one session in one season and may be another in the next, so the two reads never share an answer."""
+    metrics_cache.invalidate_all()
+    calls: list[dict[str, Any]] = []
+
+    await _call(calls, date(2026, 3, 2), session_cm_id=1000002, picked_in=2026)
+    await _call(calls, date(2026, 3, 2), session_cm_id=1000002, picked_in=None)
+    await _call(calls, date(2026, 3, 2), session_cm_id=1000002, picked_in=2026)
+
+    assert [c["picked_in"] for c in calls] == [2026, None]

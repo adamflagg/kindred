@@ -40,7 +40,7 @@ interface LengthSeason {
 
 /**
  * With a length picked, a season that ran no camp session of it has no figure to compare, so the comparison reads
- * "No 2.5-week program in 2026" instead of 186 against 0 (all gain). Today's words (`noProgramIn`); this season
+ * "No 2.5-week program in 2026" instead of 120 against 0 (all gain). Today's words (`noProgramIn`); this season
  * is named first when neither ran it. Null with no length picked, or when both seasons ran it.
  */
 export function lengthNotRunLine(

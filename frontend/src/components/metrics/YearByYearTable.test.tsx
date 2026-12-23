@@ -24,7 +24,7 @@ function y(year: number, total: number, extra: Partial<YearMetrics> = {}): YearM
 const yearRows = () => screen.getAllByRole('row').filter((r) => r.querySelector('td') !== null)
 
 const YEARS = [y(2023, 2000), y(2024, 2040), y(2025, 2080), y(2026, 1927)]
-const LIVE = { year: 2026, priorYear: 2025, priorTotal: 1965, asOf: '2026-10-15', pending: false }
+const LIVE = { year: 2026, priorYear: 2025, priorTotal: 1965, asOf: '2026-10-15' }
 
 describe('buildYearRows (#66, #67)', () => {
   it('compares every row final to final, the first row with nothing', () => {
@@ -72,23 +72,6 @@ describe('YearByYearTable', () => {
     expect(order()).toEqual(['2025', '2024', '2023', '2026'])
     fireEvent.click(screen.getByRole('button', { name: /^Total/ }))
     expect(order()).toEqual(['2026', '2023', '2024', '2025'])
-  })
-
-  it('on the priority date the live row reads "updates tomorrow", sorts with the blanks and leaves its CSV change empty', async () => {
-    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
-    render(<YearByYearTable years={YEARS} live={{ ...LIVE, pending: true }} />)
-    const order = () => yearRows().map((r) => r.querySelector('td')?.textContent)
-    fireEvent.click(screen.getByRole('button', { name: /^vs final/ }))
-    // 2026's hidden change (−38) would sort it above nothing; it sits with 2023's blank at the bottom.
-    expect(order()).toEqual(['2024', '2025', '2023', '2026'])
-    fireEvent.click(screen.getByRole('button', { name: /^vs final/ }))
-    expect(order()).toEqual(['2024', '2025', '2023', '2026'])
-
-    fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
-    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled())
-    const tsv = vi.mocked(navigator.clipboard.writeText).mock.calls[0]![0]
-    const liveLine = tsv.split('\n').find((l) => l.startsWith('2026'))!
-    expect(liveLine.split('\t').slice(2, 5)).toEqual(['', '', ''])
   })
 
   it('offers Copy and Download CSV', () => {

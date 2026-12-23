@@ -10,13 +10,15 @@ cancellations, or that compares one season with another.
 | Question | Who counts | Counted on | Where |
 |---|---|---|---|
 | **When do families sign up?** | Everyone who applied, whatever happened next | The day they applied | Day 1, Velocity's Applications view |
-| **Who has a spot?** | Enrolled campers | From the day they were enrolled until the day they left | Forecast, Velocity's Enrolled view, Today's enrollment figures and Pace, Overview |
+| **Who has a spot?** | Enrolled campers | From the day they were enrolled until the day they left | Forecast, Today, Overview, Geographic, Retention, Trends > Overview, Velocity's Enrolled view |
 | **Who left?** | Cancelled campers | The day they cancelled | Registration > Cancellations, Trends > Cancellations |
 
 - **Applied is the default for anything about timing.** Families decide when they apply. The office decides when it approves, and a week
   of slow approvals would bend the curve.
-- **Forecast counts enrolled because it feeds the budget**, and finance's own sheet counts enrolled campers. Today and Overview count
-  enrolled too, so one session shows one last-year figure on all three pages.
+- **Forecast counts enrolled because it feeds the budget**, and finance's own sheet counts enrolled campers. Every other page about who
+  is coming counts enrolled too, so one session shows one last-year figure wherever it appears.
+- **Never the mix**: campers who got a spot in the end, counted from the day they applied. It is neither question's answer, and it runs
+  high around an opening.
 
 ### Sign-ups in detail
 
@@ -30,10 +32,12 @@ cancellations, or that compares one season with another.
 ### Enrolled in detail
 
 - Someone who had applied but was not yet approved on the day shown is not enrolled on that day, in either season.
-- Velocity's Enrolled view and Today's Pace count camper-sessions, as Session fill and Forecast do: a camper in two sessions counts twice.
-  Pace's last point is Session fill's total.
+- **Units.** Forecast, Today's Session fill and Pace, and Velocity's Enrolled view count camper-sessions: a camper in two sessions counts
+  twice. Today's headline, Overview, Geographic, Retention and Trends > Overview count each camper once. So pages agree session by
+  session, and their totals can differ. Pace's last point is Session fill's total.
 - A camper let in from the waitlist counts from the day they got the spot, not the day they applied.
 - "This year" is the live enrolled count. Last year is who was enrolled on the matching day.
+- A day is a day in California. CampMinder's times are UTC, so a cancellation at 9pm on the 5th is stored on the 6th and counts on the 5th.
 
 ## Comparing seasons
 
@@ -41,8 +45,11 @@ cancellations, or that compares one season with another.
   year and large around an opening, while the office is still approving.
 - **Compare day with day**, counted from each season's own opening.
 - **Compare the right sessions.** See "What a pick compares with" below.
-- **One exception is still in the code:** on an opening date, pages that use `same_point_offset` read last year through the next day
-  (decision 45). It was made for application dates. Whether it stays on the enrolled pages is open.
+- **No exception on an opening date.** Last year is read on the same day there too, never through the next day.
+- **While the office catches up, say so.** For a day or so after an opening, this year waits for approvals last year already had. Today,
+  Overview and Forecast show "N waiting for approval, so this will rise" beside the comparison while more than 25 campers wait
+  (status `applied` only, each camper once, in the scope of the number beside it, live season only), and the changes against last year
+  turn grey. Cancelled keeps its colour: approvals don't move it.
 - **Past seasons are not special.** If a season's data can't support the rule, say so on the page. Don't switch rules for that season.
 - The number of days between openings differs by season. Lining seasons up by opening is a separate, later piece of work.
 
@@ -50,17 +57,25 @@ cancellations, or that compares one season with another.
 
 | Picked | Compares with | How |
 |---|---|---|
-| **A length** (2-week) | Every camp session of that length last year, as one total | Never session by session: a session can change length |
+| **A length** (2-week) | Every camp session of that length last year, as one total | At Camp sessions only: Quests and Teens have no length. Never session by session: a session can change length |
 | **A group** (At Camp, Quests, Teens, All Summer) | That group's own sessions last year | As one total |
-| **One session**, and each session row | The session its lineage names, plus last year's embedded sessions that ran inside its dates and that nothing this year continues ("added in") | `api/services/season_pairing.py`: `pair_season` for rows, `picked_sessions_in` for a pick. Don't write a second rule |
+| **One session**, and each session row | The session its lineage names, plus last year's embedded sessions that ran inside its dates and that nothing this year continues ("added in") | `api/services/season_pairing.py`: `pair_season` for rows, `pick_in_season` for a pick. Don't write a second rule |
 
 - Session rows add up places: a camper in Session 2 and in 2a, added to it, is in both. A total that counts campers counts
   them once. So does the row of a program that ran in parts in either season, the sessions added to it included.
 - Name what was added in on the page, not only on hover.
 - An added-in session is never also listed as "not offered". With a length picked, nothing is.
 
-Follows it today: Today, Forecast, Registration > Overview's rows, Velocity, Trends > Cancellations. Not yet, for a picked
-session: Overview's other figures, Geographic and Registration > Cancellations.
+Follows it: Today, Forecast, Overview, Geographic, Registration > Cancellations, Velocity, Trends > Cancellations. A page
+sends the pick with the season it was picked in (`picked_in`) and never maps it itself; the answer's `added_in` names what was added.
+
+Reads the session its lineage names, with nothing added in: Retention (a pick is last year's group, the campers followed),
+Waitlist, and Trends > Overview (each season's row is that season's own session).
+
+**A length is At Camp sessions only, everywhere** (owner, 2026-12-22): the Length filter, Overview's length table and length
+charts, Forecast's length table, and the lists behind them. With All Summer picked the charts leave Quests and Teens out and say
+so. The rule may change: it is one constant on each side, `LENGTH_SESSION_TYPES` in `api/utils/session_metrics.py` and in
+`frontend/src/utils/sessionTypePredicates.ts`, and a test holds them equal.
 
 ## Which date to read
 
@@ -72,6 +87,9 @@ Field behavior: [campminder-date-fields.md](campminder-date-fields.md).
 | Day enrolled, still enrolled | `enrollment_date` (PostDate), or the first charge for the session if earlier | |
 | Day enrolled, since cancelled | The first charge for the session; else the day applied | Cancelling overwrites `enrollment_date` |
 | Day cancelled | `enrollment_date` of the cancelled record | |
+
+`enrollment_date` and a charge's time are moments in UTC: read them with `pacific_day` (`api/services/camp_calendar.py`), never their first
+ten characters. `effective_date` is already a calendar day: never shift it.
 
 **Do not use:**
 
@@ -89,11 +107,18 @@ Field behavior: [campminder-date-fields.md](campminder-date-fields.md).
 | Velocity | Yes: Applications by `api/services/applications.py`, Enrolled by `api/services/day_enrolled.py` |
 | Today's Pace | Yes: enrolled, from Velocity's Enrolled line |
 | Forecast | Yes: enrolled, by `api/services/day_enrolled.py` |
-| Today's other enrollment figures, Overview | **Not yet.** This year is enrolled, last year is by day applied (`attendees_at_cutoff` on `effective_date`) |
-| Geographic, Retention, Trends > Overview | Same last-year read as Today and Overview. Expected to follow them; the owner has not ruled on these |
+| Today's other enrollment figures, Overview, Geographic | Yes: enrolled, by `api/services/day_enrolled.py` |
+| Retention, Trends > Overview | Yes: enrolled, by `api/services/day_enrolled.py`. A finished season is read at its final |
 | Waitlist | Not covered. A past waitlist can't be rebuilt for a day |
 
-Update this table in the PR that changes a page.
+Update this table in the PR that changes a page. Two tests hold it:
+
+- `tests/unit/api/test_counting_rule_guard.py` fails if a page reads a season's raw dates for itself, or an old way to read a past day
+  comes back.
+- `tests/unit/api/test_enrolled_agreement.py` serves one season to Today, Overview (its session rows and its length table), Forecast and
+  Velocity's Enrolled view and expects one count per session.
+
+`tests/unit/api/test_picked_session_last_year.py` does the same for one session picked.
 
 ## Adding or changing a number
 

@@ -45,6 +45,7 @@ import { KitToaster } from '../Toaster'
 import { showUndoToast } from '../undoToast'
 import type { KitFamily } from './families'
 import type { KitEntry } from './types'
+import { WaitingLine, WaitingScope } from '../WaitingLine'
 
 // Registry files are data: every specimen is a function that returns an element, with no
 // className (the registry sits outside Tailwind's sources) and no network.
@@ -1139,6 +1140,26 @@ export const entries: KitEntry[] = [
       <FilterChip title="Grade 5 only" onClear={noop}>
         Grade 5
       </FilterChip>
+    )
+  ),
+  make(
+    'state.waiting-line',
+    'state',
+    'WaitingLine',
+    'beside an enrolled count set against last year, while sign-ups wait for approval',
+    ['chip.freshness'],
+    () => <WaitingLine count={140} />
+  ),
+  make(
+    'state.waiting-scope',
+    'state',
+    'WaitingScope',
+    'the block whose enrolled changes turn grey while its WaitingLine shows; no look of its own',
+    ['state.waiting-line'],
+    () => (
+      <WaitingScope on>
+        <WaitingLine count={140} />
+      </WaitingScope>
     )
   ),
   make('popover.tooltip', 'popover', 'Tooltip', 'the kit tooltip', [], () => (

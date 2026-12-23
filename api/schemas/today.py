@@ -127,7 +127,6 @@ class TodaySessionsResponse(BaseModel):
         description="Why there is no comparison: this season or last has no registration anchor to read a day from",
     )
     day_offset: int | None = Field(None, description="This season's registration day (0 = the priority date)")
-    prior_day_offset: int | None = Field(None, description="The registration day last year was read at")
     as_of_date: str | None = Field(None, description="The day last year was read at (YYYY-MM-DD)")
     headline_prior: int | None = Field(
         None,

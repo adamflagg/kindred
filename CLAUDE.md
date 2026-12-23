@@ -130,7 +130,7 @@ Read the relevant doc before working in these areas:
 - **`docs/architecture/sync-layer.md`** — before adding/modifying sync jobs
 - **`docs/architecture/bunk-request-pipeline.md`** — CSV upload, `original_bunk_requests`, request processing, name resolution, AI parse/disambiguation
 - **`docs/architecture/metrics-module.md`** — before adding/modifying metrics
-- **`docs/architecture/analytics-counting-rules.md`** — before touching any Analytics number that counts sign-ups, enrolled campers or cancellations, or compares seasons. In short: timing pages count who **applied**, by day applied; Forecast, Today and Overview count who was **enrolled**, by day enrolled; cancellations count by day cancelled; both sides of a comparison use the same rule, in every season
+- **`docs/architecture/analytics-counting-rules.md`** — before touching any Analytics number that counts sign-ups, enrolled campers or cancellations, or compares seasons. In short: timing pages count who **applied**, by day applied; Forecast, Today, Overview, Geographic, Retention, Trends > Overview and Velocity's Enrolled view count who was **enrolled**, by day enrolled; cancellations count by day cancelled; both sides of a comparison use the same rule, in every season
 - **`docs/architecture/session-types.md`** — sessions, bunking, AG logic
 
 **Attendee filtering:** the solver treats `status_id = 2` as active enrolled. Easy to miss and silently wrong if you filter differently.

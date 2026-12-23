@@ -31,7 +31,6 @@ import {
   type RetentionCompareView,
 } from '../../utils/retentionCompare'
 import { DELTA_INK } from '../../utils/deltaTokens'
-import { PRIORITY_DAY_PENDING } from '../../utils/priorityDay'
 import { RetentionCompareHeader } from './RetentionChange'
 import { FIFTY_PERCENT_LINE, GRID_TICKS, GUTTER_TICKS } from './retentionLineData'
 import { describeRowChange } from '../../utils/retentionCompare'
@@ -62,13 +61,9 @@ interface ChartItem {
 }
 
 /** The change under a point's rate, as on the bar charts' faces: "▲ +2.2", a small row muted "+6.1 · 18". */
-function changeLabel(
-  item: ChartItem,
-  compare: RetentionCompareView
-): { text: string; ink: string } | null {
+function changeLabel(item: ChartItem): { text: string; ink: string } | null {
   const points = pointsBetween(item.rate / 100, item.prior === null ? null : item.prior / 100)
   if (points === null) return null
-  if (compare.pending) return { text: PRIORITY_DAY_PENDING, ink: DELTA_INK.neutral }
   if (isSmallBase(item.baseCount)) {
     return {
       text: `${formatSignedPointsBare(points)} · ${formatCount(item.baseCount)}`,
@@ -213,7 +208,7 @@ export function RetentionRateLineChart({
                 content={(props) => {
                   const { x, y, index } = props as { x?: number; y?: number; index?: number }
                   const item = index === undefined ? undefined : chartData[index]
-                  const label = item ? changeLabel(item, compare) : null
+                  const label = item ? changeLabel(item) : null
                   if (!label || x === undefined || y === undefined) return null
                   return (
                     <text

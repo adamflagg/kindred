@@ -19,7 +19,7 @@ import { Picker } from '../../kit/Picker'
 import type { ControlState } from './metricsControls'
 import type { PickerOption } from '../../kit/pickerWords'
 import { useMetricsSession } from '../../hooks/useMetricsSession'
-import { isTeenProgram, type MetricsViewMode } from '../../utils/sessionTypePredicates'
+import { hasLength, type MetricsViewMode } from '../../utils/sessionTypePredicates'
 import { DURATION_CATEGORIES, type DurationCategory } from '../../utils/sessionUtils'
 import {
   DURATION_LABELS,
@@ -162,7 +162,7 @@ export function MetricsSessionSelector({
     ...DURATION_CATEGORIES.filter(
       (category) =>
         category === selectedDuration ||
-        liveOnly(durationGroups.get(category) ?? []).some((s) => !isTeenProgram(s))
+        liveOnly(durationGroups.get(category) ?? []).some((s) => hasLength(s.session_type))
     ).map((category) => ({
       value: `${DURATION_PREFIX}${category}`,
       label: DURATION_LABELS[category],

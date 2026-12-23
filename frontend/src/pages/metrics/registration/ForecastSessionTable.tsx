@@ -7,19 +7,14 @@
 import type { ReactNode } from 'react'
 import { FoldedFigure } from '../../../components/metrics/FoldedFigure'
 import { formatDollarsLocale, formatSignedDollarsLocale } from '../../../kit/moneyFormats'
+import { useWaiting } from '../../../kit/waiting'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import type { ApiTodayPriorPart } from '../../../types/api-types'
 import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecast'
 import { formatCount } from '../../../utils/numberFormat'
 import { sessionName } from '../../../utils/sessionName'
 import { deltaColor, fmt, fmtPct, fmtSigned, pctColor, vsPriorLabel } from './forecastFormat'
-import {
-  ForecastFrame,
-  ForecastSortHead,
-  PendingChange,
-  PriorityMark,
-  type ForecastRead,
-} from './forecastParts'
+import { ForecastFrame, ForecastSortHead, type ForecastRead } from './forecastParts'
 import {
   cabinLabel,
   outsideChange,
@@ -33,7 +28,6 @@ const LOOK = TABLE_LOOK.forecast
 const MUTED = 'text-muted-foreground'
 
 function SessionHead({ read, sort }: { read: ForecastRead; sort: ForecastSort }) {
-  const mark = read.priorityDay ? <PriorityMark /> : undefined
   const head = (label: string, field: ForecastField, suffix?: ReactNode) => (
     <ForecastSortHead label={label} field={field} sort={sort} suffix={suffix} />
   )
@@ -49,9 +43,9 @@ function SessionHead({ read, sort }: { read: ForecastRead; sort: ForecastSort })
         {head('vs Budget', 'vsBudget')}
         {read.showPrior && (
           <>
-            {head('Prior Yr', 'prior', mark)}
+            {head('Prior Yr', 'prior')}
             {head(vsPriorLabel(read.priorBasis), 'vsPrior')}
-            {head('2yr Prior', 'twoYear', mark)}
+            {head('2yr Prior', 'twoYear')}
           </>
         )}
         <ForecastSortHead wide label="Budget Rev" field="budgetRev" sort={sort} />
@@ -97,6 +91,7 @@ function PriorCells({
   blank: boolean
   ink: (color: string) => string
 }) {
+  const waiting = useWaiting()
   if (blank) {
     return (
       <>
@@ -141,8 +136,8 @@ function PriorCells({
       ) : (
         <>
           <td className={LOOK.tdNum}>{figure(row.prior_year_count, row.prior_parts, 1)}</td>
-          <td className={`${LOOK.tdNum} ${ink(deltaColor(change))}`}>
-            {read.deltaPending && change !== null ? <PendingChange /> : fmtSigned(change)}
+          <td className={`${LOOK.tdNum} ${ink(deltaColor(change, waiting))}`}>
+            {fmtSigned(change)}
           </td>
         </>
       )}
@@ -229,9 +224,7 @@ function OutsideRow({ row, read }: { row: ForecastOutsideRow; read: ForecastRead
       <td className={`${LOOK.td} ${MUTED}`}>{outsideLabel(row.kind, read.year)}</td>
       <td colSpan={6} />
       <td className={LOOK.tdNum}>{figure(row.prior_year_count, row.prior_parts, 1)}</td>
-      <td className={LOOK.tdNum}>
-        {change !== null && (read.deltaPending ? <PendingChange /> : fmtSigned(change))}
-      </td>
+      <td className={LOOK.tdNum}>{change !== null && fmtSigned(change)}</td>
       <td className={LOOK.tdNum}>{figure(row.two_year_prior_count, row.two_year_parts, 2)}</td>
       <td colSpan={4} className="hidden lg:table-cell" />
     </tr>

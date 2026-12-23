@@ -7,7 +7,7 @@
  * `lengthTotalNotes` makes the total's change add up in Forecast's words (ForecastLengthTable).
  */
 import type { ReactNode } from 'react'
-import { AT_CAMP_TYPES } from './sessionTypePredicates'
+import { hasLength } from './sessionTypePredicates'
 import { lengthPhrase } from './noProgramIn'
 import { sessionName } from './sessionName'
 import { formatCount, formatSignedCount } from './numberFormat'
@@ -32,9 +32,7 @@ function lengthPoints(
   // A length counts camp sessions only (owner's rule, #3663): a quest or a teen program can change length from one
   // season to the next. The session's own type decides, never its name; a session with no type is left out.
   const rows = (allRows ?? []).flatMap((row) => {
-    const sessions = row.sessions.filter((s) =>
-      (AT_CAMP_TYPES as readonly string[]).includes(s.session_type ?? '')
-    )
+    const sessions = row.sessions.filter((s) => hasLength(s.session_type))
     return sessions.length
       ? [{ ...row, sessions, total: sessions.reduce((n, s) => n + s.count, 0) }]
       : []

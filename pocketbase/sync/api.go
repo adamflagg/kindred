@@ -2587,6 +2587,33 @@ func transactionBackfillYear(param string, now time.Time, configured int) (int, 
 	return y, nil
 }
 
+// transactionBackfiller is the part of FinancialTransactionsSync a one-season backfill uses.
+type transactionBackfiller interface {
+	SyncForYear(ctx context.Context, year int) error
+	GetStats() Stats
+}
+
+// backfillTransactions reads one season's transactions again, then tells FastAPI as a finished
+// run does. The backfill runs outside the orchestrator, so nothing else would: every enrolled
+// count dates a camper's spot by the camp fee, and would show the old one until its cache ran
+// out. A failed read may have written part of the season, so it tells too.
+func (o *Orchestrator) backfillTransactions(ctx context.Context, service transactionBackfiller, year int) {
+	err := service.SyncForYear(ctx, year)
+	o.notifyRunCompleted(serviceNameFinancialTransactions)
+	if err != nil {
+		slog.Error("Financial transactions historical sync failed", "year", year, "error", err)
+		return
+	}
+	stats := service.GetStats()
+	slog.Info("Financial transactions historical sync completed",
+		"year", year,
+		"created", stats.Created,
+		"updated", stats.Updated,
+		"skipped", stats.Skipped,
+		"errors", stats.Errors,
+	)
+}
+
 // handleFinancialTransactionsSync handles the financial transactions sync
 // Accepts optional ?year=YYYY parameter for historical data sync
 func handleFinancialTransactionsSync(e *core.RequestEvent, scheduler *Scheduler) error {
@@ -2628,18 +2655,7 @@ func handleFinancialTransactionsSync(e *core.RequestEvent, scheduler *Scheduler)
 			// Create a new service with the year client
 			yearService := NewFinancialTransactionsSync(scheduler.app, yearClient)
 
-			if err := yearService.SyncForYear(ctx, year); err != nil {
-				slog.Error("Financial transactions historical sync failed", "year", year, "error", err)
-			} else {
-				stats := yearService.GetStats()
-				slog.Info("Financial transactions historical sync completed",
-					"year", year,
-					"created", stats.Created,
-					"updated", stats.Updated,
-					"skipped", stats.Skipped,
-					"errors", stats.Errors,
-				)
-			}
+			orchestrator.backfillTransactions(ctx, yearService, year)
 		}()
 
 		return e.JSON(http.StatusOK, map[string]any{

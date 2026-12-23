@@ -11,6 +11,7 @@ import { expectFixture } from './fixture'
 import { normalisedOuterHtml } from './renderSnapshot'
 import { pendingClient, renderCapture } from '../../test/captureStateHarness'
 
+vi.mock('../../hooks/useWaitingForApproval', () => ({ useWaitingForApproval: () => null }))
 vi.mock('../../hooks/useApiWithAuth', () => ({
   useApiWithAuth: () => ({
     fetchWithAuth: vi.fn(() => new Promise(() => {})),

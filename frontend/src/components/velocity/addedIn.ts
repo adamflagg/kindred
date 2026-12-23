@@ -7,20 +7,10 @@ import type { ApiTodayPriorPart } from '../../types/api-types'
 import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
 import { priorSessionCount, sessionPriorOf } from './velocityCompare'
 import type { VelocityCount } from './velocityCompare'
+import type { AddedInRow } from '../metrics/AddedInLine'
+import type { NamedCount } from '../metrics/namedCount'
 
 export type PriorAt = 'same_point' | 'final'
-
-export interface NamedCount {
-  name: string
-  prior: number
-}
-
-/** One of this year's sessions and the sessions added to its prior figure. */
-export interface AddedInRow {
-  cmId: number
-  name: string
-  added: NamedCount[]
-}
 
 /** A figure's breakdown for `FoldedFigure`; null when the match alone makes it, so it reads as plain text. */
 export function breakdownOf(

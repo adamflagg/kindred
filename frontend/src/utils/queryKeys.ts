@@ -265,7 +265,8 @@ export const queryKeys = {
     duration?: string,
     samePointOf?: number,
     samePointAllYear?: boolean,
-    allParts?: boolean
+    allParts?: boolean,
+    pickedIn?: number
   ) =>
     [
       'metrics',
@@ -278,6 +279,7 @@ export const queryKeys = {
       samePointOf,
       samePointAllYear,
       allParts,
+      pickedIn,
     ] as const,
   historical: (years?: string, sessionTypes?: string, sessionCmId?: number, duration?: string) =>
     ['metrics', 'historical', years, sessionTypes, sessionCmId, duration] as const,
@@ -311,9 +313,19 @@ export const queryKeys = {
     sessionTypes?: string,
     sessionCmId?: number,
     duration?: string,
-    samePointOf?: number
+    samePointOf?: number,
+    pickedIn?: number
   ) =>
-    ['metrics', 'cancellations', year, sessionTypes, sessionCmId, duration, samePointOf] as const,
+    [
+      'metrics',
+      'cancellations',
+      year,
+      sessionTypes,
+      sessionCmId,
+      duration,
+      samePointOf,
+      pickedIn,
+    ] as const,
   drilldown: (
     year: number,
     breakdownType?: string,

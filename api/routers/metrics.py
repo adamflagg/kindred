@@ -107,7 +107,7 @@ async def get_retention_metrics(
         le=2100,
         description=(
             "Read compare_year as a comparison for this season (decision 7): while that season is live, as it "
-            "stood at the registration day it has reached (registered by then and not cancelled by then); after "
+            "stood at the registration day it has reached (who was enrolled then); after "
             "it, as it stands now. The response's prior_basis says which"
         ),
     ),
@@ -180,7 +180,7 @@ async def get_registration_metrics(
         le=2100,
         description=(
             "Read this year as a comparison for that season (decision 7): while it is live, at the same "
-            "registration day (registered by then, not cancelled by then); after it, as this year stands now. "
+            "registration day (who was enrolled then); after it, as this year stands now. "
             "The response's prior_basis says which; 'unavailable' when that season's registration dates can't be read "
             "or are not set (MG-8). Enrolled status only"
         ),
@@ -197,6 +197,16 @@ async def get_registration_metrics(
         description=(
             "Today, Overview and Geo: a picked session that runs in parts (by its session lineage) counts every part, each camper "
             "once. False: the picked session alone. Needs session_cm_id"
+        ),
+    ),
+    picked_in: int | None = Query(
+        None,
+        ge=2000,
+        le=2100,
+        description=(
+            "The season session_cm_id was picked in, when it is not this year. This year is then read for the sessions the "
+            "pick compares with: its match by session lineage, every part, plus the embedded sessions added to it "
+            "(added_in names them). all_parts then has nothing to add"
         ),
     ),
     user: AuthUser = Depends(get_current_user),
@@ -229,6 +239,7 @@ async def get_registration_metrics(
         "same_point_of": same_point_of,
         "same_point_all_year": same_point_all_year,
         "all_parts": all_parts,
+        "picked_in": picked_in,
         "camp_today": camp_today,
     }
     cached: RegistrationMetricsResponse | None = metrics_cache.get("registration", **cache_params)
@@ -248,6 +259,7 @@ async def get_registration_metrics(
         today=camp_today,
         all_year=same_point_all_year,
         all_parts=all_parts,
+        picked_in=picked_in,
     )
     metrics_cache.set("registration", result, **cache_params)
     return result
@@ -463,6 +475,16 @@ async def get_cancellation_metrics(
         le=2100,
         description="Read this year as a comparison for that season (PM-8 A, decision 7): while it is live, at the same registration day (cancelled by then; enrolled elsewhere then); after it, as this year stands now. The response's prior_basis says which",
     ),
+    picked_in: int | None = Query(
+        None,
+        ge=2000,
+        le=2100,
+        description=(
+            "The season session_cm_id was picked in, when it is not this year. This year is then read for the sessions the "
+            "pick compares with: its match by session lineage, every part, plus the embedded sessions added to it "
+            "(added_in names them)"
+        ),
+    ),
     user: AuthUser = Depends(get_current_user),
 ) -> CancellationMetricsResponse:
     """Get cancellation analysis metrics.
@@ -482,6 +504,7 @@ async def get_cancellation_metrics(
         "session_cm_id": session_cm_id,
         "duration": duration,
         "same_point_of": same_point_of,
+        "picked_in": picked_in,
         "camp_today": camp_today,
     }
     cached: CancellationMetricsResponse | None = metrics_cache.get("cancellations", **cache_params)
@@ -497,6 +520,7 @@ async def get_cancellation_metrics(
         session_cm_id=session_cm_id,
         duration=duration,
         same_point_of=same_point_of,
+        picked_in=picked_in,
         today=camp_today,
     )
     metrics_cache.set("cancellations", result, **cache_params)

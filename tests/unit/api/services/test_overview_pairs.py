@@ -146,6 +146,16 @@ class TestMerge:
         assert pair.prior == today.prior
 
 
+class TestTheDayEnrolled:
+    @pytest.mark.asyncio
+    async def test_a_pair_counts_who_had_a_spot_by_the_day_not_who_had_applied(self) -> None:
+        """2026's day 10 is Nov 22, 2025: one of Session 3's three was approved only after it."""
+        held = _held(2026, SPLIT_2026, *SPLIT_HELD_2026)
+        late = next(a for a in held if a.expand["session"].cm_id == 9200003)
+        late.enrollment_date = "2025-12-01 18:00:00.000Z"
+        assert _by_id(await _pairs(held_prior=(), also_prior=held))[9200031].prior == 2
+
+
 class TestLeftAlone:
     @pytest.mark.asyncio
     async def test_a_plain_link_and_a_session_with_no_link_give_no_pair(self) -> None:

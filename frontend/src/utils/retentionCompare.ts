@@ -2,7 +2,7 @@
  * Retention against last year (#3207 PR 11; decision 7, rulings #84–#91).
  *
  * While registration is live, Retention compares with last year as it stood on the same
- * registration day (registered by then and not cancelled by then); after, final with final. The
+ * registration day (enrolled by then and not cancelled by then); after, final with final. The
  * server picks the basis (`same_point_of`, `live_same_point`); this file says which in words,
  * pairs each breakdown row with last year's, and holds the one small-row rule.
  */
@@ -11,7 +11,6 @@ import type { RetentionByCity, RetentionMetrics, RetentionRateBarItem } from '..
 import { formatDay } from '../pages/metrics/registration/overviewCompareBasis'
 import { deltaInk } from './deltaTokens'
 import { formatCount } from './numberFormat'
-import { PRIORITY_DAY_NOTE, isPriorityDayOffset, readsThroughNextDay } from './priorityDay'
 import { samePointUnavailableLine } from './samePointUnavailable'
 import { slotAsked, slotOf, type SessionLineageMap } from './sessionLineage'
 import { FIRST_HISTORY_SUMMER } from './metricsTransforms'
@@ -70,16 +69,11 @@ export interface RetentionBasis {
   text: string
   /** The basis's own numbered notes, from `firstNote`. */
   notes: DefinitionNote[]
-  /** On the priority date itself the change waits a day (ruling 9): it reads "updates tomorrow". */
-  pending: boolean
   /** While live, the date in `text` ("Oct 16, 2025"), where the sentence takes note 1's mark. */
   day?: string
 }
 
-type PriorFields = Pick<
-  RetentionMetrics,
-  'prior_basis' | 'day_offset' | 'prior_day_offset' | 'as_of_date'
->
+type PriorFields = Pick<RetentionMetrics, 'prior_basis' | 'day_offset' | 'as_of_date'>
 
 /**
  * `priorResponse` is last year's retention asked with `same_point_of` this year; `current` is
@@ -106,7 +100,6 @@ export function describeRetentionBasis(
           text: `Each change is ${C}'s retention against ${B - 1} → ${B}'s: of the campers enrolled one year, the share enrolled the next. Both years are read as they stand.`,
         },
       ],
-      pending: false,
     }
   }
 
@@ -114,18 +107,14 @@ export function describeRetentionBasis(
   const notes: DefinitionNote[] = [
     {
       n: firstNote,
-      text: `${C} is today's count: of the ${formatCount(current.base)} campers enrolled in ${B}, ${formatCount(current.returned)} are already enrolled for ${C}, and registration is open, so the rate is still rising. ${B} is rebuilt from registration dates: campers from ${B - 1} who were registered by ${day} and not cancelled by then.`,
+      text: `${C} is today's count: of the ${formatCount(current.base)} campers enrolled in ${B}, ${formatCount(current.returned)} are already enrolled for ${C}, and registration is open, so the rate is still rising. ${B} counts campers from ${B - 1} who were enrolled by ${day} and not cancelled by then.`,
     },
   ]
-  if (readsThroughNextDay(priorResponse.day_offset, priorResponse.prior_day_offset)) {
-    notes.push({ n: firstNote + 1, text: PRIORITY_DAY_NOTE })
-  }
   return {
     live: true,
     label: 'vs same point last year',
     text: `Compared with ${B} as it stood on ${day}, the same registration day as today.`,
     notes,
-    pending: isPriorityDayOffset(priorResponse.day_offset),
     day,
   }
 }
@@ -148,7 +137,6 @@ export interface RetentionCompareView {
   /** The basis note's number: the change headers and the headline chip carry its mark. */
   noteN: number
   label: RetentionBasis['label']
-  pending: boolean
   /** Last year's basis in words ("2025 at this registration day", "2025 final"): the tooltip's change. */
   priorLegend: string
   priorYear: number
@@ -160,7 +148,6 @@ export function retentionCompareView(basis: RetentionBasis, year: number): Reten
     live: basis.live,
     noteN: basis.notes[0]?.n ?? 1,
     label: basis.label,
-    pending: basis.pending,
     priorLegend: basis.live ? `${priorYear} at this registration day` : `${priorYear} final`,
     priorYear,
   }

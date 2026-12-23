@@ -84,7 +84,8 @@ import {
 import { VelocityGenderNotes } from '../../../components/velocity/VelocityGenderNotes'
 import { VelocityPaceCard } from '../../../components/velocity/VelocityPaceCard'
 import { useVelocityPace } from '../../../components/velocity/useVelocityPace'
-import { AddedInLine, ComparedWithLine } from '../../../components/velocity/AddedInLine'
+import { AddedInLine } from '../../../components/metrics/AddedInLine'
+import { ComparedWithLine } from '../../../components/velocity/ComparedWithLine'
 import { addedInRows, breakdownOf } from '../../../components/velocity/addedIn'
 import type { PriorAt } from '../../../components/velocity/addedIn'
 import { lengthExport, lengthTotal } from '../../../components/velocity/lengthTotal'
@@ -681,7 +682,7 @@ export default function VelocityPage() {
         )}
 
         {comparisonYear != null && !showBySession && (
-          <AddedInLine rows={addedIn} priorYear={comparisonYear} className="" />
+          <AddedInLine rows={addedIn} year={currentYear} priorYear={comparisonYear} className="" />
         )}
 
         <DefinitionNotes notes={pageNotes} />

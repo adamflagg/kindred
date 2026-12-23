@@ -109,6 +109,7 @@ def _repo(rows: list[_Att], anchors: dict[int, str] | None = None) -> AsyncMock:
 
     repo.fetch_attendees.side_effect = fetch_attendees
     repo.fetch_attendees_with_dates.side_effect = with_dates
+    repo.fetch_first_charges.return_value = {}
     repo.fetch_registration_dates.side_effect = fetch_dates
     repo.fetch_sessions.side_effect = _sessions_of
     repo.fetch_persons.return_value = {i: _Person(i, grade=5 if i < 4 else 6) for i in range(1, 10)}
@@ -126,7 +127,6 @@ class TestRetentionSamePoint:
 
         assert result.prior_basis == "same_point"
         assert result.day_offset == 110
-        assert result.prior_day_offset == 110
         assert result.as_of_date == "2025-03-02"
         # 1, 2 and 4 were registered for 2025 by the day and not cancelled by it
         assert result.base_year_total == 6
@@ -147,8 +147,8 @@ class TestRetentionSamePoint:
         assert sum(g.returned_count for g in result.by_gender) == 3
 
     @pytest.mark.asyncio
-    async def test_priority_date_reads_the_prior_year_through_the_next_day(self) -> None:
-        """Decision 45: day 0 reads the prior through day 1, where its batch-dated sign-ups sit."""
+    async def test_the_priority_date_reads_the_priority_date(self) -> None:
+        """Owner, 2026-12-22: same day with same day. Until then day 0 read the prior through day 1."""
         rows = BASE_ROWS + [_att(1, PRIOR, "enrolled", "2024-11-12"), _att(2, PRIOR, "enrolled", "2024-11-13")]
         service = RetentionService(_repo(rows))
 
@@ -156,9 +156,25 @@ class TestRetentionSamePoint:
 
         assert result.prior_basis == "same_point"
         assert result.day_offset == 0
-        assert result.prior_day_offset == 1
-        assert result.as_of_date == "2024-11-13"
-        assert result.returned_count == 2
+        assert result.as_of_date == "2024-11-12"
+        assert result.returned_count == 1
+
+    @pytest.mark.asyncio
+    async def test_a_camper_has_returned_from_the_day_they_were_enrolled(self) -> None:
+        """All three applied before the day read (2025-03-02); only the first had a spot by then."""
+        rows = BASE_ROWS + [
+            _att(1, PRIOR, "enrolled", "2025-02-20", "2025-02-24"),
+            _att(2, PRIOR, "enrolled", "2025-02-20", "2025-03-10"),
+            _att(3, PRIOR, "cancelled", "2025-02-20", "2025-04-20"),
+        ]
+        repo = _repo(rows)
+        repo.fetch_first_charges.return_value = {(3, 1000): "2025-03-10 20:00:00.000Z"}
+
+        result = await RetentionService(repo).calculate_retention(
+            BASE, PRIOR, same_point_of=CURRENT, today=date(2026, 3, 2)
+        )
+
+        assert result.returned_count == 1
 
     @pytest.mark.asyncio
     async def test_before_the_anchor_reads_the_prior_year_at_the_same_negative_day(self) -> None:
@@ -299,7 +315,6 @@ class TestRetentionTrendsSamePoint:
 
         assert result.prior_basis == "same_point"
         assert result.day_offset == 110
-        assert result.prior_day_offset == 110
         # The live season's prior, as it stood: 2025 on 2025-03-02
         assert result.as_of_date == "2025-03-02"
         by_to = {y.to_year: y for y in result.years}
@@ -312,6 +327,20 @@ class TestRetentionTrendsSamePoint:
         live = by_to[CURRENT]
         assert live.same_point_rate == pytest.approx(live.retention_rate)
         assert live.same_point_as_of == "2026-03-02"
+
+    @pytest.mark.asyncio
+    async def test_a_past_transition_counts_returners_from_the_day_they_were_enrolled(self) -> None:
+        """Two of 2024's six applied for 2025 by the day; one was approved only after it."""
+        rows = BASE_ROWS + [
+            _att(1, PRIOR, "enrolled", "2025-02-20", "2025-02-24"),
+            _att(2, PRIOR, "enrolled", "2025-02-20", "2025-03-10"),
+            _att(1, CURRENT, registered="2025-11-12"),
+        ]
+        result = await RetentionTrendsService(_trend_repo(rows)).calculate_retention_trends(
+            CURRENT, num_years=2, same_point=True, today=date(2026, 3, 2)
+        )
+        by_to = {y.to_year: y for y in result.years}
+        assert by_to[PRIOR].same_point_rate == pytest.approx(1 / 6)
 
     @pytest.mark.asyncio
     async def test_a_year_without_an_anchor_has_no_same_point(self) -> None:

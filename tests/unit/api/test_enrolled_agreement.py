@@ -1,0 +1,107 @@
+"""Today, Overview, Forecast and Velocity's Enrolled view give one enrolled count per session (owner, 2026-12-22).
+
+One made-up season served to all four, holding every camper a page could count on the wrong day: approved after the day
+shown, let in off the waitlist, cancelled in the evening, in two sessions, and never given a spot. Read on an ordinary
+day and on the day after each opening, where a page of its own would drift first.
+"""
+
+from datetime import timedelta
+from typing import Any
+
+import pytest
+
+from api.services.forecast_service import ForecastService
+from api.services.registration_service import RegistrationService
+from api.services.today_service import TodayService
+from api.services.velocity_service import VelocityService
+from tests.unit.api.test_velocity_enrolled import AG, CAMP, S1, S2, SESSIONS, STARTS, Charges, Records, _app, _on, _repo
+
+OPENS = {"priority_reg_date": 0, "early_reg_date": 7, "open_reg_date": 14}
+CANCELLED = 32
+PAGES = ("today", "overview", "overview_by_length", "forecast", "velocity")
+
+
+def _evening(app: Any, day: int, year: int) -> Any:
+    """The status changed at 9pm Pacific on ``day``, which CampMinder's UTC time puts on the next one."""
+    app.enrollment_date = f"{_on(day + 1, year)} 05:00:00.000Z"
+    return app
+
+
+def _season(year: int) -> list[Any]:
+    apps = [
+        _app(1, 0, 1, year=year),
+        _app(1, 0, 1, sid=S2, year=year),  # in two sessions
+        _app(2, 0, 9, year=year),  # applied when registration opened, approved nine days later
+        _app(3, 0, 20, year=year),  # off the waitlist: charged on day 8, the status date moved again later
+        _evening(_app(4, 0, year=year, status_id=CANCELLED), 8, year),
+        _app(5, 7, 8, sid=S2, year=year),  # applied at the second opening, approved the day after
+        _app(6, 14, 15, sid=AG, year=year),  # the third opening, in the all-gender cabin of Session 2
+        _app(7, 0, sid=S1, year=year, status_id=8),
+        _app(8, 0, sid=S2, year=year, status_id=4),
+    ]
+    for app in apps:  # Overview filters on the expanded session's type
+        app.expand["session"] = SESSIONS[year][app.expand["session"].cm_id]
+    return apps
+
+
+CHARGES: Charges = {year: {(3, S1): 8, (4, S1): 1} for year in STARTS}
+
+
+def _served(records: Records) -> Any:
+    repo = _repo(records, CHARGES)
+    repo.fetch_registration_dates.side_effect = lambda year, **_kw: (
+        {name: _on(day, year) for name, day in OPENS.items()} if year in STARTS else {}
+    )
+    return repo
+
+
+async def _per_session(year: int, day: int) -> dict[str, dict[int, int | None]]:
+    """Each page's count for ``year``, looked at on 2027's registration day ``day``."""
+    repo, today = _served({2027: _season(2027), 2026: _season(2026)}), STARTS[2027] + timedelta(days=day)
+    live = year == 2027
+    fill = await TodayService(repo).session_fill(2027, CAMP, today=today)
+    overview = await RegistrationService(repo).calculate_registration(
+        year, CAMP, same_point_of=None if live else 2027, today=today
+    )
+    forecast = await ForecastService(repo).calculate_forecast(year=2027, session_types=CAMP, today=today)
+    velocity: dict[int, int | None] = {}
+    for sid in (S1, S2):
+        page = await VelocityService(repo).get_velocity(
+            2027, sid, compare_years=[2026], session_types=CAMP, today=today
+        )
+        velocity[sid] = page.daily[-1].enrolled if live else page.prior_years[0].at_current_point
+    overview_rows = {row.session_cm_id: row.count for row in overview.by_session}
+    # Length Enrollment Comparison and the length charts read these
+    by_length = {s.session_cm_id: s.count for row in overview.by_session_length_by_session or [] for s in row.sessions}
+    return {
+        "today": {r.session_cm_id: r.enrolled if live else r.prior for r in fill.rows if r.session_cm_id in (S1, S2)},
+        "overview": {sid: overview_rows.get(sid, 0) for sid in (S1, S2)},
+        "overview_by_length": {sid: by_length.get(sid, 0) for sid in (S1, S2)},
+        "forecast": {
+            r.session_cm_id: r.enrolled if live else r.prior_year_count
+            for r in forecast.sessions
+            if r.session_cm_id in (S1, S2)
+        },
+        "velocity": velocity,
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("day", "session_1", "session_2"),
+    [
+        pytest.param(0, 0, 0, id="opening day"),
+        pytest.param(1, 2, 1, id="the day after priority opened"),
+        pytest.param(5, 2, 1, id="an ordinary day"),
+        pytest.param(8, 2, 2, id="the day after early opened"),
+        pytest.param(9, 3, 2, id="the day after an evening cancellation"),
+        pytest.param(15, 3, 3, id="the day after open registration"),
+    ],
+)
+async def test_last_year_on_the_same_day_is_one_count(day: int, session_1: int, session_2: int) -> None:
+    assert await _per_session(2026, day) == {key: {S1: session_1, S2: session_2} for key in PAGES}
+
+
+@pytest.mark.asyncio
+async def test_this_year_today_is_one_count() -> None:
+    assert await _per_session(2027, 21) == {key: {S1: 3, S2: 3} for key in PAGES}

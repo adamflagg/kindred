@@ -9,6 +9,8 @@ import { formatCount, formatPercent } from '../../../utils/numberFormat'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useForecast } from '../../../hooks/useForecast'
+import { metricsFilter } from '../../../hooks/useMetrics'
+import { useWaitingForApproval } from '../../../hooks/useWaitingForApproval'
 import { useWeekOptions } from '../../../hooks/useWeekOptions'
 import type { ForecastPoint } from '../../../types/forecast'
 import { SnapshotDateSelector } from '../../../components/metrics/SnapshotDateSelector'
@@ -17,21 +19,16 @@ import {
   buildSessionTypeLookup,
   sortSessionDataByCampThenQuest,
 } from '../../../utils/sessionUtils'
-import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
+import { LENGTH_SESSION_TYPES } from '../../../utils/sessionTypePredicates'
 import { buildForecastSections } from '../../../utils/forecastUtils'
 import { resolveWeekOffset } from '../../../utils/resolveWeekOffset'
 import { formatLongDate } from '../../../kit/dates'
-import { DefinitionNotes } from '../../../kit/DefinitionNotes'
-import {
-  PRIORITY_DAY_NOTES,
-  isPriorityDayOffset,
-  readsThroughNextDay,
-} from '../../../utils/priorityDay'
 import { Busy, LoadError } from '../../../kit/QueryGuard'
 import { useTableSort } from '../../../hooks/useTableSort'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { LoadingBlock, StateLine } from '../../../kit/States'
+import { WaitingLine, WaitingScope } from '../../../kit/WaitingLine'
 import { pctColor } from './forecastFormat'
 import {
   PRIOR_FIELDS,
@@ -68,8 +65,6 @@ export default function ForecastPage() {
   const latestYear = Math.max(0, ...availableYears)
   const { data: latestYearOptions = [] } = useWeekOptions(latestYear)
   const todayWeek = latestYearOptions.find((o) => o.is_today)?.week_number ?? null
-  // Live mode (no week picked) reads at Today's offset in the selected season.
-  const todayOffset = weekOptions.find((o) => o.is_today)?.day_offset ?? null
 
   // Remap week selection when year changes or todayWeek becomes known
   useEffect(() => {
@@ -89,11 +84,25 @@ export default function ForecastPage() {
   const byLength = Boolean(length)
   const { data, isLoading, error, refetch, isPlaceholderData } = useForecast(currentYear, {
     sessionCmId: selectedSessionCmId,
-    sessionTypes: byLength ? AT_CAMP_TYPES.join(',') : sessionTypesParam,
+    sessionTypes: byLength ? LENGTH_SESSION_TYPES.join(',') : sessionTypesParam,
     point,
     duration: length,
     hold: !offered && optionsPending,
   })
+
+  // Beside today's count only: a past week does not rise. A picked session lists every part, so all are counted
+  const waiting = useWaitingForApproval(
+    currentYear,
+    {
+      ...metricsFilter({
+        sessionTypes: byLength ? LENGTH_SESSION_TYPES.join(',') : sessionTypesParam,
+        sessionCmId: selectedSessionCmId,
+        duration: length,
+      }),
+      ...(selectedSessionCmId === null ? {} : { allParts: true }),
+    },
+    data?.prior_basis === 'same_point' && data.day_offset === null
+  )
 
   // Build lookups for camp-then-quest sorting from the session context
   const dateLookup = useMemo(() => buildSessionDateLookup(metricsSessions), [metricsSessions])
@@ -127,18 +136,11 @@ export default function ForecastPage() {
   // MG-8: a season whose registration dates can't be used has no comparison: the prior columns go.
   // Forecast has no compare control, so it says nothing about it (no "No comparison" line).
   const showPrior = data.prior_basis !== 'unavailable'
-  const thisYearOffset = data.day_offset ?? todayOffset
-  // Ruling 9: only the priority date itself waits a day for this year's data.
-  const deltaPending = data.prior_basis === 'same_point' && isPriorityDayOffset(thisYearOffset)
-
   const read: ForecastRead = {
     year: currentYear,
     priorBasis: data.prior_basis,
     showPrior,
-    deltaPending,
-    priorityDay:
-      data.prior_basis === 'same_point' &&
-      readsThroughNextDay(thisYearOffset, data.prior_day_offset),
+    hasPriorDay: !data.opening || data.prior_as_of_date != null,
   }
 
   const sections: SectionInView[] = buildForecastSections(allSessions, data).map((section) => {
@@ -150,12 +152,10 @@ export default function ForecastPage() {
       ...section,
       outside: withTotal ? outside : [],
       withTotal,
-      // A cabin stays under its session. A pending vs-prior cell reads "updates tomorrow" and is blank in the CSV, so
-      // it sorts as a blank. MG-8: a sort left on a prior column that is no longer shown leaves the rows in order.
+      // A cabin stays under its session. MG-8: a sort left on a prior column that is no longer shown leaves the rows in
+      // order.
       groups: sort.apply(section.groups, ({ session }, field) =>
-        (deltaPending && field === 'vsPrior') || (!showPrior && PRIOR_FIELDS.has(field))
-          ? null
-          : forecastSortValue(session, field)
+        !showPrior && PRIOR_FIELDS.has(field) ? null : forecastSortValue(session, field)
       ),
     }
   })
@@ -168,7 +168,7 @@ export default function ForecastPage() {
 
   return (
     <Busy busy={isPlaceholderData} what={String(currentYear)}>
-      <div className="space-y-6">
+      <WaitingScope on={waiting !== null} className="space-y-6">
         <div data-tour="reg-forecast-snapshot">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <h2 className="text-lg font-semibold">Enrollment Forecast</h2>
@@ -195,7 +195,6 @@ export default function ForecastPage() {
                   year: currentYear,
                   withSection: showSectionHeadings,
                   grandTotal: showGrandTotal ? grand_total : null,
-                  deltaPending,
                   showPrior,
                 })}
               />
@@ -208,17 +207,20 @@ export default function ForecastPage() {
               </div>
             </div>
           </div>
-          <p className="text-muted-foreground text-sm">
-            {data.opening && data.as_of_date
-              ? `Enrollment through ${formatLongDate(data.as_of_date)}, the day after ${data.opening} registration opened.${
-                  data.prior_as_of_date
-                    ? ` Prior Yr is through ${formatLongDate(data.prior_as_of_date)}.`
-                    : ''
-                }`
-              : typeof point === 'number'
-                ? `Enrollment at Week ${data.week_number ?? Math.floor(point / 7)} (${point} days after priority reg)`
-                : `Budget goals and revenue projections for ${currentYear}`}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-muted-foreground text-sm">
+              {data.opening && data.as_of_date
+                ? `Enrollment through ${formatLongDate(data.as_of_date)}, the day after ${data.opening} registration opened.${
+                    data.prior_as_of_date
+                      ? ` Prior Yr is through ${formatLongDate(data.prior_as_of_date)}.`
+                      : ''
+                  }`
+                : typeof point === 'number'
+                  ? `Enrollment at Week ${data.week_number ?? Math.floor(point / 7)} (${point} days after priority reg)`
+                  : `Budget goals and revenue projections for ${currentYear}`}
+            </p>
+            <WaitingLine count={waiting} />
+          </div>
         </div>
 
         {/* Section tables */}
@@ -280,9 +282,7 @@ export default function ForecastPage() {
             />
           )}
         </div>
-
-        {read.priorityDay && <DefinitionNotes notes={PRIORITY_DAY_NOTES} />}
-      </div>
+      </WaitingScope>
     </Busy>
   )
 }

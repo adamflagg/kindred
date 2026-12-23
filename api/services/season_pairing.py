@@ -14,7 +14,8 @@ A split (several sessions this year continue one) compares as one program on one
 last season with them, Forecast the last two. Velocity and Trends > Cancellations read their session rows from the same
 pairing.
 
-A session picked on a page reads the same sessions of an earlier season, as one count: ``picked_sessions_in``.
+A session picked on a page reads the same sessions of an earlier season, as one count: ``pick_in_season``, or
+``picked_sessions_in`` for the ids alone.
 
 With a session length instead (``compare_length``, and Forecast's length table), every session of that length counts
 under its own length, whatever its lineage: nothing is matched and nothing is added to another session.
@@ -23,7 +24,7 @@ under its own length, whatever its lineage: nothing is matched and nothing is ad
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Literal
 
@@ -39,7 +40,7 @@ from api.utils.session_metrics import (
     lineage_row_map,
     match_lineage_in_year,
     resolve_cohort_session_ids,
-    resolve_scope_ids,
+    teen_sessions_as_long_as,
 )
 from bunking.session_lineage import SessionLineages
 
@@ -369,8 +370,7 @@ def season_ran_teens_of_length(sessions: Mapping[int, Any], duration: str | None
     summer window. One CampMinder no longer returns did not run."""
     if not duration:
         return False
-    ids = resolve_scope_ids(sessions, list(SUMMER_TEEN_TYPES), duration=duration)
-    return any(not is_retired(sessions[sid]) for sid in ids)
+    return any(not is_retired(sessions[sid]) for sid in teen_sessions_as_long_as(sessions, duration))
 
 
 def compare_length(
@@ -503,19 +503,48 @@ def pair_season(
     return SeasonPairing(matched, splits, fold_embedded_sessions(prior_sessions, matched_prior_ids(matched)))
 
 
-def picked_sessions_in(
+@dataclass(frozen=True)
+class PickedSessions:
+    """The sessions of another season that a picked session compares with."""
+
+    ids: set[int]
+    """All of them, each with its all-gender cabins. Empty when that season did not run it."""
+    added_in: tuple[int, ...] = ()
+    """The embedded sessions added to its match."""
+    row_of: dict[int, int] = field(default_factory=dict)
+    """Each session added in, and its cabins → the matched session it is added to."""
+
+    def named(self, sessions: Mapping[int, Any], records: Iterable[Any]) -> list[TodayPriorPart]:
+        """What was added in, each with its own campers among ``records``. One with nobody is left out, as Today does."""
+        counts = count_prior_by_session(records)
+        return [
+            TodayPriorPart(name=str(getattr(sessions[sid], "name", "") or ""), prior=n, folded=True)
+            for sid in self.added_in
+            if (n := own_figure(sid, sessions, counts, None)) > 0
+        ]
+
+
+def pick_in_season(
     pick: SessionPick, picked_season: Mapping[int, Any], other_season: Mapping[int, Any], other_year: int
-) -> set[int]:
+) -> PickedSessions:
     """The sessions of ``other_year`` that a session picked in its own season (``pick``) compares with: its match by
-    session lineage, plus the embedded sessions added to it (``fold_embedded_sessions``), each with its all-gender
-    cabins. Empty when that season did not run it.
+    session lineage, plus the embedded sessions added to it (``fold_embedded_sessions``).
 
     ``picked_season`` (every session of ``pick.year``) and ``other_season`` are WHOLE seasons, as in ``pair_season``.
     What to count over these sessions, each camper once or every place, is the page's own question.
     """
-    matched = match_lineage_in_year(other_season, pick, other_year)
+    matched = sorted(match_lineage_in_year(other_season, pick, other_year))
     folds = pair_season(picked_season, {pick.cm_id}, other_season, pick.lineages, pick.year, other_year).folds
-    return with_ag(other_season, [*matched, *folded_into(sorted(matched), folds)])
+    added_in = folded_into(matched, folds)
+    row_of = {sid: host for host in matched for sid in with_ag(other_season, folds.get(host, []))}
+    return PickedSessions(with_ag(other_season, [*matched, *added_in]), tuple(added_in), row_of)
+
+
+def picked_sessions_in(
+    pick: SessionPick, picked_season: Mapping[int, Any], other_season: Mapping[int, Any], other_year: int
+) -> set[int]:
+    """The ids alone of ``pick_in_season``."""
+    return pick_in_season(pick, picked_season, other_season, other_year).ids
 
 
 @dataclass(frozen=True)

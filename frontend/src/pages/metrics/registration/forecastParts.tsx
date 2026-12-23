@@ -1,14 +1,8 @@
-/** The pieces Forecast's session table and length table share: the frame, the headers, the pending words, the notes. */
+/** The pieces Forecast's session table and length table share: the frame, the headers, the notes. */
 import { Fragment, type ReactNode } from 'react'
-import { DefRef } from '../../../kit/DefinitionNotes'
 import { TableSortHeader } from '../../../kit/TableSortHeader'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import { KIT_NOTES } from '../../../kit/tokens'
-import {
-  PRIORITY_DAY_NOTE,
-  PRIORITY_DAY_PENDING,
-  PRIORITY_DAY_PENDING_CLASS,
-} from '../../../utils/priorityDay'
 
 const LOOK = TABLE_LOOK.forecast
 
@@ -18,10 +12,8 @@ export interface ForecastRead {
   readonly priorBasis: 'same_point' | 'final' | 'unavailable'
   /** MG-8: false when the season's dates can't be used: the prior columns have no comparison to show. */
   readonly showPrior: boolean
-  /** On the priority date itself the same-point change reads "updates tomorrow" (ruling 9). */
-  readonly deltaPending: boolean
-  /** The prior columns are read through the next day: a priority, early or open date (decision 45). */
-  readonly priorityDay: boolean
+  /** False at Day 1 of an opening last year did not have: there is no day to read last year at. */
+  readonly hasPriorDay: boolean
 }
 
 export function ForecastFrame({ children }: { children: ReactNode }) {
@@ -40,9 +32,6 @@ export function ForecastHeading({ children, right }: { children: ReactNode; righ
     </div>
   )
 }
-
-/** The mark on a prior column's head on a priority, early or open date. */
-export const PriorityMark = () => <DefRef n={1} title={PRIORITY_DAY_NOTE} />
 
 export function ForecastSortHead<F extends string>({
   label,
@@ -75,10 +64,6 @@ export function ForecastSortHead<F extends string>({
     />
   )
 }
-
-export const PendingChange = () => (
-  <span className={PRIORITY_DAY_PENDING_CLASS}>{PRIORITY_DAY_PENDING}</span>
-)
 
 /** What a table's figures count, said under it with no hovering. */
 export function ForecastNotes({

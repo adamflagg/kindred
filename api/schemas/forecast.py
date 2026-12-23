@@ -208,13 +208,6 @@ class ForecastResponse(BaseModel):
     prior_unavailable_reason: Literal["season_dates_unreadable", "no_registration_anchor"] | None = Field(
         None, description="Set with prior_basis 'unavailable': why the comparison cannot be worked out"
     )
-    prior_day_offset: int | None = Field(
-        None,
-        description=(
-            "Same-point reads: the registration day the prior years were read at. One more than this year's "
-            "day on a priority, early or open date, where the prior is read through the next day (decision 45)"
-        ),
-    )
     opening: Opening | None = Field(
         None,
         description=(

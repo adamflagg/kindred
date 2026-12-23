@@ -12,7 +12,7 @@ import asyncio
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from functools import partial
 from operator import attrgetter
 from typing import TYPE_CHECKING, Any, Literal
@@ -33,11 +33,11 @@ from api.schemas.velocity import (
 )
 from api.services.applications import applied_on, is_applicant, synced_live
 from api.services.camp_calendar import (
-    CAMP_TZ,
     REGISTRATION_TIERS,
     SEASON_WEEKS,
     format_week_date_range,
     get_camp_today,
+    pacific_day,
 )
 from api.services.day_enrolled import by_day_enrolled
 from api.services.extractors import counted_by_binary_field, extract_gender, extract_gender_identity
@@ -438,15 +438,8 @@ def _cancelled_on(record: Any, today: date) -> date | None:
 
     Between midnight and 9am the camp day is still yesterday, so a cancellation from this morning counts on ``today``.
     """
-    raw = getattr(record, "enrollment_date", "") or ""
-    if not raw:
-        return None
-    if len(raw) <= 10:  # a bare date is already the day
-        return min(date.fromisoformat(raw), today)
-    moment = datetime.fromisoformat(raw)
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=UTC)
-    return min(moment.astimezone(CAMP_TZ).date(), today)
+    day = pacific_day(getattr(record, "enrollment_date", None))
+    return min(day, today) if day else None
 
 
 def _cumulative_cancellations(days: Iterable[date], season_start: date, last_day: date) -> list[DailyDataPoint]:

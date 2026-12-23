@@ -290,3 +290,24 @@ describe('useDrilldownAttendees', () => {
     })
   })
 })
+
+describe('picked_in (a compare year asked for a session picked in another season)', () => {
+  it('Overview, Geographic and Cancellations send the season the session was picked in', async () => {
+    vi.clearAllMocks()
+    mockFetchWithAuth.mockResolvedValue({ ok: true, json: async () => ({}) })
+    const { useRegistrationMetrics, useCancellationMetrics } = await import('./useMetrics')
+    renderHook(
+      () => {
+        useRegistrationMetrics(2026, { sessionCmId: 1000301, pickedIn: 2027 })
+        useCancellationMetrics(2026, { sessionCmId: 1000301, pickedIn: 2027 })
+        // Its own query: the same id with no season is another question
+        useCancellationMetrics(2026, { sessionCmId: 1000301 })
+      },
+      { wrapper: createWrapper() }
+    )
+    await waitFor(() => expect(mockFetchWithAuth).toHaveBeenCalledTimes(3))
+    expect(
+      mockFetchWithAuth.mock.calls.map(([url]) => String(url).includes('picked_in=2027'))
+    ).toEqual([true, true, false])
+  })
+})

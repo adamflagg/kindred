@@ -24,7 +24,7 @@ import { StickyNav } from '../../kit/AppNav'
 import { AnalyticsPrintFrame } from '../../components/metrics/AnalyticsPrintFrame'
 import { LoadingBlock, StateLine } from '../../kit/States'
 import { KIT_BODY, KIT_LINK } from '../../kit/tokens'
-import { isTeenProgram } from '../../utils/sessionTypePredicates'
+import { hasLength, isTeenProgram } from '../../utils/sessionTypePredicates'
 import { liveOnly } from '../../utils/retired'
 import { noProgramIn } from '../../utils/noProgramIn'
 
@@ -153,7 +153,7 @@ function SeasonGatedOutlet() {
     !isLoading &&
     sessions.length > 0 && // a sessions list that failed to load is empty: never read that as no program
     NEEDS_THE_LENGTH_THIS_SEASON.has(pathname) &&
-    !inLength.some((s) => !isTeenProgram(s))
+    !inLength.some((s) => hasLength(s.session_type))
       ? selectedDuration
       : null
   // A teen program of the length runs: it is not in a length, so the line points to Teens instead of "no program"

@@ -41,6 +41,7 @@ const NAMES: Record<number, string> = {
   1000060: 'Session 6',
 }
 
+vi.mock('../../../hooks/useWaitingForApproval', () => ({ useWaitingForApproval: () => null }))
 vi.mock('../../../hooks/useSessionLineages', async () => {
   const { lineageMap, loadedLineages } = await import('../../../test/lineageFixtures')
   const map = lineageMap([
@@ -253,5 +254,31 @@ describe('RegistrationOverview with no session picked, sessions a split or a mer
     expect(row('Session 3 South')).not.toHaveTextContent('NEW')
     expect(row('Session 6')).toHaveTextContent('−30')
     expect(screen.queryAllByText('Session 3 North').length).toBeGreaterThan(1)
+  })
+})
+
+describe('RegistrationOverview with a session picked that last year ran others inside', () => {
+  const two = {
+    ...metrics(2025, 61, [session(1000002, 'Session 2', 61)]),
+    added_in: [
+      { name: 'Session 2a', prior: 14, folded: true },
+      { name: 'Starter Camp 2', prior: 10, folded: true },
+    ],
+    prior_basis: 'final',
+  }
+
+  it('names what was added in, and Session Details compares one row with the figure the card shows', () => {
+    show(1000002, metrics(2026, 70, [session(1000002, 'Session 2', 70)]), two)
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
+      'To compare fairly, 2025’s Session 2 also counts Session 2a (14) and Starter Camp 2 (10). They ran during the same dates and aren’t offered in 2026.'
+    )
+    expect(enrolledCard()).toHaveTextContent('+9 vs 2025')
+    expect(cells('Session 2').slice(-2)).toEqual(['61', '+9'])
+    expect(screen.queryByText(/not offered in/)).not.toBeInTheDocument()
+  })
+
+  it('says nothing of it when nothing was added in', () => {
+    show(1000002, metrics(2026, 70, [session(1000002, 'Session 2', 70)]), { ...two, added_in: [] })
+    expect(screen.queryByText(/^Added in/)).not.toBeInTheDocument()
   })
 })

@@ -33,7 +33,6 @@ import { YearByYearTable } from '../../../components/metrics/YearByYearTable'
 import { lengthNotRunLine, samePointUnavailableLine } from '../../../utils/samePointUnavailable'
 import { trendChange } from './trendChange'
 import { yearNoteCount, type LiveCompare } from '../../../components/metrics/yearByYearRows'
-import { readsThroughNextDay } from '../../../utils/priorityDay'
 import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
 
 import { useCompareYearFilter } from '../../../hooks/useCompareYearFilter'
@@ -205,7 +204,6 @@ export default function TrendsOverview() {
           priorYear: compareYear,
           priorTotal: samePointData.total_enrolled,
           asOf: samePointData.as_of_date,
-          pending: samePointData.day_offset === 0,
         }
       : null
 
@@ -295,14 +293,12 @@ export default function TrendsOverview() {
   const tableNotes = yearNoteCount(live, retention !== undefined)
   const genderNoteN = fallbackSeasons.some((s) => s.count > 0) ? tableNotes + 1 : undefined
   // While the newest season is live, the retention line's live point and its change take the next note
-  // (PM-9 A replaced #89's dashed same-day series); on the priority day the change waits, as the table's does
+  // (PM-9 A replaced #89's dashed same-day series)
   const samePoint =
     retention?.prior_basis === 'same_point' && retention.as_of_date
       ? {
           asOf: retention.as_of_date,
           noteN: (genderNoteN ?? tableNotes) + 1,
-          throughNextDay: readsThroughNextDay(retention.day_offset, retention.prior_day_offset),
-          pending: retention.day_offset === 0,
         }
       : undefined
   // Each card's line lists only the seasons it draws (#72 a: the chart's own count)

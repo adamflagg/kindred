@@ -1,0 +1,53 @@
+/** The line that names the sessions added in to a prior figure, on every page that adds them: never only on hover. */
+import { Fragment } from 'react'
+import { formatCount } from '../../utils/numberFormat'
+import type { NamedCount } from './namedCount'
+
+/** One of this year's sessions and the sessions added to its prior figure. */
+export interface AddedInRow {
+  cmId: number
+  name: string
+  added: readonly NamedCount[]
+}
+
+const counted = (session: NamedCount) => `${session.name} (${formatCount(session.prior)})`
+
+function listed(items: readonly string[]): string {
+  return items.length < 2
+    ? items.join('')
+    : `${items.slice(0, -1).join(', ')} and ${String(items.at(-1))}`
+}
+
+/**
+ * "To compare fairly, 2026’s **Session 2** also counts Session 1b (36), which ran during the same dates and isn’t offered
+ * in 2027." (owner, 2026-12-22: plain words). `year` is the season on screen, which the added sessions have no match in.
+ */
+export function AddedInLine({
+  rows,
+  year,
+  priorYear,
+  className = 'mt-2',
+}: {
+  rows: readonly AddedInRow[]
+  year: number
+  priorYear: number
+  className?: string
+}) {
+  if (rows.length === 0) return null
+  const one = rows.length === 1 && rows[0]?.added.length === 1
+  return (
+    <p className={`text-muted-foreground text-xs ${className}`}>
+      {`To compare fairly, ${String(priorYear)}’s `}
+      {rows.map((row, i) => (
+        <Fragment key={row.cmId}>
+          {i > 0 && (i === rows.length - 1 ? ', and ' : ', ')}
+          <b className="text-foreground font-medium">{row.name}</b>
+          {` also counts ${listed(row.added.map(counted))}`}
+        </Fragment>
+      ))}
+      {one
+        ? `, which ran during the same dates and isn’t offered in ${String(year)}.`
+        : `. They ran during the same dates and aren’t offered in ${String(year)}.`}
+    </p>
+  )
+}

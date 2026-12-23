@@ -751,15 +751,15 @@ describe('CancellationVelocityPage: what a session compares with (owner, 2026-12
     show()
     expect(cells('Session 2')).toEqual(['Session 2', '6', '9', '21', '−3', '1'])
     expect(screen.getByRole('button', { name: '21' })).toBeInTheDocument()
-    expect(screen.getByText(/^Added in, as Today does:/)).toHaveTextContent(
-      'Added in, as Today does: Session 2 includes 2025’s 2a (5).'
+    expect(screen.getByText(/^To compare fairly,/)).toHaveTextContent(
+      'To compare fairly, 2025’s Session 2 also counts Session 2a (5), which ran during the same dates and isn’t offered in 2026.'
     )
   })
 
   it('one session picked: the line stands with the cards', () => {
     show({}, 1)
     expect(screen.queryByRole('heading', { name: 'Cancellations by Session' })).toBeNull()
-    expect(screen.getByText(/^Added in, as Today does:/)).toBeInTheDocument()
+    expect(screen.getByText(/^To compare fairly,/)).toBeInTheDocument()
   })
 
   it('a length compares as one total', () => {

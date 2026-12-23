@@ -5,6 +5,7 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
+import { WaitingScope } from '../../kit/WaitingLine'
 import { ComparisonSummaryTable } from './ComparisonSummaryTable'
 
 describe('ComparisonSummaryTable', () => {
@@ -515,6 +516,17 @@ describe('ComparisonSummaryTable footer (#2898)', () => {
       expect(row).toHaveTextContent('200')
       expect(row).toHaveTextContent('158')
       expect(row).toHaveTextContent('+42')
+    })
+
+    it('greys the total with its rows while sign-ups wait for approval', () => {
+      const totalChange = () =>
+        (screen.getByText('At Camp').closest('tr') as HTMLElement).lastElementChild
+      const { unmount } = render(lengths())
+      expect(totalChange()?.className).toContain('text-forest-700')
+      unmount()
+      render(<WaitingScope on>{lengths()}</WaitingScope>)
+      expect(totalChange()?.className).not.toMatch(/text-(forest|red)-/)
+      expect(totalChange()?.className).toContain('text-muted-foreground')
     })
 
     it('writes the sessions, the words and the total on the export', async () => {

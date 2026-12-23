@@ -8,8 +8,9 @@
  * switch), and the card names them. With a session length picked there is one row, the length's total.
  */
 import type { PriorYearSessionSummary, VelocityCurve } from '../../types/velocity'
+import type { AddedInRow } from '../metrics/AddedInLine'
+import type { NamedCount } from '../metrics/namedCount'
 import { addedInRows, lengthRowName } from './addedIn'
-import type { AddedInRow, NamedCount } from './addedIn'
 import { countOf, priorSessionCount, sessionPriorOf } from './velocityCompare'
 import type { VelocityCount } from './velocityCompare'
 

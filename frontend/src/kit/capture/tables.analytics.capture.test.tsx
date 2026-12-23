@@ -251,7 +251,7 @@ describe('Analytics components', () => {
     const { container } = render(
       <YearByYearTable
         years={years}
-        live={{ year: 2026, priorYear: 2025, priorTotal: 1965, asOf: '2026-10-15', pending: false }}
+        live={{ year: 2026, priorYear: 2025, priorTotal: 1965, asOf: '2026-10-15' }}
       />
     )
     expectFixture('table', 'year-by-year-table', tablesOf(container, 'table', 2))

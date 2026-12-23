@@ -74,7 +74,6 @@ const priorLive: RetentionMetrics = {
   prior_basis: 'same_point',
   as_of_date: '2025-10-16',
   day_offset: -27,
-  prior_day_offset: -27,
   by_gender: [
     { gender: 'Girl/woman', base_count: 880, returned_count: 560, retention_rate: 0.6364 },
     { gender: 'Non-binary', base_count: 15, returned_count: 7, retention_rate: 0.4667 },
@@ -282,13 +281,11 @@ describe('while registration is live (#84, #86, #87, #88)', () => {
     expect(within(table).getByText('▲ +1.9 pts')).toBeInTheDocument()
   })
 
-  it('reads "updates tomorrow" on the priority date itself (ruling 9)', () => {
-    prior = { ...priorLive, day_offset: 0, prior_day_offset: 1, as_of_date: '2024-11-13' }
+  it('compares on the priority date as on any other day', () => {
+    prior = { ...priorLive, day_offset: 0, as_of_date: '2024-11-12' }
     render(<RetentionOverview />)
-    expect(
-      within(card(/^Overall Retention Rate$/)).getByText('updates tomorrow')
-    ).toBeInTheDocument()
-    expect(screen.getByText(/opening day and the next day/)).toBeInTheDocument()
+    expect(card(/^Overall Retention Rate$/)).toHaveTextContent('+1.9 pts')
+    expect(document.body).not.toHaveTextContent(/updates tomorrow|next day/)
   })
 })
 

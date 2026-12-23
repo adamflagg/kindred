@@ -81,7 +81,6 @@ const PRIOR_SAME_POINT = reg(2026, {
   total_cancelled: 122,
   prior_basis: 'same_point',
   day_offset: 90,
-  prior_day_offset: 90,
   as_of_date: '2026-02-09',
 })
 
@@ -124,7 +123,6 @@ const SESSIONS: ApiTodaySessions = {
   limited_threshold: 95,
   prior_basis: 'same_point',
   day_offset: 90,
-  prior_day_offset: 90,
   as_of_date: '2026-02-09',
   rows: [
     {
@@ -190,6 +188,7 @@ const RECENT: ApiRecentSignups = {
 
 const VELOCITY = {
   year: 2027,
+  prior_basis: 'same_point' as const,
   season_start: '2026-11-11',
   combined: {
     year: 2027,
@@ -308,27 +307,79 @@ describe('Today › other statuses', () => {
     expect(within(hero()).getByTestId('status-Waitlisted')).toHaveTextContent('—')
   })
 
-  it('shows Applied and Incomplete only when non-zero (decision 14)', () => {
+  it('shows Waiting for approval and Incomplete only when non-zero (decision 14)', () => {
     renderPage()
-    expect(within(hero()).queryByTestId('status-Applied')).toBeNull()
+    expect(within(hero()).queryByTestId('status-Waiting for approval')).toBeNull()
     expect(within(hero()).queryByTestId('status-Incomplete')).toBeNull()
   })
 
-  it('Applied and Incomplete link to Overview like Waitlisted and Cancelled (OQ-122)', () => {
+  it('Waiting for approval and Incomplete link to Overview like Waitlisted and Cancelled (OQ-122)', () => {
     withHero({ applied: 3, incomplete: 2 })
     renderPage()
-    for (const label of ['Applied', 'Incomplete']) {
+    for (const label of ['Waiting for approval', 'Incomplete']) {
       expect(
         within(within(hero()).getByTestId(`status-${label}`)).getByRole('link')
       ).toHaveAttribute('href', '/analytics/registration/overview')
     }
   })
 
-  it('shows Applied as its own row, never added into Enrolled', () => {
+  it('shows who waits for approval as its own row, never added into Enrolled', () => {
     withHero({ applied: 3 })
     renderPage()
-    expect(within(hero()).getByTestId('status-Applied')).toHaveTextContent('3')
+    expect(within(hero()).getByTestId('status-Waiting for approval')).toHaveTextContent('3')
     expect(within(hero()).getByTestId('hero-figure')).toHaveTextContent('880')
+    expect(hero()).not.toHaveTextContent('Applied')
+  })
+})
+
+describe('Today › while the office catches up with an opening', () => {
+  const line = () => within(hero()).queryByTestId('waiting-line')
+  const sessionChanges = () =>
+    within(fill())
+      .getAllByText(/^[▲▼] /)
+      .map((e) => e.className)
+
+  it('says how many are waiting in place of the shortfall, and turns the changes grey', () => {
+    withHero({ applied: 140 })
+    renderPage()
+    expect(line()).toHaveTextContent('140 waiting for approval, so this will rise')
+    expect(hero()).not.toHaveTextContent('Short of')
+    expect(hero()).toHaveTextContent('2026 same day: 902')
+    const change = within(hero()).getByTestId('hero-change')
+    expect(change).toHaveTextContent('▼ 22')
+    expect(change.className).toContain(DELTA_INK.neutral)
+    expect(sessionChanges().every((c) => c.includes(DELTA_INK.neutral))).toBe(true)
+  })
+
+  it('keeps the colour of Cancelled, which approvals do not move', () => {
+    withHero({ applied: 140 })
+    renderPage()
+    const cancelled = within(hero()).getByTestId('status-Cancelled')
+    expect(within(cancelled).getByTestId('status-change').className).toContain(DELTA_INK.bad)
+  })
+
+  it('is an ordinary page with 25 or fewer waiting', () => {
+    withHero({ applied: 25 })
+    renderPage()
+    expect(line()).toBeNull()
+    expect(hero()).toHaveTextContent('Short of')
+    expect(within(hero()).getByTestId('hero-change').className).toContain(DELTA_INK.bad)
+    expect(sessionChanges().some((c) => c.includes(DELTA_INK.good))).toBe(true)
+  })
+
+  it('says nothing once the season is over, or with no comparison beside it', () => {
+    withHero({ applied: 140 })
+    vi.mocked(useVelocity).mockReturnValue(
+      q({ ...VELOCITY, prior_basis: 'final' }) as unknown as ReturnType<typeof useVelocity>
+    )
+    const { unmount } = renderPage()
+    expect(line()).toBeNull()
+    unmount()
+
+    vi.mocked(useVelocity).mockReturnValue(q(VELOCITY) as unknown as ReturnType<typeof useVelocity>)
+    withHero({ applied: 140, prior: reg(2026, { prior_basis: 'unavailable' }) })
+    renderPage()
+    expect(line()).toBeNull()
   })
 })
 
@@ -768,7 +819,13 @@ describe('Today › Pace', () => {
   })
 })
 
-describe('Today › Recent sign-ups', () => {
+describe('Today › Newly enrolled', () => {
+  it('is named for what it lists: campers given a spot, not sign-ups', () => {
+    renderPage()
+    expect(recent()).toHaveTextContent(/^Newly enrolled/)
+    expect(document.body).not.toHaveTextContent(/recent sign-ups/i)
+  })
+
   it('lists one line per camper per day, newest first, with new and 2nd', () => {
     renderPage()
     const items = within(recent()).getAllByRole('listitem')
@@ -886,7 +943,7 @@ describe('Today › never "vs final" (PM-8 A)', () => {
 
   it('after the last session started, every change still reads "vs same day 2026"', () => {
     // Late October: the season is over, and last year is still read at the same day
-    const late = { day_offset: 347, prior_day_offset: 347, as_of_date: '2026-10-24' }
+    const late = { day_offset: 347, as_of_date: '2026-10-24' }
     withHero({ prior: reg(2026, { ...PRIOR_SAME_POINT, ...late }) })
     vi.mocked(useTodaySessions).mockReturnValue(
       q({ ...SESSIONS, ...late }) as unknown as ReturnType<typeof useTodaySessions>
@@ -904,7 +961,6 @@ describe('Today › never "vs final" (PM-8 A)', () => {
       prior_basis: 'unavailable',
       prior_unavailable_reason: 'no_registration_anchor',
       day_offset: null,
-      prior_day_offset: null,
       as_of_date: null,
       total_enrolled: 1211,
     }
@@ -915,7 +971,6 @@ describe('Today › never "vs final" (PM-8 A)', () => {
         prior_basis: null,
         prior_unavailable_reason: 'no_registration_anchor',
         day_offset: null,
-        prior_day_offset: null,
         as_of_date: null,
         rows: SESSIONS.rows.map((r) => ({ ...r, prior: null, prior_parts: null })),
       }) as unknown as ReturnType<typeof useTodaySessions>
@@ -937,22 +992,13 @@ describe('Today › never "vs final" (PM-8 A)', () => {
   })
 })
 
-describe('Today › the priority date itself (ruling 9)', () => {
-  it('the same-point change reads "updates tomorrow"', () => {
-    withHero({
-      prior: reg(2026, { ...PRIOR_SAME_POINT, day_offset: 0, prior_day_offset: 1 }),
-    })
+describe('Today › the priority date itself', () => {
+  it('compares same day with same day, as on any other day', () => {
+    withHero({ prior: reg(2026, { ...PRIOR_SAME_POINT, day_offset: 0 }) })
     renderPage()
-    expect(within(hero()).getByTestId('hero-change')).toHaveTextContent('updates tomorrow')
-  })
-
-  it("says neither the shortfall nor last year's count while the change waits, as Other statuses do", () => {
-    withHero({
-      prior: reg(2026, { ...PRIOR_SAME_POINT, day_offset: 0, prior_day_offset: 1 }),
-    })
-    renderPage()
-    expect(hero()).not.toHaveTextContent('Short of')
-    expect(hero()).not.toHaveTextContent('2026 same day')
+    expect(within(hero()).getByTestId('hero-change')).toHaveTextContent(/[▲▼] \d/)
+    expect(hero()).toHaveTextContent('2026 same day')
+    expect(document.body).not.toHaveTextContent(/updates tomorrow|next day/)
   })
 })
 

@@ -59,10 +59,7 @@ describe.each(ZONES)('trends dates in %s', (zone, tag) => {
 
   it.each(['2026-01-01', '2026-10-15', '2026-12-31'])('RetentionRateLine at %s', (asOf) => {
     const { container } = render(
-      <RetentionRateLine
-        data={RETENTION}
-        samePoint={{ asOf, noteN: 6, throughNextDay: false, pending: false }}
-      />
+      <RetentionRateLine data={RETENTION} samePoint={{ asOf, noteN: 6 }} />
     )
     expectFixture('date', `retention-rate-line-141-${asOf}-${tag}`, normalisedHtml(container))
   })
@@ -71,7 +68,7 @@ describe.each(ZONES)('trends dates in %s', (zone, tag) => {
     const { container } = render(
       <YearByYearTable
         years={YEARS}
-        live={{ year: 2026, priorYear: 2025, priorTotal: 1965, asOf, pending: false }}
+        live={{ year: 2026, priorYear: 2025, priorTotal: 1965, asOf }}
       />
     )
     expectFixture('date', `year-by-year-table-59-${asOf}-${tag}`, normalisedHtml(container))

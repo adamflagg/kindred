@@ -28,10 +28,8 @@ from api.services.camp_calendar import (
     SEASON_WEEKS,
     format_week_date_range,
     get_camp_today,
-    phase_clamp_offsets,
-    same_point_offset,
 )
-from api.services.day_enrolled import by_day_enrolled
+from api.services.day_enrolled import enrolled_on, fetch_by_day_enrolled
 from api.services.forecast_comparison import (
     SECTION_BY_TYPE,
     PriorSeason,
@@ -40,7 +38,7 @@ from api.services.forecast_comparison import (
     outside_rows,
     session_rows,
 )
-from api.services.reconstruction import attendees_at_cutoff, parse_date_only
+from api.services.reconstruction import parse_date_only
 from api.services.same_point import SamePointUnavailableReason, read_live_same_point
 from api.services.season_pairing import (
     SeasonPairing,
@@ -56,6 +54,7 @@ from api.services.session_goals import never_ran
 from api.services.session_lineage_loader import load_session_lineages
 from api.utils.session_metrics import (
     DISPLAY_SESSION_TYPES,
+    LENGTH_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
     SessionPick,
     get_person_from_expand,
@@ -235,7 +234,7 @@ class ForecastService:
                         week_number=offset // 7 + 1,
                         day_offset=offset,
                         # The opening's own date first, as staff know it: the first day of its week as a rule
-                        label=f"{opening.capitalize()} Day 1 · {read_at - timedelta(days=1):%b %-d} (approved {read_at:%b %-d})",
+                        label=f"{opening.capitalize()} Day 1 · {read_at - timedelta(days=1):%b %-d}",
                         is_today=False,
                         opening=opening,
                     )
@@ -352,13 +351,8 @@ class ForecastService:
         prior_basis: Literal["same_point", "final", "unavailable"] = "same_point" if day_offset is not None else "final"
         prior_unavailable_reason: SamePointUnavailableReason | None = None
         if opening is not None:
-            prior_offset = None  # each earlier season's own opening, and never its next day
-        elif day_offset is not None:
-            # Decision 45: prior registrations are dated the NEXT day, so the priority day (offset 0)
-            # reads the prior years through their second day too. Current-year side and buckets stay.
-            # Ruling 11: so do this season's early and open dates.
-            prior_offset = same_point_offset(day_offset, await self._fetch_phase_offsets(year))
-        else:
+            prior_offset = None  # each earlier season's own opening
+        elif day_offset is None:
             live = await read_live_same_point(self.repository, year, today)
             live_point = live.point
             if live.unavailable is not None:
@@ -366,12 +360,11 @@ class ForecastService:
                 # hides them); they keep the final read so the response stays whole
                 prior_basis, prior_unavailable_reason = "unavailable", live.unavailable
             if live_point is not None:
-                # Already clamped for the phase dates (decision 45, ruling 11)
-                prior_offset = live_point.prior_offset
+                prior_offset = live_point.day_offset
                 # Negative N is a real "N days before the anchor": no Week-0 lower bound
                 week0_window = False
                 prior_basis = "same_point"
-        # The offset becomes a date here, one per earlier season; only the response still carries the offset
+        # The offset becomes a date here, one per earlier season
         prior_days = await asyncio.gather(
             *(self._prior_read_day(year - back, prior_offset, week0_window, opening) for back in (1, 2))
         )
@@ -379,7 +372,9 @@ class ForecastService:
         enrolled_attendees: list[Any]
         waitlisted_attendees: list[Any] | None = None  # a past waitlist cannot be rebuilt
         if past is not None and as_of is not None:
-            enrolled_attendees = attendees_at_cutoff(await self._by_day_enrolled(year), as_of, past.since)[0]
+            enrolled_attendees = enrolled_on(
+                await fetch_by_day_enrolled(self.repository, year, expand_person=True), as_of, past.since
+            )[0]
             budget_config = await self.repository.fetch_budget_config(year)
             session_prices = await self.repository.fetch_session_prices(year)
         else:
@@ -458,7 +453,7 @@ class ForecastService:
             )
 
         # The two earlier seasons, read on the same day and paired with these rows as Today pairs last year
-        camp_types = [t for t in session_types if SECTION_BY_TYPE.get(t) == "camp"]
+        camp_types = [t for t in session_types if t in LENGTH_SESSION_TYPES]
         by_length = picked is None and duration is None and bool(camp_types)
         pair = None if lineages is None or duration is not None else (season, set(own_rows), lineages)
         prior, two_year = await asyncio.gather(
@@ -528,7 +523,7 @@ class ForecastService:
 
         lengths: ForecastLengthTable | None = None
         if by_length:
-            camp_sessions = {sid: s for sid, s in sessions.items() if SECTION_BY_TYPE.get(s.session_type) == "camp"}
+            camp_sessions = {sid: s for sid, s in sessions.items() if s.session_type in LENGTH_SESSION_TYPES}
             beds = await self._planned_beds(year, camp_sessions)
             lengths = length_table(rows, own_rows, sessions, beds, prior, two_year, section_totals["camp"])
 
@@ -568,7 +563,6 @@ class ForecastService:
             day_offset=day_offset,
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
-            prior_day_offset=prior_offset if same_point else None,
             opening=opening,
             as_of_date=as_of.isoformat() if as_of else None,
             prior_as_of_date=prior_day.cutoff.isoformat() if same_point and prior_day and prior_day.cutoff else None,
@@ -579,13 +573,6 @@ class ForecastService:
             lengths=lengths,
             picked_length=picked_length,
         )
-
-    async def _by_day_enrolled(self, year: int) -> list[Any]:
-        records, first_charges = await asyncio.gather(
-            self.repository.fetch_attendees_with_dates(year, expand_person=True),
-            self.repository.fetch_first_charges(year),
-        )
-        return by_day_enrolled(records, first_charges)
 
     async def _read_prior_season(
         self,
@@ -618,10 +605,10 @@ class ForecastService:
                 def on_the_day(found: list[Any]) -> list[Any]:
                     return found
             else:
-                records = await self._by_day_enrolled(prior_year)
+                records = await fetch_by_day_enrolled(self.repository, prior_year, expand_person=True)
 
                 def on_the_day(found: list[Any]) -> list[Any]:
-                    return attendees_at_cutoff(found, cutoff, day.since)[0]
+                    return enrolled_on(found, cutoff, day.since)[0]
 
             pairing = None
             if pair is not None:
@@ -654,14 +641,6 @@ class ForecastService:
         except Exception:
             logger.warning("Failed to read %d for the comparison, continuing without it", prior_year, exc_info=True)
             return None
-
-    async def _fetch_phase_offsets(self, year: int) -> tuple[int, ...]:
-        """Offsets of the year's priority, early and open dates from its anchor; ``(0,)`` when unreadable."""
-        try:
-            return phase_clamp_offsets(await self.repository.fetch_registration_dates(year))
-        except Exception:
-            logger.warning("Failed to read the %d registration dates for the same-point clamp", year, exc_info=True)
-            return (0,)
 
     async def _load_lineages(self) -> SessionLineages | None:
         """The session lineage resolver for the row priors; None (logged) when it cannot be read, so the forecast
