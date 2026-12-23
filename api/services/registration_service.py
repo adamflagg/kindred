@@ -710,6 +710,7 @@ class RegistrationService:
                         session_name=session_name,
                         session_cm_id=sid,
                         count=count,
+                        session_type=getattr(session_obj, "session_type", None) if session_obj else None,
                     )
                 )
                 total += count

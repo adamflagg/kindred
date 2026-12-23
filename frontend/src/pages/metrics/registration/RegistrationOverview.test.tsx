@@ -282,13 +282,17 @@ describe('RegistrationOverview: one season draws its charts in pairs, with no ga
 })
 
 describe('RegistrationOverview: Length Enrollment Comparison', () => {
-  const len = (category: string, sessions: Array<[number, string, number]>) => ({
+  const len = (
+    category: string,
+    sessions: Array<[number, string, number] | [number, string, number, string]>
+  ) => ({
     length_category: category,
     total: sessions.reduce((n, [, , c]) => n + c, 0),
-    sessions: sessions.map(([session_cm_id, session_name, count]) => ({
+    sessions: sessions.map(([session_cm_id, session_name, count, session_type]) => ({
       session_cm_id,
       session_name,
       count,
+      session_type: session_type ?? 'main',
     })),
   })
   const thisYear = {
@@ -356,9 +360,11 @@ describe('RegistrationOverview: Length Enrollment Comparison', () => {
   })
 
   it('names the camper-sessions when they are not the campers Total Enrolled counts', () => {
-    show({ ...thisYear, total_enrolled: 110 }, lastYear)
+    show({ ...thisYear, total_enrolled: 110 }, { ...lastYear, total_enrolled: 55 })
     expect(
-      screen.getByText(/2027: 120 camper-sessions, not the 110 campers Total Enrolled counts/)
+      screen.getByText(
+        'Counts camper-sessions: a camper in two sessions counts in each, so the totals run higher than Total Enrolled (110 and 55).'
+      )
     ).toBeInTheDocument()
   })
 
@@ -388,9 +394,40 @@ describe('RegistrationOverview: Length Enrollment Comparison', () => {
     expect(screen.queryByText('Length Enrollment Comparison')).not.toBeInTheDocument()
   })
 
-  it('reads All Summer on that view', () => {
-    show(thisYear, lastYear, { viewMode: 'all' })
-    expect(screen.getAllByText('All Summer').length).toBeGreaterThan(0)
-    expect(screen.queryByText('At Camp')).not.toBeInTheDocument()
+  const allSummerYear = (campCount: number) => ({
+    ...thisYear,
+    by_session_length_by_session: [
+      len('2-week', [
+        [1, 'Session 2', campCount],
+        [3, 'Quest A', 30, 'quest'],
+      ]),
+      len('2.5-week', [[2, 'Session 5', 50]]),
+      len('3-week', [[4, 'Teen Program', 25, 'tli']]),
+    ],
+  })
+
+  it('counts camp sessions only in All Summer, labelled At Camp, with no Total Enrolled comparison', () => {
+    show(allSummerYear(70), lastYear, { viewMode: 'all' })
+    const table = screen.getByText('Length Enrollment Comparison').closest('div.overflow-hidden')!
+    const total = within(table as HTMLElement)
+      .getByRole('cell', { name: 'At Camp' })
+      .closest('tr')!
+    // 70 + 50 camp campers; the quest (30) and the teen program (25) are not counted
+    expect(total).toHaveTextContent('120')
+    expect(table).not.toHaveTextContent('Quest A')
+    expect(table).not.toHaveTextContent('Teen Program')
+    expect(table).not.toHaveTextContent('3-week')
+    expect(table).not.toHaveTextContent('Total Enrolled')
+    expect(screen.queryByText('All Summer')).not.toBeInTheDocument()
+  })
+
+  it.each([['quests'], ['teens']])('has no table on the %s view', (viewMode) => {
+    show(thisYear, lastYear, { viewMode })
+    expect(screen.queryByText('Length Enrollment Comparison')).not.toBeInTheDocument()
+  })
+
+  it('has no table for a picked teen program', () => {
+    show(thisYear, lastYear, { viewMode: 'teens', selectedTeenType: 'tli' })
+    expect(screen.queryByText('Length Enrollment Comparison')).not.toBeInTheDocument()
   })
 })

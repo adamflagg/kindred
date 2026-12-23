@@ -10,14 +10,15 @@ import { buildLengthComparisonData, lengthTotalNotes } from './lengthComparisonD
 
 const len = (
   length_category: string,
-  sessions: Array<[number, string, number]>
+  sessions: Array<[number, string, number] | [number, string, number, string]>
 ): SessionLengthBySessionBreakdown => ({
   length_category,
   total: sessions.reduce((n, [, , c]) => n + c, 0),
-  sessions: sessions.map(([session_cm_id, session_name, count]) => ({
+  sessions: sessions.map(([session_cm_id, session_name, count, session_type]) => ({
     session_cm_id,
     session_name,
     count,
+    session_type: session_type ?? 'main',
   })),
 })
 
@@ -76,6 +77,36 @@ describe('buildLengthComparisonData', () => {
       types
     )
     expect(primaryData[0]?.sessions).toBe('Session 3 North · Session 3 South')
+  })
+
+  it('counts camp sessions only: quests and teen programs are left out, and the totals with them', () => {
+    const { primaryData, compareData } = buildLengthComparisonData(
+      [
+        len('2-week', [
+          [1, 'Session 2', 70],
+          [2, 'Quest A', 20, 'quest'],
+          [3, 'Teen Program', 10, 'tli'],
+        ]),
+        len('3-week', [[4, 'Teen Two', 15, 'scit']]),
+      ],
+      [
+        len('3-week', [
+          [11, 'Embedded', 5, 'embedded'],
+          [12, 'AG 2', 6, 'ag'],
+          [13, 'Teen', 9, 'tli'],
+        ]),
+      ],
+      dates,
+      types
+    )
+    expect(primaryData).toEqual([{ name: '2-week', value: 70, sessions: 'Session 2' }])
+    expect(compareData).toEqual([{ name: '3-week', value: 11, sessions: 'AG 2 · Embedded' }])
+  })
+
+  it('leaves out a session whose type the response does not give, rather than guess', () => {
+    const noType = len('2-week', [[1, 'Session 2', 70]])
+    delete noType.sessions[0]?.session_type
+    expect(buildLengthComparisonData([noType], [], dates, types).primaryData).toEqual([])
   })
 
   it('is empty when a season has no lengths', () => {
@@ -145,7 +176,7 @@ describe('lengthTotalNotes', () => {
     )
   })
 
-  it('says when camper-sessions and campers differ, in words, for each season', () => {
+  it('says once that the totals count camper-sessions, with both seasons campers', () => {
     const merged = mergeDataForComparison(
       [{ name: '2-week', value: 120 }],
       [{ name: '2-week', value: 100 }]
@@ -155,12 +186,22 @@ describe('lengthTotalNotes', () => {
       label: 'At Camp',
       year: 2027,
       priorYear: 2026,
-      campers: { primary: 110, compare: 100 },
+      campers: { primary: 110, compare: 90 },
     })
     expect(notes).toHaveLength(1)
     expect(text(notes[0]?.text)).toBe(
-      '2027: 120 camper-sessions, not the 110 campers Total Enrolled counts. Total Enrolled counts each camper once; here a camper in two sessions counts in each.'
+      'Counts camper-sessions: a camper in two sessions counts in each, so the totals run higher than Total Enrolled (110 and 90).'
     )
+  })
+
+  it('has no camper-sessions line when the totals are the campers, or no campers are given (All Summer)', () => {
+    const merged = mergeDataForComparison(
+      [{ name: '2-week', value: 110 }],
+      [{ name: '2-week', value: 90 }]
+    )
+    const args = { merged, label: 'At Camp', year: 2027, priorYear: 2026 }
+    expect(lengthTotalNotes({ ...args, campers: { primary: 110, compare: 90 } })).toEqual([])
+    expect(lengthTotalNotes(args)).toEqual([])
   })
 
   it('compares the compare column with the session table when they differ', () => {
@@ -176,7 +217,7 @@ describe('lengthTotalNotes', () => {
       sessionTableCompare: 96,
     })
     expect(text(notes[0]?.text)).toBe(
-      '2026: the Session Enrollment Comparison above adds up to 96, not 100. It counts each camper once on a row a split or a merge links.'
+      '2026: the Session Enrollment Comparison above adds up to 96, as it counts a camper once on a row a split or a merge links.'
     )
   })
 })

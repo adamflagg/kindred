@@ -7,6 +7,7 @@
  * `lengthTotalNotes` makes the total's change add up in Forecast's words (ForecastLengthTable).
  */
 import type { ReactNode } from 'react'
+import { AT_CAMP_TYPES } from './sessionTypePredicates'
 import { lengthPhrase } from './noProgramIn'
 import { sessionName } from './sessionName'
 import { formatCount, formatSignedCount } from './numberFormat'
@@ -24,13 +25,23 @@ export interface LengthPoint {
 }
 
 function lengthPoints(
-  rows: readonly SessionLengthBySessionBreakdown[] | undefined,
+  allRows: readonly SessionLengthBySessionBreakdown[] | undefined,
   dateLookup: SessionDateLookup,
   typeLookup: SessionTypeLookup
 ): LengthPoint[] {
+  // A length counts camp sessions only (owner's rule, #3663): a quest or a teen program can change length from one
+  // season to the next. The session's own type decides, never its name; a session with no type is left out.
+  const rows = (allRows ?? []).flatMap((row) => {
+    const sessions = row.sessions.filter((s) =>
+      (AT_CAMP_TYPES as readonly string[]).includes(s.session_type ?? '')
+    )
+    return sessions.length
+      ? [{ ...row, sessions, total: sessions.reduce((n, s) => n + s.count, 0) }]
+      : []
+  })
   // As the session charts name them: two sessions the short form gives one name (the parts of a split)
   // keep their full names, so each can be told apart.
-  const every = (rows ?? []).flatMap((r) => r.sessions)
+  const every = rows.flatMap((r) => r.sessions)
   const short = (name: string) => sessionName(name, undefined, 'chart')
   const clashing = new Set(
     every
@@ -39,7 +50,7 @@ function lengthPoints(
       .map(short)
   )
   const named = (name: string) => (clashing.has(short(name)) ? name : short(name))
-  return (rows ?? []).map((row) => ({
+  return rows.map((row) => ({
     name: row.length_category,
     value: row.total,
     sessions: [...row.sessions]
@@ -98,7 +109,7 @@ export function lengthTotalNotes({
   label: string
   year: number
   priorYear: number
-  /** What Total Enrolled counts each season: campers, each once. */
+  /** What Total Enrolled counts each season: campers, each once. Left out where it counts programs the table does not. */
   campers?: { primary?: number | null | undefined; compare?: number | null | undefined }
   /** The compare column of the session table, summed. */
   sessionTableCompare?: number | undefined
@@ -133,15 +144,14 @@ export function lengthTotalNotes({
     })
   }
   const sum = (pick: (r: ComparisonMergedItem) => number) => merged.reduce((n, r) => n + pick(r), 0)
-  const perSeason = [
-    { season: year, places: sum((r) => r.primaryValue), people: campers?.primary },
-    { season: priorYear, places: sum((r) => r.compareValue), people: campers?.compare },
-  ]
-  for (const { season, places, people } of perSeason) {
-    if (people != null && people !== places) {
+  const places = [sum((r) => r.primaryValue), sum((r) => r.compareValue)] as const
+  if (campers?.primary != null && campers.compare != null) {
+    const people = [campers.primary, campers.compare] as const
+    if (people[0] !== places[0] || people[1] !== places[1]) {
+      const higher = people[0] < places[0] && people[1] < places[1]
       notes.push({
-        key: `campers-${String(season)}`,
-        text: `${String(season)}: ${formatCount(places)} camper-sessions, not the ${formatCount(people)} campers Total Enrolled counts. Total Enrolled counts each camper once; here a camper in two sessions counts in each.`,
+        key: 'campers',
+        text: `Counts camper-sessions: a camper in two sessions counts in each, so the totals ${higher ? 'run higher than' : 'differ from'} Total Enrolled (${formatCount(people[0])} and ${formatCount(people[1])}).`,
       })
     }
   }
@@ -149,7 +159,7 @@ export function lengthTotalNotes({
   if (sessionTableCompare != null && sessionTableCompare !== prior) {
     notes.push({
       key: 'session-table',
-      text: `${String(priorYear)}: the Session Enrollment Comparison above adds up to ${formatCount(sessionTableCompare)}, not ${formatCount(prior)}. It counts each camper once on a row a split or a merge links.`,
+      text: `${String(priorYear)}: the Session Enrollment Comparison above adds up to ${formatCount(sessionTableCompare)}, as it counts a camper once on a row a split or a merge links.`,
     })
   }
   return notes

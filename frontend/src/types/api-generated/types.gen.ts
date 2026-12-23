@@ -19422,6 +19422,12 @@ export type SessionInLengthCategory = {
    * Number of campers in this session
    */
   count: number
+  /**
+   * Session Type
+   *
+   * The session's own type (main, embedded, ag, quest, scit, tli): a length counts camp sessions only
+   */
+  session_type?: string | null
 }
 
 /**

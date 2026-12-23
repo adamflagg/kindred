@@ -118,6 +118,10 @@ class SessionInLengthCategory(BaseModel):
     session_name: str = Field(description="Session name")
     session_cm_id: int = Field(description="CampMinder session ID")
     count: int = Field(description="Number of campers in this session")
+    session_type: str | None = Field(
+        default=None,
+        description="The session's own type (main, embedded, ag, quest, scit, tli): a length counts camp sessions only",
+    )
 
 
 class SessionLengthBySessionBreakdown(BaseModel):

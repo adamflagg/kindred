@@ -25,7 +25,6 @@ import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { usePickedParts } from '../../../hooks/usePickedParts'
 import { useOverviewPairs } from '../../../hooks/useOverviewPairs'
 import { useDrilldown } from '../../../hooks/useDrilldown'
-import { scopeWords } from '../scopeLine'
 import { mergeDataForComparison } from '../../../utils/comparisonUtils'
 import { buildLengthComparisonData, lengthTotalNotes } from '../../../utils/lengthComparisonData'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
@@ -173,8 +172,6 @@ export default function RegistrationOverview() {
     durationParam,
     filterOptions,
     viewMode,
-    selectedSession,
-    selectedDuration,
     selectedTeenType,
   } = useMetricsSession()
 
@@ -319,7 +316,9 @@ export default function RegistrationOverview() {
         )
       : null
   const lengthTable = (() => {
+    // Camp sessions only (owner's rule, #3663): the Quests and Teens views, and a picked teen program, have no table
     if (compareYear === null || !compData || !sessionTable) return null
+    if ((viewMode !== 'sessions' && viewMode !== 'all') || selectedTeenType) return null
     const rows = buildLengthComparisonData(
       data.by_session_length_by_session,
       compData.by_session_length_by_session,
@@ -328,12 +327,10 @@ export default function RegistrationOverview() {
     )
     const merged = mergeDataForComparison(rows.primaryData, rows.compareData)
     if (merged.length < 2) return null
-    const label = scopeWords({
-      viewMode,
-      selectedSession,
-      selectedDuration,
-      selectedTeenType,
-    }).label
+    // All Summer reads At Camp too: its lengths hold camp sessions only, as Forecast's table does
+    const label = 'At Camp'
+    // Total Enrolled and the session table count every program in All Summer, so only At Camp compares with them
+    const atCamp = viewMode === 'sessions'
     return {
       ...rows,
       label,
@@ -342,8 +339,12 @@ export default function RegistrationOverview() {
         label,
         year: currentYear,
         priorYear: compareYear,
-        campers: { primary: data.total_enrolled, compare: compData.total_enrolled },
-        sessionTableCompare: sessionTable.compareData.reduce((n, p) => n + p.value, 0),
+        ...(atCamp
+          ? {
+              campers: { primary: data.total_enrolled, compare: compData.total_enrolled },
+              sessionTableCompare: sessionTable.compareData.reduce((n, p) => n + p.value, 0),
+            }
+          : {}),
       }),
     }
   })()
