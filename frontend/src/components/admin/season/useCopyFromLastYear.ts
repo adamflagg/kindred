@@ -2,11 +2,16 @@
 import { useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { useSeasonFacts, useSetSessionPrices } from '../../../hooks/useSeasonFacts'
+import {
+  useSeasonFacts,
+  useSetSessionPrices,
+  type SeasonFacts,
+} from '../../../hooks/useSeasonFacts'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
 import { pb } from '../../../lib/pocketbase'
 import { queryKeys, userDataOptions } from '../../../utils/queryKeys'
 import { liveOnly } from '../../../utils/retired'
+import type { SessionLineageMap } from '../../../utils/sessionLineage'
 import { SUMMER_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
 import {
   buildPreview,
@@ -76,6 +81,58 @@ export function copyCounts(preview: PopulatePreview): Record<CopyGroup, number> 
   }
 }
 
+interface SeasonReads {
+  sessions: CopySession[]
+  dates: ConfigRecordLike[]
+  grades: ConfigRecordLike[]
+  goals: ConfigRecordLike[]
+  facts: SeasonFacts
+}
+
+/** What last year holds, and which of it this year has already. */
+function previewOf(
+  year: number,
+  last: SeasonReads,
+  now: SeasonReads,
+  lineages: SessionLineageMap
+): PopulatePreview {
+  // The names the card shows, so a weekend reads the same in both places.
+  const targets = liveOnly(now.sessions).map((s) => ({ ...s, name: setupName(s).name }))
+  const priceOf = new Map(now.facts.prices.map((p) => [p.cm_id, p]))
+  const takesAFee = (s: SessionData) => {
+    const p = priceOf.get(s.cm_id)
+    return !p?.not_running && !p?.cancelled && !p?.placeholder
+  }
+  // A paired Adult Reg pays its weekend's fee: it goes along with the weekend, and is no target of its own.
+  const pairs = pairAdultRegs(targets.filter((s) => !priceOf.get(s.cm_id)?.placeholder))
+  const adultRegs = new Map(
+    [...pairs].map(([weekend, regs]) => [weekend, regs.filter(takesAFee).map((s) => s.cm_id)])
+  )
+  const goAlong = new Set([...pairs.values()].flat())
+  // An AG session's fee is its parent's (owner, 2026-12-18), and AG sessions are never lineages, so they are no fee
+  // target either.
+  const feeTargets = targets.filter(
+    (s) => takesAFee(s) && s.session_type !== 'ag' && !goAlong.has(s)
+  )
+  return buildPreview(
+    matchSessions(withGrades(targets), withGrades(last.sessions), lineages),
+    last.dates,
+    last.grades,
+    last.goals,
+    now.dates,
+    now.grades,
+    now.goals,
+    year,
+    {
+      matches: matchSessions(feeTargets, last.sessions, lineages),
+      previous: last.facts.prices,
+      current: now.facts.prices,
+      locked: now.facts.locked,
+      adultRegs,
+    }
+  )
+}
+
 export function useCopyFromLastYear(year: number, open: boolean) {
   const lastYear = year - 1
   const queryClient = useQueryClient()
@@ -112,65 +169,79 @@ export function useCopyFromLastYear(year: number, open: boolean) {
     ((prevFacts?.prices.some((r) => FEE_FIELDS.some((f) => r[f] !== null)) ?? false) ||
       [prevDates, prevGrades, prevGoals].some((rows) => (rows?.length ?? 0) > 0))
 
-  const preview = useMemo<PopulatePreview | null>(() => {
-    // This year's reads decide what is "already set", so a missing one would offer, and write, a value the season has.
-    // The lineage map pairs the sessions; there is no pairing by name to fall back on.
-    if (!open || !curSessions || !prevSessions || !lineages) return null
-    if (!prevDates || !prevGrades || !prevGoals || !prevFacts) return null
-    if (!curDates || !curGrades || !curGoals || !curFacts) return null
-    // The names the card shows, so a weekend reads the same in both places.
-    const targets = liveOnly(curSessions).map((s) => ({ ...s, name: setupName(s).name }))
-    const priceOf = new Map(curFacts.prices.map((p) => [p.cm_id, p]))
-    const takesAFee = (s: SessionData) => {
-      const p = priceOf.get(s.cm_id)
-      return !p?.not_running && !p?.cancelled && !p?.placeholder
+  const last = useMemo<SeasonReads | null>(
+    () =>
+      prevSessions && prevDates && prevGrades && prevGoals && prevFacts
+        ? {
+            sessions: prevSessions,
+            dates: prevDates,
+            grades: prevGrades,
+            goals: prevGoals,
+            facts: prevFacts,
+          }
+        : null,
+    [prevSessions, prevDates, prevGrades, prevGoals, prevFacts]
+  )
+  // This year's reads decide what is "already set", so a missing one would offer, and write, a value the season has.
+  const now = useMemo<SeasonReads | null>(
+    () =>
+      curSessions && curDates && curGrades && curGoals && curFacts
+        ? {
+            sessions: curSessions,
+            dates: curDates,
+            grades: curGrades,
+            goals: curGoals,
+            facts: curFacts,
+          }
+        : null,
+    [curSessions, curDates, curGrades, curGoals, curFacts]
+  )
+  // The lineage map pairs the sessions; there is no pairing by name to fall back on.
+  const preview = useMemo(
+    () => (open && last && now && lineages ? previewOf(year, last, now, lineages) : null),
+    [open, year, last, now, lineages]
+  )
+
+  /**
+   * This year's values as they are at this moment. The panel may have been open a while, and a value someone else has
+   * set since must stay: Copy fills blanks only. A failed read rejects before anything is written.
+   */
+  const readAgain = async (): Promise<PopulatePreview | null> => {
+    if (!last || !now || !lineages) return null
+    // By key, never the hooks' own `refetch`: that answers with the season on screen when it lands, and staff can
+    // switch seasons meanwhile.
+    const fresh = async <T>(queryKey: readonly unknown[]) => {
+      await queryClient.refetchQueries({ queryKey, exact: true }, { throwOnError: true })
+      return queryClient.getQueryData<T>(queryKey)
     }
-    // A paired Adult Reg pays its weekend's fee: it goes along with the weekend, and is no target of its own.
-    const pairs = pairAdultRegs(targets.filter((s) => !priceOf.get(s.cm_id)?.placeholder))
-    const adultRegs = new Map(
-      [...pairs].map(([weekend, regs]) => [weekend, regs.filter(takesAFee).map((s) => s.cm_id)])
-    )
-    const goAlong = new Set([...pairs.values()].flat())
-    // An AG session's fee is its parent's (owner, 2026-12-18), and AG sessions are never lineages, so they are no fee
-    // target either.
-    const feeTargets = targets.filter(
-      (s) => takesAFee(s) && s.session_type !== 'ag' && !goAlong.has(s)
-    )
-    return buildPreview(
-      matchSessions(withGrades(targets), withGrades(prevSessions), lineages),
-      prevDates,
-      prevGrades,
-      prevGoals,
-      curDates,
-      curGrades,
-      curGoals,
+    const config = (category: string) =>
+      fresh<ConfigRecordLike[]>(queryKeys.populateConfig(category, year, ''))
+    const [dates, grades, goals, facts] = await Promise.all([
+      config('registration'),
+      config('session_availability'),
+      config('budget'),
+      fresh<SeasonFacts>(queryKeys.seasonFacts(year)),
+    ])
+    if (!dates || !grades || !goals || !facts) return null
+    return previewOf(
       year,
+      last,
       {
-        matches: matchSessions(feeTargets, prevSessions, lineages),
-        previous: prevFacts.prices,
-        current: curFacts.prices,
-        locked: curFacts.locked,
-        adultRegs,
-      }
+        sessions: now.sessions,
+        dates,
+        grades,
+        goals,
+        // A lock that arrived since is the server's to refuse, in its own words: dropping the fees here would be silent.
+        facts: { ...facts, locked: now.facts.locked },
+      },
+      lineages
     )
-  }, [
-    open,
-    year,
-    curSessions,
-    prevSessions,
-    lineages,
-    prevDates,
-    prevGrades,
-    prevGoals,
-    curDates,
-    curGrades,
-    curGoals,
-    prevFacts,
-    curFacts,
-  ])
+  }
 
   /** Write the ticked groups' blanks, and answer how many values that was. A refusal rejects with the server's words. */
-  const copy = async (from: PopulatePreview, groups: ReadonlySet<CopyGroup>): Promise<number> => {
+  const copy = async (groups: ReadonlySet<CopyGroup>): Promise<number> => {
+    const from = await readAgain()
+    if (from === null) return 0
     const config = pb.collection('config')
     const subcategory = String(year)
     let copied = 0

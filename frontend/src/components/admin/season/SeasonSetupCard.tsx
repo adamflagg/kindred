@@ -36,7 +36,6 @@ import {
 } from './seasonSetupModel'
 import { useCopyFromLastYear, type CopyGroup } from './useCopyFromLastYear'
 import { useSeasonSetup, type SaveOutcome } from './useSeasonSetup'
-import type { PopulatePreview } from '../populateUtils'
 
 const NO_EDITS: SeasonEdits = {}
 const AID_DEADLINE_TITLE =
@@ -105,10 +104,10 @@ export function SeasonSetupCard() {
     }
   }
 
-  const handleCopy = async (preview: PopulatePreview, groups: ReadonlySet<CopyGroup>) => {
+  const handleCopy = async (groups: ReadonlySet<CopyGroup>) => {
     setBusy('copying')
     try {
-      const copied = await lastYear.copy(preview, groups)
+      const copied = await lastYear.copy(groups)
       toast.success(
         `Copied ${String(copied)} ${copied === 1 ? 'value' : 'values'} from ${String(year - 1)}`
       )
@@ -196,7 +195,7 @@ export function SeasonSetupCard() {
             year={year}
             source={lastYear}
             busy={busy !== null}
-            onCopy={(preview, groups) => void handleCopy(preview, groups)}
+            onCopy={(groups) => void handleCopy(groups)}
             onCancel={() => {
               setCopyYear(null)
             }}

@@ -458,6 +458,78 @@ describe('caps', () => {
   })
 })
 
+describe('what someone else saves while the panel is open', () => {
+  it('stays: a cap goes in beside the grades saved since, not over them', async () => {
+    backend.config = [
+      configRow('session_availability', 2025, '1001', range(3, 6, 90)),
+      configRow('session_availability', 2026, '1001', range(2, 5), 'cur'),
+    ]
+    const { user } = await open()
+    await waitFor(() => expect(tick(/^Caps/)).toBeEnabled())
+    await user.click(tick(/^Caps/))
+    backend.config = backend.config.map((c) =>
+      c['id'] === 'cur' ? { ...c, value: range(3, 6) } : c
+    )
+    await user.click(await copyButton())
+    await waitFor(() => expect(update).toHaveBeenCalledWith('cur', { value: range(3, 6, 90) }))
+  })
+
+  it('stays: a date, grades, a goal and a fee set since are not written again', async () => {
+    const { user } = await open()
+    await copyButton()
+    await user.click(tick(FEES))
+    backend.config.push(
+      configRow('registration', 2026, 'priority_reg_date', '2025-11-09'),
+      configRow('session_availability', 2026, '1001', range(2, 5)),
+      configRow('budget', 2026, 'session_1001', { participant_goal: 99 })
+    )
+    facts({ current: [factsPrice(1001, 3500)] })
+    await user.click(await copyButton())
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Copied 4 values from 2025'))
+    expect(written()).toEqual(['early_reg_date', 'open_reg_date', '1002'])
+    expect(pricePuts()).toEqual([[{ cm_id: 1002, price: 6800, ...NO_RATES }]])
+  })
+
+  it('and the check reads the season copied into, even when staff switch seasons meanwhile', async () => {
+    backend.config = [
+      configRow('session_availability', 2025, '1001', range(3, 6)),
+      configRow('session_availability', 2026, '1001', range(null, null), 'row2026'),
+      configRow('session_availability', 2027, '1001', range(null, null), 'row2027'),
+    ]
+    backend.sessions = [...SESSIONS, session(2027, 1001, 'Session 1')]
+    const { user, showYear } = await open()
+    // 2027 is loaded already, so it could answer in 2026's place.
+    showYear(2027)
+    await screen.findByRole('button', { name: 'Copy from 2026…' })
+    await findBox('Session 1 Goal')
+    showYear(2026)
+    await copyButton()
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const read = getFullList.getMockImplementation()
+    getFullList.mockImplementation(async (...args: unknown[]) => {
+      await held
+      return read?.(...args) as unknown
+    })
+    await user.click(await copyButton())
+    showYear(2027)
+    release()
+    await waitFor(() => expect(update).toHaveBeenCalled())
+    expect(update.mock.calls.map((c) => c[0] as string)).toEqual(['row2026'])
+  })
+
+  it('a failed check writes nothing, and says why', async () => {
+    const { user } = await open()
+    await copyButton()
+    getFullList.mockRejectedValue(new Error('timeout'))
+    await user.click(await copyButton())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to copy: timeout'))
+    expect(configWrites()).toEqual([])
+  })
+})
+
 describe('the aid deadline', () => {
   it('is said not to be copied, when last year has one', async () => {
     facts()

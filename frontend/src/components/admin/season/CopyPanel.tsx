@@ -90,7 +90,7 @@ export function CopyPanel({
   readonly source: ReturnType<typeof useCopyFromLastYear>
   /** A save or a copy is under way. */
   readonly busy: boolean
-  readonly onCopy: (preview: PopulatePreview, groups: ReadonlySet<CopyGroup>) => void
+  readonly onCopy: (groups: ReadonlySet<CopyGroup>) => void
   readonly onCancel: () => void
 }) {
   const lastYear = year - 1
@@ -144,7 +144,7 @@ export function CopyPanel({
             className={KIT_BTN}
             disabled={busy || count === 0}
             onClick={() => {
-              onCopy(preview, groups)
+              onCopy(groups)
             }}
           >
             {preview.summary.toCreate === 0
