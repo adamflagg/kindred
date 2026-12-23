@@ -67,7 +67,7 @@ Field behavior: [campminder-date-fields.md](campminder-date-fields.md).
 |---|---|
 | Registration > Cancellations, Trends > Cancellations | Yes, by cancel date. Registration's same-day cut-off lands with the Velocity change (`feature/velocity-by-application`) |
 | Day 1, Velocity, Today's Pace | Being built: `feature/velocity-by-application` |
-| Forecast | Being built: `feature/forecast-enrolled`, which adds `api/services/day_enrolled.py` |
+| Forecast | Yes: enrolled, by `api/services/day_enrolled.py` |
 | Today's enrollment figures, Overview | **Not yet.** This year is enrolled, last year is by day applied (`attendees_at_cutoff` on `effective_date`) |
 | Geographic, Retention, Trends > Overview | Same last-year read as Today and Overview. Expected to follow them; the owner has not ruled on these |
 | Waitlist | Not covered. A past waitlist can't be rebuilt for a day |

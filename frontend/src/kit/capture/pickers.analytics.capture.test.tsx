@@ -316,8 +316,8 @@ describe('plan 05 capture: metrics selectors', () => {
   it('captures snapshot-date-selector', async () => {
     const view = rtlRender(
       <SnapshotDateSelector
-        dayOffset={null}
-        onOffsetChange={vi.fn()}
+        point={null}
+        onPointChange={vi.fn()}
         weekOptions={[
           { week_number: 22, day_offset: 154, label: 'Week 22 (Today)', is_today: true },
           { week_number: 21, day_offset: 147, label: 'Week 21 · Mar 2', is_today: false },

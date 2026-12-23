@@ -21,6 +21,7 @@ from api.constants.collections import (
     CONFIG,
     CUSTOM_FIELD_DEFS,
     ENROLLMENT_SNAPSHOTS,
+    FINANCIAL_TRANSACTIONS,
     HOUSEHOLDS,
     PERSON_CUSTOM_VALUES,
     PERSONS,
@@ -62,6 +63,7 @@ METRICS_READ_TABLES: frozenset[str] = frozenset(
         CONFIG,
         CUSTOM_FIELD_DEFS,
         ENROLLMENT_SNAPSHOTS,
+        FINANCIAL_TRANSACTIONS,
         HOUSEHOLDS,
         PERSON_CUSTOM_VALUES,
         PERSONS,
@@ -498,6 +500,22 @@ class MetricsRepository:
             if person is not None:
                 times.setdefault(int(person.cm_id), []).append(str(getattr(row, "last_updated", "")))
         return times
+
+    async def fetch_first_charges(self, year: int) -> dict[tuple[int, int], str]:
+        """(person, session) CampMinder ids → when their first charge posted (``day_enrolled.py``)."""
+        rows = await asyncio.to_thread(
+            self.pb.collection(FINANCIAL_TRANSACTIONS).get_full_list,
+            query_params={
+                "filter": (f"year = {year} && amount > 0 && person_cm_id > 0 && session_cm_id > 0 && post_date != ''"),
+                "fields": "id,person_cm_id,session_cm_id,post_date",
+            },
+        )
+        first: dict[tuple[int, int], str] = {}
+        for row in rows:
+            key = (int(getattr(row, "person_cm_id", 0)), int(getattr(row, "session_cm_id", 0)))
+            posted = str(getattr(row, "post_date", ""))
+            first[key] = min(first.get(key, posted), posted)
+        return first
 
     async def fetch_available_snapshot_dates(self, year: int) -> list[str]:
         """Return distinct snapshot dates for a year, sorted descending (newest first)."""

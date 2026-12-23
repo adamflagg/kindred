@@ -10,12 +10,19 @@ import asyncio
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from functools import cmp_to_key
 from typing import TYPE_CHECKING, Any, Literal
 
-from api.schemas.forecast import ForecastLengthTable, ForecastResponse, PickedLength, SessionForecast, WeekOption
+from api.schemas.forecast import (
+    ForecastLengthTable,
+    ForecastResponse,
+    Opening,
+    PickedLength,
+    SessionForecast,
+    WeekOption,
+)
 from api.services.camp_calendar import (
     REGISTRATION_TIERS,
     SEASON_WEEKS,
@@ -24,6 +31,7 @@ from api.services.camp_calendar import (
     phase_clamp_offsets,
     same_point_offset,
 )
+from api.services.day_enrolled import by_day_enrolled
 from api.services.forecast_comparison import (
     SECTION_BY_TYPE,
     PriorSeason,
@@ -32,7 +40,7 @@ from api.services.forecast_comparison import (
     outside_rows,
     session_rows,
 )
-from api.services.reconstruction import attendees_at_cutoff, parse_date_only, reconstruct_enrollment_with_gender
+from api.services.reconstruction import attendees_at_cutoff, parse_date_only
 from api.services.same_point import SamePointUnavailableReason, read_live_same_point
 from api.services.season_pairing import (
     SeasonPairing,
@@ -108,6 +116,33 @@ class ReadDay:
     """Week 0's week mode only: registrations before it are not counted."""
 
 
+def _anchor(reg_dates: dict[str, str]) -> date | None:
+    """A season's registration anchor (priority, else early), or None when unset."""
+    raw = reg_dates.get("priority_reg_date") or reg_dates.get("early_reg_date")
+    return date.fromisoformat(parse_date_only(raw)) if raw else None
+
+
+def _day_one_date(reg_dates: dict[str, str], opening: Opening) -> date | None:
+    """The day Day 1 of ``opening`` is read at the end of: the day after it, when the office has approved the first
+    day's sign-ups (owner, 2026-12-22). None when the season has no such opening."""
+    raw = reg_dates.get(f"{opening}_reg_date")
+    return date.fromisoformat(parse_date_only(raw)) + timedelta(days=1) if raw else None
+
+
+def _read_day(
+    reg_dates: dict[str, str], offset: int | None, week0_window: bool, opening: Opening | None
+) -> ReadDay | None:
+    """The date Day 1 of ``opening``, else registration day ``offset``, falls on in the season with these dates; None
+    when it has no such date."""
+    if opening is not None:
+        day_one = _day_one_date(reg_dates, opening)
+        return None if day_one is None else ReadDay(day_one)
+    anchor = _anchor(reg_dates)
+    if anchor is None or offset is None:
+        return None
+    return ReadDay(anchor + timedelta(days=offset), _week0_start(anchor, offset, week0_window))
+
+
 def _sum_known(values: Iterable[int | None]) -> int | None:
     known = [v for v in values if v is not None]
     return sum(known) if known else None
@@ -126,6 +161,8 @@ class ForecastService:
         date ranges, and registration tier suffixes:
         - First entry: Today with exact day_offset, tier suffix if applicable
         - Then each completed week from most recent down to Week 1
+        - Day 1 of each opening sits among the weeks by its date (``_day_one_date``), from the day after it opened: above
+          the full week before it, below its own week (owner, 2026-12-22)
         - Weeks get tier suffixes (Priority Reg, Early Reg, Open Reg) based on reg dates
         - If today falls on an exact week boundary, no duplicate is created
         - Past seasons (today > anchor + SEASON_WEEKS) cap at SEASON_WEEKS with no Today entry
@@ -143,13 +180,8 @@ class ForecastService:
         reg_dates = await self.repository.fetch_registration_dates(year)
 
         # Find anchor: priority_reg_date preferred, fall back to early_reg_date
-        anchor_str = reg_dates.get("priority_reg_date") or reg_dates.get("early_reg_date")
-        if not anchor_str:
-            return []
-        anchor_str = parse_date_only(anchor_str)
-        anchor = date.fromisoformat(anchor_str)
-
-        if today < anchor:
+        anchor = _anchor(reg_dates)
+        if anchor is None or today < anchor:
             return []
 
         # Cap past seasons at the season end boundary (inclusive last day of
@@ -193,6 +225,22 @@ class ForecastService:
                 )
             )
 
+        openings: list[Opening] = ["open", "early", "priority"]
+        for opening in openings:
+            read_at = _day_one_date(reg_dates, opening)
+            if read_at is not None and read_at <= today:
+                offset = (read_at - anchor).days
+                options.append(
+                    WeekOption(
+                        week_number=offset // 7 + 1,
+                        day_offset=offset,
+                        # The opening's own date first, as staff know it: the first day of its week as a rule
+                        label=f"{opening.capitalize()} Day 1 · {read_at - timedelta(days=1):%b %-d} (approved {read_at:%b %-d})",
+                        is_today=False,
+                        opening=opening,
+                    )
+                )
+
         # Build completed week entries
         if is_past_season:
             # Past season: all weeks from SEASON_WEEKS down to 1
@@ -230,7 +278,8 @@ class ForecastService:
                 )
             )
 
-        return options
+        # Newest first. On a week's last day the week comes first: Day 1 is a day within it
+        return sorted(options, key=lambda o: (not o.is_today, -o.day_offset, o.opening is not None))
 
     async def calculate_forecast(
         self,
@@ -240,6 +289,7 @@ class ForecastService:
         day_offset: int | None = None,
         duration: str | None = None,
         today: date | None = None,
+        opening: Opening | None = None,
     ) -> ForecastResponse:
         """Calculate forecast for the given year.
 
@@ -247,13 +297,14 @@ class ForecastService:
             year: The year to forecast.
             session_types: Session types to include (default: main, embedded, ag, quest).
             session_cm_id: Filter to a specific session (AG children included).
-            day_offset: Days since registration anchor. When set, compute enrollment
-                at that offset using snapshots (preferred) or reconstruction.
-                For prior years, always reconstructs at the same offset.
-                When None, uses live attendee data (existing behavior).
+            day_offset: Days since registration anchor. When set, count who was enrolled at the end of that day
+                (``day_enrolled.py``), and the prior years at the same day of theirs.
+                When None, uses live attendee data; prior years are still counted by the day enrolled.
             today: Override for the current date (for testing). Defaults to get_camp_today().
                 Only live mode reads it: while the season is live, prior years are
                 compared at the same registration day, not at their final.
+            opening: Day 1 of an opening, instead of ``day_offset``: every season is read at the end of the day after
+                its own opening. ValueError when ``year`` has no such opening.
 
         Returns:
             ForecastResponse with per-session and grand total data.
@@ -280,6 +331,17 @@ class ForecastService:
             }
         sessions = {sid: s for sid, s in season.items() if sid in scope}
 
+        # A past day of this season, by week or by opening
+        past: ReadDay | None = None
+        as_of: date | None = None
+        if opening is not None or day_offset is not None:
+            reg_dates = await self.repository.fetch_registration_dates(year)
+            anchor, past = _anchor(reg_dates), _read_day(reg_dates, day_offset, True, opening)
+            as_of = past.cutoff if past else None
+            if anchor is None or as_of is None:
+                raise ValueError(f"No {opening or 'priority or early'} registration date configured for {year}")
+            day_offset = (as_of - anchor).days
+
         # How prior years are counted: at the same registration day ("same_point") or
         # at their final. Week mode is always same-point; live mode is same-point
         # while this year's season is live (including before the anchor).
@@ -289,7 +351,9 @@ class ForecastService:
         week0_window = True
         prior_basis: Literal["same_point", "final", "unavailable"] = "same_point" if day_offset is not None else "final"
         prior_unavailable_reason: SamePointUnavailableReason | None = None
-        if day_offset is not None:
+        if opening is not None:
+            prior_offset = None  # each earlier season's own opening, and never its next day
+        elif day_offset is not None:
             # Decision 45: prior registrations are dated the NEXT day, so the priority day (offset 0)
             # reads the prior years through their second day too. Current-year side and buckets stay.
             # Ruling 11: so do this season's early and open dates.
@@ -309,26 +373,13 @@ class ForecastService:
                 prior_basis = "same_point"
         # The offset becomes a date here, one per earlier season; only the response still carries the offset
         prior_days = await asyncio.gather(
-            *(self._prior_read_day(year - back, prior_offset, week0_window) for back in (1, 2))
+            *(self._prior_read_day(year - back, prior_offset, week0_window, opening) for back in (1, 2))
         )
 
-        # Historical day_offset mode: use reconstruction for enrollment counts
-        reconstruction: dict[int, dict[str, int | None]] | None = None
-        if day_offset is not None:
-            reg_dates = await self.repository.fetch_registration_dates(year)
-            anchor_str = reg_dates.get("priority_reg_date") or reg_dates.get("early_reg_date") or ""
-            if not anchor_str:
-                raise ValueError(f"No registration anchor configured for {year}")
-            anchor_date = date.fromisoformat(parse_date_only(anchor_str))
-            season_start = datetime(anchor_date.year, anchor_date.month, anchor_date.day)  # noqa: DTZ001
-
-            # Reconstruct from attendee records — precise to actual enrollment timestamps
-            reconstruction = await reconstruct_enrollment_with_gender(
-                self.repository, year, sessions, day_offset, season_start
-            )
-
-            enrolled_attendees: list[Any] = []
-            waitlisted_attendees: list[Any] = []
+        enrolled_attendees: list[Any]
+        waitlisted_attendees: list[Any] | None = None  # a past waitlist cannot be rebuilt
+        if past is not None and as_of is not None:
+            enrolled_attendees = attendees_at_cutoff(await self._by_day_enrolled(year), as_of, past.since)[0]
             budget_config = await self.repository.fetch_budget_config(year)
             session_prices = await self.repository.fetch_session_prices(year)
         else:
@@ -353,17 +404,14 @@ class ForecastService:
                 continue  # teens are aggregated into merged SCIT/TLI rows below
 
             # Each session counts only its own attendees (no AG merging)
-            if reconstruction is not None:
-                rc = reconstruction.get(sid, {})
-                enrolled = rc.get("enrolled") or 0
-                waitlisted = rc.get("waitlisted")  # None: a past waitlist cannot be rebuilt
-                enrolled_boys = rc.get("enrolled_boys")
-                enrolled_girls = rc.get("enrolled_girls")
-            else:
-                enrolled, enrolled_boys, enrolled_girls = self._count_attendees_with_gender_for_session(
-                    enrolled_attendees, sid, set()
-                )
-                waitlisted = self._count_attendees_for_session(waitlisted_attendees, sid, set())
+            enrolled, enrolled_boys, enrolled_girls = self._count_attendees_with_gender_for_session(
+                enrolled_attendees, sid, set()
+            )
+            waitlisted = (
+                None
+                if waitlisted_attendees is None
+                else self._count_attendees_for_session(waitlisted_attendees, sid, set())
+            )
 
             # Budget config
             budget = budget_config.get(sid, {})
@@ -430,15 +478,8 @@ class ForecastService:
 
         split_enrolled: dict[int, int] = {}
         if prior is not None and prior.pairing is not None and prior.pairing.splits:
-            campers = enrolled_attendees
-            if day_offset is not None:
-                campers = attendees_at_cutoff(
-                    await self.repository.fetch_attendees_with_dates(year),
-                    anchor_date + timedelta(days=day_offset),
-                    _week0_start(anchor_date, day_offset, True),
-                )[0]
             split_enrolled = {
-                lead: count_campers_once(campers, with_ag(season, parts))
+                lead: count_campers_once(enrolled_attendees, with_ag(season, parts))
                 for lead, parts in prior.pairing.splits.items()
             }
 
@@ -457,7 +498,6 @@ class ForecastService:
                 waitlisted_attendees,
                 budget_config,
                 session_prices,
-                reconstruction=reconstruction,
                 prior_by_type=prior.by_type() if prior else None,
                 two_year_by_type=two_year.by_type() if two_year else None,
             )
@@ -512,6 +552,8 @@ class ForecastService:
                 }
             )
 
+        same_point = prior_basis == "same_point"
+        prior_day = prior_days[0]
         return ForecastResponse(
             year=year,
             sessions=rows,
@@ -526,7 +568,10 @@ class ForecastService:
             day_offset=day_offset,
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
-            prior_day_offset=prior_offset if prior_basis == "same_point" else None,
+            prior_day_offset=prior_offset if same_point else None,
+            opening=opening,
+            as_of_date=as_of.isoformat() if as_of else None,
+            prior_as_of_date=prior_day.cutoff.isoformat() if same_point and prior_day and prior_day.cutoff else None,
             section_totals=section_totals,
             outside_rows=outside_rows(
                 rows, sessions, prior, two_year, section_priors, teen_display_name, picked=picked is not None
@@ -534,6 +579,13 @@ class ForecastService:
             lengths=lengths,
             picked_length=picked_length,
         )
+
+    async def _by_day_enrolled(self, year: int) -> list[Any]:
+        records, first_charges = await asyncio.gather(
+            self.repository.fetch_attendees_with_dates(year, expand_person=True),
+            self.repository.fetch_first_charges(year),
+        )
+        return by_day_enrolled(records, first_charges)
 
     async def _read_prior_season(
         self,
@@ -561,12 +613,12 @@ class ForecastService:
                 return None
             on_the_day: Callable[[list[Any]], list[Any]]
             if (cutoff := day.cutoff) is None:
-                records = await self.repository.fetch_attendees(prior_year)
+                records = await self.repository.fetch_attendees(prior_year, expand_person=True)
 
                 def on_the_day(found: list[Any]) -> list[Any]:
                     return found
             else:
-                records = await self.repository.fetch_attendees_with_dates(prior_year)
+                records = await self._by_day_enrolled(prior_year)
 
                 def on_the_day(found: list[Any]) -> list[Any]:
                     return attendees_at_cutoff(found, cutoff, day.since)[0]
@@ -590,19 +642,18 @@ class ForecastService:
             logger.warning("Failed to read the %d beds for the length table, continuing without", year, exc_info=True)
             return {}
 
-    async def _prior_read_day(self, prior_year: int, offset: int | None, week0_window: bool) -> ReadDay | None:
-        """The date registration day ``offset`` falls on in ``prior_year``; its final when None. None when the season
-        has no registration anchor, or its dates cannot be read (logged)."""
-        if offset is None:
+    async def _prior_read_day(
+        self, prior_year: int, offset: int | None, week0_window: bool, opening: Opening | None
+    ) -> ReadDay | None:
+        """``_read_day`` in ``prior_year``; its final with neither an offset nor an opening. None too when its dates
+        cannot be read (logged)."""
+        if offset is None and opening is None:
             return ReadDay()
         try:
-            anchor = await self._fetch_anchor(prior_year)
+            return _read_day(await self.repository.fetch_registration_dates(prior_year), offset, week0_window, opening)
         except Exception:
             logger.warning("Failed to read %d for the comparison, continuing without it", prior_year, exc_info=True)
             return None
-        if anchor is None:
-            return None
-        return ReadDay(anchor + timedelta(days=offset), _week0_start(anchor, offset, week0_window))
 
     async def _fetch_phase_offsets(self, year: int) -> tuple[int, ...]:
         """Offsets of the year's priority, early and open dates from its anchor; ``(0,)`` when unreadable."""
@@ -611,14 +662,6 @@ class ForecastService:
         except Exception:
             logger.warning("Failed to read the %d registration dates for the same-point clamp", year, exc_info=True)
             return (0,)
-
-    async def _fetch_anchor(self, year: int) -> date | None:
-        """The year's registration anchor (priority, else early), or None when unset."""
-        reg_dates = await self.repository.fetch_registration_dates(year)
-        anchor_str = reg_dates.get("priority_reg_date") or reg_dates.get("early_reg_date")
-        if not anchor_str:
-            return None
-        return date.fromisoformat(parse_date_only(anchor_str))
 
     async def _load_lineages(self) -> SessionLineages | None:
         """The session lineage resolver for the row priors; None (logged) when it cannot be read, so the forecast
@@ -764,11 +807,10 @@ class ForecastService:
         self,
         sessions: dict[int, Any],
         enrolled_attendees: list[Any],
-        waitlisted_attendees: list[Any],
+        waitlisted_attendees: list[Any] | None,
         budget_config: dict[int | str, dict[str, Any]],
         session_prices: dict[int, Decimal],
         *,
-        reconstruction: dict[int, dict[str, int | None]] | None = None,
         prior_by_type: dict[str, int] | None = None,
         two_year_by_type: dict[str, int] | None = None,
     ) -> list[SessionForecast]:
@@ -779,10 +821,9 @@ class ForecastService:
         program's price is the one its priced sessions share, else None (no session
         priced, or the priced ones differ), which leaves both revenues blank. Revenue
         follows the main-row rule: goal times price, and enrolled times price.
-        Emitted in SUMMER_TEEN_TYPES order (scit, then tli). Counts come from live attendees, or from the
-        reconstruction in week mode (where the waitlist is unknown, None). Both
-        modes carry the gender split. Prior-year counts are by TYPE: the sum of
-        last year's in-scope sessions of that type, on the same basis.
+        Emitted in SUMMER_TEEN_TYPES order (scit, then tli). A past day has no waitlist
+        (None). Prior-year counts are by TYPE: the sum of last year's in-scope
+        sessions of that type, on the same basis.
         """
         prior_by_type = prior_by_type or {}
         two_year_by_type = two_year_by_type or {}
@@ -798,25 +839,15 @@ class ForecastService:
             if not cm_ids:
                 continue
 
-            waitlisted: int | None
-            if reconstruction is not None:
-                rcs = [reconstruction.get(sid, {}) for sid in cm_ids]
-                enrolled = sum(rc.get("enrolled") or 0 for rc in rcs)
-                waitlisted = None
-                boys_parts = [b for rc in rcs if (b := rc.get("enrolled_boys")) is not None]
-                girls_parts = [g for rc in rcs if (g := rc.get("enrolled_girls")) is not None]
-                enrolled_boys = sum(boys_parts) if boys_parts else None
-                enrolled_girls = sum(girls_parts) if girls_parts else None
-            else:
-                triples = [
-                    self._count_attendees_with_gender_for_session(enrolled_attendees, sid, set()) for sid in cm_ids
-                ]
-                enrolled = sum(t[0] for t in triples)
-                live_boys = [t[1] for t in triples if t[1] is not None]
-                live_girls = [t[2] for t in triples if t[2] is not None]
-                enrolled_boys = sum(live_boys) if live_boys else None
-                enrolled_girls = sum(live_girls) if live_girls else None
-                waitlisted = sum(self._count_attendees_for_session(waitlisted_attendees, sid, set()) for sid in cm_ids)
+            triples = [self._count_attendees_with_gender_for_session(enrolled_attendees, sid, set()) for sid in cm_ids]
+            enrolled = sum(t[0] for t in triples)
+            enrolled_boys = _sum_known(t[1] for t in triples)
+            enrolled_girls = _sum_known(t[2] for t in triples)
+            waitlisted = (
+                None
+                if waitlisted_attendees is None
+                else sum(self._count_attendees_for_session(waitlisted_attendees, sid, set()) for sid in cm_ids)
+            )
 
             cfg = budget_config.get(teen_config_key(teen_type), {}) or {}
             participant_goal = cfg.get("participant_goal")

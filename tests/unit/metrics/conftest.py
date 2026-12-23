@@ -133,6 +133,15 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             cancelled_female_count INTEGER DEFAULT 0
         );
 
+        CREATE TABLE financial_transactions (
+            id TEXT PRIMARY KEY,
+            year INTEGER NOT NULL,
+            person_cm_id INTEGER,
+            session_cm_id INTEGER,
+            amount REAL,
+            post_date TEXT
+        );
+
         CREATE TABLE custom_field_defs (
             id TEXT PRIMARY KEY,
             name TEXT

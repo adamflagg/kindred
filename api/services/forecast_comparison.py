@@ -2,8 +2,9 @@
 
 Two ways to compare, one under the other (owner, 2026-12-22):
 
-- By session: a row's Prior Yr is the figure Today shows for the session, and 2yr Prior reads the season before it by
-  the same rule (``season_pairing.py``). An all-gender cabin counts inside its session and is listed under it.
+- By session: a row's Prior Yr pairs the session as Today does, and 2yr Prior reads the season before it by the same
+  rule (``season_pairing.py``). An all-gender cabin counts inside its session and is listed under it. While a season is
+  live the two pages still count that day apart: here it is who was enrolled (``day_enrolled.py``), there who had applied.
 - By program length: every camp session of a length counts under its own length, whatever its lineage, with its
   all-gender cabins. An embedded session is never added to the session it ran inside.
 
@@ -43,7 +44,11 @@ from api.services.season_pairing import (
 )
 from api.services.session_goals import goal_with_cabins
 from api.utils.retired import is_retired
-from api.utils.session_metrics import SESSION_LENGTH_ORDER, SUMMER_TEEN_TYPES, get_session_length_category
+from api.utils.session_metrics import (
+    SESSION_LENGTH_ORDER,
+    SUMMER_TEEN_TYPES,
+    get_session_length_category,
+)
 
 # Session type -> the forecast section it belongs to.
 SECTION_BY_TYPE: dict[str, str] = {
@@ -376,6 +381,10 @@ def outside_rows(
 def _largest_first(counts: Mapping[str, int]) -> list[tuple[str, int]]:
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
+
+# ---------------------------------------------------------------------------
+# New campers and boys
+# ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
 # By program length

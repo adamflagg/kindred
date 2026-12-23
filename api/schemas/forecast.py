@@ -10,12 +10,22 @@ from pydantic import BaseModel, Field
 from api.schemas.today import TodayLengthComparison, TodayPriorPart
 from api.utils.session_metrics import SessionLength
 
+Opening = Literal["priority", "early", "open"]
+"""A registration opening (``camp_calendar.REGISTRATION_TIERS``)."""
+
 
 class WeekOption(BaseModel):
     week_number: int = Field(description="1-based week number from registration anchor")
     day_offset: int = Field(description="Days since registration anchor (canonical param for forecast)")
     label: str = Field(description="Display label, e.g. 'Week 5 · Nov 19'")
     is_today: bool = Field(description="Whether this entry represents today's live data")
+    opening: Opening | None = Field(
+        None,
+        description=(
+            "Set on 'Priority Day 1' and the like: the forecast's `opening` param, sent instead of `day_offset`, since "
+            "each earlier season is read at its own opening"
+        ),
+    )
 
 
 class SessionForecast(BaseModel):
@@ -59,7 +69,7 @@ class SessionForecast(BaseModel):
     prior_year_count: int | None = Field(
         None,
         description=(
-            "Last year's figure for the session, the one Today shows (`season_pairing.py`): its lineage match with its "
+            "Last year's figure for the session, paired as Today pairs it (`season_pairing.py`): its lineage match with its "
             "all-gender cabins, plus the embedded sessions with no match this year that it contains. None when nothing "
             "matches, with a length picked, and on a split's rows that do not carry its comparison"
         ),
@@ -205,6 +215,14 @@ class ForecastResponse(BaseModel):
             "day on a priority, early or open date, where the prior is read through the next day (decision 45)"
         ),
     )
+    opening: Opening | None = Field(
+        None,
+        description=(
+            "Set when Day 1 of an opening was asked for: every season is read at the end of the day after its own"
+        ),
+    )
+    as_of_date: str | None = Field(None, description="A past read: the day whose end this season is counted at")
+    prior_as_of_date: str | None = Field(None, description="Same-point reads: the day last year is counted at")
     section_totals: dict[str, SessionForecast] = Field(
         default_factory=dict,
         description=(

@@ -1,7 +1,8 @@
-"""What Forecast compares with (owner, 2026-12-22): by session exactly as Today does, and by program length below.
+"""What Forecast compares with (owner, 2026-12-22): by session paired as Today pairs them, and by program length below.
 
-- By session: each row's Prior Yr is Today's figure for that session, and 2yr Prior reads the season before by the same
-  rule. One test holds the two pages together over every kind of link.
+- By session: each row's Prior Yr is last year's session as Today matches it, and 2yr Prior reads the season before by
+  the same rule. One test holds the two pages together over every kind of link. (On a past day Forecast counts who was
+  enrolled and Today who had applied: ``test_forecast_enrolled_days.py``.)
 - All-gender cabins are counted inside their session's row (goals and revenue too) and listed under it.
 - By program length: every session of a length counts, whatever its lineage. Its total is the session table's.
 """
@@ -119,6 +120,8 @@ class World:
         repo.fetch_attendees_with_persons = AsyncMock(side_effect=with_persons)
         repo.fetch_attendees_with_dates = AsyncMock(side_effect=with_dates)
         repo.fetch_registration_dates = AsyncMock(side_effect=reg_dates)
+        repo.fetch_first_charges = AsyncMock(return_value={})
+        repo.fetch_summer_enrollment_history = AsyncMock(return_value=[])
         repo.fetch_budget_config = AsyncMock(return_value=self.goals)
         repo.fetch_session_prices = AsyncMock(return_value=self.prices)
         repo.fetch_bunk_plans = AsyncMock(side_effect=bunk_plans)

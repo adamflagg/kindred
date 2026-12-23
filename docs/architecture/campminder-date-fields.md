@@ -82,4 +82,11 @@ To reconstruct "how many were enrolled at day X":
 2. Count events within [season_start, season_start + day_offset] (for a negative day offset, Week 0, the window starts 7 days before season start)
 3. Net enrolled = gross enrollments - cancellations
 
+This counts from the day the family applied. Forecast counts from the day the camper was enrolled instead:
+`api/services/day_enrolled.py` changes the enrollment event of step 1, and the rest is the same. PostDate holds that day
+only until a cancellation overwrites it, so the first charge for the camper and session stands in:
+
+- **Enrolled**: `enrollment_date`, or the first charge if that is earlier
+- **Cancelled or withdrawn**: the first charge, else `effective_date`
+
 See: `api/services/reconstruction.py` (constants `ENROLLMENT_STATUSES = {2, 32, 256}`, `CANCELLATION_STATUSES = {32, 256}`)

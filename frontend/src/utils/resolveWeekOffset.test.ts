@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { resolveWeekOffset } from './resolveWeekOffset'
-import type { WeekOption } from '../types/forecast'
+import type { Opening, WeekOption } from '../types/forecast'
 
 function makeOption(week: number, isToday = false): WeekOption {
   return {
@@ -84,5 +84,42 @@ describe('Week 0 support', () => {
   it('keeps Week 1 when switching to year with Week 0', () => {
     const options = [makeOption(19, true), makeOption(1), makeWeek0Option()]
     expect(resolveWeekOffset(6, options, 19)).toBeUndefined()
+  })
+})
+
+describe('Day 1 of an opening', () => {
+  const dayOne = (opening: Opening, day_offset: number): WeekOption => ({
+    week_number: Math.floor(day_offset / 7) + 1,
+    day_offset,
+    label: `${opening} Day 1`,
+    is_today: false,
+    opening,
+  })
+  const past = [
+    dayOne('open', 15),
+    dayOne('early', 8),
+    makeOption(20),
+    makeOption(3),
+    makeOption(2),
+  ]
+
+  it('stays on the same opening in another season', () => {
+    expect(resolveWeekOffset('early', past, 19)).toBeUndefined()
+  })
+
+  it('goes to Today when a live season has not reached that opening', () => {
+    const live = [makeOption(2, true), dayOne('priority', 1), makeOption(1)]
+    expect(resolveWeekOffset('open', live, 2)).toBeNull()
+  })
+
+  it("goes to the week today is in when a past season never had that opening, once that's known", () => {
+    expect(resolveWeekOffset('priority', past, null)).toBeUndefined()
+    expect(resolveWeekOffset('priority', past, 19)).toBe(makeOption(20).day_offset)
+  })
+
+  it('never lands a week on Day 1 of an opening', () => {
+    // The week's end is not on this list, though an opening's Day 1 is on that day and in that week
+    expect(resolveWeekOffset(15, past, 19)).toBe(makeOption(3).day_offset)
+    expect(resolveWeekOffset(null, past, 3)).toBe(makeOption(3).day_offset)
   })
 })

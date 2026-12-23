@@ -782,6 +782,32 @@ class TestFetchApplicationTimes:
         assert all("value" not in sql.replace("person_custom_values", "") for sql in read)
 
 
+class TestFetchFirstCharges:
+    """The first positive charge of each camper's session: the day they were given a spot (Forecast's past days)."""
+
+    @pytest.mark.asyncio
+    async def test_the_first_charge_of_each_camper_and_session(self, sql_db: sqlite3.Connection) -> None:
+        sql_db.executemany(
+            "INSERT INTO financial_transactions (id, year, person_cm_id, session_cm_id, amount, post_date)"
+            " VALUES (?,?,?,?,?,?)",
+            [
+                ("t1", 2025, 1001, 101, 500, "2025-01-20 18:00:00.000Z"),
+                ("t2", 2025, 1001, 101, 100, "2025-01-12 18:00:00.000Z"),
+                ("t3", 2025, 1001, 101, -50, "2025-01-02 18:00:00.000Z"),  # a payment or a credit
+                ("t4", 2025, 1001, 102, 500, "2025-02-01 18:00:00.000Z"),
+                ("t5", 2025, 1002, 0, 500, "2025-01-05 18:00:00.000Z"),  # no session
+                ("t6", 2025, 0, 101, 500, "2025-01-05 18:00:00.000Z"),  # a household's, not a camper's
+                ("t7", 2024, 1001, 101, 500, "2024-01-05 18:00:00.000Z"),  # session ids repeat across seasons
+                ("t8", 2025, 1003, 101, 500, ""),
+            ],
+        )
+
+        assert await _make_repo(sql_db).fetch_first_charges(2025) == {
+            (1001, 101): "2025-01-12 18:00:00.000Z",
+            (1001, 102): "2025-02-01 18:00:00.000Z",
+        }
+
+
 class TestExpandedPersonKeepsRowsWithNoPersonsRecord:
     """An attendee with no persons row stays in the expanded fetch, with person None, as the
     PocketBase repository returns it (#3273 scan). An inner join used to drop it, so Velocity's gender identity split

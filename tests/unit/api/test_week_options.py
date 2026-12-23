@@ -15,6 +15,11 @@ from api.schemas.forecast import WeekOption
 from api.services.forecast_service import ForecastService
 
 
+def weekly(options: list[WeekOption]) -> list[WeekOption]:
+    """The weekly options and Today. Day 1 of each opening sits among them (test_forecast_enrolled_days.py)."""
+    return [o for o in options if o.opening is None]
+
+
 @pytest.fixture
 def mock_repository():
     """Create a mock MetricsRepository with default empty returns."""
@@ -82,7 +87,7 @@ class TestWeekOptionsBasic:
         }
 
         # 10 days after anchor — within Week 2, so Today + Week 2 + Week 1
-        result = await service.get_week_options(year=2026, today=date(2025, 10, 25))
+        result = weekly(await service.get_week_options(year=2026, today=date(2025, 10, 25)))
 
         # Week 1 should be in the list with Priority Reg suffix
         week_1 = [o for o in result if o.week_number == 1 and not o.is_today]
@@ -126,7 +131,7 @@ class TestWeekOptionsBasic:
         # 23 days after anchor (mid-Week 4 in 1-based: 23 // 7 + 1 = 4)
         # Oct 15 + 23 days = Nov 7
         today = date(2025, 11, 7)
-        result = await service.get_week_options(year=2026, today=today)
+        result = weekly(await service.get_week_options(year=2026, today=today))
 
         # Today (day 23, mid-week 4) + Week 3 + Week 2 + Week 1 = 4 entries
         # Week 4 boundary not included separately; today IS week 4
@@ -154,7 +159,7 @@ class TestWeekOptionsBasic:
         # Exactly 21 days after anchor = Week 4 boundary (1-based: day 21 // 7 + 1 = 4)
         # Oct 15 + 21 = Nov 5
         today = date(2025, 11, 5)
-        result = await service.get_week_options(year=2026, today=today)
+        result = weekly(await service.get_week_options(year=2026, today=today))
 
         # Today IS Week 4, so: Today/Week4 + Week 3 + Week 2 + Week 1 = 4 entries
         assert len(result) == 4
@@ -181,7 +186,7 @@ class TestWeekOptionsFallback:
 
         # 10 days after early anchor
         today = date(2025, 11, 15)
-        result = await service.get_week_options(year=2026, today=today)
+        result = weekly(await service.get_week_options(year=2026, today=today))
 
         assert len(result) > 0
         # Week 1 should exist (1-based)
@@ -216,7 +221,7 @@ class TestWeekOptionsLabels:
         }
 
         # Far enough to have Week 1 as a separate entry
-        result = await service.get_week_options(year=2026, today=date(2025, 11, 19))
+        result = weekly(await service.get_week_options(year=2026, today=date(2025, 11, 19)))
 
         week_1_entries = [o for o in result if o.week_number == 1 and not o.is_today]
         assert len(week_1_entries) == 1
@@ -229,7 +234,7 @@ class TestWeekOptionsLabels:
             "priority_reg_date": "2025-10-15",
         }
 
-        result = await service.get_week_options(year=2026, today=date(2025, 11, 3))
+        result = weekly(await service.get_week_options(year=2026, today=date(2025, 11, 3)))
 
         # Week 1 label should contain "Oct 15" (1-based, anchor week)
         week_1 = next(o for o in result if o.week_number == 1)
@@ -275,7 +280,7 @@ class TestWeekOptionsPastSeason:
             "priority_reg_date": "2023-11-07",
         }
 
-        result = await service.get_week_options(year=2024, today=date(2026, 3, 24))
+        result = weekly(await service.get_week_options(year=2024, today=date(2026, 3, 24)))
 
         assert result[0].week_number == 41
         assert result[0].is_today is False
@@ -287,7 +292,7 @@ class TestWeekOptionsPastSeason:
             "priority_reg_date": "2023-11-07",
         }
 
-        result = await service.get_week_options(year=2024, today=date(2026, 3, 24))
+        result = weekly(await service.get_week_options(year=2024, today=date(2026, 3, 24)))
 
         assert len(result) == 41
         # Verify descending order

@@ -62,7 +62,7 @@ Three sections via `MetricsLayout.tsx` with sticky two-level navigation. Above e
 | Cancellation Velocity (Trends > Cancellations) | `attendees` for every season: a cancelled or withdrawn record's `enrollment_date`; never the snapshots or status history, which start in 2026 |
 | Waitlist/Cancellations | `attendee_status_history` + `attendees` |
 | Trends (yearly Cancelled, Cancel %) | `attendees` final status `cancelled`, the same count as Overview (decision 10, #3207); never status history, which starts in 2026 |
-| Forecast | `attendees` + `bunk_plans` + `config` (budget goals, session fees) |
+| Forecast | `attendees` + `financial_transactions` (the day a camper was enrolled) + `bunk_plans` + `config` (budget goals, session fees) |
 
 ## Metrics-Specific Patterns
 
@@ -84,7 +84,8 @@ Three sections via `MetricsLayout.tsx` with sticky two-level navigation. Above e
 While a season is live, a prior season is compared at **the same registration day**: enrolled at
 day N = registered by N (`effective_date`, else `enrollment_date`) and not cancelled by N (a
 cancelled or withdrawn record's `enrollment_date`). After the season, prior seasons are compared at
-their final. One rule, one place:
+their final. Forecast alone counts who had been *enrolled* by N, not who had applied (its bullets below).
+One rule, one place:
 
 - `api/services/same_point.py` `live_same_point(repo, year, today)` — the season's registration day
   while it is live, with the prior-side read day clamped by `same_point_offset` (decision 45: on a
@@ -108,7 +109,20 @@ their final. One rule, one place:
 - **Forecast** live mode takes its prior read day (`prior_offset`, already clamped) and
   `prior_basis` from it, and drops the Week-0 lower bound, since a negative day there is a real
   "N days before the anchor". Week mode is always same point.
-- **Forecast by session** shows Today's figure for each session (owner, 2026-12-22): both pages read
+- **Forecast counts who was enrolled on a past day**, this season and the ones before (owner, 2026-12-22: it feeds the
+  budget). The office approves an application a day or more after the family applies, so counting by `effective_date`
+  runs ahead. `api/services/day_enrolled.py` redates each record before the usual rebuild: enrolled now = the Pacific
+  day of `enrollment_date`, or of the first charge for that camper and session if earlier; cancelled or withdrawn = the
+  first charge, else `effective_date`, leaving on `enrollment_date`. The charge is the first positive
+  `financial_transactions` row for the person and session (`fetch_first_charges`), whatever its category. Today, Overview
+  and Velocity still count applications, so while a season is live their last-year figure can be higher than Forecast's.
+- **Forecast at Day 1 of an opening** (`opening=priority|early|open`, in place of `day_offset`; owner, 2026-12-22): a
+  running total of everyone enrolled by the end of the day after that opening, when the first day's sign-ups are
+  approved. Each season is read at the day after its own opening, never at a count of days since the anchor, so the
+  next-day read and the "updates tomorrow" wait don't apply. The dropdown offers it once that day comes, among
+  the weeks by date: just before its own week, after the full week before it. A season with no such opening has no
+  figure to compare.
+- **Forecast by session** pairs each session as Today does (owner, 2026-12-22): both pages read
   `api/services/season_pairing.py` (the lineage match with its all-gender cabins, plus the embedded sessions with no
   match this year that it contains). 2yr Prior reads the season before by the same rule, each season paired with this
   year directly. An all-gender cabin counts inside its session's row (enrolled, waitlist, priors, goal, revenue) and is
@@ -124,7 +138,7 @@ their final. One rule, one place:
   counts under its own length, whatever its lineage, in all three seasons; an embedded session is never added to the
   one it ran inside. Beds are Availability's (`planned_beds`). A length last year ran none of says "no match" and shows
   its sessions' own comparisons. Not shown with a session or a length picked. With a length picked, Forecast compares
-  that length alone, as Today does. A past week reads both tables on that day; goals and beds stay today's plan.
+  that length alone, as Today does. A past week reads every table on that day; goals and beds stay today's plan.
 - **A session's goal** adds its all-gender cabins' goals on both pages (`session_goals.py`, owner, 2026-12-22). When one
   of them has none, the session has none and says which is missing, never a partial total.
 - **Overview** (`/registration?same_point_of=<season>`): the compare year is read at that day with

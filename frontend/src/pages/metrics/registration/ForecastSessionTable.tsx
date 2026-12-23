@@ -1,8 +1,8 @@
 /**
- * Forecast by session (owner, 2026-12-22): each session's Prior Yr is the figure Today shows for it, with the
- * breakdown on the dotted figures, and 2yr Prior reads the season before the same way. All-gender cabins count inside
- * their session and are listed under it, muted. The rows add up to the total: what it counts beyond the sessions has a
- * muted row of its own, last.
+ * Forecast by session (owner, 2026-12-22): each session's Prior Yr is the session Today compares it with (on a past day
+ * counting who was enrolled, where Today counts who had applied), with the breakdown on the dotted figures, and 2yr
+ * Prior reads the season before the same way. All-gender cabins count inside their session and are listed under it,
+ * muted. The rows add up to the total: what it counts beyond the sessions has a muted row of its own, last.
  */
 import type { ReactNode } from 'react'
 import { FoldedFigure } from '../../../components/metrics/FoldedFigure'
