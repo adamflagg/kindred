@@ -655,7 +655,7 @@ describe('countHits rawCard (plan 02b: card surfaces)', () => {
 
   it('exempts the kit pieces that draw a captured card look, not a raw popover panel', () => {
     expect(exemptHits('rawCard', 'kit/CardSurface.tsx', 1)).toBe(0)
-    expect(exemptHits('rawCard', 'kit/Tiles.tsx', 5)).toBe(0)
+    expect(exemptHits('rawCard', 'kit/Tiles.tsx', 4)).toBe(0)
     expect(exemptHits('rawCard', 'kit/ChartFrame.tsx', 2)).toBe(0)
     expect(exemptHits('rawCard', 'kit/States.tsx', 2)).toBe(0)
     expect(exemptHits('rawCard', 'kit/stateStyles.ts', 4)).toBe(0)

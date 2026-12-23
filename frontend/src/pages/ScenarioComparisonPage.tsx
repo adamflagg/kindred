@@ -64,7 +64,7 @@ import { solverService } from '../services/solver'
 import type { ValidationStatistics } from '../services/solver'
 export type { ValidationStatistics } from '../services/solver'
 import { QueryGuard } from '../kit/QueryGuard'
-import { IconTile, ScoreFigure, ScorePanel } from '../kit/Tiles'
+import { ScoreFigure, ScorePanel, StatTile } from '../kit/Tiles'
 import type { Session } from '../types/app-types'
 import { buildCsvContent, downloadCsv, slugify, todayIso } from '../utils/csvExport'
 import { buildMovedRows, MOVED_CSV_HEADERS } from '../utils/csvExportHelpers'
@@ -990,41 +990,36 @@ export default function ScenarioComparisonPage() {
 
             {/* Metrics Summary */}
             <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-              <IconTile
-                variant="top"
+              <StatTile
+                variant="metric"
                 label="Total Campers"
                 value={comparison.metrics.totalCampers.right}
-                sub={`${comparison.metrics.totalCampers.left} before`}
+                subtitle={`${comparison.metrics.totalCampers.left} before`}
                 icon={Users}
-                chip="forest"
               />
-              <IconTile
-                variant="top"
+              <StatTile
+                variant="metric"
                 label="Moved"
                 value={comparison.metrics.movedCount}
                 icon={ArrowLeftRight}
-                chip="amber"
-                trend={comparison.metrics.movedCount > 0 ? 'neutral' : undefined}
               />
-              <IconTile
-                variant="top"
+              <StatTile
+                variant="metric"
                 label="Change Rate"
                 value={`${comparison.metrics.changePercentage}%`}
-                sub={`${comparison.metrics.unchangedCount} unchanged`}
+                subtitle={`${comparison.metrics.unchangedCount} unchanged`}
                 icon={UserCheck}
-                chip="bark"
               />
-              <IconTile
-                variant="top"
+              <StatTile
+                variant="metric"
                 label="New Assignments"
                 value={comparison.metrics.newlyAssignedCount}
-                sub={
+                subtitle={
                   comparison.metrics.newlyUnassignedCount > 0
                     ? `${comparison.metrics.newlyUnassignedCount} unassigned`
                     : undefined
                 }
                 icon={Percent}
-                chip="green"
               />
             </div>
 

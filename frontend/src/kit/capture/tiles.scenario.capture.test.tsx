@@ -115,7 +115,9 @@ describe('scenario comparison capture', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'Draft A' }, CAPTURE_WAIT))
     // The metrics render before the draft assignments arrive: wait for the loaded figures.
     await waitFor(() => {
-      expect(screen.getByText('Total Campers').previousElementSibling?.textContent).toBe('3')
+      expect(screen.getByText('Total Campers').closest('p')?.nextElementSibling?.textContent).toBe(
+        '3'
+      )
     }, CAPTURE_WAIT)
     const grid = screen.getByText('Total Campers').closest('.grid')
     if (!grid) throw new Error('metric tiles not found')

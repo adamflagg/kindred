@@ -1550,7 +1550,7 @@ const CSV_META: Record<
     id: 'csv.ghost-icon',
     button: 'lodgeGhostIcon',
     origin: [c('BunkCard.tsx')],
-    note: "the board's ghost icon button, icon only",
+    note: "the board's ghost icon button, icon only: the cabin card's alone",
   },
 }
 
@@ -1560,7 +1560,7 @@ const csvEntries: KitEntry[] = (Object.keys(CSV_META) as Array<Exclude<CsvLook, 
     family: 'csv',
     export: 'CsvButton',
     variant: look,
-    status: 'provisional',
+    status: 'final',
     origin: CSV_META[look].origin,
     nearest: [finalId('CsvButton'), buttonId(CSV_META[look].button)],
     note: CSV_META[look].note,

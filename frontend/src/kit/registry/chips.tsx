@@ -1066,7 +1066,7 @@ export const SHAPE_ROWS: readonly ShapeRow[] = [
     tones: ['white_20.noink.nodark'],
     origin: ['frontend/src/kit/Tiles.tsx'],
     nearest: ['chip.full-2p5x0p5-xs-m-border', 'chip.full-1p5x0p5-xs-m'],
-    note: '1 call-site file: the tier chip on the Registration › Day 1 hero cards (moved into the kit as TierHeroCard by capture 02)',
+    note: '1 call-site file: the chip on the Registration › Day 1 loud cards (`LoudCard`)',
   },
   {
     shape: 'full-2.5x0.5-xs-m+f+gap-1.5',

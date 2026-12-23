@@ -220,4 +220,72 @@ describe('RequestContext', () => {
     // Dialog should be dismissed
     expect(screen.queryByText(/regenerate all parsed requests/i)).not.toBeInTheDocument()
   })
+
+  describe('the fragment of the open request', () => {
+    const [intent] = minimalTraceData.phase1_parse.parsed_intents
+    const [resolved] = minimalTraceData.phase2_resolution
+    if (!intent || !resolved) throw new Error('fixture needs one request')
+    const trace = (parsed: string[], tabs: string[]): TraceData => ({
+      ...minimalTraceData,
+      phase1_parse: {
+        ...minimalTraceData.phase1_parse,
+        parsed_intents: parsed.map((target_name) => ({ ...intent, target_name })),
+      },
+      phase2_resolution: tabs.map((target_name) => ({ ...resolved, target_name })),
+      disposition: { final_bunk_requests: [] },
+    })
+    const names = ['Emma Johnson', 'Olivia Chen', 'Ava Martinez']
+
+    it('is the one the tab names, after a filter dropped an earlier request', () => {
+      render(
+        <RequestContext
+          traceData={trace(names, ['Olivia Chen', 'Ava Martinez'])}
+          activeIntentIndex={1}
+        />
+      )
+      expect(screen.getByText(/Ava Martinez/)).toBeInTheDocument()
+      expect(screen.queryByText(/Olivia Chen/)).not.toBeInTheDocument()
+      expect(screen.getByText(/BR 2 of 2/)).toBeInTheDocument()
+    })
+
+    it('goes by position for a tab with no recorded name when the two lists line up', () => {
+      render(
+        <RequestContext
+          traceData={trace(names, ['Emma Johnson', '', 'Ava Martinez'])}
+          activeIntentIndex={1}
+        />
+      )
+      expect(screen.getByText(/Olivia Chen/)).toBeInTheDocument()
+    })
+
+    it('is left out when nothing says which request it is', () => {
+      render(
+        <RequestContext traceData={trace(names, ['Emma Johnson', ''])} activeIntentIndex={1} />
+      )
+      expect(screen.queryByText(/This BR/)).not.toBeInTheDocument()
+    })
+
+    it('keeps the count and the source field when the fragment is left out', () => {
+      render(
+        <RequestContext traceData={trace(names, ['Emma Johnson', ''])} activeIntentIndex={1} />
+      )
+      expect(screen.getByText(/BR 2 of 2 · bunk_with/)).toBeInTheDocument()
+    })
+
+    it('is left out when two requests share the name', () => {
+      render(
+        <RequestContext
+          traceData={trace(['Emma Johnson', 'Ava Martinez', 'Ava Martinez'], ['Ava Martinez'])}
+          activeIntentIndex={0}
+        />
+      )
+      expect(screen.queryByText(/This BR/)).not.toBeInTheDocument()
+    })
+
+    it('goes by position before any request was matched', () => {
+      render(<RequestContext traceData={trace(names, [])} activeIntentIndex={0} />)
+      expect(screen.getByText(/"Emma Johnson"/)).toBeInTheDocument()
+      expect(screen.getByText(/BR 1 of 3/)).toBeInTheDocument()
+    })
+  })
 })

@@ -66,8 +66,8 @@ vi.mock('../../../hooks/useMetricsSession', () => ({
 }))
 
 function noteMark(label: string): string | null | undefined {
-  const title = screen.getByText(label, { exact: false, selector: 'p, div' })
-  return title.querySelector('sup')?.textContent
+  const titles = screen.getAllByText(label, { exact: false, selector: 'p, span' })
+  return titles.map((el) => el.querySelector('sup')?.textContent).find(Boolean)
 }
 
 describe('CancellationAnalysis — numbered notes (decisions 11, 46)', () => {

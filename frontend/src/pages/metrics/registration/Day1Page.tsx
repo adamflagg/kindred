@@ -12,7 +12,7 @@
  * session in prior years (renames matched server-side).
  *
  * Shows:
- * - Hero cards (one per tier: priority/early/open) with current year totals
+ * - Loud cards (one per tier: priority/early/open) with current year totals
  * - Comparison table with a row per program in scope, then Total, across tiers and years. The
  *   server lists only the programs in scope: one outside it has no row (a 0 there read as "no
  *   sign-ups"), and one in scope with none shows 0
@@ -26,7 +26,7 @@ import { TableExportButtons } from '../../../components/metrics/TableExportButto
 import { csvFilename } from '../../../components/metrics/exportFilename'
 import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 import { useMemo, type ComponentProps } from 'react'
-import { TierHeroCard, type TierHeroTone } from '../../../kit/Tiles'
+import { LoudCard, type LoudTone } from '../../../kit/Tiles'
 import { useCurrentYear } from '../../../hooks/useCurrentYear'
 import { useDay1 } from '../../../hooks/useDay1'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
@@ -40,26 +40,11 @@ const DAY1_NOTE =
   'Counts each camper who applied from the opening day until 9am the next morning, by when the family signed up. Waitlisted and not yet approved campers are included; an unfinished registration is not. A camper in two programs counts in both rows and once in Total.'
 const DAY1_NOTES: readonly DefinitionNote[] = [{ n: 1, text: DAY1_NOTE }]
 
-/**
- * Tier display configuration: the hero card's tone (the gradient and accent live in the kit's
- * `TierHeroCard`), plus the tone's tinted `bg`/`border` classes kept here verbatim.
- */
-const TIER_CONFIG: Record<string, { tone: TierHeroTone; bg: string; border: string }> = {
-  priority: {
-    tone: 'purple',
-    bg: 'bg-purple-50 dark:bg-purple-950/30',
-    border: 'border-purple-200 dark:border-purple-800',
-  },
-  early: {
-    tone: 'blue',
-    bg: 'bg-blue-50 dark:bg-blue-950/30',
-    border: 'border-blue-200 dark:border-blue-800',
-  },
-  open: {
-    tone: 'emerald',
-    bg: 'bg-emerald-50 dark:bg-emerald-950/30',
-    border: 'border-emerald-200 dark:border-emerald-800',
-  },
+/** Each phase's colour on the kit's loud card. */
+const TIER_TONE: Record<string, LoudTone> = {
+  priority: 'purple',
+  early: 'blue',
+  open: 'emerald',
 }
 
 /** Find a tier in a year's data by tier name */
@@ -90,34 +75,19 @@ function fmtDate(dateStr: string): string {
   return formatShortDate(dateStr)
 }
 
-/** Delta arrow and formatting */
-function formatDelta(
-  current: number | null,
-  prior: number | null
-): { text: string; color: string } {
-  if (current === null || prior === null) return { text: '', color: '' }
+/** The change on the prior year, an arrow and a signed count; empty when either side is missing. */
+function formatDelta(current: number | null, prior: number | null): string {
+  if (current === null || prior === null) return ''
   const diff = current - prior
-  if (diff === 0) return { text: '0', color: 'text-white/70' }
-  const arrow = diff > 0 ? '\u25B2' : '\u25BC'
-  return {
-    text: `${arrow} ${formatSignedCount(diff)}`,
-    // On the card's dark gradient: the light end of the delta tokens' forest and red (#3207 PR 8)
-    color: diff > 0 ? 'text-forest-300' : 'text-red-300',
-  }
+  if (diff === 0) return '0'
+  return `${diff > 0 ? '\u25B2' : '\u25BC'} ${formatSignedCount(diff)}`
 }
 
-const DEFAULT_TIER_CONFIG = {
-  tone: 'emerald' as TierHeroTone,
-  bg: 'bg-emerald-50 dark:bg-emerald-950/30',
-  border: 'border-emerald-200 dark:border-emerald-800',
-}
-
-/** The words and numbers of one tier's hero card; the kit's `TierHeroCard` draws them. */
-function tierHeroProps(
+/** The words and numbers of one phase's loud card; the kit's `LoudCard` draws them. */
+function loudCardProps(
   tier: Day1TierData,
   priorYears: Day1YearData[]
-): ComponentProps<typeof TierHeroCard> {
-  const config = TIER_CONFIG[tier.tier] ?? DEFAULT_TIER_CONFIG
+): ComponentProps<typeof LoudCard> {
   const upcoming = isFutureTier(tier)
   const atCamp = getCategoryCount(tier, 'at_camp')
   const quest = getCategoryCount(tier, 'quest')
@@ -144,20 +114,10 @@ function tierHeroProps(
   if (teen !== null) breakdown.push({ label: 'Teens', value: fmtCount(teen) })
 
   // Delta vs prior year
-  let change: ComponentProps<typeof TierHeroCard>['change']
-  if (delta.text && priorYear) {
-    change = {
-      ink: delta.color,
-      text: (
-        <>
-          {delta.text} vs {priorYear.year}
-        </>
-      ),
-    }
-  }
+  const change = delta && priorYear ? `${delta} vs ${String(priorYear.year)}` : undefined
 
   return {
-    tone: config.tone,
+    tone: TIER_TONE[tier.tier] ?? 'emerald',
     title: tier.tier_label,
     date: fmtDate(tier.date),
     chip: 'First 24 hours',
@@ -361,10 +321,10 @@ export default function Day1Page() {
       >
         {(day1Data) => (
           <div className="space-y-6">
-            {/* Hero cards */}
+            {/* Loud cards: this page's alone (rule 31) */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3" data-tour="reg-day1-summary">
               {day1Data.tiers.map((tier) => (
-                <TierHeroCard key={tier.tier} {...tierHeroProps(tier, day1Data.prior_years)} />
+                <LoudCard key={tier.tier} {...loudCardProps(tier, day1Data.prior_years)} />
               ))}
             </div>
 

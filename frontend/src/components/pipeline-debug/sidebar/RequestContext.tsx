@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { History, AlertTriangle } from 'lucide-react'
 import type { TraceData } from '../types'
+import { parsedIntentForTab } from '../parsedIntents'
 import { Chip } from '../../../kit/Chip'
 import type { ChipTone } from '../../../kit/chipLooks'
 import { Spinner } from '../../../kit/States'
@@ -53,9 +54,10 @@ export function RequestContext({
 }: RequestContextProps) {
   const [showReprocessConfirm, setShowReprocessConfirm] = useState(false)
   const { requester_info, original_text, field_path } = traceData.pre_phase1
-  const intents = traceData.phase1_parse.parsed_intents
-  const totalIntents = intents.length
-  const activeIntent = intents[activeIntentIndex] ?? intents[0]
+  // The tabs list what phase 2 looked at, which can be fewer than phase 1 parsed.
+  const totalIntents =
+    traceData.phase2_resolution.length || traceData.phase1_parse.parsed_intents.length
+  const activeIntent = parsedIntentForTab(traceData, activeIntentIndex)
   const finalBRs = traceData.disposition.final_bunk_requests
   const activeBR = finalBRs[activeIntentIndex] ?? finalBRs[0]
 
@@ -85,31 +87,31 @@ export function RequestContext({
         </div>
       </div>
 
-      {/* BR fragment — what P1 split out for this specific BR */}
-      {activeIntent && (
+      {/* BR fragment — what P1 split out for this specific BR; left out when no parsed request is surely it */}
+      {totalIntents > 0 && (
         <div>
-          <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
-            This BR&apos;s Fragment
+          {activeIntent && (
+            <>
+              <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
+                This BR&apos;s Fragment
+              </p>
+              <div className="border-accent bg-muted mt-1 rounded-lg border-l-2 px-2 py-1.5">
+                <p className="text-foreground text-xs font-medium">
+                  &quot;{activeIntent.target_name}&quot;
+                  {activeIntent.request_type !== 'BUNK_WITH' && (
+                    <span className="text-muted-foreground ml-1">
+                      ({activeIntent.request_type})
+                    </span>
+                  )}
+                </p>
+              </div>
+            </>
+          )}
+          <p className="text-muted-foreground mt-0.5 text-[10px]">
+            {totalIntents > 1 &&
+              `BR ${String(activeIntentIndex + 1)} of ${String(totalIntents)} · `}
+            {FIELD_LABELS[field_path] ?? field_path}
           </p>
-          <div className="border-accent bg-muted mt-1 rounded-lg border-l-2 px-2 py-1.5">
-            <p className="text-foreground text-xs font-medium">
-              &quot;{activeIntent.target_name}&quot;
-              {activeIntent.request_type !== 'BUNK_WITH' && (
-                <span className="text-muted-foreground ml-1">({activeIntent.request_type})</span>
-              )}
-            </p>
-          </div>
-          {totalIntents > 1 && (
-            <p className="text-muted-foreground mt-0.5 text-[10px]">
-              BR {activeIntentIndex + 1} of {totalIntents} ·{' '}
-              {FIELD_LABELS[field_path] ?? field_path}
-            </p>
-          )}
-          {totalIntents <= 1 && (
-            <p className="text-muted-foreground mt-0.5 text-[10px]">
-              {FIELD_LABELS[field_path] ?? field_path}
-            </p>
-          )}
         </div>
       )}
 

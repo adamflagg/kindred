@@ -201,6 +201,7 @@ describe('chip capture 03a: small sites', () => {
           request_type: 'BUNK_WITH',
         })),
       },
+      phase2_resolution: [],
       disposition: {
         final_bunk_requests: statuses.map((status) => ({
           status,

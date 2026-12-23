@@ -12,7 +12,7 @@ import {
   StatItem,
   StatStrip,
   StatTile,
-  TierHeroCard,
+  LoudCard,
 } from './Tiles'
 
 function root(container: HTMLElement): HTMLElement {
@@ -152,17 +152,18 @@ describe('StatTile', () => {
     expect(screen.getByText('camper-sessions').className).toBe('text-muted-foreground text-xs')
   })
 
-  it('labelled adds tabular-nums only when tabular', () => {
-    const { container, rerender } = render(
-      <StatTile variant="labelled" icon={Clock} label="Swaps" value="4" sub="why" tabular />
+  it('metric with an icon puts it small and muted before the label, the note mark after', () => {
+    const { container } = render(
+      <StatTile variant="metric" icon={Clock} label="Swaps" note={2} value="4" subtitle="why" />
     )
-    expect(root(container).className).toBe('border-border bg-card rounded-lg border p-4')
+    const label = root(container).children[0] as HTMLElement
+    expect(label.className).toBe(
+      'text-muted-foreground flex items-center gap-1.5 text-sm font-medium'
+    )
+    expect(label.children[0]?.tagName.toLowerCase()).toBe('svg')
+    expect(label.children[0]?.getAttribute('class')).toContain('h-4 w-4 shrink-0')
+    expect(label.children[1]?.textContent).toBe('Swaps2')
     expect(screen.getByText('4').className).toBe('text-foreground text-2xl font-bold tabular-nums')
-    expect(screen.getByText('why').className).toBe('text-muted-foreground mt-1 text-xs')
-    expect(container.querySelector('svg')?.getAttribute('class')).toContain('h-3.5 w-3.5')
-    rerender(<StatTile variant="labelled" icon={Clock} label="Swaps" value="4" />)
-    expect(screen.getByText('4').className).toBe('text-foreground text-2xl font-bold')
-    expect(container.querySelector('p')).toBeNull()
   })
 
   it('caps puts the tone class on the root and the testId on it', () => {
@@ -232,31 +233,6 @@ describe('IconTile', () => {
     expect(name.getAttribute('title')).toBe('Riverside Elementary')
     expect((name.parentElement as HTMLElement).className).toBe('min-w-0')
     expect(container.querySelector('.bg-primary\\/10')).not.toBeNull()
-  })
-
-  it('top maps green to the forest chip and neutral trend to amber', () => {
-    const { container } = render(
-      <IconTile
-        variant="top"
-        icon={MapPin}
-        chip="green"
-        value="128"
-        label="Total Campers"
-        sub="all sessions"
-        trend="neutral"
-      />
-    )
-    const chip = container.querySelector('.rounded-xl') as HTMLElement
-    expect(chip.className).toBe(
-      'flex h-10 w-10 items-center justify-center rounded-xl bg-forest-100 dark:bg-forest-900/30 text-forest-600 dark:text-forest-400'
-    )
-    const trend = container.querySelector('.text-amber-600') as HTMLElement
-    expect(trend.className).toBe('flex items-center gap-1 text-xs font-medium text-amber-600')
-    expect(screen.getByText('128').className).toBe('stat-card-value text-2xl')
-    expect(screen.getByText('Total Campers').className).toBe('text-muted-foreground mt-1 text-xs')
-    expect(screen.getByText('all sessions').className).toBe(
-      'text-muted-foreground/70 mt-0.5 text-xs'
-    )
   })
 
   it('toggle with alert red tints box, chip, icon and value; without alert uses bg-muted/50 and no value ink', () => {
@@ -362,7 +338,7 @@ describe('ScoreFigure', () => {
     render(<ScoreFigure label="Staff" value="90%" ink="good" aside="(9/10)" />)
     const value = screen.getByText('90%')
     expect(value.tagName).toBe('SPAN')
-    expect(value.className).toBe('text-xl font-bold text-forest-600')
+    expect(value.className).toBe('text-xl font-bold text-forest-600 dark:text-forest-400')
     expect(value.parentElement?.className).toBe('flex items-baseline gap-1')
     expect(screen.getByText('(9/10)').className).toBe('text-muted-foreground text-xs')
     expect(screen.getByText('Staff').className).toBe(
@@ -374,16 +350,16 @@ describe('ScoreFigure', () => {
     render(<ScoreFigure label="Isolated" value={2} ink="warn" />)
     const value = screen.getByText('2')
     expect(value.tagName).toBe('DIV')
-    expect(value.className).toBe('text-xl font-bold text-amber-600')
+    expect(value.className).toBe('text-xl font-bold text-amber-600 dark:text-amber-400')
   })
 
-  it('ink good/warn/bad map to forest/amber/red 600', () => {
-    const { rerender } = render(<ScoreFigure label="L" value="v" ink="good" />)
-    expect(screen.getByText('v').className).toContain('text-forest-600')
-    rerender(<ScoreFigure label="L" value="v" ink="warn" />)
-    expect(screen.getByText('v').className).toContain('text-amber-600')
-    rerender(<ScoreFigure label="L" value="v" ink="bad" />)
-    expect(screen.getByText('v').className).toContain('text-red-600')
+  it.each([
+    ['good', 'text-forest-600 dark:text-forest-400'],
+    ['warn', 'text-amber-600 dark:text-amber-400'],
+    ['bad', 'text-red-600 dark:text-red-400'],
+  ] as const)('ink %s reads in light and dark', (ink, classes) => {
+    render(<ScoreFigure label="L" value="9" ink={ink} />)
+    expect(screen.getByText('9').className).toBe(`text-xl font-bold ${classes}`)
   })
 })
 
@@ -454,7 +430,7 @@ describe('figure strip and band figure', () => {
   })
 })
 
-describe('TierHeroCard', () => {
+describe('LoudCard', () => {
   const base = {
     tone: 'blue' as const,
     title: 'Early Registration',
@@ -465,12 +441,12 @@ describe('TierHeroCard', () => {
   }
 
   it('draws the tone gradient and white text', () => {
-    const { container } = render(<TierHeroCard {...base} />)
+    const { container } = render(<LoudCard {...base} />)
     expect(root(container).className).toBe(
-      'relative overflow-hidden rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 dark:from-blue-600 dark:to-blue-800 p-5 text-white shadow-lg '
+      'relative overflow-hidden rounded-xl bg-gradient-to-br from-blue-600 to-blue-800 dark:from-blue-700 dark:to-blue-900 p-5 text-white shadow-lg '
     )
     expect(screen.getByText('Early Registration').className).toBe('text-lg font-bold')
-    expect(screen.getByText('Dec 1').className).toBe('text-sm text-blue-200')
+    expect(screen.getByText('Dec 1').className).toBe('text-sm text-blue-100')
     // A kit Chip joins shape then tone, so its tokens compare as a set.
     expect(tokens(screen.getByText('First 24 hours').className)).toEqual(
       tokens('rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium')
@@ -480,30 +456,54 @@ describe('TierHeroCard', () => {
 
   it('upcoming dims the card and replaces the figure with its two lines', () => {
     const { container } = render(
-      <TierHeroCard {...base} upcoming={{ title: 'Upcoming', note: 'Registration not yet open' }} />
+      <LoudCard {...base} upcoming={{ title: 'Upcoming', note: 'Registration not yet open' }} />
     )
     expect(root(container).className).toContain('opacity-60')
     expect(screen.getByText('Upcoming').className).toBe('text-xl font-semibold text-white/80')
     expect(screen.getByText('Registration not yet open').className).toBe(
-      'mt-1 text-sm text-blue-200'
+      'mt-1 text-sm text-blue-100'
     )
     expect(screen.queryByText('42')).toBeNull()
   })
 
-  it('draws the change in the caller ink', () => {
-    render(<TierHeroCard {...base} change={{ text: '+4 vs 2025', ink: 'text-forest-300' }} />)
-    expect(screen.getByText('+4 vs 2025').className).toBe('text-sm font-medium text-forest-300')
+  it('draws the change in white whichever way it goes', () => {
+    render(<LoudCard {...base} change="+4 vs 2025" />)
+    expect(screen.getByText('+4 vs 2025').className).toBe('text-sm font-medium text-white')
   })
 
   it('renders the breakdown row even when empty', () => {
-    const { container } = render(<TierHeroCard {...base} breakdown={[]} />)
+    const { container } = render(<LoudCard {...base} breakdown={[]} />)
     const row = container.querySelector('div.mb-3.flex.gap-4.text-sm') as HTMLElement
     expect(row).not.toBeNull()
     expect(row.children).toHaveLength(0)
   })
 
   it('footnote uses mt-1 text-xs and the accent', () => {
-    render(<TierHeroCard {...base} footnote="2025: 12" />)
-    expect(screen.getByText('2025: 12').className).toBe('mt-1 text-xs text-blue-200')
+    render(<LoudCard {...base} footnote="2025: 12" />)
+    expect(screen.getByText('2025: 12').className).toBe('mt-1 text-xs text-blue-100')
+  })
+
+  it.each([
+    ['purple', 'from-purple-600 to-purple-800 dark:from-purple-700 dark:to-purple-900'],
+    ['blue', 'from-blue-600 to-blue-800 dark:from-blue-700 dark:to-blue-900'],
+    ['emerald', 'from-emerald-700 to-emerald-900'],
+  ] as const)('%s is deep enough for white and tint-100 text', (tone, gradient) => {
+    const { container } = render(<LoudCard {...base} tone={tone} />)
+    expect(root(container).className).toContain(gradient)
+    expect(screen.getByText('Dec 1').className).toBe(`text-sm text-${tone}-100`)
+  })
+
+  it("is Day 1's alone", () => {
+    const sources = import.meta.glob<string>('../**/*.tsx', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    })
+    const users = Object.entries(sources)
+      .filter(
+        ([path, text]) => !/^\.\/|\/kit\/|\.test\.tsx$/.test(path) && /\bLoudCard\b/.test(text)
+      )
+      .map(([path]) => path)
+    expect(users).toEqual(['../pages/metrics/registration/Day1Page.tsx'])
   })
 })

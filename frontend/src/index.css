@@ -710,24 +710,6 @@
     @apply cursor-not-allowed opacity-50;
   }
 
-  /* Stat Card */
-  .stat-card {
-    @apply relative rounded-xl p-4;
-    @apply from-muted/50 to-muted/30 bg-gradient-to-br;
-    @apply border-border/50 border;
-  }
-
-  .stat-card-value {
-    @apply font-display text-3xl font-bold tracking-tight;
-    @apply from-foreground to-foreground/70 bg-gradient-to-br;
-    @apply bg-clip-text text-transparent;
-  }
-
-  .stat-card-label {
-    @apply text-xs font-semibold tracking-wider uppercase;
-    @apply text-muted-foreground;
-  }
-
   /* Progress Bar */
   .progress-lodge {
     @apply relative h-2 w-full overflow-hidden rounded-full;
