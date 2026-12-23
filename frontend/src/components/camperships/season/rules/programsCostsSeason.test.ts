@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  adultRegWords,
   cardNames,
   cardView,
   NOT_OPEN,
@@ -22,6 +23,7 @@ const allRows = (v = view()): CardRow[] => [
   ...v.unfiled,
 ]
 const row = (cmId: number, v = view()) => allRows(v).find((r) => r.session.cmId === cmId)
+const words = (cmId: number, v = view()) => adultRegWords(row(cmId, v)!)
 
 describe('Adult Reg on the Rules card (owner 2026-12-21)', () => {
   it('resolves one no program lists to its weekend’s program, as the server does', () => {
@@ -35,9 +37,28 @@ describe('Adult Reg on the Rules card (owner 2026-12-21)', () => {
 
   it('draws no row for one paired with a weekend; it rides on the weekend’s', () => {
     for (const id of [1002301, 1002302, 1002303]) expect(row(id)).toBeUndefined()
-    expect(row(1002201)?.adultRegs.map((a) => a.cmId)).toEqual([1002301])
+    expect(row(1002201)?.adultRegs.map((a) => a.session.cmId)).toEqual([1002301])
+  })
+
+  it('says "same fee" only where that is true, else the fee Manage holds', () => {
+    expect(words(1002201)).toEqual({ text: 'same fee', differs: false })
+    expect(words(1002202)).toEqual({ text: '$450 on Manage', differs: true })
+    // no fee of its own on file: it pays its weekend's
+    expect(words(1002203)).toEqual({ text: 'same fee', differs: false })
     // no Adult Reg session at all
-    for (const id of [1002204, 1002401]) expect(row(id)?.adultRegs).toEqual([])
+    expect(words(1002204)).toBeNull()
+    expect(words(1002401)).toBeNull()
+  })
+
+  it('reads "$500" and "500.00" as one fee, and a fee where the weekend has none as a difference', () => {
+    const at = (standard: string | null, own: string | null) =>
+      adultRegWords({
+        ...row(1002201)!,
+        standard,
+        adultRegs: [{ session: row(1002201)!.session, fees: own === null ? [] : [own] }],
+      })
+    expect(at('500', '500.00')?.differs).toBe(false)
+    expect(at(null, '500')).toEqual({ text: '$500 on Manage', differs: true })
   })
 
   it('keeps a row for one that matches no weekend, marked', () => {
@@ -146,5 +167,15 @@ describe('an Adult Reg session the rules hold apart from its weekend', () => {
   it('a different program in the same group is not apart', () => {
     expect(resolveProgram(seasonDoc(), 1002301, 'family_adult')).toBe('womens_weekend')
     expect(row(1002301)).toBeUndefined()
+  })
+})
+
+describe('a missing Adult Reg fee the checks warn about', () => {
+  const pins = new Set([1002303])
+  it('is named on its weekend, never "same fee"', () => {
+    expect(adultRegWords(row(1002203)!, pins)).toEqual({ text: 'no fee on Manage', differs: true })
+    expect(adultRegWords(row(1002203)!)).toEqual({ text: 'same fee', differs: false })
+    // a weekend with no fee either: the row's own "No fee yet" says it
+    expect(adultRegWords({ ...row(1002203)!, standard: null }, pins)?.differs).toBe(false)
   })
 })

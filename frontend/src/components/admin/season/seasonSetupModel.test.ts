@@ -160,6 +160,12 @@ describe('buildRows', () => {
     expect(rows.filter((r) => r.hasAdultReg).map((r) => r.key)).toEqual(['session_4002'])
   })
 
+  it('goes by its own parent link while the fees read does not list it yet (a sync just added it)', () => {
+    const rows = buildRows(SESSIONS, [], [], facts())
+    expect(rows.some((r) => r.key === 'session_4101')).toBe(false)
+    expect(row(rows, 'session_4001').hasAdultReg).toBe(true)
+  })
+
   it("splits a weekend's stable name from this year's", () => {
     expect(row(rowsOf(), 'session_4001')).toMatchObject({
       name: 'Family Camp 1',

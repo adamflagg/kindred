@@ -600,7 +600,9 @@ class TestFetchSessionPricesAgInheritsParent:
 
         from api.services.metrics_repository import MetricsRepository
 
-        def row(cm_id: int, session_type: str, parent_id: int = 0, price: int = 0, std: int = 0, retired: str = ""):
+        def row(
+            cm_id: int, session_type: str, parent_id: int = 0, price: int = 0, std: int = 0, retired: str = ""
+        ) -> Any:
             return SimpleNamespace(
                 cm_id=cm_id,
                 session_type=session_type,

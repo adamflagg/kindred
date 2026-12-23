@@ -79,11 +79,16 @@ export interface CardRow {
   /** The sessions sharing this row (SCIT, `shareRows`); undefined on a row of its own. */
   readonly also?: readonly CatalogSession[]
   /** A weekend's Adult Reg sessions: they draw no row, and their guests pay the weekend's own fee. */
-  readonly adultRegs: readonly CatalogSession[]
+  readonly adultRegs: readonly AdultReg[]
   /** An Adult Reg session that matches no weekend, so it keeps a row of its own. */
   readonly noWeekend: boolean
   /** An Adult Reg session the rules hold in another group than its weekend, or only one of the two off: its own row. */
   readonly apart: boolean
+}
+export interface AdultReg {
+  readonly session: CatalogSession
+  /** The fees Manage holds for it; none when its box is blank. */
+  readonly fees: readonly string[]
 }
 export interface CardGroup {
   readonly pool: string
@@ -283,7 +288,12 @@ export function cardView(
       minimumOnly:
         open && program?.table_from_equity_class === false && (program.r1_table ?? null) === null,
       tag: program !== undefined && grouped ? tagOf(program.label, groupLabel, session.name) : null,
-      adultRegs: adultRegs.filter((a) => a.parentId === session.cmId),
+      adultRegs: adultRegs
+        .filter((a) => a.parentId === session.cmId)
+        .map((a) => {
+          const { tuition, standard } = priceOf(doc, a.cmId)
+          return { session: a, fees: [tuition, standard].filter((fee) => fee !== null) }
+        }),
       noWeekend: session.type === 'family_adult' && !isPairedAdultReg(session, byId),
       apart: isPairedAdultReg(session, byId), // one that rides on its weekend gets no row
     }
@@ -425,7 +435,7 @@ export function buildContents(
     if (target !== null) {
       place(row.session.cmId, target)
       // An Adult Reg session riding on the row has none of its own, so what is done to its weekend is done to it.
-      for (const { cmId, type } of row.adultRegs) {
+      for (const { cmId, type } of row.adultRegs.map((a) => a.session)) {
         // Unlisted, it resolves through its weekend, on the server too. Listed there by id it would need a per-person
         // fee of its own; that is only for a season where a program claims its session type first.
         unlist(cmId)
@@ -454,7 +464,7 @@ export function buildContents(
   for (const row of rows) {
     const nr = edits.get(editKey(row.session.cmId, 'nr'))
     if (nr === undefined) continue
-    for (const { cmId } of [row.session, ...row.adultRegs]) {
+    for (const { cmId } of [row.session, ...row.adultRegs.map((a) => a.session)]) {
       if (nr === 'true') notRunning.add(cmId)
       else notRunning.delete(cmId)
     }
@@ -565,6 +575,31 @@ export function weekendDates({ startDate, endDate }: CatalogSession): string {
   if (!start || !end || start === end) return start ?? ''
   const [month, day] = end.split(' ')
   return start.startsWith(`${month ?? ''} `) ? `${start}–${day ?? ''}` : `${start} – ${end}`
+}
+
+/**
+ * The Adult Reg column (owner 2026-12-21). An adult-only family is priced from its weekend (`counted_enrollments`),
+ * so "same fee" holds unless Manage has another figure for it, or the checks warn it has none (`pins`): that is then
+ * shown. Null: no Adult Reg session.
+ */
+export function adultRegWords(
+  row: CardRow,
+  pins: ReadonlySet<number> = new Set()
+): { readonly text: string; readonly differs: boolean } | null {
+  if (row.adultRegs.length === 0) return null
+  const weekend = row.standard ?? row.tuition
+  const other = row.adultRegs
+    .flatMap((a) => a.fees)
+    .find((fee) => weekend === null || Number(fee) !== Number(weekend))
+  if (
+    other === undefined &&
+    weekend !== null &&
+    row.adultRegs.some((a) => pins.has(a.session.cmId))
+  )
+    return { text: 'no fee on Manage', differs: true }
+  return other === undefined
+    ? { text: 'same fee', differs: false }
+    : { text: `${priceWords(other)} on Manage`, differs: true }
 }
 
 /** What changed since the approved rules, in session words (spec §5.2 D): group moves, then Not running. Never a

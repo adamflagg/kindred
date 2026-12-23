@@ -43,6 +43,7 @@ from bunking.financial_aid.rules.schema import (
     TierTable,
     TotalPercent,
 )
+from bunking.session_fees import FeeSession, adult_reg_weekends
 
 Severity = Literal["error", "warning", "note"]
 
@@ -106,6 +107,17 @@ def _ag_children(context: ValidationContext | None) -> frozenset[int]:
     if context is None:
         return frozenset()
     return frozenset(r.cm_id for r in context.sessions if r.session_type == "ag" and r.parent_id)
+
+
+def _paired_adult_regs(context: ValidationContext | None) -> frozenset[int]:
+    """Adult Reg sessions with a Family Camp weekend: their fee is the weekend's (owner, 2026-12-23) and no screen takes
+    one, so the weekend's line carries the warning. The context does not say which weekends are holders."""
+    sessions = context.sessions if context else []
+    return frozenset(
+        adult_reg_weekends(
+            FeeSession(r.cm_id, r.session_type, r.parent_id, retired=bool(r.retired_at)) for r in sessions
+        )
+    )
 
 
 def with_ag_children_of(listed: Iterable[int], sessions: Iterable[SessionRef]) -> frozenset[int]:
@@ -679,11 +691,11 @@ def _session_names(ids: Sequence[int], context: ValidationContext | None) -> str
 
 def _group_sessions(rules: AidRules, context: ValidationContext | None) -> dict[str, dict[int, str]]:
     """pool -> {session: cost_source} for every running session an open, pooled, priced program claims: its explicit
-    ids, then the context's sessions it claims by type. AG children with a parent, not-running sessions and retired
-    sessions (OD-08: no row to price them on) are left out (spec §7.2, §8). A `typed` program has no price to miss."""
+    ids, then the context's sessions it claims by type. AG children with a parent, Adult Reg
+    sessions with a weekend, not-running sessions and retired sessions (OD-08: no row to price them on) are left out (spec §7.2, §8). A `typed` program has no price to miss."""
     # _not_running's context only adds AG children, which _ag_children already holds here.
     skip = _ag_children(context) | _not_running(rules, context)  # pragma: no mutate  # its context cannot change skip
-    skip |= _retired(context)
+    skip |= _retired(context) | _paired_adult_regs(context)
     out: dict[str, dict[int, str]] = {}
 
     def add(session: int, key: str) -> None:

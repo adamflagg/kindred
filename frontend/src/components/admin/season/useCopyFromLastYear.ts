@@ -21,7 +21,7 @@ import {
   type PopulatePreview,
   type SessionData,
 } from '../populateUtils'
-import { FEE_FIELDS, paysItsWeekend, setupName } from './seasonSetupModel'
+import { FEE_FIELDS, adultRegWeekends, setupName } from './seasonSetupModel'
 import { refreshConfigReads } from './useSeasonSetup'
 
 export const COPY_GROUPS = ['dates', 'grades', 'caps', 'goals', 'fees'] as const
@@ -105,8 +105,9 @@ function previewOf(
   }
   // An AG session's fee is its parent's (owner, 2026-12-18) and a paired Adult Reg's its weekend's (2026-12-23), so
   // neither is a fee target. An AG session is never a lineage either.
+  const adultRegs = adultRegWeekends(targets, priceOf)
   const feeTargets = targets.filter(
-    (s) => takesAFee(s) && s.session_type !== 'ag' && !paysItsWeekend(s, priceOf.get(s.cm_id))
+    (s) => takesAFee(s) && s.session_type !== 'ag' && !adultRegs.has(s.cm_id)
   )
   return buildPreview(
     matchSessions(withGrades(targets), withGrades(last.sessions), lineages),

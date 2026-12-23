@@ -148,6 +148,8 @@ const SYNC_DEPENDENT_PREFIXES = [
   'financial-aid',
   // The session lineage explorer lists CampMinder's sessions, so the sessions sync changes it.
   'lineage',
+  // The season's sessions with their fees, and whose fee an AG session or an Adult Reg pays (Manage › Registration).
+  'season-facts',
 ] as const
 
 /**

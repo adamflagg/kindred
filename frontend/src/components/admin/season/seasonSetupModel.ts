@@ -166,13 +166,24 @@ const isWholeFee = (value: number | string | null): value is number =>
 // ---------------------------------------------------------------------------
 
 /**
- * An Adult Reg whose fee is its Family Camp weekend's. The server pairs them and names the weekend (`inherits_from`); one
- * it names none for keeps its own fee.
+ * Each Adult Reg whose fee is its Family Camp weekend's, and that weekend. The server pairs them (`inherits_from`); its
+ * own link to a listed weekend stands in only until the fees read lists the session. Any other keeps its own fee.
  */
-export const paysItsWeekend = (
-  s: { session_type: string },
-  p: Pick<FactsPrice, 'inherits_from'> | undefined
-): boolean => s.session_type === 'family_adult' && p?.inherits_from != null
+export function adultRegWeekends(
+  sessions: ReadonlyArray<{ cm_id: number; session_type: string; parent_id?: number | null }>,
+  prices: ReadonlyMap<number, Pick<FactsPrice, 'inherits_from'>>
+): Map<number, number> {
+  const listed = new Set(sessions.filter((s) => s.session_type === 'family').map((s) => s.cm_id))
+  const pairs = new Map<number, number>()
+  for (const s of sessions) {
+    if (s.session_type !== 'family_adult') continue
+    const p = prices.get(s.cm_id)
+    const own = s.parent_id != null && listed.has(s.parent_id) ? s.parent_id : null
+    const weekend = p === undefined ? own : p.inherits_from
+    if (weekend != null) pairs.set(s.cm_id, weekend)
+  }
+  return pairs
+}
 
 /** One row stands for all of these: in-window SCIT, in-window TLI, and every B*Mitzvah session. */
 const TYPE_ROW_NAMES: Record<string, string> = { scit: 'SCIT', tli: 'TLI', bmitzvah: 'B*Mitzvah' }
@@ -252,11 +263,8 @@ export function buildRows(
       ),
     }
   }
-  const adultRegWeekends = new Set(
-    sessions
-      .filter((s) => paysItsWeekend(s, prices.get(s.cm_id)))
-      .map((s) => prices.get(s.cm_id)?.inherits_from)
-  )
+  const adultRegs = adultRegWeekends(sessions, prices)
+  const withAdultReg = new Set(adultRegs.values())
   const NO_FEES = { price: null, family_rate_standard: null, family_rate_infant: null }
 
   /** CIT and SIT share one price, and so do all the B*Mitzvah sessions (owner rulings): one box, written to them all. */
@@ -328,7 +336,7 @@ export function buildRows(
             }
           : null,
       length: lengthOf(s),
-      hasAdultReg: adultRegWeekends.has(s.cm_id),
+      hasAdultReg: withAdultReg.has(s.cm_id),
       noWeekend: s.session_type === 'family_adult',
     }
   }
@@ -336,7 +344,7 @@ export function buildRows(
   const seen = new Set<string>()
   const rows: SetupRow[] = []
   for (const s of sessions) {
-    if (paysItsWeekend(s, prices.get(s.cm_id))) continue
+    if (adultRegs.has(s.cm_id)) continue
     if (!isCollapsed(s)) {
       rows.push(sessionRow(s))
       continue
