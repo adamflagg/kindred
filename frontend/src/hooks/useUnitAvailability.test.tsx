@@ -14,8 +14,10 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { JotformQueue } from '../types/jotform'
 import type { WeekendRoster } from '../types/lodging'
 import { queryKeys } from '../utils/queryKeys'
+import { JOTFORM_ACTION } from './jotformQueueCache'
 import { useUnitAvailability } from './useUnitAvailability'
 
 const setUnitAvailability = vi.fn()
@@ -463,5 +465,84 @@ describe('useUnitAvailability — removing ONE occupant', () => {
 
     await expect(result.current.removeWriteIn(REMOVAL)).rejects.toThrow(/weekend/i)
     expect(deleteWriteIn).not.toHaveBeenCalled()
+  })
+})
+
+describe('useUnitAvailability — a write-in made from a Jotform filing (kindred#2893)', () => {
+  const ROW = '6600000000000000041'
+  const FROM_FILING = { ...WRITE_IN, jotformSubmissionId: ROW }
+  const viewed = queryKeys.jotformWeekendQueue(YEAR, SESSION, DRAFT)
+  const live = queryKeys.jotformWeekendQueue(YEAR, SESSION, '')
+  const queue = (): JotformQueue => ({
+    year: YEAR,
+    session_cm_id: SESSION,
+    unmatched: [
+      {
+        submission_id: ROW,
+        session_cm_id: SESSION,
+        submitted_name: 'Emma Johnson',
+        submitted_at: '2026-08-31 09:00:00',
+        match_status: 'unmatched',
+      },
+    ],
+    write_ins: [],
+    write_in_options: [],
+  })
+  const read = (key: readonly unknown[]) => client.getQueryData<JotformQueue>(key)
+  const stale = (key: readonly unknown[]) => client.getQueryState(key)?.isInvalidated
+
+  function seed() {
+    client.setQueryData(viewed, queue())
+    client.setQueryData(live, queue())
+    return renderHook(
+      () => useUnitAvailability({ year: YEAR, sessionCmId: SESSION, scenario: DRAFT }),
+      { wrapper }
+    ).result
+  }
+
+  it('takes the filing off Needs a guest itself, so a failed refetch cannot leave it there', async () => {
+    setUnitAvailability.mockResolvedValue({})
+    const result = seed()
+    await act(() => result.current.setAvailability(FROM_FILING))
+    expect(read(viewed)?.unmatched).toEqual([])
+    expect(read(viewed)?.write_ins).toEqual([
+      expect.objectContaining({
+        submission_id: ROW,
+        write_in_name: 'Emma Johnson',
+        write_in_unit: 'Cedar 1',
+        write_in_placed: true,
+      }),
+    ])
+    // Linked everywhere, but in a room only on the board it was written to.
+    expect(read(live)?.write_ins?.[0]?.write_in_placed).toBe(false)
+  })
+
+  it('leaves the queue alone when the write is refused', async () => {
+    setUnitAvailability.mockRejectedValue(new Error('refused'))
+    const result = seed()
+    await act(() => result.current.setAvailability(FROM_FILING).catch(() => undefined))
+    expect(read(viewed)?.unmatched).toHaveLength(1)
+  })
+
+  it('leaves the refetch to a Jotform action still in flight, whose row it would put back', async () => {
+    setUnitAvailability.mockResolvedValue({})
+    const result = seed()
+    let land: () => void = () => undefined
+    const other = client
+      .getMutationCache()
+      .build(client, {
+        mutationKey: JOTFORM_ACTION,
+        mutationFn: () =>
+          new Promise<void>((resolve) => {
+            land = resolve
+          }),
+      })
+      .execute(undefined)
+    await act(() => result.current.setAvailability(FROM_FILING))
+    expect(stale(viewed)).toBe(false)
+    land()
+    await other
+    await act(() => result.current.setAvailability(FROM_FILING))
+    expect(stale(viewed)).toBe(true)
   })
 })

@@ -31,6 +31,7 @@ export function NewWriteInLine({
   scope,
   busy,
   onSaving,
+  onCreated,
   onLinkExisting,
   onCancel,
 }: {
@@ -42,6 +43,7 @@ export function NewWriteInLine({
   busy: boolean
   /** True from the click; false only when the save is refused. */
   onSaving: (saving: boolean) => void
+  onCreated: () => void
   onLinkExisting: (writeIn: JotformWriteInChoice) => void
   onCancel: () => void
 }) {
@@ -70,7 +72,7 @@ export function NewWriteInLine({
       partySize: null,
       previousOccupantName: null,
       jotformSubmissionId: item.submission_id,
-    }).catch(() => {
+    }).then(onCreated, () => {
       // The hook has said why, in a toast.
       onSaving(false)
     })

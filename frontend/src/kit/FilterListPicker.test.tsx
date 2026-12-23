@@ -166,4 +166,50 @@ describe('FilterListPicker', () => {
     await user.keyboard('{Escape}')
     expect(button()).toHaveFocus()
   })
+
+  it('leaves the pick alone on Tab, as ListPicker does, whatever row is lit', async () => {
+    const picks: string[] = []
+    const user = userEvent.setup()
+    render(<Harness start="liam" onPick={(v) => picks.push(v)} />)
+    await open(user)
+    await user.hover(screen.getByRole('option', { name: 'Emma Johnson' }))
+    await user.tab()
+    expect(button()).toHaveAttribute('aria-expanded', 'false')
+    expect(button()).toHaveFocus()
+    await open(user)
+    await user.keyboard('emma')
+    await user.tab()
+    expect(button()).toHaveAttribute('aria-expanded', 'false')
+    expect(button()).toHaveFocus()
+    expect(picks).toEqual([])
+    expect(button()).toHaveTextContent('Liam Garcia')
+    // And the next pick still counts, by mouse alone too.
+    await open(user)
+    await user.click(screen.getByRole('option', { name: 'Emma Johnson' }))
+    expect(picks).toEqual(['emma'])
+  })
+
+  it.each([
+    ['jose', 'José Garcia'],
+    ['emma johnson', 'Emma R. Johnson'],
+  ])(
+    'finds "%s" in %s: accents and what sits between the words do not matter',
+    async (typed, name) => {
+      const user = userEvent.setup()
+      render(
+        <FilterListPicker
+          face="row"
+          aria-label="Fictional"
+          placeholder="Choose somebody…"
+          noMatch="Nobody matches"
+          value=""
+          choices={['José Garcia', 'Emma R. Johnson'].map((label) => ({ value: label, label }))}
+          onChange={() => {}}
+        />
+      )
+      await open(user)
+      await user.keyboard(typed)
+      expect(listed()).toEqual([name])
+    }
+  )
 })

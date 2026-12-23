@@ -113,7 +113,7 @@ function UnmatchedItem({
   onDone: OnDone
 }) {
   const action = useJotformSubmissionAction(onDone)
-  // 'saving' lasts past a good save, until the refetch takes this row off the list.
+  // 'saving' lasts past a good save, which takes this row off the list.
   const [newWriteIn, setNewWriteIn] = useState<'closed' | 'open' | 'saving'>('closed')
   const busy = action.isPending || newWriteIn === 'saving'
   const offersNew = rooms.length > 0 && newWriteIn === 'closed'
@@ -349,6 +349,10 @@ function UnmatchedItem({
             busy={busy}
             onSaving={(saving) => {
               setNewWriteIn(saving ? 'saving' : 'open')
+            }}
+            onCreated={() => {
+              // Takes down an earlier action's "Also…" line, which would read as this save's.
+              onDone(null)
             }}
             onLinkExisting={linkWriteIn}
             onCancel={() => {

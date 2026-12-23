@@ -18,13 +18,14 @@ import {
   saveJotformForm,
   unlinkJotformSubmission,
 } from '../services/jotformApi'
-import type {
-  JotformActionOutcome,
-  JotformFormWriteBody,
-  JotformQueue,
-  JotformQueueEntry,
-} from '../types/jotform'
+import type { JotformActionOutcome, JotformFormWriteBody, JotformQueue } from '../types/jotform'
 import { invalidateJotformQueries, queryKeys } from '../utils/queryKeys'
+import {
+  JOTFORM_ACTION,
+  QUEUE_READS,
+  queueAfterAction,
+  type JotformAction,
+} from './jotformQueueCache'
 import { useApiWithAuth } from './useApiWithAuth'
 import { useRunIndividualSync } from './useRunIndividualSync'
 import { orchestratorRunInFlight, type SyncSequenceOutcome } from './useSyncSequenceRun'
@@ -35,11 +36,6 @@ export const JOTFORM_SYNC_ID = 'jotform_submissions'
 
 /** Stop watching a pull that never reports finishing (queued behind a long run, say). */
 const PULL_WATCH_LIMIT_MS = 10 * 60 * 1000
-
-export type JotformAction =
-  | { kind: 'link'; submissionId: string; personCmId: number }
-  | { kind: 'ignore' | 'unlink'; submissionId: string }
-  | { kind: 'write_in'; submissionId: string; unitId: string; occupantName: string }
 
 // Shared with the board's write-in picker (`useUnitAvailability`), so it
 // lives beside `invalidateLodgingRegistryQueries`.
@@ -106,97 +102,6 @@ export function useSaveJotformForm(year: number) {
 }
 
 export type { JotformActionOutcome }
-
-const LISTS = ['unmatched', 'resolved', 'cancelled', 'write_ins'] as const
-
-/**
- * The queue as it will read once `action` lands on `submissionIds`: each
- * filing leaves whichever list holds it and joins the one the action puts it
- * in, as the server's next read will (kindred#2839 follow-up). A read that
- * does not hold the filing -- another weekend's -- comes back unchanged.
- * Suggestions and pre-selections are left for the refetch to fill in.
- */
-export function queueAfterAction(
-  queue: JotformQueue,
-  action: JotformAction,
-  submissionIds: readonly string[]
-): JotformQueue {
-  const moving = new Set(submissionIds)
-  const found: JotformQueueEntry[] = []
-  const next: JotformQueue = { ...queue }
-  for (const list of LISTS) {
-    const rows = queue[list] ?? []
-    if (!rows.some((row) => moving.has(row.submission_id))) continue
-    next[list] = rows.filter((row) => {
-      if (!moving.has(row.submission_id)) return true
-      found.push(row)
-      return false
-    })
-  }
-  if (found.length === 0) return queue
-  const cleared = {
-    person_cm_id: 0,
-    guest_name: '',
-    registration_status: '',
-    write_in_name: '',
-    write_in_unit: '',
-    write_in_placed: null,
-    suggestions: [],
-    write_in_suggestion: '',
-  }
-  let list: (typeof LISTS)[number]
-  let moved: (row: JotformQueueEntry) => JotformQueueEntry
-  if (action.kind === 'link') {
-    const guest = (queue.guests ?? []).find((g) => g.person_cm_id === action.personCmId)
-    list = 'resolved'
-    moved = (row) => ({
-      ...row,
-      ...cleared,
-      match_status: 'staff',
-      person_cm_id: action.personCmId,
-      guest_name: guest?.display_name ?? '',
-    })
-  } else if (action.kind === 'ignore') {
-    list = 'resolved'
-    moved = (row) => ({ ...row, ...cleared, match_status: 'ignored' })
-  } else if (action.kind === 'write_in') {
-    const option = (queue.write_in_options ?? []).find(
-      (o) => o.unit_id === action.unitId && o.occupant_name === action.occupantName
-    )
-    list = 'write_ins'
-    moved = (row) => ({
-      ...row,
-      ...cleared,
-      match_status: 'write_in',
-      write_in_name: action.occupantName,
-      write_in_unit: option?.unit_name ?? '',
-      // Placed in a scope whose own write-ins hold it -- the link stamps every
-      // copy -- and not in a cached scenario without it; the year-wide read
-      // views no scenario.
-      write_in_placed: queue.session_cm_id != null ? option !== undefined : null,
-    })
-  } else {
-    list = 'unmatched'
-    moved = (row) => ({
-      ...row,
-      ...cleared,
-      match_status: 'unmatched',
-      name_tiers: row.name_tiers ?? [],
-    })
-  }
-  next[list] = [...(next[list] ?? []), ...found.map(moved)]
-  return next
-}
-
-/** Every staff action on a filing, so one can tell whether another is in flight. */
-const JOTFORM_ACTION = ['jotform', 'submission-action'] as const
-
-/** Every cached queue: each scenario's Requests tab, and the year's queue. */
-const QUEUE_READS = {
-  predicate: (query: { queryKey: readonly unknown[] }) =>
-    query.queryKey[0] === 'jotform' &&
-    (query.queryKey[1] === 'queue' || query.queryKey[1] === 'weekend-queue'),
-}
 
 /**
  * `onDone` hears what each action did -- the same filer's other filings it

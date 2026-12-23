@@ -14,6 +14,7 @@ import {
 import { ChevronDown } from 'lucide-react'
 
 import { KIT_PICKER, KIT_PICKER_CHECK, KIT_PICKER_OPTION, KIT_PICKER_OPTIONS } from './tokens'
+import { matchesSearch } from './table'
 import { useHoldEscape } from './useHoldEscape'
 
 /**
@@ -297,9 +298,10 @@ export function FilterListPicker({
   readonly 'aria-label': string
 }) {
   const [query, setQuery] = useState('')
-  const needle = query.trim().toLowerCase()
+  // Headless picks the lit row on Tab, and the mouse resting on a row lights it. A ListPicker never did.
+  const tabbing = useRef(false)
   const matches = choices.filter((choice) =>
-    [choice.label, ...(choice.alsoMatch ?? [])].some((name) => name.toLowerCase().includes(needle))
+    matchesSearch([choice.label, ...(choice.alsoMatch ?? [])], query)
   )
   const words = choices.find((choice) => choice.value === value)?.label ?? placeholder
   const f = FACES[face]
@@ -308,15 +310,26 @@ export function FilterListPicker({
       value={value}
       // Headless sends null when the typed text is cleared. That is not a pick.
       onChange={(next: string | null) => {
-        if (next !== null) onChange(next)
+        if (next !== null && !tabbing.current) onChange(next)
       }}
       onClose={() => {
+        tabbing.current = false
         setQuery('')
       }}
       disabled={disabled}
     >
       {({ open }) => (
-        <div className="relative">
+        <div
+          className="relative"
+          onKeyDownCapture={(event) => {
+            if (open && event.key === 'Tab') tabbing.current = true
+          }}
+          onKeyDown={(event) => {
+            // The page is still shut off as the list closes, so the browser's own Tab would leave it. Back to
+            // the button instead, as Esc goes.
+            if (open && event.key === 'Tab') event.preventDefault()
+          }}
+        >
           <HoldEscape open={open} />
           <ComboboxButton
             as={FilterButton}
@@ -328,7 +341,7 @@ export function FilterListPicker({
           </ComboboxButton>
           <FilterInput open={open} label={ariaLabel} placeholder={words} onType={setQuery} />
           <ComboboxOptions transition className="listbox-options w-max min-w-full">
-            {needle === '' && (
+            {query.trim() === '' && (
               <ComboboxOption value="" className={OPTION_LOOKS.snug}>
                 {placeholder}
               </ComboboxOption>

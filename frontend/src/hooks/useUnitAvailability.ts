@@ -62,6 +62,7 @@ import toast from '../kit/toast'
 
 import { deleteWriteIn, setUnitAvailability } from '../services/lodgingApi'
 import { invalidateJotformQueries, invalidateLodgingRegistryQueries } from '../utils/queryKeys'
+import { jotformActionInFlight, moveFilingToNewWriteIn } from './jotformQueueCache'
 import { useApiWithAuth } from './useApiWithAuth'
 
 export interface UseUnitAvailabilityOptions {
@@ -200,6 +201,20 @@ export function useUnitAvailability({
       })
     },
 
+    // A write-in made from a filing takes it off the Requests tab here, not on the refetch: a refetch
+    // that fails would leave the row up for good (kindred#2893).
+    onSuccess: (_, intent) => {
+      if (!intent.jotformSubmissionId) return
+      moveFilingToNewWriteIn(queryClient, {
+        submissionId: intent.jotformSubmissionId,
+        sessionCmId,
+        scenario,
+        unitId: intent.unitId,
+        unitName: intent.unitName,
+        occupantName: intent.occupantName,
+      })
+    },
+
     onError: (error) => {
       toast.error(error.message)
     },
@@ -215,9 +230,12 @@ export function useUnitAvailability({
     // from the board's write-ins, so a new write-in or a rename moves it, and
     // it inherits the 30-minute app default. Free on Family Camp -- no Jotform
     // query is ever enabled there, and the push/compare reads are staleTime 0.
+    // Not while a Requests tab action is in flight: that action refetches when
+    // it lands, and a read before then would put its row back.
     onSettled: () => {
-      invalidateLodgingRegistryQueries(queryClient)
-      invalidateJotformQueries(queryClient)
+      const jotform = !jotformActionInFlight(queryClient)
+      invalidateLodgingRegistryQueries(queryClient, { jotform })
+      if (jotform) invalidateJotformQueries(queryClient)
     },
   })
 

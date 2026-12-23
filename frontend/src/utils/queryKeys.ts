@@ -1056,9 +1056,13 @@ export function invalidateRegistrationConfigQueries(
   ])
 }
 
-export function invalidateLodgingRegistryQueries(queryClient: {
-  invalidateQueries: (args: { queryKey: readonly unknown[] }) => unknown
-}): void {
+export function invalidateLodgingRegistryQueries(
+  queryClient: {
+    invalidateQueries: (args: { queryKey: readonly unknown[] }) => unknown
+  },
+  // False only while a Requests tab action is in flight, which refetches the queue when it lands.
+  { jotform = true }: { jotform?: boolean } = {}
+): void {
   void queryClient.invalidateQueries({ queryKey: queryKeys.lodgingUnitsPrefix() })
   void queryClient.invalidateQueries({ queryKey: queryKeys.lodgingAreasPrefix() })
   void queryClient.invalidateQueries({ queryKey: queryKeys.lodgingAliases() })
@@ -1113,7 +1117,7 @@ export function invalidateLodgingRegistryQueries(queryClient: {
   // <unit>" from the registry's unit name, and a push or unpush -- which call
   // this helper -- moves the live board's write-ins and the link keys they
   // carry. Free where no Jotform query is mounted: Family Camp enables none.
-  void queryClient.invalidateQueries({ queryKey: queryKeys.jotformPrefix() })
+  if (jotform) void queryClient.invalidateQueries({ queryKey: queryKeys.jotformPrefix() })
 }
 
 /**

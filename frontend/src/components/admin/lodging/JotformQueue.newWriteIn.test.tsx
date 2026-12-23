@@ -7,14 +7,19 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { JotformActionOutcome } from '../../../types/jotform'
 import type { LodgingUnitRow } from '../../../types/lodging'
 import { JotformQueue } from './JotformQueue'
 
 const action = { mutate: vi.fn(), isPending: false }
+let actionDone: (outcome: JotformActionOutcome) => void = () => undefined
 const queue = { data: undefined as unknown, isLoading: false, error: null as Error | null }
 vi.mock('../../../hooks/useJotformAdmin', () => ({
   useJotformWeekendQueue: () => queue,
-  useJotformSubmissionAction: () => action,
+  useJotformSubmissionAction: (onDone: typeof actionDone) => {
+    actionDone = onDone
+    return action
+  },
 }))
 
 const setAvailability = vi.fn<(intent: unknown) => Promise<void>>()
@@ -248,6 +253,30 @@ describe('New write-in… on a filing', () => {
     })
     expect(save(row)).toBeDisabled()
     expect(within(row).getByRole('button', { name: 'Ignore' })).toBeDisabled()
+  })
+
+  it("clears an earlier action's line, which would read as this save's result", async () => {
+    const user = userEvent.setup()
+    const row = show()
+    act(() => {
+      actionDone({
+        action: 'linked',
+        also: [
+          {
+            submission_id: '6600000000000000042',
+            submitted_name: 'Olivia Chen',
+            submitted_at: '2026-08-31 09:00:00',
+          },
+        ],
+      })
+    })
+    expect(screen.getByText(/^Also linked Olivia Chen's other filing/)).toBeInTheDocument()
+    await openLine(user, row)
+    await pickRoom(user, row, 'cedar')
+    await user.click(save(row))
+    await waitFor(() => {
+      expect(screen.queryByText(/^Also linked/)).not.toBeInTheDocument()
+    })
   })
 
   it('closes again without writing', async () => {
