@@ -1483,7 +1483,7 @@ export function fetchAidReportRequests(
 }
 
 /**
- * Reports › Development (§9.4): every line by group, seasons from 2022 as columns. `view` or `summary` (D65).
+ * Reports › Development (§9.4): every line by group, seasons from 2019 as columns. `view` or `summary` (D65).
  * `column` asks for one on-demand dated column, `<season>:<YYYY-MM-DD>`, returned among `columns`;
  * the server saves nothing.
  */

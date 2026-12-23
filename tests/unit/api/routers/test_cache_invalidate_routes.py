@@ -97,10 +97,14 @@ def test_both_routes_scope_the_camperships_season_cache(client: TestClient, sync
     the priced season; the hourly bunk_assignments run, which writes nothing Camperships reads, must not."""
     app.dependency_overrides[get_current_user] = lambda: _user(admin=True)
     for route in (INTERNAL, BROWSER):
-        with patch("api.routers.metrics.aid_season_cache") as season:
+        with (
+            patch("api.routers.metrics.aid_season_cache") as season,
+            patch("api.routers.metrics.aid_past_seasons_cache") as past,  # Development's past seasons read the same
+        ):
             r = client.post(route, params={"sync_type": sync_type})
         assert r.status_code == 200
         assert season.invalidate_all.called is clears
+        assert past.invalidate_all.called is clears
 
 
 @pytest.mark.parametrize(
@@ -154,5 +158,6 @@ def test_a_cleared_cache_that_held_nothing_is_still_named(client: TestClient) ->
 def test_a_clear_no_sync_names_reports_every_cache(client: TestClient) -> None:
     r = client.post(INTERNAL)
     assert set(r.json()) == {
-        "cleared", "metrics", "lodging", "aid_inputs", "aid_season", "form_intake", "development_history", "graph",
+        "cleared", "metrics", "lodging", "aid_inputs", "aid_season", "aid_past_seasons",
+        "form_intake", "development_history", "graph",
     }  # fmt: skip

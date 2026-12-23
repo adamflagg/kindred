@@ -427,8 +427,10 @@ class DevelopmentColumnOut(BaseModel):
     season: int
     basis: BasisCode
     as_of: date | None  # the day it is as of: an r column's typed date, a P column's read date
-    basis_unconfirmed: bool  # D96's premise is contested (O-930-1): a 2022–2025 column is noted
-    label: str  # "2026 (as reported)", "2027"
+    # An r column of 2025 or earlier: rebuilt from that season's Campership sheet and CampMinder (HX-2 C), not typed as
+    # reported. Its average award is this camp's awards alone ÷ their count.
+    rebuilt: bool = False
+    label: str  # "2025", "2026 (as reported)", "2027"
     not_rebuilt: list[str] = []  # a dated column's row keys a past read can't rebuild: their cells are null
     # Rule M (owner 10-08, per request): a P column's requests whose asks add up to more than their session's cost,
     # counted AT the cost in Total Requests and % of need met; 0 on an r column (typed: no demand computed there)

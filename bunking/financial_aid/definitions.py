@@ -502,13 +502,15 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         rulings=("D131", "D132"),
     ),
     # Reports › Development (Part B): development's one all-money basis (§5.7, §5.10, §5.11).
+    # HX-2 C (owner 2026-10-29): 2025 and earlier are rebuilt from their own sources, so their basis is no longer D96's.
     Definition(
-        key="basis_unconfirmed",
-        term="As reported",
+        key="past_seasons",
+        term="Past seasons",
         text=(
-            "As reported: the figures already sent to funders, typed once. They may count the camp's own aid only, so compare them with the dashboard's seasons with care. "
-            "The dashboard's own rebuild of these years waits on the 2017–2024 ledger backfill. Their age lines count "
-            "that season's Campership sheet, blank until it is loaded."
+            "Past seasons: 2025 and earlier are rebuilt from that season's Campership sheet (the camp's awards) and "
+            "CampMinder (outside grants). Their Grants/Awards count the camp's awards only, so their Average award "
+            "leaves outside grants out. Their age lines count that season's Campership sheet, blank until it is loaded. "
+            "2026 as reported is the figures already sent to funders, typed once; they may count the camp's own aid only."
         ),
         spec="§5.7",
         rulings=("D96",),
@@ -530,8 +532,8 @@ DEFINITIONS: Final[tuple[Definition, ...]] = (
         key="dev_budget",
         term="Budget",
         text=(
-            "Budget: the camp's own aid budget as the board first passed it; a later revision doesn't move it. An as-reported "
-            "season shows the figure finance typed."
+            "Budget: the camp's own aid budget as the board first passed it; a later revision doesn't move it. A past or "
+            "as-reported season shows the figure finance typed."
         ),
         spec="§5.7",
         rulings=("D87",),
@@ -1016,7 +1018,7 @@ SURFACES: Final[Mapping[str, tuple[str, ...]]] = {
         "total_awards_granted",
         "dev_recipients",
         "first_time",
-        "basis_unconfirmed",
+        "past_seasons",
     ),
 }
 

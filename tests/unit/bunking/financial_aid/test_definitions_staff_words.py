@@ -38,7 +38,7 @@ def test_three_facts_names_the_flag_in_plain_english() -> None:
 def test_the_other_rewritten_notes_still_read() -> None:
     assert "As offered never drops" in BY_KEY["round1_phases"].text  # approved final mock reports-yoy.html: shortened
     assert "cancelled ones included" in BY_KEY["appeals"].text  # approved final mock: shortened
-    assert "may count the camp's own aid only" in BY_KEY["basis_unconfirmed"].text
+    assert "may count the camp's own aid only" in BY_KEY["past_seasons"].text
 
 
 def test_refusal_messages_carry_no_internal_id() -> None:

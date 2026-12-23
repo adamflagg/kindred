@@ -387,7 +387,7 @@ from bunking.rbac.dependencies import require_admin, require_any_permission, req
 from bunking.rbac.permissions import Permission
 
 from .. import dependencies
-from ..dependencies import aid_season_cache, form_intake_cache, pb
+from ..dependencies import aid_past_seasons_cache, aid_season_cache, form_intake_cache, pb
 
 router = APIRouter(prefix="/api/financial-aid", tags=["financial-aid"])
 logger = get_logger(__name__)
@@ -3012,6 +3012,7 @@ def _development() -> FinancialAidDevelopmentService:
         DevelopmentRepository(pb),
         ReportsRepository(pb),
         season_cache=aid_season_cache,
+        past_cache=aid_past_seasons_cache,
     )
 
 
@@ -3033,8 +3034,8 @@ async def get_report_development(
     column: Annotated[str | None, Query(pattern=r"^\d{4}:\d{4}-\d{2}-\d{2}$")] = None,
     user: AuthUser = _VIEW_OR_SUMMARY,
 ) -> DevelopmentResponse:
-    """Reports › Development (§9.4): development's lines by group, seasons from 2022 as columns (r as reported, P
-    Kindred's), all money (D87). Aggregates only: development's summary permission reads it (D65). `column`: one
+    """Reports › Development (§9.4): development's lines by group, seasons from 2019 as columns (r stored: rebuilt up to
+    2025, as reported for 2026; P Kindred's), all money (D87). Aggregates only: development's summary permission reads it (D65). `column`: one
     dated column on demand (owner 10-08: "Show As Of a Date…", never saved), returned beside the others."""
     dated = _dated_column(column)
     try:

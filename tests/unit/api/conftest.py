@@ -16,7 +16,13 @@ os.environ["SKIP_PB_AUTH"] = "true"
 import pytest
 
 import api.dependencies as dependencies
-from api.dependencies import aid_inputs_cache, aid_season_cache, development_history_cache, form_intake_cache
+from api.dependencies import (
+    aid_inputs_cache,
+    aid_past_seasons_cache,
+    aid_season_cache,
+    development_history_cache,
+    form_intake_cache,
+)
 
 TEST_INTERNAL_SECRET = "t" * 40
 INTERNAL_HEADERS = {"X-Kindred-Internal-Secret": TEST_INTERNAL_SECRET}
@@ -75,16 +81,19 @@ def _reset_aid_inputs_cache() -> Iterator[None]:
     Development's past-seasons cache (development_history_cache) likewise: keyed by report year alone, it would answer
     the next test's history read from this test's double.
 
-    Form intake's explained season (form_intake_cache) likewise: keyed by season and day, not by store."""
+    Form intake's explained season (form_intake_cache) likewise: keyed by season and day, not by store.
+    So is Development's store of past seasons' figures (aid_past_seasons_cache)."""
     aid_inputs_cache.invalidate_all()
     aid_season_cache.invalidate_all()
     development_history_cache.invalidate_all()
     form_intake_cache.invalidate_all()
+    aid_past_seasons_cache.invalidate_all()
     yield
     aid_inputs_cache.invalidate_all()
     aid_season_cache.invalidate_all()
     development_history_cache.invalidate_all()
     form_intake_cache.invalidate_all()
+    aid_past_seasons_cache.invalidate_all()
 
 
 def create_mock_session(

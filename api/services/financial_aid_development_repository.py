@@ -7,7 +7,7 @@ and its program families are its season terms). Its one write (Part C) is a Fund
 Development never reads the raw person_custom_values table (§10) and, but for one carve-out, never
 aid_postings.attributed_* (the grants register places outside lines; the camp's money comes from the decisions
 season). The carve-out is `outside_credits`: an as-reported season's outside-only family's camper counts only where
-the sync placed the line on one person (owner ruling 2026-10-16, #55), and that season's register is never built.
+the sync placed the line on one person (owner ruling 2026-10-16, #55), a rule for the age lines alone.
 
 THE PAST SEASONS ARE ONE CACHED WINDOW. `earlier_attendance` used to filter attendees by the campers and
 households it was asked about, 50 ids to a filter, households through `person.household_id` -- a join through a

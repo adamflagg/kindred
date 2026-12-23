@@ -246,6 +246,15 @@ aid_season_cache = AidSeasonCache(ttl_seconds=300, max_size=4)
 form_intake_cache = AidSeasonCache(ttl_seconds=300, max_size=10)
 
 
+# Reports › Development's past columns (2025 and earlier): what each season's build came to, its outside grants by
+# group and its age lines, never the rows it read (financial_aid_development_service.PastSeason). A build reads that
+# whole season, about a second or two each and up to five a report, so its result is kept as long as layer 1's. The
+# rules a report groups by are part of the key. Cleared wherever aid_season_cache is, by the same scopes. Its own
+# singleton so a past season never evicts a live one. Entries are a few numbers each: the seven seasons from 2019,
+# under the rules of the two or three report years staff open.
+aid_past_seasons_cache = AidSeasonCache(ttl_seconds=AID_INPUTS_BACKSTOP_SECONDS, max_size=24)
+
+
 # ========================================
 # Camperships Development History Cache
 # ========================================
@@ -343,6 +352,7 @@ __all__ = [
     "PB_AUTH_PROBE_INTERVAL_SECONDS",
     "IDLookupCache",
     "aid_inputs_cache",
+    "aid_past_seasons_cache",
     "aid_record_year",
     "aid_season_cache",
     "auth_state",

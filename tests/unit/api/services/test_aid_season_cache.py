@@ -26,7 +26,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from api.constants.collections import AID_FUND_TERMS
-from api.dependencies import aid_inputs_cache, aid_season_cache
+from api.dependencies import aid_inputs_cache, aid_past_seasons_cache, aid_season_cache
 from api.schemas.financial_aid_decisions import ManualHoldIn
 from api.services import aid_season_cache as layer2
 from api.services import aid_sync_inputs as layer1
@@ -835,6 +835,13 @@ async def test_the_layer_one_refresher_clears_the_season_too() -> None:
     store = _store()
     service = _service(store, aid_season_cache)
     await service.season(YEAR)
+
+    async def past() -> str:
+        return "a past season"
+
+    await aid_past_seasons_cache.get_or_build(
+        2025, date.min, past
+    )  # Development's past seasons, built from layer 1 too
     passes = 0
 
     async def fake_warm(year: int) -> None:
@@ -853,6 +860,7 @@ async def test_the_layer_one_refresher_clears_the_season_too() -> None:
     with pytest.raises(asyncio.CancelledError):
         await task
     assert passes >= 2
+    assert aid_past_seasons_cache.invalidate_all() == 0  # the refresher left nothing to drop
     await service.season(YEAR)
     assert store.builds[YEAR] == 2
 
@@ -1033,10 +1041,12 @@ async def test_startup_registers_the_listener_and_the_season_warmer_and_shutdown
             assert layer2._warm_loop is asyncio.get_running_loop()
             assert layer1._season_warmer is not None
             assert layer1._placement_recorder is not None
+            assert layer1._past_seasons_warmer is not None
         assert on_aid_commit not in change_log._LISTENERS
         assert layer2._warm_loop is None
         assert layer1._season_warmer is None
         assert layer1._placement_recorder is None
+        assert layer1._past_seasons_warmer is None
 
 
 @pytest.mark.asyncio

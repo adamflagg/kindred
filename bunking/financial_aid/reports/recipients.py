@@ -31,7 +31,9 @@ Match = Literal["personal_id", "household_birthdate"]
 PROGRAMS: Final[tuple[Program, ...]] = get_args(Program)
 SOURCES: Final[tuple[Source, ...]] = get_args(Source)
 MATCHES: Final[tuple[Match, ...]] = get_args(Match)
-FIRST_SHEET_SEASON: Final = 2022  # the ruling: "for each year back to 2022"
+# The ruling began "for each year back to 2022"; owner 2026-12-22: 2021 is in, and 2019 now its sheet can be read.
+# 2020 gave no aid, so it has no sheet to load.
+FIRST_SHEET_SEASON: Final = 2019
 LAST_SHEET_SEASON: Final = 2026  # 2027 on, the dashboard prices the season itself (FIRST_TICKED_SEASON)
 ENTITY_MAX: Final = 64  # aid_change_log.entity_id's limit (1500000187_aid_change_log.js)
 

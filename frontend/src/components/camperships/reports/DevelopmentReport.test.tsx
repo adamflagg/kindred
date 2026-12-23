@@ -37,7 +37,7 @@ const SIX = [
   { n: 3, key: 'total_awards_granted', text: 'Total Awards Granted: all money.' },
   { n: 4, key: 'dev_recipients', text: 'Who counts: attended and got money.' },
   { n: 5, key: 'first_time', text: 'First-time: no earlier session.' },
-  { n: 6, key: 'basis_unconfirmed', text: 'As reported: typed once.' },
+  { n: 6, key: 'past_seasons', text: 'Past seasons: rebuilt.' },
 ]
 
 let mockPerms: string[] = ['financial_aid.summary']
@@ -104,20 +104,21 @@ describe('DevelopmentReport (spec §9.4)', () => {
     expect(screen.getByRole('button', { name: /Download CSV/ })).toBeDisabled()
   })
 
-  it('heads the seasons short, grouped As reported⁶ and The dashboard, the long words in titles', async () => {
+  it('heads the seasons short, grouped Past seasons⁶, As reported⁶ and The dashboard, the long words in titles', async () => {
     renderReport()
     const table = await screen.findByRole('table', { name: 'Development report' })
-    const asReported = await within(table).findByRole('columnheader', { name: /As reported/ })
-    await waitFor(() => expect(asReported.querySelector('sup')?.textContent).toBe('6'))
+    const past = await within(table).findByRole('columnheader', { name: /Past seasons/ })
+    await waitFor(() => expect(past.querySelector('sup')?.textContent).toBe('6'))
+    const asReported = within(table).getByRole('columnheader', { name: /As reported/ })
+    expect(asReported.querySelector('sup')?.textContent).toBe('6')
     expect(within(table).getByRole('columnheader', { name: /The dashboard/ })).toBeInTheDocument()
     const live = within(table).getByRole('columnheader', { name: /live · Jun 3/ })
     expect(live).toHaveTextContent('2027live · Jun 3')
     expect(live).toHaveAttribute('title', "2027, live: the dashboard's decisions as of Jun 3")
     expect(within(table).getByRole('columnheader', { name: '2025' })).toHaveAttribute(
       'title',
-      '2025: as reported, typed once, read only (basis unconfirmed)'
+      "2025: rebuilt from that season's Campership sheet and CampMinder"
     )
-    expect(document.body.textContent).not.toContain('basis unconfirmed ·')
   })
 
   it('has ONE toolbar row: the title, Show As Of a Date…, Copy and Download CSV; no heading row of its own', async () => {
@@ -132,7 +133,7 @@ describe('DevelopmentReport (spec §9.4)', () => {
     expect(screen.getAllByRole('button', { name: /Download CSV/ })).toHaveLength(1)
   })
 
-  it("hides Show the dashboard's rebuild until the backfill exists, and every amber sentence above the table", async () => {
+  it('has no rebuild switch, and no amber sentence above the table', async () => {
     liveAnswer = () =>
       json({
         ...DEVELOPMENT_LIVE,
@@ -146,8 +147,6 @@ describe('DevelopmentReport (spec §9.4)', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
     expect(screen.queryByText(/Not built yet/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Some other figure waits/)).not.toBeInTheDocument()
-    // the 2025 column's basis is note 6 and a title now, never an amber "Basis unconfirmed" sentence
-    expect(screen.queryByText(/Basis unconfirmed:/)).toBeNull()
     expect(document.querySelector('.text-amber-700, .bg-amber-50')).toBeNull()
   })
 
@@ -272,7 +271,7 @@ describe('the six numbered notes', () => {
       return [...list].map((li) => li.textContent)
     })
     expect(items[0]).toBe('1. Budget: the first board-passed.')
-    expect(items[5]).toBe('6. As reported: typed once.')
+    expect(items[5]).toBe('6. Past seasons: rebuilt.')
     const first = within(table).getByText('First-time, Pool A').closest('td') as HTMLElement
     expect(first.querySelector('sup')?.textContent).toBe('5')
   })

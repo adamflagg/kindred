@@ -7,14 +7,15 @@ from bunking.financial_aid.definitions import BY_KEY, SURFACES
 
 
 def test_the_development_surface_lists_its_six_notes_in_order() -> None:
-    """Final design (owner 10-09: at most six notes): Budget, Need, Total Awards, Who counts, First-time, As reported."""
+    """Final design (owner 10-09: at most six notes): Budget, Need, Total Awards, Who counts, First-time, and
+    Past seasons, which was As reported until those seasons were rebuilt (owner ruling 2026-10-29, HX-2 C)."""
     assert SURFACES["reports-development"] == (
         "dev_budget",
         "need",
         "total_awards_granted",
         "dev_recipients",
         "first_time",
-        "basis_unconfirmed",
+        "past_seasons",
     )
 
 
@@ -25,14 +26,14 @@ def test_each_note_leads_with_the_words_the_mock_does() -> None:
         "Total Awards Granted",
         "Who counts",
         "First-time",
-        "As reported",
+        "Past seasons",
     ]
 
 
 def test_budget_is_the_first_board_passed_figure() -> None:
     text = BY_KEY["dev_budget"].text
     assert "as the board first passed it; a later revision doesn't move it" in text
-    assert "An as-reported season shows the figure finance typed." in text
+    assert "A past or as-reported season shows the figure finance typed." in text
 
 
 def test_total_awards_granted_is_all_money_never_relabelled_awarded() -> None:
@@ -75,18 +76,33 @@ def test_first_time_note_carries_appeals() -> None:
     assert "Appeals: a Round 2 or later ask from a camper who attended" in text
 
 
-def test_as_reported_says_the_rebuild_waits_on_the_backfill() -> None:
-    text = BY_KEY["basis_unconfirmed"].text
-    assert "the figures already sent to funders, typed once" in text
+def test_past_seasons_says_where_a_rebuilt_column_comes_from() -> None:
+    """Owner ruling 2026-10-29 (HX-2 C): 2025 and earlier are rebuilt from their own sources, no longer as reported."""
+    text = BY_KEY["past_seasons"].text
+    assert (
+        "2025 and earlier are rebuilt from that season's Campership sheet (the camp's awards) and CampMinder "
+        "(outside grants)" in text
+    )
+    assert "backfill" not in text
+    assert "with care" not in text  # their basis is no longer in doubt
+
+
+def test_past_seasons_says_the_average_is_the_camps_awards_alone() -> None:
+    """The stored count is this camp's own awards, so dividing the all-money total by it would overstate the average."""
+    text = BY_KEY["past_seasons"].text
+    assert "Their Grants/Awards count the camp's awards only, so their Average award leaves outside grants out" in text
+
+
+def test_past_seasons_says_its_age_lines_come_from_that_seasons_campership_sheet() -> None:
+    """Owner ruling 2026-10-16 (CS-AGES25): a past season's age lines count its Campership sheet, and are blank until
+    it is loaded; the note under the table is the one place staff read why."""
+    assert "age lines count that season's Campership sheet, blank until it is loaded" in BY_KEY["past_seasons"].text
+
+
+def test_past_seasons_still_says_what_an_as_reported_2026_is() -> None:
+    text = BY_KEY["past_seasons"].text
+    assert "2026 as reported is the figures already sent to funders, typed once" in text
     assert "may count the camp's own aid only" in text
-    assert "2017–2024 ledger backfill" in text
-
-
-def test_as_reported_says_its_age_lines_come_from_that_seasons_campership_sheet() -> None:
-    """Owner ruling 2026-10-16 (CS-AGES25): an as-reported season's age lines count its Campership sheet, and are
-    blank until it is loaded; the note under the table is the one place staff read why."""
-    text = BY_KEY["basis_unconfirmed"].text
-    assert "age lines count that season's Campership sheet, blank until it is loaded" in text
 
 
 def test_total_awards_granted_says_a_match_fund_is_the_camps_own_money_under_the_funds_name() -> None:

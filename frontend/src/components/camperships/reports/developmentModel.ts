@@ -1,7 +1,7 @@
 /**
  * Reports › Development's table (spec §9.4; D65, D66, D87–D94, D96, D99, D158; the approved final mock
  * reports-development): rows are development's lines grouped Money · Counts · Appeals and cancellations, each for a
- * group or for every group; columns are seasons, as reported (r) or the dashboard's (P), and the one
+ * group or for every group; columns are seasons, stored (r) or the dashboard's (P), and the one
  * dated column staff ask for (saved nowhere). Definitions are numbered notes under the table, each row a
  * superscript. Pure; every figure is the server's (D21), and no row is a family (D66).
  */
@@ -28,7 +28,6 @@ import {
   type ReportRow,
   type ReportValue,
 } from '../../../kit/report'
-import { BASIS_WORDS } from './basis'
 import type { ReportHeading } from '../../../kit/report'
 
 const BUDGET_KEY = 'budget'
@@ -51,13 +50,6 @@ export const SECTION_DESCRIPTIONS: Readonly<Record<ApiAidDevelopmentRow['section
   appeals: "the camp's own requests",
 }
 
-/**
- * "Show the dashboard's rebuild for 2022–2025": hidden until the 2017–2024 ledger backfill exists (owner
- * 10-09: a control nobody can click for months reads as broken; its fact moved into note 6). The code
- * path stays behind this flag so it can come back.
- */
-export const SHOW_REBUILD_SWITCH: boolean = false
-
 /** The first season the dashboard decides itself; an earlier closed P column is reproduced from the sheet. */
 const FIRST_DECIDED_SEASON = 2027
 
@@ -71,21 +63,19 @@ export interface ColumnHead {
 
 /**
  * A column's head: the year alone, a sub-line for a dashboard column ("closed", "live · Jun 3"), and the
- * long words in the title. An as-reported column's basis words ("basis unconfirmed") ride in its title;
- * note 6 says the rest. Built from the seasons the server sends; no year is written here.
+ * long words in the title. Where a past column's figures come from rides in its title too; note 6 says
+ * the rest. Built from the seasons the server sends; no year is written here.
  */
 export function columnHead(column: ApiAidDevelopmentColumn, dev: ApiAidDevelopment): ColumnHead {
   const season = String(column.season)
-  const lastReported = dev.columns.filter((c) => c.basis === 'r').at(-1)
-  if (column.basis === 'r') {
-    const words =
-      column === lastReported
-        ? `${season}: as reported, the figures sent to funders`
-        : `${season}: as reported, typed once, read only`
+  if (column.rebuilt) {
     return {
       header: season,
-      title: column.basis_unconfirmed ? `${words} (basis unconfirmed)` : words,
+      title: `${season}: rebuilt from that season's Campership sheet and CampMinder`,
     }
+  }
+  if (column.basis === 'r') {
+    return { header: season, title: `${season}: as reported, the figures sent to funders` }
   }
   const short = formatShortDate(column.as_of ?? dev.figures_on)
   if (column.as_of !== dev.figures_on) {
@@ -123,28 +113,36 @@ export const columnParam = (pick: AsOfPick): string => `${String(pick.season)}:$
 
 export const NOT_SAVED_TAG = 'not saved'
 
+export const PAST_GROUP = 'Past seasons'
 export const AS_REPORTED_GROUP = 'As reported'
 export const DASHBOARD_GROUP = 'The dashboard'
 
+/** The header a column sits under: rebuilt past seasons, what was reported (a typed 2026), the dashboard's. */
+function columnGroup(column: ApiAidDevelopmentColumn): string {
+  if (column.rebuilt) return PAST_GROUP
+  return column.basis === 'r' ? AS_REPORTED_GROUP : DASHBOARD_GROUP
+}
+
 /**
- * The columns: Metric, then the as-reported seasons under "As reported" (its note on the first) and the
- * dashboard's under "The dashboard", a stronger rule between the two groups. The column asked for as of a
+ * The columns: Metric, then the rebuilt seasons under "Past seasons" and a typed 2026 under "As reported"
+ * (the past seasons' note on the first of each), and the dashboard's under "The dashboard", a stronger rule
+ * before it. The column asked for as of a
  * day carries "not saved" under its year, and the mock's amber tint.
  */
 export function developmentColumns(
   dev: ApiAidDevelopment,
   shown?: AsOfPick | null,
-  options: { readonly asReportedNote?: number | null | undefined } = {}
+  options: { readonly pastNote?: number | null | undefined } = {}
 ): ReportColumn[] {
   const dated = dev.columns.some((c) => c.basis === 'P' && c.as_of !== dev.figures_on)
   const base = dated ? 98 : 104
-  let firstReported = true
-  let firstDashboard = true
+  const begun = new Set<string>()
   return [
     { key: 'line', header: 'Metric' },
     ...dev.columns.map((c, index): ReportColumn => {
       const head = columnHead(c, dev)
       const reported = c.basis === 'r'
+      const group = columnGroup(c)
       const temporary = shown?.season === c.season && c.as_of === shown.day
       const live = !reported && c.as_of === dev.figures_on && c.season === dev.year
       const column: ReportColumn = {
@@ -153,7 +151,7 @@ export function developmentColumns(
         title: temporary
           ? `${String(c.season)} as of ${formatLongDate(c.as_of ?? dev.figures_on)}: recomputed from dated records for you only, never saved; gone when you leave the page. A line the dashboard can't rebuild for that day reads "—", never an estimate.`
           : head.title,
-        group: reported ? AS_REPORTED_GROUP : DASHBOARD_GROUP,
+        group,
         width: temporary ? base + 14 : live ? base + (dated ? 10 : 12) : base,
         ...(temporary
           ? {
@@ -164,15 +162,10 @@ export function developmentColumns(
             ? {}
             : { sub: head.sub }),
       }
-      if (reported && firstReported) {
-        firstReported = false
-        if (options.asReportedNote) return { ...column, groupNote: options.asReportedNote }
-      }
-      if (!reported && firstDashboard) {
-        firstDashboard = false
-        return { ...column, divider: 'before' as const }
-      }
-      return column
+      if (begun.has(group)) return column
+      begun.add(group)
+      if (!reported) return { ...column, divider: 'before' as const }
+      return options.pastNote ? { ...column, groupNote: options.pastNote } : column
     }),
   ]
 }
@@ -228,8 +221,8 @@ const NOTE_NEED = 'need'
 const NOTE_TOTAL = 'total_awards_granted'
 const NOTE_WHO = 'dev_recipients'
 const NOTE_FIRST = 'first_time'
-/** The "As reported" group header's note (the key is kept from the old basis note, reworded). */
-export const AS_REPORTED_NOTE_KEY = 'basis_unconfirmed'
+/** The note on the "Past seasons" and "As reported" headers. */
+export const PAST_NOTE_KEY = 'past_seasons'
 const REGISTRY_NOTE: Readonly<Record<string, string>> = {
   budget: NOTE_BUDGET,
   total_requests: NOTE_NEED,
@@ -413,13 +406,22 @@ function groupLineWords(dev: ApiAidDevelopment, key: string, group: string): str
   return `${label} ${kind === 'families' ? 'families' : 'campers'}`
 }
 
+/** What each group of columns is, for a copied table: it carries the headers and none of the notes. */
+const GROUP_BASIS: Readonly<Record<string, string>> = {
+  [PAST_GROUP]: "that season's Campership sheet and CampMinder",
+  [AS_REPORTED_GROUP]: 'typed once',
+  [DASHBOARD_GROUP]: 'Posted',
+}
+
 export function developmentHeading(dev: ApiAidDevelopment, title: string): ReportHeading {
   return {
     title,
     season: dev.year,
     figuresOn: dev.figures_on,
     live: true,
-    basis: BASIS_WORDS.mixed,
+    basis: [...new Set(dev.columns.map(columnGroup))]
+      .map((group) => `${group}: ${GROUP_BASIS[group] ?? ''}`)
+      .join(' · '),
   }
 }
 
@@ -447,11 +449,6 @@ export function cappedWords(dev: ApiAidDevelopment): string | null {
 export function groupsFromWords(dev: ApiAidDevelopment): string | null {
   const reason = dev.not_built.find((item) => item.figure === 'groups_from')?.reason
   return reason ? `${reason}.` : null
-}
-
-/** "Show the dashboard's rebuild" (≈, §9.4): why it is off, while the read names `rebuild` as not built. */
-export function rebuildReason(dev: ApiAidDevelopment): string | null {
-  return dev.not_built.find((item) => item.figure === 'rebuild')?.reason ?? null
 }
 
 /** Why a line in no group has none (owner ruling 2026-12-08: an unplaced line takes its funder's one group). */

@@ -90,12 +90,14 @@ def test_age_is_on_the_first_day_of_the_first_summer_session_and_unknown_without
 def test_a_well_formed_recipient_has_no_problems() -> None:
     assert problems(_award()) == []
     assert problems(_grant(LIAM, LIAM_HOME)) == []
+    # Owner 2026-12-22: 2021's sheet is in, and 2019's now that it can be read.
+    assert problems(_award(year=2019)) == problems(_award(year=2021)) == []
 
 
 @pytest.mark.parametrize(
     ("change", "words"),
     [
-        ({"year": 2021}, "2022"),
+        ({"year": 2018}, "2019"),
         ({"year": 2027}, "2026"),
         ({"source": "outside", "funder": ""}, "names its funder"),
         ({"source": "outside", "funder": "   "}, "names its funder"),

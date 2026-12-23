@@ -46,14 +46,12 @@ def test_the_appeal_rate_is_kindred_derived_and_counts_cancelled_requests() -> N
     assert "not development's appeals" in text
 
 
-def test_basis_unconfirmed_is_the_interim_default_until_d96_is_re_ruled() -> None:
-    """§5.7 / §9.4 (O-930-1): Kindred's interim default, not a ruling."""
-    definition = BY_KEY.get("basis_unconfirmed")
-    assert definition is not None
+def test_the_contested_basis_note_is_gone_since_the_past_seasons_are_rebuilt() -> None:
+    """§5.7 / §9.4 (O-930-1) flagged 2022–2025's basis until D96 was re-ruled; HX-2 C (owner 2026-10-29) rebuilds those
+    seasons instead, and note 6 says so."""
+    assert "basis_unconfirmed" not in BY_KEY
+    definition = BY_KEY["past_seasons"]
     assert (definition.spec, definition.rulings) == ("§5.7", ("D96",))
-    # approved final mock (six notes): the amber "basis unconfirmed" box is gone, its meaning is note 6
-    assert "may count the camp's own aid only" in definition.text
-    assert "compare them with the dashboard's seasons with care" in definition.text
 
 
 def test_percent_of_ask_including_grants_counts_an_outside_funded_rounds_money_as_grants() -> None:

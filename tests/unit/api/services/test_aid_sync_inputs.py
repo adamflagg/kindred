@@ -21,8 +21,10 @@ import pytest
 import api.constants.collections as collections
 from api.dependencies import AID_INPUTS_BACKSTOP_SECONDS, aid_inputs_cache
 from api.services import aid_sync_inputs as layer1
+from api.services.aid_build_reads import build_scoped_reads
 from api.services.aid_sync_inputs import AID_SYNC_INPUT_TABLES, AidSyncInputs, aid_sync_inputs, schedule_aid_warm
 from api.services.financial_aid_intake_repository import ADULT_POC_FIELD_CM_ID, CAMPER_POC_FIELD_CM_ID
+from api.services.pb_read import in_background_reads
 from tests.unit.api.services.aid_parity_fixture import (
     FA_ID,
     H1,
@@ -168,6 +170,33 @@ async def test_a_last_season_read_never_evicts_either_live_season() -> None:
 
 
 # --- the joins --------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_an_unstored_read_is_shared_within_its_scope_and_never_kept() -> None:
+    """Reports › Development builds up to five past seasons at once (owner ruling HX-2 C): storing them would evict both
+    live seasons from the three slots, and each would re-read whole on its next click."""
+    pb = _recording_pb()
+    assert not layer1.inputs_are_unstored()
+    with build_scoped_reads(), layer1.unstored_inputs():
+        assert layer1.inputs_are_unstored()
+        first, second = await asyncio.gather(aid_sync_inputs(pb, YEAR), aid_sync_inputs(pb, YEAR))
+    assert first is second
+    assert first.year == YEAR
+    assert pb.count("persons") == 1
+    assert aid_inputs_cache.get("load", YEAR) is None
+    await aid_sync_inputs(pb, YEAR)
+    assert pb.count("persons") == 2
+
+
+@pytest.mark.asyncio
+async def test_an_unstored_read_uses_a_season_already_kept() -> None:
+    pb = _recording_pb()
+    kept = await aid_sync_inputs(pb, YEAR)
+    pb.reset()
+    with layer1.unstored_inputs():
+        assert await aid_sync_inputs(pb, YEAR) is kept
+    assert pb.calls == []
 
 
 @pytest.mark.asyncio
@@ -422,8 +451,16 @@ async def test_the_warm_fills_every_synced_season_and_never_raises(monkeypatch: 
     async def warm_season(year: int) -> None:
         seasons.append(year)
 
+    past: list[tuple[int, list[int]]] = []
+
+    async def warm_past(year: int) -> None:
+        past.append((year, list(seasons)))
+
     monkeypatch.setattr(layer1, "_season_warmer", warm_season)
+    monkeypatch.setattr(layer1, "_past_seasons_warmer", warm_past)
     await layer1._warm_live_seasons()
+    # Development's past seasons last, once both live seasons are filled, and for the primary season's report only.
+    assert past == [(YEAR + 1, [YEAR + 1, YEAR])]
     assert aid_inputs_cache.get("load", YEAR + 1) is not None
     assert aid_inputs_cache.get("load", YEAR) is not None
     assert seasons == [YEAR + 1, YEAR]
@@ -434,6 +471,37 @@ async def test_the_warm_fills_every_synced_season_and_never_raises(monkeypatch: 
 
 
 @pytest.mark.asyncio
+async def test_a_failed_past_seasons_warm_is_logged_never_raised(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(layer1, "_synced_years", AsyncMock(return_value=[YEAR]))
+    monkeypatch.setattr(layer1, "warm_aid_year", AsyncMock())
+    monkeypatch.setattr(layer1, "_past_seasons_warmer", AsyncMock(side_effect=RuntimeError("PocketBase down")))
+    await layer1._warm_live_seasons()
+    assert "past-seasons warm" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_only_the_past_seasons_warm_reads_in_the_background_lane(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It reads whole seasons nobody is waiting on, so it must not fill the read slots staff requests use. The live
+    warm is what staff are about to read, and keeps all of them."""
+    lanes: list[tuple[str, bool]] = []
+
+    async def live(year: int) -> None:
+        lanes.append(("live", in_background_reads()))
+
+    async def past(year: int) -> None:
+        lanes.append(("past", in_background_reads()))
+
+    monkeypatch.setattr(layer1, "_synced_years", AsyncMock(return_value=[YEAR]))
+    monkeypatch.setattr(layer1, "warm_aid_year", live)
+    monkeypatch.setattr(layer1, "_past_seasons_warmer", past)
+    await layer1._warm_live_seasons()
+    assert lanes == [("live", False), ("past", True)]
+    assert not in_background_reads()
+
+
+@pytest.mark.asyncio
 async def test_the_refresher_warms_every_synced_season_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """The six-hour backstop re-warms both live seasons, not only the primary."""
     warmed: list[int] = []
@@ -441,6 +509,8 @@ async def test_the_refresher_warms_every_synced_season_by_default(monkeypatch: p
     async def fake_warm(year: int) -> None:
         warmed.append(year)
 
+    past = AsyncMock()
+    monkeypatch.setattr(layer1, "_past_seasons_warmer", past)
     monkeypatch.setattr(layer1, "_synced_years", AsyncMock(return_value=[YEAR + 1, YEAR]))
     task = asyncio.create_task(layer1.refresh_aid_inputs_forever(interval=0.01, warm=fake_warm))
     for _ in range(200):
@@ -451,6 +521,7 @@ async def test_the_refresher_warms_every_synced_season_by_default(monkeypatch: p
     with pytest.raises(asyncio.CancelledError):
         await task
     assert warmed[:4] == [YEAR + 1, YEAR, YEAR + 1, YEAR]
+    assert {call.args for call in past.await_args_list} == {(YEAR + 1,)}  # Development's past seasons, primary only
 
 
 @pytest.mark.asyncio

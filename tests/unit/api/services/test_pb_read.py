@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from api.services.pb_read import PB_READ_CONCURRENCY, pb_read
+from api.services.pb_read import PB_BACKGROUND_READS, PB_READ_CONCURRENCY, background_reads, pb_read
 
 # WRITES stay outside the limit so a staff save never queues behind a season rebuild. Each name is the first
 # positional argument of an `asyncio.to_thread` call that writes: commit_aid_writes (batch commit + change log),
@@ -62,6 +62,29 @@ async def test_a_failed_read_releases_its_slot() -> None:
         with pytest.raises(RuntimeError):
             await pb_read(boom)
     assert await pb_read(lambda: 7) == 7
+
+
+@pytest.mark.asyncio
+async def test_background_reads_leave_slots_free_for_staff_reads() -> None:
+    """A background rebuild of whole seasons (Development's past columns) holds at most two of the four slots, so a
+    staff read never queues behind it."""
+    release = threading.Event()
+    started: list[int] = []
+
+    def slow(n: int) -> None:
+        started.append(n)
+        release.wait(5)
+
+    with background_reads():
+        rebuild = [asyncio.create_task(pb_read(slow, n)) for n in range(6)]
+    try:
+        await asyncio.sleep(0.05)
+        assert len(started) == PB_BACKGROUND_READS == 2
+        assert await asyncio.wait_for(pb_read(lambda: 7), 1) == 7
+    finally:
+        release.set()
+        await asyncio.gather(*rebuild)
+    assert len(started) == 6
 
 
 def test_camperships_reads_go_through_pb_read() -> None:

@@ -14,21 +14,44 @@ Production has one loop."""
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from typing import Final
 
 PB_READ_CONCURRENCY: Final = 4
+# Of those, how many a background rebuild of whole seasons may hold at once (background_reads), so the rest stay free
+# for staff requests.
+PB_BACKGROUND_READS: Final = 2
 
 _gate: asyncio.Semaphore | None = None
+_background_gate: asyncio.Semaphore | None = None
 _gate_loop: asyncio.AbstractEventLoop | None = None
+_BACKGROUND: ContextVar[bool] = ContextVar("pb_read_background", default=False)
 
 
-def _semaphore() -> asyncio.Semaphore:
-    global _gate, _gate_loop
+def _semaphores() -> tuple[asyncio.Semaphore, asyncio.Semaphore]:
+    """(every read's, the background lane's)."""
+    global _gate, _background_gate, _gate_loop
     loop = asyncio.get_running_loop()
-    if _gate is None or _gate_loop is not loop:
-        _gate, _gate_loop = asyncio.Semaphore(PB_READ_CONCURRENCY), loop
-    return _gate
+    if _gate is None or _background_gate is None or _gate_loop is not loop:
+        _gate, _background_gate = asyncio.Semaphore(PB_READ_CONCURRENCY), asyncio.Semaphore(PB_BACKGROUND_READS)
+        _gate_loop = loop
+    return _gate, _background_gate
+
+
+@contextmanager
+def background_reads() -> Iterator[None]:
+    """Reads inside, and in any task started inside, take the background lane: for long work nobody is waiting on."""
+    token = _BACKGROUND.set(True)
+    try:
+        yield
+    finally:
+        _BACKGROUND.reset(token)
+
+
+def in_background_reads() -> bool:
+    return _BACKGROUND.get()
 
 
 async def pb_read[**P, T](fn: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> T:
@@ -36,5 +59,7 @@ async def pb_read[**P, T](fn: Callable[P, T], /, *args: P.args, **kwargs: P.kwar
 
     A cancelled awaiter frees its slot while its thread runs to completion, so the number of
     threads actually running can briefly exceed PB_READ_CONCURRENCY."""
-    async with _semaphore():
+    gate, background = _semaphores()
+    # The lane is taken first, so a background read waiting its turn is not yet queued for the shared slots.
+    async with background if _BACKGROUND.get() else nullcontext(), gate:
         return await asyncio.to_thread(fn, *args, **kwargs)

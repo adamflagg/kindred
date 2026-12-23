@@ -150,7 +150,8 @@ METRICS: Final[tuple[Metric, ...]] = (
         ("RPT-9",),
         "Round 3 awarded",
     ),
-    # Development's rows as development reported them (§9.4: 2022 to 2025, and 2026's "as reported" row, D102).
+    # Development's rows (§9.4): 2019 to 2025's totals from that season's Campership sheet (HX-2 C, owner 2026-10-29),
+    # and 2026's as development reported them (the "as reported" column, D102).
     *(Metric(key, "development", unit, dims, _DEV_ATS, ("§9.4",), label) for key, unit, dims, label in _DEVELOPMENT),
 )
 METRICS_BY_KEY: Final[Mapping[str, Metric]] = {m.key: m for m in METRICS}
