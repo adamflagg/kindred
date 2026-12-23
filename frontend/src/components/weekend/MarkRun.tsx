@@ -39,14 +39,25 @@ const RELATIVE = 'relative'
 export const CHANGED_DOT_CLASS =
   'ring-background pointer-events-none absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-amber-500 ring-2 dark:bg-amber-400'
 
-export function MarkRun({ run }: { run: MarkRunSpec }) {
+export interface MarkRunLook {
+  /**
+   * Draw a hot run without its glow or its motion handle. The Roster tab's
+   * table asks for this (owner, 2026-12-23). The handle goes with the glow
+   * because `shareEmphasisTargets` queries the whole document: a mounted but
+   * hidden Roster tab would otherwise join the board's burst.
+   */
+  still?: boolean
+}
+
+export function MarkRun({ run, still = false }: { run: MarkRunSpec } & MarkRunLook) {
   if (run.marks.length === 0) return null
+  const hot = run.hot && !still
   const withDot = run.dotTestId !== undefined
   return (
     <span
-      className={`${VEHICLE}${withDot ? ` ${RELATIVE}` : ''}${run.hot ? ` ${SHARE_GLOW_CLASS}` : ''}`}
+      className={`${VEHICLE}${withDot ? ` ${RELATIVE}` : ''}${hot ? ` ${SHARE_GLOW_CLASS}` : ''}`}
       data-testid={run.testId}
-      data-share-emphasis-motion={run.hot ? '' : undefined}
+      data-share-emphasis-motion={hot ? '' : undefined}
     >
       {run.marks.map((mark, index) => {
         const Icon = mark.Icon
@@ -66,11 +77,11 @@ export function MarkRun({ run }: { run: MarkRunSpec }) {
   )
 }
 
-export function MarkRuns({ runs }: { runs: readonly MarkRunSpec[] }) {
+export function MarkRuns({ runs, still = false }: { runs: readonly MarkRunSpec[] } & MarkRunLook) {
   return (
     <>
       {runs.map((run) => (
-        <MarkRun key={run.key} run={run} />
+        <MarkRun key={run.key} run={run} still={still} />
       ))}
     </>
   )

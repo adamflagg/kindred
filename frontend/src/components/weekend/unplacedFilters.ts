@@ -13,12 +13,12 @@
  * empty". Empty groups are ordinary: 2026's FC3 has zero power parties and
  * FC7 has one bathroom party.
  *
- * ## Why this is not `NEED_FILTER_OPTIONS`
+ * ## Why this is not the roster tab's filter
  *
- * The roster tab's filter (`AccessibilityFlagList.ts`) is a SIX-key
- * multi-select over the graded needs plus `accommodation` and the dead
- * `infant`. kindred#2480's body asked this surface to reuse it; the owner's
- * later single-select ruling supersedes that. These four groups are a
+ * The roster tab's filter (`rosterFilters.ts`) is a multi-select over the
+ * graded needs plus `accommodation`, and takes its two family chips from here.
+ * kindred#2480's body asked this surface to reuse it; the owner's later
+ * single-select ruling supersedes that. These four groups are a
  * different question — "which unplaced party do I work next" rather than
  * "who asked for what" — so `accommodation`, `fridge` and `step_free` are out,
  * `sharing` is new, and `under_two` replaces `infant`.

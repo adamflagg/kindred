@@ -63,4 +63,16 @@ describe('MarkRun', () => {
     )
     expect(container).toBeEmptyDOMElement()
   })
+
+  it('draws a hot run with no glow and no motion handle when it is asked to stay still (kindred#2532)', () => {
+    // The Roster tab draws the board's marks without the halo or the breathe.
+    // The handle has to go too: `shareEmphasisTargets` queries the whole
+    // document, so a hidden Roster tab would join the board's burst.
+    const { container } = render(
+      <MarkRuns runs={[{ key: 'a', hot: true, marks: [mark('a')] }]} still />
+    )
+    expect(container.querySelectorAll('svg').length).toBeGreaterThan(0)
+    expect(container.querySelector(`.${SHARE_GLOW_CLASS}`)).toBeNull()
+    expect(container.querySelector(SHARE_MOTION_SELECTOR)).toBeNull()
+  })
 })

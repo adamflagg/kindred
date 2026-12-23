@@ -35,6 +35,13 @@ import type { RosterPartyRow } from '../../types/lodging'
 import { MarkRuns } from './MarkRun'
 import { familyShareRuns } from './shareMarkRuns'
 
-export function ShareMarks({ party }: { party: RosterPartyRow }) {
-  return <MarkRuns runs={familyShareRuns(party)} />
+export function ShareMarks({
+  party,
+  still = false,
+}: {
+  party: RosterPartyRow
+  /** No glow, no breathe — see `MarkRun`. */
+  still?: boolean
+}) {
+  return <MarkRuns runs={familyShareRuns(party)} still={still} />
 }

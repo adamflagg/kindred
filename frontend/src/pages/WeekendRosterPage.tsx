@@ -25,7 +25,7 @@
  * the Go ingest so every surface sees the correction at once.
  */
 import { Heart, Home, Link2, Map as MapIcon, Printer, Users } from 'lucide-react'
-import { Activity, lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { Activity, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useParams } from 'react-router'
 
@@ -69,6 +69,7 @@ import { useWeekendFriendGroups } from '../hooks/useWeekendFriendGroups'
 import { useWeekendRoster, useWeekendSessions } from '../hooks/useWeekendRoster'
 import { useSessionForSeason } from '../hooks/useSessionForSeason'
 import { SessionMissing } from '../components/SessionMissing'
+import { withoutRosterFilters } from '../components/weekend/rosterFilters'
 import { keepSeason } from '../utils/programUrls'
 import { WEEKEND_ADDRESSES } from '../utils/sessionForSeason'
 import { sessionName } from '../utils/sessionName'
@@ -226,12 +227,26 @@ export default function WeekendRosterPage() {
   })
   const selectedCmId = opened?.cm_id ?? (sessionsQuery.data === undefined ? numericRef : null)
 
-  // The season's own address, keeping the tab and the query.
+  // The season's own address, keeping the tab and the query -- except the
+  // Roster tab's filters, once the weekend itself has changed: one picked on a
+  // weekend must not narrow another (kindred#2138). The switcher leaves them
+  // behind by itself; a season change keeps the whole query. Told by the YEAR
+  // and the id, because CampMinder reuses session ids across years, and only
+  // while the address stood still: arriving at another address (a link, Back)
+  // brings that address's own filters.
+  const openedWeekend =
+    opened === undefined ? null : `${String(opened.year)}:${String(opened.cm_id)}`
+  const lastOpened = useRef<{ address: string | undefined; weekend: string } | null>(null)
   useEffect(() => {
-    if (rewriteTo === null) return
+    if (openedWeekend === null) return
+    const last = lastOpened.current
+    lastOpened.current = { address: sessionRef, weekend: openedWeekend }
+    const moved = last !== null && last.address === sessionRef && last.weekend !== openedWeekend
+    const query = moved ? withoutRosterFilters(search) : search
+    if (rewriteTo === null && query === search) return
     const tab = viewParam === undefined ? '' : `/${viewParam}`
-    void navigate(`/weekend/${rewriteTo}${tab}${search}`, { replace: true })
-  }, [rewriteTo, viewParam, search, navigate])
+    void navigate(`/weekend/${rewriteTo ?? sessionRef ?? ''}${tab}${query}`, { replace: true })
+  }, [openedWeekend, rewriteTo, sessionRef, viewParam, search, navigate])
 
   // `useSavedScenarios` filters on `currentSessionId`. Left unset, the picker
   // would offer whatever session summer last looked at — the slot is global.
@@ -566,10 +581,13 @@ export default function WeekendRosterPage() {
                           // of the tabs you just left; the weekend is the
                           // destination, the tab is where you are standing in
                           // it.
-                          void navigate(
-                            keepSeason(`/weekend/${sessionRef ?? ''}/${tab.id}`, search),
-                            { replace: true }
-                          )
+                          //
+                          // THE WHOLE QUERY, not just the season: the tabs stay
+                          // mounted, so coming back has to find the roster's
+                          // filters and the board's folded areas as they were.
+                          void navigate(`/weekend/${sessionRef ?? ''}/${tab.id}${search}`, {
+                            replace: true,
+                          })
                         }}
                       >
                         {tab.label} ({tab.count})

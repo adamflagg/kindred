@@ -1614,7 +1614,7 @@ describe('FamilyCard — the marks kindred#2072 STRUCK', () => {
     // and the VIP answer is a staff-facing REQUEST, not a placement verdict.
     // One stored signal since the 2026-08-22 owner ruling:
     // `accommodation_is_mandatory` — this pins that the card does not chip
-    // it. `AccessibilityFlagList` renders the mandatory row on
+    // it. `HousingNeedDetails` renders the mandatory row on
     // `FamilyDetailsPanel`, and `rosterAttention`/`partyAttention` still
     // grade `'required'` for the roster tab's own sections and the modal's
     // Placement verdict — untouched here.
@@ -2016,10 +2016,10 @@ describe('FamilyCard — the child-under-two mark (staff ruling, 2026-08-21)', (
 // The "Needs Accommodation" rename (kindred#2072) this describe block used
 // to pin is moot: the staff ruling that followed struck the chip from the
 // card entirely rather than settling its wording. See "the marks
-// kindred#2072 STRUCK" for the absence and `AccessibilityFlagList.test.tsx`
+// kindred#2072 STRUCK" for the absence and `HouseholdRosterRow.test.tsx`
 // for the two labels — "Accommodation required" / "Accommodation
 // requested" — that still carry the wording question, unchanged, on the
-// panel this signal moved to.
+// Roster tab, and on the panel this signal moved to.
 
 describe('FamilyCard — the shell/body split actually bails (perf)', () => {
   /*

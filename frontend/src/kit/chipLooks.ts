@@ -74,8 +74,6 @@ export const CHIP_SHAPES = {
   'full-2x0.5-xs-sb+f': 'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold',
   'full-2x0.5-xs-sb+f+cursor-pointer+gap-1+hover-opacity-80+transition-opacity':
     'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold gap-1 cursor-pointer transition-opacity hover:opacity-80',
-  'full-2x0.5-xs-sb+f+gap-1':
-    'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
   'full-2x0.5-xs-sb+tnum': 'rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums',
   'full-2x1-xs-m+f+backdrop-blur-sm+bg-opacity-20':
     'inline-flex rounded-full px-2 py-1 text-xs font-medium bg-opacity-20 backdrop-blur-sm',

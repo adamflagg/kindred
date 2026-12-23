@@ -3,9 +3,9 @@
  *
  * This is what makes §3.8's three omissions a DEFERRAL rather than a loss —
  * the request text and the medical narrative are one click away, not gone.
- * Request text is unchanged in REACH, only in placement: it already renders on
- * the roster row through the same `ShareRequestPanel`. Moving it here rather
- * than onto 62 simultaneously-visible cards is the whole of the narrowing.
+ * Request text is unchanged in REACH, only in placement: the roster row prints
+ * one line of it. Moving it here rather than onto 62 simultaneously-visible
+ * cards is the whole of the narrowing.
  *
  * The slide-in shell itself -- animated close, click-outside layer, overlay
  * token, header -- is `SlideInPanel`, shared with the write-in panel.

@@ -17,7 +17,7 @@ import { LodgingMap } from './LodgingMap'
 import { CONSENT_AMBER } from './MapUnitPopover'
 import { cssValueUsesColor } from '../../test/test-helpers'
 
-// Opening a family opens FamilyDetailsPanel, which reaches AccessibilityFlagList
+// Opening a family opens FamilyDetailsPanel, which reaches HousingNeedDetails
 // -> usePermissions -> useAuth and throws without a provider. Mocked exactly as
 // LodgingBoard.test.tsx and FamilyDetailsPanel.test.tsx do, because the same
 // panel is being opened here.
