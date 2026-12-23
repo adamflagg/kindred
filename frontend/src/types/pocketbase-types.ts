@@ -867,6 +867,8 @@ export type AidReportedRecipientsSourceOptions =
 export const AidReportedRecipientsMatchOptions = {
   personal_id: 'personal_id',
   household_birthdate: 'household_birthdate',
+  name_birthdate: 'name_birthdate',
+  name_only: 'name_only',
 } as const
 export type AidReportedRecipientsMatchOptions =
   (typeof AidReportedRecipientsMatchOptions)[keyof typeof AidReportedRecipientsMatchOptions]

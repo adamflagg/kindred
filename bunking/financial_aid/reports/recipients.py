@@ -7,8 +7,9 @@ undercount families. the real answer is 'we need the google sheet' for each year
 So a season the dashboard did not price (an "as reported" column) takes its summer age lines from that season's
 sheet, loaded once into `aid_reported_recipients`: one row per camper, program and payer, matched to CampMinder by
 id. `source` is "camp" (an award on the sheet's aid calculator) or "outside" (a grant on its Grants tab, naming its
-funder); `match` says how the row was matched ("personal_id", or "household_birthdate" when the sheet had no id).
-CampMinder ids only, never a name.
+funder); `match` says how the row was matched: "personal_id" (the sheet's id), "household_birthdate" when the sheet
+had no id, or, for a row from a grant list with no ids, "name_birthdate" (name and birthdate) or "name_only" (a name
+that is one person enrolled in the session the list names). CampMinder ids only, never a name.
 
 A family whose only aid was an outside grant often has no sheet row (2025's tool has no Grants tab: outside grants
 are per-application columns), so its camper is taken from the ledger, only when certain (#55, `_certain_camper`).
@@ -27,7 +28,7 @@ from bunking.financial_aid.reports.development import Person, age_band, age_on
 
 Program = Literal["summer", "family_camp", "bmitzvah", "weekend", "other"]
 Source = Literal["camp", "outside"]
-Match = Literal["personal_id", "household_birthdate"]
+Match = Literal["personal_id", "household_birthdate", "name_birthdate", "name_only"]
 PROGRAMS: Final[tuple[Program, ...]] = get_args(Program)
 SOURCES: Final[tuple[Source, ...]] = get_args(Source)
 MATCHES: Final[tuple[Match, ...]] = get_args(Match)
