@@ -1213,6 +1213,23 @@ class TestShareAnythingElse:
         assert self._share_for(None).anything_else == ""
 
 
+class TestShareSpecialOccasion:
+    """The registration's special occasion answer: an icon and a panel line, nothing else."""
+
+    def _share_for(self, registration: Any) -> Any:
+        return LodgingRosterService(repository=MagicMock())._build_share(registration)
+
+    def test_the_answer_travels_and_moves_nothing_else(self) -> None:
+        share = self._share_for(_rec(special_occasions="Yes; Shiloh turns 9 on Saturday!"))
+        assert share.special_occasions == "Shiloh turns 9 on Saturday!"
+        assert share.model_copy(update={"special_occasions": ""}) == self._share_for(_rec())
+
+    def test_a_no_a_blank_and_no_registration_are_blank(self) -> None:
+        assert self._share_for(_rec(special_occasions="No")).special_occasions == ""
+        assert self._share_for(_rec()).special_occasions == ""
+        assert self._share_for(None).special_occasions == ""
+
+
 class TestShareAdditionalAdults:
     """The registration's "Additional Adults" answer: a panel row and nothing else."""
 

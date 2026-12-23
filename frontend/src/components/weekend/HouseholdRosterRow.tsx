@@ -13,7 +13,7 @@
  * (kindred#2072-rail). Deleted rather than kept for consistency's sake: a
  * constant is not a signal.
  */
-import { Accessibility, Baby, Clock, ShieldAlert } from 'lucide-react'
+import { Accessibility, Baby, Cake, Clock, ShieldAlert } from 'lucide-react'
 import { TABLE_LOOK } from '../../kit/tableLooks'
 import { Fragment } from 'react'
 
@@ -25,6 +25,7 @@ import { HistoryMark, NeedMarks, OneAdultMark } from './PartyMarks'
 import type { AttentionLevel } from './rosterAttention'
 import { ATTENTION_LABEL, partyAttention } from './rosterAttention'
 import { RosterRequestCell } from './RosterRequestCell'
+import { OCCASION_TONE, specialOccasion } from './specialOccasion'
 import { ChipTip } from '../../kit/Chip'
 import { Tooltip } from '../../kit/Tooltip'
 
@@ -126,6 +127,23 @@ function InfantMark({ party }: { party: RosterPartyRow }) {
   )
 }
 
+/** Family Camp's special occasion answer (kindred#2532), in words on hover. */
+function OccasionMark({ party }: { party: RosterPartyRow }) {
+  const occasion = specialOccasion(party)
+  if (occasion === '') return null
+  const label = `Special occasion: ${occasion}`
+  return (
+    <Tooltip
+      content={label}
+      aria-label={label}
+      data-testid="roster-occasion"
+      className={`flex-shrink-0 ${OCCASION_TONE}`}
+    >
+      <Cake className="h-4 w-4" />
+    </Tooltip>
+  )
+}
+
 export function HouseholdRosterRow({
   party,
   showRequests,
@@ -168,10 +186,10 @@ export function HouseholdRosterRow({
             click/keyboard activation and the focus ring, and the visible
             content below is a plain, non-positioned sibling — which a
             positioned `absolute` box always paints ABOVE regardless of DOM
-            order. The one interactive thing in the content is the Returning/
-            First-time mark: a `kit/Tooltip` trigger is `relative` and comes
-            later in the DOM, so it sits above this layer and gets its own
-            hover. */}
+            order. The interactive things in the content are the Returning/
+            First-time mark and the occasion's cake: a `kit/Tooltip` trigger is
+            `relative` and comes later in the DOM, so it sits above this layer
+            and gets its own hover. */}
         <div className="hover:bg-muted/30 relative transition-colors">
           <button
             type="button"
@@ -221,6 +239,7 @@ export function HouseholdRosterRow({
               {/* Both grains since kindred#2767 (owner ruling 2026-09-23, one
                   returning rule). */}
               <HistoryMark party={party} size="row" />
+              <OccasionMark party={party} />
             </span>
             {/* Only the two states that name a real failure get words. "No cabin
                 yet" would repeat the Cabin column's "Unassigned", and an

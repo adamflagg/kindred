@@ -1750,3 +1750,38 @@ describe('history on a shared Adult Reg card', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('FamilyDetailsPanel — the special occasion', () => {
+  const draw = (special_occasions: string) =>
+    render(
+      <FamilyDetailsPanel
+        party={party({ share: { special_occasions } })}
+        year={2026}
+        onClose={vi.fn()}
+      />,
+      { wrapper }
+    )
+
+  it('shows the whole answer under the Party list, line breaks kept', () => {
+    const answer = 'Noah turns 9 on Saturday!\nWe would love to do something small at dinner'
+    draw(answer)
+    const line = screen.getByTestId('family-panel-occasion')
+    expect(line.textContent).toBe(answer)
+    expect(line.querySelector('svg')).toHaveClass('lucide-cake', 'h-4', 'w-4')
+    expect(line.lastElementChild).toHaveClass('whitespace-pre-wrap', 'break-words')
+    // After the children, inside the Party section.
+    expect(line.previousElementSibling).toHaveTextContent('Noah Johnson')
+  })
+
+  it('says so when they answered yes and no more', () => {
+    draw('Yes')
+    expect(screen.getByTestId('family-panel-occasion')).toHaveTextContent(
+      "Yes, but they didn't say what"
+    )
+  })
+
+  it('draws nothing when there is no answer', () => {
+    draw('')
+    expect(screen.queryByTestId('family-panel-occasion')).toBeNull()
+  })
+})

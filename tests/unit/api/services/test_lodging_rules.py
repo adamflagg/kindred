@@ -45,6 +45,7 @@ from api.services.lodging_rules import (
     push_digest,
     request_text_authorship,
     request_text_source_order,
+    special_occasion_text,
     unit_capacity,
     write_in_demand,
 )
@@ -1453,3 +1454,33 @@ class TestAnythingElseText:
     )
     def test_a_real_answer_shows_in_full(self, notes: str) -> None:
         assert anything_else_text(f" {notes} ") == notes
+
+
+class TestSpecialOccasionText:
+    """The Family Camp "special occasion" answer, stored as "gate; description" per person."""
+
+    @pytest.mark.parametrize(
+        ("stored", "shown"),
+        [
+            ("", ""),
+            ("   ", ""),
+            ("No", ""),
+            ("No; None", ""),
+            ("Yes; Shiloh turns 9 on Saturday!", "Shiloh turns 9 on Saturday!"),
+            (
+                "Yes; Shiloh turns 9 on Saturday!; Yes; Our 10th wedding anniversary",
+                "Shiloh turns 9 on Saturday!; Our 10th wedding anniversary",
+            ),
+            ("No; Yes; Our 10th wedding anniversary", "Our 10th wedding anniversary"),
+            ("No; Our 10th wedding anniversary", "Our 10th wedding anniversary"),
+            # An answer holding the joiner itself survives whole.
+            ("Yes; birthday; and an anniversary", "birthday; and an anniversary"),
+            ("Yes; Cake please\nafter dinner", "Cake please\nafter dinner"),
+        ],
+    )
+    def test_only_what_was_said_is_shown(self, stored: str, shown: str) -> None:
+        assert special_occasion_text(stored) == shown
+
+    @pytest.mark.parametrize("stored", ["Yes", "No; Yes", "Yes; None"])
+    def test_a_yes_with_nothing_said_does_not_vanish(self, stored: str) -> None:
+        assert special_occasion_text(stored) == "Yes"

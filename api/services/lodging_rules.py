@@ -726,6 +726,28 @@ def anything_else_text(notes: str) -> str:
     return "" if all(_SAYS_NOTHING.match(part.strip()) for part in text.split(";")) else text
 
 
+def special_occasion_text(stored: str) -> str:
+    """`family_camp_registrations.special_occasions` as the roster shows it, or
+    "" when the household said it has no occasion.
+
+    The Go sync stores each answering person as "gate; description" and joins
+    people with "; " (`specialOccasions`,
+    pocketbase/sync/family_camp_registration_text.go). The bare "Yes" gates and
+    every part that says nothing are dropped; the rest rejoin in order, so an
+    answer holding its own "; " comes back whole -- unless one of its pieces
+    itself reads as "Yes" or as saying nothing, which the stored text cannot
+    tell apart from another person's answer.
+
+    A "Yes" with nothing described comes back as "Yes": some seasons stored the
+    gate alone, and that household still said it has one.
+    """
+    parts = stored.strip().split("; ")
+    said = [part for part in parts if part.strip() != "Yes" and not _SAYS_NOTHING.match(part.strip())]
+    if said:
+        return "; ".join(said).strip()
+    return "Yes" if any(part.strip() == "Yes" for part in parts) else ""
+
+
 # ------------------------------------------------------------ housing names
 #
 # kindred#2332. ONE housing-name display convention, for every surface that
