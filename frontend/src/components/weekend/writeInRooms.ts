@@ -12,7 +12,10 @@ import { capacitySentence } from './capacitySentence'
 export interface WriteInRoom {
   unitId: string
   name: string
-  /** The figure the board's Assign dialog states: "6 of 8 guest places free". */
+  /**
+   * How full the board's Assign dialog says it is: "6 of 8 guest places free". The dialog goes on to
+   * name the room's bed types (kindred#2858); this short list leaves them out.
+   */
   fullness: string
 }
 

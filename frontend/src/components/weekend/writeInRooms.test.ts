@@ -1,6 +1,6 @@
 /**
  * The rooms an adult weekend's Requests tab offers a new write-in (kindred#2893): the cards the
- * board draws, each with the figure the board's own Assign dialog states. Fictional data only.
+ * board draws, each with how full the board's own Assign dialog says it is. Fictional data only.
  */
 import { describe, expect, it } from 'vitest'
 
@@ -75,6 +75,15 @@ describe('writeInRooms', () => {
     expect(writeInRooms([guest(1000001, 'Owl House')], [house])[0]?.fullness).toBe(
       '1 guest · 4 beds'
     )
+  })
+
+  it('leaves out the bed types the Assign dialog goes on to name', () => {
+    const beds = [{ type: 'queen', count: 2 }]
+    const house = unit('Owl House', { shareability: 'single_party', sleeps: 4, beds })
+    expect(writeInRooms([], [house, unit('Ridge 1', { beds })]).map((r) => r.fullness)).toEqual([
+      '0 guests · 4 beds',
+      '8 of 8 guest places free',
+    ])
   })
 
   it("offers a split building's rooms, and a merged building in place of its rooms", () => {
