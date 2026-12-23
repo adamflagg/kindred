@@ -84,6 +84,7 @@ SUGGEST_THRESHOLD = 0.90
 _KIND_RANK: dict[SuggestionKind, int] = {"likely_duplicate": 0, "did_you_mean": 1, "probably_different": 2}
 _LIVE_MATCHES = frozenset({"auto", "staff"})
 _JUST = re.compile(r"just (\w+)")
+_WORD = re.compile(r"[^\W_]+")
 
 
 @dataclass(frozen=True)
@@ -258,9 +259,20 @@ def same_link_siblings(sub: QueueSubmission, subs: Sequence[QueueSubmission]) ->
     return [o for o in subs if same_filer(sub, o) and same_link(o)]
 
 
+def _words(value: str) -> list[str]:
+    """The folded words of a name or a request; punctuation and hyphens separate them."""
+    return _WORD.findall(fold(value))
+
+
+def _has_run(words: list[str], run: list[str]) -> bool:
+    """True when `run` appears in `words` as consecutive whole words. A name with
+    no words in it (blank, or punctuation only) appears nowhere."""
+    return bool(run) and any(words[i : i + len(run)] == run for i in range(len(words) - len(run) + 1))
+
+
 def _named_in_request(request: str, guest: QueueGuest) -> bool:
-    text = fold(request)
-    return bool(text) and fold(guest.last) in text and any(first in text for first in guest.firsts)
+    words = _words(request)
+    return _has_run(words, _words(guest.last)) and any(_has_run(words, _words(first)) for first in guest.firsts)
 
 
 def _rank(suggestion: JotformSuggestion) -> tuple[bool, int, float]:
