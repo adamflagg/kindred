@@ -115,6 +115,70 @@ class TestLabels:
         assert suggestions_for(sub, [OLIVIA], [OLIVIA_FILED, sub]) == []
 
 
+class TestStaffLinkedFilerFilesAgain:
+    """kindred#2828, owner ruling 2026-12-23: staff linked a filing to a guest
+    CampMinder knows by another surname, and the same filer files again."""
+
+    # CampMinder's married name; she files as Emma Johnson.
+    GUEST = _g(1000007, "Emma", "Garcia")
+    LINKED = _s("s1", "Emma", "Johnson", match_status="staff", person_cm_id=1000007)
+
+    def test_the_guest_staff_linked_before_is_suggested(self) -> None:
+        sub = _s("s2", " émma", "JOHNSON", submitted_at="2026-09-16 09:00:00")
+        [suggestion] = suggestions_for(sub, [OLIVIA, self.GUEST], [self.LINKED, sub])
+        assert (suggestion.kind, suggestion.person_cm_id, suggestion.guest_name, suggestion.demoted) == (
+            "likely_duplicate",
+            1000007,
+            "Emma Garcia",
+            False,
+        )
+        assert suggestion.label == "Same name as a submission staff linked to Emma Garcia"
+        assert suggestion.other_submission_id == "66s1"
+
+    def test_two_filings_linked_to_the_same_guest_suggest_them_once(self) -> None:
+        sub = _s("s3", "Emma", "Johnson")
+        again = replace(self.LINKED, record_id="s2", submission_id="66s2")
+        assert len(suggestions_for(sub, [self.GUEST], [self.LINKED, again, sub])) == 1
+
+    def test_filings_linked_to_two_guests_suggest_both(self) -> None:
+        # Staff said two people file under this name: Kindred never picks.
+        other_guest = _g(1000009, "Emma", "Chen")
+        other = _s("s2", "Emma", "Johnson", match_status="staff", person_cm_id=1000009)
+        sub = _s("s3", "Emma", "Johnson")
+        suggestions = suggestions_for(sub, [self.GUEST, other_guest], [self.LINKED, other, sub])
+        assert {s.person_cm_id for s in suggestions} == {1000007, 1000009}
+
+    @pytest.mark.parametrize(
+        "decision",
+        [
+            pytest.param({"match_status": "ignored", "person_cm_id": 0}, id="ignored"),
+            pytest.param({"match_status": "ignored"}, id="ignored-with-a-stale-guest"),
+            pytest.param({"match_status": "unmatched", "person_cm_id": 0}, id="unlinked"),
+            pytest.param({"match_status": "unmatched"}, id="unlinked-with-a-stale-guest"),
+            pytest.param({"match_status": "write_in", "person_cm_id": 0, "write_in_key": "k1"}, id="write-in"),
+            pytest.param({"session_cm_id": 1000003}, id="another-weekend"),
+            pytest.param({"last": "Johnston"}, id="another-name"),
+        ],
+    )
+    def test_any_other_earlier_filing_suggests_nothing(self, decision: dict[str, object]) -> None:
+        sub = _s("s2", "Emma", "Johnson")
+        earlier = replace(self.LINKED, **decision)  # type: ignore[arg-type]
+        assert suggestions_for(sub, [self.GUEST], [earlier, sub]) == []
+
+    def test_a_first_name_alone_suggests_nothing(self) -> None:
+        # Two people can both type only "Emma"; staff knew which one was Riley Sam.
+        sub = _s("s2", "Emma", "")
+        guest = _g(1000007, "Riley", "Sam")
+        assert suggestions_for(sub, [guest], [replace(self.LINKED, last=""), sub]) == []
+
+    def test_a_guest_no_longer_enrolled_that_weekend_is_not_suggested(self) -> None:
+        # The server refuses that link, so there is nothing to offer.
+        sub = _s("s2", "Emma", "Johnson")
+        assert suggestions_for(sub, [OLIVIA], [self.LINKED, sub]) == []
+        elsewhere = replace(self.GUEST, session_cm_id=1000003)
+        assert suggestions_for(sub, [OLIVIA, elsewhere], [self.LINKED, sub]) == []
+
+
 class TestRanking:
     JOHNSTON = _g(1000008, "Emma", "Johnston")
     JOHNSTON_FILED = _s(

@@ -79,9 +79,64 @@ class TestItems:
             "Emma Patel",
         ]
 
-    def test_a_shared_surname_is_not_repaired(self) -> None:
-        # The known, accepted edge (spec §6): nothing resolves names in 2026.
-        assert request_items("Emma and Olivia Chen") == ["Emma", "Olivia Chen"]
+    @pytest.mark.parametrize(
+        ("text", "items"),
+        [
+            pytest.param("Emma and Olivia Johnson", ["Emma Johnson", "Olivia Johnson"], id="and"),
+            pytest.param("Emma & Olivia Johnson", ["Emma Johnson", "Olivia Johnson"], id="ampersand"),
+            pytest.param("emma and olivia johnson", ["emma johnson", "olivia johnson"], id="all-lower-case"),
+            pytest.param("Emma and Olivia Chen-Garcia.", ["Emma Chen-Garcia", "Olivia Chen-Garcia"], id="hyphenated"),
+            pytest.param(
+                "Emma and Olivia Johnson (sisters)", ["Emma Johnson", "Olivia Johnson (sisters)"], id="trailing-note"
+            ),
+            pytest.param(
+                "Emma and Olivia Johnson, Liam Garcia",
+                ["Emma Johnson", "Olivia Johnson", "Liam Garcia"],
+                id="more-names-after",
+            ),
+            pytest.param(
+                "Liam Garcia\nEmma and Olivia Johnson",
+                ["Liam Garcia", "Emma Johnson", "Olivia Johnson"],
+                id="on-its-own-line",
+            ),
+        ],
+    )
+    def test_a_lone_first_name_takes_the_surname_it_shares(self, text: str, items: list[str]) -> None:
+        # Owner ruling 2026-12-23 (kindred#2828), replacing the accepted edge of
+        # the first build ("a shared surname is not repaired").
+        assert request_items(text) == items
+
+    @pytest.mark.parametrize(
+        ("text", "items"),
+        [
+            # Is Riley the only Garcia, or are all three? Nobody can tell.
+            pytest.param("Emma, Olivia and Riley Garcia", ["Emma", "Olivia", "Riley Garcia"], id="end-of-a-list"),
+            pytest.param(
+                "Liam Garcia, Emma and Olivia Johnson",
+                ["Liam Garcia", "Emma", "Olivia Johnson"],
+                id="end-of-a-list-of-full-names",
+            ),
+            pytest.param(
+                "Liam Garcia,\nEmma and Olivia Johnson",
+                ["Liam Garcia", "Emma", "Olivia Johnson"],
+                id="end-of-a-list-over-two-lines",
+            ),
+            pytest.param("Emma and Olivia and Riley Garcia", ["Emma", "Olivia", "Riley Garcia"], id="two-ands"),
+            pytest.param("Emma and Olivia", ["Emma", "Olivia"], id="no-surname"),
+            pytest.param("Emma Johnson and Olivia Chen", ["Emma Johnson", "Olivia Chen"], id="both-have-one"),
+            pytest.param("Emma and Olivia Grace Johnson", ["Emma", "Olivia Grace Johnson"], id="three-words"),
+            pytest.param("Emma and Olivia J.", ["Emma", "Olivia J"], id="an-initial"),
+            pytest.param("Emma / Olivia Johnson", ["Emma", "Olivia Johnson"], id="slash"),
+            pytest.param("Emma and her sister", ["Emma", "her sister"], id="a-relation-after"),
+            pytest.param("EMMA AND HER SISTER", ["EMMA", "HER SISTER"], id="a-relation-after-in-capitals"),
+            pytest.param("Me and Olivia Johnson", ["Me", "Olivia Johnson"], id="a-pronoun-before"),
+            pytest.param("Mom and Olivia Johnson", ["Mom", "Olivia Johnson"], id="a-relation-before"),
+            pytest.param("Emma and Olivia thankfully", ["Emma", "Olivia thankfully"], id="a-plain-word-after"),
+        ],
+    )
+    def test_a_surname_that_may_not_be_shared_is_left_alone(self, text: str, items: list[str]) -> None:
+        # A wrong guess would invent a person.
+        assert request_items(text) == items
 
     @pytest.mark.parametrize(
         ("text", "shaped"),
@@ -213,6 +268,116 @@ class TestResolveChange:
         assert change.kind == "prose"
         assert [v.text for v in change.versions] == ["", prose]
         assert (change.from_date[:10], change.to_date[:10]) == ("2026-08-03", "2026-08-31")
+
+    def test_a_request_withdrawn_then_filed_again_names_both_dates(self) -> None:
+        # kindred#2828, owner ruling 2026-12-23: the caption says what lit the
+        # dot. `versions` holds the blank filing and the one that asked again.
+        change = resolve_change([_v("06-01", "Emma Johnson"), _v("06-02", ""), _v("07-02", "Emma Johnson")])
+        assert change is not None
+        assert (change.kind, change.count) == ("identical", 2)
+        assert [(v.submitted_at[:10], v.text) for v in change.versions] == [
+            ("2026-06-02", ""),
+            ("2026-07-02", "Emma Johnson"),
+        ]
+        assert (change.from_date[:10], change.to_date[:10]) == ("2026-06-02", "2026-07-02")
+
+    def test_a_withdrawal_over_two_blank_filings_dates_from_the_first(self) -> None:
+        change = resolve_change(
+            [_v("06-01", "Emma Johnson"), _v("06-02", ""), _v("06-20", "none"), _v("07-02", "Emma Johnson")]
+        )
+        assert change is not None
+        assert [v.submitted_at[:10] for v in change.versions] == ["2026-06-02", "2026-07-02"]
+        assert (change.kind, change.from_date[:10], change.to_date[:10]) == ("identical", "2026-06-02", "2026-07-02")
+
+    def test_the_latest_of_two_withdrawals_is_named_up_to_the_filing_that_asked_again(self) -> None:
+        change = resolve_change(
+            [
+                _v("06-01", "Emma Johnson"),
+                _v("06-02", ""),
+                _v("06-10", "Emma Johnson"),
+                _v("06-20", ""),
+                _v("07-02", "Emma Johnson"),
+                _v("07-09", "Emma Johnson"),
+            ]
+        )
+        assert change is not None
+        assert (change.kind, change.from_date[:10], change.to_date[:10]) == ("identical", "2026-06-20", "2026-07-02")
+
+    def test_a_plain_refile_carries_no_withdrawal(self) -> None:
+        change = resolve_change([_v("06-01", "Emma Johnson"), _v("07-02", "Emma Johnson")])
+        assert change is not None
+        assert (change.kind, change.count, change.versions) == ("identical", 2, [])
+        assert (change.from_date[:10], change.to_date[:10]) == ("2026-06-01", "2026-07-02")
+
+    def test_a_blank_before_the_first_request_is_not_a_withdrawal(self) -> None:
+        change = resolve_change([_v("06-01", ""), _v("06-02", "Emma Johnson"), _v("07-02", "Emma Johnson")])
+        assert change is not None
+        assert (change.kind, change.count, change.versions) == ("identical", 2, [])
+
+    def test_a_different_request_after_a_withdrawal_still_shows_its_names(self) -> None:
+        change = resolve_change([_v("06-01", "Emma Johnson"), _v("06-02", ""), _v("07-02", "Liam Garcia")])
+        assert change is not None
+        assert change.kind == "list"
+        assert sorted((i.text, i.op) for i in change.items) == [("Emma Johnson", "remove"), ("Liam Garcia", "add")]
+        assert (change.from_date[:10], change.to_date[:10]) == ("2026-06-01", "2026-07-02")
+
+
+class TestSharedSurnameAcrossFilings:
+    """kindred#2828, owner ruling 2026-12-23: "Emma and Olivia Johnson" names
+    Emma Johnson, however the next filing spells it."""
+
+    SHARED = "Emma and Olivia Johnson"
+
+    @pytest.mark.parametrize(
+        "other",
+        [
+            pytest.param("Emma Johnson and Olivia Johnson", id="spelled-out"),
+            pytest.param("Olivia Johnson, Emma Johnson", id="spelled-out-and-reordered"),
+            # Read as the same request before the surname was shared, and still.
+            pytest.param("Emma, Olivia Johnson", id="with-a-comma"),
+            pytest.param("Olivia Johnson and Emma", id="reordered"),
+        ],
+    )
+    def test_the_same_two_people_are_no_change(self, other: str) -> None:
+        for versions in (
+            [_v("08-03", self.SHARED), _v("08-31", other)],
+            [_v("08-03", other), _v("08-31", self.SHARED)],
+        ):
+            assert request_changed(versions) is False
+            change = resolve_change(versions)
+            assert change is not None
+            assert change.kind == "identical"
+
+    def test_the_dot_and_the_caption_agree_over_three_spellings(self) -> None:
+        versions = [
+            _v("08-03", "Emma, Olivia Johnson"),
+            _v("08-20", self.SHARED),
+            _v("08-31", "Emma Johnson, Olivia Johnson"),
+        ]
+        assert request_changed(versions) is False
+        change = resolve_change(versions)
+        assert change is not None
+        assert (change.kind, change.count) == ("identical", 3)
+
+    def test_an_added_name_leaves_the_pair_kept(self) -> None:
+        change = resolve_change([_v("08-03", "Emma, Olivia Johnson"), _v("08-31", f"{self.SHARED}, Liam Garcia")])
+        assert change is not None
+        assert [(i.text, i.op) for i in change.items] == [
+            ("Emma", "keep"),
+            ("Olivia Johnson", "keep"),
+            ("Liam Garcia", "add"),
+        ]
+
+    def test_a_dropped_name_shows_its_surname(self) -> None:
+        change = resolve_change([_v("08-03", self.SHARED), _v("08-31", "Olivia Johnson")])
+        assert change is not None
+        assert [(i.text, i.op) for i in change.items] == [("Emma Johnson", "remove"), ("Olivia Johnson", "keep")]
+
+    def test_the_guests_own_words_are_kept(self) -> None:
+        filings = [JotformFiling(submission_id="1", submitted_at="2026-08-03 09:00:00", bunking_request=self.SHARED)]
+        summary = build_bunking_request(filings)
+        assert summary.current_text == self.SHARED
+        assert [v.text for v in summary.versions] == [self.SHARED]
 
 
 class TestComingWith:
