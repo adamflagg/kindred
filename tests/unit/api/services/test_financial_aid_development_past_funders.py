@@ -18,6 +18,7 @@ from api.schemas.financial_aid_reports import DatedColumn
 from api.services.financial_aid_development_repository import GrantorRecord
 from api.services.financial_aid_development_service import FinancialAidDevelopmentService
 from api.services.financial_aid_grants_register import RegisterRow
+from bunking.financial_aid.rules import AidRules
 from tests.unit.api.services.decisions_fakes import FakeRules, approved
 from tests.unit.api.services.development_fakes import FakeDevelopmentStore, FixtureSource, went
 from tests.unit.api.services.financial_aid_fakes import YEAR, intake_rules
@@ -290,6 +291,30 @@ async def test_a_dashboard_column_with_no_groups_has_blank_funder_lines_as_its_t
     assert _row(out, "outside_awards", None).values[at] is None
     assert _past(out)
     assert all(amounts[at] is None for _, _, amounts in _past(out))
+
+
+class _RenamedPool(FakeRules):
+    """2028's rules give the weekend pool a new key; every other season keeps the old one."""
+
+    async def latest_approved(self, year: int, sections: Any) -> Any:
+        if year != NEXT or self.version is None:
+            return self.version
+        renamed = self.version.document.model_dump_json().replace('"weekend_pool"', '"weekends_2028"')
+        return approved(AidRules.model_validate_json(renamed))
+
+
+async def test_a_group_the_report_year_no_longer_has_still_reads_by_its_name() -> None:
+    """2027's own column is grouped by 2027's rules, so its line can be in a pool 2028 dropped: staff read that pool's
+    name, never its key."""
+    live = [_line("350", "weekend grant", **WEEKEND)]
+    rules = _RenamedPool(approved(intake_rules()))
+    own = await _reports(live=live, store=_store(YEAR), rules=rules).development(YEAR)
+    out = await _reports(live=live, store=_store(YEAR, NEXT), rules=rules).development(NEXT)
+    label = next(g.label for g in own.groups if g.key == "weekend_pool")
+    assert "weekend_pool" not in {g.key for g in out.groups}
+    [weekend] = [s for s in out.past_sources if s.name == "Weekend Fund"]
+    assert (weekend.group, weekend.group_label) == ("weekend_pool", label)
+    assert 350.0 in weekend.past
 
 
 async def test_a_camp_match_funds_line_reads_its_own_dollars_in_a_dashboard_column_and_stays_blank_in_a_past_one() -> (
