@@ -87,6 +87,12 @@
   },
   { "key": "manage", "area": "manage", "label": "Manage", "path": "/manage/*" },
   {
+    "key": "manage.registration",
+    "area": "manage",
+    "label": "Manage › Registration",
+    "path": "/manage/registration"
+  },
+  {
     "key": "manage.lineage",
     "area": "manage",
     "label": "Manage › Session Lineage",

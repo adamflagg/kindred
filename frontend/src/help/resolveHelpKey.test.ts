@@ -40,6 +40,9 @@ describe('resolveHelpKey', () => {
   it('maps Manage › Session Lineage to its own key', () => {
     expect(resolveHelpKey('/manage/lineage', '')).toBe('manage.lineage')
   })
+  it('maps Manage › Registration to its own key', () => {
+    expect(resolveHelpKey('/manage/registration', '')).toBe('manage.registration')
+  })
   it('maps the camper detail screen to its key', () => {
     expect(resolveHelpKey('/camper/1000001', '')).toBe('people.camper')
   })
