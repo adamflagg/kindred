@@ -70,7 +70,6 @@ export const BUTTON_LOOK = {
   lodgeGhostIcon: 'btn-ghost p-2',
   lodgeGhostIconXs: 'btn-ghost p-1',
   lodgeGhostIconMuted: 'btn-ghost text-muted-foreground hover:text-foreground p-1.5',
-  lodgeGhostIconText: 'btn-ghost flex items-center gap-1.5 px-2 py-1.5 text-sm',
   lodgeGhostCompact: 'btn-ghost !px-2.5 !py-1 !text-[12.5px]',
   lodgeAccentIcon:
     'btn-accent flex items-center gap-1.5 transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:gap-2',
@@ -95,10 +94,6 @@ export const BUTTON_LOOK = {
     'bg-primary text-primary-foreground shadow-lodge-sm inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-opacity disabled:opacity-50',
   candidateOutlineXs:
     'border-border text-muted-foreground hover:text-foreground hover:bg-muted/50 inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50',
-  mutedPill:
-    'bg-muted/50 text-muted-foreground hover:bg-muted flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all',
-  solidCsv:
-    'bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50',
   loginHero:
     'bg-primary text-primary-foreground shadow-lodge-md hover:shadow-lodge-lg flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 font-semibold transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0',
   retryRed: 'rounded bg-red-600 px-3 py-1 text-white',
@@ -145,10 +140,6 @@ export const BUTTON_LOOK = {
   amber600MdIconDim:
     'flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50',
   amberXs: 'rounded-md bg-amber-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-600',
-  forestSave:
-    'bg-forest-600 hover:bg-forest-700 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors',
-  forestSaveDim:
-    'bg-forest-600 hover:bg-forest-700 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors disabled:opacity-50',
   forestSaveLg:
     'bg-forest-600 hover:bg-forest-700 flex items-center gap-2 rounded-xl px-6 py-3 text-base font-semibold text-white shadow-lg transition-colors',
   forestXsIcon:

@@ -305,7 +305,7 @@ export function UsersTable({ data, registry, url }: UsersPageProps) {
                       )}
                       <td className={`${LOOK.td} text-muted-foreground`}>
                         {created
-                          ? formatDateLook(new Date(created.replace(' ', 'T')), 'fnsMonthDayYear')
+                          ? formatDateLook(new Date(created.replace(' ', 'T')), 'usMonthDayYear')
                           : ''}
                       </td>
                       <td className={`${LOOK.td} text-muted-foreground text-right`}>

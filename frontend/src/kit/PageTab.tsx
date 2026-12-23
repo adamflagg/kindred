@@ -5,24 +5,12 @@ import { Link, NavLink, type To } from 'react-router'
 import { KIT_TAB_ACTIVE, KIT_TAB_IDLE, KIT_TABBAR } from './tokens'
 
 /**
- * A page tab: a tab is a place, a route or a panel of the page. Captured (C1) from fourteen hand-written tab looks;
- * each look draws exactly the classes its call sites drew, so none is a design choice yet (C2 merges them).
+ * A page tab: a tab is a place, a route or a panel of the page. `pill` is the standard tab,
+ * and `sub`, small in the grey well, is a row of tabs under it (owner, 2026-12-22).
+ * The others are captured (C1) exactly as their call sites drew them and are not design choices yet (C2 merges them).
  */
 export type PageTabLook =
-  | 'pill'
-  | 'pill-session'
-  | 'sub'
-  | 'raised'
-  | 'on-band'
-  | 'on-band-icon'
-  | 'underline-forest'
-  | 'underline-filled'
-  | 'underline-blue'
-  | 'underline-amber'
-  | 'fold'
-  | 'jump'
-  | 'tint-strip'
-  | 'tint-side'
+  'pill' | 'sub' | 'on-band' | 'on-band-icon' | 'fold' | 'jump' | 'tint-strip' | 'tint-side'
 
 interface DataAttrs {
   [key: `data-${string}`]: string | boolean | undefined
@@ -31,7 +19,7 @@ interface DataAttrs {
 interface PageTabBase extends DataAttrs {
   look: PageTabLook
   children: ReactNode
-  /** Drawn before the label, sized per look; never for underline-forest/-blue/-amber, fold, jump. */
+  /** Drawn before the label, sized per look; never for fold, jump. */
   icon?: LucideIcon | undefined
   /** Drawn after the label in the look's own markup; looks pill, on-band, tint-strip only. */
   count?: number | undefined
@@ -63,22 +51,12 @@ interface LookClasses {
   off: string
 }
 
-const PILL =
-  'flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200'
 const SUB =
   'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200'
-const RAISED =
-  'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors sm:flex-none sm:px-3.5'
 const ON_BAND =
   'inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors'
 const ON_BAND_ICON =
   'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all'
-const UNDERLINE_FOREST =
-  'relative -mb-px inline-flex items-center gap-2 rounded-t-lg border-b-2 px-5 py-3 font-medium transition-all duration-200'
-const UNDERLINE_FILLED =
-  'flex items-center gap-2 rounded-t-lg px-4 py-2.5 text-sm font-medium transition-colors'
-const UNDERLINE_BLUE = 'border-b-2 px-3 py-2 text-sm font-medium transition-colors'
-const UNDERLINE_AMBER = 'px-4 py-2 text-sm font-medium transition-colors'
 const FOLD =
   'inline-flex items-baseline gap-2 whitespace-nowrap rounded-lg border px-2.5 py-[5px] text-[13.5px] font-bold text-foreground cursor-pointer'
 const JUMP =
@@ -91,18 +69,9 @@ const TINT_ON = 'bg-forest-100 dark:bg-forest-900/40 text-forest-800 dark:text-f
 const LOOK: Readonly<Record<PageTabLook, LookClasses>> = {
   // The kit's own tab look: no copy, the tokens are the strings.
   pill: { on: KIT_TAB_ACTIVE, off: KIT_TAB_IDLE },
-  'pill-session': {
-    on: `${PILL} bg-primary text-primary-foreground shadow-lodge-sm`,
-    // forest-950 emits no dark hover rule (the scale stops at 900): kept as it was written
-    off: `${PILL} text-muted-foreground hover:text-foreground hover:bg-forest-50/50 dark:hover:bg-forest-950/30`,
-  },
   sub: {
     on: `${SUB} bg-primary text-primary-foreground shadow-lodge-sm`,
     off: `${SUB} text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-muted/80`,
-  },
-  raised: {
-    on: `${RAISED} bg-card text-forest-800 dark:text-forest-200 shadow-sm`,
-    off: `${RAISED} text-muted-foreground hover:text-foreground`,
   },
   'on-band': {
     on: `${ON_BAND} bg-white text-forest-800 shadow-sm`,
@@ -111,22 +80,6 @@ const LOOK: Readonly<Record<PageTabLook, LookClasses>> = {
   'on-band-icon': {
     on: `${ON_BAND_ICON} text-forest-800 bg-white`,
     off: `${ON_BAND_ICON} text-white/70 hover:bg-white/10 hover:text-white`,
-  },
-  'underline-forest': {
-    on: `${UNDERLINE_FOREST} border-forest-500 text-forest-700 dark:text-forest-400 bg-forest-50/50 dark:bg-forest-900/20`,
-    off: `${UNDERLINE_FOREST} border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200`,
-  },
-  'underline-filled': {
-    on: `${UNDERLINE_FILLED} bg-forest-100 text-forest-800 dark:bg-forest-800 dark:text-forest-200 border-forest-500 border-b-2`,
-    off: `${UNDERLINE_FILLED} text-muted-foreground hover:bg-muted hover:text-foreground border-b-2 border-transparent`,
-  },
-  'underline-blue': {
-    on: `${UNDERLINE_BLUE} border-blue-500 text-blue-700 dark:text-blue-400`,
-    off: `${UNDERLINE_BLUE} text-muted-foreground hover:text-foreground border-transparent`,
-  },
-  'underline-amber': {
-    on: `${UNDERLINE_AMBER} border-b-2 border-amber-500 text-amber-700 dark:text-amber-400`,
-    off: `${UNDERLINE_AMBER} text-bark-500 hover:text-bark-700 dark:text-bark-400 dark:hover:text-bark-200`,
   },
   fold: {
     on: `${FOLD} bg-forest-100 border-forest-700/25 dark:bg-forest-900/40 dark:border-forest-300/30`,
@@ -149,30 +102,20 @@ const LOOK: Readonly<Record<PageTabLook, LookClasses>> = {
 /** Icon size per look; looks absent here never draw an icon. */
 const ICON_SIZE: Partial<Record<PageTabLook, string>> = {
   pill: 'h-4 w-4',
-  'pill-session': 'h-4 w-4',
   sub: 'h-3.5 w-3.5',
-  raised: 'h-4 w-4',
   'on-band': 'h-4 w-4',
   'on-band-icon': 'h-4 w-4',
-  'underline-filled': 'h-4 w-4',
   'tint-strip': 'h-4 w-4',
   'tint-side': 'h-5 w-5',
 }
 
 export type PageTabBarLook =
   | 'row'
-  | 'row-top'
   | 'rule-row'
   | 'sub-rule'
   | 'sub-well'
-  | 'raised-well'
   | 'on-band'
   | 'on-band-well'
-  | 'underline-forest-rule'
-  | 'underline-forest'
-  | 'underline-filled'
-  | 'underline-blue'
-  | 'underline-amber'
   | 'fold'
   | 'jump-bar'
   | 'jump'
@@ -183,20 +126,12 @@ export type PageTabBarLook =
 // eslint-disable-next-line react-refresh/only-export-components -- class maps for the bars around the tabs, kept beside the tab they frame
 export const PAGE_TAB_BAR: Readonly<Record<PageTabBarLook, string>> = {
   row: 'flex flex-wrap items-center gap-1.5',
-  'row-top': 'flex flex-wrap gap-1.5',
   'rule-row': `${KIT_TABBAR} flex flex-wrap items-center gap-1`,
   'sub-rule': 'border-border/50 border-b py-2.5',
   'sub-well':
-    'bg-muted/50 dark:bg-muted/30 border-border/50 flex w-fit items-center gap-1 rounded-xl border p-1',
-  'raised-well':
-    'bg-muted/50 dark:bg-muted flex w-full flex-wrap gap-1.5 rounded-lg p-1.5 sm:w-fit',
+    'bg-muted/50 dark:bg-muted/30 border-border/50 flex w-fit flex-wrap items-center gap-1 rounded-xl border p-1',
   'on-band': 'flex flex-wrap gap-1',
   'on-band-well': 'flex items-center gap-2 rounded-xl bg-white/10 p-1',
-  'underline-forest-rule': 'border-border/70 mb-5 border-b',
-  'underline-forest': 'flex gap-1 text-sm',
-  'underline-filled': 'border-border flex items-center gap-1 border-b px-4',
-  'underline-blue': 'border-border flex gap-1 border-b',
-  'underline-amber': 'border-bark-200 dark:border-bark-700 flex border-b px-6',
   fold: '-mx-1.5 -my-1 flex flex-wrap items-stretch gap-1',
   'jump-bar':
     'bg-background sticky top-[var(--app-chrome-h,0px)] z-10 flex [scrollbar-width:none] flex-nowrap gap-2.5 overflow-x-auto py-[5px]',
@@ -273,7 +208,7 @@ function Inner({
       </>
     )
   }
-  if (look === 'pill-session' || look === 'sub') {
+  if (look === 'sub') {
     return (
       <>
         {icon}

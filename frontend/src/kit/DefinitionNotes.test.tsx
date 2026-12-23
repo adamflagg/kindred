@@ -226,10 +226,6 @@ describe('DefRef captured looks', () => {
   it.each([
     ['em80', 'text-[0.8em]'],
     ['chartTitle', 'ml-0.5 text-[0.6em]'],
-    [
-      'onPrimary',
-      'static ml-px align-super text-[0.72em] leading-[0] font-medium tabular-nums opacity-75',
-    ],
     ['onForestBand', 'text-forest-200 ml-px align-[4px] text-[9px] leading-none font-bold'],
   ] as const)('%s draws its exact sup', (look, classes) => {
     const { container } = render(<DefRef n={1} look={look} />)

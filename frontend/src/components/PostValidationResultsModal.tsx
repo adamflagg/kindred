@@ -1361,7 +1361,7 @@ export function PostCheckContents({
         <div className="bg-muted/30 border-border/50 flex shrink-0 items-center justify-between border-t px-5 py-4">
           <div className="flex items-center gap-3">
             <span className="text-muted-foreground text-xs">
-              {formatDateLook(new Date(results.validated_at), 'localeDateTime')}
+              {formatDateLook(new Date(results.validated_at), 'usMonthDayYearTime')}
             </span>
             <LazyPdfExportButton
               sessionName={sessionName ?? String(sessionCmId)}

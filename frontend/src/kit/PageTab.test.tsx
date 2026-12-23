@@ -24,22 +24,10 @@ const LOOKS: readonly LookRow[] = [
     off: 'text-muted-foreground hover:text-foreground hover:bg-forest-50/50 dark:hover:bg-forest-800/60',
   },
   {
-    look: 'pill-session',
-    base: 'flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200',
-    on: 'bg-primary text-primary-foreground shadow-lodge-sm',
-    off: 'text-muted-foreground hover:text-foreground hover:bg-forest-50/50 dark:hover:bg-forest-950/30',
-  },
-  {
     look: 'sub',
     base: 'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-all duration-200',
     on: 'bg-primary text-primary-foreground shadow-lodge-sm',
     off: 'text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-muted/80',
-  },
-  {
-    look: 'raised',
-    base: 'flex flex-1 items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-colors sm:flex-none sm:px-3.5',
-    on: 'bg-card text-forest-800 dark:text-forest-200 shadow-sm',
-    off: 'text-muted-foreground hover:text-foreground',
   },
   {
     look: 'on-band',
@@ -52,30 +40,6 @@ const LOOKS: readonly LookRow[] = [
     base: 'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all',
     on: 'text-forest-800 bg-white',
     off: 'text-white/70 hover:bg-white/10 hover:text-white',
-  },
-  {
-    look: 'underline-forest',
-    base: 'relative -mb-px inline-flex items-center gap-2 rounded-t-lg border-b-2 px-5 py-3 font-medium transition-all duration-200',
-    on: 'border-forest-500 text-forest-700 dark:text-forest-400 bg-forest-50/50 dark:bg-forest-900/20',
-    off: 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200',
-  },
-  {
-    look: 'underline-filled',
-    base: 'flex items-center gap-2 rounded-t-lg px-4 py-2.5 text-sm font-medium transition-colors',
-    on: 'bg-forest-100 text-forest-800 dark:bg-forest-800 dark:text-forest-200 border-forest-500 border-b-2',
-    off: 'text-muted-foreground hover:bg-muted hover:text-foreground border-b-2 border-transparent',
-  },
-  {
-    look: 'underline-blue',
-    base: 'border-b-2 px-3 py-2 text-sm font-medium transition-colors',
-    on: 'border-blue-500 text-blue-700 dark:text-blue-400',
-    off: 'text-muted-foreground hover:text-foreground border-transparent',
-  },
-  {
-    look: 'underline-amber',
-    base: 'px-4 py-2 text-sm font-medium transition-colors',
-    on: 'border-b-2 border-amber-500 text-amber-700 dark:text-amber-400',
-    off: 'text-bark-500 hover:text-bark-700 dark:text-bark-400 dark:hover:text-bark-200',
   },
   {
     look: 'fold',
@@ -114,22 +78,7 @@ function button(look: PageTabLook, active: boolean) {
 describe('PageTab', () => {
   it('covers every look', () => {
     expect(LOOKS.map((l) => l.look).sort()).toEqual(
-      [
-        'pill',
-        'pill-session',
-        'sub',
-        'raised',
-        'on-band',
-        'on-band-icon',
-        'underline-forest',
-        'underline-filled',
-        'underline-blue',
-        'underline-amber',
-        'fold',
-        'jump',
-        'tint-strip',
-        'tint-side',
-      ].sort()
+      ['pill', 'sub', 'on-band', 'on-band-icon', 'fold', 'jump', 'tint-strip', 'tint-side'].sort()
     )
   })
 
@@ -191,7 +140,7 @@ describe('PageTab', () => {
   it('a button tab carries only what it is given', () => {
     const onClick = vi.fn()
     const { rerender } = render(
-      <PageTab look="underline-blue" active onClick={onClick}>
+      <PageTab look="sub" active onClick={onClick}>
         Parse
       </PageTab>
     )
@@ -202,7 +151,7 @@ describe('PageTab', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
     rerender(
       <PageTab
-        look="pill-session"
+        look="pill"
         active
         onClick={onClick}
         type="button"
@@ -246,21 +195,18 @@ describe('PageTab', () => {
     expect(container.querySelector('button')?.innerHTML).toBe('Rules')
   })
 
-  it('pill-session and sub wrap the label', () => {
-    for (const look of ['pill-session', 'sub'] as const) {
-      const { container, unmount } = render(
-        <PageTab look={look} active onClick={noop}>
-          Rules
-        </PageTab>
-      )
-      expect(container.querySelector('button > span')?.textContent).toBe('Rules')
-      unmount()
-    }
+  it('sub wraps the label, icon or not', () => {
+    const { container } = render(
+      <PageTab look="sub" active onClick={noop}>
+        Rules
+      </PageTab>
+    )
+    expect(container.querySelector('button > span')?.textContent).toBe('Rules')
   })
 
-  it('pill-session icon is 4, sub icon is 3.5', () => {
+  it('pill icon is 4, sub icon is 3.5', () => {
     const a = render(
-      <PageTab look="pill-session" active onClick={noop} icon={Info}>
+      <PageTab look="pill" active onClick={noop} icon={Info}>
         Rules
       </PageTab>
     )
@@ -281,21 +227,6 @@ describe('PageTab', () => {
       </PageTab>
     )
     expect(container.querySelector('button > span')?.getAttribute('class')).toBe('hidden sm:inline')
-  })
-
-  it('raised keeps eight Manage tabs on one row: small text, a 16 px icon and a bare label', () => {
-    const { container } = render(
-      <PageTab look="raised" active onClick={noop} icon={Info}>
-        Sync
-      </PageTab>
-    )
-    const tab = container.querySelector('button')
-    expect(tab).toHaveClass('text-sm', 'sm:px-3.5')
-    expect(tab?.className).not.toMatch(/sm:text-|sm:px-5/)
-    const icon = container.querySelector('svg')
-    expect(icon).toHaveClass('h-4', 'w-4')
-    expect(icon?.getAttribute('class')).not.toContain('sm:')
-    expect(container.querySelector('button > span')).toBeNull()
   })
 
   it('count draws per look', () => {
@@ -367,20 +298,12 @@ describe('PageTab', () => {
   it("bars and parts hold today's strings", () => {
     expect(PAGE_TAB_BAR).toEqual({
       row: 'flex flex-wrap items-center gap-1.5',
-      'row-top': 'flex flex-wrap gap-1.5',
       'rule-row': `${KIT_TABBAR} flex flex-wrap items-center gap-1`,
       'sub-rule': 'border-border/50 border-b py-2.5',
       'sub-well':
-        'bg-muted/50 dark:bg-muted/30 border-border/50 flex w-fit items-center gap-1 rounded-xl border p-1',
-      'raised-well':
-        'bg-muted/50 dark:bg-muted flex w-full flex-wrap gap-1.5 rounded-lg p-1.5 sm:w-fit',
+        'bg-muted/50 dark:bg-muted/30 border-border/50 flex w-fit flex-wrap items-center gap-1 rounded-xl border p-1',
       'on-band': 'flex flex-wrap gap-1',
       'on-band-well': 'flex items-center gap-2 rounded-xl bg-white/10 p-1',
-      'underline-forest-rule': 'border-border/70 mb-5 border-b',
-      'underline-forest': 'flex gap-1 text-sm',
-      'underline-filled': 'border-border flex items-center gap-1 border-b px-4',
-      'underline-blue': 'border-border flex gap-1 border-b',
-      'underline-amber': 'border-bark-200 dark:border-bark-700 flex border-b px-6',
       fold: '-mx-1.5 -my-1 flex flex-wrap items-stretch gap-1',
       'jump-bar':
         'bg-background sticky top-[var(--app-chrome-h,0px)] z-10 flex [scrollbar-width:none] flex-nowrap gap-2.5 overflow-x-auto py-[5px]',

@@ -61,13 +61,11 @@ function AlsoBold({ text, terms }: { text: string; terms: readonly string[] }) {
 }
 
 /** The note marks the kit captured from call sites that drew their own (kit capture C1, provisional). */
-export type DefRefLook = 'kit' | 'em80' | 'chartTitle' | 'onPrimary' | 'onForestBand'
+export type DefRefLook = 'kit' | 'em80' | 'chartTitle' | 'onForestBand'
 
 const DEF_REF_LOOK: Readonly<Record<Exclude<DefRefLook, 'kit'>, string>> = {
   em80: 'text-[0.8em]',
   chartTitle: 'ml-0.5 text-[0.6em]',
-  onPrimary:
-    'static ml-px align-super text-[0.72em] leading-[0] font-medium tabular-nums opacity-75',
   onForestBand: 'text-forest-200 ml-px align-[4px] text-[9px] leading-none font-bold',
 }
 

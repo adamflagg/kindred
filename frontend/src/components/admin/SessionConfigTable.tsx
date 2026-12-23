@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Grid2x2, Save } from 'lucide-react'
-import { ErrorPanel, Spinner, LoadingBlock } from '../../kit/States'
+import { Grid2x2 } from 'lucide-react'
+import { ErrorPanel, LoadingBlock } from '../../kit/States'
 import { NativeSelect } from '../../kit/NativeSelect'
 import toast from '../../kit/toast'
 import { pb } from '../../lib/pocketbase'
@@ -19,9 +19,8 @@ import type { ConfigRecord } from '../../types/pocketbase-types'
 import { StatusPill } from '../../kit/Pills'
 import { isTeenProgramType, type RegistrationSection } from '../../utils/sessionTypePredicates'
 import { TABLE_LOOK } from '../../kit/tableLooks'
-import { KIT_FIELD_LOOKS } from '../../kit/fieldLooks'
+import { KIT_BTN, KIT_NUM_FIELD } from '../../kit/tokens'
 import { KIT_CAPTION_LOOKS } from '../../kit/captionLooks'
-import { BUTTON_LOOK } from '../../kit/buttonLooks'
 
 const LOOK = TABLE_LOOK.sessionConfig
 
@@ -555,7 +554,7 @@ export function SessionConfigTable() {
         }
         onChange={(e) => handleChange(row.rowKey, field, e.target.value)}
         aria-labelledby={`${idBase} ${column}`}
-        className={`${KIT_FIELD_LOOKS.adminCell} w-24`}
+        className={`${KIT_NUM_FIELD} w-24`}
       />
     </div>
   )
@@ -647,7 +646,7 @@ export function SessionConfigTable() {
             disabled={readOnly}
             onChange={(e) => handleChange(row.rowKey, 'capacity_override', e.target.value)}
             aria-labelledby={`${idBase} col-cap-override`}
-            className={`${KIT_FIELD_LOOKS.adminCell} w-16`}
+            className={`${KIT_NUM_FIELD} w-16`}
           />
         </td>
         <td className={CELL}>
@@ -658,7 +657,7 @@ export function SessionConfigTable() {
             disabled={readOnly}
             onChange={(e) => handleChange(row.rowKey, 'participant_goal', e.target.value)}
             aria-labelledby={`${idBase} col-participant-goal`}
-            className={`${KIT_FIELD_LOOKS.adminCell} w-24`}
+            className={`${KIT_NUM_FIELD} w-24`}
           />
         </td>
         <td className={CELL}>{priceInput(row, 'price', idBase, 'col-fee')}</td>
@@ -748,7 +747,7 @@ export function SessionConfigTable() {
           max={100}
           value={threshold}
           onChange={(e) => setThreshold(Number(e.target.value))}
-          className={`${KIT_FIELD_LOOKS.adminMuted} w-20`}
+          className={`${KIT_NUM_FIELD} w-20`}
         />
       </div>
 
@@ -809,20 +808,8 @@ export function SessionConfigTable() {
 
       {hasChanges && (
         <div className="mt-4 flex justify-end">
-          <button
-            onClick={handleSave}
-            disabled={isSaving || hasProblems}
-            className={BUTTON_LOOK.forestSave}
-          >
-            {isSaving ? (
-              <>
-                <Spinner size="4" /> Saving...
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4" /> Save Config
-              </>
-            )}
+          <button onClick={handleSave} disabled={isSaving || hasProblems} className={KIT_BTN}>
+            {isSaving ? 'Saving...' : 'Save Config'}
           </button>
         </div>
       )}

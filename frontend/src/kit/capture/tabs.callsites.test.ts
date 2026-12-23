@@ -81,12 +81,12 @@ const CALL_SITES: CallSite[] = [
   },
   {
     file: 'components/admin/lodging/LodgingSettingsTab.tsx',
-    uses: ['PageTab', 'PAGE_TAB_BAR', 'KIT_TABBAR'],
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
     gone: ['TAB_PILL_ACTIVE', 'TAB_NAV'],
   },
   {
     file: 'components/admin/lodging/JotformPanel.tsx',
-    uses: ['PageTab', 'PAGE_TAB_BAR', 'KIT_TABBAR'],
+    uses: ['PageTab', 'PAGE_TAB_BAR'],
     gone: ['TAB_PILL_ACTIVE', 'TAB_NAV'],
   },
   {
@@ -206,5 +206,42 @@ describe('page tabs and switches draw from the kit', () => {
       expect(importsFromKit(source!, name), `${file} imports ${name}`).toBe(true)
     for (const literal of gone)
       expect(source, `${file} still holds ${literal}`).not.toContain(literal)
+  })
+})
+
+/** C2, 2026-12-22: these rows drew their own near-copy of the standard tab, or an underline; now they draw `pill`. */
+const STANDARD_TAB_ROWS = [
+  'components/session/SessionTabs.tsx',
+  'pages/WeekendRosterPage.tsx',
+  'components/metrics/MetricsTypeTabs.tsx',
+  'components/ManageLayout.tsx',
+  'components/camperships/shell/AidTabNav.tsx',
+  'components/debug/DebugTabs.tsx',
+  'components/pipeline-debug/panels/IntentTabs.tsx',
+  'components/pipeline-debug/NewTraceModal.tsx',
+]
+
+describe('the standard tab', () => {
+  it.each(STANDARD_TAB_ROWS)('%s draws its tabs with the pill look', (file) => {
+    const source = SOURCES[`../../${file}`] ?? ''
+    const looks = [...source.matchAll(/<PageTab\b[^>]*?\blook="([^"]+)"/g)].map((m) => m[1])
+    expect(looks).toEqual(['pill'])
+  })
+})
+
+/** Owner, 2026-12-22: "green, then small green on grey". A row under another row of tabs is the smaller one. */
+const SECOND_ROWS = [
+  'components/metrics/MetricsSubNav.tsx',
+  'components/admin/geo/GeoManagementPage.tsx',
+  'components/admin/lodging/LodgingSettingsTab.tsx',
+  'components/admin/lodging/JotformPanel.tsx',
+]
+
+describe('the second row of tabs', () => {
+  it.each(SECOND_ROWS)('%s draws its tabs small, in the grey well', (file) => {
+    const source = SOURCES[`../../${file}`] ?? ''
+    const looks = [...source.matchAll(/<PageTab\b[^>]*?\blook="([^"]+)"/g)].map((m) => m[1])
+    expect(looks).toEqual(['sub'])
+    expect(source).toContain("PAGE_TAB_BAR['sub-well']")
   })
 })

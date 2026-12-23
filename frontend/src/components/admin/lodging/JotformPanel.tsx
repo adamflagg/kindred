@@ -26,7 +26,6 @@ import { QueryGuard } from '../../../kit/QueryGuard'
 import { StateLine } from '../../../kit/States'
 import { JotformFormCard } from './JotformFormCard'
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
-import { KIT_TABBAR } from '../../../kit/tokens'
 
 const SESSION_PARAM = 'session'
 
@@ -99,14 +98,14 @@ export function JotformPanel() {
           }
           return (
             <div className="flex flex-col gap-4">
-              <nav className={KIT_TABBAR} aria-label="Adult weekends">
-                <div className={PAGE_TAB_BAR.row}>
+              <nav className={PAGE_TAB_BAR['sub-rule']} aria-label="Adult weekends">
+                <div className={PAGE_TAB_BAR['sub-well']}>
                   {rows.map((entry) => {
                     const isActive = entry.session_cm_id === row.session_cm_id
                     return (
                       <PageTab
                         key={entry.session_cm_id}
-                        look="pill"
+                        look="sub"
                         to={{ search: `?${SESSION_PARAM}=${String(entry.session_cm_id)}` }}
                         active={isActive}
                         aria-current={isActive ? 'page' : undefined}

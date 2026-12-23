@@ -1407,7 +1407,7 @@ export default function RequestReviewPanel({
                                   )}
                                   <span>
                                     Created:{' '}
-                                    {formatDateLook(new Date(request.created), 'localeDate')}
+                                    {formatDateLook(new Date(request.created), 'usMonthDayYear')}
                                   </span>
                                 </div>
                               </div>

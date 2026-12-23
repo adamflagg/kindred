@@ -213,14 +213,9 @@ export function NewTraceModal({
       </div>
 
       {/* Tabs */}
-      <div className={PAGE_TAB_BAR['underline-amber']}>
+      <div className={`${PAGE_TAB_BAR['rule-row']} px-6`}>
         {tabs.map((label, i) => (
-          <PageTab
-            key={label}
-            look="underline-amber"
-            active={activeTab === i}
-            onClick={() => setActiveTab(i)}
-          >
+          <PageTab key={label} look="pill" active={activeTab === i} onClick={() => setActiveTab(i)}>
             {label}
           </PageTab>
         ))}

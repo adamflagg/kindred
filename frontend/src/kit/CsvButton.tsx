@@ -3,17 +3,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { BUTTON_LOOK } from './buttonLooks'
 import { DefRef } from './DefinitionNotes'
-import { KIT_BTN_CSV } from './tokens'
+import { KIT_BTN_CSV, KIT_BTN_CSV_ON_WHITE } from './tokens'
 
 const ICON = 'text-muted-foreground h-3.5 w-3.5 flex-none'
 
-/**
- * The looks the kit captured from call sites that drew their own download button (kit capture C1,
- * provisional): `kit` is the designed button; the rest render the raw DOM exactly, so the C2 merge
- * can fold them into it.
- */
-export type CsvLook =
-  'kit' | 'ghostLabel' | 'ghostIcon' | 'mutedPill' | 'primaryNote' | 'hhDownload'
+/** `kit` is the button every page draws. `ghostIcon` is the cabin card's, where only an icon fits (captured, C1). */
+export type CsvLook = 'kit' | 'ghostIcon'
 
 /**
  * Download CSV (design-language §4; kit CF.csv): the small 26px button, the same on every page and
@@ -28,6 +23,7 @@ export function CsvButton({
   title,
   disabled = false,
   look = 'kit',
+  onWhite = false,
   className,
   note,
 }: {
@@ -37,9 +33,11 @@ export function CsvButton({
   readonly title?: string
   readonly disabled?: boolean
   readonly look?: CsvLook
-  /** Placement only, captured looks only. */
+  /** On a white dialog or card: green, so it does not vanish (without a menu). */
+  readonly onWhite?: boolean
+  /** Placement on its row only (`ml-auto`), without a menu. */
   readonly className?: string
-  /** `primaryNote` only: the footnote number beside the label. */
+  /** The footnote number beside the label, without a menu. */
   readonly note?: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -63,14 +61,6 @@ export function CsvButton({
     }
   }, [open])
 
-  if (look === 'ghostLabel') {
-    return (
-      <button onClick={onDownload} className={BUTTON_LOOK.lodgeGhostIconText} title={title}>
-        <Download className="h-4 w-4" />
-        <span className="hidden sm:inline">{label}</span>
-      </button>
-    )
-  }
   if (look === 'ghostIcon') {
     return (
       <button onClick={onDownload} className={BUTTON_LOOK.lodgeGhostIcon} title={title}>
@@ -78,53 +68,19 @@ export function CsvButton({
       </button>
     )
   }
-  if (look === 'mutedPill') {
-    return (
-      <button
-        onClick={onDownload}
-        className={`${BUTTON_LOOK.mutedPill} ${className}`}
-        title={title}
-      >
-        <Download className="h-4 w-4" />
-        <span>{label}</span>
-      </button>
-    )
-  }
-  if (look === 'primaryNote') {
-    return (
-      <button
-        onClick={onDownload}
-        disabled={disabled}
-        className={BUTTON_LOOK.solidCsv}
-        title={title}
-      >
-        <Download className="h-4 w-4" />
-        <span>
-          {label}
-          {note !== undefined && <DefRef n={note} look="onPrimary" />}
-        </span>
-      </button>
-    )
-  }
-  if (look === 'hhDownload') {
-    return (
-      <button type="button" className={BUTTON_LOOK.hhButton} onClick={onDownload}>
-        <Download className="h-3.5 w-3.5" />
-        {label}
-      </button>
-    )
-  }
   if (!hasMenu) {
+    const face = onWhite ? KIT_BTN_CSV_ON_WHITE : KIT_BTN_CSV
     return (
       <button
         type="button"
-        className={KIT_BTN_CSV}
+        className={className === undefined ? face : `${face} ${className}`}
         title={title}
         disabled={disabled}
         onClick={onDownload}
       >
-        <Download className={ICON} />
+        <Download className={onWhite ? 'h-3.5 w-3.5 flex-none' : ICON} />
         {label}
+        {note !== undefined && <DefRef n={note} />}
       </button>
     )
   }

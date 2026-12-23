@@ -1,5 +1,5 @@
 // Capture proof for family `button` (12b, commit A): the Save faces of the session config grid
-// (forestSave), drawn from the UNMIGRATED code. Harness follows tables.session-config.capture.test.tsx.
+// (KIT_BTN since C2), drawn from the UNMIGRATED code. Harness follows tables.session-config.capture.test.tsx.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -77,7 +77,7 @@ beforeEach(() => {
 })
 
 describe('button capture 12b: session config grid', () => {
-  it('SessionConfigTable.tsx:781 save changes (forestSave)', async () => {
+  it('SessionConfigTable.tsx:781 save changes (KIT_BTN since C2)', async () => {
     mockGetFullList
       .mockResolvedValueOnce(sessions)
       .mockResolvedValueOnce([])

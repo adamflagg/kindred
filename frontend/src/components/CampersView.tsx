@@ -303,9 +303,6 @@ export default function CampersView({
             {/* CSV export */}
             {filteredCampers.length > 0 && (
               <CsvButton
-                look="ghostLabel"
-                label="Export"
-                title="Export to CSV"
                 onDownload={() => {
                   const sessions = _session ? [_session] : []
                   const rows = buildCamperRows(filteredCampers, sessions)

@@ -438,7 +438,7 @@ export function SyncTab() {
               <div className="text-muted-foreground truncate text-xs sm:text-sm">
                 {status.summary.duration !== undefined && formatDuration(status.summary.duration)}
                 {status.summary.duration !== undefined && status.end_time && ' · '}
-                {status.end_time && formatDateLook(new Date(status.end_time), 'fnsMonthDayTime')}
+                {status.end_time && formatDateLook(new Date(status.end_time), 'usMonthDayTime')}
               </div>
             </div>
           ) : (
@@ -1043,7 +1043,7 @@ export function SyncTab() {
                             formatDuration(status.summary.duration)}
                           {status.summary.duration !== undefined && status.end_time && ' · '}
                           {status.end_time &&
-                            formatDateLook(new Date(status.end_time), 'fnsMonthDayTime')}
+                            formatDateLook(new Date(status.end_time), 'usMonthDayTime')}
                         </div>
                       </div>
                     ) : (

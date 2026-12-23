@@ -115,14 +115,14 @@ export default function MetricsTypeTabs() {
     <nav className={KIT_TABBAR}>
       <div className="flex items-center justify-between">
         {/* Tab Pills - Left side */}
-        <div className={PAGE_TAB_BAR['row-top']} data-tour="metrics-section-tabs">
+        <div className={PAGE_TAB_BAR.row} data-tour="metrics-section-tabs">
           {METRIC_TYPES.map((tab) => {
             const Icon = tab.icon
             const isActive = activeTab === tab.id
             return (
               <PageTab
                 key={tab.id}
-                look="pill-session"
+                look="pill"
                 to={tab.path + location.search}
                 active={isActive}
                 icon={Icon}

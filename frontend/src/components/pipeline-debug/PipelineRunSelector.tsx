@@ -27,7 +27,7 @@ interface PipelineRunSelectorProps {
 function formatRunDate(isoDate: string): string {
   try {
     const d = new Date(isoDate)
-    return formatDateLook(d, 'localeMonthDayTime2')
+    return formatDateLook(d, 'usMonthDayTime')
   } catch {
     return isoDate
   }

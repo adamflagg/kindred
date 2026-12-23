@@ -295,7 +295,7 @@ afterEach(() => {
 })
 
 describe('button capture 12b: populate from previous year', () => {
-  it('PopulateFromPreviousYear.tsx:375 preview and :499 apply (forestSaveDim)', async () => {
+  it('PopulateFromPreviousYear.tsx:375 preview and :499 apply (KIT_BTN since C2)', async () => {
     const curRegDates = [
       {
         id: 'cur_reg1',

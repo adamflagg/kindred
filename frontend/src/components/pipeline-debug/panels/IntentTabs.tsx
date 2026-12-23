@@ -7,13 +7,13 @@
 
 import { PageTab, PAGE_TAB_BAR } from '../../../kit/PageTab'
 
-interface IntentTabsProps<T extends { target_name: string }> {
+interface IntentTabsProps<T extends { target_name: string; tab_label?: string }> {
   items: T[]
   activeTab: number
   onTabChange: (idx: number) => void
 }
 
-export function IntentTabs<T extends { target_name: string }>({
+export function IntentTabs<T extends { target_name: string; tab_label?: string }>({
   items,
   activeTab,
   onTabChange,
@@ -21,20 +21,28 @@ export function IntentTabs<T extends { target_name: string }>({
   if (items.length <= 1) return null
 
   return (
-    <div className={PAGE_TAB_BAR['underline-blue']}>
-      {items.map((item, idx) => (
-        <PageTab
-          key={idx}
-          look="underline-blue"
-          active={activeTab === idx}
-          onClick={() => onTabChange(idx)}
-          role="tab"
-          aria-label={item.target_name}
-          aria-selected={activeTab === idx}
-        >
-          {item.target_name}
-        </PageTab>
-      ))}
+    <div>
+      <p className="text-muted-foreground text-xs font-medium">Requests in this text</p>
+      <div className={PAGE_TAB_BAR['rule-row']}>
+        {items.map((item, idx) => {
+          // A trace can record no name; the panels say "unnamed", and the number tells two such tabs apart.
+          const name = item.tab_label ?? item.target_name
+          const label = name === '' ? `unnamed ${String(idx + 1)}` : name
+          return (
+            <PageTab
+              key={idx}
+              look="pill"
+              active={activeTab === idx}
+              onClick={() => onTabChange(idx)}
+              role="tab"
+              aria-label={label}
+              aria-selected={activeTab === idx}
+            >
+              {label}
+            </PageTab>
+          )
+        })}
+      </div>
     </div>
   )
 }

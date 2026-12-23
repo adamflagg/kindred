@@ -16,7 +16,7 @@ export interface DateDisplayResult {
 }
 
 function toLocaleDateString(iso: string): string {
-  return formatDateLook(new Date(iso), 'localeDate')
+  return formatDateLook(new Date(iso), 'usMonthDayYear')
 }
 
 function isSameDay(a: string, b: string): boolean {

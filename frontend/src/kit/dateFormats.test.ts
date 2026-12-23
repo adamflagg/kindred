@@ -1,4 +1,4 @@
-import { format, formatDistanceToNow } from 'date-fns'
+import { formatDistanceToNow } from 'date-fns'
 import { describe, expect, it } from 'vitest'
 
 import { ZONES, useZone } from './capture/dateZones'
@@ -21,30 +21,10 @@ const MONTH_DAY_TIME = {
   hour: 'numeric',
   minute: '2-digit',
 } as const
-const MONTH_DAY_TIME2 = {
-  month: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-} as const
 
 // Each oracle is the raw call exactly as the call site wrote it.
 const LOOKS: Record<DateLook, Oracle> = {
-  localeDate: (at) => at.toLocaleDateString(),
-  localeDateTime: (at) => at.toLocaleString(),
-  localeMonthDayTime: (at) => at.toLocaleString(undefined, MONTH_DAY_TIME),
-  localeMonthDayTime2: (at) => at.toLocaleString(undefined, MONTH_DAY_TIME2),
-  localeMonthDayTime2Date: (at) => at.toLocaleDateString(undefined, MONTH_DAY_TIME2),
-  localeYearMonthDayTime2: (at) =>
-    at.toLocaleString(undefined, { year: 'numeric', ...MONTH_DAY_TIME2 }),
-  usMonthDayYearTime2Date: (at) =>
-    at.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }),
+  usMonthDayYearTime: (at) => at.toLocaleString('en-US', { year: 'numeric', ...MONTH_DAY_TIME }),
   usMonthDayTime: (at) => at.toLocaleString('en-US', MONTH_DAY_TIME),
   usMonthDay: (at, timeZone) =>
     at.toLocaleDateString('en-US', withZone({ month: 'short', day: 'numeric' }, timeZone)),
@@ -74,8 +54,6 @@ const LOOKS: Record<DateLook, Oracle> = {
   usLongMonthDayYear: (at) =>
     at.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
   fnsAgo: (at) => formatDistanceToNow(at, { addSuffix: true }),
-  fnsMonthDayTime: (at) => format(at, 'MMM d, h:mm a'),
-  fnsMonthDayYear: (at) => format(at, 'MMM d, yyyy'),
 }
 
 const INSTANTS = [
@@ -104,6 +82,17 @@ describe.each(ZONES)('formatDateLook in %s', (zone) => {
     )
     expect(formatDateLook(at, 'usMonthDay', 'America/Los_Angeles')).toBe('Jul 4')
     expect(formatDateLook(at, 'usMonthDay', 'Pacific/Auckland')).toBe('Jul 5')
+  })
+})
+
+describe('one way to write a date and a time (C2)', () => {
+  useZone('America/Los_Angeles')
+  const at = new Date('2026-06-03T21:05:09Z')
+
+  it('has no leading zero on the hour, and always names the month', () => {
+    expect(formatDateLook(at, 'usMonthDayTime')).toBe('Jun 3, 2:05 PM')
+    expect(formatDateLook(at, 'usMonthDayYearTime')).toBe('Jun 3, 2026, 2:05 PM')
+    expect(formatDateLook(at, 'usMonthDayYear')).toBe('Jun 3, 2026')
   })
 })
 

@@ -1085,7 +1085,6 @@ export default function ScenarioComparisonPage() {
                 {(changeFilter === 'moved' || changeFilter === 'all') &&
                   filteredChanges.moved.length > 0 && (
                     <CsvButton
-                      look="mutedPill"
                       className="ml-auto"
                       label={getExportButtonLabel(changeFilter)}
                       title={getExportButtonTitle(changeFilter)}

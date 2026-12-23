@@ -159,7 +159,7 @@ function WeekendFreshness({
           noun="Bunk notes"
           verb="uploaded"
           at={upload.uploaded_at}
-          title={`Uploaded ${formatDateLook(new Date(upload.uploaded_at), 'fnsMonthDayTime')} • ${
+          title={`Uploaded ${formatDateLook(new Date(upload.uploaded_at), 'usMonthDayTime')} • ${
             upload.filename
           }`}
         />
@@ -684,7 +684,7 @@ export const AppLayout = () => {
                       at={syncStatus._bunk_requests_upload.uploaded_at}
                       title={`Uploaded ${formatDateLook(
                         new Date(syncStatus._bunk_requests_upload.uploaded_at),
-                        'fnsMonthDayTime'
+                        'usMonthDayTime'
                       )} • ${syncStatus._bunk_requests_upload.filename} • ${buildSyncTooltip(
                         'bunk requests',
                         syncStatus.bunk_requests ?? { status: 'idle' }

@@ -6,7 +6,7 @@ export function buildRunTitle(run: SolverRun): string {
   const source = run.details?.source_label?.trim() || 'Solver run'
   const created = run.created ? new Date(run.created) : null
   const time =
-    created && !Number.isNaN(created.getTime()) ? formatDateLook(created, 'localeMonthDayTime') : ''
+    created && !Number.isNaN(created.getTime()) ? formatDateLook(created, 'usMonthDayTime') : ''
   const parts = [sweep, source, time].filter((p): p is string => Boolean(p))
   return parts.join(' · ')
 }

@@ -35,17 +35,11 @@ function ManageLayoutInner() {
 
       {/* Tabs — only shown if user has access to 2+ sections */}
       {showTabs && (
-        <div className={PAGE_TAB_BAR['raised-well']}>
+        <div className={PAGE_TAB_BAR['rule-row']}>
           {visibleTabs.map((tab) => {
             const Icon = tab.icon
             return (
-              <PageTab
-                key={tab.id}
-                look="raised"
-                to={tab.path}
-                active={isTabActive(tab)}
-                icon={Icon}
-              >
+              <PageTab key={tab.id} look="pill" to={tab.path} active={isTabActive(tab)} icon={Icon}>
                 {tab.label}
               </PageTab>
             )

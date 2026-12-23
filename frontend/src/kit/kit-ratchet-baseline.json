@@ -91,13 +91,8 @@
     "pages/summer/SolverDebugPage/SolverRunsTable.tsx": 1
   },
   "csvBypass": {
-    "components/AllCampersView.tsx": 1,
     "components/BunkCard.tsx": 1,
-    "components/camperships/household/HouseholdTabs.tsx": 1,
-    "components/camperships/requests/useMarchFile.ts": 1,
-    "components/CampersView.tsx": 1,
-    "components/metrics/DrillDownModal.tsx": 1,
-    "pages/ScenarioComparisonPage.tsx": 1
+    "components/camperships/requests/useMarchFile.ts": 1
   },
   "darkUnpaired": {
     "components/admin/ConfigInputs.tsx": 4,
@@ -160,7 +155,7 @@
     "kit/AppNav.tsx": 12,
     "kit/AsideDrawer.tsx": 3,
     "kit/Avatar.tsx": 10,
-    "kit/buttonLooks.ts": 92,
+    "kit/buttonLooks.ts": 90,
     "kit/captionLooks.ts": 1,
     "kit/CardSurface.tsx": 14,
     "kit/charts/Bars.tsx": 1,
@@ -177,7 +172,7 @@
     "kit/menuStyles.ts": 1,
     "kit/NativeSelect.tsx": 7,
     "kit/PageBand.tsx": 14,
-    "kit/PageTab.tsx": 9,
+    "kit/PageTab.tsx": 7,
     "kit/PanelHead.tsx": 6,
     "kit/PullTabDrawer.tsx": 1,
     "kit/RecordHero.tsx": 3,
@@ -235,14 +230,14 @@
   },
   "nativeCheck": {},
   "globalButtonClass": {
-    "kit/buttonLooks.ts": 39,
+    "kit/buttonLooks.ts": 38,
     "kit/PageBand.tsx": 1
   },
   "rawSup": {
     "kit/DefinitionNotes.tsx": 1
   },
   "rawDateFormat": {
-    "kit/dateFormats.ts": 6,
+    "kit/dateFormats.ts": 5,
     "kit/WeekCard.tsx": 2
   },
   "handStyledButton": {
@@ -410,15 +405,15 @@
     "kit/registry/chips.tsx#chip": 119,
     "kit/registry/chrome.tsx#nav": 17,
     "kit/registry/chrome.tsx#page-head": 24,
-    "kit/registry/covered-sweep.tsx#button": 265,
-    "kit/registry/covered-sweep.tsx#csv": 5,
+    "kit/registry/covered-sweep.tsx#button": 260,
+    "kit/registry/covered-sweep.tsx#csv": 1,
     "kit/registry/covered-sweep.tsx#cut": 2,
-    "kit/registry/covered-sweep.tsx#date": 23,
-    "kit/registry/covered-sweep.tsx#note": 4,
+    "kit/registry/covered-sweep.tsx#date": 15,
+    "kit/registry/covered-sweep.tsx#note": 3,
     "kit/registry/covered-sweep.tsx#type": 14,
     "kit/registry/forms.tsx#checkbox": 24,
     "kit/registry/forms.tsx#editor": 14,
-    "kit/registry/forms.tsx#field": 43,
+    "kit/registry/forms.tsx#field": 41,
     "kit/registry/other.tsx#avatar": 9,
     "kit/registry/other.tsx#disclosure": 9,
     "kit/registry/other.tsx#kbd": 2,
@@ -434,7 +429,7 @@
     "kit/registry/pickers.tsx#picker": 66,
     "kit/registry/states.tsx#state": 109,
     "kit/registry/tables.tsx#table": 40,
-    "kit/registry/tabs.tsx#page-tabs": 34,
+    "kit/registry/tabs.tsx#page-tabs": 16,
     "kit/registry/tabs.tsx#switch": 31,
     "kit/registry/tiles.tsx#card": 23,
     "kit/registry/tiles.tsx#chart-frame": 7,

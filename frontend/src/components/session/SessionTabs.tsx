@@ -59,7 +59,7 @@ export default function SessionTabs({
         {tabs.map((tab) => (
           <PageTab
             key={tab.id}
-            look="pill-session"
+            look="pill"
             to={keepSeason(`/summer/session/${sessionId}/${tab.id}`, search)}
             active={activeTab === tab.id}
             icon={tab.icon}

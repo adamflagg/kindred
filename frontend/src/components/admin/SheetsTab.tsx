@@ -69,7 +69,7 @@ function formatDate(dateStr: string) {
   if (!dateStr) return 'Never'
   try {
     const date = new Date(dateStr)
-    return formatDateLook(date, 'localeMonthDayTime2Date')
+    return formatDateLook(date, 'usMonthDayTime')
   } catch {
     return dateStr
   }

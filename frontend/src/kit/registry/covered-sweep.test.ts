@@ -11,20 +11,10 @@ import { KIT_REGISTRY } from './index'
 
 /** Every captured look of each prop (the type is the source; a missing key is a type error here). */
 const CSV_LOOKS: Record<Exclude<CsvLook, 'kit'>, true> = {
-  ghostLabel: true,
   ghostIcon: true,
-  mutedPill: true,
-  primaryNote: true,
-  hhDownload: true,
 }
 const DATE_LOOKS: Record<DateLook, true> = {
-  localeDate: true,
-  localeDateTime: true,
-  localeMonthDayTime: true,
-  localeMonthDayTime2: true,
-  localeMonthDayTime2Date: true,
-  localeYearMonthDayTime2: true,
-  usMonthDayYearTime2Date: true,
+  usMonthDayYearTime: true,
   usMonthDayTime: true,
   usMonthDay: true,
   usWeekdayMonthDay: true,
@@ -36,15 +26,12 @@ const DATE_LOOKS: Record<DateLook, true> = {
   usMonthDayYear: true,
   usLongMonthDayYear: true,
   fnsAgo: true,
-  fnsMonthDayTime: true,
-  fnsMonthDayYear: true,
 }
 /** The whole formatters 12c moved into kit/dateFormats.ts: each is one entry with no variant. */
 const MOVED_DATE_FORMATTERS = ['formatDayRange', 'formatPrintStamp', 'formatCampMoment'] as const
 const DEF_REF_LOOKS: Record<Exclude<DefRefLook, 'kit'>, true> = {
   em80: true,
   chartTitle: true,
-  onPrimary: true,
   onForestBand: true,
 }
 
