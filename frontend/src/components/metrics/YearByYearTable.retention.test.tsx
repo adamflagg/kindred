@@ -181,6 +181,24 @@ describe('Retention around a year with nobody enrolled', () => {
   })
 })
 
+describe('buildYearRows with one session or length picked', () => {
+  const NEW = [y(2025, 0), y(2026, 76)]
+
+  it('has no change for the first season it ran: a gain from nothing is no change', () => {
+    const rows = buildYearRows(NEW, null, undefined, null, null, true)
+    expect(rows[1]).toMatchObject({ total: 76, change: null, basis: null })
+  })
+
+  it('nor while that season is live and last year had nobody on the same day', () => {
+    const live = { year: 2026, priorYear: 2025, priorTotal: 0, asOf: '2025-12-23' }
+    expect(buildYearRows(NEW, live, undefined, null, null, true)[1]?.change).toBeNull()
+  })
+
+  it('with neither picked reads as before', () => {
+    expect(buildYearRows(NEW, null)[1]?.change).toBe(76)
+  })
+})
+
 describe('buildYearRows with a withheld year (MG-8)', () => {
   it("blanks the withheld row's change and retention change, never reading them against a final", () => {
     const rows = buildYearRows(YEARS, null, RETENTION_FINAL, 2026)

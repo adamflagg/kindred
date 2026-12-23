@@ -35,7 +35,10 @@ import { trendChange } from './trendChange'
 import { yearNoteCount, type LiveCompare } from '../../../components/metrics/yearByYearRows'
 import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
 
-import { AddedInSeasonsLine } from '../../../components/metrics/AddedInLine'
+import {
+  AddedInSeasonsLine,
+  RetentionOwnCampersLine,
+} from '../../../components/metrics/AddedInLine'
 import { usePickedName } from '../../../hooks/useAddedIn'
 import {
   AnotherIdentityLine,
@@ -178,11 +181,16 @@ export default function TrendsOverview() {
   // ruling #66); the server says which basis it used, so a finished season reads final to final.
   const compareYear = currentYear - 1
   // The picked session's id belongs to this season: the server finds last year's sessions for it, as Overview's does
-  const { data: samePointData } = useRegistrationMetrics(compareYear, {
-    ...filterOptions,
-    ...(filterOptions.sessionCmId === undefined ? {} : { pickedIn: currentYear }),
-    samePointOf: currentYear,
-  })
+  const { data: samePointRead, isPlaceholderData: samePointIsLastPick } = useRegistrationMetrics(
+    compareYear,
+    {
+      ...filterOptions,
+      ...(filterOptions.sessionCmId === undefined ? {} : { pickedIn: currentYear }),
+      samePointOf: currentYear,
+    }
+  )
+  // Never the last pick's figure beside this one's row
+  const samePointData = samePointIsLastPick ? undefined : samePointRead
   // A length last year ran no camp session of has no figure to compare: no program, never a gain from nothing
   const lengthLine = lengthNotRunLine(filterOptions.duration, {
     primary: { year: currentYear },
@@ -208,6 +216,7 @@ export default function TrendsOverview() {
     isLoading: trendsLoading,
     error: trendsError,
     refetch: refetchTrends,
+    isPlaceholderData: trendsIsLastPick,
   } = useRetentionTrends(currentYear, {
     numYears: 5,
     ...filterOptions,
@@ -279,6 +288,10 @@ export default function TrendsOverview() {
     samePointUnavailableLine(currentYear, retention) ??
     samePointUnavailableLine(currentYear, samePointData) ??
     lengthLine
+  // Until last year's same day is in, the live row has no change to show. A finished season has no such day to wait for,
+  // but only this season's own read can say it is finished.
+  const samePointPending =
+    samePointData === undefined && (trendsIsLastPick || retention?.prior_basis !== 'final')
   const tableNotes = yearNoteCount(live, retention !== undefined)
   const genderNoteN = fallbackSeasons.some((s) => s.count > 0) ? tableNotes + 1 : undefined
   // While the newest season is live, the retention line's live point and its change take the next note
@@ -311,8 +324,10 @@ export default function TrendsOverview() {
   const latestYear = data.years.at(-1)
   const earliestYear = data.years[0]
 
-  // With a length picked, the change reads from the first season that ran it (a gain from nothing is no change)
-  const change = trendChange(data.years, Boolean(filterOptions.duration))
+  // With a session or a length picked, the change reads from the first season that ran it (a gain from nothing is no change)
+  const picked =
+    filterOptions.sessionCmId !== undefined ? 'session' : filterOptions.duration ? 'length' : null
+  const change = trendChange(data.years, picked)
 
   const summerYearsFormatter = (key: string | number) => {
     const val = String(key)
@@ -320,7 +335,8 @@ export default function TrendsOverview() {
   }
 
   return (
-    <Busy busy={isPlaceholderData} what={String(currentYear)}>
+    // The Year-by-Year table mixes both reads, so the page dims until both show this pick
+    <Busy busy={isPlaceholderData || trendsIsLastPick} what={String(currentYear)} steady>
       <div className="space-y-6">
         {/* Summary Cards */}
         <div
@@ -367,12 +383,15 @@ export default function TrendsOverview() {
 
         {/* Every enrolled and cancelled figure here reads these sessions, so the line comes before the charts. The
             retention rate does not: it follows the session's own campers */}
-        {pickedName !== null && (
-          <AddedInSeasonsLine
-            name={pickedName}
-            year={currentYear}
-            seasons={data.years.map((y) => ({ year: y.year, added: y.added_in ?? [] }))}
-          />
+        {pickedName !== null && data.years.some((y) => (y.added_in?.length ?? 0) > 0) && (
+          <div className="space-y-1">
+            <AddedInSeasonsLine
+              name={pickedName}
+              year={currentYear}
+              seasons={data.years.map((y) => ({ year: y.year, added: y.added_in ?? [] }))}
+            />
+            {retention && <RetentionOwnCampersLine name={pickedName} />}
+          </div>
         )}
 
         {/* Line Charts */}
@@ -439,6 +458,8 @@ export default function TrendsOverview() {
           live={live}
           retention={retention}
           withheldYear={unavailableLine ? currentYear : null}
+          changeWaitsYear={samePointPending ? currentYear : null}
+          onePick={picked !== null}
           // Only the default At Camp view can say a year had no camp; any other view
           // (quests, teens, one session, a duration) may just lack that program that year.
           scoped={

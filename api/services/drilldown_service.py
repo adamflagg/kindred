@@ -1364,16 +1364,16 @@ class DrilldownService:
         if extra_lookup_cm_ids:
             summer_session_ids |= extra_lookup_cm_ids
 
-        # Build enrolled sessions lookup: person_id -> list of enrolled summer session names
+        # Enrolled In looks past the picked view, as on every other waitlist list; Waitlisted For stays within it
         enrolled_by_person: dict[int, list[DrilldownSession]] = {}
         for att in enrolled_attendees:
             person = get_person_from_expand(att)
             session = get_session_from_expand(att)
             if not person or not session:
                 continue
-            scmid = int(getattr(session, "cm_id", 0))
-            if scmid not in summer_session_ids:
+            if getattr(session, "session_type", None) not in ENROLLED_ELSEWHERE_TYPES:
                 continue
+            scmid = int(getattr(session, "cm_id", 0))
             pid = int(getattr(person, "cm_id", 0))
             if pid not in enrolled_by_person:
                 enrolled_by_person[pid] = []

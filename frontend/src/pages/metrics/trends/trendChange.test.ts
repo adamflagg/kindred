@@ -4,9 +4,9 @@ import { trendChange } from './trendChange'
 const seasons = (...totals: number[]) =>
   totals.map((total_enrolled, i) => ({ year: 2023 + i, total_enrolled }))
 
-describe('trendChange with no length picked', () => {
+describe('trendChange with nothing picked', () => {
   it('reads the first season to the last, as before', () => {
-    expect(trendChange(seasons(100, 120, 140), false)).toEqual({
+    expect(trendChange(seasons(100, 120, 140), null)).toEqual({
       kind: 'change',
       since: null,
       seasons: 3,
@@ -17,7 +17,7 @@ describe('trendChange with no length picked', () => {
   })
 
   it('does not move for a first season with nobody in it', () => {
-    expect(trendChange(seasons(0, 0, 76), false)).toMatchObject({
+    expect(trendChange(seasons(0, 0, 76), null)).toMatchObject({
       kind: 'change',
       since: null,
       seasons: 3,
@@ -28,7 +28,7 @@ describe('trendChange with no length picked', () => {
   })
 
   it('does not move for one season', () => {
-    expect(trendChange(seasons(50), false)).toMatchObject({
+    expect(trendChange(seasons(50), null)).toMatchObject({
       kind: 'change',
       totalChange: 0,
       avgGrowth: 0,
@@ -38,7 +38,7 @@ describe('trendChange with no length picked', () => {
 
 describe('trendChange with a length picked', () => {
   it('reads from the first season that ran the length, never a gain from nothing', () => {
-    expect(trendChange(seasons(0, 0, 70, 90), true)).toEqual({
+    expect(trendChange(seasons(0, 0, 70, 90), 'length')).toEqual({
       kind: 'change',
       since: 2025,
       seasons: 2,
@@ -49,21 +49,21 @@ describe('trendChange with a length picked', () => {
   })
 
   it('is no change at all when only the newest season ran it', () => {
-    expect(trendChange(seasons(0, 0, 0, 76), true)).toEqual({
+    expect(trendChange(seasons(0, 0, 0, 76), 'length')).toEqual({
       kind: 'none',
       reason: 'First season of this length',
     })
   })
 
   it('is no change when no season ran it', () => {
-    expect(trendChange(seasons(0, 0, 0), true)).toEqual({
+    expect(trendChange(seasons(0, 0, 0), 'length')).toEqual({
       kind: 'none',
       reason: 'No campers of this length yet',
     })
   })
 
   it('a season in the middle that ran none does not move the ends', () => {
-    expect(trendChange(seasons(50, 0, 60, 80), true)).toMatchObject({
+    expect(trendChange(seasons(50, 0, 60, 80), 'length')).toMatchObject({
       kind: 'change',
       since: 2023,
       seasons: 4,
@@ -73,10 +73,31 @@ describe('trendChange with a length picked', () => {
   })
 
   it('a length every season ran reads from the first, as with none picked', () => {
-    expect(trendChange(seasons(100, 120, 140), true)).toMatchObject({
+    expect(trendChange(seasons(100, 120, 140), 'length')).toMatchObject({
       totalChange: 40,
       seasons: 3,
       avgGrowth: 20,
+    })
+  })
+})
+
+describe('trendChange with a session picked', () => {
+  it('reads from the first season the session ran', () => {
+    expect(trendChange(seasons(0, 0, 70, 90), 'session')).toMatchObject({
+      kind: 'change',
+      since: 2025,
+      totalChange: 20,
+    })
+  })
+
+  it("says why there is no change in a session's words", () => {
+    expect(trendChange(seasons(0, 0, 76), 'session')).toEqual({
+      kind: 'none',
+      reason: 'First season of this session',
+    })
+    expect(trendChange(seasons(0, 0, 0), 'session')).toEqual({
+      kind: 'none',
+      reason: 'No campers in this session yet',
     })
   })
 })

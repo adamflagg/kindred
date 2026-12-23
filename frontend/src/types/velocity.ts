@@ -150,7 +150,10 @@ export interface VelocityResponse extends LengthRan {
   prior_year_season_starts: Record<number, string>
   daily: DailyDataPoint[]
   weekly: WeeklyDataPoint[]
+  /** Cancellations whose camper is still enrolled in another session of the view. */
   session_swap_count?: number
+  /** The campers behind the other cancellations, each counted once. */
+  departed_camper_count?: number
   /** Day offset of the current year's latest daily point; null without daily data. */
   current_day_offset?: number | null
   /** Today's day offset while the season is live, else null. Drives the TODAY line. */

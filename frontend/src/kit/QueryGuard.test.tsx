@@ -9,7 +9,7 @@
 
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
-import { QueryGuard } from './QueryGuard'
+import { Busy, QueryGuard } from './QueryGuard'
 
 describe('QueryGuard', () => {
   it('shows loading spinner when isLoading is true', () => {
@@ -141,6 +141,30 @@ describe('QueryGuard — Try again and the busy cue (D-UNCOVERED, #3207)', () =>
     )
     expect(screen.queryByText(/Loading 2025/)).toBeNull()
     expect(screen.getByText('new numbers').closest('[inert]')).toBeNull()
+  })
+})
+
+describe('Busy, steady', () => {
+  it('keeps what is inside it, a sorted table or a ticked box, when it dims and when it clears', () => {
+    const page = (busy: boolean) => (
+      <Busy busy={busy} what="2027" steady>
+        <input aria-label="kept" defaultValue="" />
+      </Busy>
+    )
+    const { rerender } = render(page(false))
+    const field = screen.getByLabelText('kept')
+    fireEvent.change(field, { target: { value: 'typed' } })
+    expect(field.closest('[inert]')).toBeNull()
+
+    rerender(page(true))
+    expect(screen.getByText('Loading 2027…')).toBeInTheDocument()
+    expect(screen.getByLabelText('kept')).toBe(field)
+    expect(field.closest('[inert]')).not.toBeNull()
+
+    rerender(page(false))
+    expect(screen.getByLabelText('kept')).toBe(field)
+    expect(field).toHaveValue('typed')
+    expect(field.closest('[inert]')).toBeNull()
   })
 })
 

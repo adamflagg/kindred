@@ -17,7 +17,7 @@ import { Chip } from '../../../kit/Chip'
 import { StatTile } from '../../../kit/Tiles'
 import { ChartFrame } from '../../../kit/ChartFrame'
 import { csvFilename } from '../../../components/metrics/exportFilename'
-import { formatCount, formatPercent, formatSignedCount } from '../../../utils/numberFormat'
+import { formatCount, formatSignedCount } from '../../../utils/numberFormat'
 import { useEffect, useMemo } from 'react'
 import {
   LineChart,
@@ -541,24 +541,11 @@ export default function CancellationVelocityPage() {
 
         {pageNotes.length > 0 && <DefinitionNotes notes={pageNotes} />}
 
-        {/* Session Swap Annotation */}
-        {data.session_swap_count != null &&
-          data.session_swap_count > 0 &&
-          data.cancelled_to_date != null &&
-          data.cancelled_to_date > 0 && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50/50 px-4 py-3 text-sm dark:border-amber-800 dark:bg-amber-950/30">
-              <span className="font-medium text-amber-800 dark:text-amber-300">
-                {formatCount(data.session_swap_count)} of {formatCount(data.cancelled_to_date)}{' '}
-                cancellations (
-                {formatPercent((data.session_swap_count / data.cancelled_to_date) * 100)}) are
-                session swaps
-              </span>
-              <span className="text-muted-foreground">
-                {' '}
-                — cancelled one session but are still enrolled in another this summer
-              </span>
-            </div>
-          )}
+        <SwapNote
+          cancelled={data.cancelled_to_date ?? 0}
+          swaps={data.session_swap_count ?? 0}
+          campersGone={data.departed_camper_count ?? 0}
+        />
 
         {/* Cancellation Velocity Chart */}
         <ChartFrame
@@ -1088,5 +1075,44 @@ export default function CancellationVelocityPage() {
         </Card>
       </div>
     </Busy>
+  )
+}
+
+/**
+ * How many of the cancellations were swaps (G22-F05, owner's words, 2026-12-22). The page counts cancellations, so both
+ * halves do too and add up to it; the campers behind the second half can be fewer.
+ */
+function SwapNote({
+  cancelled,
+  swaps,
+  campersGone,
+}: {
+  cancelled: number
+  swaps: number
+  campersGone: number
+}) {
+  if (swaps <= 0 || cancelled <= 0) return null
+  const others = cancelled - swaps
+  const moved = 'the camper moved to another session and is still coming.'
+  const lead =
+    others > 0
+      ? `Of ${formatCount(cancelled)} cancellations, ${formatCount(swaps)} ${swaps === 1 ? 'was a swap' : 'were swaps'}:`
+      : cancelled === 1
+        ? 'The 1 cancellation was a swap:'
+        : `All ${formatCount(cancelled)} cancellations were swaps:`
+  const rest = `${others === 1 ? 'The other cancellation was' : `The other ${formatCount(others)} cancellations were`} ${
+    campersGone === 1 ? '1 camper who is' : `${formatCount(campersGone)} campers who are`
+  } no longer in any session shown here.`
+  return (
+    <div
+      data-testid="swap-note"
+      className="rounded-lg border border-amber-200 bg-amber-50/50 px-4 py-3 text-sm dark:border-amber-800 dark:bg-amber-950/30"
+    >
+      <span className="font-medium text-amber-800 dark:text-amber-300">{lead}</span>
+      <span className="text-muted-foreground">
+        {` ${moved}`}
+        {others > 0 && ` ${rest}`}
+      </span>
+    </div>
   )
 }

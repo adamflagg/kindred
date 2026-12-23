@@ -17,7 +17,7 @@ from tests.unit.api.test_velocity_service import (
     create_mock_attendee_with_date,
 )
 
-S1, S2 = 9100001, 9100002
+S1, S2, S3 = 9100001, 9100002, 9100003
 P1, P2 = 9000001, 9000002
 CURRENT, PRIOR = 2027, 2026
 ANCHOR = {CURRENT: "2026-11-03", PRIOR: "2025-11-12"}
@@ -40,7 +40,7 @@ def repo() -> Any:
 
 def _wire(repo: Any, attendees: dict[int, list[Any]]) -> VelocityService:
     sessions = {
-        CURRENT: {S1: _sess(S1, "Session 1", CURRENT), S2: _sess(S2, "Session 2", CURRENT)},
+        CURRENT: {sid: _sess(sid, f"Session {n}", CURRENT) for n, sid in enumerate((S1, S2, S3), start=1)},
         PRIOR: {P1: _sess(P1, "Session 1", PRIOR), P2: _sess(P2, "Session 2", PRIOR)},
     }
     _wire_years(repo, sessions, attendees=attendees)
@@ -304,6 +304,29 @@ async def test_the_field_lines_run_flat_at_zero_before_anyone_has_cancelled(repo
     result = await _get(service, split_by_gender=True)
 
     assert [(c.gender, _on(c.daily, 0), _on(c.daily, 35)) for c in result.by_gender] == [("M", 0, 0), ("F", 0, 0)]
+
+
+@pytest.mark.asyncio
+async def test_swaps_count_cancellations_and_the_rest_is_campers_who_left(repo: Any) -> None:
+    """Both halves of the banner add up to the cancellations beside it: 4 = 2 swaps + 2 others, one camper's."""
+    service = _wire(
+        repo,
+        {
+            CURRENT: [
+                # Left two sessions and kept a third: two cancellations, both swaps
+                _camper(1, S1, "2026-11-12 20:00:00.000Z"),
+                _camper(1, S2, "2026-11-13 20:00:00.000Z"),
+                _camper(1, S3, "2026-11-12", status="enrolled"),
+                # Left both sessions and holds no other: two cancellations, one camper gone
+                _camper(2, S1, "2026-11-14 20:00:00.000Z"),
+                _camper(2, S2, "2026-11-14 20:00:00.000Z"),
+            ]
+        },
+    )
+
+    result = await _get(service, today=date(2027, 12, 1))
+
+    assert (result.cancelled_to_date, result.session_swap_count, result.departed_camper_count) == (4, 2, 1)
 
 
 @pytest.mark.asyncio

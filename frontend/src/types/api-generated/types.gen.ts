@@ -22837,9 +22837,15 @@ export type VelocityResponse = {
   /**
    * Session Swap Count
    *
-   * Cancellations that are session changes, not true departures
+   * Cancellations whose camper is still enrolled in another session of the view: a share of cancelled_to_date
    */
   session_swap_count?: number
+  /**
+   * Departed Camper Count
+   *
+   * Campers behind the other cancellations, each counted once: enrolled in no session of the view
+   */
+  departed_camper_count?: number
   /**
    * Daily
    *

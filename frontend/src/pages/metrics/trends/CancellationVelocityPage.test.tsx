@@ -625,21 +625,40 @@ describe('CancellationVelocityPage number format', () => {
     expect(cardValue('vs 2025')).toBe('−250')
   })
 
-  it('writes the session-swap note with separated counts and a one-decimal share', () => {
-    serveComparison(bigData)
+  const swapNote = (over: Partial<VelocityResponse>) => {
+    serveComparison({ ...bigData, ...over })
     render(<CancellationVelocityPage />)
+    return screen.queryByTestId('swap-note')?.textContent ?? null
+  }
+
+  it('says how many cancellations were swaps, and how many campers the rest were', () => {
     expect(
-      screen.getByText(/1,234 of 2,345 cancellations \(52\.6%\) are session swaps/)
-    ).toBeInTheDocument()
+      swapNote({ cancelled_to_date: 2345, session_swap_count: 1234, departed_camper_count: 1100 })
+    ).toBe(
+      'Of 2,345 cancellations, 1,234 were swaps: the camper moved to another session and is still coming. The other 1,111 cancellations were 1,100 campers who are no longer in any session shown here.'
+    )
   })
 
-  it('describes a swap with no time window (decision 46)', () => {
-    serveComparison(bigData)
-    render(<CancellationVelocityPage />)
+  it('reads right for one', () => {
     expect(
-      screen.getByText(/cancelled one session but are still enrolled in another this summer/)
-    ).toBeInTheDocument()
-    expect(screen.queryByText(/within the same day/)).toBeNull()
+      swapNote({ cancelled_to_date: 2, session_swap_count: 1, departed_camper_count: 1 })
+    ).toBe(
+      'Of 2 cancellations, 1 was a swap: the camper moved to another session and is still coming. The other cancellation was 1 camper who is no longer in any session shown here.'
+    )
+  })
+
+  it('stops at the swaps when every cancellation was one', () => {
+    expect(
+      swapNote({ cancelled_to_date: 3, session_swap_count: 3, departed_camper_count: 0 })
+    ).toBe(
+      'All 3 cancellations were swaps: the camper moved to another session and is still coming.'
+    )
+  })
+
+  it('is not there with no swaps', () => {
+    expect(
+      swapNote({ cancelled_to_date: 3, session_swap_count: 0, departed_camper_count: 3 })
+    ).toBeNull()
   })
 
   it('writes the weekly change with separators and a true minus', () => {
