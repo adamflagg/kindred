@@ -13,7 +13,7 @@ const column = (over: Partial<ApiAidDevelopmentColumn>): ApiAidDevelopmentColumn
   season: 2027,
   basis: 'P',
   as_of: '2027-06-03',
-  basis_unconfirmed: false,
+  rebuilt: false,
   label: '2027',
   not_rebuilt: [],
   requests_capped: 0,
@@ -43,8 +43,8 @@ export const DEVELOPMENT: ApiAidDevelopment = {
       season: 2025,
       basis: 'r',
       as_of: '2025-09-29',
-      basis_unconfirmed: true,
-      label: '2025 (as reported)',
+      rebuilt: true,
+      label: '2025',
     }),
     column({ season: 2026, basis: 'r', as_of: '2026-09-29', label: '2026 (as reported)' }),
     column({
@@ -190,9 +190,9 @@ export const DEVELOPMENT: ApiAidDevelopment = {
   ],
   not_built: [
     {
-      figure: 'rebuild',
+      figure: 'need_met_history',
       reason:
-        "The dashboard's approximate rebuild of 2022–2025 (≈) waits on the 2017–2024 ledger backfill; those seasons show as reported, except their age lines, which are the dashboard's by age (D158)",
+        '% of need met before 2026 shows only where it was reported: no per-round asks exist to compute it',
     },
   ],
 }

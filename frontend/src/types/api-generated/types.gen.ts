@@ -4401,9 +4401,9 @@ export type DevelopmentColumnOut = {
    */
   as_of: string | null
   /**
-   * Basis Unconfirmed
+   * Rebuilt
    */
-  basis_unconfirmed: boolean
+  rebuilt?: boolean
   /**
    * Label
    */

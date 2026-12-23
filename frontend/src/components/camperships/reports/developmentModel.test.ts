@@ -20,9 +20,9 @@ import {
   datedSeasons,
   dayBefore,
   developmentColumns,
+  developmentHeading,
   developmentRows,
   funderFacts,
-  rebuildReason,
   SECTION_DESCRIPTIONS,
   SUB_LINES,
   columnParam,
@@ -97,7 +97,7 @@ describe('the report', () => {
     { key: 'total_awards_granted', text: 'Total Awards Granted: all money.' },
     { key: 'dev_recipients', text: 'Who counts: attended and got money.' },
     { key: 'first_time', text: 'First-time: no earlier session.' },
-    { key: 'basis_unconfirmed', text: 'As reported: typed once.' },
+    { key: 'past_seasons', text: 'Past seasons: rebuilt.' },
   ]
 
   it('draws a line with an every-group row once, its note a superscript number from the registry, never in the row', () => {
@@ -283,7 +283,7 @@ describe('the report', () => {
     const heads = DEVELOPMENT.columns.map((c) => columnHead(c, DEVELOPMENT))
     expect(heads[0]).toEqual({
       header: '2025',
-      title: '2025: as reported, typed once, read only (basis unconfirmed)',
+      title: "2025: rebuilt from that season's Campership sheet and CampMinder",
     })
     expect(heads[1]).toEqual({
       header: '2026',
@@ -304,21 +304,21 @@ describe('the report', () => {
     })
   })
 
-  it('groups the columns As reported (note 6 on the first) and The dashboard (a stronger rule before it)', () => {
+  it('groups the columns Past seasons, As reported (note 6 on each) and The dashboard (a stronger rule before it)', () => {
     const closed = { ...DEVELOPMENT.columns[2]!, season: 2026, label: '2026' }
     const dev = {
       ...DEVELOPMENT_LIVE,
       columns: [...DEVELOPMENT_LIVE.columns.slice(0, 2), closed, DEVELOPMENT_LIVE.columns[2]!],
     }
-    const cols = developmentColumns(dev, null, { asReportedNote: 6 })
+    const cols = developmentColumns(dev, null, { pastNote: 6 })
     expect(cols.map((c) => c.group)).toEqual([
       undefined,
-      'As reported',
+      'Past seasons',
       'As reported',
       'The dashboard',
       'The dashboard',
     ])
-    expect(cols.map((c) => c.groupNote)).toEqual([undefined, 6, undefined, undefined, undefined])
+    expect(cols.map((c) => c.groupNote)).toEqual([undefined, 6, 6, undefined, undefined])
     expect(cols.map((c) => c.divider)).toEqual([
       undefined,
       undefined,
@@ -332,8 +332,19 @@ describe('the report', () => {
     expect(developmentColumns(dev)[1]?.groupNote).toBeUndefined()
   })
 
-  it("names the rebuild's reason in the server's words", () => {
-    expect(rebuildReason(DEVELOPMENT)).toContain('waits on the 2017–2024 ledger backfill')
+  it('marks note 6 once over several past seasons', () => {
+    const earlier = { ...DEVELOPMENT_LIVE.columns[0]!, season: 2024, label: '2024' }
+    const dev = { ...DEVELOPMENT_LIVE, columns: [earlier, ...DEVELOPMENT_LIVE.columns] }
+    const cols = developmentColumns(dev, null, { pastNote: 6 })
+    expect(cols.map((c) => c.groupNote)).toEqual([undefined, 6, undefined, 6, undefined])
+  })
+
+  it('says in a copied table what each group of columns it holds is', () => {
+    expect(developmentHeading(DEVELOPMENT, 'Development report').basis).toBe(
+      "Past seasons: that season's Campership sheet and CampMinder · As reported: typed once · The dashboard: Posted"
+    )
+    const priced = { ...DEVELOPMENT, columns: DEVELOPMENT.columns.slice(2) }
+    expect(developmentHeading(priced, 'Development report').basis).toBe('The dashboard: Posted')
   })
 })
 
@@ -557,7 +568,7 @@ describe('the on-demand column (D1)', () => {
       season: 2026,
       basis: 'P' as const,
       as_of: '2026-09-01',
-      basis_unconfirmed: false,
+      rebuilt: false,
       label: '2026',
       not_rebuilt: [],
     }

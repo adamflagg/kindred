@@ -1,4 +1,4 @@
-// Kit capture 09a (checkbox): the Camperships report boxes (Statistics, Year over year, Development).
+// Kit capture 09a (checkbox): the Camperships report boxes (Statistics, Year over year).
 // Harness follows aid-unfold.capture.test.tsx (only `fetch` is faked); time is pinned.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
@@ -7,11 +7,6 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, it, vi, type MockInstance } from 'vitest'
 
 import { COMMITTEE } from '../../components/camperships/reports/committeeFixtures'
-import { DevelopmentReport } from '../../components/camperships/reports/DevelopmentReport'
-import {
-  DEVELOPMENT,
-  DEVELOPMENT_LIVE,
-} from '../../components/camperships/reports/developmentFixtures'
 import { PROGRAMS_TWO_POOLS } from '../../components/camperships/reports/programsFixtures'
 import {
   STATISTICS_ALL_TABLES,
@@ -38,16 +33,6 @@ vi.mock('../../hooks/useCurrentYear', () => ({ useYear: () => 2027 }))
 vi.mock('../../hooks/camperships/useAidProgramNames', () => ({
   useAidProgramNames: () => ({ summer: 'At Camp', twr: 'Teen Programs', tbm: 'TBM' }),
   useAidProgramPool: () => (program: string) => (program === 'summer' ? 'Camp & Quest' : null),
-}))
-
-// The rebuild switch is behind a build-time constant that is off (SHOW_REBUILD_SWITCH = false), so
-// its disabled box never renders. Capture it by switching the flag on for this file only.
-vi.mock('../../components/camperships/reports/developmentModel', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('../../components/camperships/reports/developmentModel')
-  >()),
-  SHOW_REBUILD_SWITCH: true,
-  rebuildReason: () => 'The backfill does not exist yet',
 }))
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
@@ -102,18 +87,5 @@ describe('checkbox capture: camperships reports', () => {
     const { container } = render(inRouter(<StatisticsTab view={VIEW} />, '/aid/reports/statistics'))
     await screen.findByRole('table', { name: 'By tier' }, CAPTURE_WAIT)
     expectFixture('checkbox', 'statistics-tab-default', boxSites(container))
-  })
-
-  it('DevelopmentReport.default', async () => {
-    state.granted = ['financial_aid.summary']
-    fetchWith((url) => {
-      if (url.includes('/definitions')) return json({ surface: 'reports-development', notes: [] })
-      return url.includes('column=') ? json(DEVELOPMENT) : json(DEVELOPMENT_LIVE)
-    })
-    const { container } = render(
-      inRouter(<DevelopmentReport view={VIEW} />, '/aid/reports/development')
-    )
-    await screen.findByRole('table', { name: 'Development report' }, CAPTURE_WAIT)
-    expectFixture('checkbox', 'development-report-default', boxSites(container))
   })
 })

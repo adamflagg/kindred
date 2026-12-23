@@ -52,7 +52,6 @@ const BOXES: ReadonlyArray<readonly [CheckboxLook, readonly string[], readonly s
         `${CAMP}money/FundersTab.tsx`,
         `${CAMP}reports/StatisticsTab.tsx`,
         `${CAMP}reports/YearOverYear.tsx`,
-        `${CAMP}reports/DevelopmentReport.tsx`,
         `${CAMP}season/HistoryFilters.tsx`,
         `${CAMP}season/rules/ApproveForm.tsx`,
         `${CAMP}season/rules/ProgramsCostsEditor.tsx`,

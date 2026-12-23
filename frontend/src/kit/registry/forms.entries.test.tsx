@@ -58,7 +58,6 @@ describe('forms registry (checkbox)', () => {
       'components/camperships/money/FundersTab.tsx',
       'components/camperships/reports/StatisticsTab.tsx',
       'components/camperships/reports/YearOverYear.tsx',
-      'components/camperships/reports/DevelopmentReport.tsx',
       'components/camperships/season/HistoryFilters.tsx',
       'components/camperships/season/rules/ApproveForm.tsx',
       'components/camperships/season/rules/ProgramsCostsEditor.tsx',

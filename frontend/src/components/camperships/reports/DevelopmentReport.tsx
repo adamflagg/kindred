@@ -1,4 +1,3 @@
-import { Checkbox } from '../../../kit/Checkbox'
 import { useMemo, useState } from 'react'
 
 import { aidSection, visibleSections, visibleTabs } from '../../../config/aidNav'
@@ -8,7 +7,6 @@ import { usePermissions } from '../../../hooks/usePermissions'
 import { QueryGuard } from '../../../kit/QueryGuard'
 import { StateLine } from '../../../kit/States'
 import { aidHref, type AidView } from '../view/asOf'
-import { KIT_FLABEL } from '../../../kit/tokens'
 import { CopyButton, CsvButton } from '../../../kit/CsvButton'
 import { campToday, formatShortDate } from '../../../kit/dates'
 import { DefinitionNotes } from '../../../kit/DefinitionNotes'
@@ -18,7 +16,6 @@ import { Toolbar } from '../../../kit/Toolbar'
 import { useReportExport } from '../../../kit/useReportExport'
 import { AsOfColumn } from './AsOfColumn'
 import {
-  AS_REPORTED_NOTE_KEY,
   cappedWords,
   datedSeasons,
   developmentColumns,
@@ -27,8 +24,7 @@ import {
   developmentTable,
   groupsFromWords,
   noFiguresWords,
-  rebuildReason,
-  SHOW_REBUILD_SWITCH,
+  PAST_NOTE_KEY,
   type AsOfPick,
 } from './developmentModel'
 
@@ -38,11 +34,10 @@ const TITLE = 'Development report'
 /**
  * Reports › Development › Report (spec §9.4; D65, D66, D87–D94, D96, D99, D158; the approved final mock
  * reports-development): ONE toolbar row (the title · Show As Of a Date… | status · Copy · Download CSV),
- * then development's lines by group with seasons as columns, As reported and The dashboard in two groups,
+ * then development's lines by group with seasons as columns, under Past seasons, As reported and The dashboard,
  * all money, never a family; muted lines under the table when the groups follow an earlier season's rules
  * (#53) or requests were capped, then six notes.
- * The rebuild switch is hidden until the backfill exists (`SHOW_REBUILD_SWITCH`); the as-of column is on
- * demand and saved nowhere (D68). Live only.
+ * The as-of column is on demand and saved nowhere (D68). Live only.
  */
 export function DevelopmentReport({ view }: { view: AidView }) {
   // The on-demand column lives in component state only: leave the page and it is gone (D68).
@@ -71,15 +66,15 @@ export function DevelopmentReport({ view }: { view: AidView }) {
   )
   const seasons = useMemo(() => (data ? datedSeasons(data) : []), [data])
   const shown = asOf !== null && asked.data ? asOf : null
-  const asReportedAt = definitions.entries.findIndex((entry) => entry.key === AS_REPORTED_NOTE_KEY)
+  const pastAt = definitions.entries.findIndex((entry) => entry.key === PAST_NOTE_KEY)
   const columns = useMemo(
     () =>
       data
         ? developmentColumns(data, shown, {
-            asReportedNote: asReportedAt < 0 ? null : asReportedAt + 1,
+            pastNote: pastAt < 0 ? null : pastAt + 1,
           })
         : [],
-    [data, shown, asReportedAt]
+    [data, shown, pastAt]
   )
   const rows = table?.rows ?? []
   const emptyWords = data ? noFiguresWords(data) : null
@@ -115,12 +110,6 @@ export function DevelopmentReport({ view }: { view: AidView }) {
               onRemove={() => setAsOf(null)}
               pending={asOf !== null && asked.isFetching}
             />
-            {SHOW_REBUILD_SWITCH && data && rebuildReason(data) !== null && (
-              <label className={`${KIT_FLABEL} inline-flex items-center gap-1.5`}>
-                <Checkbox disabled checked={false} readOnly />
-                Show the dashboard&apos;s rebuild for 2022–2025
-              </label>
-            )}
           </>
         }
         right={
