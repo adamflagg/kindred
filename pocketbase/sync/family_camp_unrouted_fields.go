@@ -180,6 +180,8 @@ func unexplainedFamilyCampFields(fieldNames map[string]string) []string {
 // Stats.SkippedValues (kindred#2625). Both loaders call it before they drop
 // anything, so an answer from a person with no household still counts: what
 // matters is that CampMinder asks something Kindred does not know.
+// It sees only what loadFieldDefinitions admits: a question renamed to a name
+// without the Family Camp wording, and not admitted by cm_id, is not counted.
 //
 // Questions listed as not used are deliberately left out, though the other jobs
 // that set SkippedValues count their retired ones. Families still answer some of

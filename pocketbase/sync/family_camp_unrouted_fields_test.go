@@ -312,7 +312,7 @@ func TestFamilyCampUnknownAnswerCountReachesTheSyncStatus(t *testing.T) {
 
 	app := newFamilyCampReplayTestApp(t)
 	seedUnlistedAnswers(t, app)
-	o := NewOrchestrator(app)
+	o := newAppOrchestrator(t, app)
 	err := o.RunSingleSyncWithService(context.Background(), serviceNameFamilyCampDerived,
 		newUnlistedCountSync(app), newBatch(triggerManual).forYear(unlistedCountYear))
 	if err != nil {
