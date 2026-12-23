@@ -348,13 +348,14 @@ function capacitySentence(
   units: LodgingUnitRow[],
   occupants: number,
   spanWidth: number,
-  isAdult: boolean
+  isAdult: boolean,
+  /**
+   * kindred#2858: the unit's bed TYPES in words, which stand where the bed
+   * count did and follow a shared cabin's guest places. '' keeps the count.
+   */
+  beds = ''
 ): string {
   const capacity = effectiveSleeps(unit, units)
-  // kindred#2858: on an adult weekend the bed TYPES stand where the bed count
-  // did, and follow a shared cabin's guest places. Commas inside, because the
-  // header's own separator is the dot. No beds recorded: as before.
-  const beds = isAdult ? bedWords(effectiveBeds(unit, units), ', ') : ''
   const withBeds = (figure: string) => (beds === '' ? figure : `${figure} · ${beds}`)
   // kindred#2765 — an adult weekend states guests, not beds. A shared cabin
   // counts guests against 8 (a write-in is its size, or ONE unsized) and says
@@ -876,13 +877,18 @@ export function AssignFamilyModal({
   // queue is empty is still the assign dialog, and its title is unchanged.
   const title = canPlace ? `Assign to ${unit.name}` : `Write in for ${unit.name}`
 
+  // Commas inside, because the header's own separator is the dot. Adult
+  // weekends only: a family weekend's sentence is about beds FREE.
+  const beds = isAdult ? bedWords(effectiveBeds(unit, units), ', ') : ''
+
   const header = (
     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-3.5 pt-3.5 pr-14 pb-[9px]">
       <h2 className="min-w-0 truncate text-lg font-bold">{title}</h2>
       <p data-testid="assign-capacity" className="text-muted-foreground text-xs">
-        {[capacitySentence(unit, units, occupants, spanWidth, isAdult), ...amenityWords(unit)].join(
-          ' · '
-        )}
+        {[
+          capacitySentence(unit, units, occupants, spanWidth, isAdult, beds),
+          ...amenityWords(unit),
+        ].join(' · ')}
       </p>
     </div>
   )
