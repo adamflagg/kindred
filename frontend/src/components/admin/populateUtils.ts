@@ -74,11 +74,6 @@ export interface PreviewPriceItem {
   previous: Omit<SessionPriceRow, 'cm_id'>
   /** This year's session the prices go to (written through the prices endpoint, never a config row). */
   targetCmId: number
-  /**
-   * This year's Adult Reg sessions that pay this weekend's fee and hold none yet: a copied weekend gives them its fee
-   * as their price. They are no items of their own, so nothing counts them.
-   */
-  alsoTo: number[]
   /** True when this year's session already has a price: import never overwrites one. */
   existing: boolean
 }
@@ -96,8 +91,6 @@ export interface PricesInput {
   previous: SessionPriceRow[]
   current: SessionPriceRow[]
   locked: boolean
-  /** Each Family Camp weekend's writable Adult Reg sessions this year, by cm_id. */
-  adultRegs?: ReadonlyMap<number, readonly number[]>
 }
 
 export interface PreviewThreshold {
@@ -576,10 +569,8 @@ export function buildPreview(
   if (prices !== undefined && !pricesLocked) {
     const prevByCmId = new Map(prices.previous.map((r) => [r.cm_id, r]))
     const curByCmId = new Map(prices.current.map((r) => [r.cm_id, r]))
-    const payTheirWeekend = new Set([...(prices.adultRegs?.values() ?? [])].flat())
     for (const m of prices.matches ?? matches) {
       if (!m.previousSession || m.matchType === 'unmatched') continue
-      if (payTheirWeekend.has(m.currentSession.cm_id)) continue
       const targetType = m.currentSession.session_type
       const previous = shapedFor(targetType, prevByCmId.get(m.previousSession.cm_id))
       if (!hasPrice(previous)) continue
@@ -596,9 +587,6 @@ export function buildPreview(
         previousSessionName: m.matchType === 'alias' ? m.previousSession.name : null,
         previous,
         targetCmId: m.currentSession.cm_id,
-        alsoTo: (prices.adultRegs?.get(m.currentSession.cm_id) ?? []).filter(
-          (cmId) => (curByCmId.get(cmId)?.price ?? null) === null
-        ),
         existing: hasPrice(shapedFor(targetType, curByCmId.get(m.currentSession.cm_id))),
       })
     }

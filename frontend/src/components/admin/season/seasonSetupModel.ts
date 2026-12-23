@@ -87,16 +87,6 @@ type FactsPrice = SetupFacts['prices'][number]
  */
 export type ReadOnlyReason = 'cancelled' | 'notRunning'
 
-/** An Adult Reg session beside its Family Camp weekend, whose fee it pays. */
-interface AdultReg {
-  cmId: number
-  price: number | null
-  /** Never written: it is cancelled or not running, or the season is locked and it already holds a fee. */
-  writable: boolean
-  /** Cancelled or not running: it is no part of the season, so its fee is not compared either. */
-  off: boolean
-}
-
 export interface SetupRow {
   /** `session_<cm_id>`, or `type_<session type>` for a row standing for every session of its type. */
   key: string
@@ -125,8 +115,9 @@ export interface SetupRow {
   feeFrom: { rowKey: string | null; name: string | null } | null
   /** Rows of one section and one length share this and fill each other's blank fees; null never fills. */
   length: string | null
-  adultRegs: AdultReg[]
-  /** An Adult Reg that matches no listed weekend keeps its own box. */
+  /** An Adult Reg pays this weekend's fee, by the server's rule, and so has no row of its own. */
+  hasAdultReg: boolean
+  /** An Adult Reg that matches no weekend keeps its own fee and its own box. */
   noWeekend: boolean
 }
 
@@ -134,8 +125,6 @@ export interface ShownRow extends SetupRow {
   values: Record<RowField, number | null>
   /** Fee boxes the length fill put a value in, and the name of the row it came from. */
   filledFrom: Partial<Record<FeeField, string>>
-  /** The weekend's Adult Reg does not hold its fee: the mark, and what a Save does about it. */
-  adultRegDiffers: { mark: string; why: string } | null
   /** What stops a Save, in staff's words (the server refuses the same cases). */
   problem: string | null
 }
@@ -176,19 +165,14 @@ const isWholeFee = (value: number | string | null): value is number =>
 // Rows
 // ---------------------------------------------------------------------------
 
-/** Each Family Camp weekend's Adult Reg sessions, by CampMinder's own link and only for a weekend in the list. */
-export function pairAdultRegs<
-  T extends { cm_id: number; session_type: string; parent_id?: number | null },
->(sessions: readonly T[]): Map<number, T[]> {
-  const weekends = new Set(sessions.filter((s) => s.session_type === 'family').map((s) => s.cm_id))
-  const pairs = new Map<number, T[]>()
-  for (const s of sessions) {
-    if (s.session_type !== 'family_adult' || s.parent_id == null) continue
-    if (!weekends.has(s.parent_id)) continue
-    pairs.set(s.parent_id, [...(pairs.get(s.parent_id) ?? []), s])
-  }
-  return pairs
-}
+/**
+ * An Adult Reg whose fee is its Family Camp weekend's. The server pairs them and names the weekend (`inherits_from`); one
+ * it names none for keeps its own fee.
+ */
+export const paysItsWeekend = (
+  s: { session_type: string },
+  p: Pick<FactsPrice, 'inherits_from'> | undefined
+): boolean => s.session_type === 'family_adult' && p?.inherits_from != null
 
 /** One row stands for all of these: in-window SCIT, in-window TLI, and every B*Mitzvah session. */
 const TYPE_ROW_NAMES: Record<string, string> = { scit: 'SCIT', tli: 'TLI', bmitzvah: 'B*Mitzvah' }
@@ -268,6 +252,11 @@ export function buildRows(
       ),
     }
   }
+  const adultRegWeekends = new Set(
+    sessions
+      .filter((s) => paysItsWeekend(s, prices.get(s.cm_id)))
+      .map((s) => prices.get(s.cm_id)?.inherits_from)
+  )
   const NO_FEES = { price: null, family_rate_standard: null, family_rate_infant: null }
 
   /** CIT and SIT share one price, and so do all the B*Mitzvah sessions (owner rulings): one box, written to them all. */
@@ -278,9 +267,9 @@ export function buildRows(
     const writable = ids.filter((id) => readOnlyOf(id) === null)
     const members = writable.length > 0 ? writable : ids
     const memberPrices = members.map((id) => prices.get(id)?.price ?? null)
-    // In a locked season the fee already set can't change, so the row shows it even when the first member has none
-    // yet; Save then gives it to the members with no fee (owner, scan decision 3 on #3549).
-    const price = (facts.locked ? memberPrices.find((p) => p !== null) : memberPrices[0]) ?? null
+    // The first fee found, so a fee that exists shows even when the first session has none; Save then gives it to the
+    // sessions without one (Adam, 2026-12-23; in a locked season, owner, scan decision 3 on #3549).
+    const price = memberPrices.find((p) => p !== null) ?? null
     const key = `type_${s.session_type}`
     const name = TYPE_ROW_NAMES[s.session_type] ?? s.session_type.toUpperCase()
     return {
@@ -298,12 +287,12 @@ export function buildRows(
       feesLocked: facts.locked && memberPrices.some((p) => p !== null),
       feeFrom: null,
       length: null,
-      adultRegs: [],
+      hasAdultReg: false,
       noWeekend: false,
     }
   }
 
-  const sessionRow = (s: SetupSession, adultRegs: readonly SetupSession[]): SetupRow => {
+  const sessionRow = (s: SetupSession): SetupRow => {
     const own = prices.get(s.cm_id)
     // Family Camp holds the two per-person rates and no price; every other section holds a price and no rates (the
     // server refuses the other shapes).
@@ -339,28 +328,17 @@ export function buildRows(
             }
           : null,
       length: lengthOf(s),
-      adultRegs: adultRegs.map((a) => {
-        const price = prices.get(a.cm_id)?.price ?? null
-        const off = readOnlyOf(a.cm_id) !== null
-        return {
-          cmId: a.cm_id,
-          price,
-          off,
-          writable: !off && !(facts.locked && price !== null),
-        }
-      }),
+      hasAdultReg: adultRegWeekends.has(s.cm_id),
       noWeekend: s.session_type === 'family_adult',
     }
   }
 
-  const pairs = pairAdultRegs(sessions)
-  const paired = new Set([...pairs.values()].flat().map((s) => s.cm_id))
   const seen = new Set<string>()
   const rows: SetupRow[] = []
   for (const s of sessions) {
-    if (paired.has(s.cm_id)) continue
+    if (paysItsWeekend(s, prices.get(s.cm_id))) continue
     if (!isCollapsed(s)) {
-      rows.push(sessionRow(s, pairs.get(s.cm_id) ?? []))
+      rows.push(sessionRow(s))
       continue
     }
     if (seen.has(s.session_type)) continue
@@ -378,9 +356,11 @@ const takesAFee = (row: SetupRow) =>
   row.readOnly === null && !row.feesLocked && row.feeFrom === null
 
 /**
- * Set one box. A fee typed on a row with a length also fills the blank boxes of the same section and length, and the
- * ones a fill put there before; a stored fee, and a box staff typed in or cleared, are left alone. Clearing a fee (or
- * typing one that can't be saved) takes back only what it filled.
+ * Set one box. A fee typed on a row with a length also fills the blank boxes of the same section and length, and
+ * changes the ones that still hold this row's own fill. Every other box is left alone: a stored fee, one staff typed in
+ * or cleared, and one another row filled. So the row typed in first leads until a Save or Cancel, and a filled box typed
+ * over leaves the group (Adam, 2026-12-23). Clearing a fee (or typing one that can't be saved) takes back only what it
+ * filled.
  */
 export function applyEdit(
   rows: readonly SetupRow[],
@@ -411,7 +391,7 @@ export function applyEdit(
     if (row.key === rowKey || row.length !== source.length || !takesAFee(row)) continue
     const mayFill = (f: FeeField) => {
       const cell = edits[cellKey(row.key, f)]
-      return row.stored[f] === null && (cell === undefined || cell.filledFrom !== undefined)
+      return row.stored[f] === null && (cell === undefined || cell.filledFrom === rowKey)
     }
     if (isWholeFee(typed)) {
       for (const f of fees.filter((x) => mayFill(x.field)))
@@ -479,8 +459,6 @@ function seasonChanged(field: SeasonField, edits: SeasonEdits, stored: StoredSea
 // What the card shows
 // ---------------------------------------------------------------------------
 
-const dollars = (n: number) => `$${n.toLocaleString('en-US')}`
-
 const changedFee = (row: Pick<ShownRow, 'values' | 'stored'>) =>
   FEE_FIELDS.some((f) => row.values[f] !== row.stored[f])
 
@@ -493,25 +471,6 @@ function feeProblem(row: Pick<ShownRow, 'values' | 'stored'>): string | null {
   if ((row.values.family_rate_standard === null) !== (row.values.family_rate_infant === null))
     return 'Family Camp needs a fee and an infant fee, or neither'
   return null
-}
-
-function adultRegDiffers(row: SetupRow): ShownRow['adultRegDiffers'] {
-  if (row.readOnly !== null) return null
-  const other = row.adultRegs.find((a) => !a.off && a.price !== row.stored.family_rate_standard)
-  if (other === undefined) return null
-  // The same cases as `priceWrites`: a set fee stays after Round 1, and a blank weekend never wipes one.
-  const save = !other.writable
-    ? 'Round 1 has posted, so it stays.'
-    : row.stored.family_rate_standard === null
-      ? 'Save corrects it once the weekend has a fee.'
-      : 'Save corrects it.'
-  return {
-    mark:
-      other.price === null
-        ? 'Adult Reg has no fee saved'
-        : `Adult Reg saved as ${dollars(other.price)}`,
-    why: `Adult Reg pays this weekend's fee, but ${other.price === null ? 'none' : 'a different one'} is saved for it. ${save}`,
-  }
 }
 
 /** The rows with the edits laid over them. An edit on a row since cancelled, or a fee since locked, is ignored. */
@@ -543,7 +502,6 @@ export function shownRows(rows: readonly SetupRow[], edits: SeasonEdits): ShownR
     return {
       ...row,
       values: parent === undefined ? row.values : { ...row.values, price: parent.values.price },
-      adultRegDiffers: adultRegDiffers(row),
       problem: row.feeFrom === null ? feeProblem(row) : null,
     }
   })
@@ -573,10 +531,10 @@ export function foldNames(rows: readonly SetupRow[]): string {
 // ---------------------------------------------------------------------------
 
 /**
- * The fees to write, one entry per session, for one PUT. Besides the edited rows it carries two repairs that need no
- * typing, because the card shows them as marks: sessions behind one box that hold different fees, and an Adult Reg
- * that does not hold its weekend's. Neither ever writes a blank over a stored fee, nor a stored fee the server would
- * refuse (one with cents), which would refuse the whole PUT over something nobody typed.
+ * The fees to write, one entry per session, for one PUT. Besides the edited rows it carries a repair that needs no
+ * typing, because the card marks it: sessions behind one box that hold different fees. It never writes a blank over a
+ * stored fee, nor a stored fee the server would refuse (one with cents), which would refuse the whole PUT over something
+ * nobody typed.
  */
 export function priceWrites(shown: readonly ShownRow[]): SessionPriceChange[] {
   return shown.flatMap((row) => {
@@ -592,22 +550,7 @@ export function priceWrites(shown: readonly ShownRow[]): SessionPriceChange[] {
         row.feesDiffer && isWholeFee(price) && held !== price && !(row.feesLocked && held !== null)
       )
     })
-    const weekendEdited = family_rate_standard !== row.stored.family_rate_standard
-    const adultRegs = row.adultRegs.filter(
-      (a) =>
-        a.writable &&
-        a.price !== family_rate_standard &&
-        (weekendEdited || isWholeFee(family_rate_standard))
-    )
-    return [
-      ...members.map((cm_id) => ({ cm_id, price, family_rate_standard, family_rate_infant })),
-      ...adultRegs.map((a) => ({
-        cm_id: a.cmId,
-        price: family_rate_standard,
-        family_rate_standard: null,
-        family_rate_infant: null,
-      })),
-    ]
+    return members.map((cm_id) => ({ cm_id, price, family_rate_standard, family_rate_infant }))
   })
 }
 

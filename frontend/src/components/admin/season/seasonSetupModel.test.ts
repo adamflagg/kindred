@@ -7,7 +7,6 @@ import {
   changeCount,
   dropCells,
   foldNames,
-  pairAdultRegs,
   priceWrites,
   seasonValue,
   setSeasonValue,
@@ -118,8 +117,10 @@ const rates = (standard: number | null, infant: number | null) => ({
   family_rate_infant: infant,
 })
 
+/** The server names the weekend whose fee an Adult Reg pays; 4102 matches none. */
+const PAIRED = price(4101, { inherits_from: 4001 })
 const rowsOf = (prices: Price[] = [], locked = false, records: ConfigRow[] = []): SetupRow[] =>
-  buildRows(SESSIONS, records, records, facts(prices, locked))
+  buildRows(SESSIONS, records, records, facts([PAIRED, ...prices], locked))
 const row = <R extends SetupRow>(rows: readonly R[], key: string): R => {
   const found = rows.find((r) => r.key === key)
   if (found === undefined) throw new Error(`no row ${key}`)
@@ -148,8 +149,15 @@ describe('buildRows', () => {
       priceCmIds: [7001, 7002],
     })
     expect(rows.some((r) => r.key === 'session_4101')).toBe(false)
-    expect(row(rows, 'session_4001').adultRegs.map((a) => a.cmId)).toEqual([4101])
+    expect(rows.filter((r) => r.hasAdultReg).map((r) => r.key)).toEqual(['session_4001'])
     expect(row(rows, 'session_4102')).toMatchObject({ noWeekend: true, section: 'adult' })
+  })
+
+  it('pairs an Adult Reg by what the server answers, never by its own parent link', () => {
+    const rows = rowsOf([price(4101, { price: 300 }), price(4102, { inherits_from: 4002 })])
+    expect(row(rows, 'session_4101')).toMatchObject({ noWeekend: true, stored: { price: 300 } })
+    expect(rows.some((r) => r.key === 'session_4102')).toBe(false)
+    expect(rows.filter((r) => r.hasAdultReg).map((r) => r.key)).toEqual(['session_4002'])
   })
 
   it("splits a weekend's stable name from this year's", () => {
@@ -169,13 +177,28 @@ describe('buildRows', () => {
     expect(row(rows, 'type_scit').feesDiffer).toBe(true)
     expect(row(rows, 'type_bmitzvah').feesDiffer).toBe(false)
   })
-})
 
-describe('pairAdultRegs', () => {
-  it('pairs by parent_id with a Family Camp weekend in the list, and nothing else', () => {
-    expect([...pairAdultRegs(SESSIONS)].map(([w, a]) => [w, a.map((s) => s.cm_id)])).toEqual([
-      [4001, [4101]],
-    ])
+  it.each([false, true])(
+    'a shared box shows the first fee found when its first session has none (locked: %s)',
+    (locked) => {
+      const rows = rowsOf([price(7002, { price: 900 }), price(5002, { price: 1600 })], locked)
+      for (const [key, fee] of [
+        ['type_bmitzvah', 900],
+        ['type_scit', 1600],
+      ] as const)
+        expect(row(rows, key)).toMatchObject({ stored: { price: fee }, feesDiffer: true })
+      expect(priceWrites(shownRows(rows, {})).map((w) => [w.cm_id, w.price])).toEqual([
+        [5001, 1600],
+        [7001, 900],
+      ])
+    }
+  )
+
+  it('a shared box is blank, and does not differ, when none of its sessions holds a fee', () => {
+    expect(row(rowsOf(), 'type_bmitzvah')).toMatchObject({
+      stored: { price: null },
+      feesDiffer: false,
+    })
   })
 })
 
@@ -294,6 +317,66 @@ describe('fees by length', () => {
     expect(fee(rows, cleared, 'session_1003')).toEqual([null, undefined])
   })
 
+  // Adam, 2026-12-23: a box typed over leaves the group, and the row typed in first stays the source.
+  describe('typing over a filled fee', () => {
+    const rows = buildRows(
+      [...SESSIONS, session(1005, 'Session 2b', 'embedded', 'summer', '2027-06-16', '2027-06-26')],
+      [],
+      [],
+      facts()
+    )
+    const typeAll = (edits: SeasonEdits, ...typed: Array<[string, number | null]>) =>
+      typed.reduce((held, [key, value]) => type(rows, held, key, 'price', value), edits)
+    const [S2, S2A, S2B] = ['session_1002', 'session_1003', 'session_1005'] as const
+    const filled = typeAll({}, [S2, 4000])
+    const over = typeAll(filled, [S2A, 3], [S2A, 3500])
+
+    it('changes only that box, keystroke by keystroke', () => {
+      expect(fee(rows, over, S2A)).toEqual([3500, undefined])
+      expect(fee(rows, over, S2B)).toEqual([4000, 'Session 2'])
+      expect(fee(rows, over, S2)).toEqual([4000, undefined])
+      expect(changeCount(rows, over, STORED)).toBe(3)
+    })
+
+    it('the source still changes the boxes that hold its fill, and only those', () => {
+      const again = typeAll(over, [S2, 4200])
+      expect(fee(rows, again, S2A)).toEqual([3500, undefined])
+      expect(fee(rows, again, S2B)).toEqual([4200, 'Session 2'])
+    })
+
+    it('clearing the source takes back only its own fill, and typing in it again fills', () => {
+      const cleared = typeAll(over, [S2, null])
+      expect(fee(rows, cleared, S2A)).toEqual([3500, undefined])
+      expect(fee(rows, cleared, S2B)).toEqual([null, undefined])
+      expect(fee(rows, typeAll(cleared, [S2, 4100]), S2B)).toEqual([4100, 'Session 2'])
+    })
+
+    it('clearing the box typed over takes back nothing', () => {
+      const cleared = typeAll(over, [S2A, null])
+      expect(fee(rows, cleared, S2A)).toEqual([null, undefined])
+      expect(fee(rows, cleared, S2B)).toEqual([4000, 'Session 2'])
+      expect(fee(rows, typeAll(cleared, [S2, 4200]), S2A)).toEqual([null, undefined])
+    })
+
+    it('after a save every box is a stored fee and stands alone', () => {
+      const saved = rowsOf([price(1002, { price: 4000 }), price(1003, { price: 4000 })])
+      expect(fee(saved, type(saved, {}, S2, 'price', 4200), S2A)).toEqual([4000, undefined])
+    })
+
+    it('a weekend typed over keeps its own fee, and its infant fee stays with the source', () => {
+      const weekends = rowsOf()
+      let edits = type(weekends, {}, 'session_4001', 'family_rate_standard', 500)
+      edits = type(weekends, edits, 'session_4001', 'family_rate_infant', 75)
+      edits = type(weekends, edits, 'session_4002', 'family_rate_standard', 450)
+      edits = type(weekends, edits, 'session_4001', 'family_rate_infant', 80)
+      expect(row(shownRows(weekends, edits), 'session_4002')).toMatchObject({
+        values: { family_rate_standard: 450, family_rate_infant: 80 },
+        filledFrom: { family_rate_infant: 'Family Camp 1' },
+      })
+      expect(row(shownRows(weekends, edits), 'session_4001').values.family_rate_standard).toBe(500)
+    })
+  })
+
   it('a stored fee that lands under a filled box wins (Copy, or another person, set it)', () => {
     const edits = type(rowsOf(), {}, 'session_1002', 'price', 4000)
     const after = rowsOf([price(1003, { price: 3500 })])
@@ -351,88 +434,19 @@ describe('priceWrites', () => {
     ])
   })
 
-  it('a weekend writes its fee to its Adult Reg as a price, the infant fee to nobody else', () => {
-    const rows = rowsOf([
-      price(4001, rates(450, 70)),
-      price(4101, { price: 450 }),
-      price(4002, rates(450, 70)),
-    ])
+  it('a weekend writes its own two rates, and nothing for its Adult Reg', () => {
+    const rows = rowsOf([price(4001, rates(450, 70)), price(4002, rates(450, 70))])
     expect(writes(rows, type(rows, {}, 'session_4001', 'family_rate_standard', 500))).toEqual([
       [4001, null, 500, 70],
-      [4101, 500, null, null],
     ])
-    expect(writes(rows, type(rows, {}, 'session_4001', 'family_rate_infant', 80))).toEqual([
-      [4001, null, 450, 80],
-    ])
-  })
-
-  it('a stored Adult Reg mismatch is written with no edit, and counted apart from the changes', () => {
-    const rows = rowsOf([price(4001, rates(450, 70)), price(4101, { price: 300 })])
-    expect(row(shownRows(rows, {}), 'session_4001').adultRegDiffers).toEqual({
-      mark: 'Adult Reg saved as $300',
-      why: "Adult Reg pays this weekend's fee, but a different one is saved for it. Save corrects it.",
-    })
-    expect(writes(rows, {})).toEqual([[4101, 450, null, null]])
-    expect(changeCount(rows, {}, STORED)).toBe(0)
-    const none = rowsOf([price(4001, rates(450, 70))])
-    expect(row(shownRows(none, {}), 'session_4001').adultRegDiffers).toEqual({
-      mark: 'Adult Reg has no fee saved',
-      why: "Adult Reg pays this weekend's fee, but none is saved for it. Save corrects it.",
-    })
-    expect(writes(none, {})).toEqual([[4101, 450, null, null]])
+    expect(writes(rows, {})).toEqual([])
   })
 
   // The server refuses cents, and one refused fee refuses the whole PUT: a repair nobody asked for must not stop a save.
   it('leaves a repair out when the stored fee has cents', () => {
-    expect(writes(rowsOf([price(4001, rates(480.5, 75))]), {})).toEqual([])
     const scit = rowsOf([price(5001, { price: 1500.5 }), price(5002, { price: 1600 })])
     expect(row(scit, 'type_scit').feesDiffer).toBe(true)
     expect(writes(scit, {})).toEqual([])
-  })
-
-  it('never wipes an Adult Reg fee because its weekend has none, and says it differs', () => {
-    const rows = rowsOf([price(4101, { price: 300 })])
-    expect(row(shownRows(rows, {}), 'session_4001').adultRegDiffers).toEqual({
-      mark: 'Adult Reg saved as $300',
-      why: "Adult Reg pays this weekend's fee, but a different one is saved for it. Save corrects it once the weekend has a fee.",
-    })
-    expect(writes(rows, {})).toEqual([])
-  })
-
-  it('clearing a weekend clears its Adult Reg with it', () => {
-    const rows = rowsOf([price(4001, rates(450, 70)), price(4101, { price: 450 })])
-    let edits = type(rows, {}, 'session_4001', 'family_rate_standard', null)
-    edits = type(rows, edits, 'session_4001', 'family_rate_infant', null)
-    expect(writes(rows, edits)).toEqual([
-      [4001, null, null, null],
-      [4101, null, null, null],
-    ])
-  })
-
-  it('after Round 1 an Adult Reg takes its first fee, and a fee it holds is never sent', () => {
-    const first = rowsOf([price(4001, rates(450, 70))], true)
-    expect(writes(first, {})).toEqual([[4101, 450, null, null]])
-    const set = rowsOf([price(4001, rates(450, 70)), price(4101, { price: 300 })], true)
-    expect(writes(set, {})).toEqual([])
-    expect(row(shownRows(set, {}), 'session_4001').adultRegDiffers?.why).toBe(
-      "Adult Reg pays this weekend's fee, but a different one is saved for it. Round 1 has posted, so it stays."
-    )
-    // The weekend has no fee yet, its Adult Reg does: the weekend's first fee must not carry a refused row.
-    const blank = rowsOf([price(4101, { price: 300 })], true)
-    let edits = type(blank, {}, 'session_4001', 'family_rate_standard', 450)
-    edits = type(blank, edits, 'session_4001', 'family_rate_infant', 70)
-    expect(writes(blank, edits).map((w) => w[0])).toEqual([4001, 4002])
-  })
-
-  it('never writes a cancelled or not-running Adult Reg, or one whose weekend is read-only', () => {
-    const off = rowsOf([price(4001, rates(450, 70)), price(4101, { price: 300, cancelled: true })])
-    expect(writes(off, {})).toEqual([])
-    expect(row(shownRows(off, {}), 'session_4001').adultRegDiffers).toBeNull()
-    const weekend = rowsOf([
-      price(4001, { ...rates(450, 70), not_running: true }),
-      price(4101, { price: 300 }),
-    ])
-    expect(writes(weekend, {})).toEqual([])
   })
 })
 

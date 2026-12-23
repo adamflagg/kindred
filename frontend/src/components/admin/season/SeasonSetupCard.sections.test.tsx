@@ -419,16 +419,16 @@ describe('SeasonSetupCard: SCIT and TLI', () => {
     await waitFor(() => expect(sent()).toEqual([[[SIT, 1500]]]))
   })
 
-  it('never wipes a stored fee when the shown (first) one is blank', async () => {
+  it('shows the fee that exists when the first session has none, and Save gives it to that one', async () => {
     fees(null, 1500)
     const user = userEvent.setup()
     renderSeasonSetup()
-    await screen.findByText('fees differ')
-    expect(noSaveButton()).toBe(true)
+    expect(await findBox('SCIT Fee')).toHaveValue('1,500')
+    expect(rowOf('type_scit').getByText('fees differ')).toBeInTheDocument()
     await retype(user, 'SCIT Goal', '40')
     await user.click(saveButton())
     await waitFor(() => expect(configWrites()).toHaveLength(1))
-    expect(pricePuts()).toEqual([])
+    expect(sent()).toEqual([[[CIT, 1500]]])
   })
 
   it('offers no Save when the fees agree and nothing is edited', async () => {

@@ -9,7 +9,7 @@ carry-over script can write a locked season on purpose.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -23,7 +23,13 @@ from api.utils.session_metrics import SUMMER_TEEN_TYPES, get_summer_window, is_s
 from bunking.financial_aid.decisions.rounds import fold_rounds
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
 from bunking.financial_aid.rules.validation import SessionRef
-from bunking.session_fees import ag_fee_parents, inherit_ag_fees
+from bunking.session_fees import (
+    FeeSession,
+    adult_reg_weekends,
+    ag_fee_parents,
+    inherit_ag_fees,
+    inherit_weekend_fees,
+)
 from bunking.session_lineage import ROLE_PLACEHOLDER
 from bunking.session_lineage_edits import holder_ids
 
@@ -96,11 +102,28 @@ def _refs_of(rows: list[Any]) -> list[SessionRef]:
     ]
 
 
-def inherited_prices(prices: Sequence[SessionPrice], refs: Sequence[SessionRef]) -> list[SessionPrice]:
-    """`prices` (every row of the season) with each AG session's three prices its parent's (`inherit_ag_fees`), its
-    own stored ones ignored; an AG session with no parent, or an unpriced one, is blank. Order is kept."""
+def paired_adult_regs(refs: Sequence[SessionRef], holders: Collection[int] = ()) -> dict[int, int]:
+    """Each Adult Reg that pays its Family Camp weekend's fee, and that weekend (`adult_reg_weekends`)."""
+    return adult_reg_weekends(
+        (FeeSession(r.cm_id, r.session_type, r.parent_id, retired=bool(r.retired_at)) for r in refs), holders
+    )
+
+
+def inherited_prices(
+    prices: Sequence[SessionPrice], refs: Sequence[SessionRef], adult_regs: Mapping[int, int]
+) -> list[SessionPrice]:
+    """`prices` (every row of the season) with the fees that are another session's (`bunking.session_fees`) in place of
+    the ones stored. An AG session holds its parent's three prices; with no parent, or an unpriced one, it is blank. An
+    Adult Reg in `adult_regs` (`paired_adult_regs`) holds one price, its weekend's fee per adult, or is blank. Order is
+    kept."""
+    stored = {p.cm_id: p for p in prices}
+    per_adult = {
+        p.cm_id: SessionPrice(p.cm_id, p.family_rate_standard, None, None)
+        for p in prices
+        if p.family_rate_standard is not None
+    }
     parents = ag_fee_parents((r.cm_id, r.session_type, r.parent_id) for r in refs)
-    inherited = inherit_ag_fees({p.cm_id: p for p in prices}, parents)
+    inherited = inherit_weekend_fees(inherit_ag_fees(stored, parents), adult_regs, per_adult)
     return [
         replace(inherited[p.cm_id], cm_id=p.cm_id) if p.cm_id in inherited else SessionPrice(p.cm_id, None, None, None)
         for p in prices
@@ -121,11 +144,24 @@ class SeasonFactsRepository:
         """The season's facts: its deadline (no row, or a blank value, is no deadline) and the price of every
         camp_sessions row of the year, retired ones included (a request on a retired session still prices).
 
-        Every pricing read hydrates with these, so an AG session's prices here are its parent's (`inherit_ag_fees`,
-        owner 2026-12-18), its own stored ones ignored; with no parent, or an unpriced one, it is blank."""
+        Every pricing read hydrates with these, so an AG session's prices here are its parent's (owner 2026-12-18) and
+        an Adult Reg's its weekend's (2026-12-23), their own stored ones ignored (`inherited_prices`)."""
         rows, sessions = await asyncio.gather(self._rows(year), self._session_rows(year))
-        prices = inherited_prices(_prices_of(sessions), _refs_of(sessions))
+        refs = _refs_of(sessions)
+        prices = inherited_prices(_prices_of(sessions), refs, await self._paired_adult_regs(year, refs))
         return SeasonFacts(year=year, application_deadline=_deadline(year, rows), prices={p.cm_id: p for p in prices})
+
+    async def _paired_adult_regs(self, year: int, refs: Sequence[SessionRef]) -> dict[int, int]:
+        """`paired_adult_regs`, reading the season's holders only when there is a pair for one to break."""
+        if not paired_adult_regs(refs):
+            return {}
+        return paired_adult_regs(refs, await self.fetch_holder_cm_ids(year))
+
+    async def fetch_inheriting_cm_ids(self, year: int) -> frozenset[int]:
+        """The sessions whose fee is another's, so none is ever written on them: the AG ones and the paired Adult Regs."""
+        refs = await self.fetch_session_refs(year)
+        ag = ag_fee_parents((r.cm_id, r.session_type, r.parent_id) for r in refs)
+        return frozenset(ag) | frozenset(await self._paired_adult_regs(year, refs))
 
     async def round_one_posted(self, year: int) -> bool:
         """Whether some request of the season has Round 1 posted, as the season's decision events fold (an
@@ -166,8 +202,8 @@ class SeasonFactsRepository:
         return rows
 
     async def fetch_prices(self, year: int) -> list[SessionPrice]:
-        """Every camp_sessions row of the year, retired ones included, by cm_id, as STORED: an AG row's own (ignored)
-        prices included. Pricing reads `fetch`, which gives an AG session its parent's."""
+        """Every camp_sessions row of the year, retired ones included, by cm_id, as STORED: the ignored prices of
+        an AG row and of a paired Adult Reg included. Pricing reads `fetch`, which gives each the fee it pays."""
         return _prices_of(await self._session_rows(year))
 
     async def fetch_holder_cm_ids(self, year: int) -> frozenset[int]:
@@ -214,7 +250,7 @@ class SeasonFactsRepository:
         }
 
     async def fetch_session_refs(self, year: int) -> list[SessionRef]:
-        """Each camp_sessions row's type, parent and retirement by cm_id: what `_check` reads for session types."""
+        """Each camp_sessions row's type, parent and retirement by cm_id: what `_check` and the inherited fees read."""
         return _refs_of(await self._session_rows(year))
 
     async def write_prices(self, year: int, prices: Sequence[SessionPrice]) -> None:

@@ -21,7 +21,7 @@ import {
   type PopulatePreview,
   type SessionData,
 } from '../populateUtils'
-import { FEE_FIELDS, pairAdultRegs, setupName } from './seasonSetupModel'
+import { FEE_FIELDS, paysItsWeekend, setupName } from './seasonSetupModel'
 import { refreshConfigReads } from './useSeasonSetup'
 
 export const COPY_GROUPS = ['dates', 'grades', 'caps', 'goals', 'fees'] as const
@@ -68,7 +68,7 @@ const withGrades = (sessions: readonly SessionData[]) =>
 
 const isBlank = (item: { existingValue: unknown }) => item.existingValue === null
 
-/** How many values each group would write: an Adult Reg that goes along with its weekend is not one. */
+/** How many values each group would write. */
 export function copyCounts(preview: PopulatePreview): Record<CopyGroup, number> {
   return {
     dates: preview.registrationDates.filter(isBlank).length,
@@ -103,16 +103,10 @@ function previewOf(
     const p = priceOf.get(s.cm_id)
     return !p?.not_running && !p?.cancelled && !p?.placeholder
   }
-  // A paired Adult Reg pays its weekend's fee: it goes along with the weekend, and is no target of its own.
-  const pairs = pairAdultRegs(targets.filter((s) => !priceOf.get(s.cm_id)?.placeholder))
-  const adultRegs = new Map(
-    [...pairs].map(([weekend, regs]) => [weekend, regs.filter(takesAFee).map((s) => s.cm_id)])
-  )
-  const goAlong = new Set([...pairs.values()].flat())
-  // An AG session's fee is its parent's (owner, 2026-12-18), and AG sessions are never lineages, so they are no fee
-  // target either.
+  // An AG session's fee is its parent's (owner, 2026-12-18) and a paired Adult Reg's its weekend's (2026-12-23), so
+  // neither is a fee target. An AG session is never a lineage either.
   const feeTargets = targets.filter(
-    (s) => takesAFee(s) && s.session_type !== 'ag' && !goAlong.has(s)
+    (s) => takesAFee(s) && s.session_type !== 'ag' && !paysItsWeekend(s, priceOf.get(s.cm_id))
   )
   return buildPreview(
     matchSessions(withGrades(targets), withGrades(last.sessions), lineages),
@@ -128,7 +122,6 @@ function previewOf(
       previous: last.facts.prices,
       current: now.facts.prices,
       locked: now.facts.locked,
-      adultRegs,
     }
   )
 }
@@ -292,17 +285,7 @@ export function useCopyFromLastYear(year: number, open: boolean) {
     // leaves the values above already saved and refreshed.
     const fees = groups.has('fees') ? from.priceItems.filter((p) => !p.existing) : []
     if (fees.length > 0) {
-      await setPrices.mutateAsync(
-        fees.flatMap((p) => [
-          { cm_id: p.targetCmId, ...p.previous },
-          ...p.alsoTo.map((cm_id) => ({
-            cm_id,
-            price: p.previous.family_rate_standard,
-            family_rate_standard: null,
-            family_rate_infant: null,
-          })),
-        ])
-      )
+      await setPrices.mutateAsync(fees.map((p) => ({ cm_id: p.targetCmId, ...p.previous })))
       copied += fees.length
     }
     return copied

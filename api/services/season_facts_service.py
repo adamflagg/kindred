@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from datetime import date
 from decimal import Decimal
 from typing import Any, Protocol
 
 from api.schemas.season_facts import SeasonFactsOut, SessionPriceOut
-from api.services.season_facts_repository import inherited_prices
+from api.services.season_facts_repository import inherited_prices, paired_adult_regs
 from bunking.financial_aid.rules.season_facts import SeasonFacts, SessionPrice
 from bunking.financial_aid.rules.validation import SessionRef, with_ag_children_of
 from bunking.session_fees import AG_SESSION_TYPE
@@ -32,11 +32,14 @@ def _holds_a_price(row: SessionPrice | None) -> bool:
     return row is not None and any(v is not None for v in (row.price, row.family_rate_standard, row.family_rate_infant))
 
 
-def _check(prices: Sequence[SessionPrice], types: dict[int, str | None]) -> None:
+def _check(
+    prices: Sequence[SessionPrice], types: dict[int, str | None], adult_regs: Collection[int] = frozenset()
+) -> None:
     """Refuse a row that cannot be right: Family Camp is priced per person (two rates, no single price), every other
     session takes one price and no rates, so nothing invisible on the screen can be saved. An AG session takes no fee
     at all: its fee is its parent's (owner, 2026-12-18; refused rather than ignored, so a write never looks saved
-    when it was not). A blank AG row passes."""
+    when it was not). Nor does an Adult Reg in `adult_regs`, whose fee is its weekend's (2026-12-23). A blank row of
+    either passes."""
     seen: set[int] = set()
     for row in prices:
         if row.cm_id in seen:
@@ -63,6 +66,10 @@ def _check(prices: Sequence[SessionPrice], types: dict[int, str | None]) -> None
         if types[row.cm_id] == AG_SESSION_TYPE and _holds_a_price(row):
             raise PriceValidationError(
                 f"Session {row.cm_id} is an AG session: its fee comes from its parent session, so it takes none here"
+            )
+        if row.cm_id in adult_regs and _holds_a_price(row):
+            raise PriceValidationError(
+                f"Session {row.cm_id} is an Adult Reg: its fee is its Family Camp weekend's, so it takes none here"
             )
 
 
@@ -107,12 +114,15 @@ class SeasonFactsService:
     async def read(self, year: int) -> SeasonFactsOut:
         facts = await self._repo.fetch(year)
         refs = await self._repo.fetch_session_refs(year)
-        # An AG session shows its parent's fee, and names the parent (owner, 2026-12-18): the screen shows it read-only.
-        prices = inherited_prices(sorted(await self._repo.fetch_prices(year), key=lambda p: p.cm_id), refs)
-        inherits_from = {r.cm_id: r.parent_id for r in refs if r.session_type == AG_SESSION_TYPE}
         # A placeholder/duplicate lineage row marks a holder session (it never takes a price, and is never listed).
         # An AG session under a holder or a not-running main is one too (the rule the aid validation applies).
         holders = with_ag_children_of(await self._repo.fetch_holder_cm_ids(year), refs)
+        # An AG session shows its parent's fee, and names the parent (owner, 2026-12-18): the screen shows it read-only.
+        # A paired Adult Reg does the same with its weekend (2026-12-23): the screen gives it no row.
+        adult_regs = paired_adult_regs(refs, holders)
+        prices = inherited_prices(sorted(await self._repo.fetch_prices(year), key=lambda p: p.cm_id), refs, adult_regs)
+        ag_parents = {r.cm_id: r.parent_id for r in refs if r.session_type == AG_SESSION_TYPE}
+        inherits_from = ag_parents | adult_regs
         aid_not_running = await self._not_running(year) if self._not_running is not None else frozenset()
         not_running = with_ag_children_of(aid_not_running, refs) - holders
         cancelled = await self._repo.fetch_cancelled_cm_ids(year)
@@ -150,7 +160,9 @@ class SeasonFactsService:
             stored = {p.cm_id: p for p in await self._repo.fetch_prices(year)}
             if any(_holds_a_price(stored.get(row.cm_id)) for row in prices):
                 raise SeasonLockedError(year)
-        _check(prices, {r.cm_id: r.session_type for r in await self._repo.fetch_session_refs(year)})
+        refs = await self._repo.fetch_session_refs(year)
+        adult_regs = paired_adult_regs(refs, await self._repo.fetch_holder_cm_ids(year))
+        _check(prices, {r.cm_id: r.session_type for r in refs}, adult_regs)
         try:
             await self._repo.write_prices(year, prices)
         finally:

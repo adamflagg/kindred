@@ -591,3 +591,35 @@ class TestFetchSessionPricesAgInheritsParent:
         assert prices == {1001: Decimal(4200), 1101: Decimal(4200)}
         fields = mock_pb.collection.return_value.get_full_list.call_args.kwargs["query_params"]["fields"]
         assert {"cm_id", "price", "session_type", "parent_id"} <= set(fields.split(","))
+
+    @pytest.mark.asyncio
+    async def test_an_adult_reg_takes_its_weekends_fee(self) -> None:
+        """Owner, 2026-12-23. One with no live weekend keeps its own."""
+        from decimal import Decimal
+        from types import SimpleNamespace
+
+        from api.services.metrics_repository import MetricsRepository
+
+        def row(cm_id: int, session_type: str, parent_id: int = 0, price: int = 0, std: int = 0, retired: str = ""):
+            return SimpleNamespace(
+                cm_id=cm_id,
+                session_type=session_type,
+                parent_id=parent_id,
+                price=price,
+                family_rate_standard=std,
+                retired_at=retired,
+            )
+
+        mock_pb = MagicMock()
+        mock_pb.collection.return_value.get_full_list.return_value = [
+            row(4001, "family", std=320),
+            row(4002, "family"),
+            row(4003, "family", std=340, retired="2027-01-05 00:00:00.000Z"),
+            row(4101, "family_adult", 4001, price=300),
+            row(4102, "family_adult", 4002, price=300),
+            row(4103, "family_adult", 4003, price=300),
+        ]
+        prices = await MetricsRepository(mock_pb).fetch_session_prices(2027)
+        assert prices == {4101: Decimal(320), 4103: Decimal(300)}
+        fields = mock_pb.collection.return_value.get_full_list.call_args.kwargs["query_params"]["fields"]
+        assert {"family_rate_standard", "retired_at"} <= set(fields.split(","))

@@ -64,7 +64,9 @@ const rates = (family_rate_standard: number, family_rate_infant: number) => ({
   family_rate_infant,
 })
 const facts = (prices: FactsPrice[] = [], locked = false) => {
-  backend.facts[2027] = { application_deadline: null, locked, prices }
+  // The server names the weekend whose fee an Adult Reg pays.
+  const adultReg = factsPrice(4101, null, { inherits_from: 4001 })
+  backend.facts[2027] = { application_deadline: null, locked, prices: [adultReg, ...prices] }
 }
 const rowOf = (key: string) =>
   within(document.querySelector<HTMLElement>(`[data-row="${key}"]`) ?? document.createElement('i'))
@@ -126,6 +128,35 @@ describe('fees by length', () => {
     expect(box('Family Camp 2 Fee')).toHaveValue('500')
     expect(box('Family Camp 2 Infant fee')).toHaveValue('75')
     expect(saveButton()).toBeEnabled()
+  })
+})
+
+describe('typing over a filled fee', () => {
+  it('changes only that box, and the first one typed in keeps leading the rest', async () => {
+    backend.sessions = [
+      ...SESSIONS,
+      session(1005, 'Session 2b', 'embedded', '2027-06-16', '2027-06-26'),
+    ]
+    const user = userEvent.setup()
+    renderSeasonSetup(2027)
+    await user.type(await findBox('Session 2 Fee'), '4000')
+    await retype(user, 'Session 2a Fee', '3500')
+    expect(box('Session 2 Fee')).toHaveValue('4,000')
+    expect(box('Session 2b Fee')).toHaveValue('4,000')
+    expect(rowOf('session_1003').queryByText(/filled from/)).toBeNull()
+    expect(rowOf('session_1005').getByText('filled from Session 2')).toBeInTheDocument()
+    await retype(user, 'Session 2 Fee', '4200')
+    expect(box('Session 2a Fee')).toHaveValue('3,500')
+    expect(box('Session 2b Fee')).toHaveValue('4,200')
+  })
+
+  it('says what is wrong with a fee typed over on its own row, beside a fee still filled', async () => {
+    const user = userEvent.setup()
+    renderSeasonSetup(2027)
+    await user.type(await findBox('Family Camp 1 Fee'), '500')
+    await user.type(box('Family Camp 1 Infant fee'), '75')
+    await retype(user, 'Family Camp 2 Fee', '450.5')
+    expect(rowOf('session_4002').getByText('A fee is whole dollars')).toBeInTheDocument()
   })
 })
 
@@ -247,52 +278,45 @@ describe('one box for all the B*Mitzvah sessions', () => {
   })
 })
 
+describe('a shared box whose first session has no fee', () => {
+  it('shows the fee that exists, marked, and Save gives it to the sessions without one', async () => {
+    facts([factsPrice(7002, 950)])
+    const user = userEvent.setup()
+    renderSeasonSetup(2027)
+    expect(await findBox(/^B\*Mitzvah Fee$/)).toHaveValue('950')
+    expect(rowOf('type_bmitzvah').getByText('fees differ')).toBeInTheDocument()
+    await user.click(saveButton())
+    await waitFor(() => expect(sent()).toEqual([[[7001, 950]]]))
+    await waitFor(() => expect(screen.queryByText('fees differ')).toBeNull())
+  })
+})
+
 describe('Adult Reg', () => {
-  it("has no box, and takes its weekend's fee with the weekend", async () => {
-    facts([factsPrice(4001, null, rates(450, 70)), factsPrice(4101, 450)])
+  it("has no box, and its weekend's save writes nothing for it", async () => {
+    facts([factsPrice(4001, null, rates(450, 70))])
     const user = userEvent.setup()
     renderSeasonSetup(2027)
     await findBox('Family Camp 1 Fee')
     expect(
-      screen.getByText(
-        "Adult Reg always pays its weekend's fee, so it has no box. If a saved one differs, Save corrects it."
-      )
+      screen.getByText("Adult Reg always pays its weekend's fee, so it has no box.")
     ).toBeVisible()
     expect(screen.queryByRole('textbox', { name: /Adult Reg/ })).toBeNull()
+    expect(rowOf('session_4001').queryByText(/Adult Reg/)).toBeNull()
+    expect(noSaveButton()).toBe(true)
     await retype(user, 'Family Camp 1 Fee', '500')
     await user.click(saveButton())
     await waitFor(() =>
       expect(pricePuts()[0]).toEqual([
         { cm_id: 4001, price: null, family_rate_standard: 500, family_rate_infant: 70 },
-        { cm_id: 4101, price: 500, family_rate_standard: null, family_rate_infant: null },
         { cm_id: 4002, price: null, family_rate_standard: 500, family_rate_infant: 70 },
       ])
     )
   })
 
-  it('a stored fee that is not its weekend’s shows on the weekend, and Save alone fixes it', async () => {
-    facts([factsPrice(4001, null, rates(450, 70)), factsPrice(4101, 300)])
-    const user = userEvent.setup()
+  it('goes unmentioned when no weekend has one', async () => {
+    backend.sessions = SESSIONS.filter((s) => s.cm_id !== 4101)
     renderSeasonSetup(2027)
     await findBox('Family Camp 1 Fee')
-    expect(rowOf('session_4001').getByText('Adult Reg saved as $300')).toBeInTheDocument()
-    // Nothing was typed, so there is nothing to cancel and no count of changes.
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
-    expect(screen.queryByText(/not saved/)).toBeNull()
-    await user.click(saveButton())
-    await waitFor(() => expect(sent()).toEqual([[[4101, 450]]]))
-    await waitFor(() => expect(noSaveButton()).toBe(true))
-    expect(screen.queryByText('Adult Reg saved as $300')).toBeNull()
-  })
-
-  it('does not promise a correction once Round 1 has posted, when a saved fee stays', async () => {
-    facts([factsPrice(4001, null, rates(450, 70)), factsPrice(4101, 300)], true)
-    renderSeasonSetup(2027)
-    await findBox('Family Camp 1 Fee')
-    expect(rowOf('session_4001').getByText('Adult Reg saved as $300')).toBeInTheDocument()
-    expect(
-      screen.getByText("Adult Reg always pays its weekend's fee, so it has no box.")
-    ).toBeVisible()
-    expect(screen.queryByText(/Save corrects it/)).toBeNull()
+    expect(screen.queryByText(/Adult Reg/)).toBeNull()
   })
 })

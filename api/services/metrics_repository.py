@@ -32,7 +32,13 @@ from api.utils.pb_filters import pb_escape
 from api.utils.retired import LIVE_FILTER, live_filter
 from api.utils.session_metrics import parse_teen_config_key
 from bunking.logging_config import get_logger
-from bunking.session_fees import ag_fee_parents, inherit_ag_fees
+from bunking.session_fees import (
+    FeeSession,
+    adult_reg_weekends,
+    ag_fee_parents,
+    inherit_ag_fees,
+    inherit_weekend_fees,
+)
 from bunking.session_lineage import SCOPE_TYPES
 from bunking.solver.constants import DEFAULT_BUNK_CAPACITY
 
@@ -529,7 +535,9 @@ class MetricsRepository:
     async def fetch_session_prices(self, year: int) -> dict[int, Decimal]:
         """The price of each priced session of the year, keyed by cm_id (#3048).
 
-        An AG session's price is its parent's (``inherit_ag_fees``). PocketBase stores a blank number as 0, so a 0
+        An AG session's price is its parent's and an Adult Reg's its weekend's (`bunking.session_fees`). The holders
+        are not read here: they matter only to an Adult Reg under one, and the forecast lists no Adult Reg. PocketBase
+        stores a blank number as 0, so a 0
         (or no value) is "no price entered" and the session is absent: the forecast shows no revenue for it
         rather than a revenue of 0. A failed read is logged and reads
         as no prices (no revenue), as ``fetch_budget_config`` does, so the forecast still answers.
@@ -537,22 +545,32 @@ class MetricsRepository:
         try:
             records = await asyncio.to_thread(
                 self.pb.collection(CAMP_SESSIONS).get_full_list,
-                query_params={"filter": f"year = {int(year)}", "fields": "cm_id,price,session_type,parent_id"},
+                query_params={
+                    "filter": f"year = {int(year)}",
+                    "fields": "cm_id,price,family_rate_standard,session_type,parent_id,retired_at",
+                },
             )
         except Exception as e:
             logger.warning(f"Could not fetch session prices for year {year}: {e}")
             return {}
         prices: dict[int, Decimal] = {}
+        per_adult: dict[int, Decimal] = {}
         for r in records:
-            price = Decimal(str(getattr(r, "price", 0) or 0))
-            if price > 0:
-                prices[int(getattr(r, "cm_id", 0))] = price
-        # An AG session's fee is its parent's, its own stored one ignored (owner, 2026-12-18).
-        parents = ag_fee_parents(
-            (int(getattr(r, "cm_id", 0)), getattr(r, "session_type", None), int(getattr(r, "parent_id", 0) or 0))
+            for column, into in (("price", prices), ("family_rate_standard", per_adult)):
+                fee = Decimal(str(getattr(r, column, 0) or 0))
+                if fee > 0:
+                    into[int(getattr(r, "cm_id", 0))] = fee
+        sessions = [
+            FeeSession(
+                int(getattr(r, "cm_id", 0)),
+                getattr(r, "session_type", None),
+                int(getattr(r, "parent_id", 0) or 0),
+                retired=bool(getattr(r, "retired_at", "")),
+            )
             for r in records
-        )
-        return inherit_ag_fees(prices, parents)
+        ]
+        inherited = inherit_ag_fees(prices, ag_fee_parents(s[:3] for s in sessions))
+        return inherit_weekend_fees(inherited, adult_reg_weekends(sessions), per_adult)
 
     async def fetch_registration_dates(self, year: int, *, strict: bool = False) -> dict[str, str]:
         """Fetch registration phase dates from config table.

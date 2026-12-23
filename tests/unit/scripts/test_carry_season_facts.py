@@ -237,11 +237,16 @@ class FakePrices(FakeConfig):
     """FakeConfig plus the camp_sessions rows: the price of each session by year, and each session's type."""
 
     def __init__(
-        self, sessions: dict[int, dict[int, SessionPrice]], types: dict[int, dict[int, str]] | None = None, **kw: Any
+        self,
+        sessions: dict[int, dict[int, SessionPrice]],
+        types: dict[int, dict[int, str]] | None = None,
+        inheriting: dict[int, frozenset[int]] | None = None,
+        **kw: Any,
     ):
         super().__init__(**kw)
         self.sessions = sessions
         self.types = types or {}
+        self.inheriting = inheriting or {}
         self.price_writes: list[tuple[int, list[SessionPrice]]] = []
 
     async def fetch_prices(self, year: int) -> list[SessionPrice]:
@@ -249,6 +254,9 @@ class FakePrices(FakeConfig):
 
     async def fetch_session_types(self, year: int) -> dict[int, str]:
         return self.types.get(year, {})
+
+    async def fetch_inheriting_cm_ids(self, year: int) -> frozenset[int]:
+        return self.inheriting.get(year, frozenset())
 
     async def write_prices(self, year: int, prices: list[SessionPrice]) -> None:
         self.price_writes.append((year, list(prices)))
@@ -568,7 +576,8 @@ def test_main_drop_session_fee_is_a_mode_of_its_own(
     assert carry.main(["--year", "2031", "--drop-session-fee", "--write"]) == 2
 
 
-# --- An AG session's fee is its parent's (owner, 2026-12-18): the carry never writes one, nor asks for one ---
+# --- An AG session's fee is its parent's (owner, 2026-12-18), and an Adult Reg's its weekend's (2026-12-23): the carry
+# never writes one, nor asks for one. `fetch_inheriting_cm_ids` names both. ---
 
 
 @pytest.mark.asyncio
@@ -578,6 +587,7 @@ async def test_carry_never_writes_or_reports_an_ag_sessions_fee(monkeypatch: pyt
     config = FakePrices(
         {2031: {500: _blank(500), 501: _blank(501), 502: _priced(502, "3000")}},
         types={2031: {500: "main", 501: "ag", 502: "ag"}},
+        inheriting={2031: frozenset({501, 502})},
     )
     budget = FakeBudget(
         {2031: {"session_501": {"participant_goal": 9, "session_fee": 4000}, "session_502": {"session_fee": 2000}}}
@@ -593,7 +603,11 @@ async def test_carry_never_writes_or_reports_an_ag_sessions_fee(monkeypatch: pyt
 @pytest.mark.asyncio
 async def test_drop_fee_never_waits_on_an_ag_sessions_price(monkeypatch: pytest.MonkeyPatch) -> None:
     stores: dict[int, FakeStore] = {}
-    config = FakePrices({2031: {500: _priced(500, "4000"), 501: _blank(501)}}, types={2031: {500: "main", 501: "ag"}})
+    config = FakePrices(
+        {2031: {500: _priced(500, "4000"), 501: _blank(501)}},
+        types={2031: {500: "main", 501: "ag"}},
+        inheriting={2031: frozenset({501})},
+    )
     budget = FakeBudget(
         {
             2031: {

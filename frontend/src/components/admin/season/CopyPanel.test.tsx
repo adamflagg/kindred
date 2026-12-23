@@ -826,28 +826,35 @@ describe("last year's fees, once ticked", () => {
     ).toBeVisible()
   })
 
-  it("a copied weekend's fee also goes to its Adult Reg, which is not counted", async () => {
+  it("a copied weekend writes nothing for its Adult Reg, which pays the weekend's fee", async () => {
     const reg = { parent_id: 4001 }
     backend.sessions = [
       ...SESSIONS,
       ...bothYears(4001, 'Family Weekend 1', 'family'),
       ...bothYears(4101, 'Adult Reg: Family Weekend 1', 'family_adult', reg),
       session(2026, 4102, 'Adult Reg: Family Weekend 1 (new)', 'family_adult', reg),
+      // Its weekend is not in CampMinder, so it takes a fee like any other session.
+      ...bothYears(4103, 'Adult Reg: Family Weekend 9', 'family_adult'),
     ]
     facts({
-      previous: [...LAST_FEES, factsPrice(4001, null, rates(450, 120)), factsPrice(4101, 300)],
+      previous: [
+        ...LAST_FEES,
+        factsPrice(4001, null, rates(450, 120)),
+        factsPrice(4101, 450, { inherits_from: 4001 }),
+        factsPrice(4103, 300),
+      ],
+      current: [4101, 4102].map((id) => factsPrice(id, null, { inherits_from: 4001 })),
     })
     const { user } = await open()
     await copyButton()
-    expect(screen.getByText('3 sessions, at 2025 amounts')).toBeInTheDocument()
+    expect(screen.getByText('4 sessions, at 2025 amounts')).toBeInTheDocument()
     expect(screen.queryByText(/Not matched/)).toBeNull()
     await user.click(tick(FEES))
     await user.click(await copyButton())
     await waitFor(() =>
       expect(pricePuts()[0]?.slice(2)).toEqual([
         { cm_id: 4001, price: null, ...rates(450, 120) },
-        { cm_id: 4101, price: 450, ...NO_RATES },
-        { cm_id: 4102, price: 450, ...NO_RATES },
+        { cm_id: 4103, price: 300, ...NO_RATES },
       ])
     )
   })

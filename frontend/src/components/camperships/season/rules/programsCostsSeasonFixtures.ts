@@ -109,7 +109,7 @@ const perPerson = (cm_id: number, standard: number, infant: number): SeasonPrice
   family_rate_infant: infant,
 })
 
-/** Family Camp 2's Adult Reg fee ($450) differs from its weekend's ($500); Family Camp 1's agrees. */
+/** An Adult Reg's price is its weekend's fee, as the server answers it; Adult Reg: Lakeside Weekend has no weekend. */
 export const SEASON_PRICES: readonly SeasonPrice[] = [
   catalog(1002101, 4000),
   catalog(1002102, 6000),
@@ -121,7 +121,8 @@ export const SEASON_PRICES: readonly SeasonPrice[] = [
   perPerson(1002203, 500, 75),
   perPerson(1002204, 500, 75),
   catalog(1002301, 500),
-  catalog(1002302, 450),
+  catalog(1002302, 500),
+  catalog(1002303, 500),
   catalog(1002309, 480),
   catalog(1002401, 550),
 ]

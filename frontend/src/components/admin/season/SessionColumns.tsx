@@ -57,6 +57,9 @@ interface RowProps {
 /** A row's name, what this year calls it, and its marks. Each wraps to the next line whole, never mid-phrase. */
 function NameCell({ row }: { readonly row: ShownRow }) {
   const filled = [...new Set(Object.values(row.filledFrom))]
+  const onlyFilled =
+    filled.length > 0 &&
+    FEE_FIELDS.every((f) => row.filledFrom[f] !== undefined || row.values[f] === row.stored[f])
   return (
     <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 py-1">
       <span title={row.fullName}>{row.name}</span>
@@ -86,13 +89,8 @@ function NameCell({ row }: { readonly row: ShownRow }) {
           matches no weekend
         </StatusPill>
       )}
-      {row.adultRegDiffers !== null && (
-        <StatusPill tone="amber" title={row.adultRegDiffers.why}>
-          {row.adultRegDiffers.mark}
-        </StatusPill>
-      )}
-      {/* A half-filled row's problem is its source's: say it once, where staff are typing. */}
-      {row.problem !== null && filled.length === 0 && (
+      {/* A row holding only fills has its source's problem: say it once, where staff are typing. */}
+      {row.problem !== null && !onlyFilled && (
         <p className="basis-full text-xs text-red-600 dark:text-red-400">{row.problem}</p>
       )}
     </div>
@@ -228,8 +226,6 @@ export function SessionColumns({
   const other = [...inSection('adult'), ...bmitzvah, ...downTheMountain.filter(holdsStoredFee)]
   const noFee = downTheMountain.filter((r) => !holdsStoredFee(r))
   const feeRow = (row: ShownRow) => <FeeRow key={row.key} row={row} onChange={onChange} />
-  // After Round 1 a saved fee stays, so the line promises no correction.
-  const adultRegs = family.flatMap((r) => r.adultRegs).filter((a) => !a.off)
 
   return (
     <div className="grid gap-x-8 gap-y-4 min-[1180px]:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)]">
@@ -261,10 +257,9 @@ export function SessionColumns({
               {boxHead('Infant fee', WIDTH.infant)}
             </div>
             {family.map(feeRow)}
-            {family.some((r) => r.adultRegs.length > 0) && (
+            {family.some((r) => r.hasAdultReg) && (
               <p className={`${KIT_SMALL} py-1`}>
                 Adult Reg always pays its weekend&apos;s fee, so it has no box.
-                {adultRegs.every((a) => a.writable) && ' If a saved one differs, Save corrects it.'}
               </p>
             )}
           </div>

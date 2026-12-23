@@ -624,11 +624,10 @@ describe('a season of weekends', () => {
     )
   })
 
-  it('shows an Adult Reg fee that differs, in amber, and one that matches no weekend on its own amber row', () => {
+  it('says an Adult Reg pays the same fee, and gives one that matches no weekend its own amber row', () => {
     render(<ProgramsCostsCard {...seasonProps()} />)
-    const differs = within(screen.getByTestId('pc-row-1002202')).getByText('$450 on Manage')
-    expect(differs).toHaveClass(/amber/)
-    expect(within(screen.getByTestId('pc-row-1002202')).queryByText('same fee')).toBeNull()
+    for (const id of [1002201, 1002202])
+      expect(within(screen.getByTestId(`pc-row-${String(id)}`)).getByText('same fee')).toBeVisible()
     const alone = within(screen.getByTestId('pc-row-1002309'))
     expect(alone.getByText('matches no weekend')).toHaveClass(/amber/)
     expect(alone.getByText('$480')).toBeInTheDocument()
@@ -713,9 +712,7 @@ describe('a season of weekends', () => {
     await userEvent.click(apart.getByRole('button', { name: 'Group: Not open to aid' }))
     await userEvent.click(screen.getByRole('option', { name: 'Weekend Programs' }))
     expect(screen.queryByTestId('pc-row-1002302')).toBeNull()
-    expect(
-      within(screen.getByTestId('pc-row-1002202')).getByText('$450 on Manage')
-    ).toBeInTheDocument()
+    expect(within(screen.getByTestId('pc-row-1002202')).getByText('same fee')).toBeInTheDocument()
   })
 
   it('cannot offer Not Open to Aid when no closed program could hold it', () => {
