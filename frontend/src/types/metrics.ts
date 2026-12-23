@@ -46,6 +46,8 @@ export interface SessionInLengthCategory {
   session_name: string
   session_cm_id: number
   count: number
+  /** The session's own type; a length counts camp sessions only */
+  session_type?: string | null
 }
 
 export interface SessionLengthBySessionBreakdown {

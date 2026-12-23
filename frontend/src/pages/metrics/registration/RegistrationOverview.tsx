@@ -25,6 +25,8 @@ import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { usePickedParts } from '../../../hooks/usePickedParts'
 import { useOverviewPairs } from '../../../hooks/useOverviewPairs'
 import { useDrilldown } from '../../../hooks/useDrilldown'
+import { mergeDataForComparison } from '../../../utils/comparisonUtils'
+import { buildLengthComparisonData, lengthTotalNotes } from '../../../utils/lengthComparisonData'
 import { ComparisonSummaryTable } from '../../../components/metrics/ComparisonSummaryTable'
 import { MetricCard } from '../../../components/metrics/MetricCard'
 import { SessionDetailsTable } from '../../../components/metrics/SessionDetailsTable'
@@ -169,6 +171,8 @@ export default function RegistrationOverview() {
     isComparing,
     durationParam,
     filterOptions,
+    viewMode,
+    selectedTeenType,
   } = useMetricsSession()
 
   // Always use enrolled status only
@@ -297,6 +301,53 @@ export default function RegistrationOverview() {
     : []
   const gradeRows = transformGenderByGrade(data.by_gender_grade)
   const compGradeRows = compData ? transformGenderByGrade(compData.by_gender_grade) : []
+
+  // Length Enrollment Comparison: this page's own by-length figures, a row per length. One row (a picked length, or a
+  // scope with a single length) only repeats the cards, so the table waits for two.
+  const sessionTable =
+    compareYear !== null && compData && lineages.data
+      ? buildSessionComparisonData(
+          data.by_session,
+          compData.by_session,
+          { lineages: lineages.data, year: currentYear, priorYear: compareYear },
+          sessionDateLookup,
+          sessionTypeLookup,
+          samePairs?.pairs
+        )
+      : null
+  const lengthTable = (() => {
+    // Camp sessions only (owner's rule, #3663): the Quests and Teens views, and a picked teen program, have no table
+    if (compareYear === null || !compData || !sessionTable) return null
+    if ((viewMode !== 'sessions' && viewMode !== 'all') || selectedTeenType) return null
+    const rows = buildLengthComparisonData(
+      data.by_session_length_by_session,
+      compData.by_session_length_by_session,
+      sessionDateLookup,
+      sessionTypeLookup
+    )
+    const merged = mergeDataForComparison(rows.primaryData, rows.compareData)
+    if (merged.length < 2) return null
+    // All Summer reads At Camp too: its lengths hold camp sessions only, as Forecast's table does
+    const label = 'At Camp'
+    // Total Enrolled and the session table count every program in All Summer, so only At Camp compares with them
+    const atCamp = viewMode === 'sessions'
+    return {
+      ...rows,
+      label,
+      notes: lengthTotalNotes({
+        merged,
+        label,
+        year: currentYear,
+        priorYear: compareYear,
+        ...(atCamp
+          ? {
+              campers: { primary: data.total_enrolled, compare: compData.total_enrolled },
+              sessionTableCompare: sessionTable.compareData.reduce((n, p) => n + p.value, 0),
+            }
+          : {}),
+      }),
+    }
+  })()
 
   // Fallback to years_at_camp if summer years not available
   const yearsChartData =
@@ -747,17 +798,33 @@ export default function RegistrationOverview() {
               sortable
               primaryYear={currentYear}
               compareYear={compareYear}
-              {...buildSessionComparisonData(
-                data.by_session,
-                compData.by_session,
-                { lineages: lineages.data, year: currentYear, priorYear: compareYear },
-                sessionDateLookup,
-                sessionTypeLookup,
-                samePairs?.pairs
-              )}
+              primaryData={sessionTable?.primaryData ?? []}
+              compareData={sessionTable?.compareData ?? []}
               matchKey="pairKey"
               categoryLabel="Session"
             />
+            {lengthTable && (
+              <ComparisonSummaryTable
+                title="Length Enrollment Comparison"
+                sortable
+                primaryYear={currentYear}
+                compareYear={compareYear}
+                primaryData={lengthTable.primaryData}
+                compareData={lengthTable.compareData}
+                categoryLabel="Length"
+                unmatchedWords={{ primaryOnly: 'no match', compareOnly: 'not run' }}
+                totalLabel={lengthTable.label}
+                footer={
+                  lengthTable.notes.length > 0 && (
+                    <div className="text-muted-foreground space-y-1 text-xs">
+                      {lengthTable.notes.map((n) => (
+                        <p key={n.key}>{n.text}</p>
+                      ))}
+                    </div>
+                  )
+                }
+              />
+            )}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               {(() => {
                 const result = buildSessionLengthCssData(
@@ -842,21 +909,6 @@ export default function RegistrationOverview() {
                 />
               )}
             </div>
-            {genderByLengthData.length > 0 && (
-              <ComparisonSummaryTable
-                title="Gender by Session Length Comparison"
-                primaryYear={currentYear}
-                compareYear={compareYear}
-                primaryData={genderByLengthData.map((g) => ({
-                  name: g.name,
-                  value: g.total,
-                }))}
-                compareData={compGenderByLengthData.map((g) => ({
-                  name: g.name,
-                  value: g.total,
-                }))}
-              />
-            )}
           </>
         )}
 

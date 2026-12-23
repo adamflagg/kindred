@@ -472,4 +472,65 @@ describe('ComparisonSummaryTable footer (#2898)', () => {
     fireEvent.focus(screen.getByRole('button', { name: '85' }))
     expect(screen.getByRole('tooltip')).toHaveTextContent('2026: Session 2 55 · 2a 30')
   })
+  describe('a length table (unmatched words, sessions counted, total row)', () => {
+    const lengths = (extra = {}) => (
+      <ComparisonSummaryTable
+        title="Length Enrollment Comparison"
+        primaryYear={2027}
+        compareYear={2026}
+        categoryLabel="Length"
+        sortable
+        unmatchedWords={{ primaryOnly: 'no match', compareOnly: 'not run' }}
+        totalLabel="At Camp"
+        primaryData={[
+          { name: '2-week', value: 142, sessions: 'Session 2 · Session 3' },
+          { name: '2.5-week', value: 58, sessions: 'Session 5' },
+        ]}
+        compareData={[
+          { name: '2-week', value: 118, sessions: 'Session 2 · Session 5' },
+          { name: '3-week', value: 40, sessions: 'Session 4' },
+        ]}
+        {...extra}
+      />
+    )
+
+    it('says "no match" and "not run" instead of NEW and GONE, with no gain or loss', () => {
+      render(lengths())
+      expect(screen.getByText('no match')).toBeInTheDocument()
+      expect(screen.getByText('not run')).toBeInTheDocument()
+      expect(screen.queryByText('NEW')).not.toBeInTheDocument()
+      expect(screen.queryByText('GONE')).not.toBeInTheDocument()
+    })
+
+    it("names this year's sessions under the length and last year's under its figure", () => {
+      render(lengths())
+      expect(screen.getByText('Session 2 · Session 3')).toBeInTheDocument()
+      expect(screen.getByText('Session 2 · Session 5')).toBeInTheDocument()
+      expect(screen.getByText('Session 4')).toBeInTheDocument()
+    })
+
+    it('adds a total row that adds the rows up, with its change', () => {
+      render(lengths())
+      const row = screen.getByText('At Camp').closest('tr') as HTMLElement
+      expect(row).toHaveTextContent('200')
+      expect(row).toHaveTextContent('158')
+      expect(row).toHaveTextContent('+42')
+    })
+
+    it('writes the sessions, the words and the total on the export', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+      render(lengths())
+      fireEvent.click(screen.getByRole('button', { name: /^copy/i }))
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalled())
+      const lines = String(writeText.mock.calls[0]?.[0]).split('\n')
+      expect(lines[0]).toBe('Length\t2027\t2026\tChange\tChange %\t2027 sessions\t2026 sessions')
+      expect(lines).toContain(
+        '2-week\t142\t118\t24\t20.3\tSession 2 · Session 3\tSession 2 · Session 5'
+      )
+      expect(lines).toContain('2.5-week\t58\t0\tno match\t\tSession 5\t')
+      expect(lines).toContain('3-week\t0\t40\tnot run\t\t\tSession 4')
+      expect(lines).toContain('At Camp\t200\t158\t42\t26.6\t\t')
+    })
+  })
 })

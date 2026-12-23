@@ -3,12 +3,14 @@
  * (decision 11, #3207), never hover text, and the cards read with separators (decision 43).
  */
 import { compile } from 'tailwindcss'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import RegistrationOverview from './RegistrationOverview'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
 import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import { useSessionLineages } from '../../../hooks/useSessionLineages'
+import { useCurrentYear } from '../../../hooks/useCurrentYear'
+import { loadedLineages } from '../../../test/lineageFixtures'
 
 vi.mock('../../../hooks/useOverviewPairs', () => ({
   useOverviewPairs: () => ({ data: undefined }),
@@ -276,5 +278,156 @@ describe('RegistrationOverview: one season draws its charts in pairs, with no ga
       ' '
     )
     expect(css).toContain(':last-child:nth-child(odd) { grid-column: span 2 / span 2;')
+  })
+})
+
+describe('RegistrationOverview: Length Enrollment Comparison', () => {
+  const len = (
+    category: string,
+    sessions: Array<[number, string, number] | [number, string, number, string]>
+  ) => ({
+    length_category: category,
+    total: sessions.reduce((n, [, , c]) => n + c, 0),
+    sessions: sessions.map(([session_cm_id, session_name, count, session_type]) => ({
+      session_cm_id,
+      session_name,
+      count,
+      session_type: session_type ?? 'main',
+    })),
+  })
+  const thisYear = {
+    ...mockData,
+    year: 2027,
+    total_enrolled: 120,
+    by_session_length_by_session: [
+      len('2-week', [[1, 'Session 2', 70]]),
+      len('2.5-week', [[2, 'Session 5', 50]]),
+    ],
+  }
+  const lastYear = {
+    ...mockData,
+    year: 2026,
+    total_enrolled: 100,
+    by_session_length_by_session: [len('2-week', [[11, 'Session 2', 60]])],
+  }
+  const show = (primary: object, comparison: object, extra: object = {}) => {
+    vi.mocked(useCurrentYear).mockReturnValue({ currentYear: 2027 } as ReturnType<
+      typeof useCurrentYear
+    >)
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId: null,
+      sessions: [],
+      activeSessionTypes: ['main', 'embedded', 'ag'],
+      compareYear: 2026,
+      isComparing: true,
+      durationParam: undefined,
+      filterOptions: {},
+      viewMode: 'sessions',
+      selectedSession: undefined,
+      selectedDuration: null,
+      selectedTeenType: null,
+      ...extra,
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useComparisonRegistrationData).mockReturnValue({
+      primary: { data: primary, isLoading: false, error: null, refetch: vi.fn() },
+      comparison: { data: comparison, isLoading: false, error: null },
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+    vi.mocked(useSessionLineages).mockReturnValue(
+      loadedLineages() as unknown as ReturnType<typeof useSessionLineages>
+    )
+    render(<RegistrationOverview />)
+  }
+
+  it('is the old by-length table, retitled, directly under Session Enrollment Comparison', () => {
+    show(thisYear, lastYear)
+    const titles = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    const at = titles.indexOf('Length Enrollment Comparison')
+    expect(at).toBeGreaterThan(-1)
+    expect(titles[at - 1]).toBe('Session Enrollment Comparison')
+    expect(titles).not.toContain('Gender by Session Length Comparison')
+  })
+
+  it('adds the lengths up as At Camp, says no match, and makes the sum add up', () => {
+    show(thisYear, lastYear)
+    const table = screen.getByText('Length Enrollment Comparison').closest('div.overflow-hidden')!
+    const total = within(table as HTMLElement)
+      .getByRole('cell', { name: 'At Camp' })
+      .closest('tr')!
+    expect(total).toHaveTextContent('120')
+    expect(total).toHaveTextContent('60')
+    expect(table).toHaveTextContent('no match')
+    expect(table).toHaveTextContent("At Camp: +10, plus 2.5 weeks' 50 with no match, make +60.")
+  })
+
+  it('names the camper-sessions when they are not the campers Total Enrolled counts', () => {
+    show({ ...thisYear, total_enrolled: 110 }, { ...lastYear, total_enrolled: 55 })
+    expect(
+      screen.getByText(
+        'Counts camper-sessions: a camper in two sessions counts in each, so the totals run higher than Total Enrolled (110 and 55).'
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('hides itself when one length is all there is, as it would only repeat the cards', () => {
+    show(
+      { ...thisYear, by_session_length_by_session: [len('2-week', [[1, 'Session 2', 70]])] },
+      lastYear
+    )
+    expect(screen.queryByText('Length Enrollment Comparison')).not.toBeInTheDocument()
+  })
+
+  it('is left out with no compare year', () => {
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId: null,
+      sessions: [],
+      activeSessionTypes: ['main'],
+      compareYear: null,
+      isComparing: false,
+      durationParam: undefined,
+      filterOptions: {},
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useComparisonRegistrationData).mockReturnValue({
+      primary: { data: thisYear, isLoading: false, error: null },
+      comparison: null,
+    } as unknown as ReturnType<typeof useComparisonRegistrationData>)
+    render(<RegistrationOverview />)
+    expect(screen.queryByText('Length Enrollment Comparison')).not.toBeInTheDocument()
+  })
+
+  const allSummerYear = (campCount: number) => ({
+    ...thisYear,
+    by_session_length_by_session: [
+      len('2-week', [
+        [1, 'Session 2', campCount],
+        [3, 'Quest A', 30, 'quest'],
+      ]),
+      len('2.5-week', [[2, 'Session 5', 50]]),
+      len('3-week', [[4, 'Teen Program', 25, 'tli']]),
+    ],
+  })
+
+  it('counts camp sessions only in All Summer, labelled At Camp, with no Total Enrolled comparison', () => {
+    show(allSummerYear(70), lastYear, { viewMode: 'all' })
+    const table = screen.getByText('Length Enrollment Comparison').closest('div.overflow-hidden')!
+    const total = within(table as HTMLElement)
+      .getByRole('cell', { name: 'At Camp' })
+      .closest('tr')!
+    // 70 + 50 camp campers; the quest (30) and the teen program (25) are not counted
+    expect(total).toHaveTextContent('120')
+    expect(table).not.toHaveTextContent('Quest A')
+    expect(table).not.toHaveTextContent('Teen Program')
+    expect(table).not.toHaveTextContent('3-week')
+    expect(table).not.toHaveTextContent('Total Enrolled')
+    expect(screen.queryByText('All Summer')).not.toBeInTheDocument()
+  })
+
+  it.each([['quests'], ['teens']])('has no table on the %s view', (viewMode) => {
+    show(thisYear, lastYear, { viewMode })
+    expect(screen.queryByText('Length Enrollment Comparison')).not.toBeInTheDocument()
+  })
+
+  it('has no table for a picked teen program', () => {
+    show(thisYear, lastYear, { viewMode: 'teens', selectedTeenType: 'tli' })
+    expect(screen.queryByText('Length Enrollment Comparison')).not.toBeInTheDocument()
   })
 })

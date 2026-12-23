@@ -8,7 +8,7 @@
 
 import type { ReactNode } from 'react'
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react'
-import { mergeDataForComparison } from '../../utils/comparisonUtils'
+import { mergeDataForComparison, type ComparisonMergedItem } from '../../utils/comparisonUtils'
 import { formatCount, formatSignedCount, formatSignedPercent } from '../../utils/numberFormat'
 import { deltaInk } from '../../utils/deltaTokens'
 import { useTableSort } from '../../hooks/useTableSort'
@@ -21,6 +21,11 @@ import { Card } from '../../kit/CardSurface'
 import { FoldedFigure } from './FoldedFigure'
 
 const LOOK = TABLE_LOOK.report
+
+/** The sessions a row counts, small and muted under its name or figure. */
+function SessionsCounted({ children }: { children: ReactNode }) {
+  return <span className="text-muted-foreground block text-xs font-normal">{children}</span>
+}
 
 interface DataItem {
   name: string
@@ -49,6 +54,13 @@ interface ComparisonSummaryTableProps {
   colorMap?: Record<string, string>
   /** Under the table: visible note lines (#2898's Gender field count). */
   footer?: ReactNode
+  /**
+   * A row only one season has reads these words in place of NEW and GONE, with no gain or loss (the length
+   * table: a program kind with nothing to compare is not a gain or a loss).
+   */
+  unmatchedWords?: { primaryOnly: string; compareOnly: string }
+  /** A last row, named so, adding the rows up. */
+  totalLabel?: string
 }
 
 export function ComparisonSummaryTable({
@@ -65,7 +77,15 @@ export function ComparisonSummaryTable({
   sortable = false,
   colorMap,
   footer,
+  unmatchedWords,
+  totalLabel,
 }: ComparisonSummaryTableProps) {
+  const unmatchedOf = (row: ComparisonMergedItem): string | null => {
+    if (!unmatchedWords || row.skipChange) return null
+    if (row.compareValue === 0 && row.primaryValue > 0) return unmatchedWords.primaryOnly
+    if (row.primaryValue === 0 && row.compareValue > 0) return unmatchedWords.compareOnly
+    return null
+  }
   const mergedNatural = mergeDataForComparison(primaryData, compareData, nameKey, matchKey)
   const sort = useTableSort<'name' | 'primary' | 'compare' | 'change'>('name')
   const merged = sortable
@@ -76,9 +96,25 @@ export function ComparisonSummaryTable({
             ? row.primaryValue
             : field === 'compare'
               ? row.compareValue
-              : row.change
+              : unmatchedOf(row)
+                ? null
+                : row.change
       )
     : mergedNatural
+
+  const counted = mergedNatural.filter((r) => !r.skipChange)
+  const totals = {
+    primary: counted.reduce((n, r) => n + r.primaryValue, 0),
+    compare: counted.reduce((n, r) => n + r.compareValue, 0),
+  }
+  const totalChange = totals.primary - totals.compare
+  const totalPercent =
+    totals.compare !== 0
+      ? Math.round((totalChange / totals.compare) * 1000) / 10
+      : totalChange === 0
+        ? 0
+        : null
+  const withSessions = merged.some((r) => (r.primarySessions ?? r.compareSessions) !== undefined)
 
   if (merged.length === 0) {
     return (
@@ -104,18 +140,47 @@ export function ComparisonSummaryTable({
               String(compareYear),
               'Change',
               'Change %',
+              ...(withSessions
+                ? [`${String(primaryYear)} sessions`, `${String(compareYear)} sessions`]
+                : []),
             ]}
-            rows={merged.map((row) =>
-              row.skipChange
-                ? [`${row.name} (${row.note ?? ''})`, row.primaryValue, null, null, null]
-                : [
-                    row.note ? `${row.name} (${row.note})` : row.name,
-                    row.primaryValue,
-                    row.compareValue,
-                    row.change,
-                    row.changePercent,
+            rows={[
+              ...merged.map((row) => {
+                const unmatched = unmatchedWords ? unmatchedOf(row) : null
+                const sessions = withSessions
+                  ? [row.primarySessions ?? '', row.compareSessions ?? '']
+                  : []
+                return row.skipChange
+                  ? [
+                      `${row.name} (${row.note ?? ''})`,
+                      row.primaryValue,
+                      null,
+                      null,
+                      null,
+                      ...sessions,
+                    ]
+                  : [
+                      row.note ? `${row.name} (${row.note})` : row.name,
+                      row.primaryValue,
+                      row.compareValue,
+                      unmatched ?? row.change,
+                      unmatched ? null : row.changePercent,
+                      ...sessions,
+                    ]
+              }),
+              ...(totalLabel
+                ? [
+                    [
+                      totalLabel,
+                      totals.primary,
+                      totals.compare,
+                      totalChange,
+                      totalPercent,
+                      ...(withSessions ? ['', ''] : []),
+                    ],
                   ]
-            )}
+                : []),
+            ]}
           />
         )}
       </div>
@@ -159,6 +224,7 @@ export function ComparisonSummaryTable({
           </thead>
           <tbody>
             {merged.map((row) => {
+              const unmatched = unmatchedOf(row)
               const isNew = !row.skipChange && row.compareValue === 0 && row.primaryValue > 0
               const isGone = !row.skipChange && row.primaryValue === 0 && row.compareValue > 0
 
@@ -184,6 +250,9 @@ export function ComparisonSummaryTable({
                         (was: {row.compareName})
                       </span>
                     )}
+                    {row.primarySessions && (
+                      <SessionsCounted>{row.primarySessions}</SessionsCounted>
+                    )}
                   </td>
                   <td className={LOOK.tdNum}>{formatCount(row.primaryValue)}</td>
                   <td className={LOOK.tdNum}>
@@ -198,11 +267,18 @@ export function ComparisonSummaryTable({
                         {formatCount(row.compareValue)}
                       </FoldedFigure>
                     )}
+                    {row.compareSessions && (
+                      <SessionsCounted>{row.compareSessions}</SessionsCounted>
+                    )}
                   </td>
                   <td className={`${LOOK.tdDelta} ${changeClass}`}>
                     {row.skipChange ? null : (
                       <span className="flex items-center justify-end gap-1">
-                        {isNew ? (
+                        {unmatched ? (
+                          <Chip shape="r-1.5x0.5-xs-m" tone="gray-100.gray-700.d-gray-800.gray-300">
+                            {unmatched}
+                          </Chip>
+                        ) : isNew ? (
                           <Chip
                             shape="r-1.5x0.5-xs-m"
                             tone="forest-100.forest-700.d-forest-900_30.forest-300"
@@ -236,6 +312,34 @@ export function ComparisonSummaryTable({
               )
             })}
           </tbody>
+          {totalLabel && (
+            <tfoot>
+              <tr className={LOOK.totalRow}>
+                <td className={LOOK.totalCell}>{totalLabel}</td>
+                <td className={`${LOOK.tdNum} font-semibold`}>{formatCount(totals.primary)}</td>
+                <td className={`${LOOK.tdNum} font-semibold`}>{formatCount(totals.compare)}</td>
+                <td
+                  className={`${LOOK.tdDelta} ${deltaInk(totalChange, sentiment === 'neutral' ? 'neutral' : sentiment === 'inverse' ? 'up-bad' : 'up-good')}`}
+                >
+                  <span className="flex items-center justify-end gap-1">
+                    {totalChange > 0 ? (
+                      <TrendingUp className="h-4 w-4" />
+                    ) : totalChange < 0 ? (
+                      <TrendingDown className="h-4 w-4" />
+                    ) : (
+                      <Minus className="h-4 w-4" />
+                    )}
+                    {formatSignedCount(totalChange)}
+                    {totalPercent !== null && (
+                      <span className="text-muted-foreground ml-0.5 text-xs">
+                        ({formatSignedPercent(totalPercent)})
+                      </span>
+                    )}
+                  </span>
+                </td>
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
       {footer && <div className="px-4 pb-3">{footer}</div>}

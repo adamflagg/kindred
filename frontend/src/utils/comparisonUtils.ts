@@ -22,6 +22,9 @@ export interface ComparisonMergedItem {
   skipChange?: boolean | undefined
   /** The compare figure added up from several sessions (a merge, an embedded session added in), from the compare item */
   compareParts?: readonly ApiTodayPriorPart[] | undefined
+  /** Words naming what each season counted in the row (a length's sessions), from each item's `sessions` */
+  primarySessions?: string | undefined
+  compareSessions?: string | undefined
 }
 
 export interface DeltaResult {
@@ -50,11 +53,23 @@ export function mergeDataForComparison<
   // Map: matchKeyValue → { displayName, value }
   const primaryMap = new Map<
     string,
-    { displayName: string; value: number; compared?: number; note?: string; skipChange?: boolean }
+    {
+      displayName: string
+      value: number
+      compared?: number
+      note?: string
+      skipChange?: boolean
+      sessions?: string
+    }
   >()
   const compareMap = new Map<
     string,
-    { displayName: string; value: number; parts?: readonly ApiTodayPriorPart[] }
+    {
+      displayName: string
+      value: number
+      parts?: readonly ApiTodayPriorPart[]
+      sessions?: string
+    }
   >()
 
   const groupKey = (item: T | C): string => String(item[mk] ?? '')
@@ -71,6 +86,7 @@ export function mergeDataForComparison<
       ...(typeof compared === 'number' ? { compared } : {}),
       ...(typeof note === 'string' ? { note } : {}),
       ...(item['skipChange'] === true ? { skipChange: true } : {}),
+      ...(typeof item['sessions'] === 'string' ? { sessions: item['sessions'] } : {}),
     })
   }
 
@@ -83,6 +99,7 @@ export function mergeDataForComparison<
       displayName,
       value: typeof rawCompareValue === 'number' ? rawCompareValue : 0,
       ...(Array.isArray(parts) ? { parts: parts as readonly ApiTodayPriorPart[] } : {}),
+      ...(typeof item['sessions'] === 'string' ? { sessions: item['sessions'] } : {}),
     })
   }
 
@@ -125,6 +142,8 @@ export function mergeDataForComparison<
       ...(pEntry?.note ? { note: pEntry.note } : {}),
       ...(pEntry?.skipChange ? { skipChange: true } : {}),
       ...(cEntry?.parts ? { compareParts: cEntry.parts } : {}),
+      ...(pEntry?.sessions ? { primarySessions: pEntry.sessions } : {}),
+      ...(cEntry?.sessions ? { compareSessions: cEntry.sessions } : {}),
     })
   }
 

@@ -1072,6 +1072,27 @@ class TestSessionLengthBySessionBreakdown:
         assert categories["3-week"].total == 4
         assert len(categories["3-week"].sessions) == 2
 
+    def test_session_length_by_session_names_each_sessions_type(self) -> None:
+        """Each session in a length carries its own type, so a page can keep camp sessions apart from quests and
+        teen programs without guessing from a name (a retired session, two sessions of one name)."""
+        from api.services.registration_service import RegistrationService
+
+        camp = create_mock_session(2001, "Session 2", 2026, "main", "2026-06-15", "2026-07-05")
+        quest = create_mock_session(3001, "Quest A", 2026, "quest", "2026-06-15", "2026-07-05")
+        teen = create_mock_session(3002, "Teen Program", 2026, "tli", "2026-06-15", "2026-07-05")
+        sessions_dict = {2001: camp, 3001: quest, 3002: teen}
+        attendees = [
+            create_mock_attendee(101, session_cm_id=2001, session=camp, year=2026),
+            create_mock_attendee(102, session_cm_id=3001, session=quest, year=2026),
+            create_mock_attendee(103, session_cm_id=3002, session=teen, year=2026),
+        ]
+
+        service = RegistrationService(Mock())
+        result = service._compute_session_length_by_session(attendees, sessions_dict)
+
+        types = {s.session_cm_id: s.session_type for r in result for s in r.sessions}
+        assert types == {2001: "main", 3001: "quest", 3002: "tli"}
+
     def test_session_length_by_session_empty_attendees(self) -> None:
         """by_session_length_by_session should return empty list for no attendees."""
         from api.services.registration_service import RegistrationService
