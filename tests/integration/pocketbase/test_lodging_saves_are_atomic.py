@@ -5,139 +5,31 @@ the unique indexes and does the rolling back. A failure in the middle of a save 
 row, so it happens where a real one would: inside the database, after some of the writes have been made.
 """
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from itertools import count
-from types import SimpleNamespace
-from typing import Any
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi import HTTPException
 
-from api.schemas.lodging import PushExecuteRequest, PushExecuteResponse
-from api.schemas.lodging_friend_groups import FriendGroupCreateRequest, FriendGroupUpdateRequest
-from api.services.lodging_friend_group_service import LodgingFriendGroupRepository, LodgingFriendGroupService
-from api.services.lodging_repository import LodgingRepository
-from api.services.lodging_write_service import LodgingWriteService
 from tests.integration.pocketbase.conftest import ScratchPocketBase
+
+if TYPE_CHECKING:
+    from tests.integration.pocketbase.weekend import Weekend
 
 pytestmark = pytest.mark.asyncio
 
 YEAR = 2026
 STAFF = "staff@example.com"
-TABLES = ("lodging_write_ins", "lodging_write_in_pushes", "lodging_friend_groups", "lodging_friend_group_members")
-_weekends = count(1000001)
 
 # Fictional household CampMinder ids: the Johnsons, the Garcias, the Chens.
 JOHNSON, GARCIA, CHEN = 2000001, 2000002, 2000003
 
 
-class Weekend:
-    """One weekend with three cabins and an empty scenario. Each test gets its own."""
-
-    def __init__(self, scratch: ScratchPocketBase) -> None:
-        self.scratch = scratch
-        self.pb = scratch.pb
-        self.cm_id = next(_weekends)
-        self.session = self.create(
-            "camp_sessions",
-            cm_id=self.cm_id,
-            name=f"Family weekend {self.cm_id}",
-            year=YEAR,
-            start_date="2026-09-04",
-            end_date="2026-09-07",
-            session_type="family",
-        )
-        self.scenario = self.create("saved_scenarios", name="Plan", session=self.session, year=YEAR)
-        area = self.create("lodging_areas", name="Meadow", code=f"meadow-{self.cm_id}", year=YEAR)
-        self.units = {
-            name: self.create(
-                "lodging_units",
-                area=area,
-                name=name,
-                code=f"{name}-{self.cm_id}",
-                year=YEAR,
-                sleeps=4,
-                is_active=True,
-                inventory_class="family_pool",
-            )
-            for name in ("cedar", "fern", "aspen")
-        }
-        self.writes = LodgingWriteService(LodgingRepository(self.pb))
-        self.groups = LodgingFriendGroupService(LodgingRepository(self.pb), LodgingFriendGroupRepository(self.pb))
-
-    def create(self, table: str, **body: Any) -> str:
-        return str(self.pb.collection(table).create(body).id)
-
-    def write_in(self, unit: str, name: str, *, scenario: bool = False, **extra: Any) -> None:
-        row = {"unit": self.units[unit], "session": self.session, "session_cm_id": self.cm_id, "year": YEAR}
-        body = {**row, "occupant_name": name, **extra}
-        if scenario:
-            self.create("lodging_write_ins_draft", **body, scenario=self.scenario)
-        else:
-            self.create("lodging_write_ins", **body)
-
-    def live(self) -> list[tuple[str, str, int, str, str]]:
-        """(cabin, occupant, party size, note, Jotform link) for everyone on the live board."""
-        cabins = {record_id: name for name, record_id in self.units.items()}
-        rows: list[Any] = self.pb.collection("lodging_write_ins").get_full_list(
-            query_params={"filter": f"session_cm_id = {self.cm_id}"}
-        )
-        return sorted((cabins[r.unit], r.occupant_name, r.party_size, r.note, r.write_in_key) for r in rows)
-
-    def pushes(self) -> list[Any]:
-        return list(
-            self.pb.collection("lodging_write_in_pushes").get_full_list(
-                query_params={"filter": f"session_cm_id = {self.cm_id}"}
-            )
-        )
-
-    def everything(self) -> dict[str, dict[str, Any]]:
-        """Every row in every table these saves touch, record ids and timestamps included."""
-        return {
-            table: {row.id: vars(row) for row in self.pb.collection(table).get_full_list(batch=1000)}
-            for table in TABLES
-        }
-
-    async def push(self) -> PushExecuteResponse:
-        """Push the scenario, taking its side of everything."""
-        preview = await self.writes.preview_push(YEAR, self.cm_id, self.scenario)
-        take: dict[str, Any] = {"conflict": "scenario", "remove": "remove"}
-        decisions = {b.key: take[b.cls] for b in preview.buildings if b.cls in take}
-        request = PushExecuteRequest(
-            year=YEAR, session_cm_id=self.cm_id, scenario=self.scenario, digest=preview.digest, decisions=decisions
-        )
-        return await self.writes.execute_push(request, pushed_by=STAFF)
-
-    async def undo(self, push_id: str) -> tuple[int, int]:
-        out = await self.writes.unpush(push_id, YEAR, self.cm_id)
-        return out.deleted, out.restored
-
-    async def group(self, *households: int) -> str:
-        request = FriendGroupCreateRequest(
-            year=YEAR, session_cm_id=self.cm_id, name="Carpool", color="#22c55e", household_cm_ids=list(households)
-        )
-        return (await self.groups.create_group(request, STAFF)).group_id
-
-    async def saved_groups(self) -> list[tuple[str, list[int]]]:
-        listed = await self.groups.list_groups(YEAR, self.cm_id)
-        return [(g.name, sorted(m.household_cm_id for m in g.members)) for g in listed.groups]
-
-    @contextmanager
-    def refusing(self, event: str, table: str, when: str) -> Iterator[None]:
-        """While this is open, the database refuses the one write described."""
-        self.scratch.sql(
-            f"CREATE TRIGGER scratch_refusal BEFORE {event} ON {table} WHEN {when} "
-            "BEGIN SELECT RAISE(ABORT, 'refused by the test'); END"
-        )
-        try:
-            yield
-        finally:
-            self.scratch.sql("DROP TRIGGER scratch_refusal")
-
-
 @pytest.fixture
 def weekend(scratch_pocketbase: ScratchPocketBase) -> Weekend:
+    from tests.integration.pocketbase.weekend import Weekend  # here, not above: see its docstring
+
     return Weekend(scratch_pocketbase)
 
 
@@ -266,8 +158,6 @@ class TestFriendGroups:
         await weekend.group(JOHNSON, GARCIA)
         assert await weekend.saved_groups() == [("Carpool", [JOHNSON, GARCIA])]
 
-    EDIT = FriendGroupUpdateRequest(name="Neighbours", household_cm_ids=[JOHNSON, CHEN])
-
     async def test_an_edit_that_fails_part_way_changes_nothing(self, weekend: Weekend) -> None:
         group_id = await weekend.group(JOHNSON, GARCIA)
         before = weekend.everything()
@@ -276,12 +166,12 @@ class TestFriendGroups:
             weekend.refusing("INSERT", "lodging_friend_group_members", f"NEW.household_cm_id = {CHEN}"),
             pytest.raises(HTTPException) as exc,
         ):
-            await weekend.groups.update_group(group_id, self.EDIT, STAFF)
+            await weekend.edit_group(group_id, name="Neighbours", household_cm_ids=[JOHNSON, CHEN])
 
         assert exc.value.status_code == 400
         assert weekend.everything() == before
 
-        saved = await weekend.groups.update_group(group_id, self.EDIT, STAFF)
+        saved = await weekend.edit_group(group_id, name="Neighbours", household_cm_ids=[JOHNSON, CHEN])
         assert (saved.group_id, saved.name, saved.color, saved.year, saved.session_cm_id) == (
             group_id,
             "Neighbours",
@@ -294,8 +184,8 @@ class TestFriendGroups:
     @pytest.mark.parametrize(
         ("edit", "saved"),
         [
-            (EDIT, ("Neighbours", [JOHNSON, CHEN])),
-            (FriendGroupUpdateRequest(household_cm_ids=[JOHNSON]), ("Carpool", [JOHNSON])),
+            ({"name": "Neighbours", "household_cm_ids": [JOHNSON, CHEN]}, ("Neighbours", [JOHNSON, CHEN])),
+            ({"household_cm_ids": [JOHNSON]}, ("Carpool", [JOHNSON])),
         ],
         ids=["among other changes", "alone"],
     )
@@ -303,31 +193,20 @@ class TestFriendGroups:
         self,
         weekend: Weekend,
         monkeypatch: pytest.MonkeyPatch,
-        edit: FriendGroupUpdateRequest,
+        edit: dict[str, Any],
         saved: tuple[str, list[int]],
     ) -> None:
         group_id = await weekend.group(JOHNSON, GARCIA)
-        _after_the_members_are_read(
-            monkeypatch,
-            weekend.groups.groups,
-            lambda member: member.household_cm_id == GARCIA,
-        )
+        read = weekend.groups.groups.fetch_members
 
-        await weekend.groups.update_group(group_id, edit, STAFF)
+        async def then_somebody_else_drops_garcia(group_ids: list[str]) -> list[Any]:
+            members = await read(group_ids)
+            for member in members:
+                if member.household_cm_id == GARCIA:
+                    weekend.pb.collection("lodging_friend_group_members").delete(member.id)
+            return members
+
+        monkeypatch.setattr(weekend.groups.groups, "fetch_members", then_somebody_else_drops_garcia)
+        await weekend.edit_group(group_id, **edit)
 
         assert await weekend.saved_groups() == [saved]
-
-
-def _after_the_members_are_read(
-    monkeypatch: pytest.MonkeyPatch, repository: LodgingFriendGroupRepository, drop: Callable[[SimpleNamespace], bool]
-) -> None:
-    """Another staff member drops these households between this edit's read and its save."""
-    read = repository.fetch_members
-
-    async def then_somebody_else_drops(group_ids: list[str]) -> list[Any]:
-        members = await read(group_ids)
-        for member in filter(drop, members):
-            repository.pb.collection("lodging_friend_group_members").delete(member.id)
-        return members
-
-    monkeypatch.setattr(repository, "fetch_members", then_somebody_else_drops)

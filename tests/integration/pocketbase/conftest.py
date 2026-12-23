@@ -20,7 +20,6 @@ from socket import socket
 import httpx
 import pytest
 
-import bunking  # noqa: F401 -- before any api module: importing api first runs into a cycle between the two
 from pocketbase import PocketBase
 from tests._env import is_truthy_env
 
