@@ -171,6 +171,7 @@ export function YearByYearTable({
   scoped = false,
   withheldYear = null,
   changeWaitsYear = null,
+  onePick = false,
 }: {
   years: readonly YearMetrics[]
   live: LiveCompare | null
@@ -178,6 +179,8 @@ export function YearByYearTable({
   withheldYear?: number | null
   /** The live season while last year's same-day figure is not in: its change stays blank until it is. */
   changeWaitsYear?: number | null
+  /** One session or length is picked: the first season it ran has no change, never a gain from nothing. */
+  onePick?: boolean
   /** Any view but the default At Camp one (quests, teens, a session, a duration): a year with nobody enrolled may only lack that program. */
   scoped?: boolean
   /** Trends' retention transitions (#3207 PR 11, ruling #90): adds Retention and Retention change. */
@@ -186,7 +189,7 @@ export function YearByYearTable({
   const hasRetention = retention !== undefined
   const noEnrollmentText = scoped ? 'None enrolled' : 'No camp'
   const liveN = liveNoteN(hasRetention)
-  const natural = buildYearRows(years, live, retention, withheldYear, changeWaitsYear)
+  const natural = buildYearRows(years, live, retention, withheldYear, changeWaitsYear, onePick)
   const fallbackSeasons = years.map((y) => ({
     season: y.year,
     count: y.gender_fallback_count ?? 0,

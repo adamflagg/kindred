@@ -288,8 +288,10 @@ export default function TrendsOverview() {
     samePointUnavailableLine(currentYear, retention) ??
     samePointUnavailableLine(currentYear, samePointData) ??
     lengthLine
-  // Until last year's same day is in, the live row has no change to show. A finished season has no such day to wait for.
-  const samePointPending = samePointData === undefined && retention?.prior_basis !== 'final'
+  // Until last year's same day is in, the live row has no change to show. A finished season has no such day to wait for,
+  // but only this season's own read can say it is finished.
+  const samePointPending =
+    samePointData === undefined && (trendsIsLastPick || retention?.prior_basis !== 'final')
   const tableNotes = yearNoteCount(live, retention !== undefined)
   const genderNoteN = fallbackSeasons.some((s) => s.count > 0) ? tableNotes + 1 : undefined
   // While the newest season is live, the retention line's live point and its change take the next note
@@ -323,10 +325,9 @@ export default function TrendsOverview() {
   const earliestYear = data.years[0]
 
   // With a session or a length picked, the change reads from the first season that ran it (a gain from nothing is no change)
-  const change = trendChange(
-    data.years,
+  const picked =
     filterOptions.sessionCmId !== undefined ? 'session' : filterOptions.duration ? 'length' : null
-  )
+  const change = trendChange(data.years, picked)
 
   const summerYearsFormatter = (key: string | number) => {
     const val = String(key)
@@ -335,7 +336,7 @@ export default function TrendsOverview() {
 
   return (
     // The Year-by-Year table mixes both reads, so the page dims until both show this pick
-    <Busy busy={isPlaceholderData || trendsIsLastPick} what={String(currentYear)}>
+    <Busy busy={isPlaceholderData || trendsIsLastPick} what={String(currentYear)} steady>
       <div className="space-y-6">
         {/* Summary Cards */}
         <div
@@ -458,6 +459,7 @@ export default function TrendsOverview() {
           retention={retention}
           withheldYear={unavailableLine ? currentYear : null}
           changeWaitsYear={samePointPending ? currentYear : null}
+          onePick={picked !== null}
           // Only the default At Camp view can say a year had no camp; any other view
           // (quests, teens, one session, a duration) may just lack that program that year.
           scoped={

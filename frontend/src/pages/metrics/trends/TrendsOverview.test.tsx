@@ -110,13 +110,15 @@ vi.mock('recharts', () => ({
 
 // --- helpers ---
 
+let queryClient: QueryClient
+const page = () => (
+  <QueryClientProvider client={queryClient}>
+    <TrendsOverview />
+  </QueryClientProvider>
+)
 function renderWithClient() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <TrendsOverview />
-    </QueryClientProvider>
-  )
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(page())
 }
 
 // Import after mocks are set up
@@ -439,6 +441,32 @@ describe('TrendsOverview — while a read is still on its way', () => {
   it('a finished season reads final to final without waiting', () => {
     show({ data: undefined, isLoading: true }, {}, 'final')
     expect(row()).toHaveTextContent('▼ −152')
+  })
+
+  it("does not take the last season's word that it is finished while Retention still shows that season", () => {
+    show({ data: undefined, isLoading: true }, { isPlaceholderData: true }, 'final')
+    expect(row()).not.toHaveTextContent(/▼|▲/)
+  })
+
+  it('keeps the table sorted as staff left it when the page dims and clears', () => {
+    const { rerender } = show({ data: SAME_DAY })
+    const years = () =>
+      screen.getAllByText(/^202[56]$/, { selector: 'td' }).map((c) => c.textContent)
+    const before = years()
+    // The first click is oldest first, the order it opens in
+    fireEvent.click(screen.getByRole('button', { name: /^Year/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Year/ }))
+    const sorted = years()
+    expect(sorted).toEqual([...before].reverse())
+    for (const isPlaceholderData of [true, false]) {
+      vi.mocked(useRetentionTrends).mockReturnValue({
+        ...mockRetentionTrends,
+        data: { ...mockRetentionTrends.data, prior_basis: 'same_point', as_of_date: '2026-10-15' },
+        isPlaceholderData,
+      } as unknown as ReturnType<typeof useRetentionTrends>)
+      rerender(page())
+      expect(years()).toEqual(sorted)
+    }
   })
 
   it('dims the page while the by-year charts and Retention still show the last pick', () => {

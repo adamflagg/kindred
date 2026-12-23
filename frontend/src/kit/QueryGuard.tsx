@@ -43,24 +43,37 @@ export function LoadError({
   )
 }
 
-/** The busy cue: while `busy`, the children dim and go inert under "Loading {what}…". */
+/**
+ * The busy cue: while `busy`, the children dim and go inert under "Loading {what}…". By default they are drawn afresh when
+ * it starts and ends, so a table forgets its sort; `steady` keeps them, for a page whose own controls start the wait. It
+ * puts two plain wrappers around the children, so use it round a page's one root element.
+ */
 export function Busy({
   busy,
   what,
+  steady = false,
   children,
 }: {
   busy: boolean | undefined
   what: string | undefined
+  steady?: boolean
   children: ReactNode
 }) {
-  if (!busy) return <>{children}</>
+  if (!busy && !steady) return <>{children}</>
   return (
-    <div className="space-y-2">
-      <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
-        <Spinner size="4" tone="primary" />
-        {what ? `Loading ${what}…` : 'Loading…'}
-      </p>
-      <div inert className="pointer-events-none opacity-50 transition-opacity select-none">
+    <div className={busy ? 'space-y-2' : undefined}>
+      {busy && (
+        <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
+          <Spinner size="4" tone="primary" />
+          {what ? `Loading ${what}…` : 'Loading…'}
+        </p>
+      )}
+      <div
+        inert={Boolean(busy)}
+        className={
+          busy ? 'pointer-events-none opacity-50 transition-opacity select-none' : undefined
+        }
+      >
         {children}
       </div>
     </div>

@@ -3949,32 +3949,22 @@ class TestWaitlistSessionGenderDrilldown:
         assert len(result) == 2
 
     @pytest.mark.asyncio
-    async def test_respects_session_types_filter(self, drilldown_service, mock_repository):
-        """When session_types is passed, summer_session_ids should only include matching sessions.
-
-        The internal fetch_sessions call (for summer session filtering) must use the passed
-        session_types, not hardcoded SUMMER_SESSION_TYPES. Otherwise, enrolled-in-main sessions
-        leak into the enrolled_sessions list when filtering by quest-only session_types.
+    async def test_enrolled_in_looks_past_the_picked_view(self, drilldown_service, mock_repository):
+        """The list says Enrolled In "looks across any summer or teen session this season, whatever filter is picked"
+        (owner, 2026-12-22), so with Quests picked it still names a camper's camp session, as every other waitlist
+        list does. Waitlisted For stays within the view.
         """
         quest_session = create_mock_session(3001, "Quest A", session_type="quest")
         main_session = create_mock_session(1001, "Session 1", session_type="main")
 
-        # fetch_sessions returns different results based on session_types:
-        # - called with ["quest"] → only quest session (expected with fix)
-        # - called with SUMMER_SESSION_TYPES (all types) → both sessions (old broken behavior)
         async def mock_fetch_sessions(year, session_types=None):
             if session_types and "quest" in session_types and "main" not in session_types:
                 return {3001: quest_session}
-            # Old code path: SUMMER_SESSION_TYPES includes main, returns all sessions
             return {3001: quest_session, 1001: main_session}
 
         mock_repository.fetch_sessions = AsyncMock(side_effect=mock_fetch_sessions)
 
         # Emma is waitlisted in quest session AND enrolled in a main session.
-        # With old code: main session 1001 is in summer_session_ids (SUMMER_SESSION_TYPES
-        # includes "main"), so Emma's main enrollment shows in enrolled_sessions.
-        # With fix: main session 1001 is NOT in summer_session_ids (filtered to quest only),
-        # so enrolled_sessions should be empty.
         mock_repository.fetch_attendees_with_persons = AsyncMock(
             side_effect=lambda year, status_filter=None: (
                 [
@@ -4019,13 +4009,8 @@ class TestWaitlistSessionGenderDrilldown:
         assert len(result) == 1
         assert result[0].person_id == 101
 
-        # With the fix, enrolled_sessions must NOT include the main session
-        # (main session 1001 is outside the quest-only session_types filter).
-        # With old code (hardcoded SUMMER_SESSION_TYPES), main session would appear here.
-        assert result[0].enrolled_sessions == [], (
-            "enrolled_sessions should be empty when session_types=['quest'] — "
-            "main session must not leak in via hardcoded SUMMER_SESSION_TYPES"
-        )
+        assert [s.session_name for s in result[0].enrolled_sessions or []] == ["Session 1"]
+        assert [s.session_name for s in result[0].sessions or []] == ["Quest A"]
 
 
 # ============================================================================
