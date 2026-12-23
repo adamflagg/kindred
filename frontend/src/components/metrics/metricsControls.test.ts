@@ -216,7 +216,7 @@ describe('lengthScopeOf — what the first picker holds, read the way the pages 
     ).toEqual({ kind: 'session', length: '2 weeks' })
   })
 
-  it('a quest session, or one not loaded yet, has no length to read', () => {
+  it('a quest session has no length to read; one not loaded yet agrees with Who', () => {
     expect(
       lengthScopeOf({
         ...none,
@@ -224,9 +224,7 @@ describe('lengthScopeOf — what the first picker holds, read the way the pages 
         selectedSession: camp('2026-06-15', '2026-06-28', 'quest'),
       })
     ).toEqual({ kind: 'session', length: null })
-    expect(lengthScopeOf({ ...none, selectedSessionCmId: 1 })).toEqual({
-      kind: 'session',
-      length: null,
-    })
+    // not loaded yet, or an id this season lacks: Who reads At Camp, so Length does not contradict it
+    expect(lengthScopeOf({ ...none, selectedSessionCmId: 1 })).toEqual({ kind: 'camp' })
   })
 })

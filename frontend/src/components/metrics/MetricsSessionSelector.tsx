@@ -58,8 +58,8 @@ export function MetricsSessionSelector({
   notUsedHere?: boolean
   /** The Length picker's state (metricsControls): greyed, with its reason written inside, for anything but At Camp. */
   length?: ControlState
-  /** The season the page sets this one against, for the words under the Length list. */
-  comparesWith: number
+  /** The one season the page sets this one against, for the words under the Length list; null on a page that spans seasons. */
+  comparesWith: number | null
 }) {
   const session = useMetricsSession()
   const {
@@ -155,7 +155,9 @@ export function MetricsSessionSelector({
     {
       value: ALL_LENGTHS_VALUE,
       label: 'All lengths',
-      note: `Each session compares with its own match in ${String(comparesWith)}`,
+      ...(comparesWith === null
+        ? {}
+        : { note: `Each session compares with its own match in ${String(comparesWith)}` }),
     },
     ...DURATION_CATEGORIES.filter(
       (category) =>
@@ -200,7 +202,11 @@ export function MetricsSessionSelector({
             onChange={handleLengthChange}
             disabled={isLoading || length.reason !== null}
             faceText={lengthFace}
-            footnote={`Compares with every ${String(comparesWith)} session of the same length`}
+            {...(comparesWith === null
+              ? {}
+              : {
+                  footnote: `Compares with every ${String(comparesWith)} session of the same length`,
+                })}
             look="analytics"
             align="end"
           />

@@ -87,8 +87,9 @@ interface LengthScopeInputs {
 export function lengthScopeOf(s: LengthScopeInputs): LengthScope {
   if (s.selectedSessionCmId !== null) {
     const session = s.selectedSession
-    if (session === undefined || !isMainOrEmbedded(session))
-      return { kind: 'session', length: null }
+    // Not loaded yet, or an id this season lacks: the Who picker reads At Camp then (scopeWho), so Length agrees.
+    if (session === undefined) return { kind: 'camp' }
+    if (!isMainOrEmbedded(session)) return { kind: 'session', length: null }
     const category = getSessionLengthCategory(session.start_date, session.end_date)
     return { kind: 'session', length: category === 'unknown' ? null : lengthPhrase(category) }
   }

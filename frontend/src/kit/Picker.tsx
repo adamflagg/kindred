@@ -47,8 +47,10 @@ interface SinglePicker<V extends string | number> extends PickerBase<V> {
 // Compact like the Season picker (owner 2026-12-22): two pickers share the row with the tabs at 1280.
 const ANALYTICS_BUTTON =
   'listbox-button px-2.5 py-2 text-sm leading-5 font-medium disabled:cursor-not-allowed disabled:opacity-50'
-const ANALYTICS_LIST =
-  'bg-card text-foreground border-border absolute top-[calc(100%+4px)] left-0 z-[70] max-h-[270px] w-max max-w-[320px] min-w-full overflow-auto rounded-[10px] border p-1 shadow-lg transition duration-200 ease-out focus:outline-none data-[closed]:-translate-y-1 data-[closed]:opacity-0'
+const ANALYTICS_LIST_BASE =
+  'bg-card text-foreground border-border absolute top-[calc(100%+4px)] z-[70] max-h-[270px] w-max max-w-[320px] min-w-full overflow-auto rounded-[10px] border p-1 shadow-lg transition duration-200 ease-out focus:outline-none data-[closed]:-translate-y-1 data-[closed]:opacity-0'
+const ANALYTICS_LIST = `${ANALYTICS_LIST_BASE} left-0`
+const ANALYTICS_LIST_END = `${ANALYTICS_LIST_BASE} right-0`
 
 const BOX =
   'border-border bg-card text-primary-foreground absolute left-1.5 inline-flex h-3 w-3 items-center justify-center rounded-[3px] border text-[9px] leading-none'
@@ -63,9 +65,10 @@ function wrapOf(fill: boolean | undefined, className: string | undefined): strin
   return `relative ${fill === true ? 'flex w-full min-w-0' : 'inline-flex'} ${className ?? ''}`
 }
 
-/** The list's class with its left edge swapped for its right when the picker sits at the end of a row. */
-function listOf(base: string, align: 'end' | undefined): string {
-  return align === 'end' ? base.replace('left-0', 'right-0') : base
+/** The list's class; at the end of a row it opens from the button's right edge. */
+function listOf(look: 'analytics' | undefined, align: 'end' | undefined): string {
+  if (look === 'analytics') return align === 'end' ? ANALYTICS_LIST_END : ANALYTICS_LIST
+  return align === 'end' ? KIT_PICKER_OPTIONS.replace('left-0', 'right-0') : KIT_PICKER_OPTIONS
 }
 
 /** The options, with a heading wherever the group changes. */
@@ -157,10 +160,7 @@ export function Picker<V extends string | number>({
           label={label}
           className={look === 'analytics' ? ANALYTICS_BUTTON : faceOf(size, fill)}
         />
-        <ListboxOptions
-          transition
-          className={listOf(look === 'analytics' ? ANALYTICS_LIST : KIT_PICKER_OPTIONS, align)}
-        >
+        <ListboxOptions transition className={listOf(look, align)}>
           <OptionList
             options={options}
             render={(option) => (

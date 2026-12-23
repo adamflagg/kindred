@@ -80,6 +80,14 @@ const METRIC_TYPES: MetricTypeTab[] = [
   { id: 'trends', label: 'Trends', icon: TrendingUp, path: '/analytics/trends' },
 ]
 
+/** Pages that set several seasons side by side, so no one season is "the" comparison. */
+const SPANS_SEASONS = [
+  '/analytics/trends',
+  '/analytics/trends/velocity',
+  '/analytics/trends/cancellations',
+  '/analytics/registration/day1',
+]
+
 export default function MetricsTypeTabs() {
   const location = useLocation()
   const {
@@ -123,8 +131,9 @@ export default function MetricsTypeTabs() {
     }),
   })
   // The Length list says which season it compares with: the one Compare names while it works, else last year.
-  const comparesWith =
-    controls.compare.shown && controls.compare.reason === null && compareYear !== null
+  const comparesWith = SPANS_SEASONS.includes(location.pathname)
+    ? null
+    : controls.compare.shown && controls.compare.reason === null && compareYear !== null
       ? compareYear
       : currentYear - 1
 

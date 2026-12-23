@@ -184,6 +184,7 @@ describe('MetricsSessionSelector — the Who picker: presets as headings (2B, 5i
       await open()
       expect(screen.queryByRole('option', { name: /^Teens/ })).not.toBeInTheDocument()
       expect(screen.queryByRole('option', { name: 'SCIT' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('option', { name: 'TLI' })).not.toBeInTheDocument()
     })
   })
 
@@ -351,6 +352,37 @@ describe('MetricsSessionSelector — lengths skip retired sessions', () => {
       ]) as unknown as MetricsSessionContextType['durationGroups'],
     })
     expect(listed.join()).toContain('1 Week')
+  })
+})
+
+describe('MetricsSessionSelector — a retired session does not keep its length listed', () => {
+  it('drops a length of retired sessions even while one of its sessions is selected', async () => {
+    const retired = {
+      cm_id: 1,
+      name: 'S1',
+      session_type: 'main' as const,
+      start_date: '2026-06-15',
+      end_date: '2026-06-29',
+      retired_at: '2026-11-03 00:00:00.000Z',
+    }
+    mockUseMetricsSession.mockReturnValue({
+      ...baseMockContext,
+      selectedSessionCmId: 1,
+      durationGroups: new Map([
+        ['2-week', [retired]],
+      ]) as unknown as MetricsSessionContextType['durationGroups'],
+    })
+    const user = userEvent.setup()
+    render(<MetricsSessionSelector comparesWith={2025} length={{ shown: true, reason: null }} />)
+    await user.click(lengthButton())
+    expect(screen.queryByRole('option', { name: '2 Week' })).not.toBeInTheDocument()
+  })
+
+  it('says nothing about a season to compare with on a page that spans seasons', async () => {
+    const user = userEvent.setup()
+    render(<MetricsSessionSelector comparesWith={null} />)
+    await user.click(lengthButton())
+    expect(screen.queryByText(/compares with/i)).not.toBeInTheDocument()
   })
 })
 
