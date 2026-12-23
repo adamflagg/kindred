@@ -307,8 +307,19 @@ export default function RegistrationOverview() {
 
   // Length Enrollment Comparison: this page's own by-length figures, a row per length. One row (a picked length, or a
   // scope with a single length) only repeats the cards, so the table waits for two.
+  const sessionTable =
+    compareYear !== null && compData && lineages.data
+      ? buildSessionComparisonData(
+          data.by_session,
+          compData.by_session,
+          { lineages: lineages.data, year: currentYear, priorYear: compareYear },
+          sessionDateLookup,
+          sessionTypeLookup,
+          samePairs?.pairs
+        )
+      : null
   const lengthTable = (() => {
-    if (compareYear === null || !compData || !lineages.data) return null
+    if (compareYear === null || !compData || !sessionTable) return null
     const rows = buildLengthComparisonData(
       data.by_session_length_by_session,
       compData.by_session_length_by_session,
@@ -323,14 +334,6 @@ export default function RegistrationOverview() {
       selectedDuration,
       selectedTeenType,
     }).label
-    const sessionTable = buildSessionComparisonData(
-      data.by_session,
-      compData.by_session,
-      { lineages: lineages.data, year: currentYear, priorYear: compareYear },
-      sessionDateLookup,
-      sessionTypeLookup,
-      samePairs?.pairs
-    )
     return {
       ...rows,
       label,
@@ -794,14 +797,8 @@ export default function RegistrationOverview() {
               sortable
               primaryYear={currentYear}
               compareYear={compareYear}
-              {...buildSessionComparisonData(
-                data.by_session,
-                compData.by_session,
-                { lineages: lineages.data, year: currentYear, priorYear: compareYear },
-                sessionDateLookup,
-                sessionTypeLookup,
-                samePairs?.pairs
-              )}
+              primaryData={sessionTable?.primaryData ?? []}
+              compareData={sessionTable?.compareData ?? []}
               matchKey="pairKey"
               categoryLabel="Session"
             />

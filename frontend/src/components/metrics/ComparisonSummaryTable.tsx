@@ -8,7 +8,7 @@
 
 import type { ReactNode } from 'react'
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react'
-import { mergeDataForComparison } from '../../utils/comparisonUtils'
+import { mergeDataForComparison, type ComparisonMergedItem } from '../../utils/comparisonUtils'
 import { formatCount, formatSignedCount, formatSignedPercent } from '../../utils/numberFormat'
 import { deltaInk } from '../../utils/deltaTokens'
 import { useTableSort } from '../../hooks/useTableSort'
@@ -80,6 +80,12 @@ export function ComparisonSummaryTable({
   unmatchedWords,
   totalLabel,
 }: ComparisonSummaryTableProps) {
+  const unmatchedOf = (row: ComparisonMergedItem): string | null => {
+    if (!unmatchedWords || row.skipChange) return null
+    if (row.compareValue === 0 && row.primaryValue > 0) return unmatchedWords.primaryOnly
+    if (row.primaryValue === 0 && row.compareValue > 0) return unmatchedWords.compareOnly
+    return null
+  }
   const mergedNatural = mergeDataForComparison(primaryData, compareData, nameKey, matchKey)
   const sort = useTableSort<'name' | 'primary' | 'compare' | 'change'>('name')
   const merged = sortable
@@ -90,16 +96,12 @@ export function ComparisonSummaryTable({
             ? row.primaryValue
             : field === 'compare'
               ? row.compareValue
-              : row.change
+              : unmatchedOf(row)
+                ? null
+                : row.change
       )
     : mergedNatural
 
-  const unmatchedOf = (row: (typeof merged)[number]): string | null => {
-    if (!unmatchedWords || row.skipChange) return null
-    if (row.compareValue === 0 && row.primaryValue > 0) return unmatchedWords.primaryOnly
-    if (row.primaryValue === 0 && row.compareValue > 0) return unmatchedWords.compareOnly
-    return null
-  }
   const counted = mergedNatural.filter((r) => !r.skipChange)
   const totals = {
     primary: counted.reduce((n, r) => n + r.primaryValue, 0),

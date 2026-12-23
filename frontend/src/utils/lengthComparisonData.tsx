@@ -71,6 +71,9 @@ export function lengthWords(category: string): string {
   return n === '1' ? '1 week' : `${n} weeks`
 }
 
+/** "2.5 weeks" to "2.5 weeks'", "1 week" to "1 week's". */
+const possessive = (words: string) => (words.endsWith('s') ? `${words}'` : `${words}'s`)
+
 /** A figure's sign as Forecast writes it: "−10", "+24", "0". */
 const signed = (n: number) => formatSignedCount(n)
 
@@ -119,11 +122,12 @@ export function lengthTotalNotes({
     const parts = [
       listed(matched.map((r) => signed(r.change))),
       ...gains.map(
-        (r) => `plus ${lengthWords(r.name)}' ${formatCount(r.primaryValue)} with no match`
+        (r) =>
+          `plus ${possessive(lengthWords(r.name))} ${formatCount(r.primaryValue)} with no match`
       ),
       ...losses.map(
         (r) =>
-          `less ${lengthWords(r.name)}' ${formatCount(r.compareValue)} that ${String(year)} doesn't run`
+          `less ${possessive(lengthWords(r.name))} ${formatCount(r.compareValue)} that ${String(year)} doesn't run`
       ),
     ].filter(Boolean)
     notes.push({
@@ -145,7 +149,7 @@ export function lengthTotalNotes({
     if (people != null && people !== places) {
       notes.push({
         key: `campers-${String(season)}`,
-        text: `${String(season)}: ${formatCount(places)} camper-sessions, not the ${formatCount(people)} campers Total Enrolled counts. A camper in two sessions counts once there and once in each session here.`,
+        text: `${String(season)}: ${formatCount(places)} camper-sessions, not the ${formatCount(people)} campers Total Enrolled counts. Total Enrolled counts each camper once; here a camper in two sessions counts in each.`,
       })
     }
   }

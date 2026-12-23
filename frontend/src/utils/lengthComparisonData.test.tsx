@@ -119,6 +119,18 @@ describe('lengthTotalNotes', () => {
     )
   })
 
+  it('says a single week as "1 week\'s"', () => {
+    const merged = mergeDataForComparison(
+      [
+        { name: '2-week', value: 10 },
+        { name: '1-week', value: 12 },
+      ],
+      [{ name: '2-week', value: 10 }]
+    )
+    const notes = lengthTotalNotes({ merged, label: 'At Camp', year: 2027, priorYear: 2026 })
+    expect(text(notes[0]?.text)).toBe("At Camp: 0, plus 1 week's 12 with no match, make +12.")
+  })
+
   it("subtracts a length this year doesn't run", () => {
     const merged = mergeDataForComparison(
       [{ name: '2-week', value: 100 }],
@@ -147,7 +159,7 @@ describe('lengthTotalNotes', () => {
     })
     expect(notes).toHaveLength(1)
     expect(text(notes[0]?.text)).toBe(
-      '2027: 120 camper-sessions, not the 110 campers Total Enrolled counts. A camper in two sessions counts once there and once in each session here.'
+      '2027: 120 camper-sessions, not the 110 campers Total Enrolled counts. Total Enrolled counts each camper once; here a camper in two sessions counts in each.'
     )
   })
 
