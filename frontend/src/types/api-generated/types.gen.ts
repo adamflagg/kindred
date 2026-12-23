@@ -2262,6 +2262,10 @@ export type BunkingRequestSummary = {
    */
   current_text?: string
   /**
+   * No Request Text
+   */
+  no_request_text?: string
+  /**
    * Versions
    */
   versions?: Array<BunkingRequestVersion>

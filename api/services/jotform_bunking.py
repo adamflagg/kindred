@@ -463,6 +463,7 @@ def build_bunking_request(
     return BunkingRequestSummary(
         state="request" if current else "none",
         current_text=current,
+        no_request_text="" if current else latest.bunking_request.strip(),
         versions=versions,
         change=resolve_change(versions),
         changed=request_changed(versions),
