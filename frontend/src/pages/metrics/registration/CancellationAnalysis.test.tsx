@@ -543,3 +543,36 @@ describe('CancellationAnalysis — same point last year (PM-8 A)', () => {
     expect(within(card('Was Enrolled')).getByText(/vs 2025/)).toBeInTheDocument()
   })
 })
+
+describe("CancellationAnalysis — a length one season did not run (Today's words)", () => {
+  const askFor = (primary: object, compare: object) => {
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId: null,
+      sessions: [],
+      activeSessionTypes: ['main', 'embedded', 'ag'],
+      compareYear: 2025,
+      isComparing: true,
+      durationParam: '2.5-week',
+      filterOptions: {},
+    } as unknown as ReturnType<typeof useMetricsSession>)
+    vi.mocked(useComparisonCancellationData).mockReturnValue({
+      primary: { data: { ...mockData, ...primary }, isLoading: false, error: null },
+      comparison: {
+        data: { ...mockData, year: 2025, prior_basis: 'same_point', ...compare },
+      },
+    } as unknown as ReturnType<typeof useComparisonCancellationData>)
+  }
+
+  it('says last year ran none, and compares nothing', () => {
+    askFor({}, { length_not_run: true, total_cancelled: 0 })
+    render(<CancellationAnalysis />)
+    expect(screen.getByText(/No 2\.5-week program in 2025/)).toBeInTheDocument()
+    expect(screen.queryByText('vs same point')).toBeNull()
+  })
+
+  it('says this season ran none, the other way round', () => {
+    askFor({ length_not_run: true, total_cancelled: 0 }, {})
+    render(<CancellationAnalysis />)
+    expect(screen.getByText(/No 2\.5-week program in 2026/)).toBeInTheDocument()
+  })
+})

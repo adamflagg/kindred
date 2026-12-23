@@ -237,12 +237,14 @@ describe('MetricsTypeTabs', () => {
       expect(teenBox()).toBeEnabled()
     })
 
-    it('is disabled with its reason inside on a scope without teens (4B)', () => {
-      renderWithRouter('/analytics/retention')
-      expect(teenBox()).toBeDisabled()
-      expect(
-        screen.getByText('Include camp → teen transition: needs Teens or All Summer')
-      ).toBeInTheDocument()
+    it.each([
+      ['At Camp', '/analytics/retention'],
+      ['Quests', '/analytics/retention?view=quests'],
+      ['a picked session', '/analytics/retention?session=1'],
+      ['a picked length', '/analytics/retention?duration=3-week'],
+    ])('is live for every pick that is not Teens or All Summer: %s', (_pick, url) => {
+      renderWithRouter(url)
+      expect(teenBox()).toBeEnabled()
     })
 
     it('is disabled on Bunk Analysis, saying so', () => {

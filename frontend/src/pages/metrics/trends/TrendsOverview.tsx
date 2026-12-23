@@ -30,7 +30,8 @@ import { firstSummerYearLabel } from '../../../utils/metricsTransforms'
 import type { YearEnrollment } from '../../../types/metrics'
 import { formatSignedCount, formatSignedPercent } from '../../../utils/numberFormat'
 import { YearByYearTable } from '../../../components/metrics/YearByYearTable'
-import { samePointUnavailableLine } from '../../../utils/samePointUnavailable'
+import { lengthNotRunLine, samePointUnavailableLine } from '../../../utils/samePointUnavailable'
+import { trendChange } from './trendChange'
 import { yearNoteCount, type LiveCompare } from '../../../components/metrics/yearByYearRows'
 import { readsThroughNextDay } from '../../../utils/priorityDay'
 import { AT_CAMP_TYPES } from '../../../utils/sessionTypePredicates'
@@ -188,8 +189,17 @@ export default function TrendsOverview() {
     ...(filterOptions.sessionCmId === undefined ? {} : { allParts: true }),
     samePointOf: currentYear,
   })
+  // A length last year ran no camp session of has no figure to compare: no program, never a gain from nothing
+  const lengthLine = lengthNotRunLine(filterOptions.duration, {
+    primary: { year: currentYear },
+    compare: {
+      year: compareYear,
+      length_not_run: samePointData?.length_not_run,
+      length_teens_only: samePointData?.length_teens_only,
+    },
+  })
   const live: LiveCompare | null =
-    samePointData?.prior_basis === 'same_point' && samePointData.as_of_date
+    lengthLine === null && samePointData?.prior_basis === 'same_point' && samePointData.as_of_date
       ? {
           year: currentYear,
           priorYear: compareYear,
@@ -280,7 +290,8 @@ export default function TrendsOverview() {
   // both reads (the newest row's change and the retention line): one line, no final-vs-final
   const unavailableLine =
     samePointUnavailableLine(currentYear, retention) ??
-    samePointUnavailableLine(currentYear, samePointData)
+    samePointUnavailableLine(currentYear, samePointData) ??
+    lengthLine
   const tableNotes = yearNoteCount(live, retention !== undefined)
   const genderNoteN = fallbackSeasons.some((s) => s.count > 0) ? tableNotes + 1 : undefined
   // While the newest season is live, the retention line's live point and its change take the next note
@@ -315,15 +326,8 @@ export default function TrendsOverview() {
   const latestYear = data.years.at(-1)
   const earliestYear = data.years[0]
 
-  const totalChange =
-    latestYear && earliestYear ? latestYear.total_enrolled - earliestYear.total_enrolled : 0
-
-  const percentChange =
-    earliestYear && earliestYear.total_enrolled > 0
-      ? (totalChange / earliestYear.total_enrolled) * 100
-      : 0
-
-  const avgGrowth = data.years.length > 1 ? Math.round(totalChange / (data.years.length - 1)) : 0
+  // With a length picked, the change reads from the first season that ran it (a gain from nothing is no change)
+  const change = trendChange(data.years, Boolean(filterOptions.duration))
 
   const summerYearsFormatter = (key: string | number) => {
     const val = String(key)
@@ -348,19 +352,32 @@ export default function TrendsOverview() {
             value={latestYear?.total_enrolled ?? 0}
             subtitle={`${latestYear?.year ?? ''} total campers`}
           />
-          <MetricCard
-            title="Total Change"
-            value={formatSignedCount(totalChange)}
-            subtitle={`${formatSignedPercent(percentChange)} over ${data.years.length} years`}
-            trend={trendDirection(totalChange)}
-            trendValue={formatSignedPercent(percentChange)}
-          />
-          <MetricCard
-            title="Avg. Annual Growth"
-            value={formatSignedCount(avgGrowth)}
-            subtitle="Campers per year"
-            trend={trendDirection(avgGrowth)}
-          />
+          {change.kind === 'change' ? (
+            <>
+              <MetricCard
+                title="Total Change"
+                value={formatSignedCount(change.totalChange)}
+                subtitle={`${formatSignedPercent(change.percentChange)} ${
+                  change.since === null
+                    ? `over ${String(change.seasons)} years`
+                    : `since ${String(change.since)}`
+                }`}
+                trend={trendDirection(change.totalChange)}
+                trendValue={formatSignedPercent(change.percentChange)}
+              />
+              <MetricCard
+                title="Avg. Annual Growth"
+                value={formatSignedCount(change.avgGrowth)}
+                subtitle="Campers per year"
+                trend={trendDirection(change.avgGrowth)}
+              />
+            </>
+          ) : (
+            <>
+              <MetricCard title="Total Change" value="—" subtitle={change.reason} />
+              <MetricCard title="Avg. Annual Growth" value="—" subtitle={change.reason} />
+            </>
+          )}
         </div>
 
         {/* Line Charts */}

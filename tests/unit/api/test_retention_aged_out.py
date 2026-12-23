@@ -893,8 +893,9 @@ class TestRetentionFlagCarveOuts:
             assert "SCIT" in {s.session_name for s in result.by_session}, f"SCIT missing when flag={flag}"
 
     @pytest.mark.asyncio
-    async def test_grade_10_row_hidden_in_nonteen_scope(self, repo: AsyncMock) -> None:
-        """At Camp / Quests scope: no teen destination, so grade-10 must NOT appear in by_grade."""
+    async def test_grade_10_row_shown_in_nonteen_scope(self, repo: AsyncMock) -> None:
+        """At Camp / Quests scope: any summer program counts as a return (owner, 2026-12-22), so the grade-10 row
+        shows in by_grade as it does for All Summer."""
         base_main = _make_session(1001, "Session 2", "main")
         compare_main = _make_session(2001, "Session 2", "main", start_date="2026-06-15", end_date="2026-07-05")
         compare_tli = _make_session(2099, "TLI", "tli", start_date="2026-06-15", end_date="2026-07-05")
@@ -910,7 +911,7 @@ class TestRetentionFlagCarveOuts:
                 2025, 2026, session_types=["main", "embedded", "ag", "quest"], include_teen_pipeline=flag
             )
             grades = {g.grade for g in result.by_grade}
-            assert 10 not in grades, f"grade-10 must be hidden in non-teen scope (flag={flag})"
+            assert 10 in grades, f"grade-10 must show in every scope (flag={flag})"
             assert 9 in grades
 
     @pytest.mark.asyncio
@@ -930,8 +931,9 @@ class TestRetentionFlagCarveOuts:
         assert 10 in {g.grade for g in result.by_grade}
 
     @pytest.mark.asyncio
-    async def test_flag_inert_in_nonteen_scope(self, repo: AsyncMock) -> None:
-        """In a non-teen scope, toggling the flag does nothing (grade-10 always aged out)."""
+    async def test_flag_credits_the_bridge_in_nonteen_scope(self, repo: AsyncMock) -> None:
+        """In a non-teen scope the flag credits a grade-10 who goes on to a teen program; off, the headline is as it
+        was (grade-10 aged out)."""
         base_main = _make_session(1001, "Session 2", "main")
         compare_main = _make_session(2001, "Session 2", "main", start_date="2026-06-15", end_date="2026-07-05")
         compare_tli = _make_session(2099, "TLI", "tli", start_date="2026-06-15", end_date="2026-07-05")
@@ -947,5 +949,5 @@ class TestRetentionFlagCarveOuts:
         on = await RetentionService(repo).calculate_retention(
             2025, 2026, session_types=["main", "quest"], include_teen_pipeline=True
         )
-        assert (off.base_year_total, off.aged_out_count) == (on.base_year_total, on.aged_out_count)
-        assert off.aged_out_count == 1  # the grade-10 is aged out in both
+        assert (off.base_year_total, off.returned_count, off.aged_out_count) == (1, 1, 1)  # as it was
+        assert (on.base_year_total, on.returned_count, on.aged_out_count) == (2, 2, 0)  # 2 went on to the TLI

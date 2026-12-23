@@ -3,7 +3,7 @@
  * Provides sticky navigation with primary tabs and conditional sub-nav
  * Wraps content with MetricsSessionProvider for unified session filtering
  */
-import { Outlet, useLocation } from 'react-router'
+import { Link, Outlet, useLocation, useSearchParams } from 'react-router'
 import MetricsTypeTabs from '../../components/metrics/MetricsTypeTabs'
 import MetricsSubNav from '../../components/metrics/MetricsSubNav'
 import type { SubNavItem } from '../../components/metrics/MetricsSubNav'
@@ -22,7 +22,11 @@ import { scopeLine, scopeWords, SUMMER_ONLY, type ScopeLine } from './scopeLine'
 import { PageTitle } from '../../kit/PageTitle'
 import { StickyNav } from '../../kit/AppNav'
 import { AnalyticsPrintFrame } from '../../components/metrics/AnalyticsPrintFrame'
-import { LoadingBlock } from '../../kit/States'
+import { LoadingBlock, StateLine } from '../../kit/States'
+import { KIT_BODY, KIT_LINK } from '../../kit/tokens'
+import { isTeenProgram } from '../../utils/sessionTypePredicates'
+import { liveOnly } from '../../utils/retired'
+import { noProgramIn } from '../../utils/noProgramIn'
 
 /** Pages that count every part of a picked session that runs in parts (a split). */
 const COUNTS_EVERY_PART = new Set([
@@ -37,6 +41,18 @@ const COUNTS_EVERY_PART = new Set([
   '/analytics/trends/velocity',
   '/analytics/trends/cancellations',
   '/analytics/retention',
+])
+
+/**
+ * Pages that read one season against a length: with a length only teen programs run (they are not in a length), the
+ * season has no program of it. Today says so itself, and the pages that span seasons keep the others' figures.
+ */
+const NEEDS_THE_LENGTH_THIS_SEASON = new Set([
+  '/analytics/registration/overview',
+  '/analytics/registration/geo',
+  '/analytics/registration/waitlist',
+  '/analytics/registration/availability',
+  '/analytics/registration/cancellations',
 ])
 
 /**
@@ -117,6 +133,32 @@ function SeasonGatedOutlet() {
   // Asked for only while the season is empty: year 0 leaves the query off.
   const priorityDate = usePriorityRegDate(hasRows === false ? currentYear : 0)
   const viewSeason = useViewSeason()
+  const { pathname } = useLocation()
+  const {
+    selectedDuration,
+    selectedSessionCmId,
+    selectedTeenType,
+    durationGroups,
+    isLoading,
+    sessions,
+  } = useMetricsSession()
+  const inLength = selectedDuration ? liveOnly(durationGroups.get(selectedDuration) ?? []) : []
+  const noProgram =
+    selectedDuration !== null &&
+    selectedSessionCmId === null &&
+    selectedTeenType === null &&
+    !isLoading &&
+    sessions.length > 0 && // a sessions list that failed to load is empty: never read that as no program
+    NEEDS_THE_LENGTH_THIS_SEASON.has(pathname) &&
+    !inLength.some((s) => !isTeenProgram(s))
+      ? selectedDuration
+      : null
+  // A teen program of the length runs: it is not in a length, so the line points to Teens instead of "no program"
+  const teensOnly = noProgram !== null && inLength.some(isTeenProgram)
+  const [searchParams] = useSearchParams()
+  const teensLink = new URLSearchParams(searchParams)
+  teensLink.delete('duration')
+  teensLink.set('view', 'teens')
 
   // Fails closed: a count that errored shows an error, never a normal-looking page (ub:PR#3219:0).
   if (error) {
@@ -134,6 +176,25 @@ function SeasonGatedOutlet() {
         priorityDate={priorityDate}
         onViewPrior={() => viewSeason(currentYear - 1)}
       />
+    )
+  }
+  if (noProgram !== null) {
+    return (
+      <StateLine tone="muted" as="div" className="flex items-center justify-center py-12">
+        {/* one inline run: the flex line would drop the space beside the link */}
+        <span className={KIT_BODY}>
+          {noProgramIn(noProgram, currentYear, teensOnly)}
+          {teensOnly && (
+            <>
+              . Teen programs are under{' '}
+              <Link to={{ pathname, search: `?${teensLink.toString()}` }} className={KIT_LINK}>
+                Teens
+              </Link>
+              .
+            </>
+          )}
+        </span>
+      </StateLine>
     )
   }
   return <Outlet />

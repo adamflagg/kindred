@@ -38,6 +38,13 @@ class TodayLengthComparison(BaseModel):
     missing_year: int | None = Field(
         description="The season that ran no session of the picked length, so there is no gain or loss to show"
     )
+    teens_only: bool = Field(
+        default=False,
+        description=(
+            "Set with `missing_year`: that season ran no camp session of the length, but a teen program as long as it "
+            "(which no length counts). The page says so instead of a plain no program"
+        ),
+    )
 
 
 class TodaySessionPart(BaseModel):

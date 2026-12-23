@@ -162,7 +162,8 @@ export default function CancellationAnalysis() {
   // MG-8: a season whose registration dates can't be used has no comparison, never a quiet final
   const { line: unavailableLine, comparison: compData } = samePointUnavailable(
     currentYear,
-    comparison?.data
+    comparison?.data,
+    { duration: durationParam, primary: data, compareYear }
   )
   // The compare query keeps its previous result too, so a new compare year gets the busy cue
   // as well: its label must not sit over the last compare year's numbers (D-UNCOVERED, #3207).

@@ -2,7 +2,7 @@
  * Trends compares retention with the same point last year (#3207 PR 11, rulings #86, #87, #89, #90):
  * the live point and its change (PM-9 A replaced the dashed same-day line) and the Year-by-Year table's Retention columns, while live; finals after.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
@@ -284,5 +284,39 @@ describe("when the season's registration dates can't be used", () => {
       .getByText('2025', { selector: 'td' })
       .closest('tr')!
     expect(within(earlier).getByText(/27/)).toBeInTheDocument()
+  })
+})
+
+// A length last year ran no camp session of is no program, never a gain from nothing (Today's words)
+describe('when last year ran none of the picked length', () => {
+  const original = mockMetricsSession.filterOptions
+  beforeEach(() => {
+    mockMetricsSession.filterOptions = {
+      sessionTypes: 'main,embedded,ag',
+      duration: '2.5-week',
+    } as typeof original
+  })
+  afterEach(() => {
+    mockMetricsSession.filterOptions = original
+  })
+
+  it("says so in one line and leaves the newest row's change blank", () => {
+    trends(true)
+    vi.mocked(useRegistrationMetrics).mockReturnValue({
+      data: {
+        prior_basis: 'same_point',
+        as_of_date: '2025-10-16',
+        day_offset: 40,
+        total_enrolled: 0,
+        length_not_run: true,
+      },
+    } as unknown as ReturnType<typeof useRegistrationMetrics>)
+    renderWithClient()
+    expect(screen.getByText('No 2.5-week program in 2025')).toBeInTheDocument()
+    expect(screen.queryByText('vs same point last year.')).not.toBeInTheDocument()
+    const row = within(screen.getByRole('table'))
+      .getByText('2026', { selector: 'td' })
+      .closest('tr')!
+    expect(within(row).queryByText(/pts/)).not.toBeInTheDocument()
   })
 })

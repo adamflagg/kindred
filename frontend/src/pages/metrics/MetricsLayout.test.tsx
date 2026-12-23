@@ -2,15 +2,17 @@
  * Tests for MetricsLayout component
  * Shared layout with sticky nav that wraps metric routes
  */
-import { render, screen, fireEvent } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent } from '@testing-library/react'
 import { createElement } from 'react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { KIT_LINK } from '../../kit/tokens'
 import MetricsLayout from './MetricsLayout'
 import { CurrentYearContext, type CurrentYearContextType } from '../../hooks/useCurrentYear'
 import { AuthContext } from '../../contexts/AuthContext'
 import { createMockAuthContext, createMockUser } from '../../test/test-helpers'
+import { useMetricsSessions } from '../../hooks/useMetricsSessions'
 
 // Mock useMetricsSessions hook
 // The provider maps a stale ?session= through the lineage map (useAuth needs a provider these tests skip).
@@ -424,5 +426,102 @@ describe('MetricsLayout', () => {
       expect(s.get('view')).toBe('quests')
       expect(mockSetCurrentYear).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('MetricsLayout — a saved link to a length this season did not run as a camp session', () => {
+  // A teen program runs 24 days; camp runs 3 weeks. Teen programs are not in a length, so 4 Week+ is no program.
+  const lengthSessions = [
+    {
+      cm_id: 1,
+      name: 'Session 1',
+      session_type: 'main',
+      start_date: '2026-06-15',
+      end_date: '2026-07-05',
+    },
+    {
+      cm_id: 2,
+      name: 'Teen program',
+      session_type: 'tli',
+      start_date: '2026-07-11',
+      end_date: '2026-08-03',
+    },
+  ]
+  beforeEach(() => {
+    vi.mocked(useMetricsSessions).mockReturnValue({
+      data: lengthSessions,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useMetricsSessions>)
+  })
+
+  it.each(['overview', 'geo', 'waitlist', 'availability', 'cancellations'])(
+    'Registration %s says there is no such program and draws no page',
+    (page) => {
+      renderWithRouter(`/analytics/registration/${page}?duration=4-week%2B`)
+      expect(screen.queryByTestId('child')).not.toBeInTheDocument()
+      const line = screen.getByText(/No camp session of 4\+ weeks in 2026\./)
+      expect(line).toHaveTextContent('Teen programs are under Teens.')
+    }
+  )
+
+  it('sets the sentence at the size of the link in it', () => {
+    renderWithRouter('/analytics/registration/overview?duration=4-week%2B')
+    const line = screen.getByText(/No camp session of 4\+ weeks in 2026\./)
+    const size = KIT_LINK.split(' ').find((c) => /^text-\[\d/.test(c)) ?? 'no size'
+    expect(line).toHaveClass(size)
+    expect(screen.getByRole('link', { name: 'Teens' })).toHaveClass(size)
+  })
+
+  it('links Teens to the same page, season and compare year, as teens with no length', () => {
+    renderWithRouter(
+      '/analytics/registration/overview?duration=4-week%2B&year=2026&compare=2025&view=all'
+    )
+    const link = screen.getByRole('link', { name: 'Teens' })
+    const url = new URL(link.getAttribute('href') ?? '', 'http://x')
+    expect(url.pathname).toBe('/analytics/registration/overview')
+    expect(url.searchParams.get('view')).toBe('teens')
+    expect(url.searchParams.has('duration')).toBe(false)
+    expect(url.searchParams.get('year')).toBe('2026')
+    expect(url.searchParams.get('compare')).toBe('2025')
+  })
+
+  it('keeps the plain no program where nothing of the length ran, teens included', () => {
+    renderWithRouter('/analytics/registration/overview?duration=2.5-week')
+    expect(screen.getByText('No 2.5-week program in 2026')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Teens' })).not.toBeInTheDocument()
+  })
+
+  it('does not count a teen program CampMinder no longer returns', () => {
+    vi.mocked(useMetricsSessions).mockReturnValue({
+      data: [lengthSessions[0], { ...lengthSessions[1], retired_at: '2026-11-03 00:00:00.000Z' }],
+      isLoading: false,
+    } as unknown as ReturnType<typeof useMetricsSessions>)
+    renderWithRouter('/analytics/registration/overview?duration=4-week%2B')
+    expect(screen.getByText('No 4-week+ program in 2026')).toBeInTheDocument()
+  })
+
+  it('draws the page for a length camp does run, and with no length picked', () => {
+    renderWithRouter('/analytics/registration/overview?duration=3-week')
+    expect(screen.getByTestId('child')).toBeInTheDocument()
+    cleanup()
+    renderWithRouter('/analytics/registration/overview?view=teens')
+    expect(screen.getByTestId('child')).toBeInTheDocument()
+  })
+
+  it('never reads a sessions list that did not load as no program', () => {
+    vi.mocked(useMetricsSessions).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useMetricsSessions>)
+    renderWithRouter('/analytics/registration/overview?duration=3-week')
+    expect(screen.getByTestId('child')).toBeInTheDocument()
+  })
+
+  it('leaves Today, which says so itself, and the multi-season pages alone', () => {
+    renderWithRouter('/analytics/today?duration=4-week%2B')
+    expect(screen.getByTestId('child')).toBeInTheDocument()
+    cleanup()
+    renderWithRouter('/analytics/trends?duration=4-week%2B')
+    expect(screen.getByTestId('child')).toBeInTheDocument()
   })
 })

@@ -875,6 +875,59 @@ describe('MetricsSessionProvider — teen features', () => {
     })
   })
 
+  describe('MetricsSessionProvider — a length counts camp sessions only', () => {
+    // Teen programs change length apart from camp's (27 days one season, 20 the next), so they would join a length
+    // in one season and not the next
+    const types = (url: string) => {
+      const { result } = renderHook(() => useMetricsSession(), { wrapper: makeTeenWrapper(url) })
+      return {
+        active: result.current.activeSessionTypes.join(','),
+        param: result.current.sessionTypesParam,
+        scopeHasTeens: result.current.scopeHasTeens,
+        options: result.current.filterOptions,
+      }
+    }
+
+    it('a picked length leaves the teen programs and Quests out of every page', () => {
+      const picked = types('/?duration=3-week')
+      expect(picked.active).toBe('main,embedded,ag')
+      expect(picked.param).toBe('main,embedded,ag')
+      expect(picked.options).toMatchObject({
+        sessionTypes: 'main,embedded,ag',
+        duration: '3-week',
+      })
+      // a length's group is camp only, but its tenth graders can go on to a teen program: the transition stays usable
+    })
+
+    it('every pick has the camp to teen transition: any summer program counts as a return', () => {
+      for (const url of [
+        '/',
+        '/?view=quests',
+        '/?session=1',
+        '/?session=1&duration=3-week',
+        '/?duration=3-week',
+        '/?view=teens',
+        '/?view=all',
+        '/?teen=tli',
+      ]) {
+        expect(types(url).scopeHasTeens, url).toBe(true)
+      }
+    })
+
+    it('All Summer and Teens with no length picked are unchanged', () => {
+      expect(types('/?view=all').active).toBe('main,embedded,ag,quest,scit,tli')
+      expect(types('/?view=teens').active).toBe('scit,tli')
+      expect(types('/?view=quests').active).toBe('quest')
+      expect(types('/').active).toBe('main,embedded,ag')
+      expect(types('/?teen=tli').active).toBe('tli')
+    })
+
+    it('a length beside a view still counts camp sessions only', () => {
+      expect(types('/?view=all&duration=2-week').active).toBe('main,embedded,ag')
+      expect(types('/?view=teens&duration=2-week').active).toBe('main,embedded,ag')
+    })
+  })
+
   describe('MetricsSessionProvider — durationGroups includes teen sessions', () => {
     it('durationGroups includes SCIT (cm_id 4) — 27 days → 4-week+', () => {
       const { result } = renderHook(() => useMetricsSession(), { wrapper: makeTeenWrapper() })

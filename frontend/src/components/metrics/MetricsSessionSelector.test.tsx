@@ -5,7 +5,7 @@
  * with the kit Picker's heading level plus a session count (board 5, option i). The list is
  * about ten rows tall (board 7): ten 26px kit rows plus the list's 8px padding, so 270px.
  */
-import { cleanup, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MetricsSessionSelector } from './MetricsSessionSelector'
@@ -255,7 +255,7 @@ describe('MetricsSessionSelector — duration entries skip retired sessions', ()
   })
 })
 
-describe('MetricsSessionSelector — a page that counts camp sessions only by length (Today)', () => {
+describe('MetricsSessionSelector — a length counts camp sessions only', () => {
   const of = (cm_id: number, session_type: string) => ({
     cm_id,
     name: `S${String(cm_id)}`,
@@ -271,24 +271,22 @@ describe('MetricsSessionSelector — a page that counts camp sessions only by le
       ['4-week+', [of(3, 'tli')]],
     ]) as unknown as MetricsSessionContextType['durationGroups'],
   }
-  const names = async (over: Partial<MetricsSessionContextType>, campLengths: boolean) => {
+  const names = async (over: Partial<MetricsSessionContextType>) => {
     mockUseMetricsSession.mockReturnValue({ ...context, ...over })
     const user = userEvent.setup()
-    render(<MetricsSessionSelector campLengths={campLengths} />)
+    render(<MetricsSessionSelector />)
     await user.click(screen.getByRole('button'))
     return screen.getAllByRole('option').map((o) => o.textContent)
   }
 
   it('leaves out a length only teen programs run', async () => {
-    const listed = await names({}, true)
+    const listed = await names({})
     expect(listed).toContain('3 Week')
     expect(listed).not.toContain('4 Week+')
   })
 
-  it('lists it on the other pages, and while it is the one picked', async () => {
-    expect(await names({}, false)).toContain('4 Week+')
-    cleanup()
-    expect((await names({ selectedDuration: '4-week+' }, true)).join()).toContain('4 Week+')
+  it('lists it while it is the one picked', async () => {
+    expect((await names({ selectedDuration: '4-week+' })).join()).toContain('4 Week+')
   })
 })
 

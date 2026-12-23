@@ -65,6 +65,7 @@ from .extractors import (
 )
 from .reconstruction import attendees_at_cutoff
 from .same_point import SamePointUnavailableReason, read_live_same_point, read_same_day_point, registration_anchor
+from .season_pairing import season_ran_length, season_ran_teens_of_length
 
 if TYPE_CHECKING:
     from .metrics_repository import MetricsRepository
@@ -294,6 +295,9 @@ class RegistrationService:
         )
         by_first_summer_year = self._build_first_summer_year_breakdown(first_year_by_person, total_enrolled)
 
+        length_not_run = duration_session_ids is not None and not season_ran_length(
+            sessions, duration_session_ids, enrolled_attendees
+        )
         return RegistrationMetricsResponse(
             year=year,
             total_enrolled=total_enrolled,
@@ -316,6 +320,8 @@ class RegistrationService:
             by_first_summer_year=by_first_summer_year,
             prior_basis=prior_basis,
             prior_unavailable_reason=prior_unavailable_reason,
+            length_not_run=length_not_run,
+            length_teens_only=length_not_run and season_ran_teens_of_length(sessions_all, duration),
             day_offset=day_offset,
             prior_day_offset=prior_day_offset,
             as_of_date=cutoff.isoformat() if cutoff is not None else None,

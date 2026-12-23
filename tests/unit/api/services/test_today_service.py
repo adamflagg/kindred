@@ -1925,6 +1925,28 @@ class TestLengthPicked:
         assert empty.length.missing_year == 2027
 
     @pytest.mark.asyncio
+    async def test_a_length_only_a_teen_program_ran_says_so(self) -> None:
+        """CIT ran 27 days in 2026: no camp session of 4+ weeks, but a teen program of that length. The page says so
+        instead of a flat no program. Teens are still never counted in the length."""
+        long = _dated(2027, 9300007, "Session 7", "07-01", "08-05")  # 36 days
+        held = (*_each(LENGTH_HELD_2027), (1000601, 9300007))
+        result = await _fill_length("4-week+", current={**LENGTH_2027, 9300007: long}, held_current=held)
+        assert (result.length.prior, result.length.missing_year, result.length.teens_only) == (None, 2026, True)
+
+    @pytest.mark.asyncio
+    async def test_a_length_nothing_ran_is_not_teens_only(self) -> None:
+        """No camp session and no teen program of the length: the plain no program."""
+        result = await _fill_length("2.5-week")
+        assert (result.length.missing_year, result.length.teens_only) == (2026, False)
+        # CIT ran 20 days in 2027, so 4+ weeks was run by no teen program there
+        none = await _fill_length("4-week+")
+        assert (none.length.missing_year, none.length.teens_only) == (2027, False)
+
+    @pytest.mark.asyncio
+    async def test_a_length_both_ran_is_never_teens_only(self) -> None:
+        assert (await _fill_length("3-week")).length.teens_only is False
+
+    @pytest.mark.asyncio
     async def test_the_answer_names_its_own_length(self) -> None:
         """The page holds one pick's answer on screen while the next loads, so the words come from the answer."""
         for length in ("2-week", "2.5-week"):

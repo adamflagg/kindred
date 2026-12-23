@@ -161,10 +161,7 @@ export default function MetricsTypeTabs() {
             onChange={setIncludeTeenPipeline}
             tour="metrics-teen-pipeline"
           />
-          <MetricsSessionSelector
-            notUsedHere={!controls.pickerUsed}
-            campLengths={location.pathname === '/analytics/today'}
-          />
+          <MetricsSessionSelector notUsedHere={!controls.pickerUsed} />
         </div>
       </div>
     </nav>

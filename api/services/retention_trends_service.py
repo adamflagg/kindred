@@ -26,7 +26,6 @@ from api.schemas.metrics import (
     YearEnrollment,
 )
 from api.utils.session_metrics import (
-    SUMMER_TEEN_TYPES,
     compute_first_summer_years,
     fetch_summer_windows,
     filter_attendees_by_session,
@@ -91,9 +90,7 @@ class RetentionTrendsService:
                 picked session it narrows a year when it is the base of a transition, never when it
                 is the year returned to (any summer program there is a return).
             include_teen_pipeline: When True, credit the grade-10 -> teen-program
-                bridge (so grade-10 campers are kept in the base pool).  Only
-                meaningful when the selected scope includes teen sessions; in a
-                non-teen scope the flag is inert.
+                bridge (so grade-10 campers are kept in the base pool), for every scope.
             same_point: While ``current_year`` is live, give each transition its retention at the
                 registration day that season has reached, counted in its own season (decision 7,
                 #3207 PR 11 ruling #89). The response's ``prior_basis`` says whether it was live.
@@ -105,10 +102,9 @@ class RetentionTrendsService:
         # Build list of years to analyze
         years = list(range(current_year - num_years, current_year + 1))
 
-        # Determine whether the selected scope includes teen sessions so we know
-        # whether include_teen_pipeline is meaningful (mirrors retention_service).
-        scope_has_teens = session_types is None or any(t in SUMMER_TEEN_TYPES for t in session_types)
-        effective_pipeline = include_teen_pipeline and scope_has_teens
+        # Every pick has the camp -> teen transition (any summer program counts as a return), so the flag is never
+        # inert (mirrors retention_service).
+        effective_pipeline = include_teen_pipeline
 
         # Fetch data for all years in parallel
         data_by_year = await self._fetch_all_years_data(years)
@@ -151,7 +147,6 @@ class RetentionTrendsService:
             years,
             data_by_year,
             effective_pipeline=effective_pipeline,
-            scope_has_teens=scope_has_teens,
             camp_year=(today if today is not None else get_camp_today()).year,
         )
 
@@ -298,7 +293,6 @@ class RetentionTrendsService:
         years: list[int],
         data_by_year: dict[int, dict[str, Any]],
         effective_pipeline: bool = False,
-        scope_has_teens: bool = False,
         camp_year: int | None = None,
     ) -> list[RetentionTrendYear]:
         """Calculate retention for each year transition.
@@ -308,10 +302,8 @@ class RetentionTrendsService:
             data_by_year: Data for each year.
             effective_pipeline: Whether grade-10 -> teen bridge is credited for
                 the headline base_count and returned_count.
-            scope_has_teens: Whether the selected scope includes teen sessions.
-                When True, by_grade always includes a grade-10 row (carve-out)
-                even when effective_pipeline=False, so staff can see the
-                pipeline even with the toggle off.
+            (by_grade always includes a grade-10 row, even when effective_pipeline=False, so staff can see the
+            pipeline with the box off.)
             camp_year: The camp calendar's current year. A season from it on with nobody enrolled has
                 not happened yet, so its 0 is "so far"; an earlier one with nobody did not run.
 
@@ -350,15 +342,9 @@ class RetentionTrendsService:
             no_rate = base_count == 0 or not_run
             retention_rate = None if no_rate else safe_rate(returned_count, base_count)
 
-            # by_grade carve-out: when the scope includes teen sessions, always show
-            # grade-10 in the breakdown regardless of the headline flag, so staff can
-            # see how many grade-10 campers are in the pipeline (mirrors retention_service).
-            if scope_has_teens:
-                base_for_grade = exclude_aged_out_persons(
-                    pre_aged_out_base_ids, persons_base, include_teen_pipeline=True
-                )
-            else:
-                base_for_grade = base_person_ids
+            # by_grade carve-out: always show grade-10 in the breakdown regardless of the headline flag, so staff
+            # can see how many grade-10 campers are in the pipeline (mirrors retention_service).
+            base_for_grade = exclude_aged_out_persons(pre_aged_out_base_ids, persons_base, include_teen_pipeline=True)
             returned_for_grade = base_for_grade & compare_person_ids
 
             # Compute breakdowns

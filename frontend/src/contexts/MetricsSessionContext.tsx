@@ -218,7 +218,9 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     if (selectedTeenSessionType !== null) return [selectedTeenSessionType] as const
     if (selectedSessionCmId !== null) return SUMMER_CAMP_TYPES
     if (selectedTeenType) return [selectedTeenType] as const
-    if (selectedDuration) return [...AT_CAMP_TYPES, ...TEEN_PROGRAM_TYPES] as const
+    // A length counts camp sessions only: a teen program changes length apart from camp's (27 days one season, 20 the
+    // next), so it would join a length in one season and not the next. Quests have their own view.
+    if (selectedDuration) return AT_CAMP_TYPES
     if (viewMode === 'all') return [...SUMMER_CAMP_TYPES, ...TEEN_PROGRAM_TYPES] as const
     if (viewMode === 'teens') return TEEN_PROGRAM_TYPES
     if (viewMode === 'quests') return QUEST_SESSION_TYPES
@@ -402,10 +404,10 @@ export function MetricsSessionProvider({ children }: { children: ReactNode }) {
     setSelectedSessionCmId(null)
   }, [setSelectedSessionCmId])
 
-  const scopeHasTeens = useMemo(
-    () => activeSessionTypes.some((t) => t === 'scit' || t === 'tli'),
-    [activeSessionTypes]
-  )
+  // Every pick has the camp -> teen transition (owner, 2026-12-22, #3659): any summer program this year counts as a
+  // return, so a tenth grader of an At Camp, Quests, length or one-session group can go on to a teen program, and the
+  // "Include camp → teen transition" box is usable everywhere. Kept as a field for the pages and tests that read it.
+  const scopeHasTeens = true
 
   const value: MetricsSessionContextType = useMemo(
     () => ({

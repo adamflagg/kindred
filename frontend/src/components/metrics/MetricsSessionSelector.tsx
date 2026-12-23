@@ -8,7 +8,7 @@
  * - By Duration stays a plain, unpickable label: the contrast that shows the headings are choices.
  * - About ten rows tall (board 7), in Analytics' own button.
  * - On a page that reads unfiltered data it shows disabled and says so (pick 4B).
- * - `campLengths`: the page keeps teen programs out of a length (Today), so a length only they run is not listed.
+ * - A length counts camp sessions only (every page), so a length only teen programs run is not listed.
  */
 
 import { CalendarDays } from 'lucide-react'
@@ -39,10 +39,7 @@ const VIEW_MODE_VALUES: Record<MetricsViewMode, string> = {
  * The kit popover, about ten rows tall (board 7): ten 26px rows (py-1 + an 18px line) plus the
  * list's p-1. The ruling is the row count; max-h-96 was only the proposed way there, and showed ~14.
  */
-export function MetricsSessionSelector({
-  notUsedHere = false,
-  campLengths = false,
-}: { notUsedHere?: boolean; campLengths?: boolean } = {}) {
+export function MetricsSessionSelector({ notUsedHere = false }: { notUsedHere?: boolean } = {}) {
   const session = useMetricsSession()
   const {
     selectedSessionCmId,
@@ -134,8 +131,7 @@ export function MetricsSessionSelector({
     ...[...durationGroups.entries()]
       .filter(
         ([category, group]) =>
-          category === selectedDuration ||
-          liveOnly(group).some((s) => !campLengths || !isTeenProgram(s))
+          category === selectedDuration || liveOnly(group).some((s) => !isTeenProgram(s))
       )
       .map(([category]) => ({
         value: `${DURATION_PREFIX}${category}`,

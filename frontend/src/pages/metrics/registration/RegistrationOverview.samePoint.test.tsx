@@ -3,9 +3,10 @@
  * with last year's final after (decision 7, PR 7). It says which, with numbered notes (no hover).
  */
 import { render, screen } from '@testing-library/react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import RegistrationOverview from './RegistrationOverview'
 import { useComparisonRegistrationData } from '../../../hooks/useComparisonRegistrationData'
+import { useMetricsSession } from '../../../hooks/useMetricsSession'
 import type { RegistrationMetrics } from '../../../types/metrics'
 
 vi.mock('../../../hooks/useOverviewPairs', () => ({
@@ -194,6 +195,54 @@ describe('RegistrationOverview — same point last year (decision 7)', () => {
       expect.anything(),
       { samePoint: true }
     )
+  })
+})
+
+describe("RegistrationOverview — a length one season did not run (Today's words)", () => {
+  const pick = (durationParam: string | undefined) =>
+    vi.mocked(useMetricsSession).mockReturnValue({
+      selectedSessionCmId: null,
+      sessions: [],
+      activeSessionTypes: ['main', 'embedded', 'ag'],
+      compareYear: 2025,
+      isComparing: true,
+      durationParam,
+      filterOptions: {},
+    } as unknown as ReturnType<typeof useMetricsSession>)
+  beforeEach(() => {
+    vi.mocked(useComparisonRegistrationData).mockReset()
+    pick('2.5-week')
+  })
+  afterEach(() => pick(undefined))
+
+  it('says last year ran none, with no gain or loss on a card, instead of 186 against 0', () => {
+    withComparison(
+      metrics(2025, { ...SAME_POINT, total_enrolled: 0, total_cancelled: 0, length_not_run: true }),
+      metrics(2026, { total_enrolled: 186 })
+    )
+    render(<RegistrationOverview />)
+    expect(screen.getByText('No 2.5-week program in 2025')).toBeInTheDocument()
+    expect(card('Total Enrolled').textContent).toMatch(/186/)
+    expect(card('Total Enrolled').textContent).not.toMatch(/vs 2025/)
+    expect(card('Total Cancelled').textContent).not.toMatch(/vs 2025/)
+    expect(screen.queryByText('vs same point')).toBeNull()
+  })
+
+  it('says this season ran none, the other way round', () => {
+    withComparison(
+      metrics(2025, { ...SAME_POINT, total_enrolled: 186 }),
+      metrics(2026, { total_enrolled: 0, length_not_run: true })
+    )
+    render(<RegistrationOverview />)
+    expect(screen.getByText('No 2.5-week program in 2026')).toBeInTheDocument()
+    expect(card('Total Enrolled').textContent).not.toMatch(/vs 2025/)
+  })
+
+  it('compares a length both seasons ran, as before', () => {
+    withComparison(metrics(2025, SAME_POINT))
+    render(<RegistrationOverview />)
+    expect(screen.queryByText(/No 2.5-week program/)).toBeNull()
+    expect(card('Total Enrolled').textContent).toMatch(/40 vs 2025/)
   })
 })
 

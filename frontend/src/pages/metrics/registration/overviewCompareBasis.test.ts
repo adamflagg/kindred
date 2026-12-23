@@ -139,4 +139,40 @@ describe('samePointUnavailable (MG-8)', () => {
   it('hands a missing response through as missing', () => {
     expect(samePointUnavailable(2026, undefined)).toEqual({ line: null, comparison: undefined })
   })
+
+  describe('with a length picked', () => {
+    const length = (primary?: { length_not_run?: boolean }) => ({
+      duration: '2.5-week',
+      primary: { year: 2027, ...primary },
+      compareYear: 2026,
+    })
+
+    it('says a length last year did not run is no program there, and withholds the comparison', () => {
+      const comp = { ...samePoint, length_not_run: true, total_enrolled: 0 }
+      const read = samePointUnavailable(2027, comp, length())
+      expect(read.line).toBe('No 2.5-week program in 2026')
+      expect(read.comparison).toBeUndefined()
+    })
+
+    it('says it the other way round, when this season did not run it', () => {
+      const read = samePointUnavailable(2027, samePoint, length({ length_not_run: true }))
+      expect(read.line).toBe('No 2.5-week program in 2027')
+      expect(read.comparison).toBeUndefined()
+    })
+
+    it('hands a comparison of a length both seasons ran through untouched', () => {
+      const read = samePointUnavailable(2027, samePoint, length())
+      expect(read.line).toBeNull()
+      expect(read.comparison).toBe(samePoint)
+    })
+
+    it('keeps the dates line when the dates are the reason', () => {
+      const read = samePointUnavailable(
+        2027,
+        { ...samePoint, ...unreadable, length_not_run: true },
+        length()
+      )
+      expect(read.line).toBe("No comparison: 2027's registration dates couldn't be read.")
+    })
+  })
 })
