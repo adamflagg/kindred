@@ -1039,6 +1039,55 @@ describe('AppLayout Refresh Housing', () => {
   })
 })
 
+/** kindred#3666: the adult weekends' refresh takes the slot family weekends give Refresh Housing. */
+describe('AppLayout Refresh Jotform', () => {
+  const jotform = () => screen.queryByRole('button', { name: /Refresh Jotform/i })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockPerms = { hasPermission: (p: string) => p === 'bunking.manage', isAdmin: false }
+    mockWeekendShell = {
+      session: { session_type: 'adult', session_cm_id: 901 },
+      isAdultWeekend: true,
+    }
+    syncStatusSpy.mockImplementation(() => ({ data: {} as SyncStatusResponse }))
+  })
+
+  it('renders on an adult weekend, after the upload action, with no Refresh Housing', () => {
+    renderAppLayout('/weekend/ww')
+    const refresh = screen.getByRole('button', { name: /Refresh Jotform/i })
+    expect(
+      screen.getByTestId('bunk-requests-upload').compareDocumentPosition(refresh) & 4
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Refresh Housing/i })).toBeNull()
+  })
+
+  it('is absent until the session resolves', () => {
+    mockWeekendShell = { session: undefined, isAdultWeekend: false }
+    renderAppLayout('/weekend/ww')
+    expect(jotform()).toBeNull()
+  })
+
+  it('is absent on a family weekend and on summer', () => {
+    mockWeekendShell = {
+      session: { session_type: 'family', session_cm_id: 900 },
+      isAdultWeekend: false,
+    }
+    const { unmount } = renderAppLayout('/weekend/fc4')
+    expect(screen.getByRole('button', { name: /Refresh Housing/i })).toBeInTheDocument()
+    expect(jotform()).toBeNull()
+    unmount()
+    renderAppLayout('/summer/sessions')
+    expect(jotform()).toBeNull()
+  })
+
+  it('is absent without bunking.manage', () => {
+    mockPerms = { hasPermission: () => false, isAdmin: false }
+    renderAppLayout('/weekend/ww')
+    expect(jotform()).toBeNull()
+  })
+})
+
 /**
  * kindred#2587 — `Refresh Bunking` used to leave the summer board stale for up
  * to thirty minutes: `refreshBunkingMutation` had `onError` and nothing else,

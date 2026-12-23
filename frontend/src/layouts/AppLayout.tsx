@@ -48,6 +48,7 @@ import { useSyncStatusAPI } from '../hooks/useSyncStatusAPI'
 import { useWeekendShellSession } from '../hooks/useWeekendShellSession'
 import { useSyncSequenceRun, BUNKING_REFRESH_CHAIN } from '../hooks/useSyncSequenceRun'
 import { RefreshHousingButton } from '../components/weekend/RefreshHousingButton'
+import { RefreshJotformButton } from '../components/weekend/RefreshJotformButton'
 import { weekendHousingSyncedAt } from '../components/weekend/weekendFreshness'
 import { invalidateBunkingQueries } from '../utils/queryInvalidation'
 import { queryKeys } from '../utils/queryKeys'
@@ -771,6 +772,12 @@ export const AppLayout = () => {
                 {weekendSession && !isAdultWeekend && (
                   <RefreshHousingButton session={weekendSession} />
                 )}
+                {/*
+                    REFRESH JOTFORM — kindred#3666, the adult weekends' refresh
+                    in the same slot. The same loading-window rule: only once
+                    the session resolves (`isAdultWeekend` already implies it).
+                  */}
+                {weekendSession && isAdultWeekend && <RefreshJotformButton />}
               </>
             )}
             {/* Export button removed from metrics nav - export functionality will move inside metrics page if needed */}

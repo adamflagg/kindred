@@ -5,7 +5,7 @@
  * moves (the server clears its own year cache on the same write).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import toast from '../kit/toast'
 
 import {
@@ -27,7 +27,8 @@ import type {
 import { invalidateJotformQueries, queryKeys } from '../utils/queryKeys'
 import { useApiWithAuth } from './useApiWithAuth'
 import { useRunIndividualSync } from './useRunIndividualSync'
-import { useSyncStatusAPI } from './useSyncStatusAPI'
+import type { SyncSequenceOutcome } from './useSyncSequenceRun'
+import { useSyncStatusAPI, type SyncStatusResponse } from './useSyncStatusAPI'
 
 /** The Go sync job that pulls every enabled Jotform form. */
 export const JOTFORM_SYNC_ID = 'jotform_submissions'
@@ -279,31 +280,53 @@ export function useJotformSubmissionAction(onDone?: (outcome: JotformActionOutco
  *
  * `year` is the season the tab shows: after the Oct 15 rollover the October
  * adult weekends are the prior season, and Pull now must pull its forms.
+ *
+ * `onFinish` is for a caller that announces the end (the weekend header's
+ * Refresh Jotform, kindred#3666). It hears `failed` when any form failed;
+ * every other form's submissions were still stored, so both ends refresh the
+ * screen. Such a caller also picks up a pull already running, as Refresh
+ * Housing does: the button unmounts when staff leave the weekend, and the run
+ * they started must still end in a refreshed board when they come back.
  */
-export function useJotformPull(year?: number) {
+export function useJotformPull(
+  year?: number,
+  { onFinish }: { onFinish?: (outcome: SyncSequenceOutcome) => void } = {}
+) {
   const runSync = useRunIndividualSync()
   const queryClient = useQueryClient()
   // The job's end_time when this pull started; null when no pull is being
   // watched (before any, once one finished, or once a watch timed out).
   const [since, setSince] = useState<string | null>(null)
+  // From the press until the POST answers, the status read below included.
+  const [starting, setStarting] = useState(false)
   const { data: status } = useSyncStatusAPI({ forcePolling: since !== null })
   const job = status?.jotform_submissions
-  const finished =
-    since !== null &&
-    job !== undefined &&
-    job.status !== 'running' &&
-    job.status !== 'pending' &&
-    (job.end_time ?? '') !== since
+  const active = job?.status === 'running' || job?.status === 'pending'
+  const finished = since !== null && job !== undefined && !active && (job.end_time ?? '') !== since
   const watching = since !== null && !finished
+  // How it ended; null when the server lost the run (a restart leaves the job
+  // idle with no end), which is nothing to announce.
+  const outcome: SyncSequenceOutcome | null =
+    (job?.end_time ?? '') === '' ? null : job?.status === 'failed' ? 'failed' : 'success'
+
+  if (onFinish !== undefined && since === null && !starting && active) {
+    setSince(job.end_time ?? '')
+  }
+
+  const onFinishRef = useRef(onFinish)
+  useEffect(() => {
+    onFinishRef.current = onFinish
+  }, [onFinish])
 
   useEffect(() => {
     if (!finished) return
     invalidateJotformQueries(queryClient)
+    if (outcome !== null) onFinishRef.current?.(outcome)
     // Drop the watch, and with it forcePolling: useSyncStatusAPI leaves turning
     // it off to the caller, and left on it polls every 3 s while the tab is open.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- ending the watch the fetched status just reported finished; forcePolling reads it on the next render.
     setSince(null)
-  }, [finished, queryClient])
+  }, [finished, outcome, queryClient])
 
   useEffect(() => {
     if (!watching) return
@@ -316,16 +339,24 @@ export function useJotformPull(year?: number) {
   }, [watching])
 
   const { mutateAsync } = runSync
-  const baseline = job?.end_time ?? ''
   const pull = useCallback(async () => {
+    setStarting(true)
     try {
+      // The baseline is read NOW, not off the cache: nothing polls at rest, so
+      // the cached status can predate the nightly pull, whose moved end_time
+      // would then read as this one finishing.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus() })
+      const latest = queryClient.getQueryData<SyncStatusResponse | null>(
+        queryKeys.syncStatus()
+      )?.jotform_submissions
       await mutateAsync({ syncType: JOTFORM_SYNC_ID, year })
+      setSince(latest?.end_time ?? '')
     } catch {
       // Refused (already running, say): useRunIndividualSync has toasted why.
-      return
+    } finally {
+      setStarting(false)
     }
-    setSince(baseline)
-  }, [mutateAsync, baseline, year])
+  }, [mutateAsync, queryClient, year])
 
-  return { pull, isPulling: runSync.isPending || watching }
+  return { pull, isPulling: starting || watching }
 }

@@ -156,4 +156,84 @@ describe('useJotformPull', () => {
     })
     expect(result.current.isPulling).toBe(false)
   })
+
+  // kindred#3666: the weekend header's Refresh Jotform announces how the run ended.
+  describe('onFinish', () => {
+    const poll = async () => {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3100)
+      })
+    }
+
+    it.each([
+      ['success', 'success'],
+      ['failed', 'failed'],
+    ])('reports a %s run once, and refreshes the tab either way', async (status, outcome) => {
+      const invalidate = vi.spyOn(client, 'invalidateQueries')
+      const onFinish = vi.fn()
+      const { result } = renderHook(() => useJotformPull(undefined, { onFinish }), { wrapper })
+      await act(async () => {
+        await result.current.pull()
+      })
+      await poll()
+      expect(onFinish).not.toHaveBeenCalled()
+
+      // A pull that failed on one form still stored the others.
+      job = { status, end_time: '2026-09-24T09:00:00Z' }
+      await poll()
+      await waitFor(() => expect(onFinish).toHaveBeenCalledWith(outcome))
+      await poll()
+      expect(onFinish).toHaveBeenCalledTimes(1)
+      expect(jotformInvalidations(invalidate)).toBe(1)
+    })
+
+    it('does not take a run that ended before the press for its own', async () => {
+      // The header sits mounted for hours with polling off, so the cached
+      // status can predate the nightly pull.
+      const onFinish = vi.fn()
+      const { result } = renderHook(() => useJotformPull(undefined, { onFinish }), { wrapper })
+      await waitFor(() => expect(client.getQueryData(queryKeys.syncStatus())).toBeTruthy())
+      job = { status: 'success', end_time: '2026-09-25T08:00:00Z' }
+
+      await act(async () => {
+        await result.current.pull()
+      })
+      await poll()
+      expect(onFinish).not.toHaveBeenCalled()
+      expect(result.current.isPulling).toBe(true)
+
+      job = { status: 'success', end_time: '2026-09-25T15:00:00Z' }
+      await poll()
+      await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1))
+    })
+
+    it('says nothing when the server lost the run', async () => {
+      const onFinish = vi.fn()
+      const { result } = renderHook(() => useJotformPull(undefined, { onFinish }), { wrapper })
+      await act(async () => {
+        await result.current.pull()
+      })
+      job = { status: 'idle' }
+      await poll()
+      expect(onFinish).not.toHaveBeenCalled()
+    })
+
+    it('picks up a pull already running, so leaving the page and coming back loses nothing', async () => {
+      job = { status: 'running' }
+      const onFinish = vi.fn()
+      const { result } = renderHook(() => useJotformPull(undefined, { onFinish }), { wrapper })
+      await waitFor(() => expect(result.current.isPulling).toBe(true))
+      job = { status: 'success', end_time: '2026-09-24T09:00:00Z' }
+      await poll()
+      await waitFor(() => expect(onFinish).toHaveBeenCalledWith('success'))
+      expect(result.current.isPulling).toBe(false)
+    })
+
+    it('leaves a caller that announces nothing (the admin card) idle under someone else’s run', async () => {
+      job = { status: 'running' }
+      const { result } = renderHook(() => useJotformPull(), { wrapper })
+      await waitFor(() => expect(client.getQueryData(queryKeys.syncStatus())).toBeTruthy())
+      expect(result.current.isPulling).toBe(false)
+    })
+  })
 })
