@@ -363,6 +363,39 @@ class TestTemporalConflictFiltering:
         assert kept == 0
         assert filtered == 0
 
+    def test_requests_of_other_types_are_kept_once(self):
+        """Two age preferences name nobody, so they share a target group: neither is added twice."""
+        from bunking.sync.bunk_request_processor.orchestrator.orchestrator import RequestOrchestrator
+
+        orchestrator = RequestOrchestrator.__new__(RequestOrchestrator)
+        requests = [
+            self._create_parsed_request(RequestType.AGE_PREFERENCE, "", csv_position=1),
+            self._create_parsed_request(RequestType.AGE_PREFERENCE, "", csv_position=2),
+        ]
+        parse_results = [self._create_parse_result(requests)]
+
+        kept, filtered = orchestrator._filter_temporal_conflicts(parse_results)
+
+        assert [r.csv_position for r in parse_results[0].parsed_requests] == [1, 2]
+        assert (kept, filtered) == (2, 0)
+
+    def test_another_type_survives_a_conflict_on_the_same_target(self):
+        """The conflict picks one of the opposite pair and keeps the third request, once."""
+        from bunking.sync.bunk_request_processor.orchestrator.orchestrator import RequestOrchestrator
+
+        orchestrator = RequestOrchestrator.__new__(RequestOrchestrator)
+        requests = [
+            self._create_parsed_request(RequestType.BUNK_WITH, "Emma Johnson", csv_position=1),
+            self._create_parsed_request(RequestType.NOT_BUNK_WITH, "Emma Johnson", csv_position=2),
+            self._create_parsed_request(RequestType.AGE_PREFERENCE, "Emma Johnson", csv_position=3),
+        ]
+        parse_results = [self._create_parse_result(requests)]
+
+        kept, filtered = orchestrator._filter_temporal_conflicts(parse_results)
+
+        assert [r.csv_position for r in parse_results[0].parsed_requests] == [2, 3]
+        assert (kept, filtered) == (2, 1)
+
 
 class TestTemporalInfoSchema:
     """Tests for the TemporalInfo schema in AI responses."""

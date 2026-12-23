@@ -509,8 +509,9 @@ class RequestOrchestrator:
                     # Conflict exists - resolve by date then position
                     all_conflicting = bunk_with + not_bunk
                     winner = self._resolve_by_date_or_position(all_conflicting)
-                    final_requests.append(winner)
-                    kept_count += 1
+                    # The winner, and every request of another type
+                    final_requests.extend([winner, *other])
+                    kept_count += 1 + len(other)
                     filtered_count += len(all_conflicting) - 1
                     logger.info(
                         f"Resolved a bunk_with/not_bunk_with conflict for requester "
@@ -521,10 +522,6 @@ class RequestOrchestrator:
                     # No conflict - keep all
                     final_requests.extend(reqs)
                     kept_count += len(reqs)
-
-                # Always keep other request types
-                final_requests.extend(other)
-                kept_count += len(other)
 
             # Update the result with filtered requests
             result.parsed_requests = final_requests
