@@ -329,8 +329,11 @@ def _live_jotform_submissions(year: int, relation: str = "") -> str:
     guest or a write-in. The one condition for both of
     `fetch_jotform_bunking_rows`' reads; the answers read passes
     `relation="submission."`."""
-    status = " || ".join(f"{relation}match_status = '{value}'" for value in ("auto", "staff", "write_in"))
-    return f"{relation}year = {year} && {relation}jotform_status != 'DELETED' && ({status})"
+    return (
+        f"{relation}year = {year} && {relation}jotform_status != 'DELETED' "
+        f"&& ({relation}match_status = 'auto' || {relation}match_status = 'staff' "
+        f"|| {relation}match_status = 'write_in')"
+    )
 
 
 class LodgingRepository:
