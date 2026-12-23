@@ -8,8 +8,9 @@
  * - Session fill (SessionFillCard), Pace (PaceCard) and Newly enrolled (RecentSignupsCard).
  * - Every change in the app-wide delta tokens; Cancelled is red when it rises.
  * - Each card loads and fails on its own, with "Try again" (D-UNCOVERED).
- * - With no session or length picked, By program length (LengthFillTable) groups the same sessions under Session fill.
- * - With a session LENGTH picked, every card compares by length, over camp sessions only (owner, 2026-12-22).
+ * - With no session picked, By program length (LengthFillTable) groups the same sessions under Session fill.
+ * - A session LENGTH picked filters those two tables and moves no row's figure (owner, 2026-12-23); the summer card and
+ *   Pace compare the whole length. Camp sessions only.
  *
  * The mock's "Today" column (the change since this morning's stored point) waits on PR 5's hourly sync:
  * with one sync a day it would always read 0, so it is not drawn yet.
@@ -485,13 +486,7 @@ export default function TodayPage() {
                   onBasis={setFill}
                   notes={n}
                 />
-                <SessionFillTable
-                  data={data}
-                  oneSession={oneSession}
-                  basis={fill}
-                  notes={n}
-                  noProgram={fillNoProgram}
-                />
+                <SessionFillTable data={data} oneSession={oneSession} basis={fill} notes={n} />
                 <LengthFillTable data={data} basis={fill} notes={n} />
               </>
             )}

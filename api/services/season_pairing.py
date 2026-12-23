@@ -41,6 +41,7 @@ from api.utils.session_metrics import (
     match_lineage_in_year,
     resolve_cohort_session_ids,
     resolve_scope_ids,
+    session_length,
     teen_sessions_as_long_as,
 )
 from bunking.session_lineage import SessionLineages
@@ -145,6 +146,15 @@ def split_partners(splits: Mapping[int, Sequence[int]], sid: int, sessions: Mapp
             others = [p for p in parts if p != lead] if sid == lead else [lead]
             return [str(getattr(sessions.get(p), "name", "") or "") for p in others]
     return None
+
+
+def split_lead_length(splits: Mapping[int, Sequence[int]], sid: int, sessions: Mapping[int, Any]) -> str | None:
+    """For a part of a split compared on another row: the length of that row's session, which a length pick can leave
+    out of view. None for any other session, and where that session has no dates to read."""
+    lead = next((lead for lead, parts in splits.items() if sid in parts and sid != lead), None)
+    session = sessions.get(lead) if lead is not None else None
+    length = None if session is None else session_length(session)
+    return None if length == "unknown" else length
 
 
 def matched_prior_ids(matched: Mapping[int, Sequence[int]]) -> set[int]:

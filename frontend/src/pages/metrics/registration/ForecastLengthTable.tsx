@@ -1,7 +1,8 @@
 /**
  * Forecast by program length (owner, 2026-12-22): every camp session counts under its own length, whatever its lineage,
  * beside every session of that length in the two seasons before. A length last year ran none of has no gain or loss, so
- * its sessions' own comparisons are said there instead. Its total is the session table's.
+ * its sessions' own comparisons are said there instead. Its total is the session table's. A picked length is its row
+ * alone, with no total.
  */
 import type { ReactNode } from 'react'
 import { TableExportButtons } from '../../../components/metrics/TableExportButtons'
@@ -15,6 +16,7 @@ import type {
   ForecastOwnComparison,
   ForecastResponse,
 } from '../../../types/forecast'
+import { countedWith } from '../../../utils/countedWith'
 import { formatCount } from '../../../utils/numberFormat'
 import { sessionName } from '../../../utils/sessionName'
 import type { SortValue } from '../../../utils/tableSort'
@@ -117,7 +119,7 @@ function OwnComparison({
   if (own.prior_year_count == null) {
     return own.split_with ? (
       <>
-        {name} is counted with {own.split_with.map(short).join(', ')}
+        {name} is {countedWith(own.split_with.map(short), own.split_length, read.picked)}
       </>
     ) : (
       <>
@@ -261,12 +263,15 @@ export function ForecastLengthTable({
   lengths,
   read,
   heading,
+  compares = null,
   hasCabins,
   pastWeek,
 }: {
   lengths: NonNullable<ForecastResponse['lengths']>
   read: ForecastRead
   heading: string
+  /** With a length picked: what its row compares, said beside the heading. */
+  compares?: string | null
   /** Some session here has all-gender cabins, so the note says where they count. */
   hasCabins: boolean
   /** A week of this season is picked: goals and beds are today's all the same. */
@@ -283,15 +288,14 @@ export function ForecastLengthTable({
     <ForecastSortHead label={label} field={field} sort={sort} suffix={suffix} />
   )
 
-  const made = showPrior ? totalNote(lengths.rows, total, year) : null
-  const bedsShown = [...rows, total].some(
-    (r) => r.beds != null || (showPrior && r.prior_beds != null)
-  )
+  const lines = total ? [...rows, total] : rows
+  const made = showPrior && total ? totalNote(lengths.rows, total, year) : null
+  const bedsShown = lines.some((r) => r.beds != null || (showPrior && r.prior_beds != null))
   const goalsShown = rows.some((r) => r.participant_goal != null)
   const plans = [...(goalsShown ? ['Goals'] : []), ...(bedsShown ? ['beds'] : [])].join(' and ')
   const notes = [
     ...(made ? [{ key: 'total', text: made }] : []),
-    ...(total.goal_enrolled != null && total.goal_enrolled !== total.enrolled
+    ...(total?.goal_enrolled != null && total.goal_enrolled !== total.enrolled
       ? [
           {
             key: 'goal-total',
@@ -350,7 +354,7 @@ export function ForecastLengthTable({
     '% of beds',
     ...(showPrior ? ['Prior Yr beds', 'Prior Yr % of beds'] : []),
   ]
-  const csvRows = [...rows, total].map((r) => [
+  const csvRows = lines.map((r) => [
     lengthWords(r.length),
     CSV_LIST(r.sessions),
     ...(showPrior ? [CSV_LIST(r.prior_sessions), CSV_LIST(r.two_year_sessions)] : []),
@@ -368,6 +372,7 @@ export function ForecastLengthTable({
   return (
     <div>
       <ForecastHeading
+        compares={compares}
         right={
           <TableExportButtons
             filename={csvFilename(year, 'Forecast by program length')}
@@ -404,9 +409,11 @@ export function ForecastLengthTable({
             <LengthRow key={row.length ?? 'total'} row={row} read={read} />
           ))}
         </tbody>
-        <tfoot>
-          <LengthRow row={total} read={read} />
-        </tfoot>
+        {total && (
+          <tfoot>
+            <LengthRow row={total} read={read} />
+          </tfoot>
+        )}
       </ForecastFrame>
       <ForecastNotes testId="forecast-length-notes" notes={notes} />
     </div>

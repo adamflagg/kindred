@@ -531,11 +531,13 @@ describe('Today notes: the words of the counting rule', () => {
     expect(Object.values(texts()).join(' ')).not.toMatch(/Applied|sign-ups/)
   })
 
-  it("says the one reason Pace and Session fill's last year can still differ, and none with a length", () => {
+  it("says why Pace's last year and Session fill's can still differ, with a length picked too", () => {
     expect(texts()['pace']).toMatch(
       /Session fill's 2026 figure adds only matched sessions, so the two can differ\.$/
     )
-    expect(texts({ byLength: true })['pace']).toMatch(/in every session that season ran\.$/)
+    expect(texts({ byLength: true })['pace']).toMatch(
+      /in every session of that length\. Session fill's 2026 figure adds only matched sessions, so the two can differ\.$/
+    )
   })
 })
 
@@ -604,6 +606,8 @@ describe('a split', () => {
     // Nobody in both parts: Enrolled is the compared figure
     const apart = { ...NORTH, compared_enrolled: 110 }
     expect(fillTotal(scopeRows([S2, apart, SOUTH], false)).comparedNote).toBeNull()
+    // A length picked can leave the row that carries the comparison out of view: its part compares nowhere here
+    expect(fillTotal(scopeRows([S2, SOUTH], false)).comparedNote).toBe(277)
     // No split: a new session alone never adds a line
     expect(fillTotal(scopeRows([S2, NEW_SESSION], false)).comparedNote).toBeNull()
   })
@@ -648,9 +652,7 @@ describe('a split', () => {
   })
 })
 
-describe('a length picked (2026-12-22): the page compares by length, never by row', () => {
-  const NO_PRIOR = { prior: null, prior_parts: null }
-  const rows = [row({ ...NO_PRIOR, enrolled: 295 })]
+describe('a length picked (2026-12-23): the headline and Pace compare the length, each session its own match', () => {
   const length = {
     duration: '2-week',
     prior: 402,
@@ -662,17 +664,6 @@ describe('a length picked (2026-12-22): the page compares by length, never by ro
     missing_year: null,
   }
   const none = { duration: '2.5-week', prior: null, counted: [], missing_year: 2026 }
-
-  it("the total compares every enrolled camper-session with the length's own figure", () => {
-    const total = fillTotal(scopeRows(rows, false), length)
-    expect(total).toMatchObject({ enrolled: 295, matchedEnrolled: 295, prior: 402 })
-    expect(total.priorParts).toBeNull()
-    expect(total.comparedNote).toBeNull()
-  })
-
-  it('a length last year did not run has no comparison', () => {
-    expect(fillTotal(scopeRows(rows, false), none).prior).toBeNull()
-  })
 
   it('says which season ran no session that long', () => {
     expect(noProgramWords(none)).toBe('No 2.5-week program in 2026')
@@ -705,19 +696,25 @@ describe('a length picked (2026-12-22): the page compares by length, never by ro
       ...over,
     }).find((n) => n.key === 'same')?.text
 
-  it('with nothing to compare, the note says why and claims no comparison', () => {
+  it('a length a season did not run: the note says what has no comparison and what still has one', () => {
     const text = sameNote({ noProgram: 'No 2.5-week program in 2026' })
-    expect(text).toMatch(/^No 2.5-week program in 2026, so there is no comparison/)
-    expect(text).toMatch(/A session can change length/)
-    expect(text).not.toMatch(/Same day|names the 2026 sessions|compares with every one/)
+    expect(text).toMatch(
+      /^No 2.5-week program in 2026, so the headline, Pace and By program length show no gain or loss\./
+    )
+    expect(text).toMatch(/In Session fill, each session compares with its own match in 2026/)
+    expect(text).not.toMatch(/with every one in 2026/)
   })
 
-  it('the same-day note explains the comparison by length, not by session', () => {
+  it('the same-day note says which figures compare the length and which the session, once', () => {
     const text = sameNote({})
     expect(text).toMatch(/today is day 91/)
-    expect(text).toMatch(/every session of that length in 2027 .* every one in 2026/)
-    expect(text).toMatch(/all-gender cabins/)
-    expect(text).not.toMatch(/its own match|embedded session with no/)
+    expect(text).toMatch(
+      /the headline, Pace and By program length compare every session of that length in 2027 with every one in 2026/
+    )
+    expect(text).toMatch(/In Session fill, each session compares with its own match in 2026/)
+    expect(text).toMatch(/embedded session with no 2027 match is added/)
+    expect(text?.match(/all-gender cabins with their session/g)).toHaveLength(1)
+    expect(text).not.toMatch(/no row has|one session picked/)
   })
 })
 

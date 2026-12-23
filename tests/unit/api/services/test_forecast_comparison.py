@@ -8,18 +8,19 @@
 """
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from api.schemas.forecast import ForecastResponse, SessionForecast
 from api.services.forecast_service import ForecastService
 from api.services.today_service import TodayService
+from api.utils.session_metrics import session_length
 from bunking.session_lineage import LineageRow
 from tests.unit.api.conftest import create_mock_attendee, create_mock_session, wire_session_lineages
 
@@ -241,7 +242,7 @@ class TestTodayAndForecastAgree:
 
         def seen(name: str, r: Any) -> tuple[Any, ...]:
             parts = None if r.prior_parts is None else [(p.name, p.prior, p.folded) for p in r.prior_parts]
-            return name, r.enrolled, parts, r.compared_enrolled, r.split_with
+            return name, r.enrolled, parts, r.compared_enrolled, r.split_with, r.split_length
 
         world = LINKS[link]
         today = (await world.today()).rows
@@ -674,6 +675,7 @@ class TestByProgramLength:
             result = await world.forecast()
             assert result.lengths is not None
             total, camp = result.lengths.total, result.section_totals["camp"]
+            assert total is not None
             for f in ("enrolled", "prior_year_count", "two_year_prior_count", "participant_goal", "pct_of_goal"):
                 assert getattr(total, f) == getattr(camp, f), f
             assert total.participants_vs_prior_year == camp.participants_vs_prior_year
@@ -703,6 +705,7 @@ class TestByProgramLength:
         assert (rows["1-week"].beds, rows["2-week"].beds, rows["3-week"].beds) == (None, None, 16)
         assert rows["3-week"].prior_beds == 48
         assert rows["2-week"].prior_beds is None
+        assert lengths.total is not None
         assert (lengths.total.beds, lengths.total.prior_beds) == (None, None)
 
     @pytest.mark.asyncio
@@ -730,6 +733,7 @@ class TestByProgramLength:
         lengths = (await whole_summer(bunks={2027: plan}).forecast()).lengths
         assert lengths is not None
         assert {r.length: r.beds for r in lengths.rows} == {"1-week": 32, "2-week": 32, "2.5-week": 16, "3-week": 16}
+        assert lengths.total is not None
         assert lengths.total.beds == 96
 
     @pytest.mark.asyncio
@@ -744,52 +748,259 @@ class TestByProgramLength:
         assert (await world.forecast(["quest"])).lengths is None
 
 
+LENGTHS = ("1-week", "2-week", "2.5-week", "3-week", "4-week+")
+
+
+def every_case(**over: Any) -> World:
+    """``whole_summer`` (a rename, embedded sessions added in, all-gender cabins, a new session, one not offered, a
+    length last year did not run) with a split into two lengths, a split into one length, and a merge."""
+    world = whole_summer()
+    world.current.update(
+        season(
+            2027,
+            (9100081, "Session 8 North", "main", "08-21", "08-27", None),
+            (9100082, "Session 8 South", "main", "08-28", "09-10", None),
+            (9100083, "Session 8 South AG", "ag", "08-28", "09-10", 9100082),
+            (9100091, "Session 9 East", "main", "09-11", "09-24", None),
+            (9100092, "Session 9 West", "main", "09-25", "10-08", None),
+            (9100053, "Session 5", "main", "10-09", "10-29", None),
+        )
+    )
+    world.prior.update(
+        season(
+            2026,
+            (9100008, "Session 8", "main", "08-23", "09-12", None),
+            (9100009, "Session 9", "main", "09-13", "10-03", None),
+            (9100051, "Session 5 East", "main", "10-04", "10-10", None),
+            (9100052, "Session 5 West", "main", "10-11", "10-24", None),
+        )
+    )
+    held = {year: dict(sessions) for year, sessions in world.held.items()}
+    held[2027] |= {
+        9100081: (801, 802),
+        9100082: (802, 803, 804),
+        9100083: (805,),
+        9100091: (901, 902),
+        9100092: (902, 903),
+        9100053: (501, 502),
+    }
+    held[2026] |= {
+        9100008: range(801, 808),
+        9100009: range(901, 906),
+        9100051: range(501, 504),
+        9100052: range(502, 506),
+    }
+    rows = (
+        *world.rows,
+        LineageRow(2026, 9100008, "SUM:eight"),
+        LineageRow(2027, 9100081, "SUM:eight", role="part"),
+        LineageRow(2027, 9100082, "SUM:eight", role="part"),
+        LineageRow(2026, 9100009, "SUM:nine"),
+        LineageRow(2027, 9100091, "SUM:nine", role="part"),
+        LineageRow(2027, 9100092, "SUM:nine", role="part"),
+        LineageRow(2026, 9100051, "SUM:five", role="part"),
+        LineageRow(2026, 9100052, "SUM:five", role="part"),
+        LineageRow(2027, 9100053, "SUM:five"),
+    )
+    return replace(world, held=held, rows=rows, **over)
+
+
 class TestLengthPicked:
-    """One story, as Today tells it: the whole length compares, and no row has a figure of its own."""
+    """A length pick is a plain filter (owner, 2026-12-23): both tables stay, cut to it, and no row's figure moves."""
+
+    @staticmethod
+    def _of(whole: ForecastResponse, world: World, length: str) -> list[SessionForecast]:
+        """The unfiltered rows of the length, each cabin with its session."""
+        return [
+            r
+            for r in whole.sessions
+            if session_length(world.current[r.parent_cm_id or r.session_cm_id], world.current) == length
+        ]
 
     @pytest.mark.asyncio
-    async def test_no_row_compares_and_the_total_does(self) -> None:
+    @pytest.mark.parametrize("read", [{}, {"day_offset": 13}], ids=["today", "a past week"])
+    async def test_every_row_is_the_row_with_nothing_picked(self, read: dict[str, Any]) -> None:
+        bunks = {
+            2027: {9100003: ("M", "F"), 9100004: ("M", "F")},
+            2026: {9100003: ("M", "F"), 9100002: ("M", "F"), 9100021: ("Mixed",)},
+        }
+        world = every_case(goals=ALL_GOALS, prices=PRICES, bunks=bunks)
+        whole = await world.forecast(**read)
+        assert whole.lengths is not None
+        seen: list[SessionForecast] = []
+        for length in LENGTHS:
+            picked = await world.forecast(duration=length, **read)
+            assert picked.sessions == self._of(whole, world, length), length
+            assert picked.lengths is not None
+            assert picked.lengths.rows == [r for r in whole.lengths.rows if r.length == length]
+            assert (picked.lengths.total, picked.duration) == (None, length)
+            seen += picked.sessions
+        assert len(seen) == len(whole.sessions)
+        assert whole.duration is None
+
+    @pytest.mark.asyncio
+    async def test_the_fixture_has_every_case(self) -> None:
+        """Or the test above would prove less than it says."""
+        rows = {r.session_name: r for r in (await every_case().forecast()).sessions}
+        two = rows["Session 2"]
+        assert [(p.name, p.prior, p.folded) for p in two.prior_parts or []] == [
+            ("Session 2", 7, False),
+            ("Session 2a", 4, True),
+            ("Starter Camp 2", 2, True),
+        ]
+        assert (rows["Session 8 North"].compared_enrolled, rows["Session 8 North"].prior_year_count) == (5, 7)
+        assert rows["Session 8 South"].split_with == ["Session 8 North"]
+        assert (rows["Session 9 East"].compared_enrolled, rows["Session 9 East"].prior_year_count) == (3, 5)
+        assert (rows["Session 5"].enrolled, rows["Session 5"].prior_year_count) == (2, 5)
+        assert rows["AG 2 (7-8)"].prior_year_count == 2
+        assert rows["Session 7"].prior_year_count is None
+
+    @pytest.mark.asyncio
+    async def test_today_reads_the_same_rows(self) -> None:
+        world = every_case(goals=ALL_GOALS)
+        for length in LENGTHS:
+            today, forecast = await world.today(duration=length), await world.forecast(duration=length)
+
+            def parts(r: Any) -> Any:
+                return None if r.prior_parts is None else [(p.name, p.prior, p.folded) for p in r.prior_parts]
+
+            assert [
+                (r.session_name, r.enrolled, r.prior, parts(r), r.compared_enrolled, r.split_with, r.goal)
+                for r in today.rows
+            ] == [
+                (
+                    r.session_name,
+                    r.enrolled,
+                    r.prior_year_count,
+                    parts(r),
+                    r.compared_enrolled,
+                    r.split_with,
+                    r.participant_goal,
+                )
+                for r in top_rows(forecast)
+            ], length
+            assert forecast.lengths is not None
+            assert [(r.length, r.prior) for r in (today.lengths.rows if today.lengths else [])] == [
+                (r.length, r.prior_year_count) for r in forecast.lengths.rows
+            ]
+
+    @pytest.mark.asyncio
+    async def test_the_session_rows_add_up_to_their_own_total(self) -> None:
+        """Each session with its own match, so the two tables can end on different changes."""
+        world = every_case(goals=ALL_GOALS, prices=PRICES)
+        whole = await world.forecast()
+        sums = dict.fromkeys(("enrolled", "prior_year_count", "two_year_prior_count", "participant_goal"), 0)
+        for length in LENGTHS:
+            result = await world.forecast(duration=length)
+            TestRowsAddUpToTheSection._adds_up(result)
+            total = result.section_totals["camp"]
+            for f in sums:
+                sums[f] += getattr(total, f) or 0
+                assert getattr(result.grand_total, f) == getattr(total, f), f
+            assert result.grand_total.participants_vs_prior_year == total.participants_vs_prior_year
+        assert sums == {f: getattr(whole.section_totals["camp"], f) for f in sums}
+
+    @pytest.mark.asyncio
+    async def test_two_weeks_reads_its_own_sessions_match_and_the_lengths(self) -> None:
         result = await whole_summer().forecast(duration="2-week")
-        assert [s.session_name for s in top_rows(result)] == ["Session 2"]
-        for s in result.sessions:
-            assert (s.prior_year_count, s.participants_vs_prior_year, s.two_year_prior_count) == (None, None, None)
-            assert (s.prior_parts, s.two_year_parts, s.split_with) == (None, None, None)
-        total = result.grand_total
-        assert (total.enrolled, total.prior_year_count, total.two_year_prior_count) == (9, 9, 2)
-        assert total.participants_vs_prior_year == 0
-        assert result.picked_length is not None
-        assert result.picked_length.prior is not None
-        assert result.picked_length.two_year is not None
-        assert counted_today(result.picked_length.prior) == [("Session 4", 5), ("Session 2a", 4)]
-        assert counted_today(result.picked_length.two_year) == [("Session 2b", 2)]
-        assert (result.lengths, result.outside_rows) == (None, {})
+        assert [s.session_name for s in result.sessions] == ["Session 2", "AG 2 (5-6)", "AG 2 (7-8)"]
+        two = row(result, "Session 2")
+        assert (two.enrolled, two.prior_year_count, two.participants_vs_prior_year) == (9, 13, -4)
+        assert (two.two_year_prior_count, result.outside_rows) == (5, {})
+        assert result.lengths is not None
+        (weeks,) = result.lengths.rows
+        assert (weeks.enrolled, weeks.prior_year_count, weeks.participants_vs_prior_year) == (9, 9, 0)
+        assert counted(weeks.prior_sessions) == [("Session 4", 5), ("Session 2a", 4)]
 
     @pytest.mark.asyncio
-    async def test_it_reads_what_the_length_table_and_today_read(self) -> None:
-        table = (await whole_summer().forecast()).lengths
-        assert table is not None
-        for r in table.rows:
-            picked = (await whole_summer().forecast(duration=r.length)).grand_total
-            assert (picked.enrolled, picked.prior_year_count, picked.two_year_prior_count) == (
-                r.enrolled,
-                r.prior_year_count,
-                r.two_year_prior_count,
-            )
-            assert (await whole_summer().today(duration=r.length)).length.prior == r.prior_year_count
+    async def test_a_session_not_offered_any_more_is_listed_under_its_own_length(self) -> None:
+        world = whole_summer()
+        (gone,) = (await world.forecast(duration="1-week")).outside_rows["camp"]
+        assert (gone.kind, gone.prior_year_count) == ("not_offered", 2)
+        assert [(p.name, p.prior) for p in gone.prior_parts or []] == [("Session 6", 2)]
+        for length in ("2-week", "2.5-week", "3-week"):
+            assert (await world.forecast(duration=length)).outside_rows == {}
 
     @pytest.mark.asyncio
-    async def test_a_length_last_year_did_not_run_says_so(self) -> None:
+    async def test_a_split_into_two_lengths_compares_once_on_the_row_it_always_did(self) -> None:
+        """Session 8 ran as one: North (1 week) carries the comparison for both, so South's length has none, and a
+        total never sets half the program against the whole."""
+        world = every_case()
+        one = await world.forecast(duration="1-week")
+        north, total = row(one, "Session 8 North"), one.section_totals["camp"]
+        assert (north.enrolled, north.compared_enrolled, north.participants_vs_prior_year) == (2, 5, -2)
+        # Starter Camp 4, Session 7 1 and North 2, whose comparison counts both parts' 5
+        assert (total.enrolled, total.compared_enrolled) == (7, 10)
+        assert (total.prior_year_count, total.participants_vs_prior_year) == (3 + 7 + 2, -2)
+
+        two = await world.forecast(duration="2-week")
+        south, total = row(two, "Session 8 South"), two.section_totals["camp"]
+        assert (south.enrolled, south.prior_year_count, south.split_with) == (4, None, ["Session 8 North"])
+        # North is out of view, so the page says how long it runs; North's own row compares, so it names none
+        assert (south.split_length, north.split_length) == ("1-week", None)
+        assert (total.enrolled, total.compared_enrolled) == (9 + 4 + 4, 9 + 4)
+        assert total.participants_vs_prior_year == 13 - (13 + 5)
+
+    @pytest.mark.asyncio
+    async def test_a_split_led_by_a_session_with_no_dates_still_answers(self) -> None:
+        """South's length ran nowhere last year, so By program length gives its own comparison, with no length for North."""
+        world = every_case()
+        lead, south = (
+            next(s for s in world.current.values() if s.name == f"Session 8 {n}") for n in ("North", "South")
+        )
+        lead.end_date = ""
+        south.end_date = south.start_date[:4] + "-12-30"
+        result = await world.forecast()
+        assert row(result, "Session 8 South").split_with == ["Session 8 North"]
+        assert row(result, "Session 8 South").split_length is None
+        assert result.lengths is not None
+        own = [o for r in result.lengths.rows for o in r.by_session or [] if o.session_name == "Session 8 South"]
+        assert [(o.split_with, o.split_length) for o in own] == [(["Session 8 North"], None)]
+
+    @pytest.mark.asyncio
+    async def test_a_total_that_compares_all_its_campers_says_nothing_more(self) -> None:
+        for length in ("2.5-week", "3-week"):
+            assert (await every_case().forecast(duration=length)).section_totals["camp"].compared_enrolled is None
+
+    @pytest.mark.asyncio
+    async def test_a_length_last_year_did_not_run_still_compares_its_sessions(self) -> None:
         result = await whole_summer().forecast(duration="2.5-week")
-        assert result.picked_length is not None
-        assert result.picked_length.prior is not None
-        assert result.picked_length.two_year is not None
-        assert result.picked_length.prior.missing_year == 2026
-        assert result.picked_length.two_year.missing_year is None
-        assert (result.grand_total.prior_year_count, result.grand_total.participants_vs_prior_year) == (None, None)
+        four = row(result, "Session 4")
+        assert (four.enrolled, four.prior_year_count, four.participants_vs_prior_year) == (3, 5, -2)
+        assert result.lengths is not None
+        (half,) = result.lengths.rows
+        assert (half.prior_year_count, half.participants_vs_prior_year, half.two_year_prior_count) == (None, None, 6)
+
+    @pytest.mark.asyncio
+    async def test_a_length_only_last_year_ran_has_its_length_row_alone(self) -> None:
+        world = whole_summer()
+        world.prior[9100006].end_date = "2026-09-10"
+        result = await world.forecast(duration="4-week+")
+        assert result.sessions == []
+        assert result.lengths is not None
+        assert [(r.length, r.sessions, r.prior_year_count) for r in result.lengths.rows] == [("4-week+", [], 2)]
+        assert result.length_teens_only is False
+
+    @pytest.mark.asyncio
+    async def test_a_length_only_a_teen_program_runs_says_so(self) -> None:
+        """As Today's does: no camp session of the length, never a flat no program."""
+        world = whole_summer()
+        world.prior[9100006].end_date = "2026-09-10"
+        world.current |= season(2027, (9100601, "Counselor In-Training", "scit", "06-14", "07-12", None))
+        result = await world.forecast(duration="4-week+")
+        assert (result.sessions, result.length_teens_only) == ([], True)
+        assert (await world.forecast(duration="2-week")).length_teens_only is False
+        assert (await world.forecast()).length_teens_only is False
+
+    @pytest.mark.asyncio
+    async def test_a_length_no_season_ran_has_no_row(self) -> None:
+        result = await whole_summer().forecast(duration="4-week+")
+        assert result.lengths is not None
+        assert (result.sessions, result.lengths.rows) == ([], [])
 
     @pytest.mark.asyncio
     async def test_a_retired_session_with_nobody_in_it_did_not_run(self) -> None:
-        """The total says what the line under it says, and what Today says: no such program, not a gain on 0."""
+        """No such program, not a gain on 0."""
         world = World(
             current=season(2027, (9100007, "Session 7", "main", "08-14", "08-20", None)),
             prior=season(2026, TWO, (9100006, "Session 6", "main", "08-16", "08-22", None)),
@@ -797,25 +1008,26 @@ class TestLengthPicked:
         )
         world.prior[9100006].retired_at = "2026-12-01 00:00:00.000Z"
         result = await world.forecast(duration="1-week")
-        assert result.picked_length is not None
-        assert result.picked_length.prior is not None
-        assert result.picked_length.prior.missing_year == 2026
         total = result.grand_total
         assert (total.enrolled, total.prior_year_count, total.participants_vs_prior_year) == (2, None, None)
+        assert result.lengths is not None
+        assert result.lengths.rows[0].prior_year_count is None
 
     @pytest.mark.asyncio
-    async def test_last_years_line_does_not_wait_for_the_year_before(self) -> None:
-        world = whole_summer(older={}, held={k: v for k, v in whole_summer().held.items() if k != 2025})
-        picked = (await world.forecast(duration="2-week")).picked_length
-        assert picked is not None
-        assert picked.prior is not None
-        assert counted_today(picked.prior) == [("Session 4", 5), ("Session 2a", 4)]
-        assert picked.two_year is None
+    async def test_quests_and_teens_stay_out_whatever_the_page_asks_for(self) -> None:
+        world = every_case()
+        world.current.update(season(2027, (9100500, "Quest 1", "quest", "06-20", "07-03", None)))
+        summer = await world.forecast([*CAMP, "quest", "scit", "tli"], duration="2-week")
+        assert summer.sessions == (await world.forecast(duration="2-week")).sessions
 
     @pytest.mark.asyncio
-    async def test_no_length_picked_sends_no_such_line(self) -> None:
-        assert (await whole_summer().forecast()).picked_length is None
-
-
-def counted_today(comparison: Any) -> list[tuple[str, int]]:
-    return [(p.name, p.prior) for p in comparison.counted]
+    async def test_with_no_lineage_to_read_no_session_compares_and_the_length_does(self) -> None:
+        repo = whole_summer().repo()
+        with patch("api.services.forecast_service.load_session_lineages", side_effect=RuntimeError("no table")):
+            result = await ForecastService(repo).calculate_forecast(
+                year=2027, session_types=CAMP, today=TODAY, duration="2-week"
+            )
+        assert row(result, "Session 2").prior_year_count is None
+        assert result.section_totals["camp"].prior_year_count is None
+        assert result.lengths is not None
+        assert result.lengths.rows[0].prior_year_count == 9

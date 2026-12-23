@@ -3,6 +3,7 @@
  * Primary navigation for metrics module following SessionTabs pattern
  */
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -331,5 +332,31 @@ describe('MetricsTypeTabs', () => {
       renderWithRouter('/analytics/registration/overview')
       expect(screen.getByRole('button', { name: /At Camp/ })).toBeEnabled()
     })
+  })
+})
+
+describe('what the Length list says a length compares with', () => {
+  const FILTER =
+    'Each session keeps its own match. The length as a whole compares with every 2025 session of the same length'
+  const WHOLE = 'Compares with every 2025 session of the same length'
+  const openLength = async (path: string) => {
+    renderWithRouter(path)
+    await userEvent.setup().click(screen.getByRole('button', { name: /^length/i }))
+  }
+
+  // On these two a length only filters the session table; By program length compares it whole (owner, 2026-12-23).
+  it.each(['/analytics/today', '/analytics/registration/forecast'])(
+    'says sessions keep their own match on %s',
+    async (path) => {
+      await openLength(path)
+      expect(screen.getByText(FILTER)).toBeInTheDocument()
+      expect(screen.queryByText(WHOLE)).not.toBeInTheDocument()
+    }
+  )
+
+  it('says the length compares whole on the other pages', async () => {
+    await openLength('/analytics/registration')
+    expect(screen.getByText(WHOLE)).toBeInTheDocument()
+    expect(screen.queryByText(FILTER)).not.toBeInTheDocument()
   })
 })

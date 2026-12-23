@@ -19,7 +19,10 @@ comparison from its own match last year (ruling #15), read at the same registrat
   still counts camper-sessions: a camper in two sessions no link joins counts in each, and in the total twice.
 
 By program length (owner, 2026-12-22): the camp sessions again, each under its own length in its own season, so a
-length compares with every session of that length last year. It shows with no session or length picked.
+length compares with every session of that length last year. It shows with no session picked.
+
+A length picked is a plain filter (owner, 2026-12-23): the rows of that length, and its row by program length, each as it
+is with none picked. The headline and Pace compare the whole length (``compare_length``).
 
 Recent sign-ups (decisions 37, 40): enrollments whose Enrolled on day (``enrollment_date`` as a camp-time
 day) falls in the last 7 days, one line per camper per day, newest first, at most 6 lines. A last footer line
@@ -68,7 +71,9 @@ from api.services.season_pairing import (
     prior_figure_for_program,
     prior_figure_for_session,
     read_season,
+    season_ran_teens_of_length,
     sessions_that_ran,
+    split_lead_length,
     split_partners,
     with_ag,
 )
@@ -80,6 +85,7 @@ from api.utils.session_metrics import (
     DEFAULT_SUMMER_SESSION_TYPES,
     LENGTH_SESSION_TYPES,
     SESSION_LENGTH_ORDER,
+    SessionLength,
     SessionPick,
     get_person_from_expand,
     get_session_from_expand,
@@ -174,9 +180,11 @@ def build_session_fill_rows(
         lead = lead_of.get(sid)
         if lead is None:
             return {}
+        parts = {k: s.parts for k, s in splits.items()}
         return {
             "compared_enrolled": splits[lead].enrolled if sid == lead else None,
-            "split_with": split_partners({k: s.parts for k, s in splits.items()}, sid, current_sessions),
+            "split_with": split_partners(parts, sid, current_sessions),
+            "split_length": split_lead_length(parts, sid, current_sessions),
         }
 
     def prior_of(prior_ids: Sequence[int], part: Literal["F", "M", "AG"] | None = None) -> dict[str, Any]:
@@ -311,6 +319,12 @@ def build_session_fill_rows(
     return [row for order, row in sorted(rows, key=lambda pair: rank.get(pair[0].cm_id, len(rank)))]
 
 
+def _length_of(row: TodaySessionRow, sessions: Mapping[int, Any]) -> str | None:
+    """The length a row counts under. None for a quest, and for a teen program: its row is not one session."""
+    session = sessions.get(row.session_cm_id)
+    return None if session is None else session_length(session)
+
+
 def build_lengths(
     *,
     rows: Sequence[TodaySessionRow],
@@ -328,9 +342,8 @@ def build_lengths(
     """
     now: dict[str, list[int]] = {}
     for row in rows:
-        session = current_sessions.get(row.session_cm_id)  # a teen program's row is not one session
-        length = session_length(session) if session is not None else None
-        if length and (row.enrolled or not is_retired(session)):
+        length = _length_of(row, current_sessions)
+        if length and (row.enrolled or not is_retired(current_sessions[row.session_cm_id])):
             now.setdefault(length, []).append(row.session_cm_id)
     if not now:
         return None
@@ -535,22 +548,21 @@ class TodayService:
         self.repo = repository
 
     async def _availability(
-        self, year: int, session_types: list[str] | None, session_cm_id: int | None, duration: str | None
+        self, year: int, session_types: list[str] | None, session_cm_id: int | None
     ) -> SessionAvailabilityResponse:
         return await SessionAvailabilityService(self.repo).calculate_availability(
-            year=year, session_types=session_types, session_cm_id=session_cm_id, duration=duration
+            year=year, session_types=session_types, session_cm_id=session_cm_id
         )
 
     async def _availability_of_parts(
         self,
         year: int,
         session_types: list[str] | None,
-        duration: str | None,
         parts: set[int],
         sessions: Mapping[int, Any],
     ) -> SessionAvailabilityResponse:
         """A picked session that runs in parts: every part's row, as the headline of the same pick counts them all."""
-        full = await self._availability(year, session_types, None, duration)
+        full = await self._availability(year, session_types, None)
         cabins = with_ag(sessions, parts)
         return full.model_copy(
             update={
@@ -565,13 +577,13 @@ class TodayService:
         year: int,
         session_types: list[str] | None,
         session_cm_id: int | None = None,
-        duration: str | None = None,
+        duration: SessionLength | None = None,
         today: date | None = None,
     ) -> TodaySessionsResponse:
         prior_year = year - 1
         lineages, availability, current_sessions, prior_sessions, goals, point = await asyncio.gather(
             load_session_lineages(self.repo),
-            self._availability(year, session_types, session_cm_id, duration),
+            self._availability(year, session_types, session_cm_id),
             self.repo.fetch_sessions(year, None),
             self.repo.fetch_sessions(prior_year, None),
             self.repo.fetch_budget_config(year),
@@ -587,25 +599,46 @@ class TodayService:
                 picked_parts = [str(s.name) for s in sorted(parts, key=lambda s: (str(s.start_date), int(s.cm_id)))]
             picked = {int(s.cm_id) for s in parts if is_row_session(s)}
             if len(picked) > 1:
-                availability = await self._availability_of_parts(
-                    year, session_types, duration, picked, current_sessions
-                )
+                availability = await self._availability_of_parts(year, session_types, picked, current_sessions)
 
-        # A length or a session picked is one row of the by-length table already, or part of one
-        whole_season = session_cm_id is None and duration is None
+        def cut(
+            rows: list[TodaySessionRow], lengths: TodayLengths | None
+        ) -> tuple[list[TodaySessionRow], TodayLengths | None]:
+            """The answer's rows and by-length table. A length picked (owner, 2026-12-23) keeps its own of each, as they
+            are with none picked; a session picked is part of one length already, so it has no table."""
+            if session_cm_id is not None:
+                lengths = None
+            if duration is None:
+                return rows, lengths
+            its_own = [r for r in lengths.rows if r.length == duration] if lengths else []
+            return (
+                [r for r in rows if _length_of(r, current_sessions) == duration],
+                TodayLengths(rows=its_own, not_offered=[]) if its_own else None,
+            )
 
         # PM-8 A: Today reads last year at the same registration day all year, never at its final. With
         # no anchor on either side there is no same day, so there is no comparison (PM-4 A: no substitute).
         anchor = await self._anchor(prior_year)
         cutoff = anchor + timedelta(days=point.day_offset) if point is not None and anchor is not None else None
         if cutoff is None or anchor is None or point is None:
-            rows = build_session_fill_rows(
+            every_row = build_session_fill_rows(
                 availability=availability,
                 current_sessions=current_sessions,
                 goals=goals,
                 prior_sessions={},
                 prior_counts={},
                 matched={},
+            )
+            rows, lengths = cut(
+                every_row,
+                build_lengths(
+                    rows=every_row,
+                    current_sessions=current_sessions,
+                    prior_sessions={},
+                    prior_scope=set(),
+                    prior_enrolled=[],
+                    pairing=None,
+                ),
             )
             return TodaySessionsResponse(
                 year=year,
@@ -614,50 +647,12 @@ class TodayService:
                 limited_threshold=availability.limited_threshold,
                 prior_unavailable_reason="no_registration_anchor",
                 picked_parts=picked_parts,
-                lengths=build_lengths(
-                    rows=rows,
-                    current_sessions=current_sessions,
-                    prior_sessions={},
-                    prior_scope=set(),
-                    prior_enrolled=[],
-                    pairing=None,
-                )
-                if whole_season
-                else None,
+                lengths=lengths,
+                duration=duration,
+                length_teens_only=not rows and season_ran_teens_of_length(current_sessions, duration),
             )
 
         dated = await fetch_by_day_enrolled(self.repo, prior_year, expand_person=True)
-        if duration is not None:
-            types = session_types if session_types is not None else list(DEFAULT_SUMMER_SESSION_TYPES)
-            prior_scope = resolve_scope_ids(prior_sessions, types, duration=duration)
-            rows = build_session_fill_rows(
-                availability=availability,
-                current_sessions=current_sessions,
-                goals=goals,
-                prior_sessions={},
-                prior_counts={},
-                matched={},
-            )
-            length = compare_length(
-                year=year,
-                duration=duration,
-                current_sessions=current_sessions,
-                current_scope=resolve_scope_ids(current_sessions, types, duration=duration),
-                current_enrolled=sum(row.enrolled for row in rows),
-                prior_sessions=prior_sessions,
-                prior_scope=prior_scope,
-                prior_enrolled=enrolled_on(dated, cutoff)[0],
-            )
-            return TodaySessionsResponse(
-                year=year,
-                prior_year=prior_year,
-                rows=rows,
-                limited_threshold=availability.limited_threshold,
-                prior_basis="same_point",
-                day_offset=point.day_offset,
-                as_of_date=cutoff.isoformat(),
-                length=length,
-            )
         shown = {s.session_cm_id for s in availability.sessions}
         pairing = pair_season(current_sessions, shown, prior_sessions, lineages, year, prior_year)
         matched, folds = pairing.matched, pairing.folds
@@ -674,7 +669,7 @@ class TodayService:
         # The row and the headline both count last year's side of a split or a merge the same way
         campers = read_season(dated, pairing, prior_sessions, lambda records: enrolled_on(records, cutoff)[0])
 
-        rows = build_session_fill_rows(
+        every_row = build_session_fill_rows(
             availability=availability,
             current_sessions=current_sessions,
             goals=goals,
@@ -695,7 +690,18 @@ class TodayService:
             # #51: the campers in the pick's sessions last year and those folded into them, once each
             headline_prior = count_campers_once(campers.enrolled, with_ag(prior_sessions, [*hosts, *folded]))
 
-        camp_types = [t for t in session_types or DEFAULT_SUMMER_SESSION_TYPES if t in LENGTH_SESSION_TYPES]
+        types = session_types if session_types is not None else list(DEFAULT_SUMMER_SESSION_TYPES)
+        rows, lengths = cut(
+            every_row,
+            build_lengths(
+                rows=every_row,
+                current_sessions=current_sessions,
+                prior_sessions=prior_sessions,
+                prior_scope=resolve_scope_ids(prior_sessions, [t for t in types if t in LENGTH_SESSION_TYPES]),
+                prior_enrolled=campers.each_session,
+                pairing=pairing,
+            ),
+        )
         return TodaySessionsResponse(
             year=year,
             prior_year=prior_year,
@@ -706,16 +712,21 @@ class TodayService:
             as_of_date=cutoff.isoformat(),
             headline_prior=headline_prior,
             picked_parts=picked_parts,
-            lengths=build_lengths(
-                rows=rows,
+            length=None
+            if duration is None
+            else compare_length(
+                year=year,
+                duration=duration,
                 current_sessions=current_sessions,
+                current_scope=resolve_scope_ids(current_sessions, types, duration=duration),
+                current_enrolled=sum(row.enrolled for row in rows),
                 prior_sessions=prior_sessions,
-                prior_scope=resolve_scope_ids(prior_sessions, camp_types),
+                prior_scope=resolve_scope_ids(prior_sessions, types, duration=duration),
                 prior_enrolled=campers.each_session,
-                pairing=pairing,
-            )
-            if whole_season
-            else None,
+            ),
+            lengths=lengths,
+            duration=duration,
+            length_teens_only=not rows and season_ran_teens_of_length(current_sessions, duration),
         )
 
     async def _anchor(self, year: int) -> date | None:

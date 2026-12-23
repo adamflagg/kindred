@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from api.schemas.today import TodayLengthComparison, TodayPriorPart
+from api.schemas.today import TodayPriorPart
 from api.utils.session_metrics import SessionLength
 
 Opening = Literal["priority", "early", "open"]
@@ -71,7 +71,7 @@ class SessionForecast(BaseModel):
         description=(
             "Last year's figure for the session, paired as Today pairs it (`season_pairing.py`): its lineage match with its "
             "all-gender cabins, plus the embedded sessions with no match this year that it contains. None when nothing "
-            "matches, with a length picked, and on a split's rows that do not carry its comparison"
+            "matches, and on a split's rows that do not carry its comparison"
         ),
     )
     two_year_prior_count: int | None = Field(None, description="The same figure two years ago")
@@ -91,7 +91,8 @@ class SessionForecast(BaseModel):
         None,
         description=(
             "On the row that carries a split's comparison: this year's campers in all its parts, each once, the figure "
-            "`prior_year_count` compares with. None elsewhere, where `enrolled` compares"
+            "`prior_year_count` compares with. On the total with a length picked, when a split runs in two lengths: this "
+            "year's side of the change. None elsewhere, where `enrolled` compares"
         ),
     )
     split_with: list[str] | None = Field(
@@ -101,7 +102,15 @@ class SessionForecast(BaseModel):
             "row's name"
         ),
     )
+    split_length: SessionLength | None = Field(
+        None,
+        description=(
+            "On a part compared on another row (`split_with`): how long that row's session runs, as a length pick can leave it "
+            "out of view"
+        ),
+    )
     two_year_split_with: list[str] | None = Field(None, description="The same for `two_year_prior_count`")
+    two_year_split_length: SessionLength | None = Field(None, description="The same for `two_year_split_with`")
     participants_vs_budget: int | None = Field(None, description="enrolled - participant_goal")
     participants_vs_prior_year: int | None = Field(
         None, description="enrolled (or compared_enrolled) - prior_year_count"
@@ -152,6 +161,7 @@ class LengthOwnComparison(BaseModel):
     prior_sessions: list[str] = Field(description="The last-year sessions that figure counts")
     prior_beds: int | None = Field(None, description="Their beds; None when any of them has none planned")
     split_with: list[str] | None = Field(None, description="As on the session's row")
+    split_length: SessionLength | None = Field(None, description="As on the session's row")
 
 
 class ForecastLengthRow(BaseModel):
@@ -179,16 +189,9 @@ class ForecastLengthRow(BaseModel):
 
 class ForecastLengthTable(BaseModel):
     rows: list[ForecastLengthRow] = Field(description="Shortest first: every length any of the three seasons ran")
-    total: ForecastLengthRow = Field(description="The camp section's own totals")
-
-
-class PickedLength(BaseModel):
-    """With a length picked: the sessions each earlier season's total counts, as Today names them.
-
-    One is null when that season could not be read, or has no registration date to read it at."""
-
-    prior: TodayLengthComparison | None = None
-    two_year: TodayLengthComparison | None = None
+    total: ForecastLengthRow | None = Field(
+        description="The camp section's own totals. None with a length picked: its one row needs none"
+    )
 
 
 class ForecastResponse(BaseModel):
@@ -220,7 +223,8 @@ class ForecastResponse(BaseModel):
         default_factory=dict,
         description=(
             "Totals by section: camp (main/embedded/ag), quest, teen (scit/tli). Each session, goal and price counts "
-            "once; the prior years are the section's whole scope that year"
+            "once; the prior years are the section's whole scope that year. With a length picked, the rows shown: each "
+            "session's own match, and `outside_rows`"
         ),
     )
     outside_rows: dict[str, list[ForecastOutsideRow]] = Field(
@@ -229,7 +233,21 @@ class ForecastResponse(BaseModel):
     lengths: ForecastLengthTable | None = Field(
         None,
         description=(
-            "At Camp by program length. None with a session or a length picked, and in a scope with no camp sessions"
+            "At Camp by program length; with a length picked, its row alone. None with a session picked, and in a scope "
+            "with no camp sessions"
         ),
     )
-    picked_length: PickedLength | None = Field(None, description="Set with a length picked, unless a season has no day")
+    duration: SessionLength | None = Field(
+        None,
+        description=(
+            "The length picked: `sessions` and `lengths` are the ones of that length, with the figures they have with "
+            "none picked"
+        ),
+    )
+    length_teens_only: bool = Field(
+        default=False,
+        description=(
+            "Set where this year ran no camp session of the length picked but a teen program as long as it (which no "
+            "length counts), so the empty table says so rather than a plain no program"
+        ),
+    )

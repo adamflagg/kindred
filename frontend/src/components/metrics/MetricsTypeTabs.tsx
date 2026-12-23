@@ -88,6 +88,9 @@ const SPANS_SEASONS = [
   '/analytics/registration/day1',
 ]
 
+/** Where a picked length only filters the session table: By program length, beside it, compares the length whole. */
+const LENGTH_ONLY_FILTERS = ['/analytics/today', '/analytics/registration/forecast']
+
 export default function MetricsTypeTabs() {
   const location = useLocation()
   const {
@@ -191,6 +194,7 @@ export default function MetricsTypeTabs() {
             notUsedHere={!controls.pickerUsed}
             length={controls.length}
             comparesWith={comparesWith}
+            lengthOnlyFilters={LENGTH_ONLY_FILTERS.includes(location.pathname)}
           />
         </div>
       </div>

@@ -2,7 +2,8 @@
  * Analytics › Today › By program length (owner, 2026-12-22): Session fill's camp sessions again, grouped by how long
  * they run. A session counts under its own length in its own season, so a length compares with every session of it
  * last year, whatever each session's own match is. The total is Session fill's, and one muted line makes the changes
- * add up to it. Shown with no session or length picked; Quests and teen programs have no length.
+ * add up to it. A picked length is its row alone, with no total. Not shown with a session picked; Quests and teen
+ * programs have no length.
  */
 import { REPORT_NOTE } from '../../../kit/reportStyles'
 import { ReportTable } from '../../../kit/ReportTable'
@@ -37,7 +38,7 @@ export function LengthFillTable({
 }) {
   const fill = lengthFill(data)
   if (!fill) return null
-  const { rows, total, note, campOnly } = fill
+  const { rows, total, note, campOnly, picked } = fill
   const showBeds = basis === 'plan' && total.beds != null
   const showGoal = basis === 'goal' && total.goal != null
   const hasBasis = showBeds || showGoal
@@ -105,6 +106,38 @@ export function LengthFillTable({
       width: 212,
     },
   ]
+  const totalRow: ReportRow = {
+    key: 'total',
+    kind: 'total',
+    cells: [
+      { kind: 'text', value: 'At Camp' },
+      countValue(total.enrolled),
+      ...(hasBasis
+        ? basisCells(
+            showBeds ? total.bedsEnrolled : total.goalEnrolled,
+            showBeds ? total.beds : total.goal,
+            ''
+          )
+        : []),
+      compared
+        ? {
+            kind: 'text',
+            value: '',
+            display: (
+              <SameDay
+                now={total.matchedEnrolled}
+                prior={total.prior}
+                parts={null}
+                data={data}
+                line={
+                  total.comparedNote === null ? null : `${formatCount(total.comparedNote)} compared`
+                }
+              />
+            ),
+          }
+        : BLANK,
+    ],
+  }
   const tableRows: ReportRow[] = [
     ...rows.map((r): ReportRow => ({
       key: r.length,
@@ -127,40 +160,7 @@ export function LengthFillTable({
         compared ? { kind: 'text', value: '', display: against(r) } : BLANK,
       ],
     })),
-    {
-      key: 'total',
-      kind: 'total',
-      cells: [
-        { kind: 'text', value: 'At Camp' },
-        countValue(total.enrolled),
-        ...(hasBasis
-          ? basisCells(
-              showBeds ? total.bedsEnrolled : total.goalEnrolled,
-              showBeds ? total.beds : total.goal,
-              ''
-            )
-          : []),
-        compared
-          ? {
-              kind: 'text',
-              value: '',
-              display: (
-                <SameDay
-                  now={total.matchedEnrolled}
-                  prior={total.prior}
-                  parts={null}
-                  data={data}
-                  line={
-                    total.comparedNote === null
-                      ? null
-                      : `${formatCount(total.comparedNote)} compared`
-                  }
-                />
-              ),
-            }
-          : BLANK,
-      ],
-    },
+    ...(picked ? [] : [totalRow]),
   ]
 
   return (
@@ -175,9 +175,13 @@ export function LengthFillTable({
           live: true,
           basis: null,
         }}
-        description={`${String(rows.length)} ${rows.length === 1 ? 'length' : 'lengths'} · ${
-          campOnly ? 'camp sessions only' : 'the same sessions'
-        }, grouped by how long they run`}
+        description={
+          picked
+            ? `every ${picked} session in ${String(data.year)}${compared ? ` beside every one in ${String(data.prior_year)}` : ''}`
+            : `${String(rows.length)} ${rows.length === 1 ? 'length' : 'lengths'} · ${
+                campOnly ? 'camp sessions only' : 'the same sessions'
+              }, grouped by how long they run`
+        }
         columns={columns}
         rows={tableRows}
         csvFilename=""

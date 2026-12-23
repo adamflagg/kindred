@@ -1,4 +1,4 @@
-import type { ApiTodayLengthComparison, ApiTodayPriorPart } from './api-types'
+import type { ApiTodayPriorPart } from './api-types'
 import type { DurationCategory } from '../utils/sessionUtils'
 
 /**
@@ -35,10 +35,16 @@ export interface SessionForecast {
   prior_parts?: ApiTodayPriorPart[] | null
   two_year_parts?: ApiTodayPriorPart[] | null
   prior_cabins_not_offered?: number | null
-  /** The row that carries a split's comparison: this year's campers in all its parts, each once. */
+  /**
+   * The row that carries a split's comparison: this year's campers in all its parts, each once. On a picked length's
+   * total: the campers its change compares, where a split runs in two lengths.
+   */
   compared_enrolled?: number | null
   split_with?: string[] | null
+  /** On a part compared on another row: how long that row's session runs, as a length pick can leave it out of view. */
+  split_length?: DurationCategory | null
   two_year_split_with?: string[] | null
+  two_year_split_length?: DurationCategory | null
 }
 
 /** What a section's prior totals count beyond its session rows, so the rows shown add up to them. */
@@ -65,6 +71,7 @@ export interface ForecastOwnComparison {
   prior_sessions: string[]
   prior_beds?: number | null
   split_with?: string[] | null
+  split_length?: DurationCategory | null
 }
 
 /** Every camp session of one length, whatever its lineage. */
@@ -85,12 +92,6 @@ export interface ForecastLengthRow {
   beds?: number | null
   prior_beds?: number | null
   by_session?: ForecastOwnComparison[] | null
-}
-
-/** With a length picked: the sessions each earlier season's total counts. */
-export interface ForecastPickedLength {
-  prior: ApiTodayLengthComparison | null
-  two_year: ApiTodayLengthComparison | null
 }
 
 /** Whole-scope prior totals for a section (camp / quest / teen). */
@@ -125,9 +126,15 @@ export interface ForecastResponse {
   /** Keys: camp, quest, teen. */
   section_totals: Record<string, SessionForecast>
   outside_rows?: Record<string, ForecastOutsideRow[]>
-  /** At Camp by program length; null with a session or a length picked, and with no camp sessions in scope. */
-  lengths?: { rows: ForecastLengthRow[]; total: ForecastLengthRow } | null
-  picked_length?: ForecastPickedLength | null
+  /**
+   * At Camp by program length; null with a session picked, and with no camp sessions in scope. A length picked keeps
+   * its row alone, with no total.
+   */
+  lengths?: { rows: ForecastLengthRow[]; total: ForecastLengthRow | null } | null
+  /** The length picked: `sessions` and `lengths` hold only its rows, each as it is with none picked. */
+  duration?: DurationCategory | null
+  /** This year runs no camp session of the length picked, but a teen program that long: no length counts it. */
+  length_teens_only?: boolean
 }
 
 /** A selectable week in the forecast dropdown, or Day 1 of an opening. */

@@ -7,10 +7,9 @@
  * A split (several sessions this year continue one of last year's) keeps a row per part, for its beds, but
  * compares once: one part's row carries the figure and names the others, and each other row says where it counts.
  *
- * With a session LENGTH picked (`length`), the total compares the whole length and no row has a last-year figure: a
- * line under the total names the sessions last year's figure counted, or says that a season ran none.
+ * A session LENGTH picked is a plain filter (owner, 2026-12-23): its sessions, each with the figures it has with none
+ * picked, and a total of their own once there are two. By program length, below, compares the length whole.
  */
-import { Fragment } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Segmented } from '../../../kit/Segmented'
 import { DefRef } from '../../../kit/DefinitionNotes'
@@ -26,9 +25,10 @@ import {
   TH_LABEL,
   TH_NUMBER,
 } from '../../../kit/reportStyles'
+import { countedWith } from '../../../utils/countedWith'
+import { noProgramIn } from '../../../utils/noProgramIn'
 import { formatCount } from '../../../utils/numberFormat'
 import type { ApiTodaySessions } from '../../../types/api-types'
-import { foldedLine } from '../../../components/metrics/foldedLine'
 import { BasisCells, SameDay, SPLIT_LINE } from './fillCells'
 import {
   basisWords,
@@ -85,6 +85,10 @@ export function SessionFillHead({ data, oneSession: picked, basis, onBasis, note
         {!plan &&
           !goalsKnown &&
           ` · ${data.rows.length === 1 && data.rows[0] ? goalGap(data.rows[0]) : 'goal not set yet'}`}
+        {data.duration &&
+          data.rows.length > 0 &&
+          priorBasisOf(data) === 'same_point' &&
+          ` · each beside its own match in ${String(data.prior_year)}`}
       </span>
       <span className="ml-auto flex flex-none items-center gap-3">
         <span data-app-chrome className="flex items-center gap-1.5">
@@ -126,22 +130,18 @@ export function SessionFillTable({
   oneSession: picked,
   basis,
   notes,
-  noProgram = null,
-}: Omit<Props, 'onBasis'> & {
-  /** With a length picked that a season did not run: "No 2.5-week program in 2026". */
-  noProgram?: string | null
-}) {
+}: Omit<Props, 'onBasis'>) {
   const oneSession = cabinsOf(data, picked)
   const rows = scopeRows(data.rows, oneSession !== null)
-  const length = data.length ?? null
-  const total = fillTotal(rows, length)
+  const total = fillTotal(rows)
+  const withTotal = !data.duration || rows.length > 1
   const plan = basis === 'plan'
   const showBeds = plan && rows.some((r) => r.beds != null)
   const sessionGoal = oneSession !== null ? (data.rows[0]?.goal ?? null) : null
   const showGoal = !plan && (rows.some((r) => r.goal != null) || sessionGoal != null)
   const hasPills = showBeds && rows.some((r) => openPlaces(r, data.limited_threshold).length > 0)
   const basisCols = showBeds ? 3 : showGoal ? 3 : 0
-  const compared = noProgram !== null ? 'none' : priorBasisOf(data)
+  const compared = priorBasisOf(data)
   const same = basisWords(compared, data.prior_year)
   const colCount = 1 + 1 + basisCols + (hasPills ? 1 : 0) + 1 + 1
 
@@ -196,8 +196,10 @@ export function SessionFillTable({
         )}
         <td className={`${TD_NUMBER} text-muted-foreground`}>{formatCount(r.waitlisted)}</td>
         <td className={TD_NUMBER}>
-          {length ? null : r.prior == null && r.splitWith ? (
-            <span className={SPLIT_LINE}>counted with {r.splitWith.join(', ')}</span>
+          {r.prior == null && r.splitWith ? (
+            <span className={SPLIT_LINE}>
+              {countedWith(r.splitWith, r.splitLength, data.duration)}
+            </span>
           ) : (
             sameCell(
               r.compared,
@@ -276,53 +278,44 @@ export function SessionFillTable({
               : []),
             ...g.rows.map(row),
           ])}
-          <tr className={ROW_TOTAL}>
-            <td className={`${TD_LABEL} whitespace-nowrap`}>
-              {oneSession ?? `${String(rows.length)} ${rows.length === 1 ? 'session' : 'sessions'}`}
-            </td>
-            <td className={TD_NUMBER}>{formatCount(total.enrolled)}</td>
-            {basisCols > 0 && (
-              <BasisCells
-                enrolled={totalEnrolled}
-                of={totalBasis}
-                basis={basis}
-                gap={
-                  totalBasis == null
-                    ? showBeds
-                      ? 'no beds or places set'
-                      : 'goal not set yet'
-                    : null
-                }
-              />
-            )}
-            {hasPills && <td className={LOOK.td} />}
-            <td className={TD_NUMBER}>{formatCount(total.waitlisted)}</td>
-            <td className={TD_NUMBER}>
-              {noProgram === null &&
-                sameCell(
+          {withTotal && (
+            <tr className={ROW_TOTAL}>
+              <td className={`${TD_LABEL} whitespace-nowrap`}>
+                {oneSession ??
+                  `${String(rows.length)} ${rows.length === 1 ? 'session' : 'sessions'}`}
+              </td>
+              <td className={TD_NUMBER}>{formatCount(total.enrolled)}</td>
+              {basisCols > 0 && (
+                <BasisCells
+                  enrolled={totalEnrolled}
+                  of={totalBasis}
+                  basis={basis}
+                  gap={
+                    totalBasis == null
+                      ? showBeds
+                        ? 'no beds or places set'
+                        : 'goal not set yet'
+                      : null
+                  }
+                />
+              )}
+              {hasPills && <td className={LOOK.td} />}
+              <td className={TD_NUMBER}>{formatCount(total.waitlisted)}</td>
+              <td className={TD_NUMBER}>
+                {sameCell(
                   total.matchedEnrolled,
                   total.prior,
                   false,
                   total.priorParts,
                   total.comparedNote == null ? null : `${formatCount(total.comparedNote)} compared`
                 )}
-            </td>
-          </tr>
-          {length && (
+              </td>
+            </tr>
+          )}
+          {rows.length === 0 && data.duration && (
             <tr>
-              <td colSpan={colCount} className={LOOK.tdMuted} data-testid="length-line">
-                {noProgram ?? (
-                  <>
-                    {String(data.prior_year)} counted:{' '}
-                    {foldedLine(length.counted).map(([name, n], i) => (
-                      <Fragment key={`${name}-${String(i)}`}>
-                        {i > 0 && ' · '}
-                        {name}{' '}
-                        <span className="text-foreground tabular-nums">{formatCount(n)}</span>
-                      </Fragment>
-                    ))}
-                  </>
-                )}
+              <td colSpan={colCount} className={LOOK.tdMuted}>
+                {noProgramIn(data.duration, data.year, data.length_teens_only)}
               </td>
             </tr>
           )}

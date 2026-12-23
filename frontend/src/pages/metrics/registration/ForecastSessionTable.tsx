@@ -11,6 +11,7 @@ import { useWaiting } from '../../../kit/waiting'
 import { TABLE_LOOK } from '../../../kit/tableLooks'
 import type { ApiTodayPriorPart } from '../../../types/api-types'
 import type { ForecastOutsideRow, SessionForecast } from '../../../types/forecast'
+import { countedWith } from '../../../utils/countedWith'
 import { formatCount } from '../../../utils/numberFormat'
 import { sessionName } from '../../../utils/sessionName'
 import { deltaColor, fmt, fmtPct, fmtSigned, pctColor, vsPriorLabel } from './forecastFormat'
@@ -82,25 +83,13 @@ const SPLIT_WORDS = 'text-muted-foreground text-xs font-normal'
 function PriorCells({
   row,
   read,
-  blank,
   ink,
 }: {
   row: SessionForecast
   read: ForecastRead
-  /** A length is picked: only the total compares. */
-  blank: boolean
   ink: (color: string) => string
 }) {
   const waiting = useWaiting()
-  if (blank) {
-    return (
-      <>
-        <td className={LOOK.tdNum} />
-        <td className={LOOK.tdNum} />
-        <td className={LOOK.tdNum} />
-      </>
-    )
-  }
   const figure = (
     value: number | null,
     parts: ApiTodayPriorPart[] | null | undefined,
@@ -113,8 +102,8 @@ function PriorCells({
         {formatCount(value)}
       </FoldedFigure>
     )
-  const elsewhere = (names: string[] | null | undefined) => (
-    <span className={SPLIT_WORDS}>counted with {names?.join(', ')}</span>
+  const elsewhere = (names: string[] | null | undefined, length: string | null | undefined) => (
+    <span className={SPLIT_WORDS}>{countedWith(names ?? [], length, read.picked)}</span>
   )
   const change = row.participants_vs_prior_year
   const at = row.prior_year_count === null ? row.split_with?.join(', ') : undefined
@@ -123,7 +112,7 @@ function PriorCells({
   if (at !== undefined && at === olderAt) {
     return (
       <td colSpan={3} className={LOOK.tdNum}>
-        {elsewhere(row.split_with)}
+        {elsewhere(row.split_with, row.split_length)}
       </td>
     )
   }
@@ -131,7 +120,7 @@ function PriorCells({
     <>
       {at !== undefined ? (
         <td colSpan={2} className={LOOK.tdNum}>
-          {elsewhere(row.split_with)}
+          {elsewhere(row.split_with, row.split_length)}
         </td>
       ) : (
         <>
@@ -143,7 +132,7 @@ function PriorCells({
       )}
       <td className={LOOK.tdNum}>
         {olderAt !== undefined
-          ? elsewhere(row.two_year_split_with)
+          ? elsewhere(row.two_year_split_with, row.two_year_split_length)
           : figure(row.two_year_prior_count, row.two_year_parts, 2)}
       </td>
     </>
@@ -155,13 +144,11 @@ export function SessionRow({
   name,
   read,
   kind = 'session',
-  blankPriors = false,
 }: {
   row: SessionForecast
   name: string
   read: ForecastRead
   kind?: 'session' | 'cabin' | 'total'
-  blankPriors?: boolean
 }) {
   const muted = kind === 'cabin'
   // A cabin's figures are already in its session's row, so none of them carries a color of its own
@@ -173,9 +160,10 @@ export function SessionRow({
     <tr className={muted ? `${look} ${MUTED}` : look}>
       <td className={muted ? `${LOOK.td} ${MUTED}` : LOOK.td}>
         {muted ? <span className="pl-2 text-xs">{name}</span> : name}
-        {row.split_with && row.compared_enrolled != null && read.showPrior && (
+        {row.compared_enrolled != null && read.showPrior && (
           <span className={`${SPLIT_WORDS} block`}>
-            {formatCount(row.compared_enrolled)} together with {row.split_with.join(' and ')}
+            {formatCount(row.compared_enrolled)}{' '}
+            {row.split_with ? `together with ${row.split_with.join(' and ')}` : 'compared'}
           </span>
         )}
       </td>
@@ -189,7 +177,7 @@ export function SessionRow({
       <td className={`${LOOK.tdNum} ${ink(deltaColor(row.participants_vs_budget))}`}>
         {fmtSigned(row.participants_vs_budget)}
       </td>
-      {read.showPrior && <PriorCells row={row} read={read} blank={blankPriors} ink={ink} />}
+      {read.showPrior && <PriorCells row={row} read={read} ink={ink} />}
       <td className={`hidden ${LOOK.tdNum} lg:table-cell`}>
         {formatDollarsLocale(row.budget_revenue)}
       </td>
@@ -235,12 +223,10 @@ export function ForecastSessionTable({
   section,
   read,
   sort,
-  byLength,
 }: {
   section: SectionInView
   read: ForecastRead
   sort: ForecastSort
-  byLength: boolean
 }) {
   return (
     <ForecastFrame>
@@ -252,7 +238,6 @@ export function ForecastSessionTable({
             row={session}
             name={sessionName(session.session_name, undefined, 'short')}
             read={read}
-            blankPriors={byLength}
           />,
           ...cabins.map((cabin) => (
             <SessionRow
@@ -261,7 +246,6 @@ export function ForecastSessionTable({
               name={cabinLabel(cabin)}
               kind="cabin"
               read={read}
-              blankPriors={byLength}
             />
           )),
         ])}
