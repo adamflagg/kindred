@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from api.schemas.forecast import (
     ForecastLengthTable,
-    ForecastNewAndBoys,
     ForecastResponse,
     Opening,
     PickedLength,
@@ -34,14 +33,11 @@ from api.services.camp_calendar import (
 )
 from api.services.day_enrolled import by_day_enrolled
 from api.services.forecast_comparison import (
-    NEW_AND_BOYS_SECTIONS,
     SECTION_BY_TYPE,
     PriorSeason,
     counted_by_rows,
     length_table,
-    new_and_boys,
     outside_rows,
-    section_records,
     session_rows,
 )
 from api.services.reconstruction import attendees_at_cutoff, parse_date_only
@@ -62,8 +58,6 @@ from api.utils.session_metrics import (
     DISPLAY_SESSION_TYPES,
     SUMMER_TEEN_TYPES,
     SessionPick,
-    compute_first_summer_years,
-    fetch_summer_windows,
     get_person_from_expand,
     get_session_from_expand,
     match_lineage_in_year,
@@ -583,11 +577,6 @@ class ForecastService:
                 rows, sessions, prior, two_year, section_priors, teen_display_name, picked=picked is not None
             ),
             lengths=lengths,
-            new_and_boys=(
-                await self._new_and_boys(year, sections, enrolled_attendees, sessions, prior)
-                if picked is None and duration is None
-                else None
-            ),
             picked_length=picked_length,
         )
 
@@ -597,29 +586,6 @@ class ForecastService:
             self.repository.fetch_first_charges(year),
         )
         return by_day_enrolled(records, first_charges)
-
-    async def _new_and_boys(
-        self,
-        year: int,
-        sections: list[str],
-        enrolled: list[Any],
-        sessions: dict[int, Any],
-        prior: PriorSeason | None,
-    ) -> dict[str, ForecastNewAndBoys] | None:
-        """New campers and boys, At Camp and Quests, as the finance team tracks them. None with neither in view."""
-        shown = [s for s in NEW_AND_BOYS_SECTIONS if s in sections]
-        if not shown:
-            return None
-        now = {s: section_records(enrolled, sessions, s) for s in shown}
-        then: dict[str, list[Any]] = {}
-        if prior is not None:
-            in_scope = {sid: prior.sessions[sid] for sid in prior.scope}
-            then = {s: section_records(prior.campers.each_session, in_scope, s) for s in shown}
-        people = {int(r.person_id) for records in (*now.values(), *then.values()) for r in records}
-        history = await self.repository.fetch_summer_enrollment_history(people, year - 1)
-        windows = await fetch_summer_windows(self.repository, {int(r.year) for r in history})
-        first_summer = compute_first_summer_years(history, people, summer_windows=windows)
-        return {s: new_and_boys(year, now[s], then.get(s), first_summer) for s in shown}
 
     async def _read_prior_season(
         self,

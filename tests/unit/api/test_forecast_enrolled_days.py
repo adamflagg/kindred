@@ -4,7 +4,6 @@
   Today's own entry is the live enrolled count.
 - Day 1 of an opening: everyone enrolled by the end of the day after it opened, when the office has approved the first
   day's sign-ups. Each earlier season is read at the same point of its own opening.
-- New campers and boys, At Camp and Quests, this year against last at the same date.
 """
 
 from collections.abc import Mapping
@@ -54,8 +53,6 @@ class Seasons:
     campers: Mapping[int, list[Any]]
     charges: Mapping[int, dict[tuple[int, int], str]] = field(default_factory=dict)
     openings: Mapping[int, dict[str, str]] = field(default_factory=lambda: OPENINGS)
-    history: list[tuple[int, int, str]] = field(default_factory=list)
-    """Earlier summers: (person, season, session type)."""
 
     def service(self) -> ForecastService:
         repo = AsyncMock()
@@ -93,23 +90,11 @@ class Seasons:
         async def charges(year: int) -> dict[tuple[int, int], str]:
             return self.charges.get(year, {})
 
-        async def history(person_ids: set[int], max_year: int) -> list[Any]:
-            return [
-                SimpleNamespace(
-                    person_id=pid,
-                    year=year,
-                    expand={"session": create_mock_session(sid, "Earlier", year=year, session_type=stype)},
-                )
-                for sid, (pid, year, stype) in enumerate(self.history, start=5001)
-                if pid in person_ids and year <= max_year
-            ]
-
         repo.fetch_sessions.side_effect = fetch_sessions
         repo.fetch_attendees.side_effect = live
         repo.fetch_attendees_with_dates.side_effect = dated
         repo.fetch_registration_dates.side_effect = dates
         repo.fetch_first_charges.side_effect = charges
-        repo.fetch_summer_enrollment_history.side_effect = history
         repo.fetch_budget_config.return_value = {}
         repo.fetch_session_prices.return_value = {}
         repo.fetch_bunk_plans.return_value = []
@@ -300,57 +285,3 @@ class TestDayOneRead:
     async def test_an_opening_the_season_does_not_have_is_an_error(self) -> None:
         with pytest.raises(ValueError, match="No early registration date"):
             await Seasons({}, openings={2027: {"priority_reg_date": "2026-11-03"}}).forecast(opening="early")
-
-
-@pytest.mark.asyncio
-class TestNewCampersAndBoys:
-    SEASONS = Seasons(
-        {
-            2027: [
-                camper(1, "2026-11-03", "2026-11-04", gender="M"),  # new
-                camper(2, "2026-11-03", "2026-11-04"),  # was at camp in 2026
-                camper(3, "2026-11-03", "2026-11-04", gender="M"),  # only at a Family Camp before: new
-                camper(4, "2026-11-03", "2026-12-20", gender="M"),  # new, enrolled later
-                camper(5, "2026-11-03", "2026-11-04", sid=QUEST, gender="M"),  # new to camp
-                camper(6, "2026-11-03", "2026-11-04", sid=CIT, gender="M"),
-            ],
-            2026: [
-                camper(2, "2025-11-12", "2025-11-13"),  # her first summer
-                camper(7, "2025-11-12", "2025-11-13", gender="M"),  # was at camp in 2024
-                camper(8, "2025-11-12", "2026-02-01", gender="M"),
-                camper(9, "2025-11-12", "2025-11-13", sid=QUEST),
-            ],
-        },
-        history=[(2, 2026, "main"), (3, 2026, "family"), (7, 2024, "embedded"), (9, 2025, "quest")],
-    )
-
-    async def test_each_section_this_year_and_last_at_the_same_date(self) -> None:
-        result = await self.SEASONS.forecast(day_offset=6)
-
-        assert {k: v.model_dump() for k, v in (result.new_and_boys or {}).items()} == {
-            "camp": {"new": 2, "prior_new": 1, "boys": 2, "prior_boys": 1},
-            "quest": {"new": 1, "prior_new": 0, "boys": 1, "prior_boys": 0},
-        }
-
-    async def test_todays_entry_counts_live(self) -> None:
-        result = await self.SEASONS.forecast()
-
-        assert result.new_and_boys is not None
-        assert (result.new_and_boys["camp"].new, result.new_and_boys["camp"].boys) == (3, 3)
-
-    async def test_no_last_year_leaves_its_side_blank(self) -> None:
-        seasons = Seasons({2027: [camper(1, "2026-11-03", "2026-11-04")]}, openings={2027: OPENINGS[2027]})
-
-        result = await seasons.forecast(day_offset=6)
-
-        assert result.new_and_boys is not None
-        assert result.new_and_boys["camp"].model_dump() == {"new": 1, "prior_new": None, "boys": 0, "prior_boys": None}
-
-    @pytest.mark.parametrize("pick", [{"session_cm_id": SESSION}, {"duration": "3-week"}])
-    async def test_one_session_or_length_has_none(self, pick: dict[str, Any]) -> None:
-        assert (await self.SEASONS.forecast(**pick)).new_and_boys is None
-
-    async def test_only_the_sections_in_view(self) -> None:
-        result = await self.SEASONS.forecast(session_types=["quest"])
-        assert list(result.new_and_boys or {}) == ["quest"]
-        assert (await self.SEASONS.forecast(session_types=["scit"])).new_and_boys is None

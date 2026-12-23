@@ -36,7 +36,6 @@ const CALL_SITES: readonly CallSite[] = [
   { file: 'pages/metrics/registration/forecastParts.tsx', looks: ['forecast'] },
   { file: 'pages/metrics/registration/ForecastSessionTable.tsx', looks: ['forecast'] },
   { file: 'pages/metrics/registration/ForecastLengthTable.tsx', looks: ['forecast'] },
-  { file: 'pages/metrics/registration/ForecastNewAndBoysTable.tsx', looks: ['forecast'] },
   { file: 'pages/metrics/registration/CancellationAnalysis.tsx', looks: ['reportCompact'] },
   { file: 'pages/metrics/registration/WaitlistAnalysis.tsx', looks: ['reportCompact'] },
   { file: 'pages/metrics/registration/SessionAvailability.tsx', looks: ['availability'] },

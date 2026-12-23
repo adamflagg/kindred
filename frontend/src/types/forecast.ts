@@ -105,14 +105,6 @@ export type Opening = 'priority' | 'early' | 'open'
 /** What the page is read at: a registration day, Day 1 of an opening, or now (null). */
 export type ForecastPoint = number | Opening | null
 
-/** A section's new campers and boys, counted as its Enrolled is. The priors are null when last year can't be read. */
-export interface ForecastNewAndBoys {
-  new: number
-  prior_new?: number | null
-  boys: number
-  prior_boys?: number | null
-}
-
 /** Full forecast response with per-session data and grand total. */
 export interface ForecastResponse {
   year: number
@@ -137,8 +129,6 @@ export interface ForecastResponse {
   outside_rows?: Record<string, ForecastOutsideRow[]>
   /** At Camp by program length; null with a session or a length picked, and with no camp sessions in scope. */
   lengths?: { rows: ForecastLengthRow[]; total: ForecastLengthRow } | null
-  /** Keys: camp, quest. null with a session or a length picked. */
-  new_and_boys?: Record<string, ForecastNewAndBoys> | null
   picked_length?: ForecastPickedLength | null
 }
 

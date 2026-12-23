@@ -5764,36 +5764,6 @@ export type ForecastLengthTable = {
 }
 
 /**
- * ForecastNewAndBoys
- *
- * A section's new campers and boys, counted as its Enrolled is: a camper in two sessions counts in each.
- */
-export type ForecastNewAndBoys = {
-  /**
-   * New
-   *
-   * Never enrolled in a summer session (Quests and teen programs too) before this season
-   */
-  new: number
-  /**
-   * Prior New
-   *
-   * Last year's, new to that season; None when it can't be read
-   */
-  prior_new?: number | null
-  /**
-   * Boys
-   *
-   * By the Gender field, as B / G
-   */
-  boys: number
-  /**
-   * Prior Boys
-   */
-  prior_boys?: number | null
-}
-
-/**
  * ForecastOutsideRow
  *
  * What a section's comparison counts beyond its session rows, so the rows shown add up to its totals.
@@ -5917,14 +5887,6 @@ export type ForecastResponse = {
    * At Camp by program length. None with a session or a length picked, and in a scope with no camp sessions
    */
   lengths?: ForecastLengthTable | null
-  /**
-   * New And Boys
-   *
-   * For camp and quest in the scope. None with a session or a length picked
-   */
-  new_and_boys?: {
-    [key: string]: ForecastNewAndBoys
-  } | null
   /**
    * Set with a length picked, unless a season has no day
    */

@@ -122,9 +122,6 @@ One rule, one place:
   next-day read and the "updates tomorrow" wait don't apply. The dropdown offers it once that day comes, among
   the weeks by date: just before its own week, after the full week before it. A season with no such opening has no
   figure to compare.
-- **Forecast's new campers and boys** (`new_and_boys`): At Camp and Quests, counted in places as Enrolled is, on the
-  same day as the rest of the page. New = no summer session, Quest or teen program in any earlier season; boys = the
-  Gender field. Not shown with a session or a length picked.
 - **Forecast by session** pairs each session as Today does (owner, 2026-12-22): both pages read
   `api/services/season_pairing.py` (the lineage match with its all-gender cabins, plus the embedded sessions with no
   match this year that it contains). 2yr Prior reads the season before by the same rule, each season paired with this

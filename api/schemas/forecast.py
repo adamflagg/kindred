@@ -191,15 +191,6 @@ class PickedLength(BaseModel):
     two_year: TodayLengthComparison | None = None
 
 
-class ForecastNewAndBoys(BaseModel):
-    """A section's new campers and boys, counted as its Enrolled is: a camper in two sessions counts in each."""
-
-    new: int = Field(description="Never enrolled in a summer session (Quests and teen programs too) before this season")
-    prior_new: int | None = Field(None, description="Last year's, new to that season; None when it can't be read")
-    boys: int = Field(description="By the Gender field, as B / G")
-    prior_boys: int | None = None
-
-
 class ForecastResponse(BaseModel):
     year: int
     sessions: list[SessionForecast] = Field(description="Per-session forecast data")
@@ -247,8 +238,5 @@ class ForecastResponse(BaseModel):
         description=(
             "At Camp by program length. None with a session or a length picked, and in a scope with no camp sessions"
         ),
-    )
-    new_and_boys: dict[str, ForecastNewAndBoys] | None = Field(
-        None, description="For camp and quest in the scope. None with a session or a length picked"
     )
     picked_length: PickedLength | None = Field(None, description="Set with a length picked, unless a season has no day")

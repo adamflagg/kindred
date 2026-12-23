@@ -44,7 +44,6 @@ import {
 } from './forecastRows'
 import { ForecastFrame, ForecastHeading, ForecastNotes, type ForecastRead } from './forecastParts'
 import { ForecastLengthTable } from './ForecastLengthTable'
-import { ForecastNewAndBoysTable } from './ForecastNewAndBoysTable'
 import { ForecastSessionNotes, GoalCountNote } from './ForecastSessionNotes'
 import { ForecastSessionTable, SessionRow } from './ForecastSessionTable'
 
@@ -279,9 +278,6 @@ export default function ForecastPage() {
                 },
               ]}
             />
-          )}
-          {data.new_and_boys && (
-            <ForecastNewAndBoysTable sections={sections} counts={data.new_and_boys} read={read} />
           )}
         </div>
 
