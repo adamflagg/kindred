@@ -1636,6 +1636,7 @@ export type FamilyCampRegistrationsShareEligibilitySourceOptions =
   (typeof FamilyCampRegistrationsShareEligibilitySourceOptions)[keyof typeof FamilyCampRegistrationsShareEligibilitySourceOptions]
 export type FamilyCampRegistrationsRecord = {
   accommodation_is_mandatory?: boolean
+  additional_adults?: string
   arrival_eta?: string
   cabin_assignment?: string
   created: IsoAutoDateString

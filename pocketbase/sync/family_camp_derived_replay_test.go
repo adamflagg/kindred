@@ -111,6 +111,7 @@ func buildFamilyCampReplayTestAppSchema(t *testing.T, app core.App) {
 	regs.Fields.Add(&core.NumberField{Name: "year"})
 	text(regs, "household", "cabin_assignment", "share_cabin_preference",
 		"shared_cabin_modes_raw", "arrival_eta", "special_occasions", "goals", "notes",
+		"additional_adults",
 		"share_cabin_gate", "request_text", "request_source_field", "request_last_updated",
 		"share_eligibility", "share_eligibility_source")
 	boolean(regs, "needs_accommodation", "wants_near", "wants_with_named",

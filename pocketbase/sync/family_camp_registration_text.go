@@ -56,6 +56,8 @@ const (
 	maxSpecialOccasionsLen     = 1000
 	maxGoalsLen                = 2000
 	maxNotesLen                = 5000
+	// Migration 1500000286, not 1500000035: the one column added since.
+	maxAdditionalAdultsLen = 5000
 )
 
 // answerSet holds the distinct answers several household members gave to one
@@ -158,7 +160,7 @@ func (o *occasionAnswers) combined() string {
 
 // registrationText accumulates one household's free-text registration answers
 // while the person loop runs. It is separate from registrationData because that
-// struct is the row that gets written; this is the working state behind six of
+// struct is the row that gets written; this is the working state behind seven of
 // its columns.
 type registrationText struct {
 	shareCabinPreference answerSet
@@ -166,6 +168,7 @@ type registrationText struct {
 	arrivalETA           answerSet
 	goals                answerSet
 	notes                answerSet
+	additionalAdults     answerSet
 	// Keyed by person PB id. A household value would key under "" -- which is
 	// why neither of these two fields is household-partition, and why nothing
 	// here may treat "" as an identity.
@@ -230,6 +233,8 @@ func (s *FamilyCampDerivedSync) applyRegistrationText(reg *registrationData, txt
 			func(v string) { reg.goals = v }},
 		{"notes", &txt.notes, maxNotesLen,
 			func(v string) { reg.notes = v }},
+		{"additional_adults", &txt.additionalAdults, maxAdditionalAdultsLen,
+			func(v string) { reg.additionalAdults = v }},
 	} {
 		if col.set.empty() {
 			continue

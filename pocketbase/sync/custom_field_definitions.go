@@ -124,6 +124,10 @@ func (s *CustomFieldDefinitionsSync) Sync(ctx context.Context) error {
 		func(record *core.Record) (string, bool) {
 			cmIDValue := record.Get("cm_id")
 			cmID, cmIDOK := cmIDValue.(float64)
+			// The stored answers to an uncollected question still point at its definition.
+			if uncollectedFieldCMIDs[int(cmID)] {
+				return "", false
+			}
 			if cmIDOK && cmID > 0 {
 				// Use CompositeKey to match TrackProcessedKey format (cmID|0)
 				return CompositeKey(int(cmID), 0), true

@@ -101,6 +101,7 @@ replaced; the rest of this section is unchanged and still current.
 | R5 | `goals` | 36526 | ~~first-wins~~ → **join** (retired after 2024) |
 | R6 | `notes` | 36528 | ~~first-wins~~ → **join** |
 | R7 | `cabin_assignment` | 218072 | household grain, no collapse (`:877-889`) |
+| R8 | `additional_adults` | 36525 | **join**, from its first day (kindred#2624); same helper and same cap as R6 |
 | B1 | `needs_private_bathroom` | 274056 / 274053 | **OR — correct** (`:980-981`) |
 | B2 | `has_infant` | 257248 | **OR — correct** (`:988-995`) |
 | B3 | `needs_accommodation` | 223999 / 274057 / 274055 | **OR — correct** (`:959-960`) |

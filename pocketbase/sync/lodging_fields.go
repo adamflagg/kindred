@@ -219,14 +219,15 @@ func lodgingSourceFieldByName(name string) (lodgingSourceField, bool) {
 // as well.
 //
 // ⚠️ IT IS NOT THE WHOLE SWITCH, and reading it as one is how a fan-out hides.
-// processRegistrations' person switch carries eight more case labels, across
-// six arms, that no row below names -- "Family Camp-Trans ETA", the
+// processRegistrations' person switch carries nine more case labels, across
+// seven arms, that no row below names -- "Family Camp-Trans ETA", the
 // special-occasion gate and its describe half, "Family Camp-Goals Attending",
-// "Family Camp-Anything else", and the three-generation accommodation gate --
-// plus the `default:` arm. Between them they cover arrival_eta,
-// special_occasions, goals, notes, needs_accommodation, needs_fridge and
-// needs_step_free. processMedical routes its own narrative and gate fields by
-// name as well, and of those only the CPAP trio is declared here.
+// "Family Camp-Anything else", "Family Camp-Additional Adults", and the
+// three-generation accommodation gate -- plus the `default:` arm. Between them
+// they cover arrival_eta, special_occasions, goals, notes, additional_adults,
+// needs_accommodation, needs_fridge and needs_step_free. processMedical routes
+// its own narrative and gate fields by name as well, and of those only the CPAP
+// trio is declared here.
 //
 // WHAT THAT COSTS THE GUARD, which is the part worth being plain about.
 // TestLodgingRequestFieldsDeclareEveryColumnTheTransformWrites iterates THESE

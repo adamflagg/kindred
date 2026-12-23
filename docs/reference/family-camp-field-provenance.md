@@ -336,7 +336,8 @@ Camp Information form**, and CampMinder vendor staff transpose *from there* into
 1. **It can be updated after submission.** The vendor's transposition is therefore a
    **point-in-time snapshot of a moving source**. A family that adds a grandparent, drops
    an adult, or corrects a name after the transposition leaves the household slots stale,
-   and nothing re-reconciles them — 36525 has no reader in the codebase at all.
+   and nothing re-reconciles them. Kindred stores the current 36525 answer as typed
+   (`family_camp_registrations.additional_adults`, kindred#2624) but compares it with nothing.
 2. **It says "You will only need to fill out this form once per family" — and it is a
    family-level form landing on child records.** When a family fills it once, one child
    carries the answers and the siblings are blank. **When a family fills it more than
@@ -347,7 +348,7 @@ Camp Information form**, and CampMinder vendor staff transpose *from there* into
 | Symptom | Explanation |
 |---|---|
 | Stated vs listed adult counts disagree (18 of 380 households in 2026) | The count was stated at one moment; the slots were transposed at another |
-| ~45% of households naming additional adults have no slot 3-5 | Updates landing after transposition, plus 36525 having no reader |
+| ~45% of households naming additional adults have no slot 3-5 | Updates landing after transposition, and nothing comparing 36525 with the slots |
 | Siblings disagree on family-level answers | The form was filled more than once, on different children |
 | Siblings are merely *sparse* rather than conflicting | The form was filled once — the intended behaviour |
 | `Total Adults-FC` sibling disagreement (52.2% in 2024, ~1% after) | See the 2024 caveat in [§7](#7-standing-traps) |
@@ -602,8 +603,10 @@ Facts worth not rediscovering:
   which in practice holds a **full typed name** (773 of 788 2026 values contain a space).
 - `Family Camp Name 3` (34162) has **zero values in every year**, so there is no
   camper-level source for adults 3+ except the free-text `Additional Adults`.
-- `Family Camp-Additional Adults` (36525) is admitted into the field map and then routed
-  nowhere. Hand-transcription is the *only* path from it to the product, and nothing
+- `Family Camp-Additional Adults` (36525) is stored as typed in
+  `family_camp_registrations.additional_adults` (kindred#2624), so staff can plan housing
+  before those adults register themselves. Nothing parses it, matches it to a person or counts
+  from it: hand-transcription is still the *only* path from it to an adult slot, and nothing
   compares source to target.
 - **Slot number is not an identity.** Roughly one adult in five occupies a different
   `adult_number` between consecutive years, and slot 1 holds a different person in 25-34%
@@ -624,7 +627,13 @@ Facts worth not rediscovering:
   `Housing Accomodation` (274055, Adult) are not a typo to correct.
 - **A field can be admitted and still routed nowhere.** "The value is in
   `person_custom_values`" and "a transform routes it into a column something reads" are
-  different claims, and conflating them is the most common error in this area.
+  different claims, and conflating them is the most common error in this area. Which it is, is
+  now declared for every admitted question (kindred#2624): `family_camp_unrouted_fields.go` lists
+  the routed ones and gives each of the others a reason, and `family_camp_derived` warns by name
+  about a question in neither list.
+- **A question can also be uncollected.** `uncollectedFieldCMIDs`
+  (`uncollected_custom_fields.go`) names the questions the custom value syncs skip. Answers stored
+  before that stay, and the orphan sweeps leave them alone.
 - **The registration and information forms ask overlapping questions.** Where both are
   answered, precedence must be deliberate and documented, not incidental to load order.
 - **Adult-partition answers have no child row**, so a per-child report structurally cannot
