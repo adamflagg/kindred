@@ -86,6 +86,35 @@ describe('DrillDownModal', () => {
     })
   })
 
+  describe('where Enrolled In and Other Sessions look (owner, 2026-12-17)', () => {
+    const LABEL = 'Looks across any summer or teen session this season, whatever filter is picked.'
+    const open = (type: DrilldownFilter['type'], label: string) =>
+      renderWithClient(<DrillDownModal {...defaultProps} filter={{ type, value: 'true', label }} />)
+
+    it.each([
+      ['waitlist_total', 'Total Waitlisted'],
+      ['waitlist_no_enrollment', 'No Other Sessions'],
+      ['waitlist_has_enrollment', 'Has Other Sessions'],
+      ['cancellation_total', 'Total Cancelled'],
+      ['cancellation_has_other_sessions', 'Has Other Sessions'],
+      ['cancellation_no_other_sessions', 'No Other Sessions'],
+    ] as const)('%s says it', (type, label) => {
+      open(type, label)
+      expect(screen.getByText(new RegExp(LABEL))).toBeInTheDocument()
+    })
+
+    it('marks the Enrolled In column with its note', () => {
+      open('waitlist_total', 'Total Waitlisted')
+      expect(screen.getByRole('columnheader', { name: /Enrolled In/ })).toHaveTextContent('1')
+      expect(screen.getByText(new RegExp(LABEL)).closest('li')).toHaveTextContent('Enrolled In')
+    })
+
+    it('is not on a list that looks nowhere else', () => {
+      renderWithClient(<DrillDownModal {...defaultProps} />)
+      expect(screen.queryByText(new RegExp(LABEL))).toBeNull()
+    })
+  })
+
   // #2068 — the 14 sortable columns were a bare `<th onClick>` with no tab
   // stop at all: no key press could sort them. Sweep every layout so a
   // partial conversion (some columns still plain <th>) would fail here.

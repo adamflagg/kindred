@@ -95,3 +95,14 @@ export function AddedInSeasonsLine({
     </p>
   )
 }
+
+/** Under it: the retention rate asks what became of the picked session's own campers, so nothing is added to it. */
+export function RetentionOwnCampersLine({ name }: { name: string }) {
+  return (
+    <p className="text-muted-foreground text-xs">
+      {'Retention follows '}
+      <b className="text-foreground font-medium">{name}</b>
+      {'’s own campers. It doesn’t include the sessions added above.'}
+    </p>
+  )
+}

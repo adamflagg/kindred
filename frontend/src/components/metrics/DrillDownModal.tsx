@@ -120,6 +120,13 @@ const ROWS_OPTIONS = [
 
 type GroupMode = 'flat' | 'household'
 
+/** Enrolled In and the Other Sessions lists read past the page's filter (G20-09), so the list says how far. */
+const looksElsewhereNote = (term: 'Enrolled In' | 'No Other Sessions'): DefinitionNote => ({
+  n: 1,
+  term,
+  text: `${term}: Looks across any summer or teen session this season, whatever filter is picked.`,
+})
+
 const GROUP_OPTIONS = [
   { value: 'flat', label: 'Flat' },
   { value: 'household', label: 'Household' },
@@ -527,9 +534,16 @@ export function DrillDownModal({
     triggerCsvDownload(csv, csvFilename(year, filter?.label, mode))
   }
 
-  // Numbered notes, never hover (owner Q-NOTE): what Enrolled on means, and what the CSV adds.
-  const csvNote = showEnrolledOn ? 2 : 1
+  // Numbered notes, never hover (owner Q-NOTE): what Enrolled on means, how far Enrolled In looks, what the CSV adds.
+  const looksElsewhere =
+    isWaitlistDrilldown ||
+    isCancellationSpecial ||
+    filter?.type === 'cancellation_no_other_sessions'
+  const csvNote = showEnrolledOn || looksElsewhere ? 2 : 1
   const notes: DefinitionNote[] = [
+    ...(looksElsewhere
+      ? [looksElsewhereNote(isCancellationDefaultLayout ? 'No Other Sessions' : 'Enrolled In')]
+      : []),
     ...(showEnrolledOn
       ? [
           {
@@ -827,6 +841,7 @@ export function DrillDownModal({
                   label="Enrolled In"
                   direction={headerDirection('enrolled')}
                   onSort={() => handleSort('enrolled')}
+                  labelSuffix={<DefRef n={1} />}
                   indicator={headerIndicator('enrolled')}
                   buttonClassName={LOOK.th}
                 />
@@ -855,6 +870,7 @@ export function DrillDownModal({
                     label="Enrolled In"
                     direction={headerDirection('enrolled')}
                     onSort={() => handleSort('enrolled')}
+                    labelSuffix={<DefRef n={1} />}
                     indicator={headerIndicator('enrolled')}
                     buttonClassName={LOOK.th}
                   />
@@ -888,12 +904,8 @@ export function DrillDownModal({
                   label="Enrolled on"
                   direction={headerDirection('enrolled_on')}
                   onSort={() => handleSort('enrolled_on')}
-                  indicator={
-                    <>
-                      <DefRef n={1} />
-                      {headerIndicator('enrolled_on')}
-                    </>
-                  }
+                  labelSuffix={<DefRef n={1} />}
+                  indicator={headerIndicator('enrolled_on')}
                   buttonClassName={LOOK.th}
                 />
               )}

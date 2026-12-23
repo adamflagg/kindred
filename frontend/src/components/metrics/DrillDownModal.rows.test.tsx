@@ -250,7 +250,7 @@ describe('DrillDownModal — PR 6 lists', () => {
     it('cancellation lists call the other sessions "Enrolled In"', () => {
       mockAttendees = threeCampers()
       renderModal(CANCELLED)
-      expect(headers()).toContain('Enrolled In')
+      expect(headers()).toContain('Enrolled In1')
       expect(headers()).not.toContain('Current Session')
     })
 
@@ -264,7 +264,7 @@ describe('DrillDownModal — PR 6 lists', () => {
         waitlistContext: true,
       })
       expect(headers()).toEqual(
-        expect.arrayContaining(['Waitlisted For', 'Enrolled In', 'Applied'])
+        expect.arrayContaining(['Waitlisted For', 'Enrolled In1', 'Applied'])
       )
       expect(headers()).not.toContain('School')
     })
@@ -376,13 +376,25 @@ describe('DrillDownModal — PR 6 lists', () => {
       ).toBe('2')
     })
 
-    it('without an Enrolled on column, the CSV note is note 1', () => {
+    const csvMark = () =>
+      screen.getByRole('button', { name: /download csv/i }).querySelector('sup')?.textContent
+
+    it('a waitlist has no Enrolled on note: how far Enrolled In looks is note 1, the CSV note 2', () => {
       mockAttendees = threeCampers()
       renderModal(WAITLISTED)
       expect(screen.queryByText(/became enrolled/)).toBeNull()
-      expect(
-        screen.getByRole('button', { name: /download csv/i }).querySelector('sup')?.textContent
-      ).toBe('1')
+      expect(csvMark()).toBe('2')
+    })
+
+    it('with neither column, the CSV note is note 1', () => {
+      mockAttendees = threeCampers()
+      renderModal({
+        type: 'retention_all',
+        value: 'true',
+        label: 'Retention',
+        retentionContext: { baseYear: 2025, compareYear: 2026 },
+      })
+      expect(csvMark()).toBe('1')
     })
   })
 

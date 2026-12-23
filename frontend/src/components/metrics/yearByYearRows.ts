@@ -49,7 +49,12 @@ export function buildYearRows(
    * MG-8: a season whose registration dates can't be used has no comparison. Its row keeps its own figures
    * but shows no change and no retention change, rather than reading against last year's final.
    */
-  withheldYear: number | null = null
+  withheldYear: number | null = null,
+  /**
+   * The live season while last year's same-day figure is not in: its change waits, rather than reading against
+   * last year's final. Its retention change comes with the retention itself, so that one stays.
+   */
+  changeWaitsYear: number | null = null
 ): YearRow[] {
   const ordered = [...years].sort((a, b) => a.year - b.year)
   const transitions = retentionByYear(retention)
@@ -66,7 +71,12 @@ export function buildYearRows(
       !withheld && intoRate !== null && priorRate != null ? (intoRate - priorRate) * 100 : null
     const prev = ordered[i - 1]
     const isLive = year.year === live?.year
-    const base = withheld ? null : isLive ? live.priorTotal : (prev?.total_enrolled ?? null)
+    const base =
+      withheld || year.year === changeWaitsYear
+        ? null
+        : isLive
+          ? live.priorTotal
+          : (prev?.total_enrolled ?? null)
     const change = base === null ? null : year.total_enrolled - base
     const hasCancel = year.has_cancellation_data !== false
     // The server withholds the rate of a year with nobody enrolled (PM-4: 'No camp', never 100.0%). Its

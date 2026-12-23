@@ -796,7 +796,7 @@ class VelocityService:
         phase_markers = self._build_phase_markers(reg_dates, season_start_dt)
 
         # Detect session swaps for cancellation metric
-        session_swap_count = 0
+        session_swap_count = departed_camper_count = 0
         if metric == "cancellation":
             all_attendees = await self.repo.fetch_attendees_with_dates(year, session_cm_id=session_cm_id)
             # A swap crosses sessions, so the other half is looked up in the whole type/duration scope, not just
@@ -807,12 +807,13 @@ class VelocityService:
                 for a in all_attendees
                 if getattr(a, "status", "") == "enrolled" and self._attendee_session_in(a, duration_scoped_sids)
             ]
-            # The cancelled half is the line's own cancellations, so the banner's "N of M" swaps are a share of M:
-            # no move within a program (#3550), and none dated after the line ends.
-            swap_pids = detect_session_swaps(
-                lines.cancellations.cancelled if lines.cancellations else [], enrolled_atts
-            )
-            session_swap_count = len(swap_pids)
+            # The cancelled half is the line's own cancellations: no move within a program (#3550), and none dated after
+            # the line ends. Swaps are counted as the line counts, one per cancellation, so the banner's swaps and "the
+            # other N" add up to it; the campers behind those others are counted once each.
+            cancelled = lines.cancellations.cancelled if lines.cancellations else []
+            swap_pids = detect_session_swaps(cancelled, enrolled_atts)
+            session_swap_count = sum(c.person_id in swap_pids for c in cancelled)
+            departed_camper_count = len({c.person_id for c in cancelled} - swap_pids)
 
         # PR 12, ruling #98: the viewed season decides; the one live rule PR 11 uses, no second one.
         pace = await read_live_same_point(self.repo, year, ref_today)
@@ -845,6 +846,7 @@ class VelocityService:
             prior_year_session_summaries=prior_year_session_summaries,
             prior_year_season_starts=prior_year_season_starts,
             session_swap_count=session_swap_count,
+            departed_camper_count=departed_camper_count,
             warnings=warnings,
             current_day_offset=current_day_offset,
             today_day_offset=today_day_offset,

@@ -246,7 +246,13 @@ class VelocityResponse(LengthRan):
     today_day_offset: int | None = Field(
         None, description="(today - season_start) in days while the season is live, else None; drives the TODAY line"
     )
-    session_swap_count: int = Field(0, description="Cancellations that are session changes, not true departures")
+    session_swap_count: int = Field(
+        0,
+        description="Cancellations whose camper is still enrolled in another session of the view: a share of cancelled_to_date",
+    )
+    departed_camper_count: int = Field(
+        0, description="Campers behind the other cancellations, each counted once: enrolled in no session of the view"
+    )
     daily: list[DailyDataPoint] = Field(default_factory=list, description="Combined daily data for cumulative charts")
     weekly: list[WeeklyDataPoint] = Field(
         default_factory=list, description="Combined weekly data for delta chart + WoW table"

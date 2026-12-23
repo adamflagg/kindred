@@ -379,6 +379,75 @@ describe('TrendsOverview — live season compares at the same registration day (
   })
 })
 
+describe('TrendsOverview — while a read is still on its way', () => {
+  const two = [
+    { ...mockHistoricalYear, year: 2025, total_enrolled: 2079 },
+    { ...mockHistoricalYear, year: 2026, total_enrolled: 1927 },
+  ]
+  const show = (
+    sameDay: Record<string, unknown>,
+    retention: Record<string, unknown> = {},
+    basis: string | undefined = 'same_point'
+  ) => {
+    vi.mocked(useHistoricalTrends).mockReturnValue({
+      data: { years: two },
+      isLoading: false,
+      error: null,
+    } as unknown as ReturnType<typeof useHistoricalTrends>)
+    vi.mocked(useRegistrationMetrics).mockReturnValue(
+      sameDay as unknown as ReturnType<typeof useRegistrationMetrics>
+    )
+    vi.mocked(useRetentionTrends).mockReturnValue({
+      ...mockRetentionTrends,
+      data: { ...mockRetentionTrends.data, prior_basis: basis, as_of_date: '2026-10-15' },
+      ...retention,
+    } as unknown as ReturnType<typeof useRetentionTrends>)
+    return renderWithClient()
+  }
+  afterEach(() => {
+    vi.mocked(useRegistrationMetrics).mockReturnValue({
+      data: undefined,
+    } as unknown as ReturnType<typeof useRegistrationMetrics>)
+    vi.mocked(useRetentionTrends).mockReturnValue(
+      mockRetentionTrends as unknown as ReturnType<typeof useRetentionTrends>
+    )
+  })
+  const row = () => screen.getByText('2026', { selector: 'td' }).closest('tr')!
+  const SAME_DAY = { prior_basis: 'same_point', as_of_date: '2026-10-15', total_enrolled: 1965 }
+
+  it("leaves this season's change blank until last year's same day arrives, never against its final", () => {
+    show({ data: undefined, isLoading: true })
+    expect(row()).not.toHaveTextContent(/▼|▲/)
+    expect(row()).toHaveTextContent('1,927')
+  })
+
+  it('leaves it blank when that read fails', () => {
+    show({ data: undefined, error: new Error('timed out') })
+    expect(row()).not.toHaveTextContent(/▼|▲/)
+  })
+
+  it("never uses the last pick's same day for this one", () => {
+    show({ data: SAME_DAY, isPlaceholderData: true })
+    expect(row()).not.toHaveTextContent(/▼|▲/)
+  })
+
+  it('shows it once the read is in', () => {
+    show({ data: SAME_DAY })
+    expect(row()).toHaveTextContent('▼ −38')
+  })
+
+  it('a finished season reads final to final without waiting', () => {
+    show({ data: undefined, isLoading: true }, {}, 'final')
+    expect(row()).toHaveTextContent('▼ −152')
+  })
+
+  it('dims the page while the by-year charts and Retention still show the last pick', () => {
+    const { container } = show({ data: SAME_DAY }, { isPlaceholderData: true })
+    expect(screen.getByText('Loading 2026…')).toBeInTheDocument()
+    expect(container.querySelector('[inert]')).toContainElement(row())
+  })
+})
+
 describe('TrendsOverview — with one session picked', () => {
   const original = { ...mockMetricsSession.filterOptions }
   afterEach(() => {
@@ -431,10 +500,19 @@ describe('TrendsOverview — with one session picked', () => {
     )
   })
 
-  it('has no such line when nothing was added', () => {
+  it('says Retention follows the session alone when others were added', () => {
+    pick()
+    show([{ name: 'Session 2a', prior: 5 }], [{ name: 'Session 2a', prior: 14 }], [])
+    expect(screen.getByText(/^Retention follows/)).toHaveTextContent(
+      'Retention follows Session 2’s own campers. It doesn’t include the sessions added above.'
+    )
+  })
+
+  it('has no such lines when nothing was added', () => {
     pick()
     show([], [], [])
     expect(screen.queryByText(/To compare fairly/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Retention follows/)).not.toBeInTheDocument()
   })
 })
 
@@ -516,11 +594,13 @@ describe('TrendsOverview — summary cards for a length that did not run in ever
       new_campers: 0,
       returning_campers: total,
     }))
-  const show = (totals: number[], duration?: string) => {
+  const show = (totals: number[], duration?: string, sessionCmId?: number) => {
     mockMetricsSession.filterOptions = (
-      duration
-        ? { sessionTypes: 'main,embedded,ag', duration }
-        : { sessionTypes: 'main,embedded,ag' }
+      sessionCmId !== undefined
+        ? { sessionTypes: 'main', sessionCmId }
+        : duration
+          ? { sessionTypes: 'main,embedded,ag', duration }
+          : { sessionTypes: 'main,embedded,ag' }
     ) as typeof mockMetricsSession.filterOptions
     vi.mocked(useHistoricalTrends).mockReturnValue({
       data: { years: seasons(...totals) },
@@ -569,6 +649,24 @@ describe('TrendsOverview — summary cards for a length that did not run in ever
     show([50, 0, 60, 80], '3-week')
     expect(card('Total Change')).toHaveTextContent('+30')
     expect(card('Avg. Annual Growth')).toHaveTextContent('+10')
+  })
+
+  it('a picked session reads from the first season it ran', () => {
+    show([0, 0, 70, 90], undefined, 1000060)
+    expect(card('Total Change')).toHaveTextContent('+20')
+    expect(card('Total Change')).toHaveTextContent('since 2025')
+    expect(card('Avg. Annual Growth')).toHaveTextContent('+20')
+  })
+
+  it("a session new this season has no change, in a session's words", () => {
+    show([0, 0, 0, 76], undefined, 1000060)
+    expect(card('Total Change')).toHaveTextContent('First season of this session')
+    expect(screen.queryByText('+76')).toBeNull()
+  })
+
+  it('a session nobody has joined says so', () => {
+    show([0, 0, 0, 0], undefined, 1000060)
+    expect(card('Total Change')).toHaveTextContent('No campers in this session yet')
   })
 
   it('with no length picked the cards read the first season shown, as before', () => {
