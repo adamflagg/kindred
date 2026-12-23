@@ -47,7 +47,7 @@ class OverviewPair(BaseModel):
 
 class OverviewPairsResponse(BaseModel):
     year: int
-    prior_year: int
+    prior_year: int = Field(description="The season compared with; `last year` in these descriptions means it")
     pairs: list[OverviewPair] = Field(
         description="Only the sessions a split, a merge or an added embedded session links; the rest compare one to one"
     )
@@ -55,6 +55,6 @@ class OverviewPairsResponse(BaseModel):
         None,
         description=(
             "How last year was read, as Overview's own comparison reads it. None: no pairing, so the page keeps its "
-            "one-to-one pairs (not last season, or no usable registration dates)"
+            "one-to-one pairs (no usable registration dates)"
         ),
     )

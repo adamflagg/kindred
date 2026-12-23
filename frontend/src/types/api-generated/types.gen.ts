@@ -12538,6 +12538,8 @@ export type OverviewPairsResponse = {
   year: number
   /**
    * Prior Year
+   *
+   * The season compared with; `last year` in these descriptions means it
    */
   prior_year: number
   /**
@@ -12549,7 +12551,7 @@ export type OverviewPairsResponse = {
   /**
    * Prior Basis
    *
-   * How last year was read, as Overview's own comparison reads it. None: no pairing, so the page keeps its one-to-one pairs (not last season, or no usable registration dates)
+   * How last year was read, as Overview's own comparison reads it. None: no pairing, so the page keeps its one-to-one pairs (no usable registration dates)
    */
   prior_basis?: 'same_point' | 'final' | null
 }
