@@ -20,6 +20,7 @@ import {
   placeParty,
   setSlotMerge,
   setUnitAvailability,
+  swapSpaces,
   unplaceParty,
   unpushWriteIns,
 } from './lodgingApi'
@@ -209,6 +210,55 @@ describe('unplaceParty', () => {
     await expect(
       unplaceParty(mockFetch, { ...WEEKEND, grain: { household_cm_id: 2000001 } })
     ).rejects.toThrow(/No placement to remove/)
+  })
+})
+
+describe('swapSpaces', () => {
+  const SWAP = {
+    year: 2026,
+    sessionCmId: 1000001,
+    scenario: 'scn1',
+    unitId: 'u1',
+    withUnitId: 'u2',
+  }
+
+  it('names the two spaces in one request', async () => {
+    const mockFetch = vi.fn().mockResolvedValue(okResponse({ moved: 3 }))
+
+    await swapSpaces(mockFetch, SWAP)
+
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/lodging/swap')
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(init.body as string)).toEqual({
+      year: 2026,
+      session_cm_id: 1000001,
+      scenario: 'scn1',
+      unit_id: 'u1',
+      with_unit_id: 'u2',
+    })
+  })
+
+  it('rejects with the server’s own sentence when it refuses the swap', async () => {
+    const refusal = 'Riley Sam is written in for all of Cedar House.'
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({ detail: refusal }),
+    } as Response)
+
+    await expect(swapSpaces(mockFetch, SWAP)).rejects.toMatchObject({
+      status: 409,
+      message: refusal,
+      outcomeUnknown: false,
+    })
+  })
+
+  it('does not claim nobody moved when no answer came back', async () => {
+    const mockFetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+
+    await expect(swapSpaces(mockFetch, SWAP)).rejects.toMatchObject({ outcomeUnknown: true })
   })
 })
 

@@ -21,6 +21,7 @@ import type {
   WeekendSummary,
 } from '../types/lodging'
 import { ApiError, toApiError } from './apiError'
+import { sendBatchMove } from './batchMove'
 
 const API_BASE = '/api/lodging'
 
@@ -218,6 +219,34 @@ export async function unplaceParty(
     body: JSON.stringify(placementBody(base)),
   })
   if (!response.ok) throw await toError(response, 'Failed to unplace the party')
+}
+
+/** Everyone in two spaces trades places, in one save. Rejects with a `BatchMoveError`; a 409 carries a sentence for staff. */
+export async function swapSpaces(
+  fetchWithAuth: FetchWithAuth,
+  {
+    year,
+    sessionCmId,
+    scenario,
+    unitId,
+    withUnitId,
+  }: Omit<PlacementWriteBase, 'grain'> & { unitId: string; withUnitId: string }
+): Promise<void> {
+  await sendBatchMove(
+    () =>
+      fetchWithAuth(`${API_BASE}/swap`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          year,
+          session_cm_id: sessionCmId,
+          scenario,
+          unit_id: unitId,
+          with_unit_id: withUnitId,
+        }),
+      }),
+    'Failed to swap the two spaces'
+  )
 }
 
 /** Writing somebody into one unit for a weekend, or releasing one to families. */

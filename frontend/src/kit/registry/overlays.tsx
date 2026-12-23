@@ -424,7 +424,7 @@ export const entries: KitEntry[] = [
     family: 'dialog',
     export: 'SwapDialog',
     status: 'final',
-    origin: [`${COMPONENTS}/BunkSwapModal.tsx`, `${COMPONENTS}/weekend/LodgingBoard.tsx`],
+    origin: [`${COMPONENTS}/BunkSwapModal.tsx`, `${COMPONENTS}/weekend/SpaceSwapModal.tsx`],
     nearest: ['dialog.frame-swap'],
     note: 'pick the one space another trades places with',
     specimen: () =>

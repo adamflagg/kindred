@@ -20,6 +20,7 @@ import {
 } from '@dnd-kit/core'
 import {
   Accessibility,
+  ArrowLeftRight,
   Bath,
   BedDouble,
   CloudOff,
@@ -58,6 +59,7 @@ import {
 import { resolveRingPrecedence } from './ringPrecedence'
 import { effectiveSleeps } from './rosterAttention'
 import { partyKey } from './partyKey'
+import { hasSomebodyToSwap } from './spaceSwap'
 import {
   coveringWriteIns,
   writeInDemand,
@@ -337,6 +339,8 @@ export interface LodgingUnitCardProps {
    * sibling was hit), so this asks for the identical write.
    */
   onMerge?: (unit: LodgingUnitRow) => void
+  /** Start a swap from this space. Handed over only where families can be placed. */
+  onSwap?: ((unit: LodgingUnitRow) => void) | undefined
   /** True while THIS unit's merge/split write is in flight. */
   savingMerge?: boolean
   /**
@@ -445,6 +449,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
   draggingParty = null,
   onSplit,
   onMerge,
+  onSwap,
   savingMerge = false,
   unplacedParties = [],
   onPlaceParty,
@@ -1140,6 +1145,9 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
    * removed independently.
    */
   const canPickFamily = (canOfferPlacement || canOfferWriteIn) && !isSplitContainer
+  // Summer's button is on empty bunks too. Most weekend spaces are empty, and a swap from one would move nobody the
+  // other space's own button can't.
+  const canSwap = onSwap !== undefined && hasSomebodyToSwap(slot)
 
   const cardStateClassName = [
     RING_CLASSES[ringState],
@@ -1908,7 +1916,7 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
           ABSENT ENTIRELY when nothing is offered, rather than an empty row
           spending a gap on nothing — the same rule the meta row now follows. A
           read-only board draws neither. */}
-      {(canPickFamily || showMergeHandle || showSplitControl) && (
+      {(canPickFamily || canSwap || showMergeHandle || showSplitControl) && (
         <div
           data-testid="unit-footer"
           className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-sm"
@@ -1953,6 +1961,19 @@ const LodgingUnitCardInner = memo(function LodgingUnitCardInner({
                   anyone. Same condition as the label, because they answer the
                   same question. */}
               {canOfferPlacement ? 'Assign' : 'Write in'}
+            </button>
+          )}
+          {canSwap && (
+            <button
+              type="button"
+              aria-label={`Swap ${unit.name} with another space`}
+              onClick={() => {
+                onSwap(unit)
+              }}
+              className={BUTTON_LOOK.mutedOutlineXsLodgingUnit}
+            >
+              <ArrowLeftRight className="h-3 w-3" />
+              Swap
             </button>
           )}
           {/* Merging is promotion to the parent: dragging this handle onto a

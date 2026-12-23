@@ -55,6 +55,9 @@ vi.mock('../../hooks/useJotformAdmin', () => ({
 vi.mock('../../hooks/useLodgingPlacement', () => ({
   useLodgingPlacement: () => ({ move: vi.fn(), isMoving: false }),
 }))
+vi.mock('../../hooks/useSpaceSwap', () => ({
+  useSpaceSwap: () => ({ swap: vi.fn(() => Promise.resolve()) }),
+}))
 
 vi.mock('../../hooks/useUnitMerge', () => ({
   useUnitMerge: () => ({ setCombined: vi.fn(), pendingUnitId: null }),

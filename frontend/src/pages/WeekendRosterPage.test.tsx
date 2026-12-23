@@ -126,6 +126,9 @@ vi.mock('../components/admin/lodging/JotformQueue', () => ({
 vi.mock('../hooks/useLodgingPlacement', () => ({
   useLodgingPlacement: () => ({ move: vi.fn(() => Promise.resolve()), isMoving: false }),
 }))
+vi.mock('../hooks/useSpaceSwap', () => ({
+  useSpaceSwap: () => ({ swap: vi.fn(() => Promise.resolve()) }),
+}))
 
 // Same reason, same board: the reserve/release control mounts a real
 // `useMutation` too. Its gate is pinned in
