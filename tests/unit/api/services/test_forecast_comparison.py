@@ -942,6 +942,22 @@ class TestLengthPicked:
         assert total.participants_vs_prior_year == 13 - (13 + 5)
 
     @pytest.mark.asyncio
+    async def test_a_split_led_by_a_session_with_no_dates_still_answers(self) -> None:
+        """South's length ran nowhere last year, so By program length gives its own comparison, with no length for North."""
+        world = every_case()
+        lead, south = (
+            next(s for s in world.current.values() if s.name == f"Session 8 {n}") for n in ("North", "South")
+        )
+        lead.end_date = ""
+        south.end_date = south.start_date[:4] + "-12-30"
+        result = await world.forecast()
+        assert row(result, "Session 8 South").split_with == ["Session 8 North"]
+        assert row(result, "Session 8 South").split_length is None
+        assert result.lengths is not None
+        own = [o for r in result.lengths.rows for o in r.by_session or [] if o.session_name == "Session 8 South"]
+        assert [(o.split_with, o.split_length) for o in own] == [(["Session 8 North"], None)]
+
+    @pytest.mark.asyncio
     async def test_a_total_that_compares_all_its_campers_says_nothing_more(self) -> None:
         for length in ("2.5-week", "3-week"):
             assert (await every_case().forecast(duration=length)).section_totals["camp"].compared_enrolled is None

@@ -2001,6 +2001,15 @@ class TestLengthPicked:
         assert result.length.missing_year == 2026  # both of 2026's sessions ran three weeks
 
     @pytest.mark.asyncio
+    async def test_a_split_led_by_a_session_with_no_dates_still_answers(self) -> None:
+        """Its length is not known, so the other part names it and says no length."""
+        undated = _dated(2027, 9200031, "Session 3 North", "07-11", "07-17")
+        undated.end_date = ""
+        result = await _fill(current={**SPLIT_2027, 9200031: undated})
+        parts = [(r.session_name, r.split_length) for r in result.rows if r.split_with]
+        assert sorted(parts) == [("Session 3 North", None), ("Session 3 South", None)]
+
+    @pytest.mark.asyncio
     async def test_with_no_registration_dates_there_is_no_comparison(self) -> None:
         result = await _fill_length("2-week", reg_dates={2027: REG_DATES[2027]})
         assert result.prior_unavailable_reason == "no_registration_anchor"

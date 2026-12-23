@@ -150,10 +150,11 @@ def split_partners(splits: Mapping[int, Sequence[int]], sid: int, sessions: Mapp
 
 def split_lead_length(splits: Mapping[int, Sequence[int]], sid: int, sessions: Mapping[int, Any]) -> str | None:
     """For a part of a split compared on another row: the length of that row's session, which a length pick can leave
-    out of view. None for any other session."""
+    out of view. None for any other session, and where that session has no dates to read."""
     lead = next((lead for lead, parts in splits.items() if sid in parts and sid != lead), None)
     session = sessions.get(lead) if lead is not None else None
-    return None if session is None else session_length(session)
+    length = None if session is None else session_length(session)
+    return None if length == "unknown" else length
 
 
 def matched_prior_ids(matched: Mapping[int, Sequence[int]]) -> set[int]:
