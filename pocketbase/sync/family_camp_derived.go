@@ -721,6 +721,7 @@ func (s *FamilyCampDerivedSync) Sync(ctx context.Context) error {
 		"skipped", s.Stats.Skipped,
 		"deleted", s.Stats.Deleted,
 		"errors", s.Stats.Errors,
+		"skipped_values", s.Stats.SkippedValues,
 	)
 
 	return nil
@@ -948,6 +949,7 @@ func (s *FamilyCampDerivedSync) loadHouseholdCustomValues(
 	filter := fmt.Sprintf("year = %d", year)
 	page := 1
 	perPage := 500
+	unlisted := unexplainedFamilyCampFields(fieldNameMap)
 
 	for {
 		select {
@@ -976,6 +978,7 @@ func (s *FamilyCampDerivedSync) loadHouseholdCustomValues(
 
 			householdID := record.GetString("household")
 			value := record.GetString("value")
+			s.countUnlistedAnswer(unlisted, fieldName, value)
 			if householdID != "" && value != "" {
 				parsed, _ := ParseCampMinderTimestamp(record.GetString("last_updated"))
 				result = append(result, customValueEntry{
@@ -1010,6 +1013,7 @@ func (s *FamilyCampDerivedSync) loadPersonCustomValues(
 	filter := fmt.Sprintf("year = %d", year)
 	page := 1
 	perPage := 500
+	unlisted := unexplainedFamilyCampFields(fieldNameMap)
 
 	for {
 		select {
@@ -1038,6 +1042,7 @@ func (s *FamilyCampDerivedSync) loadPersonCustomValues(
 			personID := record.GetString("person")
 			householdID := personToHousehold[personID]
 			value := record.GetString("value")
+			s.countUnlistedAnswer(unlisted, fieldName, value)
 
 			if householdID != "" && value != "" {
 				parsed, _ := ParseCampMinderTimestamp(record.GetString("last_updated"))

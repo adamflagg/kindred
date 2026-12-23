@@ -665,9 +665,13 @@ type Stats struct {
 	// discarded answers regardless of whether the record they'd have populated was
 	// created or not; Skipped is what counts the row.
 	//
-	// Nothing but those five services increments this (kindred#2257 adopted the
-	// mechanism at the last two, closing out its mechanism-C sweep); every other
-	// Skipped site in this package counts a whole record, and must keep doing so.
+	// family_camp_derived.go counts something narrower (kindred#2625): answers to
+	// questions CampMinder has added or renamed, in neither its routed list nor its
+	// not-used list. Normally zero.
+	//
+	// Nothing but those six services increments this (kindred#2257 adopted the
+	// mechanism at the fourth and fifth, closing out its mechanism-C sweep); every
+	// other Skipped site in this package counts a whole record, and must keep doing so.
 	SkippedValues int `json:"skipped_values,omitempty"`
 	// Errors counts INFRASTRUCTURE failures only — local SQLite operations that did not
 	// complete (App.Save, App.Delete, App.Create, FindRecordsByFilter). There is no healthy

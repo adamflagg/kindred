@@ -3,6 +3,7 @@ package sync
 import (
 	"maps"
 	"slices"
+	"strings"
 )
 
 // Every Family Camp question loadFieldDefinitions admits is either routed to a
@@ -173,4 +174,21 @@ func unexplainedFamilyCampFields(fieldNames map[string]string) []string {
 		}
 	}
 	return slices.Sorted(maps.Keys(unexplained))
+}
+
+// countUnlistedAnswer adds a non-blank answer to one of the unlisted questions to
+// Stats.SkippedValues (kindred#2625). Both loaders call it before they drop
+// anything, so an answer from a person with no household still counts: what
+// matters is that CampMinder asks something Kindred does not know.
+// It sees only what loadFieldDefinitions admits: a question renamed to a name
+// without the Family Camp wording, and not admitted by cm_id, is not counted.
+//
+// Questions listed as not used are deliberately left out, though the other jobs
+// that set SkippedValues count their retired ones. Families still answer some of
+// these, so counting them would hide a new question in a number that is never
+// zero.
+func (s *FamilyCampDerivedSync) countUnlistedAnswer(unlisted []string, fieldName, value string) {
+	if strings.TrimSpace(value) != "" && slices.Contains(unlisted, fieldName) {
+		s.Stats.SkippedValues++
+	}
 }
