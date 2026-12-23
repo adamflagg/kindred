@@ -16,6 +16,7 @@ import type { AidView } from '../view/asOf'
 import { aidCsvFilename } from '../export/csvName'
 import { formatLongDate, formatShortDate, parseIsoDay } from '../../../kit/dates'
 import type { DefinitionNote } from '../../../kit/DefinitionNotes'
+import { formatMoney, toCents } from '../../../kit/money'
 import { FunderCell } from './FunderCell'
 import { tableShortLabel } from './statisticsModel'
 import {
@@ -454,14 +455,18 @@ export function groupsFromWords(dev: ApiAidDevelopment): string | null {
 /** Why a line in no group has none (owner ruling 2026-12-08: an unplaced line takes its funder's one group). */
 export type NoGroupReason = 'needs a group' | 'several groups' | 'no group'
 
+/** One of the read's source lines: a funder's money in one group. A funder line on screen is one or more of them. */
+type Source = ApiAidDevelopment['sources'][number]
+
 /** A funder line's facts, as the final mock draws them at the right of its name. */
 export interface FunderFacts {
   readonly kind: 'incentive' | 'need-based'
-  /** The reporting group by short name (title: the full name), or null: the line is in no group. */
+  /** Its reporting groups by short name (title: the full names), or null: none of its money is in a group. */
   readonly pool: { readonly short: string; readonly full: string } | null
   /**
-   * A line in no group: its funder has no group ("needs a group"), or pays for several; else "no group", where the
-   * line's own placement or its family keeps it out of its funder's one group. Null when the line has a group.
+   * Why its money in no group has none: its funder has no group ("needs a group"), or pays for several; else "no
+   * group", where the line's own placement or its family keeps it out of its funder's one group. Beside a `pool`, it
+   * is about the part in no group. Null when all of it is in a group.
    */
   readonly noGroup: NoGroupReason | null
   /** The source has no funder yet: a CampMinder description no funder claims. */
@@ -472,77 +477,150 @@ export interface FunderFacts {
  * A camp fund's line (a match): paid by the camp but keyed by a fund's description, where the camp's own by-request
  * aid has no key. It is the camp's money and has no outside funder to find.
  */
-export function isCampFund(source: ApiAidDevelopment['sources'][number]): boolean {
+export function isCampFund(source: Source): boolean {
   return source.who_paid === THE_CAMP && source.source_key !== ''
 }
 
-function noGroupReason(source: ApiAidDevelopment['sources'][number]): NoGroupReason {
-  if (source.needs_group === true) return 'needs a group'
-  return source.several_groups === true ? 'several groups' : 'no group'
+function noGroupReason(parts: readonly Source[]): NoGroupReason {
+  if (parts.some((part) => part.needs_group === true)) return 'needs a group'
+  return parts.some((part) => part.several_groups === true) ? 'several groups' : 'no group'
 }
 
-export function funderFacts(source: ApiAidDevelopment['sources'][number]): FunderFacts {
-  const inGroup = source.group !== ''
+/** A line's parts in the report's own group order: a group it no longer has after those, money in no group last. */
+function inGroupOrder(parts: readonly Source[], groups: ApiAidDevelopment['groups']): Source[] {
+  const place = (part: Source) => {
+    if (part.group === '') return groups.length + 1
+    const at = groups.findIndex((g) => g.key === part.group)
+    return at < 0 ? groups.length : at
+  }
+  return [...parts].sort((a, b) => place(a) - place(b))
+}
+
+/** The facts of one funder line, from its parts (one per group; `groups` is the report's, for their order). */
+export function funderFacts(
+  parts: readonly [Source, ...Source[]],
+  groups: ApiAidDevelopment['groups'] = []
+): FunderFacts {
+  const [first] = parts
+  const grouped = inGroupOrder(parts, groups).filter((part) => part.group !== '')
+  const ungrouped = parts.filter((part) => part.group === '')
   return {
-    kind: source.incentive ? 'incentive' : 'need-based',
-    pool: inGroup
-      ? {
-          short: tableShortLabel({ key: source.group, label: source.group_label }),
-          full: source.group_label,
-        }
-      : null,
-    noGroup: inGroup ? null : noGroupReason(source),
-    noFunder: !isCampFund(source) && !source.source_key.startsWith('funder:'),
+    kind: first.incentive ? 'incentive' : 'need-based',
+    pool:
+      grouped.length === 0
+        ? null
+        : {
+            short: grouped
+              .map((part) => tableShortLabel({ key: part.group, label: part.group_label }))
+              .join(', '),
+            full: grouped.map((part) => part.group_label).join(', '),
+          },
+    noGroup: ungrouped.length === 0 ? null : noGroupReason(ungrouped),
+    noFunder: !isCampFund(first) && !first.source_key.startsWith('funder:'),
   }
 }
 
 /** The facts in words, for the cell's title and the CSV ("another funder" rides here, not on screen). */
-function factsWords(source: ApiAidDevelopment['sources'][number]): string {
-  const facts = funderFacts(source)
-  return [
-    source.who_paid,
-    facts.kind,
-    facts.pool?.full ?? facts.noGroup,
-    ...(facts.noFunder ? ['no funder yet'] : []),
-  ].join(' · ')
+function factsWords(whoPaid: string, facts: FunderFacts): string {
+  const groups =
+    facts.pool === null
+      ? [facts.noGroup]
+      : [
+          facts.pool.full,
+          ...(facts.noGroup === null ? [] : ['part in no group']),
+          ...(facts.noGroup === 'needs a group' ? [facts.noGroup] : []),
+        ]
+  return [whoPaid, facts.kind, ...groups, ...(facts.noFunder ? ['no funder yet'] : [])].join(' · ')
+}
+
+/** Where a line of several parts has its money this season ("2027: Camp & Quest $1,000, no group $50"), or null. */
+function splitWords(parts: readonly Source[], dev: ApiAidDevelopment): string | null {
+  const paid = inGroupOrder(parts, dev.groups).filter((part) => part.amount !== 0)
+  if (parts.length < 2 || paid.length === 0) return null
+  const words = paid.map((part) => `${part.group_label || 'no group'} ${formatMoney(part.amount)}`)
+  return `${String(dev.year)}: ${words.join(', ')}`
+}
+
+/** A column's figure over a line's parts: null (not worked out) only when every part is. */
+function sumOrNull(values: ReadonlyArray<number | null>): number | null {
+  const known = values.filter((value) => value !== null)
+  if (known.length === 0) return null
+  return known.reduce((cents, value) => cents + toCents(value), 0) / 100
+}
+
+/** One funder's line: its parts, and their sum in each column. */
+interface FunderLine {
+  readonly parts: readonly [Source, ...Source[]]
+  readonly values: ReadonlyArray<number | null>
 }
 
 /**
- * The source lines under Outside grants (D88) and a camp fund's under this camp's awards: one per source, ONE line each: the
- * name (a link to Money › Funders, cut with an ellipsis) and its facts at the right of the cell. Its
- * amount sits in the read's own season, the dashboard's column as of the figures day, and its dollars in every
- * other column the dashboard works out (owner 2026-12-22), $0 where it paid nothing; a typed column has
- * nothing there (D74), so it reads "—". Funders with money only in another column follow this season's.
- * The camp's own by-request aid is no line.
+ * The read's sources as one line per funder (owner 2026-12-22): it sends a funder's money split by group, and the
+ * parts of one funder, one side and one label (incentive or need-based) are one line. In the server's order: this
+ * season's funders where their first part stands, then those with money only in another column, largest first over the
+ * columns shown and then by name, as `_past_sources` sorts them, on the merged sums.
+ */
+function funderLines(dev: ApiAidDevelopment, keep: (source: Source) => boolean): FunderLine[] {
+  const live = liveColumnIndex(dev)
+  const merged = new Map<string, [Source, ...Source[]]>()
+  const add = (source: Source) => {
+    const key = JSON.stringify([source.who_paid, source.incentive, source.source_key])
+    const parts = merged.get(key)
+    if (parts === undefined) merged.set(key, [source])
+    else parts.push(source)
+  }
+  dev.sources.filter(keep).forEach(add)
+  const current = merged.size
+  ;(dev.past_sources ?? []).filter(keep).forEach(add)
+  const lines = [...merged.values()].map((parts): FunderLine => ({
+    parts,
+    values: dev.columns.map((_, at) =>
+      sumOrNull(parts.map((part) => (at === live ? part.amount : (part.past?.[at] ?? null))))
+    ),
+  }))
+  const total = (line: FunderLine) => sumOrNull(line.values) ?? 0
+  const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+  const pastOnly = lines
+    .slice(current)
+    .sort((a, b) => total(b) - total(a) || byName(a.parts[0].name, b.parts[0].name))
+  return [...lines.slice(0, current), ...pastOnly]
+}
+
+/**
+ * The funder lines under Outside grants (D88) and a camp fund's under this camp's awards: one per funder
+ * (`funderLines`), ONE line each: the name (a link to Money › Funders, cut with an ellipsis) and its facts at the
+ * right of the cell. Its amount sits in the read's own season, the dashboard's column as of the figures day, and its
+ * dollars in every other column the dashboard works out (owner 2026-12-22), $0 where it paid nothing; a typed column
+ * has nothing there (D74), so it reads "—". The camp's own by-request aid is no line.
  */
 function sourceRows(
   dev: ApiAidDevelopment,
   indent: 0 | 1 | 2,
   fundersHref: ((params: Readonly<Record<string, string>>) => string) | undefined,
-  keep: (source: ApiAidDevelopment['sources'][number]) => boolean
+  keep: (source: Source) => boolean
 ): ReportRow[] {
-  const own = dev.columns.map(
-    (c) => c.season === dev.year && c.basis === 'P' && c.as_of === dev.figures_on
-  )
-  return [...dev.sources, ...(dev.past_sources ?? [])].filter(keep).map((source, index) => {
-    const words = `${source.name} (${factsWords(source)})`
+  return funderLines(dev, keep).map(({ parts, values }, index) => {
+    const [source] = parts
+    const facts = funderFacts(parts, dev.groups)
+    const words = `${source.name} (${factsWords(source.who_paid, facts)})`
+    const split = splitWords(parts, dev)
     const href = fundersHref?.(isCampFund(source) ? {} : fundersParams(source.source_key))
     return {
-      key: `grantor-${source.source_key}-${source.group}-${String(index)}`,
+      key: `grantor-${source.source_key}-${String(index)}`,
       kind: 'body' as const,
       indent: Math.min(indent + 1, 2) as 1 | 2,
       // The CSV has no facts column: they ride in the name cell there.
       cells: [
         {
           ...textValue(source.name, words),
-          title: href === undefined ? words : `${words} · opens Money › Funders`,
-          display: createElement(FunderCell, {
-            name: source.name,
-            facts: funderFacts(source),
-            href,
-          }),
+          title: [
+            words,
+            ...(split === null ? [] : [split]),
+            ...(href === undefined ? [] : ['opens Money › Funders']),
+          ].join(' · '),
+          display: createElement(FunderCell, { name: source.name, facts, href }),
         },
-        ...own.map((is, at) => moneyValue(is ? source.amount : (source.past?.[at] ?? null))),
+        ...values.map(moneyValue),
       ],
       links: href === undefined ? undefined : { 0: href },
     }

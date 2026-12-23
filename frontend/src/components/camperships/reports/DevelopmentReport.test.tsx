@@ -16,6 +16,7 @@ import {
   DEVELOPMENT_GRANTORS,
   DEVELOPMENT_LIVE,
   DEVELOPMENT_NO_GROUP_REASONS,
+  DEVELOPMENT_SPLIT_FUNDERS,
 } from './developmentFixtures'
 import { dayBefore } from './developmentModel'
 import { DevelopmentReport } from './DevelopmentReport'
@@ -219,6 +220,22 @@ describe('the grantor lines (D3)', () => {
       'title',
       'Its funder pays for more than one program group, so a line on no camper has none'
     )
+  })
+
+  it('draw one line per funder: its groups by short name, and “needs a group” beside them when part needs one', async () => {
+    liveAnswer = () => json(DEVELOPMENT_SPLIT_FUNDERS)
+    renderReport()
+    const table = await screen.findByRole('table', { name: 'Development report' })
+    const a = within(table).getByText('Grantor A').closest('td') as HTMLElement
+    expect(within(a).getByText('· C&Q, Weekend')).toHaveAttribute(
+      'title',
+      'Camp & Quest, Weekend Programs; part of it is in no group'
+    )
+    expect(within(a).queryByText(/no group/)).toBeNull()
+    const c = within(table).getByText('Grantor C').closest('td') as HTMLElement
+    expect(within(c).getByText('· C&Q')).toBeInTheDocument()
+    expect(within(c).getByText('needs a group')).toBeInTheDocument()
+    expect(within(table).getAllByText('Grantor B')).toHaveLength(2)
   })
 })
 
