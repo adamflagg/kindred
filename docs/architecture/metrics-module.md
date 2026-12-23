@@ -148,7 +148,8 @@ the season, prior seasons are compared at their final. Two questions, one place 
   None on a same-point read. Cancelled counts the Cancelled status only, as Overview's final does.
 - **Overview's session rows** (`/session-pairs`, `overview_pairs_service.py`): with no session picked, a split, a merge or an
   embedded session added in carries Today's figures, against whichever season Compare picks. Each season pairs straight with
-  this one (`pair_season`), so a row equals what picking that session shows for the same season.
+  this one (`pair_season`), so a row reads the same sessions as picking that one does. An embedded session added in adds its
+  places, as on Today: a camper in Session 2 and in 2a is two on the row, and one when Session 2 is picked.
 - **Geo** reads the same `/registration?same_point_of=` compare as Overview, and says which basis in
   Overview's grammar (`describeGeoCompareBasis`).
 - **A picked session on Overview, Geo, Cancellations and Today's cards** (owner, 2026-12-22): the compare year is asked with
